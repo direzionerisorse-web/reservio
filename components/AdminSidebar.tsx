@@ -41,7 +41,7 @@ const menuItems: MenuItem[] = [
   { label: 'Prenotazioni & Lista d\'attesa', href: '/admin/prenotazioni', icon: Users, category: 'reservations' },
   { label: 'Piantina', href: '/admin/floor-plan', icon: Map, category: 'reservations' },
   { label: 'Reception', href: '/admin/reception', icon: UserCheck, category: 'reservations' },
-  { label: 'Check-in', href: '/admin/checkin-list', icon: CheckCircle2, category: 'reservations' },
+  { label: 'Check-in', href: '/admin/checkin', icon: CheckCircle2, category: 'reservations' },
 
   // MANAGEMENT SECTION (Oro Accent)
   { label: 'Menu', href: '/admin/menu', icon: UtensilsCrossed, category: 'management' },
