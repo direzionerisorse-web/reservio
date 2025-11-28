@@ -38,8 +38,9 @@ interface Area {
 
 interface WaitingListItem {
   id: string
-  date: string
+  reservation_date: string
 }
+
 
 /* Data in stile italiano elegante */
 function formatItalianToday(dateStr: string) {
@@ -88,7 +89,7 @@ export default function DashboardStandalone() {
       const [res1, res2, res3] = await Promise.all([
         supabase.from('reservations').select('*').eq('date', today),
         supabase.from('restaurant_areas').select('*').order('name'),
-        supabase.from('waiting_list').select('*').eq('date', today),
+        supabase.from('waiting_list').select('*').eq("reservation_date", today),
       ])
 
       if (!active) return
@@ -119,19 +120,19 @@ export default function DashboardStandalone() {
         }
       )
       .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'waiting_list' },
-        ({ new: w, eventType }) => {
-          const row = w as WaitingListItem
-          if (!row || row.date !== today) return
+  'postgres_changes',
+  { event: '*', schema: 'public', table: 'waiting_list' },
+  ({ new: w, eventType }) => {
+    const row = w as any
+    if (!row || row.reservation_date !== today) return
 
-          setWaitingList((old) => {
-            const no = old.filter((x) => x.id !== row.id)
-            if (eventType === 'DELETE') return no
-            return [...no, row]
-          })
-        }
-      )
+    setWaitingList((old) => {
+      const no = old.filter((x) => x.id !== row.id)
+      if (eventType === 'DELETE') return no
+      return [...no, row]
+    })
+  }
+)
       .subscribe()
 
     return () => {

@@ -37,8 +37,9 @@ interface Area {
 
 interface WaitingListItem {
   id: string
-  date: string
+  reservation_date: string
 }
+
 
 /* Helper per formattare la data “venerdì 28 novembre” */
 function formatItalianToday(dateStr: string) {
@@ -114,7 +115,8 @@ export default function AdminDashboard() {
         { event: '*', schema: 'public', table: 'waiting_list' },
         (payload: any) => {
           const w = payload.new as WaitingListItem
-          if (!w || w.date !== today) return
+          if (!w || w.reservation_date !== today) return
+
 
           setWaitingList((cur) => {
             const without = cur.filter((x) => x.id !== w.id)
