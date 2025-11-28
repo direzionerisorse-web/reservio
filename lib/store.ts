@@ -1,5 +1,6 @@
 // lib/store.ts
 import { create } from 'zustand'
+import type { AvailableLanguages } from './locales'
 
 export type User = {
   id: string
@@ -18,31 +19,38 @@ export type Loyalty = {
 }
 
 export type RestaurantStore = {
-  language: string
+  /** lingua sempre tipata correttamente */
+  language: AvailableLanguages
+
   user: User | null
   loyalty: Loyalty | null
 
-  // 🔥 FIX: aggiungiamo addReservation richiesto da ReservationForm
-  addReservation?: (data: any) => Promise<void>
+  /** richiesta dal ReservationForm */
+  addReservation: (data: any) => Promise<void>
 
-  setLanguage: (lang: string) => void
+  setLanguage: (lang: AvailableLanguages) => void
   setUser: (user: User | null) => void
   setLoyalty: (loyalty: Loyalty | null) => void
 }
 
 export const useRestaurantStore = create<RestaurantStore>((set, get) => ({
+  /** lingua predefinita */
   language: 'it',
+
   user: null,
   loyalty: null,
 
-  setLanguage: (language) => set({ language }),
+  setLanguage: (lang) => set({ language: lang }),
+
   setUser: (user) => set({ user }),
+
   setLoyalty: (loyalty) => set({ loyalty }),
 
-  // 🔥 FIX: implementazione addReservation compatibile
+  /** mock temporaneo, espandibile */
   addReservation: async (formData) => {
-    console.log("Mock addReservation()", formData)
-    // Se vuoi salvare su Supabase in futuro, qui si aggiunge
+    console.log('Mock addReservation()', formData)
+
+    // In futuro qui puoi integrare una insert Supabase
     await new Promise((r) => setTimeout(r, 300))
   },
 }))
