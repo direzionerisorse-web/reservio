@@ -1,54 +1,48 @@
+// lib/store.ts
 import { create } from 'zustand'
 
-// ================================
-//  TYPES
-// ================================
-
-export interface User {
+export type User = {
   id: string
   email: string
   name: string
-  role?: 'customer' | 'admin'   // <--- RESO FACOLTATIVO
-  restaurant_id?: string
+  restaurant_id?: string | null
+  role?: 'admin' | 'manager' | 'staff' | 'customer'
 }
 
-
-export interface LoyaltyData {
+export type Loyalty = {
   tier: 'bronze' | 'silver' | 'gold' | 'platinum'
   points: number
-  referrals: number
   referralCode: string
+  referrals: number
   vouchers: string[]
 }
 
-// ================================
-//  STORE
-// ================================
-
-interface RestaurantStore {
+export type RestaurantStore = {
+  language: string
   user: User | null
-  language: 'it' | 'en'
+  loyalty: Loyalty | null
 
-  // 👇 AGGIUNTA LA PROPRIETÀ MANCANTE
-  loyalty: LoyaltyData | null
+  // 🔥 FIX: aggiungiamo addReservation richiesto da ReservationForm
+  addReservation?: (data: any) => Promise<void>
 
+  setLanguage: (lang: string) => void
   setUser: (user: User | null) => void
-  setLanguage: (language: 'it' | 'en') => void
-
-  // 👇 AGGIUNTA LA FUNZIONE MANCANTE
-  setLoyalty: (loyalty: LoyaltyData | null) => void
+  setLoyalty: (loyalty: Loyalty | null) => void
 }
 
-export const useRestaurantStore = create<RestaurantStore>((set) => ({
-  user: null,
+export const useRestaurantStore = create<RestaurantStore>((set, get) => ({
   language: 'it',
-
-  // 👇 DEFAULT
+  user: null,
   loyalty: null,
 
-  setUser: (user) => set({ user }),
   setLanguage: (language) => set({ language }),
-
-  // 👇 NUOVA FUNZIONE
+  setUser: (user) => set({ user }),
   setLoyalty: (loyalty) => set({ loyalty }),
+
+  // 🔥 FIX: implementazione addReservation compatibile
+  addReservation: async (formData) => {
+    console.log("Mock addReservation()", formData)
+    // Se vuoi salvare su Supabase in futuro, qui si aggiunge
+    await new Promise((r) => setTimeout(r, 300))
+  },
 }))
