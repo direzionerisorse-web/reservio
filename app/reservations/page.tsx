@@ -1,113 +1,229 @@
 'use client'
 
-import Navigation from '@/components/Navigation'
-import { useRestaurantStore } from '@/lib/store'
-import { t } from '@/lib/locales'
+import { useState } from 'react'
+import { ShieldCheck, UserPlus } from 'lucide-react'
 
-export default function ReservationsPage() {
-  const { language, reservations, user } = useRestaurantStore()
+// Dizionario traduzioni
+const translations = {
+  it: {
+    title: "Registrazione Cliente",
+    subtitle: "Compila il form per creare il tuo profilo e accedere all'area riservata.",
+    name: "Nome",
+    surname: "Cognome",
+    dob: "Data di nascita",
+    phone: "Telefono",
+    email: "Email",
+    gender: "Sesso",
+    male: "Maschio",
+    female: "Femmina",
+    other: "Altro",
+    privacy: "Autorizzo il trattamento dei dati ai sensi del GDPR 679/2016.",
+    captcha: "Conferma che sei umano",
+    register: "Registrati",
+    registering: "Registrazione...",
+    success: "Registrazione inserita! Controlla la casella email.",
+    error: "Errore nella registrazione.",
+    required: "Campo obbligatorio",
+  },
+  en: {
+    title: "Customer Registration",
+    subtitle: "Fill out the form to create your profile and access the reserved area.",
+    name: "First Name",
+    surname: "Last Name",
+    dob: "Date of Birth",
+    phone: "Phone",
+    email: "Email",
+    gender: "Gender",
+    male: "Male",
+    female: "Female",
+    other: "Other",
+    privacy: "I authorize the processing of my data in accordance with GDPR 679/2016.",
+    captcha: "Confirm you are human",
+    register: "Register",
+    registering: "Registering...",
+    success: "Registration successful! Check your inbox.",
+    error: "Registration error.",
+    required: "Required field",
+  },
+  // Puoi aggiungere altre lingue...
+}
 
-  if (!user) {
-    return (
-      <>
-        <Navigation />
-        <div className="min-h-screen flex items-center justify-center">
-          <p className="text-xl text-slate-600">
-            {language === 'it' ? 'Accedi per vedere le tue prenotazioni' : 'Login to see your reservations'}
-          </p>
-        </div>
-      </>
-    )
+type Lang = keyof typeof translations
+
+export default function RegisterPage() {
+  const [language, setLanguage] = useState<Lang>('it')
+  const t = translations[language]
+  const [form, setForm] = useState({
+    name: '',
+    surname: '',
+    dob: '',
+    phone: '',
+    email: '',
+    gender: '',
+    privacy: false,
+    captcha: '',
+  })
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [success, setSuccess] = useState(false)
+
+  // Validazione
+  const validate = () => {
+    if (
+      !form.name ||
+      !form.surname ||
+      !form.dob ||
+      !form.phone ||
+      !form.email ||
+      !form.gender ||
+      !form.privacy ||
+      form.captcha.toLowerCase() !== '42' // Mock (puoi usare reCAPTCHA/Turnstile)
+    ) {
+      setError(t.required)
+      return false
+    }
+    setError(null)
+    return true
+  }
+
+  // Submit
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!validate()) return
+    setLoading(true)
+    setError(null)
+    setSuccess(false)
+    try {
+      // Qui inserisci la chiamata a Supabase o API
+      // await yourRegisterApi(form)
+      setSuccess(true)
+    } catch (err) {
+      setError(t.error)
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
-    <>
-      <Navigation />
-      
-      <main className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 py-12">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h1 className="text-4xl font-bold text-slate-900 mb-8">
-            {t(language, 'nav.reservations')}
-          </h1>
-
-          {reservations.length === 0 ? (
-            <div className="bg-white rounded-lg shadow-lg p-8 text-center">
-              <p className="text-slate-600 text-lg mb-4">
-                {language === 'it' ? 'Nessuna prenotazione' : 'No reservations'}
-              </p>
-              <a href="/" className="text-teal-600 hover:text-teal-700 font-semibold">
-                {language === 'it' ? 'Prenota ora' : 'Book now'}
-              </a>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {reservations.map((reservation) => (
-                <div key={reservation.id} className="bg-white rounded-lg shadow-lg p-6">
-                  <div className="flex justify-between items-start mb-4">
-                    <div>
-                      <h3 className="text-xl font-bold text-slate-900">
-                        {new Date(reservation.date).toLocaleDateString(
-                          language === 'it' ? 'it-IT' : 'en-US'
-                        )}
-                      </h3>
-                      <p className="text-slate-600">{reservation.time}</p>
-                    </div>
-                    <span
-                      className={`px-4 py-2 rounded-full font-semibold text-sm ${
-                        reservation.status === 'confirmed'
-                          ? 'bg-teal-100 text-teal-800'
-                          : reservation.status === 'checkedin'
-                          ? 'bg-green-100 text-green-800'
-                          : reservation.status === 'pending'
-                          ? 'bg-yellow-100 text-yellow-800'
-                          : 'bg-red-100 text-red-800'
-                      }`}
-                    >
-                      {reservation.status.toUpperCase()}
-                    </span>
-                  </div>
-
-                  <div className="grid md:grid-cols-3 gap-4 mb-4">
-                    <div>
-                      <p className="text-sm text-slate-600">
-                        {language === 'it' ? 'Ospiti' : 'Guests'}
-                      </p>
-                      <p className="font-bold text-slate-900">{reservation.guests}</p>
-                    </div>
-                    {reservation.tableId && (
-                      <div>
-                        <p className="text-sm text-slate-600">
-                          {t(language, 'checkin.tableNumber')}
-                        </p>
-                        <p className="font-bold text-slate-900">{reservation.tableId}</p>
-                      </div>
-                    )}
-                    <div>
-                      <p className="text-sm text-slate-600">
-                        {language === 'it' ? 'Prenotato il' : 'Booked on'}
-                      </p>
-                      <p className="font-bold text-slate-900">
-                        {new Date(reservation.createdAt).toLocaleDateString(
-                          language === 'it' ? 'it-IT' : 'en-US'
-                        )}
-                      </p>
-                    </div>
-                  </div>
-
-                  {reservation.specialRequests && (
-                    <div className="bg-slate-50 rounded p-4">
-                      <p className="text-sm text-slate-600 mb-1">
-                        {t(language, 'reservation.specialRequests')}
-                      </p>
-                      <p className="text-slate-900">{reservation.specialRequests}</p>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
+    <main className="max-w-md mx-auto px-4 py-8 space-y-6">
+      {/* Selettore lingua */}
+      <div className="flex justify-end mb-2">
+        <select
+          value={language}
+          onChange={e => setLanguage(e.target.value as Lang)}
+          className="px-2 py-2 rounded-lg bg-black/70 border border-white/10 text-white text-sm"
+        >
+          <option value="it">Italiano</option>
+          <option value="en">English</option>
+        </select>
+      </div>
+      <h1 className="text-2xl font-bold text-primary-400 flex items-center gap-2">
+        <UserPlus className="w-7 h-7" /> {t.title}
+      </h1>
+      <p className="text-neutral-300 mb-4">{t.subtitle}</p>
+      <form className="space-y-4" onSubmit={handleSubmit} autoComplete="off">
+        <div>
+          <label className="block text-sm font-semibold mb-1">{t.name} *</label>
+          <input
+            type="text"
+            value={form.name}
+            onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+            className="w-full px-4 py-2 rounded-lg border border-white/10 bg-white/5 text-white"
+            required
+          />
         </div>
-      </main>
-    </>
+        <div>
+          <label className="block text-sm font-semibold mb-1">{t.surname} *</label>
+          <input
+            type="text"
+            value={form.surname}
+            onChange={e => setForm(f => ({ ...f, surname: e.target.value }))}
+            className="w-full px-4 py-2 rounded-lg border border-white/10 bg-white/5 text-white"
+            required
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-semibold mb-1">{t.dob} *</label>
+          <input
+            type="date"
+            value={form.dob}
+            onChange={e => setForm(f => ({ ...f, dob: e.target.value }))}
+            className="w-full px-4 py-2 rounded-lg border border-white/10 bg-white/5 text-white"
+            required
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-semibold mb-1">{t.phone} *</label>
+          <input
+            type="tel"
+            value={form.phone}
+            onChange={e => setForm(f => ({ ...f, phone: e.target.value }))}
+            className="w-full px-4 py-2 rounded-lg border border-white/10 bg-white/5 text-white"
+            required
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-semibold mb-1">{t.email} *</label>
+          <input
+            type="email"
+            value={form.email}
+            onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
+            className="w-full px-4 py-2 rounded-lg border border-white/10 bg-white/5 text-white"
+            required
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-semibold mb-1">{t.gender} *</label>
+          <select
+            value={form.gender}
+            onChange={e => setForm(f => ({ ...f, gender: e.target.value }))}
+            className="w-full px-4 py-2 rounded-lg border border-white/10 bg-white/5 text-white"
+            required
+          >
+            <option value="">{t.gender}</option>
+            <option value="male">{t.male}</option>
+            <option value="female">{t.female}</option>
+            <option value="other">{t.other}</option>
+          </select>
+        </div>
+        {/* Privacy */}
+        <div className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={form.privacy}
+            onChange={e => setForm(f => ({ ...f, privacy: e.target.checked }))}
+            required
+            className="accent-primary-500 w-5 h-5"
+            id="privacy"
+          />
+          <label htmlFor="privacy" className="text-sm font-medium text-neutral-300 flex items-center gap-1">
+            <ShieldCheck className="w-4 h-4" />
+            {t.privacy}
+          </label>
+        </div>
+        {/* CAPTCH MOCK */}
+        <div>
+          <label className="block text-sm font-semibold mb-1">{t.captcha} *</label>
+          <input
+            type="text"
+            value={form.captcha}
+            onChange={e => setForm(f => ({ ...f, captcha: e.target.value }))}
+            className="w-full px-4 py-2 rounded-lg border border-white/10 bg-white/5 text-white"
+            required
+            placeholder="Rispondi 42"
+          />
+        </div>
+        {/* Messaggi */}
+        {error && <div className="text-red-400 font-semibold mb-2">{error}</div>}
+        {success && <div className="text-green-400 font-semibold mb-2">{t.success}</div>}
+        <button
+          type="submit"
+          disabled={loading}
+          className="w-full py-3 rounded-lg bg-primary-600 hover:bg-primary-700 text-white font-bold transition-colors"
+        >
+          {loading ? t.registering : t.register}
+        </button>
+      </form>
+    </main>
   )
 }

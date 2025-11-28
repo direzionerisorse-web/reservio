@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Navigation from '@/components/Navigation'
 import { useRestaurantStore } from '@/lib/store'
-import { t } from '@/lib/locales'
+import { setDemoSession } from '@/lib/authProvider'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -47,12 +47,11 @@ export default function LoginPage() {
         id: `user_${Date.now()}`,
         email: email,
         name: email.split('@')[0],
-        role: 'customer' as const
+        restaurant_id: undefined,
       }
 
       setUser(mockUser)
       document.cookie = `auth-token=${mockUser.id}; path=/; max-age=${7 * 24 * 60 * 60}`
-      document.cookie = `user-role=${mockUser.role}; path=/; max-age=${7 * 24 * 60 * 60}`
 
       router.push(redirect)
     } catch (err) {
@@ -62,6 +61,20 @@ export default function LoginPage() {
       setLoading(false)
     }
   }
+
+ const handleDemo = (e: React.MouseEvent<HTMLButtonElement>) => {
+  e.preventDefault()
+  setDemoSession(email || 'demo@reservio.local')
+  const mockUser = {
+    id: `user_${Date.now()}`,
+    email: email || 'demo@reservio.local',
+    name: email ? email.split('@')[0] : 'Demo',
+    restaurant_id: undefined,
+  }
+  setUser(mockUser)
+  document.cookie = `auth-token=${mockUser.id}; path=/; max-age=${7 * 24 * 60 * 60}`
+  router.push('/admin-dashboard')  // ✅ RISTORATORE
+}
 
   return (
     <>
@@ -151,9 +164,19 @@ export default function LoginPage() {
               </p>
             </div>
 
+            <div className="mt-6 text-center">
+              <button
+                onClick={handleDemo}
+                className="py-2 px-4 rounded-lg bg-blue-500 hover:bg-blue-600 text-white font-bold transition-colors"
+                type="button"
+              >
+                {language === 'it' ? 'Accedi in DEMO MODE' : 'Access DEMO MODE'}
+              </button>
+            </div>
+
             <div className="mt-8 p-4 bg-blue-50 border border-blue-200 rounded-lg">
               <p className="text-xs text-blue-800 font-semibold mb-2">
-                {language === 'it' ? '📝 Accesso Demo' : '📝 Demo Access'}
+                {language === 'it' ? '📌 Accesso Demo' : '📌 Demo Access'}
               </p>
               <p className="text-xs text-blue-700">
                 {language === 'it'

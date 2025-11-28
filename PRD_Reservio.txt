@@ -1,0 +1,714 @@
+﻿# RESERVIO - Product Requirements Document
+## Piattaforma di Prenotazioni per Ristoranti
+
+**Data:** November 20, 2025  
+**Versione:** 1.0  
+**Status:** DRAFT - Ready for Development  
+
+---
+
+## EXECUTIVE SUMMARY
+
+**Reservio** è una piattaforma SaaS di prenotazioni per ristoranti indipendenti italiani. Consente ai ristoratori di gestire prenotazioni in tempo reale, ottimizzare la gestione dei tavoli, e fornisce ai clienti un'esperienza di prenotazione moderna e intuitiva.
+
+**Modello di business:** Abbonamento mensile per ristorante (freemium base + tier premium).
+
+---
+
+## 1. VISION & MISSIONE
+
+### Vision
+Diventare la piattaforma di prenotazioni #1 per ristoranti indipendenti in Italia, semplificando la gestione dei clienti e migliorando l'experience sia per ristoratori che per avventori.
+
+### Missione
+Fornire uno strumento **semplice, veloce, affidabile** che:
+- Riduce il tempo speso al telefono per prenotazioni
+- Elimina i "doppi booking" e i conflitti di tavoli
+- Fornisce dati utili per ottimizzare la gestione
+- Migliora l'immagine del ristorante (moderno, digital-first)
+
+---
+
+## 2. TARGET MARKET
+
+### Segmento Principale
+**Ristoranti Indipendenti Italiani:**
+- Dimensione: 30-200 coperti
+- Gestione: Proprietari/manager che cercano efficienza
+- Tech adoption: Da principiante a intermedio
+- Pain point: Gestione prenotazioni manuale/telefonica
+
+### Segmento Secondario (Futuro)
+- Ristoranti maggiori (200+ coperti)
+- Catene piccole (2-5 locali)
+- Hotel/resort con ristorante
+
+### Clienti (Prenotanti)
+- Famiglie
+- Coppie
+- Gruppi di amici
+- Turisti
+
+---
+
+## 3. COMPETITORS ANALYSIS
+
+| Competitor | Punti Forza | Punti Deboli |
+|---|---|---|
+| **TheFork** | Brand grande, molti ristoranti | Complesso, commissioni alte, UI outdated |
+| **Postomatica** | Italiana, semplice | Poco scalabile, supporto limitato |
+| **Ristomanager** | Feature complete | Caro, curva di apprendimento alta |
+| **Nostra soluzione** | Semplice, moderno, abbonamento leggero, multilungua | Nuova, volume basso iniziale |
+
+**Differenziatori Reservio:**
+✅ UI moderna e intuitiva  
+✅ Modello abbonamento leggero (non commissioni)  
+✅ Multilinguaggio da subito  
+✅ Realtime updates  
+✅ Supporto italiano dedicato  
+
+---
+
+## 4. BUSINESS MODEL
+
+### Pricing Strategy
+
+| Piano | Prezzo | Feature | Target |
+|---|---|---|---|
+| **FREE** | €0/mese | 5 tavoli max, 50 prenotazioni/mese, notifiche email | Ristoranti piccoli, test |
+| **PROFESSIONAL** | €99/mese | Tavoli illimitati, prenotazioni illimitate, app mobile, WhatsApp notifiche, dashboard semplice | Ristoranti medi |
+| **PREMIUM** | €199/mese | Tutto Professional + analytics avanzate, integrazioni API, supporto prioritario, custom branding | Ristoranti grandi |
+
+### Revenue Model
+- **Ricavi primari:** Abbonamenti mensili
+- **Ricavi futuri (Fase 3):** Commissioni partner (booking esterni), servizi a valore aggiunto
+
+### Cost Structure (Stima annuale @ 500 ristoranti)
+- Supabase (database + realtime): ~€2-3k/mese
+- Vercel (hosting): ~€200/mese
+- Email/SMS (Resend + Twilio): ~€500/mese
+- Personale (iniziale): 0 (tu + contractor part-time)
+- **Break-even:** ~150 ristoranti a €99/mese
+
+---
+
+## 5. USER PERSONAS
+
+### Persona 1: Marco (Ristoratore)
+- **Età:** 45 anni, proprietario ristorante da 15 anni
+- **Pain:** Prenotazioni al telefono, doppi booking, perdita clienti
+- **Goal:** Gestire prenotazioni online, ridurre errori
+- **Tech level:** Principiante
+- **Motivazione:** Efficienza, immagine moderna
+
+### Persona 2: Giulia (Clienta)
+- **Età:** 32 anni, lavora in città, cerca ristoranti buoni
+- **Pain:** Difficile trovare ristorante con posti liberi venerdì sera
+- **Goal:** Prenotare online in 30 secondi
+- **Tech level:** Intermedio/Avanzato
+- **Motivazione:** Comodità, certezza del posto
+
+---
+
+## 6. USER STORIES & FEATURES
+
+### MVP - FASE 1 (Settimane 1-3)
+
+#### User Stories - RISTORATORE
+
+**US-1: Signup e Configurazione Profilo**
+```
+Come ristoratore, voglio registrarmi via email e configurare:
+- Nome ristorante, indirizzo, telefono, foto
+- Orari di apertura (per giorni della settimana)
+- Numero e tipologie di tavoli (2 posti, 4 posti, 6+ posti)
+Così da essere visibile e pronto a ricevere prenotazioni.
+```
+
+**US-2: Gestire Tavoli e Disponibilità**
+```
+Come ristoratore, voglio:
+- Visualizzare mappa tavoli (griglia tavoli con numero posti)
+- Bloccare tavoli per manutenzione/pulizia/staff meal
+- Modificare numero coperti per singolo turno
+Così da avere controllo totale sulla disponibilità.
+```
+
+**US-3: Visualizzare Prenotazioni in Tempo Reale**
+```
+Come ristoratore, voglio una dashboard con:
+- Lista prenotazioni del giorno (nome, ora, posti, note)
+- Colore-coding (confermata, in sospeso, no-show)
+- Possibilità di marcare come arrivato/no-show
+Così da gestire il flusso clienti.
+```
+
+**US-4: Ricevere Notifiche**
+```
+Come ristoratore, voglio ricevere email istantaneamente quando:
+- Nuova prenotazione arriva
+- Cliente modifica/cancella prenotazione
+- È 1 ora prima della prenotazione (reminder)
+Così da non perdere informazioni.
+```
+
+**US-5: Modificare/Cancellare Prenotazione**
+```
+Come ristoratore, voglio:
+- Modificare ora/tavolo della prenotazione
+- Cancellare prenotazione con nota opzionale
+- Inviare reminder al cliente
+Così da risolvere conflitti e comunicare.
+```
+
+#### User Stories - CLIENTE
+
+**US-6: Cercare Ristorante**
+```
+Come cliente, voglio:
+- Vedere elenco ristoranti (oppure accedere via link diretto)
+- Filtrare per disponibilità (data, ora, numero posti)
+- Visualizzare foto e info ristorante
+Così da trovare quello giusto.
+```
+
+**US-7: Prenotare Tavolo**
+```
+Come cliente, voglio:
+- Selezionare data e ora
+- Visualizzare tavoli disponibili (visualizzazione tavoli disponibili)
+- Inserire nome, email, telefono
+- Ricevere conferma email
+Così da assicurarmi il posto.
+```
+
+**US-8: Modificare/Cancellare Prenotazione**
+```
+Come cliente, voglio ricevere un link via email per:
+- Modificare data/ora
+- Cancellare prenotazione
+- Visualizzare i miei dati
+Così da gestire in autonomia.
+```
+
+**US-9: Ricevere Reminder**
+```
+Come cliente, voglio ricevere email:
+- 1 giorno prima della prenotazione
+- 1 ora prima della prenotazione
+Così da non dimenticare.
+```
+
+### Feature List - MVP (Priorità)
+
+#### TIER 1 (Essenziale - Week 1-2)
+- [ ] Signup/Login ristoratore (email + password)
+- [ ] Configurazione profilo ristorante (nome, indirizzo, foto, orari)
+- [ ] Gestione tavoli (crea, modifica, elimina)
+- [ ] Dashboard prenotazioni (lista giorno corrente)
+- [ ] Accettazione/Rifiuto prenotazione (da lista)
+- [ ] Form prenotazione cliente (semplice)
+- [ ] Email notifiche (nodemailer/Resend)
+
+#### TIER 2 (Importante - Week 2-3)
+- [ ] Calendario prenotazioni (mese/settimana)
+- [ ] Modifica prenotazione (ristoratore)
+- [ ] Cancellazione prenotazione (cliente + ristoratore)
+- [ ] Link modifica/cancella per cliente (via email)
+- [ ] Reminder automatici (email)
+- [ ] Mobile-responsive design
+
+#### TIER 3 (Nice to have - Post-MVP)
+- [ ] PWA (installabile su mobile)
+- [ ] WhatsApp notifiche
+- [ ] Analytics semplici (prenotazioni/mese, clienti top)
+- [ ] Esportazione CSV prenotazioni
+- [ ] Multi-lingua (UI switch IT/EN)
+
+---
+
+## 7. DATABASE SCHEMA (Supabase PostgreSQL)
+
+```sql
+-- Auth: Usare Supabase Auth (built-in)
+
+-- Ristorante
+CREATE TABLE restaurants (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  phone TEXT,
+  address TEXT,
+  city TEXT,
+  postal_code TEXT,
+  country TEXT DEFAULT 'IT',
+  photo_url TEXT,
+  opening_time TIME,
+  closing_time TIME,
+  created_at TIMESTAMP DEFAULT now(),
+  updated_at TIMESTAMP DEFAULT now()
+);
+
+-- Orari di apertura per giorno
+CREATE TABLE restaurant_hours (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  restaurant_id UUID REFERENCES restaurants(id) ON DELETE CASCADE,
+  day_of_week INT (0-6, 0=Monday),
+  opening_time TIME,
+  closing_time TIME,
+  is_closed BOOLEAN DEFAULT FALSE,
+  created_at TIMESTAMP DEFAULT now()
+);
+
+-- Tavoli
+CREATE TABLE tables (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  restaurant_id UUID REFERENCES restaurants(id) ON DELETE CASCADE,
+  table_number INT NOT NULL,
+  seats INT NOT NULL,
+  location TEXT (es: "window", "corner", "indoor"),
+  created_at TIMESTAMP DEFAULT now(),
+  updated_at TIMESTAMP DEFAULT now()
+);
+
+-- Prenotazioni
+CREATE TABLE reservations (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  restaurant_id UUID REFERENCES restaurants(id) ON DELETE CASCADE,
+  table_id UUID REFERENCES tables(id),
+  guest_name TEXT NOT NULL,
+  guest_email TEXT NOT NULL,
+  guest_phone TEXT,
+  guest_count INT NOT NULL,
+  reservation_date DATE NOT NULL,
+  reservation_time TIME NOT NULL,
+  status TEXT DEFAULT 'pending' (pending, confirmed, cancelled, no_show, completed),
+  notes TEXT,
+  created_at TIMESTAMP DEFAULT now(),
+  updated_at TIMESTAMP DEFAULT now()
+);
+
+-- Audit log per cancellazioni/modifiche
+CREATE TABLE reservation_history (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  reservation_id UUID REFERENCES reservations(id),
+  action TEXT (created, modified, cancelled, confirmed),
+  changed_by TEXT (ristoratore/cliente),
+  previous_data JSONB,
+  new_data JSONB,
+  created_at TIMESTAMP DEFAULT now()
+);
+
+-- Notifiche log
+CREATE TABLE notifications (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  restaurant_id UUID REFERENCES restaurants(id),
+  reservation_id UUID REFERENCES reservations(id),
+  type TEXT (email, sms, whatsapp),
+  recipient TEXT,
+  subject TEXT,
+  body TEXT,
+  sent_at TIMESTAMP,
+  status TEXT DEFAULT 'pending' (pending, sent, failed),
+  created_at TIMESTAMP DEFAULT now()
+);
+
+-- Settings ristorante
+CREATE TABLE restaurant_settings (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  restaurant_id UUID REFERENCES restaurants(id) ON DELETE CASCADE,
+  plan TEXT DEFAULT 'free' (free, professional, premium),
+  max_tables INT,
+  max_reservations_per_month INT,
+  send_email_notifications BOOLEAN DEFAULT TRUE,
+  send_sms_notifications BOOLEAN DEFAULT FALSE,
+  send_whatsapp_notifications BOOLEAN DEFAULT FALSE,
+  language TEXT DEFAULT 'it',
+  created_at TIMESTAMP DEFAULT now(),
+  updated_at TIMESTAMP DEFAULT now()
+);
+```
+
+---
+
+## 8. API ENDPOINTS (Next.js)
+
+### Authentication
+```
+POST /api/auth/signup
+POST /api/auth/login
+POST /api/auth/logout
+GET /api/auth/me (current user)
+```
+
+### Restaurants
+```
+GET /api/restaurants/:id
+PUT /api/restaurants/:id
+GET /api/restaurants/:id/hours
+POST /api/restaurants/:id/hours
+```
+
+### Tables
+```
+GET /api/restaurants/:id/tables
+POST /api/restaurants/:id/tables
+PUT /api/restaurants/:id/tables/:tableId
+DELETE /api/restaurants/:id/tables/:tableId
+GET /api/restaurants/:id/tables/available (query: date, time, guests)
+```
+
+### Reservations
+```
+POST /api/reservations (cliente prenota)
+GET /api/restaurants/:id/reservations (ristoratore lista)
+GET /api/restaurants/:id/reservations/:date (per giorno)
+PUT /api/restaurants/:id/reservations/:id (modifica)
+PATCH /api/restaurants/:id/reservations/:id/status (accept/reject/cancel)
+GET /api/reservations/:id/guest-view (link privato cliente)
+```
+
+### Notifications
+```
+POST /api/notifications/send-email
+POST /api/notifications/send-sms (future)
+GET /api/notifications/status
+```
+
+---
+
+## 9. TECHNOLOGY STACK
+
+### Frontend
+- **Framework:** Next.js 15 (App Router)
+- **UI:** React 19 + TailwindCSS
+- **Lang:** TypeScript
+- **State:** React Context / Zustand
+- **Form:** React Hook Form
+- **Date picker:** date-fns + react-day-picker
+- **Icons:** lucide-react
+- **Deployment:** Vercel
+
+### Backend
+- **Runtime:** Node.js (Next.js API routes)
+- **Database:** Supabase (PostgreSQL)
+- **Auth:** Supabase Auth
+- **Real-time:** Supabase Realtime (WebSocket)
+- **Email:** Resend
+- **SMS (future):** Twilio
+- **Storage:** Supabase Storage (foto)
+
+### DevOps
+- **Version Control:** GitHub
+- **CI/CD:** GitHub Actions (test + deploy)
+- **Hosting:** Vercel (free tier)
+- **Database:** Supabase (free tier)
+- **Monitoring:** Sentry (error tracking)
+
+---
+
+## 10. WIREFRAME & LAYOUT
+
+### Ristoratore - Dashboard Principale
+```
+┌─────────────────────────────────────────┐
+│ RESERVIO - Dashboard Ristoratore        │
+│ Ciao Marco! | Profilo | Logout           │
+├─────────────────────────────────────────┤
+│ OGGI: Mercoledì 20 Novembre              │
+├──────────────────┬──────────────────────┤
+│ Prenotazioni (7) │ Tavoli Status        │
+│ ├─ 12:30 - Rossi │ ├─ T1 (2p): Disponibile
+│ │  (2p, conferma)│ ├─ T2 (4p): Prenotato
+│ ├─ 14:00 - Bianchi
+│ │  (4p, sospeso) │ Gestione Tavoli
+│ ├─ 19:30 - Verdi │ [Modifica] [Blocca]
+│ │  (6p, conferm) │
+│ ...              │
+├─────────────────┴──────────────────────┤
+│ [Calendario] [Nuova Prenotazione] [Impostazioni]
+└─────────────────────────────────────────┘
+```
+
+### Cliente - Pagina Prenotazione
+```
+┌──────────────────────────────────────┐
+│ RESERVIO | Cerca Ristoranti           │
+├──────────────────────────────────────┤
+│                                       │
+│ Ristorante: [Solstitium ▼]          │
+│ Data: [20 Nov ▼] Ora: [19:30 ▼]     │
+│ Persone: [2 ▼]                       │
+│ [CERCA]                               │
+│                                       │
+│ ─── Disponibilità ───                 │
+│ Tavoli: [T1 - 2 posti] [T3 - 4 posti]│
+│ Scegliere tavolo e confermare        │
+│                                       │
+│ Nome: [____________________]          │
+│ Email: [____________________]         │
+│ Telefono: [____________________]     │
+│ Note: [____________________]          │
+│ [PRENOTA]                             │
+│                                       │
+│ ✓ Prenotazione Confermata!           │
+│ Codice: RES-12345                     │
+│ Conferma inviata a xxx@example.com   │
+└──────────────────────────────────────┘
+```
+
+---
+
+## 11. ROADMAP & TIMELINE
+
+### FASE 1: MVP (Settimane 1-3) - Week of Nov 25
+
+**Obiettivo:** Piattaforma base funzionante, testabile
+
+#### Week 1: Setup Infra + Signup
+- [ ] GitHub repo setup + branch strategy
+- [ ] Supabase project creation + schema
+- [ ] Next.js app skeleton
+- [ ] Signup/Login (Supabase Auth)
+- [ ] Ristoratore onboarding (profilo)
+- [ ] Database migrations
+
+#### Week 2: Core Features Ristoratore
+- [ ] Gestione tavoli (CRUD)
+- [ ] Gestione orari apertura
+- [ ] Dashboard prenotazioni (lista)
+- [ ] Accept/Reject prenotazioni
+- [ ] Email notifiche (Resend)
+
+#### Week 3: Core Features Cliente + Polish
+- [ ] Pagina prenotazione cliente
+- [ ] Calendario disponibilità
+- [ ] Form prenotazione
+- [ ] Email conferma/reminder
+- [ ] Mobile responsive
+- [ ] Bug fixing + testing
+
+**Deliverable:** MVP Live su Vercel, testabile pubblicamente
+
+---
+
+### FASE 2: Premium Features & Monetizzazione (Settimane 4-12)
+
+**Obiettivo:** Aggiungere feature value-added, preparare per lanciamento pubblico
+
+#### Week 4-5: Modifica/Cancella
+- [ ] Modifica prenotazione (ristoratore)
+- [ ] Cancella prenotazione (cliente via link)
+- [ ] Link management system
+- [ ] Audit trail
+
+#### Week 6-7: Analytics & Dashboard Avanzato
+- [ ] Analytics semplici (prenotazioni/mese, avg covers)
+- [ ] Report CSV
+- [ ] Graphici trend
+- [ ] Top clienti
+
+#### Week 8-9: PWA + Mobile
+- [ ] Progressive Web App (offline support)
+- [ ] Installabile su homescreen
+- [ ] Notifiche push browser
+
+#### Week 10-11: Multilanguage + Stripe
+- [ ] Traduzione UI (IT/EN)
+- [ ] Stripe integration
+- [ ] Payment management
+- [ ] Subscription logic
+
+#### Week 12: QA + Docs
+- [ ] Testing completo
+- [ ] Documentazione utente
+- [ ] Onboarding video
+- [ ] Support system
+
+**Deliverable:** Versione 1.0 con pricing, pronta per soft launch
+
+---
+
+### FASE 3: Enterprise Features (Mesi 3+)
+
+- [ ] WhatsApp/SMS notifiche
+- [ ] Integrazioni third-party (Google Calendar, Booking.com)
+- [ ] API pubblica per ristoranti terzi
+- [ ] Multi-location management
+- [ ] Advanced analytics + BI
+- [ ] Custom branding per ristorante
+- [ ] Loyalty program
+- [ ] Staff management
+
+---
+
+## 12. IMPLEMENTATION CHECKLIST - MVP
+
+### Backend
+- [ ] Database schema creato su Supabase
+- [ ] Migrations eseguite
+- [ ] Realtime subscriptions configurate
+- [ ] API endpoints implementati
+- [ ] Email service (Resend) integrato
+- [ ] Error handling e logging
+- [ ] Rate limiting impostato
+- [ ] Environment variables configurate
+
+### Frontend
+- [ ] Layout base + navigazione
+- [ ] Signup/Login flow
+- [ ] Dashboard ristoratore
+- [ ] Form prenotazione cliente
+- [ ] Calendar component
+- [ ] Table management UI
+- [ ] Responsive design
+- [ ] Accessibility (a11y) basics
+
+### Features
+- [ ] Email notifiche (CRUD prenotazioni)
+- [ ] Real-time updates (prenotazioni)
+- [ ] Validation server-side
+- [ ] Form validation client-side
+- [ ] Error boundaries
+
+### DevOps
+- [ ] GitHub Actions CI/CD
+- [ ] Automated deploy to Vercel
+- [ ] Environment management
+- [ ] Monitoring + error tracking (Sentry)
+- [ ] Performance monitoring
+
+### Testing
+- [ ] Unit tests (API routes)
+- [ ] Integration tests (db + API)
+- [ ] End-to-end tests (Cypress/Playwright)
+- [ ] Manual testing on devices
+
+### Documentation
+- [ ] README.md
+- [ ] Setup guide
+- [ ] API documentation
+- [ ] Database schema docs
+- [ ] Deployment guide
+
+---
+
+## 13. SUCCESS METRICS
+
+### MVP Success Criteria
+- ✅ Sign up 1 ristorante e completare full flow (prenotazione → conferma)
+- ✅ 0 errori critici in production
+- ✅ Dashboard carica in <2 secondi
+- ✅ Email inviate in <10 secondi
+- ✅ 100% uptime (week 1)
+- ✅ Mobile responsive testato su 3 devices
+
+### Growth Metrics (Fase 2+)
+- ristoranti attivi
+- Prenotazioni/settimana
+- Conversion rate (visitor → ristorante signup)
+- User retention (Week 4+)
+- NPS (Net Promoter Score)
+- Support tickets risolti <24h
+
+---
+
+## 14. RISKS & MITIGATION
+
+| Risk | Probabilità | Impact | Mitigazione |
+|---|---|---|---|
+| Supabase downtime | Bassa | Alto | Backup DB regolari, monitoring attivo, SLA check |
+| Email rate limiting | Media | Medio | Coda email async, provider upgrade se necessario |
+| Security breach | Bassa | Critico | SSL/TLS, SQL injection prevention, OWASP checks |
+| Feature creep | Alta | Medio | Roadmap rigido, NO scope durante MVP |
+| Performance degradation | Media | Medio | DB indexing, caching, CDN |
+| Regulatory (GDPR/Privacy) | Media | Medio | Privacy policy, data retention policy, user consent |
+
+---
+
+## 15. NEXT STEPS
+
+### Immediato (Entro domani)
+1. ✅ Confermare PRD (this doc)
+2. [ ] Creare GitHub repository
+3. [ ] Creare Supabase project
+4. [ ] Setup GitHub Actions pipeline
+5. [ ] Creare boilerplate Next.js su Vercel
+
+### Week 1 (Nov 25 - Dec 1)
+1. [ ] Implementare signup/login
+2. [ ] Schema database + migrations
+3. [ ] API endpoint base
+4. [ ] Email service setup
+5. [ ] Basic dashboard ristoratore
+
+### Week 2+ 
+Seguire timeline Phase 1
+
+---
+
+## APPENDIX A: GLOSSARY
+
+- **MVP:** Minimum Viable Product (features essenziali per lanciare)
+- **Prenotazione:** Booking da parte di cliente
+- **Tavolo:** Tavolo fisico nel ristorante (es: T1, T2)
+- **Coperti:** Numero di persone a tavolo
+- **No-show:** Cliente che non si presenta alla prenotazione
+- **Freemium:** Business model con versione free + paid premium
+- **SaaS:** Software as a Service (app cloud-based)
+
+---
+
+## APPENDIX B: PRICING TABLE (Dettagli)
+
+### FREE Plan
+- €0/mese
+- Max 5 tavoli
+- Max 50 prenotazioni/mese
+- Email notifiche base
+- No analytics
+- No WhatsApp
+- Support via FAQ
+
+### PROFESSIONAL Plan
+- €99/mese (€89/anno se pagato annuale)
+- Tavoli illimitati
+- Prenotazioni illimitate
+- Email notifiche
+- Calendario prenotazioni
+- Dashboard base
+- Mobile responsive
+- Support email (24h)
+- Single language (IT o EN)
+
+### PREMIUM Plan
+- €199/mese (€179/anno)
+- Tutto Professional +
+- Analytics avanzate
+- Esportazione dati (CSV)
+- API access
+- WhatsApp notifiche
+- Priority support (2h)
+- Multilanguage
+- Custom branding (logo colori)
+- Integrazione Google Calendar
+
+---
+
+## APPENDIX C: TECH DEBT / FUTURE REFACTOR
+
+Cose da ottimizzare post-MVP (non urgenti):
+- [ ] Migrare a monorepo (Turborepo)
+- [ ] Aggiungere Redis per caching
+- [ ] Migrare email queue a Bull
+- [ ] Aggiungere feature flag system
+- [ ] GraphQL per complex queries
+- [ ] E2E encryption per dati sensibili
+
+---
+
+**FIN DEL DOCUMENTO**
+
+Pronto per iniziare il dev? Dammi il GO e creo il GitHub repo skeleton con tutto preparato!
+
