@@ -47,8 +47,6 @@ const menuItems: MenuItem[] = [
   
   // TAVOLI PLAN PRO ⭐
   { label: '🏛️ GESTIONE TAVOLI', href: '/admin/tables/advanced-page', icon: Zap, category: 'reservations',  },
-  
-  { label: 'Gestione Tavoli', href: '/admin/tables', icon: LayoutGrid, category: 'reservations' },
   { label: 'Aree Ristorante', href: '/admin/areas', icon: Layers, category: 'reservations' },
 
   // MANAGEMENT SECTION (Oro Accent)
