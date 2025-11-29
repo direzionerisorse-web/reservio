@@ -1,8 +1,17 @@
-import { defineConfig } from "eslint/config";
-import next from "eslint-config-next";
+// eslint.config.mjs – Next.js 15 Compatible
 
-export default defineConfig([
+import nextPlugin from "@next/eslint-plugin-next";
+import js from "@eslint/js";
+import ts from "typescript-eslint";
+
+export default ts.config(
+  js.configs.recommended,
+  ...ts.configs.recommended,
+  nextPlugin.configs["recommended"],
   {
-    ...next(),
-  },
-]);
+    name: "custom-rules",
+    rules: {
+      // Puoi aggiungere regole personalizzate qui
+    },
+  }
+);
