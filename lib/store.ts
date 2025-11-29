@@ -1,3 +1,5 @@
+"use client";
+
 // lib/store.ts
 import { create } from 'zustand'
 import type { AvailableLanguages } from './locales'
