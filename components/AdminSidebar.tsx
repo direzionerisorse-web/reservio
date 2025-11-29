@@ -46,7 +46,7 @@ const menuItems: MenuItem[] = [
   { label: 'Check-in & Reception', href: '/admin/checkin', icon: CheckCircle2, category: 'reservations' },
   
   // TAVOLI PLAN PRO ⭐
-  { label: '🏛️ Floor Plan Pro', href: '/admin/tables/advanced-page', icon: Zap, category: 'reservations', badge: 'NUOVO' },
+  { label: '🏛️ GESTIONE TAVOLI', href: '/admin/tables/advanced-page', icon: Zap, category: 'reservations',  },
   
   { label: 'Gestione Tavoli', href: '/admin/tables', icon: LayoutGrid, category: 'reservations' },
   { label: 'Aree Ristorante', href: '/admin/areas', icon: Layers, category: 'reservations' },
