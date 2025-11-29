@@ -1,6 +1,5 @@
 'use client'
 
-
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useRestaurantStore } from '@/lib/store'
@@ -25,48 +24,46 @@ import {
   LucideIcon,
   Layers,
   LayoutGrid,
+  Zap,
 } from 'lucide-react'
-
 
 interface MenuItem {
   label: string
   href: string
   icon: LucideIcon
   category: 'dashboard' | 'reservations' | 'management' | 'analytics' | 'settings'
+  badge?: string
 }
-
 
 const menuItems: MenuItem[] = [
   // DASHBOARD SECTION (Viola Primary)
   { label: 'Dashboard', href: '/admin', icon: LayoutDashboard, category: 'dashboard' },
 
-
   // RESERVATIONS SECTION (Teal Secondary)
   { label: 'Calendario', href: '/admin/calendar', icon: Calendar, category: 'reservations' },
   { label: 'Prenotazioni Generale', href: '/admin/reservations', icon: Clock, category: 'reservations' },
   { label: 'Prenotazioni & Lista d\'attesa', href: '/admin/prenotazioni', icon: Users, category: 'reservations' },
-  { label: 'Piantina', href: '/admin/floor-plan', icon: Map, category: 'reservations' },
   { label: 'Check-in & Reception', href: '/admin/checkin', icon: CheckCircle2, category: 'reservations' },
+  
+  // TAVOLI PLAN PRO ⭐
+  { label: '🏛️ Floor Plan Pro', href: '/admin/tables/advanced-page', icon: Zap, category: 'reservations', badge: 'NUOVO' },
+  
   { label: 'Gestione Tavoli', href: '/admin/tables', icon: LayoutGrid, category: 'reservations' },
-
+  { label: 'Aree Ristorante', href: '/admin/areas', icon: Layers, category: 'reservations' },
 
   // MANAGEMENT SECTION (Oro Accent)
   { label: 'Menu', href: '/admin/menu', icon: UtensilsCrossed, category: 'management' },
   { label: 'Clienti', href: '/admin/customers', icon: Users, category: 'management' },
   { label: 'Loyalty', href: '/admin/loyalty', icon: Gift, category: 'management' },
   { label: 'Staff', href: '/admin/staff', icon: Users2, category: 'management' },
-  { label: 'Aree Ristorante', href: '/admin/areas', icon: Layers, category: 'management' },
-
 
   // ANALYTICS SECTION (Verde Success)
   { label: 'Analytics', href: '/admin/analytics', icon: TrendingUp, category: 'analytics' },
   { label: 'Marketing', href: '/admin/marketing', icon: Mail, category: 'analytics' },
 
-
   // SETTINGS SECTION (Grigio Neutral)
   { label: 'Impostazioni', href: '/admin/settings', icon: Settings, category: 'settings' },
 ]
-
 
 interface CategoryConfig {
   label: string
@@ -76,7 +73,6 @@ interface CategoryConfig {
   textColor: string
   hoverBg: string
 }
-
 
 const categoryConfig: Record<string, CategoryConfig> = {
   dashboard: {
@@ -121,12 +117,10 @@ const categoryConfig: Record<string, CategoryConfig> = {
   },
 }
 
-
 export default function AdminSidebar() {
   const pathname = usePathname()
   const { user, setUser } = useRestaurantStore()
   const [isOpen, setIsOpen] = useState(true)
-
 
   const handleLogout = () => {
     document.cookie = 'auth-token=; path=/; max-age=0'
@@ -134,7 +128,6 @@ export default function AdminSidebar() {
     setUser(null)
     window.location.href = '/login'
   }
-
 
   // Raggruppa item per categoria
   const groupedItems = menuItems.reduce(
@@ -146,7 +139,6 @@ export default function AdminSidebar() {
     },
     {} as Record<string, MenuItem[]>
   )
-
 
   return (
     <aside
@@ -185,7 +177,6 @@ export default function AdminSidebar() {
         </button>
       </div>
 
-
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto py-4 px-2 space-y-6">
         {Object.entries(groupedItems).map(([category, items]) => {
@@ -204,21 +195,30 @@ export default function AdminSidebar() {
                   const active = pathname === item.href
                   const Icon = item.icon
                   const itemConfig = categoryConfig[item.category as keyof typeof categoryConfig]
-
+                  const isFloorPlanPro = item.label.includes('Floor Plan Pro')
 
                   return (
                     <Link
                       key={item.href}
                       href={item.href}
                       title={!isOpen ? item.label : undefined}
-                      className={`flex items-center gap-3 h-10 px-3 rounded-lg transition-all duration-150 group ${
-                        active
-                          ? `bg-gradient-to-r ${itemConfig.color} text-white shadow-lg`
+                      className={`flex items-center gap-3 h-10 px-3 rounded-lg transition-all duration-150 group relative ${
+                        active || isFloorPlanPro
+                          ? `bg-gradient-to-r ${isFloorPlanPro ? 'from-cyan-600 to-purple-600' : itemConfig.color} text-white shadow-lg ${isFloorPlanPro ? 'shadow-cyan-500/50' : ''}`
                           : `text-neutral-400 ${itemConfig.hoverBg} hover:text-neutral-200`
                       }`}
                     >
                       <Icon size={20} className="flex-shrink-0" strokeWidth={1.5} />
-                      {isOpen && <span className="text-sm font-medium truncate">{item.label}</span>}
+                      {isOpen && (
+                        <div className="flex items-center gap-2 flex-1 min-w-0">
+                          <span className="text-sm font-medium truncate">{item.label}</span>
+                          {item.badge && (
+                            <span className="ml-auto text-xs px-2 py-0.5 bg-white/20 rounded-full font-bold whitespace-nowrap">
+                              {item.badge}
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </Link>
                   )
                 })}
@@ -227,7 +227,6 @@ export default function AdminSidebar() {
           )
         })}
       </nav>
-
 
       {/* User + Logout */}
       <div className="border-t border-neutral-800 p-3 space-y-2">
