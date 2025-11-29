@@ -1,5 +1,6 @@
 'use client'
 
+
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useRestaurantStore } from '@/lib/store'
@@ -22,7 +23,10 @@ import {
   ChevronLeft,
   ChevronRight,
   LucideIcon,
+  Layers,
+  LayoutGrid,
 } from 'lucide-react'
+
 
 interface MenuItem {
   label: string
@@ -31,9 +35,11 @@ interface MenuItem {
   category: 'dashboard' | 'reservations' | 'management' | 'analytics' | 'settings'
 }
 
+
 const menuItems: MenuItem[] = [
   // DASHBOARD SECTION (Viola Primary)
   { label: 'Dashboard', href: '/admin', icon: LayoutDashboard, category: 'dashboard' },
+
 
   // RESERVATIONS SECTION (Teal Secondary)
   { label: 'Calendario', href: '/admin/calendar', icon: Calendar, category: 'reservations' },
@@ -42,20 +48,26 @@ const menuItems: MenuItem[] = [
   { label: 'Piantina', href: '/admin/floor-plan', icon: Map, category: 'reservations' },
   { label: 'Reception', href: '/admin/reception', icon: UserCheck, category: 'reservations' },
   { label: 'Check-in', href: '/admin/checkin', icon: CheckCircle2, category: 'reservations' },
+  { label: 'Gestione Tavoli', href: '/admin/tables', icon: LayoutGrid, category: 'reservations' },
+
 
   // MANAGEMENT SECTION (Oro Accent)
   { label: 'Menu', href: '/admin/menu', icon: UtensilsCrossed, category: 'management' },
   { label: 'Clienti', href: '/admin/customers', icon: Users, category: 'management' },
   { label: 'Loyalty', href: '/admin/loyalty', icon: Gift, category: 'management' },
   { label: 'Staff', href: '/admin/staff', icon: Users2, category: 'management' },
+  { label: 'Aree Ristorante', href: '/admin/areas', icon: Layers, category: 'management' },
+
 
   // ANALYTICS SECTION (Verde Success)
   { label: 'Analytics', href: '/admin/analytics', icon: TrendingUp, category: 'analytics' },
   { label: 'Marketing', href: '/admin/marketing', icon: Mail, category: 'analytics' },
 
+
   // SETTINGS SECTION (Grigio Neutral)
   { label: 'Impostazioni', href: '/admin/settings', icon: Settings, category: 'settings' },
 ]
+
 
 interface CategoryConfig {
   label: string
@@ -65,6 +77,7 @@ interface CategoryConfig {
   textColor: string
   hoverBg: string
 }
+
 
 const categoryConfig: Record<string, CategoryConfig> = {
   dashboard: {
@@ -109,10 +122,12 @@ const categoryConfig: Record<string, CategoryConfig> = {
   },
 }
 
+
 export default function AdminSidebar() {
   const pathname = usePathname()
   const { user, setUser } = useRestaurantStore()
   const [isOpen, setIsOpen] = useState(true)
+
 
   const handleLogout = () => {
     document.cookie = 'auth-token=; path=/; max-age=0'
@@ -120,6 +135,7 @@ export default function AdminSidebar() {
     setUser(null)
     window.location.href = '/login'
   }
+
 
   // Raggruppa item per categoria
   const groupedItems = menuItems.reduce(
@@ -131,6 +147,7 @@ export default function AdminSidebar() {
     },
     {} as Record<string, MenuItem[]>
   )
+
 
   return (
     <aside
@@ -169,6 +186,7 @@ export default function AdminSidebar() {
         </button>
       </div>
 
+
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto py-4 px-2 space-y-6">
         {Object.entries(groupedItems).map(([category, items]) => {
@@ -187,6 +205,7 @@ export default function AdminSidebar() {
                   const active = pathname === item.href
                   const Icon = item.icon
                   const itemConfig = categoryConfig[item.category as keyof typeof categoryConfig]
+
 
                   return (
                     <Link
@@ -209,6 +228,7 @@ export default function AdminSidebar() {
           )
         })}
       </nav>
+
 
       {/* User + Logout */}
       <div className="border-t border-neutral-800 p-3 space-y-2">
