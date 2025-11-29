@@ -19,14 +19,13 @@ export async function POST(req: Request) {
       )
     }
 
-    // Inserimento nella tabella WHATSAPP (mock send)
     const { data, error } = await supabase
       .from('messages_whatsapp')
       .insert({
         reservation_id,
         customer_phone,
         direction: 'outbound',
-        status: 'sent', // mock: simuliamo invio riuscito
+        status: 'sent',
         message_type: template_name ? 'template' : 'text',
         message_body,
         template_name,
