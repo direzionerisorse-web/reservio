@@ -80,7 +80,8 @@ export default function AdminDashboard() {
       const [resRes, resAreas, resWaiting] = await Promise.all([
         supabase.from('reservations').select('*').eq('date', today),
         supabase.from('restaurant_areas').select('*').order('name'),
-        supabase.from('waiting_list').select('*').eq('date', today),
+        supabase.from('waiting_list').select('*').eq('reservation_date', today)
+
       ])
 
       if (!isMounted) return
