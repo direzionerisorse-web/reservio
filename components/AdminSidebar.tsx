@@ -46,8 +46,7 @@ const menuItems: MenuItem[] = [
   { label: 'Prenotazioni Generale', href: '/admin/reservations', icon: Clock, category: 'reservations' },
   { label: 'Prenotazioni & Lista d\'attesa', href: '/admin/prenotazioni', icon: Users, category: 'reservations' },
   { label: 'Piantina', href: '/admin/floor-plan', icon: Map, category: 'reservations' },
-  { label: 'Reception', href: '/admin/reception', icon: UserCheck, category: 'reservations' },
-  { label: 'Check-in', href: '/admin/checkin', icon: CheckCircle2, category: 'reservations' },
+  { label: 'Check-in & Reception', href: '/admin/checkin', icon: CheckCircle2, category: 'reservations' },
   { label: 'Gestione Tavoli', href: '/admin/tables', icon: LayoutGrid, category: 'reservations' },
 
 
