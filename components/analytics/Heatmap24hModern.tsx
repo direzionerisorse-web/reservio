@@ -97,7 +97,10 @@ export default function Heatmap24hModern({ date }: Heatmap24hModernProps) {
       )
       .subscribe()
 
-    return () => supabase.removeChannel(ch)
+   return () => {
+  supabase.removeChannel(ch)
+}
+
   }, [selectedDate])
 
   const options: ApexOptions = {
