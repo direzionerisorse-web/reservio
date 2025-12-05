@@ -1,11 +1,19 @@
 'use client'
-import { AreaComputedStats } from "./AnalyticsStats"
 
 // ========================================================
 //  HEATMAP FUTURISTICA — TRON EDITION 2026
 // ========================================================
 
-export default function AreaHeatmap({ areas }: { areas: AreaComputedStats[] }) {
+export default function AreaHeatmap({
+  areas,
+}: {
+  areas: {
+    areaName: string;
+    guests: number;
+    capacity: number;
+    occupancyPct: number;
+  }[];
+}) {
 
   const getColor = (pct: number) => {
     if (pct < 40) return "from-[#00ffcc33] to-[#0088ff33] border-[#00ffd5]";
@@ -22,7 +30,12 @@ export default function AreaHeatmap({ areas }: { areas: AreaComputedStats[] }) {
         <svg className="w-full h-full" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <pattern id="tronGrid" width="50" height="50" patternUnits="userSpaceOnUse">
-              <path d="M 50 0 L 0 0 0 50" fill="none" stroke="#00ffd5" strokeWidth="0.6" opacity="0.25" />
+              <path d="M 50 0 L 0 0 0 50"
+                fill="none"
+                stroke="#00ffd5"
+                strokeWidth="0.6"
+                opacity="0.25"
+              />
             </pattern>
           </defs>
           <rect width="100%" height="100%" fill="url(#tronGrid)" />
@@ -36,12 +49,10 @@ export default function AreaHeatmap({ areas }: { areas: AreaComputedStats[] }) {
 
       {/* GRID AREE */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 relative z-10">
-
         {areas.map((a) => (
           <div
             key={a.areaName}
-            className={`
-              rounded-xl p-5 border 
+            className={`rounded-xl p-5 border 
               backdrop-blur-md
               bg-gradient-to-br
               ${getColor(a.occupancyPct)}
@@ -53,7 +64,7 @@ export default function AreaHeatmap({ areas }: { areas: AreaComputedStats[] }) {
             `}
           >
 
-            {/* LINEE NEON INTERNE */}
+            {/* LINEE NEON */}
             <div className="absolute inset-0 opacity-30 pointer-events-none">
               <svg className="w-full h-full" xmlns="http://www.w3.org/2000/svg">
                 <path
@@ -73,7 +84,7 @@ export default function AreaHeatmap({ areas }: { areas: AreaComputedStats[] }) {
               </svg>
             </div>
 
-            {/* CONTENUTO PRINCIPALE */}
+            {/* CONTENUTO */}
             <div className="relative z-20">
 
               <p className="text-lg font-semibold text-teal-100 drop-shadow-neon">
@@ -84,18 +95,14 @@ export default function AreaHeatmap({ areas }: { areas: AreaComputedStats[] }) {
                 {a.guests} / {a.capacity} coperti
               </p>
 
-              {/* VALORE % GRANDE */}
               <p className="text-4xl font-extrabold mt-3 text-teal-100 drop-shadow-[0_0_12px_rgba(0,255,230,0.7)]">
                 {a.occupancyPct}%
               </p>
 
-              {/* BADGE ANIMATO */}
-              <div
-                className="mt-3 px-3 py-1 rounded-lg text-xs font-bold text-black
-                           bg-gradient-to-r from-[#00ffd5] to-[#00aaff]
-                           shadow-[0_0_12px_rgba(0,255,240,0.6)]
-                           animate-pulse-slow inline-block"
-              >
+              <div className="mt-3 px-3 py-1 rounded-lg text-xs font-bold text-black
+                            bg-gradient-to-r from-[#00ffd5] to-[#00aaff]
+                            shadow-[0_0_12px_rgba(0,255,240,0.6)]
+                            animate-pulse-slow inline-block">
                 Live • Realtime Sync
               </div>
 
