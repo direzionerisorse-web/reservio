@@ -3,9 +3,12 @@ import { NextResponse } from "next/server";
 import Groq from "groq-sdk";
 import { supabase } from "@/lib/supabaseClient";
 
-const groq = new Groq({
-  apiKey: process.env.GROQ_API_KEY,
-});
+// ⚠️ IMPORTANTE:
+// Non inizializzare qui il client Groq.
+// Next.js esegue questo file durante il build → la variabile non è ancora caricata.
+// Causerà: "GROQ_API_KEY missing".
+//
+// Lo inizializzeremo dentro la funzione POST quando viene effettivamente richiesta.
 
 // ---------- TIPI DI SUPPORTO ----------
 type ToolResult = {
@@ -22,11 +25,12 @@ function todayISO(): string {
 
 // parsing semplicissimo tipo:
 // "area: Giardino, tavoli=12"
-function parseCreateAreaCommand(raw: string): { name: string; tables: number } | null {
+function parseCreateAreaCommand(
+  raw: string
+): { name: string; tables: number } | null {
   const withoutPrefix = raw.replace(/^area\s*:/i, "").trim();
   if (!withoutPrefix) return null;
 
-  // esempio: "Giardino, tavoli=12"
   const parts = withoutPrefix.split(",");
   const name = parts[0].trim();
   if (!name) return null;
@@ -44,8 +48,7 @@ function parseCreateAreaCommand(raw: string): { name: string; tables: number } |
   return { name, tables };
 }
 
-// es: "modarea: Giardino, tavoli=14" oppure
-//     "modarea: Giardino, nuovo_nome=Veranda Coperta, tavoli=14"
+// es: "modarea: Giardino, tavoli=14"
 function parseUpdateAreaCommand(raw: string): {
   currentName: string;
   newName?: string;
@@ -75,18 +78,14 @@ function parseUpdateAreaCommand(raw: string): {
 
   if (tavoliMatch) {
     const n = parseInt(tavoliMatch[1], 10);
-    if (!Number.isNaN(n) && n > 0) {
-      tables = n;
-    }
+    if (!Number.isNaN(n) && n > 0) tables = n;
   }
 
-  if (!newName && tables === undefined) {
-    // nessun cambiamento utile
-    return null;
-  }
+  if (!newName && tables === undefined) return null;
 
   return { currentName, newName, tables };
 }
+
 
 // es: "blocca: tavolo=12, area=Veranda, oggi"
 function parseBlockTableCommand(raw: string): { tableNumber: number; areaName?: string } | null {
@@ -842,16 +841,22 @@ Compito:
         ? `Questi sono appunti / documentazione interna del gestionale. Usali come fonte principale:\n\n${contextBlocks}`
         : `Al momento non è disponibile documentazione interna. Rispondi solo usando la logica di un gestionale ristorativo, ma sii prudente e generico.`;
 
-    // 2) Chiamata al modello Groq (LLaMA 3.1)
-    const chat = await groq.chat.completions.create({
-      model: "llama-3.1-8b-instant",
-      temperature: 0.3,
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "system", content: docPrompt },
-        { role: "user", content: userMessage },
-      ],
-    });
+   // 1) Inizializzazione del client Groq AL MOMENTO DELLA RICHIESTA
+const groq = new Groq({
+  apiKey: process.env.GROQ_API_KEY!,
+});
+
+// 2) Chiamata al modello Groq (LLaMA 3.1)
+const chat = await groq.chat.completions.create({
+  model: "llama-3.1-8b-instant",
+  temperature: 0.3,
+  messages: [
+    { role: "system", content: systemPrompt },
+    { role: "system", content: docPrompt },
+    { role: "user", content: userMessage },
+  ],
+});
+
 
     const answer =
       chat.choices[0]?.message?.content ??
