@@ -7,12 +7,7 @@ import { supabase } from "@/lib/supabaseClient";
 
 export const runtime = "nodejs"; // obbligatorio per usare fs
 
-// -----------------------------
-//  Groq init
-// -----------------------------
-const groq = new Groq({
-  apiKey: process.env.GROQ_API_KEY,
-});
+
 
 // Scansioniamo solo cartelle "sicure"
 const INCLUDED_DIRS = ["app", "components", "lib"];
@@ -115,6 +110,10 @@ Compito:
 // -----------------------------
 export async function POST() {
   try {
+        const groq = new Groq({
+      apiKey: process.env.GROQ_API_KEY!,
+    });
+
     if (!process.env.GROQ_API_KEY) {
       return NextResponse.json(
         {
