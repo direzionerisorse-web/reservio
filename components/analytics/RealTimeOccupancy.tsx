@@ -68,7 +68,10 @@ export default function RealTimeOccupancy() {
       )
       .subscribe()
 
-    return () => supabase.removeChannel(ch)
+    return () => {
+  supabase.removeChannel(ch)
+}
+
   }, [])
 
   if (loading) {

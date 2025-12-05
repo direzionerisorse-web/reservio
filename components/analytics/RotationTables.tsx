@@ -129,7 +129,9 @@ export default function RotationTables() {
       )
       .subscribe()
 
-    return () => supabase.removeChannel(ch)
+    return () => {
+  supabase.removeChannel(ch)
+}
   }, [])
 
   if (loading) {
