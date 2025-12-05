@@ -72,22 +72,22 @@ export default function AnalyticsStatsMini() {
   }
 
   useEffect(() => {
-    fetchStats()
+  fetchStats();
 
-    const channel = supabase
-      .channel('stats-reservations')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'reservations' },
-        payload => {
-          const rec: any = payload.new || payload.old
-          if (rec?.date === getTodayISO()) fetchStats()
-        }
-      )
-      .subscribe()
+  const channel = supabase
+    .channel("realtime-analytics")
+    .on("postgres_changes",
+      { event: "*", schema: "public", table: "daily_analytics" },
+      () => fetchStats()
+    )
+    .subscribe();
 
-    return () => supabase.removeChannel(channel)
-  }, [])
+  // cleanup NON ASYNC
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}, []);
+
 
   if (loading || !stats) {
     return <div className="text-xs text-slate-500 uppercase">Caricamento dati…</div>
