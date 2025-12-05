@@ -91,7 +91,7 @@ export default function AnalyticsPremiumSuite() {
 
         setRealTimeOccupancy(occupancyMap)
 
-        // 3. Fetch heatmap 24h da table_logs
+        // 3. Fetch heatmap 24h da interaction_logs
         const hours = Array.from({ length: 24 }, (_, i) =>
           String(i).padStart(2, '0')
         )
@@ -99,7 +99,7 @@ export default function AnalyticsPremiumSuite() {
 
         for (const area of areasData) {
           const { data: logsData } = await supabase
-            .from('table_logs')
+            .from('interaction_logs')
             .select('area_id, created_at')
             .eq('area_id', area.id)
             .gte(
@@ -210,7 +210,7 @@ export default function AnalyticsPremiumSuite() {
         <div className="mb-6">
           <h3 className="neon-tag mb-1">🌡️ Occupazione 24h per Area</h3>
           <p className="text-slate-400 text-xs">
-            Percentuale tavoli occupati ogni ora - Dati reali da table_logs
+            Percentuale tavoli occupati ogni ora - Dati reali da interaction_logs
           </p>
         </div>
 
@@ -416,7 +416,7 @@ export default function AnalyticsPremiumSuite() {
           ))}
         </div>
         <p className="text-slate-400 text-xs mt-3 italic">
-          Dati da table_logs (duration_minutes) - Rotazioni elevate = efficienza
+          Dati da interaction_logs (duration_minutes) - Rotazioni elevate = efficienza
         </p>
       </div>
     )
@@ -597,7 +597,7 @@ export default function AnalyticsPremiumSuite() {
         </h1>
         <p className="text-teal-200 text-sm">
           Dati REALI da Supabase - restaurant_areas | table_occupancy |
-          table_logs
+          interaction_logs
         </p>
         <div className="h-1 w-40 bg-gradient-to-r from-cyan-400 to-teal-300 rounded-full mt-3" />
       </div>

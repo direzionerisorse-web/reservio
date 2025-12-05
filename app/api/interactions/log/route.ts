@@ -27,7 +27,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const res = await fetch(`${supabaseUrl}/rest/v1/table_logs`, {
+    const res = await fetch(`${supabaseUrl}/rest/v1/interaction_logs`, {
 
       method: "POST",
       headers: {

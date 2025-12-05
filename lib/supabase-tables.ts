@@ -128,7 +128,7 @@ export const checkOutTable = async (tableId: string) => {
       const durationMinutes = Math.floor((checkOutTime - checkInTime) / 60000)
 
       await supabase
-        .from('table_logs')
+        .from('interaction_logs')
         .update({
           check_out_time: new Date().toISOString(),
           duration_minutes: durationMinutes,
@@ -169,7 +169,7 @@ export const createTableLog = async (data: {
   guestsCount?: number
 }) => {
   try {
-    const { error } = await supabase.from('table_logs').insert([
+    const { error } = await supabase.from('interaction_logs').insert([
       {
         table_number: data.tableNumber,
         area_id: data.areaId,
@@ -190,7 +190,7 @@ export const createTableLog = async (data: {
 export const getTableLogs = async (areaId?: string, dateFrom?: string) => {
   try {
     let query = supabase
-      .from('table_logs')
+      .from('interaction_logs')
       .select('*')
       .order('created_at', { ascending: false })
 
@@ -245,7 +245,7 @@ export const getOccupancyStats = async (areaId?: string) => {
 export const getAverageDuration = async (areaId?: string) => {
   try {
     let query = supabase
-      .from('table_logs')
+      .from('interaction_logs')
       .select('duration_minutes')
       .not('duration_minutes', 'is', null)
 

@@ -273,25 +273,36 @@ export default function AssistantWidget() {
       const decoder = new TextDecoder();
 
       while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
+  const { done, value } = await reader.read();
+  if (done) break;
 
-        const chunk = decoder.decode(value, { stream: true });
-        aiContent += chunk;
+  const chunk = decoder.decode(value, { stream: true });
 
-        // Update messaggio in real-time (streaming)
-        setMessages((prev) => {
-          const idx = prev.findIndex((m) => m.id === aiMsgId);
-          if (idx === -1) return prev;
+  let cleanChunk = chunk;
 
-          const updated = [...prev];
-          updated[idx] = {
-            ...updated[idx],
-            content: aiContent,
-          };
-          return updated;
-        });
-      }
+  // Se il chunk è un JSON (capita quando non è streaming puro), estrai la risposta
+  try {
+    const parsed = JSON.parse(chunk);
+    cleanChunk = parsed.response || parsed.answer || "";
+  } catch {
+    // Non era JSON → testo normale
+  }
+
+  aiContent += cleanChunk;
+
+  setMessages((prev) => {
+    const idx = prev.findIndex((m) => m.id === aiMsgId);
+    if (idx === -1) return prev;
+
+    const updated = [...prev];
+    updated[idx] = {
+      ...updated[idx],
+      content: aiContent,
+    };
+    return updated;
+  });
+}
+
 
       // Leggi la risposta completa se TTS attivo
       speakIfEnabled(aiContent);
