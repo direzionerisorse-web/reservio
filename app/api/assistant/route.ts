@@ -3,13 +3,6 @@ import { NextResponse } from "next/server";
 import Groq from "groq-sdk";
 import { supabase } from "@/lib/supabaseClient";
 
-// ⚠️ IMPORTANTE:
-// Non inizializzare qui il client Groq.
-// Next.js esegue questo file durante il build → la variabile non è ancora caricata.
-// Causerà: "GROQ_API_KEY missing".
-//
-// Lo inizializzeremo dentro la funzione POST quando viene effettivamente richiesta.
-
 // ---------- TIPI DI SUPPORTO ----------
 type ToolResult = {
   ok: boolean;
@@ -86,9 +79,10 @@ function parseUpdateAreaCommand(raw: string): {
   return { currentName, newName, tables };
 }
 
-
 // es: "blocca: tavolo=12, area=Veranda, oggi"
-function parseBlockTableCommand(raw: string): { tableNumber: number; areaName?: string } | null {
+function parseBlockTableCommand(
+  raw: string
+): { tableNumber: number; areaName?: string } | null {
   const withoutPrefix = raw.replace(/^blocca\s*:/i, "").trim();
   if (!withoutPrefix) return null;
 
@@ -113,7 +107,9 @@ function parseBlockTableCommand(raw: string): { tableNumber: number; areaName?: 
 }
 
 // es: "sblocca: tavolo=12, area=Veranda"
-function parseUnblockTableCommand(raw: string): { tableNumber: number; areaName?: string } | null {
+function parseUnblockTableCommand(
+  raw: string
+): { tableNumber: number; areaName?: string } | null {
   const withoutPrefix = raw.replace(/^sblocca\s*:/i, "").trim();
   if (!withoutPrefix) return null;
 
@@ -695,6 +691,7 @@ async function toolWaitingList(): Promise<ToolResult> {
 
 export async function POST(req: Request) {
   try {
+    // controllo env PRIMA di usare Groq
     if (!process.env.GROQ_API_KEY) {
       return NextResponse.json(
         { error: "GROQ_API_KEY mancante ⚠️" },
@@ -841,22 +838,21 @@ Compito:
         ? `Questi sono appunti / documentazione interna del gestionale. Usali come fonte principale:\n\n${contextBlocks}`
         : `Al momento non è disponibile documentazione interna. Rispondi solo usando la logica di un gestionale ristorativo, ma sii prudente e generico.`;
 
-   // 1) Inizializzazione del client Groq AL MOMENTO DELLA RICHIESTA
-const groq = new Groq({
-  apiKey: process.env.GROQ_API_KEY!,
-});
+    // 2) Inizializzazione del client Groq AL MOMENTO DELLA RICHIESTA
+    const groq = new Groq({
+      apiKey: process.env.GROQ_API_KEY!,
+    });
 
-// 2) Chiamata al modello Groq (LLaMA 3.1)
-const chat = await groq.chat.completions.create({
-  model: "llama-3.1-8b-instant",
-  temperature: 0.3,
-  messages: [
-    { role: "system", content: systemPrompt },
-    { role: "system", content: docPrompt },
-    { role: "user", content: userMessage },
-  ],
-});
-
+    // 3) Chiamata al modello Groq (LLaMA 3.1)
+    const chat = await groq.chat.completions.create({
+      model: "llama-3.1-8b-instant",
+      temperature: 0.3,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "system", content: docPrompt },
+        { role: "user", content: userMessage },
+      ],
+    });
 
     const answer =
       chat.choices[0]?.message?.content ??
