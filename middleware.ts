@@ -3,6 +3,11 @@ import { NextRequest, NextResponse } from 'next/server'
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
 
+  // 🔥 Bypass totale per il CRON (serve per i jobs server-to-server)
+  if (pathname.startsWith("/api/cron")) {
+    return NextResponse.next()
+  }
+
   // Protected routes - richiedono autenticazione
   const protectedRoutes = ['/reservations', '/loyalty', '/profile', '/admin']
   
@@ -20,13 +25,9 @@ export function middleware(request: NextRequest) {
       return NextResponse.redirect(loginUrl)
     }
 
-    // Opzionale: valida il token (in produzione faresti una verifica più robusta)
     try {
-      // Qui potresti decodificare e validare il JWT token
-      // Per ora, se il cookie esiste, consideriamo l'utente autenticato
       return NextResponse.next()
-    } catch (error) {
-      // Token non valido
+    } catch {
       const loginUrl = new URL('/login', request.url)
       return NextResponse.redirect(loginUrl)
     }
@@ -40,15 +41,12 @@ export function middleware(request: NextRequest) {
     const userRole = request.cookies.get('user-role')?.value
 
     if (userRole !== 'admin') {
-      // Redirect a home se non admin
       return NextResponse.redirect(new URL('/', request.url))
     }
   }
 
   // API routes - rate limiting (opzionale)
   if (pathname.startsWith('/api/')) {
-    // Puoi aggiungere logica di rate limiting qui
-    // Per ora, permetti tutto
     return NextResponse.next()
   }
 
@@ -58,13 +56,6 @@ export function middleware(request: NextRequest) {
 // Configura quali percorsi il middleware deve verificare
 export const config = {
   matcher: [
-    /*
-     * Escludi:
-     * - _next/static (file statici)
-     * - _next/image (file di ottimizzazione immagini)
-     * - favicon.ico (favicon file)
-     * - public folder
-     */
     '/((?!_next/static|_next/image|favicon.ico|public).*)',
   ],
 }

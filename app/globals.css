@@ -1,3 +1,5 @@
+/* stylelint-disable */
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -32,4 +34,161 @@ body {
 /* Root theme per fallback */
 :root {
   color-scheme: dark;
+}
+
+/* ============================================================
+   SOLSTITIUM FUTURISTIC NEON THEME — 2026 EDITION
+   ============================================================ */
+
+:root {
+  --neon-primary: #32ffe0;
+  --neon-secondary: #00d2ff;
+  --neon-glow: 0 0 12px rgba(0, 255, 220, 0.6),
+               0 0 24px rgba(0, 255, 220, 0.25),
+               inset 0 0 12px rgba(0, 255, 220, 0.4);
+
+  --glass-bg: rgba(15, 19, 32, 0.45);
+  --glass-border: rgba(80, 255, 230, 0.18);
+  --glass-glow: 0 0 10px rgba(0, 255, 240, 0.4);
+}
+
+/* Background globale futuristico */
+body {
+  background: radial-gradient(circle at top, #0e1220 0%, #05070d 60%, #000000 100%);
+  color: #eaf7ff;
+}
+
+/* CARD FUTURISTICA */
+.neon-card {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 18px;
+  padding: 1.5rem;
+  backdrop-filter: blur(14px) saturate(180%);
+  box-shadow: var(--glass-glow);
+  transition: 0.25s ease-in-out;
+}
+
+.neon-card:hover {
+  box-shadow: 0 0 20px rgba(0, 255, 240, 0.7),
+              inset 0 0 10px rgba(0, 255, 240, 0.3);
+  transform: translateY(-3px);
+}
+
+/* HEADER FUTURISTICO */
+.neon-title {
+  font-size: 2.4rem;
+  font-weight: 800;
+  letter-spacing: -1px;
+  background: linear-gradient(90deg, #32ffe0, #00d2ff);
+  -webkit-background-clip: text;
+  background-clip: text; /* aggiunta per fix VS Code */
+  color: transparent;
+  text-shadow: 0 0 18px rgba(0, 255, 240, 0.55);
+}
+
+/* BORDO NEON */
+.neon-border {
+  border: 1px solid rgba(0, 255, 240, 0.4);
+  box-shadow: 0 0 10px rgba(0, 255, 240, 0.3);
+}
+
+/* SEPARATOR FUTURISTICO */
+.neon-separator {
+  height: 1px;
+  background: linear-gradient(90deg,
+    transparent,
+    rgba(0, 255, 240, 0.8),
+    transparent
+  );
+  margin: 1.5rem 0;
+}
+
+/* MINI TAG NEON */
+.neon-tag {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(0, 255, 240, 0.35);
+  color: var(--neon-primary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-shadow: 0 0 8px rgba(0, 255, 240, 0.5);
+}
+
+/* Bottone Neon */
+.neon-btn {
+  background: linear-gradient(90deg, #00f0ff, #24ffd9);
+  color: #001013;
+  font-weight: 700;
+  padding: 10px 18px;
+  border-radius: 10px;
+  box-shadow: 0 0 10px rgba(0, 255, 220, 0.6);
+  transition: 0.2s ease;
+}
+
+.neon-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0 20px rgba(0, 255, 220, 0.8);
+}
+@keyframes heartbeat {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.15); }
+  60% { transform: scale(1); }
+  100% { transform: scale(1); }
+}
+
+.animate-heartbeat {
+  animation: heartbeat 1.2s infinite ease-in-out;
+}
+
+.animate-pulse-fast {
+  animation: pulse 0.8s infinite;
+}
+
+.animate-pulse-slow {
+  animation: pulse 2.2s infinite;
+}
+/* LUXURY GOLD THEME — ASSISTANT */
+.lux-gold {
+  --lux-bg: #080808;
+  --lux-panel: rgba(10, 10, 10, 0.92);
+  --lux-border: rgba(255, 215, 130, 0.25);
+  --lux-border-strong: rgba(255, 215, 130, 0.55);
+  --lux-text: #f5eac2;
+  --lux-gold: #d4af37;
+  --lux-gold-glow: 0 0 20px rgba(255, 215, 130, 0.6);
+}
+
+.lux-panel {
+  background: var(--lux-panel);
+  border: 1px solid var(--lux-border);
+  box-shadow: 0 0 35px rgba(255, 215, 130, 0.15);
+  backdrop-filter: blur(10px);
+}
+
+.lux-bubble-ai {
+  background: rgba(20, 20, 15, 0.82);
+  border: 1px solid var(--lux-border-strong);
+  color: var(--lux-text);
+  box-shadow: inset 0 0 10px rgba(255, 215, 130, 0.08);
+}
+
+.lux-bubble-user {
+  background: linear-gradient(135deg, #d4af37, #f8e7bb);
+  color: #000;
+  box-shadow: 0 0 15px rgba(255, 225, 150, 0.6);
+}
+
+.lux-gold-btn {
+  background: linear-gradient(135deg, #d4af37, #b8952b);
+  color: black;
+  font-weight: 600;
+  border-radius: 12px;
+  padding: 6px 18px;
+  box-shadow: 0 0 20px rgba(255, 215, 130, 0.5);
+  transition: 0.2s all;
+}
+.lux-gold-btn:hover {
+  filter: brightness(1.15);
+  box-shadow: 0 0 30px rgba(255, 215, 150, 0.7);
 }

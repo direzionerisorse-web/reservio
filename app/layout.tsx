@@ -1,6 +1,8 @@
-
+// app/layout.tsx
 import type { Metadata } from "next";
 import "./globals.css";
+
+import AdminAssistantMount from "@/components/AdminAssistantMount";
 
 export const metadata: Metadata = {
   title: "Reservio Restaurant",
@@ -17,6 +19,9 @@ export default function RootLayout({
       </head>
       <body className="bg-dark text-white">
         {children}
+
+        {/* L’assistente appare SOLO nelle schermate admin */}
+        <AdminAssistantMount />
       </body>
     </html>
   );

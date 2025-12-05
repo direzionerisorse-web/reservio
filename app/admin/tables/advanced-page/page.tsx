@@ -105,7 +105,7 @@ export default function AdvancedFloorPlanPage() {
     fetchData()
   }, [])
 
-  // 🔄 REALTIME: ascolta cambi sulla tabella table_occupancy
+  // ðŸ”„ REALTIME: ascolta cambi sulla tabella table_occupancy
   useEffect(() => {
     const channel = supabase
       .channel('table_occupancy_realtime')
@@ -121,13 +121,13 @@ export default function AdvancedFloorPlanPage() {
           const oldRow: any = payload.old
 
           setTables((prev) => {
-            // INSERT o UPDATE → aggiorno/aggiungo il tavolo
+            // INSERT o UPDATE â†’ aggiorno/aggiungo il tavolo
             if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
               if (!newRow) return prev
 
               const exists = prev.find((t) => t.id === newRow.id)
 
-              // Se il tavolo esiste già → aggiorno solo i dati dinamici
+              // Se il tavolo esiste giÃ  â†’ aggiorno solo i dati dinamici
               if (exists) {
                 return prev.map((t) =>
                   t.id === newRow.id
@@ -145,7 +145,7 @@ export default function AdvancedFloorPlanPage() {
                 )
               }
 
-              // Se non esiste ancora nel layout → lo aggiungo con posizione di default
+              // Se non esiste ancora nel layout â†’ lo aggiungo con posizione di default
               return [
                 ...prev,
                 {
@@ -168,7 +168,7 @@ export default function AdvancedFloorPlanPage() {
               ]
             }
 
-            // DELETE → rimuovo il tavolo
+            // DELETE â†’ rimuovo il tavolo
             if (payload.eventType === 'DELETE') {
               if (!oldRow) return prev
               return prev.filter((t) => t.id !== oldRow.id)
@@ -382,7 +382,7 @@ export default function AdvancedFloorPlanPage() {
       setEditingTable(null)
     } catch (error) {
       console.error('Errore salvataggio etichetta:', error)
-      alert('❌ Errore nel salvataggio etichetta')
+      alert('âŒ Errore nel salvataggio etichetta')
     }
   }
 
@@ -398,16 +398,16 @@ export default function AdvancedFloorPlanPage() {
         },
         { onConflict: 'area_id' }
       )
-      alert('✅ Layout salvato!')
+      alert('âœ… Layout salvato!')
     } catch (error) {
-      alert('❌ Errore salvataggio')
+      alert('âŒ Errore salvataggio')
     }
   }
 
   const handlePrint = () => {
     console.log('Simulazione stampa layout con tavoli e coordinate.')
     alert(
-      '🖨️ Stampa avanzata da implementare: generazione layout grafico della piantina.\nAl momento è solo un placeholder.'
+      'ðŸ–¨ï¸ Stampa avanzata da implementare: generazione layout grafico della piantina.\nAl momento Ã¨ solo un placeholder.'
     )
   }
 
@@ -469,7 +469,7 @@ export default function AdvancedFloorPlanPage() {
       setTables((prev) => prev.filter((t) => t.id !== tableId))
     } catch (error) {
       console.error('Errore nell\'eliminazione tavolo:', error)
-      alert('❌ Errore nell\'eliminazione del tavolo')
+      alert('âŒ Errore nell\'eliminazione del tavolo')
     }
   }
 
@@ -519,10 +519,10 @@ export default function AdvancedFloorPlanPage() {
         { onConflict: 'area_id' }
       )
 
-      alert('✅ Layout area resettato')
+      alert('âœ… Layout area resettato')
     } catch (error) {
       console.error('Errore reset layout:', error)
-      alert('❌ Errore nel reset del layout')
+      alert('âŒ Errore nel reset del layout')
     }
   }
 
@@ -579,10 +579,10 @@ export default function AdvancedFloorPlanPage() {
         })
       )
 
-      alert('✅ Layout applicato all\'area attuale')
+      alert('âœ… Layout applicato all\'area attuale')
     } catch (error) {
       console.error('Errore nell\'applicazione del layout:', error)
-      alert('❌ Errore nell\'applicazione del layout')
+      alert('âŒ Errore nell\'applicazione del layout')
     }
   }
 
@@ -617,7 +617,7 @@ export default function AdvancedFloorPlanPage() {
 
         const json = JSON.parse(content)
         if (!json.tables) {
-          alert('❌ File non valido (manca "tables")')
+          alert('âŒ File non valido (manca "tables")')
           return
         }
 
@@ -629,10 +629,10 @@ export default function AdvancedFloorPlanPage() {
           })
         )
 
-        alert('✅ Layout importato')
+        alert('âœ… Layout importato')
       } catch (error) {
         console.error('Errore import layout:', error)
-        alert('❌ Errore nell\'importazione del layout')
+        alert('âŒ Errore nell\'importazione del layout')
       }
     }
 
@@ -702,7 +702,7 @@ export default function AdvancedFloorPlanPage() {
 
   const performUnmerge = (table: Table) => {
     if (!table.merged_with || table.merged_with.length === 0) {
-      alert('Questo tavolo non è un tavolo unito.')
+      alert('Questo tavolo non Ã¨ un tavolo unito.')
       return
     }
 
@@ -790,7 +790,7 @@ export default function AdvancedFloorPlanPage() {
               }
               className="inline-flex items-center justify-center rounded-full border border-slate-700/70 bg-slate-900/80 hover:bg-slate-800/80 px-2.5 py-1.5 text-xs text-slate-300 shadow-sm"
             >
-              <span className="mr-1.5">{settings.theme === 'dark' ? '🌙' : '☀️'}</span>
+              <span className="mr-1.5">{settings.theme === 'dark' ? 'ðŸŒ™' : 'â˜€ï¸'}</span>
               {settings.theme === 'dark' ? 'Dark' : 'Light'}
             </button>
           </div>
@@ -995,7 +995,7 @@ export default function AdvancedFloorPlanPage() {
               <div className="inline-flex items-center gap-1 rounded-full bg-slate-900/80 border border-slate-700/80 px-2 py-1 text-[10px] text-slate-300">
                 <HelpCircle className="w-3 h-3" />
                 <span className="hidden md:inline">
-                  Ctrl+Scroll = Zoom • Tasto destro = Menù tavolo
+                  Ctrl+Scroll = Zoom +/- Tasto destro = Menù tavolo
                 </span>
                 <span className="md:hidden">Zoom: Ctrl+Scroll</span>
               </div>
@@ -1120,7 +1120,7 @@ export default function AdvancedFloorPlanPage() {
                     >
                       <span className="font-semibold">{hoveredTable.table_label}</span>
                       <span className="text-slate-400">
-                        Capienza: {hoveredTable.capacity} • Stato: {hoveredTable.status}
+                        Capienza: {hoveredTable.capacity} â€¢ Stato: {hoveredTable.status}
                       </span>
                       {hoveredTable.check_in_time && (
                         <span className="text-emerald-300">
@@ -1178,10 +1178,10 @@ export default function AdvancedFloorPlanPage() {
                     })
                     setLayoutName('')
                     fetchLayouts()
-                    alert('✅ Layout salvato come preset')
+                    alert('âœ… Layout salvato come preset')
                   } catch (error) {
                     console.error('Errore salvataggio preset:', error)
-                    alert('❌ Errore nel salvataggio del preset')
+                    alert('âŒ Errore nel salvataggio del preset')
                   } finally {
                     setSavingLayout(false)
                   }
@@ -1413,7 +1413,7 @@ export default function AdvancedFloorPlanPage() {
                 {contextMenu.table.table_label}
               </p>
               <p className="text-[11px] text-slate-400">
-                #{contextMenu.table.table_number} • {contextMenu.table.capacity} coperti
+                #{contextMenu.table.table_number} â€¢ {contextMenu.table.capacity} coperti
               </p>
             </div>
             <div className="py-1">
@@ -1653,7 +1653,7 @@ export default function AdvancedFloorPlanPage() {
                   onClick={() => setShowSettings(false)}
                   className="w-full px-4 py-3 bg-gradient-to-r from-cyan-600 to-sky-500 hover:from-cyan-500 hover:to-blue-500 rounded-lg font-bold text-white"
                 >
-                  ✓ Salva
+                  âœ“ Salva
                 </button>
               </div>
             </div>
