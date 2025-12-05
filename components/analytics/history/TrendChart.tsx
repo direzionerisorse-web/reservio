@@ -1,10 +1,16 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useMemo } from "react";
 const Chart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
-export default function TrendChart({ history }) {
+interface HistoryRow {
+  id: string | number;
+  date: string;
+  total_guests: number;
+  total_reservations: number;
+}
+
+export default function TrendChart({ history }: { history: HistoryRow[] }) {
   const dates = history.map((d) => d.date);
   const pax = history.map((d) => d.total_guests);
   const total = history.map((d) => d.total_reservations);
