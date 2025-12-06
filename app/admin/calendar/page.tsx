@@ -30,14 +30,14 @@ type ReservationStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled'
 
 interface Reservation {
   id: string
-  customer_name: string
-  customer_email?: string
-  customer_phone: string
+  name: string
+  email?: string
+  phone: string
   date: string
   time: string
   guests_adults?: number
   guests_children?: number
-  guests: number
+  pax: number
   area?: string
   status: ReservationStatus
   special_requests?: string
@@ -99,6 +99,7 @@ export default function CalendarPage() {
   const [current, setCurrent] = useState<Date>(new Date())
   const [reservations, setReservations] = useState<Reservation[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const [dayReservations, setDayReservations] = useState<Reservation[]>([])
@@ -106,25 +107,42 @@ export default function CalendarPage() {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingReservation, setEditingReservation] = useState<Reservation | null>(null)
 
-  // FETCH MESE
+  // FETCH MESE - CON DEBUG E RETRY
   useEffect(() => {
     async function fetchReservations() {
       setLoading(true)
+      setError(null)
       try {
         const dateFrom = format(startOfMonth(current), 'yyyy-MM-dd')
         const dateTo = format(endOfMonth(current), 'yyyy-MM-dd')
-        const { data, error } = await supabase
+        
+        console.log('📡 Fetching reservations:', { dateFrom, dateTo })
+
+        const { data, error: supabaseError } = await supabase
           .from('reservations')
-          .select(
-            'id,customer_name,customer_email,customer_phone,date,time,guests_adults,guests_children,guests,status,area,special_requests'
-          )
+          .select('*')
           .gte('date', dateFrom)
           .lte('date', dateTo)
+          .order('date', { ascending: true })
 
-        if (error) throw error
+        if (supabaseError) {
+          console.error('❌ Supabase Error Details:', {
+            code: supabaseError.code,
+            message: supabaseError.message,
+            details: supabaseError.details,
+            hint: supabaseError.hint,
+          })
+          setError(`Errore caricamento: ${supabaseError.message}`)
+          throw supabaseError
+        }
+
+        console.log('✅ Prenotazioni caricate:', data?.length ?? 0)
         setReservations((data as Reservation[]) || [])
-      } catch (err) {
-        console.error('Errore caricamento prenotazioni:', err)
+        setError(null)
+      } catch (err: any) {
+        console.error('❌ Errore fetch prenotazioni:', err)
+        setError(err?.message || 'Errore sconosciuto')
+        setReservations([])
       } finally {
         setLoading(false)
       }
@@ -143,22 +161,27 @@ export default function CalendarPage() {
     return map
   }, [reservations])
 
-  // CLICK SU GIORNO
+  // CLICK SU GIORNO - CON DEBUG
   const handleSelectDate = async (dateIso: string) => {
     setSelectedDate(dateIso)
     try {
-      const { data, error } = await supabase
+      console.log('📅 Loading reservations for:', dateIso)
+      const { data, error: supabaseError } = await supabase
         .from('reservations')
-        .select(
-          'id,customer_name,customer_email,customer_phone,date,time,guests_adults,guests_children,guests,status,area,special_requests'
-        )
+        .select('*')
         .eq('date', dateIso)
         .order('time', { ascending: true })
 
-      if (error) throw error
+      if (supabaseError) {
+        console.error('❌ Error loading day reservations:', supabaseError)
+        setDayReservations([])
+        return
+      }
+
+      console.log('✅ Day reservations loaded:', data?.length ?? 0)
       setDayReservations((data as Reservation[]) || [])
     } catch (err) {
-      console.error('Errore caricamento prenotazioni del giorno:', err)
+      console.error('❌ Errore caricamento prenotazioni del giorno:', err)
       setDayReservations([])
     }
   }
@@ -175,10 +198,10 @@ export default function CalendarPage() {
 
   const handleDeleteReservation = async (id: string) => {
     if (!window.confirm('Vuoi davvero eliminare questa prenotazione?')) return
-    const { error } = await supabase.from('reservations').delete().eq('id', id)
-    if (error) {
-      console.error('Errore eliminazione prenotazione:', error)
-      alert('Errore durante l’eliminazione')
+    const { error: supabaseError } = await supabase.from('reservations').delete().eq('id', id)
+    if (supabaseError) {
+      console.error('❌ Errore eliminazione prenotazione:', supabaseError)
+      alert('Errore durante l\'eliminazione')
       return
     }
     setReservations(prev => prev.filter(r => r.id !== id))
@@ -194,15 +217,13 @@ export default function CalendarPage() {
       const dateTo = format(endOfMonth(current), 'yyyy-MM-dd')
       const { data } = await supabase
         .from('reservations')
-        .select(
-          'id,customer_name,customer_email,customer_phone,date,time,guests_adults,guests_children,guests,status,area,special_requests'
-        )
+        .select('*')
         .gte('date', dateFrom)
         .lte('date', dateTo)
 
       setReservations((data as Reservation[]) || [])
     } catch (err) {
-      console.error('Errore refresh dopo salvataggio:', err)
+      console.error('❌ Errore refresh dopo salvataggio:', err)
     }
 
     if (selectedDate) {
@@ -296,6 +317,18 @@ export default function CalendarPage() {
         </div>
       </div>
 
+      {error && (
+        <div className="bg-red-500/20 border border-red-500 rounded-lg p-3 text-red-200 text-sm">
+          <strong>Errore:</strong> {error}
+          <button
+            onClick={() => window.location.reload()}
+            className="ml-3 underline hover:text-red-100"
+          >
+            Ricarica pagina
+          </button>
+        </div>
+      )}
+
       {tab === 'month' && (
         <div className="grid grid-cols-1 lg:grid-cols-[2fr,1fr] gap-4">
           <div className="shadow-md bg-white/5 p-4 rounded-2xl min-h-[500px]">
@@ -336,7 +369,7 @@ export default function CalendarPage() {
               </p>
             ) : dayReservations.length === 0 ? (
               <p className="text-sm text-neutral-400">
-                Nessuna prenotazione per questo giorno. Usa il pulsante “Nuova prenotazione”.
+                Nessuna prenotazione per questo giorno. Usa il pulsante "Nuova prenotazione".
               </p>
             ) : (
               <div className="space-y-2 overflow-y-auto max-h-[420px]">
@@ -347,11 +380,12 @@ export default function CalendarPage() {
                   >
                     <div className="min-w-0">
                       <p className="text-white font-semibold truncate">
-                        {res.time} · {res.customer_name}
+                        {res.time} · {res.name}
                       </p>
                       <p className="text-xs text-neutral-400 truncate">
-                        {res.guests} pax
-                        {res.customer_phone ? ` · ${res.customer_phone}` : ''}
+                        {res.pax} pax
+                        {res.area ? ` · ${res.area}` : ''}
+                        {res.phone ? ` · ${res.phone}` : ''}
                       </p>
                     </div>
                     <div className="flex items-center gap-1">
@@ -413,14 +447,14 @@ export default function CalendarPage() {
               ? editingReservation
               : {
                   id: '',
-                  customer_name: '',
-                  customer_email: '',
-                  customer_phone: '',
+                  name: '',
+                  email: '',
+                  phone: '',
                   date: selectedDate,
                   time: '',
                   guests_adults: 1,
                   guests_children: 0,
-                  guests: 1,
+                  pax: 1,
                   area: '',
                   status: 'pending',
                   special_requests: '',
@@ -513,7 +547,7 @@ function MonthView({
                     key={res.id}
                     className={`truncate px-2 py-1 rounded-full text-xs font-semibold ${statusColor[res.status]}`}
                   >
-                    {res.customer_name} ({res.guests})
+                    {res.name} ({res.pax})
                   </span>
                 ))}
                 {resToday.length > 2 && (
@@ -566,7 +600,7 @@ function WeekView({
           <ChevronLeft />
         </button>
         <span className="font-bold text-xl">
-          {format(weekStart, 'd MMMM yyyy', { locale: it })} –{' '}
+          {format(weekStart, 'd MMMM yyyy', { locale: it })} —{' '}
           {format(addDays(weekStart, 6), 'd MMMM', { locale: it })}
         </span>
         <button
@@ -613,7 +647,7 @@ function WeekView({
                             )
                           }
                           title={slots
-                            .map(s => `${s.customer_name} (${s.guests})`)
+                            .map(s => `${s.name} (${s.pax})`)
                             .join(', ')}
                         >
                           <span className="font-bold text-primary-300 text-xs">
@@ -652,7 +686,8 @@ function ListView({
             <th className="pb-2 text-primary-400 font-bold">Data</th>
             <th className="pb-2 text-primary-400 font-bold">Ora</th>
             <th className="pb-2 text-primary-400 font-bold">Cliente</th>
-            <th className="pb-2 text-primary-400 font-bold">Coperti</th>
+            <th className="pb-2 text-primary-400 font-bold">Pax</th>
+            <th className="pb-2 text-primary-400 font-bold">Area</th>
             <th className="pb-2 text-primary-400 font-bold">Stato</th>
             <th className="pb-2"></th>
           </tr>
@@ -665,8 +700,9 @@ function ListView({
             >
               <td>{formatItalian(new Date(res.date))}</td>
               <td className="font-mono text-sm">{res.time}</td>
-              <td className="font-bold text-primary-600">{res.customer_name}</td>
-              <td>{res.guests}</td>
+              <td className="font-bold text-primary-600">{res.name}</td>
+              <td>{res.pax}</td>
+              <td className="text-neutral-400">{res.area || '-'}</td>
               <td>
                 <span
                   className={`px-2 py-1 rounded-full text-xs font-semibold ${statusColor[res.status]}`}

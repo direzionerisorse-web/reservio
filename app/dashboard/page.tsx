@@ -1,8 +1,10 @@
 'use client'
 
+
 import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabaseClient'
 import { Pencil, Trash2 } from 'lucide-react'
+
 
 const translations = {
   it: {
@@ -32,15 +34,17 @@ const translations = {
 }
 type Lang = keyof typeof translations
 
+
 interface Reservation {
   id: string
   date: string
   time: string
-  guests: number
+  pax: number
   status: string
-  customer_email?: string
-  customer_name?: string
+  email?: string
+  name?: string
 }
+
 
 export default function DashboardPage() {
   const [language, setLanguage] = useState<Lang>('it')
@@ -49,6 +53,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true)
   const [msg, setMsg] = useState('')
   const [error, setError] = useState('')
+
 
   // Recupera solo le prenotazioni dell'utente loggato
   useEffect(() => {
@@ -63,11 +68,11 @@ export default function DashboardPage() {
         setLoading(false)
         return
       }
-      // 2. Filtra le prenotazioni solo per la sua email (associata in customer_email)
+      // 2. Filtra le prenotazioni solo per la sua email (associata in email)
       const { data, error } = await supabase
         .from('reservations')
         .select('*')
-        .eq('customer_email', user.email)
+        .eq('email', user.email)
         .order('date')
       if (error) {
         setError(t.error)
@@ -79,6 +84,7 @@ export default function DashboardPage() {
     }
     fetchMyReservations()
   }, [])
+
 
   // Cancella prenotazione
   const handleCancel = async (id: string) => {
@@ -98,11 +104,13 @@ export default function DashboardPage() {
     setLoading(false)
   }
 
+
   // Modifica prenotazione (da espandere)
   const handleEdit = (id: string) => {
     alert('Funzione modifica (da implementare)')
     // Qui puoi aprire un modal, o redirect a /edit-reservation
   }
+
 
   return (
     <main className="max-w-2xl mx-auto py-10 px-6">
@@ -131,7 +139,7 @@ export default function DashboardPage() {
               <li key={res.id} className="p-6 rounded-xl shadow bg-white border border-neutral-200 flex items-center justify-between">
                 <div>
                   <div className="font-bold text-lg">{res.date} – {res.time}</div>
-                  <div className="text-sm text-neutral-500">{res.guests} pax</div>
+                  <div className="text-sm text-neutral-500">{res.pax} pax</div>
                   <span className={`text-xs px-2 py-1 rounded-full ${res.status === 'confirmed' ? 'bg-green-500 text-white' : 'bg-yellow-300 text-gray-800'}`}>
                     {res.status === 'confirmed' ? t.confirmed : t.pending}
                   </span>

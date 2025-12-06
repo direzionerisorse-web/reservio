@@ -1,37 +1,44 @@
 'use client'
 
+
 import { useEffect, useState } from 'react'
 import { CheckCircle2, Clock, UsersRound, QrCode, RefreshCw, AlertTriangle } from 'lucide-react'
 import { supabase } from '@/lib/supabaseClient'
 import QRScanner from '@/components/QRScanner'
 
+
 interface Reservation {
   id: string
-  customer_name: string
+  name: string
   time: string
   area?: string
   table_number?: string
   check_in_at?: string
-  guests?: number
+  pax?: number
 }
+
 
 export default function CheckInPage() {
   const [todayCheckins, setTodayCheckins] = useState<Reservation[]>([])
   const [loading, setLoading] = useState(true)
+
 
   const fetchTodayCheckins = async () => {
     setLoading(true)
     try {
       const today = new Date().toISOString().split('T')[0]
 
+
       const { data, error } = await supabase
         .from('reservations')
         .select('*')
         .eq('date', today)
-        .eq('status', 'checkedin')
+        .eq('status', 'completed')
         .order('check_in_at', { ascending: true })
 
+
       if (error) throw error
+
 
       setTodayCheckins(data || [])
     } catch (err) {
@@ -41,8 +48,10 @@ export default function CheckInPage() {
     }
   }
 
+
   useEffect(() => {
     fetchTodayCheckins()
+
 
     // Realtime aggiornamento in automatico
     const channel = supabase
@@ -54,13 +63,16 @@ export default function CheckInPage() {
       )
       .subscribe()
 
+
     return () => {
       supabase.removeChannel(channel)
     }
   }, [])
 
+
   return (
     <div className="p-6 lg:p-10 space-y-10">
+
 
       {/* TITOLO + DESCRIZIONE */}
       <div className="space-y-2">
@@ -72,8 +84,10 @@ export default function CheckInPage() {
         </p>
       </div>
 
+
       {/* BLOCCO QR SCANNER */}
       <QRScanner />
+
 
       {/* LISTA CHECK-IN DI OGGI */}
       <section className="border border-white/10 rounded-2xl p-6 bg-gradient-to-br from-neutral-900 to-neutral-950">
@@ -91,6 +105,7 @@ export default function CheckInPage() {
           </button>
         </div>
 
+
         {/* Lista */}
         {loading ? (
           <p className="text-white/60 text-sm">Caricamento...</p>
@@ -105,7 +120,7 @@ export default function CheckInPage() {
               >
                 <div className="flex items-center justify-between gap-4">
                   <div>
-                    <p className="text-white font-semibold">{res.customer_name}</p>
+                    <p className="text-white font-semibold">{res.name}</p>
                     <p className="text-white/70 text-sm">
                       Tavolo: <span className="font-medium">{res.table_number || '—'}</span> ·{' '}
                       Area: <span className="font-medium">{res.area || '—'}</span>
@@ -120,6 +135,7 @@ export default function CheckInPage() {
                         : '--:--'}
                     </p>
                   </div>
+
 
                   <div className="flex flex-col items-end">
                     <div className="flex items-center gap-1 text-secondary-300 text-sm">

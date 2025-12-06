@@ -1,6 +1,8 @@
 'use client'
 
+
 import { X } from 'lucide-react'
+
 
 // Tipi perfettamente compatibili con tutta la app
 type ReservationStatus =
@@ -10,26 +12,29 @@ type ReservationStatus =
   | 'cancelled'
   | 'waiting_list'
 
+
 interface Reservation {
   id: string
-  customer_name: string
-  customer_phone: string
-  customer_email?: string
+  name: string
+  phone: string
+  email?: string
   date: string
   time: string
   guests_adults?: number
   guests_children?: number
-  guests: number
+  pax: number
   area?: string
   status: ReservationStatus
   special_requests?: string
 }
+
 
 interface ReservationDetailModalProps {
   isOpen: boolean
   reservation: Reservation
   onClose: () => void
 }
+
 
 const statusMap: Record<ReservationStatus, { label: string; color: string }> = {
   confirmed: { label: 'Confermata', color: 'text-green-400' },
@@ -39,6 +44,7 @@ const statusMap: Record<ReservationStatus, { label: string; color: string }> = {
   waiting_list: { label: 'Lista Attesa', color: 'text-neutral-400' },
 }
 
+
 export default function ReservationDetailModal({
   isOpen,
   reservation,
@@ -46,9 +52,11 @@ export default function ReservationDetailModal({
 }: ReservationDetailModalProps) {
   if (!isOpen || !reservation) return null
 
+
   // Format date/time
   const dayLabel = new Date(reservation.date)
     .toLocaleDateString('it-IT', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })
+
 
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
@@ -64,16 +72,16 @@ export default function ReservationDetailModal({
         <div className="pt-4 space-y-3">
           <div>
             <span className="block text-sm font-semibold text-neutral-400 mb-1">Cliente</span>
-            <span className="block text-white font-bold">{reservation.customer_name}</span>
+            <span className="block text-white font-bold">{reservation.name}</span>
           </div>
           <div>
             <span className="block text-sm font-semibold text-neutral-400 mb-1">Telefono</span>
-            <span className="block text-neutral-300">{reservation.customer_phone}</span>
+            <span className="block text-neutral-300">{reservation.phone}</span>
           </div>
-          {reservation.customer_email && (
+          {reservation.email && (
             <div>
               <span className="block text-sm font-semibold text-neutral-400 mb-1">Email</span>
-              <span className="block text-neutral-300">{reservation.customer_email}</span>
+              <span className="block text-neutral-300">{reservation.email}</span>
             </div>
           )}
           <div>
@@ -86,7 +94,7 @@ export default function ReservationDetailModal({
           </div>
           <div>
             <span className="block text-sm font-semibold text-neutral-400 mb-1">Persone</span>
-            <span className="block text-white font-bold">{reservation.guests} ({reservation.guests_adults || 0}a + {reservation.guests_children || 0}b)</span>
+            <span className="block text-white font-bold">{reservation.pax} ({reservation.guests_adults || 0}a + {reservation.guests_children || 0}b)</span>
           </div>
           {reservation.area && (
             <div>

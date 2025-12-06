@@ -1,21 +1,26 @@
 'use client'
 
+
 import { useEffect, useState } from 'react'
 import dynamic from 'next/dynamic'
 import type { ApexOptions } from 'apexcharts'
 import { createClient } from '@supabase/supabase-js'
 
+
 const ApexChart = dynamic(() => import('react-apexcharts'), { ssr: false })
+
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL || '',
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
 )
 
+
 interface PeakSlot {
   time: string
-  guests: number
+  pax: number
 }
+
 
 interface PeakHoursData {
   slots: PeakSlot[]
@@ -23,22 +28,26 @@ interface PeakHoursData {
   totalGuests: number
 }
 
+
 function getTodayISO() {
   return new Date().toISOString().split('T')[0]
 }
 
+
 export default function PeakHours() {
   const [data, setData] = useState<PeakHoursData | null>(null)
   const [loading, setLoading] = useState(true)
+
 
   const fetchData = async () => {
     setLoading(true)
     try {
       const { data, error } = await supabase
         .from('reservations')
-        .select('time, guests, status, date')
+        .select('time, pax, status, date')
         .eq('date', getTodayISO())
-        .in('status', ['CONFIRMED', 'SEATED', 'CHECKIN'])
+        .in('status', ['confirmed', 'pending', 'completed'])
+
 
       if (error) {
         console.error('PeakHours error:', error.message)
@@ -46,21 +55,27 @@ export default function PeakHours() {
         return
       }
 
+
       const map: Record<string, number> = {}
+
 
       for (const r of data || []) {
         const t = (r as any).time || '00:00'
-        const g = Number((r as any).guests || 0)
+        const g = Number((r as any).pax || 0)
         map[t] = (map[t] || 0) + g
       }
 
+
       const slots: PeakSlot[] = Object.entries(map)
-        .map(([time, guests]) => ({ time, guests }))
+        .map(([time, pax]) => ({ time, pax }))
         .sort((a, b) => a.time.localeCompare(b.time))
 
-      const totalGuests = slots.reduce((s, x) => s + x.guests, 0)
 
-      const top3 = [...slots].sort((a, b) => b.guests - a.guests).slice(0, 3)
+      const totalGuests = slots.reduce((s, x) => s + x.pax, 0)
+
+
+      const top3 = [...slots].sort((a, b) => b.pax - a.pax).slice(0, 3)
+
 
       setData({ slots, top3, totalGuests })
     } catch (e) {
@@ -70,8 +85,10 @@ export default function PeakHours() {
     }
   }
 
+
   useEffect(() => {
     fetchData()
+
 
     const ch = supabase
       .channel('peak-hours-reservations')
@@ -85,19 +102,24 @@ export default function PeakHours() {
       )
       .subscribe()
 
+
     return () => {
   supabase.removeChannel(ch)
 }
 
+
   }, [])
+
 
   if (loading) {
     return <p className="text-xs text-slate-400 mt-2">Caricamento picchi orari…</p>
   }
 
+
   if (!data || !data.slots.length) {
     return <p className="text-xs text-slate-500 mt-2">Nessun dato per oggi.</p>
   }
+
 
   const options: ApexOptions = {
     chart: {
@@ -121,12 +143,14 @@ export default function PeakHours() {
     },
   }
 
+
   const series = [
     {
       name: 'Ospiti',
-      data: data.slots.map(s => s.guests),
+      data: data.slots.map(s => s.pax),
     },
   ]
+
 
   return (
     <div className="mt-2 space-y-3 text-sm text-slate-200">
@@ -153,6 +177,7 @@ export default function PeakHours() {
         </div>
       </div>
 
+
       {/* top 3 fasce */}
       <div className="space-y-1 text-[13px]">
         {data.top3.map((slot, idx) => (
@@ -160,7 +185,7 @@ export default function PeakHours() {
             <span className="text-slate-400">
               #{idx + 1} &mdash; {slot.time}
             </span>
-            <span className="font-semibold text-teal-300">{slot.guests} ospiti</span>
+            <span className="font-semibold text-teal-300">{slot.pax} ospiti</span>
           </div>
         ))}
       </div>

@@ -1,22 +1,25 @@
 'use client'
 
+
 import { Edit2, Trash2, Users } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 
+
 interface Reservation {
   id: string
-  customer_name: string
-  customer_email?: string
-  customer_phone: string
+  name: string
+  email?: string
+  phone: string
   date: string
   time: string
-  guests: number
+  pax: number
   guests_adults?: number
   guests_children?: number
   area?: string
   status: 'confirmed' | 'pending' | 'completed' | 'cancelled'
-  special_requests?: string
+  notes?: string
 }
+
 
 interface ReservationTableProps {
   reservations: Reservation[]
@@ -25,6 +28,7 @@ interface ReservationTableProps {
   onEdit: (reservation: Reservation) => void
 }
 
+
 export default function ReservationTable({
   reservations,
   loading,
@@ -32,6 +36,7 @@ export default function ReservationTable({
   onEdit,
 }: ReservationTableProps) {
   const router = useRouter()
+
 
   const getStatusBadge = (status: string) => {
     const badges: Record<string, { bg: string; text: string; label: string }> = {
@@ -57,7 +62,9 @@ export default function ReservationTable({
       },
     }
 
+
     const badge = badges[status] || badges.pending
+
 
     return (
       <span className={`px-3 py-1 rounded-full text-sm font-medium ${badge.bg} ${badge.text}`}>
@@ -66,6 +73,7 @@ export default function ReservationTable({
     )
   }
 
+
   if (loading) {
     return (
       <div className="flex justify-center py-12">
@@ -73,6 +81,7 @@ export default function ReservationTable({
       </div>
     )
   }
+
 
   if (reservations.length === 0) {
     return (
@@ -84,9 +93,11 @@ export default function ReservationTable({
     )
   }
 
+
   const handleRowClick = (reservation: Reservation) => {
     router.push(`/admin/reservations/${reservation.id}`)
   }
+
 
   return (
     <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
@@ -127,11 +138,11 @@ export default function ReservationTable({
                 <td className="px-6 py-4">
                   <div className="flex flex-col">
                     <p className="font-medium text-slate-900 dark:text-white">
-                      {reservation.customer_name}
+                      {reservation.name}
                     </p>
-                    {reservation.special_requests && (
+                    {reservation.notes && (
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                        {reservation.special_requests.substring(0, 50)}...
+                        {reservation.notes.substring(0, 50)}...
                       </p>
                     )}
                   </div>
@@ -146,7 +157,7 @@ export default function ReservationTable({
                   <div className="flex items-center gap-2">
                     <Users size={16} className="text-slate-500" />
                     <span className="font-semibold text-slate-900 dark:text-white">
-                      {reservation.guests}
+                      {reservation.pax}
                     </span>
                     {reservation.guests_adults !== undefined && (
                       <span className="text-xs text-slate-500 dark:text-slate-400">
@@ -156,7 +167,7 @@ export default function ReservationTable({
                   </div>
                 </td>
                 <td className="px-6 py-4 text-sm text-slate-700 dark:text-slate-300">
-                  {reservation.customer_phone}
+                  {reservation.phone}
                 </td>
                 <td className="px-6 py-4">{getStatusBadge(reservation.status)}</td>
                 <td className="px-6 py-4">

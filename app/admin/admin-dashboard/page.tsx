@@ -1,5 +1,6 @@
 'use client'
 
+
 import { useState, useEffect } from 'react'
 import { Printer, ArrowRight, Eye, Edit2 } from 'lucide-react'
 import { supabase } from '@/lib/supabaseClient'
@@ -7,7 +8,9 @@ import ReservationModal from '@/components/ReservationModal'
 import ReservationDetailModal from '@/components/ReservationDetailModal'
 import AdminSidebar from '@/components/AdminSidebar'
 
+
 type ReservationStatus = 'confirmed' | 'pending' | 'completed' | 'cancelled' | 'waiting_list'
+
 
 interface Area {
   id: string
@@ -16,21 +19,23 @@ interface Area {
   max_capacity: number
 }
 
+
 interface Reservation {
   id: string
-  customer_name: string
-  customer_phone: string
-  customer_email?: string
+  name: string
+  phone: string
+  email?: string
   date: string
   time: string
   guests_adults?: number
   guests_children?: number
-  guests: number
+  pax: number
   area?: string
   status: ReservationStatus
-  special_requests?: string
+  notes?: string
   created_at?: string
 }
+
 
 const statusLabels: Record<ReservationStatus, string> = {
   confirmed: 'Confermata',
@@ -40,6 +45,7 @@ const statusLabels: Record<ReservationStatus, string> = {
   waiting_list: 'Lista Attesa',
 }
 
+
 const statusColors: Record<ReservationStatus, string> = {
   confirmed: 'bg-green-500 text-white',
   pending: 'bg-amber-400 text-white',
@@ -47,6 +53,7 @@ const statusColors: Record<ReservationStatus, string> = {
   cancelled: 'bg-red-500 text-white',
   waiting_list: 'bg-neutral-600 text-white',
 }
+
 
 export default function ReservationsPage() {
   const [areas, setAreas] = useState<Area[]>([])
@@ -58,31 +65,39 @@ export default function ReservationsPage() {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
   const [orderBy, setOrderBy] = useState<'orario' | 'area-orario' | 'chronology' | 'waiting_list'>('orario')
 
+
   const today = new Date().toISOString().split('T')[0]
+
 
   // Fetch iniziale + realtime
   useEffect(() => {
     async function fetchAll() {
       setLoading(true)
 
+
       const [resAreas, resRes] = await Promise.all([
         supabase.from('restaurant_areas').select('*').order('name'),
         supabase.from('reservations').select('*').eq('date', today),
       ])
 
+
       const areasData = (resAreas.data as Area[]) || []
       const resData = (resRes.data as Reservation[]) || []
+
 
       setAreas(areasData)
       const m = new Map<string, string>()
       areasData.forEach((a) => m.set(a.id, a.name))
       setAreaNameMap(m)
 
+
       setReservations(resData)
       setLoading(false)
     }
 
+
     fetchAll()
+
 
     // Realtime su reservations (solo oggi)
     const channel = supabase
@@ -94,12 +109,15 @@ export default function ReservationsPage() {
           const r = payload.new as Reservation
           const old = payload.old as Reservation | undefined
 
+
           // Riguarda solo il giorno di oggi
           const isTodayNew = r && r.date === today
           const isTodayOld = old && old.date === today
 
+
           setReservations((current) => {
             let next = [...current]
+
 
             // Rimuovo sempre l'eventuale vecchia versione
             if (old?.id) {
@@ -109,15 +127,18 @@ export default function ReservationsPage() {
               next = next.filter((x) => x.id !== r.id)
             }
 
+
             if (payload.eventType === 'DELETE') {
               // se delete su oggi, semplicemente non ri-aggiungo
               return isTodayOld ? next : current
             }
 
+
             if (!isTodayNew) {
               // se la nuova riga non è di oggi, esco
               return next
             }
+
 
             // Insert/Update su oggi → aggiungo la nuova versione
             return [...next, r]
@@ -126,10 +147,12 @@ export default function ReservationsPage() {
       )
       .subscribe()
 
+
     return () => {
       channel.unsubscribe()
     }
   }, [today])
+
 
   // Group reservations per area
   const reservationsByArea: Record<string, Reservation[]> = {}
@@ -139,9 +162,11 @@ export default function ReservationsPage() {
     reservationsByArea[res.area].push(res)
   })
 
+
   // Stats
   const waitingList = reservations.filter((r) => r.status === 'waiting_list')
   let orderedReservations = reservations.filter((r) => r.status !== 'waiting_list')
+
 
   if (orderBy === 'area-orario') {
     orderedReservations.sort(
@@ -159,11 +184,12 @@ export default function ReservationsPage() {
     })
   }
 
+
   function getAreaOccupancy(areaId: string) {
     const area = areas.find((a) => a.id === areaId)
     const resList = reservationsByArea[areaId] || []
     const tablesUsed = resList.length
-    const guestsUsed = resList.reduce((sum, r) => sum + (r.guests || 0), 0)
+    const guestsUsed = resList.reduce((sum, r) => sum + (r.pax || 0), 0)
     return {
       tablesUsed,
       tablesTotal: area?.max_tables ?? 0,
@@ -173,9 +199,11 @@ export default function ReservationsPage() {
     }
   }
 
+
   function getPercent(val: number, total: number): number {
     return total ? Math.round((val / total) * 100) : 0
   }
+
 
   function getProgressColor(percent: number): string {
     if (percent < 70) return 'bg-green-500'
@@ -183,8 +211,9 @@ export default function ReservationsPage() {
     return 'bg-red-500'
   }
 
+
   const totalBooked = orderedReservations.reduce(
-    (sum, r) => sum + (r.guests || 0),
+    (sum, r) => sum + (r.pax || 0),
     0
   )
   const totalConfirmed = orderedReservations.filter(
@@ -193,6 +222,7 @@ export default function ReservationsPage() {
   const totalPending = orderedReservations.filter(
     (r) => r.status === 'pending'
   ).length
+
 
   if (loading) {
     return (
@@ -205,10 +235,12 @@ export default function ReservationsPage() {
     )
   }
 
+
   return (
     <div className="flex h-screen bg-slate-900">
       {/* Sidebar admin — NON TOCCATA */}
       <AdminSidebar />
+
 
       {/* Main content */}
       <main className="flex-1 overflow-auto bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-8">
@@ -228,6 +260,7 @@ export default function ReservationsPage() {
               </p>
             </div>
           </div>
+
 
           {/* SUMMARY BOXES */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
@@ -256,6 +289,7 @@ export default function ReservationsPage() {
             </div>
           </div>
 
+
           {/* AREA SUMMARY */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
             {areas.map((area) => {
@@ -268,6 +302,7 @@ export default function ReservationsPage() {
                 occ.tablesUsed,
                 occ.tablesTotal
               )
+
 
               return (
                 <div
@@ -316,6 +351,7 @@ export default function ReservationsPage() {
             })}
           </div>
 
+
           {/* AZIONI + NAV RAPIDA */}
           <div className="flex flex-wrap gap-4 mb-8">
             <button
@@ -334,6 +370,7 @@ export default function ReservationsPage() {
             </button>
           </div>
 
+
           {/* ORDINAMENTO */}
           <div className="mb-8">
             <select
@@ -349,6 +386,7 @@ export default function ReservationsPage() {
               <option value="waiting_list">Solo Lista d'attesa</option>
             </select>
           </div>
+
 
           {/* LISTA PRENOTAZIONI */}
           <div className="space-y-3">
@@ -371,10 +409,10 @@ export default function ReservationsPage() {
                   <div>
                     <p className="text-white font-bold">
                       {reservation.time} -{' '}
-                      {reservation.customer_name}
+                      {reservation.name}
                     </p>
                     <p className="text-white/60 text-sm">
-                      ({reservation.guests} pax)
+                      ({reservation.pax} pax)
                     </p>
                     {reservation.area && (
                       <p className="text-white/40 text-xs">
@@ -414,6 +452,7 @@ export default function ReservationsPage() {
             )}
           </div>
 
+
           {/* MODALI */}
           {isDetailModalOpen && selectedReservation && (
             <ReservationDetailModal
@@ -422,6 +461,7 @@ export default function ReservationsPage() {
               isOpen={isDetailModalOpen}
             />
           )}
+
 
           {isEditModalOpen && selectedReservation && (
             <ReservationModal

@@ -1,5 +1,6 @@
 'use client'
 
+
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { Printer, Eye, Edit2, Trash2 } from 'lucide-react'
@@ -7,7 +8,9 @@ import { supabase } from '@/lib/supabaseClient'
 import ReservationModal from '@/components/ReservationModal'
 import ReservationDetailModal from '@/components/ReservationDetailModal'
 
+
 type ReservationStatus = 'confirmed' | 'pending' | 'completed' | 'cancelled' | 'waiting_list'
+
 
 interface Area {
   id: string
@@ -16,21 +19,23 @@ interface Area {
   max_capacity: number
 }
 
+
 interface Reservation {
   id: string
-  customer_name: string
-  customer_phone: string
-  customer_email?: string
+  name: string
+  phone: string
+  email?: string
   date: string
   time: string
   guests_adults?: number
   guests_children?: number
-  guests: number
+  pax: number
   area?: string
   status: ReservationStatus
   special_requests?: string
   created_at?: string
 }
+
 
 const statusLabels: Record<ReservationStatus, string> = {
   confirmed: 'Confermata',
@@ -39,6 +44,7 @@ const statusLabels: Record<ReservationStatus, string> = {
   cancelled: 'Annullata',
   waiting_list: 'Lista Attesa',
 }
+
 
 // ✅ COLORI SUPER TECH - Neon intensi
 const statusStyles: Record<ReservationStatus, { bg: string; text: string; badge: string }> = {
@@ -69,8 +75,10 @@ const statusStyles: Record<ReservationStatus, { bg: string; text: string; badge:
   },
 }
 
+
 export default function ReservationsPage() {
   const router = useRouter()
+
 
   const [areas, setAreas] = useState<Area[]>([])
   const [areaNameMap, setAreaNameMap] = useState<Map<string, string>>(new Map())
@@ -80,7 +88,9 @@ export default function ReservationsPage() {
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false)
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
 
+
   const today = new Date().toISOString().split('T')[0]
+
 
   // ✅ REAL-TIME SYNC: AREAS
   useEffect(() => {
@@ -90,15 +100,19 @@ export default function ReservationsPage() {
         .select('*')
         .order('name')
 
+
       setAreas(data || [])
+
 
       const m = new Map<string, string>()
       data?.forEach((a: Area) => m.set(a.id, a.name))
       setAreaNameMap(m)
     }
 
+
     fetchAreas()
   }, [])
+
 
   // ✅ FETCH + REAL-TIME: RESERVATIONS OGGI
   useEffect(() => {
@@ -110,13 +124,16 @@ export default function ReservationsPage() {
         .eq('date', today)
         .order('time', { ascending: true })
 
+
       setReservations(data || [])
       setLoading(false)
     }
 
+
     if (areas.length > 0) {
       fetchReservations()
     }
+
 
     const channel = supabase
       .channel(`reservations-${today}`)
@@ -129,10 +146,12 @@ export default function ReservationsPage() {
       )
       .subscribe()
 
+
     return () => {
       channel.unsubscribe()
     }
   }, [areas, today])
+
 
   // ✅ DELETE FUNZIONANTE
   const handleDelete = async (id: string) => {
@@ -146,6 +165,7 @@ export default function ReservationsPage() {
     }
   }
 
+
   // ✅ CALCOLI DASHBOARD
   const reservationsByArea: Record<string, Reservation[]> = {}
   reservations.forEach(res => {
@@ -154,10 +174,11 @@ export default function ReservationsPage() {
     reservationsByArea[res.area].push(res)
   })
 
+
   const getAreaOccupancy = (areaId: string) => {
     const area = areas.find(a => a.id === areaId)
     const resList = reservationsByArea[areaId] || []
-    const guestsUsed = resList.reduce((sum, r) => sum + (r.guests || 0), 0)
+    const guestsUsed = resList.reduce((sum, r) => sum + (r.pax || 0), 0)
     const tablesUsed = resList.length
     return {
       guestsUsed,
@@ -168,6 +189,7 @@ export default function ReservationsPage() {
     }
   }
 
+
   const getPercent = (val: number, total: number) => (total ? Math.round((val / total) * 100) : 0)
   const getProgressColor = (percent: number) => {
     if (percent < 60) return 'from-emerald-500 to-teal-500'
@@ -175,26 +197,31 @@ export default function ReservationsPage() {
     return 'from-rose-500 to-red-600'
   }
 
+
   // Stats principali
-  const totalGuests = reservations.reduce((sum, r) => sum + r.guests, 0)
+  const totalGuests = reservations.reduce((sum, r) => sum + r.pax, 0)
   const confirmed = reservations.filter(r => r.status === 'confirmed').length
   const pending = reservations.filter(r => r.status === 'pending').length
   const waitingList = reservations.filter(r => r.status === 'waiting_list').length
+
 
   // Ordinamento: orario -> area -> nome
   const sortedRes = [...reservations].sort((a, b) => {
     if (a.time !== b.time) return a.time.localeCompare(b.time)
     if (a.area !== b.area) return (a.area ?? '').localeCompare(b.area ?? '')
-    return a.customer_name.localeCompare(b.customer_name)
+    return a.name.localeCompare(b.name)
   })
+
 
   const handleGoToWaitingList = () => {
     router.push('/admin/prenotazioni?filter=waiting_list')
   }
 
+
   if (loading) {
     return <div className="text-white p-8 text-center">Caricamento...</div>
   }
+
 
   return (
     <>
@@ -207,12 +234,14 @@ export default function ReservationsPage() {
             display: none !important;
           }
 
+
           html, body {
             margin: 0;
             padding: 0;
             width: 100%;
             height: 100%;
           }
+
 
           main {
             margin: 0 !important;
@@ -221,6 +250,7 @@ export default function ReservationsPage() {
             max-width: 100% !important;
           }
 
+
           #print-root {
             margin: 0 !important;
             padding: 10mm 12mm !important;
@@ -228,10 +258,12 @@ export default function ReservationsPage() {
           }
         }
 
+
         @page {
           margin: 10mm 12mm;
         }
       `}</style>
+
 
       {/* HEADER (solo web, nascosto in print) */}
       <div className="sticky top-0 z-40 p-6 bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 border-b border-cyan-500/20 backdrop-blur-xl no-print">
@@ -258,6 +290,7 @@ export default function ReservationsPage() {
         </div>
       </div>
 
+
       <div id="print-root">
         <div className="p-6 space-y-6 max-w-7xl mx-auto">
           {/* MINI DASHBOARD - Quadrati interattivi */}
@@ -274,6 +307,7 @@ export default function ReservationsPage() {
               </div>
             </button>
 
+
             {/* Confermate */}
             <button
               type="button"
@@ -287,6 +321,7 @@ export default function ReservationsPage() {
               </div>
             </button>
 
+
             {/* In Attesa */}
             <button
               type="button"
@@ -299,6 +334,7 @@ export default function ReservationsPage() {
                 <div className="h-full bg-gradient-to-r from-amber-500 to-orange-400 rounded-full" />
               </div>
             </button>
+
 
             {/* Lista d'attesa (waiting_list) */}
             <button
@@ -314,6 +350,7 @@ export default function ReservationsPage() {
             </button>
           </div>
 
+
           {/* AREE OCCUPANCY */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-3">
             {areas.map(area => {
@@ -322,6 +359,7 @@ export default function ReservationsPage() {
               const tablePercent = getPercent(occ.tablesUsed, occ.tablesTotal)
               const paxColor = getProgressColor(paxPercent)
               const tableColor = getProgressColor(tablePercent)
+
 
               return (
                 <div
@@ -334,6 +372,7 @@ export default function ReservationsPage() {
                       {occ.tablesUsed}/{occ.tablesTotal} tavoli
                     </p>
                   </div>
+
 
                   <div className="mt-1">
                     <p className="text-xs text-slate-400">Coperti</p>
@@ -350,6 +389,7 @@ export default function ReservationsPage() {
                       />
                     </div>
                   </div>
+
 
                   <div className="mt-4">
                     <p className="text-xs text-slate-400">Tavoli</p>
@@ -370,6 +410,7 @@ export default function ReservationsPage() {
               )
             })}
           </div>
+
 
           {/* LISTA PRENOTAZIONI OGGI */}
           <div className="space-y-2">
@@ -399,20 +440,22 @@ export default function ReservationsPage() {
                           </span>
                           <div className="flex-1 min-w-0">
                             <p className="text-white font-semibold text-sm truncate">
-                              {res.customer_name}
+                              {res.name}
                             </p>
-                            <p className="text-slate-400 text-xs truncate">{res.customer_phone}</p>
+                            <p className="text-slate-400 text-xs truncate">{res.phone}</p>
                           </div>
                         </div>
 
+
                         <div className="flex items-center gap-3 text-xs font-semibold">
                           <span className="bg-slate-700/50 px-2 py-1 rounded text-slate-300">
-                            {res.guests} 👥
+                            {res.pax} 👥
                           </span>
                           <span className="bg-slate-700/50 px-2 py-1 rounded text-slate-300 hidden sm:inline">
                             {areaNameMap.get(res.area || '') || 'N/A'}
                           </span>
                         </div>
+
 
                         <div className="flex gap-1 no-print opacity-0 group-hover:opacity-100 transition-opacity">
                           <button
@@ -442,6 +485,7 @@ export default function ReservationsPage() {
                         </div>
                       </div>
 
+
                       {res.special_requests && (
                         <p className="text-xs text-slate-200 mt-2 pl-12 italic truncate">
                           📝 {res.special_requests}
@@ -455,6 +499,7 @@ export default function ReservationsPage() {
           </div>
         </div>
       </div>
+
 
       {/* MODALI */}
       {isDetailModalOpen && selectedReservation && (

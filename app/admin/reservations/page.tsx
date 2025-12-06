@@ -1,28 +1,32 @@
 'use client'
 
+
 import { useState, useEffect } from 'react'
 import { Printer, Eye, Edit2, Trash2, ChevronDown } from 'lucide-react'
 import { supabase } from '@/lib/supabaseClient'
 import ReservationModal from '@/components/ReservationModal'
 import ReservationDetailModal from '@/components/ReservationDetailModal'
 
+
 type ReservationStatus = 'confirmed' | 'pending' | 'completed' | 'cancelled' | 'waiting_list'
+
 
 interface Reservation {
   id: string
-  customer_name: string
-  customer_phone: string
-  customer_email?: string
+  name: string
+  phone: string
+  email?: string
   date: string
   time: string
   guests_adults?: number
   guests_children?: number
-  guests: number
+  pax: number
   area?: string
   status: ReservationStatus
   special_requests?: string
   created_at?: string
 }
+
 
 interface Area {
   id: string
@@ -31,6 +35,7 @@ interface Area {
   max_capacity: number
 }
 
+
 const statusLabels: Record<ReservationStatus, string> = {
   confirmed: 'Confermata',
   pending: 'In Attesa',
@@ -38,6 +43,7 @@ const statusLabels: Record<ReservationStatus, string> = {
   cancelled: 'Annullata',
   waiting_list: 'Lista Attesa',
 }
+
 
 // ✅ COLORI SUPER TECH - Gradients intensi con effetto neon
 const statusStyles: Record<ReservationStatus, { bg: string; text: string; badge: string }> = {
@@ -68,6 +74,7 @@ const statusStyles: Record<ReservationStatus, { bg: string; text: string; badge:
   },
 }
 
+
 export default function PrenotazioniPage() {
   const [reservations, setReservations] = useState<Reservation[]>([])
   const [areas, setAreas] = useState<Area[]>([])
@@ -77,6 +84,7 @@ export default function PrenotazioniPage() {
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false)
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
   const [expandedDates, setExpandedDates] = useState<Set<string>>(new Set())
+
 
   // Fetch aree
   useEffect(() => {
@@ -89,6 +97,7 @@ export default function PrenotazioniPage() {
     }
     fetchAreas()
   }, [])
+
 
   // Fetch prenotazioni
   useEffect(() => {
@@ -105,9 +114,11 @@ export default function PrenotazioniPage() {
     fetchReservations()
   }, [])
 
+
   // Delete
   const handleDelete = async (id: string) => {
     if (!window.confirm('Sei sicuro di voler eliminare questa prenotazione?')) return
+
 
     const { error } = await supabase.from('reservations').delete().eq('id', id)
     if (!error) {
@@ -117,6 +128,7 @@ export default function PrenotazioniPage() {
       alert('❌ Errore nell\'eliminazione')
     }
   }
+
 
   // Toggle expand
   const toggleDate = (date: string) => {
@@ -129,6 +141,7 @@ export default function PrenotazioniPage() {
     setExpandedDates(newSet)
   }
 
+
   // Raggruppa per data
   const groupedByDate: Record<string, Reservation[]> = {}
   reservations.forEach(res => {
@@ -136,11 +149,14 @@ export default function PrenotazioniPage() {
     groupedByDate[res.date].push(res)
   })
 
+
   const sortedDates = Object.keys(groupedByDate).sort((a, b) => (a < b ? 1 : -1))
+
 
   if (loading) {
     return <div className="text-white p-8 text-center">Caricamento...</div>
   }
+
 
   return (
     <>
@@ -149,6 +165,7 @@ export default function PrenotazioniPage() {
           .no-print { display: none; }
         }
       `}</style>
+
 
       {/* Header TECH */}
       <div className="sticky top-0 z-40 p-6 bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 border-b border-cyan-500/20 backdrop-blur-xl no-print">
@@ -169,6 +186,7 @@ export default function PrenotazioniPage() {
         </div>
       </div>
 
+
       {/* Lista Compatta */}
       <div className="p-6 space-y-3 max-w-full">
         {sortedDates.length === 0 ? (
@@ -187,6 +205,7 @@ export default function PrenotazioniPage() {
               year: '2-digit',
             })
 
+
             // Conteggi status
             const statusCounts = {
               confirmed: dayReservations.filter(r => r.status === 'confirmed').length,
@@ -196,7 +215,9 @@ export default function PrenotazioniPage() {
               waiting_list: dayReservations.filter(r => r.status === 'waiting_list').length,
             }
 
-            const totalPeople = dayReservations.reduce((sum, r) => sum + r.guests, 0)
+
+            const totalPeople = dayReservations.reduce((sum, r) => sum + r.pax, 0)
+
 
             return (
               <div key={date} className="space-y-2">
@@ -208,6 +229,7 @@ export default function PrenotazioniPage() {
                   {/* Background glow effect */}
                   <div className="absolute inset-0 bg-gradient-to-r from-cyan-600/0 via-cyan-600/0 to-cyan-600/0 group-hover:from-cyan-600/10 group-hover:via-cyan-600/5 group-hover:to-cyan-600/10 transition-all pointer-events-none" />
 
+
                   <div className="relative flex items-center justify-between">
                     <div className="flex items-center gap-4 flex-1">
                       {/* Data */}
@@ -215,6 +237,7 @@ export default function PrenotazioniPage() {
                         <p className="text-sm font-bold text-cyan-400 uppercase tracking-widest">{dateLabel}</p>
                         <p className="text-xs text-slate-500 mt-0.5">{dayReservations.length} prenotazion{dayReservations.length !== 1 ? 'i' : 'e'}</p>
                       </div>
+
 
                       {/* Stats inline */}
                       <div className="flex gap-2 ml-4 flex-wrap">
@@ -240,12 +263,14 @@ export default function PrenotazioniPage() {
                         )}
                       </div>
 
+
                       {/* Total people */}
                       <div className="ml-auto text-right">
                         <p className="text-lg font-bold text-white">{totalPeople}</p>
                         <p className="text-xs text-slate-400">persone</p>
                       </div>
                     </div>
+
 
                     {/* Chevron */}
                     <ChevronDown
@@ -254,6 +279,7 @@ export default function PrenotazioniPage() {
                     />
                   </div>
                 </button>
+
 
                 {/* LISTA ESPANDIBILE - Prenotazioni del giorno */}
                 {isExpanded && (
@@ -273,18 +299,20 @@ export default function PrenotazioniPage() {
                                 {statusLabels[reservation.status]}
                               </span>
                               <div className="flex-1 min-w-0">
-                                <p className="text-white font-semibold text-sm truncate">{reservation.customer_name}</p>
-                                <p className="text-slate-400 text-xs truncate">{reservation.customer_phone}</p>
+                                <p className="text-white font-semibold text-sm truncate">{reservation.name}</p>
+                                <p className="text-slate-400 text-xs truncate">{reservation.phone}</p>
                               </div>
                             </div>
 
+
                             {/* Stats Center */}
                             <div className="flex items-center gap-4 text-xs font-semibold text-slate-300">
-                              <span className="bg-slate-700/50 px-2 py-1 rounded">{reservation.guests} 👥</span>
+                              <span className="bg-slate-700/50 px-2 py-1 rounded">{reservation.pax} 👥</span>
                               <span className="bg-slate-700/50 px-2 py-1 rounded hidden sm:inline">
                                 {areaNameMap.get(reservation.area || '') || 'N/A'}
                               </span>
                             </div>
+
 
                             {/* Actions Right */}
                             <div className="flex gap-1 no-print opacity-0 group-hover:opacity-100 transition-opacity">
@@ -318,6 +346,7 @@ export default function PrenotazioniPage() {
                             </div>
                           </div>
 
+
                           {/* Note se presenti */}
                           {reservation.special_requests && (
                             <p className="text-xs text-slate-400 mt-2 pl-20 italic truncate">
@@ -334,6 +363,7 @@ export default function PrenotazioniPage() {
           })
         )}
       </div>
+
 
       {/* Modali */}
       {isDetailModalOpen && selectedReservation && (

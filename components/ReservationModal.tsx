@@ -1,9 +1,11 @@
 'use client'
 
+
 import { useState, useEffect } from 'react'
 import { X, AlertTriangle } from 'lucide-react'
 import { supabase } from '@/lib/supabaseClient'
 import { useRestaurantStore } from '@/lib/store'
+
 
 interface TimeSlot {
   id: string
@@ -13,26 +15,29 @@ interface TimeSlot {
   day_of_week: string
 }
 
+
 interface Area {
   id: string
   name: string
   max_tables: number
 }
 
+
 interface Reservation {
   id: string
-  customer_name: string
-  customer_email?: string
-  customer_phone: string
+  name: string
+  email?: string
+  phone: string
   date: string
   time: string
   guests_adults?: number
   guests_children?: number
-  guests: number
+  pax: number
   area?: string
   status: 'pending' | 'confirmed' | 'completed' | 'cancelled'| 'waiting_list'
   special_requests?: string
 }
+
 
 interface ReservationModalProps {
   isOpen: boolean
@@ -41,6 +46,7 @@ interface ReservationModalProps {
   reservation?: Reservation | null
 }
 
+
 interface OverbookingDialogState {
   isOpen: boolean
   availableSlots: number
@@ -48,6 +54,7 @@ interface OverbookingDialogState {
   guestName: string
   guestPhone: string
 }
+
 
 export default function ReservationModal({
   isOpen,
@@ -76,10 +83,11 @@ export default function ReservationModal({
   const [booked, setBooked] = useState<Map<string, number>>(new Map())
   const [totalBooked, setTotalBooked] = useState(0)
 
+
   const [formData, setFormData] = useState({
-    customer_name: reservation?.customer_name || '',
-    customer_email: reservation?.customer_email || '',
-    customer_phone: reservation?.customer_phone || '',
+    name: reservation?.name || '',
+    email: reservation?.email || '',
+    phone: reservation?.phone || '',
     date: reservation?.date || new Date().toISOString().split('T')[0],
     time: reservation?.time || '',
     guests_adults: reservation?.guests_adults || 1,
@@ -89,12 +97,13 @@ export default function ReservationModal({
     special_requests: reservation?.special_requests || '',
   })
 
+
   // Reset formData on reservation change (Edit/Create)
   useEffect(() => {
     setFormData({
-      customer_name: reservation?.customer_name || '',
-      customer_email: reservation?.customer_email || '',
-      customer_phone: reservation?.customer_phone || '',
+      name: reservation?.name || '',
+      email: reservation?.email || '',
+      phone: reservation?.phone || '',
       date: reservation?.date || new Date().toISOString().split('T')[0],
       time: reservation?.time || '',
       guests_adults: reservation?.guests_adults || 1,
@@ -106,15 +115,18 @@ export default function ReservationModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reservation, isOpen])
 
+
   const getDayOfWeekLabel = (dayNumber: number): string => {
     const days = ['Domenica', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato']
     return days[dayNumber]
   }
 
+
   const getDayOfWeek = (dayNumber: number): string => {
     const days = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
     return days[dayNumber]
   }
+
 
   // ------------------------ VALIDATORS & STYLES ------------------------
   const isFieldFilled = (fieldName: keyof typeof formData): boolean => {
@@ -128,11 +140,13 @@ export default function ReservationModal({
     return value !== '' && value !== null
   }
 
+
   const getFieldBorderClass = (fieldName: keyof typeof formData): string => {
     return isFieldFilled(fieldName)
       ? 'border-secondary-500 bg-secondary-500/5'
       : 'border-white/10'
   }
+
 
   const generateTimeSlots = (startTime: string, endTime: string): string[] => {
     const times: string[] = []
@@ -141,6 +155,7 @@ export default function ReservationModal({
     let currentHour = startHour
     let currentMin = startMin
     const endTotalMin = endHour * 60 + endMin
+
 
     while (currentHour * 60 + currentMin <= endTotalMin) {
       const timeStr = `${String(currentHour).padStart(2, '0')}:${String(currentMin).padStart(2, '0')}`
@@ -154,9 +169,11 @@ export default function ReservationModal({
     return times
   }
 
+
   const findSlotForTime = (time: string): TimeSlot | undefined => {
     const [tH, tM] = time.split(':').map(Number)
     const timeInMin = tH * 60 + tM
+
 
     return timeSlots.find((slot) => {
       const [sH, sM] = slot.start_time.split(':').map(Number)
@@ -166,6 +183,7 @@ export default function ReservationModal({
       return timeInMin >= slotStart && timeInMin < slotEnd
     })
   }
+
 
   // ------------------------ DATA FETCH ------------------------
   const fetchAreas = async () => {
@@ -183,6 +201,7 @@ export default function ReservationModal({
       console.error('Errore fetch aree:', err)
     }
   }
+
 
   const fetchRestaurantSettings = async () => {
     try {
@@ -205,6 +224,7 @@ export default function ReservationModal({
     }
   }
 
+
   const fetchTimeSlots = async () => {
     try {
       const dayOfWeek = getDayOfWeek(new Date(formData.date).getDay())
@@ -221,17 +241,20 @@ export default function ReservationModal({
     }
   }
 
+
   const fetchBookedData = async () => {
     try {
       const { data, error } = await supabase
         .from('reservations')
-        .select('time, guests')
+        .select('time, pax')
         .eq('date', formData.date)
         .eq('status', 'confirmed')
       if (error) throw error
 
+
       const bookedMap = new Map<string, number>()
       let total = 0
+
 
       timeSlots.forEach((slot) => {
         const key = `${slot.start_time}-${slot.end_time}`
@@ -244,7 +267,7 @@ export default function ReservationModal({
           const slotStart = sH * 60 + sM
           const slotEnd = eH * 60 + eM
           return timeInMin >= slotStart && timeInMin < slotEnd
-        }).reduce((sum, r) => sum + (r.guests || 0), 0)
+        }).reduce((sum, r) => sum + (r.pax || 0), 0)
         bookedMap.set(key, bookedInSlot)
         total += bookedInSlot
       })
@@ -255,6 +278,7 @@ export default function ReservationModal({
     }
   }
 
+
   // ------------------------ EFFECTS ------------------------
   useEffect(() => {
     if (isOpen) {
@@ -264,12 +288,14 @@ export default function ReservationModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen])
 
+
   useEffect(() => {
     if (formData.date) {
       fetchTimeSlots()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [formData.date])
+
 
   useEffect(() => {
     if (timeSlots.length > 0) {
@@ -278,11 +304,13 @@ export default function ReservationModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timeSlots, formData.date])
 
+
   // ------------------------ HANDLERS ------------------------
   const handleTimeChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const newTime = e.target.value
     setFormData((prev) => ({ ...prev, time: newTime }))
   }
+
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
@@ -293,6 +321,7 @@ export default function ReservationModal({
       [name]: ['guests_adults', 'guests_children'].includes(name) ? Number(value) : value,
     }))
   }
+
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -316,8 +345,8 @@ export default function ReservationModal({
               isOpen: true,
               availableSlots: available,
               requestedGuests: totalGuests,
-              guestName: formData.customer_name,
-              guestPhone: formData.customer_phone,
+              guestName: formData.name,
+              guestPhone: formData.phone,
             })
             setLoading(false)
             return
@@ -332,18 +361,19 @@ export default function ReservationModal({
     }
   }
 
+
   const saveReservation = async (status: 'confirmed' | 'pending' | 'waiting_list') => {
     try {
       const totalGuests = Number(formData.guests_adults) + Number(formData.guests_children)
       const dataToSave = {
-        customer_name: formData.customer_name,
-        customer_email: formData.customer_email,
-        customer_phone: formData.customer_phone,
+        name: formData.name,
+        email: formData.email,
+        phone: formData.phone,
         date: formData.date,
         time: formData.time,
         guests_adults: formData.guests_adults,
         guests_children: formData.guests_children,
-        guests: totalGuests,
+        pax: totalGuests,
         area: formData.area,
         status: status,
         special_requests: formData.special_requests,
@@ -369,9 +399,9 @@ export default function ReservationModal({
         alert(statusMsg[status])
       }
       setFormData({
-        customer_name: '',
-        customer_email: '',
-        customer_phone: '',
+        name: '',
+        email: '',
+        phone: '',
         date: new Date().toISOString().split('T')[0],
         time: '',
         guests_adults: 1,
@@ -391,7 +421,9 @@ export default function ReservationModal({
     }
   }
 
+
   if (!isOpen) return null
+
 
   const totalGuests = Number(formData.guests_adults) + Number(formData.guests_children)
   const dateObj = new Date(formData.date)
@@ -423,6 +455,7 @@ export default function ReservationModal({
     }
     return { time, label, isDisabled, slotCapacity, slotBooked }
   })
+
 
   // ------------------------ RENDER ------------------------
   return (
@@ -468,6 +501,7 @@ export default function ReservationModal({
         </div>
       )}
 
+
       {/* Main Modal */}
       <div className="bg-gradient-to-br from-neutral-900 to-neutral-950 border border-white/10 rounded-2xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between p-6 border-b border-neutral-800 sticky top-0 bg-gradient-to-r from-neutral-900 to-neutral-950">
@@ -501,11 +535,11 @@ export default function ReservationModal({
             </label>
             <input
               type="text"
-              name="customer_name"
-              value={formData.customer_name}
+              name="name"
+              value={formData.name}
               onChange={handleChange}
               required
-              className={`w-full px-4 py-2 border rounded-lg bg-white/5 text-white focus:border-secondary-500 outline-none transition-all ${getFieldBorderClass('customer_name')}`}
+              className={`w-full px-4 py-2 border rounded-lg bg-white/5 text-white focus:border-secondary-500 outline-none transition-all ${getFieldBorderClass('name')}`}
               placeholder="Es. Mario Rossi"
             />
           </div>
@@ -629,11 +663,11 @@ export default function ReservationModal({
             </label>
             <input
               type="tel"
-              name="customer_phone"
-              value={formData.customer_phone}
+              name="phone"
+              value={formData.phone}
               onChange={handleChange}
               required
-              className={`w-full px-4 py-2 border rounded-lg bg-white/5 text-white focus:border-secondary-500 outline-none transition-all ${getFieldBorderClass('customer_phone')}`}
+              className={`w-full px-4 py-2 border rounded-lg bg-white/5 text-white focus:border-secondary-500 outline-none transition-all ${getFieldBorderClass('phone')}`}
               placeholder="+39 123 456 7890"
             />
           </div>
@@ -642,10 +676,10 @@ export default function ReservationModal({
             <label className="block text-sm font-semibold text-neutral-300 mb-2">Email</label>
             <input
               type="email"
-              name="customer_email"
-              value={formData.customer_email}
+              name="email"
+              value={formData.email}
               onChange={handleChange}
-              className={`w-full px-4 py-2 border rounded-lg bg-white/5 text-white focus:border-secondary-500 outline-none transition-all ${getFieldBorderClass('customer_email')}`}
+              className={`w-full px-4 py-2 border rounded-lg bg-white/5 text-white focus:border-secondary-500 outline-none transition-all ${getFieldBorderClass('email')}`}
               placeholder="mario@example.com"
             />
           </div>

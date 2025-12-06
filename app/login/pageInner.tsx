@@ -63,18 +63,29 @@ export default function LoginInner() {
   }
 
   const handleDemo = (e: React.MouseEvent<HTMLButtonElement>) => {
-    e.preventDefault()
-    setDemoSession(email || 'demo@reservio.local')
-    const mockUser = {
-      id: `user_${Date.now()}`,
-      email: email || 'demo@reservio.local',
-      name: email ? email.split('@')[0] : 'Demo',
-      restaurant_id: undefined,
-    }
-    setUser(mockUser)
-    document.cookie = `auth-token=${mockUser.id}; path=/; max-age=${7 * 24 * 60 * 60}`
-    router.push('/admin-dashboard')
-  }
+  e.preventDefault();
+
+  // 🔥 Set cookie DEMO MODE
+  document.cookie = `demo-mode=true; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Lax`;
+
+  // 🔥 Crea mock user
+  const mockUser = {
+    id: `user_demo_${Date.now()}`,
+    email: 'demo@reservio.local',
+    name: 'Demo User',
+    restaurant_id: "demo_restaurant"
+  };
+
+  // 🔥 Set cookie auth-token
+  document.cookie = `auth-token=${mockUser.id}; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Lax`;
+
+  // 🔥 Aggiorna stato globale
+  setUser(mockUser);
+
+  // 🔥 Vai alla dashboard admin
+  router.push('/admin-dashboard');
+};
+
 
   return (
     <>

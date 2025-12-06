@@ -206,9 +206,48 @@ export default function AssistantWidget() {
   };
 
   // ===== MESSAGE SENDING & STREAMING =====
-  const handleSend = async () => {
-    const trimmed = input.trim();
-    if (!trimmed || loading) return;
+const handleSend = async () => {
+  const trimmed = input.trim();
+  if (!trimmed || loading) return;
+
+  // === NAVIGATION INTENT LOCAL HANDLING ===
+  const lower = trimmed.toLowerCase();
+
+  const navigationMap: Record<string, string> = {
+    "vai a prenotazioni": "/admin/reservations",
+    "prenotazioni": "/admin/reservations",
+    "vai al calendario": "/admin/calendar",
+    "calendario": "/admin/calendar",
+    "vai a tavoli": "/admin/tables/advanced-page",
+    "gestione tavoli": "/admin/tables/advanced-page",
+    "vai a clienti": "/admin/customers",
+    "clienti": "/admin/customers",
+    "vai a dashboard": "/admin-dashboard",
+    "dashboard": "/admin-dashboard"
+  };
+
+  for (const key in navigationMap) {
+    if (lower.includes(key)) {
+      window.postMessage(
+        { type: "RESERVIO_NAVIGATE", to: navigationMap[key] },
+        "*"
+      );
+
+      const aiMsg: ChatMessage = {
+  id: generateId(),
+  role: "assistant",
+  kind: "normal",
+  content: `👌 Navigo verso **${navigationMap[key]}**...`,
+  timestamp: Date.now()
+};
+
+
+      setMessages((prev) => [...prev, aiMsg]);
+      setInput("");
+      return; // STOP: niente chiamata all'API
+    }
+  }
+
 
     const userMsg: ChatMessage = {
       id: generateId(),

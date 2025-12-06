@@ -1,22 +1,25 @@
 'use client'
 
+
 import { useState, useEffect, useRef } from 'react'
 import { Search, X } from 'lucide-react'
 
+
 interface Reservation {
   id: string
-  customer_name: string
-  customer_email?: string
-  customer_phone: string
+  name: string
+  email?: string
+  phone: string
   date: string
   time: string
-  guests: number
+  pax: number
   guests_adults?: number
   guests_children?: number
   area?: string
   status: 'confirmed' | 'pending' | 'completed' | 'cancelled'
-  special_requests?: string
+  notes?: string
 }
+
 
 interface SavedSearch {
   id: string
@@ -24,10 +27,12 @@ interface SavedSearch {
   timestamp: number
 }
 
+
 interface ReservationSearchProps {
   reservations: Reservation[]
   onSearch: (filtered: Reservation[]) => void
 }
+
 
 export default function ReservationSearch({
   reservations,
@@ -41,6 +46,7 @@ export default function ReservationSearch({
   const searchInputRef = useRef<HTMLInputElement>(null)
   const suggestionsRef = useRef<HTMLDivElement>(null)
 
+
   // Carica ricerche salvate dal localStorage
   useEffect(() => {
     const saved = localStorage.getItem('reservationSearches')
@@ -48,6 +54,7 @@ export default function ReservationSearch({
       setSavedSearches(JSON.parse(saved))
     }
   }, [])
+
 
   // Filtra prenotazioni in base alla ricerca
   useEffect(() => {
@@ -58,31 +65,36 @@ export default function ReservationSearch({
       return
     }
 
+
     const query = searchQuery.toLowerCase()
     const filtered = reservations.filter((res) => {
-      const nameMatch = res.customer_name.toLowerCase().includes(query)
-      const phoneMatch = res.customer_phone.toLowerCase().includes(query)
+      const nameMatch = res.name.toLowerCase().includes(query)
+      const phoneMatch = res.phone.toLowerCase().includes(query)
       const dateMatch = res.date.includes(query)
-      const emailMatch = res.customer_email?.toLowerCase().includes(query)
+      const emailMatch = res.email?.toLowerCase().includes(query)
       return nameMatch || phoneMatch || dateMatch || emailMatch
     })
 
+
     onSearch(filtered)
+
 
     // Genera suggerimenti da nomi e telefoni
     const newSuggestions = new Set<string>()
     reservations.forEach((res) => {
-      if (res.customer_name.toLowerCase().includes(query)) {
-        newSuggestions.add(res.customer_name)
+      if (res.name.toLowerCase().includes(query)) {
+        newSuggestions.add(res.name)
       }
-      if (res.customer_phone.toLowerCase().includes(query)) {
-        newSuggestions.add(res.customer_phone)
+      if (res.phone.toLowerCase().includes(query)) {
+        newSuggestions.add(res.phone)
       }
     })
+
 
     setSuggestions(Array.from(newSuggestions).slice(0, 8))
     setShowSuggestions(true)
   }, [searchQuery, reservations, onSearch])
+
 
   // Chiudi suggerimenti quando clicchi fuori
   useEffect(() => {
@@ -98,9 +110,11 @@ export default function ReservationSearch({
       }
     }
 
+
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
+
 
   const handleSuggestionClick = (suggestion: string) => {
     setSearchQuery(suggestion)
@@ -108,13 +122,16 @@ export default function ReservationSearch({
     saveSearch(suggestion)
   }
 
+
   const handleSavedSearchClick = (query: string) => {
     setSearchQuery(query)
     setShowSaved(false)
   }
 
+
   const saveSearch = (query: string) => {
     if (query.trim() === '') return
+
 
     const newSearch: SavedSearch = {
       id: Date.now().toString(),
@@ -122,10 +139,12 @@ export default function ReservationSearch({
       timestamp: Date.now(),
     }
 
+
     const updated = [newSearch, ...savedSearches.filter((s) => s.query !== query)].slice(0, 10)
     setSavedSearches(updated)
     localStorage.setItem('reservationSearches', JSON.stringify(updated))
   }
+
 
   const deleteSavedSearch = (id: string) => {
     const updated = savedSearches.filter((s) => s.id !== id)
@@ -133,12 +152,14 @@ export default function ReservationSearch({
     localStorage.setItem('reservationSearches', JSON.stringify(updated))
   }
 
+
   const clearSearch = () => {
     setSearchQuery('')
     setSuggestions([])
     setShowSuggestions(false)
     searchInputRef.current?.focus()
   }
+
 
   return (
     <div className="mb-6 relative">
@@ -170,6 +191,7 @@ export default function ReservationSearch({
           )}
         </div>
 
+
         {/* Suggerimenti */}
         {showSuggestions && suggestions.length > 0 && (
           <div
@@ -192,6 +214,7 @@ export default function ReservationSearch({
             </div>
           </div>
         )}
+
 
         {/* Ricerche Salvate */}
         {showSaved && savedSearches.length > 0 && (
@@ -226,6 +249,7 @@ export default function ReservationSearch({
           </div>
         )}
       </div>
+
 
       {/* Info ricerca */}
       {searchQuery && (
