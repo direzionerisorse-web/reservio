@@ -2,35 +2,50 @@ import QRCode from "qrcode";
 import { supabase } from "@/lib/supabaseClient";
 
 export async function generateQRCodePremium({
-  id
+  id,
+  nome,
+  data,
+  ora,
+  pax,
+  table_number,
 }: {
   id: string;
+  nome: string;
+  data: string;
+  ora: string;
+  pax: number;
+  table_number: number | null;
 }): Promise<string | null> {
   try {
-    // 1️⃣ PAYLOAD BASE: solo ciò che serve allo scanner
+    // 1️⃣ PAYLOAD COMPLETO PER CHECK-IN PREMIUM
     const qrPayload = JSON.stringify({
-      reservation_id: id
+      reservation_id: id,
+      name: nome,
+      date: data,
+      time: ora,
+      pax,
+      table_number,
     });
 
-    // 2️⃣ genera PNG
+    // 2️⃣ GENERA PNG HD
     const pngBuffer = await QRCode.toBuffer(qrPayload, {
       width: 512,
       margin: 2,
       color: {
         dark: "#000000",
-        light: "#ffffff"
-      }
+        light: "#ffffff",
+      },
     });
 
-    // 3️⃣ nome file
+    // 3️⃣ FILE NAME UNIVOCO
     const fileName = `qr_${id}.png`;
 
-    // 4️⃣ upload in Supabase Storage
+    // 4️⃣ UPLOAD SU STORAGE
     const { error: uploadErr } = await supabase.storage
       .from("qrcodes")
       .upload(fileName, pngBuffer, {
         contentType: "image/png",
-        upsert: true
+        upsert: true,
       });
 
     if (uploadErr) {
@@ -38,7 +53,7 @@ export async function generateQRCodePremium({
       return null;
     }
 
-    // 5️⃣ prendi URL pubblico
+    // 5️⃣ URL PUBBLICO
     const { data: urlData } = supabase.storage
       .from("qrcodes")
       .getPublicUrl(fileName);

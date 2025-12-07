@@ -487,8 +487,14 @@ if (flow.step === 7) {
 
     // 2) Generazione QR Premium — versione corretta
 const qrUrl = await generateQRCodePremium({
-  id: inserted.id
+  id: inserted.id,
+  nome: inserted.name,
+  data: inserted.date,
+  ora: inserted.time,
+  pax: inserted.pax,
+  table_number: inserted.table_number ?? null
 });
+
 
 
     // 3) Aggiorna prenotazione con QR
