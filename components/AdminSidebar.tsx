@@ -153,7 +153,7 @@ export default function AdminSidebar() {
                 <span className="text-white font-bold text-base">S</span>
               </div>
               <div className="min-w-0">
-                <h1 className="text-sm font-semibold text-white">Solstitium</h1>
+                <h1 className="text-sm font-semibold text-white">Reservio</h1>
                 <p className="text-xs text-neutral-400">Admin</p>
               </div>
             </div>

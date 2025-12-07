@@ -228,7 +228,7 @@ export default function DashboardStandalone() {
   if (loading) {
     return (
       <main className="min-h-screen bg-[#020617] flex items-center justify-center text-neutral-300 text-sm">
-        Caricamento Dashboard Solstitium…
+        Caricamento Dashboard RESERVIO…
       </main>
     )
   }
@@ -246,7 +246,7 @@ export default function DashboardStandalone() {
             <h1 className="text-3xl md:text-4xl font-black tracking-tight">
               OGGI{' '}
               <span className="ml-2 text-base font-semibold bg-gradient-to-r from-cyan-400 via-sky-300 to-violet-400 bg-clip-text text-transparent">
-                Dashboard Solstitium
+                Dashboard RESERVIO
               </span>
             </h1>
             <p className="text-[11px] md:text-xs uppercase tracking-[0.22em] text-slate-400 mt-1">

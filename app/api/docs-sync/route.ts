@@ -95,7 +95,7 @@ function chunkText(text: string, maxLength = 12000): string[] {
 //  SYSTEM PROMPT
 // -----------------------------
 const SYSTEM_PROMPT = `
-Sei il generatore di documentazione interna per il gestionale ristoranti "Reservio / Solstitium".
+Sei il generatore di documentazione interna per il gestionale ristoranti "Reservio / AI".
 
 Compito:
 - Leggi il codice fornito (Next.js, componenti React, Supabase, JS della piantina, API).

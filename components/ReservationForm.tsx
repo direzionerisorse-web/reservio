@@ -41,7 +41,7 @@ export default function ReservationForm() {
       const reservation = {
         id: uuidv4(),
         userId: user.id,
-        restaurantId: 'solstitium-001', // Change to your restaurant ID
+        restaurantId: 'reservio-001', // Change to your restaurant ID
         date: formData.date,
         time: formData.time,
         guests: parseInt(formData.guests),

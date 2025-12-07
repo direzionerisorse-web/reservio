@@ -1,5 +1,5 @@
 // app/admin/demo-design/page.tsx
-// Demo Page per testare i nuovi colori Solstitium
+// Demo Page per testare i nuovi colori RESERVIO
 
 'use client'
 
@@ -12,7 +12,7 @@ export default function DesignDemo() {
       {/* SEZIONE 1: HEADER CON GRADIENT */}
       <div className="mb-12">
         <h1 className="text-5xl font-bold bg-gradient-to-r from-primary-600 to-secondary-500 dark:from-primary-400 dark:to-secondary-400 bg-clip-text text-transparent mb-2">
-          🎨 Solstitium Design System
+          🎨 RESERVIO Design System
         </h1>
         <p className="text-lg text-neutral-600 dark:text-neutral-400">
           Colori moderni, futuristici ed eleganti - Identità unica
@@ -277,7 +277,7 @@ export default function DesignDemo() {
       <div className="rounded-2xl border-2 border-primary-200 dark:border-primary-700 bg-primary-50 dark:bg-primary-900/20 p-6">
         <h3 className="text-lg font-semibold text-primary-900 dark:text-primary-100 mb-2">✨ Design System</h3>
         <p className="text-primary-800 dark:text-primary-300">
-          Questo è il nuovo design Solstitium. Colori unici (Viola #9c6eff, Teal #20dab3, Oro #eab333), 
+          Questo è il nuovo design RESERVIO. Colori unici (Viola #9c6eff, Teal #20dab3, Oro #eab333), 
           moderne, futuristiche e eleganti. Perfetto per un'app premium di ristorazione con identità unica.
         </p>
       </div>

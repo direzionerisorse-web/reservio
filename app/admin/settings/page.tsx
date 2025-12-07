@@ -270,7 +270,7 @@ export default function SettingsPage() {
         <div className="flex items-center gap-3 mb-2">
           <Zap className="w-8 h-8 text-primary-500" />
           <h1 className="text-5xl font-bold bg-gradient-to-r from-primary-400 via-secondary-400 to-primary-400 bg-clip-text text-transparent">
-            Solstitium Setup
+            Reservio Setup
           </h1>
         </div>
         <p className="text-neutral-400 text-lg">Configura il tuo ristorante in 4 semplici step</p>

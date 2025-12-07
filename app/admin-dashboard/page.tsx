@@ -186,7 +186,7 @@ export default function AdminDashboard() {
         <AdminSidebar />
         <main className="ml-[260px] flex items-center justify-center bg-[radial-gradient(circle_at_top_left,#020617,#020617_40%,#000212_80%)]">
           <div className="text-neutral-300 text-sm animate-pulse">
-            Caricamento Dashboard Solstitium…
+            Caricamento Dashboard Reservio…
           </div>
         </main>
       </div>
@@ -208,7 +208,7 @@ export default function AdminDashboard() {
               <h1 className="text-3xl font-black tracking-tight">
                 OGGI
                 <span className="ml-2 text-base font-semibold bg-gradient-to-r from-cyan-400 via-sky-300 to-violet-400 bg-clip-text text-transparent">
-                  Dashboard Solstitium
+                  Dashboard Reservio
                 </span>
               </h1>
               <p className="text-xs uppercase tracking-[0.2em] text-slate-400 mt-1">
