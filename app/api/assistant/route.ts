@@ -1,20 +1,15 @@
 // app/api/assistant/route.ts
+
 import { NextResponse } from "next/server";
-import Groq from "groq-sdk";
 import { supabase } from "@/lib/supabaseClient";
 import { generateQRCodePremium } from "@/lib/generateQrCode";
 
-
-
-
-// ---------- TIPI DI SUPPORTO ----------
-
+// ---------- TIPI DI SUPPORTO BASE ----------
 
 type ToolResult = {
   ok: boolean;
   message: string;
 };
-
 
 type ReservationDraft = {
   name?: string;
@@ -26,41 +21,10 @@ type ReservationDraft = {
   children?: number;
   area?: string;
   notes?: string;
-  table_number?: number | null;   // per QR / check-in
+  table_number?: number | null;
 };
 
-
-
-
-
-type AssistantPlan = {
-  reply: string;
-  action?:
-    | "none"
-    | "tool_list_areas"
-    | "tool_list_tables"
-    | "tool_today_reservations"
-    | "tool_waiting_list"
-    | "tool_create_reservation_from_draft"
-    | "tool_move_reservation";
-  reservationDraft?: {
-    status: "none" | "incomplete" | "ready";
-    missingFields?: string[];
-    data?: ReservationDraft;
-  };
-};
-
-
-
-
-// ===========================================
-//  ENGINE V4 — Conversational State (STEP C2)
-// ===========================================
-
-
-
-
-// Stato attuale dell'operazione in corso
+// Stato attuale dell'operazione in corso (flow guidato)
 type ActiveFlow =
   | null
   | {
@@ -76,31 +40,8 @@ type ActiveFlow =
         adults?: number;
         children?: number;
       };
-    }
-  | {
-      type: "create_customer";
-      step: number;
-      data: {
-        name?: string;
-        phone?: string;
-        email?: string;
-        birthday?: string;
-      };
-    }
-  | {
-      type: "modify_reservation";
-      step: number;
-      data: {
-        name?: string;
-        date?: string;
-        newTime?: string;
-      };
     };
 
-
-
-
-// cache in memoria (volatile - per sessione server)
 let conversationState: {
   activeFlow: ActiveFlow;
   lastUserMessage?: string;
@@ -109,171 +50,69 @@ let conversationState: {
   activeFlow: null,
 };
 
-
-
-
-// ============================================================
-//  INTENT DETECTOR — versione base estendibile
-// ============================================================
-function detectIntent(message: string): string | null {
-  const m = message.toLowerCase();
-
-
-
-
-  // Intenzione: CREARE una prenotazione
-  if (
-    m.includes("prenot") ||
-    (m.includes("aggiungi") && m.includes("prenot")) ||
-    m.includes("fammi una prenot") ||
-    m.includes("metti una prenot") ||
-    (m.includes("per") && m.includes("pax") && (m.includes("alle") || m.includes("a")))
-  ) {
-    return "create_reservation";
-  }
-
-
-
-
-  // Intenzione: MODIFICARE prenotazione
-  if (m.includes("sposta") || m.includes("cambia ora") || m.includes("modifica prenot")) {
-    return "move_reservation";
-  }
-
-
-
-
-  // Intenzione: BLOCCARE tavolo
-  if (m.includes("blocca") && m.includes("tavol")) {
-    return "block_table";
-  }
-
-
-
-
-  // Intenzione: SBLOCCARE tavolo
-  if (m.includes("sblocca") && m.includes("tavol")) {
-    return "unblock_table";
-  }
-
-
-
-
-  // Intenzione: CREARE area
-  if (m.includes("crea area") || (m.includes("nuova") && m.includes("area"))) {
-    return "create_area";
-  }
-
-
-
-
-  // Intenzione: MODIFICARE area
-  if (m.includes("modifica area") || m.includes("cambia nome area")) {
-    return "update_area";
-  }
-
-
-
-
-  // Intenzione: MOSTRARE prenotazioni di oggi
-  if (
-    m === "oggi" ||
-    m.includes("prenotazioni di oggi") ||
-    m.includes("cosa c'è oggi") ||
-    m.includes("prenotazioni oggi")
-  ) {
-    return "show_today";
-  }
-
-
-
-
-  // Intenzione: MOSTRARE tavoli
-  if (m.includes("tavoli") || m.includes("stato tavoli") || m.includes("quanti tavoli")) {
-    return "show_tables";
-  }
-
-
-
-
-  // Intenzione: MOSTRARE aree
-  if (m.includes("aree") || m.includes("mostra aree")) {
-    return "show_areas";
-  }
-
-
-
-
-  // Intenzione: LISTA D'ATTESA
-  if (m.includes("lista d'attesa") || m.includes("attesa")) {
-    return "waiting_list";
-  }
-
-
-
-
-  return null;
-}
-
 // ============================================================
 //  PARSER FULL RESERVATION — Estrae TUTTI i dati da una frase
 // ============================================================
 function parseFullReservationMessage(message: string): ReservationDraft | null {
   const m = message.toLowerCase();
-  
-  // Pattern: nome (SUPER flexible - trova "a nome QUALSIASI_NOME" OVUNQUE)
+
   let name = "";
-  
-  // Caso 1: "a nome [NOME]" o "nome [NOME]" (OVUNQUE nel messaggio)
   let nameMatch = m.match(/(?:a\s+)?nome\s+([a-zàèéìòù]+)/i);
   if (nameMatch) {
     name = nameMatch[1].trim();
   } else {
-    // Caso 2: "prenota [NOME] per" 
     nameMatch = m.match(/prenota\s+([a-zàèéìòù]+)\s+(?:per|alle|a)?/i);
-    if (nameMatch) {
-      name = nameMatch[1].trim();
-    }
+    if (nameMatch) name = nameMatch[1].trim();
   }
   if (!name) return null;
-  
-  // Pattern: telefono
-  const phoneMatch = message.match(/(?:telefono|tel|phone|numero|cell|cellulare)[\s:]*([\d\s\-\+]+)/i);
+
+  const phoneMatch = message.match(
+    /(?:telefono|tel|phone|numero|cell|cellulare)[\s:]*([\d\s\-\+]+)/i
+  );
   if (!phoneMatch) return null;
-  const phone = phoneMatch[1].replace(/\s+/g, '').trim();
-  
-  // Pattern: data
+  const phone = phoneMatch[1].replace(/\s+/g, "").trim();
+
   let date = "";
   if (m.includes("oggi")) {
     date = new Date().toISOString().split("T")[0];
   } else {
-    const dateMatch = message.match(/(\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})/);
+    const dateMatch = message.match(
+      /(\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})/
+    );
     if (dateMatch) {
       date = dateMatch[1];
     } else {
       return null;
     }
   }
-  
-  // Pattern: ora
+
   const timeMatch = message.match(/(?:alle|ore|a|at)\s+(\d{1,2}):(\d{2})/i);
   if (!timeMatch) return null;
-  const time = `${timeMatch[1].padStart(2, '0')}:${timeMatch[2]}`;
-  
-  // Pattern: pax (adulti + bambini)
+  const time = `${timeMatch[1].padStart(2, "0")}:${timeMatch[2]}`;
+
   let adults = 0;
   let children = 0;
   let pax = 0;
-  
-  // Mappa di numeri scritti in lettere
+
   const numberWords: { [key: string]: number } = {
-    "uno": 1, "una": 1, "due": 2, "tre": 3, "quattro": 4, "cinque": 5,
-    "sei": 6, "sette": 7, "otto": 8, "nove": 9, "dieci": 10,
-    "undici": 11, "dodici": 12
+    uno: 1,
+    una: 1,
+    due: 2,
+    tre: 3,
+    quattro: 4,
+    cinque: 5,
+    sei: 6,
+    sette: 7,
+    otto: 8,
+    nove: 9,
+    dieci: 10,
+    undici: 11,
+    dodici: 12,
   };
-  
-  // Caso ① "X di cui Y bambini" (con numero)
-  let mixedMatch = message.match(/(\d+)\s*(?:pax|persone|coperti)?[\s,]*(?:di cui|con|di)\s+(\d+)\s*(?:bambini|ragazzi|bimbi)/i);
+
+  let mixedMatch = message.match(
+    /(\d+)\s*(?:pax|persone|coperti)?[\s,]*(?:di cui|con|di)\s+(\d+)\s*(?:bambini|ragazzi|bimbi)/i
+  );
   if (mixedMatch) {
     const total = parseInt(mixedMatch[1], 10);
     const childCount = parseInt(mixedMatch[2], 10);
@@ -281,8 +120,9 @@ function parseFullReservationMessage(message: string): ReservationDraft | null {
     adults = total - children;
     pax = total;
   } else {
-    // Caso ② "X di cui due/tre bambini" (con parola)
-    mixedMatch = message.match(/(\d+)\s*(?:pax|persone|coperti)?[\s,]*(?:di cui|con|di)\s+([a-zàèéìòù]+)\s+(?:bambini|ragazzi|bimbi)/i);
+    mixedMatch = message.match(
+      /(\d+)\s*(?:pax|persone|coperti)?[\s,]*(?:di cui|con|di)\s+([a-zàèéìòù]+)\s+(?:bambini|ragazzi|bimbi)/i
+    );
     if (mixedMatch) {
       const total = parseInt(mixedMatch[1], 10);
       const childWord = mixedMatch[2].toLowerCase();
@@ -295,7 +135,6 @@ function parseFullReservationMessage(message: string): ReservationDraft | null {
         return null;
       }
     } else {
-      // Caso ③ solo numero
       const paxMatch = message.match(/(\d+)\s*(?:pax|persone|coperti)/i);
       if (paxMatch) {
         pax = parseInt(paxMatch[1], 10);
@@ -306,11 +145,12 @@ function parseFullReservationMessage(message: string): ReservationDraft | null {
       }
     }
   }
-  
-  // Pattern: area (opzionale)
-  const areaMatch = message.match(/(?:area|sala|zona|veranda|giardino)\s+([a-zàèéìòù\s]+?)(?:\s*,|$)/i);
+
+  const areaMatch = message.match(
+    /(?:area|sala|zona|veranda|giardino)\s+([a-zàèéìòù\s]+?)(?:\s*,|$)/i
+  );
   const area = areaMatch ? areaMatch[1].trim() : undefined;
-  
+
   return {
     name,
     phone,
@@ -324,16 +164,14 @@ function parseFullReservationMessage(message: string): ReservationDraft | null {
 }
 
 // ============================================================
-//  ACTIVE FLOW HANDLER — Gestisce i flussi conversazionali
+//  ACTIVE FLOW HANDLER — CREA PRENOTAZIONE GUIDATA
 // ============================================================
 async function handleActiveFlow(userMsg: string): Promise<string | null> {
   const flow = conversationState.activeFlow;
   if (!flow) return null;
 
-  // --- CREAZIONE PRENOTAZIONE ---
   if (flow.type === "create_reservation") {
-
-    // STEP 1 — Nome cliente
+    // STEP 1 — Nome
     if (flow.step === 1) {
       flow.data.name = userMsg.trim();
       flow.step = 2;
@@ -363,13 +201,12 @@ async function handleActiveFlow(userMsg: string): Promise<string | null> {
       return "Quanti coperti?";
     }
 
-    // STEP 5 — Pax (Adulti + Bambini)
+    // STEP 5 — Pax
     if (flow.step === 5) {
       const text = userMsg.toLowerCase().trim();
       const regex = /(\d+)\s*a(?:dulti|)?[\s,]*(\d+)\s*b/i;
       const match = text.match(regex);
 
-      // Caso ① adulti + bambini
       if (match) {
         const adults = parseInt(match[1], 10);
         const children = parseInt(match[2], 10);
@@ -377,12 +214,18 @@ async function handleActiveFlow(userMsg: string): Promise<string | null> {
         flow.data.children = children;
         flow.data.pax = adults + children;
         flow.step = 6;
-        const { data: areas } = await supabase.from("restaurant_areas").select("name");
-        const areasList = areas?.map(a => a.name).join(", ") || "nessuna area configurata";
-        return `Perfetto. Totale pax: ${adults + children} (Adulti: ${adults}, Bambini: ${children}).\n\nIn quale area? Le aree disponibili sono: ${areasList}`;
+
+        const { data: areas } = await supabase
+          .from("restaurant_areas")
+          .select("name");
+        const areasList =
+          areas?.map((a) => a.name).join(", ") || "nessuna area configurata";
+
+        return `Perfetto. Totale pax: ${
+          adults + children
+        } (Adulti: ${adults}, Bambini: ${children}).\n\nIn quale area? Le aree disponibili sono: ${areasList}`;
       }
 
-      // Caso ② numero singolo: assumiamo tutti adulti
       const pax = parseInt(text, 10);
       if (!isNaN(pax) && pax > 0) {
         flow.data.pax = pax;
@@ -392,7 +235,7 @@ async function handleActiveFlow(userMsg: string): Promise<string | null> {
         return `Hai indicato ${pax} pax totali.\nSono tutti adulti? (sì / no)\n\nSe no, indicami così: "2 adulti 3 bambini".`;
       }
 
-      return "Non ho capito i pax. Puoi scrivere ad esempio:\n• 4\n• 2 adulti 2 bambini\n• 3a 1b";
+      return 'Non ho capito i pax. Puoi scrivere ad esempio:\n• 4\n• 2 adulti 2 bambini\n• 3a 1b';
     }
 
     // STEP 5.5 — Conferma adulti
@@ -401,8 +244,11 @@ async function handleActiveFlow(userMsg: string): Promise<string | null> {
 
       if (l.startsWith("s")) {
         flow.step = 6;
-        const { data: areas } = await supabase.from("restaurant_areas").select("name");
-        const areasList = areas?.map(a => a.name).join(", ") || "nessuna area configurata";
+        const { data: areas } = await supabase
+          .from("restaurant_areas")
+          .select("name");
+        const areasList =
+          areas?.map((a) => a.name).join(", ") || "nessuna area configurata";
         return `Perfetto. In quale area? Le aree disponibili sono: ${areasList}`;
       }
 
@@ -413,18 +259,22 @@ async function handleActiveFlow(userMsg: string): Promise<string | null> {
     // STEP 6 — Area
     if (flow.step === 6) {
       const raw = userMsg.trim().toLowerCase();
-      const { data: areas } = await supabase.from("restaurant_areas").select("name");
-      const validAreas = areas?.map(a => a.name) ?? [];
+      const { data: areas } = await supabase
+        .from("restaurant_areas")
+        .select("name");
+      const validAreas = areas?.map((a) => a.name) ?? [];
 
       if (!validAreas.length) return "⚠️ Nessuna area configurata.";
 
       let selectedArea =
-        validAreas.find(a => a.toLowerCase() === raw) ||
-        validAreas.find(a => a.toLowerCase().startsWith(raw)) ||
-        validAreas.find(a => a.toLowerCase().includes(raw));
+        validAreas.find((a) => a.toLowerCase() === raw) ||
+        validAreas.find((a) => a.toLowerCase().startsWith(raw)) ||
+        validAreas.find((a) => a.toLowerCase().includes(raw));
 
       if (!selectedArea) {
-        return `❌ L'area "${userMsg}" non esiste.\nAree disponibili: ${validAreas.join(", ")}`;
+        return `❌ L'area "${userMsg}" non esiste.\nAree disponibili: ${validAreas.join(
+          ", "
+        )}`;
       }
 
       flow.data.area = selectedArea;
@@ -438,141 +288,137 @@ async function handleActiveFlow(userMsg: string): Promise<string | null> {
         `📅 Data: ${r.date}\n` +
         `⏰ Ora: ${r.time}\n` +
         (r.adults !== undefined
-          ? `🍽️ Pax totali: ${r.adults + (r.children ?? 0)} (Adulti: ${r.adults}, Bambini: ${r.children ?? 0})\n`
+          ? `🍽️ Pax totali: ${
+              r.adults + (r.children ?? 0)
+            } (Adulti: ${r.adults}, Bambini: ${r.children ?? 0})\n`
           : `🍽️ Pax: ${r.pax}\n`) +
         `📍 Area: ${r.area}\n\n` +
         "Confermi? (sì / no)"
       );
     }
 
-    // STEP 7 — Conferma finale
-if (flow.step === 7) {
-  if (userMsg.toLowerCase().startsWith("s")) {
-    const r = flow.data as ReservationDraft;
+    // STEP 7 — Conferma e salvataggio
+    if (flow.step === 7) {
+      if (!userMsg.toLowerCase().startsWith("s")) {
+        conversationState.activeFlow = null;
+        return "Ok, prenotazione annullata.";
+      }
 
-    // Calcolo pax totale (fix)
-    const totalPax =
-      (r.pax ?? ((r.adults ?? 0) + (r.children ?? 0))) || 1;
+      const r = flow.data as ReservationDraft;
 
-    // 1) Salvataggio prenotazione
-    const { data: insertedRows, error: insertErr } = await supabase
-      .from("reservations")
-      .insert([{
-        name: r.name || "",
-        phone: r.phone || "",
-        date: r.date || "",
-        time: r.time || "",
-        pax: totalPax,
-        adults: r.adults ?? null,
-        children: r.children ?? null,
-        area: r.area || "",
-        notes: r.notes || "",
-        status: "confirmed",
-        table_number: null,
-        qr_url: null
-      }])
-      .select()
-      .single();
+      const totalPax =
+        (r.pax ?? ((r.adults ?? 0) + (r.children ?? 0))) || 1;
 
-    if (insertErr || !insertedRows) {
-      console.error("assistant insert reservation error:", insertErr);
-      conversationState.activeFlow = null;
-      return (
-        "❌ Errore nel salvataggio della prenotazione.\n" +
-        `Dettaglio: ${insertErr?.message ?? "riga non inserita"}`
-      );
-    }
-
-    const inserted = insertedRows;
-
-    // 2) Generazione QR Premium — versione corretta
-const qrUrl = await generateQRCodePremium({
-  id: inserted.id,
-  nome: inserted.name,
-  data: inserted.date,
-  ora: inserted.time,
-  pax: inserted.pax,
-  table_number: inserted.table_number ?? null
-});
-
-
-
-    // 3) Aggiorna prenotazione con QR
-    if (qrUrl) {
-      await supabase
+      const { data: insertedRows, error: insertErr } = await supabase
         .from("reservations")
-        .update({ qr_url: qrUrl })
-        .eq("id", inserted.id);
-    }
+        .insert([
+          {
+            name: r.name || "",
+            phone: r.phone || "",
+            date: r.date || "",
+            time: r.time || "",
+            pax: totalPax,
+            adults: r.adults ?? null,
+            children: r.children ?? null,
+            area: r.area || "",
+            notes: r.notes || "",
+            status: "confirmed",
+            table_number: null,
+            qr_url: null,
+          },
+        ])
+        .select()
+        .single();
 
-    // 4) WhatsApp automatico → scrive SOLO sul log Supabase
-    if (r.phone) {
-      const messageBody =
-        [
+      if (insertErr || !insertedRows) {
+        console.error("assistant insert reservation error:", insertErr);
+        conversationState.activeFlow = null;
+        return (
+          "❌ Errore nel salvataggio della prenotazione.\n" +
+          `Dettaglio: ${insertErr?.message ?? "riga non inserita"}`
+        );
+      }
+
+      const inserted = insertedRows;
+
+      const qrUrl = await generateQRCodePremium({
+        id: inserted.id,
+        nome: inserted.name,
+        data: inserted.date,
+        ora: inserted.time,
+        pax: inserted.pax,
+        table_number: inserted.table_number ?? null,
+      });
+
+      if (qrUrl) {
+        await supabase
+          .from("reservations")
+          .update({ qr_url: qrUrl })
+          .eq("id", inserted.id);
+      }
+
+      if (r.phone) {
+        const messageBody = [
           "✅ Prenotazione confermata",
           `👤 Cliente: ${inserted.name}`,
           `📅 Data: ${inserted.date}`,
           `⏰ Ora: ${inserted.time}`,
           `🍽️ Coperti: ${inserted.pax}`,
           inserted.area ? `📍 Area: ${inserted.area}` : "",
-          qrUrl ? `🎫 QR check-in: ${qrUrl}` : ""
+          qrUrl ? `🎫 QR check-in: ${qrUrl}` : "",
         ]
           .filter(Boolean)
           .join("\n");
 
-      await supabase.from("messages_whatsapp").insert({
-        reservation_id: inserted.id,
-        customer_phone: inserted.phone,
-        direction: "outbound",
-        status: "pending",
-        message_type: "text",
-        message_body: messageBody,
-        template_name: null,
-        meta_message_id: null
-      });
+        await supabase.from("messages_whatsapp").insert({
+          reservation_id: inserted.id,
+          customer_phone: inserted.phone,
+          direction: "outbound",
+          status: "pending",
+          message_type: "text",
+          message_body: messageBody,
+          template_name: null,
+          meta_message_id: null,
+        });
+      }
+
+      conversationState.activeFlow = null;
+
+      const riepilogoPax =
+        r.adults !== undefined && r.children !== undefined
+          ? `${(r.adults ?? 0) + (r.children ?? 0)} (Adulti: ${
+              r.adults ?? 0
+            }, Bambini: ${r.children ?? 0})`
+          : `${totalPax}`;
+
+      return (
+        `✅ Prenotazione salvata con successo!\n\n` +
+        `👤 Cliente: ${inserted.name}\n` +
+        `📞 Telefono: ${inserted.phone ?? "n/d"}\n` +
+        `📅 Data: ${inserted.date}\n` +
+        `⏰ Ora: ${inserted.time}\n` +
+        `🍽️ Pax: ${riepilogoPax}\n` +
+        (inserted.area ? `📍 Area: ${inserted.area}\n` : "") +
+        (qrUrl ? `🎫 QR check-in: ${qrUrl}` : "")
+      );
     }
-
-    // Reset flusso
-    conversationState.activeFlow = null;
-
-    // RIEPILOGO PAX
-    const riepilogoPax =
-      r.adults !== undefined && r.children !== undefined
-        ? `${(r.adults ?? 0) + (r.children ?? 0)} (Adulti: ${
-            r.adults ?? 0
-          }, Bambini: ${r.children ?? 0})`
-        : `${totalPax}`;
-
-    // RISPOSTA FINALE ASSISTENTE
-    return (
-      `✅ Prenotazione salvata con successo!\n\n` +
-      `👤 Cliente: ${inserted.name}\n` +
-      `📞 Telefono: ${inserted.phone ?? "n/d"}\n` +
-      `📅 Data: ${inserted.date}\n` +
-      `⏰ Ora: ${inserted.time}\n` +
-      `🍽️ Pax: ${riepilogoPax}\n` +
-      (inserted.area ? `📍 Area: ${inserted.area}\n` : "") +
-      (qrUrl ? `🎫 QR check-in: ${qrUrl}` : "")
-    );
   }
 
-  // Risposta NO → annulla
-  conversationState.activeFlow = null;
-  return "Ok, prenotazione annullata.";
+  return null;
 }
-} // ← CHIUDE if (flow.type === "create_reservation") 
-return null; 
-} // ← CHIUDE async function handleActiveFlow
-// ============================================================
-//  HELPER GENERALI — Fuori dalla funzione principale
-// ============================================================
 
+// ============================================================
+//  HELPER GENERALI
+// ============================================================
 function todayISO(): string {
   const d = new Date();
   return d.toISOString().split("T")[0];
 }
 
-function parseCreateAreaCommand(raw: string): { name: string; tables: number } | null {
+function parseCreateAreaCommand(raw: string): {
+  name: string;
+  tables: number;
+} | null {
   const withoutPrefix = raw.replace(/^area\s*:/i, "").trim();
   if (!withoutPrefix) return null;
 
@@ -585,9 +431,7 @@ function parseCreateAreaCommand(raw: string): { name: string; tables: number } |
     withoutPrefix.match(/tavoli\s*=\s*(\d+)/i) ||
     withoutPrefix.match(/(\d+)\s*tavoli?/i);
 
-  if (matchNum) {
-    tables = parseInt(matchNum[1], 10);
-  }
+  if (matchNum) tables = parseInt(matchNum[1], 10);
   if (!tables || Number.isNaN(tables)) tables = 0;
 
   return { name, tables };
@@ -612,9 +456,7 @@ function parseUpdateAreaCommand(raw: string): {
     withoutPrefix.match(/nuovo_nome\s*=\s*([^,]+)/i) ||
     withoutPrefix.match(/nome_nuovo\s*=\s*([^,]+)/i);
 
-  if (newNameMatch) {
-    newName = newNameMatch[1].trim();
-  }
+  if (newNameMatch) newName = newNameMatch[1].trim();
 
   const tavoliMatch =
     withoutPrefix.match(/tavoli\s*=\s*(\d+)/i) ||
@@ -630,7 +472,10 @@ function parseUpdateAreaCommand(raw: string): {
   return { currentName, newName, tables };
 }
 
-function parseBlockTableCommand(raw: string): { tableNumber: number; areaName?: string } | null {
+function parseBlockTableCommand(raw: string): {
+  tableNumber: number;
+  areaName?: string;
+} | null {
   const withoutPrefix = raw.replace(/^blocca\s*:/i, "").trim();
   if (!withoutPrefix) return null;
 
@@ -647,14 +492,15 @@ function parseBlockTableCommand(raw: string): { tableNumber: number; areaName?: 
     withoutPrefix.match(/area\s*=\s*([^,]+)/i) ||
     withoutPrefix.match(/area\s+([^\.,]+)/i);
 
-  if (areaMatch) {
-    areaName = areaMatch[1].trim();
-  }
+  if (areaMatch) areaName = areaMatch[1].trim();
 
   return { tableNumber, areaName };
 }
 
-function parseUnblockTableCommand(raw: string): { tableNumber: number; areaName?: string } | null {
+function parseUnblockTableCommand(raw: string): {
+  tableNumber: number;
+  areaName?: string;
+} | null {
   const withoutPrefix = raw.replace(/^sblocca\s*:/i, "").trim();
   if (!withoutPrefix) return null;
 
@@ -671,9 +517,7 @@ function parseUnblockTableCommand(raw: string): { tableNumber: number; areaName?
     withoutPrefix.match(/area\s*=\s*([^,]+)/i) ||
     withoutPrefix.match(/area\s+([^\.,]+)/i);
 
-  if (areaMatch) {
-    areaName = areaMatch[1].trim();
-  }
+  if (areaMatch) areaName = areaMatch[1].trim();
 
   return { tableNumber, areaName };
 }
@@ -736,11 +580,12 @@ function parseMoveReservationCommand(raw: string): {
 
   const date = dateMatch[1];
   const newTime = newTimeMatch[1];
-
   return { name, date, newTime };
 }
 
-// ---------- TOOLS OPERATIVI (BETA) ----------
+// ============================================================
+//  TOOLS OPERATIVI BASE (aree / tavoli / prenotazioni)
+// ============================================================
 
 // Aree
 async function toolListAreas(): Promise<ToolResult> {
@@ -751,12 +596,8 @@ async function toolListAreas(): Promise<ToolResult> {
 
   if (error) {
     console.error("toolListAreas error:", error);
-    return {
-      ok: false,
-      message: "Errore nel leggere le aree dal database.",
-    };
+    return { ok: false, message: "Errore nel leggere le aree dal database." };
   }
-
 
   if (!data || data.length === 0) {
     return {
@@ -774,14 +615,13 @@ async function toolListAreas(): Promise<ToolResult> {
   };
 }
 
-
 async function toolCreateAreaFromCommand(cmd: string): Promise<ToolResult> {
   const parsed = parseCreateAreaCommand(cmd);
   if (!parsed) {
     return {
       ok: false,
       message:
-        'Non sono riuscito a capire i parametri. Usa ad esempio:\n\narea: Giardino, tavoli=12',
+        "Non sono riuscito a capire i parametri. Usa ad esempio:\n\narea: Giardino, tavoli=12",
     };
   }
 
@@ -792,14 +632,12 @@ async function toolCreateAreaFromCommand(cmd: string): Promise<ToolResult> {
     .ilike("name", name)
     .maybeSingle();
 
-  if (exErr) {
-    console.error("toolCreateArea existing error:", exErr);
-  }
+  if (exErr) console.error("toolCreateArea existing error:", exErr);
 
   if (existing) {
     return {
       ok: false,
-      message: `Esiste già un'area chiamata "${name}". Puoi cambiarle nome oppure modificarla dalla sezione Impostazioni → Aree.`,
+      message: `Esiste già un'area chiamata "${name}".`,
     };
   }
 
@@ -823,12 +661,10 @@ async function toolCreateAreaFromCommand(cmd: string): Promise<ToolResult> {
     ok: true,
     message: `✅ Area creata correttamente.\n\nNome: ${name}\nTavoli massimi: ${
       tables > 0 ? tables : "non specificato"
-    }\n\nLa trovi in Impostazioni → Aree.`,
+    }`,
   };
 }
 
-
-// modifica area (nome e/o numero tavoli)
 async function toolUpdateAreaFromCommand(cmd: string): Promise<ToolResult> {
   const parsed = parseUpdateAreaCommand(cmd);
   if (!parsed) {
@@ -848,10 +684,7 @@ async function toolUpdateAreaFromCommand(cmd: string): Promise<ToolResult> {
 
   if (selErr) {
     console.error("toolUpdateArea select error:", selErr);
-    return {
-      ok: false,
-      message: "Errore nel cercare l'area nel database.",
-    };
+    return { ok: false, message: "Errore nel cercare l'area nel database." };
   }
 
   if (!area) {
@@ -872,10 +705,7 @@ async function toolUpdateAreaFromCommand(cmd: string): Promise<ToolResult> {
 
   if (upErr) {
     console.error("toolUpdateArea update error:", upErr);
-    return {
-      ok: false,
-      message: "Errore nell'aggiornare l'area.",
-    };
+    return { ok: false, message: "Errore nell'aggiornare l'area." };
   }
 
   return {
@@ -888,12 +718,22 @@ async function toolUpdateAreaFromCommand(cmd: string): Promise<ToolResult> {
   };
 }
 
-
-// Tavoli / occupazione
+// Tavoli / occupazione (table_occupancy + join area)
 async function toolListTablesNow(): Promise<ToolResult> {
   const { data, error } = await supabase
     .from("table_occupancy")
-    .select("table_number, status, guests_count, capacity, area_id")
+    .select(
+      `
+      table_number,
+      status,
+      guests_count,
+      capacity,
+      area_id,
+      restaurant_areas (
+        name
+      )
+    `
+    )
     .order("table_number", { ascending: true });
 
   if (error) {
@@ -933,10 +773,16 @@ async function toolListTablesNow(): Promise<ToolResult> {
     lines.push(
       free
         .slice(0, 10)
-        .map(
-          (t: any) =>
-            `  - Tavolo ${t.table_number} (capienza ${t.capacity ?? "n/d"})`
-        )
+        .map((t: any) => {
+          const ra: any = t.restaurant_areas;
+          const actualAreaName = Array.isArray(ra)
+            ? ra[0]?.name ?? "area non assegnata"
+            : ra?.name ?? "area non assegnata";
+
+          return `  - Tavolo ${t.table_number} (${actualAreaName}) – capienza ${
+            t.capacity ?? "n/d"
+          }`;
+        })
         .join("\n")
     );
   }
@@ -947,6 +793,7 @@ async function toolListTablesNow(): Promise<ToolResult> {
   };
 }
 
+// blocco tavolo
 async function toolBlockTableFromCommand(cmd: string): Promise<ToolResult> {
   const parsed = parseBlockTableCommand(cmd);
   if (!parsed) {
@@ -957,19 +804,28 @@ async function toolBlockTableFromCommand(cmd: string): Promise<ToolResult> {
     };
   }
 
-  const { tableNumber } = parsed;
+  const { tableNumber, areaName } = parsed;
+
   const { data, error } = await supabase
     .from("table_occupancy")
-    .select("id, table_number, status, area_id")
+    .select(
+      `
+      id,
+      table_number,
+      status,
+      capacity,
+      area_id,
+      restaurant_areas (
+        name
+      )
+    `
+    )
     .eq("table_number", tableNumber)
     .limit(1);
 
   if (error) {
     console.error("toolBlockTable error:", error);
-    return {
-      ok: false,
-      message: "Errore nel cercare il tavolo nel database.",
-    };
+    return { ok: false, message: "Errore nel cercare il tavolo nel database." };
   }
 
   if (!data || data.length === 0) {
@@ -980,6 +836,11 @@ async function toolBlockTableFromCommand(cmd: string): Promise<ToolResult> {
   }
 
   const table = data[0];
+  const ra: any = table.restaurant_areas;
+  const actualAreaName = Array.isArray(ra)
+    ? ra[0]?.name ?? "area non assegnata"
+    : ra?.name ?? "area non assegnata";
+
   const { error: upErr } = await supabase
     .from("table_occupancy")
     .update({ status: "blocked" })
@@ -994,12 +855,24 @@ async function toolBlockTableFromCommand(cmd: string): Promise<ToolResult> {
     };
   }
 
+  let extra = "";
+  if (areaName) {
+    const reqNorm = areaName.toLowerCase().trim();
+    const actNorm = String(actualAreaName).toLowerCase().trim();
+    if (reqNorm && actNorm && reqNorm !== actNorm) {
+      extra =
+        `\nℹ️ Nota: il tavolo ${tableNumber} risulta in "${actualAreaName}", ` +
+        `non in "${areaName}".`;
+    }
+  }
+
   return {
     ok: true,
-    message: `✅ Tavolo ${tableNumber} segnato come NON DISPONIBILE (status=blocked).\n\nPuoi sbloccarlo con il comando: sblocca: tavolo=${tableNumber}`,
+    message:
+      `✅ Tavolo ${tableNumber} (${actualAreaName}) segnato come NON DISPONIBILE (status=blocked).` +
+      extra,
   };
 }
-
 
 // sblocco tavolo
 async function toolUnblockTableFromCommand(cmd: string): Promise<ToolResult> {
@@ -1020,10 +893,7 @@ async function toolUnblockTableFromCommand(cmd: string): Promise<ToolResult> {
 
   if (error) {
     console.error("toolUnblockTable error:", error);
-    return {
-      ok: false,
-      message: "Errore nel cercare il tavolo nel database.",
-    };
+    return { ok: false, message: "Errore nel cercare il tavolo nel database." };
   }
 
   if (!data || data.length === 0) {
@@ -1054,37 +924,29 @@ async function toolUnblockTableFromCommand(cmd: string): Promise<ToolResult> {
   };
 }
 
-
-// Prenotazioni
+// Prenotazioni di oggi (usa direttamente reservations.area)
 async function toolTodayReservations(): Promise<ToolResult> {
   const today = todayISO();
+
   const { data, error } = await supabase
     .from("reservations")
-    .select("name, time, pax, area, status")
+    .select("name,time,pax,status,area")
     .eq("date", today)
     .order("time", { ascending: true });
 
   if (error) {
     console.error("toolTodayReservations error:", error);
-    return {
-      ok: false,
-      message: "Errore nel leggere le prenotazioni di oggi.",
-    };
+    return { ok: false, message: "Errore nel leggere le prenotazioni di oggi." };
   }
 
   if (!data || data.length === 0) {
-    return {
-      ok: true,
-      message: `Oggi (${today}) non risultano prenotazioni in archivio.`,
-    };
+    return { ok: true, message: `Oggi (${today}) non risultano prenotazioni.` };
   }
 
-  const lines = data.map(
-    (r: any) =>
-      `• ${r.time} — ${r.name} (${r.pax} pax)${
-        r.area ? ` - ${r.area}` : ""
-      } [${r.status ?? "n/d"}]`
-  );
+  const lines = data.map((r: any) => {
+    const areaName = r.area || "area non assegnata";
+    return `• ${r.time} — ${r.name} (${r.pax} pax) — ${areaName} [${r.status}]`;
+  });
 
   return {
     ok: true,
@@ -1129,11 +991,10 @@ async function toolCreateReservationFromCommand(
     ok: true,
     message: `✅ Prenotazione creata:\n\nOspite: ${name}\nData: ${date}\nOra: ${time}\nPax: ${pax}${
       area ? `\nArea: ${area}` : ""
-    }\n\nLa trovi subito nella sezione Prenotazioni.`,
+    }`,
   };
 }
 
-// helper per prenotazione da "draft" strutturato
 async function toolCreateReservationFromDraft(
   draft: ReservationDraft
 ): Promise<ToolResult> {
@@ -1180,7 +1041,6 @@ async function toolCreateReservationFromDraft(
   };
 }
 
-// cambio orario prenotazione (semplice: ultimo record per nome+data)
 async function toolMoveReservationFromCommand(
   cmd: string
 ): Promise<ToolResult> {
@@ -1246,24 +1106,18 @@ async function toolWaitingList(): Promise<ToolResult> {
 
   if (error) {
     console.error("toolWaitingList error:", error);
-    return {
-      ok: false,
-      message: "Errore nel leggere la lista d'attesa.",
-    };
+    return { ok: false, message: "Errore nel leggere la lista d'attesa." };
   }
 
   if (!data || data.length === 0) {
-    return {
-      ok: true,
-      message: "La lista d'attesa è attualmente vuota.",
-    };
+    return { ok: true, message: "La lista d'attesa è attualmente vuota." };
   }
 
   const lines = data.map(
     (w: any, idx: number) =>
-      `${idx + 1}) ${w.customer_name ?? "Ospite"} — ${
-        w.guests ?? "n/d"
-      } pax, ${w.desired_time ?? "ora n/d"}`
+      `${idx + 1}) ${w.name ?? "Ospite"} — ${
+        w.party_size ?? "n/d"
+      } pax, ${w.reservation_time ?? "ora n/d"}`
   );
 
   return {
@@ -1272,318 +1126,889 @@ async function toolWaitingList(): Promise<ToolResult> {
   };
 }
 
-// ---------- HANDLER PRINCIPALE ----------
+// ============================================================
+//  NOTIFICATION SYSTEM (alert interni)
+// ============================================================
+type AlertNotification = {
+  id: string;
+  type: "warning" | "critical" | "info";
+  title: string;
+  message: string;
+  timestamp: Date;
+  restaurant_id?: string;
+};
 
-export async function POST(req: Request) {
-  try {
-    if (!process.env.GROQ_API_KEY) {
-      return NextResponse.json(
-        { error: "GROQ_API_KEY mancante ⚠️" },
-        { status: 500 }
-      );
-    }
+class NotificationManager {
+  private alerts: AlertNotification[] = [];
 
-
-    const body = await req.json();
-    const userMessage: string = body?.message?.trim();
-    const conversationHistory: { role: string; content: string }[] =
-      body?.conversationHistory ?? [];
-
-
-    if (!userMessage) {
-      return NextResponse.json(
-        { error: "Campo 'message' mancante" },
-        { status: 400 }
-      );
-    }
-
-    const lower = userMessage.toLowerCase().trim();
-
-    // Prima di tutto: se c'è un flow attivo, gestiscilo
-    const flowResponse = await handleActiveFlow(userMessage);
-    if (flowResponse) {
-      return NextResponse.json({ answer: flowResponse });
-    }
-
-    // Non c'è un flow attivo: capiamo cosa vuole l'utente
-    const intent = detectIntent(userMessage);
-
-
-    // CREAZIONE PRENOTAZIONE NATURALE
-if (intent === "create_reservation") {
-  // Prova a estrarre TUTTI i dati dalla prima frase
-  const fullData = parseFullReservationMessage(userMessage);
-  
-  if (fullData && fullData.name && fullData.phone && fullData.date && fullData.time && fullData.pax) {
-    // Tutti i dati ci sono! Salta direttamente a STEP 7 (conferma)
-    conversationState.activeFlow = {
-      type: "create_reservation",
-      step: 7,
-      data: fullData,
+  addAlert(
+    type: "warning" | "critical" | "info",
+    title: string,
+    message: string
+  ): AlertNotification {
+    const alert: AlertNotification = {
+      id: `alert_${Date.now()}`,
+      type,
+      title,
+      message,
+      timestamp: new Date(),
     };
-    
-    return NextResponse.json({
-      answer:
-        "Ecco il riepilogo della prenotazione:\n\n" +
-        `👤 Cliente: ${fullData.name}\n` +
-        `📞 Telefono: ${fullData.phone}\n` +
-        `📅 Data: ${fullData.date}\n` +
-        `⏰ Ora: ${fullData.time}\n` +
-        (fullData.adults !== undefined
-          ? `🍽️ Pax totali: ${fullData.adults + (fullData.children ?? 0)} (Adulti: ${fullData.adults}, Bambini: ${fullData.children ?? 0})\n`
-          : `🍽️ Pax: ${fullData.pax}\n`) +
-        (fullData.area ? `📍 Area: ${fullData.area}\n` : "") +
-        "\nConfermi? (sì / no)",
-    });
+    this.alerts.push(alert);
+    console.log(`[${type.toUpperCase()}] ${title}: ${message}`);
+    return alert;
   }
-  
-  // Altrimenti, parte da STEP 1 come prima
-  conversationState.activeFlow = {
-    type: "create_reservation",
-    step: 1,
-    data: {},
-  };
-  return NextResponse.json({
-    answer: "Perfetto! Iniziamo la prenotazione.\n\nCome si chiama il cliente?",
+
+  getAlerts(filter?: "warning" | "critical" | "info"): AlertNotification[] {
+    if (filter) return this.alerts.filter((a) => a.type === filter);
+    return this.alerts;
+  }
+
+  clearAlerts(): void {
+    this.alerts = [];
+  }
+
+  formatAlertMessage(): string {
+    if (this.alerts.length === 0) return "✅ Nessun alert critico";
+
+    let msg = `🚨 **Avvisi e Notifiche** (${this.alerts.length})\n\n`;
+    const critical = this.alerts.filter((a) => a.type === "critical");
+    const warnings = this.alerts.filter((a) => a.type === "warning");
+    const info = this.alerts.filter((a) => a.type === "info");
+
+    if (critical.length > 0) {
+      msg += `🔴 **CRITICI** (${critical.length}):\n`;
+      critical.forEach((a) => {
+        msg += `  • ${a.title}: ${a.message}\n`;
+      });
+      msg += "\n";
+    }
+
+    if (warnings.length > 0) {
+      msg += `🟡 **AVVISI** (${warnings.length}):\n`;
+      warnings.forEach((a) => {
+        msg += `  • ${a.title}: ${a.message}\n`;
+      });
+      msg += "\n";
+    }
+
+    if (info.length > 0) {
+      msg += `ℹ️ **INFO** (${info.length}):\n`;
+      info.slice(0, 3).forEach((a) => {
+        msg += `  • ${a.title}\n`;
+      });
+    }
+
+    return msg;
+  }
+}
+
+const notificationManager = new NotificationManager();
+
+// ============================================================
+//  VIEW / STATS / CLIENTI (versione compatta)
+// ============================================================
+async function handleViewReservations(params: any): Promise<string> {
+  const rawDate = params.date || "oggi";
+  let date = rawDate;
+  if (rawDate === "oggi") date = todayISO();
+
+  const { data, error } = await supabase
+    .from("reservations")
+    .select("*")
+    .eq("date", date)
+    .order("time");
+
+  if (error || !data?.length) {
+    return `📅 Nessuna prenotazione per il ${date}`;
+  }
+
+  const summary = data.reduce(
+    (acc, r: any) => {
+      acc.total += r.pax;
+      acc.count += 1;
+      return acc;
+    },
+    { total: 0, count: 0 }
+  );
+
+  let msg = `📋 **Prenotazioni del ${date}**\n\n`;
+  msg += `Totale: ${summary.count} prenotazioni | ${summary.total} pax\n\n`;
+
+  data.forEach((r: any) => {
+    const tableInfo = r.table_number ? ` | 🪑 Tavolo ${r.table_number}` : "";
+    msg += `• ${r.time} - ${r.name} (${r.pax} pax, ${r.area})${tableInfo}\n`;
   });
+
+  return msg;
 }
 
-    // ---------- COMANDI DIRETTI (TOOLS) ----------
-    if (lower === "help" || lower === "aiuto" || lower === "?") {
-      const legend = [
-        "📖 Guida rapida assistant",
-        "",
-        "🔍 Comandi diretti:",
-        "• oggi   → riepilogo prenotazioni di oggi",
-        "• aree   → elenco aree configurate",
-        "• tavoli → stato tavoli",
-        "• attesa → lista d'attesa",
-        "",
-        "🛠 Azioni operative (scrivi così):",
-        "• area: Giardino, tavoli=12",
-        "• modarea: Giardino, nuovo_nome=Veranda Coperta, tavoli=14",
-        "• blocca: tavolo=12, area=Veranda",
-        "• sblocca: tavolo=12",
-        "• prenota: Mario Rossi, data=2025-12-24, ora=21:00, pax=4, area=Sala Interna",
-        "• sposta: Mario Rossi, data=2025-12-24, nuova_ora=22:00",
-        "",
-        'Oppure usa frasi naturali: "aggiungi una prenotazione per stasera alle 20 in veranda per 4 a nome Luca".',
-      ].join("\n");
+async function handleStatsArea(params: any): Promise<string> {
+  const area = params.area || "all";
+  const rawDate = params.date || "oggi";
+  let date = rawDate;
+  if (rawDate === "oggi") date = todayISO();
 
-      return NextResponse.json({ answer: legend });
+  let query = supabase.from("reservations").select("*").eq("date", date);
+  if (area !== "all") query = query.ilike("area", `%${area}%`);
+
+  const { data, error } = await query;
+
+  if (error || !data?.length) {
+    return `📍 Nessun dato per l'area ${area} il ${date}`;
+  }
+
+  const totalPax = (data as any[]).reduce((sum, r) => sum + r.pax, 0);
+  const count = data.length;
+
+  return (
+    `📊 **Statistiche Area: ${area}**\n\n` +
+    `📅 Data: ${date}\n` +
+    `👥 Prenotazioni: ${count}\n` +
+    `🍽️ Coperti totali: ${totalPax}\n` +
+    `📈 Media per prenotazione: ${(totalPax / count).toFixed(1)}`
+  );
+}
+
+async function handleStatsSlot(params: any): Promise<string> {
+  const rawDate = params.date || "oggi";
+  let date = rawDate;
+  if (rawDate === "oggi") date = todayISO();
+
+  const time = params.time;
+  if (!time) return "⏰ Specifica l'orario (es: '20:30')";
+
+  const { data, error } = await supabase
+    .from("reservations")
+    .select("*")
+    .eq("date", date)
+    .eq("time", time);
+
+  if (error || !data?.length) {
+    return `⏰ Nessuna prenotazione per le ${time} del ${date}`;
+  }
+
+  const totalPax = (data as any[]).reduce((sum, r) => sum + r.pax, 0);
+
+  return (
+    `⏰ **Occupazione Slot ${time}**\n\n` +
+    `📅 Data: ${date}\n` +
+    `📊 Prenotazioni: ${data.length}\n` +
+    `👥 Coperti totali: ${totalPax}\n` +
+    `🏪 Aree: ${[...new Set(data.map((r: any) => r.area))].join(", ")}`
+  );
+}
+
+async function handleSearchClient(params: any): Promise<string> {
+  if (!params.name && !params.phone) {
+    return "👤 Specifica il nome o il numero di telefono del cliente";
+  }
+
+  let query = supabase.from("reservations").select("*");
+
+  if (params.name) {
+    query = query.ilike("name", `%${params.name}%`);
+  } else if (params.phone) {
+    query = query.eq("phone", params.phone);
+  }
+
+  const { data, error } = await query;
+
+  if (error || !data?.length) return "❌ Cliente non trovato";
+
+  const latest: any = data[0];
+  return (
+    `👤 **Cliente trovato**\n\n` +
+    `Nome: ${latest.name}\n` +
+    `📞 Telefono: ${latest.phone}\n` +
+    `📅 Ultima prenotazione: ${latest.date} alle ${latest.time}\n` +
+    `🍽️ Pax: ${latest.pax}\n` +
+    `📍 Area: ${latest.area}\n` +
+    (latest.table_number ? `🪑 Tavolo: ${latest.table_number}` : "")
+  );
+}
+
+async function handleClientHistory(params: any): Promise<string> {
+  if (!params.name) return "👤 Specifica il nome del cliente";
+
+  const { data, error } = await supabase
+    .from("reservations")
+    .select("*")
+    .ilike("name", `%${params.name}%`)
+    .order("date", { ascending: false })
+    .limit(10);
+
+  if (error || !data?.length) {
+    return `📜 Nessuna cronologia per ${params.name}`;
+  }
+
+  let msg = `📜 **Storico Cliente: ${params.name}**\n\n`;
+  (data as any[]).forEach((r) => {
+    msg += `• ${r.date} ${r.time} - ${r.pax} pax (${r.area})${
+      r.table_number ? ` 🪑 ${r.table_number}` : ""
+    }\n`;
+  });
+  return msg;
+}
+
+async function handleCancelReservation(params: any): Promise<string> {
+  if (!params.name) return "❌ Specifica il nome del cliente da cancellare";
+
+  const { data, error: findError } = await supabase
+    .from("reservations")
+    .select("*")
+    .ilike("name", `%${params.name}%`)
+    .order("date", { ascending: false })
+    .limit(1);
+
+  if (findError || !data?.length) {
+    return `❌ Nessuna prenotazione trovata per ${params.name}`;
+  }
+
+  const reservation: any = data[0];
+
+  if (reservation.table_number) {
+    await supabase
+      .from("table_occupancy")
+      .update({ status: "free", current_reservation_id: null })
+      .eq("table_number", reservation.table_number);
+  }
+
+  const { error: deleteError } = await supabase
+    .from("reservations")
+    .delete()
+    .eq("id", reservation.id);
+
+  if (deleteError) {
+    notificationManager.addAlert(
+      "critical",
+      "Errore cancellazione",
+      deleteError.message
+    );
+    return `❌ Errore nella cancellazione: ${deleteError.message}`;
+  }
+
+  notificationManager.addAlert(
+    "info",
+    "Prenotazione cancellata",
+    `${reservation.name} - ${reservation.date} ${reservation.time}`
+  );
+
+  return (
+    `✅ Prenotazione cancellata!\n\n` +
+    `👤 Cliente: ${reservation.name}\n` +
+    `📅 Data: ${reservation.date}\n` +
+    `⏰ Ora: ${reservation.time}\n` +
+    `🍽️ Pax: ${reservation.pax}`
+  );
+}
+
+async function handleModifyReservation(params: any): Promise<string> {
+  if (!params.name) return "❌ Specifica il nome del cliente";
+
+  const { data, error: findError } = await supabase
+    .from("reservations")
+    .select("*")
+    .ilike("name", `%${params.name}%`)
+    .order("date", { ascending: false })
+    .limit(1);
+
+  if (findError || !data?.length) {
+    return `❌ Nessuna prenotazione trovata per ${params.name}`;
+  }
+
+  const reservation: any = data[0];
+
+  if (params.newTime) {
+    const { error: updateError } = await supabase
+      .from("reservations")
+      .update({ time: params.newTime })
+      .eq("id", reservation.id);
+
+    if (updateError) {
+      notificationManager.addAlert(
+        "critical",
+        "Errore modifica",
+        updateError.message
+      );
+      return `❌ Errore nell'aggiornamento: ${updateError.message}`;
     }
 
-    const normalized = lower.replace(/^[@#]/, "").trim();
+    notificationManager.addAlert(
+      "info",
+      "Prenotazione modificata",
+      `${reservation.name}: ${reservation.time} → ${params.newTime}`
+    );
 
-    // --- Comandi moderni senza @ ---
-    if (normalized === "oggi") {
-      const res = await toolTodayReservations();
-      return NextResponse.json({ answer: res.message });
+    return (
+      `✅ Prenotazione modificata!\n\n` +
+      `👤 Cliente: ${reservation.name}\n` +
+      `📅 Data: ${reservation.date}\n` +
+      `⏰ Nuova ora: ${params.newTime}\n` +
+      `🍽️ Pax: ${reservation.pax}`
+    );
+  }
+
+  return (
+    `ℹ️ Prenotazione trovata:\n\n` +
+    `👤 Cliente: ${reservation.name}\n` +
+    `📅 Data: ${reservation.date}\n` +
+    `⏰ Ora attuale: ${reservation.time}\n` +
+    `🍽️ Pax: ${reservation.pax}\n\n` +
+    `Specifica la nuova ora (es: "modifica ${params.name} alle 21:30")`
+  );
+}
+
+async function handleTableStatus(params: any): Promise<string> {
+  let query = supabase.from("table_occupancy").select("*");
+
+  if (params.area) {
+    // opzionale: filtro su area_id via join, qui mi limito a tutti
+  }
+
+  const { data, error } = await query;
+
+  if (error || !data?.length) {
+    return `🪑 Nessun tavolo${
+      params.area ? ` in ${params.area}` : ""
+    } configurato`;
+  }
+
+  const available = (data as any[]).filter((t) => t.status === "free").length;
+  const occupied = (data as any[]).filter((t) => t.status === "occupied")
+    .length;
+  const blocked = (data as any[]).filter((t) =>
+    String(t.status).toLowerCase().includes("block")
+  ).length;
+
+  let msg = `🪑 **Stato Tavoli**${
+    params.area ? ` - ${params.area}` : ""
+  }\n\n`;
+  msg += `✅ Liberi: ${available}\n`;
+  msg += `🟢 Occupati: ${occupied}\n`;
+  msg += `🔴 Bloccati: ${blocked}\n`;
+  msg += `📊 Totale: ${data.length}\n\n`;
+
+  msg += `📋 **Dettagli**:\n`;
+  (data as any[]).forEach((table) => {
+    const statusIcon =
+      table.status === "free"
+        ? "✅"
+        : table.status === "occupied"
+        ? "🟢"
+        : "🔴";
+    msg += `${statusIcon} Tavolo ${table.table_number} (${
+      table.capacity ?? "n/d"
+    } posti)\n`;
+  });
+
+  return msg;
+}
+
+// ============================================================
+//  GROQ — chiamata generica + modalità "Reservio"
+// ============================================================
+async function callGroqAPI(
+  prompt: string,
+  context: string = ""
+): Promise<string> {
+  const apiKey = process.env.GROQ_API_KEY;
+  if (!apiKey) return "⚠️ Groq API key non configurato";
+
+  const systemPrompt = `Tu sei Reservio, l'assistente intelligente di un ristorante.
+${context}
+Rispondi in modo amichevole, conciso e pratico. Usa emoji quando appropriato.
+Se non sai rispondere, suggerisci un'azione operativa nel gestionale.`;
+
+  try {
+    const response = await fetch(
+      "https://api.groq.com/openai/v1/chat/completions",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model: "llama-3.1-70b-versatile",
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: prompt },
+          ],
+          temperature: 0.4,
+          max_tokens: 600,
+        }),
+      }
+    );
+
+    if (!response.ok) {
+      const err = await response.json().catch(() => null);
+      throw new Error(err?.error?.message || "API Error");
     }
 
-    if (normalized === "aree" || normalized === "area") {
-      const res = await toolListAreas();
-      return NextResponse.json({ answer: res.message });
-    }
-
-    if (normalized === "tavoli" || normalized.includes("tavolo")) {
-      const res = await toolListTablesNow();
-      return NextResponse.json({ answer: res.message });
-    }
-
-    if (normalized === "attesa" || normalized.includes("lista")) {
-      const res = await toolWaitingList();
-      return NextResponse.json({ answer: res.message });
-    }
-
-    // Azioni operative con prefisso (backdoor veloce)
-    if (lower.startsWith("area:")) {
-      const res = await toolCreateAreaFromCommand(userMessage);
-      return NextResponse.json({ answer: res.message });
-    }
-
-    if (lower.startsWith("modarea:")) {
-      const res = await toolUpdateAreaFromCommand(userMessage);
-      return NextResponse.json({ answer: res.message });
-    }
-
-    if (lower.startsWith("blocca:")) {
-      const res = await toolBlockTableFromCommand(userMessage);
-      return NextResponse.json({ answer: res.message });
-    }
-
-    if (lower.startsWith("sblocca:")) {
-      const res = await toolUnblockTableFromCommand(userMessage);
-      return NextResponse.json({ answer: res.message });
-    }
-
-    if (lower.startsWith("prenota:")) {
-      const res = await toolCreateReservationFromCommand(userMessage);
-      return NextResponse.json({ answer: res.message });
-    }
-
-    if (lower.startsWith("sposta:")) {
-      const res = await toolMoveReservationFromCommand(userMessage);
-      return NextResponse.json({ answer: res.message });
-    }
-
-    // ---------- DOCUMENTAZIONE INTERNA + LLM ----------
-
-    const { data: docs, error: docsErr } = await supabase
-      .from("ai_docs")
-      .select("title, section, content")
-      .textSearch("content", userMessage, {
-        type: "websearch",
-        config: "italian",
-      })
-      .limit(6);
-    if (docsErr) {
-      console.error("Errore Supabase ai_docs:", docsErr);
-    }
-    let contextBlocks = "";
-    if (docs && docs.length > 0) {
-      contextBlocks = docs
-        .map(
-          (d, idx) =>
-            `### Blocco ${idx + 1} — ${
-              d.section ?? d.title ?? "senza titolo"
-            }\n${d.content}`
-        )
-        .join("\n\n");
-    }
-
-    const systemPrompt = `
-Sei l'assistente ufficiale del gestionale ristoranti "Reservio / AI".
-
-STILE RISPOSTA:
-- Risposte brevi, chiare, leggere: massimo 5–7 frasi.
-- Usa elenco puntato solo se davvero aiuta.
-- Niente papiri scolastici, niente passo-passo infinito.
-- Parla sempre in italiano, tono moderno e professionale.
-
-COMPITO:
-1. Capisci se l'utente vuole:
-   - gestire prenotazioni (creare, modificare, spostare, cancellare),
-   - vedere stato tavoli / aree,
-   - gestire lista d'attesa,
-   - capire come usare una funzione del gestionale.
-
-
-
-
-2. Per le prenotazioni:
-   - Campi importanti: nome cliente, data, ora, numero pax, area, telefono (se disponibile).
-   - Se mancano uno o più campi, NON creare ancora nulla nel database.
-   - Invece:
-      • riepiloga cosa hai capito (breve),
-      • elenca in modo sintetico cosa ti manca (es. "Mi manca: telefono").
-      • chiedi in modo diretto quei dati.
-   - Se i dati sono completi, prima conferma sempre con un riepilogo sintetico e imposta
-     l'azione "tool_create_reservation_from_draft" con status "ready".
-
-
-3. Quando la richiesta non è operativa (es. "spiegami come funziona X"):
-   - Rispondi in modo pratico su cosa cliccare nel gestionale (menu, viste, bottoni),
-     MA senza tutorial lunghissimi.
-   - Usa sempre un linguaggio concreto: "Vai in Prenotazioni → clicca su Nuova prenotazione".
-
-OUTPUT:
-Devi SEMPRE restituire SOLO un JSON valido con questo schema:
-
-{
-  "reply": "testo da mostrare all'utente",
-  "action": "none" | "tool_list_areas" | "tool_list_tables" | "tool_today_reservations" | "tool_waiting_list" | "tool_create_reservation_from_draft" | "tool_move_reservation",
-  "reservationDraft": {
-    "status": "none" | "incomplete" | "ready",
-    "missingFields": [ "name", "date", "time", "pax", "area", "phone" ],
-    "data": {
-      "name": string?,
-      "date": string?,      // formato ISO YYYY-MM-DD, usa oggi se l'utente dice "oggi" o non specifica
-      "time": string?,      // HH:MM
-      "pax": number?,
-      "area": string?,
-      "phone": string?
-    }
+    const data = await response.json();
+    return data.choices[0]?.message?.content?.trim() ?? "Risposta vuota.";
+  } catch (error) {
+    console.error("Groq API error:", error);
+    return `❌ Errore Groq: ${
+      error instanceof Error ? error.message : "Unknown"
+    }`;
   }
 }
 
+async function detectReservioActivation(
+  userMsg: string
+): Promise<boolean> {
+  const activationPhrases = [
+    /^reservio/i,
+    /^ehi reservio/i,
+    /^ok reservio/i,
+    /^ciao reservio/i,
+    /^reservio,/i,
+  ];
+  return activationPhrases.some((pattern) => pattern.test(userMsg));
+}
 
+async function handleReservioGenAI(userMsg: string): Promise<string> {
+  const commandText = userMsg
+    .replace(/^reservio[,\s]*/i, "")
+    .replace(/^(ehi|ok|ciao)\s+reservio[,\s]*/i, "")
+    .trim();
 
-
-- Se la richiesta non riguarda una prenotazione, imposta "reservationDraft.status" = "none".
-- Se ti mancano dati per creare la prenotazione, metti "status" = "incomplete" e compila "missingFields".
-- Se è tutto pronto per salvare, metti "status" = "ready" e "action" = "tool_create_reservation_from_draft".
-- Se non serve nessuna azione lato server, usa "action" = "none".
-
-NON AGGIUNGERE altro testo fuori dal JSON.`;
-
-    const docPrompt =
-      contextBlocks.trim().length > 0
-        ? `Questi sono appunti / documentazione interna del gestionale. Usali come fonte principale quando servono:\n\n${contextBlocks}`
-        : `Al momento non è disponibile documentazione interna. Se devi spiegare come usare una funzione, basati solo sulla logica tipica di un gestionale per ristoranti e sii prudente.`;
-
-    const groq = new Groq({
-      apiKey: process.env.GROQ_API_KEY!,
-    });
-
-
-    // ✅ FIX TypeScript: Casting esplicito per role in tutti i messaggi
-    const chat = await groq.chat.completions.create({
-      model: "llama-3.1-8b-instant",
-      temperature: 0.3,
-      messages: [
-        { role: "system" as const, content: systemPrompt },
-        { role: "system" as const, content: docPrompt },
-        // fornisco un po' di contesto conversazionale con casting
-        ...conversationHistory.map((m) => ({
-          role: (m.role as "user" | "assistant" | "system") || "user",
-          content: m.content,
-        })),
-        { role: "user" as const, content: userMessage },
-      ],
-    });
-
-
-    const rawContent =
-      chat.choices[0]?.message?.content ??
-      '{"reply":"Non riesco a rispondere in questo momento.","action":"none","reservationDraft":{"status":"none"}}';
-
-
-    let safeReply = rawContent;
-
-    try {
-      const parsed = JSON.parse(rawContent) as AssistantPlan;
-
-      let finalText = parsed.reply ?? "Ok.";
-
-      // Se il modello chiede un'azione concreta lato server, la eseguiamo qui
-      if (
-        parsed.action === "tool_create_reservation_from_draft" &&
-        parsed.reservationDraft?.status === "ready" &&
-        parsed.reservationDraft.data
-      ) {
-        const toolRes = await toolCreateReservationFromDraft(
-          parsed.reservationDraft.data
-        );
-        finalText = toolRes.message;
-      }
-
-      // In futuro si possono aggiungere altre azioni qui (sposta, ecc.)
-
-      safeReply = finalText;
-    } catch (e) {
-      console.error("Assistant JSON parse error, uso testo grezzo:", e);
-    }
-
-    return NextResponse.json({ answer: safeReply });
-  } catch (err: any) {
-    console.error("Assistant ERROR:", err);
-    return NextResponse.json(
-      {
-        error: "Errore interno assistant",
-        details: String(err?.message ?? err),
-      },
-      { status: 500 }
+  if (!commandText) {
+    return (
+      "👋 Ciao! Sono Reservio, l'assistente del ristorante.\n\n" +
+      "Puoi chiedermi ad esempio:\n" +
+      "• 'Reservio, quanti prenotati oggi?'\n" +
+      "• 'Reservio, qual è l'occupazione alle 20:30?'\n" +
+      "• 'Reservio, come gestire un cliente difficile?'"
     );
+  }
+
+  const today = todayISO();
+  const { data: reservations } = await supabase
+    .from("reservations")
+    .select("*")
+    .eq("date", today);
+
+  const context = `
+Dati attuali del ristorante:
+- Data odierna: ${today}
+- Prenotazioni totali oggi: ${reservations?.length || 0}
+- Coperti totali: ${
+    reservations?.reduce((sum, r: any) => sum + r.pax, 0) || 0
+  }
+`;
+
+  return await callGroqAPI(commandText, context);
+}
+
+// ============================================================
+//  PARSER COMANDI "NATURALI" (regex) + EXECUTOR
+// ============================================================
+type CommandType =
+  | "create_reservation"
+  | "view_reservations"
+  | "stats_area"
+  | "stats_slot"
+  | "search_client"
+  | "cancel_reservation"
+  | "modify_reservation"
+  | "table_status"
+  | "client_history"
+  | "get_alerts"
+  | "generate_report"
+  | "unknown";
+
+interface Command {
+  type: CommandType;
+  params: Record<string, any>;
+  confidence: number;
+}
+
+async function parseUserCommand(userMsg: string): Promise<Command> {
+  const m = userMsg.toLowerCase().trim();
+  const confidence = 0.85;
+
+  if (/^prenota|^nuova prenotazione|^nuovo|voglio prenotare/.test(m)) {
+    return { type: "create_reservation", params: {}, confidence };
+  }
+
+  if (
+    /quante prenotazioni|vedi prenotazioni|mostra prenotazioni|lista prenotazioni/.test(
+      m
+    )
+  ) {
+    const dateMatch = m.match(
+      /(oggi|domani|dopodomani|(\d{4}-\d{2}-\d{2}))/i
+    );
+    return {
+      type: "view_reservations",
+      params: { date: dateMatch?.[1] || "oggi" },
+      confidence,
+    };
+  }
+
+  if (
+    /quanti.*area|occupazione.*area|pax.*area|prenotazioni.*area/.test(m)
+  ) {
+    const areaMatch = m.match(
+      /area\s+([a-zàèéìòù\s]+?)(?:\s+(?:oggi|domani|dopodomani)?|$)/i
+    );
+    const dateMatch = m.match(
+      /(oggi|domani|dopodomani|(\d{4}-\d{2}-\d{2}))/i
+    );
+    return {
+      type: "stats_area",
+      params: {
+        area: areaMatch?.[1] || "all",
+        date: dateMatch?.[1] || "oggi",
+      },
+      confidence,
+    };
+  }
+
+  if (
+    /quanti.*slot|occupazione.*ora|prenotazioni.*ore|fascia oraria/.test(m)
+  ) {
+    const timeMatch = m.match(/(\d{1,2}):(\d{2})/);
+    const dateMatch = m.match(
+      /(oggi|domani|dopodomani|(\d{4}-\d{2}-\d{2}))/i
+    );
+    return {
+      type: "stats_slot",
+      params: {
+        time: timeMatch ? `${timeMatch[1]}:${timeMatch[2]}` : null,
+        date: dateMatch?.[1] || "oggi",
+      },
+      confidence,
+    };
+  }
+
+  if (/cercami|trova.*cliente|chi è|info.*cliente/.test(m)) {
+    const nameMatch = m.match(
+      /cliente\s+([a-zàèéìòù\s]+?)(?:\s+(?:telefono|numero)?|$)/i
+    );
+    return {
+      type: "search_client",
+      params: { name: nameMatch?.[1], phone: m.match(/(\d{10,})/)?.[1] },
+      confidence,
+    };
+  }
+
+  if (
+    /storico|storia|cronologia|precedenti|prenotazioni.*passate/.test(m)
+  ) {
+    const nameMatch = m.match(/di\s+([a-zàèéìòù\s]+)$/i);
+    return {
+      type: "client_history",
+      params: { name: nameMatch?.[1] },
+      confidence,
+    };
+  }
+
+  if (/cancell|annulla.*prenotazione|delete|rimuovi/.test(m)) {
+    const nameMatch = m.match(/(?:per|di)\s+([a-zàèéìòù\s]+)$/i);
+    return {
+      type: "cancel_reservation",
+      params: { name: nameMatch?.[1] },
+      confidence,
+    };
+  }
+
+  if (/modifica|cambia|sposta|aggiorna.*prenotazione/.test(m)) {
+    const nameMatch = m.match(/modifica\s+([a-zàèéìòù\s]+?)(?:\s+a|alle|$)/i);
+    const newTimeMatch = m.match(/(?:a|alle)\s+(\d{1,2}):(\d{2})/);
+    return {
+      type: "modify_reservation",
+      params: {
+        name: nameMatch?.[1],
+        newTime: newTimeMatch
+          ? `${newTimeMatch[1]}:${newTimeMatch[2]}`
+          : null,
+      },
+      confidence,
+    };
+  }
+
+  if (/tavoli|liberi|occupati|disponibili|stato tavoli/.test(m)) {
+    const areaMatch = m.match(/area\s+([a-zàèéìòù\s]+?)(?:\s+|$)/i);
+    return {
+      type: "table_status",
+      params: { area: areaMatch?.[1] },
+      confidence,
+    };
+  }
+
+  if (/alert|avvisi|notifiche|problemi|errori/.test(m)) {
+    return { type: "get_alerts", params: {}, confidence };
+  }
+
+  if (/report|statistiche|analisi|dashboard|export|esporta/.test(m)) {
+    const typeMatch = m.match(/(giorno|settimana|mese|anno)/i);
+    return {
+      type: "generate_report",
+      params: { period: typeMatch?.[1] || "giorno" },
+      confidence,
+    };
+  }
+
+  return { type: "unknown", params: {}, confidence: 0 };
+}
+
+async function executeCommand(command: Command): Promise<string> {
+  console.log(
+    `🎯 Comando: ${command.type} | Confidenza: ${(
+      command.confidence * 100
+    ).toFixed(0)}%`
+  );
+
+  try {
+    switch (command.type) {
+      case "create_reservation":
+        conversationState.activeFlow = {
+          type: "create_reservation",
+          step: 1,
+          data: {},
+        };
+        return "✏️ Iniziamo una nuova prenotazione. Come si chiama il cliente?";
+
+      case "view_reservations":
+        return await handleViewReservations(command.params);
+
+      case "stats_area":
+        return await handleStatsArea(command.params);
+
+      case "stats_slot":
+        return await handleStatsSlot(command.params);
+
+      case "search_client":
+        return await handleSearchClient(command.params);
+
+      case "cancel_reservation":
+        return await handleCancelReservation(command.params);
+
+      case "modify_reservation":
+        return await handleModifyReservation(command.params);
+
+      case "table_status":
+        return await handleTableStatus(command.params);
+
+      case "client_history":
+        return await handleClientHistory(command.params);
+
+      case "get_alerts":
+        return notificationManager.formatAlertMessage();
+
+      case "generate_report":
+        return `📊 Report ${command.params.period} in generazione...`;
+
+      default:
+        return (
+          "❓ Non ho capito il comando.\n\n" +
+          "Esempi:\n" +
+          "• Prenotazioni: 'prenota Mario'\n" +
+          "• Stato tavoli: 'stato tavoli ristorante'\n" +
+          "• Statistiche: 'quanti pax area ristorante oggi'\n" +
+          "• Cliente: 'cercami il cliente William'\n" +
+          "• Alert: 'mostra alert'\n"
+        );
+    }
+  } catch (error) {
+    notificationManager.addAlert(
+      "critical",
+      "Errore comando",
+      error instanceof Error ? error.message : "Unknown"
+    );
+    return `❌ Errore: ${
+      error instanceof Error ? error.message : "Unknown error"
+    }`;
+  }
+}
+
+// ============================================================
+//  HANDLER PRINCIPALE ROUTE
+// ============================================================
+export async function POST(req: Request) {
+  const body = await req.json();
+  const userMessage: string = body?.message?.trim();
+  if (!userMessage) {
+    return NextResponse.json(
+      { error: "Campo 'message' mancante" },
+      { status: 400 }
+    );
+  }
+
+  const lower = userMessage.toLowerCase().trim();
+
+  // 1️⃣ Flow guidato già attivo?
+  const flowResponse = await handleActiveFlow(userMessage);
+  if (flowResponse) {
+    await safeLogInteraction(userMessage, flowResponse, {
+      flow: conversationState.activeFlow?.type ?? "ended",
+    });
+    return NextResponse.json({ answer: flowResponse });
+  }
+
+  // 2️⃣ Comandi di NAVIGAZIONE viste (frontend: interpreta action)
+  if (/(apri|mostra|vai a).*(calendario|calendar)/i.test(userMessage)) {
+    const answer = "Apro il calendario prenotazioni.";
+    await safeLogInteraction(userMessage, answer, { action: "calendar" });
+    return NextResponse.json({
+      answer,
+      action: { type: "navigate", target: "/admin/calendar" },
+    });
+  }
+
+  if (
+    /(apri|mostra|vai a).*(gestione tavoli|tavoli|piantina|plantina)/i.test(
+      userMessage
+    )
+  ) {
+    const answer = "Apro la gestione tavoli.";
+    await safeLogInteraction(userMessage, answer, { action: "tables" });
+    return NextResponse.json({
+      answer,
+      action: { type: "navigate", target: "/admin/tables" },
+    });
+  }
+
+  if (/(apri|mostra|vai a).*(dashboard|statistiche|analytics)/i.test(lower)) {
+    const answer = "Apro la dashboard statistiche.";
+    await safeLogInteraction(userMessage, answer, { action: "analytics" });
+    return NextResponse.json({
+      answer,
+      action: { type: "navigate", target: "/admin/analytics" },
+    });
+  }
+
+  if (/nuova prenotazione|nuovo cliente|nuovo booking/i.test(lower)) {
+    const answer = "Apro il modulo Nuova Prenotazione.";
+    await safeLogInteraction(userMessage, answer, {
+      action: "open_new_reservation",
+    });
+    return NextResponse.json({
+      answer,
+      action: { type: "open_new_reservation" },
+    });
+  }
+
+  // 3️⃣ Comandi diretti "testuali" (oggi / aree / tavoli / attesa)
+  const normalized = lower.replace(/^[@#]/, "").trim();
+
+  if (normalized === "oggi") {
+    const res = await toolTodayReservations();
+    await safeLogInteraction(userMessage, res.message, { tool: "today" });
+    return NextResponse.json({ answer: res.message });
+  }
+
+  if (normalized === "aree" || normalized === "area") {
+    const res = await toolListAreas();
+    await safeLogInteraction(userMessage, res.message, { tool: "areas" });
+    return NextResponse.json({ answer: res.message });
+  }
+
+  if (normalized === "tavoli" || normalized.includes("tavolo")) {
+    const res = await toolListTablesNow();
+    await safeLogInteraction(userMessage, res.message, { tool: "tables_now" });
+    return NextResponse.json({ answer: res.message });
+  }
+
+  if (normalized === "attesa" || normalized.includes("lista")) {
+    const res = await toolWaitingList();
+    await safeLogInteraction(userMessage, res.message, { tool: "waiting" });
+    return NextResponse.json({ answer: res.message });
+  }
+
+  // 4️⃣ Comandi con prefisso (area:, modarea:, blocca:, sblocca:, prenota:, sposta:)
+  if (lower.startsWith("area:")) {
+    const res = await toolCreateAreaFromCommand(userMessage);
+    await safeLogInteraction(userMessage, res.message, {
+      tool: "area_create",
+    });
+    return NextResponse.json({ answer: res.message });
+  }
+
+  if (lower.startsWith("modarea:")) {
+    const res = await toolUpdateAreaFromCommand(userMessage);
+    await safeLogInteraction(userMessage, res.message, {
+      tool: "area_update",
+    });
+    return NextResponse.json({ answer: res.message });
+  }
+
+  if (lower.startsWith("blocca:")) {
+    const res = await toolBlockTableFromCommand(userMessage);
+    await safeLogInteraction(userMessage, res.message, {
+      tool: "table_block",
+    });
+    return NextResponse.json({ answer: res.message });
+  }
+
+  if (lower.startsWith("sblocca:")) {
+    const res = await toolUnblockTableFromCommand(userMessage);
+    await safeLogInteraction(userMessage, res.message, {
+      tool: "table_unblock",
+    });
+    return NextResponse.json({ answer: res.message });
+  }
+
+  if (lower.startsWith("prenota:")) {
+    const res = await toolCreateReservationFromCommand(userMessage);
+    await safeLogInteraction(userMessage, res.message, {
+      tool: "reservation_direct",
+    });
+    return NextResponse.json({ answer: res.message });
+  }
+
+  if (lower.startsWith("sposta:")) {
+    const res = await toolMoveReservationFromCommand(userMessage);
+    await safeLogInteraction(userMessage, res.message, {
+      tool: "reservation_move",
+    });
+    return NextResponse.json({ answer: res.message });
+  }
+
+  // 5️⃣ Modalità "Reservio, ..." (AI generativa guidata)
+  if (await detectReservioActivation(userMessage)) {
+    const answer = await handleReservioGenAI(userMessage);
+    await safeLogInteraction(userMessage, answer, { mode: "reservio" });
+    return NextResponse.json({ answer });
+  }
+
+  // 6️⃣ Motore comandi avanzato (regex multi-intent)
+  const command = await parseUserCommand(userMessage);
+  if (command.type !== "unknown" && command.confidence > 0.7) {
+    const cmdAnswer = await executeCommand(command);
+    await safeLogInteraction(userMessage, cmdAnswer, {
+      command: command.type,
+    });
+    return NextResponse.json({ answer: cmdAnswer });
+  }
+
+  // 7️⃣ Fallback totale a Groq (chat libera)
+  const fallbackAnswer = await callGroqAPI(
+    userMessage,
+    "L'utente usa il gestionale Reservio per un ristorante."
+  );
+  await safeLogInteraction(userMessage, fallbackAnswer, { mode: "fallback" });
+  return NextResponse.json({ answer: fallbackAnswer });
+}
+
+// ============================================================
+//  LOG INTERAZIONI (interaction_logs) — best effort
+// ============================================================
+async function safeLogInteraction(
+  user_message: string,
+  ai_response: string,
+  context: Record<string, any>
+) {
+  try {
+    await supabase.from("interaction_logs").insert({
+      user_message,
+      ai_response,
+      context,
+    });
+  } catch (err) {
+    console.error("interaction_logs insert error (ignored):", err);
   }
 }

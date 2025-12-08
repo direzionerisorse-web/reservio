@@ -22,6 +22,7 @@ import {
   ChevronLeft,
   ChevronRight,
   LucideIcon,
+  Sparkles,
   Layers,
   LayoutGrid,
   Zap,
@@ -41,6 +42,7 @@ const menuItems: MenuItem[] = [
 
   // RESERVATIONS SECTION (Teal Secondary)
   { label: 'Calendario', href: '/admin/calendar', icon: Calendar, category: 'reservations' },
+  { label: 'Nuova prenotazione', href: '/admin/reservations/manage', icon: Calendar, category: 'reservations' },
   { label: 'Prenotazioni Generale', href: '/admin/reservations', icon: Clock, category: 'reservations' },
   { label: 'Prenotazioni & Lista d\'attesa', href: '/admin/prenotazioni', icon: Users, category: 'reservations' },
   { label: 'Check-in & Reception', href: '/admin/checkin', icon: CheckCircle2, category: 'reservations' },
@@ -58,6 +60,7 @@ const menuItems: MenuItem[] = [
   // ANALYTICS SECTION (Verde Success)
   { label: 'Analytics', href: '/admin/analytics', icon: TrendingUp, category: 'analytics' },
   { label: 'Marketing', href: '/admin/marketing', icon: Mail, category: 'analytics' },
+  { label: 'AI Analytics', href: '/admin/ai-analytics', icon: Sparkles, category: 'analytics' }, 
 
   // SETTINGS SECTION (Grigio Neutral)
   { label: 'Impostazioni', href: '/admin/settings', icon: Settings, category: 'settings' },

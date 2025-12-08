@@ -11,9 +11,9 @@ export async function POST(req: Request) {
       );
     }
 
-    // 1) Recupera interazioni con feedback positivo
+    // 1) Recupera log utili (solo feedback positivi)
     const logsRes = await fetch(
-      `${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/interaction_logs?select=user_message,ai_response,context&user_feedback=eq.helpful`,
+      `${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/interaction_logs?select=user_message,ai_response,context&user_feedback=eq.helpful&limit=30`,
       {
         headers: {
           apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -29,54 +29,66 @@ export async function POST(req: Request) {
     }
 
     const logs = await logsRes.json();
+
     if (!logs || logs.length === 0) {
       return NextResponse.json({
         ok: true,
-        message: "Nessun log con feedback 'helpful'. Nessun retraining necessario.",
+        message:
+          "Nessun log con feedback 'helpful'. Nessun retraining necessario.",
       });
     }
 
-    // Genera un testo che unisce tutti i messaggi utili
+    // Combina i log in un testo unico
     const text = logs
-      .map((l: any) => `Utente: ${l.user_message}\nAI: ${l.ai_response}\n---`)
-      .join("\n\n");
+      .map(
+        (l: any) =>
+          `Utente: ${l.user_message}\nAI: ${l.ai_response}\nContext: ${JSON.stringify(
+            l.context
+          )}\n---`
+      )
+      .join("\n\n")
+      .slice(0, 18000); // Prevenzione overflow
 
-    // 2) Chiede al modello di estrarre pattern
-    const groqRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${process.env.GROQ_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "mixtral-8x7b-32768",
-        temperature: 0.3,
-        messages: [
-          {
-            role: "system",
-            content: `
-Sei un analizzatore di interazioni AI. 
-Devi trovare pattern ricorrenti nelle richieste degli utenti e generare
-contenuti aggiuntivi per la knowledge base.
+    // 2) Chiamata a Groq per estrarre pattern
+    const groqRes = await fetch(
+      "https://api.groq.com/openai/v1/chat/completions",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "llama-3.1-70b-versatile",
+          temperature: 0.35,
+          messages: [
+            {
+              role: "system",
+              content: `
+Sei un analizzatore di interazioni AI.
+
+Dati dei log, estrai pattern ricorrenti, domande frequenti,
+correzioni di risposte, miglioramenti necessari.
 
 Formato output:
 - titolo
 - sezione
-- contenuto sintetico (1-2 paragrafi)
+- contenuto (max 2 paragrafi)
 - tags (max 5)
-`
-          },
-          {
-            role: "user",
-            content: `Analizza questi log e genera nuovi elementi di knowledge base:\n\n${text}`
-          }
-        ]
-      })
-    });
+              `,
+            },
+            {
+              role: "user",
+              content: `Analizza questi log e genera nuovi elementi per la knowledge base:\n\n${text}`,
+            },
+          ],
+        }),
+      }
+    );
 
     if (!groqRes.ok) {
       return NextResponse.json(
-        { error: "Errore in chiamata Groq" },
+        { error: "Errore chiamata Groq" },
         { status: 500 }
       );
     }
@@ -84,7 +96,7 @@ Formato output:
     const groqJson = await groqRes.json();
     const output = groqJson.choices?.[0]?.message?.content ?? "";
 
-    // 3) Inserisci in ai_docs
+    // 3) Inserisce il nuovo pattern nella tabella ai_docs
     const insertRes = await fetch(
       `${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/ai_docs`,
       {
@@ -92,10 +104,11 @@ Formato output:
         headers: {
           apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
           "Content-Type": "application/json",
+          Prefer: "return=minimal",
         },
         body: JSON.stringify([
           {
-            title: "Pattern generati dal retraining",
+            title: "Pattern generati dal retraining automatico",
             section: "AUTO: retraining",
             content: output,
             tags: ["auto", "pattern", "retrain"],
@@ -106,7 +119,7 @@ Formato output:
 
     if (!insertRes.ok) {
       return NextResponse.json(
-        { error: "Errore nel salvataggio AI docs" },
+        { error: "Errore salvataggio ai_docs" },
         { status: 500 }
       );
     }

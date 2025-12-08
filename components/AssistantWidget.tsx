@@ -9,7 +9,6 @@ type SpeechRecognitionEvent = any;
 // @ts-ignore
 type SpeechRecognition = any;
 
-
 // ===== TYPES =====
 type ChatMessage = {
   id: string;
@@ -28,8 +27,11 @@ type InteractionLog = {
     pathname: string;
     adminArea?: string;
     messageCount?: number;
+    mode?: "proactive" | "standard";
   };
 };
+
+const WAKE_WORD = "reservio";
 
 // ===== CONSTANTS =====
 const WELCOME_MESSAGE: ChatMessage = {
@@ -39,45 +41,45 @@ const WELCOME_MESSAGE: ChatMessage = {
   content: [
     "Ciao, sono l'assistente AI di Reservio.",
     "",
-    "Posso aiutarti con prenotazioni, aree, tavoli, check-in e lista d'attesa.",
+    "Posso aiutarti con prenotazioni, aree, tavoli, check-in, lista d'attesa e analisi del tuo ristorante.",
     "",
     "Suggerimento veloce:",
-    "• scrivi \"oggi\" per vedere le prenotazioni del giorno",
-    "• usa i pulsanti in alto per i comandi rapidi."
+    '• scrivi o dì "oggi" per vedere le prenotazioni del giorno',
+    '• dì "Reservio, fammi un riepilogo di oggi"',
+    "• usa i pulsanti in alto per i comandi rapidi.",
   ].join("\n"),
   timestamp: Date.now(),
 };
-
 
 const HELP_MESSAGE: ChatMessage = {
   id: "help",
   role: "assistant",
   kind: "help",
   content: [
-    "Ecco alcuni esempi di cosa puoi chiedermi:",
+    "Ecco alcuni esempi di cosa puoi chiedermi (anche a voce):",
     "",
-    "📅  \"oggi\"",
+    '📅  "oggi" oppure "Reservio, elencami i prenotati di oggi"',
     "Mostra tutte le prenotazioni della giornata corrente.",
     "",
-    "📍  \"aree\"",
-    "Mostra le aree configurate del ristorante.",
+    '📍  "area veranda oggi" oppure "Reservio, riepilogo veranda alle 21"',
+    "Statistiche per area e fascia oraria.",
     "",
-    "🪑  \"tavoli\"",
+    '🪑  "tavoli" oppure "Reservio, fammi vedere i tavoli liberi"',
     "Mostra lo stato dei tavoli (liberi / occupati / bloccati).",
     "",
     "⏳  \"attesa\"",
     "Mostra l'eventuale lista d'attesa.",
     "",
-    "Puoi anche usare frasi naturali, per esempio:",
-    "• \"crea una nuova area giardino con 12 tavoli\"",
-    "• \"blocca il tavolo 7 in veranda per oggi\"",
-    "• \"prenota Mario Rossi alle 21 per 4 in sala interna\"",
+    "Comandi naturali:",
+    '• "Reservio, prenota Mario Rossi alle 21 per 4 in veranda"',
+    '• "Reservio, sposta William a tavolo 12"',
+    '• "Reservio, come sono messo di coperti questa sera?"',
   ].join("\n"),
   timestamp: Date.now(),
 };
 
-
-const generateId = () => `msg_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+const generateId = () =>
+  `msg_${Date.now()}_${Math.random().toString(36).slice(2)}`;
 
 // ===== MAIN COMPONENT =====
 export default function AssistantWidget() {
@@ -90,6 +92,7 @@ export default function AssistantWidget() {
 
   // ===== STATE =====
   const [open, setOpen] = useState(false);
+  const [compact, setCompact] = useState(false); // ↔ compatto / full height
   const [messages, setMessages] = useState<ChatMessage[]>([WELCOME_MESSAGE]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -97,9 +100,10 @@ export default function AssistantWidget() {
   const [listening, setListening] = useState(false);
   const [hasSpeechInput, setHasSpeechInput] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(false);
+  const [autoListen, setAutoListen] = useState(false); // ascolto continuo intelligente
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
@@ -120,11 +124,21 @@ export default function AssistantWidget() {
     recognition.lang = "it-IT";
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
+    recognition.continuous = true; // ascolto continuo
 
-    // Setup handlers (riusati in toggleListen)
     recognition.onstart = () => setListening(true);
     recognition.onerror = () => setListening(false);
-    recognition.onend = () => setListening(false);
+    recognition.onend = () => {
+      setListening(false);
+      // se è attivo l'ascolto intelligente, riavvia
+      if (autoListen) {
+        try {
+          recognition.start();
+        } catch {
+          // ignore
+        }
+      }
+    };
 
     recognitionRef.current = recognition;
 
@@ -135,7 +149,7 @@ export default function AssistantWidget() {
       recognition.onresult = null;
       recognition.stop?.();
     };
-  }, []);
+  }, [autoListen]);
 
   // Auto scroll in fondo quando vengono aggiunti messaggi
   useEffect(() => {
@@ -144,22 +158,19 @@ export default function AssistantWidget() {
     requestAnimationFrame(() => {
       scrollContainer.scrollTop = scrollContainer.scrollHeight;
     });
-  }, [messages, open]);
+  }, [messages, open, compact]);
 
   // ===== TEXT-TO-SPEECH =====
   const speakIfEnabled = (text: string) => {
     if (!voiceEnabled || typeof window === "undefined") return;
-
     const synth = window.speechSynthesis;
     if (!synth) return;
 
     synth.cancel();
-
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = "it-IT";
     utterance.rate = 1;
     utterance.pitch = 1;
-
     synth.speak(utterance);
   };
 
@@ -192,6 +203,7 @@ export default function AssistantWidget() {
         context: {
           pathname: pathname || "",
           messageCount: messages.length,
+          mode: "proactive",
         },
       };
 
@@ -205,50 +217,66 @@ export default function AssistantWidget() {
     }
   };
 
-  // ===== MESSAGE SENDING & STREAMING =====
-const handleSend = async () => {
-  const trimmed = input.trim();
-  if (!trimmed || loading) return;
+  // ===== CORE SEND LOGIC (testo o voce) =====
+  const sendMessage = async (rawText: string) => {
+    const trimmed = rawText.trim();
+    if (!trimmed || loading) return;
 
-  // === NAVIGATION INTENT LOCAL HANDLING ===
-  const lower = trimmed.toLowerCase();
+    // === NAVIGAZIONE LOCALE (prima di chiamare l'AI) ===
+    const lower = trimmed.toLowerCase();
 
-  const navigationMap: Record<string, string> = {
-    "vai a prenotazioni": "/admin/reservations",
-    "prenotazioni": "/admin/reservations",
-    "vai al calendario": "/admin/calendar",
-    "calendario": "/admin/calendar",
-    "vai a tavoli": "/admin/tables/advanced-page",
-    "gestione tavoli": "/admin/tables/advanced-page",
-    "vai a clienti": "/admin/customers",
-    "clienti": "/admin/customers",
-    "vai a dashboard": "/admin-dashboard",
-    "dashboard": "/admin-dashboard"
-  };
+    const navigationMap: Record<string, string> = {
+      "vai a prenotazioni": "/admin/reservations",
+      prenotazioni: "/admin/reservations",
+      "nuova prenotazione": "/admin/reservations/new",
+      "apri nuova prenotazione": "/admin/reservations/new",
+      "vai al calendario": "/admin/calendar",
+      calendario: "/admin/calendar",
+      "vai a tavoli": "/admin/tables/advanced-page",
+      "gestione tavoli": "/admin/tables/advanced-page",
+      "vai a clienti": "/admin/customers",
+      clienti: "/admin/customers",
+      "vai a dashboard": "/admin-dashboard",
+      dashboard: "/admin-dashboard",
+    };
 
-  for (const key in navigationMap) {
-    if (lower.includes(key)) {
-      window.postMessage(
-        { type: "RESERVIO_NAVIGATE", to: navigationMap[key] },
-        "*"
-      );
+    for (const key in navigationMap) {
+      if (lower.includes(key)) {
+        const to = navigationMap[key];
 
-      const aiMsg: ChatMessage = {
-  id: generateId(),
-  role: "assistant",
-  kind: "normal",
-  content: `👌 Navigo verso **${navigationMap[key]}**...`,
-  timestamp: Date.now()
-};
+        // evento globale per aprire pannelli interni (già cablato sulle pagine)
+        window.dispatchEvent(
+          new CustomEvent("reservio:navigate", {
+            detail: { to },
+          })
+        );
 
+        const aiMsg: ChatMessage = {
+          id: generateId(),
+          role: "assistant",
+          kind: "normal",
+          content: `👌 Vado alla sezione **${to === "/admin/reservations/new" ? "Nuova prenotazione" : to}**…`,
+          timestamp: Date.now(),
+        };
 
-      setMessages((prev) => [...prev, aiMsg]);
-      setInput("");
-      return; // STOP: niente chiamata all'API
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: generateId(),
+            role: "user",
+            kind: "normal",
+            content: trimmed,
+            timestamp: Date.now(),
+          },
+          aiMsg,
+        ]);
+        speakIfEnabled(aiMsg.content);
+        setInput("");
+        return;
+      }
     }
-  }
 
-
+    // Messaggio utente
     const userMsg: ChatMessage = {
       id: generateId(),
       role: "user",
@@ -273,9 +301,9 @@ const handleSend = async () => {
 
     setMessages((prev) => [...prev, aiMsgPlaceholder]);
 
-    // Prepara history recente per contesto
+    // History recente per contesto
     const recentMessages = messages
-      .slice(-6) // ultimi 6 messaggi per contesto
+      .slice(-6)
       .filter((m) => m.kind === "normal")
       .map((m) => ({
         role: m.role as "user" | "assistant",
@@ -295,6 +323,7 @@ const handleSend = async () => {
           context: {
             pathname,
             messageCount: messages.length,
+            mode: "proactive",
           },
         }),
         signal: abortControllerRef.current.signal,
@@ -303,7 +332,6 @@ const handleSend = async () => {
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }
-
       if (!res.body) {
         throw new Error("No response body");
       }
@@ -312,41 +340,35 @@ const handleSend = async () => {
       const decoder = new TextDecoder();
 
       while (true) {
-  const { done, value } = await reader.read();
-  if (done) break;
+        const { done, value } = await reader.read();
+        if (done) break;
 
-  const chunk = decoder.decode(value, { stream: true });
+        const chunk = decoder.decode(value, { stream: true });
+        let cleanChunk = chunk;
 
-  let cleanChunk = chunk;
+        // se il server risponde con JSON (no streaming puro)
+        try {
+          const parsed = JSON.parse(chunk);
+          cleanChunk = parsed.response || parsed.answer || "";
+        } catch {
+          // era testo semplice
+        }
 
-  // Se il chunk è un JSON (capita quando non è streaming puro), estrai la risposta
-  try {
-    const parsed = JSON.parse(chunk);
-    cleanChunk = parsed.response || parsed.answer || "";
-  } catch {
-    // Non era JSON → testo normale
-  }
+        aiContent += cleanChunk;
 
-  aiContent += cleanChunk;
+        setMessages((prev) => {
+          const idx = prev.findIndex((m) => m.id === aiMsgId);
+          if (idx === -1) return prev;
+          const updated = [...prev];
+          updated[idx] = {
+            ...updated[idx],
+            content: aiContent,
+          };
+          return updated;
+        });
+      }
 
-  setMessages((prev) => {
-    const idx = prev.findIndex((m) => m.id === aiMsgId);
-    if (idx === -1) return prev;
-
-    const updated = [...prev];
-    updated[idx] = {
-      ...updated[idx],
-      content: aiContent,
-    };
-    return updated;
-  });
-}
-
-
-      // Leggi la risposta completa se TTS attivo
       speakIfEnabled(aiContent);
-
-      // Log l'interazione
       await logInteraction(trimmed, aiContent);
     } catch (err: any) {
       if (err.name === "AbortError") {
@@ -360,7 +382,6 @@ const handleSend = async () => {
       setMessages((prev) => {
         const idx = prev.findIndex((m) => m.id === aiMsgId);
         if (idx === -1) return prev;
-
         const updated = [...prev];
         updated[idx].content = errorMsg;
         return updated;
@@ -374,7 +395,15 @@ const handleSend = async () => {
     }
   };
 
-  const handleKeyDown: React.KeyboardEventHandler<HTMLInputElement> = (e) => {
+  // ===== HANDLERS DI INPUT =====
+  const handleSend = async () => {
+    if (!input.trim()) return;
+    await sendMessage(input);
+  };
+
+  const handleKeyDown: React.KeyboardEventHandler<HTMLTextAreaElement> = (
+    e
+  ) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       handleSend();
@@ -388,29 +417,72 @@ const handleSend = async () => {
   };
 
   const showHelp = () => {
-    // Se HELP è già nei messaggi, non aggiungerlo di nuovo
     const hasHelp = messages.some((m) => m.kind === "help");
     if (!hasHelp) {
       setMessages((prev) => [...prev, HELP_MESSAGE]);
     }
   };
 
-  // ===== VOICE INPUT =====
-  const toggleListen = () => {
-    if (!hasSpeechInput || !recognitionRef.current) return;
+  // ===== VOICE INPUT + WAKE WORD =====
+  const processVoiceTranscript = (transcriptRaw: string) => {
+    const transcript = transcriptRaw.trim();
+    if (!transcript) return;
 
-    if (listening) {
-      recognitionRef.current.stop();
-      setListening(false);
+    const lower = transcript.toLowerCase();
+    const hasWake = lower.includes(WAKE_WORD);
+
+    if (!hasWake) {
+      // niente wake-word → opzionale: solo scrive nel box
+      setInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
       return;
     }
 
+    // strip wake-word
+    const commandText = transcript
+      .replace(new RegExp(WAKE_WORD, "ig"), "")
+      .trim();
+
+    if (!commandText) {
+      // solo "Reservio" → prompt leggero
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: generateId(),
+          role: "assistant",
+          kind: "normal",
+          content:
+            "👂 Ti sto ascoltando. Dimmi pure cosa devo fare, ad esempio: \"prenotati di oggi\" o \"riepilogo veranda alle 21\".",
+          timestamp: Date.now(),
+        },
+      ]);
+      return;
+    }
+
+    // invio diretto del comando vocale
+    void sendMessage(commandText);
+  };
+
+  const toggleListen = () => {
+    if (!hasSpeechInput || !recognitionRef.current) return;
+
     const recognition = recognitionRef.current;
+
+    if (autoListen) {
+      // spegni ascolto continuo
+      setAutoListen(false);
+      setListening(false);
+      recognition.onresult = null;
+      recognition.stop();
+      return;
+    }
+
+    // accendi ascolto continuo intelligente
+    setAutoListen(true);
 
     recognition.onresult = (event: SpeechRecognitionEvent) => {
       const transcript = event.results[0]?.[0]?.transcript as string;
       if (transcript) {
-        setInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
+        processVoiceTranscript(transcript);
       }
       if (inputRef.current) inputRef.current.focus();
     };
@@ -420,6 +492,7 @@ const handleSend = async () => {
     } catch (err) {
       console.error("Speech recognition error:", err);
       setListening(false);
+      setAutoListen(false);
     }
   };
 
@@ -428,13 +501,49 @@ const handleSend = async () => {
     if (inputRef.current) inputRef.current.focus();
   };
 
-  // ===== QUICK COMMANDS BUTTONS =====
+  // ===== QUICK COMMANDS TEXTUALI (per suggerimento) =====
   const QUICK_COMMANDS = [
     { label: "📅 oggi", cmd: "oggi" },
-    { label: "📍 aree", cmd: "aree" },
     { label: "🪑 tavoli", cmd: "tavoli" },
+    { label: "📍 veranda 21", cmd: "riepilogo veranda alle 21" },
     { label: "⏳ attesa", cmd: "attesa" },
   ];
+
+  // ===== QUICK ACTIONS DI NAVIGAZIONE (top bar) =====
+  const QUICK_ACTIONS = [
+    {
+      label: "+ Nuova prenotazione",
+      to: "/admin/reservations/new",
+      hint: "Apri subito il form a sinistra",
+    },
+    {
+      label: "📅 Calendario",
+      to: "/admin/calendar",
+      hint: "Vai alla vista calendario prenotazioni",
+    },
+    {
+      label: "🪑 Gestione tavoli",
+      to: "/admin/tables/advanced-page",
+      hint: "Apri la piantina tavoli",
+    },
+  ];
+
+  const handleQuickAction = (to: string, label: string) => {
+    window.dispatchEvent(
+      new CustomEvent("reservio:navigate", {
+        detail: { to },
+      })
+    );
+    const msg: ChatMessage = {
+      id: generateId(),
+      role: "assistant",
+      kind: "normal",
+      content: `🔥 Apro **${label}**…`,
+      timestamp: Date.now(),
+    };
+    setMessages((prev) => [...prev, msg]);
+    speakIfEnabled(msg.content);
+  };
 
   // ===== HEADER BUTTONS =====
   const headerButtons = [
@@ -452,6 +561,21 @@ const handleSend = async () => {
       active: voiceEnabled,
     },
     {
+      icon: autoListen ? "🎙️" : "🎤",
+      title: autoListen
+        ? "Disattiva ascolto continuo \"Reservio…\""
+        : "Attiva ascolto vocale continuo (wake-word \"Reservio\")",
+      onClick: toggleListen,
+      active: autoListen,
+    },
+    {
+      icon: compact ? "▢" : "▣",
+      title: compact
+        ? "Espandi la chat alla massima altezza"
+        : "Compatta la chat in basso",
+      onClick: () => setCompact((prev) => !prev),
+    },
+    {
       icon: "🧹",
       title: "Pulisci conversazione",
       onClick: handleClear,
@@ -461,24 +585,27 @@ const handleSend = async () => {
       title: "Chiudi assistente",
       onClick: () => {
         stopVoice();
+        setAutoListen(false);
         setOpen(false);
       },
     },
   ];
 
   // ===== RENDER =====
+  const panelHeightClass = compact ? "h-[360px]" : "h-[88vh]";
+
   return (
     <>
       {/* Bottone flottante quando è chiuso */}
       {!open && (
-        <div className="fixed bottom-5 right-5 z-40">
+        <div className="fixed bottom-6 right-6 z-40">
           <button
             type="button"
             onClick={() => setOpen(true)}
             aria-label="Apri assistente AI"
-            className="flex items-center gap-2 rounded-full bg-gradient-to-r from-amber-500 to-yellow-400 px-4 py-2 shadow-[0_0_26px_rgba(250,204,21,0.65)] text-[14px] font-semibold text-slate-900 hover:brightness-110 transition-all"
+            className="flex items-center gap-2 rounded-full bg-gradient-to-r from-cyan-400 to-sky-500 px-4 py-2 shadow-[0_0_28px_rgba(56,189,248,0.85)] text-[14px] font-semibold text-slate-950 hover:brightness-110 transition-all"
           >
-            <span className="h-7 w-7 rounded-full bg-slate-900/90 flex items-center justify-center text-[16px]">
+            <span className="h-7 w-7 rounded-full bg-slate-950/90 flex items-center justify-center text-[16px]">
               🤖
             </span>
             <span>Assistente</span>
@@ -490,25 +617,27 @@ const handleSend = async () => {
       <AnimatePresence>
         {open && (
           <motion.div
-            className="fixed bottom-4 right-4 z-50 flex justify-end"
+            className="fixed right-6 bottom-6 z-50 flex justify-end"
             initial={{ opacity: 0, scale: 0.96, x: 20, y: 20 }}
             animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, x: 20, y: 20 }}
             transition={{ type: "spring", stiffness: 260, damping: 22 }}
           >
-            <div className="w-[460px] max-w-[90vw] max-h-[82vh] rounded-3xl border border-amber-500/50 bg-gradient-to-b from-[#050509] to-[#020107] shadow-[0_0_40px_rgba(250,204,21,0.55)] text-slate-50 flex flex-col overflow-hidden">
+            <div
+              className={`w-[580px] max-w-[96vw] ${panelHeightClass} rounded-3xl border border-cyan-400/55 bg-gradient-to-b from-[#050816] via-[#020711] to-[#03030a] shadow-[0_0_42px_rgba(56,189,248,0.55)] text-slate-50 flex flex-col overflow-hidden`}
+            >
               {/* Header */}
-              <header className="flex items-center justify-between px-5 py-3 border-b border-amber-500/40 bg-black/70">
+              <header className="flex items-center justify-between px-5 py-3 border-b border-cyan-400/45 bg-black/70">
                 <div className="flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-full bg-gradient-to-br from-amber-400 via-yellow-300 to-amber-600 flex items-center justify-center shadow-[0_0_18px_rgba(250,204,21,0.9)] text-[18px]">
+                  <div className="h-9 w-9 rounded-full bg-gradient-to-br from-cyan-400 via-sky-400 to-violet-500 flex items-center justify-center shadow-[0_0_22px_rgba(129,140,248,0.9)] text-[18px]">
                     🤖
                   </div>
                   <div className="leading-tight">
                     <div className="text-[15px] font-semibold">
                       Reservio AI Assistant
                     </div>
-                    <div className="text-[12px] text-amber-200/80">
-                      Guida viva al gestionale
+                    <div className="text-[12px] text-cyan-200/80">
+                      Guida viva e analitica al gestionale
                     </div>
                   </div>
                 </div>
@@ -524,7 +653,7 @@ const handleSend = async () => {
                       className={`h-8 w-8 rounded-full border flex items-center justify-center text-[13px] transition-all ${
                         btn.active
                           ? "border-emerald-400 bg-emerald-500/15 text-emerald-200 shadow-[0_0_12px_rgba(16,185,129,0.8)]"
-                          : "border-amber-400/70 text-amber-100 hover:bg-amber-400/10 hover:border-amber-300"
+                          : "border-cyan-300/70 text-cyan-100 hover:bg-cyan-400/10 hover:border-cyan-200"
                       }`}
                     >
                       {btn.icon}
@@ -533,19 +662,28 @@ const handleSend = async () => {
                 </div>
               </header>
 
-              {/* Quick Commands */}
-              <div className="px-5 pt-2 pb-2 border-b border-amber-500/30 bg-black/50">
-                <div className="text-[12px] text-amber-200/90 mb-1">
-                  Comandi rapidi
+              {/* Quick Actions (Nuova prenotazione / Calendario / Tavoli) */}
+              <div className="px-5 pt-2 pb-2 border-b border-cyan-400/30 bg-black/60">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-[12px] text-cyan-200/90">
+                    Azioni rapide
+                  </span>
+                  <span className="text-[11px] text-cyan-200/60">
+                    Puoi anche dire:{" "}
+                    <span className="italic">
+                      "Reservio, apri la gestione tavoli"
+                    </span>
+                  </span>
                 </div>
                 <div className="flex flex-wrap gap-2 text-[12px]">
-                  {QUICK_COMMANDS.map((cmd) => (
+                  {QUICK_ACTIONS.map((act) => (
                     <button
-                      key={cmd.cmd}
-                      onClick={() => quickInsert(cmd.cmd)}
-                      className="px-3 py-1.5 rounded-full bg-black/70 border border-amber-500/80 hover:bg-amber-500/10 hover:shadow-[0_0_12px_rgba(250,204,21,0.6)] transition-all"
+                      key={act.label}
+                      onClick={() => handleQuickAction(act.to, act.label)}
+                      title={act.hint}
+                      className="px-3 py-1.5 rounded-full bg-slate-950/80 border border-cyan-400/70 hover:bg-cyan-500/10 hover:shadow-[0_0_12px_rgba(56,189,248,0.7)] transition-all"
                     >
-                      {cmd.label}
+                      {act.label}
                     </button>
                   ))}
                 </div>
@@ -556,7 +694,6 @@ const handleSend = async () => {
                 <div
                   ref={scrollRef}
                   className="flex-1 space-y-3 overflow-y-auto pr-1 text-[15px] leading-relaxed custom-scroll"
-                  style={{ maxHeight: "54vh" }}
                   role="log"
                   aria-live="polite"
                   aria-label="Messaggi della chat"
@@ -573,8 +710,8 @@ const handleSend = async () => {
 
                   {loading && (
                     <div className="flex justify-start">
-                      <div className="inline-flex items-center gap-2 rounded-2xl bg-black/75 border border-amber-500/45 px-3 py-2 text-[14px] text-amber-100">
-                        <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
+                      <div className="inline-flex items-center gap-2 rounded-2xl bg-slate-950/80 border border-cyan-400/60 px-3 py-2 text-[14px] text-cyan-100">
+                        <span className="h-2 w-2 rounded-full bg-cyan-400 animate-pulse" />
                         <span>Sto ragionando sulla richiesta…</span>
                       </div>
                     </div>
@@ -583,61 +720,75 @@ const handleSend = async () => {
               </div>
 
               {/* Input Bar */}
-              <footer className="px-5 pb-3 pt-2 border-t border-amber-500/40 bg-black/75">
-                <div className="flex items-center gap-2.5">
-                  {/* Mic Button */}
-                  <button
-                    type="button"
-                    onClick={toggleListen}
-                    disabled={!hasSpeechInput}
+              <footer className="px-5 pb-3 pt-2 border-t border-cyan-400/40 bg-black/80">
+                {/* Comandi rapidi testuali */}
+                <div className="mb-2 flex flex-wrap gap-2 text-[11px] text-cyan-200/80">
+                  {QUICK_COMMANDS.map((cmd) => (
+                    <button
+                      key={cmd.cmd}
+                      onClick={() => quickInsert(cmd.cmd)}
+                      className="px-2 py-1 rounded-full border border-cyan-300/40 bg-slate-950/70 hover:bg-cyan-500/10 transition-all"
+                    >
+                      {cmd.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-end gap-2.5">
+                  {/* Mic state indicator (solo icona, il vero toggle è in header) */}
+                  <div
+                    className={`h-9 w-9 rounded-full border flex items-center justify-center text-[15px] ${
+                      hasSpeechInput
+                        ? autoListen
+                          ? "border-emerald-400 bg-emerald-500/20 text-emerald-100 shadow-[0_0_10px_rgba(16,185,129,0.7)]"
+                          : "border-cyan-400/80 text-cyan-100"
+                        : "border-slate-700 text-slate-500"
+                    }`}
                     title={
                       hasSpeechInput
-                        ? "Dettatura vocale (italiano)"
+                        ? autoListen
+                          ? 'Ascolto continuo attivo: dì "Reservio…"'
+                          : "Attiva il microfono dall'icona in alto per l'ascolto continuo"
                         : "Il browser non supporta la dettatura vocale"
                     }
-                    aria-label="Toggle speech input"
-                    className={`h-9 w-9 rounded-full border flex items-center justify-center text-[15px] transition-all ${
-                      hasSpeechInput
-                        ? listening
-                          ? "border-emerald-400 bg-emerald-500/20 text-emerald-100 shadow-[0_0_10px_rgba(16,185,129,0.7)]"
-                          : "border-amber-500/80 text-amber-100 hover:bg-amber-500/10"
-                        : "border-slate-700 text-slate-500 cursor-not-allowed"
-                    }`}
                   >
                     🎙️
-                  </button>
+                  </div>
 
-                  {/* Text Input */}
-                  <input
-                    ref={inputRef}
-                    type="text"
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    onKeyDown={handleKeyDown}
-                    placeholder="Scrivi un comando o una domanda…"
-                    className="flex-1 rounded-2xl bg-black/75 border border-amber-500/70 px-3 py-2.5 text-[15px] text-amber-50 placeholder:text-amber-200/55 outline-none focus:border-amber-300 focus:ring-1 focus:ring-amber-400/80"
-                    aria-label="Input messaggio chat"
-                  />
+                  {/* Textarea Input */}
+                  <div className="flex-1">
+                    <textarea
+                      ref={inputRef}
+                      value={input}
+                      onChange={(e) => setInput(e.target.value)}
+                      onKeyDown={handleKeyDown}
+                      placeholder='Scrivi o dì un comando, es: "Reservio, elencami i prenotati di oggi…"'
+                      rows={4}
+                      className="w-full rounded-2xl bg-slate-950/80 border border-cyan-400/70 px-3 py-2.5 text-[14px] text-cyan-50 placeholder:text-cyan-200/55 outline-none focus:border-cyan-200 focus:ring-1 focus:ring-cyan-300/80 resize-none"
+                      aria-label="Input messaggio chat"
+                    />
+                  </div>
 
                   {/* Send Button */}
                   <button
                     type="button"
                     onClick={handleSend}
                     disabled={loading || !input.trim()}
-                    className="h-9 px-4 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-300 text-[14px] font-semibold text-slate-900 shadow-[0_0_18px_rgba(250,204,21,0.7)] disabled:opacity-50 disabled:shadow-none disabled:cursor-not-allowed hover:brightness-110 transition-all"
+                    className="h-10 px-4 rounded-2xl bg-gradient-to-r from-cyan-400 to-sky-400 text-[14px] font-semibold text-slate-950 shadow-[0_0_22px_rgba(56,189,248,0.8)] disabled:opacity-50 disabled:shadow-none disabled:cursor-not-allowed hover:brightness-110 transition-all mb-0.5"
                     aria-label="Invia messaggio"
                   >
                     Invia
                   </button>
                 </div>
 
-                <div className="mt-1.5 text-[11px] text-amber-200/80">
-                  Suggerimento: prova con{" "}
-                  <span className="font-semibold">oggi</span>,{" "}
-                  <span className="font-semibold">tavoli</span> oppure scrivi
-                  una frase tipo{" "}
-                  <span className="italic">
-                    "come cambio l'orario di una prenotazione?"
+                <div className="mt-1.5 text-[11px] text-cyan-200/80">
+                  Suggerimento: prova a dire{" "}
+                  <span className="font-semibold">
+                    “Reservio, riepilogo delle prenotazioni di oggi”
+                  </span>{" "}
+                  oppure{" "}
+                  <span className="font-semibold">
+                    “Reservio, come sono messo in veranda alle 21?”
                   </span>
                   .
                 </div>
@@ -653,7 +804,11 @@ const handleSend = async () => {
           width: 6px;
         }
         .custom-scroll::-webkit-scrollbar-thumb {
-          background: rgba(251, 191, 36, 0.8);
+          background: linear-gradient(
+            to bottom,
+            rgba(56, 189, 248, 0.95),
+            rgba(129, 140, 248, 0.9)
+          );
           border-radius: 999px;
         }
         .custom-scroll::-webkit-scrollbar-track {
@@ -671,20 +826,27 @@ interface MessageBubbleProps {
   children: React.ReactNode;
 }
 
-function MessageBubble({ role, isSystem = false, children }: MessageBubbleProps) {
+function MessageBubble({
+  role,
+  isSystem = false,
+  children,
+}: MessageBubbleProps) {
   const isUser = role === "user";
-  const baseClasses = "max-w-[84%] whitespace-pre-wrap px-4 py-2.5 rounded-2xl";
+  const baseClasses =
+    "max-w-[84%] whitespace-pre-wrap px-4 py-2.5 rounded-2xl";
 
   const userClasses =
-    "bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-900 shadow-[0_0_18px_rgba(250,204,21,0.65)]";
+    "bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 shadow-[0_0_20px_rgba(56,189,248,0.65)]";
 
   const assistantClasses = isSystem
-    ? "bg-black/75 border border-amber-500/45 text-amber-50 opacity-80"
-    : "bg-black/75 border border-amber-500/45 text-amber-50";
+    ? "bg-slate-950/85 border border-violet-400/60 text-violet-50 opacity-90"
+    : "bg-slate-950/85 border border-cyan-400/55 text-cyan-50";
 
   return (
     <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
-      <div className={`${baseClasses} ${isUser ? userClasses : assistantClasses}`}>
+      <div
+        className={`${baseClasses} ${isUser ? userClasses : assistantClasses}`}
+      >
         {children}
       </div>
     </div>
