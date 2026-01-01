@@ -1,25 +1,83 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { Plus, Edit2, Trash2, AlertTriangle, CheckCircle2 } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Plus, Edit2, Trash2, AlertTriangle, CheckCircle2, X, Hash } from 'lucide-react'
+import { supabase } from '@/lib/supabaseClient'
+import { useRestaurantStore } from '@/lib/store'
+
+interface Table {
+  id?: string
+  table_label: string
+  table_number?: number | null
+  capacity: number
+}
 
 interface Area {
   id: string
   name: string
-  max_tables: number
+  tables?: Table[]
+}
+
+function getCookie(name: string): string | null {
+  if (typeof document === 'undefined') return null
+  const m = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'))
+  return m ? decodeURIComponent(m[2]) : null
+}
+
+function safeInt(v: any, fallback = 0) {
+  const n = Number(v)
+  return Number.isFinite(n) ? Math.trunc(n) : fallback
+}
+
+function normalizeLabel(s: any) {
+  return String(s || '').trim().toLowerCase()
 }
 
 export default function AreasManagementPage() {
   const [areas, setAreas] = useState<Area[]>([])
   const [loading, setLoading] = useState(true)
-  const [formData, setFormData] = useState({ name: '', max_tables: 10 })
-  const [editingId, setEditingId] = useState<string | null>(null)
+  const [areaFormData, setAreaFormData] = useState({ name: '' })
+  const [tables, setTables] = useState<Table[]>([])
+  const [editingAreaId, setEditingAreaId] = useState<string | null>(null)
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+
+  const restaurantIdFromStore = useRestaurantStore((s: any) => {
+    return (
+      s?.restaurantId ||
+      s?.restaurant_id ||
+      s?.selectedRestaurantId ||
+      s?.selectedRestaurant?.id ||
+      null
+    ) as string | null
+  })
+
+  const restaurantId = useMemo(() => {
+    return restaurantIdFromStore || getCookie('active-restaurant-id') || getCookie('restaurant_id') || null
+  }, [restaurantIdFromStore])
+
+  async function getAccessToken(): Promise<string | null> {
+    try {
+      const { data } = await supabase.auth.getSession()
+      return data?.session?.access_token || null
+    } catch {
+      return null
+    }
+  }
 
   const fetchAreas = async () => {
     try {
-      const res = await fetch('/api/areas')
-      const result = await res.json()
+      setLoading(true)
+
+      const token = await getAccessToken()
+      const qs = restaurantId ? `?restaurant_id=${encodeURIComponent(restaurantId)}` : ''
+
+      const res = await fetch(`/api/areas${qs}`, {
+        method: 'GET',
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        credentials: 'include',
+      })
+
+      const result = await res.json().catch(() => ({} as any))
       setAreas(result.areas || [])
     } catch (err) {
       console.error('Errore caricamento aree:', err)
@@ -31,37 +89,124 @@ export default function AreasManagementPage() {
 
   useEffect(() => {
     fetchAreas()
-  }, [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restaurantId])
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // Aggiungi riga tavolo
+  const addTableRow = () => {
+    setTables((prev) => [...prev, { table_label: '', table_number: null, capacity: 4 }])
+  }
+
+  // Rimuovi riga tavolo
+  const removeTableRow = (index: number) => {
+    setTables((prev) => prev.filter((_, i) => i !== index))
+  }
+
+  // Aggiorna riga tavolo
+  const updateTableRow = (index: number, field: keyof Table, value: any) => {
+    setTables((prev) => {
+      const next = [...prev]
+      next[index] = { ...next[index], [field]: value }
+      return next
+    })
+  }
+
+  // Submit area + tavoli
+  const handleSubmitArea = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (!formData.name || formData.max_tables < 1) {
-      setMessage({ type: 'error', text: 'Compila tutti i campi' })
+    if (!restaurantId) {
+      setMessage({ type: 'error', text: 'Nessun ristorante attivo. Vai su “Seleziona ristorante”.' })
       return
     }
 
+    if (!areaFormData.name.trim()) {
+      setMessage({ type: 'error', text: "Inserisci il nome dell'area" })
+      return
+    }
+
+    if (tables.length === 0) {
+      setMessage({ type: 'error', text: 'Aggiungi almeno un tavolo' })
+      return
+    }
+
+    // Valida tavoli
+    const seenLabels = new Set<string>()
+    const seenNums = new Set<number>()
+
+    for (let t of tables) {
+      const tableLabel = String(t.table_label).trim()
+      if (!tableLabel) {
+        setMessage({ type: 'error', text: 'Tutti i tavoli devono avere un nome' })
+        return
+      }
+
+      const k = normalizeLabel(tableLabel)
+      if (seenLabels.has(k)) {
+        setMessage({ type: 'error', text: `Nome tavolo duplicato: "${tableLabel}"` })
+        return
+      }
+      seenLabels.add(k)
+
+      const cap = safeInt(t.capacity, 0)
+      if (cap < 1) {
+        setMessage({ type: 'error', text: 'Capienza deve essere almeno 1' })
+        return
+      }
+
+      const num = t.table_number === null || t.table_number === undefined || String(t.table_number).trim() === ''
+        ? null
+        : safeInt(t.table_number, -1)
+
+      if (num !== null) {
+        if (num < 1) {
+          setMessage({ type: 'error', text: 'Numero tavolo non valido (min 1)' })
+          return
+        }
+        if (seenNums.has(num)) {
+          setMessage({ type: 'error', text: `Numero tavolo duplicato nel form: ${num}` })
+          return
+        }
+        seenNums.add(num)
+      }
+    }
+
     try {
-      const method = editingId ? 'PUT' : 'POST'
-      const body = editingId
-        ? { id: editingId, ...formData }
-        : formData
+      const token = await getAccessToken()
+      const method = editingAreaId ? 'PUT' : 'POST'
+
+      const cleanTables = tables.map((t) => ({
+        id: t.id || undefined,
+        table_label: String(t.table_label).trim(),
+        table_number:
+          t.table_number === null || t.table_number === undefined || String(t.table_number).trim() === ''
+            ? null
+            : safeInt(t.table_number, null as any),
+        capacity: safeInt(t.capacity, 1) || 1,
+      }))
+
+      const body = editingAreaId
+        ? { id: editingAreaId, ...areaFormData, tables: cleanTables, restaurant_id: restaurantId }
+        : { ...areaFormData, tables: cleanTables, restaurant_id: restaurantId }
 
       const res = await fetch('/api/areas', {
         method,
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        credentials: 'include',
         body: JSON.stringify(body),
       })
 
-      const result = await res.json()
+      const result = await res.json().catch(() => ({} as any))
 
-      if (result.success) {
-        setMessage({ type: 'success', text: result.message })
-        setFormData({ name: '', max_tables: 10 })
-        setEditingId(null)
+      if (result.ok || result.success) {
+        setMessage({ type: 'success', text: result.message || 'Operazione completata' })
+        setAreaFormData({ name: '' })
+        setTables([])
+        setEditingAreaId(null)
         fetchAreas()
-
-        // Nascondi messaggio dopo 3 secondi
         setTimeout(() => setMessage(null), 3000)
       } else {
         setMessage({ type: 'error', text: result.error || 'Errore' })
@@ -73,21 +218,40 @@ export default function AreasManagementPage() {
   }
 
   const handleEdit = (area: Area) => {
-    setEditingId(area.id)
-    setFormData({ name: area.name, max_tables: area.max_tables })
+    setEditingAreaId(area.id)
+    setAreaFormData({ name: area.name })
+    setTables((area.tables || []).map((t) => ({
+      id: t.id,
+      table_label: t.table_label,
+      table_number: t.table_number ?? null,
+      capacity: safeInt(t.capacity, 4),
+    })))
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Sei sicuro? Eliminerai l\'area e TUTTI i tavoli collegati!')) return
+    if (!restaurantId) {
+      setMessage({ type: 'error', text: 'Nessun ristorante attivo.' })
+      return
+    }
+
+    if (!confirm("Sei sicuro? Eliminerai l'area e TUTTI i tavoli collegati!")) return
 
     try {
-      const res = await fetch(`/api/areas?id=${id}`, { method: 'DELETE' })
-      const result = await res.json()
+      const token = await getAccessToken()
+      const res = await fetch(`/api/areas?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        credentials: 'include',
+      })
+      const result = await res.json().catch(() => ({} as any))
 
-      if (result.success) {
-        setMessage({ type: 'success', text: result.message })
+      if (result.ok || result.success) {
+        setMessage({ type: 'success', text: result.message || 'Eliminata' })
         fetchAreas()
         setTimeout(() => setMessage(null), 3000)
+      } else {
+        setMessage({ type: 'error', text: result.error || 'Errore eliminazione' })
       }
     } catch (err) {
       console.error('Errore eliminazione:', err)
@@ -96,105 +260,174 @@ export default function AreasManagementPage() {
   }
 
   const handleCancel = () => {
-    setEditingId(null)
-    setFormData({ name: '', max_tables: 10 })
+    setEditingAreaId(null)
+    setAreaFormData({ name: '' })
+    setTables([])
   }
 
   if (loading) {
     return (
-      <div className="p-6 text-center text-white/60">
-        <p>Caricamento... ⏳</p>
+      <div className="min-h-screen bg-gradient-to-br from-neutral-950 to-neutral-900 p-6">
+        <div className="max-w-6xl mx-auto p-6 text-center text-white/60">
+          <p>Caricamento... ⏳</p>
+        </div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-neutral-950 to-neutral-900 p-6">
+    <div className="min-h-screen bg-gradient-to-br from-neutral-950 via-slate-950 to-neutral-950 p-6">
       <div className="max-w-6xl mx-auto">
         {/* HEADER */}
         <div className="mb-10">
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-primary-400 to-secondary-400 bg-clip-text text-transparent mb-2">
-            Gestione Aree Ristorante
+          <h1 className="text-3xl font-extrabold bg-gradient-to-r from-primary-200 to-secondary-200 bg-clip-text text-transparent mb-2">
+            Aree & Tavoli
           </h1>
           <p className="text-white/60">
-            Crea, modifica e elimina le aree. I tavoli vengono popolati automaticamente.
+            Crea aree e assegna numeri liberi (22, 30, 999...) e nomi (VIP-1, Direzione...).
           </p>
         </div>
 
         {/* MESSAGE */}
         {message && (
           <div
-            className={`mb-6 p-4 rounded-lg flex items-center gap-3 ${
+            className={`mb-6 p-4 rounded-2xl flex items-center gap-3 border ${
               message.type === 'success'
-                ? 'bg-green-500/20 border border-green-500/50 text-green-300'
-                : 'bg-red-500/20 border border-red-500/50 text-red-300'
+                ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-200'
+                : 'bg-red-500/10 border-red-500/25 text-red-200'
             }`}
           >
-            {message.type === 'success' ? (
-              <CheckCircle2 className="w-5 h-5" />
-            ) : (
-              <AlertTriangle className="w-5 h-5" />
-            )}
-            <span>{message.text}</span>
+            {message.type === 'success' ? <CheckCircle2 className="w-5 h-5" /> : <AlertTriangle className="w-5 h-5" />}
+            <span className="font-semibold">{message.text}</span>
           </div>
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* FORM */}
           <div className="lg:col-span-1">
-            <div className="bg-neutral-900/50 border border-white/10 rounded-2xl p-6 sticky top-6">
-              <h2 className="text-xl font-semibold text-white mb-4 flex items-center gap-2">
-                <Plus className="w-5 h-5 text-primary-400" />
-                {editingId ? 'Modifica Area' : 'Nuova Area'}
+            <div className="bg-white/5 border border-white/10 rounded-[22px] p-6 sticky top-6 shadow-2xl">
+              <h2 className="text-xl font-extrabold text-white mb-4 flex items-center gap-2">
+                <Plus className="w-5 h-5 text-primary-200" />
+                {editingAreaId ? 'Modifica Area' : 'Nuova Area'}
               </h2>
 
-              <form onSubmit={handleSubmit} className="space-y-4">
-                {/* Nome */}
+              <form onSubmit={handleSubmitArea} className="space-y-4">
+                {/* Nome Area */}
                 <div>
-                  <label className="block text-sm font-semibold text-white mb-2">
-                    Nome Area *
-                  </label>
+                  <label className="block text-sm font-semibold text-primary-200 mb-2">Nome Area *</label>
                   <input
                     type="text"
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    value={areaFormData.name}
+                    onChange={(e) => setAreaFormData({ name: e.target.value })}
                     placeholder="es. Sala Principale, Terrazza, Lounge..."
-                    className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-white/40 focus:border-primary-400 outline-none transition-all"
+                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-2xl text-white placeholder-white/30 focus:border-primary-500 focus:bg-white/10 outline-none transition-all"
                   />
                 </div>
 
-                {/* Numero Tavoli */}
+                {/* Tavoli */}
                 <div>
-                  <label className="block text-sm font-semibold text-white mb-2">
-                    Numero Tavoli *
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="100"
-                    value={formData.max_tables}
-                    onChange={(e) => setFormData({ ...formData, max_tables: parseInt(e.target.value) })}
-                    className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white focus:border-primary-400 outline-none transition-all"
-                  />
-                  <p className="text-xs text-white/40 mt-1">
-                    {formData.max_tables} tavoli verranno creati automaticamente
+                  <div className="flex items-center justify-between mb-3">
+                    <label className="text-sm font-semibold text-white">Tavoli ({tables.length})</label>
+                    <button
+                      type="button"
+                      onClick={addTableRow}
+                      className="text-xs px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold transition-all"
+                    >
+                      + Aggiungi tavolo
+                    </button>
+                  </div>
+
+                  <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+                    {tables.map((table, idx) => (
+                      <div key={idx} className="flex gap-2 items-end">
+                        {/* Label */}
+                        <div className="flex-1">
+                          <label className="block text-[11px] text-white/50 mb-1">Nome</label>
+                          <input
+                            type="text"
+                            placeholder="VIP-1 / Direzione / Fronte Bar 22..."
+                            value={table.table_label}
+                            onChange={(e) => updateTableRow(idx, 'table_label', e.target.value)}
+                            className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-xl text-white text-sm placeholder-white/30 focus:border-primary-500 focus:bg-white/10 outline-none transition-all"
+                          />
+                        </div>
+
+                        {/* Number */}
+                        <div className="w-24">
+                          <label className="block text-[11px] text-white/50 mb-1">Numero</label>
+                          <div className="relative">
+                            <Hash className="w-4 h-4 text-white/30 absolute left-2 top-2.5" />
+                            <input
+                              type="number"
+                              min="1"
+                              max="9999"
+                              placeholder="22"
+                              value={table.table_number ?? ''}
+                              onChange={(e) =>
+                                updateTableRow(
+                                  idx,
+                                  'table_number',
+                                  e.target.value === '' ? null : parseInt(e.target.value, 10)
+                                )
+                              }
+                              className="w-full pl-8 pr-2 py-2 bg-white/5 border border-white/10 rounded-xl text-white text-sm focus:border-primary-500 focus:bg-white/10 outline-none transition-all"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Cap */}
+                        <div className="w-20">
+                          <label className="block text-[11px] text-white/50 mb-1">Cap</label>
+                          <input
+                            type="number"
+                            min="1"
+                            max="50"
+                            placeholder="4"
+                            value={table.capacity}
+                            onChange={(e) => updateTableRow(idx, 'capacity', parseInt(e.target.value, 10) || 1)}
+                            className="w-full px-2 py-2 bg-white/5 border border-white/10 rounded-xl text-white text-sm focus:border-primary-500 focus:bg-white/10 outline-none transition-all"
+                          />
+                        </div>
+
+                        {/* Remove */}
+                        <button
+                          type="button"
+                          onClick={() => removeTableRow(idx)}
+                          className="p-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-200 transition-all"
+                          title="Rimuovi tavolo"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+
+                    {tables.length === 0 && (
+                      <div className="rounded-2xl border border-white/10 bg-white/5 p-6 text-center text-white/50">
+                        Nessun tavolo. Premi “Aggiungi tavolo”.
+                      </div>
+                    )}
+                  </div>
+
+                  <p className="text-[11px] text-white/40 mt-3">
+                    Il <span className="text-white/70 font-semibold">Numero</span> è unico nel ristorante (es. 22, 30, 999).
+                    Il <span className="text-white/70 font-semibold">Nome</span> è libero (VIP-1, Direzione…).
                   </p>
                 </div>
 
                 {/* Buttons */}
-                <div className="flex gap-2 pt-4">
+                <div className="flex gap-2 pt-2">
                   <button
                     type="submit"
-                    className="flex-1 px-4 py-2 bg-primary-500 hover:bg-primary-600 text-white font-semibold rounded-lg transition-all"
+                    className="flex-1 px-4 py-3 rounded-2xl bg-gradient-to-r from-primary-600 to-primary-700 hover:from-primary-500 hover:to-primary-600 text-white font-extrabold transition-all"
                   >
-                    {editingId ? 'Aggiorna' : 'Crea'}
+                    {editingAreaId ? 'Aggiorna' : 'Crea'}
                   </button>
 
-                  {editingId && (
+                  {editingAreaId && (
                     <button
                       type="button"
                       onClick={handleCancel}
-                      className="flex-1 px-4 py-2 bg-white/10 hover:bg-white/20 text-white font-semibold rounded-lg transition-all"
+                      className="flex-1 px-4 py-3 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold transition-all"
                     >
                       Annulla
                     </button>
@@ -208,27 +441,28 @@ export default function AreasManagementPage() {
           <div className="lg:col-span-2">
             <div className="space-y-3">
               {areas.length === 0 ? (
-                <div className="bg-neutral-900/50 border border-white/10 rounded-2xl p-8 text-center">
-                  <p className="text-white/60">Nessuna area creata. Crea la prima area! ➕</p>
+                <div className="bg-white/5 border border-white/10 rounded-[22px] p-10 text-center">
+                  <p className="text-white/60 font-semibold">Nessuna area creata. Crea la prima area! ➕</p>
                 </div>
               ) : (
                 areas.map((area) => (
                   <div
                     key={area.id}
-                    className="bg-neutral-900/50 border border-white/10 rounded-xl p-6 hover:border-white/20 transition-all"
+                    className="bg-white/5 border border-white/10 rounded-[22px] p-6 hover:border-white/20 transition-all shadow-2xl"
                   >
-                    <div className="flex items-center justify-between">
-                      <div className="flex-1">
-                        <h3 className="text-lg font-semibold text-white">{area.name}</h3>
-                        <p className="text-sm text-white/60 mt-1">
-                          🪑 {area.max_tables} tavoli
+                    {/* Header area */}
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="flex-1 min-w-0">
+                        <h3 className="text-lg font-extrabold text-white truncate">{area.name}</h3>
+                        <p className="text-sm text-white/60">
+                          🪑 {area.tables?.length || 0} tavoli
                         </p>
                       </div>
 
                       <div className="flex gap-2">
                         <button
                           onClick={() => handleEdit(area)}
-                          className="p-2 rounded-lg bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 transition-all"
+                          className="p-2 rounded-xl bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/20 text-sky-200 transition-all"
                           title="Modifica"
                         >
                           <Edit2 className="w-5 h-5" />
@@ -236,13 +470,42 @@ export default function AreasManagementPage() {
 
                         <button
                           onClick={() => handleDelete(area.id)}
-                          className="p-2 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-red-300 transition-all"
+                          className="p-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-200 transition-all"
                           title="Elimina"
                         >
                           <Trash2 className="w-5 h-5" />
                         </button>
                       </div>
                     </div>
+
+                    {/* Lista tavoli */}
+                    {area.tables && area.tables.length > 0 && (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        {area.tables
+                          .slice()
+                          .sort((a, b) => {
+                            const na = a.table_number ?? 999999
+                            const nb = b.table_number ?? 999999
+                            if (na !== nb) return na - nb
+                            return String(a.table_label).localeCompare(String(b.table_label))
+                          })
+                          .map((table, idx) => (
+                            <div key={idx} className="bg-neutral-950/30 border border-white/10 rounded-2xl p-3">
+                              <div className="flex items-center justify-between gap-2">
+                                <p className="text-sm font-extrabold text-white truncate">
+                                  {table.table_label}
+                                </p>
+                                {table.table_number ? (
+                                  <span className="text-[11px] px-2 py-1 rounded-full bg-white/5 border border-white/10 text-white/80 font-semibold">
+                                    #{table.table_number}
+                                  </span>
+                                ) : null}
+                              </div>
+                              <p className="text-xs text-white/50 mt-1">{table.capacity} coperti</p>
+                            </div>
+                          ))}
+                      </div>
+                    )}
                   </div>
                 ))
               )}

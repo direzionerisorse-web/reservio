@@ -187,7 +187,7 @@ ${chunks[i]}
 
       try {
         const chat = await groq.chat.completions.create({
-          model: "llama-3.1-70b-versatile",
+          model: "llama-3.3-70b-versatile",
           temperature: 0.3,
           messages: [
             { role: "system", content: SYSTEM_PROMPT },

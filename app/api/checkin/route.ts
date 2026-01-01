@@ -1,127 +1,216 @@
-import { NextResponse } from "next/server";
-import { supabase } from "@/lib/supabaseClient";
+// app/api/checkin/route.ts
+import { NextResponse } from 'next/server'
+import { supabaseAdmin } from '@/lib/supabaseAdmin'
 
+export const dynamic = 'force-dynamic'
+
+// ---------------- UTILS ----------------
+
+function isUuid(v: string) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v)
+}
+
+function getBearerToken(req: Request) {
+  const h = req.headers.get('authorization') || ''
+  const m = h.match(/^Bearer\s+(.+)$/i)
+  return m?.[1]?.trim() || null
+}
+
+function parseReservationIdFromQR(qrData: string): string {
+  const raw = (qrData || '').trim()
+  if (!raw) throw new Error('QR vuoto')
+
+  // 1) JSON: {"reservationId":"..."}, {"rid":"..."}, {"reservation_id":"..."}
+  if (raw.startsWith('{') && raw.endsWith('}')) {
+    try {
+      const obj = JSON.parse(raw)
+      const rid = String(obj?.reservationId || obj?.rid || obj?.reservation_id || obj?.id || '').trim()
+      if (isUuid(rid)) return rid
+    } catch {
+      // ignore
+    }
+  }
+
+  // 2) URL con query ?reservationId=... / ?rid=... / ?reservation_id=... / ?id=...
+  try {
+    const u = new URL(raw)
+    const rid = String(
+      u.searchParams.get('reservationId') ||
+        u.searchParams.get('rid') ||
+        u.searchParams.get('reservation_id') ||
+        u.searchParams.get('id') ||
+        ''
+    ).trim()
+    if (isUuid(rid)) return rid
+  } catch {
+    // non è URL
+  }
+
+  // 3) Legacy patterns
+  // reservation_id=UUID / reservation-id=UUID
+  const legacyQ = raw.match(/reservation[_-]id=([0-9a-f-]{36})/i)
+  if (legacyQ?.[1] && isUuid(legacyQ[1])) return legacyQ[1]
+
+  // RESERVATION:UUID / RESERVATION#UUID
+  const legacyTag = raw.match(/RESERVATION[:#]\s*([0-9a-f-]{36})/i)
+  if (legacyTag?.[1] && isUuid(legacyTag[1])) return legacyTag[1]
+
+  // 4) UUID “nudo” nel testo
+  const m = raw.match(/([0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})/i)
+  if (m?.[1] && isUuid(m[1])) return m[1]
+
+  throw new Error('QR non valido: reservationId non trovato')
+}
+
+async function requireAuthedUser(sb: any, req: Request) {
+  const token = getBearerToken(req)
+  if (!token) {
+    return {
+      user: null,
+      token: null,
+      res: NextResponse.json(
+        { success: false, error: 'Unauthorized', message: 'Missing Authorization: Bearer <token>' },
+        { status: 401 }
+      ),
+    }
+  }
+
+  const { data, error } = await sb.auth.getUser(token)
+  if (error || !data?.user) {
+    return { user: null, token: null, res: NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 }) }
+  }
+
+  return { user: data.user, token, res: null }
+}
+
+async function isRestaurantMember(sb: any, restaurantId: string, uid: string) {
+  const { data, error } = await sb
+    .from('restaurant_members')
+    .select('role')
+    .eq('restaurant_id', restaurantId)
+    .or(`auth_user_id.eq.${uid},user_id.eq.${uid}`)
+    .maybeSingle()
+
+  if (error) throw error
+  return !!data
+}
+
+async function isRestaurantAdmin(sb: any, restaurantId: string, uid: string) {
+  const { data, error } = await sb
+    .from('restaurant_members')
+    .select('role')
+    .eq('restaurant_id', restaurantId)
+    .or(`auth_user_id.eq.${uid},user_id.eq.${uid}`)
+    .in('role', ['owner', 'admin'])
+    .maybeSingle()
+
+  if (error) throw error
+  return !!data
+}
+
+// ---------------- ROUTE ----------------
+
+/**
+ * POST /api/checkin
+ * BODY: { qrData: string }
+ *
+ * - richiede Bearer token (staff loggato)
+ * - parse reservationId dal QR (anche legacy)
+ * - verifica membership (SaaS vera)
+ * - opzionale: solo admin/owner
+ * - se già check-in -> success=true, alreadyChecked=true
+ * - altrimenti set check_in_at e status='checked_in'
+ */
 export async function POST(req: Request) {
   try {
-    const { qr } = await req.json();
+    const sb = supabaseAdmin()
+    if (!sb) return NextResponse.json({ success: false, error: 'Missing SUPABASE env' }, { status: 500 })
 
-    if (!qr || typeof qr !== "string") {
-      return NextResponse.json(
-        { success: false, message: "QR mancante o non valido" },
-        { status: 400 }
-      );
-    }
+    const { user, res: authRes } = await requireAuthedUser(sb, req)
+    if (authRes) return authRes
 
-    let payload: any = null;
+    const body = await req.json().catch(() => ({} as any))
+    const qrData = String(body?.qrData || '').trim()
+    if (!qrData) return NextResponse.json({ success: false, message: 'QR mancante o non valido' }, { status: 400 })
 
-    // 1️⃣ TENTATIVO: QR PREMIUM JSON
+    let reservationId: string
     try {
-      payload = JSON.parse(qr);
-
-      if (typeof payload !== "object" || !payload.reservation_id) {
-        payload = null;
-      }
-    } catch {
-      payload = null;
+      reservationId = parseReservationIdFromQR(qrData)
+    } catch (e: any) {
+      return NextResponse.json({ success: false, message: e?.message || 'QR non valido' }, { status: 400 })
     }
 
-    let reservationId: string | null = null;
-
-    if (payload?.reservation_id) {
-      // PREMIUM OK
-      reservationId = payload.reservation_id;
-    } else {
-      // 2️⃣ FALLBACK LEGACY
-
-      // match id più sicura, deve essere UUID v4 o simile
-      const match = qr.match(
-        /\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b/
-      );
-
-      reservationId = match ? match[0] : null;
+    if (!isUuid(reservationId)) {
+      return NextResponse.json({ success: false, message: 'reservationId non valido' }, { status: 400 })
     }
 
-    if (!reservationId) {
-      return NextResponse.json({
-        success: false,
-        message: "QR non valido: impossibile ricavare ID prenotazione"
-      });
+    const { data: resv, error: fetchErr } = await sb
+      .from('reservations')
+      .select('id, name, date, time, pax, area, table_number, status, check_in_at, restaurant_id')
+      .eq('id', reservationId)
+      .maybeSingle()
+
+    if (fetchErr) throw fetchErr
+    if (!resv) return NextResponse.json({ success: false, message: 'Prenotazione non trovata' }, { status: 404 })
+
+    if (!resv.restaurant_id) {
+      return NextResponse.json({ success: false, message: 'Prenotazione non SaaS-safe: manca restaurant_id' }, { status: 500 })
     }
 
-    // 3️⃣ CARICA LA PRENOTAZIONE
-    const { data: resv, error: fetchErr } = await supabase
-      .from("reservations")
-      .select(
-        "id, name, phone, date, time, pax, area, table_number, status, check_in_at"
+    // SaaS security: membership obbligatoria
+    const memberOk = await isRestaurantMember(sb, resv.restaurant_id, user!.id)
+    if (!memberOk) {
+      return NextResponse.json(
+        { success: false, message: 'Forbidden: non sei membro di questo ristorante (QR solo uso interno).' },
+        { status: 403 }
       )
-      .eq("id", reservationId)
-      .single();
-
-    if (fetchErr || !resv) {
-      return NextResponse.json({
-        success: false,
-        message: "Prenotazione non trovata"
-      });
     }
 
-    // 4️⃣ BLOCCHI LOGICI
-    if (resv.status === "cancelled") {
-      return NextResponse.json({
-        success: false,
-        message: "Prenotazione annullata"
-      });
+    // opzionale: blocca ai non admin/owner
+    const adminOk = await isRestaurantAdmin(sb, resv.restaurant_id, user!.id)
+    if (!adminOk) {
+      return NextResponse.json(
+        { success: false, message: 'Forbidden: solo admin/owner possono effettuare il check-in da questo device.' },
+        { status: 403 }
+      )
     }
 
-    // Se il cliente lo scansiona da solo (smartphone) → NON deve fare check-in
-    // Riconosciamo il caso perché il QR PREMIUM contiene SOLO reservation_id
-    // e non dovrebbe essere scansionato da utenti nel front-end
-    if (!req.headers.get("user-agent")?.includes("Reservio")) {
-      return NextResponse.json({
-        success: false,
-        message: "Questo QR va mostrato all'ingresso del locale."
-      });
+    if (resv.status === 'cancelled') {
+      return NextResponse.json({ success: false, message: 'Prenotazione annullata' }, { status: 400 })
     }
 
+    // già check-in
     if (resv.check_in_at) {
       return NextResponse.json({
-        success: false,
+        success: true,
         alreadyChecked: true,
-        message: "Check-in già effettuato",
-        reservation: resv
-      });
-    }
-
-    // 5️⃣ CHECK-IN VALIDO
-    const nowIso = new Date().toISOString();
-
-    const { data: updated, error: updateErr } = await supabase
-      .from("reservations")
-      .update({
-        check_in_at: nowIso,
-        status: "completed"
+        message: 'Check-in già effettuato',
+        reservation: resv,
       })
-      .eq("id", reservationId)
-      .select()
-      .single();
-
-    if (updateErr) {
-      return NextResponse.json({
-        success: false,
-        message: "Errore durante il check-in"
-      });
     }
 
-    // 6️⃣ RISPOSTA FINALE
+    const nowIso = new Date().toISOString()
+
+    const { data: updated, error: updateErr } = await sb
+      .from('reservations')
+      .update({ status: 'checked_in', check_in_at: nowIso })
+      .eq('id', reservationId)
+      .select('id, name, date, time, pax, area, table_number, status, check_in_at, restaurant_id')
+      .single()
+
+    if (updateErr) throw updateErr
+
     return NextResponse.json({
       success: true,
-      message: "Check-in registrato correttamente",
-      reservation: updated
-    });
+      alreadyChecked: false,
+      message: 'Check-in registrato correttamente',
+      reservation: updated,
+    })
   } catch (err: any) {
-    console.error("CHECKIN API ERROR:", err);
+    console.error('CHECKIN ERROR:', err)
     return NextResponse.json(
-      { success: false, message: "Errore server", detail: err.message },
+      { success: false, message: 'Errore server', detail: err?.message || String(err) },
       { status: 500 }
-    );
+    )
   }
 }

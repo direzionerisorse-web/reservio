@@ -1,41 +1,84 @@
 'use client'
 
-
-import { useState, useEffect } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Printer, Eye, Edit2, Trash2 } from 'lucide-react'
 import { supabase } from '@/lib/supabaseClient'
+import { useRestaurantStore } from '@/lib/store'
 import ReservationModal from '@/components/ReservationModal'
 import ReservationDetailModal from '@/components/ReservationDetailModal'
 
-
 type ReservationStatus = 'confirmed' | 'pending' | 'completed' | 'cancelled' | 'waiting_list'
 
-
-interface Area {
+/** DB RAW: può contenere null */
+type AreaDB = {
   id: string
-  name: string
-  max_tables: number
-  max_capacity: number
+  restaurant_id?: string | null
+  name: string | null
+  max_tables: number | null
+  max_capacity: number | null
+  // eventuali colonne legacy/alternative (non tipizzate)
+  [key: string]: any
 }
 
-
-interface Reservation {
+/** DB RAW: può contenere null + campi legacy (adults/children) */
+type ReservationDB = {
   id: string
+  restaurant_id?: string | null
+  name: string | null
+  phone: string | null
+  email?: string | null
+  date: string | null
+  time: string | null
+  pax?: number | null
+  guests_adults?: number | null
+  guests_children?: number | null
+  adults?: number | null
+  children?: number | null
+
+  // ✅ schema nuovo quasi sempre ha area_id
+  area_id?: string | null
+
+  // legacy: area può contenere nome oppure id (a seconda della tua storia DB)
+  area?: string | null
+
+  status?: ReservationStatus | null
+  special_requests?: string | null
+  notes?: string | null
+  created_at?: string | null
+
+  [key: string]: any
+}
+
+/** UI: quello che vogliono i modali (no null) */
+type ReservationUI = {
+  id: string
+  restaurant_id?: string | null
   name: string
   phone: string
   email?: string
   date: string
   time: string
+  pax: number
   guests_adults?: number
   guests_children?: number
-  pax: number
+
+  // ✅ qui ci teniamo UNA chiave “areaKey”: preferibilmente area_id, altrimenti area (nome)
   area?: string
+
   status: ReservationStatus
   special_requests?: string
+  notes?: string
   created_at?: string
 }
 
+type AreaUI = {
+  id: string
+  restaurant_id?: string | null
+  name: string
+  max_tables: number
+  max_capacity: number // 0 = non impostata / non disponibile
+}
 
 const statusLabels: Record<ReservationStatus, string> = {
   confirmed: 'Confermata',
@@ -45,8 +88,6 @@ const statusLabels: Record<ReservationStatus, string> = {
   waiting_list: 'Lista Attesa',
 }
 
-
-// ✅ COLORI SUPER TECH - Neon intensi
 const statusStyles: Record<ReservationStatus, { bg: string; text: string; badge: string }> = {
   confirmed: {
     bg: 'from-emerald-900/40 to-teal-900/40 border-emerald-500/50',
@@ -75,120 +116,285 @@ const statusStyles: Record<ReservationStatus, { bg: string; text: string; badge:
   },
 }
 
+function getRestaurantIdFromStore(store: any): string | null {
+  const cands = [
+    store?.restaurantId,
+    store?.restaurant_id,
+    store?.selectedRestaurantId,
+    store?.currentRestaurantId,
+    store?.restaurant?.id,
+    store?.selectedRestaurant?.id,
+  ]
+  const found = cands.find((v) => typeof v === 'string' && v.trim())
+  return found ? String(found).trim() : null
+}
 
-export default function ReservationsPage() {
+function getLocalISODate(): string {
+  const d = new Date()
+  const yyyy = d.getFullYear()
+  const mm = String(d.getMonth() + 1).padStart(2, '0')
+  const dd = String(d.getDate()).padStart(2, '0')
+  return `${yyyy}-${mm}-${dd}`
+}
+
+function hhmm(v: any): string {
+  const s = String(v ?? '').trim()
+  if (!s) return ''
+  return s.length >= 5 ? s.slice(0, 5) : s
+}
+
+function safeInt(v: any, fallback = 0): number {
+  const n = Number(v)
+  return Number.isFinite(n) ? n : fallback
+}
+
+function safeText(v: any): string | undefined {
+  if (v === null || v === undefined) return undefined
+  const s = String(v).trim()
+  return s ? s : undefined
+}
+
+function computePax(r: ReservationDB): number {
+  const pax = safeInt(r.pax, -1)
+  if (pax > 0) return pax
+
+  const a = safeInt(r.guests_adults ?? r.adults, 0)
+  const c = safeInt(r.guests_children ?? r.children, 0)
+  const sum = a + c
+  return sum > 0 ? sum : 0
+}
+
+function normalizeReservation(r: ReservationDB): ReservationUI {
+  const adults = r.guests_adults ?? r.adults
+  const children = r.guests_children ?? r.children
+
+  // ✅ chiave area robusta: prima area_id, poi area (legacy)
+  const areaKey = safeText(r.area_id ?? r.area)
+
+  return {
+    id: String(r.id),
+    restaurant_id: r.restaurant_id ?? null,
+    name: String(r.name ?? '').trim(),
+    phone: String(r.phone ?? '').trim(),
+    email: safeText(r.email),
+    date: String(r.date ?? '').trim(),
+    time: hhmm(r.time),
+    pax: computePax(r),
+    guests_adults: adults === null || adults === undefined ? undefined : safeInt(adults, 0),
+    guests_children: children === null || children === undefined ? undefined : safeInt(children, 0),
+    area: areaKey,
+    status: (r.status ?? 'confirmed') as ReservationStatus,
+    special_requests: safeText(r.special_requests),
+    notes: safeText(r.notes),
+    created_at: safeText(r.created_at),
+  }
+}
+
+function pickAreaCapacity(a: AreaDB): number {
+  // ✅ supporta schemi diversi: max_capacity, max_pax, capacity, max_seats, pax_limit...
+  const raw =
+    a.max_capacity ??
+    a.max_pax ??
+    a.capacity ??
+    a.max_seats ??
+    a.pax_limit ??
+    a.maxGuests ??
+    null
+
+  const n = safeInt(raw, 0)
+  return n > 0 ? n : 0
+}
+
+function normalizeArea(a: AreaDB): AreaUI {
+  return {
+    id: String(a.id),
+    restaurant_id: a.restaurant_id ?? null,
+    name: String(a.name ?? '').trim() || '—',
+    max_tables: safeInt(a.max_tables, 0),
+    max_capacity: pickAreaCapacity(a), // 0 = non impostata / non disponibile
+  }
+}
+
+export default function PrenotazioniOggiPage() {
   const router = useRouter()
+  const store = useRestaurantStore()
+  const restaurantId = useMemo(() => getRestaurantIdFromStore(store), [store])
 
+  const today = useMemo(() => getLocalISODate(), [])
 
-  const [areas, setAreas] = useState<Area[]>([])
+  const [areas, setAreas] = useState<AreaUI[]>([])
   const [areaNameMap, setAreaNameMap] = useState<Map<string, string>>(new Map())
-  const [reservations, setReservations] = useState<Reservation[]>([])
+  const [reservations, setReservations] = useState<ReservationUI[]>([])
   const [loading, setLoading] = useState(true)
-  const [selectedReservation, setSelectedReservation] = useState<Reservation | null>(null)
+
+  const [selectedReservation, setSelectedReservation] = useState<ReservationUI | null>(null)
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false)
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
 
+  const fetchAreas = useCallback(async () => {
+    try {
+      if (!restaurantId) {
+        setAreas([])
+        setAreaNameMap(new Map())
+        return
+      }
 
-  const today = new Date().toISOString().split('T')[0]
+      const r1 = await supabase.from('restaurant_areas').select('*').eq('restaurant_id', restaurantId).order('name')
+      let list: AreaDB[] = []
 
+      if (!r1.error) {
+        list = (r1.data as AreaDB[]) || []
+      } else {
+        // fallback legacy
+        const r2 = await supabase.from('restaurant_areas').select('*').order('name')
+        if (r2.error) throw r2.error
+        list = (r2.data as AreaDB[]) || []
+      }
 
-  // ✅ REAL-TIME SYNC: AREAS
-  useEffect(() => {
-    async function fetchAreas() {
-      const { data } = await supabase
-        .from('restaurant_areas')
-        .select('*')
-        .order('name')
-
-
-      setAreas(data || [])
-
+      const ui = list.map(normalizeArea)
+      setAreas(ui)
 
       const m = new Map<string, string>()
-      data?.forEach((a: Area) => m.set(a.id, a.name))
+      ui.forEach((a) => m.set(a.id, a.name))
       setAreaNameMap(m)
+
+      // 🔎 debug utile: se tutte le capienze sono 0, è quasi certamente colonna non popolata o nome diverso
+      if (ui.length && ui.every((a) => a.max_capacity === 0)) {
+        console.warn(
+          '⚠️ restaurant_areas: max_capacity risulta 0 per tutte le aree. ' +
+            'Probabile colonna non popolata o nome diverso (max_pax/capacity/max_seats...).'
+        )
+      }
+    } catch (err) {
+      console.error('❌ Errore fetch aree:', err)
+      setAreas([])
+      setAreaNameMap(new Map())
     }
+  }, [restaurantId])
 
+  const fetchReservations = useCallback(async () => {
+    try {
+      if (!restaurantId) {
+        setReservations([])
+        return
+      }
 
-    fetchAreas()
-  }, [])
-
-
-  // ✅ FETCH + REAL-TIME: RESERVATIONS OGGI
-  useEffect(() => {
-    async function fetchReservations() {
-      setLoading(true)
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('reservations')
         .select('*')
+        .eq('restaurant_id', restaurantId)
         .eq('date', today)
         .order('time', { ascending: true })
 
+      if (error) throw error
 
-      setReservations(data || [])
+      const rows = ((data || []) as ReservationDB[]).map(normalizeReservation)
+      setReservations(rows)
+    } catch (err) {
+      console.error('❌ Errore fetch prenotazioni oggi:', err)
+      setReservations([])
+    }
+  }, [restaurantId, today])
+
+  useEffect(() => {
+    ;(async () => {
+      setLoading(true)
+      await fetchAreas()
+      await fetchReservations()
       setLoading(false)
-    }
+    })()
+  }, [fetchAreas, fetchReservations])
 
+  // realtime tenant-filtered
+  useEffect(() => {
+    if (!restaurantId) return
 
-    if (areas.length > 0) {
-      fetchReservations()
-    }
-
-
-    const channel = supabase
-      .channel(`reservations-${today}`)
+    const ch = supabase
+      .channel(`prenotazioni-oggi:${restaurantId}`)
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'reservations', filter: `date=eq.${today}` },
-        () => {
+        { event: '*', schema: 'public', table: 'reservations', filter: `restaurant_id=eq.${restaurantId}` },
+        (payload) => {
+          const newDate: string | undefined = (payload as any)?.new?.date
+          const oldDate: string | undefined = (payload as any)?.old?.date
+          // ✅ refresh se entra/esce da "oggi"
+          if (newDate !== today && oldDate !== today) return
           fetchReservations()
         }
       )
       .subscribe()
 
-
     return () => {
-      channel.unsubscribe()
+      supabase.removeChannel(ch)
     }
-  }, [areas, today])
+  }, [restaurantId, today, fetchReservations])
 
-
-  // ✅ DELETE FUNZIONANTE
   const handleDelete = async (id: string) => {
+    if (!restaurantId) {
+      alert('⚠️ restaurant_id mancante')
+      return
+    }
     if (!window.confirm('Sei sicuro di voler eliminare questa prenotazione?')) return
-    const { error } = await supabase.from('reservations').delete().eq('id', id)
+
+    const { error } = await supabase.from('reservations').delete().eq('id', id).eq('restaurant_id', restaurantId)
     if (!error) {
-      setReservations(prev => prev.filter(r => r.id !== id))
+      setReservations((prev) => prev.filter((r) => r.id !== id))
       alert('✅ Prenotazione eliminata')
     } else {
-      alert('❌ Errore nell\'eliminazione')
+      console.error('❌ Errore eliminazione:', error)
+      alert("❌ Errore nell'eliminazione")
     }
   }
 
+  // map nome->id per fallback se r.area contiene il nome (legacy)
+  const areaIdByName = useMemo(() => {
+    const m = new Map<string, string>()
+    for (const a of areas) {
+      const k = a.name.trim().toLowerCase()
+      if (k) m.set(k, a.id)
+    }
+    return m
+  }, [areas])
 
-  // ✅ CALCOLI DASHBOARD
-  const reservationsByArea: Record<string, Reservation[]> = {}
-  reservations.forEach(res => {
-    if (!res.area) return
-    if (!reservationsByArea[res.area]) reservationsByArea[res.area] = []
-    reservationsByArea[res.area].push(res)
-  })
+  // helpers dashboard: raggruppa per areaId coerente
+  const reservationsByArea = useMemo(() => {
+    const out: Record<string, ReservationUI[]> = {}
+    for (const r of reservations) {
+      if (!r.area) continue
 
+      let key = r.area
+
+      // se r.area NON è un id area noto, prova a risolvere per nome (legacy)
+      if (!areaNameMap.has(key)) {
+        const byName = areaIdByName.get(String(key).trim().toLowerCase())
+        if (byName) key = byName
+      }
+
+      if (!out[key]) out[key] = []
+      out[key].push(r)
+    }
+    return out
+  }, [reservations, areaNameMap, areaIdByName])
 
   const getAreaOccupancy = (areaId: string) => {
-    const area = areas.find(a => a.id === areaId)
+    const area = areas.find((a) => a.id === areaId)
     const resList = reservationsByArea[areaId] || []
-    const guestsUsed = resList.reduce((sum, r) => sum + (r.pax || 0), 0)
-    const tablesUsed = resList.length
+    const guestsUsed = resList.reduce((sum, r) => sum + safeInt(r.pax, 0), 0)
+
+    // ✅ capienza: se 0, la consideriamo "non impostata"
+    const capRaw = area?.max_capacity ?? 0
+    const cap = capRaw > 0 ? capRaw : null
+
+    const available = cap !== null ? Math.max(0, cap - guestsUsed) : null
+
     return {
       guestsUsed,
-      guestsTotal: area?.max_capacity ?? 0,
-      tablesUsed,
-      tablesTotal: area?.max_tables ?? 0,
+      guestsTotal: cap ?? 0,
+      guestsTotalRaw: cap, // null = non impostata
+      available,
       areaName: area?.name ?? '-',
     }
   }
-
 
   const getPercent = (val: number, total: number) => (total ? Math.round((val / total) * 100) : 0)
   const getProgressColor = (percent: number) => {
@@ -197,75 +403,41 @@ export default function ReservationsPage() {
     return 'from-rose-500 to-red-600'
   }
 
+  const totalGuests = reservations.reduce((sum, r) => sum + safeInt(r.pax, 0), 0)
+  const confirmed = reservations.filter((r) => r.status === 'confirmed').length
+  const pending = reservations.filter((r) => r.status === 'pending').length
+  const waitingList = reservations.filter((r) => r.status === 'waiting_list').length
 
-  // Stats principali
-  const totalGuests = reservations.reduce((sum, r) => sum + r.pax, 0)
-  const confirmed = reservations.filter(r => r.status === 'confirmed').length
-  const pending = reservations.filter(r => r.status === 'pending').length
-  const waitingList = reservations.filter(r => r.status === 'waiting_list').length
-
-
-  // Ordinamento: orario -> area -> nome
-  const sortedRes = [...reservations].sort((a, b) => {
-    if (a.time !== b.time) return a.time.localeCompare(b.time)
-    if (a.area !== b.area) return (a.area ?? '').localeCompare(b.area ?? '')
-    return a.name.localeCompare(b.name)
-  })
-
+  const sortedRes = useMemo(() => {
+    return [...reservations].sort((a, b) => {
+      if (a.time !== b.time) return a.time.localeCompare(b.time)
+      if (a.area !== b.area) return (a.area ?? '').localeCompare(b.area ?? '')
+      return a.name.localeCompare(b.name)
+    })
+  }, [reservations])
 
   const handleGoToWaitingList = () => {
     router.push('/admin/prenotazioni?filter=waiting_list')
   }
 
-
-  if (loading) {
-    return <div className="text-white p-8 text-center">Caricamento...</div>
-  }
-
+  if (loading) return <div className="text-white p-8 text-center">Caricamento...</div>
 
   return (
     <>
       <style>{`
-        @media print {
-          .no-print,
-          aside,
-          nav,
-          header {
-            display: none !important;
-          }
-
-
-          html, body {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            height: 100%;
-          }
-
-
-          main {
-            margin: 0 !important;
-            padding: 0 !important;
-            width: 100% !important;
-            max-width: 100% !important;
-          }
-
-
-          #print-root {
-            margin: 0 !important;
-            padding: 10mm 12mm !important;
-            width: 100% !important;
-          }
-        }
-
-
-        @page {
-          margin: 10mm 12mm;
-        }
+        @media print { .no-print { display: none; } }
+        @page { margin: 10mm; }
       `}</style>
 
+      {!restaurantId && (
+        <div className="p-6">
+          <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 text-amber-200 text-sm">
+            ⚠️ <b>restaurant_id mancante</b>: seleziona un ristorante per vedere le prenotazioni.
+          </div>
+        </div>
+      )}
 
-      {/* HEADER (solo web, nascosto in print) */}
+      {/* HEADER */}
       <div className="sticky top-0 z-40 p-6 bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 border-b border-cyan-500/20 backdrop-blur-xl no-print">
         <div className="flex items-center justify-between">
           <div>
@@ -273,7 +445,7 @@ export default function ReservationsPage() {
               📊 OGGI
             </h1>
             <p className="text-slate-400 text-sm mt-1">
-              {new Date(today).toLocaleDateString('it-IT', {
+              {new Date(`${today}T00:00:00`).toLocaleDateString('it-IT', {
                 weekday: 'long',
                 day: '2-digit',
                 month: 'long',
@@ -290,233 +462,199 @@ export default function ReservationsPage() {
         </div>
       </div>
 
+      <div className="p-6 space-y-6 max-w-7xl mx-auto">
+        {/* MINI DASHBOARD */}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 print:grid-cols-4">
+          <button
+            type="button"
+            className="bg-gradient-to-br from-slate-800 to-slate-900 border border-cyan-500/30 rounded-lg p-4 shadow-lg shadow-cyan-500/20 text-left"
+          >
+            <p className="text-xs font-semibold text-cyan-400 uppercase tracking-widest">Persone</p>
+            <p className="text-3xl font-black text-cyan-300 mt-2">{totalGuests}</p>
+            <div className="w-full h-1 bg-slate-700 rounded-full mt-3">
+              <div className="h-full w-full bg-gradient-to-r from-cyan-500 to-cyan-400 rounded-full" />
+            </div>
+          </button>
 
-      <div id="print-root">
-        <div className="p-6 space-y-6 max-w-7xl mx-auto">
-          {/* MINI DASHBOARD - Quadrati interattivi */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 print:grid-cols-4">
-            {/* Persone */}
-            <button
-              type="button"
-              className="bg-gradient-to-br from-slate-800 to-slate-900 border border-cyan-500/30 rounded-lg p-4 shadow-lg shadow-cyan-500/20 text-left hover:scale-[1.02] hover:border-cyan-400 transition-transform"
-            >
-              <p className="text-xs font-semibold text-cyan-400 uppercase tracking-widest">Persone</p>
-              <p className="text-3xl font-black text-cyan-300 mt-2">{totalGuests}</p>
-              <div className="w-full h-1 bg-slate-700 rounded-full mt-3">
-                <div className="h-full w-full bg-gradient-to-r from-cyan-500 to-cyan-400 rounded-full" />
-              </div>
-            </button>
+          <button
+            type="button"
+            className="bg-gradient-to-br from-slate-800 to-slate-900 border border-emerald-500/30 rounded-lg p-4 shadow-lg shadow-emerald-500/20 text-left"
+          >
+            <p className="text-xs font-semibold text-emerald-400 uppercase tracking-widest">✓ Confermate</p>
+            <p className="text-3xl font-black text-emerald-300 mt-2">{confirmed}</p>
+            <div className="w-full h-1 bg-slate-700 rounded-full mt-3">
+              <div
+                className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full"
+                style={{ width: `${Math.min(confirmed * 25, 100)}%` }}
+              />
+            </div>
+          </button>
 
+          <button
+            type="button"
+            className="bg-gradient-to-br from-slate-800 to-slate-900 border border-amber-500/30 rounded-lg p-4 shadow-lg shadow-amber-500/20 text-left"
+          >
+            <p className="text-xs font-semibold text-amber-400 uppercase tracking-widest">⏳ Attesa</p>
+            <p className="text-3xl font-black text-amber-300 mt-2">{pending}</p>
+            <div className="w-full h-1 bg-slate-700 rounded-full mt-3">
+              <div
+                className="h-full bg-gradient-to-r from-amber-500 to-orange-400 rounded-full"
+                style={{ width: `${Math.min(pending * 25, 100)}%` }}
+              />
+            </div>
+          </button>
 
-            {/* Confermate */}
-            <button
-              type="button"
-              className="bg-gradient-to-br from-slate-800 to-slate-900 border border-emerald-500/30 rounded-lg p-4 shadow-lg shadow-emerald-500/20 text-left hover:scale-[1.02] hover:border-emerald-400 transition-transform"
-              onClick={() => router.push('/admin/prenotazioni?filter=confirmed')}
-            >
-              <p className="text-xs font-semibold text-emerald-400 uppercase tracking-widest">✓ Confermate</p>
-              <p className="text-3xl font-black text-emerald-300 mt-2">{confirmed}</p>
-              <div className="w-full h-1 bg-slate-700 rounded-full mt-3">
-                <div className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full" />
-              </div>
-            </button>
+          <button
+            type="button"
+            className="bg-gradient-to-br from-slate-800 to-slate-900 border border-purple-500/30 rounded-lg p-4 shadow-lg shadow-purple-500/20 text-left"
+            onClick={handleGoToWaitingList}
+          >
+            <p className="text-xs font-semibold text-purple-400 uppercase tracking-widest">📋 Lista d'attesa</p>
+            <p className="text-3xl font-black text-purple-300 mt-2">{waitingList}</p>
+            <div className="w-full h-1 bg-slate-700 rounded-full mt-3">
+              <div
+                className="h-full bg-gradient-to-r from-purple-500 to-violet-500 rounded-full"
+                style={{ width: `${Math.min(waitingList * 25, 100)}%` }}
+              />
+            </div>
+          </button>
+        </div>
 
+        {/* AREE OCCUPANCY */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-3">
+          {areas.map((area) => {
+            const occ = getAreaOccupancy(area.id)
+            const pct = getPercent(occ.guestsUsed, occ.guestsTotalRaw ?? 0)
+            const color = getProgressColor(pct)
 
-            {/* In Attesa */}
-            <button
-              type="button"
-              className="bg-gradient-to-br from-slate-800 to-slate-900 border border-amber-500/30 rounded-lg p-4 shadow-lg shadow-amber-500/20 text-left hover:scale-[1.02] hover:border-amber-400 transition-transform"
-              onClick={() => router.push('/admin/prenotazioni?filter=pending')}
-            >
-              <p className="text-xs font-semibold text-amber-400 uppercase tracking-widest">⏳ Attesa</p>
-              <p className="text-3xl font-black text-amber-300 mt-2">{pending}</p>
-              <div className="w-full h-1 bg-slate-700 rounded-full mt-3">
-                <div className="h-full bg-gradient-to-r from-amber-500 to-orange-400 rounded-full" />
-              </div>
-            </button>
+            const totalLabel = occ.guestsTotalRaw !== null ? String(occ.guestsTotalRaw) : '—'
+            const availLabel = occ.available !== null ? String(occ.available) : '—'
 
-
-            {/* Lista d'attesa (waiting_list) */}
-            <button
-              type="button"
-              className="bg-gradient-to-br from-slate-800 to-slate-900 border border-purple-500/30 rounded-lg p-4 shadow-lg shadow-purple-500/20 text-left hover:scale-[1.02] hover:border-purple-400 transition-transform"
-              onClick={handleGoToWaitingList}
-            >
-              <p className="text-xs font-semibold text-purple-400 uppercase tracking-widest">📋 Lista d'attesa</p>
-              <p className="text-3xl font-black text-purple-300 mt-2">{waitingList}</p>
-              <div className="w-full h-1 bg-slate-700 rounded-full mt-3">
-                <div className="h-full bg-gradient-to-r from-purple-500 to-violet-500 rounded-full" />
-              </div>
-            </button>
-          </div>
-
-
-          {/* AREE OCCUPANCY */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-3">
-            {areas.map(area => {
-              const occ = getAreaOccupancy(area.id)
-              const paxPercent = getPercent(occ.guestsUsed, occ.guestsTotal)
-              const tablePercent = getPercent(occ.tablesUsed, occ.tablesTotal)
-              const paxColor = getProgressColor(paxPercent)
-              const tableColor = getProgressColor(tablePercent)
-
-
-              return (
-                <div
-                  key={area.id}
-                  className="bg-gradient-to-br from-slate-800 to-slate-900 border border-slate-700/50 rounded-lg p-4"
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <p className="font-bold text-white text-sm">{occ.areaName}</p>
-                    <p className="text-xs font-bold text-slate-400">
-                      {occ.tablesUsed}/{occ.tablesTotal} tavoli
-                    </p>
-                  </div>
-
-
-                  <div className="mt-1">
-                    <p className="text-xs text-slate-400">Coperti</p>
-                    <div className="flex items-baseline justify-between">
-                      <p className="text-2xl font-black text-cyan-300">
-                        {occ.guestsUsed}
-                        <span className="text-xs text-slate-400 ml-1">/ {occ.guestsTotal}</span>
-                      </p>
-                      <p className="text-xs font-bold text-slate-400">{paxPercent}%</p>
-                    </div>
-                    <div className="w-full h-1.5 bg-slate-700 rounded-full mt-2 overflow-hidden">
-                      <div
-                        className={`h-full w-[${paxPercent}%] bg-gradient-to-r ${paxColor} rounded-full transition-all`}
-                      />
-                    </div>
-                  </div>
-
-
-                  <div className="mt-4">
-                    <p className="text-xs text-slate-400">Tavoli</p>
-                    <div className="flex items-baseline justify-between">
-                      <p className="text-lg font-semibold text-slate-200">
-                        {occ.tablesUsed}
-                        <span className="text-xs text-slate-500 ml-1">/ {occ.tablesTotal}</span>
-                      </p>
-                      <p className="text-xs font-bold text-slate-400">{tablePercent}%</p>
-                    </div>
-                    <div className="w-full h-1.5 bg-slate-700 rounded-full mt-2 overflow-hidden">
-                      <div
-                        className={`h-full w-[${tablePercent}%] bg-gradient-to-r ${tableColor} rounded-full transition-all`}
-                      />
-                    </div>
-                  </div>
+            return (
+              <div key={area.id} className="bg-gradient-to-br from-slate-800 to-slate-900 border border-slate-700/50 rounded-lg p-4">
+                <div className="flex items-center justify-between mb-2">
+                  <p className="font-bold text-white text-sm">{occ.areaName}</p>
+                  <p className="text-xs font-bold text-slate-400">{occ.guestsTotalRaw ? `${pct}%` : 'N/D'}</p>
                 </div>
-              )
-            })}
-          </div>
 
+                <p className="text-2xl font-black text-cyan-300">{occ.guestsUsed}</p>
 
-          {/* LISTA PRENOTAZIONI OGGI */}
-          <div className="space-y-2">
-            <h2 className="text-lg font-bold text-white uppercase tracking-widest">
-              Prenotazioni oggi (Orario → Area)
-            </h2>
-            {sortedRes.length === 0 ? (
-              <div className="text-center py-12 text-slate-400">
-                <p className="text-lg">Nessuna prenotazione per oggi</p>
+                {/* ✅ invece di "/ 0 posti" mostro capienza "—" se non impostata */}
+                <p className="text-xs text-slate-400">
+                  / {totalLabel} posti
+                  <span className="ml-2 text-slate-300">• disponibili: {availLabel}</span>
+                </p>
+
+                <div className="w-full h-1.5 bg-slate-700 rounded-full mt-3 overflow-hidden">
+                  <div
+                    className={`h-full bg-gradient-to-r ${color} rounded-full transition-all`}
+                    style={{ width: `${occ.guestsTotalRaw ? pct : 0}%` }}
+                  />
+                </div>
               </div>
-            ) : (
-              <div className="space-y-2">
-                {sortedRes.map(res => {
-                  const style = statusStyles[res.status]
-                  return (
-                    <div
-                      key={res.id}
-                      className={`group bg-gradient-to-r ${style.bg} border ${style.bg.includes(
-                        'border-'
-                      )} rounded-lg p-3 hover:shadow-lg transition-all hover:scale-[1.01]`}
-                    >
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3 flex-1 min-w-0">
-                          <span className={`text-sm font-bold font-mono ${style.text}`}>{res.time}</span>
-                          <span className={`px-2 py-0.5 rounded text-xs ${style.badge} whitespace-nowrap`}>
-                            {statusLabels[res.status]}
-                          </span>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-white font-semibold text-sm truncate">
-                              {res.name}
-                            </p>
-                            <p className="text-slate-400 text-xs truncate">{res.phone}</p>
-                          </div>
-                        </div>
+            )
+          })}
+        </div>
 
+        {/* LISTA PRENOTAZIONI OGGI */}
+        <div className="space-y-2">
+          <h2 className="text-lg font-bold text-white uppercase tracking-widest">Prenotazioni oggi (Orario → Area)</h2>
 
-                        <div className="flex items-center gap-3 text-xs font-semibold">
-                          <span className="bg-slate-700/50 px-2 py-1 rounded text-slate-300">
-                            {res.pax} 👥
-                          </span>
-                          <span className="bg-slate-700/50 px-2 py-1 rounded text-slate-300 hidden sm:inline">
-                            {areaNameMap.get(res.area || '') || 'N/A'}
-                          </span>
-                        </div>
+          {sortedRes.length === 0 ? (
+            <div className="text-center py-12 text-slate-400">
+              <p className="text-lg">Nessuna prenotazione per oggi</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {sortedRes.map((res) => {
+                const style = statusStyles[res.status]
+                const areaLabel = (res.area ? areaNameMap.get(res.area) : null) || res.area || 'N/A'
 
-
-                        <div className="flex gap-1 no-print opacity-0 group-hover:opacity-100 transition-opacity">
-                          <button
-                            onClick={() => {
-                              setSelectedReservation(res)
-                              setIsDetailModalOpen(true)
-                            }}
-                            className="p-1.5 rounded bg-cyan-600/30 hover:bg-cyan-600/60 text-cyan-300 transition"
-                          >
-                            <Eye size={16} />
-                          </button>
-                          <button
-                            onClick={() => {
-                              setSelectedReservation(res)
-                              setIsEditModalOpen(true)
-                            }}
-                            className="p-1.5 rounded bg-blue-600/30 hover:bg-blue-600/60 text-blue-300 transition"
-                          >
-                            <Edit2 size={16} />
-                          </button>
-                          <button
-                            onClick={() => handleDelete(res.id)}
-                            className="p-1.5 rounded bg-rose-600/30 hover:bg-rose-600/60 text-rose-300 transition"
-                          >
-                            <Trash2 size={16} />
-                          </button>
+                return (
+                  <div
+                    key={res.id}
+                    className={`group bg-gradient-to-r ${style.bg} border rounded-lg p-3 hover:shadow-lg transition-all hover:scale-[1.01]`}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 flex-1 min-w-0">
+                        <span className={`text-sm font-bold font-mono ${style.text}`}>{res.time}</span>
+                        <span className={`px-2 py-0.5 rounded text-xs ${style.badge} whitespace-nowrap`}>
+                          {statusLabels[res.status]}
+                        </span>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-white font-semibold text-sm truncate">{res.name}</p>
+                          <p className="text-slate-400 text-xs truncate">{res.phone}</p>
                         </div>
                       </div>
 
+                      <div className="flex items-center gap-3 text-xs font-semibold">
+                        <span className="bg-slate-700/50 px-2 py-1 rounded text-slate-300">{res.pax} 👥</span>
+                        <span className="bg-slate-700/50 px-2 py-1 rounded text-slate-300 hidden sm:inline">{areaLabel}</span>
+                      </div>
 
-                      {res.special_requests && (
-                        <p className="text-xs text-slate-200 mt-2 pl-12 italic truncate">
-                          📝 {res.special_requests}
-                        </p>
-                      )}
+                      <div className="flex gap-1 no-print opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button
+                          onClick={() => {
+                            setSelectedReservation(res)
+                            setIsDetailModalOpen(true)
+                          }}
+                          className="p-1.5 rounded bg-cyan-600/30 hover:bg-cyan-600/60 text-cyan-300 transition"
+                          title="Dettagli"
+                        >
+                          <Eye size={16} />
+                        </button>
+                        <button
+                          onClick={() => {
+                            setSelectedReservation(res)
+                            setIsEditModalOpen(true)
+                          }}
+                          className="p-1.5 rounded bg-blue-600/30 hover:bg-blue-600/60 text-blue-300 transition"
+                          title="Modifica"
+                        >
+                          <Edit2 size={16} />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(res.id)}
+                          className="p-1.5 rounded bg-rose-600/30 hover:bg-rose-600/60 text-rose-300 transition"
+                          title="Elimina"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
                     </div>
-                  )
-                })}
-              </div>
-            )}
-          </div>
+
+                    {res.special_requests && (
+                      <p className="text-xs text-slate-200 mt-2 pl-12 italic truncate">📝 {res.special_requests}</p>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
         </div>
       </div>
-
 
       {/* MODALI */}
       {isDetailModalOpen && selectedReservation && (
         <ReservationDetailModal
-          reservation={selectedReservation}
+          reservation={{
+            ...selectedReservation,
+            area: selectedReservation.area ? areaNameMap.get(selectedReservation.area) || selectedReservation.area : undefined,
+          }}
           onClose={() => setIsDetailModalOpen(false)}
           isOpen={isDetailModalOpen}
         />
       )}
+
       {isEditModalOpen && selectedReservation && (
         <ReservationModal
           isOpen={isEditModalOpen}
           reservation={selectedReservation}
           onClose={() => setIsEditModalOpen(false)}
-          onSuccess={() => {
+          onSuccess={async () => {
             setIsEditModalOpen(false)
             setSelectedReservation(null)
+            await fetchReservations()
           }}
         />
       )}

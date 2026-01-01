@@ -1,55 +1,77 @@
+// app/api/admin/retrain/route.ts
 import { NextResponse } from "next/server";
 
 export async function POST(req: Request) {
   try {
-    const secret = req.headers.get("x-admin-secret");
+    // ✅ Accetta sia x-admin-secret che Authorization: Bearer ...
+    const headerSecret =
+      req.headers.get("x-admin-secret") ||
+      req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
 
-    if (!secret || secret !== process.env.ADMIN_SECRET) {
+    if (!headerSecret || headerSecret !== process.env.ADMIN_SECRET) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    // 1) Recupera ultimo log processato
+    let lastLogId = 0;
+
+    const stateRes = await fetch(
+      `${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/ai_retrain_state?select=last_log_id&limit=1`,
+      {
+        headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY! },
+      }
+    );
+
+    if (!stateRes.ok) {
       return NextResponse.json(
-        { error: "Unauthorized - ADMIN_SECRET mancante o errato" },
-        { status: 401 }
+        { error: "Errore fetch ai_retrain_state" },
+        { status: 500 }
       );
     }
 
-    // 1) Recupera log utili (solo feedback positivi)
+    const state = await stateRes.json();
+    if (state?.length) lastLogId = state[0].last_log_id || 0;
+
+    // 2) Recupera solo log NUOVI con feedback=helpful
     const logsRes = await fetch(
-      `${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/interaction_logs?select=user_message,ai_response,context&user_feedback=eq.helpful&limit=30`,
+      `${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/interaction_logs` +
+        `?select=id,user_message,ai_response,context,user_feedback` +
+        `&id=gt.${lastLogId}&user_feedback=eq.helpful&order=id.asc`,
       {
-        headers: {
-          apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-        },
+        headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY! },
       }
     );
 
     if (!logsRes.ok) {
       return NextResponse.json(
-        { error: "Errore nel recupero dei log" },
+        { error: "Errore fetch interaction_logs" },
         { status: 500 }
       );
     }
 
     const logs = await logsRes.json();
-
-    if (!logs || logs.length === 0) {
+    if (!logs.length) {
       return NextResponse.json({
         ok: true,
-        message:
-          "Nessun log con feedback 'helpful'. Nessun retraining necessario.",
+        message: "Nessun nuovo log da processare.",
       });
     }
 
-    // Combina i log in un testo unico
+    const maxId = logs[logs.length - 1].id;
+
+    // 3) Prepara il testo da analizzare
     const text = logs
       .map(
-        (l: any) =>
-          `Utente: ${l.user_message}\nAI: ${l.ai_response}\nContext: ${JSON.stringify(
-            l.context
-          )}\n---`
+        (l: any) => `
+Utente: ${l.user_message}
+AI: ${l.ai_response}
+Feedback: ${l.user_feedback}
+Context: ${JSON.stringify(l.context)}
+---`
       )
-      .join("\n\n")
-      .slice(0, 18000); // Prevenzione overflow
+      .join("\n");
 
-    // 2) Chiamata a Groq per estrarre pattern
+    // 4) Chiamata GROQ per generare nuova knowledge
     const groqRes = await fetch(
       "https://api.groq.com/openai/v1/chat/completions",
       {
@@ -59,27 +81,33 @@ export async function POST(req: Request) {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          model: "llama-3.1-70b-versatile",
-          temperature: 0.35,
+          model: "llama-3.3-70b-versatile",
+          temperature: 0.25,
           messages: [
             {
               role: "system",
               content: `
-Sei un analizzatore di interazioni AI.
+Sei un motore di analisi avanzato.  
+Devi estrarre pattern ricorrenti e trasformarli in:
 
-Dati dei log, estrai pattern ricorrenti, domande frequenti,
-correzioni di risposte, miglioramenti necessari.
+1) Nuove regole operative
+2) Suggerimenti intelligenti
+3) Domande frequenti reali
+4) Procedure step-by-step
+5) Ottimizzazioni per il ristorante
 
-Formato output:
-- titolo
-- sezione
-- contenuto (max 2 paragrafi)
-- tags (max 5)
-              `,
+Formato output obbligatorio:
+
+### titolo
+### sezione
+### contenuto
+### bullets
+### tags
+`,
             },
             {
               role: "user",
-              content: `Analizza questi log e genera nuovi elementi per la knowledge base:\n\n${text}`,
+              content: `Analizza questi log e genera nuova knowledge:\n${text}`,
             },
           ],
         }),
@@ -87,47 +115,88 @@ Formato output:
     );
 
     if (!groqRes.ok) {
+      const errTxt = await groqRes.text();
+      console.error("Groq retrain error:", errTxt);
       return NextResponse.json(
-        { error: "Errore chiamata Groq" },
+        { error: "Errore chiamata Groq", details: errTxt },
         { status: 500 }
       );
     }
 
     const groqJson = await groqRes.json();
-    const output = groqJson.choices?.[0]?.message?.content ?? "";
+    const content = groqJson?.choices?.[0]?.message?.content || "";
 
-    // 3) Inserisce il nuovo pattern nella tabella ai_docs
-    const insertRes = await fetch(
+    // 5) Inserisci in ai_docs
+    const insertDoc = await fetch(
       `${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/ai_docs`,
       {
         method: "POST",
         headers: {
           apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
           "Content-Type": "application/json",
-          Prefer: "return=minimal",
         },
         body: JSON.stringify([
           {
-            title: "Pattern generati dal retraining automatico",
-            section: "AUTO: retraining",
-            content: output,
-            tags: ["auto", "pattern", "retrain"],
+            title: "Pattern AI automatici",
+            section: "Retraining",
+            content,
+            tags: ["auto", "training", "ai"],
           },
         ]),
       }
     );
 
-    if (!insertRes.ok) {
+    if (!insertDoc.ok) {
+      const txt = await insertDoc.text();
       return NextResponse.json(
-        { error: "Errore salvataggio ai_docs" },
+        { error: "Errore insert ai_docs", details: txt },
         { status: 500 }
       );
     }
 
+    const docInsert = await insertDoc.json();
+    const newDocId = docInsert?.[0]?.id;
+
+    // 6) CREA L’EMBEDDING (solo se colonna è TEXT, non vector)
+    if (newDocId) {
+      await fetch(
+        `${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/ai_embeddings`,
+        {
+          method: "POST",
+          headers: {
+            apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify([
+            {
+              doc_id: newDocId,
+              // ⚠ Se hai colonna vector, qui dovremo mettere un array di numeri
+              // per ora salviamo il contenuto come "embedding" testuale.
+              embedding: content,
+            },
+          ]),
+        }
+      );
+    }
+
+    // 7) Aggiorna puntatore ai log processati
+    await fetch(
+      `${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/ai_retrain_state`,
+      {
+        method: "PATCH",
+        headers: {
+          apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ last_log_id: maxId }),
+      }
+    );
+
     return NextResponse.json({
       ok: true,
       message: "Retraining completato",
-      patterns_added: 1,
+      new_docs: 1,
+      processed_logs: logs.length,
     });
   } catch (err: any) {
     console.error("RETRAIN ERROR:", err);

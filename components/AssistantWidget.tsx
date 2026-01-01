@@ -31,6 +31,51 @@ type InteractionLog = {
   };
 };
 
+type AssistantAction =
+  | { type: "navigate"; target?: string }
+  | { type: "open_new_reservation" }
+  | { type: "open_tables" }
+  | { type: "open_calendar" }
+  | { type: "inject_notification"; level?: string; message?: string }
+  | { type: "none" }
+  | { type: string; [key: string]: any };
+
+type AssistantApiResponse = {
+  ok: boolean;
+  answer?: string;
+  action?: AssistantAction;
+  navigateTo?: string | null;
+  meta?: any;
+  brain?: {
+    usedLLM?: boolean;
+    parsedIntent?: any;
+    ragChunks?: boolean;
+  };
+  operations?: any;
+  error?: string;
+};
+
+type QuickAction =
+  | {
+      type?: "navigate";
+      label: string;
+      to: string;
+      hint: string;
+    }
+  | {
+      type: "command";
+      label: string;
+      cmd: string;
+      hint: string;
+      preMessage: string;
+    };
+
+type QuickCommand = {
+  label: string;
+  cmd: string;
+  preMessage: string;
+};
+
 const WAKE_WORD = "reservio";
 
 // ===== CONSTANTS =====
@@ -61,17 +106,17 @@ const HELP_MESSAGE: ChatMessage = {
     '📅  "oggi" oppure "Reservio, elencami i prenotati di oggi"',
     "Mostra tutte le prenotazioni della giornata corrente.",
     "",
-    '📍  "area veranda oggi" oppure "Reservio, riepilogo veranda alle 21"',
+    '📍  "area ristorante oggi" oppure "Reservio, riepilogo sala interna alle 21"',
     "Statistiche per area e fascia oraria.",
     "",
     '🪑  "tavoli" oppure "Reservio, fammi vedere i tavoli liberi"',
     "Mostra lo stato dei tavoli (liberi / occupati / bloccati).",
     "",
-    "⏳  \"attesa\"",
-    "Mostra l'eventuale lista d'attesa.",
+    '⏳  "attesa"',
+    "Mostra l\'eventuale lista d\'attesa.",
     "",
     "Comandi naturali:",
-    '• "Reservio, prenota Mario Rossi alle 21 per 4 in veranda"',
+    '• "Reservio, prenota Mario Rossi alle 21 per 4 in sala"',
     '• "Reservio, sposta William a tavolo 12"',
     '• "Reservio, come sono messo di coperti questa sera?"',
   ].join("\n"),
@@ -106,6 +151,60 @@ export default function AssistantWidget() {
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+
+  // ===== QUICK ACTIONS (TOP BAR) =====
+    const QUICK_ACTIONS = [
+    {
+      label: "➕ Nuova prenotazione",
+      to: "/admin/reservations/manage",
+      hint: "Apri subito il form a sinistra",
+    },
+    {
+      label: "📅 Calendario",
+      to: "/admin/calendar",
+      hint: "Vai alla vista calendario prenotazioni",
+    },
+    {
+      label: "🪑 Gestione tavoli",
+      to: "/admin/tables/advanced-page",
+      hint: "Apri la piantina tavoli",
+    },
+    {
+      label: "📡 Real-Time",
+      to: "/admin/realtime",
+      hint: "Apri il monitor LIVE di sala",
+    },
+    {
+      label: "📊 Analisi",
+      to: "/admin/analytics",
+      hint: "Vai alla dashboard Analytics",
+    },
+  ];
+
+
+  // ===== QUICK COMMANDS (BOTTOM) =====
+  const QUICK_COMMANDS: QuickCommand[] = [
+    {
+      label: "📅 oggi",
+      cmd: "oggi",
+      preMessage: "📅 Ti mostro le prenotazioni di oggi…",
+    },
+    {
+      label: "🪑 tavoli",
+      cmd: "tavoli",
+      preMessage: "🪑 Controllo lo stato dei tavoli…",
+    },
+    {
+      label: "📡 Realtime",
+      cmd: "situazione oggi",
+      preMessage: "📡 Sto preparando il riepilogo in tempo reale di oggi…",
+    },
+    {
+      label: "⏳ attesa",
+      cmd: "attesa",
+      preMessage: "⏳ Controllo la lista d'attesa…",
+    },
+  ];
 
   // ===== EFFECTS =====
 
@@ -225,26 +324,34 @@ export default function AssistantWidget() {
     // === NAVIGAZIONE LOCALE (prima di chiamare l'AI) ===
     const lower = trimmed.toLowerCase();
 
-    const navigationMap: Record<string, string> = {
+        const navigationMap: Record<string, string> = {
       "vai a prenotazioni": "/admin/reservations",
       prenotazioni: "/admin/reservations",
-      "nuova prenotazione": "/admin/reservations/new",
-      "apri nuova prenotazione": "/admin/reservations/new",
+      "nuova prenotazione": "/admin/reservations/manage",
+      "apri nuova prenotazione": "/admin/reservations/manage",
       "vai al calendario": "/admin/calendar",
       calendario: "/admin/calendar",
       "vai a tavoli": "/admin/tables/advanced-page",
       "gestione tavoli": "/admin/tables/advanced-page",
+      tavoli: "/admin/tables/advanced-page",
       "vai a clienti": "/admin/customers",
       clienti: "/admin/customers",
-      "vai a dashboard": "/admin-dashboard",
-      dashboard: "/admin-dashboard",
+      "vai a dashboard": "/admin",
+      dashboard: "/admin",
+      realtime: "/admin/realtime",
+      "real time": "/admin/realtime",
+      "situazione live": "/admin/realtime",
+      "stato in tempo reale": "/admin/realtime",
+      analisi: "/admin/analytics",
+      analytics: "/admin/analytics",
+      statistiche: "/admin/analytics",
     };
+
 
     for (const key in navigationMap) {
       if (lower.includes(key)) {
         const to = navigationMap[key];
 
-        // evento globale per aprire pannelli interni (già cablato sulle pagine)
         window.dispatchEvent(
           new CustomEvent("reservio:navigate", {
             detail: { to },
@@ -255,7 +362,9 @@ export default function AssistantWidget() {
           id: generateId(),
           role: "assistant",
           kind: "normal",
-          content: `👌 Vado alla sezione **${to === "/admin/reservations/new" ? "Nuova prenotazione" : to}**…`,
+          content: `👌 Vado alla sezione **${
+            to === "/admin/reservations/new" ? "Nuova prenotazione" : to
+          }**…`,
           timestamp: Date.now(),
         };
 
@@ -301,7 +410,7 @@ export default function AssistantWidget() {
 
     setMessages((prev) => [...prev, aiMsgPlaceholder]);
 
-    // History recente per contesto
+    // History recente per contesto (pronta se in futuro la passi alla route)
     const recentMessages = messages
       .slice(-6)
       .filter((m) => m.kind === "normal")
@@ -309,67 +418,124 @@ export default function AssistantWidget() {
         role: m.role as "user" | "assistant",
         content: m.content,
       }));
-
-    let aiContent = "";
-    abortControllerRef.current = new AbortController();
+    void recentMessages; // per ora non usata, ma pronta
 
     try {
-      const res = await fetch("/api/assistant", {
+      // 🔥 QUI USIAMO L'ENDPOINT NUOVO ULTRA OPERATOR v7
+      const res = await fetch("/api/assistant_v7", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           message: trimmed,
-          conversationHistory: recentMessages,
-          context: {
-            pathname,
-            messageCount: messages.length,
-            mode: "proactive",
+          options: {
+            restaurantId: "solstitium-1",
+            autoCreateReservations: true,
+            autoSendWhatsApp: true,
           },
+          // se in futuro vuoi passare anche la history, la aggiungi qui
         }),
-        signal: abortControllerRef.current.signal,
+        signal: abortControllerRef.current?.signal,
       });
 
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }
-      if (!res.body) {
-        throw new Error("No response body");
-      }
 
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
+      const data: AssistantApiResponse = await res.json().catch(() => null);
 
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        const chunk = decoder.decode(value, { stream: true });
-        let cleanChunk = chunk;
-
-        // se il server risponde con JSON (no streaming puro)
-        try {
-          const parsed = JSON.parse(chunk);
-          cleanChunk = parsed.response || parsed.answer || "";
-        } catch {
-          // era testo semplice
-        }
-
-        aiContent += cleanChunk;
-
+      if (!data || !data.answer) {
+        const fallback =
+          "Non ho ricevuto una risposta valida dal motore AI. Riprova tra pochi secondi.";
         setMessages((prev) => {
           const idx = prev.findIndex((m) => m.id === aiMsgId);
           if (idx === -1) return prev;
           const updated = [...prev];
           updated[idx] = {
             ...updated[idx],
-            content: aiContent,
+            content: fallback,
           };
           return updated;
         });
+        await logInteraction(trimmed, fallback);
+        return;
       }
+
+      const aiContent: string = data.answer;
+
+      // Aggiorna messaggio AI
+      setMessages((prev) => {
+        const idx = prev.findIndex((m) => m.id === aiMsgId);
+        if (idx === -1) return prev;
+        const updated = [...prev];
+        updated[idx] = {
+          ...updated[idx],
+          content: aiContent,
+        };
+        return updated;
+      });
 
       speakIfEnabled(aiContent);
       await logInteraction(trimmed, aiContent);
+
+      // 🔁 Gestione navigazione da navigateTo (mappato lato backend)
+      if (data.navigateTo && typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("reservio:navigate", {
+            detail: { to: data.navigateTo },
+          })
+        );
+      }
+
+      // 🔁 Gestione ACTION dal motore ULTRA (fallback extra)
+      const action = data.action;
+
+      if (action && typeof window !== "undefined") {
+        // 1) Navigate generico
+        if (action.type === "navigate" && action.target) {
+          window.dispatchEvent(
+            new CustomEvent("reservio:navigate", {
+              detail: { to: action.target },
+            })
+          );
+        }
+
+        // 2) Alias comodi
+        if (action.type === "open_new_reservation") {
+          window.dispatchEvent(
+            new CustomEvent("reservio:navigate", {
+              detail: { to: "/admin/reservations/new" },
+            })
+          );
+        }
+
+        if (action.type === "open_tables") {
+          window.dispatchEvent(
+            new CustomEvent("reservio:navigate", {
+              detail: { to: "/admin/tables/advanced-page" },
+            })
+          );
+        }
+
+        if (action.type === "open_calendar") {
+          window.dispatchEvent(
+            new CustomEvent("reservio:navigate", {
+              detail: { to: "/admin/calendar" },
+            })
+          );
+        }
+
+        // 3) Notifiche UI
+        if (action.type === "inject_notification") {
+          window.dispatchEvent(
+            new CustomEvent("reservio:notify", {
+              detail: {
+                level: (action as any).level || "info",
+                message: (action as any).message || "",
+              },
+            })
+          );
+        }
+      }
     } catch (err: any) {
       if (err.name === "AbortError") {
         console.log("Stream aborted");
@@ -451,7 +617,7 @@ export default function AssistantWidget() {
           role: "assistant",
           kind: "normal",
           content:
-            "👂 Ti sto ascoltando. Dimmi pure cosa devo fare, ad esempio: \"prenotati di oggi\" o \"riepilogo veranda alle 21\".",
+            '👂 Ti sto ascoltando. Dimmi pure cosa devo fare, ad esempio: "prenotati di oggi" o "riepilogo sala alle 21".',
           timestamp: Date.now(),
         },
       ]);
@@ -496,53 +662,60 @@ export default function AssistantWidget() {
     }
   };
 
-  const quickInsert = (cmd: string) => {
-    setInput((prev) => (prev ? `${prev} ${cmd}` : cmd));
-    if (inputRef.current) inputRef.current.focus();
+  // ===== QUICK ACTIONS (TOP) =====
+  const handleQuickAction = (action: QuickAction) => {
+    if (action.type === "navigate") {
+      const to = action.to;
+
+      // Dispatch globale per il layout admin
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("reservio:navigate", {
+            detail: { to },
+          })
+        );
+      }
+
+      const msg: ChatMessage = {
+        id: generateId(),
+        role: "assistant",
+        kind: "normal",
+        content: `🔥 Apro **${action.label}**…`,
+        timestamp: Date.now(),
+      };
+      setMessages((prev) => [...prev, msg]);
+      speakIfEnabled(msg.content);
+      return;
+    }
+
+    if (action.type === "command") {
+      // Messaggio di conferma prima della chiamata all'AI
+      const pre: ChatMessage = {
+        id: generateId(),
+        role: "assistant",
+        kind: "normal",
+        content: action.preMessage,
+        timestamp: Date.now(),
+      };
+      setMessages((prev) => [...prev, pre]);
+      speakIfEnabled(pre.content);
+
+      void sendMessage(action.cmd);
+    }
   };
 
-  // ===== QUICK COMMANDS TEXTUALI (per suggerimento) =====
-  const QUICK_COMMANDS = [
-    { label: "📅 oggi", cmd: "oggi" },
-    { label: "🪑 tavoli", cmd: "tavoli" },
-    { label: "📍 veranda 21", cmd: "riepilogo veranda alle 21" },
-    { label: "⏳ attesa", cmd: "attesa" },
-  ];
-
-  // ===== QUICK ACTIONS DI NAVIGAZIONE (top bar) =====
-  const QUICK_ACTIONS = [
-    {
-      label: "+ Nuova prenotazione",
-      to: "/admin/reservations/new",
-      hint: "Apri subito il form a sinistra",
-    },
-    {
-      label: "📅 Calendario",
-      to: "/admin/calendar",
-      hint: "Vai alla vista calendario prenotazioni",
-    },
-    {
-      label: "🪑 Gestione tavoli",
-      to: "/admin/tables/advanced-page",
-      hint: "Apri la piantina tavoli",
-    },
-  ];
-
-  const handleQuickAction = (to: string, label: string) => {
-    window.dispatchEvent(
-      new CustomEvent("reservio:navigate", {
-        detail: { to },
-      })
-    );
-    const msg: ChatMessage = {
+  // ===== QUICK COMMANDS (BOTTOM) =====
+  const handleQuickCommandClick = (qc: QuickCommand) => {
+    const pre: ChatMessage = {
       id: generateId(),
       role: "assistant",
       kind: "normal",
-      content: `🔥 Apro **${label}**…`,
+      content: qc.preMessage,
       timestamp: Date.now(),
     };
-    setMessages((prev) => [...prev, msg]);
-    speakIfEnabled(msg.content);
+    setMessages((prev) => [...prev, pre]);
+    speakIfEnabled(pre.content);
+    void sendMessage(qc.cmd);
   };
 
   // ===== HEADER BUTTONS =====
@@ -551,6 +724,7 @@ export default function AssistantWidget() {
       icon: "?",
       title: "Mostra cosa puoi chiedere",
       onClick: showHelp,
+      active: false,
     },
     {
       icon: "🔊",
@@ -563,8 +737,8 @@ export default function AssistantWidget() {
     {
       icon: autoListen ? "🎙️" : "🎤",
       title: autoListen
-        ? "Disattiva ascolto continuo \"Reservio…\""
-        : "Attiva ascolto vocale continuo (wake-word \"Reservio\")",
+        ? 'Disattiva ascolto continuo "Reservio…"'
+        : 'Attiva ascolto vocale continuo (wake-word "Reservio")',
       onClick: toggleListen,
       active: autoListen,
     },
@@ -574,11 +748,13 @@ export default function AssistantWidget() {
         ? "Espandi la chat alla massima altezza"
         : "Compatta la chat in basso",
       onClick: () => setCompact((prev) => !prev),
+      active: false,
     },
     {
       icon: "🧹",
       title: "Pulisci conversazione",
       onClick: handleClear,
+      active: false,
     },
     {
       icon: "✕",
@@ -588,6 +764,7 @@ export default function AssistantWidget() {
         setAutoListen(false);
         setOpen(false);
       },
+      active: false,
     },
   ];
 
@@ -662,7 +839,7 @@ export default function AssistantWidget() {
                 </div>
               </header>
 
-              {/* Quick Actions (Nuova prenotazione / Calendario / Tavoli) */}
+              {/* Quick Actions (Nuova prenotazione / Calendario / Tavoli / Situazione oggi) */}
               <div className="px-5 pt-2 pb-2 border-b border-cyan-400/30 bg-black/60">
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-[12px] text-cyan-200/90">
@@ -679,7 +856,7 @@ export default function AssistantWidget() {
                   {QUICK_ACTIONS.map((act) => (
                     <button
                       key={act.label}
-                      onClick={() => handleQuickAction(act.to, act.label)}
+                      onClick={() => handleQuickAction(act)}
                       title={act.hint}
                       className="px-3 py-1.5 rounded-full bg-slate-950/80 border border-cyan-400/70 hover:bg-cyan-500/10 hover:shadow-[0_0_12px_rgba(56,189,248,0.7)] transition-all"
                     >
@@ -690,7 +867,7 @@ export default function AssistantWidget() {
               </div>
 
               {/* Messages Container */}
-              <div className="flex-1 flex flex-col px-5 py-3">
+              <div className="flex-1 flex flex-col px-5 py-3 min-h-0">
                 <div
                   ref={scrollRef}
                   className="flex-1 space-y-3 overflow-y-auto pr-1 text-[15px] leading-relaxed custom-scroll"
@@ -698,15 +875,37 @@ export default function AssistantWidget() {
                   aria-live="polite"
                   aria-label="Messaggi della chat"
                 >
-                  {messages.map((msg) => (
-                    <MessageBubble
-                      key={msg.id}
-                      role={msg.role}
-                      isSystem={msg.kind !== "normal"}
-                    >
-                      {msg.content}
-                    </MessageBubble>
-                  ))}
+                  {messages.map((msg) => {
+  let safeContent: string;
+
+  // Se l’AI risponde con un oggetto complesso
+  if (typeof msg.content === "object" && msg.content !== null) {
+    const anyContent: any = msg.content;
+
+    // Se esiste campo markdown → usalo
+    if (typeof anyContent.markdown === "string") {
+      safeContent = anyContent.markdown;
+    } else {
+      // fallback JSON leggibile
+      safeContent =
+        "📊 Risposta strutturata:\n\n" +
+        JSON.stringify(anyContent, null, 2);
+    }
+  } else {
+    // normale stringa
+    safeContent = msg.content;
+  }
+
+  return (
+    <MessageBubble
+      key={msg.id}
+      role={msg.role}
+      isSystem={msg.kind !== "normal"}
+    >
+      {safeContent}
+    </MessageBubble>
+  );
+})}
 
                   {loading && (
                     <div className="flex justify-start">
@@ -726,7 +925,7 @@ export default function AssistantWidget() {
                   {QUICK_COMMANDS.map((cmd) => (
                     <button
                       key={cmd.cmd}
-                      onClick={() => quickInsert(cmd.cmd)}
+                      onClick={() => handleQuickCommandClick(cmd)}
                       className="px-2 py-1 rounded-full border border-cyan-300/40 bg-slate-950/70 hover:bg-cyan-500/10 transition-all"
                     >
                       {cmd.label}
@@ -788,7 +987,7 @@ export default function AssistantWidget() {
                   </span>{" "}
                   oppure{" "}
                   <span className="font-semibold">
-                    “Reservio, come sono messo in veranda alle 21?”
+                    “Reservio, come sono messo in sala alle 21?”
                   </span>
                   .
                 </div>

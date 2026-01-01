@@ -1,24 +1,34 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { AlertTriangle, Search, Filter } from "lucide-react";
+import type React from "react";
+import { useState, useEffect, useMemo } from "react";
+import { AlertTriangle, Search, Filter, Clock } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
+import { useRestaurantStore } from "@/lib/store";
 
 // ─────────────────────────────────────────────
-// Tipi (copiati e adattati dal tuo modale)
+// COSTANTI
+// ─────────────────────────────────────────────
+const TIME_STEP_MIN = 15;
+const OVERBOOKING_TOLERANCE = 10; // +10 pax tolleranza
+
+// ─────────────────────────────────────────────
+// Tipi
 // ─────────────────────────────────────────────
 interface TimeSlot {
   id: string;
-  start_time: string;
+  start_time: string; // "18:30:00" o "18:30"
   end_time: string;
   max_capacity: number;
-  day_of_week: string;
+  day_of_week: any;
+  restaurant_id?: string | null;
 }
 
 interface Area {
   id: string;
   name: string;
   max_tables: number;
+  restaurant_id?: string | null;
 }
 
 type ReservationStatus =
@@ -30,6 +40,7 @@ type ReservationStatus =
 
 interface Reservation {
   id: string;
+  restaurant_id?: string | null;
   name: string;
   email?: string;
   phone: string;
@@ -38,9 +49,10 @@ interface Reservation {
   guests_adults?: number;
   guests_children?: number;
   pax: number;
-  area?: string;
+  area?: string; // id area (salvato in colonna text)
   status: ReservationStatus;
   special_requests?: string;
+  notes?: string;
 }
 
 interface RestaurantSettings {
@@ -49,6 +61,7 @@ interface RestaurantSettings {
   lunch_end_time: string;
   evening_start_time: string;
   evening_end_time: string;
+  restaurant_id?: string | null;
 }
 
 interface OverbookingDialogState {
@@ -59,10 +72,167 @@ interface OverbookingDialogState {
   guestPhone: string;
 }
 
+type Prefill = {
+  date: string;
+  time: string;
+  status: ReservationStatus;
+};
+
+// ─────────────────────────────────────────────
+// Helpers
+// ─────────────────────────────────────────────
+async function getAuthHeaders(): Promise<Record<string, string>> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    const token = data?.session?.access_token || null;
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  } catch {
+    return {};
+  }
+}
+
+function normPhone(v: any) {
+  return String(v || "").trim().replace(/\s+/g, "");
+}
+
+function hhmm(v: any): string {
+  const s = String(v || "").trim();
+  if (!s) return "";
+  return s.length >= 5 ? s.slice(0, 5) : s;
+}
+
+function parseTimeToMin(v: string): number {
+  const s = String(v || "").trim();
+  if (!s) return 0;
+  const parts = s.split(":").map((x) => Number(x));
+  const h = Number.isFinite(parts[0]) ? parts[0] : 0;
+  const m = Number.isFinite(parts[1]) ? parts[1] : 0;
+  return h * 60 + m;
+}
+
+function stripAccents(s: string): string {
+  try {
+    return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  } catch {
+    return s;
+  }
+}
+
+function dayVariantsForDate(dateStr: string) {
+  const d = new Date(dateStr);
+  const dayNum = d.getDay(); // 0..6
+
+  const it = [
+    "Domenica",
+    "Lunedì",
+    "Martedì",
+    "Mercoledì",
+    "Giovedì",
+    "Venerdì",
+    "Sabato",
+  ];
+  const en = [
+    "sunday",
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+  ];
+
+  const itLabel = it[dayNum];
+  const enLabel = en[dayNum];
+
+  const variants = new Set<string>();
+
+  variants.add(enLabel);
+  variants.add(enLabel.toUpperCase());
+  variants.add(enLabel[0].toUpperCase() + enLabel.slice(1));
+
+  variants.add(itLabel);
+  variants.add(itLabel.toLowerCase());
+  variants.add(stripAccents(itLabel.toLowerCase()));
+
+  variants.add(String(dayNum));
+  variants.add(String(dayNum).padStart(1, "0"));
+
+  const itShort = ["dom", "lun", "mar", "mer", "gio", "ven", "sab"];
+  const enShort = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+  variants.add(itShort[dayNum]);
+  variants.add(enShort[dayNum]);
+
+  return { dayNum, variants };
+}
+
+function isTimeWithinSlot(timeHHMM: string, slot: TimeSlot): boolean {
+  const t = parseTimeToMin(timeHHMM);
+  const s = parseTimeToMin(hhmm(slot.start_time));
+  const e = parseTimeToMin(hhmm(slot.end_time));
+  return t >= s && t < e;
+}
+
+function generateTimeGrid(
+  startHHMM: string,
+  endHHMM: string,
+  stepMin = TIME_STEP_MIN
+): string[] {
+  const start = parseTimeToMin(startHHMM);
+  const end = parseTimeToMin(endHHMM);
+  if (!startHHMM || !endHHMM || start <= 0 || end <= 0 || end <= start)
+    return [];
+
+  const out: string[] = [];
+  for (let cur = start; cur < end; cur += stepMin) {
+    const h = Math.floor(cur / 60);
+    const m = cur % 60;
+    out.push(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
+  }
+  return out;
+}
+
+function trafficLight(available: number, cap: number) {
+  if (available <= 0) return { emoji: "🔴", label: "Pieno" };
+  const c = Math.max(1, Number(cap) || 1);
+  const ratio = available / c; // quanto resta
+  if (ratio < 0.2) return { emoji: "🟡", label: "Quasi pieno" };
+  return { emoji: "🟢", label: "Disponibile" };
+}
+
+function isValidStatus(s: any): s is ReservationStatus {
+  return (
+    s === "pending" ||
+    s === "confirmed" ||
+    s === "completed" ||
+    s === "cancelled" ||
+    s === "waiting_list"
+  );
+}
+
 // ─────────────────────────────────────────────
 // PAGINA PRINCIPALE: FORM + LISTA PRENOTAZIONI
 // ─────────────────────────────────────────────
 export default function AdminReservationManagePage() {
+  const store = useRestaurantStore();
+  const restaurantId = useMemo(() => {
+    const u: any = store;
+    return (
+      u?.restaurantId ||
+      u?.restaurant_id ||
+      u?.selectedRestaurantId ||
+      u?.selectedRestaurant?.id ||
+      null
+    ) as string | null;
+  }, [store]);
+
+  const today = new Date().toISOString().split("T")[0];
+
+  const [prefill, setPrefill] = useState<Prefill>({
+    date: today,
+    time: "",
+    status: "confirmed",
+  });
+
   const [selectedReservation, setSelectedReservation] =
     useState<Reservation | null>(null);
 
@@ -76,25 +246,100 @@ export default function AdminReservationManagePage() {
   });
 
   const [listLoading, setListLoading] = useState(false);
+  const [listError, setListError] = useState<string>("");
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [refreshKey, setRefreshKey] = useState(0);
 
-  const today = new Date().toISOString().split("T")[0];
-
   const [filters, setFilters] = useState({
     date: today,
+    time: "all", // ✅ nuovo filtro smart
     area: "all",
     status: "all",
     search: "",
   });
 
-  // ── fetch aree per filtri lista e default form
+  // ✅ bootstrap dai query params (date/time/status/new/id)
+  useEffect(() => {
+    if (!restaurantId) return;
+    if (typeof window === "undefined") return;
+
+    const sp = new URLSearchParams(window.location.search);
+
+    const qDate = (sp.get("date") || "").trim();
+    const qTime = (sp.get("time") || "").trim();
+    const qStatus = (sp.get("status") || "").trim();
+    const qNew = (sp.get("new") || "").trim();
+    const qId = (sp.get("id") || "").trim();
+
+    // Filtri lista
+    setFilters((prev) => ({
+      ...prev,
+      date: qDate || prev.date,
+      time: qTime ? qTime : prev.time,
+      status: qStatus === "all" ? "all" : isValidStatus(qStatus) ? qStatus : prev.status,
+    }));
+
+    // Prefill form
+    setPrefill((prev) => ({
+      date: qDate || prev.date,
+      time: qTime || prev.time,
+      status: isValidStatus(qStatus) ? qStatus : prev.status,
+    }));
+
+    // Nuovo: forza form "new"
+    if (qNew === "1") {
+      setSelectedReservation(null);
+    }
+
+    // Edit da id
+    const loadById = async () => {
+      if (!qId) return;
+      try {
+        const { data, error } = await supabase
+          .from("reservations")
+          .select("*")
+          .eq("restaurant_id", restaurantId)
+          .eq("id", qId)
+          .maybeSingle();
+
+        if (error) throw error;
+        if (!data) return;
+
+        const r = data as Reservation;
+
+        setSelectedReservation(r);
+        setFilters((prev) => ({
+          ...prev,
+          date: r.date || prev.date,
+          time: r.time ? hhmm(r.time) : prev.time,
+        }));
+        setPrefill((prev) => ({
+          ...prev,
+          date: r.date || prev.date,
+          time: r.time ? hhmm(r.time) : prev.time,
+          status: r.status || prev.status,
+        }));
+      } catch (e) {
+        console.error("Errore load reservation by id:", e);
+      }
+    };
+
+    void loadById();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restaurantId]);
+
+  // ── fetch aree
   useEffect(() => {
     const fetchAreas = async () => {
       try {
+        if (!restaurantId) {
+          setAreas([]);
+          return;
+        }
         const { data, error } = await supabase
           .from("restaurant_areas")
           .select("*")
+          .eq("restaurant_id", restaurantId)
           .order("name");
         if (error) throw error;
         setAreas(data || []);
@@ -103,17 +348,22 @@ export default function AdminReservationManagePage() {
       }
     };
     fetchAreas();
-  }, []);
+  }, [restaurantId]);
 
-  // ── fetch settings (solo per comodità anche in lista, ma serviranno al form)
+  // ── fetch settings
   useEffect(() => {
     const fetchRestaurantSettings = async () => {
       try {
+        if (!restaurantId) return;
+
         const { data, error } = await supabase
           .from("restaurant_settings")
           .select("*")
-          .single();
+          .eq("restaurant_id", restaurantId)
+          .maybeSingle();
+
         if (error) throw error;
+
         if (data) {
           setSettings({
             global_capacity: data.global_capacity || 200,
@@ -130,18 +380,42 @@ export default function AdminReservationManagePage() {
       }
     };
     fetchRestaurantSettings();
-  }, []);
+  }, [restaurantId]);
+
+  // opzioni filtro ORA (da settings)
+  const filterTimeOptions = useMemo(() => {
+    const lunch = generateTimeGrid(settings.lunch_start_time, settings.lunch_end_time);
+    const dinner = generateTimeGrid(settings.evening_start_time, settings.evening_end_time);
+    return Array.from(new Set([...lunch, ...dinner])).sort((a, b) => a.localeCompare(b));
+  }, [
+    settings.lunch_start_time,
+    settings.lunch_end_time,
+    settings.evening_start_time,
+    settings.evening_end_time,
+  ]);
 
   // ── fetch lista prenotazioni con filtri
   useEffect(() => {
     const fetchReservations = async () => {
       setListLoading(true);
+      setListError("");
       try {
+        if (!restaurantId) {
+          setReservations([]);
+          return;
+        }
+
         let query = supabase
           .from("reservations")
           .select("*")
+          .eq("restaurant_id", restaurantId)
           .eq("date", filters.date)
           .order("time", { ascending: true });
+
+        if (filters.time !== "all") {
+          const t = filters.time;
+          query = query.or(`time.eq.${t},time.eq.${t}:00,time.eq.${t}:00:00`);
+        }
 
         if (filters.area !== "all") {
           query = query.eq("area", filters.area);
@@ -165,27 +439,58 @@ export default function AdminReservationManagePage() {
         }
 
         setReservations(list);
-      } catch (err) {
+      } catch (err: any) {
         console.error("Errore fetch prenotazioni (lista):", err);
+        setReservations([]);
+        setListError(err?.message || "Errore caricamento prenotazioni");
       } finally {
         setListLoading(false);
       }
     };
 
     fetchReservations();
-  }, [filters, refreshKey]);
+  }, [filters, refreshKey, restaurantId]);
 
-  const handleFilterChange = (
-    field: keyof typeof filters,
-    value: string
-  ) => {
+  const handleFilterChange = (field: keyof typeof filters, value: string) => {
     setFilters((prev) => ({ ...prev, [field]: value }));
   };
 
-  const handleReservationSaved = () => {
-    // ricarica lista e resetta selezione per tornare in modalità "Nuova"
+  // ✅ ora riceve la reservation creata dalla route (così la lista si aggiorna subito)
+  const handleReservationSaved = (created?: Reservation) => {
     setRefreshKey((k) => k + 1);
     setSelectedReservation(null);
+
+    if (!created) return;
+
+    const matchesDate = created.date === filters.date;
+
+    const createdTime = hhmm(created.time);
+    const matchesTime =
+      filters.time === "all" || createdTime === filters.time;
+
+    const matchesArea = filters.area === "all" || created.area === filters.area;
+    const matchesStatus =
+      filters.status === "all" || created.status === (filters.status as any);
+
+    const matchesSearch = (() => {
+      const s = filters.search.trim().toLowerCase();
+      if (!s) return true;
+      return (
+        created.name?.toLowerCase().includes(s) ||
+        created.phone?.toLowerCase().includes(s)
+      );
+    })();
+
+    if (matchesDate && matchesTime && matchesArea && matchesStatus && matchesSearch) {
+      setReservations((prev) => {
+        const dedup = prev.filter((x) => x.id !== created.id);
+        const next = [...dedup, created];
+        next.sort((a, b) =>
+          String(a.time || "").localeCompare(String(b.time || ""))
+        );
+        return next;
+      });
+    }
   };
 
   const resetToNew = () => setSelectedReservation(null);
@@ -199,8 +504,7 @@ export default function AdminReservationManagePage() {
             Gestione Prenotazioni
           </h1>
           <p className="text-sm text-neutral-400 mt-1">
-            Crea nuove prenotazioni, modifica quelle esistenti e controlla
-            la capacità per fascia oraria in tempo reale.
+            Crea nuove prenotazioni, modifica quelle esistenti e controlla la capienza per fascia oraria in tempo reale.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -214,16 +518,24 @@ export default function AdminReservationManagePage() {
         </div>
       </div>
 
+      {!restaurantId && (
+        <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 text-amber-200 text-sm">
+          ⚠️ <b>restaurant_id mancante</b>: seleziona un ristorante (multi-tenant) per vedere e creare prenotazioni.
+        </div>
+      )}
+
       {/* Layout 2 colonne */}
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1.7fr)] gap-6">
-        {/* COLONNA SINISTRA: FORM (NUOVA / MODIFICA) */}
+        {/* COLONNA SINISTRA: FORM */}
         <div className="space-y-4">
           <ReservationFormPanel
             key={selectedReservation?.id || "new"}
             reservation={selectedReservation}
+            restaurantId={restaurantId}
             restaurantSettings={settings}
             areas={areas}
             onSaved={handleReservationSaved}
+            prefill={prefill}
           />
         </div>
 
@@ -234,9 +546,20 @@ export default function AdminReservationManagePage() {
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-lg font-semibold text-neutral-100 flex items-center gap-2">
                 Prenotazioni del{" "}
-                <span className="font-mono text-secondary-300">
-                  {filters.date}
-                </span>
+                <span className="font-mono text-secondary-300">{filters.date}</span>
+                {filters.time !== "all" ? (
+                  <span className="ml-2 inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-white/5 border border-white/10 text-neutral-200">
+                    <Clock className="w-3 h-3" /> {filters.time}
+                    <button
+                      type="button"
+                      className="ml-1 text-neutral-400 hover:text-white"
+                      onClick={() => handleFilterChange("time", "all")}
+                      title="Rimuovi filtro ora"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ) : null}
               </h2>
               <span className="text-xs px-3 py-1 rounded-full bg-white/5 border border-white/10 text-neutral-300 flex items-center gap-1">
                 <Filter className="w-3 h-3" />
@@ -244,18 +567,34 @@ export default function AdminReservationManagePage() {
               </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-2 text-xs">
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-2 text-xs">
               {/* Data */}
               <div className="flex flex-col gap-1">
                 <span className="text-neutral-400">Data</span>
                 <input
                   type="date"
                   value={filters.date}
-                  onChange={(e) =>
-                    handleFilterChange("date", e.target.value)
-                  }
+                  onChange={(e) => handleFilterChange("date", e.target.value)}
                   className="w-full px-3 py-1.5 rounded-lg bg-white/5 border border-white/15 text-neutral-100 text-xs focus:outline-none focus:ring-1 focus:ring-secondary-400"
                 />
+              </div>
+
+              {/* Ora */}
+              <div className="flex flex-col gap-1">
+                <span className="text-neutral-400">Ora</span>
+                <select
+                  value={filters.time}
+                  onChange={(e) => handleFilterChange("time", e.target.value)}
+                  className="w-full px-3 py-1.5 rounded-lg bg-white/5 border border-white/15 text-neutral-100 text-xs focus:outline-none focus:ring-1 focus:ring-secondary-400"
+                  style={{ colorScheme: "dark" }}
+                >
+                  <option value="all">Tutte</option>
+                  {filterTimeOptions.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               {/* Area */}
@@ -263,10 +602,9 @@ export default function AdminReservationManagePage() {
                 <span className="text-neutral-400">Area</span>
                 <select
                   value={filters.area}
-                  onChange={(e) =>
-                    handleFilterChange("area", e.target.value)
-                  }
+                  onChange={(e) => handleFilterChange("area", e.target.value)}
                   className="w-full px-3 py-1.5 rounded-lg bg-white/5 border border-white/15 text-neutral-100 text-xs focus:outline-none focus:ring-1 focus:ring-secondary-400"
+                  style={{ colorScheme: "dark" }}
                 >
                   <option value="all">Tutte</option>
                   {areas.map((a) => (
@@ -282,10 +620,9 @@ export default function AdminReservationManagePage() {
                 <span className="text-neutral-400">Stato</span>
                 <select
                   value={filters.status}
-                  onChange={(e) =>
-                    handleFilterChange("status", e.target.value)
-                  }
+                  onChange={(e) => handleFilterChange("status", e.target.value)}
                   className="w-full px-3 py-1.5 rounded-lg bg-white/5 border border-white/15 text-neutral-100 text-xs focus:outline-none focus:ring-1 focus:ring-secondary-400"
+                  style={{ colorScheme: "dark" }}
                 >
                   <option value="all">Tutti</option>
                   <option value="pending">In Sospeso</option>
@@ -305,9 +642,7 @@ export default function AdminReservationManagePage() {
                     type="text"
                     placeholder="Nome o telefono…"
                     value={filters.search}
-                    onChange={(e) =>
-                      handleFilterChange("search", e.target.value)
-                    }
+                    onChange={(e) => handleFilterChange("search", e.target.value)}
                     className="w-full pl-7 pr-2 py-1.5 rounded-lg bg-white/5 border border-white/15 text-neutral-100 text-xs focus:outline-none focus:ring-1 focus:ring-secondary-400"
                   />
                 </div>
@@ -320,6 +655,10 @@ export default function AdminReservationManagePage() {
             {listLoading ? (
               <div className="flex justify-center items-center h-40 text-neutral-400 text-sm">
                 Caricamento prenotazioni…
+              </div>
+            ) : listError ? (
+              <div className="m-3 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-200 text-xs">
+                ⚠️ {listError}
               </div>
             ) : reservations.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-40 text-neutral-400 text-sm">
@@ -337,7 +676,7 @@ export default function AdminReservationManagePage() {
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-mono px-2 py-1 rounded-lg bg-black/60 border border-white/15 text-secondary-200">
-                            {r.time?.slice(0, 5) || "--:--"}
+                            {hhmm(r.time) || "--:--"}
                           </span>
                           <span className="text-sm font-semibold text-neutral-100">
                             {r.name}
@@ -348,8 +687,7 @@ export default function AdminReservationManagePage() {
                       <div className="flex flex-wrap items-center gap-2 text-[11px] text-neutral-400">
                         {r.area && (
                           <span className="px-2 py-0.5 rounded-full bg-secondary-500/10 text-secondary-200 border border-secondary-500/30">
-                            {areas.find((a) => a.id === r.area)?.name ||
-                              r.area}
+                            {areas.find((a) => a.id === r.area)?.name || r.area}
                           </span>
                         )}
                         <span className="px-2 py-0.5 rounded-full bg-white/5 border border-white/10">
@@ -377,34 +715,26 @@ export default function AdminReservationManagePage() {
 // BADGE STATO
 // ─────────────────────────────────────────────
 function StatusBadge({ status }: { status: ReservationStatus }) {
-  const map: Record<
-    ReservationStatus,
-    { label: string; className: string }
-  > = {
+  const map: Record<ReservationStatus, { label: string; className: string }> = {
     pending: {
       label: "In sospeso",
-      className:
-        "bg-amber-500/10 text-amber-300 border border-amber-500/40",
+      className: "bg-amber-500/10 text-amber-300 border border-amber-500/40",
     },
     confirmed: {
       label: "Confermata",
-      className:
-        "bg-emerald-500/10 text-emerald-300 border border-emerald-500/40",
+      className: "bg-emerald-500/10 text-emerald-300 border border-emerald-500/40",
     },
     completed: {
       label: "Completata",
-      className:
-        "bg-sky-500/10 text-sky-300 border border-sky-500/40",
+      className: "bg-sky-500/10 text-sky-300 border border-sky-500/40",
     },
     cancelled: {
       label: "Cancellata",
-      className:
-        "bg-rose-500/10 text-rose-300 border border-rose-500/40",
+      className: "bg-rose-500/10 text-rose-300 border border-rose-500/40",
     },
     waiting_list: {
       label: "Lista d'attesa",
-      className:
-        "bg-fuchsia-500/10 text-fuchsia-300 border border-fuchsia-500/40",
+      className: "bg-fuchsia-500/10 text-fuchsia-300 border border-fuchsia-500/40",
     },
   };
 
@@ -418,25 +748,33 @@ function StatusBadge({ status }: { status: ReservationStatus }) {
 }
 
 // ─────────────────────────────────────────────
-// FORM PANEL (derivato dal tuo ReservationModal)
+// FORM PANEL
 // ─────────────────────────────────────────────
 interface ReservationFormPanelProps {
   reservation: Reservation | null;
+  restaurantId: string | null;
   restaurantSettings: RestaurantSettings;
   areas: Area[];
-  onSaved: () => void;
+  onSaved: (created?: Reservation) => void;
+  prefill: Prefill;
 }
 
 function ReservationFormPanel({
   reservation,
+  restaurantId,
   restaurantSettings: settingsFromParent,
   areas,
   onSaved,
+  prefill,
 }: ReservationFormPanelProps) {
   const [loading, setLoading] = useState(false);
+
   const [timeSlots, setTimeSlots] = useState<TimeSlot[]>([]);
+  const [slotsWarning, setSlotsWarning] = useState<string>("");
+
   const [restaurantSettings, setRestaurantSettings] =
     useState<RestaurantSettings>(settingsFromParent);
+
   const [overbookingDialog, setOverbookingDialog] =
     useState<OverbookingDialogState>({
       isOpen: false,
@@ -445,20 +783,27 @@ function ReservationFormPanel({
       guestName: "",
       guestPhone: "",
     });
-  const [booked, setBooked] = useState<Map<string, number>>(new Map());
-  const [totalBooked, setTotalBooked] = useState(0);
+
+  const [bookedBySlotKey, setBookedBySlotKey] = useState<Map<string, number>>(
+    new Map()
+  );
+
+  const [totalBookedGlobal, setTotalBookedGlobal] = useState(0);
+
+  const defaultDate = prefill?.date || new Date().toISOString().split("T")[0];
 
   const [formData, setFormData] = useState({
     name: reservation?.name || "",
     email: reservation?.email || "",
     phone: reservation?.phone || "",
-    date: reservation?.date || new Date().toISOString().split("T")[0],
-    time: reservation?.time || "",
+    date: reservation?.date || defaultDate,
+    time: reservation?.time ? hhmm(reservation.time) : (prefill?.time || ""),
     guests_adults: reservation?.guests_adults || 1,
     guests_children: reservation?.guests_children || 0,
     area: reservation?.area || (areas[0]?.id || ""),
-    status: reservation?.status || ("pending" as ReservationStatus),
+    status: reservation?.status || (prefill?.status || ("confirmed" as ReservationStatus)),
     special_requests: reservation?.special_requests || "",
+    notes: reservation?.notes || "",
   });
 
   // reset quando cambia reservation (edit/new)
@@ -467,15 +812,16 @@ function ReservationFormPanel({
       name: reservation?.name || "",
       email: reservation?.email || "",
       phone: reservation?.phone || "",
-      date: reservation?.date || new Date().toISOString().split("T")[0],
-      time: reservation?.time || "",
+      date: reservation?.date || (prefill?.date || new Date().toISOString().split("T")[0]),
+      time: reservation?.time ? hhmm(reservation.time) : (prefill?.time || ""),
       guests_adults: reservation?.guests_adults || 1,
       guests_children: reservation?.guests_children || 0,
       area: reservation?.area || (areas[0]?.id || ""),
-      status: reservation?.status || ("pending" as ReservationStatus),
+      status: reservation?.status || (prefill?.status || ("confirmed" as ReservationStatus)),
       special_requests: reservation?.special_requests || "",
+      notes: reservation?.notes || "",
     });
-  }, [reservation, areas]);
+  }, [reservation, areas, prefill?.date, prefill?.time, prefill?.status]);
 
   // aggiorna settings se cambiano da parent
   useEffect(() => {
@@ -495,90 +841,98 @@ function ReservationFormPanel({
     return days[dayNumber];
   };
 
-  const getDayOfWeek = (dayNumber: number): string => {
-    const days = [
-      "sunday",
-      "monday",
-      "tuesday",
-      "wednesday",
-      "thursday",
-      "friday",
-      "saturday",
-    ];
-    return days[dayNumber];
-  };
-
   const isFieldFilled = (fieldName: keyof typeof formData): boolean => {
-    const value = formData[fieldName];
+    const value = (formData as any)[fieldName];
     if (fieldName === "guests_adults" || fieldName === "guests_children") {
       return Number(value) >= 0;
     }
-    if (fieldName === "special_requests") {
+    if (fieldName === "special_requests" || fieldName === "notes") {
       return true;
     }
     return value !== "" && value !== null;
   };
 
-  const getFieldBorderClass = (
-    fieldName: keyof typeof formData
-  ): string => {
+  const getFieldBorderClass = (fieldName: keyof typeof formData): string => {
     return isFieldFilled(fieldName)
       ? "border-secondary-500 bg-secondary-500/5"
       : "border-white/10";
   };
 
-  const generateTimeSlots = (
-    startTime: string,
-    endTime: string
-  ): string[] => {
-    const times: string[] = [];
-    const [startHour, startMin] = startTime.split(":").map(Number);
-    const [endHour, endMin] = endTime.split(":").map(Number);
-    let currentHour = startHour;
-    let currentMin = startMin;
-    const endTotalMin = endHour * 60 + endMin;
-
-    while (currentHour * 60 + currentMin <= endTotalMin) {
-      const timeStr = `${String(currentHour).padStart(2, "0")}:${String(
-        currentMin
-      ).padStart(2, "0")}`;
-      times.push(timeStr);
-      currentMin += 15;
-      if (currentMin >= 60) {
-        currentMin -= 60;
-        currentHour += 1;
-      }
-    }
-    return times;
+  const getCoveringSlotsForTime = (timeHHMM: string): TimeSlot[] => {
+    const t = hhmm(timeHHMM);
+    if (!t) return [];
+    return timeSlots.filter((slot) => isTimeWithinSlot(t, slot));
   };
 
-  const findSlotForTime = (time: string): TimeSlot | undefined => {
-    const [tH, tM] = time.split(":").map(Number);
-    const timeInMin = tH * 60 + tM;
+  // ✅ calcola disponibilità effettiva (logica interna), ma UI mostra SOLO semaforo + posti disponibili
+  const getAvailabilityForTime = (timeHHMM: string) => {
+    const time = hhmm(timeHHMM);
+    const globalCap = Number(restaurantSettings.global_capacity || 0) || 0;
 
-    return timeSlots.find((slot) => {
-      const [sH, sM] = slot.start_time.split(":").map(Number);
-      const [eH, eM] = slot.end_time.split(":").map(Number);
-      const slotStart = sH * 60 + sM;
-      const slotEnd = eH * 60 + eM;
-      return timeInMin >= slotStart && timeInMin < slotEnd;
-    });
+    const globalEffectiveCap = globalCap + OVERBOOKING_TOLERANCE;
+    const globalAvailable = globalEffectiveCap - totalBookedGlobal;
+
+    const covering = getCoveringSlotsForTime(time);
+
+    if (!covering.length) {
+      return {
+        time,
+        effectiveCap: globalEffectiveCap,
+        effectiveAvailable: globalAvailable,
+      };
+    }
+
+    let bestAvail = globalAvailable;
+    let bestCap = globalEffectiveCap;
+
+    for (const slot of covering) {
+      const s = hhmm(slot.start_time);
+      const e = hhmm(slot.end_time);
+      const key = `${s}-${e}`;
+
+      const slotCapRaw = Number(slot.max_capacity || 0);
+      const slotCap = (slotCapRaw > 0 ? slotCapRaw : globalCap) + OVERBOOKING_TOLERANCE;
+
+      const bookedInSlot = bookedBySlotKey.get(key) || 0;
+      const slotAvail = slotCap - bookedInSlot;
+
+      const isMoreRestrictive =
+        slotAvail < bestAvail || (slotAvail === bestAvail && slotCap < bestCap);
+
+      if (isMoreRestrictive) {
+        bestAvail = slotAvail;
+        bestCap = slotCap;
+      }
+    }
+
+    // non superare vincolo globale
+    if (globalAvailable < bestAvail || (globalAvailable === bestAvail && globalEffectiveCap < bestCap)) {
+      bestAvail = globalAvailable;
+      bestCap = globalEffectiveCap;
+    }
+
+    return {
+      time,
+      effectiveCap: bestCap,
+      effectiveAvailable: bestAvail,
+    };
   };
 
   const fetchRestaurantSettingsLocal = async () => {
     try {
+      if (!restaurantId) return;
       const { data, error } = await supabase
         .from("restaurant_settings")
         .select("*")
-        .single();
+        .eq("restaurant_id", restaurantId)
+        .maybeSingle();
       if (error) throw error;
       if (data) {
         setRestaurantSettings({
           global_capacity: data.global_capacity || 200,
           lunch_start_time: data.lunch_start_time?.substring(0, 5) || "11:00",
           lunch_end_time: data.lunch_end_time?.substring(0, 5) || "15:00",
-          evening_start_time:
-            data.evening_start_time?.substring(0, 5) || "19:00",
+          evening_start_time: data.evening_start_time?.substring(0, 5) || "19:00",
           evening_end_time: data.evening_end_time?.substring(0, 5) || "23:00",
         });
       }
@@ -589,55 +943,107 @@ function ReservationFormPanel({
 
   const fetchTimeSlots = async () => {
     try {
-      const dayOfWeek = getDayOfWeek(
-        new Date(formData.date).getDay()
-      );
+      setSlotsWarning("");
+      if (!restaurantId) {
+        setTimeSlots([]);
+        return;
+      }
+
+      const { dayNum, variants } = dayVariantsForDate(formData.date);
+
       const { data, error } = await supabase
         .from("time_slots")
         .select("*")
-        .eq("day_of_week", dayOfWeek)
-        .order("start_time");
+        .eq("restaurant_id", restaurantId)
+        .order("start_time", { ascending: true });
+
       if (error) throw error;
-      setTimeSlots(data || []);
+
+      const all = ((data as TimeSlot[]) || []).map((s) => ({
+        ...s,
+        start_time: hhmm(s.start_time),
+        end_time: hhmm(s.end_time),
+      }));
+
+      const filtered = all.filter((slot) => {
+        const v = slot.day_of_week;
+
+        if (typeof v === "number" && Number.isFinite(v)) return v === dayNum;
+
+        const sRaw = String(v ?? "").trim();
+        if (!sRaw) return false;
+
+        const n = Number(sRaw);
+        if (Number.isFinite(n) && String(n) === String(dayNum)) return true;
+
+        const s = stripAccents(sRaw.toLowerCase());
+        if (variants.has(sRaw) || variants.has(sRaw.toLowerCase())) return true;
+        if (variants.has(s)) return true;
+
+        return false;
+      });
+
+      setTimeSlots(filtered);
+
+      if (!filtered.length) {
+        setSlotsWarning(
+          "⚠️ Nessuno slot configurato per questo giorno/ristorante. Verifica time_slots.day_of_week e che time_slots.restaurant_id NON sia NULL."
+        );
+      }
     } catch (err) {
       console.error("Errore fetch time slots:", err);
       setTimeSlots([]);
+      setSlotsWarning("⚠️ Errore caricamento slot orari. Verifica tabella time_slots.");
     }
   };
 
   const fetchBookedData = async () => {
     try {
+      if (!restaurantId) return;
+
       const { data, error } = await supabase
         .from("reservations")
-        .select("time, pax")
+        .select("time, pax, id")
+        .eq("restaurant_id", restaurantId)
         .eq("date", formData.date)
         .eq("status", "confirmed");
+
       if (error) throw error;
 
-      const bookedMap = new Map<string, number>();
-      let total = 0;
+      const rows = (data as any[]) || [];
 
-      timeSlots.forEach((slot) => {
-        const key = `${slot.start_time}-${slot.end_time}`;
-        const bookedInSlot = (data as any[])
-          .filter((res: any) => {
-            if (!res.time) return false;
-            const [tH, tM] = String(res.time).split(":").map(Number);
-            const timeInMin = tH * 60 + tM;
-            const [sH, sM] = slot.start_time.split(":").map(Number);
-            const [eH, eM] = slot.end_time.split(":").map(Number);
-            const slotStart = sH * 60 + sM;
-            const slotEnd = eH * 60 + eM;
-            return timeInMin >= slotStart && timeInMin < slotEnd;
+      const globalBooked = rows
+        .filter((r) => {
+          if (!r?.time) return false;
+          if (reservation?.id && String(r.id) === String(reservation.id)) return false;
+          return true;
+        })
+        .reduce((sum, r) => sum + (Number(r.pax) || 0), 0);
+
+      setTotalBookedGlobal(globalBooked);
+
+      const slotMap = new Map<string, number>();
+
+      for (const slot of timeSlots) {
+        const key = `${hhmm(slot.start_time)}-${hhmm(slot.end_time)}`;
+
+        const bookedInSlot = rows
+          .filter((res) => {
+            if (!res?.time) return false;
+            if (reservation?.id && String(res.id) === String(reservation.id)) return false;
+            const t = hhmm(String(res.time));
+            return isTimeWithinSlot(t, slot);
           })
-          .reduce((sum, r) => sum + (r.pax || 0), 0);
-        bookedMap.set(key, bookedInSlot);
-        total += bookedInSlot;
-      });
-      setBooked(bookedMap);
-      setTotalBooked(total);
+          .reduce((sum, r) => sum + (Number(r.pax) || 0), 0);
+
+        slotMap.set(key, bookedInSlot);
+      }
+
+      setBookedBySlotKey(slotMap);
     } catch (err) {
       console.error("Errore caricamento prenotazioni:", err);
+      setTotalBookedGlobal(0);
+      setBookedBySlotKey(new Map());
     }
   };
 
@@ -645,25 +1051,19 @@ function ReservationFormPanel({
   useEffect(() => {
     fetchRestaurantSettingsLocal();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [restaurantId]);
 
   useEffect(() => {
-    if (formData.date) {
-      fetchTimeSlots();
-    }
+    if (formData.date) fetchTimeSlots();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formData.date]);
+  }, [formData.date, restaurantId]);
 
   useEffect(() => {
-    if (timeSlots.length > 0) {
-      fetchBookedData();
-    }
+    fetchBookedData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [timeSlots, formData.date]);
+  }, [timeSlots, formData.date, restaurantId]);
 
-  const handleTimeChange = (
-    e: React.ChangeEvent<HTMLSelectElement>
-  ) => {
+  const handleTimeChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const newTime = e.target.value;
     setFormData((prev) => ({ ...prev, time: newTime }));
   };
@@ -687,7 +1087,14 @@ function ReservationFormPanel({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+
     try {
+      if (!restaurantId) {
+        alert("Seleziona un ristorante (restaurant_id mancante).");
+        setLoading(false);
+        return;
+      }
+
       if (!formData.time) {
         alert("Seleziona un orario");
         setLoading(false);
@@ -700,31 +1107,27 @@ function ReservationFormPanel({
       }
 
       const totalGuests =
-        Number(formData.guests_adults) +
-        Number(formData.guests_children);
+        Number(formData.guests_adults) + Number(formData.guests_children);
 
-      // Solo create: controllo overbooking
-      if (!reservation?.id) {
-        const slot = findSlotForTime(formData.time);
-        if (slot) {
-          const key = `${slot.start_time}-${slot.end_time}`;
-          const bookedInSlot = booked.get(key) || 0;
-          const available = slot.max_capacity - bookedInSlot;
-          if (totalGuests > available) {
-            setOverbookingDialog({
-              isOpen: true,
-              availableSlots: available,
-              requestedGuests: totalGuests,
-              guestName: formData.name,
-              guestPhone: formData.phone,
-            });
-            setLoading(false);
-            return;
-          }
+      const desiredStatus = formData.status as ReservationStatus;
+
+      // overbooking check: SOLO create + confirmed
+      if (!reservation?.id && desiredStatus === "confirmed") {
+        const a = getAvailabilityForTime(formData.time);
+        if (totalGuests > a.effectiveAvailable) {
+          setOverbookingDialog({
+            isOpen: true,
+            availableSlots: a.effectiveAvailable,
+            requestedGuests: totalGuests,
+            guestName: formData.name,
+            guestPhone: formData.phone,
+          });
+          setLoading(false);
+          return;
         }
       }
 
-      await saveReservation("confirmed");
+      await saveReservation(desiredStatus);
     } catch (err) {
       console.error("Errore:", err);
       alert("Errore nel salvataggio della prenotazione");
@@ -732,67 +1135,109 @@ function ReservationFormPanel({
     }
   };
 
-  const saveReservation = async (
-    status: "confirmed" | "pending" | "waiting_list"
-  ) => {
+  const saveReservation = async (status: ReservationStatus) => {
     try {
+      if (!restaurantId) {
+        alert("restaurant_id mancante");
+        setLoading(false);
+        return;
+      }
+
       const totalGuests =
-        Number(formData.guests_adults) +
-        Number(formData.guests_children);
-      const dataToSave = {
+        Number(formData.guests_adults) + Number(formData.guests_children);
+
+      const dataToSave: any = {
+        restaurant_id: restaurantId,
         name: formData.name,
-        email: formData.email,
-        phone: formData.phone,
+        email: formData.email || null,
+        phone: normPhone(formData.phone),
         date: formData.date,
         time: formData.time,
         guests_adults: formData.guests_adults,
         guests_children: formData.guests_children,
         pax: totalGuests,
         area: formData.area,
-        status: status,
+        status,
         special_requests: formData.special_requests,
-        overbooking_status:
-          status === "waiting_list" ? "waiting_list" : "confirmed",
+        notes: formData.notes,
       };
 
       if (reservation?.id) {
-        // EDIT MODE
         const { error } = await supabase
           .from("reservations")
           .update(dataToSave)
-          .eq("id", reservation.id);
+          .eq("id", reservation.id)
+          .eq("restaurant_id", restaurantId);
+
         if (error) throw error;
         alert("✅ Prenotazione aggiornata!");
-      } else {
-        // CREATE MODE
-        const { error } = await supabase
-          .from("reservations")
-          .insert(dataToSave);
-        if (error) throw error;
-        const statusMsg: Record<string, string> = {
-          confirmed: "Prenotazione confermata!",
-          pending: "Prenotazione in sospeso",
-          waiting_list: "Aggiunto alla lista d'attesa!",
+
+        const updated: Reservation = {
+          ...(reservation as any),
+          ...dataToSave,
+          id: reservation.id,
         };
-        alert(statusMsg[status]);
+
+        setLoading(false);
+        fetchBookedData();
+        onSaved(updated);
+        return;
       }
+
+      const authHeaders = await getAuthHeaders();
+
+      const payload: any = {
+        ...dataToSave,
+        source: "admin_manage",
+        meta: { created_from: "AdminReservationManagePage" },
+        send_whatsapp: status === "confirmed",
+      };
+
+      const res = await fetch("/api/reservations/create", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          ...authHeaders,
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const json = await res.json().catch(() => ({} as any));
+      if (!res.ok) {
+        throw new Error(json?.error || json?.message || "Errore creazione prenotazione");
+      }
+
+      const created = (json?.reservation || null) as Reservation | null;
+
+      const statusMsg: Record<string, string> = {
+        confirmed: "Prenotazione confermata!",
+        pending: "Prenotazione in sospeso",
+        waiting_list: "Aggiunto alla lista d'attesa!",
+        completed: "Prenotazione completata",
+        cancelled: "Prenotazione cancellata",
+      };
+      alert(statusMsg[status] || "Prenotazione creata!");
+
+      // Reset form (mantieni la data prefill: comodissimo dal calendario)
+      const keepDate = prefill?.date || new Date().toISOString().split("T")[0];
 
       setFormData({
         name: "",
         email: "",
         phone: "",
-        date: new Date().toISOString().split("T")[0],
-        time: "",
+        date: keepDate,
+        time: prefill?.time || "",
         guests_adults: 1,
         guests_children: 0,
         area: areas.length > 0 ? areas[0].id : "",
-        status: "pending",
+        status: prefill?.status || "confirmed",
         special_requests: "",
+        notes: "",
       });
 
       setLoading(false);
       fetchBookedData();
-      onSaved();
+      onSaved(created || undefined);
     } catch (err) {
       console.error("Errore salvataggio:", err);
       alert("Errore nel salvataggio della prenotazione");
@@ -800,60 +1245,93 @@ function ReservationFormPanel({
     }
   };
 
-  if (!formData.date) {
-    formData.date = new Date().toISOString().split("T")[0];
-  }
-
   const totalGuests =
-    Number(formData.guests_adults) +
-    Number(formData.guests_children);
+    Number(formData.guests_adults) + Number(formData.guests_children);
   const dateObj = new Date(formData.date);
   const dayLabel = getDayOfWeekLabel(dateObj.getDay());
 
-  const lunchTimes = generateTimeSlots(
-    restaurantSettings.lunch_start_time,
-    restaurantSettings.lunch_end_time
-  );
-  const eveningTimes = generateTimeSlots(
-    restaurantSettings.evening_start_time,
-    restaurantSettings.evening_end_time
-  );
-  const allTimes = [...lunchTimes, ...eveningTimes];
+  const timeOptions = useMemo(() => {
+    const lunch = generateTimeGrid(
+      restaurantSettings.lunch_start_time,
+      restaurantSettings.lunch_end_time
+    );
+    const dinner = generateTimeGrid(
+      restaurantSettings.evening_start_time,
+      restaurantSettings.evening_end_time
+    );
 
-  const timeOptions = allTimes.map((time) => {
-    const [hour] = time.split(":").map(Number);
-    const isLunch =
-      hour >= parseInt(restaurantSettings.lunch_start_time) &&
-      hour <
-        parseInt(restaurantSettings.lunch_end_time);
-    const label = isLunch ? "Pranzo" : "Cena";
-    const slot = findSlotForTime(time);
-    let isDisabled = false;
-    let slotCapacity = 100;
-    let slotBooked = 0;
-    if (slot) {
-      const key = `${slot.start_time}-${slot.end_time}`;
-      slotCapacity = slot.max_capacity;
-      slotBooked = booked.get(key) || 0;
-      isDisabled = slotBooked >= slotCapacity;
-    }
-    return { time, label, isDisabled, slotCapacity, slotBooked };
-  });
+    const all = [...lunch, ...dinner];
+
+    const tEdit = hhmm(formData.time);
+    if (tEdit && !all.includes(tEdit)) all.push(tEdit);
+
+    const uniq = Array.from(new Set(all)).sort((a, b) => a.localeCompare(b));
+
+    return uniq.map((time) => {
+      const a = getAvailabilityForTime(time);
+
+      const isLunch =
+        parseTimeToMin(time) >= parseTimeToMin(restaurantSettings.lunch_start_time) &&
+        parseTimeToMin(time) < parseTimeToMin(restaurantSettings.lunch_end_time);
+
+      const label = isLunch ? "Pranzo" : "Cena";
+
+      const available = Number(a.effectiveAvailable) || 0;
+      const cap = Number(a.effectiveCap) || 0;
+      const booked = Math.max(0, cap - available);
+
+      const isDisabled = available <= 0;
+
+      const tl = trafficLight(available, cap);
+
+      return {
+        time,
+        label,
+        isDisabled,
+        cap,
+        booked,
+        available,
+        tl,
+      };
+    });
+  }, [
+    restaurantSettings.lunch_start_time,
+    restaurantSettings.lunch_end_time,
+    restaurantSettings.evening_start_time,
+    restaurantSettings.evening_end_time,
+    restaurantSettings.global_capacity,
+    totalBookedGlobal,
+    bookedBySlotKey,
+    timeSlots,
+    formData.time,
+  ]);
+
+  const selectedAvail = useMemo(() => {
+    const t = hhmm(formData.time);
+    if (!t) return null;
+    const a = getAvailabilityForTime(t);
+    const available = Number(a.effectiveAvailable) || 0;
+    const cap = Number(a.effectiveCap) || 0;
+    const booked = Math.max(0, cap - available);
+    return { t, available, cap, booked, tl: trafficLight(available, cap) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formData.time, totalBookedGlobal, bookedBySlotKey, timeSlots, restaurantSettings.global_capacity]);
 
   return (
     <div className="bg-gradient-to-br from-neutral-900 to-neutral-950 border border-white/10 rounded-2xl shadow-2xl w-full">
-      {/* Dialog Overbooking (resta modale, va benissimo così) */}
+      {/* Dialog Overbooking */}
       {overbookingDialog.isOpen && (
         <div className="fixed inset-0 flex items-center justify-center z-50">
           <div className="bg-gradient-to-br from-neutral-900 to-neutral-950 border border-red-500/30 rounded-2xl shadow-2xl max-w-sm w-full mx-4 p-6">
             <div className="flex items-center gap-3 mb-4">
               <AlertTriangle className="w-6 h-6 text-red-400" />
               <h3 className="text-xl font-bold text-white">
-                Attenzione: Slot Pieno
+                Attenzione: Limite superato
               </h3>
             </div>
+
             <p className="text-sm text-neutral-300 mb-2">
-              Disponibili:{" "}
+              Disponibili (con tolleranza):{" "}
               <span className="font-bold text-red-400">
                 {overbookingDialog.availableSlots} posti
               </span>
@@ -864,17 +1342,15 @@ function ReservationFormPanel({
                 {overbookingDialog.requestedGuests} persone
               </span>
             </p>
+
             <p className="text-xs text-neutral-400 mb-6 border-l-2 border-red-500/50 pl-3">
-              Desideri aggiungere {overbookingDialog.guestName} alla
-              lista d&apos;attesa?
+              Vuoi aggiungere {overbookingDialog.guestName} alla lista d&apos;attesa?
             </p>
+
             <div className="flex gap-3">
               <button
                 onClick={() => {
-                  setOverbookingDialog({
-                    ...overbookingDialog,
-                    isOpen: false,
-                  });
+                  setOverbookingDialog({ ...overbookingDialog, isOpen: false });
                   setLoading(false);
                 }}
                 className="flex-1 px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 rounded-lg transition-all font-medium"
@@ -884,10 +1360,7 @@ function ReservationFormPanel({
               <button
                 onClick={() => {
                   saveReservation("waiting_list");
-                  setOverbookingDialog({
-                    ...overbookingDialog,
-                    isOpen: false,
-                  });
+                  setOverbookingDialog({ ...overbookingDialog, isOpen: false });
                 }}
                 className="flex-1 px-4 py-2 bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white rounded-lg transition-all font-medium"
               >
@@ -902,13 +1375,10 @@ function ReservationFormPanel({
       <div className="flex items-center justify-between p-6 border-b border-neutral-800">
         <div>
           <h2 className="text-lg font-bold bg-gradient-to-r from-secondary-400 to-primary-400 bg-clip-text text-transparent">
-            {reservation?.id
-              ? "Modifica Prenotazione"
-              : "Nuova Prenotazione"}
+            {reservation?.id ? "Modifica Prenotazione" : "Nuova Prenotazione"}
           </h2>
           <p className="text-xs text-neutral-400 mt-1">
-            Compila i dati del cliente e controlla le fasce orarie
-            disponibili.
+            Semaforo capienza + posti disponibili. (Controllo overbooking solo per nuove confermate)
           </p>
         </div>
       </div>
@@ -918,6 +1388,13 @@ function ReservationFormPanel({
         onSubmit={handleSubmit}
         className="p-6 space-y-4 max-h-[70vh] overflow-y-auto"
       >
+        {/* Warning slot */}
+        {slotsWarning ? (
+          <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 text-amber-200 text-xs">
+            {slotsWarning}
+          </div>
+        ) : null}
+
         {/* Data */}
         <div>
           <label className="block text-sm font-semibold text-neutral-300 mb-2">
@@ -993,13 +1470,11 @@ function ReservationFormPanel({
         <div className="bg-secondary-500/10 border border-secondary-500/30 px-4 py-3 rounded-lg">
           <p className="text-sm font-semibold text-secondary-300">
             Totale Persone:{" "}
-            <span className="text-secondary-200 font-bold">
-              {totalGuests}
-            </span>
+            <span className="text-secondary-200 font-bold">{totalGuests}</span>
           </p>
           <p className="text-xs text-neutral-400 mt-1">
-            Capacità globale: {restaurantSettings.global_capacity} pax |
-            Già prenotati: {totalBooked} pax
+            Capienza globale: {restaurantSettings.global_capacity}+{OVERBOOKING_TOLERANCE} | Confermati oggi:{" "}
+            {totalBookedGlobal}
           </p>
         </div>
 
@@ -1017,29 +1492,33 @@ function ReservationFormPanel({
             )}`}
             style={{ colorScheme: "dark" }}
           >
-            <option
-              value=""
-              style={{ backgroundColor: "#1a1a1a", color: "#ffffff" }}
-            >
+            <option value="" style={{ backgroundColor: "#1a1a1a", color: "#fff" }}>
               -- Seleziona orario --
             </option>
-            {timeOptions.map(
-              ({ time, label, isDisabled, slotCapacity, slotBooked }) => (
-                <option
-                  key={time}
-                  value={time}
-                  disabled={isDisabled}
-                  style={{
-                    backgroundColor: "#1a1a1a",
-                    color: "#ffffff",
-                  }}
-                >
-                  {time} ({label}) - {slotBooked}/{slotCapacity}{" "}
-                  {isDisabled ? "❌ PIENO" : ""}
-                </option>
-              )
-            )}
+
+            {timeOptions.map(({ time, label, isDisabled, cap, booked, available, tl }) => (
+              <option
+                key={time}
+                value={time}
+                disabled={isDisabled}
+                style={{ backgroundColor: "#1a1a1a", color: "#fff" }}
+              >
+                {tl.emoji} {time} ({label}) • {available} disp • {booked}/{cap} {isDisabled ? "❌" : ""}
+              </option>
+            ))}
           </select>
+
+          {selectedAvail ? (
+            <div className="mt-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs text-neutral-200 flex items-center justify-between">
+              <span>
+                {selectedAvail.tl.emoji} <b>{selectedAvail.tl.label}</b> • Disponibili:{" "}
+                <b className="text-white">{selectedAvail.available}</b>
+              </span>
+              <span className="text-neutral-400">
+                {selectedAvail.booked}/{selectedAvail.cap}
+              </span>
+            </div>
+          ) : null}
         </div>
 
         {/* Area */}
@@ -1057,20 +1536,14 @@ function ReservationFormPanel({
             )}`}
             style={{ colorScheme: "dark" }}
           >
-            <option
-              value=""
-              style={{ backgroundColor: "#1a1a1a", color: "#ffffff" }}
-            >
+            <option value="" style={{ backgroundColor: "#1a1a1a", color: "#fff" }}>
               -- Seleziona area --
             </option>
             {areas.map((a) => (
               <option
                 key={a.id}
                 value={a.id}
-                style={{
-                  backgroundColor: "#1a1a1a",
-                  color: "#ffffff",
-                }}
+                style={{ backgroundColor: "#1a1a1a", color: "#fff" }}
               >
                 {a.name}
               </option>
@@ -1092,29 +1565,20 @@ function ReservationFormPanel({
             )}`}
             style={{ colorScheme: "dark" }}
           >
-            <option
-              value="pending"
-              style={{ backgroundColor: "#1a1a1a", color: "#ffffff" }}
-            >
+            <option value="pending" style={{ backgroundColor: "#1a1a1a", color: "#fff" }}>
               In Sospeso
             </option>
-            <option
-              value="confirmed"
-              style={{ backgroundColor: "#1a1a1a", color: "#ffffff" }}
-            >
+            <option value="confirmed" style={{ backgroundColor: "#1a1a1a", color: "#fff" }}>
               Confermata
             </option>
-            <option
-              value="completed"
-              style={{ backgroundColor: "#1a1a1a", color: "#ffffff" }}
-            >
+            <option value="completed" style={{ backgroundColor: "#1a1a1a", color: "#fff" }}>
               Completata
             </option>
-            <option
-              value="cancelled"
-              style={{ backgroundColor: "#1a1a1a", color: "#ffffff" }}
-            >
+            <option value="cancelled" style={{ backgroundColor: "#1a1a1a", color: "#fff" }}>
               Cancellata
+            </option>
+            <option value="waiting_list" style={{ backgroundColor: "#1a1a1a", color: "#fff" }}>
+              Lista d'attesa
             </option>
           </select>
         </div>
@@ -1154,7 +1618,7 @@ function ReservationFormPanel({
           />
         </div>
 
-        {/* Note */}
+        {/* Note Speciali */}
         <div>
           <label className="block text-sm font-semibold text-neutral-300 mb-2">
             Note Speciali
@@ -1176,18 +1640,18 @@ function ReservationFormPanel({
           <button
             type="button"
             onClick={() => {
-              // reset a "nuova prenotazione"
               setFormData({
                 name: "",
                 email: "",
                 phone: "",
-                date: new Date().toISOString().split("T")[0],
-                time: "",
+                date: prefill?.date || new Date().toISOString().split("T")[0],
+                time: prefill?.time || "",
                 guests_adults: 1,
                 guests_children: 0,
                 area: areas.length > 0 ? areas[0].id : "",
-                status: "pending",
+                status: prefill?.status || "confirmed",
                 special_requests: "",
+                notes: "",
               });
             }}
             className="flex-1 px-4 py-3 bg-white/5 border border-white/10 hover:bg-white/10 text-neutral-200 rounded-lg transition-all font-semibold"
@@ -1196,14 +1660,10 @@ function ReservationFormPanel({
           </button>
           <button
             type="submit"
-            disabled={loading || !formData.time || !formData.area}
+            disabled={loading || !formData.time || !formData.area || !restaurantId}
             className="flex-1 px-4 py-3 bg-gradient-to-r from-secondary-600 to-secondary-700 hover:from-secondary-700 hover:to-secondary-800 disabled:opacity-50 text-white rounded-lg transition-all font-semibold"
           >
-            {loading
-              ? "Salvataggio..."
-              : reservation?.id
-              ? "Aggiorna"
-              : "Salva"}
+            {loading ? "Salvataggio..." : reservation?.id ? "Aggiorna" : "Salva"}
           </button>
         </div>
       </form>

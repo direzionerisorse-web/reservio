@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabaseClient'
 import ReservationModal from '@/components/ReservationModal'
 import ReservationDetailModal from '@/components/ReservationDetailModal'
 import AdminSidebar from '@/components/AdminSidebar'
+import { ReservioNavigateBridge } from "@/components/ReservioNavigateBridge";
 
 
 type ReservationStatus = 'confirmed' | 'pending' | 'completed' | 'cancelled' | 'waiting_list'
@@ -237,14 +238,18 @@ export default function ReservationsPage() {
 
 
   return (
+  <>
+    {/* Bridge AI → Navigazione reale */}
+    <ReservioNavigateBridge />
+
     <div className="flex h-screen bg-slate-900">
       {/* Sidebar admin — NON TOCCATA */}
       <AdminSidebar />
 
-
       {/* Main content */}
       <main className="flex-1 overflow-auto bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-8">
         <div className="max-w-7xl mx-auto">
+
           {/* HEADER */}
           <div className="flex items-center justify-between mb-8">
             <div>
@@ -480,5 +485,6 @@ export default function ReservationsPage() {
         </div>
       </main>
     </div>
-  )
+     </>
+);
 }

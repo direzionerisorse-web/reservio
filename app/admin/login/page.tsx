@@ -174,7 +174,7 @@ export default function AdminLoginPage() {
                 href="/"
                 className="text-slate-600 hover:text-slate-900 font-medium"
               >
-                ← {language === 'it' ? 'Torna a casa' : 'Back to home'}
+                ← {language === 'it' ? 'Home' : 'Back to home'}
               </a>
             </div>
           </div>

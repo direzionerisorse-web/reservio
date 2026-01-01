@@ -1,34 +1,120 @@
-'use client';
+'use client'
 
-import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import AdminSidebar from '@/components/AdminSidebar';
-import { useRestaurantStore } from '@/lib/store';
+import { useEffect, useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import AdminSidebar from '@/components/AdminSidebar'
+import { useRestaurantStore } from '@/lib/store'
+import { supabase } from '@/lib/supabaseClient'
+
+function getCookie(name: string): string | null {
+  if (typeof document === 'undefined') return null
+  const m = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'))
+  return m ? decodeURIComponent(m[2]) : null
+}
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
-  const user = useRestaurantStore((state) => state.user);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const router = useRouter()
 
-  // =====================================================
-  // AUTH CHECK
-  // =====================================================
+  const user = useRestaurantStore((s: any) => s.user)
+  const setUser = useRestaurantStore((s: any) => s.setUser)
+  const setRestaurantId = useRestaurantStore((s: any) => (s as any).setRestaurantId)
+
+  const restaurantIdFromStore = useRestaurantStore((s: any) => {
+    return (
+      s?.restaurantId ||
+      s?.restaurant_id ||
+      s?.selectedRestaurantId ||
+      s?.selectedRestaurant?.id ||
+      null
+    ) as string | null
+  })
+
+  const restaurantId = useMemo(() => {
+    return (
+      restaurantIdFromStore ||
+      getCookie('active-restaurant-id') ||
+      getCookie('restaurant_id') ||
+      null
+    )
+  }, [restaurantIdFromStore])
+
+  const [isLoading, setIsLoading] = useState(true)
+  const [isAuthenticated, setIsAuthenticated] = useState(false)
+
+  // AUTH CHECK (Supabase session) + hydrate store
   useEffect(() => {
-    const authToken = document.cookie
-      .split('; ')
-      .find((row) => row.startsWith('auth-token'))
-      ?.split('=')[1];
+    let mounted = true
 
-    if (!authToken || !user) {
-      setIsAuthenticated(false);
-      setIsLoading(false);
-      router.push('/login?redirect=/admin');
-    } else {
-      setIsAuthenticated(true);
-      setIsLoading(false);
+    const run = async () => {
+      try {
+        setIsLoading(true)
+
+        const { data } = await supabase.auth.getSession()
+        const session = data?.session
+
+        if (!session?.user?.id) {
+          if (!mounted) return
+          setIsAuthenticated(false)
+          setIsLoading(false)
+
+          const next = encodeURIComponent(window.location.pathname + window.location.search)
+          router.push(`/login?redirect=${next}`)
+          return
+        }
+
+        // Ricostruisco lo user nello store se manca
+        if (!user) {
+          const role = (getCookie('user-role') || 'staff') as any
+          const activeRid = getCookie('active-restaurant-id') || getCookie('restaurant_id') || null
+
+          setUser?.({
+            id: session.user.id,
+            email: session.user.email || '',
+            name: (session.user.email || 'user').split('@')[0],
+            restaurant_id: activeRid,
+            role,
+          })
+        }
+
+        // Allineo restaurantId nello store (se il setter esiste)
+        const activeRid = getCookie('active-restaurant-id') || getCookie('restaurant_id') || null
+        if (activeRid && typeof setRestaurantId === 'function') {
+          setRestaurantId(activeRid)
+        }
+
+        if (!mounted) return
+        setIsAuthenticated(true)
+        setIsLoading(false)
+      } catch (err) {
+        console.error('Auth check error:', err)
+        if (!mounted) return
+
+        setIsAuthenticated(false)
+        setIsLoading(false)
+
+        const next = encodeURIComponent(window.location.pathname + window.location.search)
+        router.push(`/login?redirect=${next}`)
+      }
     }
-  }, [user, router]);
+
+    run()
+    return () => {
+      mounted = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // TENANT GATE: se manca restaurantId -> select-restaurant
+  useEffect(() => {
+    if (!isAuthenticated) return
+    const path = window.location.pathname
+    if (path === '/admin/select-restaurant') return
+
+    if (!restaurantId) {
+      const next = encodeURIComponent(window.location.pathname + window.location.search)
+      router.replace(`/admin/select-restaurant?redirect=${next}`)
+    }
+  }, [isAuthenticated, restaurantId, router])
 
   if (isLoading) {
     return (
@@ -38,32 +124,27 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <p className="text-sm text-slate-400">Verifica accesso in corso</p>
         </div>
       </div>
-    );
+    )
   }
 
-  if (!isAuthenticated) {
-    return null;
-  }
+  if (!isAuthenticated) return null
 
-  // =====================================================
-  // LAYOUT ADMIN COMPLETO — RESPONSIVE & ELASTICO
-  // =====================================================
   return (
     <>
-      {/* PRINT MODE OVERRIDE */}
+      {/* CSS vars + PRINT MODE */}
       <style>{`
-        @media print {
-          .admin-shell-sidebar {
-            display: none !important;
-          }
+        :root { --admin-sidebar-w: 256px; }
 
+        @media print {
+          .admin-shell-sidebar { display: none !important; }
           .admin-shell-main {
+            padding-left: 0 !important;
             margin: 0 !important;
             padding: 0 !important;
             width: 100% !important;
             max-width: 100% !important;
+            overflow: visible !important;
           }
-
           body, html {
             margin: 0;
             padding: 0;
@@ -74,44 +155,26 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         }
       `}</style>
 
-      <div className="flex min-h-screen bg-slate-950 text-white">
+      {/* Shell: blocca lo scroll del body, scrolla SOLO il main */}
+      <div className="h-screen w-full overflow-hidden bg-slate-950 text-white">
+        <AdminSidebar />
 
-        {/* ============================
-            SIDEBAR
-        ============================ */}
-        <aside
-          id="admin-sidebar"
-          className="
-            admin-shell-sidebar
-            w-72
-            shrink-0
-            border-r border-slate-800
-            bg-gradient-to-b
-            from-slate-950 via-slate-900 to-slate-950
-            transition-all duration-300
-          "
-        >
-          <AdminSidebar />
-        </aside>
-
-        {/* ============================
-            MAIN CONTENT
-        ============================ */}
         <main
           id="admin-content"
           className="
             admin-shell-main
-            flex-1
+            h-screen
             overflow-y-auto
             px-6
             py-10
-            transition-all duration-300
+            transition-[padding-left]
+            duration-300
           "
+          style={{ paddingLeft: 'var(--admin-sidebar-w)' }}
         >
           {children}
         </main>
-
       </div>
     </>
-  );
+  )
 }

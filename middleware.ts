@@ -3,6 +3,17 @@ import { NextRequest, NextResponse } from "next/server";
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
+  // ✅ Bypass STATIC ASSETS (public/)
+  // (Next serve /public/* direttamente su /)
+  if (
+    pathname.startsWith("/_next/") ||
+    pathname.startsWith("/brand/") ||
+    pathname === "/favicon.ico" ||
+    pathname.match(/\.(?:svg|png|jpg|jpeg|webp|gif|ico|css|js|map|txt)$/i)
+  ) {
+    return NextResponse.next();
+  }
+
   // 🔥 Bypass CRON
   if (pathname.startsWith("/api/cron")) {
     return NextResponse.next();
@@ -17,9 +28,7 @@ export function middleware(req: NextRequest) {
   // Rotte protette
   const protectedRoutes = ["/reservations", "/loyalty", "/profile", "/admin"];
 
-  const isProtected = protectedRoutes.some((route) =>
-    pathname.startsWith(route)
-  );
+  const isProtected = protectedRoutes.some((route) => pathname.startsWith(route));
 
   if (isProtected) {
     const token = req.cookies.get("auth-token")?.value;
@@ -43,5 +52,8 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|public).*)"],
+  matcher: [
+    // ✅ escludi asset e brand dalla middleware
+    "/((?!_next/static|_next/image|favicon.ico|brand/|.*\\.(?:svg|png|jpg|jpeg|webp|gif|ico|css|js|map|txt)$).*)",
+  ],
 };

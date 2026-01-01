@@ -3,14 +3,12 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useRestaurantStore } from '@/lib/store'
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   LayoutDashboard,
   Settings,
   UtensilsCrossed,
   Calendar,
-  UserCheck,
-  Map,
   CheckCircle2,
   Clock,
   Users,
@@ -34,36 +32,43 @@ interface MenuItem {
   icon: LucideIcon
   category: 'dashboard' | 'reservations' | 'management' | 'analytics' | 'settings'
   badge?: string
+  badgeTone?: 'live' | 'today'
 }
 
 const menuItems: MenuItem[] = [
-  // DASHBOARD SECTION (Viola Primary)
+  // DASHBOARD
   { label: 'Dashboard', href: '/admin', icon: LayoutDashboard, category: 'dashboard' },
+  {
+    label: 'Control Center',
+    href: '/admin/cockpit-live',
+    icon: LayoutGrid,
+    category: 'dashboard',
+    badge: 'LIVE',
+    badgeTone: 'live',
+  },
 
-  // RESERVATIONS SECTION (Teal Secondary)
+  // RESERVATIONS
   { label: 'Calendario', href: '/admin/calendar', icon: Calendar, category: 'reservations' },
+  { label: 'Oggi', href: '/admin/prenotazioni', icon: Clock, category: 'reservations', badge: 'OGGI', badgeTone: 'today' },
   { label: 'Nuova prenotazione', href: '/admin/reservations/manage', icon: Calendar, category: 'reservations' },
-  { label: 'Prenotazioni Generale', href: '/admin/reservations', icon: Clock, category: 'reservations' },
-  { label: 'Prenotazioni & Lista d\'attesa', href: '/admin/prenotazioni', icon: Users, category: 'reservations' },
+  { label: 'Archivio prenotazioni', href: '/admin/reservations', icon: Users, category: 'reservations' },
   { label: 'Check-in & Reception', href: '/admin/checkin', icon: CheckCircle2, category: 'reservations' },
-  
-  // TAVOLI PLAN PRO ⭐
-  { label: '🏛️ GESTIONE TAVOLI', href: '/admin/tables/advanced-page', icon: Zap, category: 'reservations',  },
-  { label: 'Aree Ristorante', href: '/admin/areas', icon: Layers, category: 'reservations' },
+  { label: '🏛️ GESTIONE TAVOLI', href: '/admin/tables/advanced-page', icon: Zap, category: 'reservations' },
 
-  // MANAGEMENT SECTION (Oro Accent)
+  // MANAGEMENT
   { label: 'Menu', href: '/admin/menu', icon: UtensilsCrossed, category: 'management' },
   { label: 'Clienti', href: '/admin/customers', icon: Users, category: 'management' },
   { label: 'Loyalty', href: '/admin/loyalty', icon: Gift, category: 'management' },
   { label: 'Staff', href: '/admin/staff', icon: Users2, category: 'management' },
 
-  // ANALYTICS SECTION (Verde Success)
+  // ANALYTICS
   { label: 'Analytics', href: '/admin/analytics', icon: TrendingUp, category: 'analytics' },
   { label: 'Marketing', href: '/admin/marketing', icon: Mail, category: 'analytics' },
-  { label: 'AI Analytics', href: '/admin/ai-analytics', icon: Sparkles, category: 'analytics' }, 
+  { label: 'AI Analytics', href: '/admin/ai-analytics', icon: Sparkles, category: 'analytics' },
 
-  // SETTINGS SECTION (Grigio Neutral)
+  // SETTINGS
   { label: 'Impostazioni', href: '/admin/settings', icon: Settings, category: 'settings' },
+  { label: 'Gestisci Aree', href: '/admin/areas', icon: Layers, category: 'settings' },
 ]
 
 interface CategoryConfig {
@@ -73,6 +78,7 @@ interface CategoryConfig {
   borderColor: string
   textColor: string
   hoverBg: string
+  miniDivider?: string
 }
 
 const categoryConfig: Record<string, CategoryConfig> = {
@@ -83,6 +89,7 @@ const categoryConfig: Record<string, CategoryConfig> = {
     borderColor: 'border-primary-700/50',
     textColor: 'text-primary-300',
     hoverBg: 'hover:bg-primary-800/30',
+    miniDivider: 'bg-primary-500/30',
   },
   reservations: {
     label: 'Prenotazioni',
@@ -91,6 +98,7 @@ const categoryConfig: Record<string, CategoryConfig> = {
     borderColor: 'border-secondary-700/50',
     textColor: 'text-secondary-300',
     hoverBg: 'hover:bg-secondary-800/30',
+    miniDivider: 'bg-secondary-500/30',
   },
   management: {
     label: 'Gestione',
@@ -99,6 +107,7 @@ const categoryConfig: Record<string, CategoryConfig> = {
     borderColor: 'border-accent-700/50',
     textColor: 'text-accent-300',
     hoverBg: 'hover:bg-accent-800/30',
+    miniDivider: 'bg-accent-500/30',
   },
   analytics: {
     label: 'Analytics',
@@ -107,6 +116,7 @@ const categoryConfig: Record<string, CategoryConfig> = {
     borderColor: 'border-emerald-700/50',
     textColor: 'text-emerald-300',
     hoverBg: 'hover:bg-emerald-800/30',
+    miniDivider: 'bg-emerald-500/30',
   },
   settings: {
     label: 'Impostazioni',
@@ -115,42 +125,117 @@ const categoryConfig: Record<string, CategoryConfig> = {
     borderColor: 'border-neutral-600/50',
     textColor: 'text-neutral-300',
     hoverBg: 'hover:bg-neutral-700/30',
+    miniDivider: 'bg-white/10',
   },
 }
+
+function isActivePath(pathname: string, href: string) {
+  if (pathname === href) return true
+  if (href === '/admin') return pathname === '/admin'
+  return pathname.startsWith(href + '/')
+}
+
+const SIDEBAR_OPEN_W = 256
+const SIDEBAR_CLOSED_W = 72
+const LS_KEY = 'reservio_admin_sidebar_open'
 
 export default function AdminSidebar() {
   const pathname = usePathname()
   const { user, setUser } = useRestaurantStore()
   const [isOpen, setIsOpen] = useState(true)
 
+  // restore + persist + CSS var (utile per layout/pagine)
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(LS_KEY)
+      if (saved === '0') setIsOpen(false)
+      if (saved === '1') setIsOpen(true)
+    } catch {}
+  }, [])
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(LS_KEY, isOpen ? '1' : '0')
+    } catch {}
+
+    // css var globale per eventuali layout che la usano
+    try {
+      const w = isOpen ? `${SIDEBAR_OPEN_W}px` : `${SIDEBAR_CLOSED_W}px`
+      document.documentElement.style.setProperty('--admin-sidebar-w', w)
+    } catch {}
+  }, [isOpen])
+
   const handleLogout = () => {
     document.cookie = 'auth-token=; path=/; max-age=0'
     document.cookie = 'user-role=; path=/; max-age=0'
+    document.cookie = 'active-restaurant-id=; path=/; max-age=0'
     setUser(null)
     window.location.href = '/login'
   }
 
-  // Raggruppa item per categoria
-  const groupedItems = menuItems.reduce(
-    (acc, item) => {
+  const groupedItems = useMemo(() => {
+    return menuItems.reduce((acc, item) => {
       const cat = item.category
       if (!acc[cat]) acc[cat] = []
       acc[cat].push(item)
       return acc
-    },
-    {} as Record<string, MenuItem[]>
-  )
+    }, {} as Record<string, MenuItem[]>)
+  }, [])
+
+  const shellWClass = isOpen ? 'w-64' : 'w-[72px]'
+  const navGapClass = isOpen ? 'space-y-6 px-2' : 'space-y-3 px-1'
+  const navLinkBase = isOpen
+    ? 'justify-start px-3'
+    : 'justify-center px-0 w-12 mx-auto'
 
   return (
-    <aside
-      className={`fixed left-0 top-0 h-screen bg-gradient-to-b from-neutral-900 via-neutral-950 to-neutral-950 border-r border-neutral-800 transition-all duration-300 z-50 flex flex-col ${
-        isOpen ? 'w-64' : 'w-[72px]'
-      }`}
-    >
-      {/* Header */}
-      <div className="h-16 px-4 border-b border-neutral-800 flex items-center justify-between gap-3">
-        {isOpen ? (
-          <>
+    <>
+      {/* Spacer: fa sì che il contenuto si “adatti” sempre alla sidebar (aperta/chiusa) */}
+      <div aria-hidden className={`shrink-0 ${shellWClass}`} />
+
+      <aside
+        className={`admin-shell-sidebar fixed left-0 top-0 bottom-0 z-50 shrink-0 ${shellWClass}
+        bg-gradient-to-b from-neutral-900 via-neutral-950 to-neutral-950
+        border-r border-neutral-800 transition-[width] duration-300
+        flex flex-col overflow-hidden`}
+      >
+        {/* Ultra badges animation + scrollbars + optional layout helper */}
+        <style jsx global>{`
+          :root { --admin-sidebar-w: ${SIDEBAR_OPEN_W}px; }
+
+          /* opzionale: se nel layout hai un wrapper .admin-shell, questa regola elimina “spazi strani” */
+          .admin-shell { padding-left: var(--admin-sidebar-w); }
+          @media (min-width: 0px) {
+            .admin-shell { padding-left: 0; } /* se usi già il flex + spacer, non serve padding-left */
+          }
+
+          @keyframes reservioPulseDot {
+            0% { transform: scale(1); opacity: .65; filter: drop-shadow(0 0 0 rgba(255,255,255,0)); }
+            50% { transform: scale(1.25); opacity: 1; filter: drop-shadow(0 0 10px rgba(255,255,255,.35)); }
+            100% { transform: scale(1); opacity: .65; filter: drop-shadow(0 0 0 rgba(255,255,255,0)); }
+          }
+          .badgeDot {
+            width: 8px; height: 8px; border-radius: 9999px; display: inline-block;
+            animation: reservioPulseDot 1.35s infinite;
+          }
+          .badgeDotLive { background: rgba(34,197,94,1); box-shadow: 0 0 14px rgba(34,197,94,.55); }
+          .badgeDotToday { background: rgba(6,182,212,1); box-shadow: 0 0 14px rgba(6,182,212,.55); }
+
+          /* Scrollbar pro */
+          .adminNav::-webkit-scrollbar { width: 10px; }
+          .adminNav::-webkit-scrollbar-track { background: rgba(255,255,255,0.03); }
+          .adminNav::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.10);
+            border-radius: 9999px;
+            border: 2px solid rgba(0,0,0,0);
+            background-clip: padding-box;
+          }
+          .adminNav::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.16); }
+        `}</style>
+
+        {/* Header (fixed inside) */}
+        <div className="h-16 px-4 border-b border-neutral-800 flex items-center justify-between gap-3 shrink-0">
+          {isOpen ? (
             <div className="flex items-center gap-3 flex-1 min-w-0">
               <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-primary-600 to-secondary-600 flex items-center justify-center flex-shrink-0 shadow-lg shadow-primary-500/20">
                 <span className="text-white font-bold text-base">S</span>
@@ -160,92 +245,109 @@ export default function AdminSidebar() {
                 <p className="text-xs text-neutral-400">Admin</p>
               </div>
             </div>
-          </>
-        ) : (
-          <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-primary-600 to-secondary-600 flex items-center justify-center mx-auto shadow-lg shadow-primary-500/20">
-            <span className="text-white font-bold text-base">S</span>
-          </div>
-        )}
-        <button
-          onClick={() => setIsOpen(!isOpen)}
-          className="p-1.5 hover:bg-neutral-800 rounded-md transition-colors flex-shrink-0"
-        >
-          {isOpen ? (
-            <ChevronLeft size={18} className="text-neutral-400" />
           ) : (
-            <ChevronRight size={18} className="text-neutral-400" />
-          )}
-        </button>
-      </div>
-
-      {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto py-4 px-2 space-y-6">
-        {Object.entries(groupedItems).map(([category, items]) => {
-          const config = categoryConfig[category as keyof typeof categoryConfig]
-          return (
-            <div key={category}>
-              {isOpen && (
-                <div className={`px-3 py-2 mb-2 rounded-lg ${config.bgColor} border ${config.borderColor}`}>
-                  <p className={`text-xs font-bold uppercase tracking-wide ${config.textColor}`}>
-                    {config.label}
-                  </p>
-                </div>
-              )}
-              <div className="space-y-0.5">
-                {items.map((item) => {
-                  const active = pathname === item.href
-                  const Icon = item.icon
-                  const itemConfig = categoryConfig[item.category as keyof typeof categoryConfig]
-                  const isFloorPlanPro = item.label.includes('Floor Plan Pro')
-
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      title={!isOpen ? item.label : undefined}
-                      className={`flex items-center gap-3 h-10 px-3 rounded-lg transition-all duration-150 group relative ${
-                        active || isFloorPlanPro
-                          ? `bg-gradient-to-r ${isFloorPlanPro ? 'from-cyan-600 to-purple-600' : itemConfig.color} text-white shadow-lg ${isFloorPlanPro ? 'shadow-cyan-500/50' : ''}`
-                          : `text-neutral-400 ${itemConfig.hoverBg} hover:text-neutral-200`
-                      }`}
-                    >
-                      <Icon size={20} className="flex-shrink-0" strokeWidth={1.5} />
-                      {isOpen && (
-                        <div className="flex items-center gap-2 flex-1 min-w-0">
-                          <span className="text-sm font-medium truncate">{item.label}</span>
-                          {item.badge && (
-                            <span className="ml-auto text-xs px-2 py-0.5 bg-white/20 rounded-full font-bold whitespace-nowrap">
-                              {item.badge}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </Link>
-                  )
-                })}
-              </div>
+            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-primary-600 to-secondary-600 flex items-center justify-center mx-auto shadow-lg shadow-primary-500/20">
+              <span className="text-white font-bold text-base">S</span>
             </div>
-          )
-        })}
-      </nav>
+          )}
 
-      {/* User + Logout */}
-      <div className="border-t border-neutral-800 p-3 space-y-2">
-        {user && isOpen && (
-          <div className="px-3 py-2.5 rounded-lg bg-neutral-800/30 border border-neutral-700 hover:bg-neutral-800/50 transition-colors">
-            <p className="text-xs font-semibold text-white truncate">{user.name}</p>
-            <p className="text-xs text-neutral-400 truncate mt-0.5">{user.email}</p>
-          </div>
-        )}
-        <button
-          onClick={handleLogout}
-          title="Esci"
-          className="w-full h-10 flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-neutral-700 to-neutral-800 hover:from-neutral-600 hover:to-neutral-700 text-neutral-100 font-medium text-sm transition-all"
-        >
-          <LogOut size={18} />
-          {isOpen && <span>Esci</span>}
-        </button>
-      </div>
-    </aside>
+          <button
+            onClick={() => setIsOpen((v) => !v)}
+            className="p-1.5 hover:bg-neutral-800 rounded-md transition-colors flex-shrink-0"
+            aria-label="Toggle sidebar"
+          >
+            {isOpen ? <ChevronLeft size={18} className="text-neutral-400" /> : <ChevronRight size={18} className="text-neutral-400" />}
+          </button>
+        </div>
+
+        {/* Navigation (scroll SOLO qui) */}
+        <nav className={`adminNav flex-1 overflow-y-auto overscroll-contain py-4 ${navGapClass}`}>
+          {Object.entries(groupedItems).map(([category, items]) => {
+            const config = categoryConfig[category as keyof typeof categoryConfig]
+            return (
+              <div key={category}>
+                {isOpen ? (
+                  <div className={`px-3 py-2 mb-2 rounded-lg ${config.bgColor} border ${config.borderColor}`}>
+                    <p className={`text-xs font-bold uppercase tracking-wide ${config.textColor}`}>{config.label}</p>
+                  </div>
+                ) : (
+                  <div className="my-2 flex justify-center">
+                    <div className={`h-px w-10 ${config.miniDivider || 'bg-white/10'} rounded-full`} />
+                  </div>
+                )}
+
+                <div className="space-y-1">
+                  {items.map((item) => {
+                    const active = isActivePath(pathname, item.href)
+                    const Icon = item.icon
+                    const itemConfig = categoryConfig[item.category as keyof typeof categoryConfig]
+
+                    const isTablesPro = item.href.startsWith('/admin/tables')
+                    const isLive = item.badgeTone === 'live'
+                    const isToday = item.badgeTone === 'today'
+
+                    const base =
+                      `flex items-center gap-3 h-11 rounded-xl transition-all duration-150 group relative ${navLinkBase}`
+
+                    const activeCls =
+                      active || isTablesPro
+                        ? `bg-gradient-to-r ${isTablesPro ? 'from-cyan-600 to-purple-600' : itemConfig.color} text-white shadow-lg ${
+                            isTablesPro ? 'shadow-cyan-500/30' : ''
+                          }`
+                        : `text-neutral-400 ${itemConfig.hoverBg} hover:text-neutral-200`
+
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        aria-current={active ? 'page' : undefined}
+                        title={!isOpen ? item.label : undefined}
+                        className={`${base} ${activeCls}`}
+                      >
+                        <Icon size={20} className="flex-shrink-0" strokeWidth={1.5} />
+
+                        {isOpen && (
+                          <div className="flex items-center gap-2 flex-1 min-w-0">
+                            <span className="text-sm font-medium truncate">{item.label}</span>
+
+                            {item.badge && (
+                              <span className="ml-auto text-xs px-2 py-0.5 bg-white/15 border border-white/10 rounded-full font-bold whitespace-nowrap flex items-center gap-1.5">
+                                <span className={`badgeDot ${isLive ? 'badgeDotLive' : isToday ? 'badgeDotToday' : 'badgeDotToday'}`} />
+                                {item.badge}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </Link>
+                    )
+                  })}
+                </div>
+              </div>
+            )
+          })}
+        </nav>
+
+        {/* Footer (sempre visibile, nav scrolla sopra) */}
+        <div className="border-t border-neutral-800 p-3 space-y-2 shrink-0">
+          {user && isOpen && (
+            <div className="px-3 py-2.5 rounded-lg bg-neutral-800/30 border border-neutral-700 hover:bg-neutral-800/50 transition-colors">
+              <p className="text-xs font-semibold text-white truncate">{user.name}</p>
+              <p className="text-xs text-neutral-400 truncate mt-0.5">{user.email}</p>
+            </div>
+          )}
+
+          <button
+            onClick={handleLogout}
+            title="Esci"
+            className={`w-full h-11 flex items-center justify-center gap-2 rounded-xl
+            bg-gradient-to-r from-neutral-700 to-neutral-800 hover:from-neutral-600 hover:to-neutral-700
+            text-neutral-100 font-medium text-sm transition-all`}
+          >
+            <LogOut size={18} />
+            {isOpen && <span>Esci</span>}
+          </button>
+        </div>
+      </aside>
+    </>
   )
 }

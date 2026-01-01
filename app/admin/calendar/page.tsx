@@ -1,14 +1,9 @@
 'use client'
 
 import { useState, useMemo, useEffect } from 'react'
+import type React from 'react'
 import { useRouter } from 'next/navigation'
-import {
-  Calendar as CalendarIcon,
-  List,
-  Table,
-  ChevronLeft,
-  ChevronRight,
-} from 'lucide-react'
+import { Calendar as CalendarIcon, List, Table, ChevronLeft, ChevronRight } from 'lucide-react'
 import {
   startOfMonth,
   endOfMonth,
@@ -23,13 +18,13 @@ import {
 import { it } from 'date-fns/locale'
 import { RealtimePostgresChangesPayload } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabaseClient'
-import ReservationModal from '@/components/ReservationModal'
+import { useRestaurantStore } from '@/lib/store'
 
-// stesso tipo usato in ReservationModal.tsx
-type ReservationStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled'
+type ReservationStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'waiting_list'
 
 interface Reservation {
   id: string
+  restaurant_id?: string
   name: string
   email?: string
   phone: string
@@ -41,6 +36,13 @@ interface Reservation {
   area?: string
   status: ReservationStatus
   special_requests?: string
+  notes?: string
+}
+
+interface Area {
+  id: string
+  name: string
+  restaurant_id?: string | null
 }
 
 interface TabDef {
@@ -63,11 +65,13 @@ interface WeekViewProps {
   setCurrent: React.Dispatch<React.SetStateAction<Date>>
   reservations: Reservation[]
   router: ReturnType<typeof useRouter>
+  areaNameMap: Map<string, string>
 }
 
 interface ListViewProps {
   reservations: Reservation[]
   router: ReturnType<typeof useRouter>
+  areaNameMap: Map<string, string>
 }
 
 const TABS: TabDef[] = [
@@ -87,14 +91,53 @@ const statusColor: Record<ReservationStatus, string> = {
   pending: 'bg-yellow-400 text-black',
   completed: 'bg-blue-500 text-white',
   cancelled: 'bg-red-500 text-white',
+  waiting_list: 'bg-orange-500 text-white',
+}
+
+// --- Anti-timezone per date tipo "YYYY-MM-DD"
+function parseIsoDateAsLocal(iso: string) {
+  const s = String(iso || '').trim()
+  if (!s) return new Date()
+  if (s.includes('T')) return new Date(s)
+  return new Date(`${s}T00:00:00`)
 }
 
 function formatItalian(dt: Date): string {
   return format(dt, 'd MMMM yyyy', { locale: it })
 }
+function formatItalianIso(iso: string): string {
+  return formatItalian(parseIsoDateAsLocal(iso))
+}
+
+function getRestaurantIdFromStore(store: any): string | null {
+  const cands = [
+    store?.restaurantId,
+    store?.restaurant_id,
+    store?.selectedRestaurantId,
+    store?.currentRestaurantId,
+    store?.restaurant?.id,
+  ]
+  const found = cands.find((v) => typeof v === 'string' && v.trim())
+  return found ? String(found).trim() : null
+}
+
+function qs(params: Record<string, string | undefined | null>) {
+  const sp = new URLSearchParams()
+  for (const [k, v] of Object.entries(params)) {
+    if (v === undefined || v === null) continue
+    const s = String(v).trim()
+    if (!s) continue
+    sp.set(k, s)
+  }
+  const out = sp.toString()
+  return out ? `?${out}` : ''
+}
 
 export default function CalendarPage() {
   const router = useRouter()
+  const store = useRestaurantStore()
+  const restaurantId = useMemo(() => getRestaurantIdFromStore(store), [store])
+
   const [tab, setTab] = useState<'month' | 'week' | 'list'>('month')
   const [current, setCurrent] = useState<Date>(new Date())
   const [reservations, setReservations] = useState<Reservation[]>([])
@@ -104,39 +147,40 @@ export default function CalendarPage() {
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const [dayReservations, setDayReservations] = useState<Reservation[]>([])
 
-  const [isModalOpen, setIsModalOpen] = useState(false)
-  const [editingReservation, setEditingReservation] = useState<Reservation | null>(null)
+  // ✅ mappa area_id -> nome area
+  const [areaNameMap, setAreaNameMap] = useState<Map<string, string>>(new Map())
 
-  // FETCH MESE - CON DEBUG E RETRY
+  // FETCH MESE - MULTI TENANT
   useEffect(() => {
     async function fetchReservations() {
       setLoading(true)
       setError(null)
+
       try {
+        if (!restaurantId) {
+          setReservations([])
+          setDayReservations([])
+          setError('restaurant_id mancante: seleziona un ristorante')
+          return
+        }
+
         const dateFrom = format(startOfMonth(current), 'yyyy-MM-dd')
         const dateTo = format(endOfMonth(current), 'yyyy-MM-dd')
-        
-        console.log('📡 Fetching reservations:', { dateFrom, dateTo })
 
         const { data, error: supabaseError } = await supabase
           .from('reservations')
           .select('*')
+          .eq('restaurant_id', restaurantId)
           .gte('date', dateFrom)
           .lte('date', dateTo)
           .order('date', { ascending: true })
+          .order('time', { ascending: true })
 
         if (supabaseError) {
-          console.error('❌ Supabase Error Details:', {
-            code: supabaseError.code,
-            message: supabaseError.message,
-            details: supabaseError.details,
-            hint: supabaseError.hint,
-          })
           setError(`Errore caricamento: ${supabaseError.message}`)
           throw supabaseError
         }
 
-        console.log('✅ Prenotazioni caricate:', data?.length ?? 0)
         setReservations((data as Reservation[]) || [])
         setError(null)
       } catch (err: any) {
@@ -149,7 +193,56 @@ export default function CalendarPage() {
     }
 
     fetchReservations()
-  }, [current])
+  }, [current, restaurantId])
+
+  // ✅ FETCH NOMI AREE (robusto: tenant-first, poi fallback sugli id presenti nelle prenotazioni)
+  useEffect(() => {
+    ;(async () => {
+      try {
+        if (!restaurantId) {
+          setAreaNameMap(new Map())
+          return
+        }
+
+        const r1 = await supabase
+          .from('restaurant_areas')
+          .select('id,name,restaurant_id')
+          .eq('restaurant_id', restaurantId)
+          .order('name')
+
+        let list: Area[] = (r1.data as Area[]) || []
+
+        // se restaurant_id nelle aree è NULL/rotto, qui spesso torna 0 righe ma senza errore
+        if (!r1.error && list.length === 0) {
+          const ids = Array.from(
+            new Set(reservations.map((r) => (r.area ? String(r.area) : '')).filter(Boolean))
+          )
+
+          if (ids.length > 0) {
+            const r2 = await supabase
+              .from('restaurant_areas')
+              .select('id,name,restaurant_id')
+              .in('id', ids)
+
+            if (!r2.error) list = (r2.data as Area[]) || []
+          }
+        }
+
+        // fallback legacy (ultima spiaggia)
+        if (r1.error) {
+          const r3 = await supabase.from('restaurant_areas').select('id,name,restaurant_id').order('name')
+          if (!r3.error) list = (r3.data as Area[]) || []
+        }
+
+        const m = new Map<string, string>()
+        list.forEach((a) => m.set(a.id, a.name))
+        setAreaNameMap(m)
+      } catch (err) {
+        console.error('❌ Errore fetch aree:', err)
+        setAreaNameMap(new Map())
+      }
+    })()
+  }, [restaurantId, reservations])
 
   // MAPPA giorno -> prenotazioni
   const reservationsByDay = useMemo(() => {
@@ -161,14 +254,21 @@ export default function CalendarPage() {
     return map
   }, [reservations])
 
-  // CLICK SU GIORNO - CON DEBUG
+  // CLICK SU GIORNO - MULTI TENANT
   const handleSelectDate = async (dateIso: string) => {
     setSelectedDate(dateIso)
+
     try {
-      console.log('📅 Loading reservations for:', dateIso)
+      if (!restaurantId) {
+        setDayReservations([])
+        setError('restaurant_id mancante: seleziona un ristorante')
+        return
+      }
+
       const { data, error: supabaseError } = await supabase
         .from('reservations')
         .select('*')
+        .eq('restaurant_id', restaurantId)
         .eq('date', dateIso)
         .order('time', { ascending: true })
 
@@ -178,7 +278,6 @@ export default function CalendarPage() {
         return
       }
 
-      console.log('✅ Day reservations loaded:', data?.length ?? 0)
       setDayReservations((data as Reservation[]) || [])
     } catch (err) {
       console.error('❌ Errore caricamento prenotazioni del giorno:', err)
@@ -186,99 +285,109 @@ export default function CalendarPage() {
     }
   }
 
-  const openNewReservation = () => {
-    setEditingReservation(null)
-    setIsModalOpen(true)
+  // ✅ Porta SEMPRE al Manage (unico form)
+  const goManageNew = (dateIso?: string | null, time?: string | null) => {
+    router.push(
+      `/admin/reservations/manage${qs({
+        date: dateIso || undefined,
+        time: time || undefined,
+        status: 'confirmed',
+        new: '1',
+      })}`
+    )
   }
 
-  const openEditReservation = (res: Reservation) => {
-    setEditingReservation(res)
-    setIsModalOpen(true)
+  const goManageList = (dateIso?: string | null, time?: string | null) => {
+    router.push(
+      `/admin/reservations/manage${qs({
+        date: dateIso || undefined,
+        time: time || undefined,
+        status: 'confirmed',
+      })}`
+    )
+  }
+
+  const goManageEdit = (id: string) => {
+    router.push(`/admin/reservations/manage${qs({ id })}`)
   }
 
   const handleDeleteReservation = async (id: string) => {
     if (!window.confirm('Vuoi davvero eliminare questa prenotazione?')) return
-    const { error: supabaseError } = await supabase.from('reservations').delete().eq('id', id)
-    if (supabaseError) {
-      console.error('❌ Errore eliminazione prenotazione:', supabaseError)
-      alert('Errore durante l\'eliminazione')
+
+    if (!restaurantId) {
+      alert('restaurant_id mancante')
       return
     }
-    setReservations(prev => prev.filter(r => r.id !== id))
-    setDayReservations(prev => prev.filter(r => r.id !== id))
-  }
 
-  const handleModalSuccess = async () => {
-    setIsModalOpen(false)
-    setEditingReservation(null)
+    const { error: supabaseError } = await supabase
+      .from('reservations')
+      .delete()
+      .eq('id', id)
+      .eq('restaurant_id', restaurantId)
 
-    try {
-      const dateFrom = format(startOfMonth(current), 'yyyy-MM-dd')
-      const dateTo = format(endOfMonth(current), 'yyyy-MM-dd')
-      const { data } = await supabase
-        .from('reservations')
-        .select('*')
-        .gte('date', dateFrom)
-        .lte('date', dateTo)
-
-      setReservations((data as Reservation[]) || [])
-    } catch (err) {
-      console.error('❌ Errore refresh dopo salvataggio:', err)
+    if (supabaseError) {
+      console.error('❌ Errore eliminazione prenotazione:', supabaseError)
+      alert("Errore durante l'eliminazione")
+      return
     }
 
-    if (selectedDate) {
-      handleSelectDate(selectedDate)
-    }
+    setReservations((prev) => prev.filter((r) => r.id !== id))
+    setDayReservations((prev) => prev.filter((r) => r.id !== id))
   }
 
-  // REALTIME
+  // REALTIME - MULTI TENANT (channel unico per restaurant)
   useEffect(() => {
+    if (!restaurantId) return
+
     const channel = supabase
-      .channel('calendar-realtime')
+      .channel(`calendar-realtime:${restaurantId}`)
       .on(
         'postgres_changes',
         {
           event: '*',
           schema: 'public',
           table: 'reservations',
+          filter: `restaurant_id=eq.${restaurantId}`,
         },
         (payload: RealtimePostgresChangesPayload<Reservation>) => {
           const newRow = payload.new as Reservation
           const oldRow = payload.old as Reservation
 
-          setReservations(prev => {
+          setReservations((prev) => {
             let next = [...prev]
 
             if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
-              const idx = next.findIndex(r => r.id === newRow.id)
+              const idx = next.findIndex((r) => r.id === newRow.id)
               if (idx >= 0) next[idx] = { ...next[idx], ...newRow }
               else next.push(newRow)
             }
 
             if (payload.eventType === 'DELETE') {
-              next = next.filter(r => r.id !== oldRow.id)
+              next = next.filter((r) => r.id !== oldRow.id)
             }
 
+            next.sort((a, b) =>
+              a.date !== b.date ? (a.date > b.date ? 1 : -1) : a.time.localeCompare(b.time)
+            )
             return next
           })
 
-          setDayReservations(prev => {
+          setDayReservations((prev) => {
             if (!selectedDate) return prev
 
-            const dateOfRow =
-              payload.eventType === 'DELETE' ? oldRow?.date : newRow?.date
+            const dateOfRow = payload.eventType === 'DELETE' ? oldRow?.date : newRow?.date
             if (dateOfRow !== selectedDate) return prev
 
             let next = [...prev]
 
             if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
-              const idx = next.findIndex(r => r.id === newRow.id)
+              const idx = next.findIndex((r) => r.id === newRow.id)
               if (idx >= 0) next[idx] = { ...next[idx], ...newRow }
               else next.push(newRow)
             }
 
             if (payload.eventType === 'DELETE') {
-              next = next.filter(r => r.id !== oldRow.id)
+              next = next.filter((r) => r.id !== oldRow.id)
             }
 
             next.sort((a, b) => a.time.localeCompare(b.time))
@@ -289,9 +398,9 @@ export default function CalendarPage() {
       .subscribe()
 
     return () => {
-      channel.unsubscribe()
+      supabase.removeChannel(channel)
     }
-  }, [selectedDate])
+  }, [selectedDate, restaurantId])
 
   return (
     <div className="max-w-7xl mx-auto p-6 pb-12 space-y-6">
@@ -300,7 +409,7 @@ export default function CalendarPage() {
           Calendario Prenotazioni
         </h1>
         <div className="ml-auto flex gap-2">
-          {TABS.map(tabdef => (
+          {TABS.map((tabdef) => (
             <button
               key={tabdef.key}
               onClick={() => setTab(tabdef.key)}
@@ -320,10 +429,7 @@ export default function CalendarPage() {
       {error && (
         <div className="bg-red-500/20 border border-red-500 rounded-lg p-3 text-red-200 text-sm">
           <strong>Errore:</strong> {error}
-          <button
-            onClick={() => window.location.reload()}
-            className="ml-3 underline hover:text-red-100"
-          >
+          <button onClick={() => window.location.reload()} className="ml-3 underline hover:text-red-100">
             Ricarica pagina
           </button>
         </div>
@@ -345,13 +451,11 @@ export default function CalendarPage() {
           <div className="shadow-md bg-white/5 p-4 rounded-2xl min-h-[300px] flex flex-col">
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-lg font-bold text-white">
-                {selectedDate
-                  ? `Prenotazioni ${formatItalian(new Date(selectedDate))}`
-                  : 'Seleziona un giorno'}
+                {selectedDate ? `Prenotazioni ${formatItalianIso(selectedDate)}` : 'Seleziona un giorno'}
               </h2>
               <button
                 type="button"
-                onClick={openNewReservation}
+                onClick={() => goManageNew(selectedDate, null)}
                 disabled={!selectedDate}
                 className={`px-3 py-1.5 rounded-lg text-sm font-semibold transition ${
                   selectedDate
@@ -368,49 +472,63 @@ export default function CalendarPage() {
                 Clicca su un giorno nel calendario per vedere o creare le prenotazioni.
               </p>
             ) : dayReservations.length === 0 ? (
-              <p className="text-sm text-neutral-400">
-                Nessuna prenotazione per questo giorno. Usa il pulsante "Nuova prenotazione".
-              </p>
+              <div className="text-sm text-neutral-400 space-y-2">
+                <p>Nessuna prenotazione per questo giorno.</p>
+                <button
+                  className="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 border border-white/10 text-primary-300 font-semibold"
+                  onClick={() => goManageNew(selectedDate, null)}
+                >
+                  Apri “Manage” e crea
+                </button>
+              </div>
             ) : (
               <div className="space-y-2 overflow-y-auto max-h-[420px]">
-                {dayReservations.map(res => (
-                  <div
-                    key={res.id}
-                    className="flex items-center justify-between gap-2 rounded-lg bg-white/5 border border-white/10 px-3 py-2 text-sm"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-white font-semibold truncate">
-                        {res.time} · {res.name}
-                      </p>
-                      <p className="text-xs text-neutral-400 truncate">
-                        {res.pax} pax
-                        {res.area ? ` · ${res.area}` : ''}
-                        {res.phone ? ` · ${res.phone}` : ''}
-                      </p>
+                {dayReservations.map((res) => {
+                  const areaLabel = res.area ? areaNameMap.get(res.area) || res.area : ''
+                  return (
+                    <div
+                      key={res.id}
+                      className="flex items-center justify-between gap-2 rounded-lg bg-white/5 border border-white/10 px-3 py-2 text-sm"
+                    >
+                      <div className="min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => goManageList(res.date, res.time)}
+                          className="text-left w-full"
+                          title="Apri lista filtrata in Manage"
+                        >
+                          <p className="text-white font-semibold truncate">
+                            {res.time} · {res.name}
+                          </p>
+                          <p className="text-xs text-neutral-400 truncate">
+                            {res.pax} pax
+                            {areaLabel ? ` · ${areaLabel}` : ''}
+                            {res.phone ? ` · ${res.phone}` : ''}
+                          </p>
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${statusColor[res.status]}`}>
+                          {res.status}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => goManageEdit(res.id)}
+                          className="px-2 py-0.5 rounded bg-white/10 text-xs text-primary-300 hover:bg-primary-600/40"
+                        >
+                          Modifica
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteReservation(res.id)}
+                          className="px-2 py-0.5 rounded bg-white/10 text-xs text-rose-300 hover:bg-rose-600/40"
+                        >
+                          X
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1">
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${statusColor[res.status]}`}
-                      >
-                        {res.status}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => openEditReservation(res)}
-                        className="px-2 py-0.5 rounded bg-white/10 text-xs text-primary-300 hover:bg-primary-600/40"
-                      >
-                        Modifica
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteReservation(res.id)}
-                        className="px-2 py-0.5 rounded bg-white/10 text-xs text-rose-300 hover:bg-rose-600/40"
-                      >
-                        X
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             )}
           </div>
@@ -419,48 +537,14 @@ export default function CalendarPage() {
 
       {tab === 'week' && (
         <div className="shadow-md bg-white/5 p-4 rounded-2xl min-h-[500px]">
-          <WeekView
-            current={current}
-            setCurrent={setCurrent}
-            reservations={reservations}
-            router={router}
-          />
+          <WeekView current={current} setCurrent={setCurrent} reservations={reservations} router={router} areaNameMap={areaNameMap} />
         </div>
       )}
 
       {tab === 'list' && (
         <div className="shadow-md bg-white/5 p-4 rounded-2xl min-h-[500px]">
-          <ListView reservations={reservations} router={router} />
+          <ListView reservations={reservations} router={router} areaNameMap={areaNameMap} />
         </div>
-      )}
-
-      {isModalOpen && selectedDate && (
-        <ReservationModal
-          isOpen={isModalOpen}
-          onClose={() => {
-            setIsModalOpen(false)
-            setEditingReservation(null)
-          }}
-          onSuccess={handleModalSuccess}
-          reservation={
-            editingReservation
-              ? editingReservation
-              : {
-                  id: '',
-                  name: '',
-                  email: '',
-                  phone: '',
-                  date: selectedDate,
-                  time: '',
-                  guests_adults: 1,
-                  guests_children: 0,
-                  pax: 1,
-                  area: '',
-                  status: 'pending',
-                  special_requests: '',
-                }
-          }
-        />
       )}
     </div>
   )
@@ -489,31 +573,23 @@ function MonthView({
   return (
     <div>
       <div className="flex justify-between items-center mb-4">
-        <button
-          onClick={() => setCurrent(subMonths(current, 1))}
-          className="p-2 rounded-lg hover:bg-primary-700/10"
-        >
+        <button onClick={() => setCurrent(subMonths(current, 1))} className="p-2 rounded-lg hover:bg-primary-700/10">
           <ChevronLeft />
         </button>
-        <span className="font-bold text-xl">
-          {format(monthStart, 'MMMM yyyy', { locale: it })}
-        </span>
-        <button
-          onClick={() => setCurrent(addMonths(current, 1))}
-          className="p-2 rounded-lg hover:bg-primary-700/10"
-        >
+        <span className="font-bold text-xl">{format(monthStart, 'MMMM yyyy', { locale: it })}</span>
+        <button onClick={() => setCurrent(addMonths(current, 1))} className="p-2 rounded-lg hover:bg-primary-700/10">
           <ChevronRight />
         </button>
       </div>
 
       <div className="grid grid-cols-7 gap-2 text-center font-semibold mb-1 text-slate-500">
-        {['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'].map(k => (
+        {['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'].map((k) => (
           <div key={k}>{k}</div>
         ))}
       </div>
 
       <div className="grid grid-cols-7 gap-2">
-        {days.map(day => {
+        {days.map((day) => {
           const isCurrentMonth = isSameMonth(day, monthStart)
           const dateStr = format(day, 'yyyy-MM-dd')
           const resToday = reservationsByDay[dateStr] || []
@@ -525,24 +601,16 @@ function MonthView({
               key={dateStr}
               onClick={() => onSelectDate(dateStr)}
               className={`rounded-lg h-24 flex flex-col p-1 transition border-2 ${
-                isCurrentMonth
-                  ? 'bg-white/5 border-white/10'
-                  : 'bg-white/0 border-white/0 opacity-60'
-              } ${
-                hasRes ? 'ring-2 ring-primary-400/40' : ''
-              } ${isSelected ? 'border-primary-500 ring-primary-500/60' : ''} hover:border-primary-600`}
+                isCurrentMonth ? 'bg-white/5 border-white/10' : 'bg-white/0 border-white/0 opacity-60'
+              } ${hasRes ? 'ring-2 ring-primary-400/40' : ''} ${
+                isSelected ? 'border-primary-500 ring-primary-500/60' : ''
+              } hover:border-primary-600`}
               disabled={loading}
-              title={
-                hasRes
-                  ? `Prenotazioni: ${resToday.length}`
-                  : 'Nessuna prenotazione'
-              }
+              title={hasRes ? `Prenotazioni: ${resToday.length}` : 'Nessuna prenotazione'}
             >
-              <span className="text-xs font-bold text-primary-400">
-                {format(day, 'd')}
-              </span>
+              <span className="text-xs font-bold text-primary-400">{format(day, 'd')}</span>
               <div className="mt-1 flex-1 grid gap-1">
-                {resToday.slice(0, 2).map(res => (
+                {resToday.slice(0, 2).map((res) => (
                   <span
                     key={res.id}
                     className={`truncate px-2 py-1 rounded-full text-xs font-semibold ${statusColor[res.status]}`}
@@ -551,9 +619,7 @@ function MonthView({
                   </span>
                 ))}
                 {resToday.length > 2 && (
-                  <span className="text-xs text-primary-400">
-                    +{resToday.length - 2} altro...
-                  </span>
+                  <span className="text-xs text-primary-400">+{resToday.length - 2} altro...</span>
                 )}
               </div>
             </button>
@@ -566,12 +632,7 @@ function MonthView({
 
 /* ---------------------- Week View ---------------------- */
 
-function WeekView({
-  current,
-  setCurrent,
-  reservations,
-  router,
-}: WeekViewProps) {
+function WeekView({ current, setCurrent, reservations, router, areaNameMap }: WeekViewProps) {
   const weekStart = startOfWeek(current, { weekStartsOn: 1 })
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
 
@@ -579,34 +640,31 @@ function WeekView({
   for (const day of days) {
     const dateStr = format(day, 'yyyy-MM-dd')
     slotMap[dateStr] = {}
-    for (const time of slotTimes) {
-      slotMap[dateStr][time] = []
-    }
+    for (const time of slotTimes) slotMap[dateStr][time] = []
   }
 
   for (const res of reservations) {
-    if (slotMap[res.date]?.[res.time]) {
-      slotMap[res.date][res.time].push(res)
-    }
+    if (slotMap[res.date]?.[res.time]) slotMap[res.date][res.time].push(res)
+  }
+
+  const goManageList = (dateStr: string, time: string) => {
+    router.push(`/admin/reservations/manage?date=${dateStr}&time=${time}&status=confirmed`)
+  }
+
+  const goManageNew = (dateStr: string, time: string) => {
+    router.push(`/admin/reservations/manage?date=${dateStr}&time=${time}&status=confirmed&new=1`)
   }
 
   return (
     <div>
       <div className="flex justify-between items-center mb-4">
-        <button
-          onClick={() => setCurrent(addDays(current, -7))}
-          className="p-2 rounded-lg hover:bg-primary-700/10"
-        >
+        <button onClick={() => setCurrent(addDays(current, -7))} className="p-2 rounded-lg hover:bg-primary-700/10">
           <ChevronLeft />
         </button>
         <span className="font-bold text-xl">
-          {format(weekStart, 'd MMMM yyyy', { locale: it })} —{' '}
-          {format(addDays(weekStart, 6), 'd MMMM', { locale: it })}
+          {format(weekStart, 'd MMMM yyyy', { locale: it })} — {format(addDays(weekStart, 6), 'd MMMM', { locale: it })}
         </span>
-        <button
-          onClick={() => setCurrent(addDays(current, 7))}
-          className="p-2 rounded-lg hover:bg-primary-700/10"
-        >
+        <button onClick={() => setCurrent(addDays(current, 7))} className="p-2 rounded-lg hover:bg-primary-700/10">
           <ChevronRight />
         </button>
       </div>
@@ -616,45 +674,48 @@ function WeekView({
           <thead>
             <tr>
               <th className="w-20 text-left"></th>
-              {days.map(day => (
-                <th
-                  key={format(day, 'yyyy-MM-dd')}
-                  className="px-2 pb-2 font-bold text-primary-500"
-                >
+              {days.map((day) => (
+                <th key={format(day, 'yyyy-MM-dd')} className="px-2 pb-2 font-bold text-primary-500">
                   {format(day, 'EEE dd', { locale: it })}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {slotTimes.map(time => (
+            {slotTimes.map((time) => (
               <tr key={time}>
-                <td className="pr-2 text-neutral-500 font-mono text-xs">
-                  {time}
-                </td>
-                {days.map(day => {
+                <td className="pr-2 text-neutral-500 font-mono text-xs">{time}</td>
+                {days.map((day) => {
                   const dateStr = format(day, 'yyyy-MM-dd')
                   const slots = slotMap[dateStr]?.[time] || []
+                  const has = slots.length > 0
 
                   return (
                     <td key={`${dateStr}-${time}`} className="px-1 py-0.5">
-                      {slots.length > 0 && (
-                        <button
-                          className="w-full rounded bg-primary-500/10 border-primary-400 border px-1 py-0.5 hover:bg-primary-600/20"
-                          onClick={() =>
-                            router.push(
-                              `/admin/reservations?date=${dateStr}&time=${time}`
-                            )
-                          }
-                          title={slots
-                            .map(s => `${s.name} (${s.pax})`)
-                            .join(', ')}
-                        >
-                          <span className="font-bold text-primary-300 text-xs">
-                            {slots.length} Prenotaz.
-                          </span>
-                        </button>
-                      )}
+                      <button
+                        className={`w-full rounded border px-1 py-1 transition text-left ${
+                          has
+                            ? 'bg-primary-500/10 border-primary-400 hover:bg-primary-600/20'
+                            : 'bg-white/0 border-white/5 hover:bg-white/5 hover:border-primary-500/25'
+                        }`}
+                        onClick={() => (has ? goManageList(dateStr, time) : goManageNew(dateStr, time))}
+                        title={
+                          has
+                            ? slots
+                                .map((s) => {
+                                  const areaLabel = s.area ? areaNameMap.get(s.area) || s.area : ''
+                                  return `${s.name} (${s.pax})${areaLabel ? ` · ${areaLabel}` : ''}`
+                                })
+                                .join(', ')
+                            : 'Crea nuova prenotazione a questo orario'
+                        }
+                      >
+                        {has ? (
+                          <span className="font-bold text-primary-300 text-xs">{slots.length} Prenotaz.</span>
+                        ) : (
+                          <span className="text-xs text-white/25">+</span>
+                        )}
+                      </button>
                     </td>
                   )
                 })}
@@ -669,10 +730,7 @@ function WeekView({
 
 /* ---------------------- List View ---------------------- */
 
-function ListView({
-  reservations,
-  router,
-}: ListViewProps) {
+function ListView({ reservations, router, areaNameMap }: ListViewProps) {
   const sorted = [...reservations].sort((a, b) => {
     if (a.date !== b.date) return a.date > b.date ? 1 : -1
     return a.time.localeCompare(b.time)
@@ -693,41 +751,36 @@ function ListView({
           </tr>
         </thead>
         <tbody>
-          {sorted.map(res => (
-            <tr
-              key={res.id}
-              className="h-12 hover:bg-primary-950/10 transition"
-            >
-              <td>{formatItalian(new Date(res.date))}</td>
-              <td className="font-mono text-sm">{res.time}</td>
-              <td className="font-bold text-primary-600">{res.name}</td>
-              <td>{res.pax}</td>
-              <td className="text-neutral-400">{res.area || '-'}</td>
-              <td>
-                <span
-                  className={`px-2 py-1 rounded-full text-xs font-semibold ${statusColor[res.status]}`}
-                >
-                  {res.status}
-                </span>
-              </td>
-              <td>
-                <button
-                  onClick={() =>
-                    router.push(`/admin/reservations?id=${res.id}`)
-                  }
-                  className="text-primary-400 hover:text-primary-600 text-sm"
-                >
-                  Dettagli
-                </button>
-              </td>
-            </tr>
-          ))}
+          {sorted.map((res) => {
+            const areaLabel = res.area ? areaNameMap.get(res.area) || res.area : '-'
+            return (
+              <tr key={res.id} className="h-12 hover:bg-primary-950/10 transition">
+                <td>{formatItalianIso(res.date)}</td>
+                <td className="font-mono text-sm">{res.time}</td>
+                <td className="font-bold text-primary-600">{res.name}</td>
+                <td>{res.pax}</td>
+                <td className="text-neutral-400">{areaLabel}</td>
+                <td>
+                  <span className={`px-2 py-1 rounded-full text-xs font-semibold ${statusColor[res.status]}`}>
+                    {res.status}
+                  </span>
+                </td>
+                <td>
+                  <button
+                    onClick={() => router.push(`/admin/reservations/manage?id=${res.id}`)}
+                    className="text-primary-400 hover:text-primary-600 text-sm"
+                  >
+                    Apri in Manage
+                  </button>
+                </td>
+              </tr>
+            )
+          })}
         </tbody>
       </table>
+
       {sorted.length === 0 && (
-        <div className="text-center text-slate-400 py-16">
-          Nessuna prenotazione trovata nel periodo.
-        </div>
+        <div className="text-center text-slate-400 py-16">Nessuna prenotazione trovata nel periodo.</div>
       )}
     </div>
   )

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { supabase } from '@/lib/supabaseClient'
 import AdminSidebar from '@/components/AdminSidebar'
+import { ReservioNavigateBridge } from "@/components/ReservioNavigateBridge"
 
 type ReservationStatus =
   | 'confirmed'
@@ -40,7 +41,6 @@ interface WaitingListItem {
   reservation_date: string
 }
 
-
 /* Helper per formattare la data “venerdì 28 novembre” */
 function formatItalianToday(dateStr: string) {
   const d = new Date(dateStr)
@@ -51,7 +51,7 @@ function formatItalianToday(dateStr: string) {
   })
 }
 
-/* Helper per colore barra in base alla percentuale */
+/* Helper per colore barra */
 function getBarColor(percent: number) {
   if (percent >= 90) return 'from-red-400 to-orange-400'
   if (percent >= 70) return 'from-amber-400 to-yellow-300'
@@ -69,7 +69,7 @@ export default function AdminDashboard() {
   const today = new Date().toISOString().split('T')[0]
 
   // ======================================================
-  // FETCH INITIAL DATA + REALTIME
+  // FETCH INITIAL + REALTIME
   // ======================================================
   useEffect(() => {
     let isMounted = true
@@ -81,7 +81,6 @@ export default function AdminDashboard() {
         supabase.from('reservations').select('*').eq('date', today),
         supabase.from('restaurant_areas').select('*').order('name'),
         supabase.from('waiting_list').select('*').eq('reservation_date', today)
-
       ])
 
       if (!isMounted) return
@@ -118,7 +117,6 @@ export default function AdminDashboard() {
           const w = payload.new as WaitingListItem
           if (!w || w.reservation_date !== today) return
 
-
           setWaitingList((cur) => {
             const without = cur.filter((x) => x.id !== w.id)
             if (payload.eventType === 'DELETE') return without
@@ -149,7 +147,6 @@ export default function AdminDashboard() {
   const usedTables = todays.filter((r) => r.status !== 'cancelled').length
   const freeTables = Math.max(totalTables - usedTables, 0)
 
-  // Occupazione per area (solo prenotazioni non cancellate)
   const areaOccupancy = areas.map((area) => {
     const resList = todays.filter(
       (r) => r.area === area.id && r.status !== 'cancelled'
@@ -173,7 +170,6 @@ export default function AdminDashboard() {
     }
   })
 
-  // Slot orari di oggi (per sezione finale)
   const timeSlots = Array.from(new Set(todays.map((r) => r.time))).sort()
 
   // ======================================================
@@ -195,15 +191,19 @@ export default function AdminDashboard() {
 
   return (
     <div className="min-h-screen bg-[#020617] text-white">
-      {/* SIDEBAR (fixed, lasciata così com'è nel tuo componente) */}
+      {/* Bridge AI → Navigazione reale */}
+      <ReservioNavigateBridge />
+
+      {/* Sidebar */}
       <AdminSidebar />
 
-      {/* MAIN DASHBOARD spostata a destra */}
+      {/* MAIN CONTENT */}
       <main className="ml-[260px] overflow-y-auto bg-[radial-gradient(circle_at_top_left,#020617,#020617_40%,#000212_80%)]">
+
         {/* TOP BAR */}
         <header className="flex items-center justify-between px-10 pt-6 pb-4 border-b border-white/5 bg-gradient-to-r from-slate-900/80 via-slate-900/40 to-slate-900/5 backdrop-blur-xl">
           <div className="flex items-center gap-4">
-            <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-cyan-400 via-sky-500 to-violet-500 shadow-lg shadow-cyan-500/40 animate-in fade-in duration-500" />
+            <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-cyan-400 via-sky-500 to-violet-500 shadow-lg shadow-cyan-500/40" />
             <div>
               <h1 className="text-3xl font-black tracking-tight">
                 OGGI
@@ -227,10 +227,12 @@ export default function AdminDashboard() {
           </button>
         </header>
 
-        {/* CONTENUTO SCORRIBILE */}
+        {/* SCROLLABLE CONTENT */}
         <div className="px-10 py-8 space-y-10">
+
           {/* KPI CARDS */}
           <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+
             {/* Persone */}
             <div className="group relative overflow-hidden rounded-2xl bg-[#020617] border border-cyan-500/20 shadow-[0_18px_45px_rgba(8,47,73,0.45)]">
               <div className="absolute inset-0 bg-gradient-to-br from-cyan-500/20 via-sky-500/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -241,12 +243,9 @@ export default function AdminDashboard() {
                   </p>
                   <Users className="w-5 h-5 text-cyan-300" />
                 </div>
-                <p className="text-4xl font-black tracking-tight">
-                  {totalGuests}
-                </p>
+                <p className="text-4xl font-black tracking-tight">{totalGuests}</p>
                 <p className="text-xs text-slate-400">
-                  {todays.length} prenotazione
-                  {todays.length === 1 ? '' : 'i'} oggi
+                  {todays.length} prenotazione{todays.length === 1 ? '' : 'i'} oggi
                 </p>
                 <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
                   <div
@@ -267,9 +266,7 @@ export default function AdminDashboard() {
                   </p>
                   <CheckCircle2 className="w-5 h-5 text-emerald-300" />
                 </div>
-                <p className="text-4xl font-black tracking-tight">
-                  {confirmedCount}
-                </p>
+                <p className="text-4xl font-black tracking-tight">{confirmedCount}</p>
                 <p className="text-xs text-slate-400">prenotazioni confermate</p>
                 <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
                   <div
@@ -290,9 +287,7 @@ export default function AdminDashboard() {
                   </p>
                   <Hourglass className="w-5 h-5 text-amber-300" />
                 </div>
-                <p className="text-4xl font-black tracking-tight">
-                  {pendingCount}
-                </p>
+                <p className="text-4xl font-black tracking-tight">{pendingCount}</p>
                 <p className="text-xs text-slate-400">
                   prenotazioni in verifica / da confermare
                 </p>
@@ -311,15 +306,13 @@ export default function AdminDashboard() {
               <div className="relative px-6 py-5 space-y-4">
                 <div className="flex items-center justify-between">
                   <p className="text-[11px] font-semibold tracking-[0.18em] text-violet-200/80 uppercase">
-                    🧾 Lista d&apos;attesa
+                    🧾 Lista d'attesa
                   </p>
                   <ListChecks className="w-5 h-5 text-violet-300" />
                 </div>
-                <p className="text-4xl font-black tracking-tight">
-                  {waitingToday}
-                </p>
+                <p className="text-4xl font-black tracking-tight">{waitingToday}</p>
                 <p className="text-xs text-slate-400">
-                  richieste in lista d&apos;attesa per oggi
+                  richieste in lista d'attesa per oggi
                 </p>
                 <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
                   <div
@@ -329,10 +322,12 @@ export default function AdminDashboard() {
                 </div>
               </div>
             </div>
+
           </section>
 
-          {/* BOX AREE + RIASSUNTO PRENOTAZIONI */}
+          {/* AREE + RIEPILOGO */}
           <section className="space-y-8">
+
             {/* Aree */}
             {areas.length > 0 && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -397,7 +392,7 @@ export default function AdminDashboard() {
               </div>
             )}
 
-            {/* PRENOTAZIONI OGGI (ORARIO → AREA) */}
+            {/* LISTA PRENOTAZIONI OGGI */}
             <div className="mt-4 rounded-2xl bg-[#020617] border border-white/5 shadow-[0_18px_45px_rgba(15,23,42,0.9)] px-6 py-6">
               <div className="flex items-center justify-between mb-4">
                 <h2 className="text-lg md:text-xl font-bold tracking-wide">
@@ -479,6 +474,7 @@ export default function AdminDashboard() {
               )}
             </div>
           </section>
+
         </div>
       </main>
     </div>
