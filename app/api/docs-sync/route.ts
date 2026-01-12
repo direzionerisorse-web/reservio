@@ -95,7 +95,7 @@ function chunkText(text: string, maxLength = 12000): string[] {
 //  SYSTEM PROMPT
 // -----------------------------
 const SYSTEM_PROMPT = `
-Sei il generatore di documentazione interna per il gestionale ristoranti "Reservio / AI".
+Sei il generatore di documentazione interna per il gestionale ristoranti "WePax / AI".
 
 Compito:
 - Leggi il codice fornito (Next.js, componenti React, Supabase, JS della piantina, API).

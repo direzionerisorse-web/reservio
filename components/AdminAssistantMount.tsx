@@ -1,39 +1,49 @@
-"use client";
+// components/AdminAssistantMount.tsx
+'use client'
 
-import { useEffect } from "react";
-import { useRouter, usePathname } from "next/navigation";
-import AssistantWidget from "./AssistantWidget";
+import { useEffect, useMemo } from 'react'
+import dynamic from 'next/dynamic'
+import { usePathname, useRouter } from 'next/navigation'
 
-/**
- * Monta l'assistente SOLO nelle sezioni admin.
- * Ora include anche il listener globale per la navigazione.
- */
+type NavigateDetail = { to?: string; replace?: boolean }
+
+const AssistantWidget = dynamic(() => import('./AssistantWidget'), { ssr: false })
+
 export default function AdminAssistantMount() {
-  const pathname = usePathname();
-  const router = useRouter();
+  const pathname = usePathname()
+  const router = useRouter()
 
-  const show =
-    pathname?.startsWith("/admin") ||
-    pathname === "/admin-dashboard";
+  const isAdminRoute = useMemo(() => {
+    if (!pathname) return false
+    return pathname.startsWith('/admin') || pathname === '/admin-dashboard' || pathname.startsWith('/admin-dashboard')
+  }, [pathname])
 
-  // ⬇️ LISTENER CHE PERMETTE ALL'AI DI APRIRE LE VISTE
+  // ✅ Bridge navigazione: ascolta eventi e usa router (affidabile)
   useEffect(() => {
-    function handleMessage(event: MessageEvent) {
-      if (!event.data || typeof event.data !== "object") return;
-      if (event.data.type !== "RESERVIO_NAVIGATE") return;
+    if (!isAdminRoute) return
 
-      const to = event.data.to;
-      if (!to || typeof to !== "string") return;
+    const onNavigate = (e: Event) => {
+      const ce = e as CustomEvent<NavigateDetail>
+      const to = ce?.detail?.to
+      if (!to || typeof to !== 'string') return
 
-      console.log("🔀 AI Navigation →", to);
-      router.push(to);
+      const target = to.trim()
+      if (!target) return
+
+      if (ce.detail?.replace) router.replace(target)
+      else router.push(target)
     }
 
-    window.addEventListener("message", handleMessage);
-    return () => window.removeEventListener("message", handleMessage);
-  }, [router]);
+    window.addEventListener('reservio:navigate', onNavigate as EventListener)
+    window.addEventListener('wepax:navigate', onNavigate as EventListener)
 
-  if (!show) return null;
+    return () => {
+      window.removeEventListener('reservio:navigate', onNavigate as EventListener)
+      window.removeEventListener('wepax:navigate', onNavigate as EventListener)
+    }
+  }, [isAdminRoute, router])
 
-  return <AssistantWidget />;
+  if (!isAdminRoute) return null
+
+  return <AssistantWidget />
 }

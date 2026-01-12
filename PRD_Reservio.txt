@@ -9,7 +9,7 @@
 
 ## EXECUTIVE SUMMARY
 
-**Reservio** è una piattaforma SaaS di prenotazioni per ristoranti indipendenti italiani. Consente ai ristoratori di gestire prenotazioni in tempo reale, ottimizzare la gestione dei tavoli, e fornisce ai clienti un'esperienza di prenotazione moderna e intuitiva.
+**WePax** è una piattaforma SaaS di prenotazioni per ristoranti indipendenti italiani. Consente ai ristoratori di gestire prenotazioni in tempo reale, ottimizzare la gestione dei tavoli, e fornisce ai clienti un'esperienza di prenotazione moderna e intuitiva.
 
 **Modello di business:** Abbonamento mensile per ristorante (freemium base + tier premium).
 
@@ -60,7 +60,7 @@ Fornire uno strumento **semplice, veloce, affidabile** che:
 | **Ristomanager** | Feature complete | Caro, curva di apprendimento alta |
 | **Nostra soluzione** | Semplice, moderno, abbonamento leggero, multilungua | Nuova, volume basso iniziale |
 
-**Differenziatori Reservio:**
+**Differenziatori WePax:**
 ✅ UI moderna e intuitiva  
 ✅ Modello abbonamento leggero (non commissioni)  
 ✅ Multilinguaggio da subito  

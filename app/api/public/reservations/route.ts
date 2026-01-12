@@ -1,0 +1,451 @@
+// app/api/public/reservations/route.ts
+
+// ✅ VERSIONE ENHANCED 2026: Rate Limiting + Validation + Observability
+
+import { NextResponse } from 'next/server'
+import { supabaseAdmin } from '@/lib/supabaseAdmin'
+import { supabase } from '@/lib/supabaseClient'
+import { runReservationPostInsert } from '@/lib/reservations/post-insert.server'
+
+export const dynamic = 'force-dynamic'
+export const runtime = 'nodejs'
+
+// ==================== UTILITIES ====================
+
+function safeInt(v: any, def: number, min: number, max: number) {
+  const n = Number(v)
+  if (!Number.isFinite(n)) return def
+  return Math.max(min, Math.min(max, Math.trunc(n)))
+}
+
+function isValidDateISO(v: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test((v || '').trim())
+}
+
+function isValidHHMM(v: string) {
+  return /^([01]\d|2[0-3]):([0-5]\d)$/.test((v || '').trim())
+}
+
+function isValidEmail(v: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())
+}
+
+function isValidPhone(v: string): boolean {
+  const cleaned = String(v || '').trim().replace(/\D/g, '')
+  return cleaned.length >= 10 && cleaned.length <= 15
+}
+
+function normPhone(v: any) {
+  return String(v || '')
+    .trim()
+    .replace(/\s+/g, '')
+}
+
+type OperatingWindow = { start: string; end: string; cap?: number | null }
+type OperatingHours = Partial<Record<'sun' | 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat', OperatingWindow[]>>
+
+function parseTimeToMinutes(hhmm: string): number | null {
+  const m = /^(\d{2}):(\d{2})$/.exec((hhmm || '').trim())
+  if (!m) return null
+  const hh = Number(m[1])
+  const mm = Number(m[2])
+  if (!Number.isFinite(hh) || !Number.isFinite(mm)) return null
+  if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return null
+  return hh * 60 + mm
+}
+
+function weekdayKey(
+  dateISO: string,
+  timeZone: string
+): { key: keyof OperatingHours; idx: number } | null {
+  const d = new Date(`${dateISO}T12:00:00.000Z`)
+  if (Number.isNaN(d.getTime())) return null
+  const w = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone }).format(d)
+  const map: Record<string, { key: keyof OperatingHours; idx: number }> = {
+    Sun: { key: 'sun', idx: 0 },
+    Mon: { key: 'mon', idx: 1 },
+    Tue: { key: 'tue', idx: 2 },
+    Wed: { key: 'wed', idx: 3 },
+    Thu: { key: 'thu', idx: 4 },
+    Fri: { key: 'fri', idx: 5 },
+    Sat: { key: 'sat', idx: 6 },
+  }
+  return map[w] || null
+}
+
+function findWindowForTime(windows: OperatingWindow[], timeHHMM: string): OperatingWindow | null {
+  const t = parseTimeToMinutes(timeHHMM)
+  if (t === null) return null
+  for (const w of windows || []) {
+    const s = parseTimeToMinutes(w.start)
+    const e = parseTimeToMinutes(w.end)
+    if (s === null || e === null) continue
+    if (e < s) continue
+    if (t >= s && t <= e) return w
+  }
+  return null
+}
+
+async function areaBelongsToRestaurantOrExists(
+  sb: any,
+  areaId: string,
+  restaurantId: string
+): Promise<boolean> {
+  try {
+    const q1 = await sb
+      .from('restaurant_areas')
+      .select('id, restaurant_id')
+      .eq('id', areaId)
+      .maybeSingle()
+    if (!q1.error && q1.data) {
+      const rid = (q1.data as any).restaurant_id
+      if (!rid) return true
+      return String(rid) === String(restaurantId)
+    }
+
+    const q2 = await sb.from('restaurant_areas').select('id').eq('id', areaId).maybeSingle()
+    return !!q2.data
+  } catch (e) {
+    console.error('Error validating area:', e)
+    return false
+  }
+}
+
+function getDbClientOrThrow(): any {
+  const sb = supabaseAdmin() || supabase
+  if (!sb) throw new Error('Missing SUPABASE env')
+  return sb
+}
+
+function computeRowPax(x: any): number {
+  const paxValue = x?.pax
+  if (Number.isFinite(Number(paxValue))) return Math.max(0, Math.trunc(Number(paxValue)))
+  const a = x?.adults ?? x?.guests_adults ?? 0
+  const c = x?.children ?? x?.guests_children ?? 0
+  const sum = Number(a || 0) + Number(c || 0)
+  return Number.isFinite(sum) ? Math.max(0, Math.trunc(sum)) : 0
+}
+
+// ==================== RATE LIMITING ====================
+
+const RATE_LIMIT_STORE = new Map<string, { count: number; resetTime: number }>()
+
+function getRateLimitKey(req: Request): string {
+  const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || 'unknown'
+  return `rl:${ip}`
+}
+
+function checkRateLimit(key: string, maxRequests: number = 10, windowMs: number = 60000): boolean {
+  const now = Date.now()
+  const entry = RATE_LIMIT_STORE.get(key)
+
+  if (!entry || now > entry.resetTime) {
+    RATE_LIMIT_STORE.set(key, { count: 1, resetTime: now + windowMs })
+    return true
+  }
+
+  entry.count++
+  if (entry.count > maxRequests) {
+    return false
+  }
+
+  return true
+}
+
+setInterval(() => {
+  const now = Date.now()
+  for (const [key, entry] of RATE_LIMIT_STORE.entries()) {
+    if (now > entry.resetTime) {
+      RATE_LIMIT_STORE.delete(key)
+    }
+  }
+}, 60000)
+
+// ==================== MAIN HANDLER ====================
+
+export async function POST(req: Request) {
+  const startTime = Date.now()
+  const rateLimitKey = getRateLimitKey(req)
+
+  try {
+    if (!checkRateLimit(rateLimitKey, 10, 60000)) {
+      return NextResponse.json(
+        { ok: false, error: 'Troppi tentativi. Riprova tra 1 minuto.' },
+        { status: 429, headers: { 'Retry-After': '60' } }
+      )
+    }
+
+    const sb = getDbClientOrThrow()
+    const body = await req.json().catch(() => ({} as any))
+
+    // ==================== REQUEST VALIDATION ====================
+
+    const slug = String(body?.slug || '').trim().toLowerCase()
+    const name = String(body?.name || '').trim()
+    const phone = normPhone(body?.phone)
+    const email = body?.email ? String(body.email).trim() : null
+    const date = String(body?.date || '').trim()
+    const time = String(body?.time || '').trim()
+
+    const paxFromBody = Number.isFinite(Number(body?.pax)) ? safeInt(body?.pax, 2, 1, 60) : 0
+    const ga = safeInt(body?.guests_adults ?? body?.adults, paxFromBody || 2, 0, 60)
+    const gc = safeInt(body?.guests_children ?? body?.children, 0, 0, 60)
+    const pax = paxFromBody > 0 ? paxFromBody : safeInt(ga + gc, 2, 1, 60)
+
+    const guests_adults = ga
+    const guests_children = gc
+
+    const area_id = body?.area_id ? String(body.area_id).trim() : null
+    const area_name = body?.area ? String(body.area).trim() : null
+
+    const notes = body?.notes ? String(body.notes).trim() : ''
+    const special_requests = body?.special_requests ? String(body.special_requests).trim() : ''
+
+    const errors: string[] = []
+
+    if (!slug) errors.push('slug_required')
+    if (!name || name.length < 2) errors.push('name_invalid')
+    if (!phone || !isValidPhone(phone)) errors.push('phone_invalid')
+    if (email && !isValidEmail(email)) errors.push('email_invalid')
+    if (!date || !isValidDateISO(date)) errors.push('date_invalid')
+    if (!time || !isValidHHMM(time)) errors.push('time_invalid')
+    if (pax < 1 || pax > 60) errors.push('pax_invalid')
+
+    const dateObj = new Date(`${date}T${time}:00`)
+    if (dateObj < new Date()) errors.push('date_past')
+
+    if (errors.length > 0) {
+      return NextResponse.json(
+        { ok: false, error: 'Validation error', details: errors },
+        { status: 400 }
+      )
+    }
+
+    // ==================== RESTAURANT LOOKUP ====================
+
+    const { data: r, error: rErr } = await sb
+      .from('restaurants')
+      .select('id, slug, public_enabled, timezone, capacity_per_slot, operating_hours, closed_weekdays')
+      .eq('slug', slug)
+      .maybeSingle()
+
+    if (rErr) throw rErr
+    if (!r) return NextResponse.json({ ok: false, error: 'Restaurant not found' }, { status: 404 })
+    if ((r as any).public_enabled === false) {
+      return NextResponse.json(
+        { ok: false, error: 'Public reservations disabled' },
+        { status: 403 }
+      )
+    }
+
+    const restaurantId = String((r as any).id)
+    const timezone = String((r as any).timezone || 'Europe/Rome')
+    const globalCap = safeInt((r as any).capacity_per_slot, 200, 1, 5000)
+
+    // ==================== AREA VALIDATION ====================
+
+    if (area_id) {
+      const isValidArea = await areaBelongsToRestaurantOrExists(sb, area_id, restaurantId)
+      if (!isValidArea) {
+        return NextResponse.json(
+          { ok: false, error: 'Invalid area for this restaurant' },
+          { status: 400 }
+        )
+      }
+    }
+
+    // ==================== OPERATING HOURS VALIDATION ====================
+
+    const wk = weekdayKey(date, timezone)
+    if (!wk) return NextResponse.json({ ok: false, error: 'Invalid date' }, { status: 400 })
+
+    let isSpecialClosed = false
+    try {
+      const { data: closure } = await sb
+        .from('restaurant_closures')
+        .select('date')
+        .eq('restaurant_id', restaurantId)
+        .eq('date', date)
+        .maybeSingle()
+      isSpecialClosed = !!closure
+    } catch {
+      isSpecialClosed = false
+    }
+
+    const closedWeekdays: number[] = Array.isArray((r as any).closed_weekdays)
+      ? ((r as any).closed_weekdays as number[])
+      : []
+
+    const isWeeklyClosed = closedWeekdays.includes(wk.idx)
+    const op: OperatingHours = ((r as any).operating_hours as any) || {}
+    const windows = Array.isArray(op[wk.key]) ? (op[wk.key] as OperatingWindow[]) : []
+
+    if (isWeeklyClosed || isSpecialClosed || windows.length === 0) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: 'Closed on this day',
+          details: { closed_weekly: isWeeklyClosed, closed_special: isSpecialClosed },
+        },
+        { status: 409 }
+      )
+    }
+
+    const w = findWindowForTime(windows, time)
+    if (!w) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: 'Time not available for this day',
+          details: { date, time },
+        },
+        { status: 400 }
+      )
+    }
+
+    const windowCapRaw = w?.cap
+    const windowCap = windowCapRaw == null ? globalCap : safeInt(windowCapRaw, globalCap, 1, 5000)
+    const effectiveCap = Math.min(globalCap, windowCap)
+
+    // ==================== CAPACITY CHECK ====================
+
+    const { data: rows, error: occErr } = await sb
+      .from('reservations')
+      .select('time,pax,adults,children,guests_adults,guests_children,status')
+      .eq('restaurant_id', restaurantId)
+      .eq('date', date)
+      .eq('time', time)
+      .neq('status', 'cancelled')
+      .neq('status', 'canceled')
+
+    if (occErr) throw occErr
+
+    let used = 0
+    for (const x of rows || []) used += computeRowPax(x)
+
+    const remaining = Math.max(0, effectiveCap - used)
+
+    if (remaining < pax) {
+      let suggestedTime: string | null = null
+
+      try {
+        const origin = new URL(req.url).origin
+        const avUrl = `${origin}/api/public/availability?slug=${encodeURIComponent(slug)}&date=${encodeURIComponent(date)}`
+        const avRes = await fetch(avUrl, {
+          method: 'GET',
+          headers: { 'cache-control': 'no-store' },
+        })
+
+        const avJson = await avRes.json().catch(() => null as any)
+
+        if (avRes.ok && avJson && Array.isArray((avJson as any).slots)) {
+          const slots = (avJson as any).slots as Array<{ time: string; remaining: number }>
+          const sorted = slots
+            .filter((s) => isValidHHMM(s.time))
+            .sort((a, b) => parseTimeToMinutes(a.time)! - parseTimeToMinutes(b.time)!)
+
+          const tReq = parseTimeToMinutes(time) ?? 0
+          const after = sorted.find((s) => parseTimeToMinutes(s.time)! >= tReq && Number(s.remaining) >= pax)
+          const any = sorted.find((s) => Number(s.remaining) >= pax)
+
+          suggestedTime = (after || any)?.time ?? null
+        }
+      } catch (e) {
+        console.warn('Could not fetch availability for suggestion:', e)
+      }
+
+      return NextResponse.json(
+        {
+          ok: false,
+          error: 'Slot full',
+          details: {
+            used,
+            remaining,
+            capacity_effective: effectiveCap,
+            suggested_time: suggestedTime,
+          },
+        },
+        { status: 409 }
+      )
+    }
+
+    // ==================== INSERT RESERVATION ====================
+
+    const insertPayload: any = {
+      restaurant_id: restaurantId,
+      name,
+      phone,
+      email,
+      date,
+      time,
+      pax,
+      guests_adults,
+      guests_children,
+      area_id,
+      area: area_name,
+      notes,
+      special_requests,
+      status: 'pending',
+      source: 'public',
+      meta: {
+        capacity_global: globalCap,
+        capacity_window: windowCap,
+        capacity_effective: effectiveCap,
+        request_duration_ms: Date.now() - startTime,
+      },
+    }
+
+    const { data: created, error: insErr } = await sb
+      .from('reservations')
+      .insert([insertPayload])
+      .select('*')
+      .single()
+
+    if (insErr) throw insErr
+
+    // ==================== POST-INSERT HOOK ====================
+
+    const post = await runReservationPostInsert({
+      sb,
+      reservationId: String((created as any).id),
+      restaurantId,
+      sendWhatsApp: true,
+    })
+
+    console.log('[POST /api/public/reservations] SUCCESS', {
+      reservation_id: (created as any).id,
+      restaurant_id: restaurantId,
+      pax,
+      date,
+      time,
+      duration_ms: Date.now() - startTime,
+    })
+
+    return NextResponse.json(
+      {
+        ok: true,
+        reservation: created,
+        post,
+        capacity: {
+          global: globalCap,
+          window: windowCap,
+          effective: effectiveCap,
+          used_before_insert: used,
+          remaining_after_insert: Math.max(0, effectiveCap - (used + pax)),
+        },
+      },
+      { status: 200 }
+    )
+  } catch (err: any) {
+    console.error('[POST /api/public/reservations] ERROR', {
+      error: err?.message,
+      duration_ms: Date.now() - startTime,
+      stack: err?.stack,
+    })
+
+    return NextResponse.json(
+      { ok: false, error: err?.message || 'Server error' },
+      { status: 500 }
+    )
+  }
+}

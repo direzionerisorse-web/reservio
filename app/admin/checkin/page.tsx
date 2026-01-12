@@ -1,79 +1,73 @@
 'use client'
 
-
 import { useEffect, useState } from 'react'
-import { CheckCircle2, Clock, UsersRound, QrCode, RefreshCw, AlertTriangle } from 'lucide-react'
+import { CheckCircle2, Clock, UsersRound, RefreshCw, AlertTriangle } from 'lucide-react'
 import { supabase } from '@/lib/supabaseClient'
 import QRScanner from '@/components/QRScanner'
-
 
 interface Reservation {
   id: string
   name: string
   time: string
+  date: string
   area?: string
   table_number?: string
-  check_in_at?: string
+  checked_in_at?: string
   pax?: number
+  status?: string
 }
-
 
 export default function CheckInPage() {
   const [todayCheckins, setTodayCheckins] = useState<Reservation[]>([])
   const [loading, setLoading] = useState(true)
-
+  const [error, setError] = useState<string | null>(null)
 
   const fetchTodayCheckins = async () => {
     setLoading(true)
+    setError(null)
     try {
       const today = new Date().toISOString().split('T')[0]
 
-
-      const { data, error } = await supabase
+      // ==================== QUERY CORRETTA ====================
+      // Cerca le prenotazioni di oggi che hanno checked_in_at (sono state oggetto di check-in)
+      const { data, error: queryError } = await supabase
         .from('reservations')
-        .select('*')
+        .select('id, name, time, date, area, table_number, checked_in_at, pax, status')
         .eq('date', today)
-        .eq('status', 'completed')
-        .order('check_in_at', { ascending: true })
+        .not('checked_in_at', 'is', null) // Filtra solo quelle con check-in registrato
+        .order('checked_in_at', { ascending: false })
 
-
-      if (error) throw error
-
+      if (queryError) throw queryError
 
       setTodayCheckins(data || [])
-    } catch (err) {
+    } catch (err: any) {
       console.error('Errore caricamento check-in:', err)
+      setError(err?.message || 'Errore nel caricamento dei dati')
     } finally {
       setLoading(false)
     }
   }
 
-
   useEffect(() => {
     fetchTodayCheckins()
 
-
-    // Realtime aggiornamento in automatico
+    // ==================== REALTIME SUBSCRIPTION ====================
     const channel = supabase
       .channel('checkin-realtime')
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'reservations' },
+        { event: '*', schema: 'public', table: 'reservations', filter: `date=eq.${new Date().toISOString().split('T')[0]}` },
         () => fetchTodayCheckins()
       )
       .subscribe()
-
 
     return () => {
       supabase.removeChannel(channel)
     }
   }, [])
 
-
   return (
     <div className="p-6 lg:p-10 space-y-10">
-
-
       {/* TITOLO + DESCRIZIONE */}
       <div className="space-y-2">
         <h1 className="text-3xl font-bold bg-gradient-to-r from-secondary-400 to-primary-400 bg-clip-text text-transparent">
@@ -84,51 +78,74 @@ export default function CheckInPage() {
         </p>
       </div>
 
-
       {/* BLOCCO QR SCANNER */}
       <QRScanner />
-
 
       {/* LISTA CHECK-IN DI OGGI */}
       <section className="border border-white/10 rounded-2xl p-6 bg-gradient-to-br from-neutral-900 to-neutral-950">
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-xl font-semibold text-white flex gap-2 items-center">
-            <UsersRound className="w-5 h-5 text-secondary-400" />
+            <CheckCircle2 className="w-5 h-5 text-green-400" />
             Check-in di oggi
           </h2>
           <button
             onClick={fetchTodayCheckins}
-            className="px-3 py-2 rounded-lg bg-white/10 text-white hover:bg-white/20 text-xs flex items-center gap-2"
+            disabled={loading}
+            className="px-3 py-2 rounded-lg bg-white/10 text-white hover:bg-white/20 text-xs flex items-center gap-2 disabled:opacity-50"
           >
-            <RefreshCw className="w-4 h-4" />
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             Aggiorna
           </button>
         </div>
 
+        {/* ERRORE */}
+        {error && (
+          <div className="mb-4 p-4 rounded-lg bg-red-500/10 border border-red-500/20 flex gap-2 items-start">
+            <AlertTriangle className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="text-red-200 text-sm font-medium">Errore</p>
+              <p className="text-red-100/70 text-xs">{error}</p>
+            </div>
+          </div>
+        )}
 
-        {/* Lista */}
+        {/* LOADING */}
         {loading ? (
-          <p className="text-white/60 text-sm">Caricamento...</p>
+          <div className="flex items-center justify-center py-12">
+            <div className="animate-spin">
+              <RefreshCw className="w-6 h-6 text-secondary-400" />
+            </div>
+            <p className="text-white/60 text-sm ml-3">Caricamento check-in...</p>
+          </div>
         ) : todayCheckins.length === 0 ? (
-          <p className="text-white/60 text-sm">Nessun check-in registrato al momento.</p>
+          <div className="text-center py-12">
+            <UsersRound className="w-12 h-12 text-white/20 mx-auto mb-3" />
+            <p className="text-white/60 text-sm">Nessun check-in registrato al momento.</p>
+            <p className="text-white/40 text-xs mt-2">I check-in appariranno qui quando vengono effettuati.</p>
+          </div>
         ) : (
           <div className="space-y-4">
             {todayCheckins.map((res) => (
               <div
                 key={res.id}
-                className="border border-white/10 rounded-xl p-4 bg-white/5 hover:bg-white/10 transition-all"
+                className="border border-white/10 rounded-xl p-4 bg-gradient-to-r from-green-500/5 to-transparent hover:bg-white/10 transition-all"
               >
                 <div className="flex items-center justify-between gap-4">
-                  <div>
-                    <p className="text-white font-semibold">{res.name}</p>
+                  {/* SINISTRA: DATI CLIENTE */}
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 mb-1">
+                      <p className="text-white font-semibold">{res.name}</p>
+                      <CheckCircle2 className="w-4 h-4 text-green-400" />
+                    </div>
                     <p className="text-white/70 text-sm">
-                      Tavolo: <span className="font-medium">{res.table_number || '—'}</span> ·{' '}
-                      Area: <span className="font-medium">{res.area || '—'}</span>
+                      Tavolo: <span className="font-medium text-white">{res.table_number || '—'}</span> ·{' '}
+                      Area: <span className="font-medium text-white">{res.area || '—'}</span>
                     </p>
-                    <p className="text-white/50 text-xs mt-1">
+                    <p className="text-white/50 text-xs mt-2 flex items-center gap-1">
+                      <Clock className="w-3 h-3" />
                       Check-in alle{' '}
-                      {res.check_in_at
-                        ? new Date(res.check_in_at).toLocaleTimeString('it-IT', {
+                      {res.checked_in_at
+                        ? new Date(res.checked_in_at).toLocaleTimeString('it-IT', {
                             hour: '2-digit',
                             minute: '2-digit',
                           })
@@ -136,19 +153,31 @@ export default function CheckInPage() {
                     </p>
                   </div>
 
-
-                  <div className="flex flex-col items-end">
-                    <div className="flex items-center gap-1 text-secondary-300 text-sm">
+                  {/* DESTRA: ORA PRENOTAZIONE E AREA */}
+                  <div className="flex flex-col items-end gap-3">
+                    <div className="flex items-center gap-2 text-secondary-300 text-sm font-medium">
                       <Clock className="w-4 h-4" />
                       {res.time}
                     </div>
-                    <div className="text-xs text-white/40 mt-2 flex items-center gap-1">
-                      <QrCode className="w-3 h-3" /> ID: {res.id.slice(0, 8)}
+                    <div className="text-xs bg-secondary-500/20 text-secondary-300 px-3 py-1.5 rounded-lg font-semibold">
+                      {res.area || '—'}
+                    </div>
+                    <div className="text-xs bg-green-500/20 text-green-300 px-2 py-1 rounded">
+                      {res.pax} {res.pax === 1 ? 'ospite' : 'ospiti'}
                     </div>
                   </div>
                 </div>
               </div>
             ))}
+          </div>
+        )}
+
+        {/* CONTATORE */}
+        {todayCheckins.length > 0 && (
+          <div className="mt-6 pt-4 border-t border-white/10">
+            <p className="text-white/50 text-sm">
+              <span className="text-white font-semibold">{todayCheckins.length}</span> check-in registrati oggi
+            </p>
           </div>
         )}
       </section>

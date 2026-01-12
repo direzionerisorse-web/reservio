@@ -36,7 +36,7 @@ const LANG_OPTIONS: Array<{ code: Lang; label: string }> = [
 
 const I18N = {
   it: {
-    home: 'Home Reservio',
+    home: 'Home WePax',
     login: 'Accedi',
     signup: 'Registrati',
     subtitleLogin: 'Entra nel pannello operativo',
@@ -329,7 +329,7 @@ export default function LoginInner({ redirect = '/admin' }: { redirect?: string 
                 }}
               />
             </div>
-            <div className="font-extrabold tracking-wide text-white/95">Reservio</div>
+            <div className="font-extrabold tracking-wide text-white/95">WePax</div>
           </div>
 
           <div className="flex items-center gap-2">

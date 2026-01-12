@@ -1,15 +1,19 @@
+// components/AssistantWidget.tsx
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback, useMemo } from "react";
+import type { KeyboardEventHandler } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useRestaurantStore } from "@/lib/store";
 
-// @ts-ignore
+// ============================================
+// TYPES
+// ============================================
+
 type SpeechRecognitionEvent = any;
-// @ts-ignore
 type SpeechRecognition = any;
 
-// ===== TYPES =====
 type ChatMessage = {
   id: string;
   role: "assistant" | "user";
@@ -23,52 +27,42 @@ type InteractionLog = {
   aiResponse: string;
   timestamp: number;
   userFeedback?: "helpful" | "unhelpful" | "incorrect" | null;
+  restaurantId: string;
   context: {
     pathname: string;
-    adminArea?: string;
     messageCount?: number;
     mode?: "proactive" | "standard";
   };
 };
 
 type AssistantAction =
-  | { type: "navigate"; target?: string }
+  | { type: "navigate"; target: string }
   | { type: "open_new_reservation" }
   | { type: "open_tables" }
   | { type: "open_calendar" }
-  | { type: "inject_notification"; level?: string; message?: string }
-  | { type: "none" }
-  | { type: string; [key: string]: any };
+  | { type: "inject_notification"; level: "success" | "error" | "info" | "warning"; message: string }
+  | { type: "none" };
 
 type AssistantApiResponse = {
   ok: boolean;
-  answer?: string;
+  answer: string;
   action?: AssistantAction;
   navigateTo?: string | null;
-  meta?: any;
-  brain?: {
+  meta?: {
     usedLLM?: boolean;
-    parsedIntent?: any;
-    ragChunks?: boolean;
+    usedRAG?: boolean;
+    parsedIntent?: string;
+    confidence?: number;
+    latencyMs?: number;
   };
-  operations?: any;
   error?: string;
 };
 
-type QuickAction =
-  | {
-      type?: "navigate";
-      label: string;
-      to: string;
-      hint: string;
-    }
-  | {
-      type: "command";
-      label: string;
-      cmd: string;
-      hint: string;
-      preMessage: string;
-    };
+type QuickAction = {
+  label: string;
+  to: string;
+  hint: string;
+};
 
 type QuickCommand = {
   label: string;
@@ -76,24 +70,29 @@ type QuickCommand = {
   preMessage: string;
 };
 
-const WAKE_WORD = "reservio";
+const WAKE_WORD = "wepax";
 
-// ===== CONSTANTS =====
+function getCookie(name: string): string | null {
+  if (typeof document === "undefined") return null;
+  const m = document.cookie.match(new RegExp("(^| )" + name + "=([^;]+)"));
+  return m ? decodeURIComponent(m[2]) : null;
+}
+
 const WELCOME_MESSAGE: ChatMessage = {
   id: "welcome",
   role: "assistant",
   kind: "welcome",
   content: [
-    "Ciao, sono l'assistente AI di Reservio.",
+    "Ciao, sono l'assistente AI di WePax.",
     "",
-    "Posso aiutarti con prenotazioni, aree, tavoli, check-in, lista d'attesa e analisi del tuo ristorante.",
+    "Posso aiutarti con prenotazioni, tavoli, lista d'attesa e analisi operative.",
     "",
-    "Suggerimento veloce:",
-    '• scrivi o dì "oggi" per vedere le prenotazioni del giorno',
-    '• dì "Reservio, fammi un riepilogo di oggi"',
-    "• usa i pulsanti in alto per i comandi rapidi.",
+    "Esempi:",
+    "• 'oggi' per vedere le prenotazioni del giorno",
+    "• 'WePax, riepilogo di oggi' per un riepilogo intelligente",
+    "• usa i pulsanti in alto per azioni rapide",
   ].join("\n"),
-  timestamp: Date.now(),
+  timestamp: 0,
 };
 
 const HELP_MESSAGE: ChatMessage = {
@@ -101,140 +100,314 @@ const HELP_MESSAGE: ChatMessage = {
   role: "assistant",
   kind: "help",
   content: [
-    "Ecco alcuni esempi di cosa puoi chiedermi (anche a voce):",
+    "Ecco alcuni esempi di cosa puoi chiedermi:",
     "",
-    '📅  "oggi" oppure "Reservio, elencami i prenotati di oggi"',
-    "Mostra tutte le prenotazioni della giornata corrente.",
-    "",
-    '📍  "area ristorante oggi" oppure "Reservio, riepilogo sala interna alle 21"',
-    "Statistiche per area e fascia oraria.",
-    "",
-    '🪑  "tavoli" oppure "Reservio, fammi vedere i tavoli liberi"',
-    "Mostra lo stato dei tavoli (liberi / occupati / bloccati).",
-    "",
-    '⏳  "attesa"',
-    "Mostra l\'eventuale lista d\'attesa.",
-    "",
-    "Comandi naturali:",
-    '• "Reservio, prenota Mario Rossi alle 21 per 4 in sala"',
-    '• "Reservio, sposta William a tavolo 12"',
-    '• "Reservio, come sono messo di coperti questa sera?"',
+    '📅  "oggi" oppure "WePax, elencami i prenotati di oggi"',
+    "📍  riepilogo per area e fascia oraria",
+    '🪑  "tavoli liberi" oppure "WePax, fammi vedere i tavoli liberi"',
+    '⏳  "attesa" per la lista d\'attesa',
+    '📊  "come sono messo questa sera?" per KPI della serata',
   ].join("\n"),
-  timestamp: Date.now(),
+  timestamp: 0,
 };
 
-const generateId = () =>
-  `msg_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+const QUICK_ACTIONS: QuickAction[] = [
+  { label: "➕ Nuova prenotazione", to: "/admin/reservations/manage", hint: "Apri subito il form" },
+  { label: "📅 Calendario", to: "/admin/calendar", hint: "Vai al calendario prenotazioni" },
+  { label: "🪑 Gestione tavoli", to: "/admin/tables/advanced-page", hint: "Apri la piantina tavoli" },
+  { label: "📡 Real-Time", to: "/admin/realtime", hint: "Apri il monitor LIVE di sala" },
+  { label: "📊 Analisi", to: "/admin/analytics", hint: "Vai alla dashboard Analytics" },
+];
 
-// ===== MAIN COMPONENT =====
+const QUICK_COMMANDS: QuickCommand[] = [
+  { label: "📅 oggi", cmd: "riepilogo prenotazioni di oggi", preMessage: "📅 Ti preparo il riepilogo delle prenotazioni di oggi…" },
+  { label: "🪑 tavoli", cmd: "vai a tavoli", preMessage: "🪑 Apro la gestione tavoli…" },
+  { label: "⏳ attesa", cmd: "vai a lista d'attesa", preMessage: "⏳ Apro la lista d'attesa…" },
+  { label: "📡 live", cmd: "vai a realtime", preMessage: "📡 Apro il monitor LIVE…" },
+];
+
+const generateId = () => `msg_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+
 export default function AssistantWidget() {
   const pathname = usePathname();
+  const router = useRouter();
 
-  // Mostra solo nelle sezioni admin
-  const isAdminRoute =
-    pathname?.startsWith("/admin") || pathname === "/admin-dashboard";
-  if (!isAdminRoute) return null;
+  // ✅ restaurantId: store + cookie fallback
+  const restaurantIdFromStore = useRestaurantStore((s: any) => {
+    return (
+      s?.restaurantId ||
+      s?.restaurant_id ||
+      s?.selectedRestaurantId ||
+      s?.selectedRestaurant?.id ||
+      null
+    ) as string | null;
+  });
 
-  // ===== STATE =====
+  const restaurantId = useMemo(() => {
+    return (
+      restaurantIdFromStore ||
+      getCookie("active-restaurant-id") ||
+      getCookie("restaurant_id") ||
+      null
+    );
+  }, [restaurantIdFromStore]);
+
+  const isAdminRoute = useMemo(() => {
+    if (!pathname) return false;
+    return pathname.startsWith("/admin") || pathname === "/admin-dashboard" || pathname.startsWith("/admin-dashboard");
+  }, [pathname]);
+
+  // UI state
   const [open, setOpen] = useState(false);
-  const [compact, setCompact] = useState(false); // ↔ compatto / full height
-  const [messages, setMessages] = useState<ChatMessage[]>([WELCOME_MESSAGE]);
+  const [compact, setCompact] = useState(false);
+  const [messages, setMessages] = useState<ChatMessage[]>(() => [{ ...WELCOME_MESSAGE, timestamp: Date.now() }]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-
-  const [listening, setListening] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [hasSpeechInput, setHasSpeechInput] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(false);
-  const [autoListen, setAutoListen] = useState(false); // ascolto continuo intelligente
+  const [autoListen, setAutoListen] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  // ===== QUICK ACTIONS (TOP BAR) =====
-    const QUICK_ACTIONS = [
-    {
-      label: "➕ Nuova prenotazione",
-      to: "/admin/reservations/manage",
-      hint: "Apri subito il form a sinistra",
-    },
-    {
-      label: "📅 Calendario",
-      to: "/admin/calendar",
-      hint: "Vai alla vista calendario prenotazioni",
-    },
-    {
-      label: "🪑 Gestione tavoli",
-      to: "/admin/tables/advanced-page",
-      hint: "Apri la piantina tavoli",
-    },
-    {
-      label: "📡 Real-Time",
-      to: "/admin/realtime",
-      hint: "Apri il monitor LIVE di sala",
-    },
-    {
-      label: "📊 Analisi",
-      to: "/admin/analytics",
-      hint: "Vai alla dashboard Analytics",
-    },
-  ];
+  // =========================
+  // NAVIGATION (reliable)
+  // =========================
+  const navigate = useCallback(
+    (to: string, replace?: boolean) => {
+      const target = (to || "").trim();
+      if (!target) return;
 
+      // router first (reliable)
+      if (replace) router.replace(target);
+      else router.push(target);
 
-  // ===== QUICK COMMANDS (BOTTOM) =====
-  const QUICK_COMMANDS: QuickCommand[] = [
-    {
-      label: "📅 oggi",
-      cmd: "oggi",
-      preMessage: "📅 Ti mostro le prenotazioni di oggi…",
+      // compat event (if you still have listeners)
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("reservio:navigate", { detail: { to: target, replace: !!replace } }));
+        window.dispatchEvent(new CustomEvent("wepax:navigate", { detail: { to: target, replace: !!replace } }));
+      }
     },
-    {
-      label: "🪑 tavoli",
-      cmd: "tavoli",
-      preMessage: "🪑 Controllo lo stato dei tavoli…",
-    },
-    {
-      label: "📡 Realtime",
-      cmd: "situazione oggi",
-      preMessage: "📡 Sto preparando il riepilogo in tempo reale di oggi…",
-    },
-    {
-      label: "⏳ attesa",
-      cmd: "attesa",
-      preMessage: "⏳ Controllo la lista d'attesa…",
-    },
-  ];
+    [router]
+  );
 
-  // ===== EFFECTS =====
+  const navigationRules = useMemo(
+    () =>
+      [
+        { keys: ["vai a prenotazioni", "prenotazioni", "gestione prenotazioni"], to: "/admin/prenotazioni" },
+        { keys: ["nuova prenotazione", "apri nuova prenotazione", "crea prenotazione"], to: "/admin/reservations/manage" },
+        { keys: ["vai al calendario", "calendario"], to: "/admin/calendar" },
+        { keys: ["vai a tavoli", "gestione tavoli", "tavoli", "tavolo"], to: "/admin/tables/advanced-page" },
+        { keys: ["vai a clienti", "clienti"], to: "/admin/customers" },
+        { keys: ["vai a realtime", "real time", "realtime", "situazione live", "live"], to: "/admin/realtime" },
+        { keys: ["analisi", "analytics", "statistiche"], to: "/admin/analytics" },
+        { keys: ["lista d'attesa", "attesa", "waiting list"], to: "/admin/prenotazioni" },
+        { keys: ["dashboard", "vai a dashboard"], to: "/admin-dashboard" },
+      ] as const,
+    []
+  );
 
-  // Inizializza Speech Recognition una sola volta
-  useEffect(() => {
+  // =========================
+  // VOICE
+  // =========================
+  const speakIfEnabled = useCallback(
+    (text: string) => {
+      if (!voiceEnabled || typeof window === "undefined") return;
+      const synth = window.speechSynthesis;
+      if (!synth) return;
+      synth.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "it-IT";
+      u.rate = 1;
+      u.pitch = 1;
+      synth.speak(u);
+    },
+    [voiceEnabled]
+  );
+
+  const stopVoice = useCallback(() => {
     if (typeof window === "undefined") return;
-    const SR =
-      (window as any).SpeechRecognition ||
-      (window as any).webkitSpeechRecognition;
+    const synth = window.speechSynthesis;
+    if (synth) synth.cancel();
+  }, []);
 
+  const logInteraction = useCallback(
+    async (userMsg: string, aiResponse: string) => {
+      if (!restaurantId) return;
+      try {
+        const log: InteractionLog = {
+          userMessage: userMsg,
+          aiResponse,
+          timestamp: Date.now(),
+          userFeedback: null,
+          restaurantId,
+          context: {
+            pathname: pathname || "",
+            messageCount: messages.length,
+            mode: "proactive",
+          },
+        };
+
+        await fetch("/api/interactions/log", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(log),
+        });
+      } catch (err) {
+        console.error("Failed to log interaction", err);
+      }
+    },
+    [restaurantId, pathname, messages.length]
+  );
+
+  // =========================
+  // SEND MESSAGE
+  // =========================
+  const sendMessage = useCallback(
+    async (rawText: string) => {
+      const trimmed = rawText.trim();
+      if (!trimmed || loading) return;
+
+      // ✅ Navigation first (instant, no AI)
+      const lower = trimmed.toLowerCase();
+      for (const rule of navigationRules) {
+        if (rule.keys.some((k) => lower.includes(k))) {
+          navigate(rule.to);
+
+          const aiMsg: ChatMessage = {
+            id: generateId(),
+            role: "assistant",
+            kind: "normal",
+            content: "👌 Perfetto. Ti porto lì adesso.",
+            timestamp: Date.now(),
+          };
+
+          setMessages((prev) => [
+            ...prev,
+            { id: generateId(), role: "user", kind: "normal", content: trimmed, timestamp: Date.now() },
+            aiMsg,
+          ]);
+
+          speakIfEnabled(aiMsg.content);
+          setInput("");
+          return;
+        }
+      }
+
+      // ✅ If no restaurant selected, avoid “fake answers”
+      if (!restaurantId) {
+        const warn = "Per usare l'assistente devo avere un ristorante selezionato (tenant). Vai su 'Seleziona ristorante' e riprova.";
+        setMessages((prev) => [
+          ...prev,
+          { id: generateId(), role: "user", kind: "normal", content: trimmed, timestamp: Date.now() },
+          { id: generateId(), role: "assistant", kind: "normal", content: warn, timestamp: Date.now() },
+        ]);
+        speakIfEnabled(warn);
+        setInput("");
+        return;
+      }
+
+      const userMsg: ChatMessage = { id: generateId(), role: "user", kind: "normal", content: trimmed, timestamp: Date.now() };
+      setMessages((prev) => [...prev, userMsg]);
+      setInput("");
+      setLoading(true);
+      setError(null);
+
+      const aiMsgId = generateId();
+      const aiPlaceholder: ChatMessage = { id: aiMsgId, role: "assistant", kind: "normal", content: "", timestamp: Date.now() };
+      setMessages((prev) => [...prev, aiPlaceholder]);
+
+      const abortController = new AbortController();
+      abortControllerRef.current = abortController;
+
+      try {
+        const res = await fetch("/api/assistant_v7", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: trimmed,
+            restaurantId,
+            options: { autoCreateReservations: true, autoSendWhatsApp: true, includeOperationalContext: true },
+          }),
+          signal: abortController.signal,
+        });
+
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        const data: AssistantApiResponse = await res.json();
+        const aiContent = data?.answer?.trim() || "Non ho ricevuto una risposta valida dal motore AI. Riprova tra pochi secondi.";
+
+        setMessages((prev) => {
+          const idx = prev.findIndex((m) => m.id === aiMsgId);
+          if (idx === -1) return prev;
+          const updated = [...prev];
+          updated[idx] = { ...updated[idx], content: aiContent };
+          return updated;
+        });
+
+        speakIfEnabled(aiContent);
+        await logInteraction(trimmed, aiContent);
+
+        // ✅ handle navigation/action from API
+        if (data?.navigateTo) navigate(data.navigateTo);
+        if (data?.action) {
+          const action = data.action;
+          if (action.type === "navigate" && action.target) navigate(action.target);
+          if (action.type === "open_new_reservation") navigate("/admin/reservations/manage");
+          if (action.type === "open_tables") navigate("/admin/tables/advanced-page");
+          if (action.type === "open_calendar") navigate("/admin/calendar");
+          if (action.type === "inject_notification" && typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("reservio:notify", { detail: { level: action.level, message: action.message } }));
+          }
+        }
+      } catch (err: any) {
+        if (err?.name === "AbortError") return;
+
+        const errorMsg = "Errore nel contattare il server. Controlla la connessione o riprova.";
+        setMessages((prev) => {
+          const idx = prev.findIndex((m) => m.id === aiMsgId);
+          if (idx === -1) return prev;
+          const updated = [...prev];
+          updated[idx] = { ...updated[idx], content: errorMsg };
+          return updated;
+        });
+
+        await logInteraction(trimmed, errorMsg);
+      } finally {
+        setLoading(false);
+        abortControllerRef.current = null;
+        if (inputRef.current) inputRef.current.focus();
+      }
+    },
+    [loading, restaurantId, navigationRules, navigate, speakIfEnabled, logInteraction]
+  );
+
+  // =========================
+  // EFFECTS
+  // =========================
+  useEffect(() => {
+    if (!isAdminRoute) return;
+
+    if (typeof window === "undefined") return;
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SR) return;
 
     setHasSpeechInput(true);
-
     const recognition = new SR();
     recognition.lang = "it-IT";
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
-    recognition.continuous = true; // ascolto continuo
+    recognition.continuous = true;
 
-    recognition.onstart = () => setListening(true);
-    recognition.onerror = () => setListening(false);
     recognition.onend = () => {
-      setListening(false);
-      // se è attivo l'ascolto intelligente, riavvia
       if (autoListen) {
         try {
           recognition.start();
         } catch {
-          // ignore
+          //
         }
       }
     };
@@ -242,43 +415,23 @@ export default function AssistantWidget() {
     recognitionRef.current = recognition;
 
     return () => {
-      recognition.onstart = null;
-      recognition.onerror = null;
       recognition.onend = null;
       recognition.onresult = null;
       recognition.stop?.();
     };
-  }, [autoListen]);
+  }, [autoListen, isAdminRoute]);
 
-  // Auto scroll in fondo quando vengono aggiunti messaggi
   useEffect(() => {
     if (!scrollRef.current) return;
-    const scrollContainer = scrollRef.current;
+    const el = scrollRef.current;
     requestAnimationFrame(() => {
-      scrollContainer.scrollTop = scrollContainer.scrollHeight;
+      el.scrollTop = el.scrollHeight;
     });
   }, [messages, open, compact]);
 
-  // ===== TEXT-TO-SPEECH =====
-  const speakIfEnabled = (text: string) => {
-    if (!voiceEnabled || typeof window === "undefined") return;
-    const synth = window.speechSynthesis;
-    if (!synth) return;
-
-    synth.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = "it-IT";
-    utterance.rate = 1;
-    utterance.pitch = 1;
-    synth.speak(utterance);
-  };
-
-  const stopVoice = () => {
-    if (typeof window === "undefined") return;
-    const synth = window.speechSynthesis;
-    if (synth) synth.cancel();
-  };
-
+  // =========================
+  // UI HANDLERS
+  // =========================
   const toggleVoice = () => {
     setVoiceEnabled((prev) => {
       const next = !prev;
@@ -287,478 +440,133 @@ export default function AssistantWidget() {
     });
   };
 
-  // ===== LOGGING & INTERACTION TRACKING =====
-  const logInteraction = async (
-    userMsg: string,
-    aiResponse: string,
-    feedback?: "helpful" | "unhelpful" | "incorrect"
-  ) => {
-    try {
-      const log: InteractionLog = {
-        userMessage: userMsg,
-        aiResponse: aiResponse,
-        timestamp: Date.now(),
-        userFeedback: feedback || null,
-        context: {
-          pathname: pathname || "",
-          messageCount: messages.length,
-          mode: "proactive",
-        },
-      };
+  const processVoiceTranscript = useCallback(
+    (transcriptRaw: string) => {
+      const transcript = transcriptRaw.trim();
+      if (!transcript) return;
+      const lower = transcript.toLowerCase();
+      const hasWake = lower.includes(WAKE_WORD);
 
-      await fetch("/api/interactions/log", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(log),
-      });
-    } catch (err) {
-      console.error("Failed to log interaction", err);
-    }
-  };
+      if (!hasWake) {
+        setInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
+        return;
+      }
 
-  // ===== CORE SEND LOGIC (testo o voce) =====
-  const sendMessage = async (rawText: string) => {
-    const trimmed = rawText.trim();
-    if (!trimmed || loading) return;
+      const commandText = transcript.replace(new RegExp(WAKE_WORD, "ig"), "").trim();
 
-    // === NAVIGAZIONE LOCALE (prima di chiamare l'AI) ===
-    const lower = trimmed.toLowerCase();
-
-        const navigationMap: Record<string, string> = {
-      "vai a prenotazioni": "/admin/reservations",
-      prenotazioni: "/admin/reservations",
-      "nuova prenotazione": "/admin/reservations/manage",
-      "apri nuova prenotazione": "/admin/reservations/manage",
-      "vai al calendario": "/admin/calendar",
-      calendario: "/admin/calendar",
-      "vai a tavoli": "/admin/tables/advanced-page",
-      "gestione tavoli": "/admin/tables/advanced-page",
-      tavoli: "/admin/tables/advanced-page",
-      "vai a clienti": "/admin/customers",
-      clienti: "/admin/customers",
-      "vai a dashboard": "/admin",
-      dashboard: "/admin",
-      realtime: "/admin/realtime",
-      "real time": "/admin/realtime",
-      "situazione live": "/admin/realtime",
-      "stato in tempo reale": "/admin/realtime",
-      analisi: "/admin/analytics",
-      analytics: "/admin/analytics",
-      statistiche: "/admin/analytics",
-    };
-
-
-    for (const key in navigationMap) {
-      if (lower.includes(key)) {
-        const to = navigationMap[key];
-
-        window.dispatchEvent(
-          new CustomEvent("reservio:navigate", {
-            detail: { to },
-          })
-        );
-
-        const aiMsg: ChatMessage = {
-          id: generateId(),
-          role: "assistant",
-          kind: "normal",
-          content: `👌 Vado alla sezione **${
-            to === "/admin/reservations/new" ? "Nuova prenotazione" : to
-          }**…`,
-          timestamp: Date.now(),
-        };
-
+      if (!commandText) {
         setMessages((prev) => [
           ...prev,
           {
             id: generateId(),
-            role: "user",
+            role: "assistant",
             kind: "normal",
-            content: trimmed,
+            content: '👂 Ti ascolto. Esempio: "WePax, vai a tavoli" oppure "WePax, riepilogo di oggi".',
             timestamp: Date.now(),
           },
-          aiMsg,
         ]);
-        speakIfEnabled(aiMsg.content);
-        setInput("");
-        return;
-      }
-    }
-
-    // Messaggio utente
-    const userMsg: ChatMessage = {
-      id: generateId(),
-      role: "user",
-      kind: "normal",
-      content: trimmed,
-      timestamp: Date.now(),
-    };
-
-    setMessages((prev) => [...prev, userMsg]);
-    setInput("");
-    setLoading(true);
-
-    // Placeholder per il messaggio AI
-    const aiMsgId = generateId();
-    const aiMsgPlaceholder: ChatMessage = {
-      id: aiMsgId,
-      role: "assistant",
-      kind: "normal",
-      content: "",
-      timestamp: Date.now(),
-    };
-
-    setMessages((prev) => [...prev, aiMsgPlaceholder]);
-
-    // History recente per contesto (pronta se in futuro la passi alla route)
-    const recentMessages = messages
-      .slice(-6)
-      .filter((m) => m.kind === "normal")
-      .map((m) => ({
-        role: m.role as "user" | "assistant",
-        content: m.content,
-      }));
-    void recentMessages; // per ora non usata, ma pronta
-
-    try {
-      // 🔥 QUI USIAMO L'ENDPOINT NUOVO ULTRA OPERATOR v7
-      const res = await fetch("/api/assistant_v7", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: trimmed,
-          options: {
-            restaurantId: "solstitium-1",
-            autoCreateReservations: true,
-            autoSendWhatsApp: true,
-          },
-          // se in futuro vuoi passare anche la history, la aggiungi qui
-        }),
-        signal: abortControllerRef.current?.signal,
-      });
-
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
-
-      const data: AssistantApiResponse = await res.json().catch(() => null);
-
-      if (!data || !data.answer) {
-        const fallback =
-          "Non ho ricevuto una risposta valida dal motore AI. Riprova tra pochi secondi.";
-        setMessages((prev) => {
-          const idx = prev.findIndex((m) => m.id === aiMsgId);
-          if (idx === -1) return prev;
-          const updated = [...prev];
-          updated[idx] = {
-            ...updated[idx],
-            content: fallback,
-          };
-          return updated;
-        });
-        await logInteraction(trimmed, fallback);
         return;
       }
 
-      const aiContent: string = data.answer;
-
-      // Aggiorna messaggio AI
-      setMessages((prev) => {
-        const idx = prev.findIndex((m) => m.id === aiMsgId);
-        if (idx === -1) return prev;
-        const updated = [...prev];
-        updated[idx] = {
-          ...updated[idx],
-          content: aiContent,
-        };
-        return updated;
-      });
-
-      speakIfEnabled(aiContent);
-      await logInteraction(trimmed, aiContent);
-
-      // 🔁 Gestione navigazione da navigateTo (mappato lato backend)
-      if (data.navigateTo && typeof window !== "undefined") {
-        window.dispatchEvent(
-          new CustomEvent("reservio:navigate", {
-            detail: { to: data.navigateTo },
-          })
-        );
-      }
-
-      // 🔁 Gestione ACTION dal motore ULTRA (fallback extra)
-      const action = data.action;
-
-      if (action && typeof window !== "undefined") {
-        // 1) Navigate generico
-        if (action.type === "navigate" && action.target) {
-          window.dispatchEvent(
-            new CustomEvent("reservio:navigate", {
-              detail: { to: action.target },
-            })
-          );
-        }
-
-        // 2) Alias comodi
-        if (action.type === "open_new_reservation") {
-          window.dispatchEvent(
-            new CustomEvent("reservio:navigate", {
-              detail: { to: "/admin/reservations/new" },
-            })
-          );
-        }
-
-        if (action.type === "open_tables") {
-          window.dispatchEvent(
-            new CustomEvent("reservio:navigate", {
-              detail: { to: "/admin/tables/advanced-page" },
-            })
-          );
-        }
-
-        if (action.type === "open_calendar") {
-          window.dispatchEvent(
-            new CustomEvent("reservio:navigate", {
-              detail: { to: "/admin/calendar" },
-            })
-          );
-        }
-
-        // 3) Notifiche UI
-        if (action.type === "inject_notification") {
-          window.dispatchEvent(
-            new CustomEvent("reservio:notify", {
-              detail: {
-                level: (action as any).level || "info",
-                message: (action as any).message || "",
-              },
-            })
-          );
-        }
-      }
-    } catch (err: any) {
-      if (err.name === "AbortError") {
-        console.log("Stream aborted");
-        return;
-      }
-
-      const errorMsg =
-        "Si è verificato un errore nel contattare il server. Controlla la connessione o riprova.";
-
-      setMessages((prev) => {
-        const idx = prev.findIndex((m) => m.id === aiMsgId);
-        if (idx === -1) return prev;
-        const updated = [...prev];
-        updated[idx].content = errorMsg;
-        return updated;
-      });
-
-      await logInteraction(trimmed, errorMsg);
-    } finally {
-      setLoading(false);
-      abortControllerRef.current = null;
-      if (inputRef.current) inputRef.current.focus();
-    }
-  };
-
-  // ===== HANDLERS DI INPUT =====
-  const handleSend = async () => {
-    if (!input.trim()) return;
-    await sendMessage(input);
-  };
-
-  const handleKeyDown: React.KeyboardEventHandler<HTMLTextAreaElement> = (
-    e
-  ) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleSend();
-    }
-  };
-
-  // ===== CHAT MANAGEMENT =====
-  const handleClear = () => {
-    stopVoice();
-    setMessages([WELCOME_MESSAGE]);
-  };
-
-  const showHelp = () => {
-    const hasHelp = messages.some((m) => m.kind === "help");
-    if (!hasHelp) {
-      setMessages((prev) => [...prev, HELP_MESSAGE]);
-    }
-  };
-
-  // ===== VOICE INPUT + WAKE WORD =====
-  const processVoiceTranscript = (transcriptRaw: string) => {
-    const transcript = transcriptRaw.trim();
-    if (!transcript) return;
-
-    const lower = transcript.toLowerCase();
-    const hasWake = lower.includes(WAKE_WORD);
-
-    if (!hasWake) {
-      // niente wake-word → opzionale: solo scrive nel box
-      setInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
-      return;
-    }
-
-    // strip wake-word
-    const commandText = transcript
-      .replace(new RegExp(WAKE_WORD, "ig"), "")
-      .trim();
-
-    if (!commandText) {
-      // solo "Reservio" → prompt leggero
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: generateId(),
-          role: "assistant",
-          kind: "normal",
-          content:
-            '👂 Ti sto ascoltando. Dimmi pure cosa devo fare, ad esempio: "prenotati di oggi" o "riepilogo sala alle 21".',
-          timestamp: Date.now(),
-        },
-      ]);
-      return;
-    }
-
-    // invio diretto del comando vocale
-    void sendMessage(commandText);
-  };
+      void sendMessage(commandText);
+    },
+    [sendMessage]
+  );
 
   const toggleListen = () => {
     if (!hasSpeechInput || !recognitionRef.current) return;
-
     const recognition = recognitionRef.current;
 
     if (autoListen) {
-      // spegni ascolto continuo
       setAutoListen(false);
-      setListening(false);
       recognition.onresult = null;
       recognition.stop();
       return;
     }
 
-    // accendi ascolto continuo intelligente
     setAutoListen(true);
 
-    recognition.onresult = (event: SpeechRecognitionEvent) => {
-      const transcript = event.results[0]?.[0]?.transcript as string;
-      if (transcript) {
-        processVoiceTranscript(transcript);
-      }
+    recognition.onresult = (e: SpeechRecognitionEvent) => {
+      const transcript = e.results[0]?.[0]?.transcript as string;
+      if (transcript) processVoiceTranscript(transcript);
       if (inputRef.current) inputRef.current.focus();
     };
 
     try {
       recognition.start();
     } catch (err) {
-      console.error("Speech recognition error:", err);
-      setListening(false);
+      console.error("Speech recognition error", err);
       setAutoListen(false);
     }
   };
 
-  // ===== QUICK ACTIONS (TOP) =====
-  const handleQuickAction = (action: QuickAction) => {
-    if (action.type === "navigate") {
-      const to = action.to;
+  const handleSend = async () => {
+    if (!input.trim()) return;
+    await sendMessage(input);
+  };
 
-      // Dispatch globale per il layout admin
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(
-          new CustomEvent("reservio:navigate", {
-            detail: { to },
-          })
-        );
-      }
-
-      const msg: ChatMessage = {
-        id: generateId(),
-        role: "assistant",
-        kind: "normal",
-        content: `🔥 Apro **${action.label}**…`,
-        timestamp: Date.now(),
-      };
-      setMessages((prev) => [...prev, msg]);
-      speakIfEnabled(msg.content);
-      return;
-    }
-
-    if (action.type === "command") {
-      // Messaggio di conferma prima della chiamata all'AI
-      const pre: ChatMessage = {
-        id: generateId(),
-        role: "assistant",
-        kind: "normal",
-        content: action.preMessage,
-        timestamp: Date.now(),
-      };
-      setMessages((prev) => [...prev, pre]);
-      speakIfEnabled(pre.content);
-
-      void sendMessage(action.cmd);
+  const handleKeyDown: KeyboardEventHandler<HTMLTextAreaElement> = (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      void handleSend();
     }
   };
 
-  // ===== QUICK COMMANDS (BOTTOM) =====
-  const handleQuickCommandClick = (qc: QuickCommand) => {
-    const pre: ChatMessage = {
+  const handleClear = () => {
+    stopVoice();
+    setMessages([{ ...WELCOME_MESSAGE, timestamp: Date.now() }]);
+    setError(null);
+  };
+
+  const showHelp = () => {
+    const hasHelp = messages.some((m) => m.kind === "help");
+    if (!hasHelp) setMessages((prev) => [...prev, { ...HELP_MESSAGE, timestamp: Date.now() }]);
+  };
+
+  const handleQuickAction = (action: QuickAction) => {
+    navigate(action.to);
+    const msg: ChatMessage = {
       id: generateId(),
       role: "assistant",
       kind: "normal",
-      content: qc.preMessage,
+      content: `🔥 Apro ${action.label}…`,
       timestamp: Date.now(),
     };
+    setMessages((prev) => [...prev, msg]);
+    speakIfEnabled(msg.content);
+  };
+
+  const handleQuickCommandClick = (qc: QuickCommand) => {
+    const pre: ChatMessage = { id: generateId(), role: "assistant", kind: "normal", content: qc.preMessage, timestamp: Date.now() };
     setMessages((prev) => [...prev, pre]);
     speakIfEnabled(pre.content);
     void sendMessage(qc.cmd);
   };
 
-  // ===== HEADER BUTTONS =====
   const headerButtons = [
-    {
-      icon: "?",
-      title: "Mostra cosa puoi chiedere",
-      onClick: showHelp,
-      active: false,
-    },
+    { icon: "?", title: "Mostra esempi", onClick: showHelp, active: false },
     {
       icon: "🔊",
-      title: voiceEnabled
-        ? "Disattiva voce (ferma subito la lettura)"
-        : "Attiva voce per leggere le risposte",
+      title: voiceEnabled ? "Disattiva voce" : "Attiva voce",
       onClick: toggleVoice,
       active: voiceEnabled,
     },
     {
       icon: autoListen ? "🎙️" : "🎤",
-      title: autoListen
-        ? 'Disattiva ascolto continuo "Reservio…"'
-        : 'Attiva ascolto vocale continuo (wake-word "Reservio")',
+      title: autoListen ? 'Disattiva ascolto continuo "WePax…"' : 'Attiva ascolto continuo (wake-word "WePax")',
       onClick: toggleListen,
       active: autoListen,
     },
     {
       icon: compact ? "▢" : "▣",
-      title: compact
-        ? "Espandi la chat alla massima altezza"
-        : "Compatta la chat in basso",
+      title: compact ? "Espandi" : "Compatta",
       onClick: () => setCompact((prev) => !prev),
       active: false,
     },
-    {
-      icon: "🧹",
-      title: "Pulisci conversazione",
-      onClick: handleClear,
-      active: false,
-    },
+    { icon: "🧹", title: "Pulisci chat", onClick: handleClear, active: false },
     {
       icon: "✕",
-      title: "Chiudi assistente",
+      title: "Chiudi",
       onClick: () => {
         stopVoice();
         setAutoListen(false);
@@ -768,33 +576,35 @@ export default function AssistantWidget() {
     },
   ];
 
-  // ===== RENDER =====
   const panelHeightClass = compact ? "h-[360px]" : "h-[88vh]";
 
+  // ✅ IMPORTANT: render nulla fuori dall’admin
+  if (!isAdminRoute) return null;
+
+  // Floating button always visible on admin routes
   return (
     <>
-      {/* Bottone flottante quando è chiuso */}
       {!open && (
-        <div className="fixed bottom-6 right-6 z-40">
+        <div className="fixed bottom-6 right-6 z-[9999]">
           <button
             type="button"
             onClick={() => setOpen(true)}
             aria-label="Apri assistente AI"
-            className="flex items-center gap-2 rounded-full bg-gradient-to-r from-cyan-400 to-sky-500 px-4 py-2 shadow-[0_0_28px_rgba(56,189,248,0.85)] text-[14px] font-semibold text-slate-950 hover:brightness-110 transition-all"
+            className={`flex items-center gap-2 rounded-full px-4 py-2 text-[14px] font-semibold transition-all shadow-[0_0_28px_rgba(56,189,248,0.45)]
+              ${restaurantId ? "bg-gradient-to-r from-cyan-400 to-sky-500 text-slate-950 hover:brightness-110" : "bg-gray-400 text-gray-800 opacity-80"}
+            `}
+            title={restaurantId ? "Apri assistente" : "Seleziona un ristorante (tenant) per attivare l'assistente"}
           >
-            <span className="h-7 w-7 rounded-full bg-slate-950/90 flex items-center justify-center text-[16px]">
-              🤖
-            </span>
+            <span className="h-7 w-7 rounded-full bg-slate-950/90 flex items-center justify-center text-[16px]">🤖</span>
             <span>Assistente</span>
           </button>
         </div>
       )}
 
-      {/* Widget fluttuante */}
       <AnimatePresence>
         {open && (
           <motion.div
-            className="fixed right-6 bottom-6 z-50 flex justify-end"
+            className="fixed right-6 bottom-6 z-[9999] flex justify-end"
             initial={{ opacity: 0, scale: 0.96, x: 20, y: 20 }}
             animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, x: 20, y: 20 }}
@@ -803,18 +613,13 @@ export default function AssistantWidget() {
             <div
               className={`w-[580px] max-w-[96vw] ${panelHeightClass} rounded-3xl border border-cyan-400/55 bg-gradient-to-b from-[#050816] via-[#020711] to-[#03030a] shadow-[0_0_42px_rgba(56,189,248,0.55)] text-slate-50 flex flex-col overflow-hidden`}
             >
-              {/* Header */}
               <header className="flex items-center justify-between px-5 py-3 border-b border-cyan-400/45 bg-black/70">
                 <div className="flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-full bg-gradient-to-br from-cyan-400 via-sky-400 to-violet-500 flex items-center justify-center shadow-[0_0_22px_rgba(129,140,248,0.9)] text-[18px]">
-                    🤖
-                  </div>
+                  <div className="h-9 w-9 rounded-full bg-gradient-to-br from-cyan-400 via-sky-400 to-violet-500 flex items-center justify-center shadow-[0_0_22px_rgba(129,140,248,0.9)] text-[18px]">🤖</div>
                   <div className="leading-tight">
-                    <div className="text-[15px] font-semibold">
-                      Reservio AI Assistant
-                    </div>
+                    <div className="text-[15px] font-semibold">WePax AI Assistant</div>
                     <div className="text-[12px] text-cyan-200/80">
-                      Guida viva e analitica al gestionale
+                      {restaurantId ? "Operativo e pronto" : "In attesa di selezione ristorante"}
                     </div>
                   </div>
                 </div>
@@ -839,18 +644,9 @@ export default function AssistantWidget() {
                 </div>
               </header>
 
-              {/* Quick Actions (Nuova prenotazione / Calendario / Tavoli / Situazione oggi) */}
               <div className="px-5 pt-2 pb-2 border-b border-cyan-400/30 bg-black/60">
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-[12px] text-cyan-200/90">
-                    Azioni rapide
-                  </span>
-                  <span className="text-[11px] text-cyan-200/60">
-                    Puoi anche dire:{" "}
-                    <span className="italic">
-                      "Reservio, apri la gestione tavoli"
-                    </span>
-                  </span>
+                  <span className="text-[12px] text-cyan-200/90">Azioni rapide</span>
                 </div>
                 <div className="flex flex-wrap gap-2 text-[12px]">
                   {QUICK_ACTIONS.map((act) => (
@@ -866,7 +662,12 @@ export default function AssistantWidget() {
                 </div>
               </div>
 
-              {/* Messages Container */}
+              {error && (
+                <div className="px-5 py-2 bg-red-950/40 border-b border-red-700/50 text-red-200 text-[13px]">
+                  {error}
+                </div>
+              )}
+
               <div className="flex-1 flex flex-col px-5 py-3 min-h-0">
                 <div
                   ref={scrollRef}
@@ -875,52 +676,24 @@ export default function AssistantWidget() {
                   aria-live="polite"
                   aria-label="Messaggi della chat"
                 >
-                  {messages.map((msg) => {
-  let safeContent: string;
-
-  // Se l’AI risponde con un oggetto complesso
-  if (typeof msg.content === "object" && msg.content !== null) {
-    const anyContent: any = msg.content;
-
-    // Se esiste campo markdown → usalo
-    if (typeof anyContent.markdown === "string") {
-      safeContent = anyContent.markdown;
-    } else {
-      // fallback JSON leggibile
-      safeContent =
-        "📊 Risposta strutturata:\n\n" +
-        JSON.stringify(anyContent, null, 2);
-    }
-  } else {
-    // normale stringa
-    safeContent = msg.content;
-  }
-
-  return (
-    <MessageBubble
-      key={msg.id}
-      role={msg.role}
-      isSystem={msg.kind !== "normal"}
-    >
-      {safeContent}
-    </MessageBubble>
-  );
-})}
+                  {messages.map((msg) => (
+                    <MessageBubble key={msg.id} role={msg.role} isSystem={msg.kind !== "normal"}>
+                      {msg.content}
+                    </MessageBubble>
+                  ))}
 
                   {loading && (
                     <div className="flex justify-start">
                       <div className="inline-flex items-center gap-2 rounded-2xl bg-slate-950/80 border border-cyan-400/60 px-3 py-2 text-[14px] text-cyan-100">
                         <span className="h-2 w-2 rounded-full bg-cyan-400 animate-pulse" />
-                        <span>Sto ragionando sulla richiesta…</span>
+                        <span>Sto ragionando…</span>
                       </div>
                     </div>
                   )}
                 </div>
               </div>
 
-              {/* Input Bar */}
               <footer className="px-5 pb-3 pt-2 border-t border-cyan-400/40 bg-black/80">
-                {/* Comandi rapidi testuali */}
                 <div className="mb-2 flex flex-wrap gap-2 text-[11px] text-cyan-200/80">
                   {QUICK_COMMANDS.map((cmd) => (
                     <button
@@ -934,7 +707,6 @@ export default function AssistantWidget() {
                 </div>
 
                 <div className="flex items-end gap-2.5">
-                  {/* Mic state indicator (solo icona, il vero toggle è in header) */}
                   <div
                     className={`h-9 w-9 rounded-full border flex items-center justify-center text-[15px] ${
                       hasSpeechInput
@@ -946,50 +718,40 @@ export default function AssistantWidget() {
                     title={
                       hasSpeechInput
                         ? autoListen
-                          ? 'Ascolto continuo attivo: dì "Reservio…"'
-                          : "Attiva il microfono dall'icona in alto per l'ascolto continuo"
-                        : "Il browser non supporta la dettatura vocale"
+                          ? 'Ascolto continuo attivo: dì "WePax…"'
+                          : "Attiva il microfono dall'icona in alto"
+                        : "Browser non supporta dettatura"
                     }
                   >
                     🎙️
                   </div>
 
-                  {/* Textarea Input */}
                   <div className="flex-1">
                     <textarea
                       ref={inputRef}
                       value={input}
                       onChange={(e) => setInput(e.target.value)}
                       onKeyDown={handleKeyDown}
-                      placeholder='Scrivi o dì un comando, es: "Reservio, elencami i prenotati di oggi…"'
+                      placeholder='Scrivi o dì: "WePax, vai a tavoli"'
                       rows={4}
                       className="w-full rounded-2xl bg-slate-950/80 border border-cyan-400/70 px-3 py-2.5 text-[14px] text-cyan-50 placeholder:text-cyan-200/55 outline-none focus:border-cyan-200 focus:ring-1 focus:ring-cyan-300/80 resize-none"
-                      aria-label="Input messaggio chat"
+                      aria-label="Input chat"
                     />
                   </div>
 
-                  {/* Send Button */}
                   <button
                     type="button"
                     onClick={handleSend}
                     disabled={loading || !input.trim()}
                     className="h-10 px-4 rounded-2xl bg-gradient-to-r from-cyan-400 to-sky-400 text-[14px] font-semibold text-slate-950 shadow-[0_0_22px_rgba(56,189,248,0.8)] disabled:opacity-50 disabled:shadow-none disabled:cursor-not-allowed hover:brightness-110 transition-all mb-0.5"
-                    aria-label="Invia messaggio"
+                    aria-label="Invia"
                   >
                     Invia
                   </button>
                 </div>
 
                 <div className="mt-1.5 text-[11px] text-cyan-200/80">
-                  Suggerimento: prova a dire{" "}
-                  <span className="font-semibold">
-                    “Reservio, riepilogo delle prenotazioni di oggi”
-                  </span>{" "}
-                  oppure{" "}
-                  <span className="font-semibold">
-                    “Reservio, come sono messo in sala alle 21?”
-                  </span>
-                  .
+                  Tip: prova <span className="font-semibold">"vai a tavoli"</span> oppure <span className="font-semibold">"vai a realtime"</span>.
                 </div>
               </footer>
             </div>
@@ -997,17 +759,12 @@ export default function AssistantWidget() {
         )}
       </AnimatePresence>
 
-      {/* Global Scrollbar Styles */}
       <style jsx global>{`
         .custom-scroll::-webkit-scrollbar {
           width: 6px;
         }
         .custom-scroll::-webkit-scrollbar-thumb {
-          background: linear-gradient(
-            to bottom,
-            rgba(56, 189, 248, 0.95),
-            rgba(129, 140, 248, 0.9)
-          );
+          background: linear-gradient(to bottom, rgba(56, 189, 248, 0.95), rgba(129, 140, 248, 0.9));
           border-radius: 999px;
         }
         .custom-scroll::-webkit-scrollbar-track {
@@ -1018,36 +775,23 @@ export default function AssistantWidget() {
   );
 }
 
-// ===== MESSAGE BUBBLE COMPONENT =====
 interface MessageBubbleProps {
   role: "user" | "assistant";
   isSystem?: boolean;
-  children: React.ReactNode;
+  children: any;
 }
 
-function MessageBubble({
-  role,
-  isSystem = false,
-  children,
-}: MessageBubbleProps) {
+function MessageBubble({ role, isSystem = false, children }: MessageBubbleProps) {
   const isUser = role === "user";
-  const baseClasses =
-    "max-w-[84%] whitespace-pre-wrap px-4 py-2.5 rounded-2xl";
-
-  const userClasses =
-    "bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 shadow-[0_0_20px_rgba(56,189,248,0.65)]";
-
+  const baseClasses = "max-w-[84%] whitespace-pre-wrap px-4 py-2.5 rounded-2xl";
+  const userClasses = "bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 shadow-[0_0_20px_rgba(56,189,248,0.65)]";
   const assistantClasses = isSystem
     ? "bg-slate-950/85 border border-violet-400/60 text-violet-50 opacity-90"
     : "bg-slate-950/85 border border-cyan-400/55 text-cyan-50";
 
   return (
     <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
-      <div
-        className={`${baseClasses} ${isUser ? userClasses : assistantClasses}`}
-      >
-        {children}
-      </div>
+      <div className={`${baseClasses} ${isUser ? userClasses : assistantClasses}`}>{children}</div>
     </div>
   );
 }

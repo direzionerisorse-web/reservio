@@ -1,55 +1,84 @@
 'use client'
 
-
 import dynamic from 'next/dynamic'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { ApexOptions } from 'apexcharts'
 import { createClient } from '@supabase/supabase-js'
-
+import { useRestaurantStore } from '@/lib/store'
 
 const ApexChart = dynamic(() => import('react-apexcharts'), { ssr: false })
-
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL || '',
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
 )
 
-
 interface RadarMiniProps {
   date?: string // YYYY-MM-DD
 }
-
 
 interface RadarData {
   labels: string[]
   values: number[]
 }
 
-
 function getTodayISO() {
   const d = new Date()
   return d.toISOString().split('T')[0]
 }
 
+function isUuidLike(v: string) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v)
+}
 
 export default function RadarMini({ date }: RadarMiniProps) {
   const [radarData, setRadarData] = useState<RadarData>({ labels: [], values: [] })
   const [loading, setLoading] = useState(true)
 
-
   const selectedDate = date || getTodayISO()
 
+  const restaurantId = useRestaurantStore((s: any) => {
+    return (
+      s?.restaurantId ||
+      s?.restaurant_id ||
+      s?.selectedRestaurantId ||
+      s?.selectedRestaurant?.id ||
+      null
+    )
+  })
 
   const fetchRadar = async () => {
     setLoading(true)
     try {
-      const { data, error } = await supabase
+      // 1) Carico mappa aree (id -> name) per tradurre eventuali UUID
+      const areaNameById: Record<string, string> = {}
+      if (restaurantId) {
+        const { data: areas, error: aErr } = await supabase
+          .from('restaurant_areas')
+          .select('id,name')
+          .eq('restaurant_id', restaurantId)
+
+        if (aErr) {
+          console.warn('RadarMini: errore lettura restaurant_areas:', aErr.message)
+        } else {
+          for (const a of areas || []) {
+            const id = (a as any).id
+            const name = (a as any).name
+            if (id) areaNameById[String(id)] = String(name || id)
+          }
+        }
+      }
+
+      // 2) Leggo prenotazioni (includo area_id)
+      let q = supabase
         .from('reservations')
-        .select('area, pax, status, date')
+        .select('area, area_id, pax, status, date, restaurant_id')
         .eq('date', selectedDate)
         .in('status', ['confirmed', 'pending', 'completed'])
 
+      if (restaurantId) q = q.eq('restaurant_id', restaurantId)
+
+      const { data, error } = await q
 
       if (error) {
         console.error('Errore lettura reservations (radar):', error.message)
@@ -57,21 +86,33 @@ export default function RadarMini({ date }: RadarMiniProps) {
         return
       }
 
-
-      // area -> somma pax
+      // areaLabel -> somma pax
       const map: Record<string, number> = {}
 
-
       for (const r of data || []) {
-        const area = (r as any).area || 'Non specificata'
-        const g = Number((r as any).pax || 0)
-        map[area] = (map[area] || 0) + g
+        const areaId = (r as any).area_id ? String((r as any).area_id) : ''
+        const areaTxtRaw = (r as any).area ? String((r as any).area) : ''
+        const pax = Number((r as any).pax || 0)
+
+        let label = 'Non specificata'
+
+        // Priorità: area_id -> name
+        if (areaId && areaNameById[areaId]) label = areaNameById[areaId]
+        else if (areaTxtRaw) {
+          // Se area è un UUID, provo a tradurlo come id
+          if (isUuidLike(areaTxtRaw) && areaNameById[areaTxtRaw]) label = areaNameById[areaTxtRaw]
+          else if (!isUuidLike(areaTxtRaw)) label = areaTxtRaw
+          else label = areaId || areaTxtRaw
+        } else {
+          label = areaId && areaNameById[areaId] ? areaNameById[areaId] : areaId || 'Non specificata'
+        }
+
+        map[label] = (map[label] || 0) + pax
       }
 
-
-      const labels = Object.keys(map)
-      const valuesRaw = Object.values(map)
-
+      const entries = Object.entries(map).sort((a, b) => b[1] - a[1]) // più carica prima
+      const labels = entries.map(([k]) => k)
+      const valuesRaw = entries.map(([, v]) => v)
 
       if (!labels.length) {
         setRadarData({ labels: [], values: [] })
@@ -79,11 +120,9 @@ export default function RadarMini({ date }: RadarMiniProps) {
         return
       }
 
-
       // occupazione relativa in %
       const maxVal = Math.max(...valuesRaw, 1)
-      const values = valuesRaw.map(v => Math.round((v / maxVal) * 100))
-
+      const values = valuesRaw.map((v) => Math.round((v / maxVal) * 100))
 
       setRadarData({ labels, values })
     } catch (err) {
@@ -93,60 +132,65 @@ export default function RadarMini({ date }: RadarMiniProps) {
     }
   }
 
-
   useEffect(() => {
     fetchRadar()
 
-
     const channel = supabase
-      .channel('radar-reservations')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'reservations' },
-        payload => {
-          const rec: any = payload.new || payload.old
-          if (rec?.date === selectedDate) fetchRadar()
-        }
-      )
+      .channel(`radar-reservations:${restaurantId || 'no-tenant'}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'reservations' }, (payload) => {
+        const rec: any = payload.new || payload.old
+        const okDate = rec?.date === selectedDate
+        const okTenant = !restaurantId || rec?.restaurant_id === restaurantId
+        if (okDate && okTenant) fetchRadar()
+      })
       .subscribe()
-
 
     return () => {
       supabase.removeChannel(channel)
     }
-  }, [selectedDate])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedDate, restaurantId])
 
-
-  const options: ApexOptions = {
-    chart: { type: 'radar', toolbar: { show: false }, background: 'transparent' },
-    stroke: { width: 2 },
-    fill: { opacity: 0.3 },
-    xaxis: {
-      categories: radarData.labels,
-      labels: { style: { colors: '#e5e7eb', fontSize: '11px' } }
-    },
-    yaxis: {
-      max: 100,
-      labels: { formatter: val => `${val}%`, style: { colors: '#9ca3af', fontSize: '10px' } }
-    },
-    dataLabels: {
-      enabled: true,
-      formatter: val => `${val}%`
-    }
-  }
-
+  const options: ApexOptions = useMemo(
+    () => ({
+      chart: { type: 'radar', toolbar: { show: false }, background: 'transparent' },
+      stroke: { width: 2 },
+      fill: { opacity: 0.3 },
+      xaxis: {
+        categories: radarData.labels,
+        labels: { style: { colors: '#e5e7eb', fontSize: '11px' } },
+      },
+      yaxis: {
+        max: 100,
+        labels: { formatter: (val) => `${val}%`, style: { colors: '#9ca3af', fontSize: '10px' } },
+      },
+      dataLabels: { enabled: true, formatter: (val) => `${val}%` },
+    }),
+    [radarData.labels]
+  )
 
   if (loading)
-    return <div className="flex h-[260px] items-center justify-center text-slate-500 text-xs">Caricamento radar…</div>
-
+    return (
+      <div className="flex h-[260px] items-center justify-center text-slate-500 text-xs">
+        Caricamento radar…
+      </div>
+    )
 
   if (!radarData.labels.length)
-    return <div className="flex h-[260px] items-center justify-center text-slate-600 text-xs">Nessuna area oggi.</div>
-
+    return (
+      <div className="flex h-[260px] items-center justify-center text-slate-600 text-xs">
+        Nessuna area oggi.
+      </div>
+    )
 
   return (
     <div className="h-[260px] w-full">
-      <ApexChart options={options} series={[{ name: 'Carico', data: radarData.values }]} type="radar" height="100%" />
+      <ApexChart
+        options={options}
+        series={[{ name: 'Carico', data: radarData.values }]}
+        type="radar"
+        height="100%"
+      />
     </div>
   )
 }

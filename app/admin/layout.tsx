@@ -1,10 +1,12 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import AdminSidebar from '@/components/AdminSidebar'
 import { useRestaurantStore } from '@/lib/store'
 import { supabase } from '@/lib/supabaseClient'
+import { RestaurantProvider } from '@/lib/context/RestaurantContext'
 
 function getCookie(name: string): string | null {
   if (typeof document === 'undefined') return null
@@ -12,7 +14,7 @@ function getCookie(name: string): string | null {
   return m ? decodeURIComponent(m[2]) : null
 }
 
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
+export default function AdminLayout({ children }: { children: ReactNode }) {
   const router = useRouter()
 
   const user = useRestaurantStore((s: any) => s.user)
@@ -130,51 +132,53 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   if (!isAuthenticated) return null
 
   return (
-    <>
-      {/* CSS vars + PRINT MODE */}
-      <style>{`
-        :root { --admin-sidebar-w: 256px; }
+    <RestaurantProvider>
+      <>
+        {/* CSS vars + PRINT MODE */}
+        <style>{`
+          :root { --admin-sidebar-w: 256px; }
 
-        @media print {
-          .admin-shell-sidebar { display: none !important; }
-          .admin-shell-main {
-            padding-left: 0 !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            width: 100% !important;
-            max-width: 100% !important;
-            overflow: visible !important;
+          @media print {
+            .admin-shell-sidebar { display: none !important; }
+            .admin-shell-main {
+              padding-left: 0 !important;
+              margin: 0 !important;
+              padding: 0 !important;
+              width: 100% !important;
+              max-width: 100% !important;
+              overflow: visible !important;
+            }
+            body, html {
+              margin: 0;
+              padding: 0;
+              width: 100%;
+              height: 100%;
+              background: #ffffff !important;
+            }
           }
-          body, html {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            height: 100%;
-            background: #ffffff !important;
-          }
-        }
-      `}</style>
+        `}</style>
 
-      {/* Shell: blocca lo scroll del body, scrolla SOLO il main */}
-      <div className="h-screen w-full overflow-hidden bg-slate-950 text-white">
-        <AdminSidebar />
+        {/* Shell: blocca lo scroll del body, scrolla SOLO il main */}
+        <div className="h-screen w-full overflow-hidden bg-slate-950 text-white">
+          <AdminSidebar />
 
-        <main
-          id="admin-content"
-          className="
-            admin-shell-main
-            h-screen
-            overflow-y-auto
-            px-6
-            py-10
-            transition-[padding-left]
-            duration-300
-          "
-          style={{ paddingLeft: 'var(--admin-sidebar-w)' }}
-        >
-          {children}
-        </main>
-      </div>
-    </>
+          <main
+            id="admin-content"
+            className="
+              admin-shell-main
+              h-screen
+              overflow-y-auto
+              px-6
+              py-10
+              transition-[padding-left]
+              duration-300
+            "
+            style={{ paddingLeft: 'var(--admin-sidebar-w)' }}
+          >
+            {children}
+          </main>
+        </div>
+      </>
+    </RestaurantProvider>
   )
 }

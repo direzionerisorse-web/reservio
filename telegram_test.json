@@ -1,0 +1,10 @@
+﻿{
+  "update_id": 12345,
+  "message": {
+    "message_id": 1,
+    "chat": {
+      "id": 123456789
+    },
+    "text": "/start"
+  }
+}

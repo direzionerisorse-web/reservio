@@ -4573,7 +4573,6 @@ export default function AdvancedFloorPlanPage() {
       )}
     </div>
   );
-
   return (
     <div
       className={`min-h-screen ${isDark ? "bg-slate-950 text-slate-100" : "bg-slate-100 text-slate-900"}`}

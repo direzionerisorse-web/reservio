@@ -1,0 +1,1117 @@
+// app/r/[slug]/PublicRestaurantClient.tsx
+
+'use client'
+
+import type { CSSProperties } from 'react'
+
+import { useEffect, useMemo, useState } from 'react'
+
+import {
+  CalendarDays,
+  Loader2,
+  CheckCircle2,
+  AlertTriangle,
+  PhoneCall,
+  Mail,
+  MapPin,
+  Users,
+  Plus,
+  Minus,
+  MessageCircle,
+  X,
+  Building2,
+  Map,
+  Sparkles,
+} from 'lucide-react'
+
+type Lang = 'it' | 'en' | 'es' | 'fr' | 'de' | 'pt-BR'
+
+const LANGS: { key: Lang; label: string; flag: string }[] = [
+  { key: 'it', label: 'Italiano', flag: '🇮🇹' },
+  { key: 'en', label: 'English', flag: '🇬🇧' },
+  { key: 'es', label: 'Español', flag: '🇪🇸' },
+  { key: 'fr', label: 'Français', flag: '🇫🇷' },
+  { key: 'de', label: 'Deutsch', flag: '🇩🇪' },
+  { key: 'pt-BR', label: 'Português (BR)', flag: '🇧🇷' },
+]
+
+const T: Record<Lang, Record<string, string>> = {
+  it: {
+    book: 'Prenota un tavolo',
+    booking: 'Prenotazione',
+    pickDate: 'Data',
+    pickTime: 'Orario',
+    pickTimeHint: 'Seleziona un orario',
+    closed: 'Locale chiuso per la data selezionata.',
+    noSlots: 'Nessuno slot disponibile.',
+    area: 'Area',
+    pickArea: "Seleziona un'area",
+    people: 'Persone',
+    adults: 'Adulti',
+    children: 'Bambini',
+    total: 'Totale',
+    name: 'Nome e Cognome',
+    phone: 'Telefono',
+    email: 'Email',
+    notes: 'Note (opzionale)',
+    notesPh: 'Allergie, preferenze, occasioni speciali…',
+    submit: 'Conferma prenotazione',
+    submitting: 'Invio…',
+    successTitle: 'Richiesta inviata',
+    successBody: 'Abbiamo ricevuto la richiesta. Ti contatteremo per conferma, se necessario.',
+    errorGeneric: 'Errore. Riprova tra poco.',
+    required: 'Compila i campi obbligatori.',
+    notEnough: 'Capienza insufficiente per questo orario.',
+    call: 'Chiama',
+    whatsapp: 'WhatsApp',
+    sendEmail: 'Invia email',
+    openMaps: 'Apri su Maps',
+    where: 'Dove siamo',
+    more: 'Opzioni',
+    close: 'Chiudi',
+    recap: 'Riepilogo prenotazione',
+  },
+  en: {
+    book: 'Book a table',
+    booking: 'Booking',
+    pickDate: 'Date',
+    pickTime: 'Time',
+    pickTimeHint: 'Select a time',
+    closed: 'Restaurant is closed for the selected date.',
+    noSlots: 'No slots available.',
+    area: 'Area',
+    pickArea: 'Select an area',
+    people: 'Guests',
+    adults: 'Adults',
+    children: 'Children',
+    total: 'Total',
+    name: 'Full name',
+    phone: 'Phone',
+    email: 'Email',
+    notes: 'Notes (optional)',
+    notesPh: 'Allergies, preferences, special occasions…',
+    submit: 'Confirm booking',
+    submitting: 'Sending…',
+    successTitle: 'Request sent',
+    successBody: 'We received your request. We will contact you if confirmation is needed.',
+    errorGeneric: 'Error. Please try again shortly.',
+    required: 'Please fill required fields.',
+    notEnough: 'Not enough capacity for this time.',
+    call: 'Call',
+    whatsapp: 'WhatsApp',
+    sendEmail: 'Send email',
+    openMaps: 'Open in Maps',
+    where: 'Location',
+    more: 'Options',
+    close: 'Close',
+    recap: 'Booking summary',
+  },
+  es: {
+    book: 'Reserva una mesa',
+    booking: 'Reserva',
+    pickDate: 'Fecha',
+    pickTime: 'Hora',
+    pickTimeHint: 'Selecciona una hora',
+    closed: 'El restaurante está cerrado en la fecha seleccionada.',
+    noSlots: 'No hay horarios disponibles.',
+    area: 'Área',
+    pickArea: 'Selecciona un área',
+    people: 'Personas',
+    adults: 'Adultos',
+    children: 'Niños',
+    total: 'Total',
+    name: 'Nombre y apellidos',
+    phone: 'Teléfono',
+    email: 'Email',
+    notes: 'Notas (opcional)',
+    notesPh: 'Alergias, preferencias, ocasiones especiales…',
+    submit: 'Confirmar reserva',
+    submitting: 'Enviando…',
+    successTitle: 'Solicitud enviada',
+    successBody: 'Hemos recibido tu solicitud. Te contactaremos si hace falta confirmación.',
+    errorGeneric: 'Error. Inténtalo de nuevo en breve.',
+    required: 'Completa los campos obligatorios.',
+    notEnough: 'Capacidad insuficiente para ese horario.',
+    call: 'Llamar',
+    whatsapp: 'WhatsApp',
+    sendEmail: 'Enviar email',
+    openMaps: 'Abrir Maps',
+    where: 'Ubicación',
+    more: 'Opciones',
+    close: 'Cerrar',
+    recap: 'Resumen',
+  },
+  fr: {
+    book: 'Réserver une table',
+    booking: 'Réservation',
+    pickDate: 'Date',
+    pickTime: 'Heure',
+    pickTimeHint: 'Choisissez une heure',
+    closed: 'Le restaurant est fermé à la date sélectionnée.',
+    noSlots: 'Aucun créneau disponible.',
+    area: 'Zone',
+    pickArea: 'Choisissez une zone',
+    people: 'Personnes',
+    adults: 'Adultes',
+    children: 'Enfants',
+    total: 'Total',
+    name: 'Nom et prénom',
+    phone: 'Téléphone',
+    email: 'Email',
+    notes: 'Notes (optionnel)',
+    notesPh: 'Allergies, préférences, occasions spéciales…',
+    submit: 'Confirmer',
+    submitting: 'Envoi…',
+    successTitle: 'Demande envoyée',
+    successBody: 'Nous avons reçu votre demande. Nous vous contacterons si nécessaire.',
+    errorGeneric: 'Erreur. Réessayez bientôt.',
+    required: 'Veuillez remplir les champs obligatoires.',
+    notEnough: 'Capacité insuffisante pour cet horaire.',
+    call: 'Appeler',
+    whatsapp: 'WhatsApp',
+    sendEmail: 'Envoyer email',
+    openMaps: 'Ouvrir Maps',
+    where: 'Adresse',
+    more: 'Options',
+    close: 'Fermer',
+    recap: 'Récapitulatif',
+  },
+  de: {
+    book: 'Tisch reservieren',
+    booking: 'Reservierung',
+    pickDate: 'Datum',
+    pickTime: 'Uhrzeit',
+    pickTimeHint: 'Uhrzeit wählen',
+    closed: 'Das Restaurant ist am gewählten Datum geschlossen.',
+    noSlots: 'Keine Slots verfügbar.',
+    area: 'Bereich',
+    pickArea: 'Bereich auswählen',
+    people: 'Personen',
+    adults: 'Erwachsene',
+    children: 'Kinder',
+    total: 'Gesamt',
+    name: 'Vor- und Nachname',
+    phone: 'Telefon',
+    email: 'Email',
+    notes: 'Notizen (optional)',
+    notesPh: 'Allergien, Wünsche, besondere Anlässe…',
+    submit: 'Bestätigen',
+    submitting: 'Senden…',
+    successTitle: 'Anfrage gesendet',
+    successBody: 'Wir haben deine Anfrage erhalten. Wir melden uns ggf. zur Bestätigung.',
+    errorGeneric: 'Fehler. Bitte später erneut versuchen.',
+    required: 'Bitte Pflichtfelder ausfüllen.',
+    notEnough: 'Nicht genug Kapazität für diese Uhrzeit.',
+    call: 'Anrufen',
+    whatsapp: 'WhatsApp',
+    sendEmail: 'Email senden',
+    openMaps: 'In Maps öffnen',
+    where: 'Standort',
+    more: 'Optionen',
+    close: 'Schließen',
+    recap: 'Übersicht',
+  },
+  'pt-BR': {
+    book: 'Reserve uma mesa',
+    booking: 'Reserva',
+    pickDate: 'Data',
+    pickTime: 'Horário',
+    pickTimeHint: 'Selecione um horário',
+    closed: 'O restaurante está fechado na data selecionada.',
+    noSlots: 'Sem horários disponíveis.',
+    area: 'Área',
+    pickArea: 'Selecione uma área',
+    people: 'Pessoas',
+    adults: 'Adultos',
+    children: 'Crianças',
+    total: 'Total',
+    name: 'Nome completo',
+    phone: 'Telefone',
+    email: 'Email',
+    notes: 'Observações (opcional)',
+    notesPh: 'Alergias, preferências, ocasiões especiais…',
+    submit: 'Confirmar reserva',
+    submitting: 'Enviando…',
+    successTitle: 'Pedido enviado',
+    successBody: 'Recebemos seu pedido. Vamos entrar em contato se precisar confirmar.',
+    errorGeneric: 'Erro. Tente novamente em instantes.',
+    required: 'Preencha os campos obrigatórios.',
+    notEnough: 'Capacidade insuficiente para esse horário.',
+    call: 'Ligar',
+    whatsapp: 'WhatsApp',
+    sendEmail: 'Enviar email',
+    openMaps: 'Abrir Maps',
+    where: 'Local',
+    more: 'Opções',
+    close: 'Fechar',
+    recap: 'Resumo',
+  },
+}
+
+type RestaurantPublic = {
+  id: string
+  name: string
+  slug: string
+  default_language: string
+  timezone: string
+  phone?: string | null
+  email?: string | null
+  address?: string | null
+  city?: string | null
+  country?: string | null
+  logo_url?: string | null
+  cover_url?: string | null
+  capacity_per_slot?: number | null
+  slot_step_minutes?: number | null
+  operating_hours?: any | null
+  closed_weekdays?: number[] | null
+  public_display_name?: string | null
+  public_place_type?: string | null
+  public_tagline?: string | null
+}
+
+type AvailabilitySlot = { time: string; remaining: number; capacity: number }
+
+type AvailabilityResponse = {
+  restaurant: {
+    slug: string
+    timezone: string
+    default_language: string
+    capacity_per_slot?: number
+    slot_step_minutes?: number
+  }
+  date: string
+  closed: boolean
+  slots: AvailabilitySlot[]
+}
+
+type PublicArea = { id: string; name: string }
+
+type PublicAreasResponse = { ok?: boolean; areas?: PublicArea[]; error?: string }
+
+async function readJsonSafe(res: Response) {
+  try {
+    return await res.json()
+  } catch {
+    return null
+  }
+}
+
+function todayISO(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
+function phoneDigitsForWhatsApp(raw: string) {
+  return (raw || '').replace(/[^\d]/g, '')
+}
+
+function phoneForTel(raw: string) {
+  const cleaned = (raw || '').trim()
+  if (!cleaned) return ''
+  const hasPlus = cleaned.startsWith('+')
+  const digits = cleaned.replace(/[^\d]/g, '')
+  if (!digits) return ''
+  return hasPlus ? `+${digits}` : digits
+}
+
+function pickString(...vals: any[]): string {
+  for (const v of vals) {
+    if (typeof v === 'string' && v.trim()) return v.trim()
+  }
+  return ''
+}
+
+function areaAccent(index: number) {
+  const presets = [
+    { ring: 'ring-cyan-400/25', border: 'border-cyan-400/25', bg: 'bg-cyan-500/10', text: 'text-cyan-200', dot: 'bg-cyan-400' },
+    { ring: 'ring-purple-400/25', border: 'border-purple-400/25', bg: 'bg-purple-500/10', text: 'text-purple-200', dot: 'bg-purple-400' },
+    { ring: 'ring-amber-400/25', border: 'border-amber-400/25', bg: 'bg-amber-500/10', text: 'text-amber-200', dot: 'bg-amber-400' },
+    { ring: 'ring-emerald-400/25', border: 'border-emerald-400/25', bg: 'bg-emerald-500/10', text: 'text-emerald-200', dot: 'bg-emerald-400' },
+    { ring: 'ring-fuchsia-400/25', border: 'border-fuchsia-400/25', bg: 'bg-fuchsia-500/10', text: 'text-fuchsia-200', dot: 'bg-fuchsia-400' },
+  ]
+  return presets[index % presets.length]
+}
+
+export default function PublicRestaurantClient({ slug }: { slug: string }) {
+  const [lang, setLang] = useState<Lang>('it')
+  const t = T[lang]
+
+  const [restaurant, setRestaurant] = useState<RestaurantPublic | null>(null)
+  const [loadingRestaurant, setLoadingRestaurant] = useState(true)
+
+  const [areas, setAreas] = useState<PublicArea[]>([])
+  const [loadingAreas, setLoadingAreas] = useState(false)
+  const [areaId, setAreaId] = useState('')
+
+  const [loadingAvail, setLoadingAvail] = useState(false)
+  const [availability, setAvailability] = useState<AvailabilityResponse | null>(null)
+
+  const [date, setDate] = useState(todayISO())
+  const [time, setTime] = useState('')
+
+  const [adults, setAdults] = useState(2)
+  const [children, setChildren] = useState(0)
+  const pax = useMemo(() => Math.max(1, Number(adults || 0) + Number(children || 0)), [adults, children])
+
+  const [name, setName] = useState('')
+  const [phone, setPhone] = useState('')
+  const [email, setEmail] = useState('')
+  const [notes, setNotes] = useState('')
+
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState<{ id?: string } | null>(null)
+  const [showRecap, setShowRecap] = useState(false)
+
+  const meta = useMemo(
+    () =>
+      restaurant?.operating_hours && typeof restaurant.operating_hours === 'object'
+        ? (restaurant.operating_hours as any).__meta
+        : null,
+    [restaurant?.operating_hours]
+  )
+
+  const publicDisplayName = useMemo(() => {
+    return pickString(
+      restaurant?.public_display_name,
+      (meta as any)?.public_display_name,
+      (meta as any)?.public_name,
+      (meta as any)?.display_name
+    )
+  }, [restaurant?.public_display_name, meta])
+
+  const venueType = useMemo(() => {
+    return pickString(
+      restaurant?.public_place_type,
+      (meta as any)?.public_place_type,
+      (meta as any)?.place_type,
+      (meta as any)?.venue,
+      (meta as any)?.type
+    )
+  }, [restaurant?.public_place_type, meta])
+
+  const tagline = useMemo(() => {
+    return pickString(
+      restaurant?.public_tagline,
+      (meta as any)?.public_tagline,
+      (meta as any)?.tagline
+    )
+  }, [restaurant?.public_tagline, meta])
+
+  const effectiveName = useMemo(() => {
+    return pickString(publicDisplayName, restaurant?.name, slug)
+  }, [publicDisplayName, restaurant?.name, slug])
+
+  const coverStyle = useMemo(() => {
+    const cover = restaurant?.cover_url
+    if (!cover) return {} as CSSProperties
+    return {
+      backgroundImage: `url(${cover})`,
+      backgroundSize: 'cover',
+      backgroundPosition: 'center',
+    } as CSSProperties
+  }, [restaurant?.cover_url])
+
+  const fullAddress = useMemo(() => {
+    const parts: string[] = []
+    if (restaurant?.address) parts.push(restaurant.address)
+    if (restaurant?.city) parts.push(restaurant.city)
+    if (restaurant?.country) parts.push(restaurant.country)
+    return parts.filter(Boolean).join(', ')
+  }, [restaurant?.address, restaurant?.city, restaurant?.country])
+
+  const mapsQuery = useMemo(() => {
+    const q = [effectiveName, fullAddress].filter(Boolean).join(' ')
+    return q.trim()
+  }, [effectiveName, fullAddress])
+
+  const mapOpenUrl = useMemo(() => {
+    if (!mapsQuery) return ''
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery)}`
+  }, [mapsQuery])
+
+  const mapEmbedUrl = useMemo(() => {
+    if (!mapsQuery) return ''
+    return `https://www.google.com/maps?q=${encodeURIComponent(mapsQuery)}&output=embed`
+  }, [mapsQuery])
+
+  const telHref = useMemo(() => {
+    const v = restaurant?.phone ? phoneForTel(restaurant.phone) : ''
+    return v ? `tel:${v}` : ''
+  }, [restaurant?.phone])
+
+  const waHref = useMemo(() => {
+    const d = restaurant?.phone ? phoneDigitsForWhatsApp(restaurant.phone) : ''
+    return d ? `https://wa.me/${d}` : ''
+  }, [restaurant?.phone])
+
+  const mailHref = useMemo(() => {
+    const v = (restaurant?.email || '').trim()
+    return v ? `mailto:${v}` : ''
+  }, [restaurant?.email])
+
+  const areaName = useMemo(() => areas.find((a) => a.id === areaId)?.name || '', [areas, areaId])
+
+  useEffect(() => {
+    let mounted = true
+    const run = async () => {
+      try {
+        setLoadingRestaurant(true)
+        setError('')
+        const res = await fetch(`/api/public/restaurants/${encodeURIComponent(slug)}`, { cache: 'no-store' })
+        const j = await readJsonSafe(res)
+        if (!res.ok) throw new Error((j as any)?.error || 'Restaurant error')
+        const r: RestaurantPublic = (j as any)?.restaurant
+        if (!mounted) return
+        setRestaurant(r)
+        const dl = (r?.default_language || 'it') as Lang
+        if (LANGS.some((x) => x.key === dl)) setLang(dl)
+      } catch (e: any) {
+        console.error(e)
+        if (!mounted) return
+        setError(e?.message || t.errorGeneric)
+      } finally {
+        if (!mounted) return
+        setLoadingRestaurant(false)
+      }
+    }
+    run()
+    return () => {
+      mounted = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug])
+
+  useEffect(() => {
+    let alive = true
+    const run = async () => {
+      if (!slug) return
+      try {
+        setLoadingAreas(true)
+        const res = await fetch(`/api/public/areas?slug=${encodeURIComponent(slug)}`, { cache: 'no-store' })
+        const j = (await readJsonSafe(res)) as PublicAreasResponse | null
+        if (!res.ok) throw new Error((j as any)?.error || 'Areas error')
+        const list = Array.isArray(j?.areas) ? j!.areas! : []
+        if (!alive) return
+        setAreas(list)
+        if (list.length === 0) {
+          setAreaId('')
+        } else {
+          const stillValid = list.some((x) => x.id === areaId)
+          if (!stillValid) setAreaId(list[0].id)
+        }
+      } catch (e: any) {
+        console.error('fetch areas error', e)
+        if (!alive) return
+        setAreas([])
+        setAreaId('')
+      } finally {
+        if (!alive) return
+        setLoadingAreas(false)
+      }
+    }
+    run()
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug])
+
+  useEffect(() => {
+    let mounted = true
+    const run = async () => {
+      if (!slug || !date) return
+      try {
+        setLoadingAvail(true)
+        setError('')
+        setTime('')
+        const url = `/api/public/availability?slug=${encodeURIComponent(slug)}&date=${encodeURIComponent(date)}`
+        const res = await fetch(url, { cache: 'no-store' })
+        const j = await readJsonSafe(res)
+        if (!res.ok) throw new Error((j as any)?.error || 'Availability error')
+        if (!mounted) return
+        setAvailability(j as AvailabilityResponse)
+      } catch (e: any) {
+        console.error(e)
+        if (!mounted) return
+        setAvailability(null)
+        setError(e?.message || t.errorGeneric)
+      } finally {
+        if (!mounted) return
+        setLoadingAvail(false)
+      }
+    }
+    run()
+    return () => {
+      mounted = false
+    }
+  }, [slug, date])
+
+  const areaRequired = useMemo(() => (areas?.length || 0) > 0, [areas])
+
+  const canSubmit = useMemo(() => {
+    if (!date || !time) return false
+    if (!name.trim() || !phone.trim()) return false
+    if (areaRequired && !areaId) return false
+    if (!availability || availability.closed) return false
+    const slot = availability.slots.find((s) => s.time === time)
+    if (!slot) return false
+    return slot.remaining >= pax
+  }, [date, time, name, phone, availability, pax, areaRequired, areaId])
+
+  const submit = async () => {
+    setError('')
+    setSuccess(null)
+    setShowRecap(false)
+
+    if (!name.trim() || !phone.trim() || !date || !time) {
+      setError(t.required)
+      return
+    }
+
+    if (areaRequired && !areaId) {
+      setError(t.pickArea)
+      return
+    }
+
+    const slot = availability?.slots?.find((s) => s.time === time)
+    if (!slot) {
+      setError(t.pickTimeHint)
+      return
+    }
+
+    if (slot.remaining < pax) {
+      setError(t.notEnough)
+      return
+    }
+
+    try {
+      setSubmitting(true)
+      const payload = {
+        slug,
+        name: name.trim(),
+        phone: phone.trim(),
+        email: email.trim() || null,
+        date,
+        time,
+        adults: Math.max(1, Math.trunc(adults || 0)),
+        children: Math.max(0, Math.trunc(children || 0)),
+        pax,
+        notes: notes.trim() || null,
+        lang,
+        area_id: areaId || null,
+        area: areaName || null,
+      }
+
+      const res = await fetch('/api/public/reservations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+
+      const j = await readJsonSafe(res)
+      if (!res.ok) throw new Error((j as any)?.error || t.errorGeneric)
+      setSuccess({ id: (j as any)?.reservation?.id })
+      setShowRecap(true)
+
+      const url = `/api/public/availability?slug=${encodeURIComponent(slug)}&date=${encodeURIComponent(date)}`
+      const ares = await fetch(url, { cache: 'no-store' })
+      const aj = await readJsonSafe(ares)
+      if (ares.ok) setAvailability(aj as AvailabilityResponse)
+    } catch (e: any) {
+      console.error(e)
+      setError(e?.message || t.errorGeneric)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const brandNameStyle: CSSProperties = {
+    fontFamily: 'ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif',
+    letterSpacing: '-0.02em',
+  }
+
+  return (
+    <div className="min-h-screen w-full bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-white">
+      {restaurant?.cover_url ? (
+        <div
+          className="absolute inset-0 z-0 opacity-5"
+          style={coverStyle}
+        />
+      ) : null}
+
+      {showRecap && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+          <div className="relative max-h-[90vh] w-full max-w-lg overflow-auto rounded-3xl border border-white/12 bg-slate-900/95 p-6 shadow-2xl backdrop-blur">
+            <button
+              onClick={() => setShowRecap(false)}
+              className="absolute right-4 top-4 h-9 w-9 rounded-xl border border-white/14 bg-white/5 hover:bg-white/10 grid place-items-center"
+              aria-label="Close"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <h2 className="mb-2 text-2xl font-extrabold">{t.recap}</h2>
+            <p className="mb-6 text-sm text-white/60">{t.successBody}</p>
+
+            <div className="space-y-3 text-sm">
+              <div className="flex justify-between gap-4">
+                <span className="text-white/60">ID</span>
+                <span className="font-mono">{success?.id || '—'}</span>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-white/60">{t.pickDate}</span>
+                <span>{date}</span>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-white/60">{t.pickTime}</span>
+                <span>{time}</span>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-white/60">{t.people}</span>
+                <span>{pax}</span>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-white/60">{t.area}</span>
+                <span>{areaName || '—'}</span>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-white/60">{t.name}</span>
+                <span>{name}</span>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-white/60">{t.phone}</span>
+                <span>
+                  {phone} {email ? `• ${email}` : ''}
+                </span>
+              </div>
+            </div>
+
+            <button
+              onClick={() => setShowRecap(false)}
+              className="mt-6 h-11 px-4 rounded-2xl border border-white/14 bg-white/5 hover:bg-white/10 text-white/90 font-extrabold w-full"
+            >
+              {t.close}
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="sticky top-0 z-40 border-b border-white/12 bg-black/40 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
+          <div className="text-sm font-extrabold">WePax</div>
+          <select
+            value={lang}
+            onChange={(e) => setLang(e.target.value as Lang)}
+            className="h-10 rounded-xl bg-black/35 border border-white/12 text-white/90 px-3 text-sm outline-none"
+          >
+            {LANGS.map((l) => (
+              <option key={l.key} value={l.key}>
+                {l.flag} {l.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="relative z-10 mx-auto max-w-7xl px-4 py-8">
+        <div className="grid gap-8 lg:grid-cols-2">
+          <div className="space-y-6">
+            <div className="overflow-hidden rounded-3xl border border-white/12 bg-gradient-to-br from-white/8 to-white/3 p-6">
+              <div className="flex items-center gap-4 mb-6">
+                {restaurant?.logo_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={restaurant.logo_url}
+                    alt={effectiveName}
+                    className="h-16 w-16 rounded-2xl object-cover"
+                  />
+                ) : (
+                  <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400/30 to-purple-400/30 text-xl font-extrabold">
+                    {(effectiveName || 'R').slice(0, 1).toUpperCase()}
+                  </div>
+                )}
+                <div className="flex-1">
+                  <h1 className="text-2xl font-extrabold" style={brandNameStyle}>
+                    {effectiveName}
+                  </h1>
+                  {(venueType || tagline) ? (
+                    <div className="mt-1 space-y-0.5">
+                      {venueType ? (
+                        <p className="text-xs uppercase tracking-widest text-white/50">{venueType}</p>
+                      ) : null}
+                      {tagline ? (
+                        <p className="text-sm text-white/70 italic">{tagline}</p>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+
+              <h2 className="mb-4 text-lg font-extrabold text-cyan-300/90">{t.book}</h2>
+
+              {loadingRestaurant ? (
+                <div className="flex items-center gap-2 text-sm text-white/50">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Loading…
+                </div>
+              ) : null}
+            </div>
+
+            <div className="space-y-3">
+              <div className="rounded-2xl border border-white/12 bg-white/5 p-4">
+                <div className="flex items-center gap-2 mb-2">
+                  <PhoneCall className="h-4 w-4 text-cyan-400/70" />
+                  <span className="text-xs uppercase tracking-widest text-white/50">{t.phone}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-sm">{restaurant?.phone || '—'}</span>
+                  <div className="flex gap-1">
+                    {telHref && (
+                      <a
+                        href={telHref}
+                        className="h-8 w-8 rounded-lg border border-white/12 bg-white/5 hover:bg-white/10 grid place-items-center transition"
+                        title={t.call}
+                      >
+                        <PhoneCall className="h-3.5 w-3.5" />
+                      </a>
+                    )}
+                    {waHref && (
+                      <a
+                        href={waHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="h-8 w-8 rounded-lg border border-white/12 bg-white/5 hover:bg-white/10 grid place-items-center transition"
+                        title={t.whatsapp}
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-white/12 bg-white/5 p-4">
+                <div className="flex items-center gap-2 mb-2">
+                  <Mail className="h-4 w-4 text-cyan-400/70" />
+                  <span className="text-xs uppercase tracking-widest text-white/50">{t.email}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-sm text-white/75">{restaurant?.email || '—'}</span>
+                  {mailHref && (
+                    <a
+                      href={mailHref}
+                      className="h-8 w-8 rounded-lg border border-white/12 bg-white/5 hover:bg-white/10 grid place-items-center transition"
+                      title={t.sendEmail}
+                    >
+                      <Mail className="h-3.5 w-3.5" />
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-white/12 bg-white/5 p-4">
+                <div className="flex items-center gap-2 mb-2">
+                  <MapPin className="h-4 w-4 text-cyan-400/70" />
+                  <span className="text-xs uppercase tracking-widest text-white/50">{t.where}</span>
+                </div>
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-sm text-white/75">{fullAddress || '—'}</span>
+                  {mapOpenUrl && (
+                    <a
+                      href={mapOpenUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="h-8 w-8 rounded-lg border border-white/12 bg-white/5 hover:bg-white/10 grid place-items-center flex-shrink-0 transition"
+                      title={t.openMaps}
+                    >
+                      <Map className="h-3.5 w-3.5" />
+                    </a>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {mapEmbedUrl ? (
+              <iframe
+                src={mapEmbedUrl}
+                className="h-80 w-full rounded-2xl border border-white/12"
+                style={{ border: '1px solid rgba(255,255,255,0.12)' }}
+                allowFullScreen={true}
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+              />
+            ) : null}
+          </div>
+
+          <div className="space-y-6">
+            <div className="rounded-3xl border border-white/12 bg-gradient-to-br from-white/8 to-white/3 p-6">
+              <h2 className="mb-4 flex items-center gap-2 text-xl font-extrabold">
+                <Sparkles className="h-5 w-5 text-cyan-400" />
+                {t.booking}
+              </h2>
+
+              {loadingAvail ? (
+                <div className="flex items-center gap-2 text-sm text-white/50">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Loading…
+                </div>
+              ) : null}
+
+              {error ? (
+                <div className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3 flex gap-2 text-sm text-red-200">
+                  <AlertTriangle className="h-4 w-4 flex-shrink-0 mt-0.5" />
+                  <span>{error}</span>
+                </div>
+              ) : null}
+
+              <div className="space-y-4">
+                <div>
+                  <label className="mb-2 block text-xs font-semibold uppercase tracking-widest text-white/60">
+                    {t.pickDate}
+                  </label>
+                  <input
+                    type="date"
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    className="w-full h-11 rounded-2xl bg-black/25 border border-white/16 text-white/90 px-4 pr-12 outline-none focus:border-cyan-400/40"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-xs font-semibold uppercase tracking-widest text-white/60">
+                    {t.pickTime}
+                  </label>
+
+                  {availability?.closed ? (
+                    <div className="text-sm text-orange-300/80 bg-orange-500/10 border border-orange-500/20 rounded-xl p-3">
+                      {t.closed}
+                    </div>
+                  ) : null}
+
+                  {!availability?.closed && (availability?.slots?.length || 0) === 0 ? (
+                    <div className="text-sm text-orange-300/80 bg-orange-500/10 border border-orange-500/20 rounded-xl p-3">
+                      {t.noSlots}
+                    </div>
+                  ) : null}
+
+                  {!availability?.closed && (availability?.slots?.length || 0) > 0 ? (
+                    <div className="grid grid-cols-4 gap-2">
+                      {availability!.slots.map((s) => {
+                        const disabled = s.remaining <= 0 || s.remaining < pax
+                        const active = time === s.time
+                        return (
+                          <button
+                            key={s.time}
+                            onClick={() => setTime(s.time)}
+                            disabled={disabled}
+                            className={[
+                              'h-9 rounded-xl border px-2 flex items-center justify-center transition text-xs font-extrabold',
+                              active
+                                ? 'border-cyan-400/55 bg-cyan-400/10 text-white'
+                                : 'border-white/16 bg-black/20 hover:bg-white/5 text-white/85',
+                              disabled ? 'opacity-35 cursor-not-allowed' : '',
+                            ].join(' ')}
+                            title={disabled ? t.notEnough : ''}
+                          >
+                            {s.time}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  ) : null}
+
+                  {!time ? <div className="text-xs text-white/50 mt-2">{t.pickTimeHint}</div> : null}
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-xs font-semibold uppercase tracking-widest text-white/60">
+                    {t.area}
+                  </label>
+
+                  {loadingAreas ? (
+                    <div className="flex items-center gap-2 text-sm text-white/50">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Loading…
+                    </div>
+                  ) : null}
+
+                  {areas.length === 0 ? (
+                    <div className="text-xs text-white/50">Nessuna area configurata (puoi crearle in Admin).</div>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {areas.map((a, idx) => {
+                        const acc = areaAccent(idx)
+                        const active = areaId === a.id
+                        return (
+                          <button
+                            key={a.id}
+                            onClick={() => setAreaId(a.id)}
+                            className={[
+                              'inline-flex items-center gap-2 px-3 py-2 rounded-2xl border text-sm font-extrabold transition',
+                              active
+                                ? `${acc.border} ${acc.bg} ${acc.text} ring-2 ${acc.ring}`
+                                : 'border-white/14 bg-black/20 text-white/75 hover:bg-white/5',
+                            ].join(' ')}
+                          >
+                            <span className={`h-2 w-2 rounded-full ${active ? acc.dot : 'bg-white/30'}`} />
+                            {a.name}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+
+                  {areas.length > 0 && !areaId ? (
+                    <div className="mt-2 text-xs text-white/50">{t.pickArea}</div>
+                  ) : null}
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-xs font-semibold uppercase tracking-widest text-white/60">
+                    {t.people}
+                  </label>
+                  <div className="text-sm text-white/75 mb-2">
+                    {t.total}: <span className="font-extrabold text-cyan-300">{pax}</span>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <span className="flex-1 text-sm text-white/75">{t.adults}</span>
+                      <button
+                        onClick={() => setAdults((v) => Math.max(1, (v || 0) - 1))}
+                        className="h-9 w-9 rounded-xl border border-white/16 bg-white/5 hover:bg-white/10 grid place-items-center"
+                      >
+                        <Minus className="h-3.5 w-3.5" />
+                      </button>
+                      <div className="w-8 text-center font-semibold">{adults}</div>
+                      <button
+                        onClick={() => setAdults((v) => Math.min(50, (v || 0) + 1))}
+                        className="h-9 w-9 rounded-xl border border-white/16 bg-white/5 hover:bg-white/10 grid place-items-center"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <span className="flex-1 text-sm text-white/75">{t.children}</span>
+                      <button
+                        onClick={() => setChildren((v) => Math.max(0, (v || 0) - 1))}
+                        className="h-9 w-9 rounded-xl border border-white/16 bg-white/5 hover:bg-white/10 grid place-items-center"
+                      >
+                        <Minus className="h-3.5 w-3.5" />
+                      </button>
+                      <div className="w-8 text-center font-semibold">{children}</div>
+                      <button
+                        onClick={() => setChildren((v) => Math.min(50, (v || 0) + 1))}
+                        className="h-9 w-9 rounded-xl border border-white/16 bg-white/5 hover:bg-white/10 grid place-items-center"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pt-2 space-y-3">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-widest text-white/60">
+                      {t.name}
+                    </label>
+                    <input
+                      type="text"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      className="w-full h-11 rounded-2xl bg-black/25 border border-white/16 text-white/90 px-4 outline-none focus:border-cyan-400/40"
+                      placeholder="Mario Rossi"
+                      autoComplete="name"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-widest text-white/60">
+                      {t.phone}
+                    </label>
+                    <input
+                      type="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      className="w-full h-11 rounded-2xl bg-black/25 border border-white/16 text-white/90 px-4 outline-none focus:border-cyan-400/40"
+                      placeholder="+39 333 111 2222"
+                      autoComplete="tel"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-widest text-white/60">
+                      {t.email}
+                    </label>
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="w-full h-11 rounded-2xl bg-black/25 border border-white/16 text-white/90 px-4 outline-none focus:border-cyan-400/40"
+                      placeholder="mario@mail.com"
+                      autoComplete="email"
+                    />
+                  </div>
+
+                  <details className="group rounded-xl border border-white/12 bg-black/15">
+                    <summary className="cursor-pointer p-3 select-none font-semibold text-sm flex items-center gap-2 hover:bg-white/5">
+                      <Sparkles className="h-4 w-4 text-white/50 group-open:rotate-12 transition" />
+                      {t.more}
+                    </summary>
+                    <div className="px-3 pb-3 pt-2 border-t border-white/10 space-y-3">
+                      <div>
+                        <label className="mb-1.5 block text-xs font-semibold uppercase tracking-widest text-white/60">
+                          {t.notes}
+                        </label>
+                        <textarea
+                          value={notes}
+                          onChange={(e) => setNotes(e.target.value)}
+                          rows={3}
+                          className="w-full rounded-2xl bg-black/25 border border-white/16 text-white/90 px-4 py-3 outline-none focus:border-cyan-400/40 resize-none"
+                          placeholder={t.notesPh}
+                        />
+                      </div>
+                    </div>
+                  </details>
+                </div>
+
+                <button
+                  onClick={submit}
+                  disabled={!canSubmit || submitting}
+                  className={[
+                    'w-full h-11 rounded-2xl font-extrabold transition flex items-center justify-center gap-2',
+                    canSubmit && !submitting
+                      ? 'bg-gradient-to-r from-cyan-500 to-purple-500 hover:from-cyan-600 hover:to-purple-600 text-white'
+                      : 'bg-white/5 text-white/50 cursor-not-allowed',
+                  ].join(' ')}
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      {t.submitting}
+                    </>
+                  ) : (
+                    t.submit
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer className="border-t border-white/12 bg-black/20 py-6 text-center text-xs text-white/40 mt-12">
+        Powered by WePax © {new Date().getFullYear()}
+      </footer>
+
+      {success?.id ? (
+        <div className="fixed bottom-4 right-4 flex items-center gap-3 rounded-2xl border border-green-500/30 bg-green-500/10 px-4 py-3 text-green-200">
+          <CheckCircle2 className="h-5 w-5" />
+          <div className="text-sm font-medium">{t.successTitle}</div>
+        </div>
+      ) : null}
+    </div>
+  )
+}

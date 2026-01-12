@@ -1,10 +1,11 @@
 'use client'
 
 import dynamic from 'next/dynamic'
-import { useState, useEffect } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { ApexOptions } from 'apexcharts'
 import { createClient } from '@supabase/supabase-js'
 import RadarMini from '@/components/analytics/RadarMini'
+import { useRestaurantStore } from '@/lib/store'
 
 const ApexChart = dynamic(() => import('react-apexcharts'), { ssr: false })
 
@@ -24,160 +25,219 @@ interface HourlyData {
   occupancy: number
 }
 
-interface TableOccupancyRecord {
-  area_id: string
-  status: string
-  guests_count: number
-  capacity: number
-  check_in_time: string
+function isMissingRestaurantIdColumn(err: any) {
+  const msg = String(err?.message || err || '')
+  return /restaurant_id/i.test(msg) && /column/i.test(msg)
 }
 
 export default function AnalyticsPremiumSuite() {
+  const restaurantId = useRestaurantStore((s: any) =>
+    s?.restaurantId || s?.restaurant_id || s?.selectedRestaurantId || s?.selectedRestaurant?.id || null
+  )
+
   const [selectedTab, setSelectedTab] = useState<
     'heatmap24h' | 'rotation' | 'trends' | 'peakhours' | 'saturation'
   >('heatmap24h')
+
   const [areas, setAreas] = useState<Area[]>([])
-  const [heatmapData, setHeatmapData] = useState<
-    Record<string, HourlyData[]>
-  >({})
-  const [realTimeOccupancy, setRealTimeOccupancy] = useState<
-    Record<string, number>
-  >({})
+  const [heatmapData, setHeatmapData] = useState<Record<string, HourlyData[]>>({})
+  const [realTimeOccupancy, setRealTimeOccupancy] = useState<Record<string, number>>({})
   const [loadingHeatmap, setLoadingHeatmap] = useState(true)
+
+  const tabs = useMemo(
+    () => [
+      { id: 'heatmap24h', label: '🌡️ Heatmap 24h' },
+      { id: 'rotation', label: '🔄 Rotazione Tavoli' },
+      { id: 'trends', label: '📈 Trend Settimanale' },
+      { id: 'peakhours', label: '⏰ Peak Hours' },
+      { id: 'saturation', label: '🚨 Saturazione' }
+    ],
+    []
+  )
 
   // ===== FETCH DATI REALI DA SUPABASE =====
   useEffect(() => {
+    let cancelled = false
+    let channel: any = null
+
     const fetchAreasAndData = async () => {
+      setLoadingHeatmap(true)
+
       try {
-        // 1. Fetch aree REALI con max_tables
-        const { data: areasData, error: areasError } = await supabase
-          .from('restaurant_areas')
-          .select('id, name, max_tables')
+        // 1) Aree
+        let areasQ = supabase.from('restaurant_areas').select('id, name, max_tables').order('name')
+
+        if (restaurantId) areasQ = areasQ.eq('restaurant_id', restaurantId)
+
+        const { data: areasData, error: areasError } = await areasQ
 
         if (areasError) {
           console.error('Errore fetch aree:', areasError)
-          setLoadingHeatmap(false)
+          if (!cancelled) setLoadingHeatmap(false)
           return
         }
 
         if (!areasData || areasData.length === 0) {
           console.warn('Nessuna area trovata')
-          setLoadingHeatmap(false)
+          if (!cancelled) {
+            setAreas([])
+            setHeatmapData({})
+            setRealTimeOccupancy({})
+            setLoadingHeatmap(false)
+          }
           return
         }
 
-        setAreas(areasData as Area[])
+        const areasList = areasData as Area[]
+        if (!cancelled) setAreas(areasList)
 
-        // 2. Calcola occupancy REALTIME da table_occupancy (status = 'occupied')
-        const { data: occupancyData } = await supabase
-          .from('table_occupancy')
-          .select('area_id, status, guests_count, capacity')
+        // 2) Occupancy realtime da table_occupancy (status='occupied')
+        let occupancyData: any[] | null = null
+
+        {
+          let occQ = supabase.from('table_occupancy').select('area_id, status, guests_count, capacity')
+          if (restaurantId) occQ = occQ.eq('restaurant_id', restaurantId)
+
+          const { data, error } = await occQ
+          if (error && restaurantId && isMissingRestaurantIdColumn(error)) {
+            // fallback se la tabella non è tenant-aware
+            const retry = await supabase.from('table_occupancy').select('area_id, status, guests_count, capacity')
+            occupancyData = (retry.data as any[]) || []
+          } else if (error) {
+            console.error('Errore fetch table_occupancy:', error)
+            occupancyData = []
+          } else {
+            occupancyData = (data as any[]) || []
+          }
+        }
 
         const occupancyMap: Record<string, number> = {}
+        for (const area of areasList) {
+          const occupied =
+            occupancyData?.filter((rec) => rec.area_id === area.id && rec.status === 'occupied') || []
 
-        areasData.forEach(area => {
-          const areaOccupied =
-            occupancyData?.filter(
-              rec => rec.area_id === area.id && rec.status === 'occupied'
-            ) || []
+          const pct =
+            area.max_tables > 0 ? Math.round((occupied.length / area.max_tables) * 100) : 0
 
-          const occupancyPercent =
-            area.max_tables > 0
-              ? Math.round((areaOccupied.length / area.max_tables) * 100)
-              : 0
+          occupancyMap[area.id] = pct
+        }
 
-          occupancyMap[area.id] = occupancyPercent
-        })
+        if (!cancelled) setRealTimeOccupancy(occupancyMap)
 
-        setRealTimeOccupancy(occupancyMap)
-
-        // 3. Fetch heatmap 24h da interaction_logs
-        const hours = Array.from({ length: 24 }, (_, i) =>
-          String(i).padStart(2, '0')
-        )
+        // 3) Heatmap 24h da interaction_logs
+        const hours = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'))
         const heatmapMap: Record<string, HourlyData[]> = {}
 
-        for (const area of areasData) {
-          const { data: logsData } = await supabase
-            .from('interaction_logs')
-            .select('area_id, created_at')
-            .eq('area_id', area.id)
-            .gte(
-              'created_at',
-              new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
-            )
+        for (const area of areasList) {
+          const sinceISO = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+
+          let logsData: any[] | null = null
+          let logsErr: any = null
+
+          {
+            let logsQ = supabase
+              .from('interaction_logs')
+              .select('area_id, created_at')
+              .eq('area_id', area.id)
+              .gte('created_at', sinceISO)
+
+            if (restaurantId) logsQ = logsQ.eq('restaurant_id', restaurantId)
+
+            const { data, error } = await logsQ
+            logsData = (data as any[]) || null
+            logsErr = error
+          }
+
+          if (logsErr && restaurantId && isMissingRestaurantIdColumn(logsErr)) {
+            // fallback se interaction_logs non è tenant-aware
+            const retry = await supabase
+              .from('interaction_logs')
+              .select('area_id, created_at')
+              .eq('area_id', area.id)
+              .gte('created_at', sinceISO)
+
+            logsData = (retry.data as any[]) || null
+            logsErr = retry.error
+          }
+
+          if (logsErr) {
+            console.error('Errore fetch interaction_logs:', logsErr)
+          }
 
           if (logsData && logsData.length > 0) {
             const hourlyCount: Record<string, number> = {}
-            logsData.forEach(record => {
-              const hour = new Date(record.created_at).getHours()
-              const hourStr = String(hour).padStart(2, '0')
-              hourlyCount[hourStr] = (hourlyCount[hourStr] || 0) + 1
-            })
+            for (const record of logsData) {
+              const h = new Date(record.created_at).getHours()
+              const hStr = String(h).padStart(2, '0')
+              hourlyCount[hStr] = (hourlyCount[hStr] || 0) + 1
+            }
 
-            heatmapMap[area.id] = hours.map(hour => ({
-              hour: `${hour}:00`,
+            heatmapMap[area.id] = hours.map((h) => ({
+              hour: `${h}:00`,
               occupancy:
                 area.max_tables > 0
-                  ? Math.round(
-                      ((hourlyCount[hour] || 0) / area.max_tables) * 100
-                    )
+                  ? Math.round(((hourlyCount[h] || 0) / area.max_tables) * 100)
                   : 0
             }))
           } else {
-            heatmapMap[area.id] = hours.map(hour => ({
-              hour: `${hour}:00`,
+            heatmapMap[area.id] = hours.map((h) => ({
+              hour: `${h}:00`,
               occupancy: 0
             }))
           }
         }
 
-        setHeatmapData(heatmapMap)
-        setLoadingHeatmap(false)
+        if (!cancelled) {
+          setHeatmapData(heatmapMap)
+          setLoadingHeatmap(false)
+        }
 
         // ===== SUBSCRIBE REALTIME =====
-        const subscription = supabase
+        channel = supabase
           .channel('table_occupancy_live')
           .on(
             'postgres_changes',
-            {
-              event: '*',
-              schema: 'public',
-              table: 'table_occupancy'
-            },
+            { event: '*', schema: 'public', table: 'table_occupancy' },
             async () => {
-              // Ricalcola occupancy realtime
-              const { data: freshOccupancy } = await supabase
-                .from('table_occupancy')
-                .select('area_id, status')
+              // ricalcolo occupancy realtime (best-effort tenant)
+              try {
+                let q = supabase.from('table_occupancy').select('area_id, status')
+                if (restaurantId) q = q.eq('restaurant_id', restaurantId)
 
-              const newMap: Record<string, number> = {}
-              areasData.forEach(area => {
-                const occupied =
-                  freshOccupancy?.filter(
-                    r => r.area_id === area.id && r.status === 'occupied'
-                  ) || []
-                newMap[area.id] = Math.round(
-                  (occupied.length / area.max_tables) * 100
-                )
-              })
+                let { data, error } = await q
+                if (error && restaurantId && isMissingRestaurantIdColumn(error)) {
+                  const retry = await supabase.from('table_occupancy').select('area_id, status')
+                  data = retry.data
+                }
 
-              setRealTimeOccupancy(newMap)
+                const fresh = (data as any[]) || []
+                const newMap: Record<string, number> = {}
+
+                for (const a of areasList) {
+                  const occ = fresh.filter((r) => r.area_id === a.id && r.status === 'occupied')
+                  newMap[a.id] = a.max_tables > 0 ? Math.round((occ.length / a.max_tables) * 100) : 0
+                }
+
+                if (!cancelled) setRealTimeOccupancy(newMap)
+              } catch (e) {
+                console.error('Errore realtime refresh:', e)
+              }
             }
           )
           .subscribe()
-
-        return () => {
-          subscription.unsubscribe()
-        }
       } catch (error) {
         console.error('Errore:', error)
-        setLoadingHeatmap(false)
+        if (!cancelled) setLoadingHeatmap(false)
       }
     }
 
     fetchAreasAndData()
-  }, [])
+
+    return () => {
+      cancelled = true
+      if (channel) supabase.removeChannel(channel)
+    }
+  }, [restaurantId])
 
   // ===== HEATMAP 24H =====
   const Heatmap24h = () => {
@@ -240,18 +300,15 @@ export default function AnalyticsPremiumSuite() {
 
         {/* GRIGLIA AREE */}
         <div className="space-y-4">
-          {areas.map(area => (
+          {areas.map((area) => (
             <div key={area.id} className="neon-border rounded-lg overflow-hidden">
               <div className="bg-gradient-to-r from-teal-500/20 to-cyan-500/10 px-4 py-3 border-b border-teal-400/30 flex justify-between items-center">
                 <div>
                   <h3 className="text-lg font-bold text-neon">{area.name}</h3>
-                  <p className="text-xs text-slate-400">
-                    Max tavoli: {area.max_tables}
-                  </p>
+                  <p className="text-xs text-slate-400">Max tavoli: {area.max_tables}</p>
                 </div>
                 <span className="text-sm text-teal-300">
-                  Ora:{' '}
-                  <strong>{realTimeOccupancy[area.id] || 0}%</strong>
+                  Ora: <strong>{realTimeOccupancy[area.id] || 0}%</strong>
                 </span>
               </div>
 
@@ -265,7 +322,7 @@ export default function AnalyticsPremiumSuite() {
                       <div
                         key={hourData.hour}
                         className={`
-                          group flex-shrink-0 w-16 h-20
+                          relative group flex-shrink-0 w-16 h-20
                           rounded-lg border border-slate-600/50
                           cursor-pointer transition-all hover:scale-110 hover:shadow-lg
                           flex flex-col items-center justify-center
@@ -274,7 +331,7 @@ export default function AnalyticsPremiumSuite() {
                         `}
                         title={`${hourData.hour} - ${occupancy}%`}
                       >
-                        {isEven && (
+                        {isEven ? (
                           <>
                             <span className="text-xs font-semibold text-white/90">
                               {hourData.hour}
@@ -283,9 +340,7 @@ export default function AnalyticsPremiumSuite() {
                               {occupancy}%
                             </span>
                           </>
-                        )}
-
-                        {!isEven && (
+                        ) : (
                           <span className="text-lg font-bold text-white/80">
                             {occupancy}%
                           </span>
@@ -304,53 +359,33 @@ export default function AnalyticsPremiumSuite() {
                 {heatmapData[area.id] && (
                   <div className="mt-4 grid grid-cols-4 gap-2 text-center border-t border-slate-600/30 pt-3">
                     <div>
-                      <p className="text-xs text-slate-400 uppercase">
-                        Media
-                      </p>
+                      <p className="text-xs text-slate-400 uppercase">Media</p>
                       <p className="text-lg font-bold text-teal-300">
                         {Math.round(
-                          heatmapData[area.id].reduce(
-                            (sum, h) => sum + h.occupancy,
-                            0
-                          ) / heatmapData[area.id].length
+                          heatmapData[area.id].reduce((sum, h) => sum + h.occupancy, 0) /
+                            heatmapData[area.id].length
                         )}
                         %
                       </p>
                     </div>
                     <div>
-                      <p className="text-xs text-slate-400 uppercase">
-                        Min
-                      </p>
+                      <p className="text-xs text-slate-400 uppercase">Min</p>
                       <p className="text-lg font-bold text-cyan-400">
-                        {Math.min(
-                          ...heatmapData[area.id].map(h => h.occupancy)
-                        )}
-                        %
+                        {Math.min(...heatmapData[area.id].map((h) => h.occupancy))}%
                       </p>
                     </div>
                     <div>
-                      <p className="text-xs text-slate-400 uppercase">
-                        Max
-                      </p>
+                      <p className="text-xs text-slate-400 uppercase">Max</p>
                       <p className="text-lg font-bold text-red-400">
-                        {Math.max(
-                          ...heatmapData[area.id].map(h => h.occupancy)
-                        )}
-                        %
+                        {Math.max(...heatmapData[area.id].map((h) => h.occupancy))}%
                       </p>
                     </div>
                     <div>
-                      <p className="text-xs text-slate-400 uppercase">
-                        Status
-                      </p>
+                      <p className="text-xs text-slate-400 uppercase">Status</p>
                       <p className="text-lg font-bold text-orange-400">
-                        {Math.max(
-                          ...heatmapData[area.id].map(h => h.occupancy)
-                        ) >= 80
+                        {Math.max(...heatmapData[area.id].map((h) => h.occupancy)) >= 80
                           ? '🔥 Critico'
-                          : Math.max(
-                                ...heatmapData[area.id].map(h => h.occupancy)
-                            ) >= 60
+                          : Math.max(...heatmapData[area.id].map((h) => h.occupancy)) >= 60
                           ? '⚡ Alto'
                           : '✅ Normale'}
                       </p>
@@ -375,27 +410,14 @@ export default function AnalyticsPremiumSuite() {
       { table: 'T05', rotations: 4.5, avgStayTime: 42, revenue: 350 }
     ]
 
-    const series = [
-      {
-        name: 'Rotazioni (24h)',
-        data: tableRotationData.map(t => t.rotations)
-      }
-    ]
+    const series = [{ name: 'Rotazioni (24h)', data: tableRotationData.map((t) => t.rotations) }]
 
     const options: ApexOptions = {
       chart: { type: 'bar', toolbar: { show: false }, height: 280 },
       colors: ['#00fff0'],
-      xaxis: {
-        categories: tableRotationData.map(t => t.table),
-        labels: { style: { colors: '#32ffe0' } }
-      },
+      xaxis: { categories: tableRotationData.map((t) => t.table), labels: { style: { colors: '#32ffe0' } } },
       yaxis: { labels: { style: { colors: '#32ffe0' } } },
-      tooltip: {
-        theme: 'dark',
-        y: {
-          formatter: v => `${v.toFixed(1)} rotazioni`
-        }
-      },
+      tooltip: { theme: 'dark', y: { formatter: (v) => `${v.toFixed(1)} rotazioni` } },
       plotOptions: { bar: { borderRadius: 4, dataLabels: { position: 'top' } } }
     }
 
@@ -404,11 +426,8 @@ export default function AnalyticsPremiumSuite() {
         <h3 className="neon-tag mb-4">🔄 Indice Rotazione Tavoli</h3>
         <ApexChart options={options} series={series} type="bar" height={280} />
         <div className="mt-4 grid grid-cols-2 md:grid-cols-3 gap-2">
-          {tableRotationData.map(t => (
-            <div
-              key={t.table}
-              className="neon-border p-2 rounded text-xs text-teal-200"
-            >
+          {tableRotationData.map((t) => (
+            <div key={t.table} className="neon-border p-2 rounded text-xs text-teal-200">
               <p className="font-bold text-neon">{t.table}</p>
               <p>⏱️ {t.avgStayTime}m</p>
               <p>💰 €{t.revenue}</p>
@@ -438,19 +457,11 @@ export default function AnalyticsPremiumSuite() {
     const options: ApexOptions = {
       chart: { type: 'area', toolbar: { show: false }, height: 280, stacked: false },
       colors: ['#32ffe0', '#ff006e', '#ffa500'],
-      xaxis: {
-        categories: days,
-        labels: { style: { colors: '#32ffe0' } }
-      },
+      xaxis: { categories: days, labels: { style: { colors: '#32ffe0' } } },
       yaxis: { labels: { style: { colors: '#32ffe0' } } },
       fill: { opacity: 0.2, type: 'gradient' },
       stroke: { width: 2, curve: 'smooth' },
-      tooltip: {
-        theme: 'dark',
-        y: {
-          formatter: v => `${v} prenotazioni`
-        }
-      }
+      tooltip: { theme: 'dark', y: { formatter: (v) => `${v} prenotazioni` } }
     }
 
     return (
@@ -472,27 +483,17 @@ export default function AnalyticsPremiumSuite() {
     ]
 
     const series = [
-      { name: 'Occupancy %', data: peakHours.map(p => p.occupancy) },
-      { name: 'Revenue €', data: peakHours.map(p => Math.round(p.revenue / 100)) }
+      { name: 'Occupancy %', data: peakHours.map((p) => p.occupancy) },
+      { name: 'Revenue €', data: peakHours.map((p) => Math.round(p.revenue / 100)) }
     ]
 
     const options: ApexOptions = {
       chart: { type: 'line', toolbar: { show: false }, height: 280 },
       colors: ['#32ffe0', '#00fff0'],
-      xaxis: {
-        categories: peakHours.map(p => p.hour),
-        labels: { style: { colors: '#32ffe0', fontSize: '10px' } }
-      },
+      xaxis: { categories: peakHours.map((p) => p.hour), labels: { style: { colors: '#32ffe0', fontSize: '10px' } } },
       yaxis: [
-        {
-          title: { text: 'Occupancy %', style: { color: '#32ffe0' } },
-          labels: { style: { colors: '#32ffe0' } }
-        },
-        {
-          opposite: true,
-          title: { text: 'Revenue €/100', style: { color: '#00fff0' } },
-          labels: { style: { colors: '#00fff0' } }
-        }
+        { title: { text: 'Occupancy %', style: { color: '#32ffe0' } }, labels: { style: { colors: '#32ffe0' } } },
+        { opposite: true, title: { text: 'Revenue €/100', style: { color: '#00fff0' } }, labels: { style: { colors: '#00fff0' } } }
       ],
       tooltip: { theme: 'dark' },
       stroke: { curve: 'smooth', width: 2 },
@@ -521,7 +522,7 @@ export default function AnalyticsPremiumSuite() {
 
   // ===== SATURAZIONE REALTIME =====
   const RealTimeSaturation = () => {
-    const areasSaturation = areas.map(area => {
+    const areasSaturation = areas.map((area) => {
       const occupancy = realTimeOccupancy[area.id] || 0
       return {
         id: area.id,
@@ -529,9 +530,7 @@ export default function AnalyticsPremiumSuite() {
         saturation: occupancy,
         tables: area.max_tables,
         occupied: Math.round((occupancy / 100) * area.max_tables),
-        available: Math.round(
-          area.max_tables - (occupancy / 100) * area.max_tables
-        )
+        available: Math.round(area.max_tables - (occupancy / 100) * area.max_tables)
       }
     })
 
@@ -546,18 +545,11 @@ export default function AnalyticsPremiumSuite() {
       <div className="w-full">
         <h3 className="neon-tag mb-4">🚨 Saturazione Aree Realtime</h3>
         <div className="space-y-3">
-          {areasSaturation.map(area => (
-            <div
-              key={area.id}
-              className={`neon-border p-4 rounded-lg ${getSaturationColor(
-                area.saturation
-              )}`}
-            >
+          {areasSaturation.map((area) => (
+            <div key={area.id} className={`neon-border p-4 rounded-lg ${getSaturationColor(area.saturation)}`}>
               <div className="flex items-center justify-between mb-2">
                 <p className="font-bold text-lg">{area.name}</p>
-                <span className="text-2xl font-bold">
-                  {area.saturation}%
-                </span>
+                <span className="text-2xl font-bold">{area.saturation}%</span>
               </div>
               <div className="w-full bg-slate-700/50 rounded-full h-2 mb-2">
                 <div
@@ -565,11 +557,7 @@ export default function AnalyticsPremiumSuite() {
                   style={{
                     width: `${area.saturation}%`,
                     backgroundColor:
-                      area.saturation >= 90
-                        ? '#ff006e'
-                        : area.saturation >= 75
-                        ? '#ffa500'
-                        : '#32ffe0'
+                      area.saturation >= 90 ? '#ff006e' : area.saturation >= 75 ? '#ffa500' : '#32ffe0'
                   }}
                 />
               </div>
@@ -582,8 +570,7 @@ export default function AnalyticsPremiumSuite() {
           ))}
         </div>
         <p className="text-slate-400 text-xs mt-4 italic">
-          Dati da table_occupancy.status = 'occupied' - Aggiornamento in
-          realtime
+          Aggiornamento in realtime
         </p>
       </div>
     )
@@ -596,20 +583,13 @@ export default function AnalyticsPremiumSuite() {
           📊 Analytics Premium Suite
         </h1>
         <p className="text-teal-200 text-sm">
-          Dati REALI da Supabase - restaurant_areas | table_occupancy |
-          interaction_logs
+          Dati REALI 
         </p>
         <div className="h-1 w-40 bg-gradient-to-r from-cyan-400 to-teal-300 rounded-full mt-3" />
       </div>
 
       <div className="flex flex-wrap gap-2 mb-8 neon-card p-3">
-        {[
-          { id: 'heatmap24h', label: '🌡️ Heatmap 24h' },
-          { id: 'rotation', label: '🔄 Rotazione Tavoli' },
-          { id: 'trends', label: '📈 Trend Settimanale' },
-          { id: 'peakhours', label: '⏰ Peak Hours' },
-          { id: 'saturation', label: '🚨 Saturazione' }
-        ].map(tab => (
+        {tabs.map((tab) => (
           <button
             key={tab.id}
             onClick={() => setSelectedTab(tab.id as any)}
@@ -637,10 +617,8 @@ export default function AnalyticsPremiumSuite() {
       </div>
 
       <div className="mt-8 text-center text-teal-200 text-xs">
-        <p>💡 Dati in tempo reale - Subscribe realtime su table_occupancy</p>
-        <p className="mt-1 text-slate-400">
-          Ultima sync: {new Date().toLocaleTimeString('it-IT')}
-        </p>
+        <p>💡 Dati in tempo reale</p>
+        <p className="mt-1 text-slate-400">Ultima sync: {new Date().toLocaleTimeString('it-IT')}</p>
       </div>
     </div>
   )

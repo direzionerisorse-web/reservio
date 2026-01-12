@@ -4,7 +4,7 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin'
 
 export const dynamic = 'force-dynamic'
 
-// ---------------- UTILS ----------------
+// ==================== UTILITIES ====================
 
 function isUuid(v: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v)
@@ -55,7 +55,7 @@ function parseReservationIdFromQR(qrData: string): string {
   const legacyTag = raw.match(/RESERVATION[:#]\s*([0-9a-f-]{36})/i)
   if (legacyTag?.[1] && isUuid(legacyTag[1])) return legacyTag[1]
 
-  // 4) UUID “nudo” nel testo
+  // 4) UUID "nudo" nel testo
   const m = raw.match(/([0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})/i)
   if (m?.[1] && isUuid(m[1])) return m[1]
 
@@ -108,7 +108,7 @@ async function isRestaurantAdmin(sb: any, restaurantId: string, uid: string) {
   return !!data
 }
 
-// ---------------- ROUTE ----------------
+// ==================== ROUTE ==================== 
 
 /**
  * POST /api/checkin
@@ -119,7 +119,7 @@ async function isRestaurantAdmin(sb: any, restaurantId: string, uid: string) {
  * - verifica membership (SaaS vera)
  * - opzionale: solo admin/owner
  * - se già check-in -> success=true, alreadyChecked=true
- * - altrimenti set check_in_at e status='checked_in'
+ * - altrimenti set checked_in_at timestamp (status rimane 'confirmed')
  */
 export async function POST(req: Request) {
   try {
@@ -146,7 +146,7 @@ export async function POST(req: Request) {
 
     const { data: resv, error: fetchErr } = await sb
       .from('reservations')
-      .select('id, name, date, time, pax, area, table_number, status, check_in_at, restaurant_id')
+      .select('id, name, date, time, pax, area, table_number, status, checked_in_at, restaurant_id')
       .eq('id', reservationId)
       .maybeSingle()
 
@@ -179,8 +179,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, message: 'Prenotazione annullata' }, { status: 400 })
     }
 
-    // già check-in
-    if (resv.check_in_at) {
+    // ==================== GIÀ CHECK-IN ====================
+    
+    if (resv.checked_in_at) {
       return NextResponse.json({
         success: true,
         alreadyChecked: true,
@@ -189,16 +190,28 @@ export async function POST(req: Request) {
       })
     }
 
+    // ==================== REGISTRA CHECK-IN ====================
+    
     const nowIso = new Date().toISOString()
 
     const { data: updated, error: updateErr } = await sb
       .from('reservations')
-      .update({ status: 'checked_in', check_in_at: nowIso })
+      .update({ 
+        checked_in_at: nowIso
+        // status rimane 'confirmed' - non lo tocchiamo
+      })
       .eq('id', reservationId)
-      .select('id, name, date, time, pax, area, table_number, status, check_in_at, restaurant_id')
+      .select('id, name, date, time, pax, area, table_number, status, checked_in_at, restaurant_id')
       .single()
 
     if (updateErr) throw updateErr
+
+    console.log('[POST /api/checkin] SUCCESS', {
+      reservation_id: reservationId,
+      restaurant_id: resv.restaurant_id,
+      user_id: user!.id,
+      checked_in_at: nowIso,
+    })
 
     return NextResponse.json({
       success: true,
@@ -207,7 +220,7 @@ export async function POST(req: Request) {
       reservation: updated,
     })
   } catch (err: any) {
-    console.error('CHECKIN ERROR:', err)
+    console.error('[POST /api/checkin] ERROR:', err)
     return NextResponse.json(
       { success: false, message: 'Errore server', detail: err?.message || String(err) },
       { status: 500 }

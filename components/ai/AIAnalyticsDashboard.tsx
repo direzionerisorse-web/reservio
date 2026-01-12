@@ -168,7 +168,7 @@ export default function AIAnalyticsDashboard() {
             </h1>
           </div>
           <p className="mt-1 text-sm text-cyan-100/75">
-            Panoramica intelligente su come viene usata Reservio AI nel tuo ristorante.
+            Panoramica intelligente su come viene usata WePax AI nel tuo ristorante.
           </p>
         </div>
 

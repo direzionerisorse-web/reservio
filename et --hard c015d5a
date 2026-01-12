@@ -1,0 +1,62 @@
+[33mb7f1c1e[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m HEAD@{0}: reset: moving to HEAD~2
+[33m8358417[m HEAD@{1}: revert: Revert "Backup before renaming WePax to WePax"
+[33mc015d5a[m HEAD@{2}: commit: Backup before renaming WePax to WePax
+[33mb7f1c1e[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m HEAD@{3}: commit: db: extend table_occupancy status check (extended_stay, merged)
+[33m71dc3db[m[33m ([m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m HEAD@{4}: commit: Aggiunti moduli AI, admin analytics, reservations manager e aggiornati componenti assistant
+[33m9a7eafe[m HEAD@{5}: commit: Update QR premium generator + assistant fix
+[33me95f1e3[m HEAD@{6}: commit: 🔥 QR Premium + Check-in API + WhatsApp integration + Worker scanner + Admin updates
+[33m32611ad[m HEAD@{7}: commit: refactor: sincronizza schema database - rinomina colonne prenotazioni
+[33m10ee25e[m HEAD@{8}: commit: Fix: middleware IP rate-limit compatibility for Next 15
+[33m22e3bec[m HEAD@{9}: commit: Update Next.js to 15.5.7 (security patch)
+[33ma13104f[m HEAD@{10}: commit: Fix: log su table_logs
+[33m4abbfc7[m HEAD@{11}: commit: Fix log API
+[33m1d8bfad[m HEAD@{12}: commit: Fix assistant route - Groq init moved inside POST
+[33mbefa7ac[m HEAD@{13}: commit: Fix: move Groq init inside POST for docs-sync
+[33mb77456d[m HEAD@{14}: commit: Fix Groq client init inside POST() route
+[33mc702c65[m HEAD@{15}: commit: Add GROQ_API_KEY env
+[33mb894667[m HEAD@{16}: commit: Exclude Supabase Edge Functions from Next build
+[33mfea5b26[m HEAD@{17}: commit: Fix types for TrendChart
+[33m58693a4[m HEAD@{18}: commit: Fix types for SummaryTable
+[33mb6347bf[m HEAD@{19}: commit: Fix async cleanup for all realtime analytics components
+[33m4777da4[m HEAD@{20}: commit: Fix: sync cleanup for Heatmap24hModern
+[33m33fd910[m HEAD@{21}: commit: Fix AreaHeatmap props and types
+[33m090d1d9[m HEAD@{22}: commit: Fix: remove async cleanup in AnalyticsStats
+[33mc33d948[m HEAD@{23}: commit: Remove experimental floor-plan to fix build
+[33m64391b3[m HEAD@{24}: commit: Add full AI assistant system, admin APIs, cron routes, middleware fixes, analytics updates
+[33m638691a[m HEAD@{25}: commit: Add Analytics base page + struttura dashboard futuristica
+[33m5da2917[m HEAD@{26}: commit: Update: nuovo Floor Plan Manager realtime + UI futuristica
+[33m1679ce1[m HEAD@{27}: commit: refactor: reorganize admin tables structure - move to advanced-page subdirectory and update sidebar
+[33mce1632b[m HEAD@{28}: commit: feat: Floor Plan Pro v2 - complete features with context menu, KPI, print, save
+[33m58175e7[m HEAD@{29}: commit: fix: rename advanced-page.tsx to advanced-page/page.tsx for Next.js routing
+[33me8470f9[m HEAD@{30}: commit: feat: add Floor Plan Pro advanced-page.tsx with futuristic 2030 design
+[33m1ba760a[m HEAD@{31}: commit: feat: add Floor Plan Pro to sidebar with NUOVO badge
+[33m2d79ab1[m HEAD@{32}: commit: feat: advanced floor plan pro v1.0 - futuristic 2030
+[33m0f3621f[m HEAD@{33}: commit: feat: aggiunti link sidebar per gestione tavoli e aree
+[33m96555e1[m HEAD@{34}: commit: feat: sistema completo gestione tavoli e aree
+[33md996db5[m HEAD@{35}: commit: Fix: waiting_list uses reservation_date instead of date
+[33mf13f3d3[m HEAD@{36}: commit: Fix: make login page dynamic
+[33m95fb0ff[m HEAD@{37}: commit: Add pageInner component
+[33m42cb8c2[m HEAD@{38}: commit: Fix: disable ESLint during build (correct file)
+[33mbd92113[m HEAD@{39}: commit: Fix: ESLint flat config for Next 15
+[33m12ad980[m HEAD@{40}: commit: Trigger redeploy after setting Next.js preset
+[33m2d15bd9[m HEAD@{41}: commit: Fix: added 'use client' to store.ts to fix Next.js build issue
+[33m93ad263[m HEAD@{42}: commit: Fix malformed API folder whatsapp/send
+[33mc0d8a2e[m HEAD@{43}: commit: Fix store types (AvailableLanguages) + stable addReservation
+[33m66260bf[m HEAD@{44}: commit: Fix store: addReservation implemented
+[33ma753650[m HEAD@{45}: commit: Fix user typing: role optional
+[33md32361a[m HEAD@{46}: pull origin main --rebase (finish): returning to refs/heads/main
+[33md32361a[m HEAD@{47}: pull origin main --rebase (start): checkout d32361acf968b5323d1b3418671b47c16b54b714
+[33m40b97d4[m HEAD@{48}: commit: Remove loyalty from LoyaltyCard - Vercel fix
+[33m5d45a69[m HEAD@{49}: commit: Fix LoyaltyCard: removed loyalty store dependency
+[33m7ea6d36[m HEAD@{50}: pull origin main --rebase (finish): returning to refs/heads/main
+[33m7ea6d36[m HEAD@{51}: pull origin main --rebase (pick): Fix waiting_list date filter + fix updateReservationStatus + realtime fixes
+[33mb814f83[m HEAD@{52}: pull origin main --rebase (start): checkout b814f83f2e691834ab98df2ca4f706b6095588da
+[33m445e1cf[m HEAD@{53}: commit: Fix waiting_list date filter + fix updateReservationStatus + realtime fixes
+[33mebc8968[m HEAD@{54}: commit: Force: trigger Vercel rebuild
+[33m9723a4b[m HEAD@{55}: commit: Add: missing utility files
+[33m889a46f[m HEAD@{56}: commit: Fix: ESLint config e altre correzioni
+[33m00036ee[m HEAD@{57}: commit: Fix: updateReservationStatus sintassi corretta
+[33m0ddbbbe[m HEAD@{58}: commit: MVP base - Home, Menu, Events, Loyalty, Auth complete
+[33m400d86a[m HEAD@{59}: reset: moving to HEAD
+[33m400d86a[m HEAD@{60}: commit: Initial commit with dependencies
+[33mb16a86e[m HEAD@{61}: clone: from https://github.com/direzionerisorse-web/reservio.git

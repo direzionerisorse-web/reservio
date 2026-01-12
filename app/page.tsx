@@ -46,11 +46,11 @@ const T = {
     pill1: 'Realtime sala',
     pill2: 'AI Operativa',
     pill3: 'Multi-tenant SaaS',
-    h2Features: 'Cosa rende Reservio diverso',
+    h2Features: 'Cosa rende WePax diverso',
     feat1Title: 'Centro di Controllo (Cockpit)',
     feat1Desc:
       'Una plancia operativa live: occupazione, arrivi, tavoli, code, stato aree e decisioni rapide, basate su dati reali.',
-    feat2Title: 'Assistente Reservio AI',
+    feat2Title: 'Assistente WePax AI',
     feat2Desc:
       'Scrivi o parla: crea prenotazioni, apre pagine, risponde allo staff, suggerisce slot disponibili e genera insight in tempo reale.',
     feat3Title: 'Piantina Tavoli PRO',
@@ -86,7 +86,7 @@ const T = {
       'Parti con l’accesso operativo e poi abiliti (quando vuoi) la pagina pubblica del ristorante per le prenotazioni autonome.',
     ctaLogin: 'Vai al login',
     ctaDemo: 'Richiedi demo',
-    footerNote: 'Reservio © Tutti i diritti riservati.',
+    footerNote: 'WePax © Tutti i diritti riservati.',
   },
   en: {
     navProduct: 'Product',
@@ -102,11 +102,11 @@ const T = {
     pill1: 'Realtime floor',
     pill2: 'Operational AI',
     pill3: 'Multi-tenant SaaS',
-    h2Features: 'Why Reservio is different',
+    h2Features: 'Why WePax is different',
     feat1Title: 'Control Center (Cockpit)',
     feat1Desc:
       'Live operations dashboard: occupancy, arrivals, tables, queues, areas status and data-driven decisions.',
-    feat2Title: 'Reservio AI Assistant',
+    feat2Title: 'WePax AI Assistant',
     feat2Desc:
       'Type or speak: create reservations, open pages, help staff, suggest available slots and produce real-time insights.',
     feat3Title: 'Pro Table Plan',
@@ -142,7 +142,7 @@ const T = {
       'Start with the operational access, then enable (anytime) the public booking page for your restaurant.',
     ctaLogin: 'Go to login',
     ctaDemo: 'Request demo',
-    footerNote: 'Reservio © All rights reserved.',
+    footerNote: 'WePax © All rights reserved.',
   },
 } as const
 
@@ -207,7 +207,7 @@ export default function HomePage() {
                 }}
               />
             </div>
-            <div className="font-extrabold tracking-wide text-white/95 truncate">Reservio</div>
+            <div className="font-extrabold tracking-wide text-white/95 truncate">WePax</div>
           </div>
 
           <nav className="hidden md:flex items-center gap-5 text-sm font-bold text-white/80">
@@ -319,7 +319,7 @@ export default function HomePage() {
 
                 <div className="relative">
                   <div className="text-sm font-extrabold text-white/85">
-                    Reservio
+                    WePax
                     <span className="text-white/55"> • </span>
                     Centro di Controllo
                   </div>

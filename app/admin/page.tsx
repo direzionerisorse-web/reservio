@@ -70,6 +70,7 @@ export default function DashboardStandalone() {
 
   // ======== SEARCH & FILTRI (barra + popup) ========
   const [search, setSearch] = useState('')
+  const [consoleMode, setConsoleMode] = useState(true); // operator console: più denso e scan-friendly
   const [showFilters, setShowFilters] = useState(false)
   const [selectedArea, setSelectedArea] = useState<'all' | string>('all')
   const [selectedStatus, setSelectedStatus] = useState<'all' | ReservationStatus>('all')
@@ -228,7 +229,7 @@ export default function DashboardStandalone() {
   if (loading) {
     return (
       <main className="min-h-screen bg-[#020617] flex items-center justify-center text-neutral-300 text-sm">
-        Caricamento Dashboard RESERVIO…
+        Caricamento Dashboard WePax…
       </main>
     )
   }
@@ -246,7 +247,7 @@ export default function DashboardStandalone() {
             <h1 className="text-3xl md:text-4xl font-black tracking-tight">
               OGGI{' '}
               <span className="ml-2 text-base font-semibold bg-gradient-to-r from-cyan-400 via-sky-300 to-violet-400 bg-clip-text text-transparent">
-                Dashboard RESERVIO
+                Dashboard WePax
               </span>
             </h1>
             <p className="text-[11px] md:text-xs uppercase tracking-[0.22em] text-slate-400 mt-1">

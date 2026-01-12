@@ -2,7 +2,7 @@
 import AIAnalyticsDashboard from "@/components/ai/AIAnalyticsDashboard";
 
 export const metadata = {
-  title: "AI Analytics | Reservio Admin",
+  title: "AI Analytics | WePax Admin",
 };
 
 export default function AIAnalyticsPage() {

@@ -36,7 +36,7 @@ export default function Navigation() {
           {/* Logo */}
           <Link href="/" className="flex items-center gap-2 font-bold text-xl hover:text-teal-400 transition-colors">
             <span className="text-2xl">🍽️</span>
-            <span>Reservio</span>
+            <span>WePax</span>
           </Link>
 
           {/* Menu Items */}

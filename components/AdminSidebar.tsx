@@ -23,6 +23,7 @@ import {
   Sparkles,
   Layers,
   LayoutGrid,
+  MessageCircle,
   Zap,
 } from 'lucide-react'
 
@@ -69,6 +70,7 @@ const menuItems: MenuItem[] = [
   // SETTINGS
   { label: 'Impostazioni', href: '/admin/settings', icon: Settings, category: 'settings' },
   { label: 'Gestisci Aree', href: '/admin/areas', icon: Layers, category: 'settings' },
+  
 ]
 
 interface CategoryConfig {
@@ -241,7 +243,7 @@ export default function AdminSidebar() {
                 <span className="text-white font-bold text-base">S</span>
               </div>
               <div className="min-w-0">
-                <h1 className="text-sm font-semibold text-white">Reservio</h1>
+                <h1 className="text-sm font-semibold text-white">WePax</h1>
                 <p className="text-xs text-neutral-400">Admin</p>
               </div>
             </div>

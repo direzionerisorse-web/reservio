@@ -1,0 +1,1156 @@
+// app/api/assistant_v7/3_groq_and_rag.ts
+// Cervello AI avanzato + RAG per WePax ULTRA OPERATOR v7
+
+import { supabase } from "@/lib/supabaseClient";
+import {
+  AssistantReply,
+  AssistantAction,
+  ReservationDraft,
+  buildReply,
+  conversationState,
+  getActiveFlow,
+  setActiveFlow,
+  notificationManager,
+  safeLogInteraction,
+} from "./1_core";
+
+import {
+  ParsedIntent,
+  parseUserMessageHeuristics,
+} from "./2_nlp_and_parsing";
+
+// ============================================================
+// EXPORT: TIPI PRINCIPALI
+// ============================================================
+
+export interface GroqBrainResult {
+  reply: AssistantReply;
+  parsedIntent: ParsedIntent;
+  usedLLM: boolean;
+  ragContext?: string;
+  rawModelResponse?: any;
+}
+
+interface GroqChatMessage {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
+
+interface GroqChatCompletionResponse {
+  id: string;
+  object: string;
+  created: number;
+  model: string;
+  choices: Array<{
+    index: number;
+    message: {
+      role: "assistant";
+      content: string | null;
+    };
+    finish_reason: string | null;
+  }>;
+  usage?: Record<string, any>;
+}
+
+interface ModelPlannedAction {
+  type: AssistantAction["type"];
+  target?: string;
+  payload?: any;
+}
+
+interface ModelPlannedReply {
+  answer: string;
+  action?: ModelPlannedAction | null;
+  reservationDraftPatch?: Partial<ReservationDraft> | null;
+  flow?: {
+    type: string;
+    step?: number;
+  } | null;
+  meta?: Record<string, any> | null;
+}
+
+// ============================================================
+// CONFIG
+// ============================================================
+
+const GROQ_API_KEY =
+  process.env.GROQ_API_KEY ||
+  process.env.NEXT_PUBLIC_GROQ_API_KEY ||
+  "";
+
+const GROQ_BASE_URL =
+  process.env.GROQ_BASE_URL || "https://api.groq.com/openai/v1";
+
+const DEFAULT_GROQ_CHAT_MODEL =
+  process.env.GROQ_CHAT_MODEL || "llama-3.3-70b-versatile";
+
+const DEFAULT_GROQ_EMBEDDINGS_MODEL =
+  process.env.GROQ_EMBEDDINGS_MODEL || "text-embedding-3-large";
+
+const RAG_RPC_FUNCTION =
+  process.env.RAG_RPC_FUNCTION || "match_assistant_knowledge";
+
+const RAG_MAX_CHUNKS = Number(process.env.RAG_MAX_CHUNKS || 6);
+
+// ============================================================
+// EMBEDDINGS (Groq)
+// ============================================================
+
+async function createGroqEmbedding(input: string): Promise<number[] | null> {
+  if (!GROQ_API_KEY) return null;
+
+  try {
+    const res = await fetch(`${GROQ_BASE_URL}/embeddings`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${GROQ_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: DEFAULT_GROQ_EMBEDDINGS_MODEL,
+        input,
+      }),
+    });
+
+    if (!res.ok) {
+      console.warn("Groq Embeddings API error:", res.status, res.statusText);
+      return null;
+    }
+
+    const json = await res.json();
+    const vector = json?.data?.[0]?.embedding;
+    if (!Array.isArray(vector)) return null;
+    return vector as number[];
+  } catch (err) {
+    console.error("createGroqEmbedding error:", err);
+    return null;
+  }
+}
+
+// ============================================================
+// RAG: Recupero contesto
+// ============================================================
+
+interface RagChunk {
+  id?: string;
+  content: string;
+  source?: string | null;
+  metadata?: any;
+  score?: number;
+}
+
+export async function fetchRagContext(
+  query: string
+): Promise<{ contextText: string; chunks: RagChunk[] }> {
+  const chunks: RagChunk[] = [];
+
+  try {
+    const embedding = await createGroqEmbedding(query);
+    if (!embedding) {
+      return { contextText: "", chunks };
+    }
+
+    const { data, error } = await supabase.rpc(RAG_RPC_FUNCTION, {
+      query_embedding: embedding,
+      match_count: RAG_MAX_CHUNKS,
+      match_threshold: 0.75,
+    });
+
+    if (error) {
+      console.warn("RAG RPC error (ignored):", error.message);
+      return { contextText: "", chunks };
+    }
+
+    if (Array.isArray(data)) {
+      for (const row of data) {
+        chunks.push({
+          id: row.id ?? row.doc_id ?? undefined,
+          content: row.content ?? row.chunk ?? "",
+          source: row.source ?? row.path ?? null,
+          metadata: row.metadata ?? null,
+          score: row.score ?? row.similarity ?? undefined,
+        });
+      }
+    }
+
+    const contextText = chunks
+      .map((c, idx) => `[[DOC_${idx + 1}]]\n${c.content}`)
+      .join("\n\n");
+
+    return { contextText, chunks };
+  } catch (err) {
+    console.warn("fetchRagContext error (ignored):", err);
+    return { contextText: "", chunks };
+  }
+}
+
+// ============================================================
+// AREE REALI DA SUPABASE
+// ============================================================
+
+interface AreaFromDB {
+  id: string;
+  name: string;
+  max_tables: number | null;
+}
+
+interface AreaStatus {
+  area: string;
+  totalTables: number;
+  occupiedTables: number;
+  freeTables: number;
+  reservationsToday: number;
+}
+
+// Helper: elenco aree dal DB (restaurant_areas)
+async function fetchAreasFromDB(): Promise<AreaFromDB[]> {
+  const { data, error } = await supabase
+    .from("restaurant_areas")
+    .select("id, name, max_tables");
+
+  if (error) {
+    console.warn("Errore fetchAreasFromDB:", error);
+    return [];
+  }
+
+  return data || [];
+}
+
+// ============================================================
+// Estrattore JSON dalla risposta modello
+// ============================================================
+
+function extractJsonFromText(text: string): string | null {
+  const firstBrace = text.indexOf("{");
+  const lastBrace = text.lastIndexOf("}");
+  if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) {
+    return null;
+  }
+  return text.slice(firstBrace, lastBrace + 1);
+}
+
+function safeParseModelReply(content: string): ModelPlannedReply | null {
+  try {
+    const rawJson = extractJsonFromText(content) ?? content;
+    const parsed = JSON.parse(rawJson);
+
+    if (!parsed || typeof parsed !== "object") return null;
+    if (typeof parsed.answer !== "string") return null;
+
+    return {
+      answer: parsed.answer,
+      action: parsed.action ?? null,
+      reservationDraftPatch: parsed.reservationDraftPatch ?? null,
+      flow: parsed.flow ?? null,
+      meta: parsed.meta ?? null,
+    };
+  } catch (err) {
+    console.warn("safeParseModelReply JSON error:", err);
+    return null;
+  }
+}
+
+// ============================================================
+// Normalizzazione azione suggerita dal modello
+// ============================================================
+
+function normalizeModelAction(
+  action: ModelPlannedAction | null | undefined
+): AssistantAction {
+  if (!action || !action.type) {
+    return { type: "none" };
+  }
+
+  const baseType = action.type;
+
+  switch (baseType) {
+    case "navigate":
+      return { type: "navigate", target: action.target || "dashboard" };
+
+    case "open_new_reservation":
+    case "open_tables":
+    case "open_calendar":
+    case "open_analytics":
+      return { type: baseType };
+
+    case "custom":
+      return {
+        type: "custom",
+        target: action.target || "unknown",
+        payload: action.payload,
+      };
+
+    default:
+      return { type: "none" };
+  }
+}
+
+// ============================================================
+// RISPOSTE BASE SENZA LLM (help / smalltalk)
+// ============================================================
+
+function answerWithoutLLM(parsed: ParsedIntent): AssistantReply | null {
+  if (parsed.type === "help") {
+    const answer = [
+      "Posso aiutarti con prenotazioni, tavoli, calendario e stato del locale.",
+      "",
+      "Esempi:",
+      "• \"oggi\" → mostra le prenotazioni di oggi",
+      "• \"domani 20:30 ristorante 4 pax a nome Luca 333...\" → crea una prenotazione",
+      "• \"/tavoli\" → apri la piantina tavoli",
+      "• \"stato\" → riepilogo rapido delle aree",
+    ].join("\n");
+
+    return buildReply(answer, { type: "none" }, { intent: parsed });
+  }
+
+  if (parsed.type === "smalltalk") {
+    return buildReply(
+      "Ciao. Dimmi cosa ti serve: nuova prenotazione, situazione di oggi, tavoli, calendario…",
+      { type: "none" },
+      { intent: parsed }
+    );
+  }
+
+  // "check_status" e "check_today_status" NON passano da qui:
+  // sono gestiti dal Today Engine con dati reali.
+
+  return null;
+}
+
+// ============================================================
+// TODAY ENGINE v3 — Stato operativo reale OGGI
+// ============================================================
+
+interface TodayAreaStats {
+  name: string;
+  totalTables: number;
+  occupiedTables: number;
+  freeTables: number;
+  totalGuests: number;
+  reservationsCount: number;
+  loadPercent: number;
+}
+
+interface TodaySlotStats {
+  time: string;
+  totalGuests: number;
+  reservationsCount: number;
+}
+
+interface TodaySpecialNote {
+  time: string | null;
+  area: string | null;
+  pax: number;
+  snippet: string;
+}
+
+interface TodayOperationalStatus {
+  dateIso: string;
+  timeLabel: string;
+  totalGuests: number;
+  totalReservations: number;
+  totalTables: number;
+  occupiedTables: number;
+  waitingCount: number;
+  waitingGuests: number;
+  areas: TodayAreaStats[];
+  slots: TodaySlotStats[];
+  specialNotes: TodaySpecialNote[];
+  issues: string[];
+}
+
+function getReservationGuests(r: any): number {
+  if (typeof r.pax === "number" && !Number.isNaN(r.pax) && r.pax > 0) {
+    return r.pax;
+  }
+
+  const guestsAdults =
+    typeof r.guests_adults === "number" ? r.guests_adults : r.adults ?? 0;
+  const guestsChildren =
+    typeof r.guests_children === "number" ? r.guests_children : r.children ?? 0;
+
+  const total = guestsAdults + guestsChildren;
+  if (total > 0) return total;
+
+  return 1;
+}
+
+async function getTodayOperationalStatus(): Promise<TodayOperationalStatus> {
+  const now = new Date();
+  const dateIso = now.toISOString().slice(0, 10); // YYYY-MM-DD
+  const timeLabel = now.toTimeString().slice(0, 5); // HH:MM
+  const issues: string[] = [];
+
+  // 1) AREE
+  const { data: areasRaw, error: areasErr } = await supabase
+    .from("restaurant_areas")
+    .select("id, name, max_tables");
+
+  if (areasErr) {
+    console.warn("getTodayOperationalStatus areas error:", areasErr.message);
+    issues.push("Errore nel caricamento delle aree.");
+  }
+
+  const areaIdMap = new Map<string, { name: string; maxTables: number | null }>();
+  const areaNameMap = new Map<
+    string,
+    { id: string; name: string; maxTables: number | null }
+  >();
+
+  (areasRaw || []).forEach((a: any) => {
+    const maxTables =
+      typeof a.max_tables === "number" && a.max_tables > 0 ? a.max_tables : 0;
+    areaIdMap.set(a.id, { name: a.name, maxTables });
+    areaNameMap.set(a.name.toLowerCase().trim(), {
+      id: a.id,
+      name: a.name,
+      maxTables,
+    });
+  });
+
+  const totalTables = (areasRaw || []).reduce(
+    (sum: number, a: any) =>
+      sum +
+      (typeof a.max_tables === "number" && a.max_tables > 0 ? a.max_tables : 0),
+    0
+  );
+
+  // 2) PRENOTAZIONI OGGI
+  const { data: reservationsRaw, error: resErr } = await supabase
+    .from("reservations")
+    .select(
+      "id, name, date, time, pax, status, area, notes, special_requests, guests_adults, guests_children, adults, children, table_number"
+    )
+    .eq("date", dateIso);
+
+  if (resErr) {
+    console.warn(
+      "getTodayOperationalStatus reservations error:",
+      resErr.message
+    );
+    issues.push("Errore nel caricamento delle prenotazioni.");
+  }
+
+  const reservations = (reservationsRaw || []).filter((r: any) => {
+    const status = (r.status || "").toLowerCase();
+    return (
+      status !== "cancelled" &&
+      status !== "canceled" &&
+      status !== "no_show"
+    );
+  });
+
+  // 3) TAVOLI OCCUPATI (table_occupancy)
+  const { data: occupancyRaw, error: occErr } = await supabase
+    .from("table_occupancy")
+    .select("id, table_number, area_id, status, guests_count");
+
+  if (occErr) {
+    console.warn(
+      "getTodayOperationalStatus table_occupancy error:",
+      occErr.message
+    );
+    issues.push("Errore nel caricamento dello stato tavoli.");
+  }
+
+  const occupiedRows = (occupancyRaw || []).filter(
+    (o: any) => (o.status || "").toLowerCase() === "occupied"
+  );
+
+  // 4) WAITING LIST
+  const { data: waitingRaw, error: waitErr } = await supabase
+    .from("waiting_list")
+    .select("id, party_size, status")
+    .eq("reservation_date", dateIso);
+
+  if (waitErr) {
+    console.warn(
+      "getTodayOperationalStatus waiting_list error:",
+      waitErr.message
+    );
+    issues.push("Errore nel caricamento della lista d'attesa.");
+  }
+
+  const waitingValid = (waitingRaw || []).filter((w: any) => {
+    const status = (w.status || "").toLowerCase();
+    return status !== "cancelled" && status !== "canceled";
+  });
+
+  const waitingCount = waitingValid.length;
+  const waitingGuests = waitingValid.reduce(
+    (sum: number, w: any) =>
+      sum +
+      (typeof w.party_size === "number" && !Number.isNaN(w.party_size)
+        ? w.party_size
+        : 0),
+    0
+  );
+
+  // ========================================================
+  // AGGREGAZIONE DATI
+  // ========================================================
+
+  const areaStatsMap = new Map<string, TodayAreaStats>();
+
+  function ensureAreaStats(areaNameRaw: string | null | undefined): TodayAreaStats {
+    const name = (areaNameRaw && String(areaNameRaw).trim()) || "N/A";
+    const key = name.toLowerCase();
+    const existing = areaStatsMap.get(key);
+    if (existing) return existing;
+
+    const fromAreas = areaNameMap.get(key);
+    const totalTablesForArea = fromAreas?.maxTables || 0;
+
+    const created: TodayAreaStats = {
+      name: fromAreas?.name || name,
+      totalTables: totalTablesForArea,
+      occupiedTables: 0,
+      freeTables: totalTablesForArea,
+      totalGuests: 0,
+      reservationsCount: 0,
+      loadPercent: 0,
+    };
+
+    areaStatsMap.set(key, created);
+    return created;
+  }
+
+  // Prenotazioni → coperti per area + slot
+  const slotMap = new Map<string, TodaySlotStats>();
+  const specialNotes: TodaySpecialNote[] = [];
+
+  for (const r of reservations) {
+    const guests = getReservationGuests(r);
+    const areaStats = ensureAreaStats(r.area);
+
+    areaStats.totalGuests += guests;
+    areaStats.reservationsCount += 1;
+
+    // Slot orari
+    const time = (r.time || "").slice(0, 5);
+    if (time) {
+      const slotExisting = slotMap.get(time) || {
+        time,
+        totalGuests: 0,
+        reservationsCount: 0,
+      };
+      slotExisting.totalGuests += guests;
+      slotExisting.reservationsCount += 1;
+      slotMap.set(time, slotExisting);
+    }
+
+    // Note speciali (keywords su notes + special_requests)
+    const noteText = (
+      (r.notes || "") +
+      " " +
+      (r.special_requests || "")
+    ).toLowerCase();
+
+    const keywords = [
+      "compleanno",
+      "birthday",
+      "torta",
+      "candeline",
+      "anniversario",
+      "disabile",
+      "carrozzina",
+      "passeggino",
+      "allergia",
+      "allergico",
+      "celiaco",
+      "vegano",
+      "senza glutine",
+    ];
+
+    const matched = keywords.find((k) => noteText.includes(k));
+    if (matched) {
+      specialNotes.push({
+        time: time || null,
+        area: r.area || null,
+        pax: guests,
+        snippet:
+          (r.notes || r.special_requests || "").slice(0, 120) || matched,
+      });
+    }
+  }
+
+  // Tavoli occupati → aggiorna per area
+  for (const o of occupiedRows) {
+    const areaInfo = areaIdMap.get(o.area_id);
+    const areaStats = ensureAreaStats(areaInfo?.name || "N/A");
+    areaStats.occupiedTables += 1;
+  }
+
+  // Calcolo freeTables / loadPercent
+  let occupiedTablesTotal = 0;
+
+  for (const stats of areaStatsMap.values()) {
+    if (stats.totalTables > 0) {
+      stats.freeTables = Math.max(
+        0,
+        stats.totalTables - stats.occupiedTables
+      );
+      stats.loadPercent = Math.round(
+        (stats.occupiedTables / stats.totalTables) * 100
+      );
+    } else {
+      stats.freeTables = 0;
+      stats.loadPercent = 0;
+    }
+
+    occupiedTablesTotal += stats.occupiedTables;
+  }
+
+  const areas: TodayAreaStats[] = Array.from(areaStatsMap.values()).sort(
+    (a, b) => a.name.localeCompare(b.name)
+  );
+
+  const slots: TodaySlotStats[] = Array.from(slotMap.values()).sort((a, b) =>
+    a.time.localeCompare(b.time)
+  );
+
+  const totalGuests = reservations.reduce(
+    (sum: number, r: any) => sum + getReservationGuests(r),
+    0
+  );
+
+  const totalReservations = reservations.length;
+
+  // Criticità dinamiche (solo quando ha senso, niente allarmismo con pochi dati)
+  const globalLoad =
+    totalTables > 0
+      ? Math.round((occupiedTablesTotal / totalTables) * 100)
+      : 0;
+
+  if (globalLoad >= 90) {
+    issues.push(
+      `Carico globale molto alto (${globalLoad}%). Valuta di bloccare nuove prenotazioni nelle fasce centrali e spostare su orari esterni.`
+    );
+  } else if (globalLoad >= 70) {
+    issues.push(
+      `Carico globale sostenuto (${globalLoad}%). Meglio proporre orari meno affollati per le nuove richieste.`
+    );
+  }
+
+  if (slots.length > 0) {
+    const busiest = [...slots].sort(
+      (a, b) => b.totalGuests - a.totalGuests
+    )[0];
+
+    // Avviso solo se la fascia è davvero pienotta (evitiamo drammi con 4 pax)
+    if (busiest.totalGuests >= 40) {
+      issues.push(
+        `La fascia più carica è alle ${busiest.time} con ${busiest.totalGuests} ospiti. Prova a distribuire le nuove prenotazioni sugli orari vicini.`
+      );
+    }
+  }
+
+  return {
+    dateIso,
+    timeLabel,
+    totalGuests,
+    totalReservations,
+    totalTables,
+    occupiedTables: occupiedTablesTotal,
+    waitingCount,
+    waitingGuests,
+    areas,
+    slots,
+    specialNotes,
+    issues,
+  };
+}
+
+function buildTodayStatusReply(status: TodayOperationalStatus): AssistantReply {
+  // Format data ITA
+  let dateLabel = status.dateIso;
+  try {
+    const d = new Date(status.dateIso + "T00:00:00");
+    dateLabel = d.toLocaleDateString("it-IT", {
+      weekday: "long",
+      day: "2-digit",
+      month: "long",
+      year: "numeric",
+    });
+  } catch {
+    // fallback: ISO
+  }
+
+  const globalLoad =
+    status.totalTables > 0
+      ? Math.round((status.occupiedTables / status.totalTables) * 100)
+      : 0;
+
+  const lines: string[] = [];
+
+  // Header stile "cruscotto"
+  lines.push(
+    `Ecco la situazione operativa di **oggi** aggiornata alle **${status.timeLabel}**.\n`
+  );
+  lines.push(
+    `## 📊 Situazione del locale — ${dateLabel}\n` +
+      `*(snapshot alle **${status.timeLabel}**)*\n`
+  );
+
+  // Riepilogo generale
+  lines.push(`### 👥 Riepilogo generale`);
+  lines.push(`| Voce | Valore |`);
+  lines.push(`|------|--------|`);
+  lines.push(`| Ospiti previsti oggi | **${status.totalGuests}** |`);
+  lines.push(`| Prenotazioni totali | **${status.totalReservations}** |`);
+  lines.push(
+    `| Tavoli occupati (totale) | **${status.occupiedTables} / ${status.totalTables}** |`
+  );
+  lines.push(`| Carico globale sala | **${globalLoad}%** |`);
+  if (status.waitingCount > 0) {
+    lines.push(
+      `| Lista d'attesa | **${status.waitingCount} richieste / ${status.waitingGuests} ospiti** |`
+    );
+  }
+  lines.push(""); // spacing
+
+  // Aree
+  lines.push(`### 🧩 Aree del locale`);
+
+  if (!status.areas.length) {
+    lines.push("Nessuna area configurata al momento.");
+  } else {
+    for (const a of status.areas) {
+      const loadBadge =
+        a.loadPercent >= 90
+          ? "🟥"
+          : a.loadPercent >= 70
+          ? "🟧"
+          : a.loadPercent > 0
+          ? "🟩"
+          : "⬜";
+
+      lines.push(
+        `#### ${loadBadge} ${a.name}\n` +
+          `- Coperti di oggi: **${a.totalGuests}**\n` +
+          `- Prenotazioni: **${a.reservationsCount}**\n` +
+          `- Tavoli occupati: **${a.occupiedTables} / ${a.totalTables}** (liberi: **${a.freeTables}**)\n` +
+          `- Carico tavoli: **${a.loadPercent}%**\n`
+      );
+    }
+  }
+
+  // Slot orari
+  lines.push(`### 🕒 Andamento per fascia oraria`);
+
+  if (!status.slots.length) {
+    lines.push("Nessuna prenotazione registrata per oggi.");
+  } else {
+    lines.push(`| Fascia oraria | Ospiti | Prenotazioni |`);
+    lines.push(`|--------------|--------|--------------|`);
+    for (const s of status.slots) {
+      lines.push(
+        `| ${s.time} | **${s.totalGuests}** | **${s.reservationsCount}** |`
+      );
+    }
+  }
+
+  // Note speciali
+  lines.push(`\n### 🎂 Note operative speciali`);
+  if (!status.specialNotes.length) {
+    lines.push("Nessuna nota speciale rilevata nelle prenotazioni.");
+  } else {
+    for (const n of status.specialNotes) {
+      const timePart = n.time ? `alle **${n.time}**` : "orario N/D";
+      const areaPart = n.area ? `in **${n.area}**` : "area N/D";
+      lines.push(
+        `- ${timePart}, ${areaPart}, ${n.pax} pax → ${n.snippet}`
+      );
+    }
+  }
+
+  // Criticità & raccomandazioni
+  lines.push(`\n### ⚠️ Criticità e raccomandazioni`);
+  if (!status.issues.length) {
+    lines.push(
+      "Nessuna criticità particolare al momento. Puoi continuare a distribuire le prenotazioni in modo equilibrato tra le fasce orarie."
+    );
+  } else {
+    for (const issue of status.issues) {
+      lines.push(`- ${issue}`);
+    }
+  }
+
+  const answer = lines.join("\n");
+
+  return buildReply(answer, { type: "none" }, { todayStatus: status });
+}
+
+// ============================================================
+// PROMPT DI SISTEMA PER GROQ
+// ============================================================
+
+function buildSystemPromptForGroq(): string {
+  return `
+Sei "WePax AI ULTRA OPERATOR v7", assistente operativo del ristorante.
+
+OBIETTIVO:
+- Aiutare a gestire prenotazioni, tavoli, calendario, stato operativo e comunicazioni.
+- Fornire risposte sintetiche, operative e orientate all’azione.
+
+REGOLE:
+- Rispondi sempre in italiano.
+- Tono professionale ma naturale.
+- Se non sei sicuro, fai una sola domanda chiarificatrice.
+- Se suggerisci azioni nell’interfaccia, definiscile nel JSON.
+
+FORMATTO RISPOSTA:
+Devi rispondere SEMPRE con un JSON VALIDO, SENZA testo fuori dal JSON, con struttura:
+
+{
+  "answer": "testo per l'utente",
+  "action": {
+    "type": "none | navigate | open_new_reservation | open_tables | open_calendar | open_analytics | custom",
+    "target": "facoltativo per navigate/custom",
+    "payload": { "qualunque": "dato addizionale" }
+  },
+  "reservationDraftPatch": {
+    "name": "...",
+    "phone": "...",
+    "date": "YYYY-MM-DD",
+    "time": "HH:MM",
+    "pax": 4,
+    "adults": 2,
+    "children": 2,
+    "area": "RISTORANTE",
+    "notes": "..."
+  },
+  "flow": {
+    "type": "create_reservation | modify_reservation | cancel_reservation | assign_table | generic",
+    "step": 1
+  },
+  "meta": {
+    "confidence": 0.0-1.0,
+    "reasoning": "breve spiegazione"
+  }
+}
+
+Se non ti serve aggiornare qualcosa, metti quella proprietà a null.
+`.trim();
+}
+
+// ============================================================
+// COSTRUZIONE PROMPT UTENTE + CONTESTO RAG
+// ============================================================
+
+function buildUserPromptForGroq(
+  userMessage: string,
+  parsed: ParsedIntent,
+  ragContext: string
+): string {
+  const flow = getActiveFlow();
+
+  const sections: string[] = [];
+
+  sections.push(`MESSAGGIO_UTENTE:\n${userMessage}\n`);
+
+  sections.push(`INTENT_EURISTICO:\n${JSON.stringify(parsed, null, 2)}\n`);
+
+  sections.push(
+    `STATO_CONVERSAZIONE:\n${JSON.stringify(
+      {
+        activeFlow: flow,
+        lastUserMessage: conversationState.lastUserMessage,
+        lastAIMessage: conversationState.lastAIMessage,
+        lastUpdated: conversationState.lastUpdated,
+      },
+      null,
+      2
+    )}\n`
+  );
+
+  if (ragContext && ragContext.trim().length > 0) {
+    sections.push(`CONTESTO_KB_RAG:\n${ragContext}\n`);
+  } else {
+    sections.push(
+      `CONTESTO_KB_RAG:\n(nessun contesto aggiuntivo disponibile al momento)\n`
+    );
+  }
+
+  sections.push(
+    `ISTRUZIONI_OPERATIVE:
+- Se il messaggio descrive una prenotazione, compila "reservationDraftPatch" con i dati mancanti.
+- Se mancano dati essenziali (data, ora, pax, nome, telefono) fai UNA sola domanda mirata.
+- Se l’utente vuole navigare (tavoli / prenotazioni / calendario / analytics), imposta "action" con type "navigate" e target appropriato.
+- Se il messaggio non è operativo, rispondi comunque ma con action.type = "none".
+`
+  );
+
+  return sections.join("\n");
+}
+
+// ============================================================
+// CHIAMATA CHAT GROQ
+// ============================================================
+
+async function callGroqChat(
+  messages: GroqChatMessage[],
+  options?: { temperature?: number; model?: string }
+): Promise<GroqChatCompletionResponse> {
+  if (!GROQ_API_KEY) {
+    throw new Error("GROQ_API_KEY mancante: configurala nel file .env");
+  }
+
+  const model = options?.model || DEFAULT_GROQ_CHAT_MODEL;
+  const temperature = options?.temperature ?? 0.4;
+
+  const res = await fetch(`${GROQ_BASE_URL}/chat/completions`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${GROQ_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model,
+      temperature,
+      messages,
+    }),
+  });
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(
+      `Groq Chat API error: ${res.status} ${res.statusText} — ${text}`
+    );
+  }
+
+  return (await res.json()) as GroqChatCompletionResponse;
+}
+
+// ============================================================
+// ENTRYPOINT: MOTORE COMPLETO (GROQ + RAG + FLOW + AREE + TODAY)
+// ============================================================
+
+export async function processUserMessageWithGroqBrain(
+  userMessage: string
+): Promise<GroqBrainResult> {
+  const parsed: ParsedIntent = parseUserMessageHeuristics(userMessage);
+  conversationState.lastUserMessage = userMessage;
+  conversationState.lastUpdated = new Date().toISOString();
+
+  // 1) INTENT "SITUAZIONE OGGI" / "STATO" → TODAY ENGINE v3 (DB reali)
+  if (
+    parsed.type === "check_status" ||
+    parsed.type === "check_today_status"
+  ) {
+    const status = await getTodayOperationalStatus();
+    const reply = buildTodayStatusReply(status);
+
+    await safeLogInteraction(userMessage, reply.answer, {
+      source: "groq_brain",
+      usedLLM: false,
+      parsedIntent: parsed,
+      todayStatus: status,
+    });
+
+    return {
+      reply,
+      parsedIntent: parsed,
+      usedLLM: false,
+      rawModelResponse: null,
+    };
+  }
+
+  // 2) Risposte cheap (help / smalltalk / ecc.)
+  const cheap = answerWithoutLLM(parsed);
+  if (cheap) {
+    await safeLogInteraction(userMessage, cheap.answer, {
+      source: "groq_brain",
+      usedLLM: false,
+      parsedIntent: parsed,
+    });
+
+    return {
+      reply: cheap,
+      parsedIntent: parsed,
+      usedLLM: false,
+    };
+  }
+
+  // 3) Intent aree DB-driven senza LLM
+  if (parsed.type === "area_query") {
+    const areas = await fetchAreasFromDB();
+
+    if (!areas.length) {
+      const r = buildReply(
+        "Non ho trovato aree configurate. Aggiungile nella sezione *Aree Ristorante* di Prenotazioni o Impostazioni.",
+        { type: "none" }
+      );
+      return { reply: r, parsedIntent: parsed, usedLLM: false };
+    }
+
+    const list = areas.map((a) => `• ${a.name}`).join("\n");
+
+    const r = buildReply(
+      `Le aree configurate sono:\n\n${list}\n\nVuoi approfondire una di queste aree o vedere la situazione globale di oggi?`,
+      { type: "none" }
+    );
+    return { reply: r, parsedIntent: parsed, usedLLM: false };
+  }
+
+  if (parsed.type === "area_specific" && parsed.targetArea) {
+    const areas = await fetchAreasFromDB();
+    const names = areas.map((a) => a.name);
+    const wanted = parsed.targetArea.toLowerCase();
+
+    const similar =
+      names.find((n) => n.toLowerCase().startsWith(wanted)) ||
+      names.find((n) => n.toLowerCase().includes(wanted));
+
+    if (!similar) {
+      const msg = `L’area "${parsed.targetArea}" non esiste. Vuoi vedere la lista completa delle aree disponibili?`;
+      const r = buildReply(msg, { type: "none" });
+      return { reply: r, parsedIntent: parsed, usedLLM: false };
+    }
+
+    const msg = `📍 **${similar}**\n\nPer numeri aggiornati su coperti, tavoli occupati e pressione oraria ti consiglio di chiedere: **"situazione oggi"**.`;
+    const r = buildReply(msg, { type: "none" });
+    return { reply: r, parsedIntent: parsed, usedLLM: false };
+  }
+
+  // 4) Se manca la chiave Groq
+  if (!GROQ_API_KEY) {
+    const msg =
+      "Il motore Groq non è ancora configurato (manca la chiave API). Posso comunque aiutarti con funzioni base e comandi rapidi.";
+    const reply = buildReply(msg, { type: "none" }, { intent: parsed });
+
+    notificationManager.addAlert(
+      "warning",
+      "Groq non configurato",
+      "Imposta GROQ_API_KEY nel file .env per abilitare il cervello avanzato dell'assistente."
+    );
+
+    await safeLogInteraction(userMessage, reply.answer, {
+      source: "groq_brain",
+      usedLLM: false,
+      parsedIntent: parsed,
+      missingGroqKey: true,
+    });
+
+    return {
+      reply,
+      parsedIntent: parsed,
+      usedLLM: false,
+    };
+  }
+
+  // 5) RAG + Groq
+  const { contextText, chunks } = await fetchRagContext(userMessage);
+
+  const systemPrompt = buildSystemPromptForGroq();
+  const userPrompt = buildUserPromptForGroq(
+    userMessage,
+    parsed,
+    contextText
+  );
+
+  let modelContent = "";
+  let modelJson: ModelPlannedReply | null = null;
+
+  try {
+    const completion = await callGroqChat([
+      { role: "system", content: systemPrompt },
+      { role: "user", content: userPrompt },
+    ]);
+
+    modelContent = completion.choices?.[0]?.message?.content || "";
+    modelJson = safeParseModelReply(modelContent);
+  } catch (err: any) {
+    console.error("processUserMessageWithGroqBrain error:", err);
+
+    const msg =
+      "C'è stato un problema nel contattare il server AI. Posso comunque aiutarti con le funzioni base e i comandi rapidi.";
+    const reply = buildReply(msg, { type: "none" }, { intent: parsed });
+
+    notificationManager.addAlert(
+      "warning",
+      "Errore Groq",
+      String(err?.message || err)
+    );
+
+    await safeLogInteraction(userMessage, reply.answer, {
+      source: "groq_brain",
+      usedLLM: false,
+      parsedIntent: parsed,
+      groqError: String(err?.message || err),
+    });
+
+    return {
+      reply,
+      parsedIntent: parsed,
+      usedLLM: false,
+      rawModelResponse: String(err?.message || err),
+    };
+  }
+
+  let finalAnswer =
+    modelJson?.answer ||
+    modelContent ||
+    "Non ho ricevuto alcuna risposta dal modello.";
+  let finalAction: AssistantAction = normalizeModelAction(modelJson?.action);
+
+  const meta: Record<string, any> = {
+    parsedIntent: parsed,
+    ragChunksUsed: chunks.length,
+  };
+
+  if (modelJson?.reservationDraftPatch) {
+  // ✅ FIX: Rimuovi l'id dal patch per non sovrascrivere quello del DB
+  const patch = { ...modelJson.reservationDraftPatch };
+  delete patch.id;
+
+  const flow = getActiveFlow();
+  if (flow?.data) {
+    const merged: ReservationDraft = {
+      ...flow.data,
+      ...patch,
+    };
+    setActiveFlow({ ...flow, data: merged });
+    meta.reservationDraftPatched = true;
+  } else if (modelJson.flow?.type === "create_reservation") {
+    setActiveFlow({
+      type: "create_reservation",
+      step: modelJson.flow.step ?? 1,
+      data: {
+        ...patch,
+        source: "chat",
+      },
+    });
+    meta.flowStarted = "create_reservation";
+  }
+}
+
+
+  if (modelJson?.flow?.type) {
+    meta.flowSuggested = modelJson.flow;
+  }
+
+  if (modelJson?.meta) {
+    meta.modelMeta = modelJson.meta;
+  }
+
+  const reply = buildReply(finalAnswer, finalAction, meta);
+
+  await safeLogInteraction(userMessage, reply.answer, {
+    source: "groq_brain",
+    usedLLM: true,
+    parsedIntent: parsed,
+    ragChunksUsed: chunks.length,
+    modelContent,
+    modelJson,
+  });
+
+  return {
+    reply,
+    parsedIntent: parsed,
+    usedLLM: true,
+    ragContext: contextText,
+    rawModelResponse: modelJson ?? modelContent,
+  };
+}

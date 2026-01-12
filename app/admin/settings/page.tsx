@@ -1,791 +1,1018 @@
+// =========================
+// BLOCK 1/8
 // app/admin/settings/page.tsx
+// =========================
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
-import type { ReactNode } from 'react'
-import { supabaseBrowser } from '@/lib/supabase/browser'
-import AreasWizardStep from '@/app/admin/settings/AreasWizardStep'
+import { useEffect, useRef, useState, useCallback, useMemo, type ChangeEvent } from 'react'
 import {
   ChevronRight,
+  ChevronDown,
+  Clock,
+  MapPin,
+  Settings,
   Check,
-  AlertCircle,
+  RefreshCw,
+  Plus,
+  Hash,
+  Edit2,
   Save,
   Trash2,
-  Zap,
-  Upload,
-  ExternalLink,
-  Image as ImageIcon,
-  Settings as SettingsIcon,
-  Clock3,
-  Palette,
-  BadgeCheck,
-  MapPin,
-  Globe,
   Users,
-  Mail,
-  Phone,
-  Building2,
+  AlertCircle,
+  Image as ImageIcon,
+  Zap,
+  Copy,
+  Send,
+  MessageCircle,
   Link2,
-  Loader2,
-  Eye,
-  EyeOff,
-  CheckCircle2,
-  XCircle,
-  LayoutGrid,
-  Plus,
-  Edit2,
   X,
 } from 'lucide-react'
 
-type WizardStep = 'general' | 'areas' | 'hours' | 'branding' | 'confirm'
+import { supabase } from '@/lib/supabaseClient'
+import { useRestaurantStore } from '@/lib/store'
 
+// ─────────────────────────────────────────────────────
+// TYPES & INTERFACES
+// ─────────────────────────────────────────────────────
 
+type TeamRole = 'owner' | 'director' | 'manager' | 'admin' | 'staff' | 'waiter'
 
-type OperatingWindow = { start: string; end: string; cap?: number | null }
-type OperatingHours = Partial<Record<'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun', OperatingWindow[]>>
+type InviteStatus = 'pending' | 'accepted' | 'revoked' | 'expired'
 
-type RestaurantRow = {
+interface TeamMemberRow {
   id: string
-  name: string
+  restaurant_id?: string | null
+  auth_user_id?: string | null
+  user_id?: string | null
+  role: TeamRole
+  email: string
+  full_name?: string | null
+  phone?: string | null
+  telegram_chat_id?: string | null
+  created_at?: string
+}
+
+interface NewTeamMember {
+  full_name?: string | null
+  email: string
+  role: TeamRole
+  phone: string
+  telegram_chat_id: string
+}
+
+interface InviteRow {
+  id: string
+  restaurant_id: string
+  full_name?: string | null
+  email: string
+  role: TeamRole
+  phone?: string | null
+  telegram_chat_id?: string | null
+  token: string
+  status: InviteStatus
+  created_at?: string
+  expires_at?: string | null
+  accepted_at?: string | null
+  accepted_auth_user_id?: string | null
+}
+
+interface Restaurant {
+  id: string
   slug: string
-  owner_email: string
-  default_language: string
-  timezone: string
-  public_enabled: boolean
-
-  // SLOT DEFAULT (restaurants)
-  capacity_per_slot: number | null
-  slot_step_minutes: number | null
-
-  // GLOBAL (restaurant_settings) - solo in stato UI
-  global_capacity?: number | null
-
-  phone: string | null
-  email: string | null
-  address: string | null
-  city: string | null
-  country: string | null
-  logo_url: string | null
-  cover_url: string | null
-  operating_hours: any | null
-  closed_weekdays: any | null
-
+  name: string
+  phone: string
+  email: string
+  city: string
+  country: string
+  address: string
+  logo_url?: string
+  cover_url?: string
+  global_capacity?: number
+  capacity_per_slot?: number
+  slot_step_minutes?: number
+  public_enabled?: boolean
+  timezone?: string
+  operating_hours?: Record<string, any[]>
+  closed_weekdays?: number[]
+  telegram_user_id?: string | null
   public_place_type?: string | null
   public_tagline?: string | null
   public_display_name?: string | null
 }
 
-type RestaurantMini = { id: string; name: string; slug: string; owner_email: string }
+interface Area {
+  id: string
+  restaurant_id?: string | null
+  name: string
+  max_tables?: number
+  max_capacity?: number
+  tables?: Table[]}
 
-type AreaTable = { table_label: string; capacity: number }
-type AreaItem = { id: string; name: string; tables?: AreaTable[] }
-
-const STORAGE_BUCKET = 'restaurant-assets'
-
-const DAY_DEFS: Array<{ key: keyof OperatingHours; label: string; idx: number; short: string }> = [
-  { key: 'mon', label: 'Lunedì', idx: 1, short: 'Lun' },
-  { key: 'tue', label: 'Martedì', idx: 2, short: 'Mar' },
-  { key: 'wed', label: 'Mercoledì', idx: 3, short: 'Mer' },
-  { key: 'thu', label: 'Giovedì', idx: 4, short: 'Gio' },
-  { key: 'fri', label: 'Venerdì', idx: 5, short: 'Ven' },
-  { key: 'sat', label: 'Sabato', idx: 6, short: 'Sab' },
-  { key: 'sun', label: 'Domenica', idx: 0, short: 'Dom' },
-]
-
-const PLACE_TYPES: Array<{ value: string; label: string }> = [
-  { value: 'Ristorante', label: 'Ristorante' },
-  { value: 'Ristorante&Pizzeria', label: 'Ristorante & Pizzeria' },
-  { value: 'Pizzeria', label: 'Pizzeria' },
-  { value: 'Wine & Cocktail Bar', label: 'Wine & Cocktail Bar' },
-  { value: 'Disco Club', label: 'Disco Club' },
-  { value: 'Bistrot', label: 'Bistrot' },
-  { value: 'Aperitivi', label: 'Aperitivi' },
-]
-
-function cn(...xs: Array<string | false | null | undefined>) {
-  return xs.filter(Boolean).join(' ')
+interface Table {
+  id?: string
+  table_label: string
+  table_number?: number | null
+  capacity: number
 }
 
-function slugify(input: string) {
-  return (input || '')
+// ─────────────────────────────────────────────────────
+// CONSTANTS
+// ─────────────────────────────────────────────────────
+
+const TEAM_ROLES: Array<{ value: TeamRole; label: string }> = [
+  { value: 'owner', label: 'Proprietario' },
+  { value: 'director', label: 'Direttore' },
+  { value: 'manager', label: 'Manager' },
+  { value: 'admin', label: 'Admin' },
+  { value: 'staff', label: 'Staff' },
+  { value: 'waiter', label: 'Cameriere' },
+]
+
+const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const
+const DAY_LABELS: Record<string, string> = {
+  sun: 'Domenica',
+  mon: 'Lunedì',
+  tue: 'Martedì',
+  wed: 'Mercoledì',
+  thu: 'Giovedì',
+  fri: 'Venerdì',
+  sat: 'Sabato',
+}
+
+const STEPS = ['generale', 'orari', 'aree', 'team', 'branding', 'conferma'] as const
+type Step = (typeof STEPS)[number]
+
+const STEP_LABELS: Record<Step, string> = {
+  generale: 'Generale',
+  orari: 'Orari',
+  aree: 'Aree',
+  team: 'Team',
+  branding: 'Branding',
+  conferma: 'Conferma',
+}
+
+// ─────────────────────────────────────────────────────
+// UTILITY FUNCTIONS
+// ─────────────────────────────────────────────────────
+
+const safeInt = (v: any, def: number, min: number = 0, max: number = 9999) => {
+  const n = Number(v)
+  if (!Number.isFinite(n)) return def
+  return Math.max(min, Math.min(max, Math.trunc(n)))
+}
+
+const isValidEmail = (email: string): boolean => {
+  const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+  return re.test(email.trim())
+}
+
+const isValidPhone = (phone: string): boolean => {
+  const cleaned = String(phone || '').trim().replace(/\D/g, '')
+  return cleaned.length >= 10 && cleaned.length <= 15
+}
+
+const normPhone = (v: any) => {
+  return String(v || '')
     .trim()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 64)
+    .replace(/\s+/g, '')
 }
 
-function safeInt(n: any, fallback: number) {
-  const x = Number(n)
-  return Number.isFinite(x) ? Math.trunc(x) : fallback
+const roleLabel = (r: TeamRole) => TEAM_ROLES.find((x) => x.value === r)?.label || r
+
+const normalizePhoneForWhatsApp = (raw: string) => {
+  let s = String(raw || '').trim()
+  s = s.replace(/\s+/g, '').replace(/[()-]/g, '')
+  if (s.startsWith('00')) s = s.slice(2)
+  s = s.replace(/^\+/, '')
+  s = s.replace(/\D/g, '')
+  return s
 }
 
-function isValidHHMM(v: string) {
-  return /^([01]\d|2[0-3]):([0-5]\d)$/.test((v || '').trim())
+const addDaysISO = (days: number) => {
+  const d = new Date()
+  d.setDate(d.getDate() + days)
+  return d.toISOString()
 }
 
-function normalizeWindow(x: any): OperatingWindow | null {
-  const start = String(x?.start || '').trim()
-  const end = String(x?.end || '').trim()
-  if (!isValidHHMM(start) || !isValidHHMM(end) || end <= start) return null
-  const capRaw = x?.cap
-  const cap = Number.isFinite(Number(capRaw)) ? Math.trunc(Number(capRaw)) : null
-  return { start, end, cap: cap && cap > 0 ? cap : null }
+const randomToken = (bytes = 24) => {
+  // ~48 chars hex
+  const arr = new Uint8Array(bytes)
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) crypto.getRandomValues(arr)
+  let out = ''
+  for (let i = 0; i < arr.length; i++) out += arr[i].toString(16).padStart(2, '0')
+  return out
 }
-
-function windowsCount(op: OperatingHours) {
-  let c = 0
-  for (const d of DAY_DEFS) c += op[d.key]?.length || 0
-  return c
-}
-
-function buildMapsUrl(query: string) {
-  const q = (query || '').trim()
-  if (!q) return ''
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`
-}
-
-function formatClosedDays(closed: number[]) {
-  const map = new Map<number, string>([
-    [1, 'Lun'],
-    [2, 'Mar'],
-    [3, 'Mer'],
-    [4, 'Gio'],
-    [5, 'Ven'],
-    [6, 'Sab'],
-    [0, 'Dom'],
-  ])
-  return closed.map((x) => map.get(x) || String(x)).join(', ')
-}
-
-function Card({
-  title,
-  subtitle,
-  icon,
-  right,
-  children,
-  tone = 'default',
-}: {
-  title: string
-  subtitle?: string
-  icon?: ReactNode
-  right?: ReactNode
-  children: ReactNode
-  tone?: 'default' | 'primary' | 'success' | 'warn'
-}) {
-  const toneCls =
-    tone === 'success'
-      ? 'border-emerald-500/20 bg-emerald-500/5'
-      : tone === 'warn'
-      ? 'border-amber-500/20 bg-amber-500/5'
-      : tone === 'primary'
-      ? 'border-primary-500/20 bg-primary-500/5'
-      : 'border-white/10 bg-white/5'
-
-  return (
-    <section className={cn('rounded-[24px] border shadow-2xl', toneCls)}>
-      <div className="px-5 py-4 md:px-6 md:py-5 flex items-start justify-between gap-4">
-        <div className="flex items-start gap-3 min-w-0">
-          {icon ? (
-            <div className="mt-0.5 p-2 rounded-2xl bg-neutral-950/35 border border-white/10 text-neutral-200">
-              {icon}
-            </div>
-          ) : null}
-          <div className="min-w-0">
-            <h3 className="text-white font-extrabold text-lg leading-tight">{title}</h3>
-            {subtitle ? <p className="text-sm text-neutral-400 mt-1 leading-relaxed">{subtitle}</p> : null}
-          </div>
-        </div>
-        {right ? <div className="flex-shrink-0">{right}</div> : null}
-      </div>
-      <div className="px-5 pb-5 md:px-6 md:pb-6">{children}</div>
-    </section>
+// =========================
+// BLOCK 2/8
+// app/admin/settings/page.tsx
+// =========================
+export default function SettingsWizard() {
+  const store = useRestaurantStore()
+  const restaurantId = useMemo(
+    () =>
+      (store as any)?.restaurantId ||
+      (store as any)?.restaurant_id ||
+      (store as any)?.selectedRestaurantId ||
+      null,
+    [store]
   )
-}
 
-type FieldState = 'default' | 'ok' | 'error'
+  // ─────────────────────────────────────────────────────
+  // STATE - RESTAURANT DATA
+  // ─────────────────────────────────────────────────────
 
-function fieldInputClass(state: FieldState) {
-  const base =
-    'w-full rounded-2xl bg-neutral-950/35 border px-4 py-3 text-white placeholder-neutral-500 outline-none transition-all focus:ring-2'
-  const st =
-    state === 'error'
-      ? 'border-red-500/35 focus:border-red-400 focus:ring-red-500/15'
-      : state === 'ok'
-      ? 'border-emerald-500/30 focus:border-emerald-400 focus:ring-emerald-500/15'
-      : 'border-white/10 focus:border-primary-500 focus:ring-primary-500/18'
-  return cn(base, st)
-}
-
-function FieldShell({
-  label,
-  hint,
-  state = 'default',
-  leftIcon,
-  rightSlot,
-  children,
-}: {
-  label: string
-  hint?: string
-  state?: FieldState
-  leftIcon?: ReactNode
-  rightSlot?: ReactNode
-  children: ReactNode
-}) {
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-semibold text-neutral-200">{label}</p>
-        {rightSlot ? <div className="flex items-center gap-2">{rightSlot}</div> : null}
-      </div>
-      <div className="relative">
-        {leftIcon ? (
-          <div className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400">{leftIcon}</div>
-        ) : null}
-        <div className={cn(leftIcon ? '[&_*:is(input,select)]:pl-11' : '')}>{children}</div>
-      </div>
-      {hint ? <p className="text-xs text-neutral-500 leading-relaxed">{hint}</p> : null}
-    </div>
-  )
-}
-
-function StatusChip({ ok, textOk, textBad }: { ok: boolean; textOk: string; textBad: string }) {
-  return (
-    <div
-      className={cn(
-        'inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold border',
-        ok ? 'bg-emerald-500/12 border-emerald-500/22 text-emerald-200' : 'bg-amber-500/12 border-amber-500/22 text-amber-200'
-      )}
-    >
-      {ok ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}
-      <span>{ok ? textOk : textBad}</span>
-    </div>
-  )
-}
-
-function StatTile({
-  icon,
-  label,
-  value,
-  sub,
-}: {
-  icon: ReactNode
-  label: string
-  value: string
-  sub?: string
-}) {
-  return (
-    <div className="rounded-2xl border border-white/10 bg-neutral-950/25 p-4 hover:bg-neutral-950/35 transition-colors">
-      <div className="flex items-start gap-3">
-        <div className="p-2 rounded-xl bg-white/5 border border-white/10 text-neutral-200">{icon}</div>
-        <div className="min-w-0">
-          <p className="text-xs text-neutral-500">{label}</p>
-          <p className="text-base font-extrabold text-white truncate">{value}</p>
-          {sub ? <p className="text-xs text-neutral-500 mt-1 truncate">{sub}</p> : null}
-        </div>
-      </div>
-    </div>
-  )
-}
-
-export default function SettingsPage() {
-  const supabase = useMemo(() => supabaseBrowser(), [])
-
-  const [currentStep, setCurrentStep] = useState<WizardStep>('general')
+  const [restaurant, setRestaurant] = useState<Restaurant | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-
-  const [message, setMessage] = useState('')
-  const [messageType, setMessageType] = useState<'success' | 'error'>('success')
-
-  const [restaurants, setRestaurants] = useState<RestaurantMini[]>([])
-  const [activeRestaurantId, setActiveRestaurantId] = useState<string | null>(null)
-  const [restaurant, setRestaurant] = useState<RestaurantRow | null>(null)
-
-  const [activeDay, setActiveDay] = useState<keyof OperatingHours>('mon')
-
-  const [newWindow, setNewWindow] = useState<OperatingWindow>({
-    start: '19:00',
-    end: '23:00',
-    cap: 200,
+  const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' }>({
+    text: '',
+    type: 'success',
   })
 
-  const [logoFile, setLogoFile] = useState<File | null>(null)
-  const [coverFile, setCoverFile] = useState<File | null>(null)
-
-  const [authUserId, setAuthUserId] = useState<string | null>(null)
-  const [authUserEmail, setAuthUserEmail] = useState<string>('')
-
-  const [advancedFieldsUnavailable, setAdvancedFieldsUnavailable] = useState(false)
-
-  // ---------------------------
-  // AREE & TAVOLI (Wizard step)
-  // ---------------------------
-  const [areas, setAreas] = useState<AreaItem[]>([])
-  const [areasLoading, setAreasLoading] = useState(false)
-  const [areaFormData, setAreaFormData] = useState({ name: '' })
-  const [areaTables, setAreaTables] = useState<AreaTable[]>([])
-  const [editingAreaId, setEditingAreaId] = useState<string | null>(null)
-  const [areaMsg, setAreaMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
-
-  const showMessage = (msg: string, type: 'success' | 'error' = 'success') => {
-    setMessage(msg)
-    setMessageType(type)
-    window.setTimeout(() => setMessage(''), 3500)
+  const showMessage = (text: string, type: 'success' | 'error' = 'success') => {
+    setMessage({ text, type })
+    setTimeout(() => setMessage({ text: '', type: 'success' }), 3000)
   }
 
-  const getGlobalCap = () => safeInt((restaurant as any)?.global_capacity, 240)
-  const getSlotDefaultCap = () => Math.min(safeInt(restaurant?.capacity_per_slot, 200), getGlobalCap())
+  // ─────────────────────────────────────────────────────
+  // STATE - WIZARD NAVIGATION
+  // ─────────────────────────────────────────────────────
 
-  async function getAccessToken(): Promise<string | null> {
+  const [currentStep, setCurrentStep] = useState<Step>('generale')
+  const [completedSteps, setCompletedSteps] = useState<Set<Step>>(new Set())
+
+  // ─────────────────────────────────────────────────────
+  // STATE - FORM DATA (GENERALE)
+  // ─────────────────────────────────────────────────────
+
+  const [name, setName] = useState('')
+  const [slug, setSlug] = useState('')
+  const [phone, setPhone] = useState('')
+  const [email, setEmail] = useState('')
+  const [address, setAddress] = useState('')
+  const [city, setCity] = useState('')
+  const [country, setCountry] = useState('')
+  const [timezone, setTimezone] = useState('Europe/Rome')
+  const [globalCapacity, setGlobalCapacity] = useState(200)
+  const [capacityPerSlot, setCapacityPerSlot] = useState(200)
+  const [slotStepMinutes, setSlotStepMinutes] = useState(15)
+  const [publicEnabled, setPublicEnabled] = useState(false)
+
+  // clamp automatico: slot <= global
+  useEffect(() => {
+    setCapacityPerSlot((prev) => (prev > globalCapacity ? globalCapacity : prev))
+  }, [globalCapacity])
+
+  // ─────────────────────────────────────────────────────
+  // STATE - FORM DATA (ORARI)
+  // ─────────────────────────────────────────────────────
+
+  const [closedWeekdays, setClosedWeekdays] = useState<number[]>([])
+  const [operatingHours, setOperatingHours] = useState<Record<string, any[]>>({})
+  const [selectedDay, setSelectedDay] = useState<string | null>(null)
+  const [newWindow, setNewWindow] = useState({ start: '11:00', end: '15:00', cap: null as number | null })
+
+  // ─────────────────────────────────────────────────────
+  // STATE - FORM DATA (AREE)
+  // ─────────────────────────────────────────────────────
+
+  const [areas, setAreas] = useState<Area[]>([])
+  const [areaName, setAreaName] = useState('')
+  const [loadingArea, setLoadingArea] = useState(false)
+  const [newTables, setNewTables] = useState<Table[]>([])
+  const [editingAreaId, setEditingAreaId] = useState<string | null>(null)
+  const [editingAreaName, setEditingAreaName] = useState('')
+  const [editingTables, setEditingTables] = useState<Table[]>([])
+
+  // ─────────────────────────────────────────────────────
+  // STATE - FORM DATA (TEAM)
+  // ─────────────────────────────────────────────────────
+
+  const [teamRows, setTeamRows] = useState<TeamMemberRow[]>([])
+  const [teamLoading, setTeamLoading] = useState(false)
+  const [teamError, setTeamError] = useState<string>('')
+
+  const [newMember, setNewMember] = useState<NewTeamMember>({
+    full_name: '',
+    email: '',
+    role: 'staff',
+    phone: '',
+    telegram_chat_id: '',
+  })
+
+  // Invites
+  const [invites, setInvites] = useState<InviteRow[]>([])
+  const [invitesLoading, setInvitesLoading] = useState(false)
+  const [invitesAvailable, setInvitesAvailable] = useState(true)
+  const [membersHasFullNameCol, setMembersHasFullNameCol] = useState(true)
+
+  // ─────────────────────────────────────────────────────
+  // STATE - TELEGRAM USER ID (GLOBALE)
+  // ─────────────────────────────────────────────────────
+
+  const [telegramUserId, setTelegramUserId] = useState('')
+
+  // ─────────────────────────────────────────────────────
+  // STATE - FORM DATA (BRANDING)
+  // ─────────────────────────────────────────────────────
+
+  const [logoUrl, setLogoUrl] = useState('')
+  const [coverUrl, setCoverUrl] = useState('')
+  const [logoFile, setLogoFile] = useState<File | null>(null)
+  const [coverFile, setCoverFile] = useState<File | null>(null)
+  const [logoPreview, setLogoPreview] = useState<string | null>(null)
+  const [coverPreview, setCoverPreview] = useState<string | null>(null)
+  const [uploadingLogo, setUploadingLogo] = useState(false)
+  const [uploadingCover, setUploadingCover] = useState(false)
+
+  // ─────────────────────────────────────────────────────
+  // STATE - ADVANCED OPTIONS
+  // ─────────────────────────────────────────────────────
+
+  const [advancedFieldsUnavailable, setAdvancedFieldsUnavailable] = useState(false)
+  const [publicPlaceType, setPublicPlaceType] = useState('')
+  const [publicTagline, setPublicTagline] = useState('')
+  const [publicDisplayName, setPublicDisplayName] = useState('')
+
+  // ─────────────────────────────────────────────────────
+  // REFS
+  // ─────────────────────────────────────────────────────
+
+  const didLoadRef = useRef(false)
+  const lastRestaurantIdRef = useRef<string | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const coverInputRef = useRef<HTMLInputElement>(null)
+
+  // Base URL (per link invito)
+  const baseUrl = useMemo(() => {
+    if (typeof window === 'undefined') return ''
+    return window.location.origin
+  }, [])
+
+  const makeInviteUrl = useCallback(
+    (token: string) => {
+      // pagina da creare in seguito: /join?token=...
+      // per ora link coerente e stabile
+      return `${baseUrl}/join?token=${encodeURIComponent(token)}`
+    },
+    [baseUrl]
+  )
+
+  const buildInviteText = useCallback(
+    (p: { full_name?: string | null; role: TeamRole; email: string }, inviteUrl: string) => {
+      const rn = restaurant?.name || 'il ristorante'
+      const who = p.full_name?.trim() ? p.full_name.trim() : p.email
+      return `Ciao ${who}!\n\nSei stato invitato/a nel team di ${rn} come ${roleLabel(p.role)}.\n\nApri il link per accedere:\n${inviteUrl}\n\nSe non hai un account, fai prima login/registrazione e poi riapri il link.\n`
+    },
+    [restaurant?.name]
+  )
+
+  const copyToClipboard = useCallback(async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      showMessage('Link copiato negli appunti', 'success')
+    } catch {
+      // fallback
+      try {
+        window.prompt('Copia questo link:', text)
+      } catch {
+        showMessage('Impossibile copiare automaticamente', 'error')
+      }
+    }
+  }, [])
+// =========================
+// BLOCK 3/8
+// app/admin/settings/page.tsx
+// =========================
+  // ─────────────────────────────────────────────────────
+  // FETCH RESTAURANT DATA
+  // ─────────────────────────────────────────────────────
+
+  const fetchRestaurant = useCallback(async () => {
+    if (!restaurantId) {
+      setLoading(false)
+      return
+    }
+
+    try {
+      setLoading(true)
+      const { data, error } = await supabase.from('restaurants').select('*').eq('id', restaurantId).maybeSingle()
+      if (error) throw error
+      if (!data) {
+        setLoading(false)
+        return
+      }
+
+      setRestaurant(data as Restaurant)
+
+      setName(data.name || '')
+      setSlug(data.slug || '')
+      setPhone(normPhone(data.phone || ''))
+      setEmail(data.email || '')
+      setAddress(data.address || '')
+      setCity(data.city || '')
+      setCountry(data.country || '')
+      setTimezone(data.timezone || 'Europe/Rome')
+
+      setCapacityPerSlot(safeInt((data as any).capacity_per_slot, 200, 1, 5000))
+      setSlotStepMinutes(safeInt((data as any).slot_step_minutes, 15, 5, 120))
+
+      // global_capacity da restaurant_settings (fallback)
+      let gc = safeInt((data as any).global_capacity, 200, 1, 5000)
+      try {
+        const { data: rs, error: rsErr } = await supabase
+          .from('restaurant_settings')
+          .select('global_capacity')
+          .eq('restaurant_id', restaurantId)
+          .maybeSingle()
+
+        if (!rsErr && rs?.global_capacity !== null && rs?.global_capacity !== undefined) {
+          gc = safeInt(rs.global_capacity, gc, 1, 5000)
+        }
+      } catch {
+        // ignore
+      }
+      setGlobalCapacity(gc)
+
+      setPublicEnabled(data.public_enabled === true)
+      setLogoUrl(data.logo_url || '')
+      setCoverUrl(data.cover_url || '')
+      setClosedWeekdays((data.closed_weekdays as number[]) || [])
+      setOperatingHours((data.operating_hours as any) || {})
+
+      setPublicPlaceType(data.public_place_type || '')
+      setPublicTagline(data.public_tagline || '')
+      setPublicDisplayName(data.public_display_name || '')
+
+      setTelegramUserId(data.telegram_user_id || '')
+
+      if (data.logo_url) setLogoPreview(data.logo_url)
+      if (data.cover_url) setCoverPreview(data.cover_url)
+
+      setLoading(false)
+    } catch (err: any) {
+      console.error('Errore caricamento ristorante:', err)
+      setLoading(false)
+    }
+  }, [restaurantId])
+
+  // ─────────────────────────────────────────────────────
+  // TEAM: LOAD TEAM MEMBERS (con fallback colonna full_name)
+  // ─────────────────────────────────────────────────────
+
+  const loadTeam = useCallback(async () => {
+    if (!restaurant?.id) return
+
+    setTeamLoading(true)
+    setTeamError('')
+
+    // 1) prova con full_name
+    try {
+      const { data, error } = await supabase
+        .from('restaurant_members')
+        .select('id,restaurant_id,auth_user_id,user_id,role,email,full_name,phone,telegram_chat_id,created_at')
+        .eq('restaurant_id', restaurant.id)
+        .order('created_at', { ascending: true })
+
+      if (error) {
+        const code = String((error as any)?.code || '')
+        if (code === '42703') throw error // trigger fallback
+        throw error
+      }
+
+      setMembersHasFullNameCol(true)
+      setTeamRows((data as TeamMemberRow[]) || [])
+      return
+    } catch (e: any) {
+      const code = String(e?.code || '')
+      if (code !== '42703') {
+        console.error('Errore caricamento team:', e)
+        setTeamError(e?.message || 'Errore caricamento team')
+        setTeamLoading(false)
+        return
+      }
+    }
+
+    // 2) fallback senza full_name
+    try {
+      const { data, error } = await supabase
+        .from('restaurant_members')
+        .select('id,restaurant_id,auth_user_id,user_id,role,email,phone,telegram_chat_id,created_at')
+        .eq('restaurant_id', restaurant.id)
+        .order('created_at', { ascending: true })
+
+      if (error) throw error
+      setMembersHasFullNameCol(false)
+      setTeamRows((data as TeamMemberRow[]) || [])
+    } catch (err: any) {
+      console.error('Errore caricamento team:', err)
+      setTeamError(err?.message || 'Errore caricamento team')
+    } finally {
+      setTeamLoading(false)
+    }
+  }, [restaurant?.id])
+
+  // ─────────────────────────────────────────────────────
+  // INVITES: LOAD INVITES (con fallback tabella mancante)
+  // ─────────────────────────────────────────────────────
+
+  const loadInvites = useCallback(async () => {
+    if (!restaurant?.id) return
+
+    setInvitesLoading(true)
+
+    try {
+      const { data, error } = await supabase
+        .from('restaurant_member_invites')
+        .select('id,restaurant_id,full_name,email,role,phone,telegram_chat_id,token,status,created_at,expires_at,accepted_at,accepted_auth_user_id')
+        .eq('restaurant_id', restaurant.id)
+        .order('created_at', { ascending: false })
+
+      if (error) {
+        const code = String((error as any)?.code || '')
+        if (code === '42P01') {
+          setInvitesAvailable(false)
+          setInvites([])
+          return
+        }
+        throw error
+      }
+
+      setInvitesAvailable(true)
+      setInvites((data as InviteRow[]) || [])
+    } catch (err: any) {
+      const code = String(err?.code || '')
+      if (code === '42P01') {
+        setInvitesAvailable(false)
+        setInvites([])
+      } else {
+        console.error('Errore caricamento inviti:', err)
+      }
+    } finally {
+      setInvitesLoading(false)
+    }
+  }, [restaurant?.id])
+
+  // ─────────────────────────────────────────────────────
+  // TEAM: RESOLVE AUTH USER ID BY EMAIL
+  // ─────────────────────────────────────────────────────
+
+  const resolveAuthUserIdForEmail = useCallback(async (emailVal: string): Promise<string | null> => {
+    const { data: authData, error: authErr } = await supabase.auth.getUser()
+    if (authErr) throw authErr
+    const me = authData?.user
+    if (!me) return null
+
+    const meEmail = String(me.email || '').trim().toLowerCase()
+    const targetEmail = String(emailVal || '').trim().toLowerCase()
+
+    if (meEmail && targetEmail && meEmail === targetEmail) return me.id
+
+    try {
+      const { data: prof, error: profErr } = await supabase
+        .from('profiles')
+        .select('id,email')
+        .ilike('email', targetEmail)
+        .limit(1)
+        .maybeSingle()
+
+      if (!profErr && prof?.id) return prof.id
+    } catch {
+      // ignore
+    }
+
+    return null
+  }, [])
+// =========================
+// BLOCK 4/8
+// app/admin/settings/page.tsx
+// =========================
+  // ─────────────────────────────────────────────────────
+  // INVITES: CREATE OR REUSE (pending) BY EMAIL
+  // ─────────────────────────────────────────────────────
+
+  const createOrReuseInvite = useCallback(
+    async (p: { full_name?: string | null; email: string; role: TeamRole; phone?: string | null; telegram_chat_id?: string | null }) => {
+      if (!restaurant?.id) return null
+
+      if (!invitesAvailable) {
+        setTeamError('Inviti non disponibili: esegui lo SQL per creare restaurant_member_invites.')
+        return null
+      }
+
+      const emailVal = String(p.email || '').trim()
+      if (!emailVal || !isValidEmail(emailVal)) {
+        setTeamError('Inserisci una email valida per creare l’invito.')
+        return null
+      }
+
+      // prova a riusare invito pending non scaduto
+      try {
+        const { data: existing, error: exErr } = await supabase
+          .from('restaurant_member_invites')
+          .select('id,token,status,expires_at')
+          .eq('restaurant_id', restaurant.id)
+          .ilike('email', emailVal)
+          .eq('status', 'pending')
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle()
+
+        if (!exErr && existing?.token) {
+          const exp = existing.expires_at ? new Date(existing.expires_at).getTime() : null
+          if (!exp || exp > Date.now()) {
+            return String(existing.token)
+          }
+        }
+      } catch {
+        // ignore
+      }
+
+      const token = randomToken(24)
+      const expiresAt = addDaysISO(14)
+
+      const payload: any = {
+        restaurant_id: restaurant.id,
+        full_name: p.full_name ? String(p.full_name).trim() : null,
+        email: emailVal,
+        role: p.role,
+        phone: p.phone ? String(p.phone).trim() : null,
+        telegram_chat_id: p.telegram_chat_id ? String(p.telegram_chat_id).trim() : null,
+        token,
+        status: 'pending',
+        expires_at: expiresAt,
+      }
+
+      const { error } = await supabase.from('restaurant_member_invites').insert(payload)
+      if (error) throw error
+
+      await loadInvites()
+      return token
+    },
+    [restaurant?.id, invitesAvailable, loadInvites]
+  )
+
+  // ─────────────────────────────────────────────────────
+  // INVITES: OPEN WHATSAPP / TELEGRAM SHARE
+  // ─────────────────────────────────────────────────────
+
+  const openWhatsAppInvite = useCallback(
+    async (p: { full_name?: string | null; email: string; role: TeamRole; phone?: string | null; telegram_chat_id?: string | null }) => {
+      const phoneDigits = p.phone ? normalizePhoneForWhatsApp(p.phone) : ''
+      if (!phoneDigits || phoneDigits.length < 8) {
+        showMessage('Telefono WhatsApp non valido', 'error')
+        return
+      }
+
+      try {
+        const token = await createOrReuseInvite(p)
+        if (!token) return
+
+        const inviteUrl = makeInviteUrl(token)
+        const text = buildInviteText({ full_name: p.full_name, role: p.role, email: p.email }, inviteUrl)
+        const wa = `https://wa.me/${encodeURIComponent(phoneDigits)}?text=${encodeURIComponent(text)}`
+        window.open(wa, '_blank', 'noopener,noreferrer')
+      } catch (err: any) {
+        console.error('Errore invito WhatsApp:', err)
+        showMessage(err?.message || 'Errore invito WhatsApp', 'error')
+      }
+    },
+    [buildInviteText, createOrReuseInvite, makeInviteUrl]
+  )
+
+  const openTelegramInvite = useCallback(
+    async (p: { full_name?: string | null; email: string; role: TeamRole; phone?: string | null; telegram_chat_id?: string | null }) => {
+      try {
+        const token = await createOrReuseInvite(p)
+        if (!token) return
+
+        const inviteUrl = makeInviteUrl(token)
+        const text = buildInviteText({ full_name: p.full_name, role: p.role, email: p.email }, inviteUrl)
+
+        // share sheet Telegram (non richiede chat_id, funziona sempre)
+        const tg = `https://t.me/share/url?url=${encodeURIComponent(inviteUrl)}&text=${encodeURIComponent(text)}`
+        window.open(tg, '_blank', 'noopener,noreferrer')
+      } catch (err: any) {
+        console.error('Errore invito Telegram:', err)
+        showMessage(err?.message || 'Errore invito Telegram', 'error')
+      }
+    },
+    [buildInviteText, createOrReuseInvite, makeInviteUrl]
+  )
+
+  // ─────────────────────────────────────────────────────
+  // TEAM: ADD MEMBER (se non esiste utente, crea INVITO)
+  // ─────────────────────────────────────────────────────
+
+  const addMember = useCallback(async () => {
+    if (!restaurant?.id) return
+
+    const emailVal = String(newMember.email || '').trim()
+    const roleVal = (newMember.role || 'staff') as TeamRole
+    const phoneVal = String(newMember.phone || '').trim()
+    const tgramVal = String(newMember.telegram_chat_id || '').trim()
+    const fullNameVal = String(newMember.full_name || '').trim()
+
+    if (!emailVal || !isValidEmail(emailVal)) {
+      setTeamError('Inserisci una email valida per il membro.')
+      return
+    }
+
+    setTeamLoading(true)
+    setTeamError('')
+
+    try {
+      const authUserId = await resolveAuthUserIdForEmail(emailVal)
+
+      if (!authUserId) {
+        // niente auth_user_id: crea INVITO
+        if (!invitesAvailable) {
+          setTeamError(
+            'Questo utente non risulta registrato. Per invitarlo devi attivare gli inviti (SQL: restaurant_member_invites).'
+          )
+          return
+        }
+
+        const token = await createOrReuseInvite({
+          full_name: fullNameVal || null,
+          email: emailVal,
+          role: roleVal,
+          phone: phoneVal || null,
+          telegram_chat_id: tgramVal || null,
+        })
+
+        if (!token) return
+
+        setNewMember({ full_name: '', email: '', role: 'staff', phone: '', telegram_chat_id: '' })
+        showMessage('Invito creato (utente non ancora registrato)', 'success')
+        return
+      }
+
+      // evita duplicati
+      const { data: existing, error: existsErr } = await supabase
+        .from('restaurant_members')
+        .select('id')
+        .eq('restaurant_id', restaurant.id)
+        .eq('auth_user_id', authUserId)
+        .limit(1)
+        .maybeSingle()
+
+      if (existsErr && (existsErr as any).code !== 'PGRST116') throw existsErr
+      if (existing?.id) {
+        setTeamError('Questo utente è già presente nel team.')
+        return
+      }
+
+      const payload: any = {
+        restaurant_id: restaurant.id,
+        role: roleVal,
+        email: emailVal,
+        phone: phoneVal || null,
+        telegram_chat_id: tgramVal || null,
+        auth_user_id: authUserId,
+        user_id: authUserId,
+      }
+
+      if (membersHasFullNameCol) {
+        payload.full_name = fullNameVal || null
+      }
+
+      const { error } = await supabase.from('restaurant_members').insert(payload)
+      if (error) throw error
+
+      setNewMember({ full_name: '', email: '', role: 'staff', phone: '', telegram_chat_id: '' })
+      await loadTeam()
+      showMessage('Membro aggiunto', 'success')
+    } catch (err: any) {
+      console.error('Errore aggiunta membro:', err)
+      setTeamError(err?.message || 'Errore aggiunta membro')
+    } finally {
+      setTeamLoading(false)
+    }
+  }, [
+    restaurant?.id,
+    newMember,
+    resolveAuthUserIdForEmail,
+    loadTeam,
+    invitesAvailable,
+    createOrReuseInvite,
+    membersHasFullNameCol,
+  ])
+// =========================
+// BLOCK 5/8
+// app/admin/settings/page.tsx
+// =========================
+  // ─────────────────────────────────────────────────────
+  // TEAM: UPDATE LOCAL STATE (Upsert)
+  // ─────────────────────────────────────────────────────
+
+  const upsertLocal = useCallback(
+    (
+      id: string,
+      patch: Partial<Pick<TeamMemberRow, 'role' | 'phone' | 'telegram_chat_id' | 'email' | 'full_name'>>
+    ) => {
+      setTeamRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)))
+    },
+    []
+  )
+
+  // ─────────────────────────────────────────────────────
+  // TEAM: SAVE MEMBER ROW
+  // ─────────────────────────────────────────────────────
+
+  const saveMemberRow = useCallback(
+    async (row: TeamMemberRow) => {
+      if (!restaurant?.id) return
+
+      const emailVal = String(row.email || '').trim()
+      if (emailVal && !isValidEmail(emailVal)) {
+        setTeamError('Email non valida.')
+        return
+      }
+
+      setTeamLoading(true)
+      setTeamError('')
+
+      try {
+        const payload: any = {
+          role: row.role || 'staff',
+          email: emailVal || null,
+          phone: row.phone ? String(row.phone).trim() : null,
+          telegram_chat_id: row.telegram_chat_id ? String(row.telegram_chat_id).trim() : null,
+        }
+
+        if (membersHasFullNameCol) {
+          payload.full_name = row.full_name ? String(row.full_name).trim() : null
+        }
+
+        const { error } = await supabase.from('restaurant_members').update(payload).eq('id', row.id).eq('restaurant_id', restaurant.id)
+        if (error) throw error
+
+        showMessage('Membro salvato', 'success')
+        await loadTeam()
+      } catch (err: any) {
+        console.error('Errore salvataggio membro:', err)
+        setTeamError(err?.message || 'Errore salvataggio membro')
+      } finally {
+        setTeamLoading(false)
+      }
+    },
+    [restaurant?.id, loadTeam, membersHasFullNameCol]
+  )
+
+  // ─────────────────────────────────────────────────────
+  // TEAM: DELETE MEMBER
+  // ─────────────────────────────────────────────────────
+
+  const deleteMember = useCallback(
+    async (id: string) => {
+      if (!restaurant?.id) return
+      if (!confirm('Eliminare questo membro?')) return
+
+      setTeamLoading(true)
+      setTeamError('')
+
+      try {
+        const { error } = await supabase.from('restaurant_members').delete().eq('id', id).eq('restaurant_id', restaurant.id)
+        if (error) throw error
+
+        showMessage('Membro eliminato', 'success')
+        await loadTeam()
+      } catch (err: any) {
+        console.error('Errore eliminazione membro:', err)
+        setTeamError(err?.message || 'Errore eliminazione membro')
+      } finally {
+        setTeamLoading(false)
+      }
+    },
+    [restaurant?.id, loadTeam]
+  )
+
+  // ─────────────────────────────────────────────────────
+  // INVITES: DELETE / REVOKE
+  // ─────────────────────────────────────────────────────
+
+  const revokeInvite = useCallback(
+    async (inviteId: string) => {
+      if (!restaurant?.id) return
+      if (!confirm('Revocare questo invito?')) return
+
+      try {
+        const { error } = await supabase
+          .from('restaurant_member_invites')
+          .update({ status: 'revoked' } as any)
+          .eq('id', inviteId)
+          .eq('restaurant_id', restaurant.id)
+
+        if (error) throw error
+        await loadInvites()
+        showMessage('Invito revocato', 'success')
+      } catch (err: any) {
+        console.error('Errore revoca invito:', err)
+        showMessage(err?.message || 'Errore revoca invito', 'error')
+      }
+    },
+    [restaurant?.id, loadInvites]
+  )
+
+  const deleteInvite = useCallback(
+    async (inviteId: string) => {
+      if (!restaurant?.id) return
+      if (!confirm('Eliminare questo invito?')) return
+
+      try {
+        const { error } = await supabase.from('restaurant_member_invites').delete().eq('id', inviteId).eq('restaurant_id', restaurant.id)
+        if (error) throw error
+        await loadInvites()
+        showMessage('Invito eliminato', 'success')
+      } catch (err: any) {
+        console.error('Errore eliminazione invito:', err)
+        showMessage(err?.message || 'Errore eliminazione invito', 'error')
+      }
+    },
+    [restaurant?.id, loadInvites]
+  )
+
+        // ─────────────────────────────────────────────────────
+  // AREAS API HELPERS (usa /api/areas come la pagina che funziona)
+  // ─────────────────────────────────────────────────────
+
+  const getAccessToken = useCallback(async (): Promise<string | null> => {
     try {
       const { data } = await supabase.auth.getSession()
       return data?.session?.access_token || null
     } catch {
       return null
     }
-  }
-
-  useEffect(() => {
-    void bootstrap()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const bootstrap = async () => {
-    setLoading(true)
-    try {
-      const savedId = typeof window !== 'undefined' ? window.localStorage.getItem('active_restaurant_id') : null
+  // ─────────────────────────────────────────────────────
+  // FETCH AREAS (via API)
+  // ─────────────────────────────────────────────────────
 
-      const { data: sessRes } = await supabase.auth.getSession()
-      let user = sessRes?.session?.user ?? null
-      if (!user) {
-        const { data: userRes, error: userErr } = await supabase.auth.getUser()
-        if (userErr) throw userErr
-        user = userRes?.user ?? null
-      }
-
-      const userEmail = user?.email || null
-      const userId = user?.id || null
-      setAuthUserId(userId)
-      setAuthUserEmail(userEmail || '')
-
-      let minis: RestaurantMini[] = []
-      if (userId) {
-        const { data: mems, error: memErr } = await supabase
-          .from('restaurant_members')
-          .select('role, restaurant:restaurant_id(id,name,slug,owner_email)')
-          .eq('auth_user_id', userId)
-
-        if (memErr) throw memErr
-
-        minis =
-          (mems || [])
-            .map((m: any) => m?.restaurant)
-            .filter(Boolean)
-            .map((r: any) => ({
-              id: r.id,
-              name: r.name,
-              slug: r.slug,
-              owner_email: r.owner_email,
-            })) || []
-      }
-
-      if (!minis.length && userEmail) {
-        const { data: list, error: listErr } = await supabase
-          .from('restaurants')
-          .select('id,name,slug,owner_email')
-          .order('created_at', { ascending: true })
-          .eq('owner_email', userEmail)
-
-        if (listErr) throw listErr
-        minis = (list as RestaurantMini[]) || []
-      }
-
-      minis.sort((a, b) => a.name.localeCompare(b.name))
-      setRestaurants(minis)
-
-      let idToUse: string | null = null
-      if (savedId && minis.some((r) => r.id === savedId)) idToUse = savedId
-      else if (minis.length) idToUse = minis[0].id
-
-      setActiveRestaurantId(idToUse)
-
-      if (idToUse) await loadRestaurantById(idToUse)
-      else {
-        setRestaurant(null)
-        showMessage('Nessun locale disponibile per il tuo utente.', 'error')
-      }
-    } catch (err: any) {
-      console.error(err)
-      showMessage(`Errore nel caricamento: ${err?.message || JSON.stringify(err) || 'unknown'}`, 'error')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const baseSelectCols = [
-    'id',
-    'name',
-    'slug',
-    'owner_email',
-    'default_language',
-    'timezone',
-    'public_enabled',
-    'capacity_per_slot',
-    'slot_step_minutes',
-    'phone',
-    'email',
-    'address',
-    'city',
-    'country',
-    'logo_url',
-    'cover_url',
-    'operating_hours',
-    'closed_weekdays',
-  ]
-
-  const extraPublicCols = ['public_place_type', 'public_tagline', 'public_display_name']
-
-  const fetchGlobalCapacity = async (restaurantId: string): Promise<number> => {
-    try {
-      const { data, error } = await supabase
-        .from('restaurant_settings')
-        .select('global_capacity')
-        .eq('restaurant_id', restaurantId)
-        .maybeSingle()
-
-      if (error) throw error
-      const v = safeInt((data as any)?.global_capacity, 240)
-      return v > 0 ? v : 240
-    } catch {
-      return 240
-    }
-  }
-
-  const loadRestaurantById = async (id: string) => {
-    let data: any = null
-    let error: any = null
-
-    ;({ data, error } = await supabase
-      .from('restaurants')
-      .select([...baseSelectCols, ...extraPublicCols].join(','))
-      .eq('id', id)
-      .maybeSingle())
-
-    if (error?.code === '42703') {
-      setAdvancedFieldsUnavailable(true)
-      ;({ data, error } = await supabase.from('restaurants').select(baseSelectCols.join(',')).eq('id', id).maybeSingle())
-    }
-
-    if (error) throw error
-
-    const r = (data as RestaurantRow | null) ?? null
-    if (!r) throw new Error('Locale non trovato')
-
-    const op = (r.operating_hours as OperatingHours) || {}
-    const normalizedOp: OperatingHours = {
-      mon: (Array.isArray(op.mon) ? op.mon : []).map(normalizeWindow).filter(Boolean) as OperatingWindow[],
-      tue: (Array.isArray(op.tue) ? op.tue : []).map(normalizeWindow).filter(Boolean) as OperatingWindow[],
-      wed: (Array.isArray(op.wed) ? op.wed : []).map(normalizeWindow).filter(Boolean) as OperatingWindow[],
-      thu: (Array.isArray(op.thu) ? op.thu : []).map(normalizeWindow).filter(Boolean) as OperatingWindow[],
-      fri: (Array.isArray(op.fri) ? op.fri : []).map(normalizeWindow).filter(Boolean) as OperatingWindow[],
-      sat: (Array.isArray(op.sat) ? op.sat : []).map(normalizeWindow).filter(Boolean) as OperatingWindow[],
-      sun: (Array.isArray(op.sun) ? op.sun : []).map(normalizeWindow).filter(Boolean) as OperatingWindow[],
-    }
-
-    const cw = Array.isArray(r.closed_weekdays)
-      ? (r.closed_weekdays as any[])
-          .map((x) => safeInt(x, -1))
-          .filter((x) => x >= 0 && x <= 6)
-      : []
-
-    const globalCap = await fetchGlobalCapacity(r.id)
-    const slotDefaultRaw = Number.isFinite(r.capacity_per_slot as any) ? (r.capacity_per_slot as number) : 200
-    const slotDefault = Math.min(safeInt(slotDefaultRaw, 200), Math.max(1, safeInt(globalCap, 240)))
-
-    setRestaurant({
-      ...r,
-      global_capacity: globalCap,
-      capacity_per_slot: slotDefault,
-      slot_step_minutes: Number.isFinite(r.slot_step_minutes as any) ? r.slot_step_minutes : 15,
-      operating_hours: normalizedOp,
-      closed_weekdays: cw,
-      public_place_type: r.public_place_type ?? 'Ristorante',
-      public_tagline: r.public_tagline ?? null,
-      public_display_name: r.public_display_name ?? null,
-    })
-
-    setNewWindow((p) => ({ ...p, cap: safeInt(slotDefault, 200) }))
-
-    // reset aree UI quando cambi ristorante
-    setAreas([])
-    setAreaFormData({ name: '' })
-    setAreaTables([])
-    setEditingAreaId(null)
-    setAreaMsg(null)
-  }
-
-  const handleSelectRestaurant = async (id: string) => {
-    setActiveRestaurantId(id)
-    if (typeof window !== 'undefined') window.localStorage.setItem('active_restaurant_id', id)
-    setLoading(true)
-    try {
-      await loadRestaurantById(id)
-      showMessage('Locale caricato')
-    } catch (err: any) {
-      console.error(err)
-      showMessage(`Errore: ${err?.message || JSON.stringify(err) || 'unknown'}`, 'error')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const opHours: OperatingHours = useMemo(() => {
-    const r = restaurant
-    if (!r) return { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] }
-    return (r.operating_hours as OperatingHours) || { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] }
-  }, [restaurant])
-
-  const closedWeekdays: number[] = useMemo(() => {
-    const r = restaurant
-    if (!r) return []
-    return Array.isArray(r.closed_weekdays)
-      ? (r.closed_weekdays as any[])
-          .map((x) => safeInt(x, -1))
-          .filter((x) => x >= 0 && x <= 6)
-      : []
-  }, [restaurant])
-
-  const totalWindows = useMemo(() => windowsCount(opHours), [opHours])
-
-  const customCapsCount = useMemo(() => {
-    const slotDefaultCap = Math.min(
-      safeInt(restaurant?.capacity_per_slot, 200),
-      safeInt((restaurant as any)?.global_capacity, 240)
-    )
-    let c = 0
-    for (const d of DAY_DEFS) {
-      const list = opHours[d.key] || []
-      for (const w of list) {
-        const cap = safeInt(w.cap ?? 0, 0)
-        if (cap > 0 && cap !== slotDefaultCap) c++
-      }
-    }
-    return c
-  }, [opHours, restaurant?.capacity_per_slot, (restaurant as any)?.global_capacity])
-
-  const isConfigured = useMemo(() => {
-    if (!restaurant) return false
-    const nameOk = restaurant.name.trim().length >= 2
-    const slugOk = /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(restaurant.slug || '')
-    const ownerOk = (restaurant.owner_email || '').includes('@')
-
-    const globalCap = safeInt((restaurant as any)?.global_capacity, 0)
-    const slotCap = safeInt(restaurant.capacity_per_slot, 0)
-    const step = safeInt(restaurant.slot_step_minutes, 0)
-
-    const globalOk = globalCap > 0 && globalCap <= 2000
-    const slotOk = slotCap > 0 && slotCap <= 2000 && slotCap <= globalCap
-    const stepOk = step >= 5 && step <= 120
-    const hoursOk = totalWindows > 0
-    return nameOk && slugOk && ownerOk && globalOk && slotOk && stepOk && hoursOk
-  }, [restaurant, totalWindows])
-
-  const validations = useMemo(() => {
-    const nameOk = !!restaurant?.name && restaurant.name.trim().length >= 2
-    const slugOk = !!restaurant?.slug && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(restaurant.slug || '')
-    const ownerOk = !!restaurant?.owner_email && (restaurant.owner_email || '').includes('@')
-
-    const globalCap = safeInt((restaurant as any)?.global_capacity, 240)
-    const globalOk = globalCap > 0 && globalCap <= 2000
-
-    const slotCap = safeInt(restaurant?.capacity_per_slot, 200)
-    const slotOk = slotCap > 0 && slotCap <= 2000 && slotCap <= globalCap
-
-    const step = safeInt(restaurant?.slot_step_minutes, 15)
-    const stepOk = step >= 5 && step <= 120
-
-    const hoursOk = totalWindows > 0
-    return { nameOk, slugOk, ownerOk, globalOk, slotOk, stepOk, hoursOk }
-  }, [restaurant, totalWindows])
-
-  const previewUrl = useMemo(() => {
-    const slug = restaurant?.slug?.trim()
-    return slug ? `/r/${slug}` : ''
-  }, [restaurant?.slug])
-
-  const fullAddress = useMemo(() => {
-    const parts: string[] = []
-    if (restaurant?.address) parts.push(restaurant.address)
-    if (restaurant?.city) parts.push(restaurant.city)
-    if (restaurant?.country) parts.push(restaurant.country)
-    return parts.filter(Boolean).join(', ')
-  }, [restaurant?.address, restaurant?.city, restaurant?.country])
-
-  const mapOpenUrl = useMemo(() => buildMapsUrl(fullAddress), [fullAddress])
-
-  const setField = <K extends keyof RestaurantRow>(key: K, value: RestaurantRow[K]) => {
-    setRestaurant((prev) => (prev ? { ...prev, [key]: value } : prev))
-  }
-
-  const toggleClosedWeekday = (idx: number) => {
-    setRestaurant((prev) => {
-      if (!prev) return prev
-      const cur = Array.isArray(prev.closed_weekdays)
-        ? (prev.closed_weekdays as any[])
-            .map((x) => safeInt(x, -1))
-            .filter((x) => x >= 0 && x <= 6)
-        : []
-      const next = cur.includes(idx) ? cur.filter((x) => x !== idx) : [...cur, idx]
-      return { ...prev, closed_weekdays: next.sort((a, b) => a - b) }
-    })
-  }
-
-  const addWindow = () => {
-    if (!restaurant) return
-    const wStart = (newWindow.start || '').trim()
-    const wEnd = (newWindow.end || '').trim()
-
-    if (!isValidHHMM(wStart) || !isValidHHMM(wEnd)) {
-      showMessage('Orario non valido. Usa il formato HH:MM.', 'error')
-      return
-    }
-    if (wEnd <= wStart) {
-      showMessage('La fine deve essere dopo l’inizio.', 'error')
-      return
-    }
-
-    const globalCap = safeInt((restaurant as any)?.global_capacity, 240)
-    const slotDefaultCap = Math.min(safeInt(restaurant.capacity_per_slot, 200), globalCap)
-
-    const capRaw = safeInt(newWindow.cap, slotDefaultCap)
-    const cap = Math.min(Math.max(1, capRaw), globalCap)
-
-    const w: OperatingWindow = { start: wStart, end: wEnd, cap }
-
-    setRestaurant((prev) => {
-      if (!prev) return prev
-      const op = ((prev.operating_hours as OperatingHours) || {}) as OperatingHours
-      const list = Array.isArray(op[activeDay]) ? ([...(op[activeDay] as OperatingWindow[])] as OperatingWindow[]) : []
-      list.push(w)
-      list.sort((a, b) => a.start.localeCompare(b.start))
-      return { ...prev, operating_hours: { ...(op as any), [activeDay]: list } }
-    })
-
-    showMessage('Fascia aggiunta')
-  }
-
-  const updateWindow = (day: keyof OperatingHours, idx: number, patch: Partial<OperatingWindow>) => {
-    setRestaurant((prev) => {
-      if (!prev) return prev
-      const op = ((prev.operating_hours as OperatingHours) || {}) as OperatingHours
-      const list = Array.isArray(op[day]) ? ([...(op[day] as OperatingWindow[])] as OperatingWindow[]) : []
-      const cur = list[idx]
-      if (!cur) return prev
-      list[idx] = { ...cur, ...patch }
-      list.sort((a, b) => a.start.localeCompare(b.start))
-      return { ...prev, operating_hours: { ...(op as any), [day]: list } }
-    })
-  }
-
-  const deleteWindow = (day: keyof OperatingHours, idx: number) => {
-    setRestaurant((prev) => {
-      if (!prev) return prev
-      const op = ((prev.operating_hours as OperatingHours) || {}) as OperatingHours
-      const list = Array.isArray(op[day]) ? ([...(op[day] as OperatingWindow[])] as OperatingWindow[]) : []
-      list.splice(idx, 1)
-      return { ...prev, operating_hours: { ...(op as any), [day]: list } }
-    })
-    showMessage('Fascia rimossa')
-  }
-
-  // ---------------------------
-  // AREE: fetch + CRUD
-  // ---------------------------
-  const fetchAreas = async () => {
+  const fetchAreas = useCallback(async () => {
     if (!restaurant?.id) return
+
     try {
-      setAreasLoading(true)
       const token = await getAccessToken()
       const qs = `?restaurant_id=${encodeURIComponent(restaurant.id)}`
+
       const res = await fetch(`/api/areas${qs}`, {
         method: 'GET',
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         credentials: 'include',
       })
+
       const result = await res.json().catch(() => ({} as any))
-      setAreas(result.areas || [])
-    } catch (err) {
+
+      if (!res.ok) {
+        const msg = result?.error || result?.message || 'Errore caricamento aree'
+        throw new Error(msg)
+      }
+
+      const list = (result?.areas || []) as any[]
+
+      // Normalizza campi per UI (max_tables, tables)
+      const normalized = list.map((a) => ({
+        ...a,
+        max_tables: a?.max_tables ?? 0,
+        tables: Array.isArray(a?.tables) ? a.tables : [],
+      }))
+
+      setAreas(normalized as any)
+    } catch (err: any) {
       console.error('Errore caricamento aree:', err)
-      setAreaMsg({ type: 'error', text: 'Errore caricamento aree' })
-    } finally {
-      setAreasLoading(false)
+      showMessage(err?.message ? `Errore caricamento aree: ${err.message}` : 'Errore caricamento aree', 'error')
     }
-  }
+  }, [restaurant?.id, getAccessToken])
 
-  useEffect(() => {
-    if (currentStep === 'areas') void fetchAreas()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentStep, restaurant?.id])
+  // ─────────────────────────────────────────────────────
+  // ADD AREA (via API)
+  // ─────────────────────────────────────────────────────
 
-  const addAreaTableRow = () => {
-    setAreaTables((p) => [...p, { table_label: '', capacity: 4 }])
-  }
+  const addArea = useCallback(async () => {
+    if (!restaurant?.id || !areaName.trim()) return
+    if (loadingArea) return
 
-  const removeAreaTableRow = (index: number) => {
-    setAreaTables((p) => p.filter((_, i) => i !== index))
-  }
+    setLoadingArea(true)
 
-  const updateAreaTableRow = (index: number, field: keyof AreaTable, value: any) => {
-    setAreaTables((p) => {
-      const next = [...p]
-      next[index] = { ...next[index], [field]: value }
-      return next
-    })
-  }
-
-  const handleSubmitArea = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!restaurant?.id) {
-      setAreaMsg({ type: 'error', text: 'Nessun ristorante attivo.' })
-      return
-    }
-    if (!areaFormData.name.trim()) {
-      setAreaMsg({ type: 'error', text: "Inserisci il nome dell'area" })
-      return
-    }
-    if (areaTables.length === 0) {
-      setAreaMsg({ type: 'error', text: 'Aggiungi almeno un tavolo' })
-      return
-    }
-    for (const t of areaTables) {
-      const lbl = String(t.table_label).trim()
-      if (!lbl) {
-        setAreaMsg({ type: 'error', text: 'Tutti i tavoli devono avere un nome' })
-        return
-      }
-      if (Number(t.capacity) < 1) {
-        setAreaMsg({ type: 'error', text: 'Capienza deve essere almeno 1' })
-        return
-      }
-    }
 
     try {
       const token = await getAccessToken()
-      const method = editingAreaId ? 'PUT' : 'POST'
-      const cleanTables = areaTables.map((t) => ({
-        table_label: String(t.table_label).trim(),
-        capacity: Number(t.capacity) || 1,
-      }))
 
-      const body = editingAreaId
-        ? { id: editingAreaId, ...areaFormData, tables: cleanTables, restaurant_id: restaurant.id }
-        : { ...areaFormData, tables: cleanTables, restaurant_id: restaurant.id }
+      // In settings wizard creiamo SOLO l'area.
+      // Se la tua API richiede tavoli obbligatori, puoi:
+      // - lasciare tables: [] e l'API decide
+      // - oppure spostare la creazione tavoli alla pagina dedicata (che già funziona)
+      const body = {
+        restaurant_id: restaurant.id,
+        name: areaName.trim(),
+        tables: [],
+      }
 
       const res = await fetch('/api/areas', {
-        method,
+        method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -795,132 +1022,404 @@ export default function SettingsPage() {
       })
 
       const result = await res.json().catch(() => ({} as any))
-      if (result.ok || result.success) {
-        setAreaMsg({ type: 'success', text: result.message || 'Operazione completata' })
-        setAreaFormData({ name: '' })
-        setAreaTables([])
-        setEditingAreaId(null)
-        await fetchAreas()
-        window.setTimeout(() => setAreaMsg(null), 2500)
-      } else {
-        setAreaMsg({ type: 'error', text: result.error || 'Errore' })
+
+      if (!res.ok && !(result?.ok || result?.success)) {
+        const msg = result?.error || result?.message || 'Errore aggiunta area'
+        throw new Error(msg)
       }
-    } catch (err) {
-      console.error('Errore:', err)
-      setAreaMsg({ type: 'error', text: 'Errore server' })
-    }
-  }
 
-  const handleEditArea = (area: AreaItem) => {
+      setAreaName('')
+      setNewTables([])
+      await fetchAreas()
+      showMessage(result?.message || 'Area aggiunta', 'success')
+    } catch (err: any) {
+      showMessage(err?.message || 'Errore aggiunta area', 'error')
+    }
+  finally {
+    setLoadingArea(false)
+  }
+  }, [restaurant?.id, areaName, newTables, fetchAreas, getAccessToken])
+
+  // ─────────────────────────────────────────────────────
+  // DELETE AREA (via API)
+  // ─────────────────────────────────────────────────────
+
+  const deleteArea = useCallback(
+    async (areaId: string) => {
+      if (loadingArea) return
+      if (!restaurant?.id) return
+      if (!confirm('Eliminare questa area?')) return
+
+      setLoadingArea(true)
+
+
+      try {
+        const token = await getAccessToken()
+
+        const res = await fetch(`/api/areas?id=${encodeURIComponent(areaId)}`, {
+          method: 'DELETE',
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+          credentials: 'include',
+        })
+
+        const result = await res.json().catch(() => ({} as any))
+
+        if (!res.ok && !(result?.ok || result?.success)) {
+          const msg = result?.error || result?.message || 'Errore eliminazione area'
+          throw new Error(msg)
+        }
+
+        await fetchAreas()
+        showMessage(result?.message || 'Area eliminata', 'success')
+      } catch (err: any) {
+        showMessage(err?.message || 'Errore eliminazione area', 'error')
+      }
+    finally {
+      setLoadingArea(false)
+    }
+    },
+    [restaurant?.id, fetchAreas, getAccessToken]
+  )
+
+  // ─────────────────────────────────────────────────────
+  // EDIT AREA START
+  // ─────────────────────────────────────────────────────
+
+  const startEditArea = useCallback((area: any) => {
     setEditingAreaId(area.id)
-    setAreaFormData({ name: area.name })
-    setAreaTables(area.tables || [])
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
+    setEditingAreaName(area.name || '')
+    // qui arrivano davvero i tables dall'API (come nella pagina funzionante)
+    setEditingTables((Array.isArray(area.tables) ? area.tables : []) as any)
+  }, [])
 
-  const handleDeleteArea = async (id: string) => {
-    if (!restaurant?.id) {
-      setAreaMsg({ type: 'error', text: 'Nessun ristorante attivo.' })
-      return
-    }
-    if (!confirm("Sei sicuro? Eliminerai l'area e TUTTI i tavoli collegati!")) return
+  // ─────────────────────────────────────────────────────
+  // SAVE AREA EDIT (via API)
+  // ─────────────────────────────────────────────────────
+
+  const saveAreaEdit = useCallback(async () => {
+    if (loadingArea) return
+    if (!restaurant?.id) return
+    if (!editingAreaId || !editingAreaName.trim()) return
+
+    setLoadingArea(true)
+
 
     try {
       const token = await getAccessToken()
-      const res = await fetch(`/api/areas?id=${encodeURIComponent(id)}`, {
-        method: 'DELETE',
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-        credentials: 'include',
-      })
-      const result = await res.json().catch(() => ({} as any))
-      if (result.ok || result.success) {
-        setAreaMsg({ type: 'success', text: result.message || 'Eliminata' })
-        await fetchAreas()
-        window.setTimeout(() => setAreaMsg(null), 2500)
-      } else {
-        setAreaMsg({ type: 'error', text: result.error || 'Errore eliminazione' })
+
+      // Normalizza tables come fa la pagina funzionante:
+      const cleanTables = (editingTables || []).map((t: any) => ({
+        id: t?.id || undefined,
+        table_label: String(t?.table_label || '').trim(),
+        table_number:
+          t?.table_number === null || t?.table_number === undefined || String(t?.table_number).trim() === ''
+            ? null
+            : Number.isFinite(Number(t.table_number))
+            ? Math.trunc(Number(t.table_number))
+            : null,
+        capacity: safeInt(t?.capacity, 4, 1, 50),
+      }))
+
+      const body = {
+        id: editingAreaId,
+        restaurant_id: restaurant.id,
+        name: editingAreaName.trim(),
+        tables: cleanTables,
       }
-    } catch (err) {
-      console.error('Errore eliminazione:', err)
-      setAreaMsg({ type: 'error', text: 'Errore eliminazione' })
-    }
-  }
 
-  const handleCancelAreaEdit = () => {
-    setEditingAreaId(null)
-    setAreaFormData({ name: '' })
-    setAreaTables([])
-  }
+      const res = await fetch('/api/areas', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        credentials: 'include',
+        body: JSON.stringify(body),
+      })
 
-  // ---------------------------
-  // SAVE
-  // ---------------------------
-  const saveRestaurant = async () => {
-    if (!restaurant?.id) {
-      showMessage('Seleziona un locale prima di salvare.', 'error')
-      return
+      const result = await res.json().catch(() => ({} as any))
+
+      if (!res.ok && !(result?.ok || result?.success)) {
+        const msg = result?.error || result?.message || 'Errore salvataggio area'
+        throw new Error(msg)
+      }
+
+      setEditingAreaId(null)
+      setEditingAreaName('')
+      setEditingTables([])
+      await fetchAreas()
+      showMessage(result?.message || 'Area aggiornata', 'success')
+    } catch (err: any) {
+      showMessage(err?.message || 'Errore salvataggio area', 'error')
     }
+  finally {
+    setLoadingArea(false)
+  }
+  }, [restaurant?.id, editingAreaId, editingAreaName, editingTables, fetchAreas, getAccessToken])
+
+  // ─────────────────────────────────────────────────────
+  // TABLES (UI helpers)
+  // ─────────────────────────────────────────────────────
+
+  const addTable = useCallback(() => {
+    setEditingTables((prev) => [
+      ...(prev as any[]),
+      { table_label: '', table_number: null, capacity: 4 },
+    ])
+  }, [])
+
+  const deleteTable = useCallback((index: number) => {
+    setEditingTables((prev) => (prev as any[]).filter((_, i) => i !== index) as any)
+  }, [])
+
+  const addNewTable = useCallback(() => {
+    setNewTables((prev) => [...prev, { table_label: '', table_number: null, capacity: 4 }])
+  }, [])
+
+  const deleteNewTable = useCallback((index: number) => {
+    setNewTables((prev) => prev.filter((_, i) => i !== index))
+  }, [])
+
+  const updateNewTable = useCallback((index: number, patch: Partial<Table>) => {
+    setNewTables((prev) => {
+      const next = [...prev]
+      next[index] = { ...next[index], ...patch }
+      return next
+    })
+  }, [])
+
+
+
+  const addWindow = useCallback(() => {
+    if (!selectedDay || !newWindow.start || !newWindow.end) return
+
+    setOperatingHours((prev) => ({
+      ...prev,
+      [selectedDay]: [
+        ...(prev[selectedDay] || []),
+        {
+          start: newWindow.start,
+          end: newWindow.end,
+          cap: newWindow.cap,
+        },
+      ],
+    }))
+
+    setNewWindow({ start: '11:00', end: '15:00', cap: null })
+  }, [selectedDay, newWindow])
+
+  const removeWindow = useCallback((dayKey: string, index: number) => {
+    setOperatingHours((prev) => ({
+      ...prev,
+      [dayKey]: (prev[dayKey] || []).filter((_, i) => i !== index),
+    }))
+  }, [])
+
+  // ─────────────────────────────────────────────────────
+  // OPERATING HOURS - Toggle day closed
+  // ─────────────────────────────────────────────────────
+
+  const toggleClosedDay = useCallback((dayIndex: number) => {
+    setClosedWeekdays((prev) => (prev.includes(dayIndex) ? prev.filter((d) => d !== dayIndex) : [...prev, dayIndex]))
+  }, [])
+
+  // ─────────────────────────────────────────────────────
+  // IMAGE UPLOAD
+  // ─────────────────────────────────────────────────────
+
+  const handleLogoUpload = useCallback(
+    async (file: File) => {
+      if (!restaurant?.id) return
+      try {
+        setUploadingLogo(true)
+        const fileName = `logo_${restaurant.id}_${Date.now()}.webp`
+        const { error: uploadErr } = await supabase.storage.from('restaurant-images').upload(fileName, file, { upsert: true })
+        if (uploadErr) throw uploadErr
+
+        const { data } = supabase.storage.from('restaurant-images').getPublicUrl(fileName)
+        const publicUrl = data?.publicUrl
+
+        setLogoUrl(publicUrl || '')
+        setLogoPreview(publicUrl || '')
+        showMessage('Logo caricato', 'success')
+      } catch (err: any) {
+        console.error('Errore upload logo:', err)
+        showMessage('Errore upload logo', 'error')
+      } finally {
+        setUploadingLogo(false)
+      }
+    },
+    [restaurant?.id]
+  )
+
+  const handleCoverUpload = useCallback(
+    async (file: File) => {
+      if (!restaurant?.id) return
+      try {
+        setUploadingCover(true)
+        const fileName = `cover_${restaurant.id}_${Date.now()}.webp`
+        const { error: uploadErr } = await supabase.storage.from('restaurant-images').upload(fileName, file, { upsert: true })
+        if (uploadErr) throw uploadErr
+
+        const { data } = supabase.storage.from('restaurant-images').getPublicUrl(fileName)
+        const publicUrl = data?.publicUrl
+
+        setCoverUrl(publicUrl || '')
+        setCoverPreview(publicUrl || '')
+        showMessage('Copertina caricata', 'success')
+      } catch (err: any) {
+        console.error('Errore upload cover:', err)
+        showMessage('Errore upload cover', 'error')
+      } finally {
+        setUploadingCover(false)
+      }
+    },
+    [restaurant?.id]
+  )
+
+  const handleLogoFileSelect = useCallback(
+    (e: ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0]
+      if (file) {
+        setLogoFile(file)
+        const reader = new FileReader()
+        reader.onload = (event) => setLogoPreview(event.target?.result as string)
+        reader.readAsDataURL(file)
+        void handleLogoUpload(file)
+      }
+    },
+    [handleLogoUpload]
+  )
+
+  const handleCoverFileSelect = useCallback(
+    (e: ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0]
+      if (file) {
+        setCoverFile(file)
+        const reader = new FileReader()
+        reader.onload = (event) => setCoverPreview(event.target?.result as string)
+        reader.readAsDataURL(file)
+        void handleCoverUpload(file)
+      }
+    },
+    [handleCoverUpload]
+  )
+
+  // ─────────────────────────────────────────────────────
+  // CALCULATE PROGRESS
+  // ─────────────────────────────────────────────────────
+
+  const progress = useMemo(() => {
+    const checks = [
+      !!name && name.length >= 2,
+      !!slug && slug.length >= 2,
+      !!phone && isValidPhone(phone),
+      !!email && isValidEmail(email),
+      !!address && address.length >= 2,
+      !!city && city.length >= 2,
+      !!country && country.length >= 2,
+      Object.keys(operatingHours).length > 0,
+      teamRows.length > 0,
+      !!logoUrl,
+      !!coverUrl,
+    ]
+    return Math.round((checks.filter(Boolean).length / checks.length) * 100)
+  }, [name, slug, phone, email, address, city, country, operatingHours, teamRows, logoUrl, coverUrl])
+
+  const stepProgress = useMemo(() => {
+    const stepIndex = STEPS.indexOf(currentStep)
+    return Math.round(((stepIndex + 1) / STEPS.length) * 100)
+  }, [currentStep])
+
+  const goToStep = useCallback((step: Step) => setCurrentStep(step), [])
+  const nextStep = useCallback(() => {
+    const currentIndex = STEPS.indexOf(currentStep)
+    if (currentIndex < STEPS.length - 1) {
+      const next = STEPS[currentIndex + 1]
+      setCompletedSteps((prev) => new Set([...prev, currentStep]))
+      setCurrentStep(next)
+    }
+  }, [currentStep])
+
+  const prevStep = useCallback(() => {
+    const currentIndex = STEPS.indexOf(currentStep)
+    if (currentIndex > 0) setCurrentStep(STEPS[currentIndex - 1])
+  }, [currentStep])
+// =========================
+// BLOCK 7/8
+// app/admin/settings/page.tsx
+// =========================
+  // ─────────────────────────────────────────────────────
+  // SAVE RESTAURANT DATA (MAIN HANDLER)
+  // ─────────────────────────────────────────────────────
+
+  const handleSave = useCallback(async () => {
+    if (!restaurant?.id) return
 
     setSaving(true)
+
     try {
-      const globalCap = safeInt((restaurant as any)?.global_capacity, 240)
-      const slotDefaultCap = Math.min(safeInt(restaurant.capacity_per_slot, 200), globalCap)
+      const gc = safeInt(globalCapacity, 200, 1, 5000)
+      const cps = safeInt(capacityPerSlot, 200, 1, 5000)
+      const stepMin = safeInt(slotStepMinutes, 15, 5, 120)
 
-      const payloadWithAdvanced = {
-        name: restaurant.name.trim(),
-        slug: (restaurant.slug || '').trim(),
-        owner_email: (restaurant.owner_email || '').trim(),
-        default_language: restaurant.default_language || 'it',
-        timezone: restaurant.timezone || 'Europe/Rome',
-        public_enabled: !!restaurant.public_enabled,
-
-        // restaurants = SLOT DEFAULT
-        capacity_per_slot: slotDefaultCap,
-        slot_step_minutes: safeInt(restaurant.slot_step_minutes, 15),
-
-        phone: restaurant.phone || null,
-        email: restaurant.email || null,
-        address: restaurant.address || null,
-        city: restaurant.city || null,
-        country: restaurant.country || null,
-        logo_url: restaurant.logo_url || null,
-        cover_url: restaurant.cover_url || null,
-        operating_hours: (restaurant.operating_hours as OperatingHours) || {},
-        closed_weekdays: Array.isArray(restaurant.closed_weekdays) ? restaurant.closed_weekdays : [],
-
-        public_place_type: (restaurant.public_place_type || 'Ristorante') as any,
-        public_tagline: restaurant.public_tagline?.trim() || null,
-        public_display_name: restaurant.public_display_name?.trim() || null,
-      }
-
-      if (!payloadWithAdvanced.name || payloadWithAdvanced.name.length < 2) {
-        showMessage('Inserisci un nome valido.', 'error')
+      if (cps > gc) {
+        showMessage('❌ Capienza per slot non può superare la capienza globale.', 'error')
         return
       }
-      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(payloadWithAdvanced.slug)) {
-        showMessage('Slug non valido.', 'error')
-        return
-      }
-      if (!payloadWithAdvanced.owner_email.includes('@')) {
-        showMessage('Inserisci una email proprietario valida.', 'error')
+      if (stepMin < 5 || stepMin > 120) {
+        showMessage('❌ Step slot deve essere tra 5 e 120 minuti.', 'error')
         return
       }
 
-      if (globalCap <= 0 || globalCap > 2000) {
-        showMessage('Capienza globale non valida.', 'error')
-        return
-      }
-      if (slotDefaultCap <= 0 || slotDefaultCap > 2000 || slotDefaultCap > globalCap) {
-        showMessage('Capienza per slot non valida (deve essere <= capienza globale).', 'error')
-        return
+      // 1) GLOBAL CAPACITY su restaurant_settings (upsert) con fallback
+      let settingsOk = true
+      try {
+        const { error: rsErr } = await supabase
+          .from('restaurant_settings')
+          .upsert({ restaurant_id: restaurant.id, global_capacity: gc } as any, { onConflict: 'restaurant_id' } as any)
+
+        if (rsErr) {
+          const code = String((rsErr as any)?.code || '')
+          if (code === '42P01' || code === '42703') settingsOk = false
+          else throw rsErr
+        }
+      } catch (e: any) {
+        const code = String(e?.code || '')
+        if (code === '42P01' || code === '42703') settingsOk = false
+        else throw e
       }
 
-      let { data, error } = await supabase
-        .from('restaurants')
-        .update(payloadWithAdvanced as any)
-        .eq('id', restaurant.id)
-        .select('*')
-        .maybeSingle()
+      // 2) restaurants payload
+      const payloadWithAdvanced: any = {
+        name: name || null,
+        slug: slug.toLowerCase().trim() || null,
+        phone: normPhone(phone) || null,
+        email: email || null,
+        address: address || null,
+        city: city || null,
+        country: country || null,
+        timezone: timezone || 'Europe/Rome',
+
+        capacity_per_slot: cps,
+        slot_step_minutes: stepMin,
+
+        public_enabled: publicEnabled,
+        operating_hours: operatingHours,
+        closed_weekdays: closedWeekdays,
+        logo_url: logoUrl || null,
+        cover_url: coverUrl || null,
+
+        telegram_user_id: telegramUserId || null,
+
+        public_place_type: publicPlaceType || null,
+        public_tagline: publicTagline || null,
+        public_display_name: publicDisplayName || null,
+      }
+
+      if (!settingsOk) payloadWithAdvanced.global_capacity = gc
+
+      let { data, error } = await supabase.from('restaurants').update(payloadWithAdvanced as any).eq('id', restaurant.id).select('*').maybeSingle()
 
       if (error?.code === '42703') {
         setAdvancedFieldsUnavailable(true)
@@ -928,1250 +1427,1408 @@ export default function SettingsPage() {
         delete payloadBase.public_place_type
         delete payloadBase.public_tagline
         delete payloadBase.public_display_name
+        delete payloadBase.slot_step_minutes
+
         ;({ data, error } = await supabase.from('restaurants').update(payloadBase).eq('id', restaurant.id).select('*').maybeSingle())
       }
 
       if (error) throw error
+      if (data) setRestaurant(data as Restaurant)
 
-      // Upsert/insert restaurant_settings.global_capacity
-      const { data: existing, error: sSelErr } = await supabase
-        .from('restaurant_settings')
-        .select('id')
-        .eq('restaurant_id', restaurant.id)
-        .maybeSingle()
-
-      if (sSelErr) throw sSelErr
-
-      if (existing?.id) {
-        const { error: sUpdErr } = await supabase
-          .from('restaurant_settings')
-          .update({
-            global_capacity: globalCap,
-            updated_at: new Date().toISOString(),
-          } as any)
-          .eq('restaurant_id', restaurant.id)
-
-        if (sUpdErr) throw sUpdErr
-      } else {
-        const { error: sInsErr } = await supabase
-          .from('restaurant_settings')
-          .insert({
-            restaurant_id: restaurant.id,
-            global_capacity: globalCap,
-            updated_at: new Date().toISOString(),
-          } as any)
-
-        if (sInsErr) throw sInsErr
-      }
-
-      await loadRestaurantById(restaurant.id)
-      showMessage('Impostazioni salvate!', 'success')
+      showMessage('Impostazioni salvate', 'success')
+      setCompletedSteps((prev) => new Set([...prev, currentStep]))
     } catch (err: any) {
-      console.error(err)
-      showMessage(`Errore nel salvataggio: ${err?.message || JSON.stringify(err) || 'unknown'}`, 'error')
+      console.error('Errore salvataggio:', err)
+      showMessage(err?.message || 'Errore salvataggio', 'error')
     } finally {
       setSaving(false)
     }
-  }
+  }, [
+    restaurant?.id,
+    name,
+    slug,
+    phone,
+    email,
+    address,
+    city,
+    country,
+    timezone,
+    globalCapacity,
+    capacityPerSlot,
+    slotStepMinutes,
+    publicEnabled,
+    operatingHours,
+    closedWeekdays,
+    logoUrl,
+    coverUrl,
+    telegramUserId,
+    publicPlaceType,
+    publicTagline,
+    publicDisplayName,
+    currentStep,
+  ])
 
-  const uploadAsset = async (kind: 'logo' | 'cover') => {
-    if (!restaurant?.id) {
-      showMessage('Seleziona un locale prima di caricare un’immagine.', 'error')
+  // ─────────────────────────────────────────────────────
+  // EFFECTS - Initial load + step loaders
+  // ─────────────────────────────────────────────────────
+
+  useEffect(() => {
+    if (!restaurantId) {
+      // Nessun ristorante selezionato (ancora). Evita spinner infinito.
+      setLoading(false)
       return
     }
 
-    const file = kind === 'logo' ? logoFile : coverFile
-    if (!file) {
-      showMessage('Seleziona un file prima di caricare.', 'error')
-      return
-    }
+    // Evita doppio fetch in React 18 StrictMode (dev)
+    if (didLoadRef.current && lastRestaurantIdRef.current === restaurantId) return
 
-    const maxBytes = kind === 'logo' ? 2 * 1024 * 1024 : 4 * 1024 * 1024
-    if (file.size > maxBytes) {
-      showMessage(`File troppo grande. Max ${kind === 'logo' ? '2MB' : '4MB'}.`, 'error')
-      return
-    }
-    if (!/^image\/(png|jpeg|jpg|webp)$/.test(file.type)) {
-      showMessage('Formato non supportato. Usa PNG, JPG o WEBP.', 'error')
-      return
-    }
+    didLoadRef.current = true
+    lastRestaurantIdRef.current = restaurantId
+    void fetchRestaurant()
+  }, [restaurantId, fetchRestaurant])
 
-    const ext = file.type.includes('png') ? 'png' : file.type.includes('webp') ? 'webp' : 'jpg'
-    const path = `restaurants/${restaurant.id}/${kind}.${ext}`
-
-    setSaving(true)
-    try {
-      const { error: upErr } = await supabase.storage.from(STORAGE_BUCKET).upload(path, file, {
-        upsert: true,
-        contentType: file.type,
-      })
-      if (upErr) throw upErr
-
-      const { data: pub } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(path)
-      const publicUrl = pub?.publicUrl || null
-      if (!publicUrl) throw new Error('URL immagine non disponibile')
-
-      const patch: Partial<RestaurantRow> = kind === 'logo' ? { logo_url: publicUrl } : { cover_url: publicUrl }
-      const { error: uErr } = await supabase.from('restaurants').update(patch).eq('id', restaurant.id)
-      if (uErr) throw uErr
-
-      setRestaurant((prev) => (prev ? { ...prev, ...patch } : prev))
-      showMessage(kind === 'logo' ? 'Logo aggiornato' : 'Cover aggiornata', 'success')
-    } catch (err: any) {
-      console.error(err)
-      showMessage(`Upload fallito: ${err?.message || JSON.stringify(err) || 'unknown'}`, 'error')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const clearAsset = async (kind: 'logo' | 'cover') => {
+  useEffect(() => {
     if (!restaurant?.id) return
-    setSaving(true)
-    try {
-      const patch: Partial<RestaurantRow> = kind === 'logo' ? { logo_url: null } : { cover_url: null }
-      const { error } = await supabase.from('restaurants').update(patch).eq('id', restaurant.id)
-      if (error) throw error
-      setRestaurant((p) => (p ? { ...p, ...patch } : p))
-      showMessage(kind === 'logo' ? 'Logo rimosso' : 'Cover rimossa', 'success')
-    } catch (e: any) {
-      console.error(e)
-      showMessage(`Errore: ${e?.message || JSON.stringify(e) || 'unknown'}`, 'error')
-    } finally {
-      setSaving(false)
+    if (currentStep === 'team' || currentStep === 'conferma') {
+      void loadTeam()
+      void loadInvites()
     }
-  }
+  }, [currentStep, restaurant?.id, loadTeam, loadInvites])
 
-  const steps: Array<{ key: WizardStep; label: string; icon: ReactNode }> = [
-    { key: 'general', label: 'Profilo', icon: <SettingsIcon className="w-4 h-4" /> },
-    { key: 'hours', label: 'Orari', icon: <Clock3 className="w-4 h-4" /> },
-    { key: 'areas', label: 'Aree & Tavoli', icon: <LayoutGrid className="w-4 h-4" /> },
-    { key: 'branding', label: 'Brand', icon: <Palette className="w-4 h-4" /> },
-    { key: 'confirm', label: 'Conferma', icon: <BadgeCheck className="w-4 h-4" /> },
-  ]
+  useEffect(() => {
+    if (!restaurant?.id) return
+    if (currentStep === 'aree') {
+      void fetchAreas()
+    }
+  }, [currentStep, restaurant?.id, fetchAreas])
 
-  const keys = steps.map((s) => s.key)
-  const stepIndex = keys.indexOf(currentStep)
-  const progressPct = Math.max(0, Math.min(100, ((stepIndex + 1) / steps.length) * 100))
 
-  const canGoBack = currentStep !== 'general'
-  const canGoNext = currentStep !== 'confirm'
-  const goBack = () => {
-    const idx = keys.indexOf(currentStep)
-    if (idx > 0) setCurrentStep(keys[idx - 1] as WizardStep)
-  }
-  const goNext = () => {
-    const idx = keys.indexOf(currentStep)
-    if (idx < keys.length - 1) setCurrentStep(keys[idx + 1] as WizardStep)
-  }
+  // ─────────────────────────────────────────────────────
+  // RENDER GUARDS
+  // ─────────────────────────────────────────────────────
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-neutral-950 via-slate-950 to-neutral-950 flex items-center justify-center p-8 text-white">
+      <div className="flex min-h-screen items-center justify-center bg-slate-950">
         <div className="text-center">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-3xl border border-white/10 bg-white/5">
-            <Loader2 className="w-7 h-7 animate-spin text-primary-200" />
-          </div>
-          <p className="text-neutral-400 mt-4">Caricamento impostazioni...</p>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-cyan-400 mx-auto mb-4"></div>
+          <p className="text-slate-300">Caricamento impostazioni...</p>
         </div>
       </div>
     )
   }
 
-  const bannerTone =
-    messageType === 'success'
-      ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-200'
-      : 'bg-red-500/10 border-red-500/20 text-red-200'
+  if (!restaurant) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-950">
+        <div className="text-center text-slate-300">⚠️ Ristorante non trovato</div>
+      </div>
+    )
+  }
+
+  const isFieldFilled = (value: any): boolean => {
+    if (typeof value === 'string') return value.trim().length > 0
+    if (typeof value === 'number') return value > 0
+    return !!value
+  }
+
+  // ─────────────────────────────────────────────────────
+  // RENDER
+  // ─────────────────────────────────────────────────────
 
   return (
-    <div className="min-h-screen text-white bg-gradient-to-br from-neutral-950 via-slate-950 to-neutral-950">
-      {/* Ambient */}
-      <div className="pointer-events-none fixed inset-0 opacity-70">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.08),transparent_60%)]" />
-        <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.05)_1px,transparent_1px)] bg-[size:44px_44px] [mask-image:radial-gradient(ellipse_at_top,black_18%,transparent_62%)]" />
-        <div className="absolute -top-40 -left-40 w-[560px] h-[560px] rounded-full bg-primary-500/10 blur-3xl" />
-        <div className="absolute -bottom-48 -right-40 w-[560px] h-[560px] rounded-full bg-secondary-500/10 blur-3xl" />
-      </div>
-
-      <div className="relative max-w-6xl mx-auto px-6 py-8">
-        {/* HEADER */}
-        <div className="rounded-[28px] border border-white/10 bg-white/5 shadow-2xl overflow-hidden">
-          <div className="p-6 md:p-8">
-            <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
-              <div className="min-w-0">
-                <div className="flex items-center gap-3">
-                  <div className="p-3 rounded-2xl bg-gradient-to-br from-primary-600/35 to-secondary-600/25 border border-white/10 shadow-lg">
-                    <Zap className="w-6 h-6 text-primary-200" />
-                  </div>
-                  <div className="min-w-0">
-                    <h1 className="text-3xl md:text-4xl font-extrabold bg-gradient-to-r from-primary-200 via-secondary-200 to-primary-200 bg-clip-text text-transparent">
-                      Settings
-                    </h1>
-                    <p className="text-neutral-400 mt-1">Wizard pulito: poche cose per pagina, zero confusione.</p>
-                  </div>
-                </div>
-
-                <div className="mt-5 flex flex-wrap items-center gap-3">
-                  <StatusChip ok={!!restaurant && isConfigured} textOk="READY" textBad="SETUP" />
-
-                  {previewUrl ? (
-                    <a
-                      href={previewUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl border border-white/15 bg-white/7 hover:bg-white/12 transition-all text-sm font-semibold"
-                    >
-                      <ExternalLink className="w-4 h-4" />
-                      Apri pagina pubblica
-                    </a>
-                  ) : (
-                    <div className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl border border-white/10 bg-white/5 text-sm text-neutral-500">
-                      <EyeOff className="w-4 h-4" />
-                      Pagina pubblica non pronta
-                    </div>
-                  )}
-
-                  {advancedFieldsUnavailable ? (
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-white/10 bg-white/5 text-xs text-neutral-300">
-                      <Globe className="w-4 h-4 text-neutral-400" />
-                      Alcune opzioni pubbliche non disponibili (schema)
-                    </div>
-                  ) : null}
-                </div>
-              </div>
-
-              <div className="w-full lg:w-[420px]">
-                <div className="rounded-[24px] border border-white/10 bg-neutral-950/35 p-5">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2">
-                      <Users className="w-4 h-4 text-neutral-300" />
-                      <p className="text-sm font-semibold text-neutral-200">Locale attivo</p>
-                    </div>
-                    <div
-                      className={cn(
-                        'px-3 py-1 rounded-full text-xs font-semibold border',
-                        isConfigured
-                          ? 'bg-emerald-500/15 border-emerald-500/25 text-emerald-200'
-                          : 'bg-amber-500/15 border-amber-500/25 text-amber-200'
-                      )}
-                    >
-                      {isConfigured ? 'READY' : 'SETUP'}
-                    </div>
-                  </div>
-
-                  <div className="mt-3 space-y-3">
-                    <select
-                      value={activeRestaurantId || ''}
-                      onChange={(e) => handleSelectRestaurant(e.target.value)}
-                      className={cn(fieldInputClass('default'), 'py-3')}
-                      style={{ colorScheme: 'dark' }}
-                    >
-                      {!restaurants.length && <option value="">Nessun locale</option>}
-                      {restaurants.map((r) => (
-                        <option key={r.id} value={r.id} className="bg-neutral-950 text-white">
-                          {r.name} ({r.slug})
-                        </option>
-                      ))}
-                    </select>
-
-                    <div className="grid grid-cols-3 gap-2">
-                      <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
-                        <p className="text-[11px] text-neutral-500">Cap globale</p>
-                        <p className="text-sm font-extrabold text-white">{safeInt((restaurant as any)?.global_capacity, 240)} pax</p>
-                      </div>
-                      <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
-                        <p className="text-[11px] text-neutral-500">Cap slot</p>
-                        <p className="text-sm font-extrabold text-white">{safeInt(restaurant?.capacity_per_slot, 200)} pax</p>
-                      </div>
-                      <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
-                        <p className="text-[11px] text-neutral-500">Fasce</p>
-                        <p className="text-sm font-extrabold text-white">{totalWindows}</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
+    <div className="min-h-screen bg-slate-950 text-slate-100">
+      {/* HEADER */}
+      <div className="border-b border-white/10 bg-gradient-to-r from-slate-900 to-slate-800 px-6 py-6">
+        <div className="mx-auto max-w-7xl">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h1 className="text-4xl font-bold text-white flex items-center gap-3">
+                <Settings className="w-8 h-8 text-cyan-400" />
+                Impostazioni
+              </h1>
+              <p className="mt-1 text-sm text-slate-300">Wizard pulito: poche cose per pagina, zero confusione.</p>
             </div>
 
-            {/* Progress */}
-            <div className="mt-6">
-              <div className="h-2 rounded-full bg-white/5 border border-white/10 overflow-hidden">
-                <div className="h-full bg-gradient-to-r from-primary-500 to-secondary-500" style={{ width: `${progressPct}%` }} />
-              </div>
-            </div>
-
-            {/* Stepper ORIZZONTALE */}
-            <div className="mt-5 grid grid-cols-2 md:grid-cols-5 gap-2">
-              {steps.map((s, idx) => {
-                const isActive = currentStep === s.key
-                const isDone = idx < stepIndex
-                return (
-                  <button
-                    key={s.key}
-                    onClick={() => setCurrentStep(s.key)}
-                    className={cn(
-                      'rounded-2xl border px-4 py-3 text-left transition-all',
-                      isActive
-                        ? 'bg-gradient-to-br from-primary-600/20 to-secondary-600/15 border-white/15 shadow-lg shadow-primary-500/10'
-                        : 'bg-white/5 border-white/10 hover:border-primary-500/25 hover:bg-white/7'
-                    )}
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span
-                          className={cn(
-                            'inline-flex items-center justify-center w-7 h-7 rounded-xl border',
-                            isDone
-                              ? 'bg-emerald-500/15 border-emerald-500/25 text-emerald-200'
-                              : isActive
-                              ? 'bg-primary-500/15 border-primary-500/25 text-primary-200'
-                              : 'bg-white/5 border-white/10 text-neutral-300'
-                          )}
-                        >
-                          {isDone ? <Check className="w-4 h-4" /> : s.icon}
-                        </span>
-                        <span className={cn('text-sm font-semibold truncate', isActive ? 'text-white' : 'text-neutral-200')}>
-                          {s.label}
-                        </span>
-                      </div>
-                      <ChevronRight className={cn('w-4 h-4', isActive ? 'text-primary-200' : 'text-neutral-500')} />
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
-
-            {/* Message banner */}
-            {message ? (
-              <div className="mt-5">
-                <div className={cn('p-4 rounded-2xl border', bannerTone)}>
-                  <p className="font-semibold">{message}</p>
-                </div>
-              </div>
-            ) : null}
-          </div>
-        </div>
-
-        {/* CONTENT */}
-        <div className="mt-8 space-y-6">
-          {!restaurant ? (
-            <Card title="Nessun locale selezionato" subtitle="Seleziona un locale per iniziare." icon={<AlertCircle className="w-5 h-5" />}>
-              <div className="text-neutral-300">Apri il selettore in alto e scegli il locale da configurare.</div>
-            </Card>
-          ) : (
-            <>
-              {/* GENERAL */}
-              {currentStep === 'general' && (
-                <div className="space-y-6">
-                  <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-                    <Card
-                      title="Identità"
-                      subtitle="Nome, slug e pubblicazione."
-                      icon={<Building2 className="w-5 h-5" />}
-                      right={
-                        <button
-                          onClick={() => setField('public_enabled', (!restaurant.public_enabled) as any)}
-                          className={cn(
-                            'px-4 py-2 rounded-2xl font-semibold transition-all border',
-                            restaurant.public_enabled
-                              ? 'bg-emerald-600/25 border-emerald-500/25 text-emerald-200'
-                              : 'bg-white/7 border-white/15 text-neutral-200 hover:bg-white/12'
-                          )}
-                        >
-                          {restaurant.public_enabled ? (
-                            <span className="inline-flex items-center gap-2">
-                              <Eye className="w-4 h-4" /> Pubblica ON
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-2">
-                              <EyeOff className="w-4 h-4" /> Pubblica OFF
-                            </span>
-                          )}
-                        </button>
-                      }
-                    >
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                        <FieldShell label="Nome" state={validations.nameOk ? 'ok' : 'error'} leftIcon={<Building2 className="w-4 h-4" />}>
-                          <input
-                            type="text"
-                            value={restaurant.name}
-                            onChange={(e) => setField('name', e.target.value)}
-                            placeholder="Es. Solstitium"
-                            className={fieldInputClass(validations.nameOk ? 'ok' : 'error')}
-                          />
-                        </FieldShell>
-
-                        <FieldShell label="Slug (URL)" hint={`URL: /r/${restaurant.slug || '[slug]'}`} state={validations.slugOk ? 'ok' : 'error'} leftIcon={<Link2 className="w-4 h-4" />}>
-                          <input
-                            type="text"
-                            value={restaurant.slug}
-                            onChange={(e) => setField('slug', slugify(e.target.value) as any)}
-                            placeholder="es. solstitium"
-                            className={fieldInputClass(validations.slugOk ? 'ok' : 'error')}
-                          />
-                        </FieldShell>
-
-                        <FieldShell label="Tipo locale" state="default" leftIcon={<Globe className="w-4 h-4" />}>
-                          <select
-                            value={restaurant.public_place_type || 'Ristorante'}
-                            onChange={(e) => setField('public_place_type', e.target.value as any)}
-                            className={fieldInputClass('default')}
-                            style={{ colorScheme: 'dark' }}
-                          >
-                            {PLACE_TYPES.map((p) => (
-                              <option key={p.value} value={p.value} className="bg-neutral-950 text-white">
-                                {p.label}
-                              </option>
-                            ))}
-                          </select>
-                        </FieldShell>
-
-                        <FieldShell label="Email proprietario" state={validations.ownerOk ? 'ok' : 'error'} leftIcon={<Mail className="w-4 h-4" />}>
-                          <input
-                            type="email"
-                            value={restaurant.owner_email}
-                            onChange={(e) => setField('owner_email', e.target.value)}
-                            placeholder="owner@ristorante.it"
-                            className={fieldInputClass(validations.ownerOk ? 'ok' : 'error')}
-                          />
-                        </FieldShell>
-
-                        <div className="md:col-span-2">
-                          <FieldShell label="Tagline (opzionale)" state="default" leftIcon={<BadgeCheck className="w-4 h-4" />}>
-                            <input
-                              type="text"
-                              value={restaurant.public_tagline || ''}
-                              onChange={(e) => setField('public_tagline', e.target.value as any)}
-                              placeholder='Es. "Wine & Cocktail Bar • Pizzeria Ristorante"'
-                              className={fieldInputClass('default')}
-                            />
-                          </FieldShell>
-                        </div>
-                      </div>
-                    </Card>
-
-                    <Card title="Capienze & slot" subtitle="Globale, slot default e step orari." icon={<Users className="w-5 h-5" />}>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                        <FieldShell label="Capienza globale (pax)" state={validations.globalOk ? 'ok' : 'error'} leftIcon={<Users className="w-4 h-4" />}>
-                          <input
-                            type="number"
-                            value={safeInt((restaurant as any)?.global_capacity, 240)}
-                            onChange={(e) => {
-                              const v = Math.max(1, safeInt(e.target.value, 240))
-                              setField('global_capacity', v as any)
-                              // clamp slot se supera
-                              const slot = safeInt(restaurant.capacity_per_slot, 200)
-                              if (slot > v) setField('capacity_per_slot', v as any)
-                            }}
-                            className={fieldInputClass(validations.globalOk ? 'ok' : 'error')}
-                          />
-                        </FieldShell>
-
-                        <FieldShell label="Capienza per slot (default)" state={validations.slotOk ? 'ok' : 'error'} leftIcon={<Users className="w-4 h-4" />}>
-                          <input
-                            type="number"
-                            value={safeInt(restaurant.capacity_per_slot, 200)}
-                            onChange={(e) => {
-                              const global = getGlobalCap()
-                              const v = Math.min(Math.max(1, safeInt(e.target.value, 200)), global)
-                              setField('capacity_per_slot', v as any)
-                            }}
-                            className={fieldInputClass(validations.slotOk ? 'ok' : 'error')}
-                          />
-                        </FieldShell>
-
-                        <FieldShell label="Step orari (min)" state={validations.stepOk ? 'ok' : 'error'} leftIcon={<Clock3 className="w-4 h-4" />}>
-                          <input
-                            type="number"
-                            value={safeInt(restaurant.slot_step_minutes, 15)}
-                            onChange={(e) => setField('slot_step_minutes', safeInt(e.target.value, 15) as any)}
-                            className={fieldInputClass(validations.stepOk ? 'ok' : 'error')}
-                          />
-                        </FieldShell>
-
-                        <div className="rounded-2xl border border-white/10 bg-neutral-950/25 p-4">
-                          <p className="text-white font-semibold">Nota pratica</p>
-                          <p className="text-xs text-neutral-400 mt-1 leading-relaxed">
-                            La capienza per slot non può superare la capienza globale.
-                          </p>
-                        </div>
-                      </div>
-                    </Card>
-                  </div>
-
-                  <Card
-                    title="Contatti & posizione"
-                    subtitle="Telefono, email e indirizzo (utile per Maps)."
-                    icon={<MapPin className="w-5 h-5" />}
-                    right={
-                      <a
-                        href={mapOpenUrl || '#'}
-                        target="_blank"
-                        rel="noreferrer"
-                        className={cn(
-                          'inline-flex items-center gap-2 px-4 py-2 rounded-2xl border font-semibold transition-all text-sm',
-                          mapOpenUrl ? 'bg-white/7 hover:bg-white/12 border-white/15' : 'bg-white/5 border-white/10 text-neutral-500 pointer-events-none'
-                        )}
-                      >
-                        <ExternalLink className="w-4 h-4" />
-                        Apri mappa
-                      </a>
-                    }
-                  >
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                      <FieldShell label="Telefono" state="default" leftIcon={<Phone className="w-4 h-4" />}>
-                        <input
-                          type="text"
-                          value={restaurant.phone || ''}
-                          onChange={(e) => setField('phone', e.target.value as any)}
-                          placeholder="+39..."
-                          className={fieldInputClass('default')}
-                        />
-                      </FieldShell>
-
-                      <FieldShell label="Email contatto" state="default" leftIcon={<Mail className="w-4 h-4" />}>
-                        <input
-                          type="email"
-                          value={restaurant.email || ''}
-                          onChange={(e) => setField('email', e.target.value as any)}
-                          placeholder="info@..."
-                          className={fieldInputClass('default')}
-                        />
-                      </FieldShell>
-
-                      <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-3 gap-5">
-                        <div className="md:col-span-2">
-                          <FieldShell label="Indirizzo" state="default" leftIcon={<MapPin className="w-4 h-4" />}>
-                            <input
-                              type="text"
-                              value={restaurant.address || ''}
-                              onChange={(e) => setField('address', e.target.value as any)}
-                              placeholder="Via..."
-                              className={fieldInputClass('default')}
-                            />
-                          </FieldShell>
-                        </div>
-                        <FieldShell label="Città" state="default" leftIcon={<MapPin className="w-4 h-4" />}>
-                          <input
-                            type="text"
-                            value={restaurant.city || ''}
-                            onChange={(e) => setField('city', e.target.value as any)}
-                            placeholder="Cagliari"
-                            className={fieldInputClass('default')}
-                          />
-                        </FieldShell>
-                      </div>
-
-                      <FieldShell label="Paese" state="default" leftIcon={<Globe className="w-4 h-4" />}>
-                        <input
-                          type="text"
-                          value={restaurant.country || ''}
-                          onChange={(e) => setField('country', e.target.value as any)}
-                          placeholder="Italia"
-                          className={fieldInputClass('default')}
-                        />
-                      </FieldShell>
-                    </div>
-                  </Card>
-                </div>
+            <div className="flex items-center gap-3">
+              {publicEnabled ? (
+                <button className="inline-flex items-center gap-2 rounded-xl bg-emerald-600/20 px-4 py-2 text-sm font-semibold text-emerald-300 border border-emerald-500/40">
+                  ✓ Pagina pubblica attiva
+                </button>
+              ) : (
+                <button className="inline-flex items-center gap-2 rounded-xl bg-slate-600/20 px-4 py-2 text-sm font-semibold text-slate-300 border border-slate-500/40">
+                  ⊘ Pagina pubblica disattiva
+                </button>
               )}
 
-              {/* HOURS */}
-              {currentStep === 'hours' && (
-                <Card
-                  title="Orari & chiusure"
-                  subtitle="Fasce multiple per giorno con cap dedicata (picchi)."
-                  icon={<Clock3 className="w-5 h-5" />}
-                  right={
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-white/10 bg-white/5 text-xs text-neutral-300">
-                      <span className="text-neutral-500">Fasce</span>
-                      <span className="font-extrabold text-white">{totalWindows}</span>
-                    </div>
-                  }
-                >
-                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                    <div className="lg:col-span-1 space-y-6">
-                      <div className="rounded-2xl border border-white/10 bg-neutral-950/25 p-5">
-                        <p className="text-white font-semibold">Chiusura settimanale</p>
-                        <p className="text-xs text-neutral-500 mt-1">I giorni selezionati risultano chiusi.</p>
-                        <div className="grid grid-cols-4 md:grid-cols-7 gap-2 mt-4">
-                          {DAY_DEFS.map((d) => {
-                            const on = closedWeekdays.includes(d.idx)
-                            return (
-                              <button
-  key={d.key}
-  onClick={() => toggleClosedWeekday(d.idx)}
-  className={`h-11 w-full rounded-xl inline-flex items-center justify-center text-[13px] font-semibold leading-none transition-all ${
-    on
-      ? 'bg-red-600/80 text-white shadow-lg shadow-red-500/20'
-      : 'bg-white/5 border border-white/10 text-neutral-300 hover:border-primary-500/30 hover:bg-white/7'
-  }`}
-  title={d.label}
->
-  <span className="relative top-[0.5px]">{d.short}</span>
-</button>
-                            )
-                          })}
-                        </div>
-                      </div>
+              <button
+                type="button"
+                onClick={() => void handleSave()}
+                disabled={saving}
+                className="inline-flex items-center gap-2 rounded-xl bg-cyan-600 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-700 disabled:opacity-50 transition"
+              >
+                <Check className={saving ? 'animate-spin w-4 h-4' : 'w-4 h-4'} />
+                {saving ? 'Salvataggio...' : 'Salva'}
+              </button>
+            </div>
+          </div>
 
-                      <div className="rounded-2xl border border-white/10 bg-neutral-950/25 p-5">
-                        <p className="text-white font-semibold">Giorno attivo</p>
-                        <div className="grid grid-cols-2 gap-2 mt-4">
-                          {DAY_DEFS.map((d) => (
-                            <button
-                              key={d.key}
-                              onClick={() => setActiveDay(d.key)}
-                              className={cn(
-                                'px-3 py-2 rounded-xl text-sm font-semibold transition-all border',
-                                activeDay === d.key
-                                  ? 'bg-gradient-to-r from-primary-600/60 to-secondary-600/60 text-white border-white/10'
-                                  : 'bg-white/5 border-white/10 text-neutral-300 hover:border-primary-500/30 hover:bg-white/7'
-                              )}
-                            >
-                              {d.label}
-                            </button>
+          {/* PROGRESS BAR */}
+          <div className="mt-4">
+            <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+              <div className="h-full bg-gradient-to-r from-cyan-500 to-emerald-500 transition-all duration-300" style={{ width: `${stepProgress}%` }}></div>
+            </div>
+          </div>
+
+          {/* STEP TABS */}
+          <div className="mt-4 flex flex-wrap gap-2">
+            {STEPS.map((step) => (
+              <button
+                key={step}
+                onClick={() => goToStep(step)}
+                className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
+                  currentStep === step
+                    ? 'bg-cyan-600 text-white shadow-lg shadow-cyan-500/50'
+                    : completedSteps.has(step)
+                    ? 'bg-emerald-600/30 text-emerald-200 border border-emerald-500/40'
+                    : 'bg-slate-700/40 text-slate-300 border border-slate-600/40 hover:bg-slate-700/60'
+                }`}
+              >
+                {completedSteps.has(step) && <Check className="w-4 h-4" />}
+                {step === currentStep && <Zap className="w-4 h-4" />}
+                {STEP_LABELS[step]}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* MESSAGE */}
+      {message.text && (
+        <div
+          className={`border-b px-6 py-3 text-sm font-semibold ${
+            message.type === 'success'
+              ? 'border-emerald-500/40 bg-emerald-950/20 text-emerald-200'
+              : 'border-rose-500/40 bg-rose-950/20 text-rose-200'
+          }`}
+        >
+          {message.text}
+        </div>
+      )}
+
+      {/* CONTENT */}
+      <div className="mx-auto max-w-7xl px-6 py-8">
+
+        {/* STEP: GENERALE */}
+        {currentStep === 'generale' && (
+          <div className="space-y-6">
+            <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-6">
+              <h2 className="text-xl font-bold mb-6 text-cyan-200">📋 Dati Generali</h2>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-semibold mb-2">Nome ristorante</label>
+                  <input
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Es. La Bella Pizzeria"
+                    className="w-full px-4 py-2 bg-white/5 border border-white/15 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold mb-2">Slug (URL)</label>
+                  <input
+                    value={slug}
+                    onChange={(e) => setSlug(e.target.value.toLowerCase())}
+                    placeholder="es. la-bella-pizzeria"
+                    className="w-full px-4 py-2 bg-white/5 border border-white/15 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold mb-2">Email</label>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="info@ristorante.it"
+                    className="w-full px-4 py-2 bg-white/5 border border-white/15 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold mb-2">Telefono</label>
+                  <input
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="+39 123 456 7890"
+                    className="w-full px-4 py-2 bg-white/5 border border-white/15 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                  />
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-semibold mb-2">Indirizzo</label>
+                  <input
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    placeholder="Via Roma 123"
+                    className="w-full px-4 py-2 bg-white/5 border border-white/15 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold mb-2">Città</label>
+                  <input
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    placeholder="Es. Milano"
+                    className="w-full px-4 py-2 bg-white/5 border border-white/15 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold mb-2">Paese</label>
+                  <input
+                    value={country}
+                    onChange={(e) => setCountry(e.target.value)}
+                    placeholder="Es. Italia"
+                    className="w-full px-4 py-2 bg-white/5 border border-white/15 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold mb-2">Fuso orario</label>
+                  <select
+                    value={timezone}
+                    onChange={(e) => setTimezone(e.target.value)}
+                    className="w-full px-4 py-2 bg-white/5 border border-white/15 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                    style={{ colorScheme: 'dark' }}
+                  >
+                    <option value="Europe/Rome">Europe/Rome (CET)</option>
+                    <option value="Europe/London">Europe/London (GMT)</option>
+                    <option value="Europe/Paris">Europe/Paris (CET)</option>
+                    <option value="America/New_York">America/New_York (EST)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="mt-6 grid grid-cols-1 md:grid-cols-4 gap-4 border-t border-white/10 pt-6">
+                <div>
+                  <label className="block text-sm font-semibold mb-2">Capienza globale</label>
+                  <input
+                    type="number"
+                    value={globalCapacity}
+                    onChange={(e) => setGlobalCapacity(safeInt(e.target.value, 200, 1, 5000))}
+                    className="w-full px-4 py-2 bg-white/5 border border-white/15 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                  />
+                  <p className="text-xs text-slate-400 mt-1">{globalCapacity} pax</p>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold mb-2">Capienza per slot</label>
+                  <input
+                    type="number"
+                    value={capacityPerSlot}
+                    onChange={(e) => setCapacityPerSlot(Math.min(globalCapacity, safeInt(e.target.value, 200, 1, 5000)))}
+                    className="w-full px-4 py-2 bg-white/5 border border-white/15 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                  />
+                  <p className="text-xs text-slate-400 mt-1">
+                    {capacityPerSlot} pax {capacityPerSlot > globalCapacity ? '(> globale)' : ''}
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold mb-2">Step slot (minuti)</label>
+                  <input
+                    type="number"
+                    value={slotStepMinutes}
+                    onChange={(e) => setSlotStepMinutes(safeInt(e.target.value, 15, 5, 120))}
+                    className="w-full px-4 py-2 bg-white/5 border border-white/15 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                  />
+                  <p className="text-xs text-slate-400 mt-1">Min 5, max 120</p>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold mb-2">Fasce orarie</label>
+                  <div className="text-2xl font-bold text-cyan-400">{Object.keys(operatingHours).length}</div>
+                  <p className="text-xs text-slate-400 mt-1">giorni configurati</p>
+                </div>
+              </div>
+
+              <div className="mt-6 border-t border-white/10 pt-6">
+                <label className="flex items-center gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={publicEnabled}
+                    onChange={(e) => setPublicEnabled(e.target.checked)}
+                    className="w-5 h-5 rounded bg-white/10 border-white/20 accent-cyan-400"
+                  />
+                  <span className="text-sm font-semibold">Abilita pagina pubblica (/r/{slug || 'slug'})</span>
+                </label>
+                <p className="text-xs text-slate-400 mt-2">Se attiva, il ristorante sarà raggiungibile pubblicamente via link.</p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* STEP: ORARI */}
+        {currentStep === 'orari' && (
+          <div className="space-y-6">
+            <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-6">
+              <h2 className="text-xl font-bold mb-6 text-cyan-200 flex items-center gap-2">
+                <Clock className="w-5 h-5" />
+                Fasce Orarie
+              </h2>
+
+              <div className="mb-8 p-4 rounded-2xl border border-white/10 bg-white/[0.02]">
+                <h3 className="font-semibold mb-4 text-sm">Chiusura settimanale</h3>
+                <div className="grid grid-cols-2 md:grid-cols-7 gap-2">
+                  {DAYS.map((day, idx) => (
+                    <label key={day} className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={closedWeekdays.includes(idx)}
+                        onChange={() => toggleClosedDay(idx)}
+                        className="w-4 h-4 rounded bg-white/10 border-white/20 accent-rose-400"
+                      />
+                      <span className="text-xs">{DAY_LABELS[day]}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                {DAYS.map((day) => {
+                  const isClosedWeekday = closedWeekdays.includes(DAYS.indexOf(day))
+                  const windows = operatingHours[day] || []
+
+                  return (
+                    <div key={day} className="p-4 rounded-2xl border border-white/10 bg-white/[0.02]">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDay(selectedDay === day ? null : day)}
+                        className="w-full text-left flex items-center justify-between font-semibold text-sm hover:text-cyan-300 transition"
+                      >
+                        <span>
+                          {isClosedWeekday ? '🔴' : '🟢'} {DAY_LABELS[day]}
+                        </span>
+                        <ChevronDown className={`w-4 h-4 transition ${selectedDay === day ? 'rotate-180' : ''}`} />
+                      </button>
+
+                      {selectedDay === day && !isClosedWeekday && (
+                        <div className="mt-4 space-y-4 border-t border-white/10 pt-4">
+                          {windows.map((w, idx) => (
+                            <div key={idx} className="flex items-center gap-2 text-xs">
+                              <span className="font-mono bg-white/5 px-2 py-1 rounded">
+                                {w.start} - {w.end}
+                              </span>
+                              {w.cap ? (
+                                <span className="bg-emerald-600/30 text-emerald-200 px-2 py-1 rounded border border-emerald-500/40">
+                                  Max: {w.cap}
+                                </span>
+                              ) : null}
+                              <button type="button" onClick={() => removeWindow(day, idx)} className="ml-auto text-rose-400 hover:text-rose-300">
+                                ✕
+                              </button>
+                            </div>
                           ))}
-                        </div>
-                      </div>
 
-                      <div className="rounded-2xl border border-white/10 bg-neutral-950/25 p-5">
-                        <p className="text-white font-semibold">Aggiungi fascia</p>
-                        <p className="text-xs text-neutral-500 mt-1">Tip: per includere 21:00, metti fine 21:15.</p>
-
-                        <div className="grid grid-cols-2 gap-3 mt-5">
-                          <div>
-                            <label className="block text-xs text-neutral-300 mb-1">Inizio</label>
+                          <div className="grid grid-cols-3 gap-2 pt-3 border-t border-white/10">
                             <input
                               type="time"
                               value={newWindow.start}
-                              onChange={(e) => setNewWindow((p) => ({ ...p, start: e.target.value }))}
-                              className={cn(fieldInputClass('default'), 'px-3 py-2 rounded-xl')}
+                              onChange={(e) => setNewWindow({ ...newWindow, start: e.target.value })}
+                              className="px-2 py-1 bg-white/5 border border-white/15 rounded text-xs"
+                              style={{ colorScheme: 'dark' }}
                             />
-                          </div>
-                          <div>
-                            <label className="block text-xs text-neutral-300 mb-1">Fine</label>
                             <input
                               type="time"
                               value={newWindow.end}
-                              onChange={(e) => setNewWindow((p) => ({ ...p, end: e.target.value }))}
-                              className={cn(fieldInputClass('default'), 'px-3 py-2 rounded-xl')}
+                              onChange={(e) => setNewWindow({ ...newWindow, end: e.target.value })}
+                              className="px-2 py-1 bg-white/5 border border-white/15 rounded text-xs"
+                              style={{ colorScheme: 'dark' }}
                             />
+                            <button
+                              type="button"
+                              onClick={() => addWindow()}
+                              className="px-3 py-1 bg-cyan-600 text-white rounded text-xs font-semibold hover:bg-cyan-700 transition"
+                            >
+                              Aggiungi
+                            </button>
+                          </div>
+
+                          <div className="mt-2">
+                            <label className="text-xs font-semibold flex items-center gap-2">
+                              <input
+                                type="checkbox"
+                                checked={newWindow.cap !== null}
+                                onChange={(e) => setNewWindow({ ...newWindow, cap: e.target.checked ? globalCapacity : null })}
+                                className="w-3 h-3 rounded bg-white/10 border-white/20 accent-emerald-400"
+                              />
+                              Capienza custom
+                            </label>
+                            {newWindow.cap !== null && (
+                              <input
+                                type="number"
+                                value={newWindow.cap}
+                                onChange={(e) => setNewWindow({ ...newWindow, cap: safeInt(e.target.value, globalCapacity, 1, 5000) })}
+                                className="w-full mt-1 px-2 py-1 bg-white/5 border border-white/15 rounded text-xs"
+                              />
+                            )}
                           </div>
                         </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
 
-                        <div className="mt-4">
-                          <label className="block text-xs text-neutral-300 mb-1">Capienza fascia (pax)</label>
-                          <input
-                            type="number"
-                            min={1}
-                            max={2000}
-                            value={safeInt(newWindow.cap, getSlotDefaultCap())}
-                            onChange={(e) => {
-                              const globalCap = getGlobalCap()
-                              const slotDefault = getSlotDefaultCap()
-                              const v = Math.min(safeInt(e.target.value, slotDefault), globalCap)
-                              setNewWindow((p) => ({ ...p, cap: v }))
+              <div className="mt-6 text-xs text-slate-400 border-t border-white/10 pt-4">Tip: per includere 21:00, metti fine 21:15.</div>
+            </div>
+          </div>
+        )}
+
+        {/* STEP: AREE */}
+        {currentStep === 'aree' && (
+            <div className="space-y-6">
+              <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-6">
+                <div className="mb-6">
+                  <h2 className="text-xl font-extrabold text-white">Aree & Tavoli</h2>
+                  <p className="text-sm text-white/55 mt-1">
+                    Crea aree e assegna numeri liberi (22, 30, 999...) e nomi (VIP-1, Direzione...).
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                  {/* FORM */}
+                  <div className="lg:col-span-1">
+                    <div className="rounded-[22px] border border-white/10 bg-black/20 p-5 sticky top-6 shadow-2xl">
+                      <div className="flex items-center justify-between mb-4">
+                        <h3 className="text-base font-extrabold text-white flex items-center gap-2">
+                          <Plus className="w-4 h-4 text-primary-200" />
+                          {editingAreaId ? 'Modifica Area' : 'Nuova Area'}
+                        </h3>
+
+                        {editingAreaId ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingAreaId(null)
+                              setEditingAreaName('')
+                              setEditingTables([])
                             }}
-                            className={cn(fieldInputClass('default'), 'px-3 py-2 rounded-xl')}
+                            className="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white/80 transition-all"
+                            title="Chiudi"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        ) : null}
+                      </div>
+
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault()
+                          if (editingAreaId) void saveAreaEdit()
+                          else void addArea()
+                        }}
+                        className="space-y-4"
+                      >
+                        {/* Nome Area */}
+                        <div>
+                          <label className="block text-sm font-semibold text-primary-200 mb-2">Nome Area *</label>
+                          <input
+                            type="text"
+                            value={editingAreaId ? editingAreaName : areaName}
+                            onChange={(e) => {
+                              if (editingAreaId) setEditingAreaName(e.target.value)
+                              else setAreaName(e.target.value)
+                            }}
+                            placeholder="es. Sala Principale, Terrazza, Lounge..."
+                            className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-2xl text-white placeholder-white/30 focus:border-primary-500 focus:bg-white/10 outline-none transition-all"
                           />
                         </div>
 
-                        <button
-                          onClick={addWindow}
-                          className="mt-5 w-full px-4 py-3 rounded-2xl bg-gradient-to-r from-primary-600 to-primary-700 hover:from-primary-500 hover:to-primary-600 text-white font-semibold transition-all"
-                        >
-                          + Aggiungi fascia
-                        </button>
-                      </div>
-                    </div>
+                        {/* Tavoli */}
+                        <div>
+                          <div className="flex items-center justify-between mb-3">
+                            <label className="text-sm font-semibold text-white">
+                              Tavoli ({(editingAreaId ? editingTables : newTables).length})
+                            </label>
 
-                    <div className="lg:col-span-2">
-                      <div className="rounded-2xl border border-white/10 bg-neutral-950/25 p-5">
-                        <div className="flex items-start justify-between gap-4">
-                          <div>
-                            <p className="text-white font-semibold">Fasce del giorno</p>
-                            <p className="text-xs text-neutral-500 mt-1">Override cap: {customCapsCount}</p>
-                          </div>
-                          <span className="px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs text-neutral-300">
-                            {DAY_DEFS.find((d) => d.key === activeDay)?.label}
-                          </span>
-                        </div>
-
-                        <div className="mt-5 space-y-4">
-                          {(opHours[activeDay] || []).map((w, idx) => {
-                            const globalCap = safeInt((restaurant as any)?.global_capacity, 240)
-                            const slotDefault = Math.min(safeInt(restaurant.capacity_per_slot, 200), globalCap)
-                            const effectiveCapRaw = safeInt(w.cap ?? slotDefault, slotDefault)
-                            const effectiveCap = Math.min(effectiveCapRaw, globalCap)
-
-                            return (
-                              <div
-                                key={`${activeDay}-${idx}`}
-                                className="rounded-2xl border border-white/10 bg-white/5 p-5 hover:border-primary-500/25 transition-all"
-                              >
-                                <div className="flex items-start justify-between gap-4">
-                                  <div className="min-w-0">
-                                    <span className="px-3 py-1 rounded-full bg-neutral-950/35 border border-white/10 text-white text-sm font-semibold font-mono">
-                                      {w.start} → {w.end}
-                                    </span>
-                                  </div>
-
-                                  <button
-                                    onClick={() => deleteWindow(activeDay, idx)}
-                                    className="p-2 hover:bg-red-500/20 rounded-xl transition-colors border border-transparent hover:border-red-500/20"
-                                    title="Elimina fascia"
-                                  >
-                                    <Trash2 className="w-5 h-5 text-red-300" />
-                                  </button>
-                                </div>
-
-                                <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
-                                  <div>
-                                    <label className="block text-xs text-neutral-300 mb-1">Inizio</label>
-                                    <input
-                                      type="time"
-                                      value={w.start}
-                                      onChange={(e) => updateWindow(activeDay, idx, { start: e.target.value })}
-                                      className={cn(fieldInputClass('default'), 'px-3 py-2 rounded-xl')}
-                                    />
-                                  </div>
-
-                                  <div>
-                                    <label className="block text-xs text-neutral-300 mb-1">Fine</label>
-                                    <input
-                                      type="time"
-                                      value={w.end}
-                                      onChange={(e) => updateWindow(activeDay, idx, { end: e.target.value })}
-                                      className={cn(fieldInputClass('default'), 'px-3 py-2 rounded-xl')}
-                                    />
-                                  </div>
-
-                                  <div>
-                                    <label className="block text-xs text-neutral-300 mb-1">Cap (pax)</label>
-                                    <input
-                                      type="number"
-                                      min={1}
-                                      max={2000}
-                                      value={effectiveCap}
-                                      onChange={(e) => {
-                                        const global = safeInt((restaurant as any)?.global_capacity, 240)
-                                        const slotDef = Math.min(safeInt(restaurant.capacity_per_slot, 200), global)
-                                        const v = Math.min(safeInt(e.target.value, slotDef), global)
-                                        updateWindow(activeDay, idx, { cap: v })
-                                      }}
-                                      className={cn(fieldInputClass('default'), 'px-3 py-2 rounded-xl')}
-                                    />
-                                  </div>
-                                </div>
-                              </div>
-                            )
-                          })}
-
-                          {(opHours[activeDay] || []).length === 0 && (
-                            <div className="rounded-2xl border border-white/10 bg-white/5 p-10 text-center text-neutral-400">
-                              Nessuna fascia impostata. Aggiungi una fascia dal pannello a sinistra.
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </Card>
-              )}
-
-              {/* AREAS */}
-              {currentStep === 'areas' && (
-                <Card
-                  title="Aree & Tavoli"
-                  subtitle="Crea aree e tavoli (nome + capienza)."
-                  icon={<LayoutGrid className="w-5 h-5" />}
-                  right={
-                    <button
-                      onClick={() => fetchAreas()}
-                      className="px-4 py-2 rounded-2xl border border-white/15 bg-white/7 hover:bg-white/12 transition-all text-sm font-semibold"
-                      disabled={areasLoading}
-                    >
-                      {areasLoading ? 'Aggiorno...' : 'Ricarica'}
-                    </button>
-                  }
-                >
-                  {areaMsg ? (
-                    <div
-                      className={cn(
-                        'mb-5 p-4 rounded-2xl border flex items-center gap-3',
-                        areaMsg.type === 'success'
-                          ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-200'
-                          : 'bg-red-500/10 border-red-500/20 text-red-200'
-                      )}
-                    >
-                      {areaMsg.type === 'success' ? <CheckCircle2 className="w-5 h-5" /> : <AlertCircle className="w-5 h-5" />}
-                      <span className="font-semibold">{areaMsg.text}</span>
-                    </div>
-                  ) : null}
-
-                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                    {/* FORM */}
-                    <div className="lg:col-span-1">
-                      <div className="rounded-2xl border border-white/10 bg-neutral-950/25 p-5">
-                        <div className="flex items-center justify-between gap-3">
-                          <h3 className="text-white font-semibold flex items-center gap-2">
-                            <Plus className="w-5 h-5 text-primary-200" />
-                            {editingAreaId ? 'Modifica Area' : 'Nuova Area'}
-                          </h3>
-                          {editingAreaId ? (
                             <button
-                              onClick={handleCancelAreaEdit}
-                              className="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10"
-                              title="Annulla modifica"
                               type="button"
+                              onClick={() => (editingAreaId ? addTable() : addNewTable())}
+                              className="text-xs px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold transition-all"
                             >
-                              <X className="w-4 h-4 text-neutral-300" />
+                              + Aggiungi tavolo
                             </button>
-                          ) : null}
-                        </div>
-
-                        <form onSubmit={handleSubmitArea} className="mt-4 space-y-4">
-                          <div>
-                            <label className="block text-sm font-semibold text-neutral-200 mb-2">Nome Area *</label>
-                            <input
-                              type="text"
-                              value={areaFormData.name}
-                              onChange={(e) => setAreaFormData({ name: e.target.value })}
-                              placeholder="Es. Sala, Terrazza..."
-                              className={fieldInputClass('default')}
-                            />
                           </div>
 
-                          <div>
-                            <div className="flex items-center justify-between mb-3">
-                              <label className="text-sm font-semibold text-neutral-200">Tavoli ({areaTables.length})</label>
-                              <button
-                                type="button"
-                                onClick={addAreaTableRow}
-                                className="text-xs px-3 py-1.5 bg-primary-500/20 hover:bg-primary-500/30 text-primary-200 rounded-xl border border-primary-500/20 transition-all"
-                              >
-                                + Tavolo
-                              </button>
-                            </div>
+                          <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+                            {(editingAreaId ? editingTables : newTables).map((t, idx) => (
+                              <div key={idx} className="flex gap-2 items-end">
+                                {/* Label */}
+                                <div className="flex-1">
+                                  <label className="block text-[11px] text-white/50 mb-1">Nome</label>
+                                  <input
+                                    type="text"
+                                    placeholder="VIP-1 / Direzione / Fronte Bar 22..."
+                                    value={t.table_label || ''}
+                                    onChange={(e) => {
+                                      const v = e.target.value
+                                      if (editingAreaId) {
+                                        setEditingTables((prev) => {
+                                          const next = [...prev]
+                                          next[idx] = { ...next[idx], table_label: v }
+                                          return next
+                                        })
+                                      } else {
+                                        updateNewTable(idx, { table_label: v })
+                                      }
+                                    }}
+                                    className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-xl text-white text-sm placeholder-white/30 focus:border-primary-500 focus:bg-white/10 outline-none transition-all"
+                                  />
+                                </div>
 
-                            <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
-                              {areaTables.map((table, idx) => (
-                                <div key={idx} className="flex gap-2 items-end">
-                                  <div className="flex-1">
-                                    <input
-                                      type="text"
-                                      placeholder="Nome tavolo"
-                                      value={table.table_label}
-                                      onChange={(e) => updateAreaTableRow(idx, 'table_label', e.target.value)}
-                                      className={cn(fieldInputClass('default'), 'rounded-xl px-3 py-2 text-sm')}
-                                    />
-                                  </div>
-                                  <div className="w-20">
+                                {/* Number */}
+                                <div className="w-24">
+                                  <label className="block text-[11px] text-white/50 mb-1">Numero</label>
+                                  <div className="relative">
+                                    <Hash className="w-4 h-4 text-white/30 absolute left-2 top-2.5" />
                                     <input
                                       type="number"
                                       min="1"
-                                      max="40"
-                                      placeholder="Cap"
-                                      value={table.capacity}
-                                      onChange={(e) => updateAreaTableRow(idx, 'capacity', parseInt(e.target.value) || 1)}
-                                      className={cn(fieldInputClass('default'), 'rounded-xl px-2 py-2 text-sm')}
+                                      max="9999"
+                                      placeholder="22"
+                                      value={t.table_number ?? ''}
+                                      onChange={(e) => {
+                                        const v = e.target.value === '' ? null : parseInt(e.target.value, 10)
+                                        if (editingAreaId) {
+                                          setEditingTables((prev) => {
+                                            const next = [...prev]
+                                            next[idx] = { ...next[idx], table_number: Number.isFinite(v as any) ? (v as any) : null }
+                                            return next
+                                          })
+                                        } else {
+                                          updateNewTable(idx, { table_number: Number.isFinite(v as any) ? (v as any) : null })
+                                        }
+                                      }}
+                                      className="w-full pl-8 pr-2 py-2 bg-white/5 border border-white/10 rounded-xl text-white text-sm focus:border-primary-500 focus:bg-white/10 outline-none transition-all"
                                     />
                                   </div>
-                                  <button
-                                    type="button"
-                                    onClick={() => removeAreaTableRow(idx)}
-                                    className="p-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-red-200 transition-all border border-red-500/20"
-                                    title="Rimuovi tavolo"
-                                  >
-                                    <X className="w-4 h-4" />
-                                  </button>
                                 </div>
-                              ))}
 
-                              {areaTables.length === 0 ? (
-                                <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-xs text-neutral-400">
-                                  Nessun tavolo. Aggiungi almeno 1 tavolo per creare l’area.
+                                {/* Cap */}
+                                <div className="w-20">
+                                  <label className="block text-[11px] text-white/50 mb-1">Cap</label>
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    max="50"
+                                    placeholder="4"
+                                    value={safeInt((t as any)?.capacity, 4, 1, 100)}
+                                    onChange={(e) => {
+                                      const v = parseInt(e.target.value, 10) || 1
+                                      if (editingAreaId) {
+                                        setEditingTables((prev) => {
+                                          const next = [...prev]
+                                          next[idx] = { ...next[idx], capacity: v }
+                                          return next
+                                        })
+                                      } else {
+                                        updateNewTable(idx, { capacity: v })
+                                      }
+                                    }}
+                                    className="w-full px-2 py-2 bg-white/5 border border-white/10 rounded-xl text-white text-sm focus:border-primary-500 focus:bg-white/10 outline-none transition-all"
+                                  />
                                 </div>
-                              ) : null}
-                            </div>
-                          </div>
 
-                          <div className="flex gap-2 pt-2">
-                            <button
-                              type="submit"
-                              className="flex-1 px-4 py-3 rounded-2xl bg-gradient-to-r from-primary-600 to-primary-700 hover:from-primary-500 hover:to-primary-600 text-white font-semibold transition-all"
-                            >
-                              {editingAreaId ? 'Aggiorna' : 'Crea'}
-                            </button>
+                                {/* Remove */}
+                                <button
+                                  type="button"
+                                  onClick={() => (editingAreaId ? deleteTable(idx) : deleteNewTable(idx))}
+                                  className="p-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-200 transition-all"
+                                  title="Rimuovi tavolo"
+                                >
+                                  <X className="w-4 h-4" />
+                                </button>
+                              </div>
+                            ))}
 
-                            {editingAreaId ? (
-                              <button
-                                type="button"
-                                onClick={handleCancelAreaEdit}
-                                className="flex-1 px-4 py-3 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold transition-all"
-                              >
-                                Annulla
-                              </button>
+                            {(editingAreaId ? editingTables : newTables).length === 0 ? (
+                              <div className="rounded-2xl border border-white/10 bg-white/5 p-6 text-center text-white/50">
+                                Nessun tavolo. Premi “Aggiungi tavolo”.
+                              </div>
                             ) : null}
                           </div>
-                        </form>
-                      </div>
-                    </div>
 
-                    {/* LIST */}
-                    <div className="lg:col-span-2">
-                      <div className="space-y-3">
-                        {areasLoading ? (
-                          <div className="rounded-2xl border border-white/10 bg-white/5 p-6 text-neutral-300">
-                            Caricamento aree...
-                          </div>
-                        ) : areas.length === 0 ? (
-                          <div className="rounded-2xl border border-white/10 bg-white/5 p-8 text-center text-neutral-400">
-                            Nessuna area creata. Crea la prima area! ➕
-                          </div>
-                        ) : (
-                          areas.map((area) => (
+                          <p className="text-[11px] text-white/40 mt-3">
+                            Il <span className="text-white/70 font-semibold">Numero</span> è unico nel ristorante (es. 22, 30, 999).
+                            Il <span className="text-white/70 font-semibold">Nome</span> è libero (VIP-1, Direzione…).
+                          </p>
+                        </div>
+
+                        {/* Buttons */}
+                        <div className="flex gap-2 pt-2">
+                          <button
+                            type="submit"
+                            disabled={loadingArea}
+                            className="flex-1 px-4 py-3 rounded-2xl bg-gradient-to-r from-primary-600 to-primary-700 hover:from-primary-500 hover:to-primary-600 text-white font-extrabold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            {editingAreaId ? 'Aggiorna' : 'Crea'}
+                          </button>
+
+                          {editingAreaId ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingAreaId(null)
+                                setEditingAreaName('')
+                                setEditingTables([])
+                              }}
+                              className="flex-1 px-4 py-3 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold transition-all"
+                            >
+                              Annulla
+                            </button>
+                          ) : null}
+                        </div>
+                      </form>
+                    </div>
+                  </div>
+
+                  {/* LISTA AREE */}
+                  <div className="lg:col-span-2">
+                    <div className="space-y-3">
+                      {areas.length === 0 ? (
+                        <div className="bg-white/5 border border-white/10 rounded-[22px] p-10 text-center">
+                          <p className="text-white/60 font-semibold">Nessuna area creata. Crea la prima area! ➕</p>
+                        </div>
+                      ) : (
+                        areas.map((area) => {
+                          const sortedTables = (area.tables || [])
+                            .slice()
+                            .sort((a, b) => {
+                              const na = (a as any)?.table_number ?? 999999
+                              const nb = (b as any)?.table_number ?? 999999
+                              if (na !== nb) return na - nb
+                              return String((a as any)?.table_label || '').localeCompare(String((b as any)?.table_label || ''))
+                            })
+
+                          return (
                             <div
                               key={area.id}
-                              className="rounded-2xl border border-white/10 bg-neutral-950/25 p-5 hover:border-white/20 transition-all"
+                              className="bg-white/5 border border-white/10 rounded-[22px] p-6 hover:border-white/20 transition-all shadow-2xl"
                             >
-                              <div className="flex items-center justify-between gap-4 mb-4">
-                                <div className="min-w-0">
-                                  <h3 className="text-lg font-semibold text-white truncate">{area.name}</h3>
+                              {/* Header area */}
+                              <div className="flex items-center justify-between mb-4">
+                                <div className="flex-1 min-w-0">
+                                  <h3 className="text-lg font-extrabold text-white truncate">{area.name}</h3>
                                   <p className="text-sm text-white/60">🪑 {area.tables?.length || 0} tavoli</p>
                                 </div>
 
                                 <div className="flex gap-2">
                                   <button
-                                    onClick={() => handleEditArea(area)}
-                                    className="p-2 rounded-xl bg-blue-500/15 hover:bg-blue-500/25 text-blue-200 transition-all border border-blue-500/20"
-                                    title="Modifica"
                                     type="button"
+                                    onClick={() => startEditArea(area)}
+                                    className="p-2 rounded-xl bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/20 text-sky-200 transition-all"
+                                    title="Modifica"
                                   >
                                     <Edit2 className="w-5 h-5" />
                                   </button>
 
                                   <button
-                                    onClick={() => handleDeleteArea(area.id)}
-                                    className="p-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-red-200 transition-all border border-red-500/20"
-                                    title="Elimina"
                                     type="button"
+                                    onClick={() => deleteArea(area.id)}
+                                    className="p-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-200 transition-all"
+                                    title="Elimina"
                                   >
                                     <Trash2 className="w-5 h-5" />
                                   </button>
                                 </div>
                               </div>
 
-                              {area.tables && area.tables.length > 0 ? (
+                              {/* Lista tavoli */}
+                              {sortedTables.length > 0 ? (
                                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                                  {area.tables.map((t, idx) => (
-                                    <div key={idx} className="bg-white/5 border border-white/10 rounded-xl p-3 text-center">
-                                      <p className="text-sm font-semibold text-white">{t.table_label}</p>
-                                      <p className="text-xs text-white/50">{t.capacity} coperti</p>
+                                  {sortedTables.map((table, idx) => (
+                                    <div key={idx} className="bg-neutral-950/30 border border-white/10 rounded-2xl p-3">
+                                      <div className="flex items-center justify-between gap-2">
+                                        <p className="text-base font-extrabold text-white truncate">
+                                          {String((table as any)?.table_label || '')}
+                                        </p>
+                                        {(table as any)?.table_number ? (
+                                          <span className="text-[11px] px-2 py-1 rounded-full bg-white/5 border border-white/10 text-white/80 font-semibold">
+                                            #{(table as any)?.table_number}
+                                          </span>
+                                        ) : null}
+                                      </div>
+                                      <p className="text-xs text-white/50 mt-1">
+                                        {safeInt((table as any)?.capacity, 4, 1, 100)} coperti
+                                      </p>
                                     </div>
                                   ))}
                                 </div>
                               ) : (
-                                <div className="text-xs text-neutral-400">Nessun tavolo associato.</div>
+                                <div className="rounded-2xl border border-white/10 bg-white/5 p-5 text-center text-white/50">
+                                  Nessun tavolo in quest’area.
+                                </div>
                               )}
                             </div>
-                          ))
-                        )}
-                      </div>
+                          )
+                        })
+                      )}
                     </div>
                   </div>
-                </Card>
-              )}
-
-              {/* BRANDING */}
-              {currentStep === 'branding' && (
-                <Card title="Brand" subtitle="Logo e cover (facoltativi)." icon={<Palette className="w-5 h-5" />}>
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <div className="rounded-2xl border border-white/10 bg-neutral-950/25 p-5">
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="text-white font-semibold">Logo</p>
-                          <p className="text-xs text-neutral-500 mt-1">PNG/WEBP consigliato.</p>
-                        </div>
-                        <div className="px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs text-neutral-300">Max 2MB</div>
-                      </div>
-
-                      <div className="mt-4 rounded-2xl border border-white/10 bg-black/25 p-4">
-                        <div className="h-20 w-full flex items-center justify-center">
-                          {restaurant.logo_url ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={restaurant.logo_url} alt="Logo" className="h-full w-full object-contain" />
-                          ) : (
-                            <div className="inline-flex items-center gap-2 text-white/70">
-                              <ImageIcon className="w-4 h-4" />
-                              <span className="text-sm">Nessun logo</span>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="mt-4">
-                        <input
-                          type="file"
-                          accept="image/png,image/jpeg,image/jpg,image/webp"
-                          onChange={(e) => setLogoFile(e.target.files?.[0] || null)}
-                          className="w-full text-sm text-neutral-300 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:bg-white/10 file:text-white hover:file:bg-white/20"
-                        />
-                      </div>
-
-                      <button
-                        onClick={() => uploadAsset('logo')}
-                        disabled={saving}
-                        className="mt-4 w-full px-4 py-3 rounded-2xl bg-gradient-to-r from-primary-600 to-primary-700 hover:from-primary-500 hover:to-primary-600 text-white font-semibold flex items-center justify-center gap-2 transition-all disabled:opacity-50"
-                      >
-                        <Upload className="w-4 h-4" />
-                        Carica logo
-                      </button>
-
-                      {restaurant.logo_url ? (
-                        <button
-                          onClick={() => clearAsset('logo')}
-                          disabled={saving}
-                          className="mt-3 w-full px-4 py-3 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold transition-all disabled:opacity-50"
-                        >
-                          Rimuovi logo
-                        </button>
-                      ) : null}
-                    </div>
-
-                    <div className="rounded-2xl border border-white/10 bg-neutral-950/25 p-5">
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="text-white font-semibold">Cover</p>
-                          <p className="text-xs text-neutral-500 mt-1">Immagine orizzontale consigliata.</p>
-                        </div>
-                        <div className="px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs text-neutral-300">Max 4MB</div>
-                      </div>
-
-                      <div className="mt-4 rounded-2xl border border-white/10 bg-black/25 overflow-hidden">
-                        <div className="h-28 w-full">
-                          {restaurant.cover_url ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={restaurant.cover_url} alt="Cover" className="h-full w-full object-cover" />
-                          ) : (
-                            <div className="h-full w-full grid place-items-center text-white/70">
-                              <span className="text-sm">Nessuna cover</span>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="mt-4">
-                        <input
-                          type="file"
-                          accept="image/png,image/jpeg,image/jpg,image/webp"
-                          onChange={(e) => setCoverFile(e.target.files?.[0] || null)}
-                          className="w-full text-sm text-neutral-300 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:bg-white/10 file:text-white hover:file:bg-white/20"
-                        />
-                      </div>
-
-                      <button
-                        onClick={() => uploadAsset('cover')}
-                        disabled={saving}
-                        className="mt-4 w-full px-4 py-3 rounded-2xl bg-gradient-to-r from-secondary-600 to-secondary-700 hover:from-secondary-500 hover:to-secondary-600 text-white font-semibold flex items-center justify-center gap-2 transition-all disabled:opacity-50"
-                      >
-                        <Upload className="w-4 h-4" />
-                        Carica cover
-                      </button>
-
-                      {restaurant.cover_url ? (
-                        <button
-                          onClick={() => clearAsset('cover')}
-                          disabled={saving}
-                          className="mt-3 w-full px-4 py-3 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold transition-all disabled:opacity-50"
-                        >
-                          Rimuovi cover
-                        </button>
-                      ) : null}
-                    </div>
-                  </div>
-                </Card>
-              )}
-
-              {/* CONFIRM (QUI SOLO: riepilogo + checklist) */}
-              {currentStep === 'confirm' && (
-                <div className="space-y-6">
-                  <Card
-                    title="Conferma & Salva"
-                    subtitle="Riepilogo finale. Qui sì: checklist e overview."
-                    icon={<BadgeCheck className="w-5 h-5" />}
-                    right={<StatusChip ok={isConfigured} textOk="PRONTO" textBad="INCOMPLETO" />}
-                  >
-                    {!isConfigured ? (
-                      <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/20 flex gap-3">
-                        <AlertCircle className="w-5 h-5 text-red-300 flex-shrink-0 mt-0.5" />
-                        <div className="text-red-200 text-sm">
-                          <p className="font-semibold mb-1">Completa i passaggi essenziali</p>
-                          <ul className="list-disc ml-5 space-y-1 text-red-200/90">
-                            <li>Nome e slug validi</li>
-                            <li>Email proprietario valida</li>
-                            <li>Almeno una fascia oraria</li>
-                            <li>Capienza e step coerenti</li>
-                          </ul>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex gap-3">
-                        <CheckCircle2 className="w-5 h-5 text-emerald-300 flex-shrink-0 mt-0.5" />
-                        <div className="text-emerald-200 text-sm">
-                          <p className="font-semibold mb-1">Tutto pronto</p>
-                          <p>Puoi salvare e pubblicare.</p>
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <StatTile
-                        icon={<Building2 className="w-4 h-4" />}
-                        label="Locale"
-                        value={restaurant.name || '-'}
-                        sub={restaurant.slug ? `/r/${restaurant.slug}` : 'Slug mancante'}
-                      />
-                      <StatTile
-                        icon={<Users className="w-4 h-4" />}
-                        label="Capienze"
-                        value={`${safeInt((restaurant as any)?.global_capacity, 240)} / ${safeInt(restaurant.capacity_per_slot, 200)} pax`}
-                        sub="Globale / Slot"
-                      />
-                      <StatTile
-                        icon={<Clock3 className="w-4 h-4" />}
-                        label="Orari"
-                        value={`${totalWindows} fasce`}
-                        sub={`Override: ${customCapsCount} • Step: ${safeInt(restaurant.slot_step_minutes, 15)} min`}
-                      />
-                      <StatTile
-                        icon={<LayoutGrid className="w-4 h-4" />}
-                        label="Aree"
-                        value={`${areas.length} aree`}
-                        sub="Gestite nello step Aree & Tavoli"
-                      />
-                      <StatTile
-                        icon={<MapPin className="w-4 h-4" />}
-                        label="Chiusure"
-                        value={closedWeekdays.length ? formatClosedDays(closedWeekdays) : 'Nessuna'}
-                        sub="Giorni non disponibili"
-                      />
-                      <StatTile
-                        icon={<Globe className="w-4 h-4" />}
-                        label="Pubblico"
-                        value={restaurant.public_enabled ? 'ON' : 'OFF'}
-                        sub={previewUrl || '/r/[slug]'}
-                      />
-                    </div>
-
-                    <div className="mt-6 rounded-2xl border border-white/10 bg-neutral-950/25 p-5">
-                      <p className="text-white font-semibold">Checklist qualità (solo qui)</p>
-                      <div className="mt-4 space-y-2">
-                        <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/5 p-3">
-                          <div className="flex items-center gap-2 text-sm text-neutral-300">
-                            <CheckCircle2 className={cn('w-4 h-4', validations.nameOk ? 'text-emerald-300' : 'text-neutral-600')} />
-                            Nome valido
-                          </div>
-                          <span className={cn('text-xs font-semibold', validations.nameOk ? 'text-emerald-200' : 'text-neutral-500')}>
-                            {validations.nameOk ? 'OK' : 'TODO'}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/5 p-3">
-                          <div className="flex items-center gap-2 text-sm text-neutral-300">
-                            <CheckCircle2 className={cn('w-4 h-4', validations.slugOk ? 'text-emerald-300' : 'text-neutral-600')} />
-                            Slug corretto
-                          </div>
-                          <span className={cn('text-xs font-semibold', validations.slugOk ? 'text-emerald-200' : 'text-neutral-500')}>
-                            {validations.slugOk ? 'OK' : 'TODO'}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/5 p-3">
-                          <div className="flex items-center gap-2 text-sm text-neutral-300">
-                            <CheckCircle2 className={cn('w-4 h-4', validations.ownerOk ? 'text-emerald-300' : 'text-neutral-600')} />
-                            Email proprietario
-                          </div>
-                          <span className={cn('text-xs font-semibold', validations.ownerOk ? 'text-emerald-200' : 'text-neutral-500')}>
-                            {validations.ownerOk ? 'OK' : 'TODO'}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/5 p-3">
-                          <div className="flex items-center gap-2 text-sm text-neutral-300">
-                            <CheckCircle2 className={cn('w-4 h-4', validations.hoursOk ? 'text-emerald-300' : 'text-neutral-600')} />
-                            Almeno 1 fascia
-                          </div>
-                          <span className={cn('text-xs font-semibold', validations.hoursOk ? 'text-emerald-200' : 'text-neutral-500')}>
-                            {validations.hoursOk ? 'OK' : 'TODO'}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/5 p-3">
-                          <div className="flex items-center gap-2 text-sm text-neutral-300">
-                            <CheckCircle2 className={cn('w-4 h-4', validations.globalOk ? 'text-emerald-300' : 'text-neutral-600')} />
-                            Capienza globale
-                          </div>
-                          <span className={cn('text-xs font-semibold', validations.globalOk ? 'text-emerald-200' : 'text-neutral-500')}>
-                            {validations.globalOk ? 'OK' : 'TODO'}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </Card>
                 </div>
-              )}
-            </>
-          )}
-        </div>
-
-        {/* Sticky Action Bar */}
-        <div className="sticky bottom-4 mt-8">
-          <div className="rounded-[26px] border border-white/10 bg-neutral-950/60 backdrop-blur-xl shadow-2xl px-5 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-2xl bg-white/5 border border-white/10">
-                <Zap className="w-5 h-5 text-primary-200" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-white font-semibold leading-tight">{restaurant?.name ? restaurant.name : 'Seleziona un locale'}</p>
-                <p className="text-xs text-neutral-400 mt-1">
-                  {currentStep === 'confirm' ? 'Ultimo step: salva per applicare.' : 'Completa lo step corrente e vai avanti.'}
-                </p>
               </div>
             </div>
+          )}
+                    
 
-            <div className="flex gap-3 justify-end">
-              <button
-                onClick={goBack}
-                className={cn(
-                  'px-6 py-3 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold transition-all',
-                  !canGoBack ? 'opacity-50 cursor-not-allowed' : ''
-                )}
-                disabled={!canGoBack}
-              >
-                Indietro
-              </button>
+{currentStep === 'branding' && (
+          <div className="space-y-6">
+            <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-6">
+              <h2 className="text-xl font-bold mb-6 text-cyan-200 flex items-center gap-2">
+                <ImageIcon className="w-5 h-5" />
+                Logo e Copertina
+              </h2>
 
-              {canGoNext ? (
-                <button
-                  onClick={goNext}
-                  className="px-6 py-3 rounded-2xl bg-gradient-to-r from-primary-600 to-primary-700 hover:from-primary-500 hover:to-primary-600 text-white font-semibold shadow-lg shadow-primary-500/20 transition-all flex items-center gap-2"
-                >
-                  Prossimo <ChevronRight className="w-5 h-5" />
-                </button>
-              ) : (
-                <button
-                  onClick={saveRestaurant}
-                  disabled={saving || !restaurant}
-                  className="px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 text-white font-semibold shadow-lg shadow-emerald-500/20 transition-all flex items-center gap-2 disabled:opacity-50"
-                >
-                  <Save className="w-4 h-4" />
-                  {saving ? 'Salvataggio...' : 'Salva'}
-                </button>
-              )}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                <div>
+                  <label className="block text-sm font-semibold mb-3">Logo</label>
+                  <div className="relative">
+                    {logoPreview && <img src={logoPreview} alt="Logo preview" className="w-full h-32 object-cover rounded-lg border border-white/10 mb-2" />}
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={uploadingLogo}
+                      className="w-full px-4 py-2 bg-cyan-600 text-white rounded-lg font-semibold hover:bg-cyan-700 disabled:opacity-50 transition flex items-center justify-center gap-2"
+                    >
+                      {uploadingLogo ? (
+                        <>
+                          <div className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full"></div>
+                          Caricamento...
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="w-4 h-4" />
+                          Carica logo
+                        </>
+                      )}
+                    </button>
+                    <input ref={fileInputRef} type="file" accept="image/*" onChange={handleLogoFileSelect} className="hidden" />
+                  </div>
+                  <p className="text-xs text-slate-400 mt-2">PNG/WEBP consigliato</p>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold mb-3">Copertina</label>
+                  <div className="relative">
+                    {coverPreview && <img src={coverPreview} alt="Cover preview" className="w-full h-32 object-cover rounded-lg border border-white/10 mb-2" />}
+                    <button
+                      type="button"
+                      onClick={() => coverInputRef.current?.click()}
+                      disabled={uploadingCover}
+                      className="w-full px-4 py-2 bg-cyan-600 text-white rounded-lg font-semibold hover:bg-cyan-700 disabled:opacity-50 transition flex items-center justify-center gap-2"
+                    >
+                      {uploadingCover ? (
+                        <>
+                          <div className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full"></div>
+                          Caricamento...
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="w-4 h-4" />
+                          Carica copertina
+                        </>
+                      )}
+                    </button>
+                    <input ref={coverInputRef} type="file" accept="image/*" onChange={handleCoverFileSelect} className="hidden" />
+                  </div>
+                  <p className="text-xs text-slate-400 mt-2">Immagine orizzontale consigliata</p>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
-        <div className="mt-8 text-xs text-neutral-600">
-          Utente: <span className="text-neutral-400">{authUserEmail || authUserId || '-'}</span>
+        {/* STEP: TEAM */}
+        {currentStep === 'team' && (
+          <div className="space-y-4">
+            <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-6">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-semibold text-slate-100 flex items-center gap-2">
+                    <Users className="w-5 h-5 text-cyan-200" />
+                    Team, Ruoli & Inviti
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-400">
+                    Campi chiari: <b>Nome</b>, <b>Email</b>, <b>Ruolo</b>, <b>Telefono WhatsApp</b>, <b>Telegram Chat ID</b>.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void loadTeam()
+                      void loadInvites()
+                    }}
+                    className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-white/[0.06] transition"
+                  >
+                    <RefreshCw className={teamLoading || invitesLoading ? 'w-4 h-4 animate-spin' : 'w-4 h-4'} />
+                    Aggiorna
+                  </button>
+                </div>
+              </div>
+
+              {teamError ? (
+                <div className="mt-4 rounded-2xl border border-rose-400/40 bg-rose-950/20 p-3 text-sm text-rose-100">{teamError}</div>
+              ) : null}
+
+              {!membersHasFullNameCol ? (
+                <div className="mt-4 rounded-2xl border border-amber-400/40 bg-amber-950/10 p-3 text-sm text-amber-100">
+                  Nota: la colonna <code className="bg-white/10 px-2 py-0.5 rounded">full_name</code> non esiste su <b>restaurant_members</b>. Esegui lo SQL.
+                </div>
+              ) : null}
+
+              {!invitesAvailable ? (
+                <div className="mt-4 rounded-2xl border border-amber-400/40 bg-amber-950/10 p-3 text-sm text-amber-100">
+                  Nota: tabella inviti non disponibile. Esegui lo SQL per <b>restaurant_member_invites</b> per inviti WhatsApp/Telegram.
+                </div>
+              ) : null}
+
+              {/* ADD MEMBER / INVITE FORM */}
+              <div className="mt-5 rounded-2xl border border-white/10 bg-black/20 p-4">
+                <div className="text-sm font-semibold text-slate-100">Aggiungi membro (se registrato) o crea invito (se non registrato)</div>
+
+                <div className="mt-3 grid grid-cols-1 md:grid-cols-5 gap-2">
+                  <input
+                    value={newMember.full_name || ''}
+                    onChange={(e) => setNewMember((p) => ({ ...p, full_name: e.target.value }))}
+                    placeholder="nome (es. Mario Rossi)"
+                    className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-white/20"
+                    style={{ colorScheme: 'dark' }}
+                  />
+
+                  <input
+                    value={newMember.email}
+                    onChange={(e) => setNewMember((p) => ({ ...p, email: e.target.value }))}
+                    placeholder="email (es. mario@...)"
+                    className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-white/20"
+                    style={{ colorScheme: 'dark' }}
+                  />
+
+                  <select
+                    value={newMember.role}
+                    onChange={(e) => setNewMember((p) => ({ ...p, role: e.target.value as any }))}
+                    className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-slate-100 outline-none focus:border-white/20"
+                    style={{ colorScheme: 'dark' }}
+                  >
+                    {TEAM_ROLES.map((r) => (
+                      <option key={r.value} value={r.value} className="bg-neutral-950 text-white">
+                        {r.label}
+                      </option>
+                    ))}
+                  </select>
+
+                  <input
+                    value={newMember.phone}
+                    onChange={(e) => setNewMember((p) => ({ ...p, phone: e.target.value }))}
+                    placeholder="telefono WhatsApp (es. +39...)"
+                    className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-white/20"
+                    style={{ colorScheme: 'dark' }}
+                  />
+
+                  <input
+                    value={newMember.telegram_chat_id}
+                    onChange={(e) => setNewMember((p) => ({ ...p, telegram_chat_id: e.target.value }))}
+                    placeholder="telegram_chat_id (opzionale)"
+                    className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-white/20"
+                    style={{ colorScheme: 'dark' }}
+                  />
+                </div>
+
+                <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void addMember()}
+                    className="inline-flex items-center gap-2 rounded-2xl border border-cyan-400/70 bg-cyan-950/20 px-4 py-2 text-sm font-semibold text-cyan-100 hover:bg-cyan-500/10 transition"
+                  >
+                    <Plus className="w-4 h-4" />
+                    Aggiungi / Crea invito
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void openWhatsAppInvite({
+                        email: newMember.email,
+                        role: newMember.role,
+                        full_name: newMember.full_name || null,
+                        phone: newMember.phone || null,
+                        telegram_chat_id: newMember.telegram_chat_id || null,
+                      })
+                    }
+                    className="inline-flex items-center gap-2 rounded-2xl border border-emerald-400/60 bg-emerald-950/15 px-4 py-2 text-sm font-semibold text-emerald-100 hover:bg-emerald-500/10 transition"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    Invita WhatsApp
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void openTelegramInvite({
+                        email: newMember.email,
+                        role: newMember.role,
+                        full_name: newMember.full_name || null,
+                        phone: newMember.phone || null,
+                        telegram_chat_id: newMember.telegram_chat_id || null,
+                      })
+                    }
+                    className="inline-flex items-center gap-2 rounded-2xl border border-sky-400/60 bg-sky-950/15 px-4 py-2 text-sm font-semibold text-sky-100 hover:bg-sky-500/10 transition"
+                  >
+                    <Send className="w-4 h-4" />
+                    Invita Telegram
+                  </button>
+                </div>
+              </div>
+
+              {/* TEAM MEMBERS LIST */}
+              <div className="mt-5 space-y-2">
+                {teamLoading ? (
+                  <div className="text-sm text-slate-400">Caricamento team…</div>
+                ) : teamRows.length === 0 ? (
+                  <div className="text-sm text-slate-400">Nessun membro ancora. Aggiungi il primo.</div>
+                ) : (
+                  teamRows.map((m) => (
+                    <div key={m.id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                      <div className="grid grid-cols-1 md:grid-cols-6 gap-2 items-center">
+                        <div className="md:col-span-2">
+                          <div className="text-sm font-semibold text-slate-100">{m.full_name?.trim() ? m.full_name : 'Nome non impostato'}</div>
+                          <div className="text-xs text-slate-400">{m.email || 'email non presente'}</div>
+                          <div className="text-[11px] text-slate-500 mt-1 flex items-center gap-2">
+                            <span className="tabular-nums">id: {m.id}</span>
+                            <button type="button" onClick={() => void copyToClipboard(m.id)} className="text-slate-300 hover:text-white inline-flex items-center gap-1">
+                              <Copy className="w-3 h-3" /> copia
+                            </button>
+                          </div>
+                        </div>
+
+                        <select
+                          value={(m.role || 'staff').toLowerCase()}
+                          onChange={(e) => upsertLocal(m.id, { role: e.target.value as any })}
+                          className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-slate-100 outline-none focus:border-white/20"
+                          style={{ colorScheme: 'dark' }}
+                        >
+                          {TEAM_ROLES.map((r) => (
+                            <option key={r.value} value={r.value}>
+                              {r.label}
+                            </option>
+                          ))}
+                        </select>
+
+                        <input
+                          value={m.phone || ''}
+                          onChange={(e) => upsertLocal(m.id, { phone: e.target.value })}
+                          placeholder="WhatsApp +39..."
+                          className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-white/20"
+                          style={{ colorScheme: 'dark' }}
+                        />
+
+                        <input
+                          value={m.telegram_chat_id || ''}
+                          onChange={(e) => upsertLocal(m.id, { telegram_chat_id: e.target.value })}
+                          placeholder="telegram_chat_id"
+                          className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-white/20"
+                          style={{ colorScheme: 'dark' }}
+                        />
+
+                        <input
+                          value={m.full_name || ''}
+                          onChange={(e) => upsertLocal(m.id, { full_name: e.target.value })}
+                          placeholder="Nome"
+                          className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-white/20"
+                          style={{ colorScheme: 'dark' }}
+                        />
+                      </div>
+
+                      <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void openWhatsAppInvite({
+                              email: m.email,
+                              role: m.role,
+                              full_name: m.full_name || null,
+                              phone: m.phone || null,
+                              telegram_chat_id: m.telegram_chat_id || null,
+                            })
+                          }
+                          className="inline-flex items-center gap-2 rounded-2xl border border-emerald-400/40 bg-emerald-950/10 px-3 py-2 text-xs font-semibold text-emerald-100 hover:bg-emerald-500/10 transition"
+                        >
+                          <MessageCircle className="w-4 h-4" />
+                          WhatsApp
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void openTelegramInvite({
+                              email: m.email,
+                              role: m.role,
+                              full_name: m.full_name || null,
+                              phone: m.phone || null,
+                              telegram_chat_id: m.telegram_chat_id || null,
+                            })
+                          }
+                          className="inline-flex items-center gap-2 rounded-2xl border border-sky-400/40 bg-sky-950/10 px-3 py-2 text-xs font-semibold text-sky-100 hover:bg-sky-500/10 transition"
+                        >
+                          <Send className="w-4 h-4" />
+                          Telegram
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => void saveMemberRow(m)}
+                          className="inline-flex items-center gap-2 rounded-2xl border border-emerald-400/70 bg-emerald-950/15 px-4 py-2 text-sm font-semibold text-emerald-100 hover:bg-emerald-500/10 transition"
+                        >
+                          <Save className="w-4 h-4" />
+                          Salva
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => void deleteMember(m.id)}
+                          className="inline-flex items-center gap-2 rounded-2xl border border-rose-400/60 bg-rose-950/15 px-4 py-2 text-sm font-semibold text-rose-100 hover:bg-rose-500/10 transition"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                          Elimina
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* INVITES LIST */}
+              <div className="mt-8 border-t border-white/10 pt-6">
+                <h3 className="text-lg font-semibold text-slate-100 mb-3 flex items-center gap-2">
+                  <Link2 className="w-5 h-5 text-cyan-200" />
+                  Inviti pendenti
+                </h3>
+
+                {!invitesAvailable ? (
+                  <div className="rounded-2xl border border-amber-400/40 bg-amber-950/10 p-3 text-sm text-amber-100">
+                    Inviti non disponibili. Esegui lo SQL per attivarli.
+                  </div>
+                ) : invitesLoading ? (
+                  <div className="text-sm text-slate-400">Caricamento inviti…</div>
+                ) : invites.length === 0 ? (
+                  <div className="text-sm text-slate-400">Nessun invito ancora.</div>
+                ) : (
+                  <div className="space-y-2">
+                    {invites.map((inv) => {
+                      const inviteUrl = makeInviteUrl(inv.token)
+                      const statusColor =
+                        inv.status === 'accepted'
+                          ? 'text-emerald-200'
+                          : inv.status === 'revoked'
+                          ? 'text-rose-200'
+                          : inv.status === 'expired'
+                          ? 'text-amber-200'
+                          : 'text-cyan-200'
+
+                      return (
+                        <div key={inv.id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                            <div>
+                              <div className="text-sm font-semibold text-slate-100">
+                                {inv.full_name?.trim() ? inv.full_name : inv.email}
+                              </div>
+                              <div className="text-xs text-slate-400">
+                                {inv.email} · {roleLabel(inv.role)} · <span className={statusColor}>{inv.status}</span>
+                              </div>
+                              <div className="text-[11px] text-slate-500 mt-1 tabular-nums">
+                                token: {inv.token.slice(0, 10)}...
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2 justify-end">
+                              <button
+                                type="button"
+                                onClick={() => void copyToClipboard(inviteUrl)}
+                                className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.06] transition"
+                              >
+                                <Copy className="w-4 h-4" />
+                                Copia link
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void openWhatsAppInvite({
+                                    email: inv.email,
+                                    role: inv.role,
+                                    full_name: inv.full_name || null,
+                                    phone: inv.phone || null,
+                                    telegram_chat_id: inv.telegram_chat_id || null,
+                                  })
+                                }
+                                className="inline-flex items-center gap-2 rounded-2xl border border-emerald-400/40 bg-emerald-950/10 px-3 py-2 text-xs font-semibold text-emerald-100 hover:bg-emerald-500/10 transition"
+                              >
+                                <MessageCircle className="w-4 h-4" />
+                                WhatsApp
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void openTelegramInvite({
+                                    email: inv.email,
+                                    role: inv.role,
+                                    full_name: inv.full_name || null,
+                                    phone: inv.phone || null,
+                                    telegram_chat_id: inv.telegram_chat_id || null,
+                                  })
+                                }
+                                className="inline-flex items-center gap-2 rounded-2xl border border-sky-400/40 bg-sky-950/10 px-3 py-2 text-xs font-semibold text-sky-100 hover:bg-sky-500/10 transition"
+                              >
+                                <Send className="w-4 h-4" />
+                                Telegram
+                              </button>
+
+                              {inv.status === 'pending' ? (
+                                <button
+                                  type="button"
+                                  onClick={() => void revokeInvite(inv.id)}
+                                  className="inline-flex items-center gap-2 rounded-2xl border border-amber-400/40 bg-amber-950/10 px-3 py-2 text-xs font-semibold text-amber-100 hover:bg-amber-500/10 transition"
+                                >
+                                  <X className="w-4 h-4" />
+                                  Revoca
+                                </button>
+                              ) : null}
+
+                              <button
+                                type="button"
+                                onClick={() => void deleteInvite(inv.id)}
+                                className="inline-flex items-center gap-2 rounded-2xl border border-rose-400/50 bg-rose-950/10 px-3 py-2 text-xs font-semibold text-rose-100 hover:bg-rose-500/10 transition"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                                Elimina
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* NOTIFICHE GLOBALI - DIRETTORE */}
+              <div className="mt-8 border-t border-white/10 pt-6">
+                <h3 className="text-lg font-semibold text-slate-100 mb-4">📱 Notifiche Globali - Direttore</h3>
+
+                <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 space-y-3">
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-100 mb-2">Telegram User ID (Direttore)</label>
+                    <input
+                      type="text"
+                      value={telegramUserId}
+                      onChange={(e) => setTelegramUserId(e.target.value)}
+                      placeholder="Inserisci il tuo Telegram User ID"
+                      className="w-full px-4 py-2 rounded-xl border border-white/10 bg-white/[0.03] text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-white/20"
+                      style={{ colorScheme: 'dark' }}
+                    />
+                    <p className="text-xs text-slate-400 mt-2 leading-relaxed">
+                      Per ottenere il tuo ID: scrivi a <code className="bg-white/5 px-2 py-0.5 rounded text-cyan-300 font-mono">@userinfobot</code>.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-6 text-[12px] text-slate-400 border-t border-white/10 pt-4 leading-relaxed">
+                Tip: per inviti WhatsApp/Telegram, se l’utente non è registrato viene creato un invito “pending” con link copiabile.
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* STEP: CONFERMA (uguale alla tua versione, mantenuto) */}
+        {currentStep === 'conferma' && (
+          <div className="space-y-6">
+            <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-6">
+              <h2 className="text-xl font-bold mb-6 text-cyan-200">✅ Checklist Qualità (solo qui)</h2>
+
+              <div className="space-y-3">
+                <div className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.02] border border-white/10">
+                  {isFieldFilled(name) ? <Check className="w-5 h-5 text-emerald-400" /> : <AlertCircle className="w-5 h-5 text-slate-500" />}
+                  <div className="flex-1">
+                    <div className="text-sm font-semibold">Nome ristorante</div>
+                    <div className="text-xs text-slate-400">{name || 'Non compilato'}</div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.02] border border-white/10">
+                  {isFieldFilled(slug) ? <Check className="w-5 h-5 text-emerald-400" /> : <AlertCircle className="w-5 h-5 text-slate-500" />}
+                  <div className="flex-1">
+                    <div className="text-sm font-semibold">Slug</div>
+                    <div className="text-xs text-slate-400">{slug || 'Non compilato'}</div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.02] border border-white/10">
+                  {isFieldFilled(email) && isValidEmail(email) ? <Check className="w-5 h-5 text-emerald-400" /> : <AlertCircle className="w-5 h-5 text-slate-500" />}
+                  <div className="flex-1">
+                    <div className="text-sm font-semibold">Email</div>
+                    <div className="text-xs text-slate-400">{email || 'Non compilato'}</div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.02] border border-white/10">
+                  {isFieldFilled(phone) && isValidPhone(phone) ? <Check className="w-5 h-5 text-emerald-400" /> : <AlertCircle className="w-5 h-5 text-slate-500" />}
+                  <div className="flex-1">
+                    <div className="text-sm font-semibold">Telefono</div>
+                    <div className="text-xs text-slate-400">{phone || 'Non compilato'}</div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.02] border border-white/10">
+                  {isFieldFilled(address) ? <Check className="w-5 h-5 text-emerald-400" /> : <AlertCircle className="w-5 h-5 text-slate-500" />}
+                  <div className="flex-1">
+                    <div className="text-sm font-semibold">Indirizzo</div>
+                    <div className="text-xs text-slate-400">{address || 'Non compilato'}</div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.02] border border-white/10">
+                  {isFieldFilled(city) ? <Check className="w-5 h-5 text-emerald-400" /> : <AlertCircle className="w-5 h-5 text-slate-500" />}
+                  <div className="flex-1">
+                    <div className="text-sm font-semibold">Città</div>
+                    <div className="text-xs text-slate-400">{city || 'Non compilato'}</div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.02] border border-white/10">
+                  {isFieldFilled(country) ? <Check className="w-5 h-5 text-emerald-400" /> : <AlertCircle className="w-5 h-5 text-slate-500" />}
+                  <div className="flex-1">
+                    <div className="text-sm font-semibold">Paese</div>
+                    <div className="text-xs text-slate-400">{country || 'Non compilato'}</div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.02] border border-white/10">
+                  {Object.keys(operatingHours).length > 0 ? <Check className="w-5 h-5 text-emerald-400" /> : <AlertCircle className="w-5 h-5 text-slate-500" />}
+                  <div className="flex-1">
+                    <div className="text-sm font-semibold">Fasce orarie</div>
+                    <div className="text-xs text-slate-400">{Object.keys(operatingHours).length > 0 ? `${Object.keys(operatingHours).length} giorni configurati` : 'Non configurate'}</div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.02] border border-white/10">
+                  {teamRows.length > 0 ? <Check className="w-5 h-5 text-emerald-400" /> : <AlertCircle className="w-5 h-5 text-slate-500" />}
+                  <div className="flex-1">
+                    <div className="text-sm font-semibold">Team</div>
+                    <div className="text-xs text-slate-400">{teamRows.length > 0 ? `${teamRows.length} membro/i` : 'Nessun membro'}</div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.02] border border-white/10">
+                  {isFieldFilled(logoUrl) ? <Check className="w-5 h-5 text-emerald-400" /> : <AlertCircle className="w-5 h-5 text-slate-500" />}
+                  <div className="flex-1">
+                    <div className="text-sm font-semibold">Logo</div>
+                    <div className="text-xs text-slate-400">{logoUrl ? 'Caricato' : 'Non caricato'}</div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.02] border border-white/10">
+                  {isFieldFilled(coverUrl) ? <Check className="w-5 h-5 text-emerald-400" /> : <AlertCircle className="w-5 h-5 text-slate-500" />}
+                  <div className="flex-1">
+                    <div className="text-sm font-semibold">Copertina</div>
+                    <div className="text-xs text-slate-400">{coverUrl ? 'Caricata' : 'Non caricata'}</div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.02] border border-white/10">
+                  {isFieldFilled(telegramUserId) ? <Check className="w-5 h-5 text-emerald-400" /> : <AlertCircle className="w-5 h-5 text-slate-500" />}
+                  <div className="flex-1">
+                    <div className="text-sm font-semibold">Telegram User ID</div>
+                    <div className="text-xs text-slate-400">{telegramUserId ? `${telegramUserId}` : 'Non compilato'}</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-3xl border border-cyan-500/40 bg-gradient-to-br from-cyan-950/30 to-blue-950/30 p-6">
+              <div className="mb-4">
+                <div className="text-sm font-semibold text-cyan-200 mb-2">Ristorante attuale</div>
+                <div className="text-2xl font-bold text-white">{restaurant?.name ? restaurant.name : 'Seleziona un locale'}</div>
+              </div>
+
+              <div className="text-sm text-slate-300 mb-6 border-t border-cyan-500/20 pt-4">
+                ✅ Ultimo step: clicca "Salva e Pubblica" per applicare tutte le impostazioni.
+              </div>
+
+              <div className="mb-6">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-semibold text-slate-300">Completamento globale</span>
+                  <span className="text-sm font-bold text-cyan-300">{progress}%</span>
+                </div>
+                <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
+                  <div className="h-full bg-gradient-to-r from-cyan-500 to-emerald-500 transition-all duration-300" style={{ width: `${progress}%` }}></div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => void handleSave()}
+                disabled={saving}
+                className="w-full px-4 py-3 bg-gradient-to-r from-cyan-600 to-cyan-500 text-white rounded-xl font-bold hover:from-cyan-700 hover:to-cyan-600 disabled:opacity-50 transition flex items-center justify-center gap-2"
+              >
+                {saving ? (
+                  <>
+                    <div className="animate-spin h-5 w-5 border-2 border-white border-t-transparent rounded-full"></div>
+                    Salvataggio...
+                  </>
+                ) : (
+                  <>
+                    <Check className="w-5 h-5" />
+                    Salva e Pubblica
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* BOTTOM NAVIGATION */}
+        <div className="mt-12 flex items-center justify-between gap-4 pb-12">
+          <button
+            type="button"
+            onClick={() => prevStep()}
+            disabled={currentStep === 'generale'}
+            className="flex items-center gap-2 px-6 py-2.5 rounded-xl border border-white/10 bg-white/[0.03] text-slate-200 hover:bg-white/[0.06] disabled:opacity-30 disabled:cursor-not-allowed transition"
+          >
+            <ChevronDown className="w-4 h-4 rotate-90" />
+            Indietro
+          </button>
+
+          <div className="text-sm text-slate-400 font-semibold">
+            {STEPS.indexOf(currentStep) + 1} / {STEPS.length}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => nextStep()}
+            disabled={currentStep === 'conferma'}
+            className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-cyan-600 text-white hover:bg-cyan-700 disabled:opacity-30 disabled:cursor-not-allowed transition font-semibold"
+          >
+            Avanti
+            <ChevronRight className="w-4 h-4" />
+          </button>
         </div>
       </div>
     </div>
