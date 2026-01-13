@@ -720,14 +720,16 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
             <div className="overflow-hidden rounded-3xl border border-white/12 bg-gradient-to-br from-white/8 to-white/3 p-6">
               <div className="flex items-center gap-4 mb-6">
                 {restaurant?.logo_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={restaurant.logo_url}
-                    alt={effectiveName}
-                    className="h-16 w-16 rounded-2xl object-cover"
-                  />
+                  <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-white/5">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={restaurant.logo_url}
+                      alt={effectiveName}
+                      className="h-full w-full object-contain p-2"
+                    />
+                  </div>
                 ) : (
-                  <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400/30 to-purple-400/30 text-xl font-extrabold">
+                  <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400/30 to-purple-400/30 text-xl font-extrabold">
                     {(effectiveName || 'R').slice(0, 1).toUpperCase()}
                   </div>
                 )}
