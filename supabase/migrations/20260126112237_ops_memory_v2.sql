@@ -1,0 +1,3 @@
+-- placeholder: this migration exists on remote history (was applied there).
+-- kept to align local migration directory with remote schema_migrations.
+-- (no-op)
