@@ -65,15 +65,24 @@ export default function AssistantChat({
     setLoading(true);
 
     try {
+      // ✅ ENTERPRISE: tenant obbligatorio lato route (invia anche header come fallback)
+      const rid = (restaurantId || "").trim() || null;
+
       const res = await fetch("/api/assistant_v7", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(rid ? { "x-restaurant-id": rid } : {}),
+        },
         body: JSON.stringify({
           message: trimmed,
+          restaurantId: rid, // ✅ top-level (route.ts lo legge)
+          tenantId: rid, // ✅ compat
           options: {
             autoCreateReservations: true,
             autoSendWhatsApp: false,
-            restaurantId: restaurantId ?? null,
+            restaurantId: rid, // ✅ compat vecchie shape
+            tenantId: rid,
           },
         }),
       });

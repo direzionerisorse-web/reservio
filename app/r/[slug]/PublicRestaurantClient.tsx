@@ -70,6 +70,14 @@ const T: Record<Lang, Record<string, string>> = {
     more: 'Opzioni',
     close: 'Chiudi',
     recap: 'Riepilogo prenotazione',
+
+    notifyTitle: 'Ricevi anche una notifica (gratis)',
+    notifyHint: 'WhatsApp apre la chat del ristorante: premi “Invia”. Telegram apre il bot: premi “Start”.',
+    notifyTelegram: 'Telegram (gratis)',
+    notifyWhatsApp: 'WhatsApp (apri e invia)',
+    copyQrLink: 'Copia link QR',
+    openQrLink: 'Apri QR',
+
   },
   en: {
     book: 'Book a table',
@@ -105,6 +113,14 @@ const T: Record<Lang, Record<string, string>> = {
     more: 'Options',
     close: 'Close',
     recap: 'Booking summary',
+
+    notifyTitle: 'Ricevi anche una notifica (gratis)',
+    notifyHint: 'WhatsApp apre la chat del ristorante: premi “Invia”. Telegram apre il bot: premi “Start”.',
+    notifyTelegram: 'Telegram (gratis)',
+    notifyWhatsApp: 'WhatsApp (apri e invia)',
+    copyQrLink: 'Copia link QR',
+    openQrLink: 'Apri QR',
+
   },
   es: {
     book: 'Reserva una mesa',
@@ -140,6 +156,14 @@ const T: Record<Lang, Record<string, string>> = {
     more: 'Opciones',
     close: 'Cerrar',
     recap: 'Resumen',
+
+    notifyTitle: 'Ricevi anche una notifica (gratis)',
+    notifyHint: 'WhatsApp apre la chat del ristorante: premi “Invia”. Telegram apre il bot: premi “Start”.',
+    notifyTelegram: 'Telegram (gratis)',
+    notifyWhatsApp: 'WhatsApp (apri e invia)',
+    copyQrLink: 'Copia link QR',
+    openQrLink: 'Apri QR',
+
   },
   fr: {
     book: 'Réserver une table',
@@ -175,6 +199,14 @@ const T: Record<Lang, Record<string, string>> = {
     more: 'Options',
     close: 'Fermer',
     recap: 'Récapitulatif',
+
+    notifyTitle: 'Ricevi anche una notifica (gratis)',
+    notifyHint: 'WhatsApp apre la chat del ristorante: premi “Invia”. Telegram apre il bot: premi “Start”.',
+    notifyTelegram: 'Telegram (gratis)',
+    notifyWhatsApp: 'WhatsApp (apri e invia)',
+    copyQrLink: 'Copia link QR',
+    openQrLink: 'Apri QR',
+
   },
   de: {
     book: 'Tisch reservieren',
@@ -210,6 +242,14 @@ const T: Record<Lang, Record<string, string>> = {
     more: 'Optionen',
     close: 'Schließen',
     recap: 'Übersicht',
+
+    notifyTitle: 'Ricevi anche una notifica (gratis)',
+    notifyHint: 'WhatsApp apre la chat del ristorante: premi “Invia”. Telegram apre il bot: premi “Start”.',
+    notifyTelegram: 'Telegram (gratis)',
+    notifyWhatsApp: 'WhatsApp (apri e invia)',
+    copyQrLink: 'Copia link QR',
+    openQrLink: 'Apri QR',
+
   },
   'pt-BR': {
     book: 'Reserve uma mesa',
@@ -301,6 +341,65 @@ function todayISO(): string {
   return new Date().toISOString().slice(0, 10)
 }
 
+
+function normalizePhoneForWhatsApp(phone: string | null | undefined, countryHint?: string | null): string | null {
+  const raw = String(phone || '').trim()
+  if (!raw) return null
+
+  let digits = raw.replace(/\D+/g, '')
+  if (!digits) return null
+
+  if (digits.startsWith('00')) digits = digits.slice(2)
+
+  const hint = String(countryHint || '').toLowerCase()
+  const assumeItaly = !hint || hint === 'it' || hint.includes('ital')
+
+  // Best-effort: if number looks local (9–11 digits) and we're likely in Italy, prefix 39
+  if (assumeItaly && !digits.startsWith('39') && digits.length >= 9 && digits.length <= 11) {
+    digits = `39${digits}`
+  }
+
+  // WhatsApp requires full international number without '+'
+  return digits
+}
+
+function buildCheckinQrLink(reservationId: string | null | undefined) {
+  if (!reservationId) return null
+  const base = typeof window !== 'undefined' ? window.location.origin : ''
+  if (!base) return null
+  return `${base}/checkin?rid=${encodeURIComponent(reservationId)}`
+}
+
+function buildWhatsAppLink(restaurantPhone: string | null | undefined, message: string, countryHint?: string | null) {
+  const digits = normalizePhoneForWhatsApp(restaurantPhone, countryHint)
+  if (!digits) return null
+  return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`
+}
+
+function safeCopyToClipboard(text: string) {
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      return navigator.clipboard.writeText(text)
+    }
+  } catch {}
+  // fallback
+  try {
+    const el = document.createElement('textarea')
+    el.value = text
+    el.style.position = 'fixed'
+    el.style.opacity = '0'
+    document.body.appendChild(el)
+    el.focus()
+    el.select()
+    document.execCommand('copy')
+    document.body.removeChild(el)
+    return Promise.resolve()
+  } catch {
+    return Promise.reject(new Error('copy_failed'))
+  }
+}
+
+
 function phoneDigitsForWhatsApp(raw: string) {
   return (raw || '').replace(/[^\d]/g, '')
 }
@@ -362,6 +461,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState<{ id?: string } | null>(null)
   const [showRecap, setShowRecap] = useState(false)
+  const [toast, setToast] = useState('')
 
   const meta = useMemo(
     () =>
@@ -684,7 +784,112 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                 <span>
                   {phone} {email ? `• ${email}` : ''}
                 </span>
+            
+            {/* Optional free notifications */}
+            <div className="mt-6 rounded-2xl border border-white/12 bg-white/3 p-4">
+              <div className="text-sm font-extrabold">{t.notifyTitle}</div>
+              <div className="mt-1 text-xs text-white/60">{t.notifyHint}</div>
+
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                {/* Telegram: user-initiated, free */}
+                {process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME ? (
+                  <a
+                    href={
+                      success?.id
+                        ? `https://t.me/${process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME}?start=${encodeURIComponent(
+                            `rid_${success.id}`
+                          )}`
+                        : '#'
+                    }
+                    target="_blank"
+                    rel="noreferrer"
+                    className="h-11 px-4 rounded-2xl border border-white/14 bg-black/30 hover:bg-black/40 text-white/90 font-extrabold inline-flex items-center justify-center gap-2"
+                    aria-disabled={!success?.id}
+                    onClick={(e) => {
+                      if (!success?.id) e.preventDefault()
+                    }}
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    {t.notifyTelegram}
+                  </a>
+                ) : (
+                  <button
+                    className="h-11 px-4 rounded-2xl border border-white/10 bg-black/20 text-white/40 font-extrabold inline-flex items-center justify-center gap-2 cursor-not-allowed"
+                    title="Bot Telegram non configurato"
+                    disabled
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    {t.notifyTelegram}
+                  </button>
+                )}
+
+                {/* WhatsApp: click-to-chat to restaurant, user presses send */}
+                <a
+                  href={
+                    (() => {
+                      const qr = buildCheckinQrLink(success?.id)
+                      const msg =
+                        `Ciao! Ho appena prenotato su WePax per ${effectiveName}.\n` +
+                        `Codice: ${success?.id || ''}\n` +
+                        `Data: ${date}  Ora: ${time}  Pax: ${pax}\n` +
+                        (qr ? `QR: ${qr}\n` : '') +
+                        `Invio questo messaggio per ricevere conferma su WhatsApp.`
+                      return buildWhatsAppLink(restaurant?.phone || null, msg, restaurant?.country || null) || '#'
+                    })()
+                  }
+                  target="_blank"
+                  rel="noreferrer"
+                  className="h-11 px-4 rounded-2xl border border-white/14 bg-emerald-500/10 hover:bg-emerald-500/15 text-white/90 font-extrabold inline-flex items-center justify-center gap-2"
+                  onClick={(e) => {
+                    const hasPhone = !!(restaurant?.phone && normalizePhoneForWhatsApp(restaurant.phone, restaurant.country))
+                    if (!hasPhone) e.preventDefault()
+                  }}
+                  title={!restaurant?.phone ? 'Numero WhatsApp del ristorante non disponibile' : undefined}
+                >
+                  <PhoneCall className="h-4 w-4" />
+                  {t.notifyWhatsApp}
+                </a>
               </div>
+
+              {/* QR quick actions */}
+              <div className="mt-3 flex flex-wrap gap-2">
+                <a
+                  href={buildCheckinQrLink(success?.id) || '#'}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="h-9 px-3 rounded-xl border border-white/12 bg-white/5 hover:bg-white/10 text-white/80 text-xs font-extrabold inline-flex items-center gap-2"
+                  onClick={(e) => {
+                    if (!success?.id) e.preventDefault()
+                  }}
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  {t.openQrLink}
+                </a>
+                <button
+                  type="button"
+                  className="h-9 px-3 rounded-xl border border-white/12 bg-white/5 hover:bg-white/10 text-white/80 text-xs font-extrabold inline-flex items-center gap-2"
+                  onClick={async () => {
+                    const qr = buildCheckinQrLink(success?.id)
+                    if (!qr) return
+                    try {
+                      await safeCopyToClipboard(qr)
+                      setToast('Link QR copiato ✅')
+                      setTimeout(() => setToast(''), 2000)
+                    } catch {
+                      setToast('Copia non riuscita')
+                      setTimeout(() => setToast(''), 2000)
+                    }
+                  }}
+                >
+                  <Sparkles className="h-4 w-4" />
+                  {t.copyQrLink}
+                </button>
+              </div>
+
+              {!!toast && <div className="mt-2 text-xs text-white/70">{toast}</div>}
+            </div>
+
+  </div>
             </div>
 
             <button

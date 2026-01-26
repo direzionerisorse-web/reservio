@@ -195,7 +195,9 @@ export default function LoginInner({ redirect = '/admin' }: { redirect?: string 
 
       await setActiveRestaurant(authUserId, r.id)
 
-      setCookies({ authToken: authUserId, role: appRole, restaurantId: r.id })
+              const { data: sessData } = await supabase.auth.getSession()
+        const accessToken = sessData?.session?.access_token || ''
+        setCookies({ authToken: accessToken || authUserId, role: appRole, restaurantId: r.id })
 
       if (typeof setUser === 'function') {
         setUser({

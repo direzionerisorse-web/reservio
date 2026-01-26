@@ -1,4 +1,3 @@
-
 // app/api/assistant_v7/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { runAssistantOperatorV7 } from "./4_operations";
@@ -73,14 +72,39 @@ function detectAdvisorIntent(message: string): boolean {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    const body: any = await req.json().catch(() => ({}));
 
-    const userMessage: string = body?.message?.trim() || "";
-    const mode: string = body?.mode || "chat"; // ← NUOVO CAMPO MODE
-    const options = body?.options || {};
-    const restaurantId = options.restaurantId || null;
-    const autoCreateReservations = options.autoCreateReservations ?? true;
-    const autoSendWhatsApp = options.autoSendWhatsApp ?? false;
+    const userMessage: string = String(body?.message || "").trim();
+    const mode: string = String(body?.mode || "chat"); // chat | advisor | cockpit_decision_cards
+    const options: any = body?.options || {};
+
+    // ✅ ENTERPRISE TENANT GUARD (evita prenotazioni "chat" senza restaurant_id)
+    const restaurantId: string | null =
+      body?.restaurantId ||
+      body?.tenantId ||
+      options?.restaurantId ||
+      options?.tenantId ||
+      req.headers.get("x-restaurant-id") ||
+      null;
+
+    if (!restaurantId) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "restaurantId mancante (tenant obbligatorio). Se stai chiamando assistant_v7 dal client, passa options.restaurantId o header x-restaurant-id.",
+        },
+        { status: 400 }
+      );
+    }
+
+    // Normalizza in tutte le shape possibili (body + options)
+    body.restaurantId = restaurantId;
+    body.tenantId = restaurantId;
+    body.options = { ...(options || {}), restaurantId, tenantId: restaurantId };
+
+    const autoCreateReservations = body.options.autoCreateReservations ?? true;
+    const autoSendWhatsApp = body.options.autoSendWhatsApp ?? false;
 
     if (!userMessage && mode !== "cockpit_decision_cards") {
       return NextResponse.json(
@@ -262,7 +286,9 @@ function buildCockpitPrompt(opts: {
     `- NO-SHOW count: ${metrics?.noShowArrivalsCount || 0}`,
     `- Service Queue CRIT: ${metrics?.serviceQueueCritical || 0}`,
     `- POS aperti: ${metrics?.pos?.openTickets || 0} conti`,
-    `- POS non pagati: ${metrics?.pos?.unpaidTickets || 0} conti (€${metrics?.pos?.openAmount || 0})`,
+    `- POS non pagati: ${metrics?.pos?.unpaidTickets || 0} conti (€${
+      metrics?.pos?.openAmount || 0
+    })`,
     "",
     "CONFIGURAZIONE AI:",
     `- Late grace: ${config?.late_grace_min || 15}min`,
@@ -271,6 +297,9 @@ function buildCockpitPrompt(opts: {
     "",
     "TASK: Genera 5-7 punti decisioni con azioni concrete per il direttore/maître.",
   ];
+
+  // snapshot non usato nel prompt “lite”, ma lo teniamo nel tipo per futuri upgrade
+  void snapshot;
 
   return lines.join("\n");
 }
@@ -296,7 +325,9 @@ function fallbackCockpitAnalysis(opts: {
   if ((metrics?.noShowArrivalsCount || 0) > 0) {
     lines.push(`## 🚨 NO-SHOW ALERT`);
     lines.push(`- Conteggio: **${metrics.noShowArrivalsCount}** prenotazioni`);
-    lines.push(`- Azione: Chiama immediatamente i clienti, valuta rilascio tavoli`);
+    lines.push(
+      `- Azione: Chiama immediatamente i clienti, valuta rilascio tavoli`
+    );
     lines.push("");
   }
 
@@ -320,21 +351,25 @@ function fallbackCockpitAnalysis(opts: {
   if ((metrics?.occupancy || 0) >= 85) {
     lines.push(`## 🔥 OCCUPANCY ALTA`);
     lines.push(`- Percentuale: **${metrics.occupancy}%**`);
-    lines.push(`- Azione: Rinforza staff, accelera seating, managed waiting list`);
+    lines.push(
+      `- Azione: Rinforza staff, accelera seating, managed waiting list`
+    );
     lines.push("");
   }
 
   if ((metrics?.avgTime || 0) > (config?.long_occ_min || 110)) {
     lines.push(`## 📏 PERMANENZA LUNGA`);
-    lines.push(`- Media: **${metrics.avgTime}min** (soglia: ${config?.long_occ_min}min)`);
+    lines.push(
+      `- Media: **${metrics.avgTime}min** (soglia: ${
+        config?.long_occ_min
+      }min)`
+    );
     lines.push(`- Azione: Check discreto, proponi caffè/dolce, poi conto`);
     lines.push("");
   }
 
   lines.push(`## ✅ RACCOMANDAZIONI`);
-  lines.push(
-    `1. Mantieni flusso ordini regolare per evitare colli di bottiglia`
-  );
+  lines.push(`1. Mantieni flusso ordini regolare per evitare colli di bottiglia`);
   lines.push(`2. Monitora service queue ogni 5min`);
   lines.push(`3. Prepara lista d'attesa se occupancy >90%`);
   lines.push(`4. Allerta staff di supporto per tavoli lunghi`);

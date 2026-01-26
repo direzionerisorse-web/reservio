@@ -23,7 +23,6 @@ import {
   Sparkles,
   Layers,
   LayoutGrid,
-  MessageCircle,
   Zap,
 } from 'lucide-react'
 
@@ -31,6 +30,11 @@ interface MenuItem {
   label: string
   href: string
   icon: LucideIcon
+  /**
+   * Se impostato, forza il comportamento di prefetch per questa rotta.
+   * Se omesso, usiamo una logica smart (disabilitato sulle pagine pesanti).
+   */
+  prefetch?: boolean
   category: 'dashboard' | 'reservations' | 'management' | 'analytics' | 'settings'
   badge?: string
   badgeTone?: 'live' | 'today'
@@ -50,7 +54,14 @@ const menuItems: MenuItem[] = [
 
   // RESERVATIONS
   { label: 'Calendario', href: '/admin/calendar', icon: Calendar, category: 'reservations' },
-  { label: 'Oggi', href: '/admin/prenotazioni', icon: Clock, category: 'reservations', badge: 'OGGI', badgeTone: 'today' },
+  {
+    label: 'Oggi',
+    href: '/admin/prenotazioni',
+    icon: Clock,
+    category: 'reservations',
+    badge: 'OGGI',
+    badgeTone: 'today',
+  },
   { label: 'Nuova prenotazione', href: '/admin/reservations/manage', icon: Calendar, category: 'reservations' },
   { label: 'Archivio prenotazioni', href: '/admin/reservations', icon: Users, category: 'reservations' },
   { label: 'Check-in & Reception', href: '/admin/checkin', icon: CheckCircle2, category: 'reservations' },
@@ -60,7 +71,10 @@ const menuItems: MenuItem[] = [
   { label: 'Menu', href: '/admin/menu', icon: UtensilsCrossed, category: 'management' },
   { label: 'Clienti', href: '/admin/customers', icon: Users, category: 'management' },
   { label: 'Loyalty', href: '/admin/loyalty', icon: Gift, category: 'management' },
-  { label: 'Staff', href: '/admin/staff', icon: Users2, category: 'management' },
+  
+  { label: 'Staff Hub', href: '/admin/staff/hub', icon: Users2, category: 'management', badge: 'NEW', badgeTone: 'today' },
+  { label: 'Staff (Persone)', href: '/admin/staff', icon: Users2, category: 'management' },
+  { label: 'Turni & Presenze', href: '/admin/staff/schedule', icon: Calendar, category: 'management', prefetch: false },
 
   // ANALYTICS
   { label: 'Analytics', href: '/admin/analytics', icon: TrendingUp, category: 'analytics' },
@@ -70,7 +84,6 @@ const menuItems: MenuItem[] = [
   // SETTINGS
   { label: 'Impostazioni', href: '/admin/settings', icon: Settings, category: 'settings' },
   { label: 'Gestisci Aree', href: '/admin/areas', icon: Layers, category: 'settings' },
-  
 ]
 
 interface CategoryConfig {
@@ -141,6 +154,17 @@ const SIDEBAR_OPEN_W = 256
 const SIDEBAR_CLOSED_W = 72
 const LS_KEY = 'reservio_admin_sidebar_open'
 
+// Rotte notoriamente pesanti: meglio non prefetcharle (riduce richieste _rsc, CPU e "lag" in navigazione)
+function isHeavyRoute(href: string) {
+  return (
+    href === '/admin/tables/advanced-page' ||
+    href === '/admin/analytics' ||
+    href === '/admin/ai-analytics' ||
+    href === '/admin/prenotazioni' ||
+    href.startsWith('/admin/prenotazioni/')
+  )
+}
+
 export default function AdminSidebar() {
   const pathname = usePathname()
   const { user, setUser } = useRestaurantStore()
@@ -186,9 +210,7 @@ export default function AdminSidebar() {
 
   const shellWClass = isOpen ? 'w-64' : 'w-[72px]'
   const navGapClass = isOpen ? 'space-y-6 px-2' : 'space-y-3 px-1'
-  const navLinkBase = isOpen
-    ? 'justify-start px-3'
-    : 'justify-center px-0 w-12 mx-auto'
+  const navLinkBase = isOpen ? 'justify-start px-3' : 'justify-center px-0 w-12 mx-auto'
 
   return (
     <>
@@ -258,7 +280,11 @@ export default function AdminSidebar() {
             className="p-1.5 hover:bg-neutral-800 rounded-md transition-colors flex-shrink-0"
             aria-label="Toggle sidebar"
           >
-            {isOpen ? <ChevronLeft size={18} className="text-neutral-400" /> : <ChevronRight size={18} className="text-neutral-400" />}
+            {isOpen ? (
+              <ChevronLeft size={18} className="text-neutral-400" />
+            ) : (
+              <ChevronRight size={18} className="text-neutral-400" />
+            )}
           </button>
         </div>
 
@@ -288,8 +314,7 @@ export default function AdminSidebar() {
                     const isLive = item.badgeTone === 'live'
                     const isToday = item.badgeTone === 'today'
 
-                    const base =
-                      `flex items-center gap-3 h-11 rounded-xl transition-all duration-150 group relative ${navLinkBase}`
+                    const base = `flex items-center gap-3 h-11 rounded-xl transition-all duration-150 group relative ${navLinkBase}`
 
                     const activeCls =
                       active || isTablesPro
@@ -298,10 +323,15 @@ export default function AdminSidebar() {
                           }`
                         : `text-neutral-400 ${itemConfig.hoverBg} hover:text-neutral-200`
 
+                    const shouldDisablePrefetch = isHeavyRoute(item.href)
+                    const computedPrefetch =
+                      typeof item.prefetch === 'boolean' ? item.prefetch : !shouldDisablePrefetch
+
                     return (
                       <Link
                         key={item.href}
                         href={item.href}
+                        prefetch={computedPrefetch}
                         aria-current={active ? 'page' : undefined}
                         title={!isOpen ? item.label : undefined}
                         className={`${base} ${activeCls}`}
@@ -314,7 +344,9 @@ export default function AdminSidebar() {
 
                             {item.badge && (
                               <span className="ml-auto text-xs px-2 py-0.5 bg-white/15 border border-white/10 rounded-full font-bold whitespace-nowrap flex items-center gap-1.5">
-                                <span className={`badgeDot ${isLive ? 'badgeDotLive' : isToday ? 'badgeDotToday' : 'badgeDotToday'}`} />
+                                <span
+                                  className={`badgeDot ${isLive ? 'badgeDotLive' : isToday ? 'badgeDotToday' : 'badgeDotToday'}`}
+                                />
                                 {item.badge}
                               </span>
                             )}

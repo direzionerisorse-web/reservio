@@ -1,6 +1,7 @@
 // app/api/ai/analytics/route.ts
 import { NextResponse } from "next/server";
-import { supabase } from "@/lib/supabaseClient";
+import { createClient } from "@supabase/supabase-js";
+import { cookies } from "next/headers";
 
 type InteractionLog = {
   id: string;
@@ -20,6 +21,12 @@ type AIDoc = {
   created_at: string;
 };
 
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "";
+const SUPABASE_SERVICE =
+  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+  process.env.SUPABASE_SERVICE_ROLE ||
+  "";
+
 function normalizeDate(date: Date) {
   return date.toISOString().slice(0, 10);
 }
@@ -33,12 +40,10 @@ function detectTopic(text: string): string {
     return "Aree";
   if (t.includes("attesa") || t.includes("lista d'attesa") || t.includes("wait"))
     return "Lista d'attesa";
-  if (t.includes("check-in") || t.includes("checkin"))
-    return "Check-in";
+  if (t.includes("check-in") || t.includes("checkin")) return "Check-in";
   if (t.includes("analytics") || t.includes("statistiche") || t.includes("report"))
     return "Analytics";
-  if (t.includes("cliente") || t.includes("storico"))
-    return "Clienti";
+  if (t.includes("cliente") || t.includes("storico")) return "Clienti";
 
   return "Altro";
 }
@@ -89,8 +94,33 @@ function isUnclear(log: InteractionLog): boolean {
   return feedbackBad || respBad || msgTooShort;
 }
 
+function supabaseAdmin() {
+  if (!SUPABASE_URL) throw new Error("Missing SUPABASE URL");
+  if (!SUPABASE_SERVICE) throw new Error("Missing SUPABASE_SERVICE_ROLE_KEY");
+
+  // Service role: bypass RLS, NO JWT user needed (perfetto per API server-side)
+  return createClient(SUPABASE_URL, SUPABASE_SERVICE, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  });
+}
+
 export async function GET() {
   try {
+    // --- Auth gate: resti coerente col tuo sistema cookie-based ---
+    const jar = await cookies(); // 👈 FIX: cookies() è Promise in Next 15
+    const token = jar.get("auth-token")?.value || "";
+    const role = jar.get("user-role")?.value || "";
+
+    if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (role && role !== "admin")
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+    const supabase = supabaseAdmin();
+
     const now = new Date();
     const msDay = 24 * 60 * 60 * 1000;
 
@@ -107,7 +137,10 @@ export async function GET() {
     if (logsErr) {
       console.error("AI analytics: error loading logs:", logsErr);
       return NextResponse.json(
-        { error: "Errore caricamento interaction_logs" },
+        {
+          error: "Errore caricamento interaction_logs",
+          details: String((logsErr as any)?.message || logsErr),
+        },
         { status: 500 }
       );
     }
@@ -124,14 +157,13 @@ export async function GET() {
     logs.forEach((log) => {
       const d = new Date(log.created_at);
       const key = normalizeDate(d);
-      if (dailyMap.has(key)) {
-        dailyMap.set(key, (dailyMap.get(key) || 0) + 1);
-      }
+      if (dailyMap.has(key)) dailyMap.set(key, (dailyMap.get(key) || 0) + 1);
     });
 
-    const dailySeries30 = Array.from(dailyMap.entries()).map(
-      ([date, count]) => ({ date, count })
-    );
+    const dailySeries30 = Array.from(dailyMap.entries()).map(([date, count]) => ({
+      date,
+      count,
+    }));
 
     // 3) Heatmap oraria 24h (aggregata)
     const hourlyCounts = new Array(24).fill(0);
@@ -145,7 +177,7 @@ export async function GET() {
     const topicMap = new Map<string, number>();
     const questionMap = new Map<string, number>();
     const userMap = new Map<string, number>();
-    const topicHourMap = new Map<string, number[]>(); // key: topic, value: [24]
+    const topicHourMap = new Map<string, number[]>();
 
     let totalVoice = 0;
     let totalText = 0;
@@ -164,17 +196,15 @@ export async function GET() {
       const userLabel = extractUserLabel(log.context);
       userMap.set(userLabel, (userMap.get(userLabel) || 0) + 1);
 
-      const isVoice = isVoiceInteraction(log.context);
-      if (isVoice) totalVoice += 1;
+      const voice = isVoiceInteraction(log.context);
+      if (voice) totalVoice += 1;
       else totalText += 1;
 
       if (isUnclear(log)) unclearCount += 1;
 
-      // topic x ora
       const d = new Date(log.created_at);
       const h = d.getHours();
-      const arr =
-        topicHourMap.get(topic) || new Array(24).fill(0);
+      const arr = topicHourMap.get(topic) || new Array(24).fill(0);
       arr[h] = (arr[h] || 0) + 1;
       topicHourMap.set(topic, arr);
     });
@@ -197,10 +227,7 @@ export async function GET() {
       total: totalVoice + totalText,
       voice: totalVoice,
       text: totalText,
-      voiceRate:
-        totalVoice + totalText > 0
-          ? totalVoice / (totalVoice + totalText)
-          : 0,
+      voiceRate: totalVoice + totalText > 0 ? totalVoice / (totalVoice + totalText) : 0,
     };
 
     const understanding = {
@@ -209,7 +236,6 @@ export async function GET() {
       unclearRate: logs.length > 0 ? unclearCount / logs.length : 0,
     };
 
-    // topic x ora -> top correlazioni (es. "20:00 — Tavoli")
     const correlations: { hour: number; topic: string; count: number }[] = [];
     topicHourMap.forEach((arr, topic) => {
       arr.forEach((count, h) => {
@@ -220,9 +246,7 @@ export async function GET() {
     const topCorrelations = correlations.slice(0, 10);
 
     // 5) Ultimi 7 giorni & helpful rate
-    const logs7 = logs.filter(
-      (l) => new Date(l.created_at).getTime() >= from7.getTime()
-    );
+    const logs7 = logs.filter((l) => new Date(l.created_at).getTime() >= from7.getTime());
     const total7 = logs7.length;
 
     const withFeedback7 = logs7.filter((l) => l.user_feedback !== null);
@@ -256,30 +280,26 @@ export async function GET() {
       .sort((a, b) => b.count - a.count)
       .slice(0, 5);
 
-    // 7) Ultimi ai_docs (pattern retrain)
+    // 7) Ultimi ai_docs
     const { data: docs, error: docsErr } = await supabase
       .from("ai_docs")
       .select("id,title,section,content,tags,created_at")
       .order("created_at", { ascending: false })
       .limit(8);
 
-    if (docsErr) {
-      console.error("AI analytics: error loading ai_docs:", docsErr);
-    }
+    if (docsErr) console.error("AI analytics: error loading ai_docs:", docsErr);
 
     const knowledgeDocs: AIDoc[] = (docs || []) as any;
 
     // 8) Busiest hour & top topic
     let busiestHour = null as null | { hour: number; count: number };
     hourlyCounts.forEach((c, h) => {
-      if (!busiestHour || c > busiestHour.count) {
-        busiestHour = { hour: h, count: c };
-      }
+      if (!busiestHour || c > busiestHour.count) busiestHour = { hour: h, count: c };
     });
 
     const topTopic = topics[0] || null;
 
-    // 9) Suggerimenti proattivi (AI insights)
+    // 9) Insights
     const insights: string[] = [];
 
     if (helpfulRate7 !== null && helpfulRate7 < 0.6 && total7 >= 20) {
@@ -287,27 +307,24 @@ export async function GET() {
         "Molte risposte non sono valutate come utili negli ultimi 7 giorni. Valuta di aggiungere esempi specifici alle knowledge base (ai_docs) per le domande più frequenti."
       );
     }
-
     if (understanding.unclearRate > 0.25 && understanding.total >= 30) {
       insights.push(
         "Una grande percentuale di messaggi non viene compresa chiaramente. Potrebbe essere utile aggiungere comandi rapidi più visibili o frasi esempio."
       );
     }
-
     if (voiceStats.voiceRate > 0.4) {
       insights.push(
         "Molte interazioni arrivano dal canale vocale: ha senso investire in comandi vocali ancora più ricchi e conferme vocali automatiche."
       );
     }
-
     if (busiestHour && busiestHour.count > logs.length * 0.15) {
       insights.push(
-        `C'è un picco di richieste intorno alle ${String(
-          busiestHour.hour
-        ).padStart(2, "0")}:00. Potresti mostrare in quella fascia oraria avvisi operativi o KPI più in evidenza.`
+        `C'è un picco di richieste intorno alle ${String(busiestHour.hour).padStart(
+          2,
+          "0"
+        )}:00. Potresti mostrare in quella fascia oraria avvisi operativi o KPI più in evidenza.`
       );
     }
-
     if (commonErrorPatterns.length > 0) {
       insights.push(
         "Ci sono frasi che generano spesso errori: crea risposte dedicate o flussi guidati per queste casistiche."
@@ -332,7 +349,6 @@ export async function GET() {
         commonErrorPatterns,
       },
       knowledgeDocs,
-      // nuove sezioni
       perUser,
       voiceStats,
       understanding,

@@ -7,7 +7,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { createClient } from "@supabase/supabase-js";
+import { supabaseBrowser } from "@/lib/supabase/browser";
 import { useRestaurantStore } from "@/lib/store";
 import {
   Users,
@@ -107,18 +107,16 @@ class CockpitErrorBoundary extends React.Component<
 // SUPABASE (CLIENT)
 // ========================================================
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL || "",
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ""
-);
+const supabase = supabaseBrowser();
+
 
 // ========================================================
 // TYPES & CONSTANTS
 // ========================================================
 
 type ToastLevel = "ok" | "warn" | "error";
-type TableState = "FREE" | "OCCUPIED" | "BLOCKED" | "OTHER";
-type TableFilter = "ALL" | "FREE" | "OCCUPIED" | "BLOCKED" | "LONG";
+type TableState = "FREE" | "OCCUPIED" | "ARRIVING" | "RESERVED" | "BLOCKED" | "OTHER";
+type TableFilter = "ALL" | "FREE" | "OCCUPIED" | "ARRIVING" | "RESERVED" | "BLOCKED" | "LONG";
 
 type Toast = { message: string; level: ToastLevel };
 
@@ -172,7 +170,7 @@ const DEFAULT_AI_CONFIG: RestaurantAiConfig = {
   no_show_min: 30,
   release_table_min: 30,
   long_occ_min: 110,
-  notify_channels: { cockpit: true, telegram: false, whatsapp: false },
+  notify_channels: { cockpit: true, telegram: true, whatsapp: true },
 };
 
 const SERVICE_QUEUE_THRESHOLDS = { warn: 10, danger: 20, critical: 30 } as const;
@@ -254,6 +252,17 @@ function getLocalISODate() {
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
 }
+
+function addDaysISODate(dateISO: string, days: number) {
+  const base = String(dateISO || getLocalISODate());
+  const d = new Date(base + "T12:00:00");
+  d.setDate(d.getDate() + asNumber(days, 0));
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 
 function parseHHMMToMinutes(s: string | null | undefined): number | null {
   if (!s) return null;
@@ -356,6 +365,21 @@ function pickAreaTheme(area: string) {
 
 function deriveTableState(status: string | null | undefined): TableState {
   const s = safeLower(status);
+  if (!s) return "OTHER";
+
+  // Priority: ARRIVING > RESERVED > others
+  if (s.includes("arriv") || s === "arriving") return "ARRIVING";
+
+  if (
+    s.includes("reserv") ||
+    s.includes("prenot") ||
+    s.includes("book") ||
+    s.includes("assign") ||
+    s.includes("hold") ||
+    s === "reserved"
+  )
+    return "RESERVED";
+
   if (
     s.includes("free") ||
     s === "available" ||
@@ -363,11 +387,162 @@ function deriveTableState(status: string | null | undefined): TableState {
     s.includes("disp")
   )
     return "FREE";
+
   if (s.includes("occ") || s === "occupied" || s.includes("occup"))
     return "OCCUPIED";
-  if (s.includes("block") || s === "blocked" || s.includes("blocc"))
+
+  if (
+    s.includes("block") ||
+    s === "blocked" ||
+    s.includes("blocc") ||
+    s.includes("offline") ||
+    s.includes("unavail") ||
+    s.includes("out") ||
+    s.includes("disab") ||
+    s.includes("broken") ||
+    s.includes("chius")
+  )
     return "BLOCKED";
+
   return "OTHER";
+}
+
+// ========================================================
+// ARRIVING / RESERVED derivation (auto, time-based)
+// ========================================================
+
+const ARRIVING_WINDOW_MIN = 10;
+const ARRIVING_GRACE_AFTER_MIN = 5;
+
+function reservationDateISOOf(r: any, fallbackISO: string) {
+  const pick =
+    r?.date ??
+    r?.reservation_date ??
+    r?.reservationDate ??
+    r?.reservation_date_iso ??
+    r?.date_iso ??
+    r?.dateISO ??
+    r?.service_date ??
+    r?.serviceDate ??
+    r?.day ??
+    r?.booked_date ??
+    r?.bookedDate ??
+    r?.start_date ??
+    r?.startDate ??
+    r?.reservation_at ??
+    r?.starts_at ??
+    r?.start_at ??
+    r?.datetime ??
+    r?.date_time ??
+    "";
+
+  const raw = String(pick || "").trim();
+  if (!raw) return fallbackISO;
+
+  // "YYYY-MM-DD..."
+  const m = raw.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (m) return m[1];
+
+  const d = new Date(raw);
+  if (!Number.isNaN(d.getTime())) {
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    return `${yyyy}-${mm}-${dd}`;
+  }
+
+  return fallbackISO;
+}
+
+function minutesUntilReservation(r: any, fallbackDateISO: string, now: Date) {
+  const t = reservationTimeOf(r);
+  const mins = parseHHMMToMinutes(t);
+  if (mins == null) return null;
+
+  const dateISO = reservationDateISOOf(r, fallbackDateISO);
+  const dt = localDateAtMinutes(dateISO, mins);
+  return Math.floor((dt.getTime() - now.getTime()) / 60000);
+}
+
+function tableHasReservationSignal(table: any) {
+  const rid = String(
+    table?.current_reservation_id ||
+      table?.guest_reservation_id ||
+      table?.reservation_id ||
+      ""
+  ).trim();
+  const t = String(table?.guest_time || table?.time || "").trim();
+  const n = String(table?.guest_name || table?.customer_name || "").trim();
+  return Boolean(rid || t || n);
+}
+
+function deriveTableStateSmart(
+  table: any,
+  feed: any[],
+  now: Date,
+  todayISO: string
+): { state: TableState; minutesToRes: number | null; reservation: any | null } {
+  const base = deriveTableState(table?.status);
+
+  // OCCUPIED / OFFLINE win, we only decorate when not seated yet
+  if (base === "OCCUPIED" || base === "BLOCKED") {
+    return { state: base, minutesToRes: null, reservation: null };
+  }
+
+  const candidates = Array.isArray(feed) ? feed : [];
+
+  let r = findReservationForTable(table, candidates);
+
+  // Soft fallback only if table already has meaningful fields
+  if (!r && tableHasReservationSignal(table)) {
+    r = reservationLikeFromTable(table, null);
+  }
+
+  const hasRes = Boolean(r && (reservationTimeOf(r) || reservationIdOf(r)));
+
+  const minsToRes = hasRes ? minutesUntilReservation(r, todayISO, now) : null;
+
+  let st: TableState = base;
+
+  // If there is a future booking linked to the table, treat as RESERVED by default
+  if (hasRes) {
+    if (st === "FREE" || st === "OTHER") st = "RESERVED";
+  }
+
+  // Auto "ARRIVING" when within window
+  if (
+    hasRes &&
+    r &&
+    !isCancelledReservation(r) &&
+    !isCheckedInReservation(r) &&
+    minsToRes != null &&
+    minsToRes >= -ARRIVING_GRACE_AFTER_MIN && minsToRes <= ARRIVING_WINDOW_MIN
+  ) {
+    st = "ARRIVING";
+  }
+
+  // Respect explicit ARRIVING/RESERVED status from DB if present
+  if (base === "ARRIVING") st = "ARRIVING";
+  if (base === "RESERVED" && st !== "ARRIVING") st = "RESERVED";
+
+  return { state: st, minutesToRes: minsToRes, reservation: hasRes ? r : null };
+}
+
+function accentRgbForTableState(st: TableState) {
+  switch (st) {
+    case "FREE":
+      return "34 197 94"; // emerald-500
+    case "OCCUPIED":
+      return "59 130 246"; // blue-500
+    case "ARRIVING":
+      return "245 158 11"; // amber-500
+    case "RESERVED":
+      return "56 189 248"; // sky-400
+    case "BLOCKED":
+      return "148 163 184"; // slate-400
+    default:
+      return "148 163 184";
+  }
 }
 // =========================
 // BLOCK 2/6
@@ -450,7 +625,9 @@ function reservationLikeFromTable(table: any, snapshot: any) {
 function uiTableStateLabel(st: TableState) {
   if (st === "FREE") return "LIBERO";
   if (st === "OCCUPIED") return "IN SALA";
-  if (st === "BLOCKED") return "BLOCCATO";
+  if (st === "ARRIVING") return "IN ARRIVO";
+  if (st === "RESERVED") return "PRENOTATO";
+  if (st === "BLOCKED") return "OFFLINE";
   return "ALTRO";
 }
 
@@ -477,14 +654,77 @@ function reservationIdOf(r: any) {
 }
 
 function reservationTimeOf(r: any) {
-  return String(
-    r?.time ||
-      r?.bookedTime ||
-      r?.booked_time ||
-      r?.reservation_time ||
-      r?.hour ||
-      ""
-  ).trim();
+  const pick =
+    r?.time ??
+    r?.bookedTime ??
+    r?.booked_time ??
+    r?.reservation_time ??
+    r?.reservationTime ??
+    r?.start_time ??
+    r?.startTime ??
+    r?.slot_time ??
+    r?.slotTime ??
+    r?.time_hhmm ??
+    r?.hhmm ??
+    r?.hour ??
+    r?.when ??
+    r?.reservation_at ??
+    r?.starts_at ??
+    r?.start_at ??
+    r?.start_datetime ??
+    r?.datetime ??
+    r?.date_time ??
+    r?.start_ts ??
+    "";
+
+  const v = pick;
+
+  // Normalize to "HH:MM"
+  const pad2 = (n: number) => String(n).padStart(2, "0");
+
+  // numbers: treat as minutes since midnight (0..1439) or HHMM (e.g. 1830)
+  if (typeof v === "number" && Number.isFinite(v)) {
+    const n = Math.trunc(v);
+    if (n >= 0 && n <= 1439) return `${pad2(Math.floor(n / 60))}:${pad2(n % 60)}`;
+    if (n >= 0 && n <= 2359) return `${pad2(Math.floor(n / 100))}:${pad2(n % 100)}`;
+  }
+
+  // Dates
+  if (v instanceof Date && !Number.isNaN(v.getTime())) {
+    return `${pad2(v.getHours())}:${pad2(v.getMinutes())}`;
+  }
+
+  const s = String(v || "").trim();
+  if (!s) return "";
+
+  // ISO datetime or date-like string
+  const d = new Date(s);
+  if (!Number.isNaN(d.getTime()) && (s.includes("T") || s.includes("-") || s.includes("/"))) {
+    return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  }
+
+  // "HH:MM", "HH.MM", "HH h MM", "HH:MM:SS"
+  let m = s.match(/^(\d{1,2})\s*(?:[:\.h]|\s)\s*(\d{2})(?::\d{2})?.*$/i);
+  if (m) {
+    const hh = Number(m[1]);
+    const mm = Number(m[2]);
+    if (Number.isFinite(hh) && Number.isFinite(mm) && hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
+      return `${pad2(hh)}:${pad2(mm)}`;
+    }
+  }
+
+  // "HHMM" (e.g. "1830")
+  m = s.match(/^(\d{1,2})(\d{2})$/);
+  if (m) {
+    const hh = Number(m[1]);
+    const mm = Number(m[2]);
+    if (Number.isFinite(hh) && Number.isFinite(mm) && hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
+      return `${pad2(hh)}:${pad2(mm)}`;
+    }
+  }
+
+  // fallback: return as-is (better than empty, still visible in chip)
+  return s;
 }
 
 function reservationNameOf(r: any) {
@@ -749,6 +989,93 @@ function AIAnalysisModal({
   );
 }
 
+function WeatherBadge2030({
+  status,
+  forecast,
+}: {
+  status: "ok" | "missing" | "disabled";
+  forecast: any[];
+}) {
+  if (status === "disabled") return null;
+
+  const rows = Array.isArray(forecast) ? forecast.slice(0, 3) : [];
+  const has = status === "ok" && rows.length > 0;
+
+  const labelFor = (i: number) => (i === 0 ? "Oggi" : i === 1 ? "Domani" : "Dopodomani");
+
+  const main = rows[0] || null;
+  const mainRain = asNumber(main?.rain_percentage, 0);
+
+  return (
+    <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 flex items-center justify-between gap-4">
+      <div className="min-w-[190px]">
+        <div className="text-[10px] uppercase tracking-wide text-slate-400">Meteo</div>
+
+        <div className="mt-1 flex items-center gap-2">
+          {has && mainRain >= 40 ? (
+            <CloudRain className="w-4 h-4 text-sky-200" />
+          ) : (
+            <Thermometer className="w-4 h-4 text-slate-200" />
+          )}
+
+          <div className="text-sm font-semibold text-slate-100 tabular-nums">
+            {has ? `${main?.temperature ?? "?"}°` : "n/d"}
+          </div>
+
+          <div className="text-[11px] text-slate-300">
+            {has ? (
+              <>
+                Pioggia <span className="tabular-nums">{asNumber(main?.rain_percentage, 0)}%</span>
+              </>
+            ) : (
+              <span className="text-slate-400">Nessun dato (integrazione non alimentata)</span>
+            )}
+          </div>
+        </div>
+
+        {has ? (
+          <div className="mt-1 text-[11px] text-slate-400">
+            Impatto stimato:{" "}
+            <span className="text-slate-200 tabular-nums">
+              {main?.expected_occupancy_impact ?? "n/d"}
+            </span>
+          </div>
+        ) : null}
+      </div>
+
+      {/* mini forecast */}
+      <div className="flex flex-wrap gap-2 justify-end">
+        {(rows.length ? rows : [null, null, null]).slice(0, 3).map((r: any, idx: number) => {
+          const rain = asNumber(r?.rain_percentage, 0);
+          const temp = r?.temperature ?? "-";
+          return (
+            <div
+              key={(r?.date || "x") + "_" + idx}
+              className="rounded-xl border border-white/10 bg-black/20 px-3 py-2 min-w-[128px]"
+            >
+              <div className="text-[10px] uppercase text-slate-500">{labelFor(idx)}</div>
+              <div className="mt-1 flex items-center gap-2">
+                {r ? (
+                  rain >= 40 ? (
+                    <CloudRain className="w-3.5 h-3.5 text-sky-200" />
+                  ) : (
+                    <Thermometer className="w-3.5 h-3.5 text-slate-200" />
+                  )
+                ) : (
+                  <Thermometer className="w-3.5 h-3.5 text-slate-500" />
+                )}
+
+                <div className="text-sm font-semibold text-slate-100 tabular-nums">{temp}°</div>
+                <div className="text-[11px] text-slate-300 tabular-nums">{r ? `${rain}%` : "-"}</div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 // ========================================================
 // DIRECTOR PANEL (UI)
 // ========================================================
@@ -834,10 +1161,7 @@ function DirectorPanelModal({
                 Pannello Direttore
               </h3>
             </div>
-            <p className="text-[11px] text-slate-400 mt-1">
-              Toggle canali notifica runtime (override).
-            </p>
-          </div>
+</div>
 
           <button
             type="button"
@@ -853,7 +1177,7 @@ function DirectorPanelModal({
         <div className="px-6 py-5">
           {disabled ? (
             <div className="mb-4 rounded-2xl border border-rose-400/40 bg-rose-950/20 p-3 text-[12px] text-rose-100">
-              ⚠️ Notifiche Direttore disabilitate (route/API non disponibile o permessi mancanti).
+              ⚠️ Notifiche Direttore non disponibili in questo ambiente.
             </div>
           ) : null}
 
@@ -909,11 +1233,7 @@ function DirectorPanelModal({
               </button>
             </div>
           </div>
-
-          <div className="mt-4 text-[11px] text-slate-400">
-            Se Telegram/WhatsApp sono OFF, il cockpit continua con toast e highlight locali.
-          </div>
-        </div>
+</div>
       </div>
     </div>,
     document.body
@@ -1045,7 +1365,7 @@ const patchDirectorRuntime = (p: Partial<DirectorRuntimeState>) => {
 };
 
 const formatAgo = (ts: number | null) => {
-  if (!ts) return "—";
+  if (!ts) return "-";
   const d = Date.now() - ts;
   if (d < 5_000) return "ora";
   const m = Math.floor(d / 60_000);
@@ -1057,9 +1377,9 @@ const formatAgo = (ts: number | null) => {
 };
 
 const formatCooldown = (until: number | null) => {
-  if (!until) return "—";
+  if (!until) return "-";
   const left = until - Date.now();
-  if (left <= 0) return "—";
+  if (left <= 0) return "-";
   const s = Math.ceil(left / 1000);
   if (s < 60) return `${s}s`;
   const m = Math.ceil(s / 60);
@@ -1184,22 +1504,32 @@ if (!res.ok || (json && json.ok === false)) {
   return;
 }
 
-// ok
+// ok (con diagnostica canali)
+const results = json?.results || json?.deliveries || json?.channels || null;
+const partialErrs: string[] = [];
+const waRes = results?.whatsapp;
+const tgRes = results?.telegram;
+
+if (ch.whatsapp && waRes && waRes.ok === false) {
+  partialErrs.push(`WhatsApp: ${String(waRes.error || waRes.message || "errore invio")}`);
+}
+if (ch.telegram && tgRes && tgRes.ok === false) {
+  partialErrs.push(`Telegram: ${String(tgRes.error || tgRes.message || "errore invio")}`);
+}
+
+if (partialErrs.length) {
+  showToast(`⚠️ ${partialErrs.join(" · ")}`, "warn");
+}
+
 setDirectorRuntime((prev: DirectorRuntimeState) => ({
   ...prev,
   status: "ok",
   lastOkAt: Date.now(),
-  lastErrorMsg: null,
+  lastErrorAt: partialErrs.length ? Date.now() : prev.lastErrorAt,
+  lastErrorMsg: partialErrs.length ? partialErrs.join(" · ") : null,
   sentCount: (prev.sentCount || 0) + 1,
 }));
-
-
-return;
-
-
-
-// ok: niente UI obbligatoria qui (puoi aggiungere showToast se vuoi)
-return;
+  return;
 } catch (e: any) {
   const msg = String(e?.message || "").toLowerCase();
 
@@ -1251,6 +1581,130 @@ const releaseTableMin = clamp(asNumber(aiConfig.release_table_min, 30), 5, 240);
 const longOccMin = clamp(asNumber(aiConfig.long_occ_min, 110), 30, 400);
 
 
+
+const [aiConfigDraft, setAiConfigDraft] = useState(() => ({
+  late_grace_min: lateGraceMin,
+  no_show_min: noShowMin,
+  release_table_min: releaseTableMin,
+  long_occ_min: longOccMin,
+}));
+const [aiConfigDirty, setAiConfigDirty] = useState(false);
+const [aiConfigSaving, setAiConfigSaving] = useState(false);
+const aiConfigDraftRef = useRef<any>(null);
+const notifySaveTimerRef = useRef<number | null>(null);
+
+useEffect(() => {
+  aiConfigDraftRef.current = aiConfigDraft;
+}, [aiConfigDraft]);
+
+useEffect(() => {
+  // sincronizza draft dai valori effettivi (solo se non sto editando)
+  if (aiConfigDirty) return;
+  setAiConfigDraft({
+    late_grace_min: lateGraceMin,
+    no_show_min: noShowMin,
+    release_table_min: releaseTableMin,
+    long_occ_min: longOccMin,
+  });
+}, [lateGraceMin, noShowMin, releaseTableMin, longOccMin, aiConfigDirty]);
+
+
+const setDraftVal = (key: string, value: number) => {
+  setAiConfigDraft((prev: any) => ({ ...prev, [key]: value }));
+  setAiConfigDirty(true);
+};
+
+const stepDraft = (key: string, delta: number, min: number, max: number) => {
+  setAiConfigDraft((prev: any) => {
+    const cur = asNumber(prev?.[key], 0);
+    const next = clamp(cur + delta, min, max);
+    return { ...prev, [key]: next };
+  });
+  setAiConfigDirty(true);
+};
+
+const saveAiConfigFromDraft = async () => {
+  if (!restaurantId) return;
+  if (aiConfigDisabledRef.current) {
+    showToast("⚠️ Config AI non disponibile.", "warn");
+    return;
+  }
+
+  const draft = aiConfigDraftRef.current || aiConfigDraft;
+  const payload: any = {
+    restaurant_id: restaurantId,
+    late_grace_min: clamp(asNumber(draft?.late_grace_min, lateGraceMin), 1, 180),
+    no_show_min: clamp(asNumber(draft?.no_show_min, noShowMin), 5, 240),
+    release_table_min: clamp(asNumber(draft?.release_table_min, releaseTableMin), 5, 240),
+    long_occ_min: clamp(asNumber(draft?.long_occ_min, longOccMin), 30, 400),
+    notify_channels: notifyChannelsRef.current || DEFAULT_AI_CONFIG.notify_channels,
+  };
+
+  setAiConfigSaving(true);
+  try {
+    const { error } = await supabase
+      .from("restaurant_ai_config")
+      .upsert(payload, { onConflict: "restaurant_id" });
+
+    if (error) {
+      const msg = String((error as any)?.message || "");
+      showToast(`❌ Salvataggio config fallito: ${msg || "errore"}`, "error");
+
+      const low = msg.toLowerCase();
+      if (low.includes("does not exist") || low.includes("permission") || low.includes("rls")) {
+        aiConfigDisabledRef.current = true;
+      }
+      return;
+    }
+
+    setAiConfig((prev: any) => ({ ...prev, ...payload }));
+    setAiConfigDirty(false);
+    showToast("✅ Config ritardi aggiornata.", "ok");
+  } catch (e: any) {
+    showToast(`❌ Salvataggio config fallito: ${String(e?.message || "errore rete")}`, "error");
+  } finally {
+    setAiConfigSaving(false);
+  }
+};
+
+// Persist notify channels (debounced)
+useEffect(() => {
+  if (!restaurantId) return;
+  if (aiConfigDisabledRef.current) return;
+
+  if (notifySaveTimerRef.current) window.clearTimeout(notifySaveTimerRef.current);
+  notifySaveTimerRef.current = window.setTimeout(async () => {
+    try {
+      const payload: any = {
+        restaurant_id: restaurantId,
+        late_grace_min: lateGraceMin,
+        no_show_min: noShowMin,
+        release_table_min: releaseTableMin,
+        long_occ_min: longOccMin,
+        notify_channels: notifyChannelsRef.current || DEFAULT_AI_CONFIG.notify_channels,
+      };
+
+      const { error } = await supabase
+        .from("restaurant_ai_config")
+        .upsert(payload, { onConflict: "restaurant_id" });
+
+      if (error) {
+        const msg = String((error as any)?.message || "").toLowerCase();
+        if (msg.includes("does not exist") || msg.includes("permission") || msg.includes("rls")) {
+          aiConfigDisabledRef.current = true;
+        }
+      }
+    } catch {
+      // silenzioso: non spammare toast qui
+    }
+  }, 650);
+
+  return () => {
+    if (notifySaveTimerRef.current) window.clearTimeout(notifySaveTimerRef.current);
+  };
+}, [restaurantId, lateGraceMin, noShowMin, releaseTableMin, longOccMin, notifyChannels]);
+
+
   const [aiAnalysis, setAiAnalysis] = useState<string | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [showAIModal, setShowAIModal] = useState(false);
@@ -1265,6 +1719,7 @@ const longOccMin = clamp(asNumber(aiConfig.long_occ_min, 110), 30, 400);
 
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [filter, setFilter] = useState<TableFilter>("ALL");
+  const [focusArrivals, setFocusArrivals] = useState(false);
   const [search, setSearch] = useState("");
   const [perfMode, setPerfMode] = useState(true);
   const [chunkSize, setChunkSize] = useState(48);
@@ -1315,6 +1770,7 @@ const longOccMin = clamp(asNumber(aiConfig.long_occ_min, 110), 30, 400);
 
   // Weather + Staff + Alerts
   const [weatherToday, setWeatherToday] = useState<any | null>(null);
+  const [weatherForecast, setWeatherForecast] = useState<any[]>([]);
   const [weatherStatus, setWeatherStatus] = useState<"ok" | "missing" | "disabled">("missing");
   const [staffToday, setStaffToday] = useState<any[]>([]);
   const weatherDisabledRef = useRef(false);
@@ -1379,6 +1835,7 @@ const longOccMin = clamp(asNumber(aiConfig.long_occ_min, 110), 30, 400);
       if (typeof p?.chunkSize === "number")
         setChunkSize(clamp(p.chunkSize, 16, 120));
       if (typeof p?.filter === "string") setFilter(p.filter);
+      if (typeof p?.focusArrivals === "boolean") setFocusArrivals(p.focusArrivals);
       if (typeof p?.search === "string") setSearch(p.search);
     } catch {
       // ignore
@@ -1393,13 +1850,14 @@ const longOccMin = clamp(asNumber(aiConfig.long_occ_min, 110), 30, 400);
         perfMode,
         chunkSize,
         filter,
+        focusArrivals,
         search,
       };
       localStorage.setItem(LS_KEYS.prefs, JSON.stringify(payload));
     } catch {
       // ignore
     }
-  }, [autoRefresh, showRightPanels, perfMode, chunkSize, filter, search]);
+  }, [autoRefresh, showRightPanels, perfMode, chunkSize, filter, focusArrivals, search]);
 
   // Notes + Bookmarks
   useEffect(() => {
@@ -1589,55 +2047,69 @@ const longOccMin = clamp(asNumber(aiConfig.long_occ_min, 110), 30, 400);
   // WEATHER INTEGRATION (safe)
   // ========================================================
   const loadWeatherToday = async () => {
-  if (!restaurantId) return;
-  if (!isOnlineRef.current) return;
+    if (!restaurantId) return;
+    if (!isOnlineRef.current) return;
 
-  if (weatherDisabledRef.current) {
-    setWeatherStatus("disabled");
-    return;
-  }
+    if (weatherDisabledRef.current) {
+      setWeatherStatus("disabled");
+      setWeatherToday(null);
+      setWeatherForecast([]);
+      return;
+    }
 
-  try {
-    const date = getLocalISODate();
-    const { data, error: wErr } = await supabase
-      .from("weather_integration")
-      .select("weather_code, temperature, rain_percentage, expected_occupancy_impact")
-      .eq("restaurant_id", restaurantId)
-      .eq("date", date)
-      .maybeSingle();
+    try {
+      const today = getLocalISODate();
+      const to = addDaysISODate(today, 2);
 
-    if (wErr) {
-      const msg = String((wErr as any)?.message || "").toLowerCase();
-      if (
-        msg.includes("does not exist") ||
-        msg.includes("relation") ||
-        msg.includes("permission") ||
-        msg.includes("rls")
-      ) {
-        weatherDisabledRef.current = true;
-        setWeatherStatus("disabled");
+      const { data, error: wErr } = await supabase
+        .from("weather_integration")
+        .select("date, weather_code, temperature, rain_percentage, expected_occupancy_impact")
+        .eq("restaurant_id", restaurantId)
+        .gte("date", today)
+        .lte("date", to)
+        .order("date", { ascending: true });
+
+      if (wErr) {
+        const msg = String((wErr as any)?.message || "").toLowerCase();
+        if (
+          msg.includes("does not exist") ||
+          msg.includes("relation") ||
+          msg.includes("permission") ||
+          msg.includes("rls")
+        ) {
+          weatherDisabledRef.current = true;
+          setWeatherStatus("disabled");
+          setWeatherToday(null);
+          setWeatherForecast([]);
+          return;
+        }
+
+        setWeatherStatus("missing");
         setWeatherToday(null);
+        setWeatherForecast([]);
         return;
       }
 
+      const rows = Array.isArray(data) ? data : data ? [data] : [];
+      if (!rows.length) {
+        setWeatherStatus("missing");
+        setWeatherToday(null);
+        setWeatherForecast([]);
+        return;
+      }
+
+      setWeatherForecast(rows);
+      const todayRow =
+        (rows as any[]).find((r) => String((r as any)?.date || "") === today) || (rows as any[])[0] || null;
+
+      setWeatherToday(todayRow);
+      setWeatherStatus("ok");
+    } catch {
       setWeatherStatus("missing");
       setWeatherToday(null);
-      return;
+      setWeatherForecast([]);
     }
-
-    if (!data) {
-      setWeatherStatus("missing");
-      setWeatherToday(null);
-      return;
-    }
-
-    setWeatherToday(data);
-    setWeatherStatus("ok");
-  } catch {
-    setWeatherStatus("missing");
-    setWeatherToday(null);
-  }
-};
+  };
 
 
   // ========================================================
@@ -1870,12 +2342,12 @@ const longOccMin = clamp(asNumber(aiConfig.long_occ_min, 110), 30, 400);
       ] = await Promise.all([
         supabase
           .from("reservations")
-          .select("id", { count: "exact", head: true })
+          .select("id", { count: "exact" }).range(0, 0)
           .eq("restaurant_id", restaurantId)
           .eq("date", date),
         supabase
           .from("reservations")
-          .select("id", { count: "exact", head: true })
+          .select("id", { count: "exact" }).range(0, 0)
           .eq("restaurant_id", restaurantId)
           .eq("date", date)
           .in("status", ["Cancellata", "cancellata", "cancelled", "Cancelled"]),
@@ -1923,16 +2395,18 @@ const longOccMin = clamp(asNumber(aiConfig.long_occ_min, 110), 30, 400);
 
       const params = new URLSearchParams();
       params.set("date", getLocalISODate());
-      params.set("restaurantId", restaurantId);
+      params.set("restaurantId", (decodeURIComponent(((typeof document !== "undefined" ? (document.cookie.match(/(?:^|;\s*)active-restaurant-id=([^;]+)/i) || document.cookie.match(/(?:^|;\s*)restaurant_id=([^;]+)/i) || []) : []))[1] || "")) || restaurantId);
 
       const url = `/api/cockpit/realtime?${params.toString()}`;
-
+const cookieHeader = typeof document !== "undefined" ? document.cookie : "";
+const m = cookieHeader.match(/(?:^|;\s*)auth-token=([^;]+)/i);
+const cookieAccessToken = m ? decodeURIComponent(m[1]) : "";
       const res = await fetch(url, {
         cache: "no-store",
         signal: abortRef.current.signal,
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${accessToken}`,
+          ...((accessToken || cookieAccessToken) ? { Authorization: `Bearer ${accessToken || cookieAccessToken}` } : {}),
         },
       });
 
@@ -2108,20 +2582,33 @@ const longOccMin = clamp(asNumber(aiConfig.long_occ_min, 110), 30, 400);
     return mapped.slice(0, 10);
   }, [snapshot, clockTick]);
 
-  const freeTablesCount = useMemo(
-    () => tablesSafe.filter((t: any) => deriveTableState(t.status) === "FREE").length,
-    [tablesSafe]
-  );
-  const occupiedTablesCount = useMemo(
-    () =>
-      tablesSafe.filter((t: any) => deriveTableState(t.status) === "OCCUPIED").length,
-    [tablesSafe]
-  );
-  const blockedTablesCount = useMemo(
-    () =>
-      tablesSafe.filter((t: any) => deriveTableState(t.status) === "BLOCKED").length,
-    [tablesSafe]
-  );
+  const tableCounts = useMemo(() => {
+    const now = new Date();
+    const todayISO = getLocalISODate();
+
+    let free = 0;
+    let occupied = 0;
+    let blocked = 0;
+    let arriving = 0;
+    let reserved = 0;
+
+    for (const t of tablesSafe) {
+      const st = deriveTableStateSmart(t, checkinFeedSafe, now, todayISO).state;
+      if (st === "FREE") free += 1;
+      else if (st === "OCCUPIED") occupied += 1;
+      else if (st === "BLOCKED") blocked += 1;
+      else if (st === "ARRIVING") arriving += 1;
+      else if (st === "RESERVED") reserved += 1;
+    }
+
+    return { free, occupied, blocked, arriving, reserved };
+  }, [tablesSafe, checkinFeedSafe, clockTick]);
+
+  const freeTablesCount = tableCounts.free;
+  const occupiedTablesCount = tableCounts.occupied;
+  const blockedTablesCount = tableCounts.blocked;
+  const arrivingTablesCount = tableCounts.arriving;
+  const reservedTablesCount = tableCounts.reserved;
 
   const occupancyPct = useMemo(
     () =>
@@ -2132,12 +2619,15 @@ const longOccMin = clamp(asNumber(aiConfig.long_occ_min, 110), 30, 400);
   );
 
   const longOccCount = useMemo(() => {
+    const now = new Date();
+    const todayISO = getLocalISODate();
+
     return tablesSafe.filter((t: any) => {
-      const st = deriveTableState(t.status);
+      const st = deriveTableStateSmart(t, checkinFeedSafe, now, todayISO).state;
       const mins = t.minutesOccupied ?? minutesSince(t.check_in_time);
       return st === "OCCUPIED" && mins >= longOccMin;
     }).length;
-  }, [tablesSafe, longOccMin]);
+  }, [tablesSafe, checkinFeedSafe, clockTick, longOccMin]);
 
   const selectedTableFresh = useMemo(() => {
     if (!selectedTable?.id) return null;
@@ -2147,14 +2637,24 @@ const longOccMin = clamp(asNumber(aiConfig.long_occ_min, 110), 30, 400);
 
   const filteredTables = useMemo(() => {
     const q = safeLower(search);
+    const now = new Date();
+    const todayISO = getLocalISODate();
+
     return tablesSafe.filter((t: any) => {
-      const st = deriveTableState(t.status);
+      const sig = deriveTableStateSmart(t, checkinFeedSafe, now, todayISO);
+      const st = sig.state;
+
       const mins = t.minutesOccupied ?? minutesSince(t.check_in_time);
 
       if (filter === "FREE" && st !== "FREE") return false;
       if (filter === "OCCUPIED" && st !== "OCCUPIED") return false;
+      if (filter === "ARRIVING" && st !== "ARRIVING") return false;
+      if (filter === "RESERVED" && st !== "RESERVED") return false;
       if (filter === "BLOCKED" && st !== "BLOCKED") return false;
       if (filter === "LONG" && !(st === "OCCUPIED" && mins >= longOccMin)) return false;
+
+      // Quick focus: only Reserved + Arriving (ideal for accoglienza)
+      if (focusArrivals && !(st === "ARRIVING" || st === "RESERVED")) return false;
 
       if (!q) return true;
 
@@ -2163,12 +2663,15 @@ const longOccMin = clamp(asNumber(aiConfig.long_occ_min, 110), 30, 400);
         String(t.table_label ?? ""),
         String(t.area_name ?? ""),
         String(t.guest_name ?? ""),
+        String(sig?.reservation ? reservationNameOf(sig.reservation) : ""),
+        String(sig?.reservation ? reservationTimeOf(sig.reservation) : ""),
       ]
         .join(" ")
         .toLowerCase();
+
       return hay.includes(q);
     });
-  }, [tablesSafe, search, filter, longOccMin]);
+  }, [tablesSafe, checkinFeedSafe, clockTick, search, filter, focusArrivals, longOccMin]);
 
   const tablesByArea = useMemo(() => {
     const map = new Map<string, any[]>();
@@ -2177,15 +2680,35 @@ const longOccMin = clamp(asNumber(aiConfig.long_occ_min, 110), 30, 400);
       if (!map.has(area)) map.set(area, []);
       map.get(area)!.push(t);
     }
-    const out = [...map.entries()].map(([area, list]) => ({
-      area,
-      list: list.sort(
+
+    const now = new Date();
+    const todayISO = getLocalISODate();
+
+    const out = [...map.entries()].map(([area, raw]) => {
+      const list = raw.sort(
         (a: any, b: any) => asNumber(a.table_number, 0) - asNumber(b.table_number, 0)
-      ),
-    }));
+      );
+
+      const stats: Record<TableState, number> = {
+        FREE: 0,
+        OCCUPIED: 0,
+        ARRIVING: 0,
+        RESERVED: 0,
+        BLOCKED: 0,
+        OTHER: 0,
+      };
+
+      for (const t of list) {
+        const s = deriveTableStateSmart(t, checkinFeedSafe, now, todayISO).state;
+        stats[s] = (stats[s] || 0) + 1;
+      }
+
+      return { area, list, stats };
+    });
+
     out.sort((a, b) => a.area.localeCompare(b.area));
     return out;
-  }, [filteredTables]);
+  }, [filteredTables, checkinFeedSafe, clockTick]);
 
   const staffSummary = useMemo(() => {
     if (!Array.isArray(staffToday) || staffToday.length === 0) return null;
@@ -2227,19 +2750,57 @@ const longOccMin = clamp(asNumber(aiConfig.long_occ_min, 110), 30, 400);
     const dateISO = String((snapshot as any)?.date || getLocalISODate());
     const now = Date.now();
 
+    // Merge sources so alerts stay aligned even if snapshot.checkinFeed is missing/partial:
+    // 1) snapshot feed (checkinFeed/arrivals/reservations)
+    // 2) fallback derived from tables when they carry reservation signals (assigned booking)
+    const merged: any[] = [];
+    const seen = new Set<string>();
+
+    const pushUnique = (r: any, keyHint?: string) => {
+      if (!r) return;
+      const rid = String(reservationIdOf(r) || "");
+      const key = rid || String(keyHint || "");
+      if (!key) return;
+      if (seen.has(key)) return;
+      seen.add(key);
+      merged.push(r);
+    };
+
+    const baseFeed = Array.isArray(checkinFeedSafe) ? checkinFeedSafe : [];
+    for (const r of baseFeed) {
+      const timeStr = reservationTimeOf(r) || "";
+      const name = reservationNameOf(r) || "";
+      const tableKey = String((r as any)?.table_id || (r as any)?.tableId || "");
+      pushUnique(r, `${tableKey}|${timeStr}|${name}`);
+    }
+
+    const baseTables = Array.isArray(tablesSafe) ? tablesSafe : [];
+    for (const t of baseTables) {
+      if (!t) continue;
+      const base = deriveTableState((t as any)?.status);
+      if (base === "OCCUPIED" || base === "BLOCKED") continue;
+      if (!tableHasReservationSignal(t)) continue;
+      const r = reservationLikeFromTable(t, null);
+      if (!r) continue;
+      const timeStr = reservationTimeOf(r) || "";
+      const name = reservationNameOf(r) || "";
+      const tableKey = String((t as any)?.id || (t as any)?.table_id || "");
+      pushUnique(r, `${tableKey}|${timeStr}|${name}`);
+    }
+
     const late: Array<any> = [];
     const noshow: Array<any> = [];
 
-    for (const r of checkinFeedSafe) {
+    for (const r of merged) {
       if (!r) continue;
       if (isCancelledReservation(r)) continue;
       if (isCheckedInReservation(r)) continue;
 
       const timeStr = reservationTimeOf(r);
-      const m = parseHHMMToMinutes(timeStr);
-      if (m == null) continue;
+      const mm = parseHHMMToMinutes(timeStr);
+      if (mm == null) continue;
 
-      const sched = localDateAtMinutes(dateISO, m).getTime();
+      const sched = localDateAtMinutes(dateISO, mm).getTime();
       const diffMin = Math.floor((now - sched) / 60000);
       if (diffMin < lateGraceMin) continue;
 
@@ -2276,7 +2837,8 @@ const longOccMin = clamp(asNumber(aiConfig.long_occ_min, 110), 30, 400);
       lateIds: new Set(late.map((x) => x.reservationId).filter(Boolean)),
       noShowIds: new Set(noshow.map((x) => x.reservationId).filter(Boolean)),
     };
-  }, [checkinFeedSafe, snapshot, lateGraceMin, noShowMin, clockTick]);
+  }, [checkinFeedSafe, tablesSafe, snapshot, lateGraceMin, noShowMin, clockTick]);
+
 
   // Toast + log (dedupe)
   useEffect(() => {
@@ -2432,15 +2994,35 @@ void maybeNotifyDirector({
     }
   };
 
-  const handleOpenWhatsApp = (table: any) => {
+  
+  const toWaDigits = (raw: string): string | null => {
+    const s = String(raw || "").trim();
+    if (!s) return null;
+    // keep digits only
+    let d = s.replace(/\D/g, "");
+    if (!d) return null;
+    // normalize 00-prefixed international numbers
+    if (d.startsWith("00")) d = d.slice(2);
+    // avoid leading zeros-only numbers
+    d = d.replace(/^0+(?=\d{8,})/, "");
+    return d.length >= 8 ? d : null;
+  };
+
+const handleOpenWhatsApp = (table: any) => {
     const r =
       table?.guest_phone ||
       table?.phone ||
       table?.guestPhone ||
       table?.customer_phone ||
+      table?.phone_number ||
+      table?.mobile ||
+      table?.tel ||
+      table?.whatsapp ||
+      table?.whatsapp_phone ||
       "";
     const phone = String(r || "").trim();
-    if (!phone) {
+    const digits = toWaDigits(phone);
+    if (!digits) {
       showToast("Numero non disponibile per WhatsApp", "warn");
       return;
     }
@@ -2452,9 +3034,10 @@ void maybeNotifyDirector({
         pax ? ` per ${pax} pax` : ""
       }.`
     );
-    const digits = phone.replace(/[^\d+]/g, "");
-    window.open(`https://wa.me/${digits}?text=${msg}`, "_blank");
+    // wa.me expects digits only (no +)
+    window.open(`https://wa.me/${digits}?text=${msg}`, "_blank", "noopener,noreferrer");
   };
+
 
   const handleMarkFullySeated = async (tableId: string) => {
     setActionBusy(tableId);
@@ -2515,14 +3098,18 @@ const handleAskAI = async () => {
 
     const tablesArr: any[] = Array.isArray(tables) ? tables : [];
 
-    const occupiedCount = tablesArr.filter((t) => deriveTableState(t?.status) === "OCCUPIED").length;
-    const freeCount = tablesArr.filter((t) => deriveTableState(t?.status) === "FREE").length;
+    const now = new Date();
+    const todayISO = getLocalISODate();
+    const stateOf = (t: any) => deriveTableStateSmart(t, checkinFeedSafe, now, todayISO).state;
+
+    const occupiedCount = tablesArr.filter((t) => stateOf(t) === "OCCUPIED").length;
+    const freeCount = tablesArr.filter((t) => stateOf(t) === "FREE").length;
 
     const occupancyPctLocal =
       tablesArr.length > 0 ? Math.round((occupiedCount / tablesArr.length) * 100) : 0;
 
     const inHousePaxLocal = tablesArr
-      .filter((t) => deriveTableState(t?.status) === "OCCUPIED")
+      .filter((t) => stateOf(t) === "OCCUPIED")
       .reduce((sum, t) => {
         const pax = asNumber(t?.guest_pax, NaN);
         if (Number.isFinite(pax)) return sum + pax;
@@ -2840,41 +3427,6 @@ const handleAskAI = async () => {
                 />
               ) : null}
 
-              {weatherStatus !== "disabled" ? (
-  <HUDChip
-    text={
-      weatherStatus === "ok" && weatherToday
-        ? `${weatherToday.temperature ?? "?"}° · Pioggia ${weatherToday.rain_percentage ?? "?"}%`
-        : "Meteo: n/d"
-    }
-    cls={
-      weatherStatus === "ok"
-        ? "border-sky-400/70 bg-sky-950/20 text-sky-100 shadow-[0_0_14px_rgba(56,189,248,0.16)]"
-        : "border-white/10 bg-white/[0.05] text-slate-200/80"
-    }
-    icon={
-      weatherStatus === "ok" && asNumber(weatherToday?.rain_percentage, 0) >= 40 ? (
-        <CloudRain className="w-3 h-3" />
-      ) : (
-        <Thermometer className="w-3 h-3" />
-      )
-    }
-    title={
-      weatherStatus === "ok" && weatherToday
-        ? `weather_code: ${weatherToday.weather_code || "n/d"} · impatto: ${weatherToday.expected_occupancy_impact ?? "n/d"}`
-        : "Nessun dato meteo per oggi (o integrazione non alimentata)."
-    }
-  />
-) : (
-  <HUDChip
-    text="Meteo: OFF"
-    cls="border-slate-700 bg-slate-950/70 text-slate-200"
-    icon={<Thermometer className="w-3 h-3" />}
-    title="Tabella/permessi meteo non disponibili (RLS o relation missing)."
-  />
-)}
-
-
               {staffSummary ? (
                 <HUDChip
                   text={`Staff gap: ${
@@ -2909,8 +3461,14 @@ const handleAskAI = async () => {
   }`}
   cls="border-white/10 bg-white/[0.05] text-slate-200/80"
   icon={<MessageCircle className="w-3 h-3" />}
-  title="Canali notifica (runtime override)"
+  title="Canali notifica Direzione"
 />
+
+            {weatherStatus !== "disabled" ? (
+              <div className="mt-3">
+                <WeatherBadge2030 status={weatherStatus} forecast={weatherForecast} />
+              </div>
+            ) : null}
 
 
             </div>
@@ -3022,10 +3580,13 @@ const handleAskAI = async () => {
             <p className="text-3xl font-semibold mt-2">
               <AnimatedNumber value={occupiedTablesCount} />
             </p>
+            <p className="mt-1 text-[11px] text-slate-400">
+              <span className="text-amber-200">In arrivo:</span> <AnimatedNumber value={arrivingTablesCount} /> · <span className="text-sky-200">Prenotati:</span> <AnimatedNumber value={reservedTablesCount} />
+            </p>
           </div>
 
           <div className="rounded-2xl border border-slate-700 bg-slate-950/80 px-4 py-3">
-            <p className="text-xs uppercase text-slate-400">Bloccati</p>
+            <p className="text-xs uppercase text-slate-400">Offline</p>
             <p className="text-3xl font-semibold mt-2">
               <AnimatedNumber value={blockedTablesCount} />
             </p>
@@ -3055,7 +3616,9 @@ const handleAskAI = async () => {
                   ["ALL", "Tutti"],
                   ["FREE", "Liberi"],
                   ["OCCUPIED", "In sala"],
-                  ["BLOCKED", "Bloccati"],
+                  ["ARRIVING", "In arrivo"],
+                  ["RESERVED", "Prenotati"],
+                  ["BLOCKED", "Offline"],
                   ["LONG", "Lunghi"],
                 ] as Array<[TableFilter, string]>
               ).map(([k, label]) => (
@@ -3075,6 +3638,27 @@ const handleAskAI = async () => {
             </div>
 
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  setFocusArrivals((v) => {
+                    const nv = !v;
+                    if (nv) setFilter("ALL");
+                    return nv;
+                  })
+                }
+                className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                  focusArrivals
+                    ? "border-amber-300/80 bg-amber-950/25 text-amber-100 shadow-[0_0_14px_rgba(245,158,11,0.18)]"
+                    : "border-white/10 bg-white/[0.03] text-slate-200 hover:border-white/20"
+                }`}
+                title="Accoglienza: mostra solo Prenotati + In arrivo"
+              >
+                <Timer className="w-4 h-4" />
+                <span className="hidden sm:inline">Focus arrivi</span>
+                <span className="sm:hidden">Arrivi</span>
+              </button>
+
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -3167,7 +3751,7 @@ const handleAskAI = async () => {
                 <p className="text-sm">Nessun tavolo corrisponde ai filtri selezionati</p>
               </div>
             ) : (
-              tablesByArea.map(({ area, list }) => {
+              tablesByArea.map(({ area, list, stats }) => {
                 const theme = pickAreaTheme(area);
                 const visible = perfMode ? list.slice(0, chunkSize) : list;
                 const hiddenCount = Math.max(0, list.length - visible.length);
@@ -3176,18 +3760,74 @@ const handleAskAI = async () => {
                   <div key={area} className={`rounded-3xl border ${theme.edge} ${theme.panelBg} p-6`}>
                     <div className="flex items-start justify-between gap-4 mb-4">
                       <div>
-                        <h2 className="text-lg font-semibold tracking-wide text-slate-50">
-                          {area}
-                        </h2>
+                        <div className="flex flex-wrap items-center gap-3">
+                          <h2 className="text-lg font-semibold tracking-wide text-slate-50">
+                            {area}
+                          </h2>
+
+                          {Number((stats as any)?.ARRIVING || 0) > 0 ? (
+                            <div className="inline-flex items-center gap-2 rounded-lg border border-amber-300/55 bg-amber-950/15 px-2.5 py-1 text-[11px] font-semibold text-amber-100 shadow-[0_0_16px_rgba(245,158,11,0.14)]">
+                              <Timer className="w-3.5 h-3.5" />
+                              Arrivi imminenti
+                              <span className="ml-1 inline-flex items-center justify-center min-w-[18px] h-[18px] rounded-md bg-amber-500/15 border border-amber-300/40 text-amber-100 tabular-nums">
+                                {Number((stats as any)?.ARRIVING || 0)}
+                              </span>
+                            </div>
+                          ) : null}
+                        </div>
+
                         <p className="mt-1 text-[11px] text-slate-400">
                           {list.length} tavoli{hiddenCount > 0 ? ` (${hiddenCount} nascosti)` : ""}
                         </p>
+                      </div>
+
+                      {/* AREA COUNTERS (enterprise HUD) */}
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        {(() => {
+                          const chip = (label: string, value: number, rgb: string) => (
+                            <div
+                              key={label}
+                              className="relative inline-flex items-center gap-2 rounded-lg border bg-white/[0.02] px-2.5 py-1.5"
+                              style={{ borderColor: `rgba(${rgb},0.30)` }}
+                              title={`${label}: ${value}`}
+                            >
+                              <div
+                                className="absolute left-1.5 top-1.5 bottom-1.5 w-[2px] rounded-full"
+                                style={{
+                                  background: `rgba(${rgb},0.95)`,
+                                  boxShadow: `0 0 16px rgba(${rgb},0.35)`,
+                                }}
+                              />
+                              <span className="pl-2 text-[10px] font-semibold text-slate-300">
+                                {label}
+                              </span>
+                              <span className="text-[12px] font-semibold text-slate-50 tabular-nums">
+                                {value}
+                              </span>
+                            </div>
+                          );
+
+                          const s = stats || ({} as any);
+                          return [
+                            chip("Liberi", Number(s.FREE || 0), accentRgbForTableState("FREE")),
+                            chip("In arrivo", Number(s.ARRIVING || 0), accentRgbForTableState("ARRIVING")),
+                            chip("Prenotati", Number(s.RESERVED || 0), accentRgbForTableState("RESERVED")),
+                            chip("In sala", Number(s.OCCUPIED || 0), accentRgbForTableState("OCCUPIED")),
+                            chip("Offline", Number(s.BLOCKED || 0), accentRgbForTableState("BLOCKED")),
+                          ];
+                        })()}
                       </div>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
                       {visible.map((t: any, idx: number) => {
-                        const st = deriveTableState(t.status);
+                        const now = new Date();
+                        const todayISO = getLocalISODate();
+                        const sig = deriveTableStateSmart(t, checkinFeedSafe, now, todayISO);
+                        const st = sig.state;
+                        const accentRgb = accentRgbForTableState(st);
+                        const minsToRes = sig.minutesToRes;
+                        const resTime = (sig.reservation ? reservationTimeOf(sig.reservation) : "") || String(t?.guest_time || t?.time || "").trim() || null;
                         const id = String(t.id ?? "");
                         const minsOcc = asNumber(
                           t.minutesOccupied,
@@ -3220,7 +3860,8 @@ const handleAskAI = async () => {
                                 setSelectedTable(t);
                               }
                             }}
-                            className={`relative rounded-2xl border p-3 text-left transition-all duration-200 cursor-pointer select-none ${
+                            style={{ ["--accent-rgb" as any]: accentRgb } as React.CSSProperties}
+                            className={`relative rounded-xl border p-3 text-left transition-all duration-200 cursor-pointer select-none overflow-hidden ${
                               hot
                                 ? "border-cyan-300/80 bg-cyan-900/30 shadow-[0_0_18px_rgba(34,211,238,0.35)]"
                                 : isNoShow
@@ -3230,15 +3871,32 @@ const handleAskAI = async () => {
                                 : bookmarked
                                 ? "border-fuchsia-400/50 bg-white/[0.04]"
                                 : st === "FREE"
-                                ? "border-emerald-400/40 bg-emerald-950/15 hover:border-emerald-300"
+                                ? "border-[rgb(var(--accent-rgb)/0.55)] bg-[radial-gradient(120%_120%_at_10%_0%,rgb(var(--accent-rgb)/0.26)_0%,rgba(0,0,0,0)_62%)] hover:border-[rgb(var(--accent-rgb)/0.85)]"
                                 : st === "OCCUPIED"
                                 ? isLong
-                                  ? "border-rose-400/60 bg-rose-950/20"
-                                  : "border-amber-300/50 bg-amber-950/10"
+                                  ? "border-rose-400/70 bg-rose-950/25 shadow-[0_0_18px_rgba(244,63,94,0.18)]"
+                                  : "border-[rgb(var(--accent-rgb)/0.60)] bg-[radial-gradient(120%_120%_at_10%_0%,rgb(var(--accent-rgb)/0.22)_0%,rgba(0,0,0,0)_62%)]"
+                                : st === "ARRIVING"
+                                ? "border-[rgb(var(--accent-rgb)/0.70)] bg-[radial-gradient(120%_120%_at_10%_0%,rgb(var(--accent-rgb)/0.30)_0%,rgba(0,0,0,0)_62%)] shadow-[0_0_20px_rgba(245,158,11,0.15)]"
+                                : st === "RESERVED"
+                                ? "border-[rgb(var(--accent-rgb)/0.60)] bg-[radial-gradient(120%_120%_at_10%_0%,rgb(var(--accent-rgb)/0.22)_0%,rgba(0,0,0,0)_62%)]"
+                                : st === "BLOCKED"
+                                ? "border-[rgb(var(--accent-rgb)/0.45)] bg-slate-900/20"
                                 : "border-slate-600/40 bg-slate-800/15"
                             }`}
                           >
-                            {/* Bookmark */}
+{/* HUD rails */}
+                            <div className="pointer-events-none absolute inset-0">
+                              <div className="absolute inset-x-0 top-0 h-px bg-[rgb(var(--accent-rgb)/0.55)]" />
+                              <div className="absolute left-0 top-0 bottom-0 w-[2px] bg-[rgb(var(--accent-rgb)/0.25)]" />
+                              <div className="absolute right-0 top-0 bottom-0 w-px bg-white/6" />
+                              <div className="absolute left-2 top-2 h-2 w-2 border-l border-t border-white/10" />
+                              <div className="absolute right-2 top-2 h-2 w-2 border-r border-t border-white/10" />
+                              <div className="absolute left-2 bottom-2 h-2 w-2 border-l border-b border-white/10" />
+                              <div className="absolute right-2 bottom-2 h-2 w-2 border-r border-b border-white/10" />
+                            </div>
+
+{/* Bookmark */}
                             {id ? (
                               <button
                                 type="button"
@@ -3259,36 +3917,127 @@ const handleAskAI = async () => {
                               </button>
                             ) : null}
 
-                            <div className="flex items-start justify-between gap-2 mb-2">
-                              <div>
-                                <div className="text-lg font-bold text-slate-100 tabular-nums">
-                                  {String(t.table_label || t.table_number || "—")}
+                            <div className="flex items-start justify-between gap-3 mb-2">
+                              <div className="min-w-0">
+                                <div className="flex items-end gap-3">
+                                  <div className="text-[34px] font-black tracking-tight text-slate-100 tabular-nums leading-none">
+                                    {String(t.table_label || t.table_number || "-")}
+                                  </div>
+                                  <div className="pb-[3px] text-[10px] uppercase tracking-[0.22em] text-slate-400/95">
+                                    {String(t.area_name || t.area || "")}
+                                  </div>
                                 </div>
-                                <div className="text-[10px] text-slate-400">
-                                  {String(t.area_name || t.area || "")}
-                                </div>
+
+                                {(() => {
+                                  const nm = String(
+                                    (sig.reservation ? reservationNameOf(sig.reservation) : "") ||
+                                      t?.guest_name ||
+                                      t?.customer_name ||
+                                      ""
+                                  ).trim();
+
+                                  const show =
+                                    nm &&
+                                    (st === "OCCUPIED" || st === "RESERVED" || st === "ARRIVING");
+
+                                  if (!show) return null;
+
+                                  const pax = sig.reservation
+                                    ? reservationPaxOf(sig.reservation)
+                                    : asNumber(t?.guest_pax ?? t?.pax ?? 0, 0);
+
+                                  const note = String(
+                                    sig.reservation?.note ??
+                                      sig.reservation?.notes ??
+                                      sig.reservation?.internal_note ??
+                                      sig.reservation?.customer_note ??
+                                      sig.reservation?.special_requests ??
+                                      (t as any)?.note ??
+                                      (t as any)?.notes ??
+                                      ""
+                                  ).trim();
+
+                                  return (
+                                    <div className="mt-2 flex items-start gap-2 min-w-0">
+                                      <div className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/20 px-3 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]">
+                                        <div
+                                          className="text-[15px] font-semibold text-slate-50 leading-snug tracking-[0.01em]"
+                                          title={nm}
+                                          style={{
+                                            display: "-webkit-box",
+                                            WebkitLineClamp: 2,
+                                            WebkitBoxOrient: "vertical",
+                                            overflow: "hidden",
+                                          }}
+                                        >
+                                          {nm}
+                                        </div>
+                                      </div>
+
+                                      {pax > 0 ? (
+                                        <span
+                                          className="flex-shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-black/20 px-2.5 py-2 text-[12px] font-semibold text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                                          title={`Coperti: ${pax}`}
+                                        >
+                                          <Users className="h-4 w-4 text-slate-200/90" />
+                                          <span className="tabular-nums">{pax}</span>
+                                        </span>
+                                      ) : null}
+
+                                      {note ? (
+                                        <span
+                                          className="flex-shrink-0 inline-flex items-center justify-center rounded-lg border border-white/12 bg-black/20 p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                                          title={note}
+                                          aria-label="Nota"
+                                        >
+                                          <MessageCircle className="h-4 w-4 text-slate-200/90" />
+                                        </span>
+                                      ) : null}
+                                    </div>
+                                  );
+                                })()}
                               </div>
 
                               {busy ? (
-                                <div className="animate-spin flex-shrink-0">
+                                <div className="animate-spin flex-shrink-0 pt-1">
                                   <RefreshCw className="w-4 h-4 text-cyan-300" />
                                 </div>
                               ) : null}
                             </div>
 
                             <div className="flex items-center gap-2">
-                              <div className="text-[11px] font-semibold tracking-wide px-2 py-1 rounded-full border border-white/10 inline-block text-slate-100">
-                                {uiTableStateLabel(st)}
+                              <div className="relative text-[11px] font-semibold tracking-wide px-2.5 py-1 rounded-lg border border-[rgb(var(--accent-rgb)/0.45)] bg-[linear-gradient(180deg,rgba(255,255,255,0.06),rgba(0,0,0,0.14))] inline-flex items-center text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+                                <span className="absolute left-1.5 top-1/2 -translate-y-1/2 h-3 w-[2px] rounded-full bg-[rgb(var(--accent-rgb)/0.90)]" />
+                                <span className="pl-3">{uiTableStateLabel(st)}</span>
                               </div>
 
+                              {st === "ARRIVING" && Number.isFinite(minsToRes) ? (
+                                <span className="text-[10px] px-2.5 py-1 rounded-lg border border-[rgb(var(--accent-rgb)/0.60)] bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(0,0,0,0.16))] text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] animate-pulse">
+                                  <Timer className="w-3 h-3 inline -mt-[1px] mr-1" />
+                                  {(minsToRes as number) >= 0
+                                    ? `${minsToRes}m`
+                                    : `${Math.abs(minsToRes as number)}m fa`}
+                                </span>
+                              ) : st === "ARRIVING" && resTime ? (
+                                <span className="text-[10px] px-2.5 py-1 rounded-lg border border-[rgb(var(--accent-rgb)/0.55)] bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(0,0,0,0.16))] text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]">
+                                  <Clock className="w-3 h-3 inline -mt-[1px] mr-1" /> {resTime}
+                                </span>
+                              ) : null}
+
+                              {st === "RESERVED" && resTime ? (
+                                <span className="text-[10px] px-2.5 py-1 rounded-lg border border-[rgb(var(--accent-rgb)/0.55)] bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(0,0,0,0.16))] text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]">
+                                  <Clock className="w-3 h-3 inline -mt-[1px] mr-1" /> {resTime}
+                                </span>
+                              ) : null}
+
                               {isLate ? (
-                                <span className="text-[10px] px-2 py-1 rounded-full border border-amber-300/60 bg-amber-500/10 text-amber-100">
+                                <span className="text-[10px] px-2.5 py-1 rounded-lg border border-amber-300/60 bg-[linear-gradient(180deg,rgba(251,191,36,0.12),rgba(0,0,0,0.16))] text-amber-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
                                   RITARDO
                                 </span>
                               ) : null}
 
                               {isNoShow ? (
-                                <span className="text-[10px] px-2 py-1 rounded-full border border-rose-400/60 bg-rose-500/10 text-rose-100">
+                                <span className="text-[10px] px-2.5 py-1 rounded-lg border border-rose-400/60 bg-[linear-gradient(180deg,rgba(244,63,94,0.12),rgba(0,0,0,0.16))] text-rose-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
                                   NO-SHOW
                                 </span>
                               ) : null}
@@ -3407,8 +4156,7 @@ const handleAskAI = async () => {
       </div>
 
       <p className="mt-3 text-[11px] text-slate-300 leading-relaxed">
-        Runtime override: se TG/WA sono ON, gli alert (Ritardo, No-show, Queue critica) possono essere notificati via{" "}
-        <span className="text-slate-100 font-semibold">/api/notify/director</span>.
+        Quando ON, gli alert (Ritardo, No-show, Queue critica) possono essere inviati alla Direzione.
       </p>
     </div>
 
@@ -3540,7 +4288,7 @@ const handleAskAI = async () => {
           <div className="flex items-start justify-between gap-3">
             <div>
               <div className="text-xl font-bold text-slate-50 tabular-nums">
-                {String(selectedTableFresh.table_label || selectedTableFresh.table_number || "—")}
+                {String(selectedTableFresh.table_label || selectedTableFresh.table_number || "-")}
               </div>
               <div className="mt-1 text-[11px] text-slate-400">
                 {String(selectedTableFresh.area_name || selectedTableFresh.area || "Area")}
@@ -3569,7 +4317,562 @@ const handleAskAI = async () => {
             ) : null}
           </div>
 
-          {/* ... qui lasci TUTTO uguale come già ce l’hai (WhatsApp/Checkout/Seduti/Note/Config ritardi ecc.) ... */}
+          {(() => {
+  const tid = String((selectedTableFresh as any)?.id || "");
+  const busy = !!tid && actionBusy === tid;
+
+  const now = new Date();
+  const todayISO = getLocalISODate();
+  const selSig = deriveTableStateSmart(selectedTableFresh, checkinFeedSafe, now, todayISO);
+  const st = selSig.state;
+  const minsOcc = asNumber(
+    (selectedTableFresh as any)?.minutesOccupied,
+    minutesSince((selectedTableFresh as any)?.check_in_time || null)
+  );
+
+  const res =
+    selSig.reservation ||
+    findReservationForTable(selectedTableFresh, checkinFeedSafe) ||
+    reservationLikeFromTable(selectedTableFresh, snapshot);
+
+  const minsToRes = selSig.minutesToRes;
+
+  const guestName =
+    String(reservationNameOf(res) || (selectedTableFresh as any)?.guest_name || "-").trim();
+
+  const guestPax =
+    asNumber(reservationPaxOf(res), asNumber((selectedTableFresh as any)?.guest_pax, 0)) || 0;
+
+  const guestTime =
+    String(reservationTimeOf(res) || (selectedTableFresh as any)?.guest_time || "").trim();
+
+  const guestPhone = String(
+    (res as any)?.phone ||
+      (res as any)?.phone_number ||
+      (res as any)?.customer_phone ||
+      (res as any)?.mobile ||
+      (res as any)?.tel ||
+      (res as any)?.whatsapp ||
+      (res as any)?.whatsapp_phone ||
+      (selectedTableFresh as any)?.guest_phone ||
+      (selectedTableFresh as any)?.phone ||
+      (selectedTableFresh as any)?.customer_phone ||
+      ""
+  ).trim();
+
+  const waTable = {
+    ...(selectedTableFresh as any),
+    guest_name: guestName,
+    guest_pax: guestPax,
+    guest_time: guestTime,
+    guest_phone: guestPhone,
+    phone: guestPhone,
+  } as any;
+
+  const resId =
+    reservationIdOf(res) ||
+    String(
+      (selectedTableFresh as any)?.current_reservation_id ||
+        (selectedTableFresh as any)?.guest_reservation_id ||
+        (selectedTableFresh as any)?.reservation_id ||
+        ""
+    ).trim();
+
+  const isLate = !!resId && lateAndNoShow.lateIds.has(resId);
+  const isNoShow = !!resId && lateAndNoShow.noShowIds.has(resId);
+
+  const fullySeated = !!(selectedTableFresh as any)?.fully_seated;
+
+  const pos = tid ? (posByTableId?.[tid] as any) : null;
+  const hasTicket = !!pos?.has_order || !!pos?.ticket_id;
+  const isPaid = !!pos?.paid;
+  const amount = Number.isFinite(pos?.amount) ? Number(pos.amount) : null;
+  const posAge = minutesSince(pos?.last_order_at || pos?.updated_at || null);
+
+  const notes = (tableNotes || [])
+    .filter((n) => String(n.tableId) === tid)
+    .slice()
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+
+  return (
+    <>
+      {/* INFO */}
+      <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-[10px] uppercase text-slate-400">Stato</div>
+          {tid ? (
+            <div className="text-[10px] text-slate-500 tabular-nums" title={tid}>
+              id {tid.slice(0, 8)}…
+            </div>
+          ) : null}
+        </div>
+
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-semibold tracking-wide px-2 py-1 rounded-full border border-white/10 bg-white/[0.02] text-slate-100">
+            {uiTableStateLabel(st)}
+          </span>
+
+          {st === "ARRIVING" && minsToRes != null ? (
+            <span className="inline-flex items-center gap-1 text-[10px] px-2 py-1 rounded-lg border border-amber-300/60 bg-amber-950/20 text-amber-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+              <Timer className="w-3 h-3" />
+              {minsToRes >= 0 ? `${minsToRes}m` : `${Math.abs(minsToRes)}m fa`}
+            </span>
+          ) : null}
+
+          {st === "RESERVED" && guestTime ? (
+            <span className="inline-flex items-center gap-1 text-[10px] px-2 py-1 rounded-lg border border-sky-300/55 bg-sky-950/18 text-sky-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+              <Clock className="w-3 h-3" />
+              {guestTime}
+            </span>
+          ) : null}
+
+          {fullySeated ? (
+            <span className="text-[10px] px-2 py-1 rounded-full border border-emerald-400/60 bg-emerald-950/20 text-emerald-100">
+              TUTTI SEDUTI
+            </span>
+          ) : null}
+
+          {isLate ? (
+            <span className="text-[10px] px-2.5 py-1 rounded-lg border border-amber-300/60 bg-[linear-gradient(180deg,rgba(251,191,36,0.12),rgba(0,0,0,0.16))] text-amber-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+              RITARDO
+            </span>
+          ) : null}
+
+          {isNoShow ? (
+            <span className="text-[10px] px-2.5 py-1 rounded-lg border border-rose-400/60 bg-[linear-gradient(180deg,rgba(244,63,94,0.12),rgba(0,0,0,0.16))] text-rose-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+              NO-SHOW
+            </span>
+          ) : null}
+
+          {hasTicket ? (
+            <span
+              className={`text-[10px] px-2 py-1 rounded-full border ${
+                isPaid
+                  ? "border-emerald-400/50 bg-emerald-950/15 text-emerald-100"
+                  : "border-rose-400/50 bg-rose-950/15 text-rose-100"
+              }`}
+              title={pos?.ticket_id ? `Ticket: ${String(pos.ticket_id)}` : "Ticket POS"}
+            >
+              POS {isPaid ? "PAGATO" : "APERTO"}
+            </span>
+          ) : null}
+        </div>
+
+        <div className="mt-3 grid grid-cols-2 gap-2 text-[12px]">
+          <div className="rounded-xl border border-white/10 bg-black/20 p-3">
+            <div className="text-[10px] text-slate-400 uppercase mb-1">Ospite</div>
+            <div className="text-slate-100 font-semibold truncate" title={guestName}>
+              {guestName || "-"}
+            </div>
+            <div className="mt-1 flex items-center gap-3 text-[11px] text-slate-300/80">
+              <span className="inline-flex items-center gap-1">
+                <Users className="w-3 h-3" /> {guestPax || "-"}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Clock className="w-3 h-3" /> {guestTime || "-"}
+              </span>
+            </div>
+            {guestPhone ? (
+              <div className="mt-2 text-[11px] text-slate-400 truncate" title={guestPhone}>
+                {guestPhone}
+              </div>
+            ) : null}
+          </div>
+
+          <div className="rounded-xl border border-white/10 bg-black/20 p-3">
+            <div className="text-[10px] text-slate-400 uppercase mb-1">Permanenza</div>
+            <div className="text-slate-100 font-semibold tabular-nums">
+              {st === "OCCUPIED" ? `${minsOcc}m` : "-"}
+            </div>
+            <div className="mt-1 text-[11px] text-slate-300/80">
+              Check-in:{" "}
+              {formatTime(
+                (selectedTableFresh as any)?.check_in_time ||
+                  (selectedTableFresh as any)?.check_in_at ||
+                  null
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ACTIONS */}
+      <div className="flex flex-wrap gap-2">
+        {(() => {
+          const waDigits = toWaDigits(guestPhone);
+          const name = String(waTable?.guest_name || "Ospite");
+          const pax = waTable?.guest_pax ?? "";
+          const time = String(waTable?.guest_time || "");
+          const msg = encodeURIComponent(
+            `Ciao ${name}! Confermiamo prenotazione ${time ? `ore ${time}` : ""}${
+              pax ? ` per ${pax} pax` : ""
+            }.`
+          );
+          const href = waDigits ? `https://wa.me/${waDigits}?text=${msg}` : null;
+
+          return href ? (
+            <a
+              href={href}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 rounded-2xl border border-emerald-400/50 bg-emerald-950/15 px-3 py-2 text-xs font-semibold text-emerald-100 hover:bg-emerald-500/10 transition"
+              title="Apri WhatsApp Web"
+            >
+              <MessageCircle className="w-4 h-4" />
+              WhatsApp
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={() => handleOpenWhatsApp(waTable)}
+              disabled
+              className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-semibold text-slate-300 transition opacity-50 cursor-not-allowed"
+              title="Numero non disponibile"
+            >
+              <MessageCircle className="w-4 h-4" />
+              WhatsApp
+            </button>
+          );
+        })()}
+
+        <button
+          type="button"
+          onClick={() => tid && void handleCheckout(tid)}
+          disabled={!tid || busy}
+          className="inline-flex items-center gap-2 rounded-2xl border border-cyan-400/50 bg-cyan-950/15 px-3 py-2 text-xs font-semibold text-cyan-100 hover:bg-cyan-500/10 transition disabled:opacity-50"
+          title="Checkout tavolo"
+        >
+          <CreditCard className="w-4 h-4" />
+          Checkout
+        </button>
+
+        {fullySeated ? (
+          <button
+            type="button"
+            onClick={() => tid && void handleUnsetFullySeated(tid)}
+            disabled={!tid || busy}
+            className="inline-flex items-center gap-2 rounded-2xl border border-amber-300/50 bg-amber-950/15 px-3 py-2 text-xs font-semibold text-amber-100 hover:bg-amber-500/10 transition disabled:opacity-50"
+            title="Annulla tutti seduti"
+          >
+            <BadgeX className="w-4 h-4" />
+            Annulla seduti
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => tid && void handleMarkFullySeated(tid)}
+            disabled={!tid || busy}
+            className="inline-flex items-center gap-2 rounded-2xl border border-emerald-400/50 bg-emerald-950/15 px-3 py-2 text-xs font-semibold text-emerald-100 hover:bg-emerald-500/10 transition disabled:opacity-50"
+            title="Segna tutti seduti"
+          >
+            <BadgeCheck className="w-4 h-4" />
+            Tutti seduti
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => {
+            void loadAiConfig({ force: true });
+            showToast("⚙️ Config IA aggiornata", "ok");
+          }}
+          className="ml-auto inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.06] transition"
+          title="Ricarica config IA dal DB"
+        >
+          <RefreshCw className="w-4 h-4" />
+          Config
+        </button>
+      </div>
+
+      {/* POS DETAIL (per tavolo) */}
+      {hasTicket ? (
+        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-[10px] uppercase text-slate-400">POS</div>
+            <span
+              className={`text-[10px] px-2 py-0.5 rounded-full border ${
+                isPaid
+                  ? "border-emerald-400/50 bg-emerald-950/15 text-emerald-100"
+                  : "border-rose-400/50 bg-rose-950/15 text-rose-100"
+              }`}
+            >
+              {isPaid ? "PAGATO" : "DA PAGARE"}
+            </span>
+          </div>
+
+          <div className="mt-2 text-sm text-slate-100 font-semibold">
+            Ticket: {String(pos?.ticket_id || "-")}
+          </div>
+
+          <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-slate-300">
+            <span className="inline-flex items-center gap-1">
+              <Receipt className="w-3 h-3" />{" "}
+              {amount != null ? `€${amount.toFixed(2)}` : "€-"}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Timer className="w-3 h-3" /> {posAge}m
+            </span>
+          </div>
+
+          {pos?.note ? (
+            <div className="mt-2 text-[11px] text-slate-400">{String(pos.note)}</div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* NOTES */}
+      <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-xs font-semibold text-slate-100">Note</div>
+          <div className="text-[10px] text-slate-500 tabular-nums">{notes.length}</div>
+        </div>
+
+        <div className="mt-3 space-y-2 max-h-40 overflow-y-auto pr-1">
+          {notes.length === 0 ? (
+            <div className="text-[11px] text-slate-400">Nessuna nota per questo tavolo.</div>
+          ) : (
+            notes.slice(0, 6).map((n) => (
+              <div
+                key={`${n.tableId}-${n.createdAt}`}
+                className="rounded-xl border border-white/10 bg-black/20 p-3"
+              >
+                <div className="text-[11px] text-slate-200 whitespace-pre-wrap leading-relaxed">
+                  {n.text}
+                </div>
+                <div className="mt-1 text-[10px] text-slate-500">
+                  {formatTime(n.createdAt)}
+                </div>
+              </div>
+            ))
+          )}
+        
+                      </div>
+
+
+        <div className="mt-3 flex gap-2">
+          <input
+            value={noteDraft}
+            onChange={(e) => setNoteDraft(e.target.value)}
+            placeholder="Scrivi una nota rapida…"
+            className="flex-1 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-400 outline-none focus:border-cyan-400/70"
+          />
+          <button
+            type="button"
+            onClick={handleAddNote}
+            className="rounded-xl border border-cyan-400/60 bg-cyan-950/20 px-3 py-2 text-sm font-semibold text-cyan-100 hover:bg-cyan-500/10 transition"
+          >
+            Salva
+          </button>
+        </div>
+      </div>
+
+      {/* CONFIG RITARDI */}
+      <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <div className="text-xs font-semibold text-slate-100">Config ritardi</div>
+            <div className="mt-1 text-[11px] text-slate-400 leading-relaxed">
+              Minuti usati per Ritardi, No-show, Release tavolo e Lunga permanenza.
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {aiConfigDisabledRef.current ? (
+              <span className="text-[10px] uppercase text-rose-200 border border-rose-400/40 bg-rose-950/20 px-2 py-0.5 rounded-full">
+                OFF
+              </span>
+            ) : aiConfigDirty ? (
+              <span className="text-[10px] uppercase text-amber-200 border border-amber-400/40 bg-amber-950/20 px-2 py-0.5 rounded-full">
+                non salvato
+              </span>
+            ) : (
+              <span className="text-[10px] uppercase text-emerald-200 border border-emerald-400/40 bg-emerald-950/20 px-2 py-0.5 rounded-full">
+                ok
+              </span>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                setAiConfigDirty(false);
+                setAiConfigDraft({
+                  late_grace_min: lateGraceMin,
+                  no_show_min: noShowMin,
+                  release_table_min: releaseTableMin,
+                  long_occ_min: longOccMin,
+                });
+              }}
+              className="px-3 py-1.5 rounded-xl border border-white/10 bg-white/[0.04] text-[11px] text-slate-200 hover:bg-white/[0.07]"
+              title="Ripristina dai valori attivi"
+            >
+              Reset
+            </button>
+
+            <button
+              type="button"
+              onClick={saveAiConfigFromDraft}
+              disabled={!aiConfigDirty || aiConfigSaving || aiConfigDisabledRef.current}
+              className={`px-3 py-1.5 rounded-xl border text-[11px] font-semibold ${
+                !aiConfigDirty || aiConfigDisabledRef.current
+                  ? "border-white/10 bg-white/[0.03] text-slate-500"
+                  : "border-emerald-400/50 bg-emerald-950/25 text-emerald-100 hover:bg-emerald-950/35"
+              }`}
+              title="Salva i minuti"
+            >
+              {aiConfigSaving ? "Salvo..." : "Salva"}
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-3 text-[11px] text-slate-200">
+          {/* Late grace */}
+          <div className="rounded-xl border border-white/10 bg-black/20 p-3">
+            <div className="text-[10px] uppercase tracking-wide text-slate-500">Late grace</div>
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => stepDraft("late_grace_min", -1, 1, 180)}
+                className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
+              >
+                −
+              </button>
+
+              <input
+                type="number"
+                min={1}
+                max={180}
+                value={asNumber(aiConfigDraft?.late_grace_min, lateGraceMin)}
+                onChange={(e) => setDraftVal("late_grace_min", clamp(asNumber(e.target.value, lateGraceMin), 1, 180))}
+                className="w-20 text-center rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-slate-100 tabular-nums"
+              />
+
+              <button
+                type="button"
+                onClick={() => stepDraft("late_grace_min", +1, 1, 180)}
+                className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
+              >
+                +
+              </button>
+
+              <div className="text-[11px] text-slate-400">min</div>
+            </div>
+          </div>
+
+          {/* No-show */}
+          <div className="rounded-xl border border-white/10 bg-black/20 p-3">
+            <div className="text-[10px] uppercase tracking-wide text-slate-500">No-show</div>
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => stepDraft("no_show_min", -5, 5, 240)}
+                className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
+              >
+                −
+              </button>
+
+              <input
+                type="number"
+                min={5}
+                max={240}
+                step={5}
+                value={asNumber(aiConfigDraft?.no_show_min, noShowMin)}
+                onChange={(e) => setDraftVal("no_show_min", clamp(asNumber(e.target.value, noShowMin), 5, 240))}
+                className="w-20 text-center rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-slate-100 tabular-nums"
+              />
+
+              <button
+                type="button"
+                onClick={() => stepDraft("no_show_min", +5, 5, 240)}
+                className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
+              >
+                +
+              </button>
+
+              <div className="text-[11px] text-slate-400">min</div>
+            </div>
+          </div>
+
+          {/* Release tavolo */}
+          <div className="rounded-xl border border-white/10 bg-black/20 p-3">
+            <div className="text-[10px] uppercase tracking-wide text-slate-500">Release tavolo</div>
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => stepDraft("release_table_min", -5, 5, 240)}
+                className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
+              >
+                −
+              </button>
+
+              <input
+                type="number"
+                min={5}
+                max={240}
+                step={5}
+                value={asNumber(aiConfigDraft?.release_table_min, releaseTableMin)}
+                onChange={(e) =>
+                  setDraftVal("release_table_min", clamp(asNumber(e.target.value, releaseTableMin), 5, 240))
+                }
+                className="w-20 text-center rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-slate-100 tabular-nums"
+              />
+
+              <button
+                type="button"
+                onClick={() => stepDraft("release_table_min", +5, 5, 240)}
+                className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
+              >
+                +
+              </button>
+
+              <div className="text-[11px] text-slate-400">min</div>
+            </div>
+          </div>
+
+          {/* Lunga permanenza */}
+          <div className="rounded-xl border border-white/10 bg-black/20 p-3">
+            <div className="text-[10px] uppercase tracking-wide text-slate-500">Lunga permanenza</div>
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => stepDraft("long_occ_min", -10, 30, 400)}
+                className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
+              >
+                −
+              </button>
+
+              <input
+                type="number"
+                min={30}
+                max={400}
+                step={10}
+                value={asNumber(aiConfigDraft?.long_occ_min, longOccMin)}
+                onChange={(e) => setDraftVal("long_occ_min", clamp(asNumber(e.target.value, longOccMin), 30, 400))}
+                className="w-20 text-center rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-slate-100 tabular-nums"
+              />
+
+              <button
+                type="button"
+                onClick={() => stepDraft("long_occ_min", +10, 30, 400)}
+                className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
+              >
+                +
+              </button>
+
+              <div className="text-[11px] text-slate-400">min</div>
+            </div>
+          </div>
+        </div>
+
+        {aiConfigDisabledRef.current ? (
+          <div className="mt-3 text-[11px] text-rose-200">
+            Config non disponibile. Se vuoi, abilitiamo il pannello in Impostazioni.
+          </div>
+        ) : null}
+      </div>
+    </>
+  );
+})()}
+
         </div>
       )}
     </div>

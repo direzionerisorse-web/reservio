@@ -939,13 +939,24 @@ export default function SettingsWizard() {
   // ─────────────────────────────────────────────────────
 
   const getAccessToken = useCallback(async (): Promise<string | null> => {
-    try {
-      const { data } = await supabase.auth.getSession()
-      return data?.session?.access_token || null
-    } catch {
-      return null
+  // 1) prova session supabase
+  try {
+    const { data } = await supabase.auth.getSession()
+    const tok = data?.session?.access_token || null
+    if (tok) return tok
+  } catch {}
+
+  // 2) fallback cookie auth-token
+  try {
+    if (typeof document !== 'undefined') {
+      const m = document.cookie.match(/(?:^|;\s*)auth-token=([^;]+)/i)
+      if (m?.[1]) return decodeURIComponent(m[1])
     }
-  }, [])
+  } catch {}
+
+  return null
+}, [])
+
 
   // ─────────────────────────────────────────────────────
   // FETCH AREAS (via API)

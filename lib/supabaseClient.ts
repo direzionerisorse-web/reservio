@@ -1,11 +1,7 @@
-// lib/supabaseClient.ts
-import { createClient } from '@supabase/supabase-js'
+'use client'
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL as string
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY as string
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { supabaseBrowser } from '@/lib/supabase/browser'
 
-// Inizializza il client
-export const supabase = createClient(supabaseUrl, supabaseAnonKey)
-
-// Re-esporta la funzione (senza creare dipendenze circolari)
-export { updateReservationStatus } from './supabase'
+// Alias unico per tutto il codice client-side
+export const supabase: SupabaseClient = supabaseBrowser()

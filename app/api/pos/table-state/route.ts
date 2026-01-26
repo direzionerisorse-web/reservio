@@ -1,5 +1,10 @@
+// app/api/pos/table-state/route.ts
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { cookies } from "next/headers";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 function supabaseAdmin() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
@@ -8,8 +13,27 @@ function supabaseAdmin() {
   return createClient(url, key, { auth: { persistSession: false } });
 }
 
-function jsonError(message: string, status = 400) {
-  return NextResponse.json({ ok: false, error: message }, { status });
+function supabaseAuth() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
+  if (!url || !anon) throw new Error("Missing SUPABASE ANON key or URL");
+  return createClient(url, anon, { auth: { persistSession: false } });
+}
+
+function jsonError(message: string, status = 400, details?: any) {
+  return NextResponse.json({ ok: false, error: message, ...(details ? { details } : {}) }, { status });
+}
+
+function getBearerTokenFromReq(req: Request) {
+  const auth = req.headers.get("authorization") || "";
+  return auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+}
+
+async function getAuthTokenCookie(): Promise<string> {
+  // Next 15 può tipizzare cookies() come Promise, quindi usiamo await.
+  const store: any = await cookies();
+  const v = store?.get?.("auth-token")?.value;
+  return typeof v === "string" ? v : "";
 }
 
 /**
@@ -38,28 +62,28 @@ export async function POST(req: Request) {
     if (!restaurantId) return jsonError("restaurantId required", 400);
     if (!tableId) return jsonError("tableId required", 400);
 
-    const payload = {
+    // Costruisci payload senza undefined (più pulito per PostgREST)
+    const payload: any = {
       table_id: tableId,
       restaurant_id: restaurantId,
-      has_order: typeof body.hasOrder === "boolean" ? body.hasOrder : undefined,
-      last_order_at: body.lastOrderAt ? new Date(body.lastOrderAt).toISOString() : undefined,
-      ticket_id: body.ticketId ? String(body.ticketId) : undefined,
-      amount: body.amount != null ? Number(body.amount) : undefined,
-      paid: typeof body.paid === "boolean" ? body.paid : undefined,
-      paid_at: body.paidAt ? new Date(body.paidAt).toISOString() : undefined,
       source: body.source ? String(body.source) : "pos",
-      note: body.note ? String(body.note) : undefined,
     };
 
-    const supabase = supabaseAdmin();
+    if (typeof body.hasOrder === "boolean") payload.has_order = body.hasOrder;
+    if (body.lastOrderAt) payload.last_order_at = new Date(body.lastOrderAt).toISOString();
+    if (body.ticketId) payload.ticket_id = String(body.ticketId);
+    if (body.amount != null && body.amount !== "") payload.amount = Number(body.amount);
+    if (typeof body.paid === "boolean") payload.paid = body.paid;
+    if (body.paidAt) payload.paid_at = new Date(body.paidAt).toISOString();
+    if (body.note) payload.note = String(body.note);
 
-    const { error } = await supabase
-      .from("pos_table_state")
-      .upsert(payload, { onConflict: "table_id" });
+    const admin = supabaseAdmin();
 
+    // Nota: se in DB hai unique (restaurant_id, table_id), meglio onConflict: "restaurant_id,table_id"
+    const { error } = await admin.from("pos_table_state").upsert(payload, { onConflict: "table_id" });
     if (error) return jsonError(error.message, 500);
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (e: any) {
     return jsonError(e?.message || "Server error", 500);
   }
@@ -68,7 +92,9 @@ export async function POST(req: Request) {
 /**
  * GET (called by Cockpit):
  * query: ?restaurantId=<uuid>
- * headers: Authorization: Bearer <accessToken>
+ * auth:
+ *  - Authorization: Bearer <accessToken>  (opzionale)
+ *  - oppure cookie auth-token (consigliato, same-origin)
  */
 export async function GET(req: Request) {
   try {
@@ -76,17 +102,19 @@ export async function GET(req: Request) {
     const restaurantId = String(url.searchParams.get("restaurantId") || "").trim();
     if (!restaurantId) return jsonError("restaurantId required", 400);
 
-    const auth = req.headers.get("authorization") || "";
-    const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7) : "";
+    // token da header oppure cookie
+    let token = getBearerTokenFromReq(req);
+    if (!token) token = await getAuthTokenCookie();
     if (!token) return jsonError("Missing bearer token", 401);
 
-    const supabase = supabaseAdmin();
+    // valida sessione via Auth (anon)
+    const authClient = supabaseAuth();
+    const { data: userData, error: userErr } = await authClient.auth.getUser(token);
+    if (userErr || !userData?.user) {
+      return jsonError("Invalid session", 401, userErr?.message ? { supabase: userErr.message } : undefined);
+    }
 
-    // validate token (enterprise baseline)
-    const { data: userData, error: userErr } = await supabase.auth.getUser(token);
-    if (userErr || !userData?.user) return jsonError("Invalid session", 401);
-
-    // optional hard-check: if you store restaurant_id in user metadata, enforce it
+    // opzionale hard-check via metadata
     const metaRid =
       (userData.user.user_metadata as any)?.restaurant_id ||
       (userData.user.app_metadata as any)?.restaurant_id ||
@@ -94,14 +122,31 @@ export async function GET(req: Request) {
 
     if (metaRid && String(metaRid) !== restaurantId) return jsonError("Forbidden", 403);
 
-    const { data, error } = await supabase
+    // membership check (prod-safe): se non hai metaRid, verifico restaurant_members
+    if (!metaRid) {
+      const admin = supabaseAdmin();
+      const { data: member, error: memErr } = await admin
+        .from("restaurant_members")
+        .select("id, role, restaurant_id, auth_user_id")
+        .eq("restaurant_id", restaurantId)
+        .eq("auth_user_id", userData.user.id)
+        .maybeSingle();
+
+      if (memErr) return jsonError("Membership check failed", 500, { supabase: memErr.message });
+      if (!member) return jsonError("Forbidden", 403);
+    }
+
+    const admin = supabaseAdmin();
+    const { data, error } = await admin
       .from("pos_table_state")
-      .select("table_id, restaurant_id, has_order, last_order_at, ticket_id, amount, paid, paid_at, source, note, updated_at")
+      .select(
+        "table_id, restaurant_id, has_order, last_order_at, ticket_id, amount, paid, paid_at, source, note, updated_at"
+      )
       .eq("restaurant_id", restaurantId);
 
     if (error) return jsonError(error.message, 500);
 
-    return NextResponse.json({ ok: true, rows: data || [] });
+    return NextResponse.json({ ok: true, rows: data || [] }, { headers: { "Cache-Control": "no-store" } });
   } catch (e: any) {
     return jsonError(e?.message || "Server error", 500);
   }

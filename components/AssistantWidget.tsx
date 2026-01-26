@@ -1,4 +1,3 @@
-// components/AssistantWidget.tsx
 "use client";
 
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
@@ -299,7 +298,8 @@ export default function AssistantWidget() {
 
       // ✅ If no restaurant selected, avoid “fake answers”
       if (!restaurantId) {
-        const warn = "Per usare l'assistente devo avere un ristorante selezionato (tenant). Vai su 'Seleziona ristorante' e riprova.";
+        const warn =
+          "Per usare l'assistente devo avere un ristorante selezionato (tenant). Vai su 'Seleziona ristorante' e riprova.";
         setMessages((prev) => [
           ...prev,
           { id: generateId(), role: "user", kind: "normal", content: trimmed, timestamp: Date.now() },
@@ -324,20 +324,42 @@ export default function AssistantWidget() {
       abortControllerRef.current = abortController;
 
       try {
+        // ✅ ENTERPRISE: tenant in body + header (ridondante = zero buchi)
+        const rid = String(restaurantId);
+
         const res = await fetch("/api/assistant_v7", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "x-restaurant-id": rid,
+          },
           body: JSON.stringify({
             message: trimmed,
-            restaurantId,
-            options: { autoCreateReservations: true, autoSendWhatsApp: true, includeOperationalContext: true },
+            restaurantId: rid,
+            tenantId: rid,
+            options: {
+              autoCreateReservations: true,
+              autoSendWhatsApp: true,
+              includeOperationalContext: true,
+              restaurantId: rid,
+              tenantId: rid,
+            },
           }),
           signal: abortController.signal,
         });
 
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (!res.ok) {
+          const txt = await res.text().catch(() => "");
+          throw new Error(`HTTP ${res.status}${txt ? ` — ${txt}` : ""}`);
+        }
 
         const data: AssistantApiResponse = await res.json();
+        if (!data?.ok) {
+          const errMsg = data?.error || "Risposta non valida dal server AI.";
+          setError(errMsg);
+          throw new Error(errMsg);
+        }
+
         const aiContent = data?.answer?.trim() || "Non ho ricevuto una risposta valida dal motore AI. Riprova tra pochi secondi.";
 
         setMessages((prev) => {
@@ -355,18 +377,20 @@ export default function AssistantWidget() {
         if (data?.navigateTo) navigate(data.navigateTo);
         if (data?.action) {
           const action = data.action;
-          if (action.type === "navigate" && action.target) navigate(action.target);
+          if (action.type === "navigate" && (action as any).target) navigate((action as any).target);
           if (action.type === "open_new_reservation") navigate("/admin/reservations/manage");
           if (action.type === "open_tables") navigate("/admin/tables/advanced-page");
           if (action.type === "open_calendar") navigate("/admin/calendar");
           if (action.type === "inject_notification" && typeof window !== "undefined") {
-            window.dispatchEvent(new CustomEvent("reservio:notify", { detail: { level: action.level, message: action.message } }));
+            window.dispatchEvent(new CustomEvent("reservio:notify", { detail: { level: (action as any).level, message: (action as any).message } }));
           }
         }
       } catch (err: any) {
         if (err?.name === "AbortError") return;
 
         const errorMsg = "Errore nel contattare il server. Controlla la connessione o riprova.";
+        setError(errorMsg);
+
         setMessages((prev) => {
           const idx = prev.findIndex((m) => m.id === aiMsgId);
           if (idx === -1) return prev;

@@ -3,6 +3,10 @@
 // Compatibile con:
 //  A) nuovo payload: { restaurantId, kind, severity, title, message, channels, meta? }
 //  B) legacy payload: { restaurantId, type, payload, channels }
+//
+// NOTE (prod):
+// - WhatsApp "manuale" (wa.me) è solo apertura chat: qui parliamo di invio server-side.
+// - Twilio WhatsApp richiede numero abilitato + template/24h rules a seconda del setup.
 
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
@@ -52,6 +56,19 @@ type DirectorContactRow = {
   created_at: string | null;
 };
 
+type RestaurantNotifyConfig = {
+  // normalized
+  notifyChannels?: NotifyChannels;
+  whatsappProvider?: "twilio" | "webhook" | "disabled";
+  whatsappFrom?: string | null; // E.164 or already prefixed
+  telegramChatId?: string | null;
+  directorPhone?: string | null;
+
+  // optional per-restaurant Twilio (se un domani vuoi subaccounts/bring-your-own-twilio)
+  twilioAccountSid?: string | null;
+  twilioAuthToken?: string | null;
+};
+
 function escapeHtml(s: string) {
   return String(s)
     .replaceAll("&", "&amp;")
@@ -79,6 +96,112 @@ function roleWeight(roleRaw: string | null) {
   if (r === "manager") return 2;
   if (r === "admin") return 3;
   return 10;
+}
+
+// ---------------------
+// PHONE NORMALIZATION
+// ---------------------
+function normalizeE164(input: any): string | null {
+  const raw = String(input || "").trim();
+  if (!raw) return null;
+
+  // strip "whatsapp:" prefix if present
+  let s = raw.replace(/^whatsapp:/i, "").trim();
+
+  // keep digits and plus, drop spaces/()/- etc
+  s = s.replace(/[^\d+]/g, "");
+
+  if (!s) return null;
+
+  // 00 prefix -> +
+  if (s.startsWith("00")) s = "+" + s.slice(2);
+
+  // if it's all digits, add + (best-effort)
+  if (!s.startsWith("+") && /^\d{10,15}$/.test(s)) s = "+" + s;
+
+  // final sanity: + then 10-15 digits
+  if (!/^\+\d{10,15}$/.test(s)) return null;
+
+  return s;
+}
+
+function toTwilioWhatsAppAddress(e164: string) {
+  const n = normalizeE164(e164);
+  if (!n) return null;
+  return `whatsapp:${n}`;
+}
+
+function normalizeTwilioFrom(fromRaw: any) {
+  // accepts "+1415..." OR "whatsapp:+1415..."
+  const e164 = normalizeE164(fromRaw);
+  if (!e164) return null;
+  return `whatsapp:${e164}`;
+}
+
+// ---------------------
+// RESTAURANT CONFIG (optional)
+// ---------------------
+async function fetchRestaurantNotifyConfig(restaurantId: string): Promise<RestaurantNotifyConfig> {
+  const sb = supabaseAdmin();
+  if (!sb) return {};
+
+  try {
+    // preferisco select("*") per evitare rotture schema (colonne mancanti)
+    const q = await sb
+      .from("restaurant_ai_config")
+      .select("*")
+      .eq("restaurant_id", restaurantId)
+      .maybeSingle();
+
+    if (q.error || !q.data) return {};
+
+    const row: any = q.data;
+
+    // channels can be in different shapes
+    const ch = (row.notify_channels || row.notifyChannels || row.channels || row.notify || null) as any;
+    const notifyChannels: NotifyChannels | undefined = ch
+      ? {
+          telegram: !!(ch.telegram ?? ch.tg ?? ch.Telegram),
+          whatsapp: !!(ch.whatsapp ?? ch.wa ?? ch.WhatsApp),
+        }
+      : undefined;
+
+    const whatsappProvider = (row.whatsapp_provider || row.whatsappProvider || row.wa_provider || row.waProvider || null) as
+      | "twilio"
+      | "webhook"
+      | "disabled"
+      | null;
+
+    const whatsappFrom =
+      row.whatsapp_from ||
+      row.whatsappFrom ||
+      row.twilio_whatsapp_from ||
+      row.twilioWhatsAppFrom ||
+      row.wa_from ||
+      row.waFrom ||
+      null;
+
+    const telegramChatId =
+      row.telegram_chat_id || row.telegramChatId || row.director_telegram_chat_id || row.directorTelegramChatId || null;
+
+    const directorPhone = row.director_phone || row.directorPhone || row.whatsapp_phone || row.whatsappPhone || null;
+
+    const twilioAccountSid = row.twilio_account_sid || row.twilioAccountSid || null;
+    const twilioAuthToken = row.twilio_auth_token || row.twilioAuthToken || null;
+
+    return {
+      notifyChannels,
+      whatsappProvider: whatsappProvider || undefined,
+      whatsappFrom: whatsappFrom ? String(whatsappFrom) : null,
+      telegramChatId: telegramChatId ? String(telegramChatId) : null,
+      directorPhone: directorPhone ? String(directorPhone) : null,
+      twilioAccountSid: twilioAccountSid ? String(twilioAccountSid) : null,
+      twilioAuthToken: twilioAuthToken ? String(twilioAuthToken) : null,
+    };
+  } catch (e) {
+    // table missing / permissions etc.
+    return {};
+  }
 }
 
 async function fetchDirectorRows(restaurantId: string): Promise<{
@@ -185,50 +308,80 @@ function generateLegacyMessage(
   }
 }
 
-// ---------- WhatsApp provider ----------
+// ---------- WhatsApp provider (Twilio / Webhook) ----------
 async function sendWhatsAppMessage(
-  phone: string,
+  phoneRaw: string,
   message: string,
-  restaurantId: string
-): Promise<{ ok: boolean; error?: string; messageId?: string }> {
+  restaurantId: string,
+  cfg?: RestaurantNotifyConfig
+): Promise<{ ok: boolean; error?: string; messageId?: string; provider?: string }> {
   try {
-    const twilioSid = process.env.TWILIO_ACCOUNT_SID;
-    if (twilioSid) {
-      const twilioAuth = Buffer.from(
-        `${process.env.TWILIO_ACCOUNT_SID}:${process.env.TWILIO_AUTH_TOKEN}`
-      ).toString("base64");
+    const phoneE164 = normalizeE164(phoneRaw);
+    if (!phoneE164) return { ok: false, error: "Numero WhatsApp non valido (serve E.164, es: +39333...)" };
 
-      const res = await fetch(
-        `https://api.twilio.com/2010-04-01/Accounts/${process.env.TWILIO_ACCOUNT_SID}/Messages.json`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Basic ${twilioAuth}`,
-            "Content-Type": "application/x-www-form-urlencoded",
-          },
-          body: new URLSearchParams({
-            From: `whatsapp:${process.env.TWILIO_WHATSAPP_FROM || ""}`,
-            To: `whatsapp:${phone}`,
-            Body: message,
-          }).toString(),
-        }
-      );
+    const toAddr = toTwilioWhatsAppAddress(phoneE164);
+    if (!toAddr) return { ok: false, error: "Numero WhatsApp non valido" };
 
-      if (res.ok) {
-        const json = await res.json();
-        return { ok: true, messageId: json.sid };
-      }
-      const txt = await res.text().catch(() => "");
-      return { ok: false, error: `Twilio error ${res.status} ${txt}` };
+    const accountSid = (cfg?.twilioAccountSid || process.env.TWILIO_ACCOUNT_SID || "").trim();
+    const authToken = (cfg?.twilioAuthToken || process.env.TWILIO_AUTH_TOKEN || "").trim();
+    const fromRaw = cfg?.whatsappFrom || process.env.TWILIO_WHATSAPP_FROM || "";
+    const fromAddr = normalizeTwilioFrom(fromRaw);
+
+    const prefer = (cfg?.whatsappProvider || "").toLowerCase();
+    const forceWebhook = prefer === "webhook";
+    const forceDisabled = prefer === "disabled";
+
+    if (forceDisabled) {
+      return { ok: false, error: "WhatsApp disabilitato per questo ristorante", provider: "disabled" };
     }
 
+    // 1) Twilio (default if creds present)
+    if (!forceWebhook && accountSid && authToken && fromAddr) {
+      const twilioAuth = Buffer.from(`${accountSid}:${authToken}`).toString("base64");
+
+      const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`, {
+        method: "POST",
+        headers: {
+          Authorization: `Basic ${twilioAuth}`,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({
+          From: fromAddr,
+          To: toAddr,
+          Body: message,
+        }).toString(),
+      });
+
+      // Twilio returns JSON even on errors; keep as text fallback
+      const bodyTxt = await res.text().catch(() => "");
+      if (res.ok) {
+        try {
+          const json = JSON.parse(bodyTxt || "{}");
+          return { ok: true, messageId: json.sid, provider: "twilio" };
+        } catch {
+          return { ok: true, provider: "twilio" };
+        }
+      }
+
+      // attempt to parse Twilio error
+      try {
+        const j = JSON.parse(bodyTxt || "{}");
+        const msg = j?.message ? String(j.message) : bodyTxt;
+        const code = j?.code ? ` code=${j.code}` : "";
+        return { ok: false, error: `Twilio ${res.status}${code}: ${msg}`.slice(0, 900), provider: "twilio" };
+      } catch {
+        return { ok: false, error: `Twilio ${res.status}: ${bodyTxt}`.slice(0, 900), provider: "twilio" };
+      }
+    }
+
+    // 2) Webhook (optional)
     const webhookUrl = process.env.WHATSAPP_WEBHOOK_URL;
     if (webhookUrl) {
       const res = await fetch(webhookUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          phone,
+          phone: phoneE164,
           message,
           restaurantId,
           timestamp: new Date().toISOString(),
@@ -238,15 +391,25 @@ async function sendWhatsAppMessage(
 
       if (res.ok) {
         const json = await res.json().catch(() => ({}));
-        return { ok: true, messageId: json?.messageId };
+        return { ok: true, messageId: json?.messageId, provider: "webhook" };
       }
       const txt = await res.text().catch(() => "");
-      return { ok: false, error: `Webhook error ${res.status} ${txt}` };
+      return { ok: false, error: `Webhook ${res.status}: ${txt}`.slice(0, 900), provider: "webhook" };
     }
 
-    return { ok: false, error: "WhatsApp provider non configurato" };
+    // no provider available
+    if (!accountSid || !authToken || !fromAddr) {
+      const missing = [
+        !accountSid ? "TWILIO_ACCOUNT_SID" : null,
+        !authToken ? "TWILIO_AUTH_TOKEN" : null,
+        !fromAddr ? "TWILIO_WHATSAPP_FROM" : null,
+      ].filter(Boolean);
+      return { ok: false, error: `Twilio non configurato (${missing.join(", ")})`, provider: "twilio" };
+    }
+
+    return { ok: false, error: "WhatsApp provider non configurato", provider: "none" };
   } catch (err: any) {
-    return { ok: false, error: String(err?.message || err) };
+    return { ok: false, error: String(err?.message || err), provider: "unknown" };
   }
 }
 
@@ -254,10 +417,10 @@ async function sendWhatsAppMessage(
 async function sendTelegramMessage(
   chatId: string,
   message: string
-): Promise<{ ok: boolean; error?: string; messageId?: string }> {
+): Promise<{ ok: boolean; error?: string; messageId?: string; provider?: string }> {
   try {
     const botToken = process.env.TELEGRAM_BOT_TOKEN;
-    if (!botToken) return { ok: false, error: "TELEGRAM_BOT_TOKEN non configurato" };
+    if (!botToken) return { ok: false, error: "TELEGRAM_BOT_TOKEN non configurato", provider: "telegram" };
 
     const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
       method: "POST",
@@ -270,14 +433,33 @@ async function sendTelegramMessage(
       }),
     });
 
-    if (res.ok) {
-      const json = await res.json();
-      return { ok: true, messageId: String(json?.result?.message_id) };
-    }
     const txt = await res.text().catch(() => "");
-    return { ok: false, error: `Telegram API error ${res.status} ${txt}` };
+    if (res.ok) {
+      try {
+        const json = JSON.parse(txt || "{}");
+        return { ok: true, messageId: String(json?.result?.message_id), provider: "telegram" };
+      } catch {
+        return { ok: true, provider: "telegram" };
+      }
+    }
+    return { ok: false, error: `Telegram ${res.status}: ${txt}`.slice(0, 900), provider: "telegram" };
   } catch (err: any) {
-    return { ok: false, error: String(err?.message || err) };
+    return { ok: false, error: String(err?.message || err), provider: "telegram" };
+  }
+}
+
+// ---------- optional outbox (best-effort) ----------
+async function insertOutboxRow(row: Record<string, any>) {
+  try {
+    const sb = supabaseAdmin();
+    if (!sb) return;
+    // tabella opzionale: se non esiste, ignoriamo
+    const ins = await sb.from("notify_outbox").insert(row);
+    if (ins.error) {
+      // ignore
+    }
+  } catch {
+    // ignore
   }
 }
 
@@ -289,13 +471,23 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "restaurantId obbligatorio" }, { status: 400 });
     }
 
-    const channels: NotifyChannels = (body.channels || {}) as any;
-    const wantTelegram = !!channels.telegram;
-    const wantWhatsApp = !!channels.whatsapp;
+    // Load config (optional, does not fail the route)
+    const cfg = await fetchRestaurantNotifyConfig(restaurantId);
+
+    // channels: request overrides config; if none provided, fallback to config; else default all false.
+    const incoming: NotifyChannels | undefined = body.channels ? (body.channels as any) : undefined;
+    const reqTelegram = !!incoming?.telegram;
+    const reqWhatsApp = !!incoming?.whatsapp;
+
+    const cfgTelegram = !!cfg.notifyChannels?.telegram;
+    const cfgWhatsApp = !!cfg.notifyChannels?.whatsapp;
+
+    const wantTelegram = reqTelegram || (!incoming && cfgTelegram);
+    const wantWhatsApp = reqWhatsApp || (!incoming && cfgWhatsApp);
 
     if (!wantTelegram && !wantWhatsApp) {
       return NextResponse.json(
-        { ok: false, error: "Nessun canale attivo (telegram/whatsapp)" },
+        { ok: false, error: "Nessun canale attivo (telegram/whatsapp) nel payload o config ristorante" },
         { status: 400 }
       );
     }
@@ -303,6 +495,10 @@ export async function POST(req: NextRequest) {
     // --- contatti (tenant-aware) ---
     const { rows, hadColumnFallback } = await fetchDirectorRows(restaurantId);
     const { bestTelegram, bestWhatsApp, sorted } = pickTargets(rows);
+
+    // overrides from config (optional)
+    const overridePhone = normalizeE164(cfg.directorPhone);
+    const overrideChat = (cfg.telegramChatId || "").trim() || null;
 
     // --- costruzione messaggi ---
     let alertTypeForLog = "CUSTOM";
@@ -341,40 +537,79 @@ export async function POST(req: NextRequest) {
 
     // WhatsApp
     if (wantWhatsApp) {
-      if (bestWhatsApp?.phone) {
-        const waRes = await sendWhatsAppMessage(bestWhatsApp.phone, waText, restaurantId);
+      const phone = overridePhone || normalizeE164(bestWhatsApp?.phone) || null;
+      if (phone) {
+        const waRes = await sendWhatsAppMessage(phone, waText, restaurantId, cfg);
         results.push({
           channel: "whatsapp",
-          target: { memberId: bestWhatsApp.id, role: bestWhatsApp.role, phone: bestWhatsApp.phone },
-          ...waRes,
+          provider: waRes.provider,
+          target: {
+            memberId: bestWhatsApp?.id || null,
+            role: bestWhatsApp?.role || null,
+            phone,
+            source: overridePhone ? "config" : "restaurant_members",
+          },
+          ok: waRes.ok,
+          error: waRes.error,
+          messageId: waRes.messageId,
+        });
+
+        await insertOutboxRow({
+          restaurant_id: restaurantId,
+          channel: "whatsapp",
+          to: phone,
+          provider: waRes.provider || null,
+          status: waRes.ok ? "sent" : "error",
+          provider_message_id: waRes.messageId || null,
+          error: waRes.ok ? null : waRes.error || null,
+          created_at: new Date().toISOString(),
+          kind: alertTypeForLog,
         });
       } else {
         results.push({
           channel: "whatsapp",
           ok: false,
-          error: "Nessun contatto con phone per WhatsApp (configura Team > phone).",
+          error: "Nessun contatto phone per WhatsApp (configura Team > phone o restaurant_ai_config.director_phone).",
         });
       }
     }
 
     // Telegram
     if (wantTelegram) {
-      if (bestTelegram?.telegram_chat_id) {
-        const tgRes = await sendTelegramMessage(bestTelegram.telegram_chat_id, tgText);
+      const chatId = overrideChat || (bestTelegram?.telegram_chat_id || "").trim() || null;
+      if (chatId) {
+        const tgRes = await sendTelegramMessage(chatId, tgText);
         results.push({
           channel: "telegram",
+          provider: tgRes.provider,
           target: {
-            memberId: bestTelegram.id,
-            role: bestTelegram.role,
-            telegram_chat_id: bestTelegram.telegram_chat_id,
+            memberId: bestTelegram?.id || null,
+            role: bestTelegram?.role || null,
+            telegram_chat_id: chatId,
+            source: overrideChat ? "config" : "restaurant_members",
           },
-          ...tgRes,
+          ok: tgRes.ok,
+          error: tgRes.error,
+          messageId: tgRes.messageId,
+        });
+
+        await insertOutboxRow({
+          restaurant_id: restaurantId,
+          channel: "telegram",
+          to: chatId,
+          provider: "telegram",
+          status: tgRes.ok ? "sent" : "error",
+          provider_message_id: tgRes.messageId || null,
+          error: tgRes.ok ? null : tgRes.error || null,
+          created_at: new Date().toISOString(),
+          kind: alertTypeForLog,
         });
       } else {
         results.push({
           channel: "telegram",
           ok: false,
-          error: "Nessun contatto con telegram_chat_id (configura Team > telegram_chat_id).",
+          error:
+            "Nessun contatto telegram_chat_id (configura Team > telegram_chat_id o restaurant_ai_config.telegram_chat_id).",
         });
       }
     }
@@ -398,6 +633,15 @@ export async function POST(req: NextRequest) {
               hasTelegram: !!(r.telegram_chat_id || "").trim(),
               email: r.email,
             })),
+            config: {
+              notifyChannels: cfg.notifyChannels || null,
+              whatsappProvider: cfg.whatsappProvider || null,
+              whatsappFrom: cfg.whatsappFrom ? String(cfg.whatsappFrom) : null,
+              telegramChatId: cfg.telegramChatId || null,
+              directorPhone: cfg.directorPhone || null,
+              hasTwilioSid: !!(cfg.twilioAccountSid || "").trim(),
+              hasTwilioAuth: !!(cfg.twilioAuthToken || "").trim(),
+            },
             raw: body.meta || null,
           },
         });

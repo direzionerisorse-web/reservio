@@ -102,7 +102,7 @@ async function verifyUserAndTenant(token: string, restaurantId: string) {
     admin
       .from("restaurant_staff")
       .select("id")
-      .eq("user_id", user.id)
+      .eq("auth_user_id", user.id)
       .eq("restaurant_id", restaurantId)
       .maybeSingle(),
   );
@@ -113,7 +113,7 @@ async function verifyUserAndTenant(token: string, restaurantId: string) {
     admin
       .from("user_restaurants")
       .select("id")
-      .eq("user_id", user.id)
+      .eq("auth_user_id", user.id)
       .eq("restaurant_id", restaurantId)
       .maybeSingle(),
   );
@@ -124,7 +124,7 @@ async function verifyUserAndTenant(token: string, restaurantId: string) {
     admin
       .from("restaurant_members")
       .select("id")
-      .eq("user_id", user.id)
+      .eq("auth_user_id", user.id)
       .eq("restaurant_id", restaurantId)
       .maybeSingle(),
   );
@@ -251,13 +251,17 @@ export async function GET(req: Request) {
 
     if (!date || !restaurantId) {
       return NextResponse.json({ ok: false, error: "Missing date or restaurantId" }, { status: 400 });
+    }    const auth = req.headers.get("authorization") || req.headers.get("Authorization") || "";
+    let token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+
+    // Fallback cookie: auth-token=<ACCESS_TOKEN_JWT>
+    if (!token) {
+      const cookieHeader = req.headers.get("cookie") || "";
+      const m = cookieHeader.match(/(?:^|;\s*)auth-token=([^;]+)/i);
+      token = m ? decodeURIComponent(m[1]) : "";
     }
 
-    const auth = req.headers.get("authorization") || "";
-    const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-    if (!token) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
-
-    const access = await verifyUserAndTenant(token, restaurantId);
+    if (!token) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });const access = await verifyUserAndTenant(token, restaurantId);
     if (!access.ok) {
       return NextResponse.json(
         { ok: false, error: access.error },
@@ -628,42 +632,51 @@ export async function GET(req: Request) {
       .sort((a: any, b: any) => (b.minutes ?? 0) - (a.minutes ?? 0));
 
     const snapshotBase: any = {
-      date,
-      weekdayLabel: weekdayIT(date),
-      mode: lite ? "lite" : "full",
-      layout,
-      global,
-      tableSummary,
-      generatedAt: new Date().toISOString(),
-      cacheHit: false,
+  date,
+  weekdayLabel: weekdayIT(date),
+  mode: lite ? "lite" : "full",
+  layout,
+  global,
+  tableSummary,
+  generatedAt: new Date().toISOString(),
+  cacheHit: false,
 
-      // always
-      checkinFeed,
-      pendingArrivals,
-      serviceQueue,
+  // always
+  checkinFeed,
+  pendingArrivals,
+  serviceQueue,
 
-      // policy (frontend)
-      policy: {
-        lateCheckinGraceMin: LATE_CHECKIN_GRACE_MIN,
-        longOccupancyMin: DELAY_THRESHOLD_MIN,
-      },
-    };
+  // ✅ BACK-COMPAT: il client cockpit si aspetta "tables"
+  // (alias dei tavoli live)
+  tables: liveTables,
 
-    const snapshot =
-      layout === "cards"
-        ? { ...snapshotBase, areas: groupByArea(liveTables) }
-        : { ...snapshotBase, liveTables };
+  // ✅ BACK-COMPAT: in full mode il client spesso si aspetta "reservations"
+  // (non toccare se in lite: eviti payload inutili)
+  ...(lite ? {} : { reservations }),
 
-    if (!lite) {
-      snapshot.alerts = [];
-    }
+  // policy (frontend)
+  policy: {
+    lateCheckinGraceMin: LATE_CHECKIN_GRACE_MIN,
+    longOccupancyMin: DELAY_THRESHOLD_MIN,
+  },
+};
 
-    CACHE.set(cacheKey, { at: now, data: snapshot });
+const snapshot =
+  layout === "cards"
+    ? { ...snapshotBase, areas: groupByArea(liveTables) }
+    : { ...snapshotBase, liveTables };
 
-    return NextResponse.json(
-      { ok: true, snapshot },
-      { headers: { "Cache-Control": "private, max-age=0", Vary: "Authorization" } },
-    );
+if (!lite) {
+  snapshot.alerts = [];
+}
+
+CACHE.set(cacheKey, { at: now, data: snapshot });
+
+return NextResponse.json(
+  { ok: true, snapshot },
+  { headers: { "Cache-Control": "private, max-age=0", Vary: "Authorization" } },
+);
+
   } catch (e: any) {
     console.error("cockpit/realtime error:", e);
     return NextResponse.json({ ok: false, error: "Internal error" }, { status: 500 });

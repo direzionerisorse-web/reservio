@@ -1,0 +1,11 @@
+{
+  "status":"pending",
+  "error_message":null,
+  "error":null,
+  "transcript":null,
+  "json_result":null,
+  "target_id":null,
+  "locked_at":null,
+  "started_at":null,
+  "finished_at":null
+}
