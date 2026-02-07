@@ -9,7 +9,6 @@ import {
   ChevronRight,
   ChevronDown,
   Clock,
-  MapPin,
   Settings,
   Check,
   RefreshCw,
@@ -102,12 +101,13 @@ interface Restaurant {
 }
 
 interface Area {
-  id: string
+id: string
   restaurant_id?: string | null
   name: string
   max_tables?: number
   max_capacity?: number
-  tables?: Table[]}
+  tables?: Table[]
+}
 
 interface Table {
   id?: string
@@ -171,6 +171,56 @@ const isValidPhone = (phone: string): boolean => {
   const cleaned = String(phone || '').trim().replace(/\D/g, '')
   return cleaned.length >= 10 && cleaned.length <= 15
 }
+type ErrInfo = {
+  message: string
+  code?: string
+  details?: string
+  hint?: string
+  status?: number
+  name?: string
+}
+
+const normalizeError = (e: any): ErrInfo => {
+  try {
+    if (!e) return { message: 'Errore sconosciuto' }
+    if (typeof e === 'string') return { message: e }
+    if (e instanceof Error) return { message: e.message || 'Errore', name: e.name }
+
+    const message =
+      (e?.message as any) ??
+      (e?.msg as any) ??
+      (e?.error_description as any) ??
+      (e?.error as any) ??
+      ''
+
+    const code = e?.code ?? e?.error_code ?? e?.statusCode ?? e?.status
+    const details = e?.details ?? e?.detail
+    const hint = e?.hint
+    const status = typeof e?.status === 'number' ? e.status : typeof e?.statusCode === 'number' ? e.statusCode : undefined
+
+    const msgStr = String(message || '').trim()
+    const fallback = msgStr ? msgStr : (() => {
+      try { return JSON.stringify(e) } catch { return String(e) }
+    })()
+
+    return {
+      message: fallback || 'Errore sconosciuto',
+      code: code != null && String(code).trim() !== '' ? String(code) : undefined,
+      details: details != null && String(details).trim() !== '' ? String(details) : undefined,
+      hint: hint != null && String(hint).trim() !== '' ? String(hint) : undefined,
+      status,
+    }
+  } catch {
+    return { message: 'Errore sconosciuto' }
+  }
+}
+
+const logError = (label: string, e: any) => {
+  // Nota: logghiamo un oggetto "plain" per evitare console che mostra "{}" per errori non-enumerabili (es. PostgrestError).
+  const info = normalizeError(e)
+  console.error(label, info)
+}
+
 
 const normPhone = (v: any) => {
   return String(v || '')
@@ -319,8 +369,8 @@ export default function SettingsWizard() {
 
   const [logoUrl, setLogoUrl] = useState('')
   const [coverUrl, setCoverUrl] = useState('')
-  const [logoFile, setLogoFile] = useState<File | null>(null)
-  const [coverFile, setCoverFile] = useState<File | null>(null)
+  const [, setLogoFile] = useState<File | null>(null)
+  const [, setCoverFile] = useState<File | null>(null)
   const [logoPreview, setLogoPreview] = useState<string | null>(null)
   const [coverPreview, setCoverPreview] = useState<string | null>(null)
   const [uploadingLogo, setUploadingLogo] = useState(false)
@@ -330,7 +380,7 @@ export default function SettingsWizard() {
   // STATE - ADVANCED OPTIONS
   // ─────────────────────────────────────────────────────
 
-  const [advancedFieldsUnavailable, setAdvancedFieldsUnavailable] = useState(false)
+  const [, setAdvancedFieldsUnavailable] = useState(false)
   const [publicPlaceType, setPublicPlaceType] = useState('')
   const [publicTagline, setPublicTagline] = useState('')
   const [publicDisplayName, setPublicDisplayName] = useState('')
@@ -350,6 +400,13 @@ export default function SettingsWizard() {
     return window.location.origin
   }, [])
 
+  const publicPageUrl = useMemo(() => {
+    const base = baseUrl || ''
+    const s = String(slug || restaurant?.slug || '').trim()
+    if (!base || !s) return ''
+    return `${base}/r/${encodeURIComponent(s)}`
+  }, [baseUrl, slug, restaurant?.slug])
+
   const makeInviteUrl = useCallback(
     (token: string) => {
       // pagina da creare in seguito: /join?token=...
@@ -359,7 +416,7 @@ export default function SettingsWizard() {
     [baseUrl]
   )
 
-  const buildInviteText = useCallback(
+    const buildInviteText = useCallback(
     (p: { full_name?: string | null; role: TeamRole; email: string }, inviteUrl: string) => {
       const rn = restaurant?.name || 'il ristorante'
       const who = p.full_name?.trim() ? p.full_name.trim() : p.email
@@ -483,11 +540,12 @@ export default function SettingsWizard() {
 
       setMembersHasFullNameCol(true)
       setTeamRows((data as TeamMemberRow[]) || [])
+      setTeamLoading(false)
       return
     } catch (e: any) {
       const code = String(e?.code || '')
       if (code !== '42703') {
-        console.error('Errore caricamento team:', e)
+        logError('Errore caricamento team:', e)
         setTeamError(e?.message || 'Errore caricamento team')
         setTeamLoading(false)
         return
@@ -506,7 +564,7 @@ export default function SettingsWizard() {
       setMembersHasFullNameCol(false)
       setTeamRows((data as TeamMemberRow[]) || [])
     } catch (err: any) {
-      console.error('Errore caricamento team:', err)
+      logError('Errore caricamento team:', err)
       setTeamError(err?.message || 'Errore caricamento team')
     } finally {
       setTeamLoading(false)
@@ -547,7 +605,7 @@ export default function SettingsWizard() {
         setInvitesAvailable(false)
         setInvites([])
       } else {
-        console.error('Errore caricamento inviti:', err)
+        logError('Errore caricamento inviti:', err)
       }
     } finally {
       setInvitesLoading(false)
@@ -1548,9 +1606,9 @@ export default function SettingsWizard() {
   // ─────────────────────────────────────────────────────
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
+    <div className="min-h-screen text-slate-100 bg-slate-950 [background:radial-gradient(1200px_circle_at_15%_0%,rgba(34,211,238,0.10),transparent_55%),radial-gradient(900px_circle_at_85%_20%,rgba(16,185,129,0.08),transparent_55%),radial-gradient(800px_circle_at_50%_100%,rgba(59,130,246,0.06),transparent_60%)]">
       {/* HEADER */}
-      <div className="border-b border-white/10 bg-gradient-to-r from-slate-900 to-slate-800 px-6 py-6">
+      <div className="border-b border-white/10 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 px-6 py-6 backdrop-blur supports-[backdrop-filter]:bg-slate-950/70">
         <div className="mx-auto max-w-7xl">
           <div className="flex items-start justify-between gap-4">
             <div>
@@ -1572,7 +1630,32 @@ export default function SettingsWizard() {
                 </button>
               )}
 
-              <button
+              
+
+              
+{publicEnabled && publicPageUrl ? (
+  <div className="flex items-center gap-2">
+    <button
+      type="button"
+      onClick={() => void copyToClipboard(publicPageUrl)}
+      className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm font-semibold text-slate-200 hover:bg-white/[0.06] transition"
+      title="Copia link pagina pubblica"
+    >
+      <Copy className="w-4 h-4" />
+      Copia link
+    </button>
+    <button
+      type="button"
+      onClick={() => window.open(publicPageUrl, '_blank', 'noopener,noreferrer')}
+      className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm font-semibold text-slate-200 hover:bg-white/[0.06] transition"
+      title="Apri pagina pubblica"
+    >
+      <Link2 className="w-4 h-4" />
+      Apri
+    </button>
+  </div>
+) : null}
+<button
                 type="button"
                 onClick={() => void handleSave()}
                 disabled={saving}
@@ -1599,7 +1682,7 @@ export default function SettingsWizard() {
                 onClick={() => goToStep(step)}
                 className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
                   currentStep === step
-                    ? 'bg-cyan-600 text-white shadow-lg shadow-cyan-500/50'
+                    ? 'bg-cyan-600 text-white shadow-lg shadow-cyan-500/20'
                     : completedSteps.has(step)
                     ? 'bg-emerald-600/30 text-emerald-200 border border-emerald-500/40'
                     : 'bg-slate-700/40 text-slate-300 border border-slate-600/40 hover:bg-slate-700/60'
@@ -1634,7 +1717,7 @@ export default function SettingsWizard() {
         {currentStep === 'generale' && (
           <div className="space-y-6">
             <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-6">
-              <h2 className="text-xl font-bold mb-6 text-cyan-200">📋 Dati Generali</h2>
+              <h2 className="text-xl font-bold mb-6 text-cyan-200">Dati generali</h2>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
@@ -1778,6 +1861,89 @@ export default function SettingsWizard() {
                   <span className="text-sm font-semibold">Abilita pagina pubblica (/r/{slug || 'slug'})</span>
                 </label>
                 <p className="text-xs text-slate-400 mt-2">Se attiva, il ristorante sarà raggiungibile pubblicamente via link.</p>
+                {publicEnabled ? (
+  <div className="mt-6 rounded-2xl border border-white/10 bg-black/20 p-5">
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <div className="text-sm font-semibold text-cyan-200">Pagina pubblica · Intestazione</div>
+        <div className="mt-1 text-xs text-slate-400 leading-relaxed">
+          Questi testi compaiono nella pagina <span className="text-slate-200 font-semibold">/r/{slug || 'slug'}</span>. Se lasci vuoto, WePAX usa un fallback elegante.
+        </div>
+      </div>
+    </div>
+
+    <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div>
+        <label className="block text-sm font-semibold mb-2">Nome pubblico</label>
+        <input
+          value={publicDisplayName}
+          onChange={(e) => setPublicDisplayName(e.target.value)}
+          placeholder={name ? name : 'Es. Solstitium'}
+          className="w-full px-4 py-2 bg-white/5 border border-white/15 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+        />
+        <p className="text-xs text-slate-400 mt-2">Se vuoto, usa “Nome ristorante”.</p>
+      </div>
+
+      <div>
+        <label className="block text-sm font-semibold mb-2">Categoria breve</label>
+        <input
+          value={publicPlaceType}
+          onChange={(e) => setPublicPlaceType(e.target.value)}
+          placeholder="Es. RISTORANTE & PIZZERIA"
+          className="w-full px-4 py-2 bg-white/5 border border-white/15 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+        />
+        <p className="text-xs text-slate-400 mt-2">Linea piccola sotto al nome (opzionale).</p>
+      </div>
+
+      <div className="md:col-span-2">
+        <label className="block text-sm font-semibold mb-2">Nota / Tagline</label>
+        <input
+          value={publicTagline}
+          onChange={(e) => setPublicTagline(e.target.value)}
+          placeholder="Es. Chiuso il Lunedì, da Martedì a Domenica 18–24"
+          className="w-full px-4 py-2 bg-white/5 border border-white/15 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+        />
+        <p className="text-xs text-slate-400 mt-2">Testo “umano”: orari, chiusure, eventi (opzionale).</p>
+      </div>
+    </div>
+
+    {/* Preview header (leggera, pulita) */}
+    <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+      <div className="flex items-center gap-4">
+        <div className="h-16 w-16 rounded-2xl border border-white/10 bg-black/20 p-2 flex items-center justify-center overflow-hidden">
+          {logoUrl ? (
+            <img src={logoUrl} alt="Logo" className="h-full w-full object-contain" />
+          ) : (
+            <div className="text-xs text-slate-500 text-center leading-tight px-1">Logo</div>
+          )}
+        </div>
+
+        <div className="min-w-0">
+          <div className="text-lg font-extrabold text-white leading-tight truncate">
+            {(publicDisplayName || name || 'Ristorante').trim()}
+          </div>
+
+          {(publicPlaceType || '').trim() ? (
+            <div className="mt-0.5 text-[11px] tracking-wide text-slate-300/80 uppercase">
+              {publicPlaceType.trim()}
+            </div>
+          ) : null}
+
+          {(publicTagline || '').trim() ? (
+            <div className="mt-1 text-sm text-slate-300/90">
+              {publicTagline.trim()}
+            </div>
+          ) : (
+            <div className="mt-1 text-sm text-slate-400">
+              (Nessuna nota impostata)
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  </div>
+) : null}
+
               </div>
             </div>
           </div>
@@ -2672,7 +2838,7 @@ export default function SettingsWizard() {
         {currentStep === 'conferma' && (
           <div className="space-y-6">
             <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-6">
-              <h2 className="text-xl font-bold mb-6 text-cyan-200">✅ Checklist Qualità (solo qui)</h2>
+              <h2 className="text-xl font-bold mb-6 text-cyan-200">Checklist qualità</h2>
 
               <div className="space-y-3">
                 <div className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.02] border border-white/10">
@@ -2775,6 +2941,48 @@ export default function SettingsWizard() {
 
             <div className="rounded-3xl border border-cyan-500/40 bg-gradient-to-br from-cyan-950/30 to-blue-950/30 p-6">
               <div className="mb-4">
+
+{/* Link pagina pubblica */}
+<div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+  <div className="flex items-center justify-between gap-3">
+    <div className="min-w-0">
+      <div className="text-sm font-semibold text-slate-100 flex items-center gap-2">
+        <Link2 className="w-4 h-4 text-cyan-200" />
+        Link pagina pubblica
+      </div>
+      {publicEnabled && publicPageUrl ? (
+        <div className="mt-1 text-xs text-slate-300 break-all">{publicPageUrl}</div>
+      ) : (
+        <div className="mt-1 text-xs text-slate-400">
+          Attiva la pagina pubblica e verifica lo <b>slug</b> per generare il link.
+        </div>
+      )}
+    </div>
+
+    {publicEnabled && publicPageUrl ? (
+      <div className="flex items-center gap-2 shrink-0">
+        <button
+          type="button"
+          onClick={() => void copyToClipboard(publicPageUrl)}
+          className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.06] transition"
+          title="Copia link"
+        >
+          <Copy className="w-4 h-4" />
+          Copia
+        </button>
+        <button
+          type="button"
+          onClick={() => window.open(publicPageUrl, '_blank', 'noopener,noreferrer')}
+          className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.06] transition"
+          title="Apri"
+        >
+          <Link2 className="w-4 h-4" />
+          Apri
+        </button>
+      </div>
+    ) : null}
+  </div>
+</div>
                 <div className="text-sm font-semibold text-cyan-200 mb-2">Ristorante attuale</div>
                 <div className="text-2xl font-bold text-white">{restaurant?.name ? restaurant.name : 'Seleziona un locale'}</div>
               </div>

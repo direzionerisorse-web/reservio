@@ -42,6 +42,9 @@ const T: Record<Lang, Record<string, string>> = {
     pickDate: 'Data',
     pickTime: 'Orario',
     pickTimeHint: 'Seleziona un orario',
+    servicePeriod: 'Servizio',
+    lunch: 'Pranzo',
+    dinner: 'Cena',
     closed: 'Locale chiuso per la data selezionata.',
     noSlots: 'Nessuno slot disponibile.',
     area: 'Area',
@@ -77,7 +80,12 @@ const T: Record<Lang, Record<string, string>> = {
     notifyWhatsApp: 'WhatsApp (apri e invia)',
     copyQrLink: 'Copia link QR',
     openQrLink: 'Apri QR',
-
+    bookingType: 'Tipo prenotazione',
+    bookingReservation: 'Prenotazione',
+    bookingEvent: 'Evento',
+    eventType: 'Tipologia evento',
+    eventTypePlaceholder: 'Es. compleanno, laurea…',
+    eventTime: 'Orario preferito',
   },
   en: {
     book: 'Book a table',
@@ -85,6 +93,9 @@ const T: Record<Lang, Record<string, string>> = {
     pickDate: 'Date',
     pickTime: 'Time',
     pickTimeHint: 'Select a time',
+    servicePeriod: 'Service',
+    lunch: 'Lunch',
+    dinner: 'Dinner',
     closed: 'Restaurant is closed for the selected date.',
     noSlots: 'No slots available.',
     area: 'Area',
@@ -114,13 +125,18 @@ const T: Record<Lang, Record<string, string>> = {
     close: 'Close',
     recap: 'Booking summary',
 
-    notifyTitle: 'Ricevi anche una notifica (gratis)',
-    notifyHint: 'WhatsApp apre la chat del ristorante: premi “Invia”. Telegram apre il bot: premi “Start”.',
-    notifyTelegram: 'Telegram (gratis)',
-    notifyWhatsApp: 'WhatsApp (apri e invia)',
-    copyQrLink: 'Copia link QR',
-    openQrLink: 'Apri QR',
-
+    notifyTitle: 'Get a free notification too',
+    notifyHint: 'WhatsApp opens the restaurant chat: press “Send”. Telegram opens the bot: press “Start”.',
+    notifyTelegram: 'Telegram (free)',
+    notifyWhatsApp: 'WhatsApp (open & send)',
+    copyQrLink: 'Copy QR link',
+    openQrLink: 'Open QR',
+    bookingType: 'Booking type',
+    bookingReservation: 'Reservation',
+    bookingEvent: 'Event',
+    eventType: 'Event type',
+    eventTypePlaceholder: 'e.g. birthday, graduation…',
+    eventTime: 'Preferred time',
   },
   es: {
     book: 'Reserva una mesa',
@@ -128,6 +144,9 @@ const T: Record<Lang, Record<string, string>> = {
     pickDate: 'Fecha',
     pickTime: 'Hora',
     pickTimeHint: 'Selecciona una hora',
+    servicePeriod: 'Servicio',
+    lunch: 'Almuerzo',
+    dinner: 'Cena',
     closed: 'El restaurante está cerrado en la fecha seleccionada.',
     noSlots: 'No hay horarios disponibles.',
     area: 'Área',
@@ -157,13 +176,18 @@ const T: Record<Lang, Record<string, string>> = {
     close: 'Cerrar',
     recap: 'Resumen',
 
-    notifyTitle: 'Ricevi anche una notifica (gratis)',
-    notifyHint: 'WhatsApp apre la chat del ristorante: premi “Invia”. Telegram apre il bot: premi “Start”.',
+    notifyTitle: 'Recibe también una notificación (gratis)',
+    notifyHint: 'WhatsApp abre el chat del restaurante: pulsa “Enviar”. Telegram abre el bot: pulsa “Start”.',
     notifyTelegram: 'Telegram (gratis)',
-    notifyWhatsApp: 'WhatsApp (apri e invia)',
-    copyQrLink: 'Copia link QR',
-    openQrLink: 'Apri QR',
-
+    notifyWhatsApp: 'WhatsApp (abrir y enviar)',
+    copyQrLink: 'Copiar enlace QR',
+    openQrLink: 'Abrir QR',
+    bookingType: 'Tipo de reserva',
+    bookingReservation: 'Reserva',
+    bookingEvent: 'Evento',
+    eventType: 'Tipo de evento',
+    eventTypePlaceholder: 'Ej. cumpleaños, graduación…',
+    eventTime: 'Hora preferida',
   },
   fr: {
     book: 'Réserver une table',
@@ -171,6 +195,9 @@ const T: Record<Lang, Record<string, string>> = {
     pickDate: 'Date',
     pickTime: 'Heure',
     pickTimeHint: 'Choisissez une heure',
+    servicePeriod: 'Service',
+    lunch: 'Déjeuner',
+    dinner: 'Dîner',
     closed: 'Le restaurant est fermé à la date sélectionnée.',
     noSlots: 'Aucun créneau disponible.',
     area: 'Zone',
@@ -200,13 +227,18 @@ const T: Record<Lang, Record<string, string>> = {
     close: 'Fermer',
     recap: 'Récapitulatif',
 
-    notifyTitle: 'Ricevi anche una notifica (gratis)',
-    notifyHint: 'WhatsApp apre la chat del ristorante: premi “Invia”. Telegram apre il bot: premi “Start”.',
-    notifyTelegram: 'Telegram (gratis)',
-    notifyWhatsApp: 'WhatsApp (apri e invia)',
-    copyQrLink: 'Copia link QR',
-    openQrLink: 'Apri QR',
-
+    notifyTitle: 'Recevez aussi une notification gratuite',
+    notifyHint: 'WhatsApp ouvre le chat du restaurant: appuyez sur “Envoyer”. Telegram ouvre le bot: appuyez sur “Start”.',
+    notifyTelegram: 'Telegram (gratuit)',
+    notifyWhatsApp: 'WhatsApp (ouvrir et envoyer)',
+    copyQrLink: 'Copier le lien QR',
+    openQrLink: 'Ouvrir QR',
+    bookingType: 'Type de réservation',
+    bookingReservation: 'Réservation',
+    bookingEvent: 'Événement',
+    eventType: "Type d'événement",
+    eventTypePlaceholder: 'Ex. anniversaire, remise de diplôme…',
+    eventTime: 'Heure souhaitée',
   },
   de: {
     book: 'Tisch reservieren',
@@ -214,6 +246,9 @@ const T: Record<Lang, Record<string, string>> = {
     pickDate: 'Datum',
     pickTime: 'Uhrzeit',
     pickTimeHint: 'Uhrzeit wählen',
+    servicePeriod: 'Service',
+    lunch: 'Mittagessen',
+    dinner: 'Abendessen',
     closed: 'Das Restaurant ist am gewählten Datum geschlossen.',
     noSlots: 'Keine Slots verfügbar.',
     area: 'Bereich',
@@ -243,13 +278,18 @@ const T: Record<Lang, Record<string, string>> = {
     close: 'Schließen',
     recap: 'Übersicht',
 
-    notifyTitle: 'Ricevi anche una notifica (gratis)',
-    notifyHint: 'WhatsApp apre la chat del ristorante: premi “Invia”. Telegram apre il bot: premi “Start”.',
+    notifyTitle: 'Kostenlose Benachrichtigung erhalten',
+    notifyHint: 'WhatsApp öffnet den Chat des Restaurants: „Senden“ drücken. Telegram öffnet den Bot: „Start“ drücken.',
     notifyTelegram: 'Telegram (gratis)',
-    notifyWhatsApp: 'WhatsApp (apri e invia)',
-    copyQrLink: 'Copia link QR',
-    openQrLink: 'Apri QR',
-
+    notifyWhatsApp: 'WhatsApp (öffnen & senden)',
+    copyQrLink: 'QR-Link kopieren',
+    openQrLink: 'QR öffnen',
+    bookingType: 'Buchungstyp',
+    bookingReservation: 'Reservierung',
+    bookingEvent: 'Event',
+    eventType: 'Event-Typ',
+    eventTypePlaceholder: 'z.B. Geburtstag, Abschluss…',
+    eventTime: 'Wunschzeit',
   },
   'pt-BR': {
     book: 'Reserve uma mesa',
@@ -257,6 +297,9 @@ const T: Record<Lang, Record<string, string>> = {
     pickDate: 'Data',
     pickTime: 'Horário',
     pickTimeHint: 'Selecione um horário',
+    servicePeriod: 'Serviço',
+    lunch: 'Almoço',
+    dinner: 'Jantar',
     closed: 'O restaurante está fechado na data selecionada.',
     noSlots: 'Sem horários disponíveis.',
     area: 'Área',
@@ -285,6 +328,19 @@ const T: Record<Lang, Record<string, string>> = {
     more: 'Opções',
     close: 'Fechar',
     recap: 'Resumo',
+
+    notifyTitle: 'Receba também uma notificação (grátis)',
+    notifyHint: 'WhatsApp abre o chat do restaurante: pressione “Enviar”. Telegram abre o bot: pressione “Start”.',
+    notifyTelegram: 'Telegram (grátis)',
+    notifyWhatsApp: 'WhatsApp (abrir e enviar)',
+    copyQrLink: 'Copiar link do QR',
+    openQrLink: 'Abrir QR',
+    bookingType: 'Tipo de reserva',
+    bookingReservation: 'Reserva',
+    bookingEvent: 'Evento',
+    eventType: 'Tipo de evento',
+    eventTypePlaceholder: 'Ex. aniversário, formatura…',
+    eventTime: 'Horário preferido',
   },
 }
 
@@ -301,6 +357,8 @@ type RestaurantPublic = {
   country?: string | null
   logo_url?: string | null
   cover_url?: string | null
+  // opzionale: nota orari “umana” (es. "Chiuso il Lunedì..."), se presente nello schema.
+  public_hours_note?: string | null
   capacity_per_slot?: number | null
   slot_step_minutes?: number | null
   operating_hours?: any | null
@@ -325,7 +383,7 @@ type AvailabilityResponse = {
   slots: AvailabilitySlot[]
 }
 
-type PublicArea = { id: string; name: string }
+type PublicArea = { id: string; name: string; public_visible?: boolean | null }
 
 type PublicAreasResponse = { ok?: boolean; areas?: PublicArea[]; error?: string }
 
@@ -340,7 +398,6 @@ async function readJsonSafe(res: Response) {
 function todayISO(): string {
   return new Date().toISOString().slice(0, 10)
 }
-
 
 function normalizePhoneForWhatsApp(phone: string | null | undefined, countryHint?: string | null): string | null {
   const raw = String(phone || '').trim()
@@ -399,11 +456,6 @@ function safeCopyToClipboard(text: string) {
   }
 }
 
-
-function phoneDigitsForWhatsApp(raw: string) {
-  return (raw || '').replace(/[^\d]/g, '')
-}
-
 function phoneForTel(raw: string) {
   const cleaned = (raw || '').trim()
   if (!cleaned) return ''
@@ -447,6 +499,10 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
 
   const [date, setDate] = useState(todayISO())
   const [time, setTime] = useState('')
+
+  const [servicePeriod, setServicePeriod] = useState<'lunch' | 'dinner'>('dinner')
+  const [bookingMode, setBookingMode] = useState<'service' | 'event'>('service')
+  const [eventTypeText, setEventTypeText] = useState('')
 
   const [adults, setAdults] = useState(2)
   const [children, setChildren] = useState(0)
@@ -541,9 +597,9 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
   }, [restaurant?.phone])
 
   const waHref = useMemo(() => {
-    const d = restaurant?.phone ? phoneDigitsForWhatsApp(restaurant.phone) : ''
-    return d ? `https://wa.me/${d}` : ''
-  }, [restaurant?.phone])
+    const digits = normalizePhoneForWhatsApp(restaurant?.phone || null, restaurant?.country || null)
+    return digits ? `https://wa.me/${digits}` : ''
+  }, [restaurant?.phone, restaurant?.country])
 
   const mailHref = useMemo(() => {
     const v = (restaurant?.email || '').trim()
@@ -592,13 +648,14 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
         const j = (await readJsonSafe(res)) as PublicAreasResponse | null
         if (!res.ok) throw new Error((j as any)?.error || 'Areas error')
         const list = Array.isArray(j?.areas) ? j!.areas! : []
+        const visible = list.filter((a) => a?.public_visible !== false)
         if (!alive) return
-        setAreas(list)
-        if (list.length === 0) {
+        setAreas(visible)
+        if (visible.length === 0) {
           setAreaId('')
         } else {
-          const stillValid = list.some((x) => x.id === areaId)
-          if (!stillValid) setAreaId(list[0].id)
+          const stillValid = visible.some((x) => x.id === areaId)
+          if (!stillValid) setAreaId(visible[0].id)
         }
       } catch (e: any) {
         console.error('fetch areas error', e)
@@ -645,7 +702,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
     return () => {
       mounted = false
     }
-  }, [slug, date])
+  }, [slug, date, t.errorGeneric])
 
   const areaRequired = useMemo(() => (areas?.length || 0) > 0, [areas])
 
@@ -653,11 +710,16 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
     if (!date || !time) return false
     if (!name.trim() || !phone.trim()) return false
     if (areaRequired && !areaId) return false
+
+    // Event: preferred time, no capacity gate (best-effort request)
+    if (bookingMode === 'event') return true
+
+    // Service: must respect slot capacity/closure
     if (!availability || availability.closed) return false
     const slot = availability.slots.find((s) => s.time === time)
     if (!slot) return false
     return slot.remaining >= pax
-  }, [date, time, name, phone, availability, pax, areaRequired, areaId])
+  }, [date, time, name, phone, availability, pax, areaRequired, areaId, bookingMode])
 
   const submit = async () => {
     setError('')
@@ -674,19 +736,30 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
       return
     }
 
-    const slot = availability?.slots?.find((s) => s.time === time)
-    if (!slot) {
-      setError(t.pickTimeHint)
-      return
-    }
+    if (bookingMode === 'service') {
+      const slot = availability?.slots?.find((s) => s.time === time)
+      if (!slot) {
+        setError(t.pickTimeHint)
+        return
+      }
 
-    if (slot.remaining < pax) {
-      setError(t.notEnough)
-      return
+      if (slot.remaining < pax) {
+        setError(t.notEnough)
+        return
+      }
     }
 
     try {
       setSubmitting(true)
+      const notesFinal = (() => {
+        const base = (notes || '').trim()
+        if (bookingMode !== 'event') return base || null
+        const et = eventTypeText.trim()
+        const prefix = et ? `[EVENTO] ${et}` : `[EVENTO]`
+        const merged = base ? `${prefix} · ${base}` : prefix
+        return merged || null
+      })()
+
       const payload = {
         slug,
         name: name.trim(),
@@ -697,10 +770,12 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
         adults: Math.max(1, Math.trunc(adults || 0)),
         children: Math.max(0, Math.trunc(children || 0)),
         pax,
-        notes: notes.trim() || null,
+        notes: notesFinal,
         lang,
         area_id: areaId || null,
         area: areaName || null,
+        reservation_kind: bookingMode === 'event' ? 'event' : 'service',
+        service_period: bookingMode === 'service' ? servicePeriod : null,
       }
 
       const res = await fetch('/api/public/reservations', {
@@ -714,10 +789,13 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
       setSuccess({ id: (j as any)?.reservation?.id })
       setShowRecap(true)
 
-      const url = `/api/public/availability?slug=${encodeURIComponent(slug)}&date=${encodeURIComponent(date)}`
-      const ares = await fetch(url, { cache: 'no-store' })
-      const aj = await readJsonSafe(ares)
-      if (ares.ok) setAvailability(aj as AvailabilityResponse)
+      // refresh availability after successful service booking (event doesn't consume slots)
+      if (bookingMode === 'service') {
+        const url = `/api/public/availability?slug=${encodeURIComponent(slug)}&date=${encodeURIComponent(date)}`
+        const ares = await fetch(url, { cache: 'no-store' })
+        const aj = await readJsonSafe(ares)
+        if (ares.ok) setAvailability(aj as AvailabilityResponse)
+      }
     } catch (e: any) {
       console.error(e)
       setError(e?.message || t.errorGeneric)
@@ -733,12 +811,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
 
   return (
     <div className="min-h-screen w-full bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-white">
-      {restaurant?.cover_url ? (
-        <div
-          className="absolute inset-0 z-0 opacity-5"
-          style={coverStyle}
-        />
-      ) : null}
+      {restaurant?.cover_url ? <div className="absolute inset-0 z-0 opacity-5" style={coverStyle} /> : null}
 
       {showRecap && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
@@ -767,6 +840,26 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                 <span className="text-white/60">{t.pickTime}</span>
                 <span>{time}</span>
               </div>
+
+              <div className="flex justify-between gap-4">
+                <span className="text-white/60">{t.bookingType}</span>
+                <span>{bookingMode === 'event' ? t.bookingEvent : t.bookingReservation}</span>
+              </div>
+
+              {bookingMode === 'service' ? (
+                <div className="flex justify-between gap-4">
+                  <span className="text-white/60">{t.servicePeriod}</span>
+                  <span>{servicePeriod === 'lunch' ? t.lunch : t.dinner}</span>
+                </div>
+              ) : null}
+
+              {bookingMode === 'event' ? (
+                <div className="flex justify-between gap-4">
+                  <span className="text-white/60">{t.eventType}</span>
+                  <span>{eventTypeText?.trim() || '—'}</span>
+                </div>
+              ) : null}
+
               <div className="flex justify-between gap-4">
                 <span className="text-white/60">{t.people}</span>
                 <span>{pax}</span>
@@ -784,7 +877,9 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                 <span>
                   {phone} {email ? `• ${email}` : ''}
                 </span>
-            
+              </div>
+            </div>
+
             {/* Optional free notifications */}
             <div className="mt-6 rounded-2xl border border-white/12 bg-white/3 p-4">
               <div className="text-sm font-extrabold">{t.notifyTitle}</div>
@@ -889,9 +984,6 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
               {!!toast && <div className="mt-2 text-xs text-white/70">{toast}</div>}
             </div>
 
-  </div>
-            </div>
-
             <button
               onClick={() => setShowRecap(false)}
               className="mt-6 h-11 px-4 rounded-2xl border border-white/14 bg-white/5 hover:bg-white/10 text-white/90 font-extrabold w-full"
@@ -923,32 +1015,41 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
         <div className="grid gap-8 lg:grid-cols-2">
           <div className="space-y-6">
             <div className="overflow-hidden rounded-3xl border border-white/12 bg-gradient-to-br from-white/8 to-white/3 p-6">
-              <div className="flex items-center gap-4 mb-6">
-                {restaurant?.logo_url ? (
-                  <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-white/5">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={restaurant.logo_url}
-                      alt={effectiveName}
-                      className="h-full w-full object-contain p-2"
-                    />
+              <div className="flex items-start gap-4 mb-6">
+                {/* Logo badge: grande, mai tagliato */}
+                <div className="relative shrink-0">
+                  <div className="relative h-24 w-24 sm:h-28 sm:w-28 overflow-hidden rounded-3xl border border-white/14 bg-gradient-to-br from-white/[0.10] to-white/[0.03] shadow-[0_18px_60px_rgba(0,0,0,0.38)]">
+                    <div className="pointer-events-none absolute inset-0 rounded-3xl ring-1 ring-white/10" />
+                    {restaurant?.logo_url ? (
+                      <img
+                        src={restaurant.logo_url}
+                        alt={`${restaurant.name} logo`}
+                        className="h-full w-full object-contain p-3 sm:p-4 drop-shadow-[0_10px_18px_rgba(0,0,0,0.35)]"
+                        loading="eager"
+                        decoding="async"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-white/85 font-black text-xl tracking-tight">
+                        {restaurant?.name?.slice(0, 2)?.toUpperCase() || 'R'}
+                      </div>
+                    )}
                   </div>
-                ) : (
-                  <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400/30 to-purple-400/30 text-xl font-extrabold">
-                    {(effectiveName || 'R').slice(0, 1).toUpperCase()}
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <Building2 className="h-5 w-5 text-white/55 shrink-0" />
+                    <h1 className="truncate text-2xl font-extrabold tracking-tight" style={brandNameStyle}>
+                      {effectiveName}
+                    </h1>
                   </div>
-                )}
-                <div className="flex-1">
-                  <h1 className="text-2xl font-extrabold" style={brandNameStyle}>
-                    {effectiveName}
-                  </h1>
-                  {(venueType || tagline) ? (
-                    <div className="mt-1 space-y-0.5">
-                      {venueType ? (
-                        <p className="text-xs uppercase tracking-widest text-white/50">{venueType}</p>
-                      ) : null}
-                      {tagline ? (
-                        <p className="text-sm text-white/70 italic">{tagline}</p>
+
+                  {(venueType || tagline || restaurant?.public_hours_note) ? (
+                    <div className="mt-1.5 space-y-0.5">
+                      {venueType ? <p className="text-[11px] uppercase tracking-[0.22em] text-white/45">{venueType}</p> : null}
+                      {tagline ? <p className="text-sm text-white/70">{tagline}</p> : null}
+                      {restaurant?.public_hours_note ? (
+                        <p className="text-sm text-white/65 italic">{restaurant.public_hours_note}</p>
                       ) : null}
                     </div>
                   ) : null}
@@ -1073,8 +1174,111 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
               ) : null}
 
               <div className="space-y-4">
+                {/* Booking type (Reservation / Event) */}
                 <div>
                   <label className="mb-2 block text-xs font-semibold uppercase tracking-widest text-white/60">
+                    {t.bookingType}
+                  </label>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setBookingMode('service')}
+                      className={[
+                        'h-11 rounded-2xl border px-4 text-sm font-semibold transition',
+                        bookingMode === 'service'
+                          ? 'border-cyan-300/40 bg-cyan-400/10 text-cyan-100'
+                          : 'border-white/16 bg-black/25 text-white/80 hover:bg-white/5',
+                      ].join(' ')}
+                    >
+                      {t.bookingReservation}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setBookingMode('event')}
+                      className={[
+                        'h-11 rounded-2xl border px-4 text-sm font-semibold transition',
+                        bookingMode === 'event'
+                          ? 'border-cyan-300/40 bg-cyan-400/10 text-cyan-100'
+                          : 'border-white/16 bg-black/25 text-white/80 hover:bg-white/5',
+                      ].join(' ')}
+                    >
+                      {t.bookingEvent}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Service period */}
+                {bookingMode === 'service' ? (
+                  <div>
+                    <label className="mb-2 block text-xs font-semibold uppercase tracking-widest text-white/60">
+                      {t.servicePeriod}
+                    </label>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setServicePeriod('lunch')}
+                        className={[
+                          'h-11 rounded-2xl border px-4 text-sm font-semibold transition',
+                          servicePeriod === 'lunch'
+                            ? 'border-cyan-300/40 bg-cyan-400/10 text-cyan-100'
+                            : 'border-white/16 bg-black/25 text-white/80 hover:bg-white/5',
+                        ].join(' ')}
+                      >
+                        {t.lunch}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setServicePeriod('dinner')}
+                        className={[
+                          'h-11 rounded-2xl border px-4 text-sm font-semibold transition',
+                          servicePeriod === 'dinner'
+                            ? 'border-cyan-300/40 bg-cyan-400/10 text-cyan-100'
+                            : 'border-white/16 bg-black/25 text-white/80 hover:bg-white/5',
+                        ].join(' ')}
+                      >
+                        {t.dinner}
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+
+                {/* Event extra fields */}
+                {bookingMode === 'event' ? (
+                  <div className="mt-2 space-y-3">
+                    <div>
+                      <label className="mb-2 block text-xs font-semibold uppercase tracking-widest text-white/60">
+                        {t.eventType}
+                      </label>
+                      <input
+                        value={eventTypeText}
+                        onChange={(e) => setEventTypeText(e.target.value)}
+                        placeholder={t.eventTypePlaceholder}
+                        className="w-full h-11 rounded-2xl border border-white/16 bg-black/25 px-4 text-sm font-semibold text-white/90 placeholder:text-white/35 focus:outline-none focus:ring-2 focus:ring-cyan-400/30"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="mb-2 block text-xs font-semibold uppercase tracking-widest text-white/60">
+                        {t.eventTime}
+                      </label>
+                      <input
+                        type="time"
+                        value={time}
+                        onChange={(e) => setTime(e.target.value)}
+                        className="w-full h-11 rounded-2xl border border-white/16 bg-black/25 px-4 text-sm font-semibold text-white/90 focus:outline-none focus:ring-2 focus:ring-cyan-400/30"
+                      />
+                      {!time ? <div className="text-xs text-white/50 mt-2">{t.pickTimeHint}</div> : null}
+                    </div>
+                  </div>
+                ) : null}
+
+                <div>
+                  <label className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-white/60">
+                    <CalendarDays className="h-4 w-4 text-cyan-400/70" />
                     {t.pickDate}
                   </label>
                   <input
@@ -1085,51 +1289,53 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                   />
                 </div>
 
-                <div>
-                  <label className="mb-2 block text-xs font-semibold uppercase tracking-widest text-white/60">
-                    {t.pickTime}
-                  </label>
+                {bookingMode === 'service' ? (
+                  <div>
+                    <label className="mb-2 block text-xs font-semibold uppercase tracking-widest text-white/60">
+                      {t.pickTime}
+                    </label>
 
-                  {availability?.closed ? (
-                    <div className="text-sm text-orange-300/80 bg-orange-500/10 border border-orange-500/20 rounded-xl p-3">
-                      {t.closed}
-                    </div>
-                  ) : null}
+                    {availability?.closed ? (
+                      <div className="text-sm text-orange-300/80 bg-orange-500/10 border border-orange-500/20 rounded-xl p-3">
+                        {t.closed}
+                      </div>
+                    ) : null}
 
-                  {!availability?.closed && (availability?.slots?.length || 0) === 0 ? (
-                    <div className="text-sm text-orange-300/80 bg-orange-500/10 border border-orange-500/20 rounded-xl p-3">
-                      {t.noSlots}
-                    </div>
-                  ) : null}
+                    {!availability?.closed && (availability?.slots?.length || 0) === 0 ? (
+                      <div className="text-sm text-orange-300/80 bg-orange-500/10 border border-orange-500/20 rounded-xl p-3">
+                        {t.noSlots}
+                      </div>
+                    ) : null}
 
-                  {!availability?.closed && (availability?.slots?.length || 0) > 0 ? (
-                    <div className="grid grid-cols-4 gap-2">
-                      {availability!.slots.map((s) => {
-                        const disabled = s.remaining <= 0 || s.remaining < pax
-                        const active = time === s.time
-                        return (
-                          <button
-                            key={s.time}
-                            onClick={() => setTime(s.time)}
-                            disabled={disabled}
-                            className={[
-                              'h-9 rounded-xl border px-2 flex items-center justify-center transition text-xs font-extrabold',
-                              active
-                                ? 'border-cyan-400/55 bg-cyan-400/10 text-white'
-                                : 'border-white/16 bg-black/20 hover:bg-white/5 text-white/85',
-                              disabled ? 'opacity-35 cursor-not-allowed' : '',
-                            ].join(' ')}
-                            title={disabled ? t.notEnough : ''}
-                          >
-                            {s.time}
-                          </button>
-                        )
-                      })}
-                    </div>
-                  ) : null}
+                    {!availability?.closed && (availability?.slots?.length || 0) > 0 ? (
+                      <div className="grid grid-cols-4 gap-2">
+                        {availability!.slots.map((s) => {
+                          const disabled = s.remaining <= 0 || s.remaining < pax
+                          const active = time === s.time
+                          return (
+                            <button
+                              key={s.time}
+                              onClick={() => setTime(s.time)}
+                              disabled={disabled}
+                              className={[
+                                'h-9 rounded-xl border px-2 flex items-center justify-center transition text-xs font-extrabold',
+                                active
+                                  ? 'border-cyan-400/55 bg-cyan-400/10 text-white'
+                                  : 'border-white/16 bg-black/20 hover:bg-white/5 text-white/85',
+                                disabled ? 'opacity-35 cursor-not-allowed' : '',
+                              ].join(' ')}
+                              title={disabled ? t.notEnough : ''}
+                            >
+                              {s.time}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    ) : null}
 
-                  {!time ? <div className="text-xs text-white/50 mt-2">{t.pickTimeHint}</div> : null}
-                </div>
+                    {!time ? <div className="text-xs text-white/50 mt-2">{t.pickTimeHint}</div> : null}
+                  </div>
+                ) : null}
 
                 <div>
                   <label className="mb-2 block text-xs font-semibold uppercase tracking-widest text-white/60">
@@ -1144,7 +1350,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                   ) : null}
 
                   {areas.length === 0 ? (
-                    <div className="text-xs text-white/50">Nessuna area configurata (puoi crearle in Admin).</div>
+                    <div className="text-xs text-white/50">Nessuna area configurata.</div>
                   ) : (
                     <div className="flex flex-wrap gap-2">
                       {areas.map((a, idx) => {
@@ -1169,13 +1375,12 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                     </div>
                   )}
 
-                  {areas.length > 0 && !areaId ? (
-                    <div className="mt-2 text-xs text-white/50">{t.pickArea}</div>
-                  ) : null}
+                  {areas.length > 0 && !areaId ? <div className="mt-2 text-xs text-white/50">{t.pickArea}</div> : null}
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-xs font-semibold uppercase tracking-widest text-white/60">
+                  <label className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-white/60">
+                    <Users className="h-4 w-4 text-cyan-400/70" />
                     {t.people}
                   </label>
                   <div className="text-sm text-white/75 mb-2">

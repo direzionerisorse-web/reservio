@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import AreaBreakdownChart from "@/components/analytics/history/AreaBreakdownChart";
+import { useRestaurantStore } from "@/lib/store";
 
 const Chart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
@@ -30,40 +31,69 @@ export default function HistoryPage() {
   const [customFrom, setCustomFrom] = useState<string>("");
   const [customTo, setCustomTo] = useState<string>("");
 
-  const [compareMonth1, setCompareMonth1] = useState<number>(new Date().getMonth() + 1);
-  const [compareYear1, setCompareYear1] = useState<number>(new Date().getFullYear());
-  const [compareMonth2, setCompareMonth2] = useState<number>(new Date().getMonth());
-  const [compareYear2, setCompareYear2] = useState<number>(new Date().getFullYear());
-
   const [aiLoading, setAiLoading] = useState(false);
   const [aiText, setAiText] = useState<string | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
 
-  // CARICA TUTTO LO STORICO (una volta sola)
-  useEffect(() => {
-    const load = async () => {
-      try {
-        const baseUrl =
-          process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  // tenant (SaaS)
+  const restaurantId = useRestaurantStore((s: any) => {
+    return (
+      s?.restaurantId ||
+      s?.restaurant_id ||
+      s?.selectedRestaurantId ||
+      s?.selectedRestaurant?.id ||
+      null
+    ) as string | null;
+  });
 
-        const res = await fetch(`${baseUrl}/api/analytics/history`, {
+  // CARICA STORICO (tenant-aware)
+  useEffect(() => {
+    let alive = true;
+
+    const load = async () => {
+      setLoading(true);
+      setError(null);
+
+      try {
+        if (!restaurantId) {
+          if (!alive) return;
+          setHistoryAll([]);
+          setLoading(false);
+          return;
+        }
+
+        const res = await fetch(`/api/analytics/history`, {
           cache: "no-store",
+          headers: {
+            "x-tenant-id": restaurantId,
+          },
         });
+
         const json = await res.json();
 
-        if (json.error) {
-          setError(json.error);
+        if (!alive) return;
+
+        if (!res.ok || json?.error) {
+          setError("Storico non disponibile.");
+          setHistoryAll([]);
         } else {
           setHistoryAll(json.data || []);
         }
-      } catch (err: any) {
-        setError(err.message);
+      } catch {
+        if (!alive) return;
+        setError("Storico non disponibile.");
+        setHistoryAll([]);
       } finally {
+        if (!alive) return;
         setLoading(false);
       }
     };
+
     load();
-  }, []);
+    return () => {
+      alive = false;
+    };
+  }, [restaurantId]);
 
   // APPLICA FILTRI
   useEffect(() => {
@@ -75,15 +105,11 @@ export default function HistoryPage() {
     let data = [...historyAll];
 
     if (periodType === "last30") {
-      const last30 = data.slice(-30);
-      data = last30;
+      data = data.slice(-30);
     } else if (periodType === "month") {
       data = data.filter((r) => {
         const d = new Date(r.date);
-        return (
-          d.getMonth() + 1 === month &&
-          d.getFullYear() === year
-        );
+        return d.getMonth() + 1 === month && d.getFullYear() === year;
       });
     } else if (periodType === "year") {
       data = data.filter((r) => {
@@ -93,7 +119,6 @@ export default function HistoryPage() {
     } else if (periodType === "custom" && customFrom && customTo) {
       data = data.filter((r) => r.date >= customFrom && r.date <= customTo);
     }
-    // "all" → niente filtro
 
     setFiltered(data);
   }, [historyAll, periodType, month, year, customFrom, customTo]);
@@ -122,69 +147,13 @@ export default function HistoryPage() {
     theme: { mode: "dark" },
   };
 
-  // CONFRONTO MESE vs MESE
-  function aggregateMonth(year: number, month: number) {
-    const rows = historyAll.filter((r) => {
-      const d = new Date(r.date);
-      return d.getFullYear() === year && d.getMonth() + 1 === month;
-    });
-    const totalGuests = rows.reduce((s, r) => s + (r.total_guests ?? 0), 0);
-    const totalRes = rows.reduce(
-      (s, r) => s + (r.total_reservations ?? 0),
-      0
-    );
-    return { totalGuests, totalRes };
-  }
-
-  const monthCompareData = useMemo(() => {
-    const m1 = aggregateMonth(compareYear1, compareMonth1);
-    const m2 = aggregateMonth(compareYear2, compareMonth2);
-    return { m1, m2 };
-  }, [historyAll, compareMonth1, compareMonth2, compareYear1, compareYear2]);
-
-  const monthCompareOptions: any = {
-    chart: { type: "bar", stacked: false, toolbar: { show: false } },
-    xaxis: {
-      categories: ["Ospiti", "Prenotazioni"],
-      labels: { style: { colors: "#e5e7eb" } },
-    },
-    legend: {
-      labels: { colors: "#e5e7eb" },
-    },
-    theme: { mode: "dark" },
-    grid: { borderColor: "rgba(255,255,255,0.1)" },
-  };
-
-  const monthCompareSeries = [
-    {
-      name: `M1 ${compareMonth1}/${compareYear1}`,
-      data: [monthCompareData.m1.totalGuests, monthCompareData.m1.totalRes],
-    },
-    {
-      name: `M2 ${compareMonth2}/${compareYear2}`,
-      data: [monthCompareData.m2.totalGuests, monthCompareData.m2.totalRes],
-    },
-  ];
-
   // ESPORTAZIONE CSV (Excel-friendly)
   function exportCsv() {
     if (!filtered.length) return;
 
-    const headers = [
-      "date",
-      "total_reservations",
-      "total_guests",
-      "peak_hour",
-      "peak_guests",
-    ];
+    const headers = ["date", "total_reservations", "total_guests", "peak_hour", "peak_guests"];
     const rows = filtered.map((r) =>
-      [
-        r.date,
-        r.total_reservations,
-        r.total_guests,
-        r.peak_hour ?? "",
-        r.peak_guests ?? "",
-      ].join(";")
+      [r.date, r.total_reservations, r.total_guests, r.peak_hour ?? "", r.peak_guests ?? ""].join(";")
     );
     const csv = [headers.join(";"), ...rows].join("\n");
 
@@ -197,12 +166,11 @@ export default function HistoryPage() {
     URL.revokeObjectURL(url);
   }
 
-  // STAMPA PDF (usando stampa browser)
   function printPdf() {
     window.print();
   }
 
-  // PREVISIONI AI
+  // PREVISIONI AI (resta: serve per futuro, non per confronto “ieri”)
   async function runAi() {
     if (!historyAll.length) return;
     setAiLoading(true);
@@ -216,13 +184,10 @@ export default function HistoryPage() {
         body: JSON.stringify({ history: historyAll }),
       });
       const json = await res.json();
-      if (json.error) {
-        setAiError(json.error);
-      } else {
-        setAiText(json.text);
-      }
-    } catch (err: any) {
-      setAiError(err.message);
+      if (json?.error) setAiError("Previsioni non disponibili.");
+      else setAiText(json.text);
+    } catch {
+      setAiError("Previsioni non disponibili.");
     } finally {
       setAiLoading(false);
     }
@@ -254,16 +219,11 @@ export default function HistoryPage() {
 
   return (
     <div className="p-6 max-w-[1600px] mx-auto print:bg-black">
-
-      {/* HEADER + TORNA AD ANALYTICS */}
+      {/* HEADER */}
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-3xl font-bold text-teal-300 mb-1">
-            📚 Analytics — Storico avanzato
-          </h1>
-          <p className="text-slate-400 text-sm">
-            Periodi, confronti, esportazioni e previsioni intelligenti.
-          </p>
+          <h1 className="text-3xl font-bold text-teal-300 mb-1">📚 Analytics — Storico</h1>
+          <p className="text-slate-400 text-sm">Trend e base dati per previsione e pianificazione.</p>
         </div>
 
         <div className="flex gap-3 no-print">
@@ -276,29 +236,27 @@ export default function HistoryPage() {
         </div>
       </div>
 
-      {loading && <p className="text-slate-300">Caricamento storico…</p>}
-      {error && <p className="text-red-400">Errore: {error}</p>}
+      {!restaurantId && (
+        <div className="neon-card p-4">
+          <p className="text-slate-300 text-sm">Seleziona un ristorante per vedere lo storico.</p>
+        </div>
+      )}
 
-      {!loading && !error && (
+      {restaurantId && loading && <p className="text-slate-300">Caricamento storico…</p>}
+      {restaurantId && error && <p className="text-rose-300">{error}</p>}
+
+      {restaurantId && !loading && !error && (
         <div className="space-y-8">
-
           {/* FILTRI PERIODO */}
           <div className="neon-card p-4">
-            <h2 className="text-lg font-bold text-teal-300 mb-2">
-              🎛️ Filtri periodo
-            </h2>
+            <h2 className="text-lg font-bold text-teal-300 mb-2">🎛️ Filtri periodo</h2>
 
             <div className="flex flex-wrap gap-4 items-end">
-
               <div>
-                <label className="block text-xs text-slate-400 mb-1">
-                  Tipo periodo
-                </label>
+                <label className="block text-xs text-slate-400 mb-1">Tipo periodo</label>
                 <select
                   value={periodType}
-                  onChange={(e) =>
-                    setPeriodType(e.target.value as PeriodType)
-                  }
+                  onChange={(e) => setPeriodType(e.target.value as PeriodType)}
                   className="bg-slate-900 border border-slate-600 rounded px-2 py-1 text-sm"
                 >
                   <option value="all">Tutto lo storico</option>
@@ -312,9 +270,7 @@ export default function HistoryPage() {
               {periodType === "month" && (
                 <>
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1">
-                      Mese
-                    </label>
+                    <label className="block text-xs text-slate-400 mb-1">Mese</label>
                     <select
                       value={month}
                       onChange={(e) => setMonth(Number(e.target.value))}
@@ -329,9 +285,7 @@ export default function HistoryPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1">
-                      Anno
-                    </label>
+                    <label className="block text-xs text-slate-400 mb-1">Anno</label>
                     <select
                       value={year}
                       onChange={(e) => setYear(Number(e.target.value))}
@@ -349,9 +303,7 @@ export default function HistoryPage() {
 
               {periodType === "year" && (
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">
-                    Anno
-                  </label>
+                  <label className="block text-xs text-slate-400 mb-1">Anno</label>
                   <select
                     value={year}
                     onChange={(e) => setYear(Number(e.target.value))}
@@ -369,9 +321,7 @@ export default function HistoryPage() {
               {periodType === "custom" && (
                 <>
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1">
-                      Dal
-                    </label>
+                    <label className="block text-xs text-slate-400 mb-1">Dal</label>
                     <input
                       type="date"
                       value={customFrom}
@@ -380,9 +330,7 @@ export default function HistoryPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1">
-                      Al
-                    </label>
+                    <label className="block text-xs text-slate-400 mb-1">Al</label>
                     <input
                       type="date"
                       value={customTo}
@@ -394,7 +342,9 @@ export default function HistoryPage() {
               )}
 
               <div className="ml-auto text-right text-xs text-slate-400">
-                <p>Righe attive: <span className="text-teal-300">{filtered.length}</span></p>
+                <p>
+                  Righe attive: <span className="text-teal-300">{filtered.length}</span>
+                </p>
               </div>
             </div>
           </div>
@@ -402,164 +352,63 @@ export default function HistoryPage() {
           {/* DISTRIBUZIONE AREE */}
           <AreaBreakdownChart />
 
-          {/* TREND STORICO */}
+          {/* TREND */}
           <div className="neon-card p-4">
-            <h2 className="text-xl font-bold text-teal-300 mb-2">
-              📈 Trend storico — Ospiti & Prenotazioni
-            </h2>
+            <h2 className="text-xl font-bold text-teal-300 mb-2">📈 Trend — Ospiti & Prenotazioni</h2>
             {filtered.length === 0 ? (
-              <p className="text-slate-300 text-sm">
-                Nessun dato nel periodo selezionato.
-              </p>
+              <p className="text-slate-300 text-sm">Nessun dato nel periodo selezionato.</p>
             ) : (
-              <Chart
-                options={trendOptions}
-                series={trendSeries.series}
-                type="area"
-                height={300}
-              />
+              <Chart options={trendOptions} series={trendSeries.series} type="area" height={300} />
             )}
           </div>
 
-          {/* CONFRONTO MESE vs MESE */}
-          <div className="neon-card p-4">
-            <div className="flex justify-between items-center mb-3">
-              <h2 className="text-xl font-bold text-teal-300">
-                ⚖️ Confronto Mese vs Mese
-              </h2>
-            </div>
-
-            <div className="flex flex-wrap gap-4 mb-4">
-              <div>
-                <p className="text-xs text-slate-400 mb-1">Mese 1</p>
-                <div className="flex gap-2">
-                  <select
-                    value={compareMonth1}
-                    onChange={(e) =>
-                      setCompareMonth1(Number(e.target.value))
-                    }
-                    className="bg-slate-900 border border-slate-600 rounded px-2 py-1 text-sm"
-                  >
-                    {monthsOptions.map((m) => (
-                      <option key={m.value} value={m.value}>
-                        {m.label}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    value={compareYear1}
-                    onChange={(e) =>
-                      setCompareYear1(Number(e.target.value))
-                    }
-                    className="bg-slate-900 border border-slate-600 rounded px-2 py-1 text-sm"
-                  >
-                    {yearsAvailable.map((y) => (
-                      <option key={y} value={y}>
-                        {y}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <p className="text-xs text-slate-400 mb-1">Mese 2</p>
-                <div className="flex gap-2">
-                  <select
-                    value={compareMonth2}
-                    onChange={(e) =>
-                      setCompareMonth2(Number(e.target.value))
-                    }
-                    className="bg-slate-900 border border-slate-600 rounded px-2 py-1 text-sm"
-                  >
-                    {monthsOptions.map((m) => (
-                      <option key={m.value} value={m.value}>
-                        {m.label}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    value={compareYear2}
-                    onChange={(e) =>
-                      setCompareYear2(Number(e.target.value))
-                    }
-                    className="bg-slate-900 border border-slate-600 rounded px-2 py-1 text-sm"
-                  >
-                    {yearsAvailable.map((y) => (
-                      <option key={y} value={y}>
-                        {y}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            <Chart
-              options={monthCompareOptions}
-              series={monthCompareSeries}
-              type="bar"
-              height={260}
-            />
-          </div>
-
-          {/* PREVISIONI AI */}
+          {/* PREVISIONI */}
           <div className="neon-card p-4">
             <div className="flex justify-between items-center mb-2">
-              <h2 className="text-xl font-bold text-teal-300">
-                🤖 Previsioni AI basate sullo storico
-              </h2>
+              <h2 className="text-xl font-bold text-teal-300">🤖 Previsioni</h2>
               <button
                 onClick={runAi}
                 disabled={aiLoading || !historyAll.length}
                 className="px-3 py-1 rounded-lg text-xs font-bold bg-fuchsia-500 text-black shadow-[0_0_15px_rgba(244,114,182,0.7)] disabled:opacity-50"
               >
-                {aiLoading ? "Calcolo…" : "Calcola previsioni"}
+                {aiLoading ? "Calcolo…" : "Calcola"}
               </button>
             </div>
 
-            {aiError && (
-              <p className="text-red-400 text-sm mb-2">Errore: {aiError}</p>
-            )}
+            {aiError && <p className="text-rose-300 text-sm mb-2">{aiError}</p>}
             {aiText && (
               <div className="mt-2 p-3 rounded-lg bg-slate-900/70 border border-slate-600 text-sm whitespace-pre-line">
                 {aiText}
               </div>
             )}
             {!aiText && !aiError && !aiLoading && (
-              <p className="text-slate-400 text-sm">
-                Usa il pulsante per generare indicazioni previsionali basate
-                sugli ultimi dati memorizzati.
-              </p>
+              <p className="text-slate-400 text-sm">Usa lo storico come base per pianificazione e stima carico.</p>
             )}
           </div>
 
           {/* ESPORTAZIONI */}
           <div className="neon-card p-4 no-print">
-            <h2 className="text-lg font-bold text-teal-300 mb-2">
-              📦 Esportazioni
-            </h2>
+            <h2 className="text-lg font-bold text-teal-300 mb-2">📦 Esportazioni</h2>
             <div className="flex flex-wrap gap-3">
               <button
                 onClick={exportCsv}
                 disabled={!filtered.length}
                 className="px-4 py-2 rounded-lg text-sm font-bold bg-amber-400 text-black shadow-[0_0_12px_rgba(251,191,36,0.7)] disabled:opacity-50"
               >
-                📊 Esporta Excel (CSV)
+                📊 Esporta CSV
               </button>
 
               <button
                 onClick={printPdf}
                 className="px-4 py-2 rounded-lg text-sm font-bold bg-rose-400 text-black shadow-[0_0_12px_rgba(251,113,133,0.7)]"
               >
-                📄 Stampa / PDF report
+                📄 Stampa / PDF
               </button>
             </div>
             <p className="text-xs text-slate-500 mt-2">
               Per il PDF, usa la finestra di stampa del browser e seleziona "Salva come PDF".
             </p>
           </div>
-
         </div>
       )}
     </div>

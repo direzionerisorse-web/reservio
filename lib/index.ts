@@ -90,7 +90,8 @@ function isValidUUID(id: string): boolean {
  * ✅ GENERATE VALID UUID IF NEEDED
  */
 function generateUUID(): string {
-  return crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`;
+  const c = (globalThis as any)?.crypto;
+  return c?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
 }
 
 // ============================================================
@@ -106,7 +107,7 @@ class NotificationManager {
     message: string
   ): AlertNotification {
     const alert: AlertNotification = {
-      id: `alert_${Date.now()}`,
+      id: `alert_${generateUUID()}`,
       type,
       title,
       message,
@@ -1030,14 +1031,18 @@ export async function createReservationFromDraft(
   }
 
   try {
-    const { data, error } = await supabase.from("reservations").insert([
-      {
-        draft_id: draftId,
-        restaurant_id: restaurantId || null,
-        status: "confirmed",
-        created_at: new Date().toISOString(),
-      },
-    ]);
+    const { data, error } = await supabase
+      .from("reservations")
+      .insert([
+        {
+          draft_id: draftId,
+          restaurant_id: restaurantId || null,
+          status: "confirmed",
+          created_at: new Date().toISOString(),
+        },
+      ])
+      .select("id")
+      .maybeSingle();
 
     if (error) {
       console.error("createReservationFromDraft error:", error);
@@ -1052,10 +1057,10 @@ export async function createReservationFromDraft(
     notificationManager.addAlert(
       "info",
       "Prenotazione confermata",
-      `Draft ${draftId} convertito in prenotazione`
+      `Draft ${draftId} convertito in prenotazione${data?.id ? ` (id: ${data.id})` : ""}`
     );
 
-    return `✅ Prenotazione creata con successo!`;
+    return data?.id ? `✅ Prenotazione creata! (id: ${data.id})` : `✅ Prenotazione creata con successo!`;
   } catch (err) {
     console.error("Exception in createReservationFromDraft:", err);
     notificationManager.addAlert(

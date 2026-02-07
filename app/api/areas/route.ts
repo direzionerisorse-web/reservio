@@ -46,6 +46,16 @@ function normKey(s: any) {
   return String(s || "").trim().toLowerCase();
 }
 
+function safeBool(v: any, fallback = true) {
+  if (v === true || v === false) return v;
+  if (v === 1 || v === 0) return Boolean(v);
+  const s = String(v ?? "").trim().toLowerCase();
+  if (!s) return fallback;
+  if (["true", "t", "yes", "y", "on"].includes(s)) return true;
+  if (["false", "f", "no", "n", "off"].includes(s)) return false;
+  return fallback;
+}
+
 async function verifyUserAndTenant(token: string, restaurantId: string) {
   const supaAuth = createClient(SUPABASE_URL, SUPABASE_ANON, { auth: { persistSession: false } });
   const { data: u, error: ue } = await supaAuth.auth.getUser(token);
@@ -121,6 +131,18 @@ async function verifyUserAndTenant(token: string, restaurantId: string) {
   };
 }
 
+async function detectFirstWorkingTable(db: any, candidates: string[], restaurantId: string) {
+  for (const table of candidates) {
+    try {
+      const { error } = await db.from(table).select("id").eq("restaurant_id", restaurantId).limit(1);
+      if (!error) return table;
+    } catch {
+      // ignore
+    }
+  }
+  return null;
+}
+
 async function fetchAreas(db: any, restaurantId: string) {
   const trySelect = async (table: string) => {
     try {
@@ -176,6 +198,177 @@ function normalizeTableRow(t: any) {
   };
 }
 
+function normalizeAreaPublicVisible(a: any): boolean {
+  // Compat: public_visible (db), publicVisible (client)
+  if (a && (a.public_visible === true || a.public_visible === false)) return Boolean(a.public_visible);
+  if (a && (a.publicVisible === true || a.publicVisible === false)) return Boolean(a.publicVisible);
+  return true;
+}
+
+async function buildAreasWithTables(db: any, restaurantId: string) {
+  const areas = await fetchAreas(db, restaurantId);
+  const rawTables = await fetchTables(db, restaurantId);
+
+  // indicizza tavoli per area_id e per nome area (fallback)
+  const byAreaId = new Map<string, any[]>();
+  const byAreaName = new Map<string, any[]>();
+
+  for (const t of rawTables || []) {
+    const aid = t?.area_id ?? t?.restaurant_area_id ?? t?.areaId ?? null;
+    if (aid) {
+      const k = String(aid);
+      const list = byAreaId.get(k) || [];
+      list.push(t);
+      byAreaId.set(k, list);
+      continue;
+    }
+
+    const an = t?.area ?? t?.area_name ?? t?.areaName ?? null;
+    if (an) {
+      const k = normKey(an);
+      const list = byAreaName.get(k) || [];
+      list.push(t);
+      byAreaName.set(k, list);
+    }
+  }
+
+  const areasWithTables = (areas || []).map((a: any) => {
+    const list = byAreaId.get(String(a?.id)) || byAreaName.get(normKey(a?.name)) || [];
+    const tables = (list || []).map(normalizeTableRow);
+
+    const max_tables = Number.isFinite(Number(a?.max_tables)) ? a.max_tables : tables.length;
+    const max_capacity = tables.reduce((s: number, tt: any) => s + safeInt(tt?.capacity, 0), 0);
+
+    return {
+      ...a,
+      public_visible: normalizeAreaPublicVisible(a),
+      max_tables,
+      max_capacity,
+      tables,
+    };
+  });
+
+  return areasWithTables;
+}
+
+async function getDbClient(token: string) {
+  const key = SUPABASE_SERVICE || SUPABASE_ANON;
+  return createClient(SUPABASE_URL, key, {
+    global: !SUPABASE_SERVICE ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
+    auth: { persistSession: false },
+  });
+}
+
+async function writeAreaRow(db: any, restaurantId: string, mode: "insert" | "update", payload: any) {
+  // area table candidates
+  const table = await detectFirstWorkingTable(db, ["areas", "restaurant_areas"], restaurantId);
+  if (!table) throw new Error("No areas table found (areas / restaurant_areas).");
+
+  if (mode === "insert") {
+    const { data, error } = await db.from(table).insert(payload).select("*").maybeSingle();
+    if (error) throw error;
+    return { table, row: data };
+  }
+
+  const { id, ...rest } = payload || {};
+  if (!id) throw new Error("Missing area id");
+  const { data, error } = await db.from(table).update(rest).eq("id", id).eq("restaurant_id", restaurantId).select("*").maybeSingle();
+  if (error) throw error;
+  return { table, row: data };
+}
+
+async function writeTablesForArea(db: any, restaurantId: string, areaId: string, tables: any[]) {
+  if (!areaId) return;
+
+  // tables table candidates (prefer table_occupancy)
+  const tableName =
+    (await detectFirstWorkingTable(db, ["table_occupancy", "restaurant_tables", "tables"], restaurantId)) ||
+    null;
+
+  if (!tableName) {
+    // Non bloccare: area salva comunque
+    return;
+  }
+
+  const clean = Array.isArray(tables) ? tables : [];
+  const desired = clean.map((t: any) => ({
+    id: t?.id || undefined,
+    restaurant_id: restaurantId,
+    area_id: areaId,
+    table_label: String(t?.table_label || "").trim(),
+    table_number:
+      t?.table_number === null || t?.table_number === undefined || String(t?.table_number).trim() === ""
+        ? null
+        : Number.isFinite(Number(t.table_number))
+        ? Math.trunc(Number(t.table_number))
+        : null,
+    capacity: safeInt(t?.capacity, 4),
+  }));
+
+  // Fetch existing ids
+  let existing: any[] = [];
+  try {
+    const { data, error } = await db
+      .from(tableName)
+      .select("id")
+      .eq("restaurant_id", restaurantId)
+      .eq("area_id", areaId);
+    if (!error) existing = (data || []) as any[];
+  } catch {
+    existing = [];
+  }
+
+  const existingIds = new Set(existing.map((x) => String(x.id)));
+  const desiredIds = new Set(desired.filter((x) => x.id).map((x) => String(x.id)));
+
+  // Delete removed
+  const toDelete = [...existingIds].filter((id) => !desiredIds.has(id));
+  if (toDelete.length) {
+    try {
+      const { error } = await db
+        .from(tableName)
+        .delete()
+        .eq("restaurant_id", restaurantId)
+        .eq("area_id", areaId)
+        .in("id", toDelete);
+      if (error) throw error;
+    } catch {
+      // Non bloccare
+    }
+  }
+
+  // Update existing (only safe fields)
+  for (const t of desired) {
+    if (!t.id) continue;
+    try {
+      const { error } = await db
+        .from(tableName)
+        .update({
+          table_label: t.table_label,
+          table_number: t.table_number,
+          capacity: t.capacity,
+          area_id: t.area_id,
+        })
+        .eq("id", t.id)
+        .eq("restaurant_id", restaurantId);
+      if (error) throw error;
+    } catch {
+      // Non bloccare
+    }
+  }
+
+  // Insert new
+  const toInsert = desired.filter((t) => !t.id && (t.table_label || t.table_number !== null));
+  if (toInsert.length) {
+    try {
+      const { error } = await db.from(tableName).insert(toInsert.map(({ id, ...rest }) => rest));
+      if (error) throw error;
+    } catch {
+      // Non bloccare
+    }
+  }
+}
+
 export async function GET(req: Request) {
   try {
     const url = new URL(req.url);
@@ -195,54 +388,166 @@ export async function GET(req: Request) {
       return NextResponse.json({ ok: false, error: access.error }, { status: (access as any).status || 403 });
     }
 
-    const key = SUPABASE_SERVICE || SUPABASE_ANON;
-    const db = createClient(SUPABASE_URL, key, {
-      global: !SUPABASE_SERVICE ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
-      auth: { persistSession: false },
-    });
+    const db = await getDbClient(token);
 
-    const areas = await fetchAreas(db, restaurantId);
-    const rawTables = await fetchTables(db, restaurantId);
-
-    // indicizza tavoli per area_id e per nome area (fallback)
-    const byAreaId = new Map<string, any[]>();
-    const byAreaName = new Map<string, any[]>();
-
-    for (const t of rawTables || []) {
-      const aid = t?.area_id ?? t?.restaurant_area_id ?? t?.areaId ?? null;
-      if (aid) {
-        const k = String(aid);
-        const list = byAreaId.get(k) || [];
-        list.push(t);
-        byAreaId.set(k, list);
-        continue;
-      }
-
-      const an = t?.area ?? t?.area_name ?? t?.areaName ?? null;
-      if (an) {
-        const k = normKey(an);
-        const list = byAreaName.get(k) || [];
-        list.push(t);
-        byAreaName.set(k, list);
-      }
-    }
-
-    const areasWithTables = (areas || []).map((a: any) => {
-      const list = byAreaId.get(String(a?.id)) || byAreaName.get(normKey(a?.name)) || [];
-      const tables = (list || []).map(normalizeTableRow);
-
-      const max_tables = Number.isFinite(Number(a?.max_tables)) ? a.max_tables : tables.length;
-      const max_capacity = tables.reduce((s: number, tt: any) => s + safeInt(tt?.capacity, 0), 0);
-
-      return {
-        ...a,
-        max_tables,
-        max_capacity,
-        tables,
-      };
-    });
+    const areasWithTables = await buildAreasWithTables(db, restaurantId);
 
     return NextResponse.json({ ok: true, areas: areasWithTables }, { headers: { "cache-control": "no-store" } });
+  } catch (e: any) {
+    return NextResponse.json({ ok: false, error: e?.message || "Server error" }, { status: 500 });
+  }
+}
+
+export async function POST(req: Request) {
+  try {
+    const body = await req.json().catch(() => ({} as any));
+    const restaurantId = String(body?.restaurant_id || body?.restaurantId || "").trim();
+
+    if (!restaurantId) {
+      return NextResponse.json({ ok: false, error: "Missing restaurant_id" }, { status: 400 });
+    }
+
+    const token = getToken(req);
+    if (!token) {
+      return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+    }
+
+    const access = await verifyUserAndTenant(token, restaurantId);
+    if (!access.ok) {
+      return NextResponse.json({ ok: false, error: access.error }, { status: (access as any).status || 403 });
+    }
+
+    const name = String(body?.name || "").trim();
+    if (!name) {
+      return NextResponse.json({ ok: false, error: "Missing area name" }, { status: 400 });
+    }
+
+    const db = await getDbClient(token);
+
+    const areaPayload: any = {
+      restaurant_id: restaurantId,
+      name,
+      public_visible: safeBool(body?.public_visible ?? body?.publicVisible, true),
+    };
+
+    // keep optional fields if provided (won't harm)
+    if (body?.max_tables != null) areaPayload.max_tables = body.max_tables;
+    if (body?.max_capacity != null) areaPayload.max_capacity = body.max_capacity;
+
+    const { row } = await writeAreaRow(db, restaurantId, "insert", areaPayload);
+
+    // tables optional (best-effort)
+    const tables = Array.isArray(body?.tables) ? body.tables : [];
+    if (row?.id) {
+      await writeTablesForArea(db, restaurantId, String(row.id), tables);
+    }
+
+    const areasWithTables = await buildAreasWithTables(db, restaurantId);
+    return NextResponse.json({ ok: true, area: row, areas: areasWithTables }, { headers: { "cache-control": "no-store" } });
+  } catch (e: any) {
+    return NextResponse.json({ ok: false, error: e?.message || "Server error" }, { status: 500 });
+  }
+}
+
+export async function PUT(req: Request) {
+  try {
+    const body = await req.json().catch(() => ({} as any));
+    const restaurantId = String(body?.restaurant_id || body?.restaurantId || "").trim();
+    const id = String(body?.id || "").trim();
+
+    if (!restaurantId) {
+      return NextResponse.json({ ok: false, error: "Missing restaurant_id" }, { status: 400 });
+    }
+    if (!id) {
+      return NextResponse.json({ ok: false, error: "Missing area id" }, { status: 400 });
+    }
+
+    const token = getToken(req);
+    if (!token) {
+      return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+    }
+
+    const access = await verifyUserAndTenant(token, restaurantId);
+    if (!access.ok) {
+      return NextResponse.json({ ok: false, error: access.error }, { status: (access as any).status || 403 });
+    }
+
+    const name = body?.name != null ? String(body.name).trim() : null;
+    if (name !== null && !name) {
+      return NextResponse.json({ ok: false, error: "Invalid area name" }, { status: 400 });
+    }
+
+    const db = await getDbClient(token);
+
+    const areaPayload: any = {
+      id,
+      restaurant_id: restaurantId,
+    };
+    if (name !== null) areaPayload.name = name;
+
+    // public_visible optional
+    if (body?.public_visible !== undefined || body?.publicVisible !== undefined) {
+      areaPayload.public_visible = safeBool(body?.public_visible ?? body?.publicVisible, true);
+    }
+
+    const { row } = await writeAreaRow(db, restaurantId, "update", areaPayload);
+
+    // tables optional (best-effort)
+    const tables = Array.isArray(body?.tables) ? body.tables : null;
+    if (tables) {
+      await writeTablesForArea(db, restaurantId, id, tables);
+    }
+
+    const areasWithTables = await buildAreasWithTables(db, restaurantId);
+    return NextResponse.json({ ok: true, area: row, areas: areasWithTables }, { headers: { "cache-control": "no-store" } });
+  } catch (e: any) {
+    return NextResponse.json({ ok: false, error: e?.message || "Server error" }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: Request) {
+  try {
+    const url = new URL(req.url);
+    const areaId = String(url.searchParams.get("id") || "").trim();
+    const restaurantId = String(url.searchParams.get("restaurant_id") || url.searchParams.get("restaurantId") || "").trim();
+
+    if (!restaurantId) {
+      return NextResponse.json({ ok: false, error: "Missing restaurant_id" }, { status: 400 });
+    }
+    if (!areaId) {
+      return NextResponse.json({ ok: false, error: "Missing id" }, { status: 400 });
+    }
+
+    const token = getToken(req);
+    if (!token) {
+      return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+    }
+
+    const access = await verifyUserAndTenant(token, restaurantId);
+    if (!access.ok) {
+      return NextResponse.json({ ok: false, error: access.error }, { status: (access as any).status || 403 });
+    }
+
+    const db = await getDbClient(token);
+
+    const areasTable = await detectFirstWorkingTable(db, ["areas", "restaurant_areas"], restaurantId);
+    if (!areasTable) throw new Error("No areas table found (areas / restaurant_areas).");
+
+    // best-effort: delete tables for this area first (avoid FK issues)
+    try {
+      const tablesTable = await detectFirstWorkingTable(db, ["table_occupancy", "restaurant_tables", "tables"], restaurantId);
+      if (tablesTable) {
+        await db.from(tablesTable).delete().eq("restaurant_id", restaurantId).eq("area_id", areaId);
+      }
+    } catch {
+      // ignore
+    }
+
+    const { error } = await db.from(areasTable).delete().eq("id", areaId).eq("restaurant_id", restaurantId);
+    if (error) throw error;
+
+    const areasWithTables = await buildAreasWithTables(db, restaurantId);
+    return NextResponse.json({ ok: true, message: "Area eliminata", areas: areasWithTables }, { headers: { "cache-control": "no-store" } });
   } catch (e: any) {
     return NextResponse.json({ ok: false, error: e?.message || "Server error" }, { status: 500 });
   }

@@ -1,0 +1,54 @@
+{
+  "version": "5",
+  "specifiers": {
+    "jsr:@supabase/functions-js@2": "2.91.0"
+  },
+  "jsr": {
+    "@supabase/functions-js@2.91.0": {
+      "integrity": "8f453cfab8399ff2e7ca6ddfaa04ddec2ddc1a4a539e6b026df9172f678664ec"
+    }
+  },
+  "workspace": {
+    "packageJson": {
+      "dependencies": [
+        "npm:@supabase/ssr@0.8",
+        "npm:@supabase/supabase-js@^2.90.1",
+        "npm:@types/date-fns@^2.5.3",
+        "npm:@types/node@^20.10.0",
+        "npm:@types/qrcode@^1.5.6",
+        "npm:@types/react-dom@^18.2.0",
+        "npm:@types/react@^18.2.0",
+        "npm:@types/uuid@10",
+        "npm:@typescript-eslint/eslint-plugin@^8.53.0",
+        "npm:@typescript-eslint/parser@^8.53.0",
+        "npm:apexcharts@^5.3.6",
+        "npm:autoprefixer@^10.4.22",
+        "npm:date-fns@^2.30.0",
+        "npm:eslint-config-next@15.5.7",
+        "npm:eslint@^8.54.0",
+        "npm:framer-motion@^12.23.26",
+        "npm:groq-sdk@0.37",
+        "npm:html2canvas@^1.4.1",
+        "npm:jspdf@4",
+        "npm:jsqr@^1.4.0",
+        "npm:lucide-react@0.554",
+        "npm:next@^15.5.9",
+        "npm:node-cron@^4.2.1",
+        "npm:openai@^6.9.1",
+        "npm:postcss@^8.5.6",
+        "npm:prettier@^3.7.4",
+        "npm:qrcode@^1.5.4",
+        "npm:react-apexcharts@^1.9.0",
+        "npm:react-dom@^18.2.0",
+        "npm:react-hot-toast@^2.6.0",
+        "npm:react@^18.2.0",
+        "npm:sharp@~0.34.5",
+        "npm:tailwindcss@^3.4.18",
+        "npm:typescript-eslint@^8.53.0",
+        "npm:typescript@^5.3.0",
+        "npm:uuid@13",
+        "npm:zustand@^4.4.0"
+      ]
+    }
+  }
+}

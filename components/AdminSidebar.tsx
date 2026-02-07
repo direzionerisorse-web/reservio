@@ -24,6 +24,7 @@ import {
   Layers,
   LayoutGrid,
   Zap,
+  Mic,
 } from 'lucide-react'
 
 interface MenuItem {
@@ -71,10 +72,21 @@ const menuItems: MenuItem[] = [
   { label: 'Menu', href: '/admin/menu', icon: UtensilsCrossed, category: 'management' },
   { label: 'Clienti', href: '/admin/customers', icon: Users, category: 'management' },
   { label: 'Loyalty', href: '/admin/loyalty', icon: Gift, category: 'management' },
-  
+
   { label: 'Staff Hub', href: '/admin/staff/hub', icon: Users2, category: 'management', badge: 'NEW', badgeTone: 'today' },
   { label: 'Staff (Persone)', href: '/admin/staff', icon: Users2, category: 'management' },
   { label: 'Turni & Presenze', href: '/admin/staff/schedule', icon: Calendar, category: 'management', prefetch: false },
+
+  // ✅ SOLO UNA VOCE: AUDIO AI (HUB)
+  {
+    label: 'Audio AI',
+    href: '/admin/ops-audio',
+    icon: Mic,
+    category: 'management',
+    badge: 'AI',
+    badgeTone: 'today',
+    prefetch: false,
+  },
 
   // ANALYTICS
   { label: 'Analytics', href: '/admin/analytics', icon: TrendingUp, category: 'analytics' },
@@ -161,7 +173,10 @@ function isHeavyRoute(href: string) {
     href === '/admin/analytics' ||
     href === '/admin/ai-analytics' ||
     href === '/admin/prenotazioni' ||
-    href.startsWith('/admin/prenotazioni/')
+    href.startsWith('/admin/prenotazioni/') ||
+    // ✅ Audio AI hub
+    href === '/admin/ops-audio' ||
+    href.startsWith('/admin/ops-audio/')
   )
 }
 

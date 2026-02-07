@@ -70,7 +70,6 @@ export default function DashboardStandalone() {
 
   // ======== SEARCH & FILTRI (barra + popup) ========
   const [search, setSearch] = useState('')
-  const [consoleMode, setConsoleMode] = useState(true); // operator console: più denso e scan-friendly
   const [showFilters, setShowFilters] = useState(false)
   const [selectedArea, setSelectedArea] = useState<'all' | string>('all')
   const [selectedStatus, setSelectedStatus] = useState<'all' | ReservationStatus>('all')

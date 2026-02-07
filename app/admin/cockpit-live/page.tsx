@@ -6,6 +6,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { useRestaurantStore } from "@/lib/store";
@@ -38,6 +39,8 @@ import {
   BookmarkPlus,
   BookmarkMinus,
   Activity,
+  Cloud,
+  Sun,
 } from "lucide-react";
 
 import type {
@@ -109,7 +112,6 @@ class CockpitErrorBoundary extends React.Component<
 
 const supabase = supabaseBrowser();
 
-
 // ========================================================
 // TYPES & CONSTANTS
 // ========================================================
@@ -140,10 +142,38 @@ type PosTableStateRow = {
   updated_at?: string | null;
 };
 
+// ✅ PATCH: NotifyChannels deve riflettere il DB reale.
+// - cockpit: boolean
+// - whatsapp: boolean (può diventare oggetto in futuro, ma ora basta boolean)
+// - telegram: oggetto con enabled/chat_id/bot_token + cooldown opzionali
+type TelegramNotifyConfig = {
+  enabled?: boolean | null;
+  chat_id?: string | null;
+  bot_token?: string | null;
+  cooldown_info_sec?: number | null;
+  cooldown_warn_sec?: number | null;
+  cooldown_critical_sec?: number | null;
+};
+
+type WhatsAppNotifyConfig =
+  | boolean
+  | {
+      enabled?: boolean | null;
+      phone?: string | null;
+    };
+
 type NotifyChannels = {
-  cockpit: boolean;
-  telegram: boolean;
-  whatsapp: boolean;
+  cockpit?: boolean;
+  telegram?: boolean | TelegramNotifyConfig;
+  whatsapp?: WhatsAppNotifyConfig;
+};
+
+type DirectorTestState = {
+  status: "idle" | "loading" | "ok" | "onboarding" | "error";
+  onboarding_url?: string | null;
+  sent_at?: string | null;
+  message?: string | null;
+  raw?: JSON | null;
 };
 
 type RestaurantAiConfig = {
@@ -165,12 +195,17 @@ type AiAlertsLogInsert = {
   outcome?: string | null;
 };
 
+// ✅ PATCH: default coerente con DB (telegram oggetto, whatsapp boolean)
 const DEFAULT_AI_CONFIG: RestaurantAiConfig = {
   late_grace_min: 15,
   no_show_min: 30,
   release_table_min: 30,
   long_occ_min: 110,
-  notify_channels: { cockpit: true, telegram: true, whatsapp: true },
+  notify_channels: {
+    cockpit: true,
+    telegram: { enabled: true, chat_id: null, bot_token: null },
+    whatsapp: true,
+  },
 };
 
 const SERVICE_QUEUE_THRESHOLDS = { warn: 10, danger: 20, critical: 30 } as const;
@@ -263,7 +298,6 @@ function addDaysISODate(dateISO: string, days: number) {
   return `${y}-${m}-${day}`;
 }
 
-
 function parseHHMMToMinutes(s: string | null | undefined): number | null {
   if (!s) return null;
   const raw = String(s).trim();
@@ -308,6 +342,12 @@ function formatDateItalian(dateISO: string, weekday?: string | null) {
   return wd ? `${wd} ${formatted}` : formatted;
 }
 
+function safeStr(v: unknown, maxLen = 800): string {
+  const s = String(v ?? "").trim().replace(/\s+/g, " ");
+  if (!s) return "";
+  return s.length > maxLen ? s.slice(0, maxLen - 1).trimEnd() + "…" : s;
+}
+
 function safeLower(v: string | null | undefined) {
   return (v || "").trim().toLowerCase();
 }
@@ -329,8 +369,7 @@ function clamp(n: number, min: number, max: number) {
 
 function playSound(type: "success" | "warning" | "error") {
   try {
-    const audioContext = new (window.AudioContext ||
-      (window as any).webkitAudioContext)();
+    const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
     const oscillator = audioContext.createOscillator();
     const gainNode = audioContext.createGain();
 
@@ -340,10 +379,7 @@ function playSound(type: "success" | "warning" | "error") {
     const freq = type === "success" ? 880 : type === "warning" ? 620 : 420;
     oscillator.frequency.value = freq;
     gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
-    gainNode.gain.exponentialRampToValueAtTime(
-      0.01,
-      audioContext.currentTime + 0.18
-    );
+    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.18);
 
     oscillator.start(audioContext.currentTime);
     oscillator.stop(audioContext.currentTime + 0.18);
@@ -369,43 +405,73 @@ function deriveTableState(status: string | null | undefined): TableState {
 
   // Priority: ARRIVING > RESERVED > others
   if (s.includes("arriv") || s === "arriving") return "ARRIVING";
-
+  // FREE
   if (
-    s.includes("reserv") ||
-    s.includes("prenot") ||
-    s.includes("book") ||
-    s.includes("assign") ||
-    s.includes("hold") ||
-    s === "reserved"
-  )
-    return "RESERVED";
-
-  if (
-    s.includes("free") ||
+    s === "free" ||
     s === "available" ||
-    s.includes("liber") ||
-    s.includes("disp")
-  )
+    s === "libero" ||
+    s === "open" ||
+    s === "vacant" ||
+    s === "vuoto"
+  ) {
     return "FREE";
+  }
 
-  if (s.includes("occ") || s === "occupied" || s.includes("occup"))
-    return "OCCUPIED";
-
+  // OCCUPIED
   if (
-    s.includes("block") ||
-    s === "blocked" ||
-    s.includes("blocc") ||
-    s.includes("offline") ||
-    s.includes("unavail") ||
-    s.includes("out") ||
-    s.includes("disab") ||
-    s.includes("broken") ||
-    s.includes("chius")
-  )
-    return "BLOCKED";
+    s === "occupied" ||
+    s === "busy" ||
+    s === "seated" ||
+    s === "sitting" ||
+    s === "serving" ||
+    s === "in_service" ||
+    s === "in service" ||
+    s === "occupato"
+  ) {
+    return "OCCUPIED";
+  }
 
+  // ARRIVING
+  if (
+    s === "arriving" ||
+    s === "arrivo" ||
+    s === "in_arrival" ||
+    s === "in arrival" ||
+    s === "coming" ||
+    s === "arriva"
+  ) {
+    return "ARRIVING";
+  }
+
+  // RESERVED
+  if (
+    s === "reserved" ||
+    s === "prenotato" ||
+    s === "hold" ||
+    s === "holding" ||
+    s === "blocked_reserved" ||
+    s === "booked"
+  ) {
+    return "RESERVED";
+  }
+
+  // BLOCKED
+  if (
+    s === "blocked" ||
+    s === "out" ||
+    s === "out_of_service" ||
+    s === "out of service" ||
+    s === "maintenance" ||
+    s === "chiuso" ||
+    s === "disabled"
+  ) {
+    return "BLOCKED";
+  }
+
+  // fallback sicuro (fix TS2366)
   return "OTHER";
 }
+
 
 // ========================================================
 // ARRIVING / RESERVED derivation (auto, time-based)
@@ -606,19 +672,55 @@ function findReservationForTable(table: any, candidates: any[]) {
 
 function reservationLikeFromTable(table: any, snapshot: any) {
   if (!table) return null;
+
+  // snapshot è un fallback (es: payload realtime / snapshot POS) quando il tavolo non ha campi completi
   const rid = String(
     table?.current_reservation_id ||
       table?.guest_reservation_id ||
       table?.reservation_id ||
+      snapshot?.reservation_id ||
+      snapshot?.id ||
+      ""
+  ).trim();
+
+  const name = String(
+    table?.guest_name ||
+      table?.customer_name ||
+      snapshot?.guest_name ||
+      snapshot?.customer_name ||
+      snapshot?.name ||
+      "Ospite"
+  ).trim();
+
+  const phone = String(
+    table?.guest_phone || table?.phone || snapshot?.guest_phone || snapshot?.phone || ""
+  ).trim();
+
+  const pax = asNumber(
+    table?.guest_pax ??
+      table?.pax ??
+      snapshot?.guest_pax ??
+      snapshot?.pax ??
+      snapshot?.guests_count ??
+      0,
+    0
+  );
+
+  const time = String(
+    table?.guest_time ||
+      table?.time ||
+      snapshot?.guest_time ||
+      snapshot?.time ||
+      snapshot?.start_time ||
       ""
   ).trim();
 
   return {
     id: rid || null,
-    name: String(table?.guest_name || table?.customer_name || "Ospite"),
-    phone: String(table?.guest_phone || table?.phone || ""),
-    pax: asNumber(table?.guest_pax ?? table?.pax ?? 0, 0),
-    time: String(table?.guest_time || table?.time || ""),
+    name: name || "Ospite",
+    phone,
+    pax,
+    time,
   };
 }
 
@@ -992,9 +1094,11 @@ function AIAnalysisModal({
 function WeatherBadge2030({
   status,
   forecast,
+  todayRow,
 }: {
   status: "ok" | "missing" | "disabled";
   forecast: any[];
+  todayRow: any | null;
 }) {
   if (status === "disabled") return null;
 
@@ -1003,8 +1107,21 @@ function WeatherBadge2030({
 
   const labelFor = (i: number) => (i === 0 ? "Oggi" : i === 1 ? "Domani" : "Dopodomani");
 
-  const main = rows[0] || null;
-  const mainRain = asNumber(main?.rain_percentage, 0);
+  const mainForecast = rows[0] || null;
+  const main = todayRow || mainForecast;
+  const mainTemp = (main?.current_temperature ?? main?.temperature) as number | null;
+  const mainCode = (main?.current_weather_code ?? main?.weather_code) as string | number | null;
+  const mainObservedAt = safeStr(main?.current_observed_at, 64) || null;
+  const mainObservedLabel = mainObservedAt ? formatTime(mainObservedAt) : null;
+  const mainRain = asNumber((mainForecast ?? main)?.rain_percentage, 0);
+
+  const getWeatherIcon = (code: string | number | null, rain: number) => {
+    const s = String(code ?? "").toLowerCase();
+    if (rain >= 0.2 || s.includes("rain") || s.includes("shower") || s.includes("storm")) return <CloudRain className="w-5 h-5" />;
+    if (s.includes("clear") || s.includes("sun")) return <Sun className="w-5 h-5" />;
+    if (code == null || s === "") return <Thermometer className="w-5 h-5" />;
+    return <Cloud className="w-5 h-5" />;
+  };
 
   return (
     <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 flex items-center justify-between gap-4">
@@ -1012,20 +1129,16 @@ function WeatherBadge2030({
         <div className="text-[10px] uppercase tracking-wide text-slate-400">Meteo</div>
 
         <div className="mt-1 flex items-center gap-2">
-          {has && mainRain >= 40 ? (
-            <CloudRain className="w-4 h-4 text-sky-200" />
-          ) : (
-            <Thermometer className="w-4 h-4 text-slate-200" />
-          )}
+          {getWeatherIcon(mainCode, mainRain)}
 
           <div className="text-sm font-semibold text-slate-100 tabular-nums">
-            {has ? `${main?.temperature ?? "?"}°` : "n/d"}
+            {has ? `${mainTemp ?? "?"}°` : "n/d"}
           </div>
 
           <div className="text-[11px] text-slate-300">
             {has ? (
               <>
-                Pioggia <span className="tabular-nums">{asNumber(main?.rain_percentage, 0)}%</span>
+                Pioggia <span className="tabular-nums">{Math.round(mainRain)}%</span>{mainObservedLabel ? (<> · Ora <span className="tabular-nums">{mainObservedLabel}</span></>) : null}
               </>
             ) : (
               <span className="text-slate-400">Nessun dato (integrazione non alimentata)</span>
@@ -1047,7 +1160,7 @@ function WeatherBadge2030({
       <div className="flex flex-wrap gap-2 justify-end">
         {(rows.length ? rows : [null, null, null]).slice(0, 3).map((r: any, idx: number) => {
           const rain = asNumber(r?.rain_percentage, 0);
-          const temp = r?.temperature ?? "-";
+          const temp = idx === 0 ? (mainTemp ?? r?.temperature ?? "-") : (r?.temperature ?? "-");
           return (
             <div
               key={(r?.date || "x") + "_" + idx}
@@ -1067,6 +1180,9 @@ function WeatherBadge2030({
 
                 <div className="text-sm font-semibold text-slate-100 tabular-nums">{temp}°</div>
                 <div className="text-[11px] text-slate-300 tabular-nums">{r ? `${rain}%` : "-"}</div>
+                {idx === 0 && mainObservedLabel ? (
+                  <div className="text-[10px] text-slate-400 tabular-nums">Ora {mainObservedLabel}</div>
+                ) : null}
               </div>
             </div>
           );
@@ -1082,17 +1198,21 @@ function WeatherBadge2030({
 
 function DirectorPanelModal({
   open,
+  restaurantId,
   channels,
   setChannels,
   onClose,
   onSendTest,
+  testState,
   disabled,
 }: {
   open: boolean;
+  restaurantId: string | null;
   channels: NotifyChannels;
   setChannels: React.Dispatch<React.SetStateAction<NotifyChannels>>;
   onClose: () => void;
-  onSendTest: () => void;
+  onSendTest: (opts?: { force?: boolean }) => void; // ✅ PATCH: support force=1
+  testState: DirectorTestState | null;
   disabled?: boolean;
 }) {
   const [mounted, setMounted] = useState(false);
@@ -1119,68 +1239,623 @@ function DirectorPanelModal({
     };
   }, [open, onClose]);
 
-  if (!open || !mounted) return null;
+  // Director 2030: Decision Cards (read + quick close)
+type DirectorCardStatus = "open" | "ack" | "done" | "dismissed";
 
-  const setOnlyCockpit = () => {
-    setChannels((prev) => ({
-      ...prev,
-      cockpit: true,
-      telegram: false,
-      whatsapp: false,
-    }));
+type DirectorCardRow = {
+  id: string;
+  restaurant_id?: string;
+  status: DirectorCardStatus;
+  priority: number | null;
+  title: string | null;
+  summary: string | null;
+  dedup_key: string | null;
+  evidence_json?: unknown;
+  cta_json?: unknown;
+  created_at: string;
+};
+
+type DirectorStateRow = {
+  restaurant_id?: string;
+  scope: string;
+  version: number | null;
+  last_event_at: string | null;
+  state_json: unknown;
+  updated_at: string;
+};
+
+const [tab, setTab] = useState<"cards" | "notify">("cards");
+const [cards, setCards] = useState<DirectorCardRow[]>([]);
+const [directorState, setDirectorState] = useState<DirectorStateRow | null>(null);
+const [cardsLoading, setCardsLoading] = useState(false);
+const [cardsError, setCardsError] = useState<string | null>(null);
+const [refreshNonce, setRefreshNonce] = useState(0);
+
+// ✅ stato “collegato Telegram” letto dal DB (restaurant_ai_config.notify_channels.telegram.chat_id)
+const [tgLinkedDb, setTgLinkedDb] = useState(false);
+const [tgChatIdDb, setTgChatIdDb] = useState<string>("");
+
+// -------------------------------
+// UI copy helpers (no DB changes)
+// -------------------------------
+function humanizeCardTitle(raw: string | null | undefined): string {
+  const t = String(raw ?? "").trim();
+  if (!t) return "Avviso Operativo";
+
+  const low = t.toLowerCase();
+
+  // Linguaggio da direttore di sala, non tecnico
+  if (low.includes("service queue") || low.includes("queue")) return "Tavolo fermo da troppo tempo";
+  if (low.includes("long occupancy") || low.includes("permanenza lunga") || low.includes("long occ"))
+    return "Tavolo occupato da troppo";
+  if (low.includes("no-show")) return "Cliente in forte ritardo";
+  if (low.includes("late") || low.includes("ritardo")) return "Cliente in forte ritardo";
+
+  return t;
+}
+
+function formatDurationFromMinutes(mins: number): string {
+  const m = Math.max(0, Math.round(mins));
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  const mm = m % 60;
+  return mm ? `${h}h ${mm}m` : `${h}h`;
+}
+
+function stripManagerNoiseLines(s: string): string {
+  const lines = String(s ?? "")
+    .split(/\r?\n/g)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const out: string[] = [];
+  for (const line of lines) {
+    const low = line.toLowerCase();
+
+    // NON mostrare soglie/limiti tecnici in UI
+    if (low.startsWith("limiti:") || low.startsWith("soglie:")) continue;
+
+    // Evita frasi ambigue tipo "Da quando: sono seduti" senza un orario chiaro
+    if (low.startsWith("da quando:")) continue;
+    if (low.includes("fully_seated_at")) continue;
+
+    // Evita residui tecnici comuni
+    if (low.includes("threshold")) continue;
+    if (low.includes("queue")) {
+      out.push(line.replace(/service\s*queue/gi, "servizio"));
+      continue;
+    }
+
+    out.push(line);
+  }
+
+  return out.join("\n").trim();
+}
+
+function presentCardSummary(card: DirectorCardRow): string {
+  const raw = String(card.summary ?? "").trim();
+  if (!raw) return "";
+
+  const titleLow = String(card.title ?? "").toLowerCase();
+  const cleaned = stripManagerNoiseLines(raw);
+
+  // Estrazioni robuste (anche se l'engine cambia wording)
+  const tableMatch = cleaned.match(/\bTavolo\s+(\d+)\b/i);
+  const tableNo = tableMatch?.[1] ?? null;
+
+  const minutesMatches = [...cleaned.matchAll(/(\d+)\s*min\b/gi)]
+    .map((m) => Number(m[1]))
+    .filter((n) => Number.isFinite(n) && n >= 0);
+  const maxMinutes = minutesMatches.length ? Math.max(...minutesMatches) : null;
+
+  // Categorie (dinamiche, ma deterministiche in UI)
+  const isTableStuck =
+    titleLow.includes("service queue") ||
+    titleLow.includes("queue") ||
+    titleLow.includes("table") ||
+    titleLow.includes("tavolo") ||
+    cleaned.toLowerCase().includes("in attesa portate") ||
+    cleaned.toLowerCase().includes("attesa portate");
+
+  const isLateGuest =
+    titleLow.includes("no-show") ||
+    titleLow.includes("late") ||
+    cleaned.toLowerCase().includes("no-show") ||
+    cleaned.toLowerCase().includes("ritardo");
+
+  // 1) Tavolo fermo / servizio bloccato
+  if (isTableStuck) {
+    const lines: string[] = [];
+
+    // Se nel testo c'è "in attesa portate da X min", lo rendiamo leggibile
+    if (maxMinutes != null) {
+      const dur = formatDurationFromMinutes(maxMinutes);
+      if (tableNo) lines.push(`Tavolo ${tableNo} fermo da ${dur}.`);
+      else lines.push(`Servizio fermo da ${dur}.`);
+    } else if (tableNo) {
+      lines.push(`Tavolo ${tableNo} sta rallentando il servizio.`);
+    } else {
+      lines.push(`Un tavolo sta rallentando il servizio.`);
+    }
+
+    // Riga extra se abbiamo contesto "portate"
+    if (cleaned.toLowerCase().includes("attesa portate")) {
+      lines.push("In attesa portate da troppo tempo.");
+    }
+
+    // Mantieni eventuali dettagli utili (ma già ripuliti), senza duplicare
+    const tail = cleaned
+      .split(/\r?\n/g)
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .filter((l) => !/^tavolo\s+\d+/i.test(l))
+      .filter((l) => !/(\d+)\s*min\b/i.test(l))
+      .slice(0, 2)
+      .join("\n");
+
+    if (tail) lines.push(tail);
+
+    return lines.join("\n").trim();
+  }
+
+  // 2) Cliente in ritardo / no-show
+  if (isLateGuest) {
+    const lines: string[] = [];
+    if (maxMinutes != null) {
+      lines.push(`Cliente in ritardo di ${formatDurationFromMinutes(maxMinutes)}.`);
+      lines.push("Valutare riassegnazione del tavolo se necessario.");
+    } else {
+      lines.push("Cliente non ancora arrivato.");
+    }
+
+    return lines.join("\n").trim();
+  }
+
+  // Fallback: testo pulito, senza gergo/limiti
+  let s = cleaned;
+
+  // Piccole conversioni umane (minuti -> ore se grandi)
+  s = s.replace(/(\d+)\s*min\b/gi, (_m, g1) =>
+    formatDurationFromMinutes(Number(g1)),
+  );
+
+  // Terminologia “da sala”
+  s = s.replaceAll("Service Queue", "Servizio");
+  s = s.replaceAll("service queue", "servizio");
+  s = s.replaceAll("NO-SHOW", "forte ritardo");
+  s = s.replaceAll("no-show", "forte ritardo");
+
+  return s.trim();
+}
+
+
+useEffect(() => {
+  let alive = true;
+
+  async function load() {
+    if (!open || !restaurantId) return;
+    setCardsLoading(true);
+    setCardsError(null);
+
+    try {
+      const [
+        { data: stateData, error: stateErr },
+        { data: cardsData, error: cardsErr },
+        { data: cfgData, error: cfgErr },
+      ] = await Promise.all([
+        supabaseBrowser()
+          .from("ops_director_state")
+          .select("restaurant_id,scope,version,last_event_at,state_json,updated_at")
+          .eq("restaurant_id", restaurantId)
+          .eq("scope", "global")
+          .maybeSingle(),
+
+        supabaseBrowser()
+          .from("ops_director_cards")
+          .select("id,restaurant_id,status,priority,title,summary,dedup_key,evidence_json,cta_json,created_at")
+          .eq("restaurant_id", restaurantId)
+          .in("status", ["open", "ack"])
+          .order("priority", { ascending: false })
+          .order("created_at", { ascending: false })
+          .limit(24),
+
+        supabaseBrowser()
+          .from("restaurant_ai_config")
+          .select("notify_channels")
+          .eq("restaurant_id", restaurantId)
+          .maybeSingle(),
+      ]);
+
+      if (!alive) return;
+
+      if (stateErr) throw stateErr;
+      if (cardsErr) throw cardsErr;
+
+      if (!cfgErr) {
+        const nc = (cfgData as any)?.notify_channels ?? null;
+        const tg = nc && typeof nc === "object" ? (nc as any).telegram : null;
+        const enabled = tg && typeof tg === "object" ? !!tg.enabled : false;
+        const chatId =
+          tg && typeof tg === "object" ? String(tg.chat_id || "").trim() : "";
+
+        setTgChatIdDb(chatId);
+        setTgLinkedDb(enabled && !!chatId);
+      }
+
+      setDirectorState((stateData as unknown as DirectorStateRow) ?? null);
+      setCards((cardsData as unknown as DirectorCardRow[]) ?? []);
+    } catch (e) {
+      if (!alive) return;
+      const msg = e instanceof Error ? e.message : "Errore caricamento cards";
+      setCardsError(msg);
+    } finally {
+      if (!alive) return;
+      setCardsLoading(false);
+    }
+  }
+
+  void load();
+
+  return () => {
+    alive = false;
+  };
+}, [open, restaurantId, refreshNonce]);
+
+useEffect(() => {
+  if (!open || !restaurantId) return;
+
+  let alive = true;
+  const sb = supabaseBrowser();
+
+  const loadCfg = async () => {
+    try {
+      const { data, error } = await sb
+        .from("restaurant_ai_config")
+        .select("notify_channels")
+        .eq("restaurant_id", restaurantId)
+        .maybeSingle();
+
+      if (!alive) return;
+      if (error) return;
+
+      const nc = (data as any)?.notify_channels ?? null;
+      const tg = nc && typeof nc === "object" ? (nc as any).telegram : null;
+      const enabled = tg && typeof tg === "object" ? !!tg.enabled : false;
+      const chatId =
+        tg && typeof tg === "object" ? String(tg.chat_id || "").trim() : "";
+
+      setTgChatIdDb(chatId);
+      setTgLinkedDb(enabled && !!chatId);
+    } catch {
+      // best-effort
+    }
   };
 
-  const toggle = (k: "telegram" | "whatsapp") => {
-    setChannels((prev) => ({
-      ...prev,
-      cockpit: true, // cockpit resta sempre base
-      [k]: !prev[k],
-    }));
+  loadCfg();
+  const t = window.setInterval(loadCfg, 5000);
+
+  const ch = sb
+    .channel(`director-panel-config:${restaurantId}`)
+    .on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "restaurant_ai_config",
+        filter: `restaurant_id=eq.${restaurantId}`,
+      },
+      () => {
+        loadCfg();
+      },
+    )
+    .subscribe();
+
+  return () => {
+    alive = false;
+    window.clearInterval(t);
+    try {
+      sb.removeChannel(ch);
+    } catch {}
+  };
+}, [open, restaurantId]);
+
+async function closeCard(cardId: string) {
+  if (!restaurantId) return;
+  const now = new Date().toISOString();
+  const { error } = await supabaseBrowser()
+    .from("ops_director_cards")
+    .update({ status: "done", updated_at: now })
+    .eq("restaurant_id", restaurantId)
+    .eq("id", cardId);
+
+  if (!error) {
+    setCards((prev: DirectorCardRow[]) => prev.filter((c) => c.id !== cardId));
+  } else {
+    setCardsError(error.message);
+  }
+}
+
+async function dismissCard(cardId: string) {
+  if (!restaurantId) return;
+  const now = new Date().toISOString();
+  const { error } = await supabaseBrowser()
+    .from("ops_director_cards")
+    .update({ status: "dismissed", updated_at: now })
+    .eq("restaurant_id", restaurantId)
+    .eq("id", cardId);
+
+  if (!error) {
+    setCards((prev: DirectorCardRow[]) => prev.filter((c) => c.id !== cardId));
+  } else {
+    setCardsError(error.message);
+  }
+}
+
+function ctaLinksFrom(card: DirectorCardRow): Array<{ label: string; href: string }> {
+  const raw = (card.cta_json ?? null) as unknown;
+  if (!raw || typeof raw !== "object") return [];
+  const obj = raw as Record<string, unknown>;
+
+  const out: Array<{ label: string; href: string }> = [];
+
+  const pushOne = (x: unknown) => {
+    if (!x || typeof x !== "object") return;
+    const o = x as Record<string, unknown>;
+    const href = typeof o.href === "string" ? o.href : null;
+    const label = typeof o.label === "string" ? o.label : null;
+    if (href && label) out.push({ href, label });
   };
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[2147483647] isolate flex items-center justify-center"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="director-modal-title"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      {/* overlay */}
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-md" />
+  if (typeof obj.href === "string") pushOne(obj);
+  if (obj.primary) pushOne(obj.primary);
+  if (Array.isArray(obj.secondary)) for (const x of obj.secondary) pushOne(x);
+  if (Array.isArray(obj.actions)) for (const x of obj.actions) pushOne(x);
 
-      {/* panel */}
-      <div className="relative w-full sm:max-w-2xl mx-4 rounded-3xl border border-cyan-400/25 bg-slate-950/92 shadow-[0_0_70px_rgba(34,211,238,0.18)] overflow-hidden">
-        <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <ShieldAlert className="w-4 h-4 text-cyan-200" />
-              <h3 id="director-modal-title" className="text-sm font-semibold text-slate-100">
-                Pannello Direttore
-              </h3>
-            </div>
-</div>
+  return out.slice(0, 3);
+}
 
+if (!open || !mounted) return null;
+
+const setOnlyCockpit = () => {
+  setChannels((prev) => ({
+    ...prev,
+    cockpit: true,
+    telegram: false,
+    whatsapp: false,
+  }));
+};
+
+const toggle = (k: "telegram" | "whatsapp") => {
+  setChannels((prev) => ({
+    ...prev,
+    cockpit: true,
+    [k]: !prev[k],
+  }));
+};
+
+const telegramLinked = tgLinkedDb;
+
+// ✅ PATCH: status string per il Test (solo esito ping, senza “verde finto”)
+const renderTestStatus = () => {
+  if (!channels.telegram || !!disabled) return null;
+  if (!testState || !testState.status || testState.status === "idle") return null;
+
+  if (testState.status === "loading") {
+    return (
+      <span className="inline-flex items-center gap-2">
+        <span className="w-2 h-2 rounded-full bg-purple-300 animate-pulse" />
+        Invio in corso…
+      </span>
+    );
+  }
+
+  if (testState.status === "ok") {
+    return (
+      <span className="inline-flex items-center gap-2">
+        <span className="w-2 h-2 rounded-full bg-emerald-300" />
+        Ping inviato {testState.sent_at ? `(${formatTime(testState.sent_at)})` : ""}
+      </span>
+    );
+  }
+
+  if (testState.status === "onboarding") {
+    return (
+      <span className="inline-flex items-center gap-2">
+        <span className="w-2 h-2 rounded-full bg-amber-300" />
+        Collegamento richiesto:
+        {testState.onboarding_url ? (
+          <a
+            href={testState.onboarding_url}
+            target="_blank"
+            rel="noreferrer"
+            className="ml-1 underline text-cyan-200 hover:text-cyan-100"
+          >
+            apri link Telegram
+          </a>
+        ) : (
+          <span className="ml-1">link non disponibile</span>
+        )}
+      </span>
+    );
+  }
+
+  return (
+    <span className="inline-flex items-center gap-2">
+      <span className="w-2 h-2 rounded-full bg-rose-300" />
+      {testState.message || "Errore invio ping."}
+    </span>
+  );
+};
+
+return createPortal(
+  <div
+    className="fixed inset-0 z-[2147483647] isolate flex items-center justify-center"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="director-modal-title"
+    onMouseDown={(e) => {
+      if (e.target === e.currentTarget) onClose();
+    }}
+  >
+    {/* overlay */}
+    <div className="absolute inset-0 bg-black/70 backdrop-blur-md" />
+
+    {/* panel */}
+    <div className="relative w-full sm:max-w-2xl mx-4 rounded-3xl border border-cyan-400/25 bg-slate-950/92 shadow-[0_0_70px_rgba(34,211,238,0.18)] overflow-hidden">
+      <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between">
+        <div>
+          <div className="flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4 text-cyan-200" />
+            <h3 id="director-modal-title" className="text-sm font-semibold text-slate-100">
+              Pannello Direttore
+            </h3>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded-xl border border-white/10 bg-white/[0.03] p-2 text-slate-200 hover:bg-white/[0.06] transition"
+          aria-label="Chiudi"
+          title="Chiudi"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
+
+      <div className="px-6 py-5">
+        <div className="mb-4 inline-flex rounded-2xl border border-white/10 bg-white/[0.03] p-1">
           <button
             type="button"
-            onClick={onClose}
-            className="rounded-xl border border-white/10 bg-white/[0.03] p-2 text-slate-200 hover:bg-white/[0.06] transition"
-            aria-label="Chiudi"
-            title="Chiudi"
+            onClick={() => setTab("cards")}
+            className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition ${
+              tab === "cards"
+                ? "bg-cyan-500/15 text-cyan-100 border border-cyan-400/30"
+                : "text-slate-300 hover:text-slate-100"
+            }`}
           >
-            <X className="w-5 h-5" />
+            Cards
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("notify")}
+            className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition ${
+              tab === "notify"
+                ? "bg-cyan-500/15 text-cyan-100 border border-cyan-400/30"
+                : "text-slate-300 hover:text-slate-100"
+            }`}
+          >
+            Notifiche
           </button>
         </div>
 
-        <div className="px-6 py-5">
-          {disabled ? (
-            <div className="mb-4 rounded-2xl border border-rose-400/40 bg-rose-950/20 p-3 text-[12px] text-rose-100">
-              ⚠️ Notifiche Direttore non disponibili in questo ambiente.
-            </div>
-          ) : null}
+        {disabled ? (
+          <div className="mb-4 rounded-2xl border border-rose-400/40 bg-rose-950/20 p-3 text-[12px] text-rose-100">
+            ⚠️ Notifiche Direttore non disponibili in questo ambiente.
+          </div>
+        ) : null}
 
+        {tab === "cards" ? (
+          <div className="mb-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="text-sm font-semibold text-slate-100">Direttore 2030 • Avvisi operativi</div>
+                <div className="text-xs text-slate-400">
+                  {directorState?.last_event_at
+                    ? `Ultimo evento: ${new Date(directorState.last_event_at).toLocaleString("it-IT")}`
+                    : "Ultimo evento: n/d"}
+                </div>
+              </div>
+
+              <button
+                className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-slate-100 hover:bg-white/[0.07]"
+                onClick={() => setRefreshNonce((n) => n + 1)}
+                title="Aggiorna"
+              >
+                Aggiorna
+              </button>
+            </div>
+
+            {cardsError ? (
+              <div className="mt-3 rounded-xl border border-rose-400/30 bg-rose-950/20 p-3 text-[12px] text-rose-100">
+                {cardsError}
+              </div>
+            ) : null}
+
+            {cardsLoading ? <div className="mt-3 text-sm text-slate-400">Carico avvisi…</div> : null}
+
+            {!cardsLoading && !cards.length ? (
+              <div className="mt-3 text-sm text-slate-400">Nessun avviso attivo.</div>
+            ) : null}
+
+            {!cardsLoading && cards.length ? (
+              <div className="mt-4 space-y-3">
+                {cards.map((c) => {
+                  const links = ctaLinksFrom(c);
+                  const title = humanizeCardTitle(c.title);
+                  const summary = presentCardSummary(c);
+                  return (
+                    <div
+                      key={c.id}
+                      className="rounded-3xl border border-white/10 bg-white/[0.03] p-6 shadow-[0_0_0_1px_rgba(255,255,255,0.03),0_18px_60px_rgba(0,0,0,0.45)]"
+                    >
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="min-w-0">
+                          <div className="text-lg font-semibold text-slate-50 tracking-wide">
+                            {title}
+                          </div>
+
+                          {summary ? (
+                            <div className="mt-3 text-[15px] leading-6 text-slate-200/95 whitespace-pre-wrap">
+                              {summary}
+                            </div>
+                          ) : null}
+
+                          <div className="mt-3 text-xs text-slate-400/80">
+                            {new Date(c.created_at).toLocaleString("it-IT")}
+                          </div>
+                        </div>
+
+                        <div className="shrink-0 flex flex-col gap-2">
+                          <button
+                            className="rounded-2xl border border-emerald-400/50 bg-emerald-950/20 px-4 py-2.5 text-sm font-semibold text-emerald-100 hover:bg-emerald-500/10 transition shadow-[0_0_18px_rgba(16,185,129,0.14)]"
+                            onClick={() => void closeCard(c.id)}
+                            title="Segna come risolto"
+                          >
+                            Risolto
+                          </button>
+                          <button
+                            className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-sm font-semibold text-slate-100 hover:bg-white/[0.07] transition"
+                            onClick={() => void dismissCard(c.id)}
+                            title="Ignora per ora"
+                          >
+                            Ignora
+                          </button>
+                        </div>
+                      </div>
+
+                      {links.length ? (
+                        <div className="mt-4 flex flex-wrap gap-2">
+                          {links.map((a) => (
+                            <button
+                              key={a.href}
+                              className="rounded-2xl border border-cyan-400/25 bg-white/[0.04] px-5 py-3 text-sm font-semibold text-slate-50 hover:bg-white/[0.08] transition shadow-[0_0_18px_rgba(34,211,238,0.10)]"
+                              onClick={() => window.location.assign(a.href)}
+                            >
+                              {a.label}
+                            </button>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {tab === "notify" ? (
           <div className="flex flex-wrap gap-2 items-center">
             <button
               type="button"
@@ -1221,25 +1896,50 @@ function DirectorPanelModal({
               WhatsApp
             </button>
 
-            <div className="ml-auto flex items-center gap-2">
+            <div className="ml-auto flex items-center gap-3">
+              {/* ✅ Stato reale Telegram (DB) */}
+              {!disabled && channels.telegram ? (
+                <div
+                  className="text-xs text-slate-300/80"
+                  title={telegramLinked && tgChatIdDb ? `chat_id: ${tgChatIdDb}` : ""}
+                >
+                  {telegramLinked ? (
+                    <span className="inline-flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-emerald-300" />
+                      Telegram collegato
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-amber-300" />
+                      Telegram non collegato
+                    </span>
+                  )}
+                </div>
+              ) : null}
+
               <button
                 type="button"
-                onClick={onSendTest}
+                onClick={() => onSendTest?.({ force: true })} // ✅ PATCH: force=1
                 disabled={!!disabled}
                 className="inline-flex items-center gap-2 rounded-2xl border border-purple-400/70 bg-purple-950/25 px-4 py-2 text-sm font-semibold text-purple-100 hover:bg-purple-500/10 transition disabled:opacity-50 shadow-[0_0_18px_rgba(168,85,247,0.16)]"
               >
                 <MessageCircle className="w-4 h-4" />
                 Test
               </button>
+
+              {/* ✅ Esito ping */}
+              {!disabled && channels.telegram ? (
+                <div className="text-xs text-slate-300/80">{renderTestStatus()}</div>
+              ) : null}
             </div>
           </div>
-</div>
+        ) : null}
       </div>
-    </div>,
-    document.body
-  );
+    </div>
+  </div>,
+  document.body,
+);
 }
-
 
 // ========================================================
 // API ACTIONS
@@ -1304,10 +2004,14 @@ function CockpitLivePage() {
       null
   );
 
+  const [directorTest, setDirectorTest] = useState<DirectorTestState | null>(null);
+
+  const router = useRouter();
+
   const [snapshot, setSnapshot] = useState<CockpitLiveSnapshot | any | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-    // AI Config
+  // AI Config
   const [aiConfig, setAiConfig] = useState<RestaurantAiConfig>(DEFAULT_AI_CONFIG);
 
   // Notify Channels (runtime override for director notify)
@@ -1315,6 +2019,9 @@ function CockpitLivePage() {
     DEFAULT_AI_CONFIG.notify_channels
   );
   const [showDirectorPanel, setShowDirectorPanel] = useState(false);
+
+  // OPS Audio quick actions (Briefing/Debrief)
+  const [opsAudioNavBusy] = useState<null | "briefing" | "debrief">(null);
 
   // NotifyChannels ref (evita stale closure negli effect)
   const notifyChannelsRef = useRef<NotifyChannels>(DEFAULT_AI_CONFIG.notify_channels);
@@ -1325,66 +2032,174 @@ function CockpitLivePage() {
   // Director notify (safe + cooldown + auto-disable)
   const directorDisabledRef = useRef(false);
   const directorDedupeRef = useRef<Map<string, number>>(new Map());
-// ========================================================
-// DIRECTOR RUNTIME STATE (UI/status)
-// ========================================================
 
-type DirectorNotifyStatus = "idle" | "sending" | "ok" | "error" | "disabled";
+  // ========================================================
+  // DIRECTOR RUNTIME STATE (UI/status)
+  // ========================================================
 
-type DirectorRuntimeState = {
-  status: DirectorNotifyStatus;
-  lastAttemptAt: number | null;
-  lastOkAt: number | null;
-  lastErrorAt: number | null;
-  lastErrorMsg: string | null;
-  lastKind: DirectorKind | null;
-  lastSeverity: DirectorSeverity | null;
-  cooldownUntil: number | null;
-  sentCount: number; // session counter
-};
+  type DirectorNotifyStatus = "idle" | "sending" | "ok" | "error" | "disabled" | "cooldown";
 
-const [directorRuntime, setDirectorRuntime] = useState<DirectorRuntimeState>(() => ({
-  status: "idle",
-  lastAttemptAt: null,
-  lastOkAt: null,
-  lastErrorAt: null,
-  lastErrorMsg: null,
-  lastKind: null,
-  lastSeverity: null,
-  cooldownUntil: null,
-  sentCount: 0,
-}));
+  type DirectorRuntimeState = {
+    status: DirectorNotifyStatus;
+    lastAttemptAt: number | null;
+    lastOkAt: number | null;
+    lastErrorAt: number | null;
+    lastErrorMsg: string | null;
+    lastKind: DirectorKind | null;
+    lastSeverity: DirectorSeverity | null;
+    cooldownUntil: number | null;
+    sentCount: number; // session counter
+  };
 
-const directorRuntimeRef = useRef<DirectorRuntimeState>(directorRuntime);
-useEffect(() => {
-  directorRuntimeRef.current = directorRuntime;
-}, [directorRuntime]);
+  const [directorRuntime, setDirectorRuntime] = useState<DirectorRuntimeState>(() => ({
+    status: "idle",
+    lastAttemptAt: null,
+    lastOkAt: null,
+    lastErrorAt: null,
+    lastErrorMsg: null,
+    lastKind: null,
+    lastSeverity: null,
+    cooldownUntil: null,
+    sentCount: 0,
+  }));
 
-const patchDirectorRuntime = (p: Partial<DirectorRuntimeState>) => {
-  setDirectorRuntime((prev) => ({ ...prev, ...p }));
-};
+  const directorRuntimeRef = useRef<DirectorRuntimeState>(directorRuntime);
+  useEffect(() => {
+    directorRuntimeRef.current = directorRuntime;
+  }, [directorRuntime]);
 
-const formatAgo = (ts: number | null) => {
-  if (!ts) return "-";
-  const d = Date.now() - ts;
-  if (d < 5_000) return "ora";
-  const m = Math.floor(d / 60_000);
-  if (m < 60) return `${m}m fa`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h fa`;
-  const gg = Math.floor(h / 24);
-  return `${gg}g fa`;
-};
+  const patchDirectorRuntime = (p: Partial<DirectorRuntimeState>) => {
+    setDirectorRuntime((prev) => ({ ...prev, ...p }));
+  };
 
-const formatCooldown = (until: number | null) => {
-  if (!until) return "-";
-  const left = until - Date.now();
-  if (left <= 0) return "-";
-  const s = Math.ceil(left / 1000);
-  if (s < 60) return `${s}s`;
-  const m = Math.ceil(s / 60);
-  return `${m}m`;
-};
+  // ----------------------------
+  // Director 2030 Runtime (DB-backed)
+  // ----------------------------
+  const toMs = (v: unknown): number | null => {
+    if (v == null) return null;
+    if (typeof v === "number") return v > 1_000_000_000_000 ? v : v * 1000; // accept seconds or ms
+    if (typeof v === "string") {
+      const ms = Date.parse(v);
+      return Number.isFinite(ms) ? ms : null;
+    }
+    return null;
+  };
+
+  const deriveRuntimeFromDirectorState = (stateJson: any): Partial<DirectorRuntimeState> => {
+    const r = stateJson?.runtime ?? stateJson?.director_runtime ?? stateJson ?? {};
+    const lastAttemptAt = toMs(r?.last_attempt_at ?? r?.lastAttemptAt ?? r?.last_attempt_ts);
+    const lastOkAt = toMs(r?.last_ok_at ?? r?.lastOkAt ?? r?.last_success_at);
+    const lastErrorAt = toMs(r?.last_error_at ?? r?.lastErrorAt ?? r?.last_fail_at);
+    const cooldownUntil = toMs(
+      r?.cooldown_until ??
+        r?.cooldownUntil ??
+        r?.cooldown_until_ts ??
+        r?.next_allowed_at
+    );
+
+    const disabled = !!(r?.disabled ?? r?.is_disabled);
+    const lastErrorMsg =
+      typeof r?.last_error_msg === "string"
+        ? r.last_error_msg
+        : typeof r?.lastErrorMsg === "string"
+        ? r.lastErrorMsg
+        : null;
+
+    // status heuristics: disabled > cooldown > error > ok > idle
+    let status: DirectorRuntimeState["status"] = "idle";
+    if (disabled) status = "disabled";
+    else if (cooldownUntil && cooldownUntil > Date.now()) status = "cooldown";
+    else if (lastErrorAt && (!lastOkAt || lastErrorAt > lastOkAt)) status = "error";
+    else if (lastOkAt) status = "ok";
+
+    return {
+      status,
+      lastAttemptAt,
+      lastOkAt,
+      lastErrorAt,
+      lastErrorMsg,
+      cooldownUntil,
+    };
+  };
+
+  useEffect(() => {
+    if (!restaurantId) return;
+
+    let alive = true;
+    const sb = supabaseBrowser();
+
+    const loadRuntime = async () => {
+      try {
+        const { data, error } = await sb
+          .from("ops_director_state")
+          .select("restaurant_id,scope,state_json,updated_at,last_event_at")
+          .eq("restaurant_id", restaurantId)
+          .eq("scope", "global")
+          .maybeSingle();
+
+        if (!alive) return;
+        if (error) throw error;
+
+        const patch = deriveRuntimeFromDirectorState((data as any)?.state_json);
+        // If DB has never been written yet, keep current local runtime (don't wipe UI)
+        if (Object.values(patch).some((v) => v != null)) patchDirectorRuntime(patch);
+      } catch (_err) {
+        // non-blocking: runtime panel should not crash cockpit
+        // keep local runtime as-is
+      }
+    };
+
+    // immediate + lightweight polling
+    loadRuntime();
+    const t = window.setInterval(loadRuntime, 20_000);
+
+    // realtime nudge (best effort)
+    const channel = sb
+      .channel(`cockpit-director-runtime:${restaurantId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "ops_director_state",
+          filter: `restaurant_id=eq.${restaurantId}`,
+        },
+        () => {
+          loadRuntime();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      alive = false;
+      window.clearInterval(t);
+      try {
+        sb.removeChannel(channel);
+      } catch {}
+    };
+  }, [restaurantId]);
+
+  const formatAgo = (ts: number | null) => {
+    if (!ts) return "-";
+    const d = Date.now() - ts;
+    if (d < 5_000) return "ora";
+    const m = Math.floor(d / 60_000);
+    if (m < 60) return `${m}m fa`;
+    const h = Math.floor(m / 60);
+    if (h < 24) return `${h}h fa`;
+    const gg = Math.floor(h / 24);
+    return `${gg}g fa`;
+  };
+
+  const formatCooldown = (until: number | null) => {
+    if (!until) return "-";
+    const left = until - Date.now();
+    if (left <= 0) return "-";
+    const s = Math.ceil(left / 1000);
+    if (s < 60) return `${s}s`;
+    const m = Math.ceil(s / 60);
+    return `${m}m`;
+  };
 
   type DirectorSeverity = "info" | "warn" | "danger" | "critical";
   type DirectorKind = "LATE" | "NOSHOW" | "QUEUE_CRITICAL" | "TEST";
@@ -1400,21 +2215,25 @@ const formatCooldown = (until: number | null) => {
     force?: boolean;
   }) => {
     if (!restaurantId) return;
-if (!isOnlineRef.current) return;
+    if (!isOnlineRef.current) return;
 
-if (directorDisabledRef.current) {
-  patchDirectorRuntime({ status: "disabled" });
-  return;
-}
+    if (directorDisabledRef.current) {
+      patchDirectorRuntime({ status: "disabled" });
+      return;
+    }
 
-const ch = notifyChannelsRef.current;
+    const ch = notifyChannelsRef.current;
 
-// Notifica "Direttore" = esterna (TG/WA) salvo force
-const hasExternal = !!ch.telegram || !!ch.whatsapp;
-if (!hasExternal && !args.force) {
-  patchDirectorRuntime({ status: "idle" });
-  return;
-}
+    // Notifica "Direttore" = esterna (TG/WA) salvo force
+    const tgEnabled = !!(ch as any)?.telegram?.enabled;
+    const tgChatId = String((ch as any)?.telegram?.chat_id || "").trim();
+    const waEnabled = !!(ch as any)?.whatsapp;
+
+    const hasExternal = (tgEnabled && !!tgChatId) || waEnabled;
+    if (!hasExternal && !args.force) {
+      patchDirectorRuntime({ status: "idle" });
+      return;
+    }
 
     const now = Date.now();
     const cooldown = asNumber(args.cooldownMs, 3 * 60_000);
@@ -1431,25 +2250,24 @@ if (!hasExternal && !args.force) {
     ].join("|");
 
     const last = directorDedupeRef.current.get(dedupeKey) || 0;
-if (!force && now - last < cooldown) {
-  patchDirectorRuntime({
-    cooldownUntil: last + cooldown,
-    status: "idle",
-    lastKind: args.kind,
-    lastSeverity: args.severity,
-  });
-  return;
-}
-directorDedupeRef.current.set(dedupeKey, now);
-patchDirectorRuntime({
-  status: "sending",
-  lastAttemptAt: now,
-  lastKind: args.kind,
-  lastSeverity: args.severity,
-  cooldownUntil: null,
-  lastErrorMsg: null,
-});
-
+    if (!force && now - last < cooldown) {
+      patchDirectorRuntime({
+        cooldownUntil: last + cooldown,
+        status: "idle",
+        lastKind: args.kind,
+        lastSeverity: args.severity,
+      });
+      return;
+    }
+    directorDedupeRef.current.set(dedupeKey, now);
+    patchDirectorRuntime({
+      status: "sending",
+      lastAttemptAt: now,
+      lastKind: args.kind,
+      lastSeverity: args.severity,
+      cooldownUntil: null,
+      lastErrorMsg: null,
+    });
 
     try {
       const res = await fetch("/api/notify/director", {
@@ -1470,248 +2288,417 @@ patchDirectorRuntime({
         }),
       });
 
-// prova a leggere JSON solo se c’è davvero
-let json: any = null;
-const ct = res.headers.get("content-type") || "";
-if (ct.includes("application/json")) {
-  json = await res.json().catch(() => null);
-}
+      // prova a leggere JSON solo se c’è davvero
+      let json: any = null;
+      const ct = res.headers.get("content-type") || "";
+      if (ct.includes("application/json")) {
+        json = await res.json().catch(() => null);
+      }
 
-if (!res.ok || (json && json.ok === false)) {
-  const msg = String(json?.error || res.statusText || "").toLowerCase();
+      if (!res.ok || (json && json.ok === false)) {
+        const msg = String(json?.error || res.statusText || "").toLowerCase();
 
-  patchDirectorRuntime({
-    status: "error",
-    lastErrorAt: Date.now(),
-    lastErrorMsg: String(json?.error || res.statusText || "Errore invio"),
-  });
+        patchDirectorRuntime({
+          status: "error",
+          lastErrorAt: Date.now(),
+          lastErrorMsg: String(json?.error || res.statusText || "Errore invio"),
+        });
 
-  // se route mancante o permessi rotti: disabilita per evitare spam errori
-  if (
-    msg.includes("not found") ||
-    msg.includes("404") ||
-    msg.includes("does not exist") ||
-    msg.includes("relation") ||
-    msg.includes("permission") ||
-    msg.includes("rls") ||
-    msg.includes("not allowed") ||
-    msg.includes("insufficient privilege")
-  ) {
-    directorDisabledRef.current = true;
-    patchDirectorRuntime({ status: "disabled" });
+        // se route mancante o permessi rotti: disabilita per evitare spam errori
+        if (
+          msg.includes("not found") ||
+          msg.includes("404") ||
+          msg.includes("does not exist") ||
+          msg.includes("relation") ||
+          msg.includes("permission") ||
+          msg.includes("rls") ||
+          msg.includes("not allowed") ||
+          msg.includes("insufficient privilege")
+        ) {
+          directorDisabledRef.current = true;
+          patchDirectorRuntime({ status: "disabled" });
+        }
+
+        return;
+      }
+
+      // ok (con diagnostica canali)
+      const results = json?.results || json?.deliveries || json?.channels || null;
+      const partialErrs: string[] = [];
+      const waRes = results?.whatsapp;
+      const tgRes = results?.telegram;
+
+      if ((ch as any)?.whatsapp && waRes && waRes.ok === false) {
+        partialErrs.push(
+          `WhatsApp: ${String(waRes.error || waRes.message || "errore invio")}`
+        );
+      }
+      if ((ch as any)?.telegram?.enabled && tgRes && tgRes.ok === false) {
+        partialErrs.push(
+          `Telegram: ${String(tgRes.error || tgRes.message || "errore invio")}`
+        );
+      }
+
+      if (partialErrs.length) {
+        showToast(`⚠️ ${partialErrs.join(" · ")}`, "warn");
+      }
+
+      setDirectorRuntime((prev: DirectorRuntimeState) => ({
+        ...prev,
+        status: "ok",
+        lastOkAt: Date.now(),
+        lastErrorAt: partialErrs.length ? Date.now() : prev.lastErrorAt,
+        lastErrorMsg: partialErrs.length ? partialErrs.join(" · ") : null,
+        sentCount: (prev.sentCount || 0) + 1,
+      }));
+      return;
+    } catch (e: any) {
+      const msg = String(e?.message || "").toLowerCase();
+
+      patchDirectorRuntime({
+        status: "error",
+        lastErrorAt: Date.now(),
+        lastErrorMsg: String(e?.message || "Errore rete"),
+      });
+
+      // se è un problema "strutturale" (route/permessi) disabilita
+      if (
+        msg.includes("not found") ||
+        msg.includes("404") ||
+        msg.includes("permission") ||
+        msg.includes("rls") ||
+        msg.includes("insufficient privilege")
+      ) {
+        directorDisabledRef.current = true;
+        patchDirectorRuntime({ status: "disabled" });
+      }
+
+      // se fallisce di rete, non disabilito hard
+      return;
+    }
+  };
+
+ const handleDirectorTest = async (opts?: { force?: boolean }) => {
+  if (!restaurantId) {
+    showToast("Tenant mancante: impossibile inviare test.", "error");
+    setDirectorTest({
+      status: "error",
+      message: "Tenant mancante",
+      onboarding_url: null,
+      sent_at: null,
+      raw: null,
+    });
+    return;
   }
 
-  return;
-}
+  // ✅ PATCH: default force=true per il bottone Test (anti-regressione UI)
+  const force = opts?.force === undefined ? true : !!opts.force;
 
-// ok (con diagnostica canali)
-const results = json?.results || json?.deliveries || json?.channels || null;
-const partialErrs: string[] = [];
-const waRes = results?.whatsapp;
-const tgRes = results?.telegram;
-
-if (ch.whatsapp && waRes && waRes.ok === false) {
-  partialErrs.push(`WhatsApp: ${String(waRes.error || waRes.message || "errore invio")}`);
-}
-if (ch.telegram && tgRes && tgRes.ok === false) {
-  partialErrs.push(`Telegram: ${String(tgRes.error || tgRes.message || "errore invio")}`);
-}
-
-if (partialErrs.length) {
-  showToast(`⚠️ ${partialErrs.join(" · ")}`, "warn");
-}
-
-setDirectorRuntime((prev: DirectorRuntimeState) => ({
-  ...prev,
-  status: "ok",
-  lastOkAt: Date.now(),
-  lastErrorAt: partialErrs.length ? Date.now() : prev.lastErrorAt,
-  lastErrorMsg: partialErrs.length ? partialErrs.join(" · ") : null,
-  sentCount: (prev.sentCount || 0) + 1,
-}));
-  return;
-} catch (e: any) {
-  const msg = String(e?.message || "").toLowerCase();
-
-  patchDirectorRuntime({
-    status: "error",
-    lastErrorAt: Date.now(),
-    lastErrorMsg: String(e?.message || "Errore rete"),
+  setDirectorTest({
+    status: "loading",
+    message: null,
+    onboarding_url: null,
+    sent_at: null,
+    raw: null,
   });
 
-  // se è un problema "strutturale" (route/permessi) disabilita
-  if (
-    msg.includes("not found") ||
-    msg.includes("404") ||
-    msg.includes("permission") ||
-    msg.includes("rls") ||
-    msg.includes("insufficient privilege")
-  ) {
-    directorDisabledRef.current = true;
-    patchDirectorRuntime({ status: "disabled" });
+  showToast(force ? "📣 Ping test Direttore (FORZATO)…" : "📣 Invio test Direttore…", "ok");
+
+  try {
+    // ✅ PATCH: force=1 (sia query che body, così la route può leggere dove vuole)
+    const url = `/api/director/notifier/test?force=${force ? "1" : "0"}`;
+
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        restaurantId,
+        limit: 10,
+        debug: 1,
+        force: force ? 1 : 0,
+      }),
+      cache: "no-store",
+    });
+
+    const json = (await res.json().catch(() => null)) as any;
+
+    // ✅ PATCH: errori “strutturali” leggibili (401/403 spesso sono cookie/auth/guard)
+    if (!res.ok || !json) {
+      const base = safeStr(json?.error || `HTTP ${res.status}`, 240);
+
+      if (res.status === 401) {
+        const msg =
+          "Non autorizzato (401). Apri Cockpit Live come utente loggato e riprova. " +
+          "Se stai testando via script/Invoke-RestMethod, serve sessione valida oppure una route di test con secret.";
+        setDirectorTest({
+          status: "error",
+          message: `${base}. ${msg}`,
+          onboarding_url: null,
+          sent_at: null,
+          raw: json,
+        });
+        showToast(`❌ Test non inviato: 401`, "error");
+        return;
+      }
+
+      if (res.status === 403) {
+        setDirectorTest({
+          status: "error",
+          message: `${base}. Forbidden: non sei membro del ristorante per questo tenant.`,
+          onboarding_url: null,
+          sent_at: null,
+          raw: json,
+        });
+        showToast(`❌ Test non inviato: 403`, "error");
+        return;
+      }
+
+      setDirectorTest({
+        status: "error",
+        message: base,
+        onboarding_url: null,
+        sent_at: null,
+        raw: json,
+      });
+      showToast(`❌ Test non inviato: ${base}`, "error");
+      return;
+    }
+
+    const onboardingUrl = (json?.telegram?.onboarding_url ?? null) as string | null;
+    const sent = !!json?.sent;
+    const sentAt = (json?.sent_at ?? null) as string | null;
+    const err = (json?.error ?? null) as string | null;
+    const forced = !!json?.forced;
+
+    // ✅ CASO OK: ping inviato (anche con cardsFound=0)
+    if (sent) {
+      setDirectorTest({
+        status: "ok",
+        message: null,
+        onboarding_url: null,
+        sent_at: sentAt,
+        raw: json,
+      });
+
+      const cardsFound = typeof json?.cardsFound === "number" ? json.cardsFound : null;
+      showToast(
+        cardsFound === 0
+          ? "✅ Ping inviato su Telegram (nessuna card aperta)."
+          : "✅ Test inviato su Telegram.",
+        "ok",
+      );
+      return;
+    }
+
+    // ✅ onboarding richiesto (chat_id mancante)
+    if (onboardingUrl) {
+      setDirectorTest({
+        status: "onboarding",
+        message: "Collega Telegram per attivare le notifiche.",
+        onboarding_url: onboardingUrl,
+        sent_at: null,
+        raw: json,
+      });
+      showToast("🔗 Collega Telegram: apri il link nel pannello Direttore.", "warn");
+      return;
+    }
+
+    // ✅ non inviato: distinguo “not configured” da errore generico
+    const hasToken = !!json?.telegram?.hasToken;
+    const hasChatId = !!json?.telegram?.hasChatId;
+    const tgEnabled = json?.telegram?.enabled !== false;
+
+    let msg = safeStr(err || "", 220);
+
+    if (!msg) {
+      if (!tgEnabled) msg = "Telegram disabilitato per questo tenant.";
+      else if (!hasToken) msg = "Telegram non configurato: manca bot token.";
+      else if (!hasChatId) msg = "Telegram non collegato: manca chat_id (serve onboarding).";
+      else msg = "Ping non inviato (motivo non specificato).";
+    }
+
+    // ✅ PATCH: se ti torna forced:false quando ti aspettavi true, te lo dice subito
+    if (force && !forced) {
+      msg = `${msg} (diagnostica: force non applicato, controlla onSendTest({force:true}) nel modal)`;
+    }
+
+    setDirectorTest({
+      status: "error",
+      message: msg,
+      onboarding_url: null,
+      sent_at: null,
+      raw: json,
+    });
+
+    showToast(`⚠️ Ping non inviato: ${msg}`, "warn");
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "network error";
+    setDirectorTest({
+      status: "error",
+      message: msg,
+      onboarding_url: null,
+      sent_at: null,
+      raw: null,
+    });
+    showToast("❌ Errore rete durante il test notifica.", "error");
   }
-
-  // se fallisce di rete, non disabilito hard
-  return;
-}
-};
-
-const handleDirectorTest = async () => {
-  showToast("📣 Invio test Direttore…", "ok");
-  await maybeNotifyDirector({
-    kind: "TEST",
-    severity: "info",
-    title: "Test Direttore",
-    message: `Ping dal Cockpit ${formatTime(new Date().toISOString())}`,
-    cooldownMs: 0,
-    force: true,
-  });
 };
 
 useEffect(() => {
   if (aiConfig?.notify_channels) setNotifyChannels(aiConfig.notify_channels);
 }, [aiConfig]);
 
-const aiConfigDisabledRef = useRef(false);
-const lastAiConfigFetchAtRef = useRef(0);
 
-const lateGraceMin = clamp(asNumber(aiConfig.late_grace_min, 15), 1, 180);
-const noShowMin = clamp(asNumber(aiConfig.no_show_min, 30), 5, 240);
-const releaseTableMin = clamp(asNumber(aiConfig.release_table_min, 30), 5, 240);
-const longOccMin = clamp(asNumber(aiConfig.long_occ_min, 110), 30, 400);
+  // ✅ Se Telegram risulta collegato (chat_id presente), non lasciare il pannello bloccato su "collegamento richiesto"
+  useEffect(() => {
+    const tgChatId = String((aiConfig as any)?.notify_channels?.telegram?.chat_id || "").trim();
+    const tgEnabled = !!(aiConfig as any)?.notify_channels?.telegram?.enabled;
 
+    if (tgEnabled && tgChatId) {
+      setDirectorTest((prev) => {
+        if (!prev) return prev;
+        if (prev.status === "onboarding") {
+          return { ...prev, status: "ok", onboarding_url: null, message: null };
+        }
+        return prev;
+      });
+    }
+  }, [aiConfig?.notify_channels]);
 
+  const aiConfigDisabledRef = useRef(false);
+  const lastAiConfigFetchAtRef = useRef(0);
 
-const [aiConfigDraft, setAiConfigDraft] = useState(() => ({
-  late_grace_min: lateGraceMin,
-  no_show_min: noShowMin,
-  release_table_min: releaseTableMin,
-  long_occ_min: longOccMin,
-}));
-const [aiConfigDirty, setAiConfigDirty] = useState(false);
-const [aiConfigSaving, setAiConfigSaving] = useState(false);
-const aiConfigDraftRef = useRef<any>(null);
-const notifySaveTimerRef = useRef<number | null>(null);
+  const lateGraceMin = clamp(asNumber(aiConfig.late_grace_min, 15), 1, 180);
+  const noShowMin = clamp(asNumber(aiConfig.no_show_min, 30), 5, 240);
+  const releaseTableMin = clamp(asNumber(aiConfig.release_table_min, 30), 5, 240);
+  const longOccMin = clamp(asNumber(aiConfig.long_occ_min, 110), 30, 400);
 
-useEffect(() => {
-  aiConfigDraftRef.current = aiConfigDraft;
-}, [aiConfigDraft]);
-
-useEffect(() => {
-  // sincronizza draft dai valori effettivi (solo se non sto editando)
-  if (aiConfigDirty) return;
-  setAiConfigDraft({
+  const [aiConfigDraft, setAiConfigDraft] = useState(() => ({
     late_grace_min: lateGraceMin,
     no_show_min: noShowMin,
     release_table_min: releaseTableMin,
     long_occ_min: longOccMin,
-  });
-}, [lateGraceMin, noShowMin, releaseTableMin, longOccMin, aiConfigDirty]);
+  }));
+  const [aiConfigDirty, setAiConfigDirty] = useState(false);
+  const [aiConfigSaving, setAiConfigSaving] = useState(false);
+  const aiConfigDraftRef = useRef<any>(null);
+  const notifySaveTimerRef = useRef<number | null>(null);
 
+  useEffect(() => {
+    aiConfigDraftRef.current = aiConfigDraft;
+  }, [aiConfigDraft]);
 
-const setDraftVal = (key: string, value: number) => {
-  setAiConfigDraft((prev: any) => ({ ...prev, [key]: value }));
-  setAiConfigDirty(true);
-};
+  useEffect(() => {
+    // sincronizza draft dai valori effettivi (solo se non sto editando)
+    if (aiConfigDirty) return;
+    setAiConfigDraft({
+      late_grace_min: lateGraceMin,
+      no_show_min: noShowMin,
+      release_table_min: releaseTableMin,
+      long_occ_min: longOccMin,
+    });
+  }, [lateGraceMin, noShowMin, releaseTableMin, longOccMin, aiConfigDirty]);
 
-const stepDraft = (key: string, delta: number, min: number, max: number) => {
-  setAiConfigDraft((prev: any) => {
-    const cur = asNumber(prev?.[key], 0);
-    const next = clamp(cur + delta, min, max);
-    return { ...prev, [key]: next };
-  });
-  setAiConfigDirty(true);
-};
-
-const saveAiConfigFromDraft = async () => {
-  if (!restaurantId) return;
-  if (aiConfigDisabledRef.current) {
-    showToast("⚠️ Config AI non disponibile.", "warn");
-    return;
-  }
-
-  const draft = aiConfigDraftRef.current || aiConfigDraft;
-  const payload: any = {
-    restaurant_id: restaurantId,
-    late_grace_min: clamp(asNumber(draft?.late_grace_min, lateGraceMin), 1, 180),
-    no_show_min: clamp(asNumber(draft?.no_show_min, noShowMin), 5, 240),
-    release_table_min: clamp(asNumber(draft?.release_table_min, releaseTableMin), 5, 240),
-    long_occ_min: clamp(asNumber(draft?.long_occ_min, longOccMin), 30, 400),
-    notify_channels: notifyChannelsRef.current || DEFAULT_AI_CONFIG.notify_channels,
+  const setDraftVal = (key: string, value: number) => {
+    setAiConfigDraft((prev: any) => ({ ...prev, [key]: value }));
+    setAiConfigDirty(true);
   };
 
-  setAiConfigSaving(true);
-  try {
-    const { error } = await supabase
-      .from("restaurant_ai_config")
-      .upsert(payload, { onConflict: "restaurant_id" });
+  const stepDraft = (key: string, delta: number, min: number, max: number) => {
+    setAiConfigDraft((prev: any) => {
+      const cur = asNumber(prev?.[key], 0);
+      const next = clamp(cur + delta, min, max);
+      return { ...prev, [key]: next };
+    });
+    setAiConfigDirty(true);
+  };
 
-    if (error) {
-      const msg = String((error as any)?.message || "");
-      showToast(`❌ Salvataggio config fallito: ${msg || "errore"}`, "error");
-
-      const low = msg.toLowerCase();
-      if (low.includes("does not exist") || low.includes("permission") || low.includes("rls")) {
-        aiConfigDisabledRef.current = true;
-      }
+  const saveAiConfigFromDraft = async () => {
+    if (!restaurantId) return;
+    if (aiConfigDisabledRef.current) {
+      showToast("⚠️ Config AI non disponibile.", "warn");
       return;
     }
 
-    setAiConfig((prev: any) => ({ ...prev, ...payload }));
-    setAiConfigDirty(false);
-    showToast("✅ Config ritardi aggiornata.", "ok");
-  } catch (e: any) {
-    showToast(`❌ Salvataggio config fallito: ${String(e?.message || "errore rete")}`, "error");
-  } finally {
-    setAiConfigSaving(false);
-  }
-};
+    const draft = aiConfigDraftRef.current || aiConfigDraft;
+    const payload: any = {
+      restaurant_id: restaurantId,
+      late_grace_min: clamp(asNumber(draft?.late_grace_min, lateGraceMin), 1, 180),
+      no_show_min: clamp(asNumber(draft?.no_show_min, noShowMin), 5, 240),
+      release_table_min: clamp(asNumber(draft?.release_table_min, releaseTableMin), 5, 240),
+      long_occ_min: clamp(asNumber(draft?.long_occ_min, longOccMin), 30, 400),
+      notify_channels: notifyChannelsRef.current || DEFAULT_AI_CONFIG.notify_channels,
+    };
 
-// Persist notify channels (debounced)
-useEffect(() => {
-  if (!restaurantId) return;
-  if (aiConfigDisabledRef.current) return;
-
-  if (notifySaveTimerRef.current) window.clearTimeout(notifySaveTimerRef.current);
-  notifySaveTimerRef.current = window.setTimeout(async () => {
+    setAiConfigSaving(true);
     try {
-      const payload: any = {
-        restaurant_id: restaurantId,
-        late_grace_min: lateGraceMin,
-        no_show_min: noShowMin,
-        release_table_min: releaseTableMin,
-        long_occ_min: longOccMin,
-        notify_channels: notifyChannelsRef.current || DEFAULT_AI_CONFIG.notify_channels,
-      };
-
       const { error } = await supabase
         .from("restaurant_ai_config")
         .upsert(payload, { onConflict: "restaurant_id" });
 
       if (error) {
-        const msg = String((error as any)?.message || "").toLowerCase();
-        if (msg.includes("does not exist") || msg.includes("permission") || msg.includes("rls")) {
+        const msg = String((error as any)?.message || "");
+        showToast(`❌ Salvataggio config fallito: ${msg || "errore"}`, "error");
+
+        const low = msg.toLowerCase();
+        if (low.includes("does not exist") || low.includes("permission") || low.includes("rls")) {
           aiConfigDisabledRef.current = true;
         }
+        return;
       }
-    } catch {
-      // silenzioso: non spammare toast qui
+
+      setAiConfig((prev: any) => ({ ...prev, ...payload }));
+      setAiConfigDirty(false);
+      showToast("✅ Config ritardi aggiornata.", "ok");
+    } catch (e: any) {
+      showToast(`❌ Salvataggio config fallito: ${String(e?.message || "errore rete")}`, "error");
+    } finally {
+      setAiConfigSaving(false);
     }
-  }, 650);
-
-  return () => {
-    if (notifySaveTimerRef.current) window.clearTimeout(notifySaveTimerRef.current);
   };
-}, [restaurantId, lateGraceMin, noShowMin, releaseTableMin, longOccMin, notifyChannels]);
 
+  // Persist notify channels (debounced)
+  useEffect(() => {
+    if (!restaurantId) return;
+    if (aiConfigDisabledRef.current) return;
+
+    if (notifySaveTimerRef.current) window.clearTimeout(notifySaveTimerRef.current);
+    notifySaveTimerRef.current = window.setTimeout(async () => {
+      try {
+        const payload: any = {
+          restaurant_id: restaurantId,
+          late_grace_min: lateGraceMin,
+          no_show_min: noShowMin,
+          release_table_min: releaseTableMin,
+          long_occ_min: longOccMin,
+          notify_channels: notifyChannelsRef.current || DEFAULT_AI_CONFIG.notify_channels,
+        };
+
+        const { error } = await supabase
+          .from("restaurant_ai_config")
+          .upsert(payload, { onConflict: "restaurant_id" });
+
+        if (error) {
+          const msg = String((error as any)?.message || "").toLowerCase();
+          if (msg.includes("does not exist") || msg.includes("permission") || msg.includes("rls")) {
+            aiConfigDisabledRef.current = true;
+          }
+        }
+      } catch {
+        // silenzioso: non spammare toast qui
+      }
+    }, 650);
+
+    return () => {
+      if (notifySaveTimerRef.current) window.clearTimeout(notifySaveTimerRef.current);
+    };
+  }, [restaurantId, lateGraceMin, noShowMin, releaseTableMin, longOccMin, notifyChannels]);
 
   const [aiAnalysis, setAiAnalysis] = useState<string | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [showAIModal, setShowAIModal] = useState(false);
 
-  const [selectedTable, setSelectedTable] = useState<CockpitTableItem | any | null>(
-    null
-  );
+  const [selectedTable, setSelectedTable] = useState<CockpitTableItem | any | null>(null);
 
   const [loading, setLoading] = useState(false);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
@@ -1726,9 +2713,7 @@ useEffect(() => {
 
   const [toast, setToast] = useState<Toast | null>(null);
 
-  const [rtStatus, setRtStatus] = useState<"OFF" | "CONNECTING" | "LIVE" | "ERROR">(
-    "OFF"
-  );
+  const [rtStatus, setRtStatus] = useState<"OFF" | "CONNECTING" | "LIVE" | "ERROR">("OFF");
   const [rtLastEventAt, setRtLastEventAt] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState(true);
 
@@ -1743,17 +2728,12 @@ useEffect(() => {
   const [showRightPanels, setShowRightPanels] = useState(true);
   const [noteDraft, setNoteDraft] = useState("");
 
-  const [reservationsCountToday, setReservationsCountToday] = useState<number | null>(
-    null
-  );
-  const [reservationsCancelledToday, setReservationsCancelledToday] = useState<
-    number | null
-  >(null);
+  const [reservationsCountToday, setReservationsCountToday] = useState<number | null>(null);
+  const [reservationsCancelledToday, setReservationsCancelledToday] =
+    useState<number | null>(null);
   const lastResCountFetchAtRef = useRef(0);
 
-  const [posByTableId, setPosByTableId] = useState<Record<string, PosTableStateRow>>(
-    {}
-  );
+  const [posByTableId, setPosByTableId] = useState<Record<string, PosTableStateRow>>({});
   const posDisabledRef = useRef(false);
   const lastPosFetchAtRef = useRef(0);
 
@@ -1771,7 +2751,9 @@ useEffect(() => {
   // Weather + Staff + Alerts
   const [weatherToday, setWeatherToday] = useState<any | null>(null);
   const [weatherForecast, setWeatherForecast] = useState<any[]>([]);
-  const [weatherStatus, setWeatherStatus] = useState<"ok" | "missing" | "disabled">("missing");
+  const [weatherStatus, setWeatherStatus] = useState<"ok" | "missing" | "disabled">(
+    "missing"
+  );
   const [staffToday, setStaffToday] = useState<any[]>([]);
   const weatherDisabledRef = useRef(false);
   const staffDisabledRef = useRef(false);
@@ -1788,9 +2770,10 @@ useEffect(() => {
 
   // Clock tick (for late/no-show to update even without snapshot reload)
   const [clockTick, setClockTick] = useState(0);
-// =========================
-// BLOCK 4/6
-// =========================
+
+  // =========================
+  // BLOCK 4/6
+  // =========================
 
   useEffect(() => {
     actionBusyRef.current = actionBusy;
@@ -1829,11 +2812,9 @@ useEffect(() => {
       if (!raw) return;
       const p = JSON.parse(raw);
       if (typeof p?.autoRefresh === "boolean") setAutoRefresh(p.autoRefresh);
-      if (typeof p?.showRightPanels === "boolean")
-        setShowRightPanels(p.showRightPanels);
+      if (typeof p?.showRightPanels === "boolean") setShowRightPanels(p.showRightPanels);
       if (typeof p?.perfMode === "boolean") setPerfMode(p.perfMode);
-      if (typeof p?.chunkSize === "number")
-        setChunkSize(clamp(p.chunkSize, 16, 120));
+      if (typeof p?.chunkSize === "number") setChunkSize(clamp(p.chunkSize, 16, 120));
       if (typeof p?.filter === "string") setFilter(p.filter);
       if (typeof p?.focusArrivals === "boolean") setFocusArrivals(p.focusArrivals);
       if (typeof p?.search === "string") setSearch(p.search);
@@ -1858,6 +2839,7 @@ useEffect(() => {
       // ignore
     }
   }, [autoRefresh, showRightPanels, perfMode, chunkSize, filter, focusArrivals, search]);
+
 
   // Notes + Bookmarks
   useEffect(() => {
@@ -1919,6 +2901,44 @@ useEffect(() => {
     playSound(level === "ok" ? "success" : level === "warn" ? "warning" : "error");
     toastTimerRef.current = window.setTimeout(() => setToast(null), 2600);
   };
+
+  const extractShiftId = (data: unknown): string | null => {
+    if (!data) return null;
+    if (typeof data === "string") return data;
+    if (Array.isArray(data)) {
+      const first = data[0] as unknown;
+      if (typeof first === "string") return first;
+      if (first && typeof first === "object") {
+        const o = first as Record<string, unknown>;
+        const v = o["shift_id"] ?? o["id"];
+        return typeof v === "string" ? v : null;
+      }
+      return null;
+    }
+    if (typeof data === "object") {
+      const o = data as Record<string, unknown>;
+      const v = o["shift_id"] ?? o["id"];
+      return typeof v === "string" ? v : null;
+    }
+    return null;
+  };
+  // OPS Audio quick navigation (Briefing/Debrief)
+  // NOTE: niente RPC qui. Le pagine /admin/ops/briefing e /admin/ops/debrief
+  // risolvono/creano automaticamente lo shift di oggi (service_shifts).
+  const openOpsAudio = (mode: "briefing" | "debrief") => {
+    if (!restaurantId) {
+      showToast("Restaurant non selezionato", "warn");
+      return;
+    }
+
+    const shiftId = extractShiftId((snapshotRef.current as any)?.shifts);
+    const params = new URLSearchParams();
+    params.set("restaurantId", restaurantId);
+    if (shiftId) params.set("shiftId", shiftId);
+
+    router.push(`/admin/ops/${mode}?${params.toString()}`);
+  };
+
 
   // Auth
   useEffect(() => {
@@ -2063,7 +3083,7 @@ useEffect(() => {
 
       const { data, error: wErr } = await supabase
         .from("weather_integration")
-        .select("date, weather_code, temperature, rain_percentage, expected_occupancy_impact")
+        .select("date, weather_code, temperature, rain_percentage, expected_occupancy_impact, current_temperature, current_weather_code, current_observed_at")
         .eq("restaurant_id", restaurantId)
         .gte("date", today)
         .lte("date", to)
@@ -2209,19 +3229,6 @@ useEffect(() => {
       const prev = prevSigRef.current;
       const changed: string[] = [];
 
-      const signature = (t: any) => {
-        return [
-          String(t?.status ?? ""),
-          String(t?.guest_name ?? ""),
-          String(t?.guest_pax ?? ""),
-          String(t?.fully_seated ?? ""),
-          String(t?.check_in_time ?? ""),
-          String(t?.table_label ?? ""),
-          String(t?.table_number ?? ""),
-          String(t?.current_reservation_id ?? ""),
-        ].join("|");
-      };
-
       for (const t of newTables || []) {
         const id = String(t?.id || "");
         if (!id) continue;
@@ -2366,87 +3373,170 @@ useEffect(() => {
   // ========================================================
   // SNAPSHOT LOADER
   // ========================================================
+
+  // ========================================================
+  // CLIENT NET DEDUPE (dev-proof)
+  // - Evita fetch duplicati (StrictMode / re-render / realtime burst)
+  // - Condivide la stessa Promise per la stessa richiesta
+  // ========================================================
+  const NET = useMemo(() => {
+    const g = globalThis as any;
+    if (!g.__cockpit_client_net) {
+      g.__cockpit_client_net = {
+        inflight: new Map<string, Promise<any>>(),
+        lastDoneAt: new Map<string, number>(),
+        bootAt: Date.now(),
+      };
+    }
+    return g.__cockpit_client_net as {
+      inflight: Map<string, Promise<any>>;
+      lastDoneAt: Map<string, number>;
+      bootAt: number;
+    };
+  }, []);
   const scheduleReload = () => {
-    if (reloadTimerRef.current) window.clearTimeout(reloadTimerRef.current);
+    // coalesce: in un burst di eventi realtime, scheduliamo UNA sola reload
+    if (reloadTimerRef.current) return;
+
     reloadTimerRef.current = window.setTimeout(() => {
       reloadTimerRef.current = null;
-      if (document.visibilityState !== "visible") return;
-      if (actionBusyRef.current) return;
+
+      // se tab nascosta, non sprechiamo chiamate: al ritorno ci penserà il prossimo tick
+      if (typeof document !== "undefined" && document.hidden) return;
+
       void loadSnapshot({ silent: true, force: false });
-    }, 260);
+    }, 200);
   };
 
   const loadSnapshot = async (opts?: { silent?: boolean; force?: boolean }) => {
     if (!restaurantId || !accessToken) return;
-    if (busyRef.current) return;
+    if (!isOnlineRef.current) return;
 
     const now = Date.now();
-    const minGapMs = 650;
-    if (!opts?.force && now - lastFetchAtRef.current < minGapMs) return;
 
-    try {
-      busyRef.current = true;
-      lastFetchAtRef.current = now;
-      setError(null);
-      setLoading(!opts?.silent);
+    const dateISO = getLocalISODate();
 
-      if (abortRef.current) abortRef.current.abort();
-      abortRef.current = new AbortController();
+    // cookie restaurant override (in caso di store momentaneamente vuoto)
+    const ridCookie = (() => {
+      try {
+        const ck = typeof document !== "undefined" ? document.cookie : "";
+        const m =
+          ck.match(/(?:^|;\s*)active-restaurant-id=([^;]+)/i) ||
+          ck.match(/(?:^|;\s*)restaurant_id=([^;]+)/i);
+        return m ? decodeURIComponent(m[1]) : "";
+      } catch {
+        return "";
+      }
+    })();
 
-      const params = new URLSearchParams();
-      params.set("date", getLocalISODate());
-      params.set("restaurantId", (decodeURIComponent(((typeof document !== "undefined" ? (document.cookie.match(/(?:^|;\s*)active-restaurant-id=([^;]+)/i) || document.cookie.match(/(?:^|;\s*)restaurant_id=([^;]+)/i) || []) : []))[1] || "")) || restaurantId);
+    const effectiveRestaurantId = ridCookie || restaurantId;
 
-      const url = `/api/cockpit/realtime?${params.toString()}`;
-const cookieHeader = typeof document !== "undefined" ? document.cookie : "";
-const m = cookieHeader.match(/(?:^|;\s*)auth-token=([^;]+)/i);
-const cookieAccessToken = m ? decodeURIComponent(m[1]) : "";
-      const res = await fetch(url, {
-        cache: "no-store",
-        signal: abortRef.current.signal,
-        headers: {
-          "Content-Type": "application/json",
-          ...((accessToken || cookieAccessToken) ? { Authorization: `Bearer ${accessToken || cookieAccessToken}` } : {}),
-        },
-      });
+    // key logica richiesta
+    const reqKey = `snap|${effectiveRestaurantId}|${dateISO}|lite=1`;
 
-      const data = await res.json().catch(() => null);
-
-      if (!res.ok || !data?.ok) {
-        const errorMsg = data?.error || res.statusText || "Errore API Cockpit";
-        setError(errorMsg);
+    // 1) dedupe inflight: se già in corso (e non force), aspetta quella
+    if (!opts?.force) {
+      const inflight = NET.inflight.get(reqKey);
+      if (inflight) {
+        try {
+          await inflight;
+        } catch {
+          // ignore
+        }
         return;
       }
+    }
 
-      const snap = data.snapshot;
-      setSnapshot(snap);
+    // 2) anti-burst: se abbiamo finito da pochissimo (e non force), salta
+    const lastDone = NET.lastDoneAt.get(reqKey) || 0;
+    const minGapMs = 650;
+    if (!opts?.force && now - lastDone < minGapMs) return;
 
-      const newTables = snap?.liveTables || [];
+    // 3) evita doppioni locali
+    if (busyRef.current) return;
+
+    const run = (async () => {
       try {
-        liveTableIdsRef.current = new Set(
-          (newTables || []).map((t: any) => String(t?.id || "")).filter(Boolean)
-        );
-      } catch {
-        liveTableIdsRef.current = new Set();
+        busyRef.current = true;
+        lastFetchAtRef.current = now;
+        setError(null);
+        setLoading(!opts?.silent);
+
+        if (abortRef.current) abortRef.current.abort();
+        abortRef.current = new AbortController();
+
+        const params = new URLSearchParams();
+        params.set("date", dateISO);
+        params.set("restaurantId", effectiveRestaurantId);
+        params.set("lite", "1");
+
+        const url = `/api/cockpit/realtime?${params.toString()}`;
+
+        // fallback token da cookie se serve
+        const cookieHeader = typeof document !== "undefined" ? document.cookie : "";
+        const m = cookieHeader.match(/(?:^|;\s*)auth-token=([^;]+)/i);
+        const cookieAccessToken = m ? decodeURIComponent(m[1]) : "";
+
+        const res = await fetch(url, {
+          cache: "no-store",
+          signal: abortRef.current.signal,
+          headers: {
+            "Content-Type": "application/json",
+            ...((accessToken || cookieAccessToken)
+              ? { Authorization: `Bearer ${accessToken || cookieAccessToken}` }
+              : {}),
+          },
+        });
+
+        const data = await res.json().catch(() => null);
+
+        if (!res.ok || !data?.ok) {
+          const errorMsg = data?.error || res.statusText || "Errore aggiornamento";
+          setError(errorMsg);
+          return;
+        }
+
+        const snap = data.snapshot;
+        setSnapshot(snap);
+
+        const newTables = snap?.liveTables || snap?.tables || [];
+        try {
+          liveTableIdsRef.current = new Set(
+            (newTables || []).map((t: any) => String(t?.id || "")).filter(Boolean),
+          );
+        } catch {
+          liveTableIdsRef.current = new Set();
+        }
+
+        void loadReservationsCount({ force: false });
+        void loadAiConfig({ force: false });
+        void loadPosState({ force: false });
+        void loadWeatherToday();
+        void loadStaffToday();
+
+        markHotTables(newTables);
+
+        // marca fine richiesta (per minGap reale)
+        NET.lastDoneAt.set(reqKey, Date.now());
+      } catch (e: any) {
+        if (String(e?.name || "") === "AbortError") return;
+        console.error("❌ [COCKPIT] Network error:", e);
+        setError("Errore di rete");
+      } finally {
+        setLoading(false);
+        busyRef.current = false;
       }
+    })();
 
-      void loadReservationsCount({ force: false });
-      void loadAiConfig({ force: false });
-      void loadPosState({ force: false });
-      void loadWeatherToday();
-      void loadStaffToday();
+    NET.inflight.set(reqKey, run);
 
-      markHotTables(newTables);
-    } catch (e: any) {
-      if (String(e?.name || "") === "AbortError") return;
-      console.error("❌ [COCKPIT] Network error:", e);
-      setError("Errore di rete");
+    try {
+      await run;
     } finally {
-      setLoading(false);
-      busyRef.current = false;
+      const cur = NET.inflight.get(reqKey);
+      if (cur === run) NET.inflight.delete(reqKey);
     }
   };
-
   useEffect(() => {
     if (!restaurantId || !accessToken) return;
     void loadSnapshot({ force: true, silent: false });
@@ -2858,7 +3948,7 @@ const cookieAccessToken = m ? decodeURIComponent(m[1]) : "";
       if (lateAlertedIdsRef.current.has(id)) continue;
 
       lateAlertedIdsRef.current.add(id);
-      maybeToast(`⏰ Ritardo: ${it.name} (${it.time}) +${it.diffMin}m`, "warn");
+      maybeToast(`⏰ Cliente in ritardo: ${it.name} (${it.time}) +${it.diffMin}m`, "warn");
 
       const sev: "warn" | "danger" =
         it.diffMin >= Math.max(lateGraceMin + 20, noShowMin - 5) ? "danger" : "warn";
@@ -2867,13 +3957,13 @@ const cookieAccessToken = m ? decodeURIComponent(m[1]) : "";
         alert_type: "LATE",
         reservation_id: id,
         severity: sev,
-        message: `Ritardo ${it.diffMin}m · ${it.name} · ${it.time} · pax ${it.pax}`,
+        message: `Cliente in ritardo di ${it.diffMin}m · ${it.name} · ${it.time} · pax ${it.pax}`,
       });
 void maybeNotifyDirector({
   kind: "LATE",
   severity: sev,
-  title: "⏰ Ritardo prenotazione",
-  message: `Ritardo ${it.diffMin}m · ${it.name} · ${it.time} · pax ${it.pax}`,
+  title: "⏰ Cliente in ritardo",
+  message: `Cliente in ritardo di ${it.diffMin}m · ${it.name} · ${it.time} · pax ${it.pax}`,
   reservationId: id,
   tableId: null,
   cooldownMs: 4 * 60_000,
@@ -2890,7 +3980,7 @@ void maybeNotifyDirector({
       if (noShowAlertedIdsRef.current.has(id)) continue;
 
       noShowAlertedIdsRef.current.add(id);
-      maybeToast(`🚫 NO-SHOW: ${it.name} (${it.time}) +${it.diffMin}m`, "error");
+      maybeToast(`🚫 Cliente in forte ritardo: ${it.name} (${it.time}) +${it.diffMin}m`, "error");
 
       const sev: "danger" | "critical" =
         it.diffMin >= noShowMin + 15 ? "critical" : "danger";
@@ -2899,14 +3989,14 @@ void maybeNotifyDirector({
         alert_type: "NOSHOW",
         reservation_id: id,
         severity: sev,
-        message: `No-show ${it.diffMin}m · ${it.name} · ${it.time} · pax ${it.pax}`,
+        message: `Cliente in forte ritardo di ${it.diffMin}m · ${it.name} · ${it.time} · pax ${it.pax}`,
       });
 
       void maybeNotifyDirector({
   kind: "NOSHOW",
   severity: sev,
-  title: "🚫 NO-SHOW prenotazione",
-  message: `No-show ${it.diffMin}m · ${it.name} · ${it.time} · pax ${it.pax}`,
+  title: "🚫 Cliente in forte ritardo",
+  message: `Cliente in forte ritardo di ${it.diffMin}m · ${it.name} · ${it.time} · pax ${it.pax}`,
   reservationId: id,
   tableId: null,
   cooldownMs: 6 * 60_000,
@@ -2922,20 +4012,20 @@ void maybeNotifyDirector({
       const last = queueCritAlertedRef.current.get(key) || 0;
       if (now - last > 10 * 60_000) {
         queueCritAlertedRef.current.set(key, now);
-        maybeToast(`🔥 SERVICE QUEUE CRITICA: ${top.minutes}m`, "error");
+        maybeToast(`🔥 Tavolo fermo da troppo: ${top.minutes}m`, "error");
 
         void logAlert({
           alert_type: "QUEUE_CRITICAL",
           reservation_id: String(top.reservation_id || top.reservationId || "") || null,
           table_id: String(top.table_id || top.tableId || "") || null,
           severity: "critical",
-          message: `Service queue critica: ${top.minutes}m`,
+          message: `Tavolo fermo da ${top.minutes}m`,
         });
                 void maybeNotifyDirector({
   kind: "QUEUE_CRITICAL",
   severity: "critical",
-  title: "🔥 Service Queue critica",
-  message: `Service queue critica: ${top.minutes}m · ${String(
+  title: "🔥 Tavolo fermo da troppo",
+  message: `Tavolo fermo da ${top.minutes}m · ${String(
     top.title || top.label || top.table_label || top.table_number || "item"
   )}`,
   reservationId: String(top.reservation_id || top.reservationId || "") || null,
@@ -3212,9 +4302,9 @@ const handleAskAI = async () => {
     const fallbackLines = [
       "Decision Cards (fallback locale)",
       "",
-      `🔴 NO-SHOW: ${noShowCountLocal} (pax ${noShowPaxLocal})`,
-      `🟡 RITARDI: ${lateCountLocal} (pax ${latePaxLocal})`,
-      `🚨 SERVICE QUEUE CRIT: ${serviceQueueCriticalLocal}`,
+      `🔴 Forti ritardi: ${noShowCountLocal} (pax ${noShowPaxLocal})`,
+      `🟡 Clienti in ritardo: ${lateCountLocal} (pax ${latePaxLocal})`,
+      `🚨 Tavoli fermi: ${serviceQueueCriticalLocal}`,
       `💳 POS: conti aperti ${posOpen} · non pagati ${posUnpaid} · € ${posOpenAmount.toFixed(2)}`,
       "",
       `📊 Occupazione: ${occupancyPctLocal}% | In sala (pax): ${inHousePaxLocal} | Tavoli: ${occupiedCount} occupati, ${freeCount} liberi`,
@@ -3222,11 +4312,11 @@ const handleAskAI = async () => {
       "",
       "Suggerimenti rapidi:",
       serviceQueueCriticalLocal > 0
-        ? "• Priorità: smaltire Service Queue CRIT (assegna runner/capo sala)."
-        : "• Service Queue sotto controllo.",
+        ? "• Priorità: sbloccare i tavoli fermi (assegna runner/capo sala)."
+        : "• Flusso cucina sotto controllo.",
       noShowCountLocal >= 1
-        ? "• NO-SHOW: chiama subito, valuta rilascio/riassegno tavolo."
-        : "• NO-SHOW: 0.",
+        ? "• Forte ritardo: chiama subito, valuta rilascio/riassegno tavolo."
+        : "• Forti ritardi: 0.",
       lateCountLocal >= 1
         ? "• Ritardi: soft-hold e update accoglienza."
         : "• Ritardi: 0.",
@@ -3234,7 +4324,7 @@ const handleAskAI = async () => {
         ? "• Lunga permanenza: check discreto, proposta caffè/dessert, poi conto."
         : "• Permanenze ok.",
       "",
-      "Apri il pannello Direttore a destra per azioni 1-click.",
+      "Apri il pannello Direttore a destra per azioni rapide.",
     ];
 
     if (res.ok && json?.ok && raw) {
@@ -3340,12 +4430,14 @@ const handleAskAI = async () => {
 
 <DirectorPanelModal
   open={showDirectorPanel}
+  restaurantId={restaurantId}
   onClose={() => setShowDirectorPanel(false)}
   channels={notifyChannels}
   setChannels={setNotifyChannels}
-  onSendTest={() => {
-    void handleDirectorTest();
+  onSendTest={(opts) => {
+    void handleDirectorTest(opts);
   }}
+  testState={directorTest}
   disabled={directorDisabledRef.current}
 />
 
@@ -3388,6 +4480,14 @@ const handleAskAI = async () => {
                   icon={<Activity className="w-3 h-3" />}
                 />
               ) : null}
+
+              <HUDChip
+                text={`DIR ${String(directorRuntime.status || "idle").toUpperCase()} • ${formatAgo(directorRuntime.lastAttemptAt)}`}
+                cls="border-cyan-400/30 bg-cyan-950/20 text-cyan-100 shadow-[0_0_16px_rgba(34,211,238,0.12)]"
+                icon={<Brain className="w-3 h-3" />}
+                title={`OK: ${formatAgo(directorRuntime.lastOkAt)} | ERR: ${formatAgo(directorRuntime.lastErrorAt)} | CD: ${formatCooldown(directorRuntime.cooldownUntil)}`}
+              />
+
 
               {!isOnline ? (
                 <HUDChip
@@ -3466,7 +4566,7 @@ const handleAskAI = async () => {
 
             {weatherStatus !== "disabled" ? (
               <div className="mt-3">
-                <WeatherBadge2030 status={weatherStatus} forecast={weatherForecast} />
+                <WeatherBadge2030 status={weatherStatus} forecast={weatherForecast} todayRow={weatherToday} />
               </div>
             ) : null}
 
@@ -3476,7 +4576,27 @@ const handleAskAI = async () => {
 
           {/* COMMAND BAR */}
           <div className="flex items-center gap-2 flex-wrap justify-end">
-            <button
+            
+          <div
+            className="rounded-3xl border border-slate-700/60 bg-slate-950/40 p-3 shadow-[0_0_26px_rgba(15,23,42,0.55)] backdrop-blur-md"
+            title="Direzione (AI Director 2030)"
+          >
+            <div className="flex items-center justify-between gap-3 px-1 pb-2">
+              <div className="flex items-center gap-2">
+                <div className="text-[11px] tracking-[0.18em] uppercase text-slate-300/80">
+                  Direzione
+                </div>
+                <div className="text-[11px] text-slate-400/70">
+                  Director 2030
+                </div>
+              </div>
+              <div className="text-[11px] text-slate-400/60">
+                Quick actions
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+<button
               type="button"
               onClick={handleAskAI}
               disabled={aiLoading || !snapshot}
@@ -3554,7 +4674,40 @@ const handleAskAI = async () => {
             </button>
 
 
+            
             <button
+              type="button"
+              onClick={() => void openOpsAudio("briefing")}
+              disabled={!restaurantId || !!opsAudioNavBusy}
+              className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition ${
+                !restaurantId || opsAudioNavBusy
+                  ? "border-slate-700 bg-slate-950/70 text-slate-400 opacity-60 cursor-not-allowed"
+                  : "border-sky-400/70 bg-sky-950/20 text-sky-100 hover:bg-sky-500/10 shadow-[0_0_14px_rgba(56,189,248,0.18)]"
+              }`}
+              title="Apri OPS Audio: Briefing (Shift di oggi)"
+            >
+              <MessageCircle className="w-4 h-4" />
+              {opsAudioNavBusy === "briefing" ? "Briefing..." : "Briefing"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void openOpsAudio("debrief")}
+              disabled={!restaurantId || !!opsAudioNavBusy}
+              className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition ${
+                !restaurantId || opsAudioNavBusy
+                  ? "border-slate-700 bg-slate-950/70 text-slate-400 opacity-60 cursor-not-allowed"
+                  : "border-amber-300/70 bg-amber-950/20 text-amber-100 hover:bg-amber-500/10 shadow-[0_0_14px_rgba(251,191,36,0.16)]"
+              }`}
+              title="Apri OPS Audio: Debrief (Shift di oggi)"
+            >
+              <Receipt className="w-4 h-4" />
+              {opsAudioNavBusy === "debrief" ? "Debrief..." : "Debrief"}
+            </button>
+            </div>
+          </div>
+
+<button
               type="button"
               onClick={() => setShowRightPanels((v) => !v)}
               className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2 text-sm font-medium text-slate-200 hover:border-cyan-400/70 hover:bg-slate-900 transition"
@@ -3706,7 +4859,7 @@ const handleAskAI = async () => {
             <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
               <p className="text-xs uppercase text-slate-400 mb-2">Importo in sospeso</p>
               <p className="text-2xl font-semibold text-rose-200 tabular-nums">
-                €{posStats.openAmount.toFixed(2)}
+                €{Number.isFinite(posStats.openAmount) ? posStats.openAmount.toFixed(2) : "0.00"}
               </p>
             </div>
           </div>
@@ -4011,12 +5164,10 @@ const handleAskAI = async () => {
                                 <span className="pl-3">{uiTableStateLabel(st)}</span>
                               </div>
 
-                              {st === "ARRIVING" && Number.isFinite(minsToRes) ? (
+                              {st === "ARRIVING" && typeof minsToRes === "number" ? (
                                 <span className="text-[10px] px-2.5 py-1 rounded-lg border border-[rgb(var(--accent-rgb)/0.60)] bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(0,0,0,0.16))] text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] animate-pulse">
                                   <Timer className="w-3 h-3 inline -mt-[1px] mr-1" />
-                                  {(minsToRes as number) >= 0
-                                    ? `${minsToRes}m`
-                                    : `${Math.abs(minsToRes as number)}m fa`}
+                                  {typeof minsToRes === "number" ? (minsToRes >= 0 ? `${minsToRes}m` : `${Math.abs(minsToRes)}m fa`) : "-"}
                                 </span>
                               ) : st === "ARRIVING" && resTime ? (
                                 <span className="text-[10px] px-2.5 py-1 rounded-lg border border-[rgb(var(--accent-rgb)/0.55)] bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(0,0,0,0.16))] text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]">
@@ -4146,7 +5297,7 @@ const handleAskAI = async () => {
         <button
           type="button"
           disabled={directorDisabledRef.current}
-          onClick={() => void handleDirectorTest()}
+          onClick={() => void handleDirectorTest({ force: true })}
           className="ml-auto inline-flex items-center gap-2 rounded-xl border border-fuchsia-400/70 bg-fuchsia-950/20 px-3 py-2 text-xs font-semibold text-fuchsia-100 hover:bg-fuchsia-500/10 transition disabled:opacity-50 shadow-[0_0_14px_rgba(236,72,153,0.18)]"
           title="Invia test al Direttore"
         >
@@ -4235,7 +5386,7 @@ const handleAskAI = async () => {
       <div className={`rounded-3xl p-5 ${UI.glass}`}>
         <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
           <Activity className="w-4 h-4 text-cyan-200" />
-          Service Queue
+          Piatti in attesa
         </h3>
 
         <div className="mt-3 space-y-2">
@@ -4415,7 +5566,7 @@ const handleAskAI = async () => {
           {st === "ARRIVING" && minsToRes != null ? (
             <span className="inline-flex items-center gap-1 text-[10px] px-2 py-1 rounded-lg border border-amber-300/60 bg-amber-950/20 text-amber-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
               <Timer className="w-3 h-3" />
-              {minsToRes >= 0 ? `${minsToRes}m` : `${Math.abs(minsToRes)}m fa`}
+              {typeof minsToRes === "number" ? (minsToRes >= 0 ? `${minsToRes}m` : `${Math.abs(minsToRes)}m fa`) : "-"}
             </span>
           ) : null}
 
@@ -4607,7 +5758,7 @@ const handleAskAI = async () => {
           <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-slate-300">
             <span className="inline-flex items-center gap-1">
               <Receipt className="w-3 h-3" />{" "}
-              {amount != null ? `€${amount.toFixed(2)}` : "€-"}
+              {amount != null ? `€${typeof amount === "number" ? amount.toFixed(2) : "0.00"}` : "€-"}
             </span>
             <span className="inline-flex items-center gap-1">
               <Timer className="w-3 h-3" /> {posAge}m
@@ -4866,7 +6017,7 @@ const handleAskAI = async () => {
         {aiConfigDisabledRef.current ? (
           <div className="mt-3 text-[11px] text-rose-200">
             Config non disponibile. Se vuoi, abilitiamo il pannello in Impostazioni.
-          </div>
+           </div>
         ) : null}
       </div>
     </>
@@ -4877,6 +6028,7 @@ const handleAskAI = async () => {
       )}
     </div>
 
+
     {/* STAFF QUICK */}
     {staffSummary ? (
       <div className={`rounded-3xl p-5 ${UI.glass}`}>
@@ -4885,7 +6037,7 @@ const handleAskAI = async () => {
           Staff (oggi)
         </h3>
         <div className="mt-3 space-y-2">
-          {staffSummary.rows.map((r: any) => {
+          {(staffSummary?.rows ?? []).map((r: any) => {
             const gap = asNumber(r.rec, 0) - asNumber(r.alloc, 0);
             return (
               <div

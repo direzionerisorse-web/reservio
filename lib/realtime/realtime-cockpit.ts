@@ -288,11 +288,11 @@ function isProbablyUUID(v: string): boolean {
   return s.length >= 32 && s.includes("-");
 }
 
-function minutesSince(iso: string | null | undefined): number {
-  if (!iso) return 0;
-  const t = new Date(iso).getTime();
-  if (!t) return 0;
-  return Math.max(0, Math.round((Date.now() - t) / 60000));
+function minutesSince(input: string | number | null | undefined, nowMs: number = Date.now()): number {
+  if (input == null) return 0;
+  const t = typeof input === "number" ? input : new Date(input).getTime();
+  if (!t || !Number.isFinite(t)) return 0;
+  return Math.max(0, Math.round((nowMs - t) / 60000));
 }
 
 function derivePosBillStatus(pos: PosTableStateRow | null): "PAID" | "OPEN" | "NO_ORDER" | null {
@@ -591,7 +591,13 @@ async function fetchRestaurantAreasMap(
   }
 
   const map = new Map<string, string>();
-  for (const a of (data || []) as any[]) {
+  const rawRows: any[] = Array.isArray(data) ? (data as any[]) : [];
+  const rows: AreaRow[] = rawRows.filter((v): v is AreaRow => {
+    const idOk = typeof (v as any)?.id === "string" || typeof (v as any)?.id === "number";
+    const nameOk = typeof (v as any)?.name === "string";
+    return Boolean(idOk && nameOk);
+  });
+  for (const a of rows) {
     const id = typeof a?.id === "string" ? a.id : String(a?.id ?? "");
     if (!id) continue;
     const name = typeof a?.name === "string" ? a.name.trim() : "";
@@ -1477,10 +1483,7 @@ function buildServiceQueue(
       const seatedAtMs = t.fully_seated_at
         ? new Date(t.fully_seated_at).getTime()
         : null;
-      const waitingMinutes =
-        seatedAtMs != null
-          ? Math.max(0, Math.floor((now - seatedAtMs) / 60000))
-          : 0;
+      const waitingMinutes = minutesSince(seatedAtMs ?? (t.fully_seated_at as any), now);
 
       return {
         tableId: t.id,

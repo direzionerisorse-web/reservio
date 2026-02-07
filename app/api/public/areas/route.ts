@@ -4,8 +4,14 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin'
 
 export const dynamic = 'force-dynamic'
 
-type AreaRow = { id: string; name: string; max_tables?: number | null }
-type PublicArea = { id: string; name: string; max_tables: number | null; max_capacity: number | null }
+type AreaRow = { id: string; name: string; max_tables?: number | null; public_visible?: boolean | null }
+type PublicArea = {
+  id: string
+  name: string
+  max_tables: number | null
+  max_capacity: number | null
+  public_visible: boolean
+}
 
 function safeInt(v: any, fallback = 0) {
   const n = Number(v)
@@ -15,7 +21,7 @@ function safeInt(v: any, fallback = 0) {
 async function fetchAreasSafe(sb: any, restaurantId: string): Promise<AreaRow[]> {
   const q1 = await sb
     .from('restaurant_areas')
-    .select('id,name,max_tables')
+    .select('id,name,max_tables,public_visible')
     .eq('restaurant_id', restaurantId)
     .order('name')
 
@@ -106,9 +112,6 @@ export async function GET(req: Request) {
     const out: PublicArea[] = (areas || []).map((a) => {
       const id = String(a.id)
       const maxTablesDb = a.max_tables ?? null
-
-      // Se il DB non ha max_tables, lo stimiamo dal numero tavoli (non disponibile qui senza query extra)
-      // quindi lasciamo null e facciamo affidamento a table_occupancy per max_capacity.
       const maxCapacity = capMap.has(id) ? safeInt(capMap.get(id), 0) : null
 
       return {
@@ -116,9 +119,12 @@ export async function GET(req: Request) {
         name: a.name,
         max_tables: maxTablesDb,
         max_capacity: maxCapacity,
+        public_visible: a.public_visible !== false, // default: true
       }
     })
 
+    // NB: non filtriamo qui: ritorniamo anche le non visibili
+    // così il client può mostrare solo quelle visibili ma anche calcolare/diagnosticare.
     return NextResponse.json(
       { ok: true, areas: out },
       {

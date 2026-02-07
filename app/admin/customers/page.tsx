@@ -12,8 +12,6 @@ import {
   RefreshCw,
   Users,
   Copy,
-  ExternalLink,
-  ChevronRight,
   Tag,
   Plus,
   X,
@@ -317,22 +315,27 @@ export default function AdminCustomersPage() {
   const [editValues, setEditValues] = useState<Record<string, any>>({});
 
   // --------------------------------------------------------
-  // Toast helper (fix build: addToast not defined)
+  // Toast helper
   // --------------------------------------------------------
   type ToastLevel = "success" | "error" | "info" | "warning";
 
   const addToast = (level: ToastLevel, message: string) => {
     const id = `t_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
-    // 1) local toast state (se hai UI toasts nel file)
-    setToasts((prev) => [...prev, ({ id, level, message } as any as Toast)]);
+    // local toast state
+    setToasts((prev) => [
+      ...prev,
+      ({
+        id,
+        type: level === "warning" ? "info" : (level as any),
+        message,
+      } as any as Toast),
+    ]);
 
-    // auto-remove dopo 4.5s (evita toasts eterni)
     window.setTimeout(() => {
       setToasts((prev) => prev.filter((t: any) => t?.id !== id));
     }, 4500);
 
-    // 2) opzionale: bridge globale (se hai listener su reservio:notify)
     if (typeof window !== "undefined") {
       window.dispatchEvent(
         new CustomEvent("reservio:notify", { detail: { level, message } }),
@@ -426,10 +429,7 @@ export default function AdminCustomersPage() {
       const name = getCustomerName(c);
       const fl = firstLetterOf(name);
       if (selectedLetter !== "ALL" && fl !== selectedLetter) return false;
-      // ...
 
-
-      // Marketing filter
       if (filterMarketing === "yes" && !c.marketing_consent) return false;
       if (filterMarketing === "no" && c.marketing_consent) return false;
 
@@ -461,7 +461,6 @@ export default function AdminCustomersPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paginatedCustomers.length, selectedLetter, query]);
 
-  // Realtime subscription
   useEffect(() => {
     if (!restaurantId) return;
 
@@ -546,6 +545,7 @@ export default function AdminCustomersPage() {
       next.delete(id);
       return next;
     });
+    addToast("success", "Salvato");
   };
 
   const cancelEdit = (id: string) => {
@@ -560,10 +560,7 @@ export default function AdminCustomersPage() {
     const c = customers.find((x) => x.id === id);
     if (!c) return;
 
-    const hasTagsColumn = Object.prototype.hasOwnProperty.call(
-      c as any,
-      "tags",
-    );
+    const hasTagsColumn = Object.prototype.hasOwnProperty.call(c as any, "tags");
     if (hasTagsColumn) {
       await patchCustomer(id, { tags: nextTags } as any);
       return;
@@ -593,6 +590,16 @@ export default function AdminCustomersPage() {
     const current = getTags(c);
     const next = (current || []).filter((x) => x !== tag);
     await setCustomerTags(id, next);
+  };
+
+  const addCampTag = (tag: string) => {
+    const t = (tag || "").trim();
+    if (!t) return;
+    setCampTags((prev) => Array.from(new Set([...(prev || []), t])));
+  };
+
+  const removeCampTag = (tag: string) => {
+    setCampTags((prev) => (prev || []).filter((x) => x !== tag));
   };
 
   const sendCampaign = async () => {
@@ -655,7 +662,9 @@ export default function AdminCustomersPage() {
         return;
       }
 
-      const url = `/api/admin/customers/export?restaurantId=${encodeURIComponent(restaurantId)}`;
+      const url = `/api/admin/customers/export?restaurantId=${encodeURIComponent(
+        restaurantId,
+      )}`;
       const r = await fetch(url, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -676,9 +685,7 @@ export default function AdminCustomersPage() {
     }
   };
 
-  const selectedName = selectedCustomer
-    ? getCustomerName(selectedCustomer)
-    : "—";
+  const selectedName = selectedCustomer ? getCustomerName(selectedCustomer) : "—";
   const selectedPhone = selectedCustomer?.phone
     ? normalizePhoneDigits(selectedCustomer.phone)
     : "";
@@ -768,19 +775,13 @@ export default function AdminCustomersPage() {
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
-              <ModernButton
-                onClick={loadAll}
-                title="Ricarica"
-                variant="default"
-              >
-                <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+              <ModernButton onClick={loadAll} title="Ricarica" variant="default">
+                <RefreshCw
+                  className={`w-4 h-4 ${loading ? "animate-spin" : ""}`}
+                />
                 Refresh
               </ModernButton>
-              <ModernButton
-                onClick={exportCsv}
-                title="Esporta CSV"
-                variant="default"
-              >
+              <ModernButton onClick={exportCsv} title="Esporta CSV" variant="default">
                 <Download className="w-4 h-4" />
                 Export
               </ModernButton>
@@ -801,11 +802,7 @@ export default function AdminCustomersPage() {
                 }`}
                 title={darkMode ? "Light mode" : "Dark mode"}
               >
-                {darkMode ? (
-                  <Sun className="w-4 h-4" />
-                ) : (
-                  <Moon className="w-4 h-4" />
-                )}
+                {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
               </button>
             </div>
           </div>
@@ -840,13 +837,10 @@ export default function AdminCustomersPage() {
             </div>
           </div>
 
-          {/* Advanced Filters */}
           <div className="flex items-center gap-2 flex-wrap">
             <select
               value={filterMarketing}
-              onChange={(e) =>
-                setFilterMarketing(e.target.value as any)
-              }
+              onChange={(e) => setFilterMarketing(e.target.value as any)}
               className={`px-3 py-1.5 text-sm rounded-lg border transition-colors ${
                 darkMode
                   ? "bg-slate-800/50 border-slate-700/60 text-slate-100 focus:border-blue-600/60"
@@ -903,7 +897,6 @@ export default function AdminCustomersPage() {
 
       <main className="px-6 py-6">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* LEFT: Customers List */}
           <div className="lg:col-span-1">
             <ModernCard>
               <div className="px-4 py-3 border-b border-slate-700/50 flex items-center justify-between">
@@ -970,7 +963,6 @@ export default function AdminCustomersPage() {
                 )}
               </div>
 
-              {/* Pagination */}
               {totalPages > 1 && (
                 <div
                   className={`px-4 py-3 border-t flex items-center justify-between text-xs transition-colors ${
@@ -984,9 +976,7 @@ export default function AdminCustomersPage() {
                   </div>
                   <div className="flex gap-1">
                     <button
-                      onClick={() =>
-                        setCurrentPage((p) => Math.max(1, p - 1))
-                      }
+                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                       disabled={currentPage === 1}
                       className={`px-2 py-1 rounded transition-colors disabled:opacity-50 ${
                         darkMode
@@ -1015,7 +1005,6 @@ export default function AdminCustomersPage() {
             </ModernCard>
           </div>
 
-          {/* RIGHT: Customer Detail */}
           <div className="lg:col-span-2">
             <ModernCard>
               <div
@@ -1025,13 +1014,31 @@ export default function AdminCustomersPage() {
                     : "border-slate-300/50 bg-slate-100/50"
                 }`}
               >
-                <div
-                  className={`text-xs uppercase tracking-widest font-semibold ${
-                    darkMode ? "text-slate-400" : "text-slate-600"
-                  }`}
-                >
-                  Scheda Cliente
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <div
+                    className={`text-xs uppercase tracking-widest font-semibold ${
+                      darkMode ? "text-slate-400" : "text-slate-600"
+                    }`}
+                  >
+                    Scheda Cliente
+                  </div>
+                  {selectedCustomer?.created_at ? (
+                    <div
+                      className={`text-xs font-semibold ${
+                        darkMode ? "text-slate-400" : "text-slate-600"
+                      }`}
+                      title="Creato il"
+                    >
+                      Creato:{" "}
+                      <span
+                        className={darkMode ? "text-slate-200" : "text-slate-900"}
+                      >
+                        {formatCreatedIT(selectedCustomer.created_at)}
+                      </span>
+                    </div>
+                  ) : null}
                 </div>
+
                 <div className="mt-2 flex items-center justify-between gap-4 flex-wrap">
                   <div className="min-w-0 flex items-center gap-3">
                     <div
@@ -1043,22 +1050,32 @@ export default function AdminCustomersPage() {
                     >
                       {getInitials(selectedName)}
                     </div>
-                    <div
-                      className={`text-2xl font-bold truncate ${
-                        darkMode ? "text-slate-100" : "text-slate-900"
-                      }`}
-                    >
-                      {selectedName}
+                    <div className="min-w-0">
+                      <div
+                        className={`text-2xl font-bold truncate ${
+                          darkMode ? "text-slate-100" : "text-slate-900"
+                        }`}
+                      >
+                        {selectedName}
+                      </div>
+                      <div
+                        className={`mt-1 text-xs font-semibold flex items-center gap-2 ${
+                          darkMode ? "text-slate-400" : "text-slate-600"
+                        }`}
+                      >
+                        <span>📞 {selectedPhone || "—"}</span>
+                        <span>•</span>
+                        <span className="truncate">
+                          📧 {selectedEmail || "—"}
+                        </span>
+                      </div>
                     </div>
                   </div>
+
                   <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
                     <ModernButton
-                      href={
-                        selectedCustomer?.phone
-                          ? `tel:${normalizePhoneDigits(selectedCustomer.phone)}`
-                          : undefined
-                      }
-                      disabled={!selectedCustomer?.phone}
+                      href={selectedPhone ? `tel:${selectedPhone}` : undefined}
+                      disabled={!selectedPhone}
                       variant="success"
                       title="Chiama"
                     >
@@ -1067,13 +1084,13 @@ export default function AdminCustomersPage() {
                     </ModernButton>
                     <ModernButton
                       href={
-                        selectedCustomer?.phone
-                          ? `https://wa.me/${toWhatsAppPhone(selectedCustomer.phone)}`
+                        selectedPhone
+                          ? `https://wa.me/${toWhatsAppPhone(selectedPhone)}`
                           : undefined
                       }
                       target="_blank"
                       rel="noreferrer"
-                      disabled={!selectedCustomer?.phone}
+                      disabled={!selectedPhone}
                       variant="success"
                       title="WhatsApp"
                     >
@@ -1081,12 +1098,8 @@ export default function AdminCustomersPage() {
                       WhatsApp
                     </ModernButton>
                     <ModernButton
-                      href={
-                        selectedCustomer?.email
-                          ? `mailto:${selectedCustomer.email}`
-                          : undefined
-                      }
-                      disabled={!selectedCustomer?.email}
+                      href={selectedEmail ? `mailto:${selectedEmail}` : undefined}
+                      disabled={!selectedEmail}
                       variant="primary"
                       title="Email"
                     >
@@ -1098,25 +1111,24 @@ export default function AdminCustomersPage() {
                         if (!selectedCustomer) return;
                         try {
                           await navigator.clipboard.writeText(
-                            `${selectedName}\n📞 ${selectedCustomer.phone || ""}\n📧 ${selectedCustomer.email || ""}`,
+                            `${selectedName}\n📞 ${selectedPhone}\n📧 ${selectedEmail}`.trim(),
                           );
-                          alert("Copiato!");
+                          addToast("success", "Copiato negli appunti");
                         } catch {
-                          alert("Errore.");
+                          addToast("error", "Errore copia appunti");
                         }
                       }}
                       title="Copia"
                       variant="default"
                     >
                       <Copy className="w-4 h-4" />
+                      Copia
                     </ModernButton>
                   </div>
                 </div>
               </div>
 
-              {/* Details Grid */}
               <div className="p-6 space-y-6">
-                {/* Contact Info */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="text-xs uppercase tracking-widest text-slate-400 font-semibold mb-2 block">
@@ -1157,7 +1169,6 @@ export default function AdminCustomersPage() {
                   </div>
                 </div>
 
-                {/* Phone & Birthday */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="text-xs uppercase tracking-widest text-slate-400 font-semibold mb-2 block">
@@ -1209,7 +1220,6 @@ export default function AdminCustomersPage() {
                   </div>
                 </div>
 
-                {/* Loyalty Points */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label
@@ -1238,9 +1248,7 @@ export default function AdminCustomersPage() {
                             parseInt(e.target.value) || 0,
                           );
                         }}
-                        disabled={
-                          !editingIds.has(selectedCustomer?.id || "")
-                        }
+                        disabled={!editingIds.has(selectedCustomer?.id || "")}
                         className={`flex-1 rounded-lg px-3 py-2 text-sm border transition-colors disabled:opacity-75 ${
                           darkMode
                             ? "bg-slate-800/50 border-slate-700/60 text-slate-100 focus:outline-none focus:border-blue-600/60 disabled:cursor-not-allowed"
@@ -1262,6 +1270,7 @@ export default function AdminCustomersPage() {
                                 ? "border-emerald-600/60 bg-emerald-600/20 text-emerald-100 hover:bg-emerald-600/35"
                                 : "border-emerald-600/60 bg-emerald-600/20 text-emerald-100 hover:bg-emerald-600/35"
                             }`}
+                            title="Salva"
                           >
                             <Check className="w-4 h-4" />
                           </button>
@@ -1275,6 +1284,7 @@ export default function AdminCustomersPage() {
                                 ? "border-slate-600/60 bg-slate-700/30 hover:bg-slate-700/50 text-slate-100"
                                 : "border-slate-400/60 bg-slate-200/30 hover:bg-slate-200/50 text-slate-900"
                             }`}
+                            title="Annulla"
                           >
                             <X className="w-4 h-4" />
                           </button>
@@ -1294,6 +1304,7 @@ export default function AdminCustomersPage() {
                               ? "border-slate-600/60 bg-slate-700/30 hover:bg-slate-700/50 text-slate-100"
                               : "border-slate-400/60 bg-slate-200/30 hover:bg-slate-200/50 text-slate-900"
                           }`}
+                          title="Modifica"
                         >
                           Edit
                         </button>
@@ -1302,7 +1313,6 @@ export default function AdminCustomersPage() {
                   </div>
                 </div>
 
-                {/* Marketing Consent */}
                 {hasMarketing && (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
@@ -1326,9 +1336,7 @@ export default function AdminCustomersPage() {
                         }}
                         className={`w-full rounded-lg px-3 py-2 text-sm font-bold transition-colors ${
                           selectedCustomer?.marketing_consent
-                            ? darkMode
-                              ? "bg-emerald-600/20 text-emerald-100 border border-emerald-600/60"
-                              : "bg-emerald-600/20 text-emerald-100 border border-emerald-600/60"
+                            ? "bg-emerald-600/20 text-emerald-100 border border-emerald-600/60"
                             : darkMode
                               ? "bg-slate-800/50 text-slate-300 border border-slate-700/60"
                               : "bg-slate-200/50 text-slate-700 border border-slate-400/60"
@@ -1342,7 +1350,6 @@ export default function AdminCustomersPage() {
                   </div>
                 )}
 
-                {/* Tags */}
                 <div>
                   <label
                     className={`text-xs uppercase tracking-widest font-semibold mb-3 flex items-center gap-2 block ${
@@ -1365,10 +1372,10 @@ export default function AdminCustomersPage() {
                         {t}
                         <button
                           onClick={() =>
-                            selectedCustomer &&
-                            removeTag(selectedCustomer.id, t)
+                            selectedCustomer && removeTag(selectedCustomer.id, t)
                           }
                           className="rounded hover:opacity-80 p-0.5"
+                          title="Rimuovi"
                         >
                           <X className="w-3 h-3" />
                         </button>
@@ -1379,8 +1386,9 @@ export default function AdminCustomersPage() {
                     <input
                       value={tagInput}
                       onChange={(e) => setTagInput(e.target.value)}
-                      onKeyPress={(e) => {
+                      onKeyDown={(e) => {
                         if (e.key === "Enter" && selectedCustomer) {
+                          e.preventDefault();
                           addTag(selectedCustomer.id, tagInput);
                           setTagInput("");
                         }
@@ -1400,13 +1408,13 @@ export default function AdminCustomersPage() {
                         }
                       }}
                       variant="primary"
+                      title="Aggiungi"
                     >
                       <Plus className="w-4 h-4" />
                     </ModernButton>
                   </div>
                 </div>
 
-                {/* Reservation History */}
                 <div>
                   <div
                     className={`text-xs uppercase tracking-widest font-semibold mb-3 ${
@@ -1450,11 +1458,12 @@ export default function AdminCustomersPage() {
                                   : "text-slate-900"
                               }`}
                             >
-                              {formatDateIT(h.date)} ·{" "}
-                              {formatTimeIT(h.time)}
+                              {formatDateIT(h.date)} · {formatTimeIT(h.time)}
                             </span>
                             <span
-                              className={`px-2 py-1 rounded text-xs font-bold ${statusBadge(h.status)}`}
+                              className={`px-2 py-1 rounded text-xs font-bold ${statusBadge(
+                                h.status,
+                              )}`}
                             >
                               {h.status}
                             </span>
@@ -1466,8 +1475,7 @@ export default function AdminCustomersPage() {
                                 : "text-slate-600"
                             }`}
                           >
-                            {h.pax} pax · Area:{" "}
-                            {getAreaLabel(h.area)} · Tavolo:{" "}
+                            {h.pax} pax · Area: {getAreaLabel(h.area)} · Tavolo:{" "}
                             {h.table_number || "—"}
                           </div>
                         </div>
@@ -1481,15 +1489,12 @@ export default function AdminCustomersPage() {
         </div>
       </main>
 
-      {/* Campaign Modal */}
       {campaignOpen && (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
           <ModernCard className="w-full max-w-md">
             <div
               className={`px-6 py-4 border-b flex items-center justify-between transition-colors ${
-                darkMode
-                  ? "border-slate-700/50"
-                  : "border-slate-300/50"
+                darkMode ? "border-slate-700/50" : "border-slate-300/50"
               }`}
             >
               <div
@@ -1506,10 +1511,12 @@ export default function AdminCustomersPage() {
                     ? "text-slate-400 hover:text-slate-100"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
+                title="Chiudi"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
+
             <div className="p-6 space-y-4">
               <div>
                 <label
@@ -1529,6 +1536,7 @@ export default function AdminCustomersPage() {
                   }`}
                 />
               </div>
+
               <div>
                 <label
                   className={`text-xs uppercase tracking-widest font-semibold mb-2 block ${
@@ -1548,14 +1556,13 @@ export default function AdminCustomersPage() {
                   }`}
                 />
               </div>
+
               <div className="flex items-center gap-2">
                 <input
                   type="checkbox"
                   id="only_consented"
                   checked={campOnlyConsented}
-                  onChange={(e) =>
-                    setCampOnlyConsented(e.target.checked)
-                  }
+                  onChange={(e) => setCampOnlyConsented(e.target.checked)}
                   className="rounded"
                 />
                 <label
@@ -1567,6 +1574,81 @@ export default function AdminCustomersPage() {
                   Solo clienti con consenso marketing
                 </label>
               </div>
+
+              <div>
+                <label
+                  className={`text-xs uppercase tracking-widest font-semibold mb-2 block ${
+                    darkMode ? "text-slate-400" : "text-slate-600"
+                  }`}
+                >
+                  Filtra per tag (opzionale)
+                </label>
+
+                {campTags.length > 0 ? (
+                  <div className="flex flex-wrap gap-2 mb-2">
+                    {campTags.map((t) => (
+                      <span
+                        key={t}
+                        className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs transition-colors ${
+                          darkMode
+                            ? "bg-slate-700/40 border-slate-600/40 text-slate-200"
+                            : "bg-slate-300/60 border-slate-400/40 text-slate-800"
+                        }`}
+                      >
+                        {t}
+                        <button
+                          onClick={() => removeCampTag(t)}
+                          className="rounded hover:opacity-80 p-0.5"
+                          title="Rimuovi tag"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <div
+                    className={`text-xs mb-2 ${
+                      darkMode ? "text-slate-500" : "text-slate-600"
+                    }`}
+                  >
+                    Nessun filtro tag. Verranno inclusi tutti i clienti (salvo
+                    consenso).
+                  </div>
+                )}
+
+                <div className="flex gap-2">
+                  <input
+                    value={campTagInput}
+                    onChange={(e) => setCampTagInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        addCampTag(campTagInput);
+                        setCampTagInput("");
+                      }
+                    }}
+                    placeholder="Es: VIP, Compleanno, Aziendale..."
+                    className={`flex-1 rounded-lg px-3 py-2 text-sm border transition-colors ${
+                      darkMode
+                        ? "bg-slate-800/50 border-slate-700/60 text-slate-100 focus:outline-none focus:border-blue-600/60"
+                        : "bg-slate-100 border-slate-400/60 text-slate-900 focus:outline-none focus:border-blue-600/60"
+                    }`}
+                  />
+                  <ModernButton
+                    onClick={() => {
+                      addCampTag(campTagInput);
+                      setCampTagInput("");
+                    }}
+                    variant="primary"
+                    title="Aggiungi filtro tag"
+                  >
+                    <Plus className="w-4 h-4" />
+                    Tag
+                  </ModernButton>
+                </div>
+              </div>
+
               <div className="flex gap-2">
                 <button
                   onClick={() => setCampaignOpen(false)}

@@ -1,0 +1,1124 @@
+"use client";
+
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { supabase } from "@/lib/supabaseClient";
+import { useRestaurantStore } from "@/lib/store";
+import {
+  RefreshCw,
+  Users,
+  CheckCircle2,
+  Copy,
+  Calendar,
+  Sparkles,
+  Clock,
+  Layers,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  X,
+  SlidersHorizontal,
+  Zap,
+} from "lucide-react";
+
+type AnyRow = Record<string, unknown>;
+
+type Dept = { id: string; name: string };
+type Role = { id: string; name: string; department_id?: string | null };
+type Area = { id: string; name: string };
+type Staff = {
+  id: string;
+  display_name: string;
+  department_id?: string | null;
+  role_id?: string | null;
+  is_active?: boolean | null;
+};
+
+type AssignmentRow = {
+  id: string;
+  restaurant_id: string;
+  shift_id: string;
+  staff_id: string;
+  role: string; // text not null
+  area_id: string | null;
+  start_time: string | null; // time
+  end_time: string | null; // time
+  priority: number; // 0/1
+  notes?: string | null;
+};
+
+type DayPreset = {
+  id: string;
+  restaurant_id: string;
+  dept_id: string | null;
+  name: string;
+  default_start: string | null;
+  default_end: string | null;
+  default_area_id: string | null;
+};
+
+const sb: any = supabase;
+
+function cx(...parts: Array<string | false | null | undefined | 0>) {
+  return parts.filter(Boolean).join(" ");
+}
+
+function isISODate(s: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(s);
+}
+
+function isoAddDays(iso: string, deltaDays: number) {
+  if (!isISODate(iso)) return iso;
+  const [y, m, d] = iso.split("-").map((x) => parseInt(x, 10));
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  dt.setUTCDate(dt.getUTCDate() + deltaDays);
+  const yy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(dt.getUTCDate()).padStart(2, "0");
+  return `${yy}-${mm}-${dd}`;
+}
+
+function buildHalfHourOptions(): string[] {
+  const res: string[] = [];
+  for (let h = 0; h < 24; h++) {
+    for (const m of [0, 30]) res.push(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
+  }
+  return res;
+}
+
+function toHHMM(v: unknown): string {
+  const s = String(v ?? "").trim();
+  if (!s) return "00:00";
+  if (/^\d{2}:\d{2}:\d{2}$/.test(s)) return s.slice(0, 5);
+  if (/^\d{2}:\d{2}$/.test(s)) return s;
+  const m = s.match(/^(\d{2}:\d{2})/);
+  return m?.[1] ?? "00:00";
+}
+
+function minutesBetween(startHHMM: string, endHHMM: string) {
+  const [sh, sm] = startHHMM.split(":").map((x) => parseInt(x, 10));
+  const [eh, em] = endHHMM.split(":").map((x) => parseInt(x, 10));
+  if (!Number.isFinite(sh) || !Number.isFinite(sm) || !Number.isFinite(eh) || !Number.isFinite(em)) return 0;
+  const a = sh * 60 + sm;
+  const b = eh * 60 + em;
+  return Math.max(0, b - a);
+}
+
+function formatItDay(iso: string) {
+  try {
+    const d = new Date(iso + "T00:00:00");
+    return d.toLocaleDateString("it-IT", { weekday: "long", day: "2-digit", month: "long" });
+  } catch {
+    return iso;
+  }
+}
+
+async function probeFirstWorkingColumn(table: string, candidates: string[]): Promise<string | null> {
+  for (const col of candidates) {
+    const { error } = await sb.from(table).select(col).limit(1);
+    if (!error) return col;
+  }
+  return null;
+}
+
+export default function StaffDayPlannerPage() {
+  const params = useParams();
+  const router = useRouter();
+  const sp = useSearchParams();
+
+  const dateStr = String((params as any)?.date ?? "");
+  const urlPresetId = sp.get("preset");
+
+  // Multi-tenant puro: restaurant_id dallo store
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const restaurantId = useRestaurantStore(
+    (s: any) => s.restaurantId ?? s.restaurant_id ?? s.currentRestaurantId ?? s.restaurant?.id
+  ) as string | null | undefined;
+
+  const timeOptions = useMemo(() => buildHalfHourOptions(), []);
+
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState<string | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+
+  const [deptCol, setDeptCol] = useState<string>("name");
+  const [staffNameCol, setStaffNameCol] = useState<string>("display_name");
+
+  const [depts, setDepts] = useState<Dept[]>([]);
+  const [roles, setRoles] = useState<Role[]>([]);
+  const [areas, setAreas] = useState<Area[]>([]);
+  const [staff, setStaff] = useState<Staff[]>([]);
+  const [dayPresets, setDayPresets] = useState<DayPreset[]>([]);
+
+  const [shiftId, setShiftId] = useState<string | null>(null);
+  const [assignments, setAssignments] = useState<AssignmentRow[]>([]);
+  const [absences, setAbsences] = useState<AnyRow[]>([]);
+  const [checkins, setCheckins] = useState<AnyRow[]>([]);
+  const [expectedPax, setExpectedPax] = useState<number>(0);
+
+  const [templateDate, setTemplateDate] = useState<string>("");
+  const [safeApply, setSafeApply] = useState<boolean>(true); // non sovrascrivere
+  const [advancedOpen, setAdvancedOpen] = useState<Set<string>>(new Set());
+
+  // “salvataggio” feedback soft
+  const [savePulse, setSavePulse] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const savePulseTimer = useRef<number | null>(null);
+  function pulse(state: typeof savePulse) {
+    setSavePulse(state);
+    if (savePulseTimer.current) window.clearTimeout(savePulseTimer.current);
+    savePulseTimer.current = window.setTimeout(() => setSavePulse("idle"), state === "saving" ? 1200 : 2200);
+  }
+
+  const byDept = useMemo(() => new Map(depts.map((d) => [d.id, d])), [depts]);
+  const byRole = useMemo(() => new Map(roles.map((r) => [r.id, r])), [roles]);
+
+  const rolesByName = useMemo(() => {
+    const m = new Map<string, Role>();
+    for (const r of roles) m.set(r.name.trim().toLowerCase(), r);
+    return m;
+  }, [roles]);
+
+  const staffByDept = useMemo(() => {
+    const m = new Map<string, Staff[]>();
+    for (const s of staff) {
+      const dep = s.department_id ?? "NO_DEPT";
+      if (!m.has(dep)) m.set(dep, []);
+      m.get(dep)!.push(s);
+    }
+    for (const [k, list] of m.entries()) {
+      list.sort((a, b) => a.display_name.localeCompare(b.display_name));
+      m.set(k, list);
+    }
+    return m;
+  }, [staff]);
+
+  const deptIds = useMemo(() => {
+    const ids = depts.map((d) => d.id);
+    const hasNoDept = (staffByDept.get("NO_DEPT")?.length ?? 0) > 0;
+    if (hasNoDept) ids.push("NO_DEPT");
+    return ids;
+  }, [depts, staffByDept]);
+
+  const presetsByDept = useMemo(() => {
+    const m = new Map<string, DayPreset[]>();
+    for (const p of dayPresets) {
+      const did = p.dept_id ? String(p.dept_id) : "";
+      if (!did) continue;
+      if (!m.has(did)) m.set(did, []);
+      m.get(did)!.push(p);
+    }
+    for (const [k, list] of m.entries()) {
+      list.sort((a, b) => a.name.localeCompare(b.name));
+      m.set(k, list);
+    }
+    return m;
+  }, [dayPresets]);
+
+  const absencesByStaff = useMemo(() => {
+    const m = new Map<string, AnyRow>();
+    for (const r of absences) {
+      const sid = String((r as any).staff_id ?? "");
+      if (!sid) continue;
+      m.set(sid, r);
+    }
+    return m;
+  }, [absences]);
+
+  const presentByStaff = useMemo(() => {
+    const s = new Set<string>();
+    for (const r of checkins) {
+      const sid = String((r as any).staff_id ?? "");
+      if (sid) s.add(sid);
+    }
+    return s;
+  }, [checkins]);
+
+  const assignmentsByStaff = useMemo(() => {
+    const m = new Map<string, AssignmentRow[]>();
+    for (const a of assignments) {
+      if (!m.has(a.staff_id)) m.set(a.staff_id, []);
+      m.get(a.staff_id)!.push(a);
+    }
+    for (const [k, list] of m.entries()) {
+      list.sort((x, y) => x.priority - y.priority || toHHMM(x.start_time).localeCompare(toHHMM(y.start_time)));
+      m.set(k, list);
+    }
+    return m;
+  }, [assignments]);
+
+  function findAssignment(staffId: string, priority: number): AssignmentRow | undefined {
+    const list = assignmentsByStaff.get(staffId) ?? [];
+    return list.find((x) => x.priority === priority);
+  }
+
+  function roleNameFromStaffBase(p: Staff): string {
+    const rid = p.role_id ? String(p.role_id) : "";
+    if (rid) return byRole.get(rid)?.name ?? "Staff";
+    return "Staff";
+  }
+
+  function normalizeRoleName(roleText: unknown, fallback: string) {
+    const s = String(roleText ?? "").trim();
+    return s ? s : fallback;
+  }
+
+  async function getOrCreateShiftId(day: string, rid: string): Promise<string> {
+    // race-safe: upsert su unique (restaurant_id, service_date)
+    const up = await sb
+      .from("service_shifts")
+      .upsert([{ restaurant_id: rid, service_date: day, expected_pax: 0 }], {
+        onConflict: "restaurant_id,service_date",
+      })
+      .select("id, expected_pax")
+      .single();
+
+    if (up.error) throw up.error;
+
+    setExpectedPax(Number(up.data?.expected_pax ?? 0) || 0);
+    return String(up.data.id);
+  }
+
+  async function loadAll(opts?: { quiet?: boolean }) {
+    if (!restaurantId) {
+      setErr("Seleziona prima un ristorante.");
+      setLoading(false);
+      return;
+    }
+    if (!isISODate(dateStr)) {
+      setErr("Data non valida.");
+      setLoading(false);
+      return;
+    }
+
+    if (!opts?.quiet) setLoading(true);
+    setErr(null);
+
+    try {
+      const dcol = (await probeFirstWorkingColumn("ops_departments", ["name", "label", "title"])) ?? "name";
+      const sncol = (await probeFirstWorkingColumn("staff_people", ["display_name", "full_name", "name"])) ?? "display_name";
+      setDeptCol(dcol);
+      setStaffNameCol(sncol);
+
+      const [deptRes, roleRes, areaRes, staffRes, presetRes] = await Promise.all([
+        sb.from("ops_departments").select("*").eq("restaurant_id", restaurantId).order(dcol, { ascending: true }),
+        sb.from("ops_roles").select("id,name,department_id").eq("restaurant_id", restaurantId).order("name", { ascending: true }),
+        sb.from("restaurant_areas").select("id,name").eq("restaurant_id", restaurantId).order("name", { ascending: true }),
+        sb.from("staff_people").select("*").eq("restaurant_id", restaurantId).order(sncol, { ascending: true }),
+        sb.from("staff_day_presets").select("*").eq("restaurant_id", restaurantId).order("name", { ascending: true }),
+      ]);
+
+      if (deptRes.error) throw deptRes.error;
+      if (roleRes.error) throw roleRes.error;
+      if (areaRes.error) throw areaRes.error;
+      if (staffRes.error) throw staffRes.error;
+      if (presetRes.error && presetRes.status !== 406) throw presetRes.error;
+
+      const deptRows = (deptRes.data ?? []) as AnyRow[];
+      setDepts(deptRows.map((r) => ({ id: String((r as any).id), name: String((r as any)[dcol] ?? "Reparto") })));
+
+      const roleRows = (roleRes.data ?? []) as AnyRow[];
+      setRoles(roleRows.map((r) => ({ id: String((r as any).id), name: String((r as any).name ?? "Ruolo"), department_id: ((r as any).department_id as any) ?? null })));
+
+      const areaRows = (areaRes.data ?? []) as AnyRow[];
+      setAreas(areaRows.map((a) => ({ id: String((a as any).id), name: String((a as any).name ?? "") })));
+
+      const staffRows = (staffRes.data ?? []) as AnyRow[];
+      setStaff(
+        staffRows
+          .filter((r) => (r as any).is_active !== false)
+          .map((r) => ({
+            id: String((r as any).id),
+            display_name: String((r as any)[sncol] ?? "Senza nome"),
+            department_id: ((r as any).department_id as any) ?? null,
+            role_id: ((r as any).role_id as any) ?? null,
+            is_active: ((r as any).is_active as any) ?? true,
+          }))
+      );
+
+      const presetRows = (presetRes.data ?? []) as AnyRow[];
+      setDayPresets(
+        presetRows.map((p) => ({
+          id: String((p as any).id),
+          restaurant_id: String((p as any).restaurant_id),
+          dept_id: (p as any).dept_id ? String((p as any).dept_id) : null,
+          name: String((p as any).name ?? "Preset"),
+          default_start: (p as any).default_start ?? null,
+          default_end: (p as any).default_end ?? null,
+          default_area_id: (p as any).default_area_id ? String((p as any).default_area_id) : null,
+        }))
+      );
+
+      const sid = await getOrCreateShiftId(dateStr, restaurantId);
+      setShiftId(sid);
+
+      const [assRes, absRes, chkRes] = await Promise.all([
+        sb.from("service_shift_assignments").select("*").eq("restaurant_id", restaurantId).eq("shift_id", sid),
+        sb.from("staff_absences").select("*").eq("restaurant_id", restaurantId).lte("date_from", dateStr).gte("date_to", dateStr),
+        sb.from("service_shift_checkins").select("*").eq("restaurant_id", restaurantId).eq("service_date", dateStr),
+      ]);
+
+      setAssignments(assRes.error ? [] : ((assRes.data ?? []) as AssignmentRow[]));
+      setAbsences(absRes.error ? [] : ((absRes.data ?? []) as AnyRow[]));
+      setCheckins(chkRes.error ? [] : ((chkRes.data ?? []) as AnyRow[]));
+    } catch (e: any) {
+      if (process.env.NODE_ENV !== "production") console.error(e);
+      setErr("Qualcosa non ha caricato. Riprova con Refresh.");
+    } finally {
+      if (!opts?.quiet) setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restaurantId, dateStr]);
+
+  // refresh quiet: evita flicker
+  const refreshTimer = useRef<number | null>(null);
+  function scheduleQuietRefresh() {
+    if (refreshTimer.current) window.clearTimeout(refreshTimer.current);
+    refreshTimer.current = window.setTimeout(() => loadAll({ quiet: true }), 650);
+  }
+
+  // ===== CRUD Turni (auto-save) =====
+  async function upsertAssignment(
+    staffId: string,
+    priority: number,
+    patch: Partial<Pick<AssignmentRow, "role" | "area_id" | "start_time" | "end_time" | "notes">>
+  ) {
+    if (!restaurantId || !shiftId) return;
+
+    const key = `${staffId}:${priority}`;
+    setBusyKey(key);
+    setErr(null);
+    pulse("saving");
+
+    try {
+      const existing = findAssignment(staffId, priority);
+      const staffRow = staff.find((s) => s.id === staffId);
+      const baseRole = staffRow ? roleNameFromStaffBase(staffRow) : "Staff";
+      const nextRole = normalizeRoleName(patch.role ?? existing?.role, baseRole);
+
+      const payload: Record<string, unknown> = {
+        restaurant_id: restaurantId,
+        shift_id: shiftId,
+        staff_id: staffId,
+        priority,
+        role: nextRole,
+        area_id: patch.area_id ?? existing?.area_id ?? null,
+        start_time: toHHMM(patch.start_time ?? existing?.start_time ?? "00:00"),
+        end_time: toHHMM(patch.end_time ?? existing?.end_time ?? "00:00"),
+        notes: patch.notes ?? existing?.notes ?? null,
+      };
+
+      // UI ottimistico
+      if (existing?.id) {
+        setAssignments((prev) =>
+          prev.map((x) => (x.id === existing.id ? ({ ...x, ...(payload as any), id: existing.id } as AssignmentRow) : x))
+        );
+        const { error } = await sb.from("service_shift_assignments").update(payload).eq("id", existing.id);
+        if (error) throw error;
+      } else {
+        const ins = await sb.from("service_shift_assignments").insert([payload]).select("*").maybeSingle();
+        if (ins.error) throw ins.error;
+        if (ins.data?.id) setAssignments((prev) => [...prev, ins.data as AssignmentRow]);
+        else scheduleQuietRefresh();
+      }
+
+      pulse("saved");
+    } catch (e: any) {
+      if (process.env.NODE_ENV !== "production") console.error(e);
+      setErr("Non sono riuscito a salvare. Riprova.");
+      pulse("error");
+      scheduleQuietRefresh();
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  async function deleteAssignment(assignmentId: string) {
+    if (!assignmentId) return;
+    setBusyKey(`del:${assignmentId}`);
+    setErr(null);
+    pulse("saving");
+
+    // UI subito
+    setAssignments((prev) => prev.filter((x) => x.id !== assignmentId));
+
+    try {
+      const { error } = await sb.from("service_shift_assignments").delete().eq("id", assignmentId);
+      if (error) throw error;
+      pulse("saved");
+    } catch (e: any) {
+      if (process.env.NODE_ENV !== "production") console.error(e);
+      setErr("Non sono riuscito a rimuovere. Riprova.");
+      pulse("error");
+      scheduleQuietRefresh();
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  function ensureShiftDefaultsForStaff(st: Staff, preset?: DayPreset) {
+    const baseRole = roleNameFromStaffBase(st);
+    const start_time = preset?.default_start ? toHHMM(preset.default_start) : "00:00";
+    const end_time = preset?.default_end ? toHHMM(preset.default_end) : "00:00";
+    const area_id = preset?.default_area_id ?? null;
+    return { baseRole, start_time, end_time, area_id };
+  }
+
+  async function addShift(staffId: string, priority: number, deptId?: string) {
+    const st = staff.find((s) => s.id === staffId);
+    if (!st) return;
+
+    const deptPresets = deptId ? presetsByDept.get(deptId) ?? [] : [];
+    const preset = deptPresets[0];
+    const def = ensureShiftDefaultsForStaff(st, preset);
+
+    await upsertAssignment(staffId, priority, {
+      role: def.baseRole,
+      start_time: def.start_time,
+      end_time: def.end_time,
+      area_id: def.area_id,
+    });
+  }
+
+  async function copyFromDay(templateDay: string) {
+    if (!restaurantId || !shiftId) return;
+    if (!isISODate(templateDay)) {
+      setErr("Inserisci una data valida.");
+      return;
+    }
+
+    setErr(null);
+    setBusyKey("copy");
+
+    try {
+      const srcShift = await getOrCreateShiftId(templateDay, restaurantId);
+
+      const src = await sb
+        .from("service_shift_assignments")
+        .select("*")
+        .eq("restaurant_id", restaurantId)
+        .eq("shift_id", srcShift);
+
+      if (src.error) throw src.error;
+
+      const rows: AssignmentRow[] = (src.data ?? []) as AssignmentRow[];
+
+      for (const r of rows) {
+        const staff_id = String((r as any).staff_id);
+        const priority = Number((r as any).priority ?? 0);
+
+        const existing = findAssignment(staff_id, priority);
+        if (safeApply && existing) continue;
+
+        const st = staff.find((s) => s.id === staff_id);
+        const baseRole = st ? roleNameFromStaffBase(st) : "Staff";
+
+        await upsertAssignment(staff_id, priority, {
+          role: normalizeRoleName((r as any).role, baseRole),
+          area_id: ((r as any).area_id as any) ?? null,
+          start_time: toHHMM((r as any).start_time ?? "00:00"),
+          end_time: toHHMM((r as any).end_time ?? "00:00"),
+          notes: ((r as any).notes as any) ?? null,
+        });
+      }
+    } catch (e: any) {
+      if (process.env.NODE_ENV !== "production") console.error(e);
+      setErr("Non sono riuscito a copiare. Riprova.");
+    } finally {
+      setBusyKey(null);
+      scheduleQuietRefresh();
+    }
+  }
+
+  async function duplicateYesterday() {
+    if (!isISODate(dateStr)) return;
+    const y = isoAddDays(dateStr, -1);
+    await copyFromDay(y);
+  }
+
+  async function applyPresetToDept(deptId: string, preset: DayPreset) {
+    if (!restaurantId || !shiftId) return;
+
+    setBusyKey(`preset:${deptId}:${preset.id}`);
+    setErr(null);
+
+    try {
+      const people = staffByDept.get(deptId) ?? [];
+      for (const st of people) {
+        if (absencesByStaff.has(st.id)) continue;
+
+        const a0 = findAssignment(st.id, 0);
+
+        // qui sta la “magia”: se Non sovrascrivere è ON e c’è già turno, NON tocco
+        if (safeApply && a0) continue;
+
+        const baseRole = roleNameFromStaffBase(st);
+        await upsertAssignment(st.id, 0, {
+          role: baseRole,
+          start_time: preset.default_start ? toHHMM(preset.default_start) : "00:00",
+          end_time: preset.default_end ? toHHMM(preset.default_end) : "00:00",
+          area_id: preset.default_area_id ?? null,
+        });
+      }
+    } catch (e: any) {
+      if (process.env.NODE_ENV !== "production") console.error(e);
+      setErr("Non sono riuscito ad applicare il preset. Riprova.");
+    } finally {
+      setBusyKey(null);
+      scheduleQuietRefresh();
+    }
+  }
+
+  // se arrivi da schedule con ?preset=... applico UNA VOLTA (solo su chi è vuoto, rispettando toggle)
+  const appliedUrlPresetRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!urlPresetId) return;
+    if (!dayPresets.length) return;
+    if (appliedUrlPresetRef.current === urlPresetId) return;
+
+    const p = dayPresets.find((x) => x.id === urlPresetId);
+    if (!p || !p.dept_id) return;
+
+    appliedUrlPresetRef.current = urlPresetId;
+    applyPresetToDept(p.dept_id, p);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlPresetId, dayPresets.length]);
+
+  // ===== KPI =====
+  const kpi = useMemo(() => {
+    let plannedMinutes = 0;
+    let plannedSlots = 0;
+    const staffInTurno = new Set<string>();
+
+    for (const a of assignments) {
+      const st = toHHMM(a.start_time ?? "00:00");
+      const en = toHHMM(a.end_time ?? "00:00");
+      const mins = minutesBetween(st, en);
+
+      if (mins > 0) {
+        plannedMinutes += mins;
+        plannedSlots += 1;
+        staffInTurno.add(a.staff_id);
+      }
+    }
+
+    return {
+      expectedPax,
+      present: presentByStaff.size,
+      staffInTurno: staffInTurno.size,
+      plannedSlots,
+      plannedHours: plannedMinutes / 60,
+    };
+  }, [assignments, presentByStaff, expectedPax]);
+
+  const containerClass = "min-h-screen bg-slate-950 text-slate-50 selection:bg-emerald-400/30";
+  const cardClass =
+    "rounded-2xl border border-white/10 bg-white/5 backdrop-blur-xl shadow-[0_0_0_1px_rgba(255,255,255,0.04)]";
+
+  function gotoDay(iso: string) {
+    router.push(`/admin/staff/day/${iso}`);
+  }
+
+  function toggleAdvanced(staffId: string) {
+    setAdvancedOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(staffId)) next.delete(staffId);
+      else next.add(staffId);
+      return next;
+    });
+  }
+
+  // route preset (pagina che hai già): /admin/staff/config
+  function goPresets() {
+    router.push("/admin/staff/config");
+  }
+
+  function SavePill() {
+    const base = "inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs";
+    if (savePulse === "saving") {
+      return (
+        <div className={cx(base, "border-white/10 bg-white/5 text-slate-200")}>
+          <span className="h-2 w-2 rounded-full bg-amber-300 animate-pulse" />
+          Salvataggio…
+        </div>
+      );
+    }
+    if (savePulse === "saved") {
+      return (
+        <div className={cx(base, "border-emerald-400/25 bg-emerald-500/10 text-emerald-100")}>
+          <span className="h-2 w-2 rounded-full bg-emerald-300" />
+          Salvato
+        </div>
+      );
+    }
+    if (savePulse === "error") {
+      return (
+        <div className={cx(base, "border-red-500/25 bg-red-500/10 text-red-100")}>
+          <span className="h-2 w-2 rounded-full bg-red-400" />
+          Da riprovare
+        </div>
+      );
+    }
+    return (
+      <div className={cx(base, "border-white/10 bg-white/5 text-slate-300")}>
+        <span className="h-2 w-2 rounded-full bg-slate-500" />
+        Auto-salvataggio attivo
+      </div>
+    );
+  }
+
+  return (
+    <div className={containerClass}>
+      <div className="mx-auto max-w-7xl px-4 py-5">
+        {/* HEADER operativo */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-2xl bg-white/10 border border-white/10 grid place-items-center">
+              <Users className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="text-lg font-semibold tracking-tight">STAFF · Day Planner</div>
+              <div className="text-xs text-slate-300">
+                {isISODate(dateStr) ? formatItDay(dateStr) : dateStr}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <SavePill />
+
+            <button
+              onClick={() => gotoDay(isoAddDays(dateStr, -1))}
+              className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10 inline-flex items-center gap-2"
+              title="Giorno precedente"
+              disabled={!isISODate(dateStr)}
+            >
+              <ChevronLeft className="h-4 w-4" />
+              Ieri
+            </button>
+
+            <button
+              onClick={() => gotoDay(isoAddDays(dateStr, 1))}
+              className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10 inline-flex items-center gap-2"
+              title="Giorno successivo"
+              disabled={!isISODate(dateStr)}
+            >
+              Domani
+              <ChevronRight className="h-4 w-4" />
+            </button>
+
+            <div className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2">
+              <SlidersHorizontal className="h-4 w-4 text-slate-300" />
+              <span className="text-xs text-slate-300">Non sovrascrivere</span>
+              <button
+                onClick={() => setSafeApply((v) => !v)}
+                className={cx(
+                  "h-6 w-10 rounded-full border transition-all",
+                  safeApply ? "bg-emerald-500/20 border-emerald-400/30" : "bg-white/5 border-white/10"
+                )}
+                title="Se attivo, preset e copia non sovrascrivono turni già presenti"
+              >
+                <span
+                  className={cx(
+                    "block h-5 w-5 rounded-full bg-white/80 translate-x-0.5 transition-transform",
+                    safeApply && "translate-x-4"
+                  )}
+                />
+              </button>
+            </div>
+
+            {/* Copia da data */}
+            <div className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2">
+              <Calendar className="h-4 w-4 text-slate-300" />
+              <span className="text-xs text-slate-300">Modello</span>
+              <input
+                value={templateDate}
+                onChange={(e) => setTemplateDate(e.target.value)}
+                placeholder="YYYY-MM-DD"
+                className="w-[120px] bg-transparent text-sm text-slate-50 placeholder:text-slate-500 outline-none"
+              />
+              <button
+                onClick={() => copyFromDay(templateDate)}
+                disabled={busyKey === "copy"}
+                className={cx(
+                  "rounded-lg px-2.5 py-1.5 text-sm inline-flex items-center gap-2 border",
+                  "border-emerald-400/30 bg-emerald-500/10 hover:bg-emerald-500/15",
+                  busyKey === "copy" && "opacity-60 cursor-not-allowed"
+                )}
+                title="Copia i turni dalla data modello"
+              >
+                <Copy className="h-4 w-4" /> Copia
+              </button>
+            </div>
+
+            <button
+              onClick={duplicateYesterday}
+              disabled={busyKey != null}
+              className={cx(
+                "rounded-xl border px-3 py-2 text-sm inline-flex items-center gap-2",
+                "border-violet-400/30 bg-violet-500/10 hover:bg-violet-500/15",
+                busyKey != null && "opacity-60 cursor-not-allowed"
+              )}
+              title="Duplica automaticamente i turni di ieri"
+            >
+              <Sparkles className="h-4 w-4" /> Duplica ieri
+            </button>
+
+            <button
+              onClick={() => loadAll()}
+              className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10 inline-flex items-center gap-2"
+            >
+              <RefreshCw className="h-4 w-4" /> Refresh
+            </button>
+
+            <Link
+              href="/admin/staff/schedule"
+              className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
+            >
+              Schedule
+            </Link>
+
+            <Link
+              href="/admin/staff/hub"
+              className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
+            >
+              Hub
+            </Link>
+          </div>
+        </div>
+
+        {/* KPI strip */}
+        <div className="mt-4 grid grid-cols-1 md:grid-cols-4 gap-3">
+          <div className={cx(cardClass, "p-4")}>
+            <div className="text-xs text-slate-300 flex items-center gap-2">
+              <Layers className="h-4 w-4 text-emerald-200" />
+              Coperti / Pax
+            </div>
+            <div className="mt-1 text-xl font-semibold">{kpi.expectedPax}</div>
+          </div>
+
+          <div className={cx(cardClass, "p-4")}>
+            <div className="text-xs text-slate-300 flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-emerald-200" />
+              Presenti
+            </div>
+            <div className="mt-1 text-xl font-semibold">{kpi.present}</div>
+          </div>
+
+          <div className={cx(cardClass, "p-4")}>
+            <div className="text-xs text-slate-300 flex items-center gap-2">
+              <Users className="h-4 w-4 text-cyan-200" />
+              Staff in turno
+            </div>
+            <div className="mt-1 text-xl font-semibold">{kpi.staffInTurno}</div>
+          </div>
+
+          <div className={cx(cardClass, "p-4")}>
+            <div className="text-xs text-slate-300 flex items-center gap-2">
+              <Clock className="h-4 w-4 text-amber-200" />
+              Turni totali
+            </div>
+            <div className="mt-1 text-xl font-semibold">{kpi.plannedSlots}</div>
+            <div className="text-xs text-slate-400">{kpi.plannedHours.toFixed(1)}h pianificate</div>
+          </div>
+        </div>
+
+        {err && (
+          <div className="mt-4 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-100">
+            {err}
+          </div>
+        )}
+
+        <div className="mt-4 grid gap-4">
+          {loading ? (
+            <div className={cx(cardClass, "p-6 text-sm text-slate-300")}>Caricamento…</div>
+          ) : (
+            deptIds.map((deptId) => {
+              const deptName = deptId === "NO_DEPT" ? "Senza reparto" : (byDept.get(deptId)?.name ?? "Reparto");
+              const people = staffByDept.get(deptId) ?? [];
+              const presets = presetsByDept.get(deptId) ?? [];
+
+              // mini stats reparto
+              const headcount = people.length;
+              let presentCount = 0;
+              let inTurnoCount = 0;
+
+              for (const p of people) {
+                if (presentByStaff.has(p.id)) presentCount += 1;
+
+                const a0 = findAssignment(p.id, 0);
+                const a1 = findAssignment(p.id, 1);
+
+                const ok0 = a0 ? minutesBetween(toHHMM(a0.start_time ?? "00:00"), toHHMM(a0.end_time ?? "00:00")) > 0 : false;
+                const ok1 = a1 ? minutesBetween(toHHMM(a1.start_time ?? "00:00"), toHHMM(a1.end_time ?? "00:00")) > 0 : false;
+
+                if (ok0 || ok1) inTurnoCount += 1;
+              }
+
+              return (
+                <div key={deptId} className={cx(cardClass, "overflow-hidden")}>
+                  <div className="px-4 py-3 border-b border-white/10 flex flex-wrap items-center justify-between gap-3 bg-white/5">
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold truncate">{deptName}</div>
+                      <div className="text-xs text-slate-300 mt-0.5">
+                        {headcount} persone · {presentCount} presenti · {inTurnoCount} in turno
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {presets.length > 0 ? (
+                        presets.map((p) => (
+                          <button
+                            key={p.id}
+                            onClick={() => applyPresetToDept(deptId, p)}
+                            disabled={busyKey != null}
+                            className={cx(
+                              "rounded-xl border px-3 py-2 text-sm inline-flex items-center gap-2",
+                              "border-amber-400/30 bg-amber-500/10 hover:bg-amber-500/15",
+                              busyKey != null && "opacity-60 cursor-not-allowed"
+                            )}
+                            title={safeApply ? "Applica solo a chi è vuoto" : "Applica e sovrascrive Turno 1"}
+                          >
+                            <Zap className="h-4 w-4" />
+                            {p.name}
+                          </button>
+                        ))
+                      ) : (
+                        <button
+                          onClick={goPresets}
+                          className="rounded-xl border px-3 py-2 text-sm inline-flex items-center gap-2 border-white/10 bg-white/5 hover:bg-white/10"
+                          title="Crea un preset per questo reparto"
+                        >
+                          <Sparkles className="h-4 w-4" />
+                          Crea preset reparto
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="divide-y divide-white/10">
+                    {people.map((p) => {
+                      const absence = absencesByStaff.get(p.id);
+                      const isPresent = presentByStaff.has(p.id);
+
+                      const a0 = findAssignment(p.id, 0);
+                      const a1 = findAssignment(p.id, 1);
+
+                      const isBusy0 = busyKey === `${p.id}:0` || (a0?.id ? busyKey === `del:${a0.id}` : false);
+                      const isBusy1 = busyKey === `${p.id}:1` || (a1?.id ? busyKey === `del:${a1.id}` : false);
+
+                      const showAdv = advancedOpen.has(p.id);
+
+                      const baseRole = p.role_id ? (byRole.get(String(p.role_id))?.name ?? "—") : "—";
+
+                      function RoleSelect(props: { valueRoleText: string; onPick: (roleName: string) => void; deptId?: string | null }) {
+                        const currentRoleId = rolesByName.get(props.valueRoleText.trim().toLowerCase())?.id ?? "";
+                        return (
+                          <select
+                            className="rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-sm"
+                            value={currentRoleId}
+                            onChange={(e) => {
+                              const rid = e.target.value;
+                              const roleName = roles.find((r) => r.id === rid)?.name ?? "";
+                              props.onPick(roleName);
+                            }}
+                          >
+                            <option value="">Ruolo…</option>
+                            {roles
+                              .filter((r) => !props.deptId || !r.department_id || r.department_id === props.deptId)
+                              .map((r) => (
+                                <option key={r.id} value={r.id}>
+                                  {r.name}
+                                </option>
+                              ))}
+                          </select>
+                        );
+                      }
+
+                      function ShiftEditor(props: { row?: AssignmentRow; priority: 0 | 1; deptId: string; disabled?: boolean }) {
+                        const row = props.row;
+                        const start = toHHMM(row?.start_time ?? "00:00");
+                        const end = toHHMM(row?.end_time ?? "00:00");
+                        const areaId = String(row?.area_id ?? "");
+                        const roleText = String(row?.role ?? roleNameFromStaffBase(p));
+
+                        const busy = props.priority === 0 ? isBusy0 : isBusy1;
+
+                        if (!row) {
+                          return (
+                            <button
+                              onClick={() => addShift(p.id, props.priority, props.deptId)}
+                              disabled={props.disabled || busyKey != null}
+                              className={cx(
+                                "rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10 inline-flex items-center gap-2",
+                                (props.disabled || busyKey != null) && "opacity-60 cursor-not-allowed"
+                              )}
+                              title="Aggiungi turno"
+                            >
+                              <Plus className="h-4 w-4" /> Aggiungi turno {props.priority + 1}
+                            </button>
+                          );
+                        }
+
+                        return (
+                          <div className="grid grid-cols-1 md:grid-cols-[220px_240px_1fr_110px] gap-2 items-center">
+                            {/* Orari */}
+                            <div className="flex items-center gap-2">
+                              <select
+                                className="w-[108px] rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-sm"
+                                disabled={props.disabled || busy}
+                                value={start}
+                                onChange={(e) => upsertAssignment(p.id, props.priority, { start_time: e.target.value })}
+                              >
+                                {timeOptions.map((t) => (
+                                  <option key={t} value={t}>
+                                    {t}
+                                  </option>
+                                ))}
+                              </select>
+                              <span className="text-xs text-slate-400">→</span>
+                              <select
+                                className="w-[108px] rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-sm"
+                                disabled={props.disabled || busy}
+                                value={end}
+                                onChange={(e) => upsertAssignment(p.id, props.priority, { end_time: e.target.value })}
+                              >
+                                {timeOptions.map((t) => (
+                                  <option key={t} value={t}>
+                                    {t}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
+                            {/* Area */}
+                            <select
+                              className="rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-sm"
+                              disabled={props.disabled || busy}
+                              value={areaId}
+                              onChange={(e) => upsertAssignment(p.id, props.priority, { area_id: e.target.value || null })}
+                            >
+                              <option value="">Area…</option>
+                              {areas.map((a) => (
+                                <option key={a.id} value={a.id}>
+                                  {a.name}
+                                </option>
+                              ))}
+                            </select>
+
+                            {/* Ruolo (solo se dettagli) */}
+                            <div className={cx("w-full", !showAdv && "hidden md:block")}>
+                              {showAdv ? (
+                                <RoleSelect
+                                  valueRoleText={roleText}
+                                  deptId={p.department_id ?? null}
+                                  onPick={(roleName) => {
+                                    const safe = roleName || roleNameFromStaffBase(p);
+                                    upsertAssignment(p.id, props.priority, { role: safe });
+                                  }}
+                                />
+                              ) : (
+                                <div className="text-xs text-slate-400 md:text-right">Ruolo: {roleText}</div>
+                              )}
+                            </div>
+
+                            {/* Remove */}
+                            <div className="flex items-center justify-end">
+                              <button
+                                onClick={() => deleteAssignment(row.id)}
+                                disabled={props.disabled || busy}
+                                className={cx(
+                                  "rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10 inline-flex items-center gap-2",
+                                  (props.disabled || busy) && "opacity-60 cursor-not-allowed"
+                                )}
+                                title="Rimuovi turno"
+                              >
+                                <X className="h-4 w-4" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <div key={p.id} className="px-4 py-3">
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <div className="text-sm font-semibold truncate">{p.display_name}</div>
+
+                                {isPresent && (
+                                  <div className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-100">
+                                    <CheckCircle2 className="h-3.5 w-3.5" /> Presente
+                                  </div>
+                                )}
+
+                                {absence && (
+                                  <div className="inline-flex items-center gap-1 rounded-full border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-xs text-red-100">
+                                    Assente
+                                  </div>
+                                )}
+                              </div>
+
+                              <div className="text-xs text-slate-400">Ruolo base: {baseRole}</div>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              <button
+                                onClick={() => toggleAdvanced(p.id)}
+                                className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10 inline-flex items-center gap-2"
+                                title="Dettagli (ruolo per turno)"
+                              >
+                                <SlidersHorizontal className="h-4 w-4" />
+                                Dettagli
+                              </button>
+
+                              {!a1 && !absence && (
+                                <button
+                                  onClick={() => addShift(p.id, 1, deptId)}
+                                  disabled={busyKey != null}
+                                  className={cx(
+                                    "rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10 inline-flex items-center gap-2",
+                                    busyKey != null && "opacity-60 cursor-not-allowed"
+                                  )}
+                                  title="Aggiungi Turno 2"
+                                >
+                                  <Plus className="h-4 w-4" /> Doppio turno
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="mt-3 space-y-3">
+                            <div className="rounded-2xl border border-white/10 bg-slate-950/40 p-3">
+                              <div className="text-xs text-slate-300 mb-2 font-semibold">Turno 1</div>
+                              <ShiftEditor row={a0} priority={0} deptId={deptId} disabled={!!absence} />
+                            </div>
+
+                            <div className={cx("rounded-2xl border border-white/10 bg-slate-950/40 p-3", !a1 && "hidden")}>
+                              <div className="text-xs text-slate-300 mb-2 font-semibold">Turno 2</div>
+                              <ShiftEditor row={a1} priority={1} deptId={deptId} disabled={!!absence} />
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* micro: nessuna dicitura tecnica */}
+        <div className="mt-6 text-xs text-slate-500">
+          {deptCol && staffNameCol ? null : null}
+        </div>
+      </div>
+    </div>
+  );
+}

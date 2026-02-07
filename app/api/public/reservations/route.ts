@@ -201,6 +201,20 @@ export async function POST(req: Request) {
     const notes = body?.notes ? String(body.notes).trim() : ''
     const special_requests = body?.special_requests ? String(body.special_requests).trim() : ''
 
+    // reservation kind / service period (SaaS-safe)
+    const reservation_kind_raw = String(body?.reservation_kind ?? body?.kind ?? 'service')
+      .trim()
+      .toLowerCase()
+    const reservation_kind: 'service' | 'event' = reservation_kind_raw === 'event' ? 'event' : 'service'
+
+    const service_period_raw = String(body?.service_period ?? '').trim().toLowerCase()
+    const service_period: 'lunch' | 'dinner' | null =
+      reservation_kind === 'service'
+        ? service_period_raw === 'lunch' || service_period_raw === 'dinner'
+          ? (service_period_raw as 'lunch' | 'dinner')
+          : 'dinner'
+        : null
+
     const errors: string[] = []
 
     if (!slug) errors.push('slug_required')
@@ -210,6 +224,8 @@ export async function POST(req: Request) {
     if (!date || !isValidDateISO(date)) errors.push('date_invalid')
     if (!time || !isValidHHMM(time)) errors.push('time_invalid')
     if (pax < 1 || pax > 60) errors.push('pax_invalid')
+    if (reservation_kind !== 'service' && reservation_kind !== 'event') errors.push('reservation_kind_invalid')
+    if (reservation_kind === 'service' && !service_period) errors.push('service_period_invalid')
 
     const dateObj = new Date(`${date}T${time}:00`)
     if (dateObj < new Date()) errors.push('date_past')
@@ -386,6 +402,8 @@ export async function POST(req: Request) {
       notes,
       special_requests,
       status: 'pending',
+      reservation_kind,
+      service_period,
       source: 'public',
       meta: {
         capacity_global: globalCap,

@@ -29,6 +29,7 @@ export type PostInsertResult = {
   qrImageUrl: string | null
   notificationMethod?: NotificationMethod
   notificationSent?: boolean
+  reservationStatus?: string
   error?: string
 }
 
@@ -46,14 +47,38 @@ export async function runReservationPostInsert(args: {
 
   try {
     // 1) Carica la prenotazione (anti-cross-tenant)
-    const { data: resRow, error: resErr } = await sb
+//    Nota SaaS: alcune colonne potrebbero non esistere su tenant legacy (es. qr_image_url / notification_method).
+let resRow: any = null
+let resErr: any = null
+
+{
+  const baseSelect =
+    'id, restaurant_id, name, phone, email, date, time, pax, adults, children, guests_adults, guests_children, area, status, qr_url, qr_image_url, notification_method'
+
+  const q1 = await sb
+    .from('reservations')
+    .select(baseSelect)
+    .eq('id', reservationId)
+    .eq('restaurant_id', restaurantId)
+    .maybeSingle()
+
+  resRow = q1.data
+  resErr = q1.error
+
+  // Fallback: rimuove colonne non presenti (42703) senza rompere il flusso post-insert
+  if (resErr && (isMissingColumnError(resErr, 'qr_image_url') || isMissingColumnError(resErr, 'notification_method'))) {
+    const safeSelect =
+      'id, restaurant_id, name, phone, email, date, time, pax, adults, children, guests_adults, guests_children, area, status, qr_url'
+    const q2 = await sb
       .from('reservations')
-      .select(
-        'id, restaurant_id, name, phone, email, date, time, pax, adults, children, guests_adults, guests_children, area, status, qr_url, qr_image_url, notification_method'
-      )
+      .select(safeSelect)
       .eq('id', reservationId)
       .eq('restaurant_id', restaurantId)
       .maybeSingle()
+    resRow = q2.data
+    resErr = q2.error
+  }
+}
 
     if (resErr)
       return {
@@ -248,6 +273,7 @@ export async function runReservationPostInsert(args: {
       notificationMethod: methodToUse,
       notificationSent,
       error: notificationError,
+      reservationStatus: status || undefined,
     }
   } catch (err: any) {
     return {

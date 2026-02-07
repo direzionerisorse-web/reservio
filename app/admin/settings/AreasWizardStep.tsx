@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Plus, Edit2, Trash2, AlertTriangle, CheckCircle2, X, Hash, ChevronDown, ChevronUp } from 'lucide-react'
 import { supabaseBrowser } from '@/lib/supabase/browser'
 
@@ -16,6 +16,7 @@ type TableRow = {
 type Area = {
   id: string
   name: string
+  public_visible?: boolean | null
   tables?: TableRow[]
 }
 
@@ -42,6 +43,7 @@ export default function AreasWizardStep({
 
   const [editingAreaId, setEditingAreaId] = useState<string | null>(null)
   const [areaName, setAreaName] = useState('')
+  const [publicVisible, setPublicVisible] = useState(true)
   const [tables, setTables] = useState<TableRow[]>([])
 
   const [showQuickAdd, setShowQuickAdd] = useState(false)
@@ -108,6 +110,7 @@ export default function AreasWizardStep({
   const resetForm = () => {
     setEditingAreaId(null)
     setAreaName('')
+    setPublicVisible(true)
     setTables([])
     setQuickText('')
     setShowQuickAdd(false)
@@ -116,6 +119,7 @@ export default function AreasWizardStep({
   const handleEdit = (a: Area) => {
     setEditingAreaId(a.id)
     setAreaName(a.name)
+    setPublicVisible(a.public_visible !== false)
     setTables((a.tables || []).map((t) => ({
       id: t.id,
       table_label: t.table_label,
@@ -222,7 +226,7 @@ export default function AreasWizardStep({
     return null
   }
 
-  const handleSave = async (e: React.FormEvent) => {
+  const handleSave = async (e: FormEvent) => {
     e.preventDefault()
 
     const err = validate()
@@ -246,8 +250,19 @@ export default function AreasWizardStep({
       }))
 
       const body = editingAreaId
-        ? { id: editingAreaId, name: areaName.trim(), tables: cleanTables, restaurant_id: restaurantId }
-        : { name: areaName.trim(), tables: cleanTables, restaurant_id: restaurantId }
+        ? {
+            id: editingAreaId,
+            name: areaName.trim(),
+            public_visible: publicVisible,
+            tables: cleanTables,
+            restaurant_id: restaurantId,
+          }
+        : {
+            name: areaName.trim(),
+            public_visible: publicVisible,
+            tables: cleanTables,
+            restaurant_id: restaurantId,
+          }
 
       const res = await fetch('/api/areas', {
         method,
@@ -326,14 +341,38 @@ export default function AreasWizardStep({
                 />
               </div>
 
-              <div className="flex items-center justify-between">
+    <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
+      <div className="min-w-0">
+        <p className="text-sm font-extrabold text-white">Visibile nella pagina pubblica</p>
+        <p className="text-[11px] text-white/50">Se disattivi, l’area non comparirà nella prenotazione online.</p>
+      </div>
+      <button
+        type="button"
+        onClick={() => setPublicVisible((v) => !v)}
+        className={`relative inline-flex h-7 w-12 items-center rounded-full border transition-all ${
+          publicVisible ? 'bg-emerald-500/25 border-emerald-500/30' : 'bg-white/10 border-white/15'
+        }`}
+        aria-pressed={publicVisible}
+      >
+        <span
+          className={`inline-block h-5 w-5 transform rounded-full bg-white transition-all ${
+            publicVisible ? 'translate-x-6' : 'translate-x-1'
+          }`}
+        />
+      </button>
+    </div>
+
+    <div className="flex items-center justify-between">
                 <label className="text-sm font-semibold text-white">Tavoli ({tables.length})</label>
                 <button
                   type="button"
                   onClick={addTableRow}
                   className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-semibold"
                 >
-                  + Tavolo
+                  <span className="inline-flex items-center gap-2">
+                    <Plus className="w-4 h-4" />
+                    <span>Nuovo tavolo</span>
+                  </span>
                 </button>
               </div>
 
@@ -468,7 +507,18 @@ export default function AreasWizardStep({
                 <div key={a.id} className="rounded-2xl border border-white/10 bg-white/5 p-6 hover:border-white/20 transition-all">
                   <div className="flex items-start justify-between gap-4 mb-3">
                     <div className="min-w-0">
-                      <p className="text-white font-extrabold text-lg truncate">{a.name}</p>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <p className="text-white font-extrabold text-lg truncate">{a.name}</p>
+                        <span
+                          className={`shrink-0 text-[11px] px-2 py-1 rounded-full border font-semibold ${
+                            a.public_visible === false
+                              ? 'bg-amber-500/10 border-amber-500/25 text-amber-200'
+                              : 'bg-emerald-500/10 border-emerald-500/25 text-emerald-200'
+                          }`}
+                        >
+                          {a.public_visible === false ? "Interna" : "Pubblica"}
+                        </span>
+                      </div>
                       <p className="text-white/60 text-sm">🪑 {a.tables?.length || 0} tavoli</p>
                     </div>
                     <div className="flex gap-2 shrink-0">

@@ -257,6 +257,66 @@ function computeAreaStats(
   return result;
 }
 
+
+/**
+ * Usa la tabella `restaurant_areas` (config) per:
+ * - risolvere eventuali areaId -> areaName nelle prenotazioni
+ * - includere anche aree configurate ma senza prenotazioni (0 pax)
+ * - mantenere output stabile e completo
+ */
+function mergeAreaStatsWithConfig(
+  stats: UltraAreaStats[],
+  configAreas: Array<{ id: string; name: string }>
+): UltraAreaStats[] {
+  if (!configAreas || configAreas.length === 0) return stats;
+
+  const nameById = new Map<string, string>();
+  const configNames = new Set<string>();
+
+  for (const a of configAreas) {
+    const id = (a?.id || "").trim();
+    const name = (a?.name || "").trim();
+    if (id && name) nameById.set(id, name);
+    if (name) configNames.add(name);
+  }
+
+  // 1) normalizza label (se area nelle prenotazioni è un id)
+  const normalized = stats.map((s) => ({
+    ...s,
+    area: nameById.get((s.area || "").trim()) ?? s.area,
+  }));
+
+  // 2) se più id puntano allo stesso nome, aggrega
+  const agg = new Map<string, UltraAreaStats>();
+  for (const s of normalized) {
+    const key = (s.area || "").trim() || "Area non definita";
+    const cur = agg.get(key);
+    if (!cur) {
+      agg.set(key, { ...s, area: key });
+    } else {
+      const reservations = (cur.reservations || 0) + (s.reservations || 0);
+      const pax = (cur.pax || 0) + (s.pax || 0);
+      agg.set(key, {
+        area: key,
+        reservations,
+        pax,
+        avgPax: reservations ? pax / reservations : 0,
+      });
+    }
+  }
+
+  // 3) aggiungi aree configurate mancanti (0 pax)
+  for (const name of configNames) {
+    if (!agg.has(name)) {
+      agg.set(name, { area: name, reservations: 0, pax: 0, avgPax: 0 });
+    }
+  }
+
+  const out = Array.from(agg.values());
+  out.sort((a, b) => (b.pax || 0) - (a.pax || 0));
+  return out;
+}
+
 function computeSlotStats(
   reservations: Awaited<ReturnType<typeof fetchReservationsForDate>>
 ): UltraSlotStats[] {
@@ -451,6 +511,68 @@ function buildRecommendations(
     }
   }
 
+
+// 1b) Distribuzione per fascia (usa `slots` per consigli più concreti)
+if (slots && slots.length > 0) {
+  const timeToMin = (t: string) => {
+    const s = String(t || "").trim();
+    const mm = s.match(/^(\d{1,2}):(\d{2})/);
+    if (!mm) return 0;
+    const h = Number(mm[1]);
+    const m = Number(mm[2]);
+    return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
+  };
+
+  const peak = slots.reduce((best, s) => ((s.pax || 0) > (best.pax || 0) ? s : best), slots[0]);
+  const totalSlotPax = slots.reduce((sum, s) => sum + (s.pax || 0), 0);
+  const peakShare = totalSlotPax > 0 ? (peak.pax || 0) / totalSlotPax : 0;
+
+  // Se un singolo slot concentra molto carico, suggerisci azioni operative mirate
+  if (peak.time && peakShare >= 0.45 && (peak.pax || 0) >= 40) {
+    recs.push({
+      priority: "high",
+      title: `Fascia critica ${peak.time}`,
+      message:
+        "Questa fascia concentra gran parte del carico. Prepara mise-en-place, coordina cucina/sala e anticipa le comande dei tavoli in arrivo.",
+    });
+  }
+
+  // Se ci sono 2 picchi ravvicinati, avvisa sul rischio “doppia ondata”
+  if (slots.length >= 3) {
+    const sortedByPax = [...slots].sort((a, b) => (b.pax || 0) - (a.pax || 0));
+    const p1 = sortedByPax[0];
+    const p2 = sortedByPax[1];
+    const gapMin = Math.abs(timeToMin(p1?.time || "") - timeToMin(p2?.time || ""));
+
+    if (p2 && (p2.pax || 0) >= Math.max(20, (p1.pax || 0) * 0.75) && gapMin > 0 && gapMin <= 30) {
+      recs.push({
+        priority: "medium",
+        title: "Doppio picco ravvicinato",
+        message:
+          "Due fasce molto cariche a distanza ravvicinata possono creare coda in cucina e rallentare il turnover. Se possibile, scagliona arrivi e sincronizza i tempi di uscita.",
+      });
+    }
+  }
+
+  // Se esiste una “valle” tra due slot più carichi, suggerisci di usare quella fascia per richieste flessibili
+  if (slots.length >= 4) {
+    const byTime = [...slots].sort((a, b) => String(a.time || "").localeCompare(String(b.time || "")));
+    for (let i = 1; i < byTime.length - 1; i++) {
+      const prev = byTime[i - 1];
+      const cur = byTime[i];
+      const next = byTime[i + 1];
+      if ((cur.pax || 0) <= 6 && (prev.pax || 0) >= 18 && (next.pax || 0) >= 18) {
+        recs.push({
+          priority: "low",
+          title: `Sfrutta la fascia ${cur.time}`,
+          message:
+            "C’è una fascia scarica tra due ondate. Proponila ai clienti flessibili o per spostare richieste last-minute, riducendo pressione sui picchi.",
+        });
+        break;
+      }
+    }
+  }
+}
   // 2) Bilanciamento aree
   if (areas.length >= 2) {
     const top = areas[0];
@@ -693,7 +815,7 @@ export async function buildAdvisorUltraState(options?: {
   ]);
 
   const global = computeGlobalStats(reservations);
-  const areaStats = computeAreaStats(reservations);
+  const areaStats = mergeAreaStatsWithConfig(computeAreaStats(reservations), areas);
   const slotStats = computeSlotStats(reservations);
   const tableSummary = computeTableStatusSummary(tables);
 

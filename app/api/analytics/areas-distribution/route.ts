@@ -18,11 +18,13 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    // Get all restaurants (for global context)
-    const { data: restaurants, error: restaurantError } = await supabase
+    // Get restaurant info (context for response/UI)
+    const { data: restaurant, error: restaurantError } = await supabase
       .from("restaurants")
       .select("id, name, city, region, area_code")
-      .eq("deleted_at", null);
+      .eq("id", restaurantId)
+      .eq("deleted_at", null)
+      .maybeSingle();
 
     if (restaurantError) throw restaurantError;
 
@@ -46,9 +48,7 @@ export async function GET(req: NextRequest) {
 
     // Build distribution by area
     const distribution = areas.map((area) => {
-      const areaReservations = reservations.filter(
-        (r) => r.area_id === area.id
-      );
+      const areaReservations = reservations.filter((r) => r.area_id === area.id);
       const totalGuests = areaReservations.reduce((sum, r) => sum + r.pax, 0);
       return {
         name: area.name,
@@ -60,6 +60,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       ok: true,
+      restaurant: restaurant ?? null,
       data: distribution,
       timestamp: new Date().toISOString(),
     });

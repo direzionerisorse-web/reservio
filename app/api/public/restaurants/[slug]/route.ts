@@ -44,7 +44,7 @@ function numOrNull(v: any): number | null {
 
 // ✅ FIX #1: params deve essere Promise in Next.js 15
 export async function GET(
-  req: Request,
+  _req: Request,
   { params }: { params: Promise<{ slug: string }> }
 ) {
   try {

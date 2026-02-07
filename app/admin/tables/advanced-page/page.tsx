@@ -3502,7 +3502,8 @@ const tableChrome = isDark
         i++;
 
         const x = pad + col * (cell + gap);
-        const y = pad + row * (cell + gap);
+        const maxY = Math.max(pad, H - pad - cell);
+        const y = Math.min(pad + row * (cell + gap), maxY);
 
         return {
           ...(t as any),
@@ -4208,6 +4209,24 @@ style={{
         </div>
 
         <div className="relative h-[calc(100vh-240px)] min-h-[620px] overflow-hidden flex flex-col">
+
+          {/* Quick-assign feedback */}
+          {quickAssignMsg ? (
+            <div className="absolute top-3 right-3 z-50 pointer-events-none">
+              <div
+                className={`rounded-xl border px-3 py-2 text-xs font-semibold backdrop-blur ${
+                  quickAssignMsg.kind === 'ok'
+                    ? 'border-emerald-400/50 bg-emerald-500/12 text-emerald-200'
+                    : quickAssignMsg.kind === 'err'
+                      ? 'border-rose-400/50 bg-rose-500/12 text-rose-200'
+                      : 'border-cyan-400/40 bg-cyan-500/10 text-cyan-200'
+                }`}
+              >
+                {quickAssignMsg.text}
+              </div>
+            </div>
+          ) : null}
+
           <div
             ref={viewportRef}
             className="relative flex-1 overflow-hidden"
@@ -4391,7 +4410,7 @@ style={{
       onMouseDown={(e) => {
   e.stopPropagation();
 
-  const operatorActive = !isLayoutMode && !!operatorMode;
+  const operatorActive = !isLayoutMode && isOperatorInteraction;
 
   // Quick assign: se hai selezionato una prenotazione dalla lista area, click tavolo = assegna
   if (operatorActive && quickAssignResId) {
@@ -4453,7 +4472,7 @@ style={{
       onClick={() => {
   setSelectedTableId(table.id);
 
-  const operatorActive = !isLayoutMode && !!operatorMode;
+  const operatorActive = !isLayoutMode && isOperatorInteraction;
   if (!operatorActive) return;
 
   // se siamo in quick-assign, l'assegnazione parte già dal mousedown
@@ -5065,6 +5084,16 @@ boxShadow:
         </div>
         <span className="text-xs font-semibold text-slate-400">
           {settings.viewAll ? todayReservations.length : reservationsForActiveArea.length}
+        {!settings.viewAll ? (
+          <div className="flex items-center gap-1">
+            <span className="inline-flex items-center gap-1 rounded-full border border-slate-800/70 bg-slate-900/40 px-2 py-0.5 text-[11px] text-slate-200/80" title="Prenotazioni senza tavolo">
+              ☐ {unassignedForActiveArea.length}
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full border border-slate-800/70 bg-slate-900/35 px-2 py-0.5 text-[11px] text-slate-200/70" title="Prenotazioni assegnate a un tavolo">
+              ✅ {assignedForActiveArea.length}
+            </span>
+          </div>
+        ) : null}
         </span>
         {dockTucked ? (
           <span className="text-[10px] text-slate-500">Pan/Zoom</span>

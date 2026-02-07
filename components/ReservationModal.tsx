@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import type { ChangeEvent, FormEvent } from 'react'
+import type { ChangeEvent, FormEvent, ReactNode } from 'react'
 import { X, AlertTriangle, Calendar, Users, Clock3, MapPin, Phone, Mail, BadgeCheck } from 'lucide-react'
 import { supabase } from '@/lib/supabaseClient'
 import { useRestaurantStore } from '@/lib/store'
@@ -123,11 +123,11 @@ function InputShell({
   helper,
   children,
 }: {
-  icon: React.ReactNode
+  icon: ReactNode
   label: string
   required?: boolean
   helper?: string
-  children: React.ReactNode
+  children: ReactNode
 }) {
   return (
     <div className="space-y-2">
@@ -232,7 +232,6 @@ export default function ReservationModal({ isOpen, onClose, onSuccess, reservati
           ? { dot: 'bg-amber-400', ring: 'ring-amber-400/40', text: 'text-amber-200', label: 'Quasi pieno' }
           : { dot: 'bg-emerald-400', ring: 'ring-emerald-400/40', text: 'text-emerald-200', label: 'OK' }
 
-    // se la prenotazione corrente è in edit e confermata per questa data, non la contiamo nei booked
     return { cap, booked, remaining, usedPct, ...sema }
   }, [restaurantSettings.global_capacity, totalBookedConfirmed])
 
@@ -244,12 +243,7 @@ export default function ReservationModal({ isOpen, onClose, onSuccess, reservati
         return
       }
 
-      const { data, error } = await supabase
-        .from('restaurant_areas')
-        .select('*')
-        .eq('restaurant_id', restaurantId)
-        .order('name')
-
+      const { data, error } = await supabase.from('restaurant_areas').select('*').eq('restaurant_id', restaurantId).order('name')
       if (error) throw error
 
       setAreas((data || []) as Area[])
@@ -265,7 +259,12 @@ export default function ReservationModal({ isOpen, onClose, onSuccess, reservati
     try {
       if (!restaurantId) return
 
-      const { data, error } = await supabase.from('restaurant_settings').select('*').eq('restaurant_id', restaurantId).maybeSingle()
+      const { data, error } = await supabase
+        .from('restaurant_settings')
+        .select('*')
+        .eq('restaurant_id', restaurantId)
+        .maybeSingle()
+
       if (error) throw error
 
       if (data) {
@@ -288,7 +287,6 @@ export default function ReservationModal({ isOpen, onClose, onSuccess, reservati
 
       let q = supabase
         .from('reservations')
-        // prendo solo ciò che mi serve, ma includo anche varianti adult/children se esistono
         .select('id, pax, guests_adults, guests_children, adults, children, status')
         .eq('date', formData.date)
         .eq('status', 'confirmed')
@@ -364,10 +362,12 @@ export default function ReservationModal({ isOpen, onClose, onSuccess, reservati
   }
 
   const buildPayloadFull = (status: ReservationStatus) => {
-    // se la tabella ha anche guests_adults/guests_children o adults/children, proviamo
     const pax = Number(formData.guests_adults) + Number(formData.guests_children)
+
     return {
       ...buildPayloadMinimal(status),
+      pax, // ✅ usato davvero
+
       guests_adults: Number(formData.guests_adults) || 0,
       guests_children: Number(formData.guests_children) || 0,
       adults: Number(formData.guests_adults) || 0,
@@ -377,7 +377,6 @@ export default function ReservationModal({ isOpen, onClose, onSuccess, reservati
   }
 
   const verifyInsertedExists = async (payload: any) => {
-    // verifica “forte”: stessa data/time/phone/restaurant_id, ultimo record
     if (!restaurantId) return null
     const { data, error } = await supabase
       .from('reservations')
@@ -406,31 +405,37 @@ export default function ReservationModal({ isOpen, onClose, onSuccess, reservati
       const payloadMin = buildPayloadMinimal(status)
 
       if (reservation?.id) {
-        // ✅ UPDATE: prima prova full, poi fallback minimal (per colonne non esistenti)
-        let upd = await supabase.from('reservations').update(payloadFull).eq('id', reservation.id).eq('restaurant_id', restaurantId).select('*').maybeSingle()
+        let upd = await supabase
+          .from('reservations')
+          .update(payloadFull)
+          .eq('id', reservation.id)
+          .eq('restaurant_id', restaurantId)
+          .select('*')
+          .maybeSingle()
 
         if (upd.error) {
-          const upd2 = await supabase.from('reservations').update(payloadMin).eq('id', reservation.id).eq('restaurant_id', restaurantId).select('*').maybeSingle()
+          const upd2 = await supabase
+            .from('reservations')
+            .update(payloadMin)
+            .eq('id', reservation.id)
+            .eq('restaurant_id', restaurantId)
+            .select('*')
+            .maybeSingle()
           if (upd2.error) throw upd2.error
           upd = upd2 as any
         }
 
         alert('✅ Prenotazione aggiornata!')
       } else {
-        // ✅ CREATE: 1) tentativo diretto Supabase (così non “finge”)
         let inserted: any = null
 
         const ins1 = await supabase.from('reservations').insert(payloadFull).select('*').maybeSingle()
-        if (!ins1.error) {
-          inserted = ins1.data
-        } else {
+        if (!ins1.error) inserted = ins1.data
+        else {
           const ins2 = await supabase.from('reservations').insert(payloadMin).select('*').maybeSingle()
-          if (!ins2.error) {
-            inserted = ins2.data
-          }
+          if (!ins2.error) inserted = ins2.data
         }
 
-        // 2) se client non riesce (RLS ecc.), fallback API ma poi verifico DB
         if (!inserted) {
           const authHeaders = await getAuthHeaders()
           const res = await fetch('/api/reservations/create', {
@@ -440,11 +445,8 @@ export default function ReservationModal({ isOpen, onClose, onSuccess, reservati
           })
 
           const json = await res.json().catch(() => ({}))
-          if (!res.ok || !json?.ok) {
-            throw new Error(json?.error || 'Errore creazione prenotazione (API)')
-          }
+          if (!res.ok || !json?.ok) throw new Error(json?.error || 'Errore creazione prenotazione (API)')
 
-          // ✅ verifica reale: se non la trovo, NON dico “salvato”
           inserted = await verifyInsertedExists({ ...payloadMin, pax })
           if (!inserted) {
             throw new Error('La API ha risposto OK ma non trovo la riga in DB. Verifica /api/reservations/create, tenant e RLS.')
@@ -461,7 +463,6 @@ export default function ReservationModal({ isOpen, onClose, onSuccess, reservati
         alert(statusMsg[status] || '✅ Prenotazione salvata')
       }
 
-      // reset + refresh counts
       setFormData({
         name: '',
         email: '',
@@ -498,7 +499,6 @@ export default function ReservationModal({ isOpen, onClose, onSuccess, reservati
         return
       }
 
-      // ✅ niente vincolo duro: solo warning + scelta (conferma comunque o lista attesa)
       if (!reservation?.id && formData.status === 'confirmed') {
         if (totalGuests > capacityInfo.remaining) {
           setOverbookingDialog({
@@ -578,12 +578,10 @@ export default function ReservationModal({ isOpen, onClose, onSuccess, reservati
             <div className="relative p-6 space-y-4">
               <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
                 <p className="text-sm text-neutral-300">
-                  Disponibili oggi:{' '}
-                  <span className="font-extrabold text-amber-300">{overbookingDialog.remaining} posti</span>
+                  Disponibili oggi: <span className="font-extrabold text-amber-300">{overbookingDialog.remaining} posti</span>
                 </p>
                 <p className="text-sm text-neutral-300 mt-1">
-                  Richiesti:{' '}
-                  <span className="font-extrabold text-amber-300">{overbookingDialog.requestedGuests} persone</span>
+                  Richiesti: <span className="font-extrabold text-amber-300">{overbookingDialog.requestedGuests} persone</span>
                 </p>
               </div>
 
@@ -612,7 +610,6 @@ export default function ReservationModal({ isOpen, onClose, onSuccess, reservati
               <button
                 onClick={() => {
                   setOverbookingDialog({ ...overbookingDialog, isOpen: false })
-                  // conferma comunque (senza vincolo duro)
                   saveReservation('confirmed')
                 }}
                 className="w-full px-4 py-3 rounded-2xl bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 text-white font-semibold transition-all"
@@ -626,13 +623,11 @@ export default function ReservationModal({ isOpen, onClose, onSuccess, reservati
 
       {/* Main modal */}
       <div className="relative w-full max-w-2xl overflow-hidden rounded-[28px] border border-white/10 bg-gradient-to-br from-neutral-950 via-slate-950 to-neutral-950 shadow-2xl">
-        {/* glow */}
         <div className="pointer-events-none absolute inset-0 opacity-70">
           <div className="absolute -top-32 -left-32 h-[380px] w-[380px] rounded-full bg-secondary-500/10 blur-3xl" />
           <div className="absolute -bottom-40 -right-40 h-[440px] w-[440px] rounded-full bg-primary-500/10 blur-3xl" />
         </div>
 
-        {/* header */}
         <div className="relative flex items-center justify-between gap-4 px-6 py-5 border-b border-white/10 bg-white/5">
           <div className="min-w-0">
             <h2 className="text-xl font-extrabold bg-gradient-to-r from-secondary-200 via-primary-200 to-secondary-200 bg-clip-text text-transparent">
@@ -659,10 +654,8 @@ export default function ReservationModal({ isOpen, onClose, onSuccess, reservati
           </button>
         </div>
 
-        {/* content scroller */}
         <div className="relative max-h-[78vh] overflow-y-auto">
           <form onSubmit={handleSubmit} className="p-6 space-y-5">
-            {/* Summary */}
             <div className="rounded-2xl border border-white/10 bg-neutral-950/30 p-5">
               <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                 <div className="flex items-center gap-3">
@@ -687,7 +680,6 @@ export default function ReservationModal({ isOpen, onClose, onSuccess, reservati
               </div>
             </div>
 
-            {/* Date */}
             <InputShell icon={<Calendar className="w-4 h-4" />} label="Data" required helper={dayLabel}>
               <input
                 type="date"
@@ -699,7 +691,6 @@ export default function ReservationModal({ isOpen, onClose, onSuccess, reservati
               />
             </InputShell>
 
-            {/* Nome */}
             <InputShell icon={<Users className="w-4 h-4" />} label="Nome cliente" required>
               <input
                 type="text"
@@ -712,7 +703,6 @@ export default function ReservationModal({ isOpen, onClose, onSuccess, reservati
               />
             </InputShell>
 
-            {/* Pax */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <InputShell icon={<Users className="w-4 h-4" />} label="Adulti" required>
                 <input
@@ -738,7 +728,6 @@ export default function ReservationModal({ isOpen, onClose, onSuccess, reservati
               </InputShell>
             </div>
 
-            {/* Orario */}
             <InputShell icon={<Clock3 className="w-4 h-4" />} label="Orario" required helper="Nessun vincolo fascia: solo capienza globale.">
               <select
                 value={hhmm(formData.time)}
@@ -758,7 +747,6 @@ export default function ReservationModal({ isOpen, onClose, onSuccess, reservati
               </select>
             </InputShell>
 
-            {/* Area */}
             <InputShell icon={<MapPin className="w-4 h-4" />} label="Area" required>
               <select
                 name="area"
@@ -779,7 +767,6 @@ export default function ReservationModal({ isOpen, onClose, onSuccess, reservati
               </select>
             </InputShell>
 
-            {/* Stato */}
             <InputShell icon={<BadgeCheck className="w-4 h-4" />} label="Stato">
               <select
                 name="status"
@@ -806,7 +793,6 @@ export default function ReservationModal({ isOpen, onClose, onSuccess, reservati
               </select>
             </InputShell>
 
-            {/* Telefono + Email */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <InputShell icon={<Phone className="w-4 h-4" />} label="Telefono" required>
                 <input
@@ -832,7 +818,6 @@ export default function ReservationModal({ isOpen, onClose, onSuccess, reservati
               </InputShell>
             </div>
 
-            {/* Note */}
             <InputShell icon={<BadgeCheck className="w-4 h-4" />} label="Note speciali">
               <textarea
                 name="special_requests"
@@ -859,7 +844,6 @@ export default function ReservationModal({ isOpen, onClose, onSuccess, reservati
           </form>
         </div>
 
-        {/* footer sticky */}
         <div className="relative px-6 py-5 border-t border-white/10 bg-neutral-950/60 backdrop-blur-xl">
           <div className="flex gap-3">
             <button

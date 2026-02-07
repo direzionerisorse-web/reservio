@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Plus, Edit2, Trash2, AlertTriangle, CheckCircle2, X, Hash } from 'lucide-react'
+import { Plus, Edit2, Trash2, AlertTriangle, CheckCircle2, X, Hash, Eye, EyeOff } from 'lucide-react'
 import { supabase } from '@/lib/supabaseClient'
 import { useRestaurantStore } from '@/lib/store'
 
@@ -15,6 +15,7 @@ interface Table {
 interface Area {
   id: string
   name: string
+  public_visible?: boolean | null
   tables?: Table[]
 }
 
@@ -33,6 +34,10 @@ function normalizeLabel(s: any) {
   return String(s || '').trim().toLowerCase()
 }
 
+function isPublicVisible(area: Area) {
+  return area.public_visible !== false
+}
+
 export default function AreasManagementPage() {
   const [areas, setAreas] = useState<Area[]>([])
   const [loading, setLoading] = useState(true)
@@ -40,6 +45,9 @@ export default function AreasManagementPage() {
   const [tables, setTables] = useState<Table[]>([])
   const [editingAreaId, setEditingAreaId] = useState<string | null>(null)
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+
+  // per-area toggle busy state (no spam clicking)
+  const [visBusy, setVisBusy] = useState<Record<string, boolean>>({})
 
   const restaurantIdFromStore = useRestaurantStore((s: any) => {
     return (
@@ -111,6 +119,52 @@ export default function AreasManagementPage() {
     })
   }
 
+  const togglePublicVisibility = async (areaId: string) => {
+    const area = areas.find((a) => a.id === areaId)
+    if (!area) return
+
+    if (!restaurantId) {
+      setMessage({ type: 'error', text: 'Nessun ristorante attivo. Vai su “Seleziona ristorante”.' })
+      return
+    }
+
+    if (visBusy[areaId]) return
+
+    const nextVal = !isPublicVisible(area)
+
+    // optimistic UI
+    setAreas((prev) => prev.map((a) => (a.id === areaId ? { ...a, public_visible: nextVal } : a)))
+    setVisBusy((prev) => ({ ...prev, [areaId]: true }))
+
+    try {
+      // Use Supabase direct update (reliable, SaaS-ready via RLS)
+      const { error } = await supabase
+        .from('restaurant_areas')
+        .update({ public_visible: nextVal })
+        .eq('id', areaId)
+
+      if (error) throw error
+
+      setMessage({
+        type: 'success',
+        text: nextVal ? 'Area resa VISIBILE al pubblico ✅' : 'Area resa NON visibile al pubblico ✅',
+      })
+      setTimeout(() => setMessage(null), 2500)
+    } catch (e: any) {
+      console.error('toggle public_visible error', e)
+
+      // rollback
+      setAreas((prev) => prev.map((a) => (a.id === areaId ? { ...a, public_visible: !nextVal } : a)))
+      setMessage({
+        type: 'error',
+        text: e?.message || 'Errore: impossibile aggiornare la visibilità pubblica.',
+      })
+      setTimeout(() => setMessage(null), 3500)
+    } finally {
+      setVisBusy((prev) => ({ ...prev, [areaId]: false }))
+    }
+  }
+
   // Submit area + tavoli
   const handleSubmitArea = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -154,9 +208,10 @@ export default function AreasManagementPage() {
         return
       }
 
-      const num = t.table_number === null || t.table_number === undefined || String(t.table_number).trim() === ''
-        ? null
-        : safeInt(t.table_number, -1)
+      const num =
+        t.table_number === null || t.table_number === undefined || String(t.table_number).trim() === ''
+          ? null
+          : safeInt(t.table_number, -1)
 
       if (num !== null) {
         if (num < 1) {
@@ -220,12 +275,14 @@ export default function AreasManagementPage() {
   const handleEdit = (area: Area) => {
     setEditingAreaId(area.id)
     setAreaFormData({ name: area.name })
-    setTables((area.tables || []).map((t) => ({
-      id: t.id,
-      table_label: t.table_label,
-      table_number: t.table_number ?? null,
-      capacity: safeInt(t.capacity, 4),
-    })))
+    setTables(
+      (area.tables || []).map((t) => ({
+        id: t.id,
+        table_label: t.table_label,
+        table_number: t.table_number ?? null,
+        capacity: safeInt(t.capacity, 4),
+      }))
+    )
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -297,7 +354,11 @@ export default function AreasManagementPage() {
                 : 'bg-red-500/10 border-red-500/25 text-red-200'
             }`}
           >
-            {message.type === 'success' ? <CheckCircle2 className="w-5 h-5" /> : <AlertTriangle className="w-5 h-5" />}
+            {message.type === 'success' ? (
+              <CheckCircle2 className="w-5 h-5" />
+            ) : (
+              <AlertTriangle className="w-5 h-5" />
+            )}
             <span className="font-semibold">{message.text}</span>
           </div>
         )}
@@ -364,11 +425,7 @@ export default function AreasManagementPage() {
                               placeholder="22"
                               value={table.table_number ?? ''}
                               onChange={(e) =>
-                                updateTableRow(
-                                  idx,
-                                  'table_number',
-                                  e.target.value === '' ? null : parseInt(e.target.value, 10)
-                                )
+                                updateTableRow(idx, 'table_number', e.target.value === '' ? null : parseInt(e.target.value, 10))
                               }
                               className="w-full pl-8 pr-2 py-2 bg-white/5 border border-white/10 rounded-xl text-white text-sm focus:border-primary-500 focus:bg-white/10 outline-none transition-all"
                             />
@@ -445,69 +502,101 @@ export default function AreasManagementPage() {
                   <p className="text-white/60 font-semibold">Nessuna area creata. Crea la prima area! ➕</p>
                 </div>
               ) : (
-                areas.map((area) => (
-                  <div
-                    key={area.id}
-                    className="bg-white/5 border border-white/10 rounded-[22px] p-6 hover:border-white/20 transition-all shadow-2xl"
-                  >
-                    {/* Header area */}
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="flex-1 min-w-0">
-                        <h3 className="text-lg font-extrabold text-white truncate">{area.name}</h3>
-                        <p className="text-sm text-white/60">
-                          🪑 {area.tables?.length || 0} tavoli
-                        </p>
+                areas.map((area) => {
+                  const visible = isPublicVisible(area)
+                  const busy = !!visBusy[area.id]
+
+                  return (
+                    <div
+                      key={area.id}
+                      className="bg-white/5 border border-white/10 rounded-[22px] p-6 hover:border-white/20 transition-all shadow-2xl"
+                    >
+                      {/* Header area */}
+                      <div className="flex items-start justify-between gap-4 mb-4">
+                        <div className="flex-1 min-w-0">
+                          <h3 className="text-lg font-extrabold text-white truncate">{area.name}</h3>
+                          <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <span className="text-sm text-white/60">🪑 {area.tables?.length || 0} tavoli</span>
+
+                            {/* BIG Public visibility pill */}
+                            <button
+                              type="button"
+                              onClick={() => togglePublicVisibility(area.id)}
+                              disabled={busy}
+                              className={[
+                                'ml-0 sm:ml-2 inline-flex items-center gap-2 rounded-2xl border px-4 py-2 text-sm font-extrabold tracking-wide transition',
+                                busy ? 'opacity-60 cursor-not-allowed' : 'hover:scale-[1.01]',
+                                visible
+                                  ? 'border-emerald-400/25 bg-emerald-400/10 text-emerald-200'
+                                  : 'border-red-400/25 bg-red-400/10 text-red-200',
+                              ].join(' ')}
+                              title={
+                                visible
+                                  ? 'Clicca per NASCONDERE quest’area nel pubblico'
+                                  : 'Clicca per RENDERE visibile quest’area nel pubblico'
+                              }
+                            >
+                              {visible ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                              {visible ? 'VISIBILE AL PUBBLICO' : 'NON VISIBILE (PUBBLICO)'}
+                              <span className="ml-1 rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-white/80">
+                                {visible ? 'ON' : 'OFF'}
+                              </span>
+                            </button>
+                          </div>
+
+                          <div className="mt-1 text-[11px] text-white/45">
+                            Questo flag controlla cosa vede il cliente in <span className="text-white/70 font-semibold">/r/[slug]</span>.
+                          </div>
+                        </div>
+
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => handleEdit(area)}
+                            className="p-2 rounded-xl bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/20 text-sky-200 transition-all"
+                            title="Modifica"
+                          >
+                            <Edit2 className="w-5 h-5" />
+                          </button>
+
+                          <button
+                            onClick={() => handleDelete(area.id)}
+                            className="p-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-200 transition-all"
+                            title="Elimina"
+                          >
+                            <Trash2 className="w-5 h-5" />
+                          </button>
+                        </div>
                       </div>
 
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => handleEdit(area)}
-                          className="p-2 rounded-xl bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/20 text-sky-200 transition-all"
-                          title="Modifica"
-                        >
-                          <Edit2 className="w-5 h-5" />
-                        </button>
-
-                        <button
-                          onClick={() => handleDelete(area.id)}
-                          className="p-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-200 transition-all"
-                          title="Elimina"
-                        >
-                          <Trash2 className="w-5 h-5" />
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Lista tavoli */}
-                    {area.tables && area.tables.length > 0 && (
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                        {area.tables
-                          .slice()
-                          .sort((a, b) => {
-                            const na = a.table_number ?? 999999
-                            const nb = b.table_number ?? 999999
-                            if (na !== nb) return na - nb
-                            return String(a.table_label).localeCompare(String(b.table_label))
-                          })
-                          .map((table, idx) => (
-                            <div key={idx} className="bg-neutral-950/30 border border-white/10 rounded-2xl p-3">
-                              <div className="flex items-center justify-between gap-2">
-                                <p className="text-sm font-extrabold text-white truncate">
-                                  {table.table_label}
-                                </p>
-                                {table.table_number ? (
-                                  <span className="text-[11px] px-2 py-1 rounded-full bg-white/5 border border-white/10 text-white/80 font-semibold">
-                                    #{table.table_number}
-                                  </span>
-                                ) : null}
+                      {/* Lista tavoli */}
+                      {area.tables && area.tables.length > 0 && (
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                          {area.tables
+                            .slice()
+                            .sort((a, b) => {
+                              const na = a.table_number ?? 999999
+                              const nb = b.table_number ?? 999999
+                              if (na !== nb) return na - nb
+                              return String(a.table_label).localeCompare(String(b.table_label))
+                            })
+                            .map((table, idx) => (
+                              <div key={idx} className="bg-neutral-950/30 border border-white/10 rounded-2xl p-3">
+                                <div className="flex items-center justify-between gap-2">
+                                  <p className="text-sm font-extrabold text-white truncate">{table.table_label}</p>
+                                  {table.table_number ? (
+                                    <span className="text-[11px] px-2 py-1 rounded-full bg-white/5 border border-white/10 text-white/80 font-semibold">
+                                      #{table.table_number}
+                                    </span>
+                                  ) : null}
+                                </div>
+                                <p className="text-xs text-white/50 mt-1">{table.capacity} coperti</p>
                               </div>
-                              <p className="text-xs text-white/50 mt-1">{table.capacity} coperti</p>
-                            </div>
-                          ))}
-                      </div>
-                    )}
-                  </div>
-                ))
+                            ))}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })
               )}
             </div>
           </div>

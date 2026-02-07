@@ -391,10 +391,14 @@ export default function StaffPeoplePage() {
                 const dept = s.department_id ? deptById.get(s.department_id) : null;
                 const role = s.role_id ? roleById.get(s.role_id) : null;
                 return (
-                  <div key={s.id} className="px-4 py-3 flex items-center justify-between gap-3">
+                  <div key={s.id} className={clsx("px-4 py-3 flex items-center justify-between gap-3", !s.is_active && "opacity-80")}>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <div className={clsx("w-2.5 h-2.5 rounded-full border border-white/15", s.is_active ? "bg-emerald-400/70" : "bg-white/10")} />
+                        {s.is_active ? (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-300" />
+                        ) : (
+                          <XCircle className="w-4 h-4 text-slate-400/70" />
+                        )}
                         <div className="font-semibold text-slate-50 truncate">{s.full_name}</div>
                         {dept ? (
                           <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-slate-200">

@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Navigation from '@/components/Navigation'
 import { useRestaurantStore } from '@/lib/store'
-import { t } from '@/lib/locales'
 import { supabase } from '@/lib/supabaseClient'
 
 export default function AdminLoginPage() {
@@ -16,7 +15,7 @@ export default function AdminLoginPage() {
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [isLogin, setIsLogin] = useState(true)
+  const [isLogin] = useState(true)
 
   const redirect = searchParams.get('redirect') || '/admin'
 

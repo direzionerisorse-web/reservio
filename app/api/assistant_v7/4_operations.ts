@@ -6,7 +6,6 @@
 // - genera report "situazione oggi" con dati reali (prenotazioni + tavoli)
 
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
-import { supabase } from '@/lib/supabaseClient'
 import { runReservationPostInsert } from '@/lib/reservations/post-insert.server'
 import { v4 as uuidv4 } from 'uuid'
 
@@ -49,12 +48,28 @@ export interface OperatorExecutionResult {
 }
 
 // ============================================================
-// UTIL DB
+// UTIL DATE (LOCALE, NO UTC)
+// ============================================================
+
+function getLocalISODate(d: Date = new Date()): string {
+  const tzOffsetMs = d.getTimezoneOffset() * 60_000
+  const local = new Date(d.getTime() - tzOffsetMs)
+  return local.toISOString().slice(0, 10) // YYYY-MM-DD in locale
+}
+
+function getLocalHHMM(d: Date = new Date()): string {
+  const hh = String(d.getHours()).padStart(2, '0')
+  const mm = String(d.getMinutes()).padStart(2, '0')
+  return `${hh}:${mm}`
+}
+
+// ============================================================
+// UTIL DB (SERVER-ONLY): SOLO supabaseAdmin
 // ============================================================
 
 function getDbClientOrThrow(): any {
-  const sb = supabaseAdmin() || supabase
-  if (!sb) throw new Error('Missing SUPABASE env (no supabase client available)')
+  const sb = supabaseAdmin()
+  if (!sb) throw new Error('Missing SUPABASE env (supabaseAdmin unavailable)')
   return sb
 }
 
@@ -209,22 +224,19 @@ async function getTodayOperationalStatus(
   const sb = getDbClientOrThrow()
 
   const nowDate = new Date()
-  const today = nowDate.toISOString().slice(0, 10) // YYYY-MM-DD
-  const nowTime = nowDate.toTimeString().slice(0, 5) // HH:MM
+  const today = getLocalISODate(nowDate) // ✅ locale
+  const nowTime = getLocalHHMM(nowDate)  // ✅ locale
 
   const dateItalian = formatItalianDate(today)
 
   // 1) AREE dal DB reale (filtrate per ristorante se presente)
   let areasQuery = sb.from('restaurant_areas').select('id, name, max_tables')
-
   if (restaurantId) areasQuery = areasQuery.eq('restaurant_id', restaurantId)
 
   const { data: areasData, error: areasError } = await areasQuery
-
   if (areasError) {
     console.warn('getTodayOperationalStatus restaurant_areas error:', areasError.message)
   }
-
   const areas = areasData || []
 
   // 2) PRENOTAZIONI di oggi (filtrate per ristorante se presente)
@@ -236,11 +248,9 @@ async function getTodayOperationalStatus(
   if (restaurantId) reservationsQuery = reservationsQuery.eq('restaurant_id', restaurantId)
 
   const { data: reservationsData, error: reservationsError } = await reservationsQuery
-
   if (reservationsError) {
     console.warn('getTodayOperationalStatus reservations error:', reservationsError.message)
   }
-
   const reservations = reservationsData || []
 
   // 3) STATISTICHE PER AREA
@@ -314,7 +324,6 @@ async function getTodayOperationalStatus(
     }
 
     const { data: tablesData, error: tablesError } = await tablesQuery
-
     if (tablesError) {
       console.warn('getTodayOperationalStatus table_occupancy error:', tablesError.message)
       continue
@@ -513,12 +522,14 @@ export async function runAssistantOperatorV7(
 ): Promise<OperatorExecutionResult> {
   const effective: OperatorExecutionOptions = {
     autoCreateReservations: options.autoCreateReservations ?? true,
-    autoSendWhatsApp: options.autoSendWhatsApp ?? true, // default ON
+    autoSendWhatsApp: options.autoSendWhatsApp ?? false, // ✅ default OFF
     restaurantId: options.restaurantId ?? null,
   }
 
-  // 1) Cervello AI (euristiche + Groq + RAG)
-  const brain = await processUserMessageWithGroqBrain(userMessage)
+  // 1) Cervello AI (euristiche + Groq + RAG) — tenant-aware
+  const brain = await processUserMessageWithGroqBrain(userMessage, {
+    restaurantId: effective.restaurantId ?? null,
+  })
 
   const operations: OperatorOperationsMeta = {
     errors: [],

@@ -1,24 +1,55 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
+function getTenantId(req: Request) {
+  const t = req.headers.get("x-tenant-id")?.trim();
+  return t || null;
+}
+
+function makeAdminSupabase() {
+  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_SERVICE_ROLE ||
+    "";
+
+  if (!url || !key) throw new Error("missing supabase env");
+
+  return createClient(url, key, {
+    auth: { persistSession: false },
+    global: { headers: { "X-Client-Info": "wepax-analytics-history" } },
+  });
+}
+
 export async function GET(req: Request) {
-  const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
-  );
+  try {
+    const tenantId = getTenantId(req);
+    if (!tenantId) {
+      return NextResponse.json({ error: "Tenant non selezionato." }, { status: 400 });
+    }
 
-  const { searchParams } = new URL(req.url);
-  const from = searchParams.get("from");
-  const to = searchParams.get("to");
+    const supabase = makeAdminSupabase();
 
-  let query = supabase.from("analytics_daily_summary").select("*");
+    const { searchParams } = new URL(req.url);
+    const from = searchParams.get("from");
+    const to = searchParams.get("to");
 
-  if (from) query = query.gte("date", from);
-  if (to) query = query.lte("date", to);
+    let query = supabase
+      .from("analytics_daily_summary")
+      .select("*")
+      .eq("restaurant_id", tenantId);
 
-  const { data, error } = await query.order("date", { ascending: true });
+    if (from) query = query.gte("date", from);
+    if (to) query = query.lte("date", to);
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    const { data, error } = await query.order("date", { ascending: true });
 
-  return NextResponse.json({ data });
+    if (error) {
+      return NextResponse.json({ error: "Storico non disponibile." }, { status: 500 });
+    }
+
+    return NextResponse.json({ data: data || [] }, { status: 200 });
+  } catch {
+    return NextResponse.json({ error: "Storico non disponibile." }, { status: 500 });
+  }
 }

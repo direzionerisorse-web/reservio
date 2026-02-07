@@ -7,25 +7,26 @@ create extension if not exists pgcrypto;
 
 -- =========================================================
 -- 1) Helper: membership check (SaaS tenant-aware)
---    Nota: se restaurant_members non esiste, questa migrazione fallirà.
+--    IMPORTANT: sul remoto esiste già la funzione con parametro "rid".
+--    Non cambiare il nome del parametro in OR REPLACE (42P13).
 -- =========================================================
-create or replace function public.is_restaurant_member(p_restaurant_id uuid)
+create or replace function public.is_restaurant_member(rid uuid)
 returns boolean
 language sql
 stable
 security definer
 set search_path = public, auth
-as $$
+as $is_restaurant_member$
   select exists (
     select 1
     from public.restaurant_members rm
-    where rm.restaurant_id = p_restaurant_id
+    where rm.restaurant_id = rid
       and (
         rm.auth_user_id = auth.uid()
         or rm.user_id = auth.uid()
       )
   );
-$$;
+$is_restaurant_member$;
 
 revoke all on function public.is_restaurant_member(uuid) from public;
 grant execute on function public.is_restaurant_member(uuid) to anon, authenticated, service_role;
@@ -124,19 +125,17 @@ create index if not exists ops_memory_rollups_period_idx
 
 -- =========================================================
 -- 3) Trigger updated_at + hardening NOT NULL (category/title)
---    IMPORTANTISSIMO: default NON salva se inserisci NULL esplicito.
---    Quindi: trigger BEFORE INSERT/UPDATE che coalesce.
 -- =========================================================
 
 create or replace function public.set_updated_at()
 returns trigger
 language plpgsql
-as $$
+as $set_updated_at$
 begin
   new.updated_at := now();
   return new;
 end;
-$$;
+$set_updated_at$;
 
 drop trigger if exists trg_ops_memory_jobs_updated_at on public.ops_memory_jobs;
 create trigger trg_ops_memory_jobs_updated_at
@@ -157,38 +156,47 @@ for each row execute function public.set_updated_at();
 create or replace function public.ops_memory_items_hardening()
 returns trigger
 language plpgsql
-as $$
+as $ops_memory_items_hardening$
 begin
   -- category
   if new.category is null or btrim(new.category) = '' then
     new.category := coalesce(nullif(btrim(new.kind), ''), 'note');
   end if;
 
-  -- title (prende summary, poi details, poi placeholder)
+  -- title (summary -> details -> placeholder)
+  -- NOTE: in alcuni ambienti summary/details possono essere jsonb -> btrim(jsonb) esplode.
+  -- Usiamo ::text e togliamo virgolette JSON ai bordi.
   if new.title is null or btrim(new.title) = '' then
     new.title := coalesce(
-      nullif(btrim(new.summary), ''),
-      nullif(btrim(new.details), ''),
+      nullif(btrim(trim(both '"' from (new.summary::text))), ''),
+      nullif(btrim(trim(both '"' from (new.details::text))), ''),
       'Untitled'
     );
   end if;
 
   return new;
 end;
-$$;
+$ops_memory_items_hardening$;
 
 drop trigger if exists trg_ops_memory_items_hardening on public.ops_memory_items;
 create trigger trg_ops_memory_items_hardening
 before insert or update on public.ops_memory_items
 for each row execute function public.ops_memory_items_hardening();
 
--- (opzionale ma utile) backfill eventuali righe vecchie
+-- backfill eventuali righe vecchie
 update public.ops_memory_items
 set category = coalesce(nullif(btrim(category), ''), coalesce(nullif(btrim(kind), ''), 'note'))
 where category is null or btrim(category) = '';
 
 update public.ops_memory_items
-set title = coalesce(nullif(btrim(title), ''), coalesce(nullif(btrim(summary), ''), nullif(btrim(details), ''), 'Untitled'))
+set title = coalesce(
+  nullif(btrim(title), ''),
+  coalesce(
+    nullif(btrim(trim(both '"' from (summary::text))), ''),
+    nullif(btrim(trim(both '"' from (details::text))), ''),
+    'Untitled'
+  )
+)
 where title is null or btrim(title) = '';
 
 -- =========================================================
@@ -253,29 +261,38 @@ with check (public.is_restaurant_member(restaurant_id));
 
 -- =========================================================
 -- 5) RPC: enqueue / claim / finish
---    - enqueue: crea job queued (source_ref uuid)
---    - claim: prende 1 job queued, lo locka, status processing
---    - finish: set done/error
 -- =========================================================
 
--- 5.1 enqueue (core: uuid)
+-- 5.1 enqueue (SaaS-safe: p_source_ref TEXT con cast safe)
+drop function if exists public.ops_enqueue_memory_job(uuid, text, uuid);
 drop function if exists public.ops_enqueue_memory_job(uuid, text, text);
 
 create or replace function public.ops_enqueue_memory_job(
   p_restaurant_id uuid,
   p_source_type text default 'manual',
-  p_source_ref uuid default null
+  p_source_ref text default null
 )
 returns uuid
 language plpgsql
 security definer
 set search_path = public, auth
-as $$
+as $ops_enqueue_memory_job$
 declare
   v_id uuid;
+  v_source_ref uuid;
 begin
   if not public.is_restaurant_member(p_restaurant_id) then
     raise exception 'not a member of restaurant %', p_restaurant_id using errcode='42501';
+  end if;
+
+  v_source_ref := null;
+
+  if p_source_ref is not null and btrim(p_source_ref) <> '' then
+    begin
+      v_source_ref := p_source_ref::uuid;
+    exception when others then
+      v_source_ref := null;
+    end;
   end if;
 
   insert into public.ops_memory_jobs (
@@ -284,7 +301,7 @@ begin
   values (
     p_restaurant_id,
     coalesce(nullif(btrim(p_source_type), ''), 'manual'),
-    p_source_ref,
+    v_source_ref,
     'queued',
     now(),
     now()
@@ -293,7 +310,7 @@ begin
 
   return v_id;
 end;
-$$;
+$ops_enqueue_memory_job$;
 
 -- 5.2 claim (worker: service_role o edge function con service key)
 create or replace function public.ops_claim_memory_job(
@@ -309,7 +326,7 @@ returns table (
 language plpgsql
 security definer
 set search_path = public, auth
-as $$
+as $ops_claim_memory_job$
 begin
   return query
   with c as (
@@ -332,7 +349,7 @@ begin
   where j.id = c.id
   returning j.id, j.restaurant_id, j.source_type, j.source_ref, j.status;
 end;
-$$;
+$ops_claim_memory_job$;
 
 -- 5.3 finish job
 create or replace function public.ops_finish_memory_job(
@@ -344,7 +361,7 @@ returns void
 language plpgsql
 security definer
 set search_path = public, auth
-as $$
+as $ops_finish_memory_job$
 begin
   if p_status not in ('done','error') then
     raise exception 'invalid status %', p_status using errcode='22000';
@@ -358,14 +375,14 @@ begin
     updated_at = now()
   where id = p_job_id;
 end;
-$$;
+$ops_finish_memory_job$;
 
 -- 5.4 Grants
-revoke all on function public.ops_enqueue_memory_job(uuid, text, uuid) from public;
+revoke all on function public.ops_enqueue_memory_job(uuid, text, text) from public;
 revoke all on function public.ops_claim_memory_job(uuid) from public;
 revoke all on function public.ops_finish_memory_job(uuid, text, text) from public;
 
-grant execute on function public.ops_enqueue_memory_job(uuid, text, uuid) to authenticated, service_role;
+grant execute on function public.ops_enqueue_memory_job(uuid, text, text) to authenticated, service_role;
 grant execute on function public.ops_claim_memory_job(uuid) to service_role;
 grant execute on function public.ops_finish_memory_job(uuid, text, text) to service_role;
 

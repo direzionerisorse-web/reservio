@@ -43,70 +43,75 @@ const statusLabels: Record<ReservationStatus, string> = {
 }
 
 // ✅ COLORI SUPER TECH
-const statusStyles: Record<ReservationStatus, { bg: string; text: string; badge: string }> = {
+const statusStyles: Record<
+  ReservationStatus,
+  { bg: string; badge: string; text: string; border: string }
+> = {
   confirmed: {
-    bg: 'from-emerald-900/40 to-teal-900/40 border-emerald-500/50',
-    text: 'text-emerald-300',
-    badge: 'bg-gradient-to-r from-emerald-500 to-teal-400 text-black font-bold shadow-lg shadow-emerald-500/50',
+    bg: 'from-emerald-900/40 to-emerald-950/60',
+    badge: 'bg-emerald-500/20 text-emerald-200 border border-emerald-500/30',
+    text: 'text-emerald-200',
+    border: 'border-emerald-500/20',
   },
   pending: {
-    bg: 'from-amber-900/40 to-orange-900/40 border-amber-500/50',
-    text: 'text-amber-300',
-    badge: 'bg-gradient-to-r from-amber-400 to-orange-500 text-black font-bold shadow-lg shadow-amber-500/50',
+    bg: 'from-amber-900/40 to-amber-950/60',
+    badge: 'bg-amber-500/20 text-amber-200 border border-amber-500/30',
+    text: 'text-amber-200',
+    border: 'border-amber-500/20',
   },
   completed: {
-    bg: 'from-cyan-900/40 to-blue-900/40 border-cyan-500/50',
-    text: 'text-cyan-300',
-    badge: 'bg-gradient-to-r from-cyan-400 to-blue-500 text-black font-bold shadow-lg shadow-cyan-500/50',
+    bg: 'from-cyan-900/40 to-cyan-950/60',
+    badge: 'bg-cyan-500/20 text-cyan-200 border border-cyan-500/30',
+    text: 'text-cyan-200',
+    border: 'border-cyan-500/20',
   },
   cancelled: {
-    bg: 'from-rose-900/40 to-red-900/40 border-rose-500/50',
-    text: 'text-rose-300',
-    badge: 'bg-gradient-to-r from-rose-500 to-red-600 text-white font-bold shadow-lg shadow-rose-500/50',
+    bg: 'from-rose-900/40 to-rose-950/60',
+    badge: 'bg-rose-500/20 text-rose-200 border border-rose-500/30',
+    text: 'text-rose-200',
+    border: 'border-rose-500/20',
   },
   waiting_list: {
-    bg: 'from-purple-900/40 to-violet-900/40 border-purple-500/50',
-    text: 'text-purple-300',
-    badge: 'bg-gradient-to-r from-purple-500 to-violet-600 text-white font-bold shadow-lg shadow-purple-500/50',
+    bg: 'from-purple-900/40 to-purple-950/60',
+    badge: 'bg-purple-500/20 text-purple-200 border border-purple-500/30',
+    text: 'text-purple-200',
+    border: 'border-purple-500/20',
   },
-}
-
-function getRestaurantIdFromStore(store: any): string | null {
-  const cands = [
-    store?.restaurantId,
-    store?.restaurant_id,
-    store?.selectedRestaurantId,
-    store?.currentRestaurantId,
-    store?.restaurant?.id,
-    store?.selectedRestaurant?.id,
-  ]
-  const found = cands.find((v) => typeof v === 'string' && v.trim())
-  return found ? String(found).trim() : null
-}
-
-function safeDateLabel(dateIso: string) {
-  const d = new Date(`${dateIso}T00:00:00`)
-  return d.toLocaleDateString('it-IT', {
-    weekday: 'short',
-    day: '2-digit',
-    month: 'short',
-    year: '2-digit',
-  })
 }
 
 function todayISO() {
-  return new Date().toISOString().split('T')[0]
+  const d = new Date()
+  const yyyy = d.getFullYear()
+  const mm = String(d.getMonth() + 1).padStart(2, '0')
+  const dd = String(d.getDate()).padStart(2, '0')
+  return `${yyyy}-${mm}-${dd}`
 }
 
-function hhmm(v: any) {
-  const s = String(v || '').trim()
+function hhmm(t: string) {
+  if (!t) return ''
+  const s = String(t).trim()
   if (!s) return ''
-  return s.length >= 5 ? s.slice(0, 5) : s
+  if (/^\d{2}:\d{2}$/.test(s)) return s
+  const m = s.match(/^(\d{1,2})(?::?(\d{2}))?$/)
+  if (!m) return s
+  const h = String(Number(m[1] || 0)).padStart(2, '0')
+  const mi = String(Number(m[2] || 0)).padStart(2, '0')
+  return `${h}:${mi}`
 }
 
-export default function PrenotazioniPage() {
-  const store = useRestaurantStore()
-  const restaurantId = useMemo(() => getRestaurantIdFromStore(store), [store])
+function safeDateLabel(date: string) {
+  try {
+    const [y, m, d] = date.split('-').map((x) => Number(x))
+    if (!y || !m || !d) return date
+    const dt = new Date(y, m - 1, d)
+    return dt.toLocaleDateString('it-IT', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })
+  } catch {
+    return date
+  }
+}
+
+export default function ReservationsPage() {
+  const restaurantId = useRestaurantStore((s) => s.restaurantId)
 
   const [reservations, setReservations] = useState<Reservation[]>([])
   const [areas, setAreas] = useState<Area[]>([])
@@ -115,8 +120,6 @@ export default function PrenotazioniPage() {
 
   const [selectedReservation, setSelectedReservation] = useState<Reservation | null>(null)
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false)
-
-  // ✅ useremo ReservationModal sia per edit che per create
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
 
   // ✅ focus date dalla query (per badge "posti disponibili" e auto-expand)
@@ -373,7 +376,7 @@ export default function PrenotazioniPage() {
               📊 PRENOTAZIONI
             </h1>
             <div className="flex flex-wrap items-center gap-2 mt-2">
-              <p className="text-slate-400 text-sm">Tutte le prenotazioni • {reservations.length} totali</p>
+              <p className="text-slate-400 text-sm">Tutte le prenotazioni • {reservations.length} totali • {areas.length} aree</p>
 
               {focusDate && availabilityBadge && (
                 <span

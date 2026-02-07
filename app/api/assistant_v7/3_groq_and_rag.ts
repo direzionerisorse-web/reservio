@@ -1,7 +1,9 @@
 // app/api/assistant_v7/3_groq_and_rag.ts
 // Cervello AI avanzato + RAG per WePax ULTRA OPERATOR v7
+// SERVER-ONLY: usa service role, niente supabase client-side.
 
-import { supabase } from "@/lib/supabaseClient";
+import { createClient } from "@supabase/supabase-js";
+
 import {
   AssistantReply,
   AssistantAction,
@@ -92,6 +94,39 @@ const RAG_RPC_FUNCTION =
 
 const RAG_MAX_CHUNKS = Number(process.env.RAG_MAX_CHUNKS || 6);
 
+// Supabase service role (server)
+const SUPABASE_URL =
+  process.env.SUPABASE_URL ||
+  process.env.NEXT_PUBLIC_SUPABASE_URL ||
+  "";
+
+const SUPABASE_SERVICE =
+  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+  process.env.SUPABASE_SERVICE_ROLE ||
+  "";
+
+function sbAdmin() {
+  if (!SUPABASE_URL) throw new Error("Missing SUPABASE_URL");
+  if (!SUPABASE_SERVICE) throw new Error("Missing SUPABASE_SERVICE_ROLE_KEY");
+  return createClient(SUPABASE_URL, SUPABASE_SERVICE, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  });
+}
+
+// ============================================================
+// DATE LOCALE (NO UTC)
+// ============================================================
+
+function getLocalISODate(d: Date = new Date()): string {
+  const tzOffsetMs = d.getTimezoneOffset() * 60_000;
+  const local = new Date(d.getTime() - tzOffsetMs);
+  return local.toISOString().slice(0, 10);
+}
+
 // ============================================================
 // EMBEDDINGS (Groq)
 // ============================================================
@@ -128,7 +163,7 @@ async function createGroqEmbedding(input: string): Promise<number[] | null> {
 }
 
 // ============================================================
-// RAG: Recupero contesto
+// RAG: Recupero contesto (tenant-aware)
 // ============================================================
 
 interface RagChunk {
@@ -140,7 +175,8 @@ interface RagChunk {
 }
 
 export async function fetchRagContext(
-  query: string
+  query: string,
+  opts?: { restaurantId?: string | null }
 ): Promise<{ contextText: string; chunks: RagChunk[] }> {
   const chunks: RagChunk[] = [];
 
@@ -150,11 +186,17 @@ export async function fetchRagContext(
       return { contextText: "", chunks };
     }
 
-    const { data, error } = await supabase.rpc(RAG_RPC_FUNCTION, {
+    const sb = sbAdmin();
+
+    // ✅ pass restaurant_id per RAG tenant-aware
+    const rpcArgs: any = {
       query_embedding: embedding,
       match_count: RAG_MAX_CHUNKS,
       match_threshold: 0.75,
-    });
+    };
+    if (opts?.restaurantId) rpcArgs.restaurant_id = opts.restaurantId;
+
+    const { data, error } = await sb.rpc(RAG_RPC_FUNCTION, rpcArgs);
 
     if (error) {
       console.warn("RAG RPC error (ignored):", error.message);
@@ -185,7 +227,7 @@ export async function fetchRagContext(
 }
 
 // ============================================================
-// AREE REALI DA SUPABASE
+// AREE REALI DA SUPABASE (tenant-aware)
 // ============================================================
 
 interface AreaFromDB {
@@ -194,19 +236,16 @@ interface AreaFromDB {
   max_tables: number | null;
 }
 
-interface AreaStatus {
-  area: string;
-  totalTables: number;
-  occupiedTables: number;
-  freeTables: number;
-  reservationsToday: number;
-}
+async function fetchAreasFromDB(restaurantId?: string | null): Promise<AreaFromDB[]> {
+  const sb = sbAdmin();
 
-// Helper: elenco aree dal DB (restaurant_areas)
-async function fetchAreasFromDB(): Promise<AreaFromDB[]> {
-  const { data, error } = await supabase
+  let q = sb
     .from("restaurant_areas")
     .select("id, name, max_tables");
+
+  if (restaurantId) q = q.eq("restaurant_id", restaurantId);
+
+  const { data, error } = await q;
 
   if (error) {
     console.warn("Errore fetchAreasFromDB:", error);
@@ -312,14 +351,11 @@ function answerWithoutLLM(parsed: ParsedIntent): AssistantReply | null {
     );
   }
 
-  // "check_status" e "check_today_status" NON passano da qui:
-  // sono gestiti dal Today Engine con dati reali.
-
   return null;
 }
 
 // ============================================================
-// TODAY ENGINE v3 — Stato operativo reale OGGI
+// TODAY ENGINE v3 — Stato operativo reale OGGI (tenant-aware)
 // ============================================================
 
 interface TodayAreaStats {
@@ -376,16 +412,22 @@ function getReservationGuests(r: any): number {
   return 1;
 }
 
-async function getTodayOperationalStatus(): Promise<TodayOperationalStatus> {
+async function getTodayOperationalStatus(restaurantId?: string | null): Promise<TodayOperationalStatus> {
+  const sb = sbAdmin();
+
   const now = new Date();
-  const dateIso = now.toISOString().slice(0, 10); // YYYY-MM-DD
-  const timeLabel = now.toTimeString().slice(0, 5); // HH:MM
+  const dateIso = getLocalISODate(now); // ✅ locale
+  const timeLabel = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
   const issues: string[] = [];
 
   // 1) AREE
-  const { data: areasRaw, error: areasErr } = await supabase
+  let areasQ = sb
     .from("restaurant_areas")
     .select("id, name, max_tables");
+
+  if (restaurantId) areasQ = areasQ.eq("restaurant_id", restaurantId);
+
+  const { data: areasRaw, error: areasErr } = await areasQ;
 
   if (areasErr) {
     console.warn("getTodayOperationalStatus areas error:", areasErr.message);
@@ -417,12 +459,16 @@ async function getTodayOperationalStatus(): Promise<TodayOperationalStatus> {
   );
 
   // 2) PRENOTAZIONI OGGI
-  const { data: reservationsRaw, error: resErr } = await supabase
+  let resQ = sb
     .from("reservations")
     .select(
       "id, name, date, time, pax, status, area, notes, special_requests, guests_adults, guests_children, adults, children, table_number"
     )
     .eq("date", dateIso);
+
+  if (restaurantId) resQ = resQ.eq("restaurant_id", restaurantId);
+
+  const { data: reservationsRaw, error: resErr } = await resQ;
 
   if (resErr) {
     console.warn(
@@ -442,9 +488,13 @@ async function getTodayOperationalStatus(): Promise<TodayOperationalStatus> {
   });
 
   // 3) TAVOLI OCCUPATI (table_occupancy)
-  const { data: occupancyRaw, error: occErr } = await supabase
+  let occQ = sb
     .from("table_occupancy")
     .select("id, table_number, area_id, status, guests_count");
+
+  if (restaurantId) occQ = occQ.eq("restaurant_id", restaurantId);
+
+  const { data: occupancyRaw, error: occErr } = await occQ;
 
   if (occErr) {
     console.warn(
@@ -459,10 +509,15 @@ async function getTodayOperationalStatus(): Promise<TodayOperationalStatus> {
   );
 
   // 4) WAITING LIST
-  const { data: waitingRaw, error: waitErr } = await supabase
+  // NB: se waiting_list non è tenant-aware, questo .eq() va rimosso.
+  let waitQ = sb
     .from("waiting_list")
     .select("id, party_size, status")
     .eq("reservation_date", dateIso);
+
+  if (restaurantId) waitQ = waitQ.eq("restaurant_id", restaurantId);
+
+  const { data: waitingRaw, error: waitErr } = await waitQ;
 
   if (waitErr) {
     console.warn(
@@ -617,7 +672,7 @@ async function getTodayOperationalStatus(): Promise<TodayOperationalStatus> {
 
   const totalReservations = reservations.length;
 
-  // Criticità dinamiche (solo quando ha senso, niente allarmismo con pochi dati)
+  // Criticità dinamiche (solo quando ha senso)
   const globalLoad =
     totalTables > 0
       ? Math.round((occupiedTablesTotal / totalTables) * 100)
@@ -638,7 +693,6 @@ async function getTodayOperationalStatus(): Promise<TodayOperationalStatus> {
       (a, b) => b.totalGuests - a.totalGuests
     )[0];
 
-    // Avviso solo se la fascia è davvero pienotta (evitiamo drammi con 4 pax)
     if (busiest.totalGuests >= 40) {
       issues.push(
         `La fascia più carica è alle ${busiest.time} con ${busiest.totalGuests} ospiti. Prova a distribuire le nuove prenotazioni sugli orari vicini.`
@@ -663,7 +717,6 @@ async function getTodayOperationalStatus(): Promise<TodayOperationalStatus> {
 }
 
 function buildTodayStatusReply(status: TodayOperationalStatus): AssistantReply {
-  // Format data ITA
   let dateLabel = status.dateIso;
   try {
     const d = new Date(status.dateIso + "T00:00:00");
@@ -674,7 +727,7 @@ function buildTodayStatusReply(status: TodayOperationalStatus): AssistantReply {
       year: "numeric",
     });
   } catch {
-    // fallback: ISO
+    // fallback
   }
 
   const globalLoad =
@@ -684,7 +737,6 @@ function buildTodayStatusReply(status: TodayOperationalStatus): AssistantReply {
 
   const lines: string[] = [];
 
-  // Header stile "cruscotto"
   lines.push(
     `Ecco la situazione operativa di **oggi** aggiornata alle **${status.timeLabel}**.\n`
   );
@@ -693,7 +745,6 @@ function buildTodayStatusReply(status: TodayOperationalStatus): AssistantReply {
       `*(snapshot alle **${status.timeLabel}**)*\n`
   );
 
-  // Riepilogo generale
   lines.push(`### 👥 Riepilogo generale`);
   lines.push(`| Voce | Valore |`);
   lines.push(`|------|--------|`);
@@ -708,9 +759,8 @@ function buildTodayStatusReply(status: TodayOperationalStatus): AssistantReply {
       `| Lista d'attesa | **${status.waitingCount} richieste / ${status.waitingGuests} ospiti** |`
     );
   }
-  lines.push(""); // spacing
+  lines.push("");
 
-  // Aree
   lines.push(`### 🧩 Aree del locale`);
 
   if (!status.areas.length) {
@@ -736,7 +786,6 @@ function buildTodayStatusReply(status: TodayOperationalStatus): AssistantReply {
     }
   }
 
-  // Slot orari
   lines.push(`### 🕒 Andamento per fascia oraria`);
 
   if (!status.slots.length) {
@@ -751,7 +800,6 @@ function buildTodayStatusReply(status: TodayOperationalStatus): AssistantReply {
     }
   }
 
-  // Note speciali
   lines.push(`\n### 🎂 Note operative speciali`);
   if (!status.specialNotes.length) {
     lines.push("Nessuna nota speciale rilevata nelle prenotazioni.");
@@ -765,7 +813,6 @@ function buildTodayStatusReply(status: TodayOperationalStatus): AssistantReply {
     }
   }
 
-  // Criticità & raccomandazioni
   lines.push(`\n### ⚠️ Criticità e raccomandazioni`);
   if (!status.issues.length) {
     lines.push(
@@ -928,18 +975,18 @@ async function callGroqChat(
 // ============================================================
 
 export async function processUserMessageWithGroqBrain(
-  userMessage: string
+  userMessage: string,
+  opts?: { restaurantId?: string | null }
 ): Promise<GroqBrainResult> {
   const parsed: ParsedIntent = parseUserMessageHeuristics(userMessage);
   conversationState.lastUserMessage = userMessage;
   conversationState.lastUpdated = new Date().toISOString();
 
+  const restaurantId = opts?.restaurantId ?? null;
+
   // 1) INTENT "SITUAZIONE OGGI" / "STATO" → TODAY ENGINE v3 (DB reali)
-  if (
-    parsed.type === "check_status" ||
-    parsed.type === "check_today_status"
-  ) {
-    const status = await getTodayOperationalStatus();
+  if (parsed.type === "check_status" || parsed.type === "check_today_status") {
+    const status = await getTodayOperationalStatus(restaurantId);
     const reply = buildTodayStatusReply(status);
 
     await safeLogInteraction(userMessage, reply.answer, {
@@ -947,6 +994,7 @@ export async function processUserMessageWithGroqBrain(
       usedLLM: false,
       parsedIntent: parsed,
       todayStatus: status,
+      restaurantId,
     });
 
     return {
@@ -964,6 +1012,7 @@ export async function processUserMessageWithGroqBrain(
       source: "groq_brain",
       usedLLM: false,
       parsedIntent: parsed,
+      restaurantId,
     });
 
     return {
@@ -975,7 +1024,7 @@ export async function processUserMessageWithGroqBrain(
 
   // 3) Intent aree DB-driven senza LLM
   if (parsed.type === "area_query") {
-    const areas = await fetchAreasFromDB();
+    const areas = await fetchAreasFromDB(restaurantId);
 
     if (!areas.length) {
       const r = buildReply(
@@ -994,8 +1043,8 @@ export async function processUserMessageWithGroqBrain(
     return { reply: r, parsedIntent: parsed, usedLLM: false };
   }
 
-  if (parsed.type === "area_specific" && parsed.targetArea) {
-    const areas = await fetchAreasFromDB();
+  if (parsed.type === "area_status" && parsed.targetArea) {
+    const areas = await fetchAreasFromDB(restaurantId);
     const names = areas.map((a) => a.name);
     const wanted = parsed.targetArea.toLowerCase();
 
@@ -1031,6 +1080,7 @@ export async function processUserMessageWithGroqBrain(
       usedLLM: false,
       parsedIntent: parsed,
       missingGroqKey: true,
+      restaurantId,
     });
 
     return {
@@ -1040,15 +1090,11 @@ export async function processUserMessageWithGroqBrain(
     };
   }
 
-  // 5) RAG + Groq
-  const { contextText, chunks } = await fetchRagContext(userMessage);
+  // 5) RAG + Groq (tenant-aware)
+  const { contextText, chunks } = await fetchRagContext(userMessage, { restaurantId });
 
   const systemPrompt = buildSystemPromptForGroq();
-  const userPrompt = buildUserPromptForGroq(
-    userMessage,
-    parsed,
-    contextText
-  );
+  const userPrompt = buildUserPromptForGroq(userMessage, parsed, contextText);
 
   let modelContent = "";
   let modelJson: ModelPlannedReply | null = null;
@@ -1079,6 +1125,7 @@ export async function processUserMessageWithGroqBrain(
       usedLLM: false,
       parsedIntent: parsed,
       groqError: String(err?.message || err),
+      restaurantId,
     });
 
     return {
@@ -1089,43 +1136,40 @@ export async function processUserMessageWithGroqBrain(
     };
   }
 
-  let finalAnswer =
-    modelJson?.answer ||
-    modelContent ||
-    "Non ho ricevuto alcuna risposta dal modello.";
-  let finalAction: AssistantAction = normalizeModelAction(modelJson?.action);
+  const finalAnswer =
+    modelJson?.answer || modelContent || "Non ho ricevuto alcuna risposta dal modello.";
+  const finalAction: AssistantAction = normalizeModelAction(modelJson?.action);
 
   const meta: Record<string, any> = {
     parsedIntent: parsed,
     ragChunksUsed: chunks.length,
+    restaurantId,
   };
 
   if (modelJson?.reservationDraftPatch) {
-  // ✅ FIX: Rimuovi l'id dal patch per non sovrascrivere quello del DB
-  const patch = { ...modelJson.reservationDraftPatch };
-  delete patch.id;
+    const patch = { ...modelJson.reservationDraftPatch };
+    delete (patch as any).id;
 
-  const flow = getActiveFlow();
-  if (flow?.data) {
-    const merged: ReservationDraft = {
-      ...flow.data,
-      ...patch,
-    };
-    setActiveFlow({ ...flow, data: merged });
-    meta.reservationDraftPatched = true;
-  } else if (modelJson.flow?.type === "create_reservation") {
-    setActiveFlow({
-      type: "create_reservation",
-      step: modelJson.flow.step ?? 1,
-      data: {
+    const flow = getActiveFlow();
+    if (flow?.data) {
+      const merged: ReservationDraft = {
+        ...flow.data,
         ...patch,
-        source: "chat",
-      },
-    });
-    meta.flowStarted = "create_reservation";
+      };
+      setActiveFlow({ ...flow, data: merged });
+      meta.reservationDraftPatched = true;
+    } else if (modelJson.flow?.type === "create_reservation") {
+      setActiveFlow({
+        type: "create_reservation",
+        step: modelJson.flow.step ?? 1,
+        data: {
+          ...patch,
+          source: "chat",
+        },
+      });
+      meta.flowStarted = "create_reservation";
+    }
   }
-}
-
 
   if (modelJson?.flow?.type) {
     meta.flowSuggested = modelJson.flow;
@@ -1144,6 +1188,7 @@ export async function processUserMessageWithGroqBrain(
     ragChunksUsed: chunks.length,
     modelContent,
     modelJson,
+    restaurantId,
   });
 
   return {

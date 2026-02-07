@@ -1,0 +1,814 @@
+// app/admin/staff/service-orders/page.tsx
+"use client";
+
+import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { supabase } from "@/lib/supabaseClient";
+import { useRestaurantStore } from "@/lib/store";
+import {
+  ClipboardList,
+  RefreshCw,
+  Printer,
+  Save,
+  CalendarDays,
+  Settings2,
+  ArrowLeft,
+  Send,
+  Users2,
+  MessageCircle,
+  SendHorizonal,
+} from "lucide-react";
+
+type Area = { id: string; name: string | null; [k: string]: any };
+
+type Department = {
+  id: string;
+  name?: string | null;
+  whatsapp_phone?: string | null;
+  notify_whatsapp?: string | null;
+  phone?: string | null;
+  notify_phone?: string | null;
+
+  // opzionali (se un giorno li metti su ops_departments, li useremo senza cambiare UI)
+  telegram_username?: string | null; // es: "@bar_solstitium"
+  telegram_share?: string | null; // es: "https://t.me/+xxxx"
+  notify_telegram?: string | null;
+
+  [k: string]: any;
+};
+
+type ServiceShiftRow = {
+  restaurant_id: string;
+  service_date: string;
+  expected_pax?: number | null;
+  label?: string | null;
+  notes?: string | null;
+  [k: string]: any;
+};
+
+type ServiceOrderModel = {
+  // “evento”
+  event_type: string;
+  event_time: string;
+  location: string;
+
+  // pax
+  adults: number;
+  children: number;
+
+  // contatto operativo
+  contact_name?: string;
+  contact_phone?: string;
+
+  // contenuti
+  menu: string;
+  drinks: string;
+
+  // per reparto
+  dept_tasks: Record<string, string>;
+
+  // interno
+  recommendations: string;
+  internal_notes: string;
+
+  updated_at_iso?: string;
+  version: number;
+};
+
+const MARKER = "WEPAX_SERVICE_ORDER_JSON_V1:";
+
+function cls(...parts: Array<string | false | null | undefined>) {
+  return parts.filter(Boolean).join(" ");
+}
+
+function getLocalISODate(d: Date) {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function makeHalfHourOptions() {
+  const out: string[] = [];
+  for (let h = 0; h < 24; h++) {
+    for (let m = 0; m < 60; m += 30) out.push(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
+  }
+  return out;
+}
+
+function safeParseServiceOrder(notes: string | null | undefined): ServiceOrderModel | null {
+  if (!notes) return null;
+  const t = notes.trim();
+  if (!t.startsWith(MARKER)) return null;
+  const json = t.slice(MARKER.length).trim();
+  try {
+    const obj = JSON.parse(json);
+    if (obj && typeof obj === "object") return obj as ServiceOrderModel;
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function serializeServiceOrder(model: ServiceOrderModel) {
+  return `${MARKER}${JSON.stringify(model)}`;
+}
+
+function waMeUrl(phoneRaw: string, message: string) {
+  const digits = (phoneRaw || "").replace(/[^\d]/g, "");
+  const base = `https://wa.me/${digits}`;
+  const text = encodeURIComponent(message);
+  return `${base}?text=${text}`;
+}
+
+function telegramShareUrl(message: string) {
+  // Zero-cost, zero setup: apre Telegram share sheet (web/app). Non serve bot.
+  // L’utente poi sceglie chat/canale.
+  const text = encodeURIComponent(message);
+  return `https://t.me/share/url?text=${text}`;
+}
+
+function clampInt(n: any) {
+  const x = Number.isFinite(n) ? Number(n) : parseInt(String(n || "0"), 10);
+  if (!Number.isFinite(x)) return 0;
+  return Math.max(0, Math.floor(x));
+}
+
+function fmtDateIT(iso: string) {
+  // iso: YYYY-MM-DD
+  const [y, m, d] = iso.split("-").map((v) => parseInt(v, 10));
+  const dt = new Date(y, (m || 1) - 1, d || 1);
+  return dt.toLocaleDateString("it-IT", { weekday: "long", day: "2-digit", month: "long", year: "numeric" });
+}
+
+export default function StaffServiceOrdersPage() {
+  const router = useRouter();
+  const sp = useSearchParams();
+
+  const store: any = useRestaurantStore() as any;
+  const restaurantId: string | null =
+    store?.restaurantId ?? store?.restaurant_id ?? store?.currentRestaurantId ?? store?.restaurant?.id ?? null;
+
+  const todayISO = useMemo(() => getLocalISODate(new Date()), []);
+  const [date, setDate] = useState<string>(sp.get("date") || todayISO);
+
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  const [restaurantName, setRestaurantName] = useState<string>("");
+
+  const [areas, setAreas] = useState<Area[]>([]);
+  const [departments, setDepartments] = useState<Department[]>([]);
+
+  const timeOptions = useMemo(() => makeHalfHourOptions(), []);
+
+  const emptyModel: ServiceOrderModel = useMemo(
+    () => ({
+      event_type: "",
+      event_time: "",
+      location: "",
+      adults: 0,
+      children: 0,
+      contact_name: "",
+      contact_phone: "",
+      menu: "",
+      drinks: "",
+      dept_tasks: {},
+      recommendations: "",
+      internal_notes: "",
+      version: 2, // bump: aggiunti contact_name/contact_phone
+    }),
+    []
+  );
+
+  const [model, setModel] = useState<ServiceOrderModel>(emptyModel);
+  const [legacyNotes, setLegacyNotes] = useState<string>("");
+
+  // keep URL in sync
+  useEffect(() => {
+    const params = new URLSearchParams(sp.toString());
+    params.set("date", date);
+    router.replace(`/admin/staff/service-orders?${params.toString()}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [date]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function run() {
+      setLoading(true);
+
+      if (!restaurantId) {
+        setLoading(false);
+        return;
+      }
+
+      const [rRes, areaRes, depRes, shiftRes] = await Promise.all([
+        supabase.from("restaurants").select("id,name").eq("id", restaurantId).maybeSingle(),
+        supabase.from("restaurant_areas").select("id,name").eq("restaurant_id", restaurantId).order("name", { ascending: true }),
+        supabase.from("ops_departments").select("*").eq("restaurant_id", restaurantId).order("name", { ascending: true }),
+        supabase.from("service_shifts").select("*").eq("restaurant_id", restaurantId).eq("service_date", date).maybeSingle(),
+      ]);
+
+      if (cancelled) return;
+
+      setRestaurantName(rRes.data?.name || "");
+      setAreas((areaRes.data as any[]) || []);
+      setDepartments((depRes.data as any[]) || []);
+
+      const row = shiftRes.data as ServiceShiftRow | null;
+      const parsed = safeParseServiceOrder(row?.notes);
+
+      if (parsed) {
+        // merge con emptyModel per avere le nuove chiavi sempre presenti
+        setModel({ ...emptyModel, ...parsed });
+        setLegacyNotes("");
+      } else {
+        setLegacyNotes(row?.notes || "");
+        setModel({ ...emptyModel });
+      }
+
+      // Ensure dept_tasks has keys for current departments
+      setModel((prev) => {
+        const next = { ...prev, dept_tasks: { ...(prev.dept_tasks || {}) } };
+        for (const d of (depRes.data as Department[]) || []) {
+          if (next.dept_tasks[d.id] == null) next.dept_tasks[d.id] = "";
+        }
+        return next;
+      });
+
+      setLoading(false);
+    }
+
+    run();
+    return () => {
+      cancelled = true;
+    };
+  }, [restaurantId, date, emptyModel]);
+
+  const locationOptions = useMemo(() => {
+    const base = areas.map((a) => (a.name || "").trim()).filter(Boolean);
+    return Array.from(new Set([...base, "Altro"]));
+  }, [areas]);
+
+  const paxTotal = useMemo(() => {
+    const a = clampInt(model.adults);
+    const c = clampInt(model.children);
+    return { adults: a, children: c, total: a + c };
+  }, [model.adults, model.children]);
+
+  async function save() {
+    if (!restaurantId) return;
+    setSaving(true);
+
+    try {
+      const payload: ServiceOrderModel = {
+        ...model,
+        adults: clampInt(model.adults),
+        children: clampInt(model.children),
+        version: model.version || 2,
+        updated_at_iso: new Date().toISOString(),
+      };
+
+      const notes = serializeServiceOrder(payload);
+
+      const up = await supabase
+        .from("service_shifts")
+        .upsert({ restaurant_id: restaurantId, service_date: date, notes } as any, { onConflict: "restaurant_id,service_date" })
+        .select("*")
+        .maybeSingle();
+
+      if (up.error) throw up.error;
+    } catch (e: any) {
+      alert(e?.message || "Errore salvataggio.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function findDeptPhone(dept: Department) {
+    return (
+      (dept.whatsapp_phone as string) ||
+      (dept.notify_whatsapp as string) ||
+      (dept.phone as string) ||
+      (dept.notify_phone as string) ||
+      ""
+    );
+  }
+
+  function buildDeptMessage(deptId: string) {
+    const dept = departments.find((d) => d.id === deptId);
+    const deptName = (dept?.name || "Reparto").toString();
+
+    const lines: string[] = [];
+
+    // intestazione super-operativa, zero rumore
+    lines.push(`ORDINE DI SERVIZIO · ${date}`);
+    lines.push(`${fmtDateIT(date)}`);
+    lines.push("");
+
+    const place = (model.location || "—").trim();
+    const time = (model.event_time || "—").trim();
+    const type = (model.event_type || "—").trim();
+
+    lines.push(`Evento: ${type}`);
+    lines.push(`Luogo: ${place}`);
+    lines.push(`Ora: ${time}`);
+    lines.push("");
+
+    const cx = (model.contact_name || "").trim();
+    const cp = (model.contact_phone || "").trim();
+    if (cx || cp) {
+      lines.push(`Referente: ${cx || "—"}${cp ? ` · ${cp}` : ""}`);
+      lines.push("");
+    }
+
+    lines.push(`Pax: ${paxTotal.total} (adulti ${paxTotal.adults}${paxTotal.children ? ` + bimbi ${paxTotal.children}` : ""})`);
+    lines.push("");
+
+    if (model.menu?.trim()) {
+      lines.push("MENU");
+      lines.push(model.menu.trim());
+      lines.push("");
+    }
+    if (model.drinks?.trim()) {
+      lines.push("BEVANDE");
+      lines.push(model.drinks.trim());
+      lines.push("");
+    }
+
+    lines.push(`${deptName.toUpperCase()} · COSA FARE`);
+    lines.push((model.dept_tasks?.[deptId] || "—").trim() || "—");
+
+    return lines.join("\n");
+  }
+
+  function sendWhatsAppDept(deptId: string) {
+    const dept = departments.find((d) => d.id === deptId);
+    if (!dept) return;
+
+    const phone = findDeptPhone(dept);
+    if (!phone) {
+      alert("Numero WhatsApp non configurato per questo reparto.");
+      return;
+    }
+
+    const msg = buildDeptMessage(deptId);
+    const url = waMeUrl(phone, msg);
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+
+  function sendWhatsAppAll() {
+    const list = departments
+      .map((d) => ({ id: d.id, phone: findDeptPhone(d) }))
+      .filter((x) => !!x.phone);
+
+    if (!list.length) {
+      alert("Nessun reparto ha WhatsApp configurato.");
+      return;
+    }
+
+    // Apri “uno alla volta”: sì, è noisy, ma è quello che vuoi (e zero costi)
+    // Piccolo delay per ridurre blocchi popup.
+    let i = 0;
+    const tick = () => {
+      const x = list[i];
+      if (!x) return;
+      const url = waMeUrl(x.phone, buildDeptMessage(x.id));
+      window.open(url, "_blank", "noopener,noreferrer");
+      i += 1;
+      if (i < list.length) setTimeout(tick, 400);
+    };
+    tick();
+  }
+
+  function sendTelegramDept(deptId: string) {
+    const msg = buildDeptMessage(deptId);
+    const url = telegramShareUrl(msg);
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+
+  function sendTelegramAll() {
+    // Telegram share non “seleziona chat” in automatico, quindi “a tutti” = apriamo share più volte
+    let i = 0;
+    const ids = departments.map((d) => d.id);
+    const tick = () => {
+      const id = ids[i];
+      if (!id) return;
+      window.open(telegramShareUrl(buildDeptMessage(id)), "_blank", "noopener,noreferrer");
+      i += 1;
+      if (i < ids.length) setTimeout(tick, 350);
+    };
+    tick();
+  }
+
+  function openPrint() {
+    const params = new URLSearchParams();
+    params.set("date", date);
+    router.push(`/admin/staff/service-orders/print?${params.toString()}`);
+  }
+
+  if (!restaurantId) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-50 px-4 py-6">
+        <div className="max-w-3xl mx-auto rounded-2xl border border-amber-400/20 bg-amber-950/10 p-4">
+          <div className="font-semibold">Seleziona un ristorante</div>
+          <div className="text-sm text-amber-200/90 mt-1">Apri Settings e scegli il ristorante per usare Service Orders.</div>
+          <div className="mt-3">
+            <Link
+              href="/admin/settings"
+              className="inline-flex items-center gap-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 px-3 py-2 text-sm font-medium"
+            >
+              <Settings2 className="w-4 h-4" />
+              Settings
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-50 px-4 py-6">
+        <div className="max-w-7xl mx-auto rounded-2xl border border-white/10 bg-white/5 p-4">
+          <div className="text-sm text-slate-300">Caricamento Service Orders…</div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-950 to-slate-900 text-slate-50">
+      {/* Top bar */}
+      <div className="sticky top-0 z-10 border-b border-white/10 bg-slate-950/70 backdrop-blur">
+        <div className="mx-auto max-w-7xl px-4 py-3 flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-1 min-w-0">
+            <div className="w-10 h-10 rounded-2xl border border-white/10 bg-white/5 flex items-center justify-center shadow-[0_0_30px_rgba(56,189,248,0.12)]">
+              <ClipboardList className="w-5 h-5 text-slate-200" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs text-slate-300/70 truncate">{restaurantName || "Ristorante"}</div>
+              <div className="font-semibold tracking-tight">Service Orders</div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="inline-flex items-center gap-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 px-3 py-2 text-sm font-medium"
+              title="Ricarica"
+            >
+              <RefreshCw className="w-4 h-4" />
+              Ricarica
+            </button>
+
+            <Link className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10" href={`/admin/staff/day/${date}`}>
+              Day Planner
+            </Link>
+            <Link className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10" href="/admin/staff/schedule">
+              Settimana
+            </Link>
+            <Link className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10" href="/admin/staff/hub">
+              Hub
+            </Link>
+            <Link className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10" href="/admin/staff/config">
+              Config
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      <div className="mx-auto max-w-7xl px-4 py-5 space-y-4">
+        {/* Day + Actions */}
+        <div className="rounded-2xl border border-white/10 bg-white/5 backdrop-blur-xl p-4 shadow-[0_0_0_1px_rgba(255,255,255,0.04)]">
+          <div className="flex flex-col md:flex-row gap-3 md:items-end">
+            <div>
+              <label className="text-xs text-slate-300/80">Giorno</label>
+              <input
+                type="date"
+                className="mt-1 rounded-xl bg-slate-900/60 text-slate-50 border border-white/10 px-3 py-2 text-sm outline-none focus:border-cyan-300/40"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+              />
+            </div>
+
+            <div className="flex-1" />
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
+                onClick={openPrint}
+                type="button"
+              >
+                <Printer className="w-4 h-4" />
+                Stampa
+              </button>
+
+              <button
+                className={cls(
+                  "inline-flex items-center gap-2 rounded-xl border border-white/10 bg-emerald-500/10 px-3 py-2 text-sm hover:bg-emerald-500/15",
+                  saving && "opacity-60 cursor-wait"
+                )}
+                onClick={save}
+                disabled={saving}
+                type="button"
+              >
+                <Save className="w-4 h-4" />
+                Salva
+              </button>
+
+              <button
+                className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
+                onClick={sendTelegramAll}
+                type="button"
+                title="Apre Telegram share per ogni reparto"
+              >
+                <SendHorizonal className="w-4 h-4" />
+                Telegram a tutti
+              </button>
+
+              <button
+                className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
+                onClick={sendWhatsAppAll}
+                type="button"
+                title="Apre WhatsApp (uno alla volta) per ogni reparto configurato"
+              >
+                <MessageCircle className="w-4 h-4" />
+                WhatsApp a tutti
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Event / Pax / Contact */}
+        <div className="rounded-2xl border border-white/10 bg-white/5 backdrop-blur-xl p-4 shadow-[0_0_0_1px_rgba(255,255,255,0.04)]">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+            <div className="md:col-span-4">
+              <label className="text-xs text-slate-300/80">Tipo evento</label>
+              <input
+                className="mt-1 w-full rounded-xl bg-slate-900/60 text-slate-50 border border-white/10 px-3 py-2 text-sm outline-none focus:border-cyan-300/40 placeholder:text-slate-400"
+                value={model.event_type}
+                onChange={(e) => setModel((p) => ({ ...p, event_type: e.target.value }))}
+                placeholder="Compleanno, evento, cena aziendale…"
+              />
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="text-xs text-slate-300/80">Ora</label>
+              <select
+                className="mt-1 w-full rounded-xl bg-slate-900/60 text-slate-50 border border-white/10 px-3 py-2 text-sm outline-none focus:border-cyan-300/40"
+                value={model.event_time}
+                onChange={(e) => setModel((p) => ({ ...p, event_time: e.target.value }))}
+              >
+                <option value="">—</option>
+                {timeOptions.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="md:col-span-3">
+              <label className="text-xs text-slate-300/80">Luogo</label>
+              <input
+                className="mt-1 w-full rounded-xl bg-slate-900/60 text-slate-50 border border-white/10 px-3 py-2 text-sm outline-none focus:border-cyan-300/40 placeholder:text-slate-400"
+                list="wepax-location-options"
+                value={model.location}
+                onChange={(e) => setModel((p) => ({ ...p, location: e.target.value }))}
+                placeholder="Area o Altro…"
+              />
+              <datalist id="wepax-location-options">
+                {locationOptions.map((o) => (
+                  <option key={o} value={o} />
+                ))}
+              </datalist>
+            </div>
+
+            <div className="md:col-span-3">
+              <label className="text-xs text-slate-300/80">Pax</label>
+              <div className="mt-1 flex gap-2 items-start">
+                <div className="flex-1">
+                  <div className="text-[11px] text-slate-300/70 mb-1">Adulti</div>
+                  <input
+                    type="number"
+                    min={0}
+                    className="w-full rounded-xl bg-slate-900/60 text-slate-50 border border-white/10 px-3 py-2 text-sm outline-none focus:border-cyan-300/40"
+                    value={model.adults}
+                    onChange={(e) => setModel((p) => ({ ...p, adults: clampInt(e.target.value) }))}
+                    placeholder="0"
+                  />
+                </div>
+                <div className="flex-1">
+                  <div className="text-[11px] text-slate-300/70 mb-1">Bambini</div>
+                  <input
+                    type="number"
+                    min={0}
+                    className="w-full rounded-xl bg-slate-900/60 text-slate-50 border border-white/10 px-3 py-2 text-sm outline-none focus:border-cyan-300/40"
+                    value={model.children}
+                    onChange={(e) => setModel((p) => ({ ...p, children: clampInt(e.target.value) }))}
+                    placeholder="0"
+                  />
+                </div>
+              </div>
+              <div className="mt-2 text-xs text-slate-300/80">
+                Totale: <span className="font-semibold">{paxTotal.total} pax</span> ({paxTotal.adults} adulti{paxTotal.children ? ` + ${paxTotal.children} bimbi` : ""})
+              </div>
+            </div>
+
+            <div className="md:col-span-6">
+              <label className="text-xs text-slate-300/80">Referente</label>
+              <input
+                className="mt-1 w-full rounded-xl bg-slate-900/60 text-slate-50 border border-white/10 px-3 py-2 text-sm outline-none focus:border-cyan-300/40 placeholder:text-slate-400"
+                value={model.contact_name || ""}
+                onChange={(e) => setModel((p) => ({ ...p, contact_name: e.target.value }))}
+                placeholder="Nome referente (es. William / Responsabile sala / Cliente…) "
+              />
+            </div>
+
+            <div className="md:col-span-6">
+              <label className="text-xs text-slate-300/80">Telefono referente</label>
+              <input
+                className="mt-1 w-full rounded-xl bg-slate-900/60 text-slate-50 border border-white/10 px-3 py-2 text-sm outline-none focus:border-cyan-300/40 placeholder:text-slate-400"
+                value={model.contact_phone || ""}
+                onChange={(e) => setModel((p) => ({ ...p, contact_phone: e.target.value }))}
+                placeholder="+39… (opzionale)"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Menu / Bevande (badge grandi, uno sotto l’altro) */}
+        <div className="rounded-2xl border border-white/10 bg-white/5 backdrop-blur-xl p-4 shadow-[0_0_0_1px_rgba(255,255,255,0.04)]">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div>
+              <div className="flex items-center gap-2 mb-2">
+                <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-white/10 bg-white/5 text-sm font-semibold">
+                  🍽️ Menu
+                </span>
+                <span className="text-xs text-slate-300/70">Solo ciò che serve, chiaro e operativo.</span>
+              </div>
+              <textarea
+                className="w-full rounded-2xl bg-slate-900/60 text-slate-50 border border-white/10 px-3 py-3 text-sm min-h-[150px] outline-none focus:border-cyan-300/40 placeholder:text-slate-400"
+                value={model.menu}
+                onChange={(e) => setModel((p) => ({ ...p, menu: e.target.value }))}
+                placeholder="Dettagli menu…"
+              />
+            </div>
+
+            <div>
+              <div className="flex items-center gap-2 mb-2">
+                <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-white/10 bg-white/5 text-sm font-semibold">
+                  🥂 Bevande
+                </span>
+                <span className="text-xs text-slate-300/70">Bottiglie, cocktail, timing, extras.</span>
+              </div>
+              <textarea
+                className="w-full rounded-2xl bg-slate-900/60 text-slate-50 border border-white/10 px-3 py-3 text-sm min-h-[150px] outline-none focus:border-cyan-300/40 placeholder:text-slate-400"
+                value={model.drinks}
+                onChange={(e) => setModel((p) => ({ ...p, drinks: e.target.value }))}
+                placeholder="Dettagli bevande…"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Dept tasks */}
+        <div className="rounded-2xl border border-white/10 bg-white/5 backdrop-blur-xl shadow-[0_0_0_1px_rgba(255,255,255,0.04)]">
+          <div className="px-4 py-3 border-b border-white/10 flex items-start gap-3">
+            <div className="flex items-center gap-2">
+              <Users2 className="w-5 h-5 text-slate-200/80" />
+              <div>
+                <div className="font-semibold">Cosa devono fare (per reparto)</div>
+                <div className="text-xs text-slate-300/70 mt-0.5">
+                  Invio pulito: giorno, evento, luogo/ora, pax, menu/bevande, testo del reparto. Niente rumore.
+                </div>
+              </div>
+            </div>
+
+            <div className="ml-auto flex flex-wrap gap-2">
+              <button
+                className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
+                type="button"
+                onClick={sendTelegramAll}
+              >
+                <SendHorizonal className="w-4 h-4" />
+                Telegram a tutti
+              </button>
+              <button
+                className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
+                type="button"
+                onClick={sendWhatsAppAll}
+              >
+                <MessageCircle className="w-4 h-4" />
+                WhatsApp a tutti
+              </button>
+            </div>
+          </div>
+
+          <div className="divide-y divide-white/10">
+            {departments.map((d) => {
+              const deptName = (d.name || "Reparto").toString();
+              const phone = findDeptPhone(d);
+
+              return (
+                <div key={d.id} className="px-4 py-4">
+                  <div className="flex items-start gap-3">
+                    <div className="flex-1">
+                      <div className="font-semibold">{deptName}</div>
+                      <div className="text-xs text-slate-300/70 mt-1">
+                        {phone ? "WhatsApp configurato" : "WhatsApp non configurato"} · Telegram: share rapido
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
+                        type="button"
+                        onClick={() => sendTelegramDept(d.id)}
+                        title="Apri share Telegram"
+                      >
+                        <SendHorizonal className="w-4 h-4" />
+                        Telegram
+                      </button>
+
+                      <button
+                        className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
+                        type="button"
+                        onClick={() => sendWhatsAppDept(d.id)}
+                        title={phone ? "Apri WhatsApp" : "Configura numero su ops_departments"}
+                      >
+                        <Send className="w-4 h-4" />
+                        WhatsApp
+                      </button>
+                    </div>
+                  </div>
+
+                  <textarea
+                    className="mt-3 w-full rounded-2xl bg-slate-900/60 text-slate-50 border border-white/10 px-3 py-3 text-sm min-h-[140px] outline-none focus:border-cyan-300/40 placeholder:text-slate-400"
+                    value={model.dept_tasks?.[d.id] || ""}
+                    onChange={(e) =>
+                      setModel((p) => ({
+                        ...p,
+                        dept_tasks: { ...(p.dept_tasks || {}), [d.id]: e.target.value },
+                      }))
+                    }
+                    placeholder={`Istruzioni per ${deptName}…`}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Notes */}
+        <div className="rounded-2xl border border-white/10 bg-white/5 backdrop-blur-xl p-4 shadow-[0_0_0_1px_rgba(255,255,255,0.04)]">
+          <div className="font-semibold">Note interne (solo stampa)</div>
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 mt-3">
+            <div className="md:col-span-6">
+              <label className="text-xs text-slate-300/80">Raccomandazioni</label>
+              <textarea
+                className="mt-1 w-full rounded-2xl bg-slate-900/60 text-slate-50 border border-white/10 px-3 py-3 text-sm min-h-[140px] outline-none focus:border-cyan-300/40 placeholder:text-slate-400"
+                value={model.recommendations}
+                onChange={(e) => setModel((p) => ({ ...p, recommendations: e.target.value }))}
+                placeholder="Allergeni, timing, preferenze, criticità…"
+              />
+            </div>
+            <div className="md:col-span-6">
+              <label className="text-xs text-slate-300/80">Note</label>
+              <textarea
+                className="mt-1 w-full rounded-2xl bg-slate-900/60 text-slate-50 border border-white/10 px-3 py-3 text-sm min-h-[140px] outline-none focus:border-cyan-300/40 placeholder:text-slate-400"
+                value={model.internal_notes}
+                onChange={(e) => setModel((p) => ({ ...p, internal_notes: e.target.value }))}
+                placeholder="Note operative interne…"
+              />
+            </div>
+          </div>
+
+          {legacyNotes ? (
+            <div className="mt-4 rounded-xl border border-amber-400/20 bg-amber-950/10 p-3 text-sm">
+              <div className="font-semibold text-amber-200/90">Nota</div>
+              <div className="text-xs text-amber-200/70 mt-1">C’erano note precedenti. Le trovi qui sotto:</div>
+              <pre className="mt-2 whitespace-pre-wrap text-xs text-amber-100/90">{legacyNotes}</pre>
+            </div>
+          ) : null}
+        </div>
+
+        <div className="pb-10 flex items-center gap-2 text-xs text-slate-400/70">
+          <ArrowLeft className="w-4 h-4" />
+          <Link href="/admin/staff/hub" className="hover:text-slate-200">
+            Torna allo Staff Hub
+          </Link>
+          <span className="opacity-50">·</span>
+          <Link href={`/admin/staff/day/${date}`} className="hover:text-slate-200 inline-flex items-center gap-2">
+            <CalendarDays className="w-4 h-4" />
+            Apri Day Planner
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}

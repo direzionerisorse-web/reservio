@@ -1,8 +1,8 @@
-// app/admin/ops/_components/OpsAudioEnterprisePanel.tsx
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import { useRestaurantStore } from "@/lib/store";
 import {
   Mic,
   Upload,
@@ -29,10 +29,16 @@ type JobRow = {
   lang: string | null;
   created_at: string;
   transcript: string | null;
-  json_result: any | null;
+  json_result: unknown | null;
   error_message: string | null;
   audio_object_path: string;
   target_id: string | null;
+};
+
+type AutoResolved = {
+  restaurantId: string;
+  shiftId: string;
+  serviceDate: string; // YYYY-MM-DD
 };
 
 function cx(...parts: Array<string | false | null | undefined>) {
@@ -54,7 +60,7 @@ function formatHHMM(dateIso: string) {
   }
 }
 
-function prettyJson(v: any) {
+function prettyJson(v: unknown) {
   try {
     return JSON.stringify(v, null, 2);
   } catch {
@@ -62,17 +68,17 @@ function prettyJson(v: any) {
   }
 }
 
-function safeStr(v: any) {
+function safeStr(v: unknown) {
   if (v === null || v === undefined) return "";
   return String(v);
 }
 
-function pickArray(v: any): any[] {
+function pickArray(v: unknown): unknown[] {
   return Array.isArray(v) ? v : [];
 }
 
-function pickObj(v: any): Record<string, any> | null {
-  return v && typeof v === "object" && !Array.isArray(v) ? (v as any) : null;
+function pickObj(v: unknown): Record<string, unknown> | null {
+  return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 }
 
 function isTranscriptQualityError(msg: string | null | undefined) {
@@ -116,27 +122,63 @@ function statusBadge(s: Status) {
   );
 }
 
-function getPlanCards(kind: Kind, jsonResult: any) {
+function getRomeISODate(): string {
+  // In client: usa timezone Europe/Rome e format stabile YYYY-MM-DD (en-CA)
+  try {
+    const s = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
+    // en-CA -> YYYY-MM-DD
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  } catch {}
+  // fallback
+  const d = new Date();
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+async function rpcGetOrCreateShiftToday(restaurantId: string): Promise<string> {
+  // supporta firme diverse (p_shift_name vs p_shift_label), senza spaccare nulla
+  const try1 = await supabase.rpc("ops_get_or_create_shift_today", {
+    p_restaurant_id: restaurantId,
+    p_shift_name: "Shift di oggi",
+  });
+  if (!try1.error && try1.data) return String(try1.data);
+
+  const try2 = await supabase.rpc("ops_get_or_create_shift_today", {
+    p_restaurant_id: restaurantId,
+    p_shift_label: "Shift di oggi",
+  });
+  if (!try2.error && try2.data) return String(try2.data);
+
+  const msg =
+    try1.error?.message ||
+    try2.error?.message ||
+    "Impossibile ottenere lo shift di oggi.";
+  throw new Error(msg);
+}
+
+function getPlanCards(kind: Kind, jsonResult: unknown) {
   const j = pickObj(jsonResult) || {};
 
   if (kind === "briefing") {
-    const expectedPax = j.expected_pax ?? null;
-    const peak = pickObj(j.peak_window);
-    const peakStart = peak?.start ?? null;
-    const peakEnd = peak?.end ?? null;
+    const expectedPax = (j["expected_pax"] as number | null | undefined) ?? null;
+    const peak = pickObj(j["peak_window"]);
+    const peakStart = (peak?.["start"] as string | null | undefined) ?? null;
+    const peakEnd = (peak?.["end"] as string | null | undefined) ?? null;
 
-    const roles = pickArray(j.roles);
-    const priorities = pickArray(j.priorities);
-    const rules = pickArray(j.rules);
-    const fallbacks = pickArray(j.fallbacks);
-    const risks = pickArray(j.risks);
+    const roles = pickArray(j["roles"]);
+    const priorities = pickArray(j["priorities"]);
+    const rules = pickArray(j["rules"]);
+    const fallbacks = pickArray(j["fallbacks"]);
+    const risks = pickArray(j["risks"]);
 
     return {
       meta: {
         expectedPax,
         peakStart,
         peakEnd,
-        serviceDate: j.service_date ?? null,
+        serviceDate: (j["service_date"] as string | null | undefined) ?? null,
       },
       cards: [
         {
@@ -149,12 +191,12 @@ function getPlanCards(kind: Kind, jsonResult: any) {
           title: "Ruoli e aree",
           icon: <Shield className="h-4 w-4" />,
           items: roles
-            .map((r: any) => {
+            .map((r) => {
               const o = pickObj(r) || {};
-              const name = safeStr(o.name).trim();
-              const role = safeStr(o.role).trim();
-              const area = safeStr(o.area).trim();
-              const notes = safeStr(o.notes).trim();
+              const name = safeStr(o["name"]).trim();
+              const role = safeStr(o["role"]).trim();
+              const area = safeStr(o["area"]).trim();
+              const notes = safeStr(o["notes"]).trim();
               const left = [name, role].filter(Boolean).join(" · ");
               const mid = area ? ` — ${area}` : "";
               const right = notes ? ` · ${notes}` : "";
@@ -168,10 +210,10 @@ function getPlanCards(kind: Kind, jsonResult: any) {
           title: "Rischi e mitigazioni",
           icon: <AlertTriangle className="h-4 w-4" />,
           items: risks
-            .map((r: any) => {
+            .map((r) => {
               const o = pickObj(r) || {};
-              const risk = safeStr(o.risk).trim();
-              const mitigation = safeStr(o.mitigation).trim();
+              const risk = safeStr(o["risk"]).trim();
+              const mitigation = safeStr(o["mitigation"]).trim();
               if (!risk && !mitigation) return null;
               if (risk && mitigation) return `${risk} → ${mitigation}`;
               return risk || mitigation;
@@ -196,14 +238,14 @@ function getPlanCards(kind: Kind, jsonResult: any) {
   }
 
   // debrief
-  const wentWell = pickArray(j.what_went_well).map((x) => safeStr(x)).filter(Boolean);
-  const issues = pickArray(j.issues)
-    .map((it: any) => {
+  const wentWell = pickArray(j["what_went_well"]).map((x) => safeStr(x)).filter(Boolean);
+  const issues = pickArray(j["issues"])
+    .map((it) => {
       const o = pickObj(it) || {};
-      const issue = safeStr(o.issue).trim();
-      const impact = safeStr(o.impact).trim();
-      const cause = safeStr(o.cause).trim();
-      const fix = safeStr(o.fix).trim();
+      const issue = safeStr(o["issue"]).trim();
+      const impact = safeStr(o["impact"]).trim();
+      const cause = safeStr(o["cause"]).trim();
+      const fix = safeStr(o["fix"]).trim();
       const parts = [
         issue ? `Problema: ${issue}` : "",
         impact ? `Impatto: ${impact}` : "",
@@ -214,18 +256,18 @@ function getPlanCards(kind: Kind, jsonResult: any) {
     })
     .filter(Boolean) as string[];
 
-  const metrics = pickObj(j.metrics) || {};
-  const pax = metrics.pax ?? null;
-  const wt = pickObj(metrics.wait_times) || {};
-  const drinksMin = wt.drinks_min ?? null;
-  const foodMin = wt.food_min ?? null;
+  const metrics = pickObj(j["metrics"]) || {};
+  const pax = (metrics["pax"] as number | null | undefined) ?? null;
+  const wt = pickObj(metrics["wait_times"]) || {};
+  const drinksMin = (wt["drinks_min"] as number | null | undefined) ?? null;
+  const foodMin = (wt["food_min"] as number | null | undefined) ?? null;
 
-  const actionItems = pickArray(j.action_items)
-    .map((a: any) => {
+  const actionItems = pickArray(j["action_items"])
+    .map((a) => {
       const o = pickObj(a) || {};
-      const owner = safeStr(o.owner).trim();
-      const task = safeStr(o.task).trim();
-      const due = safeStr(o.due).trim();
+      const owner = safeStr(o["owner"]).trim();
+      const task = safeStr(o["task"]).trim();
+      const due = safeStr(o["due"]).trim();
       const core = task || "";
       const suffix = [owner && `Owner: ${owner}`, due && `Scadenza: ${due}`].filter(Boolean).join(" · ");
       if (!core && !suffix) return null;
@@ -238,7 +280,7 @@ function getPlanCards(kind: Kind, jsonResult: any) {
       pax,
       drinksMin,
       foodMin,
-      serviceDate: j.service_date ?? null,
+      serviceDate: (j["service_date"] as string | null | undefined) ?? null,
     },
     cards: [
       {
@@ -263,12 +305,7 @@ function getPlanCards(kind: Kind, jsonResult: any) {
   };
 }
 
-export default function OpsAudioEnterprisePanel(props: {
-  kind: Kind;
-  restaurantId: string;
-  shiftId: string;
-  serviceDate: string; // YYYY-MM-DD
-}) {
+function InnerPanel(props: { kind: Kind } & AutoResolved) {
   const { kind, restaurantId, shiftId, serviceDate } = props;
 
   const [lang, setLang] = useState<Lang>("auto");
@@ -394,14 +431,15 @@ export default function OpsAudioEnterprisePanel(props: {
       setIsRecording(true);
 
       setInfo("Registra 10–30 secondi parlando chiaramente. Poi premi Stop.");
-    } catch (e: any) {
-      const name = e?.name || "";
+    } catch (e: unknown) {
+      const err = e as { name?: string; message?: string } | null;
+      const name = err?.name || "";
       if (name === "NotAllowedError") {
         setError("Permesso microfono negato. Consenti il microfono nelle impostazioni del browser.");
       } else if (name === "NotFoundError") {
         setError("Nessun microfono rilevato.");
       } else {
-        setError(e?.message || "Impossibile avviare la registrazione.");
+        setError(err?.message || "Impossibile avviare la registrazione.");
       }
       setIsRecording(false);
       recorderRef.current = null;
@@ -417,8 +455,9 @@ export default function OpsAudioEnterprisePanel(props: {
       const rec = recorderRef.current;
       if (!rec) return;
       if (rec.state !== "inactive") rec.stop();
-    } catch (e: any) {
-      setError(e?.message || "Errore stop registrazione.");
+    } catch (e: unknown) {
+      const err = e as { message?: string } | null;
+      setError(err?.message || "Errore stop registrazione.");
       stopTracks();
     } finally {
       recorderRef.current = null;
@@ -453,9 +492,10 @@ export default function OpsAudioEnterprisePanel(props: {
         .order("created_at", { ascending: false });
 
       if (qErr) throw qErr;
-      setJobs(((data as any) || []) as JobRow[]);
-    } catch (e: any) {
-      setError(e?.message || "Errore caricamento.");
+      setJobs((data ?? []) as JobRow[]);
+    } catch (e: unknown) {
+      const err = e as { message?: string } | null;
+      setError(err?.message || "Errore caricamento.");
     } finally {
       setLoadingJobs(false);
     }
@@ -507,7 +547,7 @@ export default function OpsAudioEnterprisePanel(props: {
         body: JSON.stringify(payload),
       });
 
-      const j = await r.json().catch(() => null);
+      const j = (await r.json().catch(() => null)) as { ok?: boolean; error?: string; kicked?: boolean } | null;
       if (!r.ok || !j?.ok) {
         throw new Error(j?.error || "Operazione non riuscita.");
       }
@@ -522,8 +562,9 @@ export default function OpsAudioEnterprisePanel(props: {
       if (j?.kicked === false) {
         setInfo("Ricevuto. Elaborazione in corso: potrebbe richiedere qualche secondo.");
       }
-    } catch (e: any) {
-      setError(e?.message || "Operazione non riuscita.");
+    } catch (e: unknown) {
+      const err = e as { message?: string } | null;
+      setError(err?.message || "Operazione non riuscita.");
     } finally {
       setSubmitting(false);
     }
@@ -671,7 +712,7 @@ export default function OpsAudioEnterprisePanel(props: {
                 onChange={(e) => setNote(e.target.value)}
                 placeholder={
                   kind === "briefing"
-                    ? "Esempio: focus 20–21, 120 pax, ruoli/aree..."
+                    ? "Esempio: focus 20–21, pax attesi, ruoli/aree..."
                     : "Esempio: cosa ha funzionato / problemi / azioni correttive..."
                 }
                 className="w-full h-24 bg-transparent outline-none text-sm"
@@ -742,16 +783,22 @@ export default function OpsAudioEnterprisePanel(props: {
                   const showTech = techMode && techOpenId === j.id;
 
                   const extracted = getPlanCards(kind, j.json_result);
-                  const meta = extracted.meta as any;
+                  const meta = extracted.meta as Record<string, unknown>;
 
                   const metaPills: string[] = [];
                   if (kind === "briefing") {
-                    if (meta?.expectedPax !== null && meta?.expectedPax !== undefined) metaPills.push(`Pax attesi: ${meta.expectedPax}`);
-                    if (meta?.peakStart || meta?.peakEnd) metaPills.push(`Picco: ${meta.peakStart || "—"}–${meta.peakEnd || "—"}`);
+                    const expected = meta?.["expectedPax"];
+                    const ps = meta?.["peakStart"];
+                    const pe = meta?.["peakEnd"];
+                    if (expected !== null && expected !== undefined) metaPills.push(`Pax attesi: ${String(expected)}`);
+                    if (ps || pe) metaPills.push(`Picco: ${String(ps || "—")}–${String(pe || "—")}`);
                   } else {
-                    if (meta?.pax !== null && meta?.pax !== undefined) metaPills.push(`Pax: ${meta.pax}`);
-                    if (meta?.drinksMin !== null && meta?.drinksMin !== undefined) metaPills.push(`Drink: ${meta.drinksMin}m`);
-                    if (meta?.foodMin !== null && meta?.foodMin !== undefined) metaPills.push(`Food: ${meta.foodMin}m`);
+                    const pax = meta?.["pax"];
+                    const dm = meta?.["drinksMin"];
+                    const fm = meta?.["foodMin"];
+                    if (pax !== null && pax !== undefined) metaPills.push(`Pax: ${String(pax)}`);
+                    if (dm !== null && dm !== undefined) metaPills.push(`Drink: ${String(dm)}m`);
+                    if (fm !== null && fm !== undefined) metaPills.push(`Food: ${String(fm)}m`);
                   }
 
                   return (
@@ -805,7 +852,10 @@ export default function OpsAudioEnterprisePanel(props: {
                       {!!metaPills.length && (
                         <div className="mt-3 flex flex-wrap gap-2">
                           {metaPills.map((p, idx) => (
-                            <span key={idx} className="text-[11px] rounded-full border border-white/10 bg-white/5 px-2 py-1 text-slate-200/90">
+                            <span
+                              key={idx}
+                              className="text-[11px] rounded-full border border-white/10 bg-white/5 px-2 py-1 text-slate-200/90"
+                            >
                               {p}
                             </span>
                           ))}
@@ -869,6 +919,144 @@ export default function OpsAudioEnterprisePanel(props: {
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+export default function OpsAudioEnterprisePanel(props: {
+  // Backward compatible
+  kind?: Kind;
+  restaurantId?: string;
+  shiftId?: string;
+  serviceDate?: string; // YYYY-MM-DD
+
+  // New: cockpit-friendly (tabs)
+  initialTab?: Kind;
+  showTabs?: boolean; // default: true when kind not passed
+}) {
+  const {
+    kind,
+    restaurantId: restaurantIdProp,
+    shiftId: shiftIdProp,
+    serviceDate: serviceDateProp,
+    initialTab = "briefing",
+    showTabs,
+  } = props;
+
+  // Restaurant from store (SaaS-ready)
+  const storeRestaurantId = useRestaurantStore((s: any) => s.restaurantId || s.restaurant?.id || null);
+
+  const [activeKind, setActiveKind] = useState<Kind>(kind ?? initialTab);
+
+  const [resolved, setResolved] = useState<AutoResolved | null>(null);
+  const [resErr, setResErr] = useState<string | null>(null);
+  const [resBusy, setResBusy] = useState(false);
+
+  const effectiveShowTabs = showTabs ?? !kind;
+
+  // Resolve: restaurantId + serviceDate + shiftId
+  useEffect(() => {
+    let alive = true;
+
+    async function run() {
+      setResErr(null);
+
+      const rId = (restaurantIdProp || storeRestaurantId || "").trim();
+      if (!rId) {
+        setResolved(null);
+        return;
+      }
+
+      const svc = (serviceDateProp || getRomeISODate()).trim();
+      const sId = (shiftIdProp || "").trim();
+
+      setResBusy(true);
+      try {
+        const shift = sId || (await rpcGetOrCreateShiftToday(rId));
+        if (!alive) return;
+        setResolved({ restaurantId: rId, shiftId: shift, serviceDate: svc });
+      } catch (e: unknown) {
+        const err = e as { message?: string } | null;
+        if (!alive) return;
+        setResolved(null);
+        setResErr(err?.message || "Impossibile risolvere lo shift di oggi.");
+      } finally {
+        if (alive) setResBusy(false);
+      }
+    }
+
+    run();
+    return () => {
+      alive = false;
+    };
+  }, [restaurantIdProp, shiftIdProp, serviceDateProp, storeRestaurantId]);
+
+  // keep tab in sync if parent passes kind
+  useEffect(() => {
+    if (kind) setActiveKind(kind);
+  }, [kind]);
+
+  if (!resolved) {
+    return (
+      <div className="w-full max-w-[1200px] mx-auto px-6 py-10 text-slate-100">
+        <div className="rounded-3xl border border-white/10 bg-white/5 p-6">
+          <div className="text-xl font-semibold">OPS Audio</div>
+          <div className="text-slate-400 text-sm mt-1">
+            Briefing e Debrief del servizio, collegati automaticamente allo shift di oggi.
+          </div>
+
+          <div className="mt-4 rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-slate-300">
+            {!restaurantIdProp && !storeRestaurantId ? (
+              <>Seleziona un ristorante (manca restaurantId nello store).</>
+            ) : resBusy ? (
+              <span className="inline-flex items-center gap-2">
+                <Loader2 className="h-4 w-4 animate-spin" /> Preparazione turno…
+              </span>
+            ) : resErr ? (
+              <span className="text-rose-200">{resErr}</span>
+            ) : (
+              <>Preparazione turno…</>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      {effectiveShowTabs && (
+        <div className="w-full max-w-[1200px] mx-auto px-6 pt-8">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveKind("briefing")}
+              className={cx(
+                "rounded-2xl px-4 py-2 border text-sm font-semibold",
+                activeKind === "briefing"
+                  ? "border-emerald-300/60 bg-emerald-500/15 text-emerald-100"
+                  : "border-white/10 bg-white/5 text-slate-200 hover:bg-white/10"
+              )}
+            >
+              Briefing
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveKind("debrief")}
+              className={cx(
+                "rounded-2xl px-4 py-2 border text-sm font-semibold",
+                activeKind === "debrief"
+                  ? "border-indigo-300/60 bg-indigo-500/15 text-indigo-100"
+                  : "border-white/10 bg-white/5 text-slate-200 hover:bg-white/10"
+              )}
+            >
+              Debrief
+            </button>
+          </div>
+        </div>
+      )}
+
+      <InnerPanel kind={activeKind} restaurantId={resolved.restaurantId} shiftId={resolved.shiftId} serviceDate={resolved.serviceDate} />
     </div>
   );
 }

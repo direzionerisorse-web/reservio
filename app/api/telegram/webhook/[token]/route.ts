@@ -556,8 +556,28 @@ export async function POST(req: Request, context: any) {
 }
 
 export async function GET(req: Request) {
+  const u = new URL(req.url);
+
+  const ip =
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    req.headers.get("x-real-ip")?.trim() ||
+    req.headers.get("cf-connecting-ip")?.trim() ||
+    null;
+
+  const userAgent = req.headers.get("user-agent") || null;
+
   return NextResponse.json(
-    { ok: true, message: 'Telegram webhook endpoint' },
+    {
+      ok: true,
+      message: "Telegram webhook endpoint",
+      method: "GET",
+      path: u.pathname,
+      query: Object.fromEntries(u.searchParams.entries()),
+      ip,
+      userAgent,
+      ts: new Date().toISOString(),
+    },
     { status: 200 }
-  )
+  );
 }
+

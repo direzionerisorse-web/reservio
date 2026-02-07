@@ -55,6 +55,12 @@ export async function ensureReservationQrAssets(args: {
   const { sb, reservationId, restaurantId } = args
   const bucket = args.bucket || 'qrcodes'
 
+  // ✅ Usa randomUUID in modo utile:
+  // - traceId per log coerenti (debug in produzione)
+  // - cacheBuster per evitare che CDN/browser mostrino un vecchio QR dopo upsert
+  const traceId = randomUUID()
+  const cacheBuster = traceId.slice(0, 8)
+
   const desiredQrUrl = buildReservationQrUrl(reservationId)
   if (!desiredQrUrl) {
     return { qrUrl: null, qrImageUrl: null, qrImagePath: null }
@@ -88,12 +94,15 @@ export async function ensureReservationQrAssets(args: {
 
   if (uploadErr) {
     // non blocchiamo tutto se lo storage fallisce
-    console.warn('ensureReservationQrAssets upload error:', uploadErr.message || uploadErr)
+    console.warn(`[qr][${traceId}] ensureReservationQrAssets upload error:`, uploadErr.message || uploadErr)
   }
 
   // 3) Public URL (anche se upload fallisce, se bucket è public possiamo comunque costruire l'URL)
   const { data: pub } = sb.storage.from(bucket).getPublicUrl(qrImagePath)
-  const qrImageUrl = pub?.publicUrl || null
+  const basePublicUrl = (pub?.publicUrl as string | undefined) || null
+
+  // cache-buster solo per il consumo client (non cambia il path su storage)
+  const qrImageUrl = basePublicUrl ? `${basePublicUrl}${basePublicUrl.includes('?') ? '&' : '?'}v=${cacheBuster}` : null
 
   // 4) Update reservation (solo se appartiene al ristorante)
   //    - scrivi qr_url sempre
@@ -118,7 +127,7 @@ export async function ensureReservationQrAssets(args: {
   }
 
   if (upErr) {
-    console.warn('ensureReservationQrAssets update error:', upErr.message || upErr)
+    console.warn(`[qr][${traceId}] ensureReservationQrAssets update error:`, upErr.message || upErr)
   }
 
   return {

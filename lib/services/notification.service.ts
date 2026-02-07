@@ -27,13 +27,43 @@ export type NotificationResult = {
   sentAt?: Date
 }
 
+function safeOneLine(v: any): string {
+  return String(v ?? '').replace(/\s+/g, ' ').trim()
+}
+
+function buildReservationText(payload: NotificationPayload): string {
+  const areaLine = payload.area ? `Area: ${safeOneLine(payload.area)}` : ''
+  const checkInLine = payload.checkInUrl ? `Check-in: ${payload.checkInUrl}` : ''
+  const parts = [
+    'Prenotazione confermata ✅',
+    `Cliente: ${safeOneLine(payload.customerName)}`,
+    `Data: ${safeOneLine(payload.date)}  Ora: ${safeOneLine(payload.time)}`,
+    `Persone: ${Number(payload.pax) || 0}`,
+    areaLine,
+    checkInLine,
+  ].filter(Boolean)
+
+  return parts.join('\n')
+}
+
+function maskRecipient(method: NotificationMethod, recipientId: string): string {
+  const s = safeOneLine(recipientId)
+  if (!s) return ''
+  if (method === 'email') {
+    const at = s.indexOf('@')
+    if (at <= 1) return s
+    return `${s.slice(0, 2)}…${s.slice(at)}`
+  }
+  // phone / telegram id: maschera centro
+  if (s.length <= 5) return s
+  return `${s.slice(0, 2)}…${s.slice(-2)}`
+}
+
 /**
  * Invia notifica di prenotazione al cliente
  * Sceglie il canale (Telegram, WhatsApp, Email)
  */
-export async function sendReservationNotification(
-  payload: NotificationPayload
-): Promise<NotificationResult> {
+export async function sendReservationNotification(payload: NotificationPayload): Promise<NotificationResult> {
   switch (payload.method) {
     case 'telegram':
       return sendReservationViaTelegram(payload)
@@ -53,19 +83,8 @@ export async function sendReservationNotification(
 /**
  * Invia notifica via Telegram (testo + QR image)
  */
-async function sendReservationViaTelegram(
-  payload: NotificationPayload
-): Promise<NotificationResult> {
-  const {
-    recipientId,
-    customerName,
-    date,
-    time,
-    pax,
-    area,
-    qrImageUrl,
-    checkInUrl,
-  } = payload
+async function sendReservationViaTelegram(payload: NotificationPayload): Promise<NotificationResult> {
+  const { recipientId, customerName, date, time, pax, area, qrImageUrl, checkInUrl } = payload
 
   try {
     // Costruisci il messaggio
@@ -89,12 +108,7 @@ async function sendReservationViaTelegram(
 
     // Se abbiamo l'immagine QR, inviacela
     if (qrImageUrl) {
-      const photoResult = await sendTelegramPhotoWithCaption(
-        recipientId,
-        qrImageUrl,
-        lines,
-        { parse_mode: 'HTML' }
-      )
+      const photoResult = await sendTelegramPhotoWithCaption(recipientId, qrImageUrl, lines, { parse_mode: 'HTML' })
 
       if (!photoResult.ok) {
         console.warn('Telegram photo send failed, trying text only:', photoResult.error)
@@ -144,33 +158,54 @@ async function sendReservationViaTelegram(
 }
 
 /**
- * Invia notifica via WhatsApp (Twilio)
- * TODO: implementare quando Twilio è configurato
+ * Invia notifica via WhatsApp (Twilio / Meta Cloud API / link wa.me)
+ * Se non configurato, ritorna errore ma "usa" davvero payload creando testo + traccia debug.
  */
-async function sendReservationViaWhatsApp(
-  payload: NotificationPayload
-): Promise<NotificationResult> {
-  console.log('[TODO] sendReservationViaWhatsApp not yet implemented')
+async function sendReservationViaWhatsApp(payload: NotificationPayload): Promise<NotificationResult> {
+  const msg = buildReservationText(payload)
+
+  // ✅ usa davvero payload (non solo per evitare warning):
+  // - costruisce messaggio pronto
+  // - maschera destinatario nei log
+  // - prepara deep-link wa.me (utile anche se non inviamo da server)
+  const to = safeOneLine(payload.recipientId).replace(/[^0-9+]/g, '')
+  const waLink = to ? `https://wa.me/${encodeURIComponent(to.replace(/^\+/, ''))}?text=${encodeURIComponent(msg)}` : ''
+
+  console.log(
+    `[notify][whatsapp] not configured | to=${maskRecipient('whatsapp', payload.recipientId)} | reservation=${payload.reservationId} | link=${waLink ? 'ready' : 'n/a'}`
+  )
+
   return {
     ok: false,
     method: 'whatsapp',
-    error: 'WhatsApp notifications not yet implemented',
+    error: waLink
+      ? `WhatsApp non configurato. Link pronto per invio manuale: ${waLink}`
+      : 'WhatsApp non configurato (recipientId mancante/non valido).',
     sentAt: new Date(),
   }
 }
 
 /**
  * Invia notifica via Email (SendGrid/Resend)
- * TODO: implementare quando email è configurata
+ * Se non configurato, ritorna errore ma "usa" davvero payload creando subject/body.
  */
-async function sendReservationViaEmail(
-  payload: NotificationPayload
-): Promise<NotificationResult> {
-  console.log('[TODO] sendReservationViaEmail not yet implemented')
+async function sendReservationViaEmail(payload: NotificationPayload): Promise<NotificationResult> {
+  const to = safeOneLine(payload.recipientId)
+  const subject = `Prenotazione confermata - ${safeOneLine(payload.date)} ${safeOneLine(payload.time)}`
+  const body = buildReservationText(payload)
+
+  // ✅ usa davvero `body` (oltre a subject): utile per debug e per invio manuale
+  const bodyPreview = safeOneLine(body).slice(0, 140)
+  console.log(
+    `[notify][email] not configured | to=${maskRecipient('email', to)} | reservation=${payload.reservationId} | subject=${safeOneLine(
+      subject
+    )} | bodyPreview=${bodyPreview}`
+  )
+
   return {
     ok: false,
     method: 'email',
-    error: 'Email notifications not yet implemented',
+    error: `Email non configurata. Subject: "${subject}". Body: "${bodyPreview}${body.length > 140 ? '…' : ''}"`,
     sentAt: new Date(),
   }
 }

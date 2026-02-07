@@ -1,0 +1,337 @@
+// app/api/director2030/context/route.ts
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+
+const SERVICE_ORDER_MARKER = "WEPAX_SERVICE_ORDER_JSON_V1:";
+
+type DirectorContext = {
+  now: string; // ISO
+  service_date: string; // YYYY-MM-DD
+  horizon_minutes: number;
+  signals: {
+    expected_pax: number;
+    tasks_total: number;
+    departments_count: number;
+    coverage_ratio: number; // 0..1
+    checkin_ratio: number; // 0..1
+    peak_window: string | null; // "HH:MM–HH:MM" or null
+    peak_in_minutes: number | null; // minutes until peak start (if computable)
+    briefing_excerpt: string | null; // short text
+  };
+  facts: string[];
+};
+
+function isoNow() {
+  return new Date().toISOString();
+}
+
+function getTenantId(req: Request) {
+  const t = req.headers.get("x-tenant-id")?.trim();
+  return t || null;
+}
+
+function getParam(url: URL, k: string) {
+  const v = url.searchParams.get(k)?.trim();
+  return v || null;
+}
+
+function asInt(v: string | null, def: number) {
+  if (!v) return def;
+  const n = parseInt(v, 10);
+  return Number.isFinite(n) ? n : def;
+}
+
+function makeSupabase() {
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_ROLE || "";
+  if (!url || !key) throw new Error("CONFIG");
+  return createClient(url, key, {
+    auth: { persistSession: false },
+    global: { headers: { "X-Client-Info": "wepax-director2030-context" } },
+  });
+}
+
+function clamp01(n: number) {
+  if (!Number.isFinite(n)) return 0;
+  if (n < 0) return 0;
+  if (n > 1) return 1;
+  return n;
+}
+
+function parseHHMMToMinutes(hhmm: string | null) {
+  const s = (hhmm || "").trim();
+  const m = s.match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return null;
+  const hh = parseInt(m[1], 10);
+  const mm = parseInt(m[2], 10);
+  if (!Number.isFinite(hh) || !Number.isFinite(mm)) return null;
+  if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
+  return hh * 60 + mm;
+}
+
+function fmtWindow(a: string | null, b: string | null) {
+  const aa = (a || "").trim();
+  const bb = (b || "").trim();
+  if (!aa && !bb) return null;
+  if (aa && bb) return `${aa}–${bb}`;
+  return aa || bb || null;
+}
+
+function safeParseServiceOrder(notes?: string | null): { tasksTotal: number; departmentsCount: number } {
+  if (!notes) return { tasksTotal: 0, departmentsCount: 0 };
+  const idx = notes.indexOf(SERVICE_ORDER_MARKER);
+  if (idx < 0) return { tasksTotal: 0, departmentsCount: 0 };
+
+  const after = notes.slice(idx + SERVICE_ORDER_MARKER.length).trim();
+  const start = after.indexOf("{");
+  const end = after.lastIndexOf("}");
+  if (start < 0 || end < 0 || end <= start) return { tasksTotal: 0, departmentsCount: 0 };
+
+  const jsonStr = after.slice(start, end + 1);
+
+  try {
+    const obj = JSON.parse(jsonStr);
+    let departmentsCount = 0;
+    let tasksTotal = 0;
+
+    if (obj && typeof obj === "object") {
+      const depts = (obj.departments ?? obj.depts ?? obj.by_department) as any;
+
+      if (depts && typeof depts === "object" && !Array.isArray(depts)) {
+        const keys = Object.keys(depts);
+        departmentsCount = keys.length;
+        for (const k of keys) {
+          const node = depts[k];
+          const tasks = node?.tasks ?? node?.items ?? node?.orders;
+          if (Array.isArray(tasks)) tasksTotal += tasks.length;
+        }
+      } else if (Array.isArray(depts)) {
+        departmentsCount = depts.length;
+        for (const d of depts) {
+          const tasks = d?.tasks ?? d?.items ?? d?.orders;
+          if (Array.isArray(tasks)) tasksTotal += tasks.length;
+        }
+      } else if (Array.isArray((obj as any).tasks)) {
+        tasksTotal = (obj as any).tasks.length;
+        departmentsCount = (obj as any).department_id ? 1 : 0;
+      }
+    }
+
+    return { tasksTotal, departmentsCount };
+  } catch {
+    return { tasksTotal: 0, departmentsCount: 0 };
+  }
+}
+
+async function tryLatestBriefingExcerpt(
+  supabase: ReturnType<typeof makeSupabase>,
+  restaurant_id: string,
+  service_date: string
+): Promise<string | null> {
+  const candidates = [
+    {
+      table: "ops_memory_items",
+      select: "kind,title,summary,details,created_at,service_date,restaurant_id",
+      dateField: "service_date",
+      kindField: "kind",
+      kinds: ["briefing", "debrief"],
+      pick: (r: any) => (r?.summary || r?.title || r?.details || "") as string,
+    },
+    {
+      table: "ops_audio_jobs",
+      select: "kind,summary,transcript,created_at,service_date,restaurant_id",
+      dateField: "service_date",
+      kindField: "kind",
+      kinds: ["briefing", "debrief"],
+      pick: (r: any) => (r?.summary || r?.transcript || "") as string,
+    },
+    {
+      table: "ops_audio_events",
+      select: "kind,summary,details,created_at,service_date,restaurant_id",
+      dateField: "service_date",
+      kindField: "kind",
+      kinds: ["briefing", "debrief"],
+      pick: (r: any) => (r?.summary || r?.details || "") as string,
+    },
+  ] as const;
+
+  for (const c of candidates) {
+    const { data, error } = await supabase
+      .from(c.table)
+      .select(c.select)
+      .eq("restaurant_id", restaurant_id)
+      .eq(c.dateField, service_date)
+      .in(c.kindField, c.kinds as any)
+      .order("created_at", { ascending: false })
+      .limit(1);
+
+    if (error) {
+      if ((error as any).code === "42P01") continue;
+      return null;
+    }
+
+    const row = Array.isArray(data) ? data[0] : null;
+    if (row) {
+      const raw = (c.pick(row) || "").toString().trim();
+      if (!raw) continue;
+      return raw.length > 220 ? raw.slice(0, 220) + "…" : raw;
+    }
+  }
+
+  return null;
+}
+
+function estimateNeed(expectedPax: number) {
+  // MVP semplice e stabile
+  return expectedPax <= 120 ? 6 : expectedPax <= 180 ? 8 : expectedPax <= 240 ? 10 : 12;
+}
+
+function safeResponse(out: DirectorContext) {
+  return NextResponse.json(out, { status: 200 });
+}
+
+export async function GET(req: Request) {
+  const tenantId = getTenantId(req);
+  const url = new URL(req.url);
+
+  const service_date = getParam(url, "date");
+  const horizon = asInt(getParam(url, "horizon"), 120);
+
+  // Risposta sempre “pulita”
+  if (!tenantId || !service_date) {
+    return safeResponse({
+      now: isoNow(),
+      service_date: service_date || "—",
+      horizon_minutes: horizon,
+      signals: {
+        expected_pax: 0,
+        tasks_total: 0,
+        departments_count: 0,
+        coverage_ratio: 0,
+        checkin_ratio: 0,
+        peak_window: null,
+        peak_in_minutes: null,
+        briefing_excerpt: null,
+      },
+      facts: ["Seleziona ristorante e data per caricare il contesto operativo."],
+    });
+  }
+
+  try {
+    const supabase = makeSupabase();
+
+    // shift del giorno
+    const { data: shiftRow } = await supabase
+      .from("service_shifts")
+      .select("expected_pax,notes")
+      .eq("restaurant_id", tenantId)
+      .eq("service_date", service_date)
+      .maybeSingle();
+
+    const expectedPax = Number(shiftRow?.expected_pax ?? 0) || 0;
+    const order = safeParseServiceOrder((shiftRow?.notes ?? "") as string | null);
+
+    // coverage + checkin
+    const [{ data: assigns }, { data: checkins }] = await Promise.all([
+      supabase
+        .from("service_shift_assignments")
+        .select("id,staff_id")
+        .eq("restaurant_id", tenantId)
+        .eq("service_date", service_date),
+      supabase
+        .from("service_shift_checkins")
+        .select("staff_id,created_at")
+        .eq("restaurant_id", tenantId)
+        .eq("service_date", service_date),
+    ]);
+
+    const assignedCount = (assigns?.length ?? 0);
+    const checkedInUnique = new Set((checkins ?? []).map((c: any) => c?.staff_id).filter(Boolean)).size;
+
+    const need = estimateNeed(expectedPax);
+    const coverageRatio = need > 0 ? clamp01(assignedCount / need) : 1;
+    const checkinRatio = need > 0 ? clamp01(checkedInUnique / need) : 1;
+
+    // peak window (se la view esiste)
+    let peakStart: string | null = null;
+    let peakEnd: string | null = null;
+    const sumRes = await supabase
+      .from("ops_shift_summary")
+      .select("peak_start,peak_end")
+      .eq("restaurant_id", tenantId)
+      .eq("service_date", service_date)
+      .maybeSingle();
+
+    if (!sumRes.error && sumRes.data) {
+      peakStart = (sumRes.data as any)?.peak_start ?? null;
+      peakEnd = (sumRes.data as any)?.peak_end ?? null;
+    }
+
+    const peak_window = fmtWindow(peakStart, peakEnd);
+
+    // Peak in minutes (solo se service_date è oggi e HH:MM ok)
+    let peak_in_minutes: number | null = null;
+    if (peakStart) {
+      const peakM = parseHHMMToMinutes(peakStart);
+      if (peakM !== null) {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, "0");
+        const d = String(now.getDate()).padStart(2, "0");
+        const todayIso = `${y}-${m}-${d}`;
+
+        if (todayIso === service_date) {
+          const nowM = now.getHours() * 60 + now.getMinutes();
+          const delta = peakM - nowM;
+          peak_in_minutes = Number.isFinite(delta) ? delta : null;
+        }
+      }
+    }
+
+    const briefing_excerpt = await tryLatestBriefingExcerpt(supabase, tenantId, service_date);
+
+    const facts: string[] = [];
+    if (expectedPax > 0) facts.push(`Pax previsti: ${expectedPax}`);
+    if (order.tasksTotal > 0) facts.push(`Service Orders: ${order.tasksTotal} task`);
+    if (assignedCount > 0) facts.push(`Copertura pianificata: ${assignedCount} assegnazioni`);
+    if (checkedInUnique > 0) facts.push(`Presenze registrate: ${checkedInUnique}`);
+    if (peak_window) facts.push(`Finestra picco: ${peak_window}`);
+    if (briefing_excerpt) facts.push("Briefing operativo disponibile");
+
+    if (!facts.length) facts.push("Nessun dato operativo inserito per oggi.");
+
+    return safeResponse({
+      now: isoNow(),
+      service_date,
+      horizon_minutes: Math.max(15, Math.min(360, horizon)),
+      signals: {
+        expected_pax: expectedPax,
+        tasks_total: order.tasksTotal,
+        departments_count: order.departmentsCount,
+        coverage_ratio: coverageRatio,
+        checkin_ratio: checkinRatio,
+        peak_window,
+        peak_in_minutes,
+        briefing_excerpt,
+      },
+      facts,
+    });
+  } catch {
+    return safeResponse({
+      now: isoNow(),
+      service_date,
+      horizon_minutes: Math.max(15, Math.min(360, horizon)),
+      signals: {
+        expected_pax: 0,
+        tasks_total: 0,
+        departments_count: 0,
+        coverage_ratio: 0,
+        checkin_ratio: 0,
+        peak_window: null,
+        peak_in_minutes: null,
+        briefing_excerpt: null,
+      },
+      facts: ["Contesto operativo non disponibile in questo momento. Riprova tra poco."],
+    });
+  }
+}
