@@ -21,11 +21,37 @@ jobs:
 
       - name: Reject local image imports in TS/TSX
         run: |
-          if npx --yes rg -n "from\s+['\"][^'\"]+\.(png|jpe?g|webp|gif|avif)(\?[^'\"]*)?['\"]" app components lib; then
-            echo "ERROR: Found image imports in TS/TSX. Move assets to /public and use string paths (e.g. /login/bg-1.jpg)."
+          node <<'NODE'
+          const { execSync } = require("node:child_process");
+          const fs = require("node:fs");
 
-            exit 1
-          fi
+          // prendiamo solo file tracciati (evita backup/editor garbage)
+          const files = execSync("git ls-files", { encoding: "utf8" })
+            .split("\n")
+            .filter(Boolean)
+            .filter((p) =>
+              (p.startsWith("app/") || p.startsWith("components/") || p.startsWith("lib/")) &&
+              (p.endsWith(".ts") || p.endsWith(".tsx") || p.endsWith(".mts") || p.endsWith(".cts"))
+            );
+
+          // import ... from '...jpg/png/webp...'
+          const re = /from\s+['"][^'"]+\.(png|jpe?g|webp|gif|avif)(\?[^'"]*)?['"]/i;
+
+          const hits = [];
+          for (const p of files) {
+            const txt = fs.readFileSync(p, "utf8");
+            if (re.test(txt)) hits.push(p);
+          }
+
+          if (hits.length) {
+            console.error("ERROR: Found image imports in TS/TSX. Move assets to /public and use string paths.");
+            for (const h of hits) console.error(" - " + h);
+            process.exit(1);
+          } else {
+            console.log("OK: no local image imports found in TS/TSX.");
+          }
+          NODE
+
 
 
       - name: CI
