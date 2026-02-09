@@ -62,7 +62,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       try {
         const hasCookieAuth = hasAnyAuthCookie()
 
-        const { data } = await supabase.auth.getSession()
+        const sb = supabase
+        const { data } = sb ? await sb.auth.getSession() : { data: null as any }
         const session: Session | null = data?.session ?? null
 
         // consideriamo autenticato se:

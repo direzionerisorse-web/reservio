@@ -2177,8 +2177,6 @@ function CockpitLivePage() {
         sb.removeChannel(channel);
       } catch {}
     };
- 
-// eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restaurantId]);
 
   const formatAgo = (ts: number | null) => {
