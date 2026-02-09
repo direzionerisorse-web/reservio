@@ -3,11 +3,10 @@
 import { useMemo, useState } from 'react'
 import type { FormEvent, MouseEvent } from 'react'
 import { useRouter } from 'next/navigation'
-import type { StaticImageData } from 'next/image'
 import { supabaseBrowser } from '@/lib/supabase/browser'
 import { useRestaurantStore } from '@/lib/store'
 
-import bg1 from './_assets/bg-1.jpg'
+const bg1 = '/login/bg-1.jpg'
 
 const DEMO_RESTAURANT_ID = '00000000-0000-0000-0000-000000000001'
 
@@ -138,8 +137,8 @@ export default function LoginInner({ redirect = '/admin' }: { redirect?: string 
   const [error, setError] = useState('')
   const [isLogin, setIsLogin] = useState(true)
 
-  const bg = bg1 as StaticImageData
-  const bgUrl = bg.src
+  // Background served from /public to avoid TS module resolution issues in CI (Linux)
+  const bgUrl = bg1
 
   const applyLang = (l: Lang) => {
     setLang(l)
@@ -195,9 +194,9 @@ export default function LoginInner({ redirect = '/admin' }: { redirect?: string 
 
       await setActiveRestaurant(authUserId, r.id)
 
-              const { data: sessData } = await supabase.auth.getSession()
-        const accessToken = sessData?.session?.access_token || ''
-        setCookies({ authToken: accessToken || authUserId, role: appRole, restaurantId: r.id })
+      const { data: sessData } = await supabase.auth.getSession()
+      const accessToken = sessData?.session?.access_token || ''
+      setCookies({ authToken: accessToken || authUserId, role: appRole, restaurantId: r.id })
 
       if (typeof setUser === 'function') {
         setUser({
