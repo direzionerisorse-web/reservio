@@ -1,10 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
-function mustEnv(name: string): string {
-  const v = process.env[name];
-  if (!v) throw new Error(`Missing env: ${name}`);
-  return v;
+function getEnv(name: string): string {
+  return (process.env[name] || "").trim();
 }
 
 function getBearer(req: Request): string | null {
@@ -137,9 +135,26 @@ async function fetchOpenMeteo3DaysWithCurrent(lat: number, lon: number): Promise
 
 export async function POST(req: Request) {
   try {
-    const supabaseUrl = mustEnv("SUPABASE_URL");
-    const serviceKey = mustEnv("SUPABASE_SERVICE_ROLE_KEY");
-    const anonKey = mustEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY");
+    const supabaseUrl =
+      getEnv("SUPABASE_URL") || getEnv("NEXT_PUBLIC_SUPABASE_URL");
+    const serviceKey = getEnv("SUPABASE_SERVICE_ROLE_KEY");
+    const anonKey =
+      getEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY") || getEnv("SUPABASE_ANON_KEY");
+
+    if (!supabaseUrl || !serviceKey || !anonKey) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Weather refresh not configured",
+          missing: {
+            SUPABASE_URL: !supabaseUrl,
+            SUPABASE_SERVICE_ROLE_KEY: !serviceKey,
+            NEXT_PUBLIC_SUPABASE_ANON_KEY: !anonKey,
+          },
+        },
+        { status: 503 },
+      );
+    }
 
     const token = getBearer(req);
     if (!token) {
@@ -160,7 +175,7 @@ export async function POST(req: Request) {
 
     // validate user token
     const userClient = createClient(supabaseUrl, anonKey, {
-      auth: { persistSession: false },
+      auth: { persistSession: false, autoRefreshToken: false },
       global: { headers: { Authorization: `Bearer ${token}` } },
     });
 
@@ -174,7 +189,7 @@ export async function POST(req: Request) {
     const authUserId = userRes.user.id;
 
     const admin = createClient(supabaseUrl, serviceKey, {
-      auth: { persistSession: false },
+      auth: { persistSession: false, autoRefreshToken: false },
     });
 
     // membership check
