@@ -74,7 +74,19 @@ export async function GET(req: Request) {
     }
 
     // 1) Supabase SSR client (cookie session) — ZERO token manuali
-    const supabase = (await supabaseServer()) as unknown as SupabaseClient;
+    // CI/build-safe: se env Supabase manca, non deve crashare durante next build
+    const sb = await supabaseServer();
+    if (!sb) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "Supabase not configured (missing NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY)",
+        },
+        { status: 503 }
+      );
+    }
+    const supabase = sb as unknown as SupabaseClient;
 
     const {
       data: { session },
@@ -107,7 +119,7 @@ export async function GET(req: Request) {
     if (!anon) {
       return NextResponse.json(
         { ok: false, error: "Missing NEXT_PUBLIC_SUPABASE_ANON_KEY" },
-        { status: 500 },
+        { status: 500 }
       );
     }
 

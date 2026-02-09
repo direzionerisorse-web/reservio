@@ -171,7 +171,20 @@ async function guardAndRun(params: {
     return await callNotifier({ restaurantId, limit, debug, force });
   }
 
-  const supabase = (await supabaseServer()) as unknown as SupabaseClient;
+  // CI/build-safe: supabaseServer() può essere null se mancano env
+  const sb = await supabaseServer();
+  if (!sb) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error:
+          "Supabase not configured (missing NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY)",
+      },
+      { status: 503 },
+    );
+  }
+  const supabase = sb as unknown as SupabaseClient;
+
   const {
     data: { session },
     error: sessionErr,
@@ -238,7 +251,10 @@ export async function POST(req: Request) {
     const debug = !!body?.debug;
 
     // ✅ PATCH: force può arrivare da body O query param (e accetta "1"/"true")
-    const force = asBoolParam(body?.force) || asBoolParam(body?.test) || asBoolParam(qpForce);
+    const force =
+      asBoolParam(body?.force) ||
+      asBoolParam(body?.test) ||
+      asBoolParam(qpForce);
 
     if (!restaurantId) {
       return NextResponse.json(
