@@ -78,3 +78,11 @@ supabase/.temp/
 supabase/.branches/
 supabase/.cache/
 supabase/.config/
+
+
+# Local backup files (never commit)
+*.BAK
+*.BAK_*
+*.bak
+*.old
+*.tmp
