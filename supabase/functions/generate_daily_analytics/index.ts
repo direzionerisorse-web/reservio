@@ -49,7 +49,7 @@ serve(async (req) => {
 
     if (resError) throw new Error("Errore prenotazioni: " + resError.message);
 
-    let totalReservations = reservations.length;
+    const totalReservations = reservations.length;
     let totalGuests = 0;
 
     const hourlyMap: Record<string, number> = {};

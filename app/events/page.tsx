@@ -23,7 +23,7 @@ export default function EventsPage() {
   const [selectedEvent, setSelectedEvent] = useState<string | null>(null)
 
   // Eventi di esempio - in produzione verrebbero da Supabase
-  const events: Event[] = [
+  const events = useMemo<Event[]>(() => [
     {
       id: '1',
       name: language === 'it' ? 'Cena Degustazione' : 'Tasting Dinner',
@@ -80,7 +80,7 @@ export default function EventsPage() {
       price: 75.0,
       status: 'upcoming',
     },
-  ]
+], [language])
 
   const getStatusColor = (status: string) => {
     switch (status) {

@@ -236,7 +236,7 @@ function detectAreaQuery(raw: string): ParsedIntent | null {
 // ============================================================
 
 function extractPhone(msg: string, debug: string[]) {
-  const m = msg.match(/(\+?\d[\d\s\-]{7,}\d)/);
+  const m = msg.match(/(\+?\d[\d\s-]{7,}\d)/);
   if (!m?.[1]) return undefined;
   const phone = m[1].replace(/\s+/g, "").trim();
   debug.push(`phone:${phone}`);
@@ -281,7 +281,7 @@ function extractDate(msg: string, debug: string[]) {
 }
 
 function extractTime(msg: string, debug: string[]) {
-  const m = msg.match(/(\d{1,2})[:\.](\d{2})/);
+  const m = msg.match(/(\d{1,2})[:.](\d{2})/);
   if (m) {
     const norm = normalizeTime(`${m[1].padStart(2, "0")}:${m[2]}`);
     if (norm) {

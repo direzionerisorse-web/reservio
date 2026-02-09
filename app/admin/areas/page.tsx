@@ -188,7 +188,7 @@ export default function AreasManagementPage() {
     const seenLabels = new Set<string>()
     const seenNums = new Set<number>()
 
-    for (let t of tables) {
+    for (const t of tables) {
       const tableLabel = String(t.table_label).trim()
       if (!tableLabel) {
         setMessage({ type: 'error', text: 'Tutti i tavoli devono avere un nome' })

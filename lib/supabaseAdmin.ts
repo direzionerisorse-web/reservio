@@ -5,7 +5,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 type AnySb = SupabaseClient<any>
 
 declare global {
-  // eslint-disable-next-line no-var
+   
   var __reservio_supabase_admin__: AnySb | undefined
 }
 

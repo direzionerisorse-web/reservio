@@ -41,16 +41,11 @@ type StaffDayPreset = {
 
 const sb: any = supabase;
 
-function getRestaurantId(): string | null {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const rid = useRestaurantStore(
-      (s: any) => s.restaurantId ?? s.restaurant_id ?? s.currentRestaurantId ?? s.restaurant?.id
-    );
-    return rid ?? null;
-  } catch {
-    return null;
-  }
+function useRestaurantId(): string | null {
+  const rid = useRestaurantStore(
+    (s: any) => s.restaurantId ?? s.restaurant_id ?? s.currentRestaurantId ?? s.restaurant?.id
+  );
+  return rid ?? null;
 }
 
 function cx(...parts: Array<string | false | null | undefined | 0>) {
@@ -133,7 +128,7 @@ async function probeFirstWorkingColumn(table: string, candidates: string[]): Pro
 export default function StaffSchedulePage() {
   const router = useRouter();
   const sp = useSearchParams();
-  const restaurantId = getRestaurantId();
+  const restaurantId = useRestaurantId();
 
   const isPrint = sp.get("print") === "1";
 

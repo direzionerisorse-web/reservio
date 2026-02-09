@@ -198,7 +198,7 @@ async function fetchRestaurantNotifyConfig(restaurantId: string): Promise<Restau
       twilioAccountSid: twilioAccountSid ? String(twilioAccountSid) : null,
       twilioAuthToken: twilioAuthToken ? String(twilioAuthToken) : null,
     };
-  } catch (e) {
+  } catch (_e) {
     // table missing / permissions etc.
     return {};
   }

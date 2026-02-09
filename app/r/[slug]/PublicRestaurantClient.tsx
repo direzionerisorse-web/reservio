@@ -6,6 +6,8 @@ import type { CSSProperties } from 'react'
 
 import { useEffect, useMemo, useState } from 'react'
 
+import Image from 'next/image'
+
 import {
   CalendarDays,
   Loader2,
@@ -1018,15 +1020,17 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
               <div className="flex items-start gap-4 mb-6">
                 {/* Logo badge: grande, mai tagliato */}
                 <div className="relative shrink-0">
-                  <div className="relative h-24 w-24 sm:h-28 sm:w-28 overflow-hidden rounded-3xl border border-white/14 bg-gradient-to-br from-white/[0.10] to-white/[0.03] shadow-[0_18px_60px_rgba(0,0,0,0.38)]">
+                  <div className="relative h-20 w-44 sm:h-24 sm:w-56 md:h-28 md:w-64 overflow-hidden rounded-3xl border border-white/14 bg-gradient-to-br from-white/[0.10] to-white/[0.03] shadow-[0_18px_60px_rgba(0,0,0,0.38)]">
                     <div className="pointer-events-none absolute inset-0 rounded-3xl ring-1 ring-white/10" />
                     {restaurant?.logo_url ? (
-                      <img
+                      <Image
                         src={restaurant.logo_url}
                         alt={`${restaurant.name} logo`}
-                        className="h-full w-full object-contain p-3 sm:p-4 drop-shadow-[0_10px_18px_rgba(0,0,0,0.35)]"
-                        loading="eager"
-                        decoding="async"
+                        fill
+                        sizes="(max-width: 640px) 176px, (max-width: 768px) 208px, 240px"
+                        className="object-contain p-2 sm:p-2.5 md:p-3 drop-shadow-[0_10px_18px_rgba(0,0,0,0.35)]"
+                        priority
+                        unoptimized
                       />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center text-white/85 font-black text-xl tracking-tight">

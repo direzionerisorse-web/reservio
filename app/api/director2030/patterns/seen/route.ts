@@ -40,7 +40,7 @@ export async function POST(req: Request) {
   const tenantId = getTenantId(req);
   if (!tenantId) return ok({ ok: false, message: "Tenant non disponibile." });
 
-  let body: Body | null = null;
+  let body: Body | null;
   try {
     body = (await req.json()) as Body;
   } catch {

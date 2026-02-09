@@ -53,7 +53,7 @@ export default function ReservationDetailPage() {
   const [isEditOpen, setIsEditOpen] = useState(false)
 
   useEffect(() => {
-    ;(async () => {
+    (async () => {
       setLoading(true)
       setError(null)
 

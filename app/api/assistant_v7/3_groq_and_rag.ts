@@ -1096,8 +1096,8 @@ export async function processUserMessageWithGroqBrain(
   const systemPrompt = buildSystemPromptForGroq();
   const userPrompt = buildUserPromptForGroq(userMessage, parsed, contextText);
 
-  let modelContent = "";
-  let modelJson: ModelPlannedReply | null = null;
+  let modelContent: string;
+  let modelJson: ModelPlannedReply | null;
 
   try {
     const completion = await callGroqChat([

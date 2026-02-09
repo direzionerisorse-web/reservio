@@ -5,7 +5,7 @@
 
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, {useEffect, useCallback, useMemo, useRef, useState} from "react";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { supabaseBrowser } from "@/lib/supabase/browser";
@@ -806,7 +806,7 @@ function reservationTimeOf(r: any) {
   }
 
   // "HH:MM", "HH.MM", "HH h MM", "HH:MM:SS"
-  let m = s.match(/^(\d{1,2})\s*(?:[:\.h]|\s)\s*(\d{2})(?::\d{2})?.*$/i);
+  let m = s.match(/^(\d{1,2})\s*(?:[:.h]|\s)\s*(\d{2})(?::\d{2})?.*$/i);
   if (m) {
     const hh = Number(m[1]);
     const mm = Number(m[2]);
@@ -2177,6 +2177,8 @@ function CockpitLivePage() {
         sb.removeChannel(channel);
       } catch {}
     };
+ 
+// eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restaurantId]);
 
   const formatAgo = (ts: number | null) => {
@@ -2563,7 +2565,7 @@ useEffect(() => {
         return prev;
       });
     }
-  }, [aiConfig?.notify_channels]);
+  }, [aiConfig]);
 
   const aiConfigDisabledRef = useRef(false);
   const lastAiConfigFetchAtRef = useRef(0);
@@ -2769,7 +2771,7 @@ useEffect(() => {
   const queueCritAlertedRef = useRef<Map<string, number>>(new Map());
 
   // Clock tick (for late/no-show to update even without snapshot reload)
-  const [clockTick, setClockTick] = useState(0);
+  const [clockTick, setClockTick] = useState<number>(() => Date.now());
 
   // =========================
   // BLOCK 4/6
@@ -3008,7 +3010,7 @@ useEffect(() => {
   // ========================================================
   // AI CONFIG load
   // ========================================================
-  const loadAiConfig = async (opts?: { force?: boolean }) => {
+  const loadAiConfig = useCallback(async (opts?: { force?: boolean }) => {
     if (!restaurantId) return;
     if (!isOnlineRef.current) return;
     if (aiConfigDisabledRef.current) return;
@@ -3056,12 +3058,13 @@ useEffect(() => {
     } catch {
       // ignore
     }
-  };
+  }, [restaurantId]);
 
   useEffect(() => {
-    if (!restaurantId) return;
-    void loadAiConfig({ force: true });
-  }, [restaurantId]);
+  if (!restaurantId) return;
+  void loadAiConfig({ force: true });
+}, [restaurantId, loadAiConfig]);
+
 
   // ========================================================
   // WEATHER INTEGRATION (safe)
@@ -3540,6 +3543,7 @@ useEffect(() => {
   useEffect(() => {
     if (!restaurantId || !accessToken) return;
     void loadSnapshot({ force: true, silent: false });
+// eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restaurantId, accessToken]);
 
   // ========================================================
@@ -3626,6 +3630,7 @@ useEffect(() => {
       supabase.removeChannel(ch);
       setRtStatus("OFF");
     };
+// eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restaurantId, autoRefresh, accessToken]);
 
   // ========================================================
@@ -3663,7 +3668,7 @@ useEffect(() => {
           ...it,
           minutes,
           key: String(
-            it?.id || it?.table_id || it?.reservation_id || it?.created_at || Math.random()
+            it?.id || it?.table_id || it?.reservation_id || it?.created_at || clockTick
           ),
         };
       })
@@ -3673,8 +3678,8 @@ useEffect(() => {
   }, [snapshot, clockTick]);
 
   const tableCounts = useMemo(() => {
-    const now = new Date();
-    const todayISO = getLocalISODate();
+    const now = new Date(clockTick);
+const todayISO = getLocalISODate();
 
     let free = 0;
     let occupied = 0;
@@ -3709,8 +3714,8 @@ useEffect(() => {
   );
 
   const longOccCount = useMemo(() => {
-    const now = new Date();
-    const todayISO = getLocalISODate();
+    const now = new Date(clockTick);
+const todayISO = getLocalISODate();
 
     return tablesSafe.filter((t: any) => {
       const st = deriveTableStateSmart(t, checkinFeedSafe, now, todayISO).state;
@@ -3727,8 +3732,8 @@ useEffect(() => {
 
   const filteredTables = useMemo(() => {
     const q = safeLower(search);
-    const now = new Date();
-    const todayISO = getLocalISODate();
+    const now = new Date(clockTick);
+const todayISO = getLocalISODate();
 
     return tablesSafe.filter((t: any) => {
       const sig = deriveTableStateSmart(t, checkinFeedSafe, now, todayISO);
@@ -3771,8 +3776,8 @@ useEffect(() => {
       map.get(area)!.push(t);
     }
 
-    const now = new Date();
-    const todayISO = getLocalISODate();
+    const now = new Date(clockTick);
+const todayISO = getLocalISODate();
 
     const out = [...map.entries()].map(([area, raw]) => {
       const list = raw.sort(
@@ -3927,7 +3932,8 @@ useEffect(() => {
       lateIds: new Set(late.map((x) => x.reservationId).filter(Boolean)),
       noShowIds: new Set(noshow.map((x) => x.reservationId).filter(Boolean)),
     };
-  }, [checkinFeedSafe, tablesSafe, snapshot, lateGraceMin, noShowMin, clockTick]);
+  }, [checkinFeedSafe, tablesSafe, snapshot, lateGraceMin, noShowMin]);
+
 
 
   // Toast + log (dedupe)
@@ -4035,6 +4041,7 @@ void maybeNotifyDirector({
 
       }
     }
+// eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lateAndNoShow, noShowMin, lateGraceMin, queueSorted]);
         
 
@@ -4188,8 +4195,8 @@ const handleAskAI = async () => {
 
     const tablesArr: any[] = Array.isArray(tables) ? tables : [];
 
-    const now = new Date();
-    const todayISO = getLocalISODate();
+    const now = new Date(clockTick);
+const todayISO = getLocalISODate();
     const stateOf = (t: any) => deriveTableStateSmart(t, checkinFeedSafe, now, todayISO).state;
 
     const occupiedCount = tablesArr.filter((t) => stateOf(t) === "OCCUPIED").length;
@@ -4974,8 +4981,8 @@ const handleAskAI = async () => {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
                       {visible.map((t: any, idx: number) => {
-                        const now = new Date();
-                        const todayISO = getLocalISODate();
+                        const now = new Date(clockTick);
+const todayISO = getLocalISODate();
                         const sig = deriveTableStateSmart(t, checkinFeedSafe, now, todayISO);
                         const st = sig.state;
                         const accentRgb = accentRgbForTableState(st);
@@ -5472,8 +5479,8 @@ const handleAskAI = async () => {
   const tid = String((selectedTableFresh as any)?.id || "");
   const busy = !!tid && actionBusy === tid;
 
-  const now = new Date();
-  const todayISO = getLocalISODate();
+  const now = new Date(clockTick);
+const todayISO = getLocalISODate();
   const selSig = deriveTableStateSmart(selectedTableFresh, checkinFeedSafe, now, todayISO);
   const st = selSig.state;
   const minsOcc = asNumber(

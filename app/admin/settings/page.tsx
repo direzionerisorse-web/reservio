@@ -5,6 +5,7 @@
 'use client'
 
 import { useEffect, useRef, useState, useCallback, useMemo, type ChangeEvent } from 'react'
+import Image from 'next/image'
 import {
   ChevronRight,
   ChevronDown,
@@ -1107,7 +1108,7 @@ export default function SettingsWizard() {
   finally {
     setLoadingArea(false)
   }
-  }, [restaurant?.id, areaName, newTables, fetchAreas, getAccessToken])
+  }, [restaurant?.id, areaName, fetchAreas, getAccessToken, loadingArea])
 
   // ─────────────────────────────────────────────────────
   // DELETE AREA (via API)
@@ -1147,7 +1148,7 @@ export default function SettingsWizard() {
       setLoadingArea(false)
     }
     },
-    [restaurant?.id, fetchAreas, getAccessToken]
+    [restaurant?.id, fetchAreas, getAccessToken, loadingArea]
   )
 
   // ─────────────────────────────────────────────────────
@@ -1224,7 +1225,7 @@ export default function SettingsWizard() {
   finally {
     setLoadingArea(false)
   }
-  }, [restaurant?.id, editingAreaId, editingAreaName, editingTables, fetchAreas, getAccessToken])
+  }, [restaurant?.id, editingAreaId, editingAreaName, editingTables, fetchAreas, getAccessToken, loadingArea])
 
   // ─────────────────────────────────────────────────────
   // TABLES (UI helpers)
@@ -1912,7 +1913,7 @@ export default function SettingsWizard() {
       <div className="flex items-center gap-4">
         <div className="h-16 w-16 rounded-2xl border border-white/10 bg-black/20 p-2 flex items-center justify-center overflow-hidden">
           {logoUrl ? (
-            <img src={logoUrl} alt="Logo" className="h-full w-full object-contain" />
+            <Image src={logoUrl} alt="Logo" width={64} height={64} sizes="64px" className="h-full w-full object-contain" unoptimized />
           ) : (
             <div className="text-xs text-slate-500 text-center leading-tight px-1">Logo</div>
           )}
@@ -2375,7 +2376,17 @@ export default function SettingsWizard() {
                 <div>
                   <label className="block text-sm font-semibold mb-3">Logo</label>
                   <div className="relative">
-                    {logoPreview && <img src={logoPreview} alt="Logo preview" className="w-full h-32 object-cover rounded-lg border border-white/10 mb-2" />}
+                    {logoPreview && (
+                      <Image
+                        src={logoPreview}
+                        alt="Logo preview"
+                        width={1200}
+                        height={384}
+                        sizes="(max-width: 768px) 100vw, 50vw"
+                        className="w-full h-32 object-cover rounded-lg border border-white/10 mb-2"
+                        unoptimized
+                      />
+                    )}
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
@@ -2402,7 +2413,17 @@ export default function SettingsWizard() {
                 <div>
                   <label className="block text-sm font-semibold mb-3">Copertina</label>
                   <div className="relative">
-                    {coverPreview && <img src={coverPreview} alt="Cover preview" className="w-full h-32 object-cover rounded-lg border border-white/10 mb-2" />}
+                    {coverPreview && (
+                      <Image
+                        src={coverPreview}
+                        alt="Cover preview"
+                        width={1200}
+                        height={384}
+                        sizes="(max-width: 768px) 100vw, 50vw"
+                        className="w-full h-32 object-cover rounded-lg border border-white/10 mb-2"
+                        unoptimized
+                      />
+                    )}
                     <button
                       type="button"
                       onClick={() => coverInputRef.current?.click()}

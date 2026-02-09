@@ -1,10 +1,19 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useRestaurantStore } from '@/lib/store'
 
-function getRestaurantIdFromStore(store: any): string | null {
+type RestaurantStoreLike = {
+  restaurantId?: string
+  restaurant_id?: string
+  selectedRestaurantId?: string
+  selectedRestaurant?: { id?: string }
+  currentRestaurantId?: string
+  restaurant?: { id?: string }
+}
+
+function getRestaurantIdFromStore(store: RestaurantStoreLike): string | null {
   const cands = [
     store?.restaurantId,
     store?.restaurant_id,
@@ -13,6 +22,7 @@ function getRestaurantIdFromStore(store: any): string | null {
     store?.currentRestaurantId,
     store?.restaurant?.id,
   ]
+
   const found = cands.find((v) => typeof v === 'string' && v.trim())
   return found ? String(found).trim() : null
 }
@@ -29,17 +39,12 @@ export default function AdminRestaurantGate() {
   const store = useRestaurantStore()
 
   const restaurantId = useMemo(() => {
-    return getRestaurantIdFromStore(store) || getCookie('restaurant_id')
+    return getRestaurantIdFromStore(store as RestaurantStoreLike) || getCookie('restaurant_id')
   }, [store])
 
-  const [mounted, setMounted] = useState(false)
-
   useEffect(() => {
-    setMounted(true)
-  }, [])
-
-  useEffect(() => {
-    if (!mounted) return
+    // guard SSR / hydration
+    if (typeof window === 'undefined') return
 
     // Non bloccare la pagina di selezione
     if (pathname === '/admin/select-restaurant') return
@@ -48,7 +53,7 @@ export default function AdminRestaurantGate() {
       const next = encodeURIComponent(window.location.pathname + window.location.search)
       router.replace(`/admin/select-restaurant?next=${next}`)
     }
-  }, [mounted, pathname, restaurantId, router])
+  }, [pathname, restaurantId, router])
 
   return null
 }

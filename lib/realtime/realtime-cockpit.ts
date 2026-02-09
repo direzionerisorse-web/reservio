@@ -511,7 +511,7 @@ async function fetchWaitingListForDate(
     query = query.eq("restaurant_id", restaurantId);
   }
 
-  let result = await query.order("created_at" as any, { ascending: true });
+  const result = await query.order("created_at" as any, { ascending: true });
   let data = result.data;
   let error = result.error;
 
@@ -562,7 +562,7 @@ async function fetchRestaurantAreasMap(
     query = query.eq("restaurant_id", restaurantId);
   }
 
-  let result = await query.order("name" as any, { ascending: true });
+  const result = await query.order("name" as any, { ascending: true });
   let data = result.data;
   let error = result.error;
 

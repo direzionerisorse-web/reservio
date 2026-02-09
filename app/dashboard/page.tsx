@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { Send, Mic, Copy, AlertCircle } from 'lucide-react';
 
@@ -81,16 +81,10 @@ export default function DashboardPage() {
   const t = translations[language];
 
   // ============================================================
-  //  LOAD INITIAL DATA
+  //  LOAD + REALTIME (stable callbacks for ESLint)
   // ============================================================
 
-  useEffect(() => {
-    loadReservations();
-    loadTables();
-    setupRealtimeListeners();
-  }, []);
-
-  async function loadReservations() {
+  const loadReservations = useCallback(async () => {
     try {
       const today = new Date().toISOString().split('T')[0];
       const { data, error } = await supabase
@@ -104,9 +98,9 @@ export default function DashboardPage() {
     } catch (error) {
       console.error('Load reservations error:', error);
     }
-  }
+  }, []);
 
-  async function loadTables() {
+  const loadTables = useCallback(async () => {
     try {
       const { data, error } = await supabase
         .from('table_occupancy')
@@ -118,13 +112,9 @@ export default function DashboardPage() {
     } catch (error) {
       console.error('Load tables error:', error);
     }
-  }
+  }, []);
 
-  // ============================================================
-  //  REAL-TIME LISTENERS
-  // ============================================================
-
-  function setupRealtimeListeners() {
+  const setupRealtimeListeners = useCallback(() => {
     // Ascolta cambiamenti su reservations
     const reservationChannel = supabase
       .channel('reservations-changes')
@@ -133,7 +123,7 @@ export default function DashboardPage() {
         { event: '*', schema: 'public', table: 'reservations' },
         () => {
           console.log('Reservations updated');
-          loadReservations();
+          void loadReservations();
         }
       )
       .subscribe();
@@ -146,7 +136,7 @@ export default function DashboardPage() {
         { event: '*', schema: 'public', table: 'table_occupancy' },
         () => {
           console.log('Tables updated');
-          loadTables();
+          void loadTables();
         }
       )
       .subscribe();
@@ -155,7 +145,17 @@ export default function DashboardPage() {
       reservationChannel.unsubscribe();
       tableChannel.unsubscribe();
     };
-  }
+  }, [loadReservations, loadTables]);
+
+  useEffect(() => {
+    void loadReservations();
+    void loadTables();
+
+    const cleanup = setupRealtimeListeners();
+    return () => {
+      cleanup?.();
+    };
+  }, [loadReservations, loadTables, setupRealtimeListeners]);
 
   // ============================================================
   //  CHAT FUNCTIONS

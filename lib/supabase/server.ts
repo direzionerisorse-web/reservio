@@ -16,7 +16,7 @@ export async function supabaseServer() {
           // In alcuni contesti (Server Components) cookies è read-only: non deve crashare.
           try {
             cookiesToSet.forEach(({ name, value, options }) => {
-              ;(cookieStore as any).set(name, value, options)
+              (cookieStore as any).set(name, value, options)
             })
           } catch {
             // ok: niente set cookie in questo contesto

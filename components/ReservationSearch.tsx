@@ -27,6 +27,17 @@ interface SavedSearch {
   timestamp: number
 }
 
+function makeSavedSearch(rawQuery: string): SavedSearch {
+  const query = rawQuery.trim()
+  const now = Date.now()
+  return {
+    id: String(now),
+    query,
+    timestamp: now,
+  }
+}
+
+
 
 interface ReservationSearchProps {
   reservations: Reservation[]
@@ -130,17 +141,12 @@ export default function ReservationSearch({
 
 
   const saveSearch = (query: string) => {
-    if (query.trim() === '') return
+    const trimmed = query.trim()
+    if (trimmed === '') return
 
+    const newSearch = makeSavedSearch(trimmed)
 
-    const newSearch: SavedSearch = {
-      id: Date.now().toString(),
-      query: query.trim(),
-      timestamp: Date.now(),
-    }
-
-
-    const updated = [newSearch, ...savedSearches.filter((s) => s.query !== query)].slice(0, 10)
+    const updated = [newSearch, ...savedSearches.filter((s) => s.query !== trimmed)].slice(0, 10)
     setSavedSearches(updated)
     localStorage.setItem('reservationSearches', JSON.stringify(updated))
   }

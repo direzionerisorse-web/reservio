@@ -31,7 +31,7 @@ export default function DocsSyncButton() {
           data.chunks ?? "n/d"
         }.`
       );
-    } catch (err: any) {
+    } catch (_err: any) {
       setLastStatus("Errore di rete o server nel chiamare /api/docs-sync.");
     } finally {
       setLoading(false);

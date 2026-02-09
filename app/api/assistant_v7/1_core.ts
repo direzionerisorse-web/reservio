@@ -128,7 +128,7 @@ export function addDaysISO(days: number): string {
  */
 export function normalizeDateInput(raw: string | null | undefined): string | null {
   if (!raw) return null;
-  let d = raw.toString().trim().toLowerCase();
+  const d = raw.toString().trim().toLowerCase();
   if (!d) return null;
 
   if (d === "oggi") return todayISO();
@@ -145,10 +145,10 @@ export function normalizeDateInput(raw: string | null | undefined): string | nul
   }
 
   // 9/12/2025 o 9-12-25
-  if (/^\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}$/.test(d)) {
-    const parts = d.split(/[-\/]/);
-    let day = parts[0].padStart(2, "0");
-    let month = parts[1].padStart(2, "0");
+  if (/^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}$/.test(d)) {
+    const parts = d.split(/[/-]/);
+    const day = parts[0].padStart(2, "0");
+    const month = parts[1].padStart(2, "0");
     let year = parts[2];
     if (year.length === 2) year = "20" + year;
     return `${year}-${month}-${day}`;

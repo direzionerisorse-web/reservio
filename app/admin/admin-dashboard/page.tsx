@@ -168,7 +168,7 @@ export default function ReservationsPage() {
 
   // Stats
   const waitingList = reservations.filter((r) => r.status === 'waiting_list')
-  let orderedReservations = reservations.filter((r) => r.status !== 'waiting_list')
+  const orderedReservations = reservations.filter((r) => r.status !== 'waiting_list')
 
 
   if (orderBy === 'area-orario') {

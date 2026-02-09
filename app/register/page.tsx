@@ -115,7 +115,7 @@ export default function RegisterPage() {
       if (error) throw error
       setSuccess(true)
       setTimeout(() => router.push('/login'), 2600)
-    } catch (err) {
+    } catch (_err) {
       setError(t.error)
     } finally {
       setLoading(false)

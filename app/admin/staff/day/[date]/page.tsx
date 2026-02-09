@@ -131,7 +131,7 @@ export default function StaffDayPlannerPage() {
   const urlPresetId = sp.get("preset");
 
   // Multi-tenant puro: restaurant_id dallo store
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+   
   const restaurantId = useRestaurantStore(
     (s: any) => s.restaurantId ?? s.restaurant_id ?? s.currentRestaurantId ?? s.restaurant?.id
   ) as string | null | undefined;

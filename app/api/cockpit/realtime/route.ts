@@ -208,7 +208,7 @@ async function tryVerifySupabaseJwtLocally(
   const [h, p, s] = parts;
   const signingInput = `${h}.${p}`;
 
-  let header: any = null;
+  let header: any;
   try {
     header = JSON.parse(b64urlToString(h));
   } catch {
@@ -223,7 +223,7 @@ async function tryVerifySupabaseJwtLocally(
   const ok = await hmacSha256Verify(SUPABASE_JWT_SECRET, signingInput, s);
   if (!ok) return null;
 
-  let payload: JwtPayloadLike | null = null;
+  let payload: JwtPayloadLike | null;
   try {
     payload = JSON.parse(b64urlToString(p));
   } catch {
@@ -636,20 +636,20 @@ function groupByArea(liveTables: any[]) {
 
 export async function GET(req: Request) {
   const t0 = performance.now();
-  let tAuth = 0,
-    tBase = 0,
-    tPos = 0,
-    tResLink = 0,
-    tBuild = 0;
+  let tAuth: number;
+  let tBase: number;
+  let tPos: number;
+  let tResLink: number;
+  let tBuild: number;
 
-  let authTokenHit = 0;
-  let authMemberHit = 0;
-  let authKeyMemo = 0;
+  let authTokenHit: number;
+  let authMemberHit: number;
+  let authKeyMemo: number;
 
-  let cacheWarm = 0;
-  let authTokenCacheSize = 0;
-  let authMemberCacheSize = 0;
-  let cacheInstanceAgeSec = 0;
+  let cacheWarm: number;
+  let authTokenCacheSize: number;
+  let authMemberCacheSize: number;
+  let cacheInstanceAgeSec: number;
   let tokenSource = "none";
 
   let posFallback = 0;
@@ -908,7 +908,7 @@ export async function GET(req: Request) {
 
     // global KPIs (ESATTI)
     const computeFromRows = (rows: any[]) => {
-      let tr = rows.length;
+      const tr = rows.length;
       let tp = 0;
       let ap = 0;
       let ih = 0;

@@ -113,8 +113,8 @@ async function fetchAreaCapacity(sb: any, restaurantId: string, areaId: string):
     if (error) throw error
     const sum = (data || []).reduce((acc: number, r: any) => acc + safeInt(r?.capacity, 0), 0)
     return sum > 0 ? sum : null
-  } catch (e) {
-    console.warn('⚠️ availability: area capacity skipped (non bloccante):', e)
+  } catch (_e) {
+    console.warn('⚠️ availability: area capacity skipped (non bloccante):', _e)
     return null
   }
 }
@@ -240,7 +240,7 @@ export async function GET(req: Request) {
       const { data, error } = await q
       if (error) throw error
       rows = data || []
-    } catch (e: any) {
+    } catch (_e: any) {
       let q2 = sb
         .from('reservations')
         .select('time,pax,adults,children,guests_adults,guests_children,status,area')

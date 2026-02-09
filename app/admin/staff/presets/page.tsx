@@ -81,7 +81,7 @@ export default function StaffPresetsPage() {
   const sp = useSearchParams();
 
   // Multi-tenant: prende restaurant_id dallo store (nessun hardcoded)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+   
   const restaurantId = useRestaurantStore(
     (s: any) => s.restaurantId ?? s.restaurant_id ?? s.currentRestaurantId ?? s.restaurant?.id
   ) as string | null | undefined;

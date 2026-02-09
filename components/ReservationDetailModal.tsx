@@ -1,5 +1,7 @@
 'use client'
 
+import type { ReactNode } from 'react'
+
 import { useEffect, useMemo } from 'react'
 import { X, Phone, Mail, Calendar, Clock, Users, MapPin, BadgeCheck, Hash } from 'lucide-react'
 
@@ -80,7 +82,7 @@ function Field({
   value,
   title,
 }: {
-  icon: React.ReactNode
+  icon: ReactNode
   label: string
   value?: string | null
   title?: string
@@ -108,8 +110,6 @@ export default function ReservationDetailModal({
   reservation,
   onClose,
 }: ReservationDetailModalProps) {
-  if (!isOpen || !reservation) return null
-
   useEffect(() => {
     if (!isOpen) return
     const onKey = (e: KeyboardEvent) => {
@@ -119,36 +119,42 @@ export default function ReservationDetailModal({
     return () => window.removeEventListener('keydown', onKey)
   }, [isOpen, onClose])
 
-  const statusCfg = statusMap[reservation.status] ?? statusMap.pending
+  const statusCfg = statusMap[reservation?.status ?? 'pending'] ?? statusMap.pending
 
   const dayLabel = useMemo(() => {
-    const d = parseIsoDateAsLocal(reservation.date)
+    const iso = reservation?.date
+    if (!iso) return ''
+    const d = parseIsoDateAsLocal(iso)
     return d.toLocaleDateString('it-IT', {
       weekday: 'long',
       day: '2-digit',
       month: 'long',
       year: 'numeric',
     })
-  }, [reservation.date])
+  }, [reservation?.date])
 
   const areaUi = useMemo(() => {
-    const a = (reservation.area || '').trim()
+    const a = (reservation?.area || '').trim()
     if (!a) return null
     if (isUuidLike(a)) {
       const short = `${a.slice(0, 8)}…${a.slice(-4)}`
       return { text: short, title: a }
     }
     return { text: a, title: a }
-  }, [reservation.area])
+  }, [reservation?.area])
 
   const paxLabel = useMemo(() => {
-    const adults = reservation.guests_adults ?? 0
-    const kids = reservation.guests_children ?? 0
-    const pax = reservation.pax ?? adults + kids
+    const adults = reservation?.guests_adults ?? 0
+    const kids = reservation?.guests_children ?? 0
+    const pax = reservation?.pax ?? adults + kids
     return `${pax} (${adults}a + ${kids}b)`
-  }, [reservation.pax, reservation.guests_adults, reservation.guests_children])
+  }, [reservation?.pax, reservation?.guests_adults, reservation?.guests_children])
 
   const modalTitleId = 'reservation-detail-title'
+
+  // Importante: i React Hooks devono essere sempre chiamati nello stesso ordine.
+  // Quindi facciamo l'early-return SOLO dopo tutti gli hooks.
+  if (!isOpen || !reservation) return null
 
   return (
     <div

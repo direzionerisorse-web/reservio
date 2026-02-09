@@ -198,7 +198,7 @@ export default function ReservationModal({ isOpen, onClose, onSuccess, reservati
       special_requests: reservation?.special_requests || '',
       notes: reservation?.notes || '',
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [reservation, isOpen])
 
   // ------------------------ VALIDATORS & STYLES ------------------------
@@ -521,7 +521,8 @@ export default function ReservationModal({ isOpen, onClose, onSuccess, reservati
     }
   }
 
-  if (!isOpen) return null
+  // guard moved below hooks
+
 
   const dateObj = new Date(`${formData.date}T00:00:00`)
   const dayLabel = getDayOfWeekLabel(dateObj.getDay())

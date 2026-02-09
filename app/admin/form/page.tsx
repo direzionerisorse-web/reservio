@@ -76,9 +76,9 @@ export default function ReservationFormPage() {
     try {
       let error = null
       if (reservationId) {
-        ;({ error } = await supabase.from('reservations').update(payload).eq('id', reservationId))
+        ({ error } = await supabase.from('reservations').update(payload).eq('id', reservationId))
       } else {
-        ;({ error } = await supabase.from('reservations').insert(payload))
+        ({ error } = await supabase.from('reservations').insert(payload))
       }
       if (error) throw error
       setMessage('Prenotazione salvata!')

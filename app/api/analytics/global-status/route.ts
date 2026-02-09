@@ -28,7 +28,7 @@ export async function GET() {
     const globalLoad = Math.min(100, Math.round((totalGuests / MAX_CAPACITY) * 100))
 
     return NextResponse.json({ globalLoad })
-  } catch (err) {
+  } catch {
     return NextResponse.json({ globalLoad: 0 })
   }
 }

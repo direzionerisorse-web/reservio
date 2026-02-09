@@ -361,7 +361,7 @@ async function writeTablesForArea(db: any, restaurantId: string, areaId: string,
   const toInsert = desired.filter((t) => !t.id && (t.table_label || t.table_number !== null));
   if (toInsert.length) {
     try {
-      const { error } = await db.from(tableName).insert(toInsert.map(({ id, ...rest }) => rest));
+      const { error } = await db.from(tableName).insert(toInsert.map(({ id: _id, ...rest }) => rest));
       if (error) throw error;
     } catch {
       // Non bloccare

@@ -264,7 +264,7 @@ export default function ReservationsPage() {
 
   // Fetch iniziale (aree + prenotazioni)
   useEffect(() => {
-    ;(async () => {
+    (async () => {
       setLoading(true)
       await fetchAreas()
       await refreshReservations({ silent: true })
@@ -317,21 +317,28 @@ export default function ReservationsPage() {
     setExpandedDates(newSet)
   }
 
-  // Raggruppa per data
-  const groupedByDate: Record<string, Reservation[]> = {}
-  reservations.forEach((res) => {
-    if (!groupedByDate[res.date]) groupedByDate[res.date] = []
-    groupedByDate[res.date].push(res)
-  })
+  // Raggruppa per data (memoized: evita oggetti nuovi ad ogni render)
+  const groupedByDate: Record<string, Reservation[]> = useMemo(() => {
+    const grouped: Record<string, Reservation[]> = {}
+    for (const res of reservations) {
+      const d = res.date
+      ;(grouped[d] ??= []).push(res)
+    }
+    return grouped
+  }, [reservations])
 
-  const sortedDates = Object.keys(groupedByDate).sort((a, b) => (a < b ? 1 : -1))
+  const sortedDates = useMemo(
+    () => Object.keys(groupedByDate).sort((a, b) => (a < b ? 1 : -1)),
+    [groupedByDate]
+  )
+
 
   // ✅ auto expand del giorno in query (quando arrivano i dati)
   useEffect(() => {
     if (!focusDate) return
     if (!groupedByDate[focusDate]) return
     setExpandedDates((prev) => new Set([...Array.from(prev), focusDate]))
-  }, [focusDate, reservations]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [focusDate, groupedByDate])
 
   // ✅ posti disponibili + semaforo (solo confirmed, per la data in query)
   const availabilityBadge = useMemo(() => {

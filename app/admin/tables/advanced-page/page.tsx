@@ -1,7 +1,7 @@
 "use client";
 
 import type React from "react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useCallback } from "react";
 import { supabase } from "@/lib/supabaseClient";
 
 
@@ -328,7 +328,7 @@ function logSbError(ctx: string, err: any, extra?: Record<string, any>) {
   const details = (err as any)?.details;
   const hint = (err as any)?.hint;
   const payload = { ctx, code, message, details, hint, ...(extra || {}) };
-  // eslint-disable-next-line no-console
+   
   console.error(`[${ctx}]`, payload);
 }
 
@@ -456,7 +456,7 @@ async function deleteWithOptionalTenant(args: {
 
   // prova con tenant, se presente
   const first = tenantId ? await run(true) : await run(false);
-  let err: any = first.error;
+  const err: any = first.error;
 
   // fallback: se la colonna restaurant_id non esiste, riprova senza tenant
   if (err && tenantId) {
@@ -661,6 +661,7 @@ useEffect(() => {
 
 
 const [dockDragResId, setDockDragResId] = useState<string | null>(null);
+  const assignReservationToTableRef = useRef<((t: Table, reservationId: string) => Promise<void>) | null>(null);
 const [dockDragPos, setDockDragPos] = useState<{ x: number; y: number } | null>(null);
 const [dockDragOverTableId, setDockDragOverTableId] = useState<string | null>(null);
 const [dockDropCenter, setDockDropCenter] = useState<{ x: number; y: number } | null>(null);
@@ -960,7 +961,7 @@ useEffect(() => {
 
     flashQuickMsg('info', 'Assegno…');
 
-    await assignReservationToTable(t, resId);
+    await assignReservationToTableRef.current?.(t, resId);
 
     triggerSnap(t.id);
 
@@ -997,6 +998,7 @@ useEffect(() => {
     window.removeEventListener('pointercancel', onUp as any);
     window.removeEventListener('keydown', onKey as any);
   };
+// eslint-disable-next-line react-hooks/exhaustive-deps
 }, [dockDragResId, tables, areas, reservationsById, todayReservations]);
 
 
@@ -1322,7 +1324,7 @@ const [moveTargetId, setMoveTargetId] = useState("");
     };
   };
 
-  const getRenderBoxForTable = (t: Table) => {
+  const getRenderBoxForTable = useCallback((t: Table) => {
     const baseW = Math.max(MIN_TABLE_PX, safeNum(t.width, settings.tableSize));
     const baseH = Math.max(MIN_TABLE_PX, safeNum(t.height, settings.tableSize));
 
@@ -1334,9 +1336,9 @@ const [moveTargetId, setMoveTargetId] = useState("");
     }
 
     return { x: t.x, y: t.y, w: baseW, h: baseH, r: 18 };
-  };
+  }, [settings.tableSize]);
 
-  const computeBBox = (list: Table[]) => {
+  const computeBBox = useCallback((list: Table[]) => {
     let minX = Infinity;
     let minY = Infinity;
     let maxX = -Infinity;
@@ -1353,7 +1355,7 @@ const [moveTargetId, setMoveTargetId] = useState("");
     if (!Number.isFinite(minX)) return null;
 
     return { minX, minY, maxX, maxY, w: maxX - minX, h: maxY - minY };
-  };
+  }, [getRenderBoxForTable]);
 
   const fitToTables = (
     list: Table[],
@@ -1452,7 +1454,7 @@ const [moveTargetId, setMoveTargetId] = useState("");
       Math.ceil(bbox.maxY + pad),
     );
     return { w, h };
-  }, [tables, settings.zoomLevel, viewportPx.w, viewportPx.h]);
+  }, [tables, settings.zoomLevel, viewportPx.w, viewportPx.h, computeBBox]);
 
   /**
    * ============================================================
@@ -1926,6 +1928,7 @@ const [moveTargetId, setMoveTargetId] = useState("");
         table_number: Number(t.table_number),
         ...(mustUpdateArea ? { area: targetAreaName } : {}),
       };
+  assignReservationToTableRef.current = assignReservationToTable;
 
       const expectedPrev = r.table_number == null ? null : Number(r.table_number);
 
@@ -4292,10 +4295,6 @@ style={{
   const isMergePick = mergeSelIds.has(table.id);
   // Status effettivo (arrivo auto + colori sempre distinguibili)
   let statusEff: TableStatus = table.status as TableStatus;
-  let isArriving = statusEff === "arriving";
-  let isReserved = statusEff === "reserved";
-  let isOccupied = statusEff === "occupied";
-  let isUnavailable = statusEff === "unavailable";
 
   const b = getRenderBoxForTable(table);
   const minSideScreen = Math.min(b.w, b.h) * settings.zoomLevel;
@@ -4319,10 +4318,10 @@ style={{
     table.status === "reserved" && !!res && isInArrivingWindow(res.time, clockNow, 10);
 
   statusEff = autoArriving ? "arriving" : statusEff;
-  isArriving = statusEff === "arriving";
-  isReserved = statusEff === "reserved";
-  isOccupied = statusEff === "occupied";
-  isUnavailable = statusEff === "unavailable";
+  const isArriving = statusEff === "arriving";
+  const isReserved = statusEff === "reserved";
+  const isOccupied = statusEff === "occupied";
+  const isUnavailable = statusEff === "unavailable";
 
   const resLine = res
     ? `${(res.name || "Ospite").trim()}${res.time ? ` · ${res.time}` : ""}`

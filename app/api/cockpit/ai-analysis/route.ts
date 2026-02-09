@@ -148,7 +148,7 @@ export async function POST(req: Request) {
 
       for (const q of topQ) {
         const mins = q.waitingMinutes ?? 0;
-        let name = q.name || "Ospite";
+        const name = q.name || "Ospite";
         let paxText = "n/d";
 
         if (q.pax != null) {

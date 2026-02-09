@@ -215,7 +215,7 @@ export default function QRScanner() {
     return () => {
       stopCamera()
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [])
 
   // -------- SCAN LOOP (throttle + no copie inutili) --------

@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import Navigation from '@/components/Navigation'
 import { useRestaurantStore } from '@/lib/store'
 import { supabase } from '@/lib/supabaseClient'
+import Link from "next/link";
 
 export default function AdminLoginPage() {
   const router = useRouter()
@@ -169,12 +170,9 @@ export default function AdminLoginPage() {
             </div>
             
             <div className="text-center mt-6">
-              <a
-                href="/"
-                className="text-slate-600 hover:text-slate-900 font-medium"
-              >
+              <Link href="/" className="text-slate-600 hover:text-slate-900 font-medium">
                 ← {language === 'it' ? 'Home' : 'Back to home'}
-              </a>
+              </Link>
             </div>
           </div>
         </div>

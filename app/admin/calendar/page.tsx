@@ -197,7 +197,7 @@ export default function CalendarPage() {
 
   // ✅ FETCH NOMI AREE (robusto: tenant-first, poi fallback sugli id presenti nelle prenotazioni)
   useEffect(() => {
-    ;(async () => {
+    (async () => {
       try {
         if (!restaurantId) {
           setAreaNameMap(new Map())

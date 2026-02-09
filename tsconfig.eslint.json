@@ -1,0 +1,32 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "app/**/*.ts",
+    "app/**/*.tsx",
+    "components/**/*.ts",
+    "components/**/*.tsx",
+    "lib/**/*.ts",
+    "lib/**/*.tsx",
+    "types/**/*.ts",
+    "types/**/*.tsx",
+    "next-env.d.ts",
+    "middleware.ts",
+    "workers/**/*.ts",
+    "workers/**/*.tsx"
+  ],
+  "exclude": [
+    "node_modules",
+    ".next",
+    "dist",
+    "out",
+    "build",
+    "coverage",
+    "supabase/functions",
+    "**/*.config.js",
+    "**/*.config.mjs",
+    "postcss.config.js",
+    "postcss.config.mjs",
+    "tailwind.config.js",
+    "next.config.*"
+  ]
+}

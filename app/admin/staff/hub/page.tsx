@@ -210,7 +210,7 @@ export default function StaffHubPage() {
         // ignore
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [storeRestaurantId]);
 
   async function loadAll(ridRaw: string) {

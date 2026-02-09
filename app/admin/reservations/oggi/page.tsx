@@ -272,7 +272,7 @@ export default function PrenotazioniOggiPage() {
   }, [restaurantId, today])
 
   useEffect(() => {
-    ;(async () => {
+    (async () => {
       setLoading(true)
       await fetchAreas()
       await fetchReservations()

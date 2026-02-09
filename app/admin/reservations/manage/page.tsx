@@ -325,7 +325,7 @@ export default function AdminReservationManagePage() {
     };
 
     void loadById();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [restaurantId]);
 
   // ── fetch aree
@@ -1262,13 +1262,71 @@ function ReservationFormPanel({
 
     const all = [...lunch, ...dinner];
 
+    // se sto editando e l'orario non è nella griglia, lo aggiungo per non "perderlo" nel select
     const tEdit = hhmm(formData.time);
     if (tEdit && !all.includes(tEdit)) all.push(tEdit);
 
     const uniq = Array.from(new Set(all)).sort((a, b) => a.localeCompare(b));
 
+    // snapshot locale (usa davvero le deps richieste)
+    const globalCap = Number(restaurantSettings.global_capacity || 0) || 0;
+    const globalEffectiveCap = globalCap + OVERBOOKING_TOLERANCE;
+    const globalAvailable = globalEffectiveCap - totalBookedGlobal;
+
+    const availabilityFor = (timeHHMM: string) => {
+      const time = hhmm(timeHHMM);
+      const covering = timeSlots.filter((slot) => isTimeWithinSlot(time, slot));
+
+      if (!covering.length) {
+        return {
+          time,
+          effectiveCap: globalEffectiveCap,
+          effectiveAvailable: globalAvailable,
+        };
+      }
+
+      let bestAvail = globalAvailable;
+      let bestCap = globalEffectiveCap;
+
+      for (const slot of covering) {
+        const s = hhmm(slot.start_time);
+        const e = hhmm(slot.end_time);
+        const key = `${s}-${e}`;
+
+        const slotCapRaw = Number(slot.max_capacity || 0);
+        const slotCap =
+          (slotCapRaw > 0 ? slotCapRaw : globalCap) + OVERBOOKING_TOLERANCE;
+
+        const bookedInSlot = bookedBySlotKey.get(key) || 0;
+        const slotAvail = slotCap - bookedInSlot;
+
+        const isMoreRestrictive =
+          slotAvail < bestAvail || (slotAvail === bestAvail && slotCap < bestCap);
+
+        if (isMoreRestrictive) {
+          bestAvail = slotAvail;
+          bestCap = slotCap;
+        }
+      }
+
+      // non superare vincolo globale
+      if (
+        globalAvailable < bestAvail ||
+        (globalAvailable === bestAvail && globalEffectiveCap < bestCap)
+      ) {
+        bestAvail = globalAvailable;
+        bestCap = globalEffectiveCap;
+      }
+
+      return {
+        time,
+        effectiveCap: bestCap,
+        effectiveAvailable: bestAvail,
+      };
+    };
+
     return uniq.map((time) => {
-      const a = getAvailabilityForTime(time);
+      const a = availabilityFor(time);
 
       const isLunch =
         parseTimeToMin(time) >= parseTimeToMin(restaurantSettings.lunch_start_time) &&
@@ -1295,14 +1353,14 @@ function ReservationFormPanel({
       };
     });
   }, [
+    bookedBySlotKey,
+    totalBookedGlobal,
+    timeSlots,
+    restaurantSettings.global_capacity,
     restaurantSettings.lunch_start_time,
     restaurantSettings.lunch_end_time,
     restaurantSettings.evening_start_time,
     restaurantSettings.evening_end_time,
-    restaurantSettings.global_capacity,
-    totalBookedGlobal,
-    bookedBySlotKey,
-    timeSlots,
     formData.time,
   ]);
 
