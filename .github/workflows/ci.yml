@@ -10,6 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -17,6 +18,14 @@ jobs:
 
       - name: Install deps
         run: npm install --legacy-peer-deps
+
+      - name: Reject local image imports in TS/TSX
+        run: |
+          if npx --yes rg -n "from\s+['\"][^'\"]+\.(png|jpe?g|webp|gif|avif)(\?[^'\"]*)?['\"]" app components lib; then
+            echo "❌ Found image imports in TS/TSX. Move assets to /public and use string paths (e.g. /login/bg-1.jpg)."
+            exit 1
+          fi
+
 
       - name: CI
         run: npm run ci
