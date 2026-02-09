@@ -1,19 +1,33 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 
-const supabase = createClient(
-  process.env.SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-);
+function getSupabaseAdmin() {
+  const url = process.env.SUPABASE_URL?.trim();
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+
+  if (!url || !key) return null;
+  return createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
 
 export async function GET(req: NextRequest) {
   try {
+    const supabase = getSupabaseAdmin();
+    if (!supabase) {
+      // CI/build-safe: non abbiamo segreti in GitHub Actions, quindi fail-closed ma senza rompere build
+      return NextResponse.json(
+        { ok: false, error: "Supabase not configured" },
+        { status: 503 }
+      );
+    }
+
     const { searchParams } = new URL(req.url);
-    const restaurantId = searchParams.get("restaurant_id");
+    const restaurantId = searchParams.get("restaurant_id")?.trim();
 
     if (!restaurantId) {
       return NextResponse.json(
-        { error: "restaurant_id required" },
+        { ok: false, error: "restaurant_id required" },
         { status: 400 }
       );
     }
@@ -23,7 +37,7 @@ export async function GET(req: NextRequest) {
       .from("restaurants")
       .select("id, name, city, region, area_code")
       .eq("id", restaurantId)
-      .eq("deleted_at", null)
+      .is("deleted_at", null)
       .maybeSingle();
 
     if (restaurantError) throw restaurantError;
@@ -33,7 +47,7 @@ export async function GET(req: NextRequest) {
       .from("areas")
       .select("id, name, restaurant_id")
       .eq("restaurant_id", restaurantId)
-      .eq("deleted_at", null);
+      .is("deleted_at", null);
 
     if (areaError) throw areaError;
 
@@ -46,10 +60,18 @@ export async function GET(req: NextRequest) {
 
     if (reservationError) throw reservationError;
 
+    const safeAreas = areas ?? [];
+    const safeReservations = reservations ?? [];
+
     // Build distribution by area
-    const distribution = areas.map((area) => {
-      const areaReservations = reservations.filter((r) => r.area_id === area.id);
-      const totalGuests = areaReservations.reduce((sum, r) => sum + r.pax, 0);
+    const distribution = safeAreas.map((area) => {
+      const areaReservations = safeReservations.filter(
+        (r) => r.area_id === area.id
+      );
+      const totalGuests = areaReservations.reduce(
+        (sum, r) => sum + (typeof r.pax === "number" ? r.pax : 0),
+        0
+      );
       return {
         name: area.name,
         area_id: area.id,
@@ -67,7 +89,7 @@ export async function GET(req: NextRequest) {
   } catch (error) {
     console.error("areas-distribution error:", error);
     return NextResponse.json(
-      { error: "Failed to fetch areas distribution" },
+      { ok: false, error: "Failed to fetch areas distribution" },
       { status: 500 }
     );
   }
