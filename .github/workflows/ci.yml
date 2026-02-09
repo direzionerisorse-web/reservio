@@ -1,4 +1,4 @@
-name: CI
+﻿name: CI
 
 on:
   pull_request:
@@ -22,7 +22,7 @@ jobs:
       - name: Reject local image imports in TS/TSX
         run: |
           if npx --yes rg -n "from\s+['\"][^'\"]+\.(png|jpe?g|webp|gif|avif)(\?[^'\"]*)?['\"]" app components lib; then
-            echo "X Found image imports in TS/TSX. Move assets to /public and use string paths (e.g. /login/bg-1.jpg)."
+            echo "ERROR: Found image imports in TS/TSX. Move assets to /public and use string paths (e.g. /login/bg-1.jpg)."
 
             exit 1
           fi
