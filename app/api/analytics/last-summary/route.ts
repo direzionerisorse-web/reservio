@@ -1,20 +1,38 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export async function GET() {
-  const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
-  );
+  try {
+    const supabase = supabaseAdmin();
 
-  const { data, error } = await supabase
-    .from("analytics_daily_summary")
-    .select("date")
-    .order("date", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    // CI/build-safe: niente segreti → non deve rompere la build
+    if (!supabase) {
+      return NextResponse.json(
+        { ok: false, date: null, error: "Supabase admin not configured" },
+        { status: 503 }
+      );
+    }
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    const { data, error } = await supabase
+      .from("analytics_daily_summary")
+      .select("date")
+      .order("date", { ascending: false })
+      .limit(1)
+      .maybeSingle();
 
-  return NextResponse.json({ date: data?.date ?? null });
+    if (error) {
+      return NextResponse.json(
+        { ok: false, date: null, error: error.message },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({ ok: true, date: data?.date ?? null });
+  } catch (e) {
+    console.error("last-summary error:", e);
+    return NextResponse.json(
+      { ok: false, date: null, error: "Internal error" },
+      { status: 500 }
+    );
+  }
 }
