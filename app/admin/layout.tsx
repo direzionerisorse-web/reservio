@@ -29,6 +29,64 @@ function hasAnyAuthCookie(): boolean {
   return /(?:^|;\s*)sb-[^=]+-auth-token=/.test(document.cookie)
 }
 
+function AdminShellSkeleton() {
+  return (
+    <div className="h-screen w-full overflow-hidden bg-slate-950 text-white">
+      <style>{`
+        :root { --admin-sidebar-w: 256px; }
+      `}</style>
+
+      <aside
+        className="admin-shell-sidebar fixed left-0 top-0 h-screen border-r border-white/10 bg-black/40"
+        style={{ width: 'var(--admin-sidebar-w)' }}
+      >
+        <div className="flex h-full flex-col px-4 py-5">
+          <div className="flex items-center gap-3">
+            <div className="h-9 w-9 rounded-xl bg-white/10 animate-pulse" />
+            <div className="space-y-2">
+              <div className="h-3 w-28 rounded-lg bg-white/10 animate-pulse" />
+              <div className="h-3 w-16 rounded-lg bg-white/5 animate-pulse" />
+            </div>
+          </div>
+
+          <div className="mt-6 space-y-2">
+            <div className="h-8 rounded-xl bg-white/5 animate-pulse" />
+            <div className="h-8 rounded-xl bg-white/5 animate-pulse" />
+            <div className="h-8 rounded-xl bg-white/5 animate-pulse" />
+            <div className="h-8 rounded-xl bg-white/5 animate-pulse" />
+          </div>
+
+          <div className="mt-auto space-y-2">
+            <div className="h-8 rounded-xl bg-white/5 animate-pulse" />
+            <div className="h-8 rounded-xl bg-white/5 animate-pulse" />
+          </div>
+        </div>
+      </aside>
+
+      <main
+        className="admin-shell-main h-screen overflow-y-auto px-6 py-10 transition-[padding-left] duration-300"
+        style={{ paddingLeft: 'var(--admin-sidebar-w)' }}
+      >
+        <div className="mx-auto max-w-6xl space-y-4">
+          <div className="h-8 w-72 rounded-2xl bg-white/10 animate-pulse" />
+          <div className="h-4 w-[28rem] max-w-full rounded-xl bg-white/5 animate-pulse" />
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="h-20 rounded-2xl border border-white/10 bg-white/5 animate-pulse" />
+            <div className="h-20 rounded-2xl border border-white/10 bg-white/5 animate-pulse" />
+            <div className="h-20 rounded-2xl border border-white/10 bg-white/5 animate-pulse" />
+            <div className="h-20 rounded-2xl border border-white/10 bg-white/5 animate-pulse" />
+          </div>
+          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <div className="lg:col-span-2 h-56 rounded-2xl border border-white/10 bg-white/5 animate-pulse" />
+            <div className="h-56 rounded-2xl border border-white/10 bg-white/5 animate-pulse" />
+          </div>
+          <div className="text-xs text-white/50">Allineamento sessione…</div>
+        </div>
+      </main>
+    </div>
+  )
+}
+
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const router = useRouter()
   const supabase = useMemo(() => supabaseBrowser(), [])
@@ -71,15 +129,11 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         const { data } = sb ? await sb.auth.getSession() : ({ data: null } as any)
         const session: Session | null = data?.session ?? null
 
-        // consideriamo autenticato se:
-        // - session valida, oppure
-        // - cookie auth presente (es: sb-...-auth-token) anche se supabase client non lo sta leggendo
         const authed = !!session?.user?.id || hasCookieAuth
 
         if (!mounted) return
         setIsAuthenticated(authed)
 
-        // idrata store user se ho session e non c'è già user
         if (session?.user?.id && !user) {
           const role = (getCookie('user-role') || 'staff') as any
           const activeRid =
@@ -94,11 +148,9 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           })
         }
 
-        // allinea restaurantId nello store se posso
         const activeRid = getCookie('active-restaurant-id') || getCookie('restaurant_id') || null
         if (activeRid && typeof setRestaurantId === 'function') setRestaurantId(activeRid)
 
-        // redirect a /login SOLO se non ho session E non ho cookie auth
         if (!authed) {
           const next = encodeURIComponent(window.location.pathname + window.location.search)
           router.replace(`/login?redirect=${next}`)
@@ -109,7 +161,6 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         console.error('AdminLayout auth check error:', e)
         if (!mounted) return
 
-        // stesso criterio: redirect SOLO se non ho cookie auth
         const hasCookieAuth = hasAnyAuthCookie()
         setIsAuthenticated(hasCookieAuth)
 
@@ -143,17 +194,9 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   }, [ready, isAuthenticated, restaurantId, router])
 
   if (!ready) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white">
-        <div className="text-center space-y-2">
-          <p className="text-lg font-semibold">Caricamento...</p>
-          <p className="text-sm text-slate-400">Allineamento sessione</p>
-        </div>
-      </div>
-    )
+    return <AdminShellSkeleton />
   }
 
-  // se non autenticato, qui in pratica sarai già finito su /login
   if (!isAuthenticated) return null
 
   return (
@@ -185,7 +228,9 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         `}</style>
 
         <div className="h-screen w-full overflow-hidden bg-slate-950 text-white">
-          <AdminSidebar />
+          <div className="admin-shell-sidebar">
+            <AdminSidebar />
+          </div>
 
           <main
             id="admin-content"
