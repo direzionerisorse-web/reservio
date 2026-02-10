@@ -894,60 +894,9 @@ function toastStyle(level: ToastLevel) {
 // UI PIECES
 // ========================================================
 
-function AnimatedNumber({
-  value,
-  fallback = "n/d",
-}: {
-  value: number | null | undefined;
-  fallback?: string;
-}) {
-  const numeric =
-    typeof value === "number" && Number.isFinite(value) ? value : null;
 
-  const [display, setDisplay] = useState<number>(numeric ?? 0);
-  const rafRef = useRef<number | null>(null);
-  const prevRef = useRef<number>(display);
 
-  useEffect(() => {
-    if (numeric === null) return;
 
-    const start = prevRef.current;
-    const end = numeric;
-    if (start === end) return;
-
-    const duration = 360;
-    const startTime = performance.now();
-
-    const tick = (t: number) => {
-      const progress = Math.min((t - startTime) / duration, 1);
-      const current = start + (end - start) * progress;
-      const rounded = Math.round(current);
-      setDisplay(rounded);
-      if (progress < 1) rafRef.current = requestAnimationFrame(tick);
-      else prevRef.current = end;
-    };
-
-    if (rafRef.current) cancelAnimationFrame(rafRef.current);
-    rafRef.current = requestAnimationFrame(tick);
-
-    return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-    };
-  }, [numeric]);
-
-  if (numeric === null)
-    return <span className="text-slate-300">{fallback}</span>;
-  return <span className="tabular-nums">{display}</span>;
-}
-
-function KPISkeleton() {
-  return (
-    <div className="rounded-2xl border border-slate-700 bg-slate-950/80 px-4 py-3 animate-pulse">
-      <div className="h-3 w-20 bg-slate-700 rounded mb-2" />
-      <div className="h-8 w-16 bg-slate-700 rounded" />
-    </div>
-  );
-}
 
 function ToastBar({
   message,
@@ -1009,6 +958,42 @@ function HUDChip({
 const AIAnalysisModal = dynamic(
   () => import('@/components/cockpit/ai-analysis-modal').then((m) => m.AIAnalysisModal),
   { ssr: false, loading: () => null }
+)
+
+const AnimatedNumber = dynamic(
+  () => import('@/components/cockpit/kpi-widgets').then((m) => m.AnimatedNumber),
+  {
+    ssr: false,
+    loading: () => (
+      <span
+        className="inline-block h-6 w-10 rounded-xl bg-white/10 align-middle motion-reduce:animate-none animate-pulse"
+        aria-hidden="true"
+      />
+    ),
+  }
+)
+
+const KPISkeleton = dynamic(
+  () => import('@/components/cockpit/kpi-widgets').then((m) => m.KPISkeleton),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+        <div className="mb-3 flex items-center justify-between">
+          <div className="h-4 w-28 rounded-full bg-white/10" />
+          <div className="h-4 w-16 rounded-full bg-white/10" />
+        </div>
+        <div className="space-y-3">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={`kpi-skel-fallback-${i}`} className="flex items-center justify-between">
+              <div className="h-3 w-36 rounded-full bg-white/10" />
+              <div className="h-6 w-14 rounded-xl bg-white/10" />
+            </div>
+          ))}
+        </div>
+      </div>
+    ),
+  }
 )
 
 
