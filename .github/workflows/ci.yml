@@ -23,10 +23,6 @@ jobs:
       # Evita telemetry in CI
       NEXT_TELEMETRY_DISABLED: "1"
 
-      # IMPORTANT: assicurati che npm installi anche le devDependencies (eslint ecc.)
-      NODE_ENV: "development"
-      NPM_CONFIG_PRODUCTION: "false"
-
     steps:
       - uses: actions/checkout@v4
         with:
@@ -39,15 +35,11 @@ jobs:
           node-version: 20
           cache: npm
 
+      # IMPORTANT: installa anche devDependencies (eslint ecc.)
       - name: Install deps
         run: npm ci --legacy-peer-deps
-
-      - name: Debug toolchain
-        run: |
-          node -v
-          npm -v
-          npm config get production
-          npx eslint -v
+        env:
+          NPM_CONFIG_PRODUCTION: "false"
 
       - name: Reject local image imports in TS/TSX
         run: |
@@ -74,5 +66,8 @@ jobs:
           console.log("OK: no local image imports found in TS/TSX.");
           NODE
 
+      # Build "vero": production
       - name: CI
         run: npm run ci
+        env:
+          NODE_ENV: "production"
