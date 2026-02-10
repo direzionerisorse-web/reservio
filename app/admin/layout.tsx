@@ -48,7 +48,12 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   })
 
   const restaurantId = useMemo(() => {
-    return restaurantIdFromStore || getCookie('active-restaurant-id') || getCookie('restaurant_id') || null
+    return (
+      restaurantIdFromStore ||
+      getCookie('active-restaurant-id') ||
+      getCookie('restaurant_id') ||
+      null
+    )
   }, [restaurantIdFromStore])
 
   const [ready, setReady] = useState(false)
@@ -63,7 +68,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         const hasCookieAuth = hasAnyAuthCookie()
 
         const sb = supabase
-        const { data } = sb ? await sb.auth.getSession() : { data: null as any }
+        const { data } = sb ? await sb.auth.getSession() : ({ data: null } as any)
         const session: Session | null = data?.session ?? null
 
         // consideriamo autenticato se:
@@ -77,7 +82,9 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         // idrata store user se ho session e non c'è già user
         if (session?.user?.id && !user) {
           const role = (getCookie('user-role') || 'staff') as any
-          const activeRid = getCookie('active-restaurant-id') || getCookie('restaurant_id') || null
+          const activeRid =
+            getCookie('active-restaurant-id') || getCookie('restaurant_id') || null
+
           setUser?.({
             id: session.user.id,
             email: session.user.email || '',
@@ -119,8 +126,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     return () => {
       mounted = false
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [router, supabase, user, setUser, setRestaurantId])
 
   // TENANT GATE: vai a select-restaurant solo quando sono “authed” e manca restaurantId
   useEffect(() => {
