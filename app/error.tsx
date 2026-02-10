@@ -35,8 +35,12 @@ export default function ErrorPage({
   useEffect(() => {
     // Log minimale, senza dati sensibili
     // In futuro: invio a endpoint di logging (best-effort)
-    // eslint-disable-next-line no-console
-    console.error("[app/error]", { errorId, digest: (error as any)?.digest, name: info.name, message: info.message });
+    console.error("[app/error]", {
+      errorId,
+      digest: (error as any)?.digest,
+      name: info.name,
+      message: info.message,
+    });
   }, [errorId, info.name, info.message, error]);
 
   const copyDetails = async () => {
@@ -64,8 +68,7 @@ export default function ErrorPage({
 
         <h1 className="text-3xl font-semibold tracking-tight">Qualcosa si è rotto</h1>
         <p className="text-white/70">
-          L’app ha incontrato un errore imprevisto. Puoi riprovare subito oppure tornare a una sezione
-          sicura.
+          L’app ha incontrato un errore imprevisto. Puoi riprovare subito oppure tornare a una sezione sicura.
         </p>
 
         <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
@@ -111,9 +114,7 @@ export default function ErrorPage({
           </div>
         </div>
 
-        <p className="text-xs text-white/50">
-          Se l’errore è ripetibile, manda uno screenshot includendo ID e digest.
-        </p>
+        <p className="text-xs text-white/50">Se l’errore è ripetibile, manda uno screenshot includendo ID e digest.</p>
       </div>
     </main>
   );

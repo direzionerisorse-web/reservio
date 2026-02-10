@@ -20,12 +20,11 @@ export default function GlobalError({
   const errorId = useMemo(() => makeErrorId(), []);
 
   useEffect(() => {
-    // eslint-disable-next-line no-console
     console.error("[app/global-error]", {
-  errorId,
-  digest: (error as any)?.digest,
-  message: error?.message,
-});
+      errorId,
+      digest: (error as any)?.digest,
+      message: error?.message,
+    });
   }, [errorId, error]);
 
   return (
