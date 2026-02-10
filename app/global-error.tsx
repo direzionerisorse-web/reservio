@@ -25,6 +25,21 @@ export default function GlobalError({
       digest: (error as any)?.digest,
       message: error?.message,
     });
+
+    // Best-effort server log (non blocca mai)
+    fetch("/api/log/client-error", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        errorId,
+        digest: (error as any)?.digest ?? null,
+        name: error?.name ?? "Error",
+        message: error?.message ?? "Unknown error",
+        url: typeof window !== "undefined" ? window.location.href : null,
+        userAgent: typeof navigator !== "undefined" ? navigator.userAgent : null,
+        at: new Date().toISOString(),
+      }),
+    }).catch(() => {});
   }, [errorId, error]);
 
   return (

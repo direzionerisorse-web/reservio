@@ -41,6 +41,21 @@ export default function ErrorPage({
       name: info.name,
       message: info.message,
     });
+
+    // Best-effort server log (non blocca mai)
+    fetch("/api/log/client-error", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        errorId,
+        digest: (error as any)?.digest ?? null,
+        name: info.name,
+        message: info.message,
+        url: typeof window !== "undefined" ? window.location.href : null,
+        userAgent: typeof navigator !== "undefined" ? navigator.userAgent : null,
+        at: new Date().toISOString(),
+      }),
+    }).catch(() => {});
   }, [errorId, info.name, info.message, error]);
 
   const copyDetails = async () => {
