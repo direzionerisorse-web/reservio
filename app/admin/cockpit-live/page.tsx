@@ -2724,7 +2724,7 @@ useEffect(() => {
   const [perfMode, setPerfMode] = useState(true);
   const [chunkSize, setChunkSize] = useState(48);
 
-  const [toast, setToast] = useState<Toast | null>(null);
+   const [toast, setToast] = useState<Toast | null>(null);
 
   const [rtStatus, setRtStatus] = useState<"OFF" | "CONNECTING" | "LIVE" | "ERROR">("OFF");
   const [rtLastEventAt, setRtLastEventAt] = useState<string | null>(null);
@@ -2732,6 +2732,10 @@ useEffect(() => {
 
   const isOnlineRef = useRef(true);
   const snapshotRef = useRef<any>(null);
+
+  // Realtime resilience (retry/backoff)
+  const rtAttemptRef = useRef(0);
+  const rtRetryTimerRef = useRef<number | null>(null);
 
   const [accessToken, setAccessToken] = useState<string | null>(null);
 
@@ -2884,10 +2888,20 @@ useEffect(() => {
     } catch {}
   }, [tableBookmarks]);
 
-  // Online/Offline
+    // Online/Offline
   useEffect(() => {
-    const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => setIsOnline(false);
+    const handleOnline = () => {
+      isOnlineRef.current = true;
+      setIsOnline(true);
+    };
+    const handleOffline = () => {
+      isOnlineRef.current = false;
+      setIsOnline(false);
+    };
+
+    // init
+    isOnlineRef.current = navigator.onLine;
+    setIsOnline(navigator.onLine);
 
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
@@ -2897,6 +2911,7 @@ useEffect(() => {
       window.removeEventListener("offline", handleOffline);
     };
   }, []);
+
 
   // Cleanup
   useEffect(() => {
@@ -3557,7 +3572,7 @@ useEffect(() => {
 // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restaurantId, accessToken]);
 
-  // ========================================================
+    // ========================================================
   // REALTIME
   // ========================================================
   useEffect(() => {
@@ -3566,83 +3581,148 @@ useEffect(() => {
       return;
     }
 
+    // se sei offline, non provare a sottoscrivere: resta stabile e riprova quando torna online
+    if (!isOnlineRef.current) {
+      setRtStatus("OFF");
+      return;
+    }
+
     setRtStatus("CONNECTING");
 
-    const ch = supabase
-      .channel(`cockpit-live-${restaurantId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "table_occupancy",
-          filter: `restaurant_id=eq.${restaurantId}`,
-        },
-        () => {
-          setRtLastEventAt(new Date().toISOString());
-          scheduleReload();
-        }
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "reservations",
-          filter: `restaurant_id=eq.${restaurantId}`,
-        },
-        () => {
-          setRtLastEventAt(new Date().toISOString());
-          scheduleReload();
-          void loadReservationsCount({ force: false });
-        }
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "pos_table_state",
-          filter: `restaurant_id=eq.${restaurantId}`,
-        },
-        () => {
-          setRtLastEventAt(new Date().toISOString());
-          void loadPosState({ force: false });
-        }
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "table_events",
-          filter: `restaurant_id=eq.${restaurantId}`,
-        },
-        (payload: any) => {
-          const tid = String(
-            payload?.new?.table_id || payload?.old?.table_id || ""
-          ).trim();
+    let alive = true;
 
-          // se abbiamo liveTableIds, ignora eventi di tavoli non presenti nello snapshot
-          const live = liveTableIdsRef.current;
-          if (tid && live && live.size > 0 && !live.has(tid)) return;
+    const clearRetry = () => {
+      if (rtRetryTimerRef.current) window.clearTimeout(rtRetryTimerRef.current);
+      rtRetryTimerRef.current = null;
+    };
 
-          setRtLastEventAt(new Date().toISOString());
-          scheduleReload();
-        }
-      )
-      .subscribe((status: any) => {
-        if (status === "SUBSCRIBED") setRtStatus("LIVE");
-        else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") setRtStatus("ERROR");
-        else setRtStatus("CONNECTING");
-      });
+    const chRef: { current: any } = { current: null };
+
+    const startChannel = () => {
+      if (!alive) return null;
+      if (!isOnlineRef.current) {
+        setRtStatus("OFF");
+        return null;
+      }
+
+      const ch = supabase
+        .channel(`cockpit-live-${restaurantId}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "table_occupancy",
+            filter: `restaurant_id=eq.${restaurantId}`,
+          },
+          () => {
+            setRtLastEventAt(new Date().toISOString());
+            scheduleReload();
+          }
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "reservations",
+            filter: `restaurant_id=eq.${restaurantId}`,
+          },
+          () => {
+            setRtLastEventAt(new Date().toISOString());
+            scheduleReload();
+            void loadReservationsCount({ force: false });
+          }
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "pos_table_state",
+            filter: `restaurant_id=eq.${restaurantId}`,
+          },
+          () => {
+            setRtLastEventAt(new Date().toISOString());
+            void loadPosState({ force: false });
+          }
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "table_events",
+            filter: `restaurant_id=eq.${restaurantId}`,
+          },
+          (payload: any) => {
+            const tid = String(payload?.new?.table_id || payload?.old?.table_id || "").trim();
+
+            // se abbiamo liveTableIds, ignora eventi di tavoli non presenti nello snapshot
+            const live = liveTableIdsRef.current;
+            if (tid && live && live.size > 0 && !live.has(tid)) return;
+
+            setRtLastEventAt(new Date().toISOString());
+            scheduleReload();
+          }
+        )
+        .subscribe((status: any) => {
+          if (!alive) return;
+
+          if (status === "SUBSCRIBED") {
+            rtAttemptRef.current = 0;
+            clearRetry();
+            setRtStatus("LIVE");
+            return;
+          }
+
+          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+            // backoff esponenziale (max ~30s) + jitter leggero
+            rtAttemptRef.current = Math.min(rtAttemptRef.current + 1, 6);
+            const base = Math.min(30_000, 900 * Math.pow(2, rtAttemptRef.current));
+            const jitter = Math.floor(Math.random() * 250);
+            const delay = base + jitter;
+
+            setRtStatus("ERROR");
+            clearRetry();
+
+            rtRetryTimerRef.current = window.setTimeout(() => {
+              if (!alive) return;
+              if (!isOnlineRef.current) {
+                setRtStatus("OFF");
+                return;
+              }
+
+              try {
+                if (chRef.current) supabase.removeChannel(chRef.current);
+              } catch {}
+
+              chRef.current = startChannel();
+            }, delay);
+
+            return;
+          }
+
+          setRtStatus("CONNECTING");
+        });
+
+      return ch;
+    };
+
+    clearRetry();
+    chRef.current = startChannel();
 
     return () => {
-      supabase.removeChannel(ch);
+      alive = false;
+      clearRetry();
+      try {
+        if (chRef.current) supabase.removeChannel(chRef.current);
+      } catch {}
       setRtStatus("OFF");
     };
-// eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [restaurantId, autoRefresh, accessToken]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restaurantId, autoRefresh, accessToken, isOnline]);
+
 
   // ========================================================
   // DERIVED SAFE (useMemo)
@@ -4404,6 +4484,14 @@ const todayISO = getLocalISODate();
 
   const rtChip = (() => {
     if (!autoRefresh) {
+          if (!isOnline) {
+      return {
+        text: "RT: OFFLINE",
+        cls: "border-amber-400/60 bg-amber-950/25 text-amber-100 shadow-[0_0_14px_rgba(245,158,11,0.18)]",
+        icon: <WifiOff className="w-3 h-3" />,
+      };
+    }
+
       return {
         text: "RT: OFF",
         cls: "border-slate-700 bg-slate-950/70 text-slate-200",
