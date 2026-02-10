@@ -2068,59 +2068,71 @@ function CockpitLivePage() {
     directorRuntimeRef.current = directorRuntime;
   }, [directorRuntime]);
 
-  const patchDirectorRuntime = (p: Partial<DirectorRuntimeState>) => {
-    setDirectorRuntime((prev) => ({ ...prev, ...p }));
-  };
+  // ✅ stabile (evita deps mancanti + evita loop su useEffect)
+  const patchDirectorRuntime = useMemo(
+    () => (p: Partial<DirectorRuntimeState>) => {
+      setDirectorRuntime((prev) => ({ ...prev, ...p }));
+    },
+    []
+  );
 
   // ----------------------------
   // Director 2030 Runtime (DB-backed)
   // ----------------------------
-  const toMs = (v: unknown): number | null => {
-    if (v == null) return null;
-    if (typeof v === "number") return v > 1_000_000_000_000 ? v : v * 1000; // accept seconds or ms
-    if (typeof v === "string") {
-      const ms = Date.parse(v);
-      return Number.isFinite(ms) ? ms : null;
-    }
-    return null;
-  };
+  // ✅ stabile (non cambia a ogni render)
+  const toMs = useMemo(
+    () => (v: unknown): number | null => {
+      if (v == null) return null;
+      if (typeof v === "number") return v > 1_000_000_000_000 ? v : v * 1000; // accept seconds or ms
+      if (typeof v === "string") {
+        const ms = Date.parse(v);
+        return Number.isFinite(ms) ? ms : null;
+      }
+      return null;
+    },
+    []
+  );
 
-  const deriveRuntimeFromDirectorState = (stateJson: any): Partial<DirectorRuntimeState> => {
-    const r = stateJson?.runtime ?? stateJson?.director_runtime ?? stateJson ?? {};
-    const lastAttemptAt = toMs(r?.last_attempt_at ?? r?.lastAttemptAt ?? r?.last_attempt_ts);
-    const lastOkAt = toMs(r?.last_ok_at ?? r?.lastOkAt ?? r?.last_success_at);
-    const lastErrorAt = toMs(r?.last_error_at ?? r?.lastErrorAt ?? r?.last_fail_at);
-    const cooldownUntil = toMs(
-      r?.cooldown_until ??
-        r?.cooldownUntil ??
-        r?.cooldown_until_ts ??
-        r?.next_allowed_at
-    );
+  // ✅ stabile (dipende solo da toMs che è stabile)
+  const deriveRuntimeFromDirectorState = useMemo(
+    () => (stateJson: any): Partial<DirectorRuntimeState> => {
+      const r = stateJson?.runtime ?? stateJson?.director_runtime ?? stateJson ?? {};
+      const lastAttemptAt = toMs(r?.last_attempt_at ?? r?.lastAttemptAt ?? r?.last_attempt_ts);
+      const lastOkAt = toMs(r?.last_ok_at ?? r?.lastOkAt ?? r?.last_success_at);
+      const lastErrorAt = toMs(r?.last_error_at ?? r?.lastErrorAt ?? r?.last_fail_at);
+      const cooldownUntil = toMs(
+        r?.cooldown_until ??
+          r?.cooldownUntil ??
+          r?.cooldown_until_ts ??
+          r?.next_allowed_at
+      );
 
-    const disabled = !!(r?.disabled ?? r?.is_disabled);
-    const lastErrorMsg =
-      typeof r?.last_error_msg === "string"
-        ? r.last_error_msg
-        : typeof r?.lastErrorMsg === "string"
-        ? r.lastErrorMsg
-        : null;
+      const disabled = !!(r?.disabled ?? r?.is_disabled);
+      const lastErrorMsg =
+        typeof r?.last_error_msg === "string"
+          ? r.last_error_msg
+          : typeof r?.lastErrorMsg === "string"
+          ? r.lastErrorMsg
+          : null;
 
-    // status heuristics: disabled > cooldown > error > ok > idle
-    let status: DirectorRuntimeState["status"] = "idle";
-    if (disabled) status = "disabled";
-    else if (cooldownUntil && cooldownUntil > Date.now()) status = "cooldown";
-    else if (lastErrorAt && (!lastOkAt || lastErrorAt > lastOkAt)) status = "error";
-    else if (lastOkAt) status = "ok";
+      // status heuristics: disabled > cooldown > error > ok > idle
+      let status: DirectorRuntimeState["status"] = "idle";
+      if (disabled) status = "disabled";
+      else if (cooldownUntil && cooldownUntil > Date.now()) status = "cooldown";
+      else if (lastErrorAt && (!lastOkAt || lastErrorAt > lastOkAt)) status = "error";
+      else if (lastOkAt) status = "ok";
 
-    return {
-      status,
-      lastAttemptAt,
-      lastOkAt,
-      lastErrorAt,
-      lastErrorMsg,
-      cooldownUntil,
-    };
-  };
+      return {
+        status,
+        lastAttemptAt,
+        lastOkAt,
+        lastErrorAt,
+        lastErrorMsg,
+        cooldownUntil,
+      };
+    },
+    [toMs]
+  );
 
   useEffect(() => {
     if (!restaurantId) return;
@@ -2177,7 +2189,7 @@ function CockpitLivePage() {
         sb.removeChannel(channel);
       } catch {}
     };
-  }, [restaurantId]);
+  }, [restaurantId, deriveRuntimeFromDirectorState, patchDirectorRuntime]);
 
   const formatAgo = (ts: number | null) => {
     if (!ts) return "-";
@@ -2287,6 +2299,7 @@ function CockpitLivePage() {
           },
         }),
       });
+
 
       // prova a leggere JSON solo se c’è davvero
       let json: any = null;
