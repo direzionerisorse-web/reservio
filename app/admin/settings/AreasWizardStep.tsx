@@ -31,11 +31,13 @@ function normalizeLabel(s: any) {
 
 export default function AreasWizardStep({
   restaurantId,
-  onReady,
+  onReadyAction,
 }: {
   restaurantId: string | null
-  onReady?: () => void
+  onReadyAction?: () => void
 }) {
+
+
   const sb = useMemo(() => supabaseBrowser(), [])
   const [loading, setLoading] = useState(true)
   const [areas, setAreas] = useState<Area[]>([])
@@ -51,7 +53,9 @@ export default function AreasWizardStep({
 
   async function getAccessToken(): Promise<string | null> {
     try {
-      const { data } = await sb.auth.getSession()
+      const client = sb
+      if (!client) return null
+      const { data } = await client.auth.getSession()
       return data?.session?.access_token || null
     } catch {
       return null
@@ -279,7 +283,8 @@ export default function AreasWizardStep({
         setMessage({ type: 'success', text: result.message || 'Salvato' })
         await fetchAreas()
         resetForm()
-        onReady?.()
+        onReadyAction?.()
+
         setTimeout(() => setMessage(null), 2500)
       } else {
         setMessage({ type: 'error', text: result.error || 'Errore salvataggio' })
