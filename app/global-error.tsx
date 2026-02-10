@@ -22,10 +22,10 @@ export default function GlobalError({
   useEffect(() => {
     // eslint-disable-next-line no-console
     console.error("[app/global-error]", {
-      errorId,
-      digest: (error as any)?.digest,
-      message: error?.message,
-    });
+  errorId,
+  digest: (error as any)?.digest,
+  message: error?.message,
+});
   }, [errorId, error]);
 
   return (
