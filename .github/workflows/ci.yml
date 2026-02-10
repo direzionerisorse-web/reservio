@@ -20,11 +20,12 @@ jobs:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
 
-      # Optional: evita warning di telemetry in CI
+      # Evita telemetry in CI
       NEXT_TELEMETRY_DISABLED: "1"
 
-      # Optional: forza "production-like" per coerenza
-      NODE_ENV: "production"
+      # IMPORTANT: assicurati che npm installi anche le devDependencies (eslint ecc.)
+      NODE_ENV: "development"
+      NPM_CONFIG_PRODUCTION: "false"
 
     steps:
       - uses: actions/checkout@v4
@@ -39,7 +40,14 @@ jobs:
           cache: npm
 
       - name: Install deps
-        run: npm install --legacy-peer-deps
+        run: npm ci --legacy-peer-deps
+
+      - name: Debug toolchain
+        run: |
+          node -v
+          npm -v
+          npm config get production
+          npx eslint -v
 
       - name: Reject local image imports in TS/TSX
         run: |
