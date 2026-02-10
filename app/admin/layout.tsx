@@ -29,11 +29,58 @@ function hasAnyAuthCookie(): boolean {
   return /(?:^|;\s*)sb-[^=]+-auth-token=/.test(document.cookie)
 }
 
-function AdminShellSkeleton() {
+const BOOT_MESSAGES = [
+  'Accendo i motori…',
+  'Controllo accesso…',
+  'Preparo la giornata…',
+  'Quasi pronto.',
+] as const
+
+function AdminShellSkeleton({ message }: { message: string }) {
   return (
     <div className="h-screen w-full overflow-hidden bg-slate-950 text-white">
       <style>{`
         :root { --admin-sidebar-w: 256px; }
+
+        /* Premium shimmer (no libs) */
+        .wp-skel {
+          position: relative;
+          overflow: hidden;
+          background: rgba(255, 255, 255, 0.06);
+          border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .wp-skel::after {
+          content: "";
+          position: absolute;
+          inset: -40% -60%;
+          transform: translateX(-35%);
+          background: linear-gradient(
+            90deg,
+            transparent 0%,
+            rgba(255,255,255,0.07) 30%,
+            rgba(255,255,255,0.14) 50%,
+            rgba(255,255,255,0.07) 70%,
+            transparent 100%
+          );
+          animation: wp-shimmer 1.35s linear infinite;
+        }
+        @keyframes wp-shimmer {
+          0% { transform: translateX(-35%); }
+          100% { transform: translateX(35%); }
+        }
+        .wp-pulse {
+          animation: wp-pulse 1.6s ease-in-out infinite;
+        }
+        @keyframes wp-pulse {
+          0%, 100% { opacity: 0.75; }
+          50% { opacity: 1; }
+        }
+
+        /* Reduced motion friendly */
+        @media (prefers-reduced-motion: reduce) {
+          .wp-skel::after { animation: none !important; }
+          .wp-pulse { animation: none !important; }
+        }
       `}</style>
 
       <aside
@@ -42,23 +89,23 @@ function AdminShellSkeleton() {
       >
         <div className="flex h-full flex-col px-4 py-5">
           <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl bg-white/10 animate-pulse" />
+            <div className="wp-skel h-9 w-9 rounded-xl border-0" />
             <div className="space-y-2">
-              <div className="h-3 w-28 rounded-lg bg-white/10 animate-pulse" />
-              <div className="h-3 w-16 rounded-lg bg-white/5 animate-pulse" />
+              <div className="wp-skel h-3 w-28 rounded-lg border-0" />
+              <div className="wp-skel h-3 w-16 rounded-lg border-0" />
             </div>
           </div>
 
           <div className="mt-6 space-y-2">
-            <div className="h-8 rounded-xl bg-white/5 animate-pulse" />
-            <div className="h-8 rounded-xl bg-white/5 animate-pulse" />
-            <div className="h-8 rounded-xl bg-white/5 animate-pulse" />
-            <div className="h-8 rounded-xl bg-white/5 animate-pulse" />
+            <div className="wp-skel h-8 rounded-xl border-0" />
+            <div className="wp-skel h-8 rounded-xl border-0" />
+            <div className="wp-skel h-8 rounded-xl border-0" />
+            <div className="wp-skel h-8 rounded-xl border-0" />
           </div>
 
           <div className="mt-auto space-y-2">
-            <div className="h-8 rounded-xl bg-white/5 animate-pulse" />
-            <div className="h-8 rounded-xl bg-white/5 animate-pulse" />
+            <div className="wp-skel h-8 rounded-xl border-0" />
+            <div className="wp-skel h-8 rounded-xl border-0" />
           </div>
         </div>
       </aside>
@@ -68,19 +115,22 @@ function AdminShellSkeleton() {
         style={{ paddingLeft: 'var(--admin-sidebar-w)' }}
       >
         <div className="mx-auto max-w-6xl space-y-4">
-          <div className="h-8 w-72 rounded-2xl bg-white/10 animate-pulse" />
-          <div className="h-4 w-[28rem] max-w-full rounded-xl bg-white/5 animate-pulse" />
+          <div className="wp-skel h-8 w-72 rounded-2xl border-0" />
+          <div className="wp-skel h-4 w-[28rem] max-w-full rounded-xl border-0" />
+
           <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="h-20 rounded-2xl border border-white/10 bg-white/5 animate-pulse" />
-            <div className="h-20 rounded-2xl border border-white/10 bg-white/5 animate-pulse" />
-            <div className="h-20 rounded-2xl border border-white/10 bg-white/5 animate-pulse" />
-            <div className="h-20 rounded-2xl border border-white/10 bg-white/5 animate-pulse" />
+            <div className="wp-skel h-20 rounded-2xl border border-white/10" />
+            <div className="wp-skel h-20 rounded-2xl border border-white/10" />
+            <div className="wp-skel h-20 rounded-2xl border border-white/10" />
+            <div className="wp-skel h-20 rounded-2xl border border-white/10" />
           </div>
+
           <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <div className="lg:col-span-2 h-56 rounded-2xl border border-white/10 bg-white/5 animate-pulse" />
-            <div className="h-56 rounded-2xl border border-white/10 bg-white/5 animate-pulse" />
+            <div className="wp-skel lg:col-span-2 h-56 rounded-2xl border border-white/10" />
+            <div className="wp-skel h-56 rounded-2xl border border-white/10" />
           </div>
-          <div className="text-xs text-white/50">Allineamento sessione…</div>
+
+          <div className="text-xs text-white/60 wp-pulse">{message}</div>
         </div>
       </main>
     </div>
@@ -117,9 +167,21 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false)
   const [isAuthenticated, setIsAuthenticated] = useState(false)
 
+  // 2050 “Director boot”: messaggi profani, zero gergo
+  const [bootStep, setBootStep] = useState(0)
+  const bootMessage = BOOT_MESSAGES[Math.min(bootStep, BOOT_MESSAGES.length - 1)] || BOOT_MESSAGES[0]
+
   // AUTH CHECK (ma niente redirect “aggressivo” se hai già cookie auth)
   useEffect(() => {
     let mounted = true
+
+    // progress microcopy (best-effort)
+    let stepAlive = true
+    setBootStep(0)
+    const stepTimer = window.setInterval(() => {
+      if (!stepAlive) return
+      setBootStep((s) => (s + 1 < BOOT_MESSAGES.length ? s + 1 : s))
+    }, 650)
 
     const run = async () => {
       try {
@@ -134,6 +196,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         if (!mounted) return
         setIsAuthenticated(authed)
 
+        // idrata store user se ho session e non c'è già user
         if (session?.user?.id && !user) {
           const role = (getCookie('user-role') || 'staff') as any
           const activeRid =
@@ -148,9 +211,11 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           })
         }
 
+        // allinea restaurantId nello store se posso
         const activeRid = getCookie('active-restaurant-id') || getCookie('restaurant_id') || null
         if (activeRid && typeof setRestaurantId === 'function') setRestaurantId(activeRid)
 
+        // redirect a /login SOLO se non ho session E non ho cookie auth
         if (!authed) {
           const next = encodeURIComponent(window.location.pathname + window.location.search)
           router.replace(`/login?redirect=${next}`)
@@ -161,6 +226,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         console.error('AdminLayout auth check error:', e)
         if (!mounted) return
 
+        // stesso criterio: redirect SOLO se non ho cookie auth
         const hasCookieAuth = hasAnyAuthCookie()
         setIsAuthenticated(hasCookieAuth)
 
@@ -176,6 +242,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     run()
     return () => {
       mounted = false
+      stepAlive = false
+      window.clearInterval(stepTimer)
     }
   }, [router, supabase, user, setUser, setRestaurantId])
 
@@ -194,9 +262,10 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   }, [ready, isAuthenticated, restaurantId, router])
 
   if (!ready) {
-    return <AdminShellSkeleton />
+    return <AdminShellSkeleton message={bootMessage} />
   }
 
+  // se non autenticato, qui in pratica sarai già finito su /login
   if (!isAuthenticated) return null
 
   return (
