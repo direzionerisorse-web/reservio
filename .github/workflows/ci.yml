@@ -12,6 +12,20 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-22.04
+
+    env:
+      # Supabase (serve in build/prerender su GitHub Actions)
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+
+      # Optional: evita warning di telemetry in CI
+      NEXT_TELEMETRY_DISABLED: "1"
+
+      # Optional: forza "production-like" per coerenza
+      NODE_ENV: "production"
+
     steps:
       - uses: actions/checkout@v4
         with:
