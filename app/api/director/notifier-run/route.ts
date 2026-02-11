@@ -44,21 +44,59 @@ async function isRestaurantMember(params: {
   }
 
   // 2) Fallback: tabella membership (molto comune nei tuoi schemi)
-  const { data: membership, error: memberErr } = await supabase
-    .from("restaurant_members")
-    .select("id, role")
-    .eq("restaurant_id", restaurantId)
-    .eq("user_id", userId)
-    .maybeSingle();
+  //    Robust: alcuni schemi usano user_id, altri auth_user_id
+  const tryMembership = async (userCol: "user_id" | "auth_user_id") => {
+    try {
+      const { data, error } = await supabase
+        .from("restaurant_members")
+        .select("id, role")
+        .eq("restaurant_id", restaurantId)
+        .eq(userCol, userId)
+        .maybeSingle();
 
-  if (memberErr) {
-    return { ok: false, error: `Membership check failed: ${memberErr.message}` };
-  }
-  if (!membership) {
-    return { ok: false, error: "Forbidden (not member of restaurant)" };
+      return { data, error };
+    } catch (e: any) {
+      return {
+        data: null,
+        error: { message: e?.message || "Membership check failed" },
+      } as any;
+    }
+  };
+
+  const first = await tryMembership("user_id");
+  if (first?.error) {
+    // se la colonna non esiste o altra anomalia, proviamo l’altra
+    const second = await tryMembership("auth_user_id");
+    if (second?.error) {
+      return {
+        ok: false,
+        error: `Membership check failed: ${second.error.message}`,
+      };
+    }
+    if (!second?.data) {
+      return { ok: false, error: "Forbidden (not member of restaurant)" };
+    }
+    const role = (second.data as { role?: string | null }).role ?? null;
+    return { ok: true, role };
   }
 
-  const role = (membership as { role?: string | null }).role ?? null;
+  if (!first?.data) {
+    // non membro via user_id -> proviamo auth_user_id
+    const second = await tryMembership("auth_user_id");
+    if (second?.error) {
+      return {
+        ok: false,
+        error: `Membership check failed: ${second.error.message}`,
+      };
+    }
+    if (!second?.data) {
+      return { ok: false, error: "Forbidden (not member of restaurant)" };
+    }
+    const role = (second.data as { role?: string | null }).role ?? null;
+    return { ok: true, role };
+  }
+
+  const role = (first.data as { role?: string | null }).role ?? null;
   return { ok: true, role };
 }
 
@@ -67,10 +105,13 @@ export async function GET(req: Request) {
     const url = new URL(req.url);
     const restaurantId = (url.searchParams.get("restaurantId") || "").trim();
     const limit = (url.searchParams.get("limit") || "10").trim();
-    const debug = url.searchParams.get("debug");
+    const debug = url.searchParams.get("debug"); // qualsiasi valore => debug attivo
 
     if (!restaurantId) {
-      return NextResponse.json({ ok: false, error: "Missing restaurantId" }, { status: 400 });
+      return NextResponse.json(
+        { ok: false, error: "Missing restaurantId" },
+        { status: 400 },
+      );
     }
 
     // 1) Supabase SSR client (cookie session) — ZERO token manuali
@@ -83,25 +124,42 @@ export async function GET(req: Request) {
           error:
             "Supabase not configured (missing NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY)",
         },
-        { status: 503 }
+        { status: 503 },
       );
     }
     const supabase = sb as unknown as SupabaseClient;
 
+    // ✅ Enterprise-safe: identità autentica dal server Supabase Auth
+    const {
+      data: { user },
+      error: userErr,
+    } = await supabase.auth.getUser();
+
+    if (userErr || !user?.id) {
+      return NextResponse.json(
+        { ok: false, error: "Not authenticated" },
+        { status: 401 },
+      );
+    }
+
+    // ✅ Token solo per chiamare la Edge Function (non fidarti di session.user)
     const {
       data: { session },
       error: sessionErr,
     } = await supabase.auth.getSession();
 
     if (sessionErr || !session?.access_token) {
-      return NextResponse.json({ ok: false, error: "Not authenticated" }, { status: 401 });
+      return NextResponse.json(
+        { ok: false, error: "Not authenticated" },
+        { status: 401 },
+      );
     }
 
-    // 2) SaaS guard per-tenant
+    // 2) SaaS guard per-tenant (usa user.id autenticato)
     const guard = await isRestaurantMember({
       supabase,
       restaurantId,
-      userId: session.user.id,
+      userId: user.id,
     });
 
     if (!guard.ok) {
@@ -119,7 +177,7 @@ export async function GET(req: Request) {
     if (!anon) {
       return NextResponse.json(
         { ok: false, error: "Missing NEXT_PUBLIC_SUPABASE_ANON_KEY" },
-        { status: 500 }
+        { status: 500 },
       );
     }
 
@@ -129,6 +187,7 @@ export async function GET(req: Request) {
         Authorization: `Bearer ${session.access_token}`,
         apikey: anon,
       },
+      cache: "no-store",
     });
 
     const text = await res.text();
