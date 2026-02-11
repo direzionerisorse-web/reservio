@@ -169,7 +169,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   // 2050 “Director boot”: messaggi profani, zero gergo
   const [bootStep, setBootStep] = useState(0)
-  const bootMessage = BOOT_MESSAGES[Math.min(bootStep, BOOT_MESSAGES.length - 1)] || BOOT_MESSAGES[0]
+  const bootMessage =
+    BOOT_MESSAGES[Math.min(bootStep, BOOT_MESSAGES.length - 1)] || BOOT_MESSAGES[0]
 
   // AUTH CHECK (ma niente redirect “aggressivo” se hai già cookie auth)
   useEffect(() => {
@@ -186,28 +187,34 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     const run = async () => {
       try {
         const hasCookieAuth = hasAnyAuthCookie()
-
         const sb = supabase
-        const { data } = sb ? await sb.auth.getSession() : ({ data: null } as any)
-        const session: Session | null = data?.session ?? null
 
-        const authed = !!session?.user?.id || hasCookieAuth
+        // ✅ Enterprise-safe: identità autentica dal server Supabase Auth
+        const { data: userData, error: userErr } = await sb.auth.getUser()
+        const authedUser = userData?.user ?? null
+
+        // token: best-effort (serve a cose tipo edge call/client sync), ma NON usare dati user dalla session
+        const { data: sessData } = await sb.auth.getSession()
+        const session: Session | null = sessData?.session ?? null
+
+        const authed = !!authedUser?.id || hasCookieAuth
 
         if (!mounted) return
         setIsAuthenticated(authed)
 
-        // idrata store user se ho session e non c'è già user
-        if (session?.user?.id && !user) {
+        // idrata store user se ho utente autenticato e non c'è già user
+        if (authedUser?.id && !user) {
           const role = (getCookie('user-role') || 'staff') as any
-          const activeRid =
-            getCookie('active-restaurant-id') || getCookie('restaurant_id') || null
+          const activeRid = getCookie('active-restaurant-id') || getCookie('restaurant_id') || null
 
           setUser?.({
-            id: session.user.id,
-            email: session.user.email || '',
-            name: (session.user.email || 'user').split('@')[0],
+            id: authedUser.id,
+            email: authedUser.email || '',
+            name: ((authedUser.email || 'user').split('@')[0] || 'user') as string,
             restaurant_id: activeRid,
             role,
+            // opzionale: utile se qualche parte del client lo legge (token-only)
+            access_token: session?.access_token || null,
           })
         }
 
@@ -215,10 +222,16 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         const activeRid = getCookie('active-restaurant-id') || getCookie('restaurant_id') || null
         if (activeRid && typeof setRestaurantId === 'function') setRestaurantId(activeRid)
 
-        // redirect a /login SOLO se non ho session E non ho cookie auth
+        // redirect a /login SOLO se non ho user autenticato E non ho cookie auth
         if (!authed) {
           const next = encodeURIComponent(window.location.pathname + window.location.search)
           router.replace(`/login?redirect=${next}`)
+        }
+
+        // se getUser fallisce ma ho cookie auth, non blocco duro (UX)
+        if (userErr && hasCookieAuth) {
+          // best-effort: log silenzioso
+          console.debug?.('AdminLayout getUser warning (cookie-auth present):', userErr?.message || userErr)
         }
 
         setReady(true)
