@@ -2,13 +2,7 @@ import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-type Json =
-  | null
-  | boolean
-  | number
-  | string
-  | Json[]
-  | { [key: string]: Json };
+type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
 async function isRestaurantMember(params: {
   supabase: SupabaseClient;
@@ -68,10 +62,7 @@ async function isRestaurantMember(params: {
     // se la colonna non esiste o altra anomalia, proviamo l’altra
     const second = await tryMembership("auth_user_id");
     if (second?.error) {
-      return {
-        ok: false,
-        error: `Membership check failed: ${second.error.message}`,
-      };
+      return { ok: false, error: `Membership check failed: ${second.error.message}` };
     }
     if (!second?.data) {
       return { ok: false, error: "Forbidden (not member of restaurant)" };
@@ -84,10 +75,7 @@ async function isRestaurantMember(params: {
     // non membro via user_id -> proviamo auth_user_id
     const second = await tryMembership("auth_user_id");
     if (second?.error) {
-      return {
-        ok: false,
-        error: `Membership check failed: ${second.error.message}`,
-      };
+      return { ok: false, error: `Membership check failed: ${second.error.message}` };
     }
     if (!second?.data) {
       return { ok: false, error: "Forbidden (not member of restaurant)" };
@@ -100,6 +88,13 @@ async function isRestaurantMember(params: {
   return { ok: true, role };
 }
 
+function extractBearerToken(req: Request): string {
+  const h = req.headers.get("authorization") || req.headers.get("Authorization") || "";
+  if (!h) return "";
+  const m = h.match(/^Bearer\s+(.+)$/i);
+  return m ? m[1].trim() : "";
+}
+
 export async function GET(req: Request) {
   try {
     const url = new URL(req.url);
@@ -108,14 +103,10 @@ export async function GET(req: Request) {
     const debug = url.searchParams.get("debug"); // qualsiasi valore => debug attivo
 
     if (!restaurantId) {
-      return NextResponse.json(
-        { ok: false, error: "Missing restaurantId" },
-        { status: 400 },
-      );
+      return NextResponse.json({ ok: false, error: "Missing restaurantId" }, { status: 400 });
     }
 
-    // 1) Supabase SSR client (cookie session) — ZERO token manuali
-    // CI/build-safe: se env Supabase manca, non deve crashare durante next build
+    // 1) Supabase SSR client (cookie session) — build-safe
     const sb = await supabaseServer();
     if (!sb) {
       return NextResponse.json(
@@ -136,21 +127,21 @@ export async function GET(req: Request) {
     } = await supabase.auth.getUser();
 
     if (userErr || !user?.id) {
-      return NextResponse.json(
-        { ok: false, error: "Not authenticated" },
-        { status: 401 },
-      );
+      return NextResponse.json({ ok: false, error: "Not authenticated" }, { status: 401 });
     }
 
-    // ✅ Token solo per chiamare la Edge Function (non fidarti di session.user)
-    const {
-      data: { session },
-      error: sessionErr,
-    } = await supabase.auth.getSession();
-
-    if (sessionErr || !session?.access_token) {
+    // ✅ Token per chiamare Edge Function:
+    // - niente getSession() => niente warning “insecure user object”
+    // - preferiamo Bearer dal client; se manca, errore esplicito
+    const accessToken = extractBearerToken(req);
+    if (!accessToken) {
       return NextResponse.json(
-        { ok: false, error: "Not authenticated" },
+        {
+          ok: false,
+          error: "Missing Authorization Bearer token",
+          hint:
+            "Chiama questa route passando Authorization: Bearer <access_token> (puoi ottenere il token lato client).",
+        },
         { status: 401 },
       );
     }
@@ -175,16 +166,13 @@ export async function GET(req: Request) {
 
     const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     if (!anon) {
-      return NextResponse.json(
-        { ok: false, error: "Missing NEXT_PUBLIC_SUPABASE_ANON_KEY" },
-        { status: 500 },
-      );
+      return NextResponse.json({ ok: false, error: "Missing NEXT_PUBLIC_SUPABASE_ANON_KEY" }, { status: 500 });
     }
 
     const res = await fetch(fnUrl, {
       method: "GET",
       headers: {
-        Authorization: `Bearer ${session.access_token}`,
+        Authorization: `Bearer ${accessToken}`,
         apikey: anon,
       },
       cache: "no-store",
