@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import { webcrypto as nodeCrypto } from "crypto";
+
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
+export const runtime = "nodejs";
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const SUPABASE_ANON = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
@@ -86,6 +89,9 @@ const CACHE = STATE.cache;
 const AUTH_CACHE = STATE.authCache;
 const MEMBER_CACHE = STATE.memberCache;
 
+// preferisci WebCrypto sempre disponibile in runtime=nodejs
+const WEBCRYPTO: Crypto = (globalThis as any).crypto?.subtle ? ((globalThis as any).crypto as Crypto) : (nodeCrypto as any);
+
 // tiny helper: evita rotture TS con Promise.all su PostgrestBuilder
 function asPromise<T>(q: any): Promise<T> {
   return Promise.resolve(q as any) as Promise<T>;
@@ -160,7 +166,6 @@ function b64urlToBytes(b64url: string) {
   const pad = raw.length % 4 === 0 ? "" : "=".repeat(4 - (raw.length % 4));
   const b64 = (raw + pad).replace(/-/g, "+").replace(/_/g, "/");
 
-  // Node-safe: Buffer gestisce base64 meglio di atob+loop (meno copie JS)
   try {
     const buf = Buffer.from(b64, "base64");
     return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
@@ -185,9 +190,13 @@ async function getHmacKey(secret: string): Promise<{ key: CryptoKey; memoHit: bo
     return { key, memoHit: true };
   }
 
-  const keyPromise = crypto.subtle.importKey("raw", ENC.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, [
-    "verify",
-  ]);
+  const keyPromise = WEBCRYPTO.subtle.importKey(
+    "raw",
+    ENC.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["verify"],
+  );
 
   STATE.hmacKeyMemo = { secret, keyPromise };
   const key = await keyPromise;
@@ -199,7 +208,7 @@ async function hmacSha256Verify(secret: string, data: string, signatureB64Url: s
     const { key } = await getHmacKey(secret);
     const sigBytes = b64urlToBytes(signatureB64Url);
     if (!sigBytes || sigBytes.length === 0) return false;
-    return await crypto.subtle.verify("HMAC", key, sigBytes, ENC.encode(data));
+    return await WEBCRYPTO.subtle.verify("HMAC", key, sigBytes, ENC.encode(data));
   } catch {
     return false;
   }
@@ -222,6 +231,7 @@ async function tryVerifySupabaseJwtLocally(
   if (parts.length !== 3) return null;
 
   const [h, p, s] = parts;
+
   // guard segmenti
   if (!h || !p || !s) return null;
   if (h.length > MAX_JWT_SEGMENT_CHARS || p.length > MAX_JWT_SEGMENT_CHARS || s.length > MAX_JWT_SEGMENT_CHARS) return null;
@@ -459,7 +469,6 @@ async function verifyUserAndTenant(
     return { access, tokenCacheHit: false, memberCacheHit: false };
   }
 
-
   const [p, s1, s2, s2b, s3] = await Promise.all([
     tryTable(() => admin.from("profiles").select("restaurant_id").eq("id", user.id).maybeSingle()),
     tryTable(() =>
@@ -496,7 +505,11 @@ async function verifyUserAndTenant(
     return { access, tokenCacheHit: false, memberCacheHit: false };
   }
   if (s1?.data?.id) {
-    const access: AccessResult = { ok: true, userId: user.id, _debug: { authPath: "fallback", via: "restaurant_staff" } };
+    const access: AccessResult = {
+      ok: true,
+      userId: user.id,
+      _debug: { authPath: "fallback", via: "restaurant_staff" },
+    };
     AUTH_CACHE.set(tokenKey, { at: now, access });
     MEMBER_CACHE.set(memberKey, { at: now, access });
     return { access, tokenCacheHit: false, memberCacheHit: false };
@@ -508,7 +521,11 @@ async function verifyUserAndTenant(
     return { access, tokenCacheHit: false, memberCacheHit: false };
   }
   if (s2b?.data?.id) {
-    const access: AccessResult = { ok: true, userId: user.id, _debug: { authPath: "fallback", via: "restaurant_members" } };
+    const access: AccessResult = {
+      ok: true,
+      userId: user.id,
+      _debug: { authPath: "fallback", via: "restaurant_members" },
+    };
     AUTH_CACHE.set(tokenKey, { at: now, access });
     MEMBER_CACHE.set(memberKey, { at: now, access });
     return { access, tokenCacheHit: false, memberCacheHit: false };
@@ -530,34 +547,13 @@ async function verifyUserAndTenant(
   return { access, tokenCacheHit: false, memberCacheHit: false };
 }
 
-async function fetchAreasMap(db: any, restaurantId: string) {
-  const trySelect = async (table: string) => {
-    try {
-      const { data, error } = await db.from(table).select("id,name,restaurant_id").eq("restaurant_id", restaurantId);
-      if (error) return null;
-      return data || [];
-    } catch {
-      return null;
-    }
-  };
-
-  const rows = (await trySelect("areas")) ?? (await trySelect("restaurant_areas")) ?? null;
-
-  const map: Record<string, string> = {};
-  if (rows) {
-    for (const r of rows as any[]) {
-      if (r?.id && r?.name) map[String(r.id)] = String(r.name);
-    }
-  }
-  return map;
-}
-
 /**
  * POS MAP: legge public.pos_table_state e crea una mappa table_id -> pos info
  * In lite: proviamo prima filtro per tableIds (se è coerente), altrimenti fallback su "tutto ristorante" con limite.
  */
 async function fetchPosMap(
-  db: any,
+  db: SupabaseClient<any, "public", "public">,
+
   restaurantId: string,
   tableIds: string[] | null,
   lite: boolean,
@@ -615,6 +611,32 @@ async function fetchPosMap(
   } catch {
     return empty;
   }
+}
+
+async function fetchAreasMap(db: SupabaseClient<any, "public", "public">, restaurantId: string) {
+  const rid = String(restaurantId || "").trim();
+  if (!rid) return {} as Record<string, string>;
+
+  const trySelect = async (table: string) => {
+    try {
+      const { data, error } = await db.from(table).select("id,name,restaurant_id").eq("restaurant_id", rid);
+      if (error) return null;
+      return (data || []) as any[];
+    } catch {
+      return null;
+    }
+  };
+
+
+  const rows = (await trySelect("areas")) ?? (await trySelect("restaurant_areas")) ?? null;
+
+  const map: Record<string, string> = {};
+  if (rows) {
+    for (const r of rows as any[]) {
+      if (r?.id && r?.name) map[String(r.id)] = String(r.name);
+    }
+  }
+  return map;
 }
 
 function groupByArea(liveTables: any[]) {
@@ -1082,6 +1104,7 @@ export async function GET(req: Request) {
     if (!lite) snapshot.alerts = [];
 
     // guardrail payload lite: se troppo grande, rispondi “lite-lite”
+    // IMPORTANT: status 200 per non far scattare "Failed to fetch" lato client
     if (lite) {
       try {
         const probe = JSON.stringify(snapshot);
@@ -1099,7 +1122,8 @@ export async function GET(req: Request) {
               lateCheckinGraceMin: LATE_CHECKIN_GRACE_MIN,
               longOccupancyMin: DELAY_THRESHOLD_MIN,
             },
-            notice: "Sto alleggerendo i dati: ti aggiorno a breve.",
+            truncated: true,
+            notice: "Sto alleggerendo i dati: payload troppo grande. Ti aggiorno a breve.",
           };
 
           console.log(
@@ -1110,7 +1134,7 @@ export async function GET(req: Request) {
 
           return NextResponse.json(
             { ok: true, snapshot: minimal },
-            { status: 413, headers: { "Cache-Control": "private, max-age=0", Vary: "Authorization" } },
+            { headers: { "Cache-Control": "private, max-age=0", Vary: "Authorization" } },
           );
         }
       } catch {
@@ -1128,12 +1152,13 @@ export async function GET(req: Request) {
             lateCheckinGraceMin: LATE_CHECKIN_GRACE_MIN,
             longOccupancyMin: DELAY_THRESHOLD_MIN,
           },
-          notice: "Sto alleggerendo i dati: ti aggiorno a breve.",
+          truncated: true,
+          notice: "Sto alleggerendo i dati: serializzazione non riuscita. Ti aggiorno a breve.",
         };
 
         return NextResponse.json(
           { ok: true, snapshot: minimal },
-          { status: 413, headers: { "Cache-Control": "private, max-age=0", Vary: "Authorization" } },
+          { headers: { "Cache-Control": "private, max-age=0", Vary: "Authorization" } },
         );
       }
     }
