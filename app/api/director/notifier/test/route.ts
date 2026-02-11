@@ -2,13 +2,7 @@ import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-type Json =
-  | null
-  | boolean
-  | number
-  | string
-  | Json[]
-  | { [key: string]: Json };
+type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
 async function isRestaurantMember(params: {
   supabase: SupabaseClient;
@@ -24,9 +18,7 @@ async function isRestaurantMember(params: {
     });
     if (!a.error) {
       const allowed = typeof a.data === "boolean" ? a.data : !!a.data;
-      return allowed
-        ? { ok: true, role: null }
-        : { ok: false, error: "Forbidden (not member of restaurant)" };
+      return allowed ? { ok: true, role: null } : { ok: false, error: "Forbidden (not member of restaurant)" };
     }
 
     const b = await supabase.rpc("is_restaurant_member", {
@@ -34,9 +26,7 @@ async function isRestaurantMember(params: {
     });
     if (!b.error) {
       const allowed = typeof b.data === "boolean" ? b.data : !!b.data;
-      return allowed
-        ? { ok: true, role: null }
-        : { ok: false, error: "Forbidden (not member of restaurant)" };
+      return allowed ? { ok: true, role: null } : { ok: false, error: "Forbidden (not member of restaurant)" };
     }
   } catch {
     // ignore
@@ -85,12 +75,7 @@ function headerSecretOk(req: Request): boolean {
   return !!directorSecret && !!hdr && hdr === directorSecret;
 }
 
-async function callNotifier(params: {
-  restaurantId: string;
-  limit?: string | number;
-  debug?: boolean;
-  force?: boolean;
-}) {
+async function callNotifier(params: { restaurantId: string; limit?: string | number; debug?: boolean; force?: boolean }) {
   const { restaurantId } = params;
   const limit = params.limit ?? 10;
   const debug = !!params.debug;
@@ -100,17 +85,15 @@ async function callNotifier(params: {
   const directorSecret = process.env.DIRECTOR_NOTIFIER_SECRET;
 
   if (!supabaseUrl) {
-    return NextResponse.json(
-      { ok: false, error: "Missing SUPABASE_URL" },
-      { status: 500 },
-    );
+    return NextResponse.json({ ok: false, error: "Missing SUPABASE_URL" }, { status: 500 });
   }
   if (!directorSecret) {
     return NextResponse.json(
       {
         ok: false,
         error: "Missing DIRECTOR_NOTIFIER_SECRET",
-        hint: "Configura DIRECTOR_NOTIFIER_SECRET in Next (.env.local / hosting) e rendilo IDENTICO al secret atteso dalla Edge Function ops-director-notifier.",
+        hint:
+          "Configura DIRECTOR_NOTIFIER_SECRET in Next (.env.local / hosting) e rendilo IDENTICO al secret atteso dalla Edge Function ops-director-notifier.",
       },
       { status: 500 },
     );
@@ -135,16 +118,14 @@ async function callNotifier(params: {
   const text = await res.text();
   const payload = safeJsonParse(text) as any;
 
-  // 🔥 Se la function risponde "unauthorized", rendiamo l’errore umano e diagnosticabile
-  const errStr = String(
-    (payload && (payload.error || payload.message)) || "",
-  ).toLowerCase();
+  const errStr = String((payload && (payload.error || payload.message)) || "").toLowerCase();
   if (res.status === 401 || errStr.includes("unauthorized")) {
     return NextResponse.json(
       {
         ok: false,
         error: "director_notifier_unauthorized",
-        hint: "Secret mismatch: il valore di DIRECTOR_NOTIFIER_SECRET in Next non coincide con quello atteso dalla Edge Function. Allinea i secrets e ridisponi.",
+        hint:
+          "Secret mismatch: il valore di DIRECTOR_NOTIFIER_SECRET in Next non coincide con quello atteso dalla Edge Function. Allinea i secrets e ridisponi.",
         edge_status: res.status,
         edge: payload ?? { raw: text },
       },
@@ -152,55 +133,54 @@ async function callNotifier(params: {
     );
   }
 
-  // passthrough normale
   return NextResponse.json(payload, { status: res.status });
 }
 
-async function guardAndRun(params: {
-  req: Request;
-  restaurantId: string;
-  limit: any;
-  debug: boolean;
-  force: boolean;
-}) {
+/**
+ * Alcuni progetti hanno supabaseServer() async (Promise<Client>),
+ * altri sync (Client). Qui normalizziamo senza rompere TS.
+ */
+async function getServerClient(): Promise<SupabaseClient | null> {
+  try {
+    const sb = await Promise.resolve(supabaseServer() as any);
+    return (sb ?? null) as SupabaseClient | null;
+  } catch {
+    return null;
+  }
+}
+
+async function guardAndRun(params: { req: Request; restaurantId: string; limit: any; debug: boolean; force: boolean }) {
   const { req, restaurantId, limit, debug, force } = params;
 
-  // ✅ Bypass affidabile per test (locale/prod) con header segreto
-  // Se passi x-director-secret corretto, non serve session cookie.
+  // ✅ bypass affidabile per test con header segreto (no cookie/session richiesti)
   if (headerSecretOk(req)) {
     return await callNotifier({ restaurantId, limit, debug, force });
   }
 
   // CI/build-safe: supabaseServer() può essere null se mancano env
-  const sb = await supabaseServer();
-  if (!sb) {
+  const supabase = await getServerClient();
+  if (!supabase) {
     return NextResponse.json(
       {
         ok: false,
-        error:
-          "Supabase not configured (missing NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY)",
+        error: "Supabase not configured (missing NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY)",
       },
       { status: 503 },
     );
   }
-  const supabase = sb as unknown as SupabaseClient;
 
-  const {
-    data: { session },
-    error: sessionErr,
-  } = await supabase.auth.getSession();
+  // ✅ Enterprise-safe: identità autentica dal server Supabase Auth
+  const { data: userData, error: userErr } = await supabase.auth.getUser();
+  const user = userData?.user ?? null;
 
-  if (sessionErr || !session?.user?.id) {
-    return NextResponse.json(
-      { ok: false, error: "Not authenticated" },
-      { status: 401 },
-    );
+  if (userErr || !user?.id) {
+    return NextResponse.json({ ok: false, error: "Not authenticated" }, { status: 401 });
   }
 
   const guard = await isRestaurantMember({
     supabase,
     restaurantId,
-    userId: session.user.id,
+    userId: user.id,
   });
 
   if (!guard.ok) {
@@ -223,10 +203,7 @@ export async function GET(req: Request) {
       url.searchParams.get("test") === "true";
 
     if (!restaurantId) {
-      return NextResponse.json(
-        { ok: false, error: "Missing restaurantId" },
-        { status: 400 },
-      );
+      return NextResponse.json({ ok: false, error: "Missing restaurantId" }, { status: 400 });
     }
 
     return await guardAndRun({ req, restaurantId, limit, debug, force });
@@ -238,29 +215,20 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const url = new URL(req.url); // ✅ PATCH: leggo anche query param su POST
-    const qpForce =
-      url.searchParams.get("force") ?? url.searchParams.get("test") ?? null;
+    const url = new URL(req.url); // ✅ leggo anche query param su POST
+    const qpForce = url.searchParams.get("force") ?? url.searchParams.get("test") ?? null;
 
     const body = await req.json().catch(() => ({}));
 
-    const restaurantId =
-      typeof body?.restaurantId === "string" ? body.restaurantId.trim() : "";
-
+    const restaurantId = typeof body?.restaurantId === "string" ? body.restaurantId.trim() : "";
     const limit = body?.limit ?? 10;
     const debug = !!body?.debug;
 
-    // ✅ PATCH: force può arrivare da body O query param (e accetta "1"/"true")
-    const force =
-      asBoolParam(body?.force) ||
-      asBoolParam(body?.test) ||
-      asBoolParam(qpForce);
+    // ✅ force può arrivare da body o query param (accetta "1"/"true")
+    const force = asBoolParam(body?.force) || asBoolParam(body?.test) || asBoolParam(qpForce);
 
     if (!restaurantId) {
-      return NextResponse.json(
-        { ok: false, error: "Missing restaurantId" },
-        { status: 400 },
-      );
+      return NextResponse.json({ ok: false, error: "Missing restaurantId" }, { status: 400 });
     }
 
     return await guardAndRun({ req, restaurantId, limit, debug, force });
