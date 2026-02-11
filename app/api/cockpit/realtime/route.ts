@@ -24,6 +24,11 @@ const DELAY_THRESHOLD_MIN = 90;
 // ritardo check-in “mancato arrivo” calcolato lato client
 const LATE_CHECKIN_GRACE_MIN = 15;
 
+// guardrails anti-OOM
+const MAX_TOKEN_CHARS = 8192; // JWT tipico è ~1–3k; oltre è sospetto/corrotto
+const MAX_JWT_SEGMENT_CHARS = 8192;
+const MAX_LITE_JSON_CHARS = 2_500_000; // ~2.5MB (circa), evita crash in dev/prod
+
 // --------------------------------------------------------
 // Cockpit global singleton (stabile su globalThis)
 // Retro-compat: se esiste già da patch precedenti, aggiunge i campi mancanti
@@ -147,16 +152,26 @@ function buildAuthMemberCacheKey(userId: string, restaurantId: string) {
 // JWT LOCAL VERIFY (HS256 legacy) - SaaS ready
 // ========================================================
 function b64urlToBytes(b64url: string) {
-  const pad = b64url.length % 4 === 0 ? "" : "=".repeat(4 - (b64url.length % 4));
-  const b64 = (b64url + pad).replace(/-/g, "+").replace(/_/g, "/");
-  const bin = atob(b64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return bytes;
+  // guardrail: evita allocazioni giganti su input corrotti
+  const raw = String(b64url || "");
+  if (!raw) return new Uint8Array(0);
+  if (raw.length > MAX_JWT_SEGMENT_CHARS) return new Uint8Array(0);
+
+  const pad = raw.length % 4 === 0 ? "" : "=".repeat(4 - (raw.length % 4));
+  const b64 = (raw + pad).replace(/-/g, "+").replace(/_/g, "/");
+
+  // Node-safe: Buffer gestisce base64 meglio di atob+loop (meno copie JS)
+  try {
+    const buf = Buffer.from(b64, "base64");
+    return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+  } catch {
+    return new Uint8Array(0);
+  }
 }
 
 function b64urlToString(b64url: string) {
   const bytes = b64urlToBytes(b64url);
+  if (!bytes || bytes.length === 0) return "";
   return new TextDecoder().decode(bytes);
 }
 
@@ -183,6 +198,7 @@ async function hmacSha256Verify(secret: string, data: string, signatureB64Url: s
   try {
     const { key } = await getHmacKey(secret);
     const sigBytes = b64urlToBytes(signatureB64Url);
+    if (!sigBytes || sigBytes.length === 0) return false;
     return await crypto.subtle.verify("HMAC", key, sigBytes, ENC.encode(data));
   } catch {
     return false;
@@ -206,6 +222,10 @@ async function tryVerifySupabaseJwtLocally(
   if (parts.length !== 3) return null;
 
   const [h, p, s] = parts;
+  // guard segmenti
+  if (!h || !p || !s) return null;
+  if (h.length > MAX_JWT_SEGMENT_CHARS || p.length > MAX_JWT_SEGMENT_CHARS || s.length > MAX_JWT_SEGMENT_CHARS) return null;
+
   const signingInput = `${h}.${p}`;
 
   let header: any;
@@ -439,6 +459,7 @@ async function verifyUserAndTenant(
     return { access, tokenCacheHit: false, memberCacheHit: false };
   }
 
+
   const [p, s1, s2, s2b, s3] = await Promise.all([
     tryTable(() => admin.from("profiles").select("restaurant_id").eq("id", user.id).maybeSingle()),
     tryTable(() =>
@@ -543,8 +564,9 @@ async function fetchPosMap(
 ): Promise<{ map: Record<string, any>; usedFallback: boolean }> {
   const empty = { map: {} as Record<string, any>, usedFallback: false };
 
+  // NOTE: in lite evitiamo campi potenzialmente enormi (es. courses)
   const selectLite =
-    "table_id,restaurant_id,has_order,last_order_at,ticket_id,amount,paid,paid_at,source,note,updated_at,courses,courses_updated_at";
+    "table_id,restaurant_id,has_order,last_order_at,ticket_id,amount,paid,paid_at,source,note,updated_at,courses_updated_at";
   const selectFull =
     "table_id,restaurant_id,has_order,last_order_at,ticket_id,amount,paid,paid_at,source,note,updated_at,created_at,courses,courses_updated_at";
 
@@ -565,21 +587,19 @@ async function fetchPosMap(
       q = q.in("table_id", tableIds);
     }
 
-    // order aiuta spesso la stabilità del planner/cache (non cambia l'output, tanto poi mappiamo)
     q = q.order("updated_at", { ascending: false });
 
     const { data, error } = await q;
     if (!error) {
       const rows = (data || []) as any[];
-      // se abbiamo richiesto un filtro e torna vuoto, potrebbe essere mapping diverso -> fallback
       if (tableIds && tableIds.length > 0 && rows.length === 0) {
-        // 2) fallback: tutto il ristorante, ma con limite per evitare esplosioni
+        // 2) fallback: tutto il ristorante, ma con limite più prudente in lite
         const q2 = db
           .from("pos_table_state")
           .select(lite ? selectLite : selectFull)
           .eq("restaurant_id", restaurantId)
           .order("updated_at", { ascending: false })
-          .limit(lite ? 2000 : 5000);
+          .limit(lite ? 800 : 5000);
 
         const { data: data2, error: error2 } = await q2;
         if (error2) return empty;
@@ -678,7 +698,12 @@ export async function GET(req: Request) {
     }
 
     token = normToken(token);
+
+    // guardrail anti-OOM su token “corrotto/duplicato”
     if (!token) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+    if (token.length > MAX_TOKEN_CHARS) {
+      return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+    }
 
     cacheWarm = (AUTH_CACHE?.size || 0) > 0 || (MEMBER_CACHE?.size || 0) > 0 ? 1 : 0;
     authTokenCacheSize = AUTH_CACHE?.size || 0;
@@ -849,7 +874,7 @@ export async function GET(req: Request) {
         const pos_bill_status =
           pos_paid === true ? "PAID" : pos_has_order === true || pos?.ticket_id ? "OPEN" : pos ? "NO_ORDER" : null;
 
-        return {
+        const base: any = {
           id: String(t.id),
           table_number: t.table_number,
           area_id: t.area_id,
@@ -886,13 +911,20 @@ export async function GET(req: Request) {
           pos_source: pos?.source ?? null,
           pos_note: pos?.note ?? null,
           pos_updated_at: pos?.updated_at ?? null,
-          pos_created_at: pos?.created_at ?? null,
-
-          pos_courses: pos?.courses ?? null,
-          pos_courses_updated_at: pos?.courses_updated_at ?? null,
 
           pos_bill_status,
         };
+
+        // in full, manteniamo dettagli extra (potenzialmente pesanti)
+        if (!lite) {
+          base.pos_created_at = pos?.created_at ?? null;
+          base.pos_courses = pos?.courses ?? null;
+          base.pos_courses_updated_at = pos?.courses_updated_at ?? null;
+        } else {
+          base.pos_courses_updated_at = pos?.courses_updated_at ?? null;
+        }
+
+        return base;
       })
       .sort((a, b) => (a.table_number ?? 0) - (b.table_number ?? 0));
 
@@ -1031,7 +1063,9 @@ export async function GET(req: Request) {
       pendingArrivals,
       serviceQueue,
 
+      // canonical: una sola lista tavoli (niente duplicati)
       tables: liveTables,
+
       ...(lite ? {} : { reservations }),
 
       policy: {
@@ -1043,9 +1077,66 @@ export async function GET(req: Request) {
     const snapshot =
       layout === "cards"
         ? { ...snapshotBase, areas: groupByArea(liveTables) }
-        : { ...snapshotBase, liveTables };
+        : snapshotBase;
 
     if (!lite) snapshot.alerts = [];
+
+    // guardrail payload lite: se troppo grande, rispondi “lite-lite”
+    if (lite) {
+      try {
+        const probe = JSON.stringify(snapshot);
+        if (probe.length > MAX_LITE_JSON_CHARS) {
+          const minimal = {
+            date,
+            weekdayLabel: weekdayIT(date),
+            mode: "lite",
+            layout,
+            generatedAt: new Date().toISOString(),
+            cacheHit: false,
+            global,
+            tableSummary,
+            policy: {
+              lateCheckinGraceMin: LATE_CHECKIN_GRACE_MIN,
+              longOccupancyMin: DELAY_THRESHOLD_MIN,
+            },
+            notice: "Sto alleggerendo i dati: ti aggiorno a breve.",
+          };
+
+          console.log(
+            `[cockpit/realtime] litePayloadTooBig=1 chars=${probe.length} auth=${tAuth?.toFixed?.(1) ?? "?"}ms total=${(
+              performance.now() - t0
+            ).toFixed(1)}ms occ=${occupancy?.length || 0} res=${reservations?.length || 0} layout=${layout}`,
+          );
+
+          return NextResponse.json(
+            { ok: true, snapshot: minimal },
+            { status: 413, headers: { "Cache-Control": "private, max-age=0", Vary: "Authorization" } },
+          );
+        }
+      } catch {
+        // se stringify fallisce, meglio rispondere minimale che far crollare il processo
+        const minimal = {
+          date,
+          weekdayLabel: weekdayIT(date),
+          mode: "lite",
+          layout,
+          generatedAt: new Date().toISOString(),
+          cacheHit: false,
+          global,
+          tableSummary,
+          policy: {
+            lateCheckinGraceMin: LATE_CHECKIN_GRACE_MIN,
+            longOccupancyMin: DELAY_THRESHOLD_MIN,
+          },
+          notice: "Sto alleggerendo i dati: ti aggiorno a breve.",
+        };
+
+        return NextResponse.json(
+          { ok: true, snapshot: minimal },
+          { status: 413, headers: { "Cache-Control": "private, max-age=0", Vary: "Authorization" } },
+        );
+      }
+    }
 
     CACHE.set(cacheKey, { at: now, data: snapshot });
 
