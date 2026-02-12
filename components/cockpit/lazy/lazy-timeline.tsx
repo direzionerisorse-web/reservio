@@ -1,3 +1,5 @@
+'use client'
+
 import dynamic from 'next/dynamic'
 
 export const LazyTimeline = dynamic(
@@ -7,7 +9,7 @@ export const LazyTimeline = dynamic(
     loading: () => (
       <div className="w-full space-y-3">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="h-4 w-full rounded bg-muted/20 animate-pulse" />
+          <div key={`tl-skel-${i}`} className="h-4 w-full rounded bg-muted/20 animate-pulse" />
         ))}
       </div>
     ),
