@@ -6,7 +6,6 @@
 "use client";
 
 import React, {useEffect, useCallback, useMemo, useRef, useState} from "react";
-import { LazyLiveMainGrid } from '@/components/cockpit/lazy/lazy-panels'
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { supabaseBrowser } from "@/lib/supabase/browser";
@@ -895,6 +894,10 @@ function toastStyle(level: ToastLevel) {
 // UI PIECES
 // ========================================================
 
+
+
+
+
 function ToastBar({
   message,
   level,
@@ -944,6 +947,9 @@ function HUDChip({
     </span>
   );
 }
+// =========================
+// BLOCK 3/6
+// =========================
 
 // ========================================================
 // AI MODAL (lazy-loaded)
@@ -952,6 +958,19 @@ function HUDChip({
 const AIAnalysisModal = dynamic(
   () => import('@/components/cockpit/ai-analysis-modal').then((m) => m.AIAnalysisModal),
   { ssr: false, loading: () => null }
+)
+
+const AnimatedNumber = dynamic(
+  () => import('@/components/cockpit/kpi-widgets').then((m) => m.AnimatedNumber),
+  {
+    ssr: false,
+    loading: () => (
+      <span
+        className="inline-block h-6 w-10 rounded-xl bg-white/10 align-middle motion-reduce:animate-none animate-pulse"
+        aria-hidden="true"
+      />
+    ),
+  }
 )
 
 const KPISkeleton = dynamic(
@@ -976,8 +995,6 @@ const KPISkeleton = dynamic(
     ),
   }
 )
-
-
 
 
 function WeatherBadge2030({
@@ -4714,15 +4731,46 @@ const todayISO = getLocalISODate();
           </div>
         </header>
 
-        <LazyLiveMainGrid
-  freeTablesCount={freeTablesCount}
-  occupiedTablesCount={occupiedTablesCount}
-  arrivingTablesCount={arrivingTablesCount}
-  reservedTablesCount={reservedTablesCount}
-  blockedTablesCount={blockedTablesCount}
-  occupancyPct={occupancyPct}
-  longOccCount={longOccCount}
-/>
+        {/* KPI */}
+        <section className="grid grid-cols-1 md:grid-cols-5 gap-4">
+          <div className="rounded-2xl border border-slate-700 bg-slate-950/80 px-4 py-3">
+            <p className="text-xs uppercase text-slate-400">Tavoli liberi</p>
+            <p className="text-3xl font-semibold mt-2">
+              <AnimatedNumber value={freeTablesCount} />
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-slate-700 bg-slate-950/80 px-4 py-3">
+            <p className="text-xs uppercase text-slate-400">In sala</p>
+            <p className="text-3xl font-semibold mt-2">
+              <AnimatedNumber value={occupiedTablesCount} />
+            </p>
+            <p className="mt-1 text-[11px] text-slate-400">
+              <span className="text-amber-200">In arrivo:</span> <AnimatedNumber value={arrivingTablesCount} /> · <span className="text-sky-200">Prenotati:</span> <AnimatedNumber value={reservedTablesCount} />
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-slate-700 bg-slate-950/80 px-4 py-3">
+            <p className="text-xs uppercase text-slate-400">Offline</p>
+            <p className="text-3xl font-semibold mt-2">
+              <AnimatedNumber value={blockedTablesCount} />
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-slate-700 bg-slate-950/80 px-4 py-3">
+            <p className="text-xs uppercase text-slate-400">Occupazione</p>
+            <p className="text-3xl font-semibold mt-2">
+              <AnimatedNumber value={occupancyPct} fallback="0" />%
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-rose-400/70 bg-rose-950/25 px-4 py-3">
+            <p className="text-xs uppercase text-rose-200">Lunga permanenza</p>
+            <p className="text-3xl font-semibold mt-2 text-rose-100">
+              <AnimatedNumber value={longOccCount} />
+            </p>
+          </div>
+        </section>
 
         {/* FILTERS */}
         <section className={`rounded-3xl p-4 ${UI.glass}`}>
