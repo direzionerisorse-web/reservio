@@ -894,10 +894,6 @@ function toastStyle(level: ToastLevel) {
 // UI PIECES
 // ========================================================
 
-
-
-
-
 function ToastBar({
   message,
   level,
@@ -947,9 +943,6 @@ function HUDChip({
     </span>
   );
 }
-// =========================
-// BLOCK 3/6
-// =========================
 
 // ========================================================
 // AI MODAL (lazy-loaded)
@@ -964,12 +957,7 @@ const AnimatedNumber = dynamic(
   () => import('@/components/cockpit/kpi-widgets').then((m) => m.AnimatedNumber),
   {
     ssr: false,
-    loading: () => (
-      <span
-        className="inline-block h-6 w-10 rounded-xl bg-white/10 align-middle motion-reduce:animate-none animate-pulse"
-        aria-hidden="true"
-      />
-    ),
+    loading: () => <div className="h-5 w-10 rounded bg-muted animate-pulse" />,
   }
 )
 
@@ -977,6 +965,8 @@ const KPISkeleton = dynamic(
   () => import('@/components/cockpit/kpi-widgets').then((m) => m.KPISkeleton),
   {
     ssr: false,
+
+
     loading: () => (
       <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
         <div className="mb-3 flex items-center justify-between">
@@ -995,6 +985,7 @@ const KPISkeleton = dynamic(
     ),
   }
 )
+
 
 
 function WeatherBadge2030({
