@@ -957,7 +957,9 @@ const AnimatedNumber = dynamic(
   () => import('@/components/cockpit/kpi-widgets').then((m) => m.AnimatedNumber),
   {
     ssr: false,
-    loading: () => <div className="h-5 w-10 rounded bg-muted animate-pulse" />,
+    loading: () => (
+      <span className="inline-block h-5 w-10 rounded bg-muted animate-pulse align-middle" />
+    ),
   }
 )
 
@@ -965,8 +967,6 @@ const KPISkeleton = dynamic(
   () => import('@/components/cockpit/kpi-widgets').then((m) => m.KPISkeleton),
   {
     ssr: false,
-
-
     loading: () => (
       <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
         <div className="mb-3 flex items-center justify-between">
@@ -985,6 +985,7 @@ const KPISkeleton = dynamic(
     ),
   }
 )
+
 
 
 
