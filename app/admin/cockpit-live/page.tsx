@@ -841,6 +841,26 @@ function reservationPaxOf(r: any) {
   return asNumber(p, 0);
 }
 
+function KpiTile(props: {
+  title: string;
+  children: React.ReactNode;
+  sub?: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`rounded-2xl border border-slate-700 bg-slate-950/80 px-4 py-3 ${
+        props.className || ""
+      }`}
+    >
+      <p className="text-xs uppercase text-slate-400">{props.title}</p>
+      <p className="text-3xl font-semibold mt-2">{props.children}</p>
+      {props.sub ? <div className="mt-1 text-[11px] text-slate-400">{props.sub}</div> : null}
+    </div>
+  );
+}
+
+
 function serviceQueueStyle(minutes: number) {
   if (minutes >= SERVICE_QUEUE_THRESHOLDS.critical) {
     return {
@@ -3298,11 +3318,13 @@ useEffect(() => {
           .in("status", ["Cancellata", "cancellata", "cancelled", "Cancelled"]),
       ]);
 
-      if (!totalErr && typeof total === "number" && Number.isFinite(total))
+      if (!totalErr && typeof total === "number" && Number.isFinite(total)) {
         setReservationsCountToday(total);
+      }
 
-      if (!cancelledErr && typeof cancelled === "number" && Number.isFinite(cancelled))
+      if (!cancelledErr && typeof cancelled === "number" && Number.isFinite(cancelled)) {
         setReservationsCancelledToday(cancelled);
+      }
     } catch {
       // ignore
     }
@@ -3323,7 +3345,8 @@ useEffect(() => {
   const phase3ArmedRef = useRef(false)
 
   const canComputeHeavy = cockpitPhase >= 2
-    const canStartRealtime = cockpitPhase >= 3
+  const canStartRealtime = cockpitPhase >= 3
+
 
   const markSnapshotReady = () => {
     if (snapshotReadyRef.current) return
@@ -3377,7 +3400,6 @@ useEffect(() => {
   const scheduleReload = () => {
     // coalesce: in un burst di eventi realtime, scheduliamo UNA sola reload
     if (reloadTimerRef.current) return
-
 
     reloadTimerRef.current = window.setTimeout(() => {
       reloadTimerRef.current = null
@@ -4809,66 +4831,66 @@ useEffect(() => {
             </div>
 
             <button
-              type="button"
-              onClick={() => setShowRightPanels((v) => !v)}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2 text-sm font-medium text-slate-200 hover:border-cyan-400/70 hover:bg-slate-900 transition"
-              title="Mostra/Nascondi pannelli"
-            >
-              {showRightPanels ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              Panels
-            </button>
-          </div>
-        </header>
+  type="button"
+  onClick={() => {
+    // Non blocchiamo più l'utente: se è presto, apriamo lo stesso
+    // (se poi dentro i pannelli ci sono dati non pronti, verranno gestiti dai fallback)
+    setShowRightPanels((v) => !v)
+  }}
+  className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2 text-sm font-medium text-slate-200 hover:border-cyan-400/70 hover:bg-slate-900 transition"
+  title="Mostra/Nascondi pannelli"
+>
+  {showRightPanels ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+  Panels
+</button>
 
-        {/* KPI */}
-        {cockpitPhase === 1 ? (
-          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
-            <KPISkeleton />
-          </section>
-        ) : (
-          <section className="grid grid-cols-1 md:grid-cols-5 gap-4">
-            <div className="rounded-2xl border border-slate-700 bg-slate-950/80 px-4 py-3">
-              <p className="text-xs uppercase text-slate-400">Tavoli liberi</p>
-              <p className="text-3xl font-semibold mt-2">
-                <AnimatedNumber value={freeTablesCount} />
-              </p>
-            </div>
+</div>
+</header>
 
-            <div className="rounded-2xl border border-slate-700 bg-slate-950/80 px-4 py-3">
-              <p className="text-xs uppercase text-slate-400">In sala</p>
-              <p className="text-3xl font-semibold mt-2">
-                <AnimatedNumber value={occupiedTablesCount} />
-              </p>
-              <p className="mt-1 text-[11px] text-slate-400">
-                <span className="text-amber-200">In arrivo:</span>{" "}
-                <AnimatedNumber value={arrivingTablesCount} /> ·{" "}
-                <span className="text-sky-200">Prenotati:</span>{" "}
-                <AnimatedNumber value={reservedTablesCount} />
-              </p>
-            </div>
+{/* KPI */}
+<section className="grid grid-cols-1 md:grid-cols-5 gap-4">
+  {cockpitPhase === 1 ? (
+    <section className="md:col-span-5 rounded-3xl border border-white/10 bg-white/[0.03] p-5">
+      <KPISkeleton />
+    </section>
+  ) : (
+    <>
+      <KpiTile title="Tavoli liberi">
+        <AnimatedNumber value={freeTablesCount} />
+      </KpiTile>
 
-            <div className="rounded-2xl border border-slate-700 bg-slate-950/80 px-4 py-3">
-              <p className="text-xs uppercase text-slate-400">Offline</p>
-              <p className="text-3xl font-semibold mt-2">
-                <AnimatedNumber value={blockedTablesCount} />
-              </p>
-            </div>
+      <KpiTile
+        title="In sala"
+        sub={
+          <>
+            <span className="text-amber-200">In arrivo:</span>{" "}
+            <AnimatedNumber value={arrivingTablesCount} /> ·{" "}
+            <span className="text-sky-200">Prenotati:</span>{" "}
+            <AnimatedNumber value={reservedTablesCount} />
+          </>
+        }
+      >
+        <AnimatedNumber value={occupiedTablesCount} />
+      </KpiTile>
 
-            <div className="rounded-2xl border border-slate-700 bg-slate-950/80 px-4 py-3">
-              <p className="text-xs uppercase text-slate-400">Occupazione</p>
-              <p className="text-3xl font-semibold mt-2">
-                <AnimatedNumber value={occupancyPct} fallback="0" />%
-              </p>
-            </div>
+      <KpiTile title="Offline">
+        <AnimatedNumber value={blockedTablesCount} />
+      </KpiTile>
 
-            <div className="rounded-2xl border border-rose-400/70 bg-rose-950/25 px-4 py-3">
-              <p className="text-xs uppercase text-rose-200">Lunga permanenza</p>
-              <p className="text-3xl font-semibold mt-2 text-rose-100">
-                <AnimatedNumber value={longOccCount} />
-              </p>
-            </div>
-          </section>
-        )}
+      <KpiTile title="Occupazione">
+        <AnimatedNumber value={occupancyPct} fallback="0" />%
+      </KpiTile>
+
+      <KpiTile title="Lunga permanenza" className="border-rose-400/70 bg-rose-950/25">
+        <span className="text-rose-100">
+          <AnimatedNumber value={longOccCount} />
+        </span>
+      </KpiTile>
+    </>
+  )}
+</section>
+
+
 
         {/* FILTERS */}
         <section className={`rounded-3xl p-4 ${UI.glass}`}>
@@ -5023,7 +5045,11 @@ useEffect(() => {
             ) : (
               tablesByArea.map(({ area, list, stats }) => {
                 const theme = pickAreaTheme(area);
-                const visible = perfMode ? list.slice(0, chunkSize) : list;
+                const visible = canComputeHeavy
+  ? perfMode
+    ? list.slice(0, chunkSize)
+    : list
+  : [];
                 const hiddenCount = Math.max(0, list.length - visible.length);
 
                 return (
@@ -5333,854 +5359,860 @@ useEffect(() => {
           </div>
 
           {/* RIGHT PANELS */}
-{showRightPanels ? (
-  <aside className="space-y-4">
-    {/* DIRECTOR PANEL */}
-    <div className={`rounded-3xl p-5 ${UI.glass}`}>
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
-          <ShieldAlert className="w-4 h-4 text-fuchsia-200" />
-          Direttore
+{(() => {
+  const showRightPanelsEffective = showRightPanels && canStartRealtime;
 
-          {directorDisabledRef.current ? (
-            <span className="ml-1 text-[10px] px-2 py-0.5 rounded-full border border-rose-400/60 bg-rose-950/25 text-rose-100">
-              disabled
-            </span>
-          ) : (
-            <span className="ml-1 text-[10px] px-2 py-0.5 rounded-full border border-white/10 bg-white/[0.03] text-slate-200/80">
-              {notifyChannels.telegram ? "TG " : ""}
-              {notifyChannels.whatsapp ? "WA" : ""}
-              {!notifyChannels.telegram && !notifyChannels.whatsapp ? "solo cockpit" : "esterno"}
-            </span>
-          )}
-        </h3>
+  return showRightPanelsEffective ? (
+    <aside className="space-y-4">
+      {/* DIRECTOR PANEL */}
+      <div className={`rounded-3xl p-5 ${UI.glass}`}>
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4 text-fuchsia-200" />
+            Direttore
 
-        <button
-          type="button"
-          onClick={() => setShowDirectorPanel((v) => !v)}
-          className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.06] transition"
-          title="Apri/Chiudi pannello Direttore"
-        >
-          {showDirectorPanel ? (
-            <>
-              <EyeOff className="w-4 h-4" />
-              Chiudi
-            </>
-          ) : (
-            <>
-              <Eye className="w-4 h-4" />
-              Apri
-            </>
-          )}
-        </button>
-      </div>
+            {directorDisabledRef.current ? (
+              <span className="ml-1 text-[10px] px-2 py-0.5 rounded-full border border-rose-400/60 bg-rose-950/25 text-rose-100">
+                disabled
+              </span>
+            ) : (
+              <span className="ml-1 text-[10px] px-2 py-0.5 rounded-full border border-white/10 bg-white/[0.03] text-slate-200/80">
+                {notifyChannels.telegram ? "TG " : ""}
+                {notifyChannels.whatsapp ? "WA" : ""}
+                {!notifyChannels.telegram && !notifyChannels.whatsapp ? "solo cockpit" : "esterno"}
+              </span>
+            )}
+          </h3>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          disabled={directorDisabledRef.current}
-          onClick={() =>
-            setNotifyChannels((p: NotifyChannels) => ({
-              ...p,
-              cockpit: true,
-              telegram: !p.telegram,
-            }))
-          }
-          className={`rounded-xl border px-3 py-2 text-xs font-semibold transition disabled:opacity-50 ${
-            notifyChannels.telegram
-              ? "border-cyan-400/80 bg-cyan-950/25 text-cyan-100 shadow-[0_0_14px_rgba(34,211,238,0.18)]"
-              : "border-white/10 bg-white/[0.03] text-slate-200 hover:border-white/20"
-          }`}
-          title="Toggle Telegram"
-        >
-          TELEGRAM
-        </button>
-
-        <button
-          type="button"
-          disabled={directorDisabledRef.current}
-          onClick={() =>
-            setNotifyChannels((p: NotifyChannels) => ({
-              ...p,
-              cockpit: true,
-              whatsapp: !p.whatsapp,
-            }))
-          }
-          className={`rounded-xl border px-3 py-2 text-xs font-semibold transition disabled:opacity-50 ${
-            notifyChannels.whatsapp
-              ? "border-emerald-400/80 bg-emerald-950/25 text-emerald-100 shadow-[0_0_14px_rgba(16,185,129,0.18)]"
-              : "border-white/10 bg-white/[0.03] text-slate-200 hover:border-white/20"
-          }`}
-          title="Toggle WhatsApp"
-        >
-          WHATSAPP
-        </button>
-
-        <button
-          type="button"
-          disabled={directorDisabledRef.current}
-          onClick={() => void handleDirectorTest({ force: true })}
-          className="ml-auto inline-flex items-center gap-2 rounded-xl border border-fuchsia-400/70 bg-fuchsia-950/20 px-3 py-2 text-xs font-semibold text-fuchsia-100 hover:bg-fuchsia-500/10 transition disabled:opacity-50 shadow-[0_0_14px_rgba(236,72,153,0.18)]"
-          title="Invia test al Direttore"
-        >
-          <MessageCircle className="w-4 h-4" />
-          Test
-        </button>
-      </div>
-
-      <p className="mt-3 text-[11px] text-slate-300 leading-relaxed">
-        Quando ON, gli alert (Ritardo, No-show, Queue critica) possono essere inviati alla Direzione.
-      </p>
-    </div>
-
-    {/* ALERTS */}
-    <div className={`rounded-3xl p-5 ${UI.glass}`}>
-      <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
-        <ShieldAlert className="w-4 h-4 text-rose-200" />
-        Alert Operativi
-      </h3>
-
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <div className="rounded-2xl border border-amber-300/40 bg-amber-950/15 p-3">
-          <p className="text-[10px] uppercase text-amber-200/90">Ritardi</p>
-          <p className="mt-1 text-2xl font-semibold text-amber-100 tabular-nums">
-            {lateAndNoShow.lateCount}
-          </p>
-          <p className="text-[11px] text-amber-200/70">{lateAndNoShow.latePax} pax</p>
+          <button
+            type="button"
+            onClick={() => setShowDirectorPanel((v) => !v)}
+            className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.06] transition"
+            title="Apri/Chiudi pannello Direttore"
+          >
+            {showDirectorPanel ? (
+              <>
+                <EyeOff className="w-4 h-4" />
+                Chiudi
+              </>
+            ) : (
+              <>
+                <Eye className="w-4 h-4" />
+                Apri
+              </>
+            )}
+          </button>
         </div>
 
-        <div className="rounded-2xl border border-rose-400/40 bg-rose-950/15 p-3">
-          <p className="text-[10px] uppercase text-rose-200/90">No-show</p>
-          <p className="mt-1 text-2xl font-semibold text-rose-100 tabular-nums">
-            {lateAndNoShow.noShowCount}
-          </p>
-          <p className="text-[11px] text-rose-200/70">{lateAndNoShow.noShowPax} pax</p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={directorDisabledRef.current}
+            onClick={() =>
+              setNotifyChannels((p: NotifyChannels) => ({
+                ...p,
+                cockpit: true,
+                telegram: !p.telegram,
+              }))
+            }
+            className={`rounded-xl border px-3 py-2 text-xs font-semibold transition disabled:opacity-50 ${
+              notifyChannels.telegram
+                ? "border-cyan-400/80 bg-cyan-950/25 text-cyan-100 shadow-[0_0_14px_rgba(34,211,238,0.18)]"
+                : "border-white/10 bg-white/[0.03] text-slate-200 hover:border-white/20"
+            }`}
+            title="Toggle Telegram"
+          >
+            TELEGRAM
+          </button>
+
+          <button
+            type="button"
+            disabled={directorDisabledRef.current}
+            onClick={() =>
+              setNotifyChannels((p: NotifyChannels) => ({
+                ...p,
+                cockpit: true,
+                whatsapp: !p.whatsapp,
+              }))
+            }
+            className={`rounded-xl border px-3 py-2 text-xs font-semibold transition disabled:opacity-50 ${
+              notifyChannels.whatsapp
+                ? "border-emerald-400/80 bg-emerald-950/25 text-emerald-100 shadow-[0_0_14px_rgba(16,185,129,0.18)]"
+                : "border-white/10 bg-white/[0.03] text-slate-200 hover:border-white/20"
+            }`}
+            title="Toggle WhatsApp"
+          >
+            WHATSAPP
+          </button>
+
+          <button
+            type="button"
+            disabled={directorDisabledRef.current}
+            onClick={() => void handleDirectorTest({ force: true })}
+            className="ml-auto inline-flex items-center gap-2 rounded-xl border border-fuchsia-400/70 bg-fuchsia-950/20 px-3 py-2 text-xs font-semibold text-fuchsia-100 hover:bg-fuchsia-500/10 transition disabled:opacity-50 shadow-[0_0_14px_rgba(236,72,153,0.18)]"
+            title="Invia test al Direttore"
+          >
+            <MessageCircle className="w-4 h-4" />
+            Test
+          </button>
         </div>
+
+        <p className="mt-3 text-[11px] text-slate-300 leading-relaxed">
+          Quando ON, gli alert (Ritardo, No-show, Queue critica) possono essere inviati alla Direzione.
+        </p>
       </div>
 
-      {(lateAndNoShow.late.length > 0 || lateAndNoShow.noshow.length > 0) && (
-        <div className="mt-4 space-y-2">
-          {lateAndNoShow.late.slice(0, 3).map((it: any) => (
-            <div
-              key={`late-${it.reservationId}`}
-              className="rounded-2xl border border-amber-300/30 bg-amber-950/10 p-3 text-sm"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-100 font-semibold">{it.name}</span>
-                <span className="text-amber-200 tabular-nums">+{it.diffMin}m</span>
-              </div>
-              <div className="mt-1 text-[11px] text-slate-400 flex items-center gap-3">
-                <span className="inline-flex items-center gap-1">
-                  <Clock className="w-3 h-3" /> {it.time}
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Users className="w-3 h-3" /> {it.pax}
-                </span>
-              </div>
-            </div>
-          ))}
-
-          {lateAndNoShow.noshow.slice(0, 3).map((it: any) => (
-            <div
-              key={`ns-${it.reservationId}`}
-              className="rounded-2xl border border-rose-400/30 bg-rose-950/10 p-3 text-sm"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-100 font-semibold">{it.name}</span>
-                <span className="text-rose-200 tabular-nums">+{it.diffMin}m</span>
-              </div>
-              <div className="mt-1 text-[11px] text-slate-400 flex items-center gap-3">
-                <span className="inline-flex items-center gap-1">
-                  <Clock className="w-3 h-3" /> {it.time}
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Users className="w-3 h-3" /> {it.pax}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-
-    {/* SERVICE QUEUE */}
-    {queueSorted.length > 0 ? (
+      {/* ALERTS */}
       <div className={`rounded-3xl p-5 ${UI.glass}`}>
         <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
-          <Activity className="w-4 h-4 text-cyan-200" />
-          Piatti in attesa
+          <ShieldAlert className="w-4 h-4 text-rose-200" />
+          Alert Operativi
         </h3>
 
-        <div className="mt-3 space-y-2">
-          {queueSorted.slice(0, 6).map((q: any) => {
-            const mins = asNumber(q.minutes, 0);
-            const style = serviceQueueStyle(mins);
-            return (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <div className="rounded-2xl border border-amber-300/40 bg-amber-950/15 p-3">
+            <p className="text-[10px] uppercase text-amber-200/90">Ritardi</p>
+            <p className="mt-1 text-2xl font-semibold text-amber-100 tabular-nums">
+              {lateAndNoShow.lateCount}
+            </p>
+            <p className="text-[11px] text-amber-200/70">{lateAndNoShow.latePax} pax</p>
+          </div>
+
+          <div className="rounded-2xl border border-rose-400/40 bg-rose-950/15 p-3">
+            <p className="text-[10px] uppercase text-rose-200/90">No-show</p>
+            <p className="mt-1 text-2xl font-semibold text-rose-100 tabular-nums">
+              {lateAndNoShow.noShowCount}
+            </p>
+            <p className="text-[11px] text-rose-200/70">{lateAndNoShow.noShowPax} pax</p>
+          </div>
+        </div>
+
+        {(lateAndNoShow.late.length > 0 || lateAndNoShow.noshow.length > 0) && (
+          <div className="mt-4 space-y-2">
+            {lateAndNoShow.late.slice(0, 3).map((it: any) => (
               <div
-                key={String(q.key)}
-                className={`rounded-2xl border ${style.border} ${style.bg} ${style.glow} p-3`}
+                key={`late-${it.reservationId}`}
+                className="rounded-2xl border border-amber-300/30 bg-amber-950/10 p-3 text-sm"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    {style.icon}
-                    <span className="text-sm text-slate-100 font-semibold">
-                      {String(
-                        q.title ||
-                          q.label ||
-                          q.table_label ||
-                          q.table_number ||
-                          q.table_id ||
-                          "Item"
-                      )}
-                    </span>
-                  </div>
-                  <span
-                    className={`text-[11px] tabular-nums rounded-full border px-2 py-1 ${style.badge}`}
-                  >
-                    {mins}m
+                  <span className="text-slate-100 font-semibold">{it.name}</span>
+                  <span className="text-amber-200 tabular-nums">+{it.diffMin}m</span>
+                </div>
+                <div className="mt-1 text-[11px] text-slate-400 flex items-center gap-3">
+                  <span className="inline-flex items-center gap-1">
+                    <Clock className="w-3 h-3" /> {it.time}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <Users className="w-3 h-3" /> {it.pax}
                   </span>
                 </div>
-                {q.note ? (
-                  <div className="mt-1 text-[11px] text-slate-300/80">{String(q.note)}</div>
-                ) : null}
               </div>
-            );
-          })}
-        </div>
-      </div>
-    ) : null}
+            ))}
 
-    {/* TABLE DETAILS */}
-    <div className={`rounded-3xl p-5 ${UI.glass}`}>
-      <h3 className="text-sm font-semibold text-slate-100">Dettaglio tavolo</h3>
-
-      {!selectedTableFresh ? (
-        <p className="mt-3 text-sm text-slate-400">Seleziona un tavolo per vedere dettagli.</p>
-      ) : (
-        <div className="mt-4 space-y-3">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <div className="text-xl font-bold text-slate-50 tabular-nums">
-                {String(selectedTableFresh.table_label || selectedTableFresh.table_number || "-")}
-              </div>
-              <div className="mt-1 text-[11px] text-slate-400">
-                {String(selectedTableFresh.area_name || selectedTableFresh.area || "Area")}
-              </div>
-            </div>
-
-            {selectedTableFresh?.id ? (
-              <button
-                type="button"
-                onClick={() => handleToggleBookmark(String(selectedTableFresh.id))}
-                className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.06] transition"
-                title="Bookmark"
+            {lateAndNoShow.noshow.slice(0, 3).map((it: any) => (
+              <div
+                key={`ns-${it.reservationId}`}
+                className="rounded-2xl border border-rose-400/30 bg-rose-950/10 p-3 text-sm"
               >
-                {tableBookmarks.has(String(selectedTableFresh.id)) ? (
-                  <span className="inline-flex items-center gap-2">
-                    <BookmarkMinus className="w-4 h-4 text-fuchsia-200" />
-                    Unbookmark
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-100 font-semibold">{it.name}</span>
+                  <span className="text-rose-200 tabular-nums">+{it.diffMin}m</span>
+                </div>
+                <div className="mt-1 text-[11px] text-slate-400 flex items-center gap-3">
+                  <span className="inline-flex items-center gap-1">
+                    <Clock className="w-3 h-3" /> {it.time}
                   </span>
-                ) : (
-                  <span className="inline-flex items-center gap-2">
-                    <BookmarkPlus className="w-4 h-4 text-slate-300" />
-                    Bookmark
+                  <span className="inline-flex items-center gap-1">
+                    <Users className="w-3 h-3" /> {it.pax}
                   </span>
-                )}
-              </button>
-            ) : null}
-          </div>
-
-          {(() => {
-  const tid = String((selectedTableFresh as any)?.id || "");
-  const busy = !!tid && actionBusy === tid;
-
-  const now = new Date(clockTick);
-const todayISO = getLocalISODate();
-  const selSig = deriveTableStateSmart(selectedTableFresh, checkinFeedSafe, now, todayISO);
-  const st = selSig.state;
-  const minsOcc = asNumber(
-    (selectedTableFresh as any)?.minutesOccupied,
-    minutesSince((selectedTableFresh as any)?.check_in_time || null)
-  );
-
-  const res =
-    selSig.reservation ||
-    findReservationForTable(selectedTableFresh, checkinFeedSafe) ||
-    reservationLikeFromTable(selectedTableFresh, snapshot);
-
-  const minsToRes = selSig.minutesToRes;
-
-  const guestName =
-    String(reservationNameOf(res) || (selectedTableFresh as any)?.guest_name || "-").trim();
-
-  const guestPax =
-    asNumber(reservationPaxOf(res), asNumber((selectedTableFresh as any)?.guest_pax, 0)) || 0;
-
-  const guestTime =
-    String(reservationTimeOf(res) || (selectedTableFresh as any)?.guest_time || "").trim();
-
-  const guestPhone = String(
-    (res as any)?.phone ||
-      (res as any)?.phone_number ||
-      (res as any)?.customer_phone ||
-      (res as any)?.mobile ||
-      (res as any)?.tel ||
-      (res as any)?.whatsapp ||
-      (res as any)?.whatsapp_phone ||
-      (selectedTableFresh as any)?.guest_phone ||
-      (selectedTableFresh as any)?.phone ||
-      (selectedTableFresh as any)?.customer_phone ||
-      ""
-  ).trim();
-
-  const waTable = {
-    ...(selectedTableFresh as any),
-    guest_name: guestName,
-    guest_pax: guestPax,
-    guest_time: guestTime,
-    guest_phone: guestPhone,
-    phone: guestPhone,
-  } as any;
-
-  const resId =
-    reservationIdOf(res) ||
-    String(
-      (selectedTableFresh as any)?.current_reservation_id ||
-        (selectedTableFresh as any)?.guest_reservation_id ||
-        (selectedTableFresh as any)?.reservation_id ||
-        ""
-    ).trim();
-
-  const isLate = !!resId && lateAndNoShow.lateIds.has(resId);
-  const isNoShow = !!resId && lateAndNoShow.noShowIds.has(resId);
-
-  const fullySeated = !!(selectedTableFresh as any)?.fully_seated;
-
-  const pos = tid ? (posByTableId?.[tid] as any) : null;
-  const hasTicket = !!pos?.has_order || !!pos?.ticket_id;
-  const isPaid = !!pos?.paid;
-  const amount = Number.isFinite(pos?.amount) ? Number(pos.amount) : null;
-  const posAge = minutesSince(pos?.last_order_at || pos?.updated_at || null);
-
-  const notes = (tableNotes || [])
-    .filter((n) => String(n.tableId) === tid)
-    .slice()
-    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-
-  return (
-    <>
-      {/* INFO */}
-      <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-        <div className="flex items-center justify-between gap-2">
-          <div className="text-[10px] uppercase text-slate-400">Stato</div>
-          {tid ? (
-            <div className="text-[10px] text-slate-500 tabular-nums" title={tid}>
-              id {tid.slice(0, 8)}…
-            </div>
-          ) : null}
-        </div>
-
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-semibold tracking-wide px-2 py-1 rounded-full border border-white/10 bg-white/[0.02] text-slate-100">
-            {uiTableStateLabel(st)}
-          </span>
-
-          {st === "ARRIVING" && minsToRes != null ? (
-            <span className="inline-flex items-center gap-1 text-[10px] px-2 py-1 rounded-lg border border-amber-300/60 bg-amber-950/20 text-amber-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
-              <Timer className="w-3 h-3" />
-              {typeof minsToRes === "number" ? (minsToRes >= 0 ? `${minsToRes}m` : `${Math.abs(minsToRes)}m fa`) : "-"}
-            </span>
-          ) : null}
-
-          {st === "RESERVED" && guestTime ? (
-            <span className="inline-flex items-center gap-1 text-[10px] px-2 py-1 rounded-lg border border-sky-300/55 bg-sky-950/18 text-sky-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
-              <Clock className="w-3 h-3" />
-              {guestTime}
-            </span>
-          ) : null}
-
-          {fullySeated ? (
-            <span className="text-[10px] px-2 py-1 rounded-full border border-emerald-400/60 bg-emerald-950/20 text-emerald-100">
-              TUTTI SEDUTI
-            </span>
-          ) : null}
-
-          {isLate ? (
-            <span className="text-[10px] px-2.5 py-1 rounded-lg border border-amber-300/60 bg-[linear-gradient(180deg,rgba(251,191,36,0.12),rgba(0,0,0,0.16))] text-amber-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
-              RITARDO
-            </span>
-          ) : null}
-
-          {isNoShow ? (
-            <span className="text-[10px] px-2.5 py-1 rounded-lg border border-rose-400/60 bg-[linear-gradient(180deg,rgba(244,63,94,0.12),rgba(0,0,0,0.16))] text-rose-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
-              NO-SHOW
-            </span>
-          ) : null}
-
-          {hasTicket ? (
-            <span
-              className={`text-[10px] px-2 py-1 rounded-full border ${
-                isPaid
-                  ? "border-emerald-400/50 bg-emerald-950/15 text-emerald-100"
-                  : "border-rose-400/50 bg-rose-950/15 text-rose-100"
-              }`}
-              title={pos?.ticket_id ? `Ticket: ${String(pos.ticket_id)}` : "Ticket POS"}
-            >
-              POS {isPaid ? "PAGATO" : "APERTO"}
-            </span>
-          ) : null}
-        </div>
-
-        <div className="mt-3 grid grid-cols-2 gap-2 text-[12px]">
-          <div className="rounded-xl border border-white/10 bg-black/20 p-3">
-            <div className="text-[10px] text-slate-400 uppercase mb-1">Ospite</div>
-            <div className="text-slate-100 font-semibold truncate" title={guestName}>
-              {guestName || "-"}
-            </div>
-            <div className="mt-1 flex items-center gap-3 text-[11px] text-slate-300/80">
-              <span className="inline-flex items-center gap-1">
-                <Users className="w-3 h-3" /> {guestPax || "-"}
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <Clock className="w-3 h-3" /> {guestTime || "-"}
-              </span>
-            </div>
-            {guestPhone ? (
-              <div className="mt-2 text-[11px] text-slate-400 truncate" title={guestPhone}>
-                {guestPhone}
+                </div>
               </div>
-            ) : null}
+            ))}
           </div>
-
-          <div className="rounded-xl border border-white/10 bg-black/20 p-3">
-            <div className="text-[10px] text-slate-400 uppercase mb-1">Permanenza</div>
-            <div className="text-slate-100 font-semibold tabular-nums">
-              {st === "OCCUPIED" ? `${minsOcc}m` : "-"}
-            </div>
-            <div className="mt-1 text-[11px] text-slate-300/80">
-              Check-in:{" "}
-              {formatTime(
-                (selectedTableFresh as any)?.check_in_time ||
-                  (selectedTableFresh as any)?.check_in_at ||
-                  null
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ACTIONS */}
-      <div className="flex flex-wrap gap-2">
-        {(() => {
-          const waDigits = toWaDigits(guestPhone);
-          const name = String(waTable?.guest_name || "Ospite");
-          const pax = waTable?.guest_pax ?? "";
-          const time = String(waTable?.guest_time || "");
-          const msg = encodeURIComponent(
-            `Ciao ${name}! Confermiamo prenotazione ${time ? `ore ${time}` : ""}${
-              pax ? ` per ${pax} pax` : ""
-            }.`
-          );
-          const href = waDigits ? `https://wa.me/${waDigits}?text=${msg}` : null;
-
-          return href ? (
-            <a
-              href={href}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-2 rounded-2xl border border-emerald-400/50 bg-emerald-950/15 px-3 py-2 text-xs font-semibold text-emerald-100 hover:bg-emerald-500/10 transition"
-              title="Apri WhatsApp Web"
-            >
-              <MessageCircle className="w-4 h-4" />
-              WhatsApp
-            </a>
-          ) : (
-            <button
-              type="button"
-              onClick={() => handleOpenWhatsApp(waTable)}
-              disabled
-              className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-semibold text-slate-300 transition opacity-50 cursor-not-allowed"
-              title="Numero non disponibile"
-            >
-              <MessageCircle className="w-4 h-4" />
-              WhatsApp
-            </button>
-          );
-        })()}
-
-        <button
-          type="button"
-          onClick={() => tid && void handleCheckout(tid)}
-          disabled={!tid || busy}
-          className="inline-flex items-center gap-2 rounded-2xl border border-cyan-400/50 bg-cyan-950/15 px-3 py-2 text-xs font-semibold text-cyan-100 hover:bg-cyan-500/10 transition disabled:opacity-50"
-          title="Checkout tavolo"
-        >
-          <CreditCard className="w-4 h-4" />
-          Checkout
-        </button>
-
-        {fullySeated ? (
-          <button
-            type="button"
-            onClick={() => tid && void handleUnsetFullySeated(tid)}
-            disabled={!tid || busy}
-            className="inline-flex items-center gap-2 rounded-2xl border border-amber-300/50 bg-amber-950/15 px-3 py-2 text-xs font-semibold text-amber-100 hover:bg-amber-500/10 transition disabled:opacity-50"
-            title="Annulla tutti seduti"
-          >
-            <BadgeX className="w-4 h-4" />
-            Annulla seduti
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => tid && void handleMarkFullySeated(tid)}
-            disabled={!tid || busy}
-            className="inline-flex items-center gap-2 rounded-2xl border border-emerald-400/50 bg-emerald-950/15 px-3 py-2 text-xs font-semibold text-emerald-100 hover:bg-emerald-500/10 transition disabled:opacity-50"
-            title="Segna tutti seduti"
-          >
-            <BadgeCheck className="w-4 h-4" />
-            Tutti seduti
-          </button>
         )}
-
-        <button
-          type="button"
-          onClick={() => {
-            void loadAiConfig({ force: true });
-            showToast("⚙️ Config IA aggiornata", "ok");
-          }}
-          className="ml-auto inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.06] transition"
-          title="Ricarica config IA dal DB"
-        >
-          <RefreshCw className="w-4 h-4" />
-          Config
-        </button>
       </div>
 
-      {/* POS DETAIL (per tavolo) */}
-      {hasTicket ? (
-        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="text-[10px] uppercase text-slate-400">POS</div>
-            <span
-              className={`text-[10px] px-2 py-0.5 rounded-full border ${
-                isPaid
-                  ? "border-emerald-400/50 bg-emerald-950/15 text-emerald-100"
-                  : "border-rose-400/50 bg-rose-950/15 text-rose-100"
-              }`}
-            >
-              {isPaid ? "PAGATO" : "DA PAGARE"}
-            </span>
-          </div>
+      {/* SERVICE QUEUE */}
+      {queueSorted.length > 0 ? (
+        <div className={`rounded-3xl p-5 ${UI.glass}`}>
+          <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
+            <Activity className="w-4 h-4 text-cyan-200" />
+            Piatti in attesa
+          </h3>
 
-          <div className="mt-2 text-sm text-slate-100 font-semibold">
-            Ticket: {String(pos?.ticket_id || "-")}
+          <div className="mt-3 space-y-2">
+            {queueSorted.slice(0, 6).map((q: any) => {
+              const mins = asNumber(q.minutes, 0);
+              const style = serviceQueueStyle(mins);
+              return (
+                <div
+                  key={String(q.key)}
+                  className={`rounded-2xl border ${style.border} ${style.bg} ${style.glow} p-3`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      {style.icon}
+                      <span className="text-sm text-slate-100 font-semibold">
+                        {String(
+                          q.title ||
+                            q.label ||
+                            q.table_label ||
+                            q.table_number ||
+                            q.table_id ||
+                            "Item"
+                        )}
+                      </span>
+                    </div>
+                    <span
+                      className={`text-[11px] tabular-nums rounded-full border px-2 py-1 ${style.badge}`}
+                    >
+                      {mins}m
+                    </span>
+                  </div>
+                  {q.note ? (
+                    <div className="mt-1 text-[11px] text-slate-300/80">{String(q.note)}</div>
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
-
-          <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-slate-300">
-            <span className="inline-flex items-center gap-1">
-              <Receipt className="w-3 h-3" />{" "}
-              {amount != null ? `€${typeof amount === "number" ? amount.toFixed(2) : "0.00"}` : "€-"}
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Timer className="w-3 h-3" /> {posAge}m
-            </span>
-          </div>
-
-          {pos?.note ? (
-            <div className="mt-2 text-[11px] text-slate-400">{String(pos.note)}</div>
-          ) : null}
         </div>
       ) : null}
 
-      {/* NOTES */}
-      <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-        <div className="flex items-center justify-between gap-2">
-          <div className="text-xs font-semibold text-slate-100">Note</div>
-          <div className="text-[10px] text-slate-500 tabular-nums">{notes.length}</div>
-        </div>
+      {/* TABLE DETAILS */}
+      <div className={`rounded-3xl p-5 ${UI.glass}`}>
+        <h3 className="text-sm font-semibold text-slate-100">Dettaglio tavolo</h3>
 
-        <div className="mt-3 space-y-2 max-h-40 overflow-y-auto pr-1">
-          {notes.length === 0 ? (
-            <div className="text-[11px] text-slate-400">Nessuna nota per questo tavolo.</div>
-          ) : (
-            notes.slice(0, 6).map((n) => (
-              <div
-                key={`${n.tableId}-${n.createdAt}`}
-                className="rounded-xl border border-white/10 bg-black/20 p-3"
-              >
-                <div className="text-[11px] text-slate-200 whitespace-pre-wrap leading-relaxed">
-                  {n.text}
+        {!selectedTableFresh ? (
+          <p className="mt-3 text-sm text-slate-400">Seleziona un tavolo per vedere dettagli.</p>
+        ) : (
+          <div className="mt-4 space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="text-xl font-bold text-slate-50 tabular-nums">
+                  {String(selectedTableFresh.table_label || selectedTableFresh.table_number || "-")}
                 </div>
-                <div className="mt-1 text-[10px] text-slate-500">
-                  {formatTime(n.createdAt)}
+                <div className="mt-1 text-[11px] text-slate-400">
+                  {String(selectedTableFresh.area_name || selectedTableFresh.area || "Area")}
                 </div>
               </div>
-            ))
-          )}
-        
+
+              {selectedTableFresh?.id ? (
+                <button
+                  type="button"
+                  onClick={() => handleToggleBookmark(String(selectedTableFresh.id))}
+                  className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.06] transition"
+                  title="Bookmark"
+                >
+                  {tableBookmarks.has(String(selectedTableFresh.id)) ? (
+                    <span className="inline-flex items-center gap-2">
+                      <BookmarkMinus className="w-4 h-4 text-fuchsia-200" />
+                      Unbookmark
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-2">
+                      <BookmarkPlus className="w-4 h-4 text-slate-300" />
+                      Bookmark
+                    </span>
+                  )}
+                </button>
+              ) : null}
+            </div>
+
+            {(() => {
+              const tid = String((selectedTableFresh as any)?.id || "");
+              const busy = !!tid && actionBusy === tid;
+
+              const now = new Date(clockTick);
+              const todayISO = getLocalISODate();
+              const selSig = deriveTableStateSmart(selectedTableFresh, checkinFeedSafe, now, todayISO);
+              const st = selSig.state;
+              const minsOcc = asNumber(
+                (selectedTableFresh as any)?.minutesOccupied,
+                minutesSince((selectedTableFresh as any)?.check_in_time || null)
+              );
+
+              const res =
+                selSig.reservation ||
+                findReservationForTable(selectedTableFresh, checkinFeedSafe) ||
+                reservationLikeFromTable(selectedTableFresh, snapshot);
+
+              const minsToRes = selSig.minutesToRes;
+
+              const guestName =
+                String(reservationNameOf(res) || (selectedTableFresh as any)?.guest_name || "-").trim();
+
+              const guestPax =
+                asNumber(reservationPaxOf(res), asNumber((selectedTableFresh as any)?.guest_pax, 0)) || 0;
+
+              const guestTime =
+                String(reservationTimeOf(res) || (selectedTableFresh as any)?.guest_time || "").trim();
+
+              const guestPhone = String(
+                (res as any)?.phone ||
+                  (res as any)?.phone_number ||
+                  (res as any)?.customer_phone ||
+                  (res as any)?.mobile ||
+                  (res as any)?.tel ||
+                  (res as any)?.whatsapp ||
+                  (res as any)?.whatsapp_phone ||
+                  (selectedTableFresh as any)?.guest_phone ||
+                  (selectedTableFresh as any)?.phone ||
+                  (selectedTableFresh as any)?.customer_phone ||
+                  ""
+              ).trim();
+
+              const waTable = {
+                ...(selectedTableFresh as any),
+                guest_name: guestName,
+                guest_pax: guestPax,
+                guest_time: guestTime,
+                guest_phone: guestPhone,
+                phone: guestPhone,
+              } as any;
+
+              const resId =
+                reservationIdOf(res) ||
+                String(
+                  (selectedTableFresh as any)?.current_reservation_id ||
+                    (selectedTableFresh as any)?.guest_reservation_id ||
+                    (selectedTableFresh as any)?.reservation_id ||
+                    ""
+                ).trim();
+
+              const isLate = !!resId && lateAndNoShow.lateIds.has(resId);
+              const isNoShow = !!resId && lateAndNoShow.noShowIds.has(resId);
+
+              const fullySeated = !!(selectedTableFresh as any)?.fully_seated;
+
+              const pos = tid ? (posByTableId?.[tid] as any) : null;
+              const hasTicket = !!pos?.has_order || !!pos?.ticket_id;
+              const isPaid = !!pos?.paid;
+              const amount = Number.isFinite(pos?.amount) ? Number(pos.amount) : null;
+              const posAge = minutesSince(pos?.last_order_at || pos?.updated_at || null);
+
+              const notes = (tableNotes || [])
+                .filter((n) => String(n.tableId) === tid)
+                .slice()
+                .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+
+              return (
+                <>
+                  {/* INFO */}
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-[10px] uppercase text-slate-400">Stato</div>
+                      {tid ? (
+                        <div className="text-[10px] text-slate-500 tabular-nums" title={tid}>
+                          id {tid.slice(0, 8)}…
+                        </div>
+                      ) : null}
+                    </div>
+
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] font-semibold tracking-wide px-2 py-1 rounded-full border border-white/10 bg-white/[0.02] text-slate-100">
+                        {uiTableStateLabel(st)}
+                      </span>
+
+                      {st === "ARRIVING" && minsToRes != null ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] px-2 py-1 rounded-lg border border-amber-300/60 bg-amber-950/20 text-amber-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+                          <Timer className="w-3 h-3" />
+                          {typeof minsToRes === "number"
+                            ? minsToRes >= 0
+                              ? `${minsToRes}m`
+                              : `${Math.abs(minsToRes)}m fa`
+                            : "-"}
+                        </span>
+                      ) : null}
+
+                      {st === "RESERVED" && guestTime ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] px-2 py-1 rounded-lg border border-sky-300/55 bg-sky-950/18 text-sky-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+                          <Clock className="w-3 h-3" />
+                          {guestTime}
+                        </span>
+                      ) : null}
+
+                      {fullySeated ? (
+                        <span className="text-[10px] px-2 py-1 rounded-full border border-emerald-400/60 bg-emerald-950/20 text-emerald-100">
+                          TUTTI SEDUTI
+                        </span>
+                      ) : null}
+
+                      {isLate ? (
+                        <span className="text-[10px] px-2.5 py-1 rounded-lg border border-amber-300/60 bg-[linear-gradient(180deg,rgba(251,191,36,0.12),rgba(0,0,0,0.16))] text-amber-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+                          RITARDO
+                        </span>
+                      ) : null}
+
+                      {isNoShow ? (
+                        <span className="text-[10px] px-2.5 py-1 rounded-lg border border-rose-400/60 bg-[linear-gradient(180deg,rgba(244,63,94,0.12),rgba(0,0,0,0.16))] text-rose-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+                          NO-SHOW
+                        </span>
+                      ) : null}
+
+                      {hasTicket ? (
+                        <span
+                          className={`text-[10px] px-2 py-1 rounded-full border ${
+                            isPaid
+                              ? "border-emerald-400/50 bg-emerald-950/15 text-emerald-100"
+                              : "border-rose-400/50 bg-rose-950/15 text-rose-100"
+                          }`}
+                          title={pos?.ticket_id ? `Ticket: ${String(pos.ticket_id)}` : "Ticket POS"}
+                        >
+                          POS {isPaid ? "PAGATO" : "APERTO"}
+                        </span>
+                      ) : null}
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-2 gap-2 text-[12px]">
+                      <div className="rounded-xl border border-white/10 bg-black/20 p-3">
+                        <div className="text-[10px] text-slate-400 uppercase mb-1">Ospite</div>
+                        <div className="text-slate-100 font-semibold truncate" title={guestName}>
+                          {guestName || "-"}
+                        </div>
+                        <div className="mt-1 flex items-center gap-3 text-[11px] text-slate-300/80">
+                          <span className="inline-flex items-center gap-1">
+                            <Users className="w-3 h-3" /> {guestPax || "-"}
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <Clock className="w-3 h-3" /> {guestTime || "-"}
+                          </span>
+                        </div>
+                        {guestPhone ? (
+                          <div className="mt-2 text-[11px] text-slate-400 truncate" title={guestPhone}>
+                            {guestPhone}
+                          </div>
+                        ) : null}
                       </div>
 
+                      <div className="rounded-xl border border-white/10 bg-black/20 p-3">
+                        <div className="text-[10px] text-slate-400 uppercase mb-1">Permanenza</div>
+                        <div className="text-slate-100 font-semibold tabular-nums">
+                          {st === "OCCUPIED" ? `${minsOcc}m` : "-"}
+                        </div>
+                        <div className="mt-1 text-[11px] text-slate-300/80">
+                          Check-in:{" "}
+                          {formatTime(
+                            (selectedTableFresh as any)?.check_in_time ||
+                              (selectedTableFresh as any)?.check_in_at ||
+                              null
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
 
-        <div className="mt-3 flex gap-2">
-          <input
-            value={noteDraft}
-            onChange={(e) => setNoteDraft(e.target.value)}
-            placeholder="Scrivi una nota rapida…"
-            className="flex-1 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-400 outline-none focus:border-cyan-400/70"
-          />
-          <button
-            type="button"
-            onClick={handleAddNote}
-            className="rounded-xl border border-cyan-400/60 bg-cyan-950/20 px-3 py-2 text-sm font-semibold text-cyan-100 hover:bg-cyan-500/10 transition"
-          >
-            Salva
-          </button>
-        </div>
+                  {/* ACTIONS */}
+                  <div className="flex flex-wrap gap-2">
+                    {(() => {
+                      const waDigits = toWaDigits(guestPhone);
+                      const name = String(waTable?.guest_name || "Ospite");
+                      const pax = waTable?.guest_pax ?? "";
+                      const time = String(waTable?.guest_time || "");
+                      const msg = encodeURIComponent(
+                        `Ciao ${name}! Confermiamo prenotazione ${time ? `ore ${time}` : ""}${
+                          pax ? ` per ${pax} pax` : ""
+                        }.`
+                      );
+                      const href = waDigits ? `https://wa.me/${waDigits}?text=${msg}` : null;
+
+                      return href ? (
+                        <a
+                          href={href}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-2 rounded-2xl border border-emerald-400/50 bg-emerald-950/15 px-3 py-2 text-xs font-semibold text-emerald-100 hover:bg-emerald-500/10 transition"
+                          title="Apri WhatsApp Web"
+                        >
+                          <MessageCircle className="w-4 h-4" />
+                          WhatsApp
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenWhatsApp(waTable)}
+                          disabled
+                          className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-semibold text-slate-300 transition opacity-50 cursor-not-allowed"
+                          title="Numero non disponibile"
+                        >
+                          <MessageCircle className="w-4 h-4" />
+                          WhatsApp
+                        </button>
+                      );
+                    })()}
+
+                    <button
+                      type="button"
+                      onClick={() => tid && void handleCheckout(tid)}
+                      disabled={!tid || busy}
+                      className="inline-flex items-center gap-2 rounded-2xl border border-cyan-400/50 bg-cyan-950/15 px-3 py-2 text-xs font-semibold text-cyan-100 hover:bg-cyan-500/10 transition disabled:opacity-50"
+                      title="Checkout tavolo"
+                    >
+                      <CreditCard className="w-4 h-4" />
+                      Checkout
+                    </button>
+
+                    {fullySeated ? (
+                      <button
+                        type="button"
+                        onClick={() => tid && void handleUnsetFullySeated(tid)}
+                        disabled={!tid || busy}
+                        className="inline-flex items-center gap-2 rounded-2xl border border-amber-300/50 bg-amber-950/15 px-3 py-2 text-xs font-semibold text-amber-100 hover:bg-amber-500/10 transition disabled:opacity-50"
+                        title="Annulla tutti seduti"
+                      >
+                        <BadgeX className="w-4 h-4" />
+                        Annulla seduti
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => tid && void handleMarkFullySeated(tid)}
+                        disabled={!tid || busy}
+                        className="inline-flex items-center gap-2 rounded-2xl border border-emerald-400/50 bg-emerald-950/15 px-3 py-2 text-xs font-semibold text-emerald-100 hover:bg-emerald-500/10 transition disabled:opacity-50"
+                        title="Segna tutti seduti"
+                      >
+                        <BadgeCheck className="w-4 h-4" />
+                        Tutti seduti
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void loadAiConfig({ force: true });
+                        showToast("⚙️ Config IA aggiornata", "ok");
+                      }}
+                      className="ml-auto inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.06] transition"
+                      title="Ricarica config IA dal DB"
+                    >
+                      <RefreshCw className="w-4 h-4" />
+                      Config
+                    </button>
+                  </div>
+
+                  {/* POS DETAIL (per tavolo) */}
+                  {hasTicket ? (
+                    <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-[10px] uppercase text-slate-400">POS</div>
+                        <span
+                          className={`text-[10px] px-2 py-0.5 rounded-full border ${
+                            isPaid
+                              ? "border-emerald-400/50 bg-emerald-950/15 text-emerald-100"
+                              : "border-rose-400/50 bg-rose-950/15 text-rose-100"
+                          }`}
+                        >
+                          {isPaid ? "PAGATO" : "DA PAGARE"}
+                        </span>
+                      </div>
+
+                      <div className="mt-2 text-sm text-slate-100 font-semibold">
+                        Ticket: {String(pos?.ticket_id || "-")}
+                      </div>
+
+                      <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-slate-300">
+                        <span className="inline-flex items-center gap-1">
+                          <Receipt className="w-3 h-3" />{" "}
+                          {amount != null ? `€${typeof amount === "number" ? amount.toFixed(2) : "0.00"}` : "€-"}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Timer className="w-3 h-3" /> {posAge}m
+                        </span>
+                      </div>
+
+                      {pos?.note ? (
+                        <div className="mt-2 text-[11px] text-slate-400">{String(pos.note)}</div>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  {/* NOTES */}
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-xs font-semibold text-slate-100">Note</div>
+                      <div className="text-[10px] text-slate-500 tabular-nums">{notes.length}</div>
+                    </div>
+
+                    <div className="mt-3 space-y-2 max-h-40 overflow-y-auto pr-1">
+                      {notes.length === 0 ? (
+                        <div className="text-[11px] text-slate-400">Nessuna nota per questo tavolo.</div>
+                      ) : (
+                        notes.slice(0, 6).map((n) => (
+                          <div
+                            key={`${n.tableId}-${n.createdAt}`}
+                            className="rounded-xl border border-white/10 bg-black/20 p-3"
+                          >
+                            <div className="text-[11px] text-slate-200 whitespace-pre-wrap leading-relaxed">
+                              {n.text}
+                            </div>
+                            <div className="mt-1 text-[10px] text-slate-500">
+                              {formatTime(n.createdAt)}
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    
+                                  </div>
+
+
+                    <div className="mt-3 flex gap-2">
+                      <input
+                        value={noteDraft}
+                        onChange={(e) => setNoteDraft(e.target.value)}
+                        placeholder="Scrivi una nota rapida…"
+                        className="flex-1 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-400 outline-none focus:border-cyan-400/70"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddNote}
+                        className="rounded-xl border border-cyan-400/60 bg-cyan-950/20 px-3 py-2 text-sm font-semibold text-cyan-100 hover:bg-cyan-500/10 transition"
+                      >
+                        Salva
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* CONFIG RITARDI */}
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <div className="text-xs font-semibold text-slate-100">Config ritardi</div>
+                        <div className="mt-1 text-[11px] text-slate-400 leading-relaxed">
+                          Minuti usati per Ritardi, No-show, Release tavolo e Lunga permanenza.
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        {aiConfigDisabledRef.current ? (
+                          <span className="text-[10px] uppercase text-rose-200 border border-rose-400/40 bg-rose-950/20 px-2 py-0.5 rounded-full">
+                            OFF
+                          </span>
+                        ) : aiConfigDirty ? (
+                          <span className="text-[10px] uppercase text-amber-200 border border-amber-400/40 bg-amber-950/20 px-2 py-0.5 rounded-full">
+                            non salvato
+                          </span>
+                        ) : (
+                          <span className="text-[10px] uppercase text-emerald-200 border border-emerald-400/40 bg-emerald-950/20 px-2 py-0.5 rounded-full">
+                            ok
+                          </span>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAiConfigDirty(false);
+                            setAiConfigDraft({
+                              late_grace_min: lateGraceMin,
+                              no_show_min: noShowMin,
+                              release_table_min: releaseTableMin,
+                              long_occ_min: longOccMin,
+                            });
+                          }}
+                          className="px-3 py-1.5 rounded-xl border border-white/10 bg-white/[0.04] text-[11px] text-slate-200 hover:bg-white/[0.07]"
+                          title="Ripristina dai valori attivi"
+                        >
+                          Reset
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={saveAiConfigFromDraft}
+                          disabled={!aiConfigDirty || aiConfigSaving || aiConfigDisabledRef.current}
+                          className={`px-3 py-1.5 rounded-xl border text-[11px] font-semibold ${
+                            !aiConfigDirty || aiConfigDisabledRef.current
+                              ? "border-white/10 bg-white/[0.03] text-slate-500"
+                              : "border-emerald-400/50 bg-emerald-950/25 text-emerald-100 hover:bg-emerald-950/35"
+                          }`}
+                          title="Salva i minuti"
+                        >
+                          {aiConfigSaving ? "Salvo..." : "Salva"}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 grid grid-cols-2 gap-3 text-[11px] text-slate-200">
+                      {/* Late grace */}
+                      <div className="rounded-xl border border-white/10 bg-black/20 p-3">
+                        <div className="text-[10px] uppercase tracking-wide text-slate-500">Late grace</div>
+                        <div className="mt-2 flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => stepDraft("late_grace_min", -1, 1, 180)}
+                            className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
+                          >
+                            −
+                          </button>
+
+                          <input
+                            type="number"
+                            min={1}
+                            max={180}
+                            value={asNumber(aiConfigDraft?.late_grace_min, lateGraceMin)}
+                            onChange={(e) => setDraftVal("late_grace_min", clamp(asNumber(e.target.value, lateGraceMin), 1, 180))}
+                            className="w-20 text-center rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-slate-100 tabular-nums"
+                          />
+
+                          <button
+                            type="button"
+                            onClick={() => stepDraft("late_grace_min", +1, 1, 180)}
+                            className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
+                          >
+                            +
+                          </button>
+
+                          <div className="text-[11px] text-slate-400">min</div>
+                        </div>
+                      </div>
+
+                      {/* No-show */}
+                      <div className="rounded-xl border border-white/10 bg-black/20 p-3">
+                        <div className="text-[10px] uppercase tracking-wide text-slate-500">No-show</div>
+                        <div className="mt-2 flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => stepDraft("no_show_min", -5, 5, 240)}
+                            className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
+                          >
+                            −
+                          </button>
+
+                          <input
+                            type="number"
+                            min={5}
+                            max={240}
+                            step={5}
+                            value={asNumber(aiConfigDraft?.no_show_min, noShowMin)}
+                            onChange={(e) => setDraftVal("no_show_min", clamp(asNumber(e.target.value, noShowMin), 5, 240))}
+                            className="w-20 text-center rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-slate-100 tabular-nums"
+                          />
+
+                          <button
+                            type="button"
+                            onClick={() => stepDraft("no_show_min", +5, 5, 240)}
+                            className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
+                          >
+                            +
+                          </button>
+
+                          <div className="text-[11px] text-slate-400">min</div>
+                        </div>
+                      </div>
+
+                      {/* Release tavolo */}
+                      <div className="rounded-xl border border-white/10 bg-black/20 p-3">
+                        <div className="text-[10px] uppercase tracking-wide text-slate-500">Release tavolo</div>
+                        <div className="mt-2 flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => stepDraft("release_table_min", -5, 5, 240)}
+                            className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
+                          >
+                            −
+                          </button>
+
+                          <input
+                            type="number"
+                            min={5}
+                            max={240}
+                            step={5}
+                            value={asNumber(aiConfigDraft?.release_table_min, releaseTableMin)}
+                            onChange={(e) =>
+                              setDraftVal("release_table_min", clamp(asNumber(e.target.value, releaseTableMin), 5, 240))
+                            }
+                            className="w-20 text-center rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-slate-100 tabular-nums"
+                          />
+
+                          <button
+                            type="button"
+                            onClick={() => stepDraft("release_table_min", +5, 5, 240)}
+                            className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
+                          >
+                            +
+                          </button>
+
+                          <div className="text-[11px] text-slate-400">min</div>
+                        </div>
+                      </div>
+
+                      {/* Lunga permanenza */}
+                      <div className="rounded-xl border border-white/10 bg-black/20 p-3">
+                        <div className="text-[10px] uppercase tracking-wide text-slate-500">Lunga permanenza</div>
+                        <div className="mt-2 flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => stepDraft("long_occ_min", -10, 30, 400)}
+                            className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
+                          >
+                            −
+                          </button>
+
+                          <input
+                            type="number"
+                            min={30}
+                            max={400}
+                            step={10}
+                            value={asNumber(aiConfigDraft?.long_occ_min, longOccMin)}
+                            onChange={(e) => setDraftVal("long_occ_min", clamp(asNumber(e.target.value, longOccMin), 30, 400))}
+                            className="w-20 text-center rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-slate-100 tabular-nums"
+                          />
+
+                          <button
+                            type="button"
+                            onClick={() => stepDraft("long_occ_min", +10, 30, 400)}
+                            className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
+                          >
+                            +
+                          </button>
+
+                          <div className="text-[11px] text-slate-400">min</div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {aiConfigDisabledRef.current ? (
+                      <div className="mt-3 text-[11px] text-rose-200">
+                        Config non disponibile. Se vuoi, abilitiamo il pannello in Impostazioni.
+                      </div>
+                    ) : null}
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        )}
       </div>
 
-      {/* CONFIG RITARDI */}
-      <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <div className="text-xs font-semibold text-slate-100">Config ritardi</div>
-            <div className="mt-1 text-[11px] text-slate-400 leading-relaxed">
-              Minuti usati per Ritardi, No-show, Release tavolo e Lunga permanenza.
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {aiConfigDisabledRef.current ? (
-              <span className="text-[10px] uppercase text-rose-200 border border-rose-400/40 bg-rose-950/20 px-2 py-0.5 rounded-full">
-                OFF
-              </span>
-            ) : aiConfigDirty ? (
-              <span className="text-[10px] uppercase text-amber-200 border border-amber-400/40 bg-amber-950/20 px-2 py-0.5 rounded-full">
-                non salvato
-              </span>
-            ) : (
-              <span className="text-[10px] uppercase text-emerald-200 border border-emerald-400/40 bg-emerald-950/20 px-2 py-0.5 rounded-full">
-                ok
-              </span>
-            )}
-
-            <button
-              type="button"
-              onClick={() => {
-                setAiConfigDirty(false);
-                setAiConfigDraft({
-                  late_grace_min: lateGraceMin,
-                  no_show_min: noShowMin,
-                  release_table_min: releaseTableMin,
-                  long_occ_min: longOccMin,
-                });
-              }}
-              className="px-3 py-1.5 rounded-xl border border-white/10 bg-white/[0.04] text-[11px] text-slate-200 hover:bg-white/[0.07]"
-              title="Ripristina dai valori attivi"
-            >
-              Reset
-            </button>
-
-            <button
-              type="button"
-              onClick={saveAiConfigFromDraft}
-              disabled={!aiConfigDirty || aiConfigSaving || aiConfigDisabledRef.current}
-              className={`px-3 py-1.5 rounded-xl border text-[11px] font-semibold ${
-                !aiConfigDirty || aiConfigDisabledRef.current
-                  ? "border-white/10 bg-white/[0.03] text-slate-500"
-                  : "border-emerald-400/50 bg-emerald-950/25 text-emerald-100 hover:bg-emerald-950/35"
-              }`}
-              title="Salva i minuti"
-            >
-              {aiConfigSaving ? "Salvo..." : "Salva"}
-            </button>
-          </div>
-        </div>
-
-        <div className="mt-4 grid grid-cols-2 gap-3 text-[11px] text-slate-200">
-          {/* Late grace */}
-          <div className="rounded-xl border border-white/10 bg-black/20 p-3">
-            <div className="text-[10px] uppercase tracking-wide text-slate-500">Late grace</div>
-            <div className="mt-2 flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => stepDraft("late_grace_min", -1, 1, 180)}
-                className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
-              >
-                −
-              </button>
-
-              <input
-                type="number"
-                min={1}
-                max={180}
-                value={asNumber(aiConfigDraft?.late_grace_min, lateGraceMin)}
-                onChange={(e) => setDraftVal("late_grace_min", clamp(asNumber(e.target.value, lateGraceMin), 1, 180))}
-                className="w-20 text-center rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-slate-100 tabular-nums"
-              />
-
-              <button
-                type="button"
-                onClick={() => stepDraft("late_grace_min", +1, 1, 180)}
-                className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
-              >
-                +
-              </button>
-
-              <div className="text-[11px] text-slate-400">min</div>
-            </div>
-          </div>
-
-          {/* No-show */}
-          <div className="rounded-xl border border-white/10 bg-black/20 p-3">
-            <div className="text-[10px] uppercase tracking-wide text-slate-500">No-show</div>
-            <div className="mt-2 flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => stepDraft("no_show_min", -5, 5, 240)}
-                className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
-              >
-                −
-              </button>
-
-              <input
-                type="number"
-                min={5}
-                max={240}
-                step={5}
-                value={asNumber(aiConfigDraft?.no_show_min, noShowMin)}
-                onChange={(e) => setDraftVal("no_show_min", clamp(asNumber(e.target.value, noShowMin), 5, 240))}
-                className="w-20 text-center rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-slate-100 tabular-nums"
-              />
-
-              <button
-                type="button"
-                onClick={() => stepDraft("no_show_min", +5, 5, 240)}
-                className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
-              >
-                +
-              </button>
-
-              <div className="text-[11px] text-slate-400">min</div>
-            </div>
-          </div>
-
-          {/* Release tavolo */}
-          <div className="rounded-xl border border-white/10 bg-black/20 p-3">
-            <div className="text-[10px] uppercase tracking-wide text-slate-500">Release tavolo</div>
-            <div className="mt-2 flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => stepDraft("release_table_min", -5, 5, 240)}
-                className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
-              >
-                −
-              </button>
-
-              <input
-                type="number"
-                min={5}
-                max={240}
-                step={5}
-                value={asNumber(aiConfigDraft?.release_table_min, releaseTableMin)}
-                onChange={(e) =>
-                  setDraftVal("release_table_min", clamp(asNumber(e.target.value, releaseTableMin), 5, 240))
-                }
-                className="w-20 text-center rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-slate-100 tabular-nums"
-              />
-
-              <button
-                type="button"
-                onClick={() => stepDraft("release_table_min", +5, 5, 240)}
-                className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
-              >
-                +
-              </button>
-
-              <div className="text-[11px] text-slate-400">min</div>
-            </div>
-          </div>
-
-          {/* Lunga permanenza */}
-          <div className="rounded-xl border border-white/10 bg-black/20 p-3">
-            <div className="text-[10px] uppercase tracking-wide text-slate-500">Lunga permanenza</div>
-            <div className="mt-2 flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => stepDraft("long_occ_min", -10, 30, 400)}
-                className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
-              >
-                −
-              </button>
-
-              <input
-                type="number"
-                min={30}
-                max={400}
-                step={10}
-                value={asNumber(aiConfigDraft?.long_occ_min, longOccMin)}
-                onChange={(e) => setDraftVal("long_occ_min", clamp(asNumber(e.target.value, longOccMin), 30, 400))}
-                className="w-20 text-center rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-slate-100 tabular-nums"
-              />
-
-              <button
-                type="button"
-                onClick={() => stepDraft("long_occ_min", +10, 30, 400)}
-                className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
-              >
-                +
-              </button>
-
-              <div className="text-[11px] text-slate-400">min</div>
-            </div>
-          </div>
-        </div>
-
-        {aiConfigDisabledRef.current ? (
-          <div className="mt-3 text-[11px] text-rose-200">
-            Config non disponibile. Se vuoi, abilitiamo il pannello in Impostazioni.
-           </div>
-        ) : null}
-      </div>
-    </>
-  );
-})()}
-
-        </div>
-      )}
-    </div>
-
-
-    {/* STAFF QUICK */}
-    {staffSummary ? (
-      <div className={`rounded-3xl p-5 ${UI.glass}`}>
-        <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
-          <Users className="w-4 h-4 text-cyan-200" />
-          Staff (oggi)
-        </h3>
-        <div className="mt-3 space-y-2">
-          {(staffSummary?.rows ?? []).map((r: any) => {
-            const gap = asNumber(r.rec, 0) - asNumber(r.alloc, 0);
-            return (
-              <div
-                key={r.role}
-                className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 flex items-center justify-between"
-              >
-                <div className="text-sm text-slate-100 font-semibold capitalize">{r.role}</div>
-                <div className="text-[11px] text-slate-300 tabular-nums">
-                  alloc {r.alloc} · rec {r.rec} ·{" "}
-                  <span className={gap > 0 ? "text-amber-200" : "text-emerald-200"}>
-                    {gap > 0 ? `+${gap}` : gap}
-                  </span>
+      {/* STAFF QUICK */}
+      {staffSummary ? (
+        <div className={`rounded-3xl p-5 ${UI.glass}`}>
+          <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
+            <Users className="w-4 h-4 text-cyan-200" />
+            Staff (oggi)
+          </h3>
+          <div className="mt-3 space-y-2">
+            {(staffSummary?.rows ?? []).map((r: any) => {
+              const gap = asNumber(r.rec, 0) - asNumber(r.alloc, 0);
+              return (
+                <div
+                  key={r.role}
+                  className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 flex items-center justify-between"
+                >
+                  <div className="text-sm text-slate-100 font-semibold capitalize">{r.role}</div>
+                  <div className="text-[11px] text-slate-300 tabular-nums">
+                    alloc {r.alloc} · rec {r.rec} ·{" "}
+                    <span className={gap > 0 ? "text-amber-200" : "text-emerald-200"}>
+                      {gap > 0 ? `+${gap}` : gap}
+                    </span>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
-      </div>
-    ) : null}
-  </aside>
-) : null}
+      ) : null}
+    </aside>
+  ) : null;
+})()}
 </section>
 </div>
 </main>
