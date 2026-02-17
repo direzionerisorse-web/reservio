@@ -1,0 +1,979 @@
+// app/admin/docs/page.tsx
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+
+function getCookie(name: string): string | null {
+  if (typeof document === "undefined") return null;
+  const m = document.cookie.match(new RegExp("(?:^|;\\s*)" + name + "=([^;]+)"));
+  return m ? decodeURIComponent(m[1]) : null;
+}
+
+type DocRow = {
+  id: number | string;
+  title: string | null;
+  section: string | null;
+  content: string | null;
+  tags: string[] | null;
+  created_at: string | null;
+  updated_at: string | null;
+  restaurant_id: string | null;
+
+  // compat con route patchata (se c'è, usiamolo)
+  status?: "ok" | "error";
+  error_hint?: string;
+};
+
+function toLocal(dt: string | null | undefined): string {
+  if (!dt) return "";
+  const t = new Date(dt).getTime();
+  if (!Number.isFinite(t)) return "";
+  try {
+    return new Date(t).toLocaleString();
+  } catch {
+    return "";
+  }
+}
+
+function safeSlice(s: string, max: number): string {
+  if (s.length <= max) return s;
+  return s.slice(0, max) + "\n\n…(contenuto tagliato nel viewer, usa Copia/Export per tutto)";
+}
+
+async function copyToClipboard(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.left = "-9999px";
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      const ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+}
+
+function scopeLabel(d: DocRow): "TENANT" | "GLOBAL" {
+  return d.restaurant_id ? "TENANT" : "GLOBAL";
+}
+
+function isDocErrorHeuristic(d: DocRow): boolean {
+  const c = (d.content || "").toLowerCase();
+  const t = (d.title || "").toLowerCase();
+  const s = (d.section || "").toLowerCase();
+  const tag = Array.isArray(d.tags) ? d.tags.join(" ").toLowerCase() : "";
+  return (
+    c.includes("rate_limit") ||
+    c.includes("rate limit") ||
+    c.includes("429") ||
+    c.includes("rate_limit_exceeded") ||
+    (c.includes("errore") && c.includes("generazione")) ||
+    t.includes("errore") ||
+    s.includes("errore") ||
+    tag.includes("error") ||
+    tag.includes("rate")
+  );
+}
+
+function docIsError(d: DocRow): boolean {
+  if (d.status === "error") return true;
+  if (d.status === "ok") return false;
+  return isDocErrorHeuristic(d);
+}
+
+function normalizeTags(tags: string[] | null | undefined): string[] {
+  if (!Array.isArray(tags)) return [];
+  return tags
+    .map((t) => String(t || "").trim())
+    .filter(Boolean)
+    .slice(0, 24);
+}
+
+function chapterFromDoc(d: DocRow): string {
+  const s = String(d.section || "").trim();
+  const t = String(d.title || "").trim();
+
+  const pick = (x: string) => {
+    const low = x.toLowerCase();
+    if (low.includes("prenot")) return "Prenotazioni";
+    if (low.includes("tavol") || low.includes("floor") || low.includes("table")) return "Tavoli / Sala";
+    if (low.includes("cockpit") || low.includes("realtime") || low.includes("live")) return "Sala in tempo reale";
+    if (low.includes("pos")) return "Cassa / POS";
+    if (low.includes("settings") || low.includes("impost") || low.includes("wizard")) return "Impostazioni";
+    if (low.includes("director") || low.includes("decision") || low.includes("cards")) return "Suggerimenti operativi";
+    if (low.includes("telegram") || low.includes("whatsapp") || low.includes("notify") || low.includes("notific"))
+      return "Notifiche";
+    if (low.includes("analytics") || low.includes("snapshot") || low.includes("telemetry")) return "Riepiloghi";
+    if (low.includes("docs") || low.includes("manual")) return "Manuale";
+    return "";
+  };
+
+  return pick(s) || pick(t) || "Altro";
+}
+
+function shortTitle(d: DocRow): string {
+  const a = String(d.title || "").trim();
+  if (a) return a;
+  const s = String(d.section || "").trim();
+  return s || "Senza titolo";
+}
+
+function escapeRegExp(str: string) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function highlightText(text: string, query: string): Array<{ t: string; hit: boolean }> {
+  const q = query.trim();
+  if (!q) return [{ t: text, hit: false }];
+  const re = new RegExp(escapeRegExp(q), "ig");
+  const out: Array<{ t: string; hit: boolean }> = [];
+  let last = 0;
+  let m: RegExpExecArray | null;
+
+  while ((m = re.exec(text)) !== null) {
+    const start = m.index;
+    const end = start + m[0].length;
+    if (start > last) out.push({ t: text.slice(last, start), hit: false });
+    out.push({ t: text.slice(start, end), hit: true });
+    last = end;
+    if (re.lastIndex === m.index) re.lastIndex++;
+  }
+  if (last < text.length) out.push({ t: text.slice(last), hit: false });
+  return out.length ? out : [{ t: text, hit: false }];
+}
+
+/**
+ * Render “manuale” senza dipendenze:
+ * - headings "# / ## / ###"
+ * - liste "- / *"
+ * - code fences ```...```
+ * - paragrafi
+ */
+function renderManualBlocks(content: string) {
+  const lines = content.split("\n");
+  const blocks: Array<
+    | { kind: "h1" | "h2" | "h3"; text: string }
+    | { kind: "p"; text: string }
+    | { kind: "ul"; items: string[] }
+    | { kind: "code"; text: string }
+    | { kind: "hr" }
+  > = [];
+
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+
+    // code fence
+    if (line.trim().startsWith("```")) {
+      const buf: string[] = [];
+      i++;
+      while (i < lines.length && !lines[i].trim().startsWith("```")) {
+        buf.push(lines[i]);
+        i++;
+      }
+      if (i < lines.length && lines[i].trim().startsWith("```")) i++;
+      blocks.push({ kind: "code", text: buf.join("\n") });
+      continue;
+    }
+
+    const l = line.trim();
+
+    if (!l) {
+      i++;
+      continue;
+    }
+
+    if (l === "---" || l === "—" || l === "___") {
+      blocks.push({ kind: "hr" });
+      i++;
+      continue;
+    }
+
+    if (l.startsWith("### ")) {
+      blocks.push({ kind: "h3", text: l.replace(/^###\s+/, "") });
+      i++;
+      continue;
+    }
+    if (l.startsWith("## ")) {
+      blocks.push({ kind: "h2", text: l.replace(/^##\s+/, "") });
+      i++;
+      continue;
+    }
+    if (l.startsWith("# ")) {
+      blocks.push({ kind: "h1", text: l.replace(/^#\s+/, "") });
+      i++;
+      continue;
+    }
+
+    // unordered list
+    if (l.startsWith("- ") || l.startsWith("* ")) {
+      const items: string[] = [];
+      while (i < lines.length) {
+        const li = lines[i].trim();
+        if (!(li.startsWith("- ") || li.startsWith("* "))) break;
+        items.push(li.replace(/^[-*]\s+/, ""));
+        i++;
+      }
+      blocks.push({ kind: "ul", items });
+      continue;
+    }
+
+    // paragraph (merge until blank)
+    const buf: string[] = [line];
+    i++;
+    while (i < lines.length && lines[i].trim() !== "") {
+      const nx = lines[i].trim();
+      if (nx.startsWith("```") || nx.startsWith("# ") || nx.startsWith("## ") || nx.startsWith("### ")) break;
+      if (nx.startsWith("- ") || nx.startsWith("* ")) break;
+      if (nx === "---" || nx === "—" || nx === "___") break;
+      buf.push(lines[i]);
+      i++;
+    }
+    blocks.push({ kind: "p", text: buf.join("\n") });
+  }
+
+  return blocks;
+}
+
+export default function AdminDocsPage() {
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState<null | "regen_all" | "regen_errors">(null);
+  const [error, setError] = useState<string | null>(null);
+  const [docs, setDocs] = useState<DocRow[]>([]);
+  const [scope, setScope] = useState<"both" | "tenant" | "global">("both");
+
+  const [q, setQ] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const copyTimer = useRef<number | null>(null);
+
+  // UI filters
+  const [showOnlyErrors, setShowOnlyErrors] = useState(false);
+  const [tagFilter, setTagFilter] = useState<string>("");
+
+  const [collapsedChapters, setCollapsedChapters] = useState<Record<string, boolean>>({});
+
+  const restaurantId = useMemo(() => {
+    return getCookie("active-restaurant-id") || getCookie("restaurant_id") || null;
+  }, []);
+
+  const load = async () => {
+    setLoading(true);
+    setError(null);
+
+    try {
+      const url =
+        scope === "global"
+          ? "/api/admin/docs?scope=global"
+          : scope === "tenant"
+            ? `/api/admin/docs?scope=tenant&restaurantId=${encodeURIComponent(restaurantId || "")}`
+            : `/api/admin/docs?scope=both&restaurantId=${encodeURIComponent(restaurantId || "")}`;
+
+      const res = await fetch(url, { cache: "no-store" });
+      const json = await res.json().catch(() => null);
+
+      if (!res.ok || !json?.ok) {
+        const msg = (json && (json.error || json.message)) || `HTTP ${res.status} ${res.statusText}`;
+        throw new Error(String(msg));
+      }
+
+      const list = (json.docs || []) as DocRow[];
+      setDocs(list);
+
+      // Selezione smart: se non selezionato, prendi il primo non-errore, altrimenti il primo
+      if (!selectedId) {
+        const firstOk = list.find((d) => !docIsError(d));
+        const first = firstOk || list[0];
+        setSelectedId(first ? String(first.id) : null);
+      } else {
+        // se l'id non esiste più, ripiega
+        const exists = list.some((d) => String(d.id) === String(selectedId));
+        if (!exists) {
+          const firstOk = list.find((d) => !docIsError(d));
+          const first = firstOk || list[0];
+          setSelectedId(first ? String(first.id) : null);
+        }
+      }
+    } catch (e: any) {
+      setError(String(e?.message || e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scope]);
+
+  const allTags = useMemo(() => {
+    const set = new Set<string>();
+    for (const d of docs) for (const t of normalizeTags(d.tags)) set.add(t);
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [docs]);
+
+  const filtered = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    const tag = tagFilter.trim().toLowerCase();
+
+    return docs.filter((d) => {
+      if (showOnlyErrors && !docIsError(d)) return false;
+
+      if (tag) {
+        const tags = normalizeTags(d.tags).map((x) => x.toLowerCase());
+        if (!tags.includes(tag)) return false;
+      }
+
+      if (!s) return true;
+      const hay = `${d.title || ""}\n${d.section || ""}\n${d.content || ""}`.toLowerCase();
+      return hay.includes(s);
+    });
+  }, [docs, q, showOnlyErrors, tagFilter]);
+
+  const selected = useMemo(() => {
+    if (!selectedId) return null;
+    return (
+      filtered.find((d) => String(d.id) === String(selectedId)) ||
+      docs.find((d) => String(d.id) === String(selectedId)) ||
+      null
+    );
+  }, [docs, filtered, selectedId]);
+
+  const counts = useMemo(() => {
+    const total = filtered.length;
+    const errors = filtered.filter(docIsError).length;
+    const tenant = filtered.filter((d) => !!d.restaurant_id).length;
+    const global = filtered.filter((d) => !d.restaurant_id).length;
+    return { total, errors, tenant, global };
+  }, [filtered]);
+
+  const grouped = useMemo(() => {
+    const map: Record<string, DocRow[]> = {};
+    for (const d of filtered) {
+      const ch = chapterFromDoc(d);
+      if (!map[ch]) map[ch] = [];
+      map[ch].push(d);
+    }
+    const order = Object.keys(map).sort((a, b) => {
+      const prio = (x: string) => {
+        if (x === "Prenotazioni") return 1;
+        if (x === "Tavoli / Sala") return 2;
+        if (x === "Sala in tempo reale") return 3;
+        if (x === "Cassa / POS") return 4;
+        if (x === "Impostazioni") return 5;
+        if (x === "Suggerimenti operativi") return 6;
+        if (x === "Notifiche") return 7;
+        if (x === "Riepiloghi") return 8;
+        if (x === "Manuale") return 9;
+        if (x === "Altro") return 99;
+        return 50;
+      };
+      return prio(a) - prio(b) || a.localeCompare(b);
+    });
+
+    // sort inside each chapter: tenant first, then global, then date desc
+    for (const k of Object.keys(map)) {
+      map[k].sort((a, b) => {
+        const aTenant = a.restaurant_id ? 1 : 0;
+        const bTenant = b.restaurant_id ? 1 : 0;
+        if (aTenant !== bTenant) return bTenant - aTenant;
+        const at = new Date(a.created_at || 0).getTime();
+        const bt = new Date(b.created_at || 0).getTime();
+        return bt - at;
+      });
+    }
+
+    return { order, map };
+  }, [filtered]);
+
+  const nav = useMemo(() => {
+    if (!selected) return { prev: null as DocRow | null, next: null as DocRow | null };
+    const list = filtered;
+    const idx = list.findIndex((d) => String(d.id) === String(selected.id));
+    const prev = idx > 0 ? list[idx - 1] : null;
+    const next = idx >= 0 && idx < list.length - 1 ? list[idx + 1] : null;
+    return { prev, next };
+  }, [filtered, selected]);
+
+  const regen = async (mode: "regen_all" | "regen_errors") => {
+    setBusy(mode);
+    setError(null);
+
+    try {
+      // Per global: /api/docs-sync
+      // Per tenant: /api/docs-sync?restaurantId=...
+      const isTenantMode = scope === "tenant" || scope === "both";
+      const canTenant = !!restaurantId;
+
+      let url = "/api/docs-sync";
+      if (isTenantMode && canTenant) {
+        url = `/api/docs-sync?restaurantId=${encodeURIComponent(restaurantId)}`;
+      } else if (scope === "tenant" && !restaurantId) {
+        throw new Error("Ristorante non selezionato.");
+      }
+
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      });
+
+      const json = await res.json().catch(() => null);
+
+      if (!res.ok || !json?.ok) {
+        const msg = (json && (json.error || json.message)) || `HTTP ${res.status} ${res.statusText}`;
+        throw new Error(String(msg));
+      }
+
+      await load();
+    } catch (e: any) {
+      setError(String(e?.message || e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const onCopy = async () => {
+    const text = selected?.content || "";
+    if (!text) return;
+
+    const ok = await copyToClipboard(text);
+    if (!ok) {
+      setCopied("Copia non riuscita.");
+      return;
+    }
+    setCopied("Copiato ✅");
+    if (copyTimer.current) window.clearTimeout(copyTimer.current);
+    copyTimer.current = window.setTimeout(() => setCopied(null), 1500);
+  };
+
+  const onSelect = (id: string) => setSelectedId(id);
+
+  const toggleChapter = (ch: string) => {
+    setCollapsedChapters((prev) => ({ ...prev, [ch]: !prev[ch] }));
+  };
+
+  const topBarTone =
+    "bg-slate-950/70 backdrop-blur-xl border-b border-white/10 shadow-[0_10px_40px_rgba(0,0,0,0.35)]";
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-white">
+      {/* Top sticky bar */}
+      <div className={`sticky top-0 z-30 ${topBarTone}`}>
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 py-4">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-white/10 border border-white/10">
+                  📚
+                </span>
+                <div className="min-w-0">
+                  <h1 className="text-xl sm:text-2xl font-semibold tracking-tight truncate">
+                    Manuale operativo
+                  </h1>
+                  <p className="text-xs sm:text-sm text-white/55 truncate">
+                    Manuale globale + manuale del tuo ristorante.
+                  </p>
+                </div>
+              </div>
+              <p className="text-[11px] text-white/35 mt-2">
+                RID: <span className="text-white/55">{restaurantId || "mancante (seleziona un ristorante)"}</span>
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-2 items-center">
+              <KPIChip label="Tot" value={counts.total} tone="slate" />
+              <KPIChip label="Tenant" value={counts.tenant} tone="cyan" />
+              <KPIChip label="Global" value={counts.global} tone="slate" />
+              <KPIChip label="Da riprovare" value={counts.errors} tone={counts.errors ? "rose" : "emerald"} />
+
+              <div className="mx-1 hidden sm:block h-8 w-px bg-white/10" />
+
+              <button
+                onClick={load}
+                disabled={loading || !!busy}
+                className={[
+                  "px-4 py-2 rounded-2xl border transition text-sm",
+                  loading || busy
+                    ? "opacity-60 cursor-not-allowed bg-white/5 border-white/10"
+                    : "bg-white/10 hover:bg-white/15 border-white/15",
+                ].join(" ")}
+              >
+                Aggiorna
+              </button>
+
+              <button
+                onClick={() => regen("regen_all")}
+                disabled={loading || !!busy}
+                className={[
+                  "px-4 py-2 rounded-2xl transition text-sm",
+                  loading || busy ? "opacity-60 cursor-not-allowed bg-emerald-600/40" : "bg-emerald-600 hover:bg-emerald-500",
+                ].join(" ")}
+                title="Aggiorna il manuale"
+              >
+                {busy === "regen_all" ? "⏳ Aggiorno…" : "Aggiorna manuale"}
+              </button>
+
+              <button
+                onClick={() => regen("regen_errors")}
+                disabled={loading || !!busy || counts.errors === 0}
+                className={[
+                  "px-4 py-2 rounded-2xl transition text-sm",
+                  loading || busy || counts.errors === 0
+                    ? "opacity-60 cursor-not-allowed bg-rose-600/30"
+                    : "bg-rose-600 hover:bg-rose-500",
+                ].join(" ")}
+                title="Riprova le sezioni non riuscite"
+              >
+                {busy === "regen_errors" ? "⏳ Riprovo…" : `Riprova (${counts.errors})`}
+              </button>
+            </div>
+          </div>
+
+          {/* Controls row */}
+          <div className="mt-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-wrap gap-2 items-center">
+              <Toggle label="Both" active={scope === "both"} onClick={() => setScope("both")} />
+              <Toggle label="Tenant" active={scope === "tenant"} onClick={() => setScope("tenant")} />
+              <Toggle label="Global" active={scope === "global"} onClick={() => setScope("global")} />
+
+              <span className="mx-1 hidden sm:block h-8 w-px bg-white/10" />
+
+              <button
+                onClick={() => setShowOnlyErrors((v) => !v)}
+                className={[
+                  "px-3 py-2 rounded-2xl border transition text-sm",
+                  showOnlyErrors
+                    ? "bg-rose-500/15 border-rose-400/30 text-rose-200"
+                    : "bg-white/5 border-white/10 text-white/70 hover:bg-white/10 hover:text-white",
+                ].join(" ")}
+                title="Mostra solo sezioni da riprovare"
+              >
+                {showOnlyErrors ? "Da riprovare: ON" : "Da riprovare: OFF"}
+              </button>
+
+              <div className="hidden sm:block">
+                <select
+                  value={tagFilter}
+                  onChange={(e) => setTagFilter(e.target.value)}
+                  className="px-3 py-2 rounded-2xl bg-white/5 border border-white/10 text-sm outline-none focus:border-white/20"
+                  title="Filtro per argomento"
+                >
+                  <option value="">Argomenti: tutti</option>
+                  {allTags.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
+              <div className="relative w-full sm:w-[28rem]">
+                <input
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder="Cerca nel manuale…"
+                  className="w-full pl-10 pr-4 py-2 rounded-2xl bg-white/5 border border-white/10 outline-none focus:border-white/20"
+                />
+                <div className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40">⌕</div>
+              </div>
+
+              <div className="text-xs text-white/45">
+                Tip: cerca per parole chiave (es. “prenotazioni”, “tavoli”, “cassa”, “notifiche”).
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 py-6">
+        {loading ? (
+          <div className="p-5 rounded-3xl bg-white/5 border border-white/10">⏳ Carico manuale…</div>
+        ) : error ? (
+          <div className="p-5 rounded-3xl bg-rose-950/30 border border-rose-400/40 text-rose-200">⚠️ {error}</div>
+        ) : filtered.length === 0 ? (
+          <div className="p-5 rounded-3xl bg-white/5 border border-white/10 text-white/70">Nessun contenuto trovato.</div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            {/* LEFT */}
+            <aside className="lg:col-span-4 rounded-3xl border border-white/10 bg-white/5 overflow-hidden">
+              <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between">
+                <div className="text-sm font-semibold">Indice</div>
+                <div className="text-xs text-white/50">{filtered.length} voci</div>
+              </div>
+
+              <div className="max-h-[72vh] overflow-auto">
+                {grouped.order.map((ch) => {
+                  const items = grouped.map[ch] || [];
+                  const isCollapsed = !!collapsedChapters[ch];
+                  const hasErrors = items.some((d) => docIsError(d));
+
+                  return (
+                    <div key={ch} className="border-b border-white/10">
+                      <button
+                        onClick={() => toggleChapter(ch)}
+                        className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-white/5 transition"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-white/60">{isCollapsed ? "▸" : "▾"}</span>
+                          <div className="min-w-0">
+                            <div className="text-sm font-semibold truncate">{ch}</div>
+                            <div className="text-[11px] text-white/45">{items.length} sezioni</div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          {hasErrors ? <Badge tone="rose">DA RIPROVARE</Badge> : <Badge tone="emerald">OK</Badge>}
+                        </div>
+                      </button>
+
+                      {!isCollapsed ? (
+                        <div className="pb-2">
+                          {items.map((d) => {
+                            const id = String(d.id);
+                            const active = selectedId && String(selectedId) === id;
+                            const err = docIsError(d);
+                            const sc = scopeLabel(d);
+                            const tags = normalizeTags(d.tags);
+
+                            return (
+                              <button
+                                key={id}
+                                onClick={() => onSelect(id)}
+                                className={[
+                                  "w-full text-left px-4 py-3 transition",
+                                  active ? "bg-white/10" : "hover:bg-white/5",
+                                ].join(" ")}
+                              >
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="min-w-0">
+                                    <div className="text-sm font-semibold truncate">{shortTitle(d)}</div>
+                                    <div className="text-xs text-white/50 truncate">{d.section || "Senza sezione"}</div>
+                                  </div>
+
+                                  <div className="flex items-center gap-2 shrink-0">
+                                    <Badge tone={sc === "TENANT" ? "cyan" : "slate"}>{sc}</Badge>
+                                    <Badge tone={err ? "rose" : "emerald"}>{err ? "DA RIPROVARE" : "OK"}</Badge>
+                                  </div>
+                                </div>
+
+                                <div className="mt-2 flex items-center justify-between gap-2">
+                                  <div className="text-[11px] text-white/40">{toLocal(d.created_at)}</div>
+                                  {tags.length ? (
+                                    <div className="flex gap-1 flex-wrap justify-end">
+                                      {tags.slice(0, 3).map((t) => (
+                                        <span
+                                          key={t}
+                                          className="text-[10px] px-2 py-0.5 rounded-full border border-white/10 bg-white/5 text-white/55"
+                                        >
+                                          {t}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  ) : null}
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            </aside>
+
+            {/* RIGHT */}
+            <section className="lg:col-span-8 rounded-3xl border border-white/10 bg-white/5 overflow-hidden">
+              <div className="px-4 py-3 border-b border-white/10 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold truncate">{selected?.title || "Seleziona una sezione"}</div>
+                  <div className="text-xs text-white/50 truncate">{selected?.section || ""}</div>
+                </div>
+
+                <div className="flex flex-wrap gap-2 items-center">
+                  {selected ? (
+                    <>
+                      <Badge tone={scopeLabel(selected) === "TENANT" ? "cyan" : "slate"}>{scopeLabel(selected)}</Badge>
+                      <Badge tone={docIsError(selected) ? "rose" : "emerald"}>
+                        {docIsError(selected) ? "DA RIPROVARE" : "OK"}
+                      </Badge>
+                      <span className="text-xs text-white/40">{toLocal(selected.created_at)}</span>
+                    </>
+                  ) : null}
+
+                  <button
+                    onClick={onCopy}
+                    disabled={!selected?.content}
+                    className={[
+                      "px-3 py-2 rounded-2xl border text-sm transition",
+                      selected?.content
+                        ? "bg-white/10 border-white/15 hover:bg-white/15"
+                        : "opacity-60 cursor-not-allowed bg-white/5 border-white/10",
+                    ].join(" ")}
+                    title="Copia"
+                  >
+                    Copia
+                  </button>
+                </div>
+              </div>
+
+              {copied ? (
+                <div className="px-4 py-2 text-xs text-emerald-200 bg-emerald-500/10 border-b border-white/10">
+                  {copied}
+                </div>
+              ) : null}
+
+              <Viewer doc={selected} query={q} prev={nav.prev} next={nav.next} onSelect={onSelect} />
+            </section>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Viewer({
+  doc,
+  query,
+  prev,
+  next,
+  onSelect,
+}: {
+  doc: DocRow | null;
+  query: string;
+  prev: DocRow | null;
+  next: DocRow | null;
+  onSelect: (id: string) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+
+  // ✅ hooks sempre chiamati, anche quando doc è null
+  const raw = doc?.content || "";
+  const err = doc ? docIsError(doc) : false;
+
+  useEffect(() => {
+    setExpanded(false);
+  }, [doc?.id]);
+
+  const isLong = raw.length > 14000;
+
+  const effectiveRaw = useMemo(() => {
+    return isLong ? (expanded ? raw : safeSlice(raw, 14000)) : raw;
+  }, [raw, isLong, expanded]);
+
+  const blocks = useMemo(() => renderManualBlocks(effectiveRaw), [effectiveRaw]);
+
+  if (!doc) {
+    return <div className="p-6 text-white/70">Seleziona una sezione dall’indice.</div>;
+  }
+
+  return (
+    <div className="p-4 sm:p-6">
+      {err ? (
+        <div className="mb-4 rounded-3xl border border-rose-400/40 bg-rose-950/25 p-4 text-rose-200">
+          <div className="font-semibold text-sm">Sezione da riprovare</div>
+          <div className="text-xs text-rose-200/80 mt-1">
+            Questa sezione non è stata completata. Premi “Riprova” in alto per aggiornarla.
+          </div>
+        </div>
+      ) : null}
+
+      <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex items-center gap-2 text-xs text-white/50">
+          {Array.isArray(doc.tags) && doc.tags.length ? (
+            <span className="px-2 py-1 rounded-xl bg-white/5 border border-white/10">
+              {normalizeTags(doc.tags).slice(0, 6).join(" • ")}
+            </span>
+          ) : null}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => prev && onSelect(String(prev.id))}
+            disabled={!prev}
+            className={[
+              "px-3 py-2 rounded-2xl border text-sm transition",
+              prev
+                ? "bg-white/10 border-white/15 hover:bg-white/15"
+                : "opacity-60 cursor-not-allowed bg-white/5 border-white/10",
+            ].join(" ")}
+            title="Sezione precedente"
+          >
+            ← Prev
+          </button>
+
+          <button
+            onClick={() => next && onSelect(String(next.id))}
+            disabled={!next}
+            className={[
+              "px-3 py-2 rounded-2xl border text-sm transition",
+              next
+                ? "bg-white/10 border-white/15 hover:bg-white/15"
+                : "opacity-60 cursor-not-allowed bg-white/5 border-white/10",
+            ].join(" ")}
+            title="Sezione successiva"
+          >
+            Next →
+          </button>
+
+          {isLong ? (
+            <button
+              onClick={() => setExpanded((v) => !v)}
+              className="px-3 py-2 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 transition text-sm"
+            >
+              {expanded ? "Comprimi" : "Espandi"}
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="rounded-3xl border border-white/10 bg-gradient-to-b from-white/[0.06] to-white/[0.03] p-4 sm:p-6 shadow-[0_0_40px_rgba(56,189,248,0.06)]">
+        <ManualRenderer blocks={blocks} query={query} />
+      </div>
+    </div>
+  );
+}
+
+
+function ManualRenderer({
+  blocks,
+  query,
+}: {
+  blocks: ReturnType<typeof renderManualBlocks>;
+  query: string;
+}) {
+  return (
+    <div className="prose prose-invert max-w-none">
+      {blocks.map((b, idx) => {
+        if (b.kind === "hr") {
+          return <div key={idx} className="my-6 h-px bg-white/10" />;
+        }
+
+        if (b.kind === "h1") {
+          return (
+            <h2 key={idx} className="text-xl sm:text-2xl font-semibold tracking-tight text-white">
+              <Highlighted text={b.text} query={query} />
+            </h2>
+          );
+        }
+        if (b.kind === "h2") {
+          return (
+            <h3 key={idx} className="mt-6 text-lg sm:text-xl font-semibold text-white">
+              <Highlighted text={b.text} query={query} />
+            </h3>
+          );
+        }
+        if (b.kind === "h3") {
+          return (
+            <h4 key={idx} className="mt-5 text-base sm:text-lg font-semibold text-white/95">
+              <Highlighted text={b.text} query={query} />
+            </h4>
+          );
+        }
+        if (b.kind === "ul") {
+          return (
+            <ul key={idx} className="mt-3 space-y-2 list-disc pl-5 text-white/85">
+              {b.items.map((it, j) => (
+                <li key={j} className="leading-relaxed">
+                  <Highlighted text={it} query={query} />
+                </li>
+              ))}
+            </ul>
+          );
+        }
+        if (b.kind === "code") {
+          return (
+            <pre
+              key={idx}
+              className="mt-4 rounded-2xl border border-white/10 bg-black/40 p-4 overflow-auto text-[12px] leading-relaxed text-white/80"
+            >
+              <code>{b.text}</code>
+            </pre>
+          );
+        }
+
+        return (
+          <p key={idx} className="mt-3 text-white/85 leading-relaxed whitespace-pre-wrap">
+            <Highlighted text={b.text} query={query} />
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
+function Highlighted({ text, query }: { text: string; query: string }) {
+  const parts = useMemo(() => highlightText(text, query), [text, query]);
+  return (
+    <>
+      {parts.map((p, i) =>
+        p.hit ? (
+          <mark key={i} className="rounded-md px-1 py-0.5 bg-cyan-400/20 text-cyan-100 border border-cyan-300/30">
+            {p.t}
+          </mark>
+        ) : (
+          <span key={i}>{p.t}</span>
+        )
+      )}
+    </>
+  );
+}
+
+function Toggle(props: { label: string; active: boolean; onClick: () => void }) {
+  return (
+    <button
+      onClick={props.onClick}
+      className={[
+        "px-3 py-2 rounded-2xl border transition text-sm",
+        props.active
+          ? "bg-white/10 border-white/20 text-white"
+          : "bg-transparent border-white/10 text-white/70 hover:bg-white/5 hover:text-white",
+      ].join(" ")}
+    >
+      {props.label}
+    </button>
+  );
+}
+
+function Badge(props: { children: any; tone: "emerald" | "rose" | "cyan" | "slate" }) {
+  const cls =
+    props.tone === "emerald"
+      ? "bg-emerald-500/15 text-emerald-200 border-emerald-400/30"
+      : props.tone === "rose"
+        ? "bg-rose-500/15 text-rose-200 border-rose-400/30"
+        : props.tone === "cyan"
+          ? "bg-cyan-500/15 text-cyan-200 border-cyan-400/30"
+          : "bg-white/10 text-white/70 border-white/15";
+
+  return <span className={["text-[11px] px-2 py-1 rounded-xl border", cls].join(" ")}>{props.children}</span>;
+}
+
+function KPIChip(props: { label: string; value: number; tone: "emerald" | "rose" | "cyan" | "slate" }) {
+  const cls =
+    props.tone === "emerald"
+      ? "bg-emerald-500/10 border-emerald-400/20 text-emerald-200"
+      : props.tone === "rose"
+        ? "bg-rose-500/10 border-rose-400/20 text-rose-200"
+        : props.tone === "cyan"
+          ? "bg-cyan-500/10 border-cyan-400/20 text-cyan-200"
+          : "bg-white/5 border-white/10 text-white/70";
+
+  return (
+    <div className={["inline-flex items-center gap-2 px-3 py-2 rounded-2xl border", cls].join(" ")}>
+      <span className="text-[11px] uppercase tracking-wide opacity-80">{props.label}</span>
+      <span className="text-sm font-semibold">{props.value}</span>
+    </div>
+  );
+}
