@@ -389,25 +389,121 @@ ${chapterText}
 function pickFilesForChapter(allFilesRel: string[], chapterId: string) {
   const id = chapterId.toLowerCase();
 
-  const matchers: Array<{ id: string; rx: RegExp }> = [
-    { id: "prenotazioni", rx: /(prenot|booking|reservation|guest|pax)/i },
-    { id: "tavoli", rx: /(table|tavol|floor|plan|occupancy|seated|checkout)/i },
-    { id: "cockpit", rx: /(cockpit|live|realtime|timeline|kpi|queue|service)/i },
-    { id: "pos", rx: /(pos|receipt|order|conto|cassa|payments?)/i },
-    { id: "impostazioni", rx: /(settings|wizard|area|orari|branding|team)/i },
-    { id: "notifiche", rx: /(telegram|whatsapp|notify|notific|channel)/i },
-    { id: "analytics", rx: /(analytics|snapshot|report|export|stats)/i },
-    { id: "ai", rx: /(ai|assistant|director|decision|docs|memory)/i },
-    { id: "staff", rx: /(staff|turni|shift|schedule)/i },
+  // Matchers per capitoli "sidebar-driven"
+  // Regola: prima cerchiamo match specifici; se pochi, allarghiamo ai generici; se zero, fallback.
+  const matchers: Array<{ id: string; rx: RegExp; fallbackRx?: RegExp }> = [
+    {
+      id: "prenotazioni",
+      rx: /(prenot|booking|reservation|guest|pax|calendar|calendario|archivio)/i,
+    },
+    {
+      id: "checkin-reception",
+      rx: /(check[\s-]?in|reception|accoglien|arriv|host|front|door)/i,
+      fallbackRx: /(prenot|reservation|guest|pax)/i,
+    },
+    {
+      id: "gestione-tavoli",
+      rx: /(gestione[-_ ]?tavol|table(s)?|tavol|occupancy|occupaz|seated|fullyseated|checkout|block|blocked|reserved|arriving)/i,
+      fallbackRx: /(floor|plan|piantina|sala)/i,
+    },
+    {
+      id: "assegnazione-tavoli",
+      rx: /(assegn|assign|assignment|n[°o]?\s*tav|table_id|tableid|settable|marktable|unsettable|occupancy|reservation.*table|table.*reservation)/i,
+      fallbackRx: /(tavol|table|occupancy|seated|checkout)/i,
+    },
+    {
+      id: "piantina-sala",
+      rx: /(floor[\s-]?plan|piantina|layout|map|canvas|drag|drop|tables?[-_ ]?map|advancedfloorplan|floorplanpage|sala)/i,
+      fallbackRx: /(tavol|table|occupancy)/i,
+    },
+    {
+      id: "cockpit-control-center",
+      rx: /(cockpit|control[\s-]?center|live|realtime|timeline|kpi|queue|service|snapshot|rt|channels?)/i,
+      fallbackRx: /(director|ai|analysis)/i,
+    },
+    {
+      id: "ordine-di-servizio",
+      rx: /(ordine[-_ ]?di[-_ ]?servizio|service[-_ ]?order|service[-_ ]?queue|queue|tempi|timer|wait|attesa|priorit|pass|bump|course|runner)/i,
+      fallbackRx: /(cockpit|timeline|kpi|service)/i,
+    },
+    {
+      id: "pos",
+      rx: /(pos|receipt|conto|cassa|order|ordine|pagament|payment|checkout|fattur|scontrin)/i,
+    },
+    {
+      id: "clienti",
+      rx: /(clienti|customers?|rubrica|contacts?|phone|telefono|mail|email|anagrafic|loyalty|fidelity)/i,
+    },
+    {
+      id: "staff-hub",
+      rx: /(staff[\s-]?hub|staff|team|persona|users?|ruoli|role|permessi|members)/i,
+      fallbackRx: /(turni|shift|schedule)/i,
+    },
+    {
+      id: "turni-presenze",
+      rx: /(turni|shift|schedule|rota|presenz|attendance|timesheet|clock[\s-]?in|clock[\s-]?out)/i,
+      fallbackRx: /(staff|team)/i,
+    },
+    {
+      id: "briefing-debrief",
+      rx: /(briefing|debrief|audio|voice|note|memo|report|fine[\s-]?servizio|pre[\s-]?servizio)/i,
+      fallbackRx: /(ops|director|ai|timeline)/i,
+    },
+    {
+      id: "ai-director",
+      rx: /(ai|assistant|director|decision|cards?|explain|analysis|ops|memory|knowledge|docs)/i,
+      fallbackRx: /(notify|notific|telegram|whatsapp)/i,
+    },
+    {
+      id: "notifiche",
+      rx: /(telegram|whatsapp|notify|notific|channel|alert|message|sms)/i,
+    },
+    {
+      id: "analytics",
+      rx: /(analytics|report|export|stats|metric|chart|graf|kpi|trend)/i,
+      fallbackRx: /(snapshot|history)/i,
+    },
+    {
+      id: "impostazioni-iniziali",
+      rx: /(impostazioni|settings|wizard|setup|config|branding|orari|hours|opening|chius|policy)/i,
+      fallbackRx: /(aree|areas?)/i,
+    },
+    {
+      id: "gestisci-aree",
+      rx: /(gestisci[-_ ]?aree|aree|areas?|zone|sezioni|rooms?|tables?[-_ ]?areas?)/i,
+      fallbackRx: /(impostazioni|settings|wizard)/i,
+    },
   ];
 
   const m = matchers.find((x) => id.includes(x.id));
   const rx = m?.rx;
+  const fb = m?.fallbackRx;
+
+  const scorePath = (p: string) => {
+    // punteggio semplice: file più "vicini" alle feature hanno priorità
+    let s = 0;
+    if (/app\/admin\//i.test(p)) s += 3;
+    if (/components\//i.test(p)) s += 2;
+    if (/cockpit/i.test(p)) s += id.includes("cockpit") ? 3 : 0;
+    if (/floor|plan|piantina/i.test(p)) s += id.includes("piantina") ? 4 : 0;
+    if (/table|tavol/i.test(p)) s += id.includes("tavoli") ? 2 : 0;
+    if (/assistant|director|ai/i.test(p)) s += id.includes("ai") ? 3 : 0;
+    return s;
+  };
+
+  const pickTop = (list: string[]) =>
+    list
+      .slice()
+      .sort((a, b) => scorePath(b) - scorePath(a) || a.localeCompare(b))
+      .slice(0, MAX_FILES_PER_CHAPTER);
 
   const hits = rx ? allFilesRel.filter((p) => rx.test(p)) : [];
-  if (hits.length) return hits.slice(0, MAX_FILES_PER_CHAPTER);
+  if (hits.length) return pickTop(hits);
 
-  return allFilesRel.slice(0, Math.min(MAX_FILES_PER_CHAPTER, allFilesRel.length));
+  const fbHits = fb ? allFilesRel.filter((p) => fb.test(p)) : [];
+  if (fbHits.length) return pickTop(fbHits);
+
+  return pickTop(allFilesRel);
 }
 
 function buildChapterText(rootDir: string, relPaths: string[]) {
