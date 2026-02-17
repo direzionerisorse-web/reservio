@@ -240,13 +240,110 @@ type OutlineChapter = {
   tags: string[]; // 3-8 tags
 };
 
-function safeJsonParse<T>(s: string): T | null {
-  try {
-    return JSON.parse(s) as T;
-  } catch {
-    return null;
-  }
-}
+const FIXED_OUTLINE: OutlineChapter[] = [
+  {
+    id: "prenotazioni",
+    title: "Prenotazioni",
+    focus: "Gestire prenotazioni, calendario, oggi, nuova prenotazione e archivio",
+    tags: ["prenotazioni", "calendario", "oggi", "clienti", "operativo"],
+  },
+  {
+    id: "checkin-reception",
+    title: "Check-in & Reception",
+    focus: "Accoglienza, check-in, gestione arrivi e stato clienti in ingresso",
+    tags: ["accoglienza", "check-in", "arrivi", "reception", "operativo"],
+  },
+  {
+    id: "gestione-tavoli",
+    title: "Gestione Tavoli",
+    focus: "Stati tavoli, occupazione, arrivi, prenotati, blocchi e rotazione sala",
+    tags: ["tavoli", "sala", "stati", "rotazione", "operativo"],
+  },
+  {
+    id: "assegnazione-tavoli",
+    title: "Assegnazione Tavoli",
+    focus: "Assegnare un tavolo a una prenotazione e rimetterlo disponibile quando finisce",
+    tags: ["assegnazione", "tavoli", "prenotazioni", "operativo"],
+  },
+  {
+    id: "piantina-sala",
+    title: "Piantina Sala",
+    focus: "Usare la piantina per vedere la sala e intervenire velocemente sui tavoli",
+    tags: ["piantina", "sala", "tavoli", "operativo"],
+  },
+  {
+    id: "cockpit-control-center",
+    title: "Centro di Controllo (Cockpit)",
+    focus: "Riepilogo live della sala: arrivi, carico, tempi, criticità e decisioni rapide",
+    tags: ["cockpit", "controllo", "live", "sala", "operativo"],
+  },
+  {
+    id: "ordine-di-servizio",
+    title: "Ordine di Servizio",
+    focus: "Gestire flusso servizio: priorità, tempi, note operative e coordinamento sala",
+    tags: ["servizio", "priorità", "tempi", "note", "operativo"],
+  },
+  {
+    id: "pos",
+    title: "POS / Cassa",
+    focus: "Gestione conti, ordini, pagamenti e stato tavoli con ordine",
+    tags: ["cassa", "conti", "pagamenti", "ordini", "operativo"],
+  },
+  {
+    id: "clienti",
+    title: "Elenco Clienti",
+    focus: "Rubrica clienti, storico, preferenze e contatti utili",
+    tags: ["clienti", "rubrica", "storico", "contatti", "operativo"],
+  },
+  {
+    id: "staff-hub",
+    title: "Staff Hub",
+    focus: "Strumenti rapidi per il team: comunicazioni, attività, checklist e note",
+    tags: ["staff", "team", "checklist", "note", "operativo"],
+  },
+  {
+    id: "turni-presenze",
+    title: "Turni & Presenze",
+    focus: "Gestire turni, presenze e copertura del servizio",
+    tags: ["turni", "presenze", "staff", "copertura", "operativo"],
+  },
+  {
+    id: "briefing-debrief",
+    title: "Briefing & Debrief",
+    focus: "Briefing pre-servizio e debrief post-servizio: cosa fare e cosa controllare",
+    tags: ["briefing", "debrief", "servizio", "controllo", "operativo"],
+  },
+  {
+    id: "ai-director",
+    title: "Direttore (AI Director)",
+    focus: "Suggerimenti operativi, spiegazioni e azioni consigliate in modo semplice",
+    tags: ["direttore", "ai", "decisioni", "operativo"],
+  },
+  {
+    id: "notifiche",
+    title: "Notifiche",
+    focus: "Avvisi al team e canali di comunicazione per eventi importanti",
+    tags: ["notifiche", "avvisi", "team", "operativo"],
+  },
+  {
+    id: "analytics",
+    title: "Analytics",
+    focus: "Riepiloghi, report, indicatori e analisi andamento",
+    tags: ["report", "riepiloghi", "analisi", "operativo"],
+  },
+  {
+    id: "impostazioni-iniziali",
+    title: "Impostazioni Iniziali del Ristorante",
+    focus: "Impostare dati base, orari, aree, regole e configurazione iniziale",
+    tags: ["impostazioni", "ristorante", "orari", "aree", "configurazione"],
+  },
+  {
+    id: "gestisci-aree",
+    title: "Gestisci Aree",
+    focus: "Creare e organizzare aree (sala, esterno, bimbi, ecc.) e la loro logica operativa",
+    tags: ["aree", "sala", "configurazione", "operativo"],
+  },
+];
 
 function normalizeTag(t: string) {
   return String(t || "")
@@ -268,33 +365,6 @@ function ensureChapterDefaults(ch: OutlineChapter, idx: number): OutlineChapter 
   const focus = String(ch?.focus || "").trim() || "Descrizione operativa";
   const tags = cleanTags(ch?.tags).slice(0, 8);
   return { id, title, focus, tags: tags.length ? tags : ["manuale"] };
-}
-
-function buildOutlinePrompt(sampleText: string) {
-  return `
-Voglio creare un indice (outline) di un manuale operativo per un gestionale ristorante.
-
-In base al materiale qui sotto, restituisci SOLO un JSON valido (nessun testo extra) con questo formato:
-{
-  "chapters": [
-    {
-      "id": "prenotazioni",
-      "title": "Prenotazioni",
-      "focus": "A cosa serve e come si usa la gestione prenotazioni",
-      "tags": ["prenotazioni","clienti","operativo"]
-    }
-  ]
-}
-
-Regole:
-- 7-10 capitoli massimo
-- titoli brevi e comprensibili
-- tags: 3-8 parole chiave semplici (no termini tecnici)
-- includi capitoli tipici se presenti: Prenotazioni, Tavoli/Sala, Riepilogo sala, POS, Impostazioni, Notifiche, Riepiloghi, Assistente, Staff/Turni.
-
-MATERIALE (estratto):
-${sampleText}
-`.trim();
 }
 
 function buildChapterPrompt(ch: OutlineChapter, chapterText: string) {
@@ -360,6 +430,30 @@ function buildChapterText(rootDir: string, relPaths: string[]) {
   return txt.trim();
 }
 
+// -----------------------------
+//  Guard: evita salvare come OK contenuti “errore / 429 / rate limit”
+// -----------------------------
+function looksLikeRateLimitContent(text: string) {
+  const t = String(text || "").toLowerCase();
+
+  // segnali forti
+  if (t.includes(" 429") || t.includes("429 ") || t.includes("error 429") || t.includes("http 429") || t.includes("status 429")) return true;
+  if (t.includes("rate limit") || t.includes("rate_limit")) return true;
+  if (t.includes("too many requests")) return true;
+
+  // segnali tipici “messaggio da provider” che non deve finire nel manuale
+  if (t.includes("overloaded") || t.includes("overload") || t.includes("temporarily unavailable")) return true;
+  if (t.includes("try again later") || t.includes("riprova più tardi") || t.includes("riprova tra poco")) return true;
+
+  // se sembra un payload d’errore o disclaimer tecnico
+  if (t.includes("groq") && (t.includes("error") || t.includes("request") || t.includes("limit"))) return true;
+
+  // euristica: manuale operativo non dovrebbe mai avere questi termini in apertura
+  const head = t.slice(0, 220);
+  if (head.includes("error") && (head.includes("request") || head.includes("limit") || head.includes("429"))) return true;
+
+  return false;
+}
 
 // -----------------------------
 //  POST: rigenera documentazione
@@ -401,53 +495,10 @@ export async function POST(req: Request) {
 
     const filesRel = filesAbs.map((p) => path.relative(rootDir, p));
 
-    // 2) sample per outline
-    let sample = "";
-    for (const rel of filesRel.slice(0, 80)) {
-      const full = path.join(rootDir, rel);
-      try {
-        const c = fs.readFileSync(full, "utf-8");
-        if (!c.trim()) continue;
-        sample += `\n\n===== FILE: ${rel} =====\n\n${c}`;
-        if (sample.length > CHUNK_SIZE) break;
-      } catch {
-        continue;
-      }
-    }
-    sample = sample.trim();
-    if (!sample) {
-      return NextResponse.json({ ok: false, error: "Non c'è contenuto utile per creare il manuale." }, { status: 200 });
-    }
+    // 2) OUTLINE (FISSO, ENTERPRISE) — il modello NON decide la struttura
+    const finalChapters: OutlineChapter[] = FIXED_OUTLINE.map(ensureChapterDefaults);
 
-    // 3) OUTLINE FIRST
-    const outlineRes = await groqChatWithRetry(groq, [
-      { role: "system", content: SYSTEM_PROMPT },
-      { role: "user", content: buildOutlinePrompt(sample) },
-    ]);
-
-    if (!outlineRes.ok) {
-      return NextResponse.json(
-        { ok: false, error: "Non riesco a creare l’indice del manuale in questo momento. Riprova tra poco." },
-        { status: 200 }
-      );
-    }
-
-    const parsed = safeJsonParse<{ chapters?: OutlineChapter[] }>(outlineRes.text);
-    const rawChapters = Array.isArray(parsed?.chapters) ? parsed!.chapters! : [];
-    const chapters = rawChapters.slice(0, 10).map(ensureChapterDefaults);
-
-    const finalChapters: OutlineChapter[] =
-      chapters.length > 0
-        ? chapters
-        : [
-            { id: "prenotazioni", title: "Prenotazioni", focus: "Gestione prenotazioni e clienti", tags: ["prenotazioni", "clienti", "operativo"] },
-            { id: "tavoli", title: "Tavoli / Sala", focus: "Gestione tavoli e stati in sala", tags: ["tavoli", "sala", "operativo"] },
-            { id: "impostazioni", title: "Impostazioni", focus: "Configurazione base del ristorante", tags: ["impostazioni", "configurazione", "operativo"] },
-            { id: "notifiche", title: "Notifiche", focus: "Avvisi e messaggi al team", tags: ["notifiche", "team", "operativo"] },
-            { id: "riepiloghi", title: "Riepiloghi", focus: "Controlli e riepiloghi operativi", tags: ["riepiloghi", "controllo", "operativo"] },
-          ];
-
-    // 4) Genero capitoli
+    // 3) Genero capitoli
     const generated: Array<{
       chapter: OutlineChapter;
       content: string;
@@ -480,7 +531,7 @@ export async function POST(req: Request) {
           tags: Array.from(new Set([...ch.tags, "da-riprovare"])).slice(0, 12),
           source_files: pickedFiles.slice(0, 120),
           status: "error",
-          error_hint: rateLimited ? "temporaneo" : "temporaneo",
+          error_hint: rateLimited ? "rate-limit" : "temporaneo",
         });
         continue;
       }
@@ -492,6 +543,19 @@ export async function POST(req: Request) {
         .replace(/\b(next\.?js|react|supabase|rls|api|endpoint|database|query|hook|componenti?|typescript|build|deploy)\b/gi, "")
         .replace(/\s{2,}/g, " ")
         .trim();
+
+      // ✅ HARDENING: se il modello sputa 429/rate-limit, NON salvarlo come OK
+      if (looksLikeRateLimitContent(cleaned)) {
+        generated.push({
+          chapter: ch,
+          content: "Sezione in aggiornamento. Riprova tra poco.",
+          tags: Array.from(new Set([...ch.tags, "da-riprovare"])).slice(0, 12),
+          source_files: pickedFiles.slice(0, 120),
+          status: "error",
+          error_hint: "rate-limit",
+        });
+        continue;
+      }
 
       if (!cleaned || cleaned.length < 200) {
         generated.push({
@@ -523,7 +587,7 @@ export async function POST(req: Request) {
       );
     }
 
-    // 5) cancello vecchie AUTO:* SOLO per questo ristorante
+    // 4) cancello vecchie AUTO:* SOLO per questo ristorante
     const delRes = await sb
       .from("ai_docs")
       .delete()
@@ -534,7 +598,7 @@ export async function POST(req: Request) {
       console.error("Errore cancellazione ai_docs:", delRes.error);
     }
 
-    // 6) inserisco nuove sezioni (capitoli) con tags + meta (SENZA sporcare content)
+    // 5) inserisco nuove sezioni (capitoli) con tags + meta (SENZA sporcare content)
     const rows = generated.map((g, idx) => {
       const meta = {
         chapter_id: g.chapter.id,
