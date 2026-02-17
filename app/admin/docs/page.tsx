@@ -9,6 +9,20 @@ function getCookie(name: string): string | null {
   return m ? decodeURIComponent(m[1]) : null;
 }
 
+type AIDocMeta = {
+  chapter_id?: string;
+  chapter_title?: string;
+  chapter_order?: number;
+  display_title?: string;
+  status?: "ok" | "error";
+  error_hint?: string | null;
+  section_key?: string;
+  source_files?: string[];
+  generator?: string;
+  generated_at?: string;
+  [k: string]: any;
+};
+
 type DocRow = {
   id: number | string;
   title: string | null;
@@ -22,6 +36,9 @@ type DocRow = {
   // compat con route patchata (se c'è, usiamolo)
   status?: "ok" | "error";
   error_hint?: string;
+
+  // meta (nuovo: docs-sync-v3+)
+  meta?: AIDocMeta | null;
 };
 
 function toLocal(dt: string | null | undefined): string {
@@ -85,8 +102,14 @@ function isDocErrorHeuristic(d: DocRow): boolean {
 }
 
 function docIsError(d: DocRow): boolean {
+  // priorità: meta -> colonna status -> heuristic
+  const metaStatus = d.meta?.status;
+  if (metaStatus === "error") return true;
+  if (metaStatus === "ok") return false;
+
   if (d.status === "error") return true;
   if (d.status === "ok") return false;
+
   return isDocErrorHeuristic(d);
 }
 
@@ -120,11 +143,22 @@ function chapterFromDoc(d: DocRow): string {
   return pick(s) || pick(t) || "Altro";
 }
 
-function shortTitle(d: DocRow): string {
+function displayTitle(d: DocRow): string {
+  const metaTitle = String(d.meta?.display_title || "").trim();
+  if (metaTitle) return metaTitle;
+
   const a = String(d.title || "").trim();
   if (a) return a;
-  const s = String(d.section || "").trim();
-  return s || "Senza titolo";
+
+  const sec = String(d.section || "").trim();
+  if (sec) return sec;
+
+  return "Senza titolo";
+}
+
+function shortTitle(d: DocRow): string {
+  // lasciamo compat con UI esistente, ma ora preferiamo displayTitle
+  return displayTitle(d);
 }
 
 function escapeRegExp(str: string) {
@@ -244,6 +278,56 @@ function renderManualBlocks(content: string) {
   return blocks;
 }
 
+/**
+ * Chiave stabile per selezione:
+ * - se è un capitolo AUTO, usiamo la section "AUTO:<chapter_id>" (stabile, sidebar/assistant-ready)
+ * - altrimenti fallback su id (compat)
+ */
+function stableKey(d: DocRow): string {
+  const sec = String(d.section || "").trim();
+  if (sec.toUpperCase().startsWith("AUTO:")) return sec;
+  return `ID:${String(d.id)}`;
+}
+
+function chapterOrderOf(d: DocRow): number | null {
+  const n = Number(d.meta?.chapter_order);
+  if (Number.isFinite(n) && n > 0) return n;
+  return null;
+}
+
+function compareDocsForIndex(a: DocRow, b: DocRow) {
+  const ao = chapterOrderOf(a);
+  const bo = chapterOrderOf(b);
+  if (ao !== null || bo !== null) {
+    if (ao === null) return 1;
+    if (bo === null) return -1;
+    if (ao !== bo) return ao - bo;
+
+    // stesso capitolo: tenant prima del global
+    const aTenant = a.restaurant_id ? 1 : 0;
+    const bTenant = b.restaurant_id ? 1 : 0;
+    if (aTenant !== bTenant) return bTenant - aTenant;
+
+    // poi data desc
+    const at = new Date(a.created_at || 0).getTime();
+    const bt = new Date(b.created_at || 0).getTime();
+    if (at !== bt) return bt - at;
+
+    return stableKey(a).localeCompare(stableKey(b));
+  }
+
+  // fallback: tenant first, then date desc
+  const aTenant = a.restaurant_id ? 1 : 0;
+  const bTenant = b.restaurant_id ? 1 : 0;
+  if (aTenant !== bTenant) return bTenant - aTenant;
+
+  const at = new Date(a.created_at || 0).getTime();
+  const bt = new Date(b.created_at || 0).getTime();
+  if (at !== bt) return bt - at;
+
+  return stableKey(a).localeCompare(stableKey(b));
+}
+
 export default function AdminDocsPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<null | "regen_all" | "regen_errors">(null);
@@ -252,7 +336,7 @@ export default function AdminDocsPage() {
   const [scope, setScope] = useState<"both" | "tenant" | "global">("both");
 
   const [q, setQ] = useState("");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const copyTimer = useRef<number | null>(null);
 
@@ -290,17 +374,17 @@ export default function AdminDocsPage() {
       setDocs(list);
 
       // Selezione smart: se non selezionato, prendi il primo non-errore, altrimenti il primo
-      if (!selectedId) {
+      if (!selectedKey) {
         const firstOk = list.find((d) => !docIsError(d));
         const first = firstOk || list[0];
-        setSelectedId(first ? String(first.id) : null);
+        setSelectedKey(first ? stableKey(first) : null);
       } else {
-        // se l'id non esiste più, ripiega
-        const exists = list.some((d) => String(d.id) === String(selectedId));
+        // se la chiave non esiste più, ripiega
+        const exists = list.some((d) => stableKey(d) === selectedKey);
         if (!exists) {
           const firstOk = list.find((d) => !docIsError(d));
           const first = firstOk || list[0];
-          setSelectedId(first ? String(first.id) : null);
+          setSelectedKey(first ? stableKey(first) : null);
         }
       }
     } catch (e: any) {
@@ -339,14 +423,15 @@ export default function AdminDocsPage() {
     });
   }, [docs, q, showOnlyErrors, tagFilter]);
 
+  // ✅ ordine enterprise: chapter_order -> tenant/global -> date
+  const sorted = useMemo(() => {
+    return filtered.slice().sort(compareDocsForIndex);
+  }, [filtered]);
+
   const selected = useMemo(() => {
-    if (!selectedId) return null;
-    return (
-      filtered.find((d) => String(d.id) === String(selectedId)) ||
-      docs.find((d) => String(d.id) === String(selectedId)) ||
-      null
-    );
-  }, [docs, filtered, selectedId]);
+    if (!selectedKey) return null;
+    return sorted.find((d) => stableKey(d) === selectedKey) || docs.find((d) => stableKey(d) === selectedKey) || null;
+  }, [docs, sorted, selectedKey]);
 
   const counts = useMemo(() => {
     const total = filtered.length;
@@ -358,7 +443,7 @@ export default function AdminDocsPage() {
 
   const grouped = useMemo(() => {
     const map: Record<string, DocRow[]> = {};
-    for (const d of filtered) {
+    for (const d of sorted) {
       const ch = chapterFromDoc(d);
       if (!map[ch]) map[ch] = [];
       map[ch].push(d);
@@ -380,29 +465,22 @@ export default function AdminDocsPage() {
       return prio(a) - prio(b) || a.localeCompare(b);
     });
 
-    // sort inside each chapter: tenant first, then global, then date desc
+    // sort inside each chapter con lo stesso criterio enterprise
     for (const k of Object.keys(map)) {
-      map[k].sort((a, b) => {
-        const aTenant = a.restaurant_id ? 1 : 0;
-        const bTenant = b.restaurant_id ? 1 : 0;
-        if (aTenant !== bTenant) return bTenant - aTenant;
-        const at = new Date(a.created_at || 0).getTime();
-        const bt = new Date(b.created_at || 0).getTime();
-        return bt - at;
-      });
+      map[k].sort(compareDocsForIndex);
     }
 
     return { order, map };
-  }, [filtered]);
+  }, [sorted]);
 
   const nav = useMemo(() => {
     if (!selected) return { prev: null as DocRow | null, next: null as DocRow | null };
-    const list = filtered;
-    const idx = list.findIndex((d) => String(d.id) === String(selected.id));
+    const list = sorted;
+    const idx = list.findIndex((d) => stableKey(d) === stableKey(selected));
     const prev = idx > 0 ? list[idx - 1] : null;
     const next = idx >= 0 && idx < list.length - 1 ? list[idx + 1] : null;
     return { prev, next };
-  }, [filtered, selected]);
+  }, [sorted, selected]);
 
   const regen = async (mode: "regen_all" | "regen_errors") => {
     setBusy(mode);
@@ -456,7 +534,7 @@ export default function AdminDocsPage() {
     copyTimer.current = window.setTimeout(() => setCopied(null), 1500);
   };
 
-  const onSelect = (id: string) => setSelectedId(id);
+  const onSelect = (key: string) => setSelectedKey(key);
 
   const toggleChapter = (ch: string) => {
     setCollapsedChapters((prev) => ({ ...prev, [ch]: !prev[ch] }));
@@ -477,12 +555,8 @@ export default function AdminDocsPage() {
                   📚
                 </span>
                 <div className="min-w-0">
-                  <h1 className="text-xl sm:text-2xl font-semibold tracking-tight truncate">
-                    Manuale operativo
-                  </h1>
-                  <p className="text-xs sm:text-sm text-white/55 truncate">
-                    Manuale globale + manuale del tuo ristorante.
-                  </p>
+                  <h1 className="text-xl sm:text-2xl font-semibold tracking-tight truncate">Manuale operativo</h1>
+                  <p className="text-xs sm:text-sm text-white/55 truncate">Manuale globale + manuale del tuo ristorante.</p>
                 </div>
               </div>
               <p className="text-[11px] text-white/35 mt-2">
@@ -602,7 +676,7 @@ export default function AdminDocsPage() {
           <div className="p-5 rounded-3xl bg-white/5 border border-white/10">⏳ Carico manuale…</div>
         ) : error ? (
           <div className="p-5 rounded-3xl bg-rose-950/30 border border-rose-400/40 text-rose-200">⚠️ {error}</div>
-        ) : filtered.length === 0 ? (
+        ) : sorted.length === 0 ? (
           <div className="p-5 rounded-3xl bg-white/5 border border-white/10 text-white/70">Nessun contenuto trovato.</div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -610,7 +684,7 @@ export default function AdminDocsPage() {
             <aside className="lg:col-span-4 rounded-3xl border border-white/10 bg-white/5 overflow-hidden">
               <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between">
                 <div className="text-sm font-semibold">Indice</div>
-                <div className="text-xs text-white/50">{filtered.length} voci</div>
+                <div className="text-xs text-white/50">{sorted.length} voci</div>
               </div>
 
               <div className="max-h-[72vh] overflow-auto">
@@ -641,16 +715,16 @@ export default function AdminDocsPage() {
                       {!isCollapsed ? (
                         <div className="pb-2">
                           {items.map((d) => {
-                            const id = String(d.id);
-                            const active = selectedId && String(selectedId) === id;
+                            const key = stableKey(d);
+                            const active = selectedKey && selectedKey === key;
                             const err = docIsError(d);
                             const sc = scopeLabel(d);
                             const tags = normalizeTags(d.tags);
 
                             return (
                               <button
-                                key={id}
-                                onClick={() => onSelect(id)}
+                                key={key}
+                                onClick={() => onSelect(key)}
                                 className={[
                                   "w-full text-left px-4 py-3 transition",
                                   active ? "bg-white/10" : "hover:bg-white/5",
@@ -698,7 +772,7 @@ export default function AdminDocsPage() {
             <section className="lg:col-span-8 rounded-3xl border border-white/10 bg-white/5 overflow-hidden">
               <div className="px-4 py-3 border-b border-white/10 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
-                  <div className="text-sm font-semibold truncate">{selected?.title || "Seleziona una sezione"}</div>
+                  <div className="text-sm font-semibold truncate">{selected ? displayTitle(selected) : "Seleziona una sezione"}</div>
                   <div className="text-xs text-white/50 truncate">{selected?.section || ""}</div>
                 </div>
 
@@ -755,7 +829,7 @@ function Viewer({
   query: string;
   prev: DocRow | null;
   next: DocRow | null;
-  onSelect: (id: string) => void;
+  onSelect: (key: string) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
 
@@ -801,7 +875,7 @@ function Viewer({
 
         <div className="flex items-center gap-2">
           <button
-            onClick={() => prev && onSelect(String(prev.id))}
+            onClick={() => prev && onSelect(stableKey(prev))}
             disabled={!prev}
             className={[
               "px-3 py-2 rounded-2xl border text-sm transition",
@@ -815,7 +889,7 @@ function Viewer({
           </button>
 
           <button
-            onClick={() => next && onSelect(String(next.id))}
+            onClick={() => next && onSelect(stableKey(next))}
             disabled={!next}
             className={[
               "px-3 py-2 rounded-2xl border text-sm transition",
@@ -846,14 +920,7 @@ function Viewer({
   );
 }
 
-
-function ManualRenderer({
-  blocks,
-  query,
-}: {
-  blocks: ReturnType<typeof renderManualBlocks>;
-  query: string;
-}) {
+function ManualRenderer({ blocks, query }: { blocks: ReturnType<typeof renderManualBlocks>; query: string }) {
   return (
     <div className="prose prose-invert max-w-none">
       {blocks.map((b, idx) => {
