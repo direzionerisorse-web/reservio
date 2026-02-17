@@ -695,20 +695,26 @@ export async function POST(req: Request) {
     }
 
     // 5) inserisco nuove sezioni (capitoli) con tags + meta (SENZA sporcare content)
+    //    NOTE: section è una chiave STABILE per aggancio Sidebar/Assistant (AUTO:<chapter_id>)
     const rows = generated.map((g, idx) => {
+      const sectionKey = `AUTO:${g.chapter.id}`;
+
       const meta = {
         chapter_id: g.chapter.id,
         chapter_title: g.chapter.title,
+        chapter_order: idx + 1,
+        display_title: g.chapter.title,
         status: g.status,
         error_hint: g.error_hint || null,
         source_files: g.source_files,
-        generator: "docs-sync-v2",
+        section_key: sectionKey,
+        generator: "docs-sync-v3",
         generated_at: new Date().toISOString(),
       };
 
       return {
         title: g.chapter.title,
-        section: `AUTO: ${g.chapter.title} (${idx + 1}/${generated.length})`,
+        section: sectionKey,
         content: g.content,
         tags: g.tags,
         meta,
@@ -735,15 +741,13 @@ export async function POST(req: Request) {
         files_scanned: filesRel.length,
         chapters_total: finalChapters.length,
         docs_inserted: rows.length,
+        section_format: "AUTO:<chapter_id>",
       },
       { status: 200 }
     );
   } catch (err: any) {
     console.error("DOCS-SYNC ERROR:", err);
-    return NextResponse.json(
-      { ok: false, error: "Operazione non riuscita. Riprova tra poco." },
-      { status: 200 }
-    );
+    return NextResponse.json({ ok: false, error: "Operazione non riuscita. Riprova tra poco." }, { status: 200 });
   }
 }
 
