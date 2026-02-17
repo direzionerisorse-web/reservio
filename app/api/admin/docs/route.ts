@@ -66,24 +66,75 @@ function safeLimit(n: any, def: number) {
   return Math.max(1, Math.min(500, Math.trunc(x)));
 }
 
+/**
+ * Chiave di dedupe:
+ * - per i capitoli AUTO usiamo direttamente `section` (ora è stabile: "AUTO:<chapter_id>")
+ * - fallback: id
+ * - fallback finale: rid + title + section
+ */
 function docKey(d: any): string {
+  const sec = String(d?.section || "").trim();
+  if (sec.toUpperCase().startsWith("AUTO:")) return `auto::${sec.toLowerCase()}`;
+
   const id = String(d?.id || "").trim();
   if (id) return `id::${id}`;
+
   const t = String(d?.title || "").trim().toLowerCase();
   const s = String(d?.section || "").trim().toLowerCase();
   const rid = String(d?.restaurant_id || "global").trim().toLowerCase();
   return `${rid}::${t}::${s}`;
 }
 
-function classifyFromMeta(d: any): { status: "ok" | "error"; error_hint?: string; chapter_id?: string } {
-  const meta = d?.meta;
+type MetaClassified = {
+  status: "ok" | "error";
+  error_hint?: string;
+  chapter_id?: string;
+  chapter_title?: string;
+  chapter_order?: number;
+  display_title?: string;
+  section_key?: string;
+};
+
+function normalizeAutoSectionKeyFromMeta(meta: any): string | null {
+  // prefer: meta.section_key, poi meta.chapter_id
+  const sk = String(meta?.section_key || "").trim();
+  if (sk && sk.toUpperCase().startsWith("AUTO:")) return sk;
+
+  const cid = String(meta?.chapter_id || "").trim();
+  if (cid) return `AUTO:${cid}`;
+
+  return null;
+}
+
+function classifyFromMeta(d: any): MetaClassified {
+  const meta = d?.meta || {};
+
   const statusRaw = String(meta?.status || "").toLowerCase();
   const status: "ok" | "error" = statusRaw === "error" ? "error" : "ok";
 
   const error_hint = meta?.error_hint ? String(meta.error_hint) : undefined;
   const chapter_id = meta?.chapter_id ? String(meta.chapter_id) : undefined;
+  const chapter_title = meta?.chapter_title ? String(meta.chapter_title) : undefined;
 
-  return { status, ...(error_hint ? { error_hint } : {}), ...(chapter_id ? { chapter_id } : {}) };
+  const chapter_order_raw = meta?.chapter_order;
+  const chapter_order_num = Number(chapter_order_raw);
+  const chapter_order =
+    Number.isFinite(chapter_order_num) && chapter_order_num > 0 ? Math.trunc(chapter_order_num) : undefined;
+
+  const display_title = meta?.display_title ? String(meta.display_title) : undefined;
+
+  // section_key “stabile” lato viewer/sidebar/assistant
+  const section_key = normalizeAutoSectionKeyFromMeta(meta) || undefined;
+
+  return {
+    status,
+    ...(error_hint ? { error_hint } : {}),
+    ...(chapter_id ? { chapter_id } : {}),
+    ...(chapter_title ? { chapter_title } : {}),
+    ...(chapter_order !== undefined ? { chapter_order } : {}),
+    ...(display_title ? { display_title } : {}),
+    ...(section_key ? { section_key } : {}),
+  };
 }
 
 function classifyFallback(d: any): { status: "ok" | "error"; error_hint?: string } {
@@ -91,6 +142,54 @@ function classifyFallback(d: any): { status: "ok" | "error"; error_hint?: string
   if (!text) return { status: "error", error_hint: "contenuto-mancante" };
   if (text.includes("sezione in aggiornamento")) return { status: "error", error_hint: "da-riprovare" };
   return { status: "ok" };
+}
+
+function normalizeAutoSectionFromRow(d: any): string | null {
+  const sec = String(d?.section || "").trim();
+  if (!sec) return null;
+
+  // support vecchio: "AUTO: <Titolo> (...)" -> non stabile
+  // support nuovo: "AUTO:<chapter_id>" -> stabile
+  const up = sec.toUpperCase();
+  if (!up.startsWith("AUTO:")) return null;
+
+  // se è già del tipo AUTO:<qualcosa_senza_spazi> lo consideriamo stabile
+  // (es: AUTO:prenotazioni)
+  const raw = sec.replace(/^AUTO:\s*/i, "");
+  if (raw && !/\s/.test(raw)) return `AUTO:${raw}`;
+
+  // se non è stabile, proviamo a recuperare da meta
+  const meta = d?.meta;
+  const fromMeta = normalizeAutoSectionKeyFromMeta(meta);
+  if (fromMeta) return fromMeta;
+
+  return null;
+}
+
+function compareDocsEnterprise(a: any, b: any) {
+  const ao = Number(a?.meta?.chapter_order ?? a?.chapter_order);
+  const bo = Number(b?.meta?.chapter_order ?? b?.chapter_order);
+
+  const aHas = Number.isFinite(ao) && ao > 0;
+  const bHas = Number.isFinite(bo) && bo > 0;
+
+  if (aHas || bHas) {
+    if (!aHas) return 1;
+    if (!bHas) return -1;
+    if (ao !== bo) return ao - bo;
+  }
+
+  const aTenant = a.restaurant_id ? 1 : 0;
+  const bTenant = b.restaurant_id ? 1 : 0;
+  if (aTenant !== bTenant) return bTenant - aTenant;
+
+  const at = new Date(a.created_at || 0).getTime();
+  const bt = new Date(b.created_at || 0).getTime();
+  if (at !== bt) return bt - at;
+
+  const ask = String(a?.section_key || a?.section || a?.title || a?.id || "");
+  const bsk = String(b?.section_key || b?.section || b?.title || b?.id || "");
+  return ask.localeCompare(bsk);
 }
 
 export async function GET(req: NextRequest) {
@@ -158,25 +257,54 @@ export async function GET(req: NextRequest) {
     }
 
     const enriched = deduped.map((d) => {
-      const meta = d?.meta && typeof d.meta === "object" ? classifyFromMeta(d) : null;
-      const fb = meta ? null : classifyFallback(d);
+      const hasMeta = d?.meta && typeof d.meta === "object";
+      const metaClass = hasMeta ? classifyFromMeta(d) : null;
+      const fb = metaClass ? null : classifyFallback(d);
+
+      // normalize section_key (sempre disponibile per AUTO)
+      const section_key = normalizeAutoSectionFromRow(d) || metaClass?.section_key || null;
+
+      // normalize display title: prefer meta.display_title, fallback title
+      const display_title = metaClass?.display_title || (d?.title ? String(d.title) : null);
+
+      // normalize meta object: preserva meta originale, ma garantisce campi utili
+      const metaOut =
+        d?.meta && typeof d.meta === "object"
+          ? {
+              ...d.meta,
+              ...(metaClass?.chapter_id ? { chapter_id: metaClass.chapter_id } : {}),
+              ...(metaClass?.chapter_title ? { chapter_title: metaClass.chapter_title } : {}),
+              ...(metaClass?.chapter_order !== undefined ? { chapter_order: metaClass.chapter_order } : {}),
+              ...(metaClass?.status ? { status: metaClass.status } : {}),
+              ...(metaClass?.error_hint ? { error_hint: metaClass.error_hint } : {}),
+              ...(section_key ? { section_key } : {}),
+              ...(display_title ? { display_title } : {}),
+            }
+          : null;
 
       return {
         ...d,
-        status: (meta?.status || fb?.status || "ok") as "ok" | "error",
-        ...(meta?.error_hint ? { error_hint: meta.error_hint } : fb?.error_hint ? { error_hint: fb.error_hint } : {}),
-        ...(meta?.chapter_id ? { chapter_id: meta.chapter_id } : {}),
+        meta: metaOut,
+
+        // flatten compat (per UI esistente)
+        status: (metaClass?.status || fb?.status || "ok") as "ok" | "error",
+        ...(metaClass?.error_hint
+          ? { error_hint: metaClass.error_hint }
+          : fb?.error_hint
+            ? { error_hint: fb.error_hint }
+            : {}),
+
+        ...(metaClass?.chapter_id ? { chapter_id: metaClass.chapter_id } : {}),
+
+        // campi utili “enterprise” in top-level (non obbligatori, ma comodi)
+        ...(section_key ? { section_key } : {}),
+        ...(metaClass?.chapter_order !== undefined ? { chapter_order: metaClass.chapter_order } : {}),
+        ...(display_title ? { display_title } : {}),
       };
     });
 
-    enriched.sort((a, b) => {
-      const aTenant = a.restaurant_id ? 1 : 0;
-      const bTenant = b.restaurant_id ? 1 : 0;
-      if (aTenant !== bTenant) return bTenant - aTenant;
-      const at = new Date(a.created_at || 0).getTime();
-      const bt = new Date(b.created_at || 0).getTime();
-      return bt - at;
-    });
+    // sort enterprise: chapter_order (se presente), poi tenant/global, poi data desc
+    enriched.sort(compareDocsEnterprise);
 
     return jsonNoStore({
       ok: true,
