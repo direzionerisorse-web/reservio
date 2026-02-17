@@ -104,7 +104,7 @@ function formatDateHuman(date: Date): string {
 
 function weekdayLabel(dateISO: string): string {
   return new Intl.DateTimeFormat("it-IT", { weekday: "long" }).format(
-    new Date(dateISO + "T12:00:00")
+    new Date(dateISO + "T12:00:00"),
   );
 }
 
@@ -183,7 +183,7 @@ async function fetchWaitingList() {
 // ============================================================================
 
 function computeGlobalStats(
-  reservations: Awaited<ReturnType<typeof fetchReservationsForDate>>
+  reservations: Awaited<ReturnType<typeof fetchReservationsForDate>>,
 ): UltraGlobalStats {
   if (!reservations.length) {
     return {
@@ -197,8 +197,7 @@ function computeGlobalStats(
 
   const totalReservations = reservations.length;
   const totalPax = reservations.reduce((sum, r) => sum + (r.pax || 0), 0);
-  const avgPaxPerRes =
-    totalReservations > 0 ? totalPax / totalReservations : 0;
+  const avgPaxPerRes = totalReservations > 0 ? totalPax / totalReservations : 0;
 
   // gruppa per orario
   const slotMap = new Map<string, number>();
@@ -226,7 +225,7 @@ function computeGlobalStats(
 }
 
 function computeAreaStats(
-  reservations: Awaited<ReturnType<typeof fetchReservationsForDate>>
+  reservations: Awaited<ReturnType<typeof fetchReservationsForDate>>,
 ): UltraAreaStats[] {
   const map = new Map<string, { reservations: number; pax: number }>();
 
@@ -257,7 +256,6 @@ function computeAreaStats(
   return result;
 }
 
-
 /**
  * Usa la tabella `restaurant_areas` (config) per:
  * - risolvere eventuali areaId -> areaName nelle prenotazioni
@@ -266,7 +264,7 @@ function computeAreaStats(
  */
 function mergeAreaStatsWithConfig(
   stats: UltraAreaStats[],
-  configAreas: Array<{ id: string; name: string }>
+  configAreas: Array<{ id: string; name: string }>,
 ): UltraAreaStats[] {
   if (!configAreas || configAreas.length === 0) return stats;
 
@@ -318,7 +316,7 @@ function mergeAreaStatsWithConfig(
 }
 
 function computeSlotStats(
-  reservations: Awaited<ReturnType<typeof fetchReservationsForDate>>
+  reservations: Awaited<ReturnType<typeof fetchReservationsForDate>>,
 ): UltraSlotStats[] {
   const map = new Map<string, { reservations: number; pax: number }>();
 
@@ -384,7 +382,12 @@ function buildAlerts(
   areas: UltraAreaStats[],
   slots: UltraSlotStats[],
   waitingList: UltraWaitingListItem[],
-  tableSummary: { total: number; free: number; occupied: number; blocked: number }
+  tableSummary: {
+    total: number;
+    free: number;
+    occupied: number;
+    blocked: number;
+  },
 ): UltraAlert[] {
   const alerts: UltraAlert[] = [];
 
@@ -476,7 +479,12 @@ function buildRecommendations(
   areas: UltraAreaStats[],
   slots: UltraSlotStats[],
   waitingList: UltraWaitingListItem[],
-  tableSummary: { total: number; free: number; occupied: number; blocked: number }
+  tableSummary: {
+    total: number;
+    free: number;
+    occupied: number;
+    blocked: number;
+  },
 ): UltraRecommendation[] {
   const recs: UltraRecommendation[] = [];
 
@@ -492,8 +500,7 @@ function buildRecommendations(
 
   // 1) Gestione picco principale
   if (global.busiestSlot && global.maxPaxSlot > 0) {
-    const ratio =
-      global.totalPax > 0 ? global.maxPaxSlot / global.totalPax : 0;
+    const ratio = global.totalPax > 0 ? global.maxPaxSlot / global.totalPax : 0;
     if (ratio >= 0.45) {
       recs.push({
         priority: "high",
@@ -511,68 +518,85 @@ function buildRecommendations(
     }
   }
 
+  // 1b) Distribuzione per fascia (usa `slots` per consigli più concreti)
+  if (slots && slots.length > 0) {
+    const timeToMin = (t: string) => {
+      const s = String(t || "").trim();
+      const mm = s.match(/^(\d{1,2}):(\d{2})/);
+      if (!mm) return 0;
+      const h = Number(mm[1]);
+      const m = Number(mm[2]);
+      return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
+    };
 
-// 1b) Distribuzione per fascia (usa `slots` per consigli più concreti)
-if (slots && slots.length > 0) {
-  const timeToMin = (t: string) => {
-    const s = String(t || "").trim();
-    const mm = s.match(/^(\d{1,2}):(\d{2})/);
-    if (!mm) return 0;
-    const h = Number(mm[1]);
-    const m = Number(mm[2]);
-    return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
-  };
+    const peak = slots.reduce(
+      (best, s) => ((s.pax || 0) > (best.pax || 0) ? s : best),
+      slots[0],
+    );
+    const totalSlotPax = slots.reduce((sum, s) => sum + (s.pax || 0), 0);
+    const peakShare = totalSlotPax > 0 ? (peak.pax || 0) / totalSlotPax : 0;
 
-  const peak = slots.reduce((best, s) => ((s.pax || 0) > (best.pax || 0) ? s : best), slots[0]);
-  const totalSlotPax = slots.reduce((sum, s) => sum + (s.pax || 0), 0);
-  const peakShare = totalSlotPax > 0 ? (peak.pax || 0) / totalSlotPax : 0;
-
-  // Se un singolo slot concentra molto carico, suggerisci azioni operative mirate
-  if (peak.time && peakShare >= 0.45 && (peak.pax || 0) >= 40) {
-    recs.push({
-      priority: "high",
-      title: `Fascia critica ${peak.time}`,
-      message:
-        "Questa fascia concentra gran parte del carico. Prepara mise-en-place, coordina cucina/sala e anticipa le comande dei tavoli in arrivo.",
-    });
-  }
-
-  // Se ci sono 2 picchi ravvicinati, avvisa sul rischio “doppia ondata”
-  if (slots.length >= 3) {
-    const sortedByPax = [...slots].sort((a, b) => (b.pax || 0) - (a.pax || 0));
-    const p1 = sortedByPax[0];
-    const p2 = sortedByPax[1];
-    const gapMin = Math.abs(timeToMin(p1?.time || "") - timeToMin(p2?.time || ""));
-
-    if (p2 && (p2.pax || 0) >= Math.max(20, (p1.pax || 0) * 0.75) && gapMin > 0 && gapMin <= 30) {
+    // Se un singolo slot concentra molto carico, suggerisci azioni operative mirate
+    if (peak.time && peakShare >= 0.45 && (peak.pax || 0) >= 40) {
       recs.push({
-        priority: "medium",
-        title: "Doppio picco ravvicinato",
+        priority: "high",
+        title: `Fascia critica ${peak.time}`,
         message:
-          "Due fasce molto cariche a distanza ravvicinata possono creare coda in cucina e rallentare il turnover. Se possibile, scagliona arrivi e sincronizza i tempi di uscita.",
+          "Questa fascia concentra gran parte del carico. Prepara mise-en-place, coordina cucina/sala e anticipa le comande dei tavoli in arrivo.",
       });
     }
-  }
 
-  // Se esiste una “valle” tra due slot più carichi, suggerisci di usare quella fascia per richieste flessibili
-  if (slots.length >= 4) {
-    const byTime = [...slots].sort((a, b) => String(a.time || "").localeCompare(String(b.time || "")));
-    for (let i = 1; i < byTime.length - 1; i++) {
-      const prev = byTime[i - 1];
-      const cur = byTime[i];
-      const next = byTime[i + 1];
-      if ((cur.pax || 0) <= 6 && (prev.pax || 0) >= 18 && (next.pax || 0) >= 18) {
+    // Se ci sono 2 picchi ravvicinati, avvisa sul rischio “doppia ondata”
+    if (slots.length >= 3) {
+      const sortedByPax = [...slots].sort(
+        (a, b) => (b.pax || 0) - (a.pax || 0),
+      );
+      const p1 = sortedByPax[0];
+      const p2 = sortedByPax[1];
+      const gapMin = Math.abs(
+        timeToMin(p1?.time || "") - timeToMin(p2?.time || ""),
+      );
+
+      if (
+        p2 &&
+        (p2.pax || 0) >= Math.max(20, (p1.pax || 0) * 0.75) &&
+        gapMin > 0 &&
+        gapMin <= 30
+      ) {
         recs.push({
-          priority: "low",
-          title: `Sfrutta la fascia ${cur.time}`,
+          priority: "medium",
+          title: "Doppio picco ravvicinato",
           message:
-            "C’è una fascia scarica tra due ondate. Proponila ai clienti flessibili o per spostare richieste last-minute, riducendo pressione sui picchi.",
+            "Due fasce molto cariche a distanza ravvicinata possono creare coda in cucina e rallentare il turnover. Se possibile, scagliona arrivi e sincronizza i tempi di uscita.",
         });
-        break;
+      }
+    }
+
+    // Se esiste una “valle” tra due slot più carichi, suggerisci di usare quella fascia per richieste flessibili
+    if (slots.length >= 4) {
+      const byTime = [...slots].sort((a, b) =>
+        String(a.time || "").localeCompare(String(b.time || "")),
+      );
+      for (let i = 1; i < byTime.length - 1; i++) {
+        const prev = byTime[i - 1];
+        const cur = byTime[i];
+        const next = byTime[i + 1];
+        if (
+          (cur.pax || 0) <= 6 &&
+          (prev.pax || 0) >= 18 &&
+          (next.pax || 0) >= 18
+        ) {
+          recs.push({
+            priority: "low",
+            title: `Sfrutta la fascia ${cur.time}`,
+            message:
+              "C’è una fascia scarica tra due ondate. Proponila ai clienti flessibili o per spostare richieste last-minute, riducendo pressione sui picchi.",
+          });
+          break;
+        }
       }
     }
   }
-}
   // 2) Bilanciamento aree
   if (areas.length >= 2) {
     const top = areas[0];
@@ -616,7 +640,7 @@ if (slots && slots.length > 0) {
   if (waitingList.length > 0) {
     const totalWaitPax = waitingList.reduce(
       (sum, w) => sum + (w.party_size || 0),
-      0
+      0,
     );
 
     recs.push({
@@ -653,7 +677,12 @@ if (slots && slots.length > 0) {
 function inferMoodTag(
   global: UltraGlobalStats,
   waitingList: UltraWaitingListItem[],
-  tableSummary: { total: number; free: number; occupied: number; blocked: number }
+  tableSummary: {
+    total: number;
+    free: number;
+    occupied: number;
+    blocked: number;
+  },
 ): UltraMoodTag {
   if (global.totalPax === 0) return "calm";
 
@@ -709,7 +738,7 @@ function buildMarkdownFromState(state: UltraAdvisorState): string {
   md += `- Prenotazioni totali: **${global.totalReservations}**\n`;
   md += `- Coperti totali: **${global.totalPax}**\n`;
   md += `- Media coperti per prenotazione: **${global.avgPaxPerRes.toFixed(
-    1
+    1,
   )}**\n`;
   if (global.busiestSlot) {
     md += `- Slot più carico: **${global.busiestSlot}** (${global.maxPaxSlot} pax)\n`;
@@ -723,7 +752,7 @@ function buildMarkdownFromState(state: UltraAdvisorState): string {
   } else {
     for (const a of areas) {
       md += `- **${a.area}** → ${a.pax} pax in ${a.reservations} prenotazioni (media ${a.avgPax.toFixed(
-        1
+        1,
       )})\n`;
     }
     md += "\n";
@@ -784,11 +813,7 @@ function buildMarkdownFromState(state: UltraAdvisorState): string {
   } else {
     for (const r of recs) {
       const icon =
-        r.priority === "high"
-          ? "🔥"
-          : r.priority === "medium"
-          ? "✨"
-          : "💡";
+        r.priority === "high" ? "🔥" : r.priority === "medium" ? "✨" : "💡";
       md += `- ${icon} **${r.title}**\n  → ${r.message}\n`;
     }
   }
@@ -815,7 +840,10 @@ export async function buildAdvisorUltraState(options?: {
   ]);
 
   const global = computeGlobalStats(reservations);
-  const areaStats = mergeAreaStatsWithConfig(computeAreaStats(reservations), areas);
+  const areaStats = mergeAreaStatsWithConfig(
+    computeAreaStats(reservations),
+    areas,
+  );
   const slotStats = computeSlotStats(reservations);
   const tableSummary = computeTableStatusSummary(tables);
 
@@ -824,14 +852,14 @@ export async function buildAdvisorUltraState(options?: {
     areaStats,
     slotStats,
     waitingList,
-    tableSummary
+    tableSummary,
   );
   const recommendations = buildRecommendations(
     global,
     areaStats,
     slotStats,
     waitingList,
-    tableSummary
+    tableSummary,
   );
   const moodTag = inferMoodTag(global, waitingList, tableSummary);
 

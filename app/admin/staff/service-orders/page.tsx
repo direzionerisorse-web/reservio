@@ -92,12 +92,15 @@ function getLocalISODate(d: Date) {
 function makeHalfHourOptions() {
   const out: string[] = [];
   for (let h = 0; h < 24; h++) {
-    for (let m = 0; m < 60; m += 30) out.push(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
+    for (let m = 0; m < 60; m += 30)
+      out.push(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
   }
   return out;
 }
 
-function safeParseServiceOrder(notes: string | null | undefined): ServiceOrderModel | null {
+function safeParseServiceOrder(
+  notes: string | null | undefined,
+): ServiceOrderModel | null {
   if (!notes) return null;
   const t = notes.trim();
   if (!t.startsWith(MARKER)) return null;
@@ -139,7 +142,12 @@ function fmtDateIT(iso: string) {
   // iso: YYYY-MM-DD
   const [y, m, d] = iso.split("-").map((v) => parseInt(v, 10));
   const dt = new Date(y, (m || 1) - 1, d || 1);
-  return dt.toLocaleDateString("it-IT", { weekday: "long", day: "2-digit", month: "long", year: "numeric" });
+  return dt.toLocaleDateString("it-IT", {
+    weekday: "long",
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  });
 }
 
 export default function StaffServiceOrdersPage() {
@@ -148,7 +156,11 @@ export default function StaffServiceOrdersPage() {
 
   const store: any = useRestaurantStore() as any;
   const restaurantId: string | null =
-    store?.restaurantId ?? store?.restaurant_id ?? store?.currentRestaurantId ?? store?.restaurant?.id ?? null;
+    store?.restaurantId ??
+    store?.restaurant_id ??
+    store?.currentRestaurantId ??
+    store?.restaurant?.id ??
+    null;
 
   const todayISO = useMemo(() => getLocalISODate(new Date()), []);
   const [date, setDate] = useState<string>(sp.get("date") || todayISO);
@@ -179,7 +191,7 @@ export default function StaffServiceOrdersPage() {
       internal_notes: "",
       version: 2, // bump: aggiunti contact_name/contact_phone
     }),
-    []
+    [],
   );
 
   const [model, setModel] = useState<ServiceOrderModel>(emptyModel);
@@ -205,10 +217,27 @@ export default function StaffServiceOrdersPage() {
       }
 
       const [rRes, areaRes, depRes, shiftRes] = await Promise.all([
-        supabase.from("restaurants").select("id,name").eq("id", restaurantId).maybeSingle(),
-        supabase.from("restaurant_areas").select("id,name").eq("restaurant_id", restaurantId).order("name", { ascending: true }),
-        supabase.from("ops_departments").select("*").eq("restaurant_id", restaurantId).order("name", { ascending: true }),
-        supabase.from("service_shifts").select("*").eq("restaurant_id", restaurantId).eq("service_date", date).maybeSingle(),
+        supabase
+          .from("restaurants")
+          .select("id,name")
+          .eq("id", restaurantId)
+          .maybeSingle(),
+        supabase
+          .from("restaurant_areas")
+          .select("id,name")
+          .eq("restaurant_id", restaurantId)
+          .order("name", { ascending: true }),
+        supabase
+          .from("ops_departments")
+          .select("*")
+          .eq("restaurant_id", restaurantId)
+          .order("name", { ascending: true }),
+        supabase
+          .from("service_shifts")
+          .select("*")
+          .eq("restaurant_id", restaurantId)
+          .eq("service_date", date)
+          .maybeSingle(),
       ]);
 
       if (cancelled) return;
@@ -275,7 +304,10 @@ export default function StaffServiceOrdersPage() {
 
       const up = await supabase
         .from("service_shifts")
-        .upsert({ restaurant_id: restaurantId, service_date: date, notes } as any, { onConflict: "restaurant_id,service_date" })
+        .upsert(
+          { restaurant_id: restaurantId, service_date: date, notes } as any,
+          { onConflict: "restaurant_id,service_date" },
+        )
         .select("*")
         .maybeSingle();
 
@@ -324,7 +356,9 @@ export default function StaffServiceOrdersPage() {
       lines.push("");
     }
 
-    lines.push(`Pax: ${paxTotal.total} (adulti ${paxTotal.adults}${paxTotal.children ? ` + bimbi ${paxTotal.children}` : ""})`);
+    lines.push(
+      `Pax: ${paxTotal.total} (adulti ${paxTotal.adults}${paxTotal.children ? ` + bimbi ${paxTotal.children}` : ""})`,
+    );
     lines.push("");
 
     if (model.menu?.trim()) {
@@ -396,7 +430,11 @@ export default function StaffServiceOrdersPage() {
     const tick = () => {
       const id = ids[i];
       if (!id) return;
-      window.open(telegramShareUrl(buildDeptMessage(id)), "_blank", "noopener,noreferrer");
+      window.open(
+        telegramShareUrl(buildDeptMessage(id)),
+        "_blank",
+        "noopener,noreferrer",
+      );
       i += 1;
       if (i < ids.length) setTimeout(tick, 350);
     };
@@ -414,7 +452,9 @@ export default function StaffServiceOrdersPage() {
       <div className="min-h-screen bg-slate-950 text-slate-50 px-4 py-6">
         <div className="max-w-3xl mx-auto rounded-2xl border border-amber-400/20 bg-amber-950/10 p-4">
           <div className="font-semibold">Seleziona un ristorante</div>
-          <div className="text-sm text-amber-200/90 mt-1">Apri Settings e scegli il ristorante per usare Service Orders.</div>
+          <div className="text-sm text-amber-200/90 mt-1">
+            Apri Settings e scegli il ristorante per usare Service Orders.
+          </div>
           <div className="mt-3">
             <Link
               href="/admin/settings"
@@ -433,7 +473,9 @@ export default function StaffServiceOrdersPage() {
     return (
       <div className="min-h-screen bg-slate-950 text-slate-50 px-4 py-6">
         <div className="max-w-7xl mx-auto rounded-2xl border border-white/10 bg-white/5 p-4">
-          <div className="text-sm text-slate-300">Caricamento Service Orders…</div>
+          <div className="text-sm text-slate-300">
+            Caricamento Service Orders…
+          </div>
         </div>
       </div>
     );
@@ -449,7 +491,9 @@ export default function StaffServiceOrdersPage() {
               <ClipboardList className="w-5 h-5 text-slate-200" />
             </div>
             <div className="min-w-0">
-              <div className="text-xs text-slate-300/70 truncate">{restaurantName || "Ristorante"}</div>
+              <div className="text-xs text-slate-300/70 truncate">
+                {restaurantName || "Ristorante"}
+              </div>
               <div className="font-semibold tracking-tight">Service Orders</div>
             </div>
           </div>
@@ -465,16 +509,28 @@ export default function StaffServiceOrdersPage() {
               Ricarica
             </button>
 
-            <Link className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10" href={`/admin/staff/day/${date}`}>
+            <Link
+              className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
+              href={`/admin/staff/day/${date}`}
+            >
               Day Planner
             </Link>
-            <Link className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10" href="/admin/staff/schedule">
+            <Link
+              className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
+              href="/admin/staff/schedule"
+            >
               Settimana
             </Link>
-            <Link className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10" href="/admin/staff/hub">
+            <Link
+              className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
+              href="/admin/staff/hub"
+            >
               Hub
             </Link>
-            <Link className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10" href="/admin/staff/config">
+            <Link
+              className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
+              href="/admin/staff/config"
+            >
               Config
             </Link>
           </div>
@@ -510,7 +566,7 @@ export default function StaffServiceOrdersPage() {
               <button
                 className={cls(
                   "inline-flex items-center gap-2 rounded-xl border border-white/10 bg-emerald-500/10 px-3 py-2 text-sm hover:bg-emerald-500/15",
-                  saving && "opacity-60 cursor-wait"
+                  saving && "opacity-60 cursor-wait",
                 )}
                 onClick={save}
                 disabled={saving}
@@ -551,7 +607,9 @@ export default function StaffServiceOrdersPage() {
               <input
                 className="mt-1 w-full rounded-xl bg-slate-900/60 text-slate-50 border border-white/10 px-3 py-2 text-sm outline-none focus:border-cyan-300/40 placeholder:text-slate-400"
                 value={model.event_type}
-                onChange={(e) => setModel((p) => ({ ...p, event_type: e.target.value }))}
+                onChange={(e) =>
+                  setModel((p) => ({ ...p, event_type: e.target.value }))
+                }
                 placeholder="Compleanno, evento, cena aziendale…"
               />
             </div>
@@ -561,7 +619,9 @@ export default function StaffServiceOrdersPage() {
               <select
                 className="mt-1 w-full rounded-xl bg-slate-900/60 text-slate-50 border border-white/10 px-3 py-2 text-sm outline-none focus:border-cyan-300/40"
                 value={model.event_time}
-                onChange={(e) => setModel((p) => ({ ...p, event_time: e.target.value }))}
+                onChange={(e) =>
+                  setModel((p) => ({ ...p, event_time: e.target.value }))
+                }
               >
                 <option value="">—</option>
                 {timeOptions.map((t) => (
@@ -578,7 +638,9 @@ export default function StaffServiceOrdersPage() {
                 className="mt-1 w-full rounded-xl bg-slate-900/60 text-slate-50 border border-white/10 px-3 py-2 text-sm outline-none focus:border-cyan-300/40 placeholder:text-slate-400"
                 list="wepax-location-options"
                 value={model.location}
-                onChange={(e) => setModel((p) => ({ ...p, location: e.target.value }))}
+                onChange={(e) =>
+                  setModel((p) => ({ ...p, location: e.target.value }))
+                }
                 placeholder="Area o Altro…"
               />
               <datalist id="wepax-location-options">
@@ -592,30 +654,47 @@ export default function StaffServiceOrdersPage() {
               <label className="text-xs text-slate-300/80">Pax</label>
               <div className="mt-1 flex gap-2 items-start">
                 <div className="flex-1">
-                  <div className="text-[11px] text-slate-300/70 mb-1">Adulti</div>
+                  <div className="text-[11px] text-slate-300/70 mb-1">
+                    Adulti
+                  </div>
                   <input
                     type="number"
                     min={0}
                     className="w-full rounded-xl bg-slate-900/60 text-slate-50 border border-white/10 px-3 py-2 text-sm outline-none focus:border-cyan-300/40"
                     value={model.adults}
-                    onChange={(e) => setModel((p) => ({ ...p, adults: clampInt(e.target.value) }))}
+                    onChange={(e) =>
+                      setModel((p) => ({
+                        ...p,
+                        adults: clampInt(e.target.value),
+                      }))
+                    }
                     placeholder="0"
                   />
                 </div>
                 <div className="flex-1">
-                  <div className="text-[11px] text-slate-300/70 mb-1">Bambini</div>
+                  <div className="text-[11px] text-slate-300/70 mb-1">
+                    Bambini
+                  </div>
                   <input
                     type="number"
                     min={0}
                     className="w-full rounded-xl bg-slate-900/60 text-slate-50 border border-white/10 px-3 py-2 text-sm outline-none focus:border-cyan-300/40"
                     value={model.children}
-                    onChange={(e) => setModel((p) => ({ ...p, children: clampInt(e.target.value) }))}
+                    onChange={(e) =>
+                      setModel((p) => ({
+                        ...p,
+                        children: clampInt(e.target.value),
+                      }))
+                    }
                     placeholder="0"
                   />
                 </div>
               </div>
               <div className="mt-2 text-xs text-slate-300/80">
-                Totale: <span className="font-semibold">{paxTotal.total} pax</span> ({paxTotal.adults} adulti{paxTotal.children ? ` + ${paxTotal.children} bimbi` : ""})
+                Totale:{" "}
+                <span className="font-semibold">{paxTotal.total} pax</span> (
+                {paxTotal.adults} adulti
+                {paxTotal.children ? ` + ${paxTotal.children} bimbi` : ""})
               </div>
             </div>
 
@@ -624,17 +703,23 @@ export default function StaffServiceOrdersPage() {
               <input
                 className="mt-1 w-full rounded-xl bg-slate-900/60 text-slate-50 border border-white/10 px-3 py-2 text-sm outline-none focus:border-cyan-300/40 placeholder:text-slate-400"
                 value={model.contact_name || ""}
-                onChange={(e) => setModel((p) => ({ ...p, contact_name: e.target.value }))}
+                onChange={(e) =>
+                  setModel((p) => ({ ...p, contact_name: e.target.value }))
+                }
                 placeholder="Nome referente (es. William / Responsabile sala / Cliente…) "
               />
             </div>
 
             <div className="md:col-span-6">
-              <label className="text-xs text-slate-300/80">Telefono referente</label>
+              <label className="text-xs text-slate-300/80">
+                Telefono referente
+              </label>
               <input
                 className="mt-1 w-full rounded-xl bg-slate-900/60 text-slate-50 border border-white/10 px-3 py-2 text-sm outline-none focus:border-cyan-300/40 placeholder:text-slate-400"
                 value={model.contact_phone || ""}
-                onChange={(e) => setModel((p) => ({ ...p, contact_phone: e.target.value }))}
+                onChange={(e) =>
+                  setModel((p) => ({ ...p, contact_phone: e.target.value }))
+                }
                 placeholder="+39… (opzionale)"
               />
             </div>
@@ -649,12 +734,16 @@ export default function StaffServiceOrdersPage() {
                 <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-white/10 bg-white/5 text-sm font-semibold">
                   🍽️ Menu
                 </span>
-                <span className="text-xs text-slate-300/70">Solo ciò che serve, chiaro e operativo.</span>
+                <span className="text-xs text-slate-300/70">
+                  Solo ciò che serve, chiaro e operativo.
+                </span>
               </div>
               <textarea
                 className="w-full rounded-2xl bg-slate-900/60 text-slate-50 border border-white/10 px-3 py-3 text-sm min-h-[150px] outline-none focus:border-cyan-300/40 placeholder:text-slate-400"
                 value={model.menu}
-                onChange={(e) => setModel((p) => ({ ...p, menu: e.target.value }))}
+                onChange={(e) =>
+                  setModel((p) => ({ ...p, menu: e.target.value }))
+                }
                 placeholder="Dettagli menu…"
               />
             </div>
@@ -664,12 +753,16 @@ export default function StaffServiceOrdersPage() {
                 <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-white/10 bg-white/5 text-sm font-semibold">
                   🥂 Bevande
                 </span>
-                <span className="text-xs text-slate-300/70">Bottiglie, cocktail, timing, extras.</span>
+                <span className="text-xs text-slate-300/70">
+                  Bottiglie, cocktail, timing, extras.
+                </span>
               </div>
               <textarea
                 className="w-full rounded-2xl bg-slate-900/60 text-slate-50 border border-white/10 px-3 py-3 text-sm min-h-[150px] outline-none focus:border-cyan-300/40 placeholder:text-slate-400"
                 value={model.drinks}
-                onChange={(e) => setModel((p) => ({ ...p, drinks: e.target.value }))}
+                onChange={(e) =>
+                  setModel((p) => ({ ...p, drinks: e.target.value }))
+                }
                 placeholder="Dettagli bevande…"
               />
             </div>
@@ -682,9 +775,12 @@ export default function StaffServiceOrdersPage() {
             <div className="flex items-center gap-2">
               <Users2 className="w-5 h-5 text-slate-200/80" />
               <div>
-                <div className="font-semibold">Cosa devono fare (per reparto)</div>
+                <div className="font-semibold">
+                  Cosa devono fare (per reparto)
+                </div>
                 <div className="text-xs text-slate-300/70 mt-0.5">
-                  Invio pulito: giorno, evento, luogo/ora, pax, menu/bevande, testo del reparto. Niente rumore.
+                  Invio pulito: giorno, evento, luogo/ora, pax, menu/bevande,
+                  testo del reparto. Niente rumore.
                 </div>
               </div>
             </div>
@@ -720,7 +816,10 @@ export default function StaffServiceOrdersPage() {
                     <div className="flex-1">
                       <div className="font-semibold">{deptName}</div>
                       <div className="text-xs text-slate-300/70 mt-1">
-                        {phone ? "WhatsApp configurato" : "WhatsApp non configurato"} · Telegram: share rapido
+                        {phone
+                          ? "WhatsApp configurato"
+                          : "WhatsApp non configurato"}{" "}
+                        · Telegram: share rapido
                       </div>
                     </div>
 
@@ -739,7 +838,11 @@ export default function StaffServiceOrdersPage() {
                         className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
                         type="button"
                         onClick={() => sendWhatsAppDept(d.id)}
-                        title={phone ? "Apri WhatsApp" : "Configura numero su ops_departments"}
+                        title={
+                          phone
+                            ? "Apri WhatsApp"
+                            : "Configura numero su ops_departments"
+                        }
                       >
                         <Send className="w-4 h-4" />
                         WhatsApp
@@ -753,7 +856,10 @@ export default function StaffServiceOrdersPage() {
                     onChange={(e) =>
                       setModel((p) => ({
                         ...p,
-                        dept_tasks: { ...(p.dept_tasks || {}), [d.id]: e.target.value },
+                        dept_tasks: {
+                          ...(p.dept_tasks || {}),
+                          [d.id]: e.target.value,
+                        },
                       }))
                     }
                     placeholder={`Istruzioni per ${deptName}…`}
@@ -769,11 +875,15 @@ export default function StaffServiceOrdersPage() {
           <div className="font-semibold">Note interne (solo stampa)</div>
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3 mt-3">
             <div className="md:col-span-6">
-              <label className="text-xs text-slate-300/80">Raccomandazioni</label>
+              <label className="text-xs text-slate-300/80">
+                Raccomandazioni
+              </label>
               <textarea
                 className="mt-1 w-full rounded-2xl bg-slate-900/60 text-slate-50 border border-white/10 px-3 py-3 text-sm min-h-[140px] outline-none focus:border-cyan-300/40 placeholder:text-slate-400"
                 value={model.recommendations}
-                onChange={(e) => setModel((p) => ({ ...p, recommendations: e.target.value }))}
+                onChange={(e) =>
+                  setModel((p) => ({ ...p, recommendations: e.target.value }))
+                }
                 placeholder="Allergeni, timing, preferenze, criticità…"
               />
             </div>
@@ -782,7 +892,9 @@ export default function StaffServiceOrdersPage() {
               <textarea
                 className="mt-1 w-full rounded-2xl bg-slate-900/60 text-slate-50 border border-white/10 px-3 py-3 text-sm min-h-[140px] outline-none focus:border-cyan-300/40 placeholder:text-slate-400"
                 value={model.internal_notes}
-                onChange={(e) => setModel((p) => ({ ...p, internal_notes: e.target.value }))}
+                onChange={(e) =>
+                  setModel((p) => ({ ...p, internal_notes: e.target.value }))
+                }
                 placeholder="Note operative interne…"
               />
             </div>
@@ -791,8 +903,12 @@ export default function StaffServiceOrdersPage() {
           {legacyNotes ? (
             <div className="mt-4 rounded-xl border border-amber-400/20 bg-amber-950/10 p-3 text-sm">
               <div className="font-semibold text-amber-200/90">Nota</div>
-              <div className="text-xs text-amber-200/70 mt-1">C’erano note precedenti. Le trovi qui sotto:</div>
-              <pre className="mt-2 whitespace-pre-wrap text-xs text-amber-100/90">{legacyNotes}</pre>
+              <div className="text-xs text-amber-200/70 mt-1">
+                C’erano note precedenti. Le trovi qui sotto:
+              </div>
+              <pre className="mt-2 whitespace-pre-wrap text-xs text-amber-100/90">
+                {legacyNotes}
+              </pre>
             </div>
           ) : null}
         </div>
@@ -803,7 +919,10 @@ export default function StaffServiceOrdersPage() {
             Torna allo Staff Hub
           </Link>
           <span className="opacity-50">·</span>
-          <Link href={`/admin/staff/day/${date}`} className="hover:text-slate-200 inline-flex items-center gap-2">
+          <Link
+            href={`/admin/staff/day/${date}`}
+            className="hover:text-slate-200 inline-flex items-center gap-2"
+          >
             <CalendarDays className="w-4 h-4" />
             Apri Day Planner
           </Link>

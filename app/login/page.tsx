@@ -1,9 +1,9 @@
-'use client'
+"use client";
 
-export const dynamic = 'force-dynamic'
+export const dynamic = "force-dynamic";
 
-import { Suspense } from 'react'
-import LoginInner from './pageInner'
+import { Suspense } from "react";
+import LoginInner from "./pageInner";
 
 function LoadingScreen() {
   return (
@@ -12,7 +12,7 @@ function LoadingScreen() {
         Loading…
       </div>
     </div>
-  )
+  );
 }
 
 export default function LoginPage() {
@@ -20,5 +20,5 @@ export default function LoginPage() {
     <Suspense fallback={<LoadingScreen />}>
       <LoginInner />
     </Suspense>
-  )
+  );
 }

@@ -45,7 +45,11 @@ type ForecastNextHours = {
   suggestedActions?: Array<{
     title: string;
     reason?: string;
-    action: { type: "navigate" | "open" | "none"; target?: string; payload?: any };
+    action: {
+      type: "navigate" | "open" | "none";
+      target?: string;
+      payload?: any;
+    };
     safe: true;
   }>;
 };
@@ -59,10 +63,18 @@ type LearningSnapshot = {
     confidence: number;
     seenCount: number;
     lastSeenAt?: string | null;
-    scope?: { area?: string | null; daypart?: string | null; channel?: string | null };
+    scope?: {
+      area?: string | null;
+      daypart?: string | null;
+      channel?: string | null;
+    };
     suggestedActions?: Array<{
       title: string;
-      action: { type: "navigate" | "open" | "none"; target?: string; payload?: any };
+      action: {
+        type: "navigate" | "open" | "none";
+        target?: string;
+        payload?: any;
+      };
       safe: true;
     }>;
   }>;
@@ -117,19 +129,20 @@ function getTenantIdFromHeaders(req: Request): string | null {
 }
 
 function getReservationGuests(r: any): number {
-  if (typeof r.pax === "number" && !Number.isNaN(r.pax) && r.pax > 0) return r.pax;
+  if (typeof r.pax === "number" && !Number.isNaN(r.pax) && r.pax > 0)
+    return r.pax;
   const a =
     typeof r.adults === "number"
       ? r.adults
       : typeof r.guests_adults === "number"
-      ? r.guests_adults
-      : 0;
+        ? r.guests_adults
+        : 0;
   const c =
     typeof r.children === "number"
       ? r.children
       : typeof r.guests_children === "number"
-      ? r.guests_children
-      : 0;
+        ? r.guests_children
+        : 0;
   const t = a + c;
   return t > 0 ? t : 1;
 }
@@ -145,7 +158,7 @@ function safeLower(v: any) {
 
 async function tryQuery<T>(
   primary: () => Promise<{ data: T[] | null; error: any }>,
-  fallback?: () => Promise<{ data: T[] | null; error: any }>
+  fallback?: () => Promise<{ data: T[] | null; error: any }>,
 ): Promise<T[]> {
   const a = await primary();
   if (!a.error) return (a.data || []) as T[];
@@ -175,14 +188,19 @@ export async function GET(req: Request) {
     const token = jar.get("auth-token")?.value || "";
     const role = jar.get("user-role")?.value || "";
 
-    if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    if (role && role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (!token)
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (role && role !== "admin")
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
     const tenantId = getTenantIdFromHeaders(req);
     if (!tenantId) {
       return NextResponse.json(
-        { error: "Missing tenant", details: "x-tenant-id / x-restaurant-id richiesto" },
-        { status: 400 }
+        {
+          error: "Missing tenant",
+          details: "x-tenant-id / x-restaurant-id richiesto",
+        },
+        { status: 400 },
       );
     }
 
@@ -199,7 +217,7 @@ export async function GET(req: Request) {
         sb
           .from("reservations")
           .select(
-            "id,date,time,pax,adults,children,guests_adults,guests_children,status,area,notes,special_requests,restaurant_id"
+            "id,date,time,pax,adults,children,guests_adults,guests_children,status,area,notes,special_requests,restaurant_id",
           )
           .eq("date", today)
           .eq("restaurant_id", tenantId),
@@ -207,8 +225,10 @@ export async function GET(req: Request) {
       async () =>
         sb
           .from("reservations")
-          .select("id,date,time,pax,adults,children,guests_adults,guests_children,status,area,notes,special_requests")
-          .eq("date", today)
+          .select(
+            "id,date,time,pax,adults,children,guests_adults,guests_children,status,area,notes,special_requests",
+          )
+          .eq("date", today),
     );
 
     const reservationsValid = reservations
@@ -220,7 +240,10 @@ export async function GET(req: Request) {
         return true;
       });
 
-    const totalGuestsToday = reservationsValid.reduce((sum, r) => sum + getReservationGuests(r), 0);
+    const totalGuestsToday = reservationsValid.reduce(
+      (sum, r) => sum + getReservationGuests(r),
+      0,
+    );
     const totalReservationsToday = reservationsValid.length;
 
     // ---------
@@ -232,7 +255,7 @@ export async function GET(req: Request) {
           .from("table_occupancy")
           .select("id,status,area_id,restaurant_id")
           .eq("restaurant_id", tenantId),
-      async () => sb.from("table_occupancy").select("id,status,area_id")
+      async () => sb.from("table_occupancy").select("id,status,area_id"),
     );
 
     const totalTables = occupancy.length;
@@ -255,7 +278,7 @@ export async function GET(req: Request) {
         sb
           .from("waiting_list")
           .select("id,party_size,status,reservation_date")
-          .eq("reservation_date", today)
+          .eq("reservation_date", today),
     );
 
     const waitingValid = waiting
@@ -268,7 +291,10 @@ export async function GET(req: Request) {
 
     const waitingCount = waitingValid.length;
     const waitingGuests = waitingValid.reduce((sum, w) => {
-      const n = typeof w.party_size === "number" && !Number.isNaN(w.party_size) ? w.party_size : 0;
+      const n =
+        typeof w.party_size === "number" && !Number.isNaN(w.party_size)
+          ? w.party_size
+          : 0;
       return sum + n;
     }, 0);
 
@@ -280,15 +306,35 @@ export async function GET(req: Request) {
       const raw = `${r.notes || ""} ${r.special_requests || ""}`.toLowerCase();
       if (!raw.trim()) continue;
       if (raw.includes("compleann") || raw.includes("birthday"))
-        specialNoteMap.set("🎉 Compleanno", (specialNoteMap.get("🎉 Compleanno") || 0) + 1);
+        specialNoteMap.set(
+          "🎉 Compleanno",
+          (specialNoteMap.get("🎉 Compleanno") || 0) + 1,
+        );
       if (raw.includes("torta") || raw.includes("cake"))
-        specialNoteMap.set("🍰 Torta", (specialNoteMap.get("🍰 Torta") || 0) + 1);
+        specialNoteMap.set(
+          "🍰 Torta",
+          (specialNoteMap.get("🍰 Torta") || 0) + 1,
+        );
       if (raw.includes("passeggin"))
-        specialNoteMap.set("👶 Passeggino", (specialNoteMap.get("👶 Passeggino") || 0) + 1);
+        specialNoteMap.set(
+          "👶 Passeggino",
+          (specialNoteMap.get("👶 Passeggino") || 0) + 1,
+        );
       if (raw.includes("disab") || raw.includes("carrozzina"))
-        specialNoteMap.set("♿ Accessibilità", (specialNoteMap.get("♿ Accessibilità") || 0) + 1);
-      if (raw.includes("allerg") || raw.includes("celiac") || raw.includes("glutine") || raw.includes("veg"))
-        specialNoteMap.set("⚠️ Allergie/Diete", (specialNoteMap.get("⚠️ Allergie/Diete") || 0) + 1);
+        specialNoteMap.set(
+          "♿ Accessibilità",
+          (specialNoteMap.get("♿ Accessibilità") || 0) + 1,
+        );
+      if (
+        raw.includes("allerg") ||
+        raw.includes("celiac") ||
+        raw.includes("glutine") ||
+        raw.includes("veg")
+      )
+        specialNoteMap.set(
+          "⚠️ Allergie/Diete",
+          (specialNoteMap.get("⚠️ Allergie/Diete") || 0) + 1,
+        );
     }
 
     const specialNotes = Array.from(specialNoteMap.entries())
@@ -312,7 +358,10 @@ export async function GET(req: Request) {
         area,
         guests: v.guests,
         reservations: v.reservations,
-        loadPercent: Math.min(100, Math.round((v.guests / DEFAULT_SLOT_CAPACITY) * 100)), // euristica: capacity globale
+        loadPercent: Math.min(
+          100,
+          Math.round((v.guests / DEFAULT_SLOT_CAPACITY) * 100),
+        ), // euristica: capacity globale
       }))
       .sort((a, b) => b.loadPercent - a.loadPercent)
       .slice(0, 6);
@@ -344,7 +393,8 @@ export async function GET(req: Request) {
       const t = String(r.time || "").slice(0, 5);
       if (!t) continue;
       const [hh, mm] = t.split(":").map((x) => parseInt(x, 10));
-      const tMin = (Number.isFinite(hh) ? hh : 0) * 60 + (Number.isFinite(mm) ? mm : 0);
+      const tMin =
+        (Number.isFinite(hh) ? hh : 0) * 60 + (Number.isFinite(mm) ? mm : 0);
 
       // solo prossime N ore
       if (tMin < nowMinutes) continue;
@@ -361,7 +411,10 @@ export async function GET(req: Request) {
         time,
         expectedGuests: v.guests,
         expectedReservations: v.reservations,
-        loadPercent: Math.min(100, Math.round((v.guests / DEFAULT_SLOT_CAPACITY) * 100)),
+        loadPercent: Math.min(
+          100,
+          Math.round((v.guests / DEFAULT_SLOT_CAPACITY) * 100),
+        ),
         confidence: 0.65,
       }))
       .sort((a, b) => b.expectedGuests - a.expectedGuests)
@@ -369,7 +422,10 @@ export async function GET(req: Request) {
 
     const overloadRisk =
       peakSlots.length > 0
-        ? Math.min(1, Math.max(...peakSlots.map((s) => (s.loadPercent ?? 0) / 100)))
+        ? Math.min(
+            1,
+            Math.max(...peakSlots.map((s) => (s.loadPercent ?? 0) / 100)),
+          )
         : 0;
 
     const forecast: ForecastNextHours = {
@@ -384,13 +440,15 @@ export async function GET(req: Request) {
       suggestedActions: [
         {
           title: "Apri tavoli (controllo saturazione)",
-          reason: "Verifica rapidamente occupazione e cambi stato tavoli in tempo reale.",
+          reason:
+            "Verifica rapidamente occupazione e cambi stato tavoli in tempo reale.",
           action: { type: "navigate", target: "tables" },
           safe: true,
         },
         {
           title: "Apri prenotazioni (gestione richieste)",
-          reason: "Filtra e gestisci prenotazioni della giornata senza azioni irreversibili automatiche.",
+          reason:
+            "Filtra e gestisci prenotazioni della giornata senza azioni irreversibili automatiche.",
           action: { type: "navigate", target: "reservations" },
           safe: true,
         },
@@ -414,7 +472,7 @@ export async function GET(req: Request) {
         sb
           .from("ops_ai_feedback")
           .select("id,rating,created_at,channel,context_key")
-          .gte("created_at", from7)
+          .gte("created_at", from7),
     );
 
     const fbFiltered = feedbackRows.filter((r) => {
@@ -437,16 +495,20 @@ export async function GET(req: Request) {
       async () =>
         sb
           .from("ops_director_patterns")
-          .select("id,restaurant_id,title,insight,confidence,seen_count,last_seen_at,scope,suggested_actions")
+          .select(
+            "id,restaurant_id,title,insight,confidence,seen_count,last_seen_at,scope,suggested_actions",
+          )
           .eq("restaurant_id", tenantId)
           .order("last_seen_at", { ascending: false })
           .limit(8),
       async () =>
         sb
           .from("ops_director_patterns")
-          .select("id,title,insight,confidence,seen_count,last_seen_at,scope,suggested_actions")
+          .select(
+            "id,title,insight,confidence,seen_count,last_seen_at,scope,suggested_actions",
+          )
           .order("last_seen_at", { ascending: false })
-          .limit(8)
+          .limit(8),
     );
 
     const patterns = patternsRows
@@ -473,7 +535,10 @@ export async function GET(req: Request) {
         suggestedActions: Array.isArray(p.suggested_actions)
           ? (p.suggested_actions as any[]).slice(0, 4).map((a) => ({
               title: String(a?.title || "Azione"),
-              action: a?.action && typeof a.action === "object" ? a.action : { type: "none" },
+              action:
+                a?.action && typeof a.action === "object"
+                  ? a.action
+                  : { type: "none" },
               safe: true as const,
             }))
           : undefined,
@@ -496,15 +561,22 @@ export async function GET(req: Request) {
     // Config error “pulito”
     if (String(err?.message || err) === "SUPABASE_ADMIN_NOT_AVAILABLE") {
       return NextResponse.json(
-        { error: "Server misconfigured", details: "supabaseAdmin() non disponibile: controlla env SUPABASE_URL / SERVICE_ROLE_KEY" },
-        { status: 500 }
+        {
+          error: "Server misconfigured",
+          details:
+            "supabaseAdmin() non disponibile: controlla env SUPABASE_URL / SERVICE_ROLE_KEY",
+        },
+        { status: 500 },
       );
     }
 
     console.error("AI operational route error:", err);
     return NextResponse.json(
-      { error: "Errore interno operational", details: String(err?.message || err) },
-      { status: 500 }
+      {
+        error: "Errore interno operational",
+        details: String(err?.message || err),
+      },
+      { status: 500 },
     );
   }
 }

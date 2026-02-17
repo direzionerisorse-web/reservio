@@ -18,7 +18,11 @@ type Staff = {
   is_active?: boolean | null;
 };
 
-type ShiftRow = { id: string; service_date: string; expected_pax?: number | null };
+type ShiftRow = {
+  id: string;
+  service_date: string;
+  expected_pax?: number | null;
+};
 type AssignmentRow = {
   id: string;
   shift_id: string;
@@ -63,7 +67,10 @@ function toHHMM(v: unknown): string {
   return m?.[1] ?? "";
 }
 
-async function probeFirstWorkingColumn(table: string, candidates: string[]): Promise<string | null> {
+async function probeFirstWorkingColumn(
+  table: string,
+  candidates: string[],
+): Promise<string | null> {
   for (const col of candidates) {
     const { error } = await sb.from(table).select(col).limit(1);
     if (!error) return col;
@@ -74,10 +81,17 @@ async function probeFirstWorkingColumn(table: string, candidates: string[]): Pro
 function fmtDayHeader(iso: string) {
   const [y, m, d] = iso.split("-").map((n) => parseInt(n, 10));
   const dt = new Date(y, (m || 1) - 1, d || 1);
-  return dt.toLocaleDateString("it-IT", { weekday: "short", day: "2-digit", month: "2-digit" });
+  return dt.toLocaleDateString("it-IT", {
+    weekday: "short",
+    day: "2-digit",
+    month: "2-digit",
+  });
 }
 
-function joinHours(a0?: { s: string; e: string }, a1?: { s: string; e: string }) {
+function joinHours(
+  a0?: { s: string; e: string },
+  a1?: { s: string; e: string },
+) {
   const line = (x?: { s: string; e: string }) => {
     if (!x) return "";
     const s = x.s || "";
@@ -105,7 +119,10 @@ export default function StaffSchedulePrintPage() {
     return startOfWeekMonday(new Date());
   }, [weekStartParam]);
 
-  const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)), [weekStart]);
+  const days = useMemo(
+    () => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)),
+    [weekStart],
+  );
   const dayKeys = useMemo(() => days.map(toISO), [days]);
   const weekLabel = `${dayKeys[0]} → ${dayKeys[6]}`;
 
@@ -140,7 +157,9 @@ export default function StaffSchedulePrintPage() {
 
   const deptIds = useMemo(() => {
     const keys = Array.from(staffByDept.keys());
-    keys.sort((a, b) => (byDept.get(a)?.name ?? "").localeCompare(byDept.get(b)?.name ?? ""));
+    keys.sort((a, b) =>
+      (byDept.get(a)?.name ?? "").localeCompare(byDept.get(b)?.name ?? ""),
+    );
     return keys;
   }, [staffByDept, byDept]);
 
@@ -164,7 +183,11 @@ export default function StaffSchedulePrintPage() {
       m.get(k)!.push(a);
     }
     for (const [k, list] of m.entries()) {
-      list.sort((x, y) => (x.priority - y.priority) || toHHMM(x.start_time).localeCompare(toHHMM(y.start_time)));
+      list.sort(
+        (x, y) =>
+          x.priority - y.priority ||
+          toHHMM(x.start_time).localeCompare(toHHMM(y.start_time)),
+      );
       m.set(k, list);
     }
     return m;
@@ -246,7 +269,8 @@ td { font-size: 10px; color:#0f172a; }
   const colHint = useMemo(() => {
     const parts: string[] = [];
     if (deptCol && deptCol !== "name") parts.push(`reparti: ${deptCol}`);
-    if (staffNameCol && staffNameCol !== "full_name") parts.push(`staff: ${staffNameCol}`);
+    if (staffNameCol && staffNameCol !== "full_name")
+      parts.push(`staff: ${staffNameCol}`);
     return parts.join(" · ");
   }, [deptCol, staffNameCol]);
 
@@ -261,8 +285,16 @@ td { font-size: 10px; color:#0f172a; }
       }
 
       try {
-        const dcol = await probeFirstWorkingColumn("ops_departments", ["name", "label", "title"]);
-        const sncol = await probeFirstWorkingColumn("staff_people", ["full_name", "name", "display_name"]);
+        const dcol = await probeFirstWorkingColumn("ops_departments", [
+          "name",
+          "label",
+          "title",
+        ]);
+        const sncol = await probeFirstWorkingColumn("staff_people", [
+          "full_name",
+          "name",
+          "display_name",
+        ]);
         if (cancelled) return;
 
         setDeptCol(dcol ?? "name");
@@ -271,14 +303,41 @@ td { font-size: 10px; color:#0f172a; }
         const fromISO = dayKeys[0];
         const toISOex = dayKeys[6];
 
-        const [rRes, deptRes, roleRes, staffRes, shRes, absRes] = await Promise.all([
-          sb.from("restaurants").select("id,name").eq("id", restaurantId).maybeSingle(),
-          sb.from("ops_departments").select("*").eq("restaurant_id", restaurantId).order(dcol ?? "name", { ascending: true }),
-          sb.from("ops_roles").select("id,name,department_id").eq("restaurant_id", restaurantId).order("name", { ascending: true }),
-          sb.from("staff_people").select("*").eq("restaurant_id", restaurantId).order(sncol ?? "full_name", { ascending: true }),
-          sb.from("service_shifts").select("id,service_date,expected_pax").eq("restaurant_id", restaurantId).gte("service_date", fromISO).lte("service_date", toISOex),
-          sb.from("staff_absences").select("*").eq("restaurant_id", restaurantId).lte("date_from", toISOex).gte("date_to", fromISO),
-        ]);
+        const [rRes, deptRes, roleRes, staffRes, shRes, absRes] =
+          await Promise.all([
+            sb
+              .from("restaurants")
+              .select("id,name")
+              .eq("id", restaurantId)
+              .maybeSingle(),
+            sb
+              .from("ops_departments")
+              .select("*")
+              .eq("restaurant_id", restaurantId)
+              .order(dcol ?? "name", { ascending: true }),
+            sb
+              .from("ops_roles")
+              .select("id,name,department_id")
+              .eq("restaurant_id", restaurantId)
+              .order("name", { ascending: true }),
+            sb
+              .from("staff_people")
+              .select("*")
+              .eq("restaurant_id", restaurantId)
+              .order(sncol ?? "full_name", { ascending: true }),
+            sb
+              .from("service_shifts")
+              .select("id,service_date,expected_pax")
+              .eq("restaurant_id", restaurantId)
+              .gte("service_date", fromISO)
+              .lte("service_date", toISOex),
+            sb
+              .from("staff_absences")
+              .select("*")
+              .eq("restaurant_id", restaurantId)
+              .lte("date_from", toISOex)
+              .gte("date_to", fromISO),
+          ]);
 
         if (cancelled) return;
 
@@ -291,26 +350,32 @@ td { font-size: 10px; color:#0f172a; }
 
         setRestaurantName(rRes.data?.name || "");
 
-        setDepts((deptRes.data ?? []).map((r: AnyRow) => ({
-          id: String((r as any).id),
-          name: String((r as any)[dcol ?? "name"] ?? "Reparto"),
-        })));
+        setDepts(
+          (deptRes.data ?? []).map((r: AnyRow) => ({
+            id: String((r as any).id),
+            name: String((r as any)[dcol ?? "name"] ?? "Reparto"),
+          })),
+        );
 
-        setRoles((roleRes.data ?? []).map((r: AnyRow) => ({
-          id: String((r as any).id),
-          name: String((r as any).name ?? "Ruolo"),
-          department_id: ((r as any).department_id as any) ?? null,
-        })));
+        setRoles(
+          (roleRes.data ?? []).map((r: AnyRow) => ({
+            id: String((r as any).id),
+            name: String((r as any).name ?? "Ruolo"),
+            department_id: ((r as any).department_id as any) ?? null,
+          })),
+        );
 
         setStaff(
           (staffRes.data ?? [])
             .filter((r: AnyRow) => (r as any).is_active !== false)
             .map((r: AnyRow) => ({
               id: String((r as any).id),
-              display_name: String((r as any)[sncol ?? "full_name"] ?? "Senza nome"),
+              display_name: String(
+                (r as any)[sncol ?? "full_name"] ?? "Senza nome",
+              ),
               department_id: ((r as any).department_id as any) ?? null,
               role_id: ((r as any).role_id as any) ?? null,
-            }))
+            })),
         );
 
         const shiftRows: ShiftRow[] = (shRes.data ?? []).map((x: AnyRow) => ({
@@ -326,22 +391,26 @@ td { font-size: 10px; color:#0f172a; }
         if (shiftIds.length) {
           const ass = await sb
             .from("service_shift_assignments")
-            .select("id,shift_id,staff_id,role,area_id,start_time,end_time,priority")
+            .select(
+              "id,shift_id,staff_id,role,area_id,start_time,end_time,priority",
+            )
             .eq("restaurant_id", restaurantId)
             .in("shift_id", shiftIds);
 
           if (ass.error) throw ass.error;
 
-          setAssignments((ass.data ?? []).map((r: AnyRow) => ({
-            id: String((r as any).id),
-            shift_id: String((r as any).shift_id),
-            staff_id: String((r as any).staff_id),
-            role: String((r as any).role ?? ""),
-            area_id: ((r as any).area_id as any) ?? null,
-            start_time: ((r as any).start_time as any) ?? null,
-            end_time: ((r as any).end_time as any) ?? null,
-            priority: Number((r as any).priority ?? 0),
-          })));
+          setAssignments(
+            (ass.data ?? []).map((r: AnyRow) => ({
+              id: String((r as any).id),
+              shift_id: String((r as any).shift_id),
+              staff_id: String((r as any).staff_id),
+              role: String((r as any).role ?? ""),
+              area_id: ((r as any).area_id as any) ?? null,
+              start_time: ((r as any).start_time as any) ?? null,
+              end_time: ((r as any).end_time as any) ?? null,
+              priority: Number((r as any).priority ?? 0),
+            })),
+          );
         } else {
           setAssignments([]);
         }
@@ -376,17 +445,29 @@ td { font-size: 10px; color:#0f172a; }
 
       <div className="noprint border-b bg-white/95 backdrop-blur sticky top-0">
         <div className="mx-auto max-w-6xl px-4 py-3 flex items-center gap-2">
-          <Link className="rounded-lg border px-3 py-1.5 text-sm hover:bg-slate-50" href={`/admin/staff/schedule`}>
+          <Link
+            className="rounded-lg border px-3 py-1.5 text-sm hover:bg-slate-50"
+            href={`/admin/staff/schedule`}
+          >
             ← Indietro
           </Link>
-          <button className="rounded-lg border px-3 py-1.5 text-sm hover:bg-slate-50" onClick={() => window.print()} type="button">
+          <button
+            className="rounded-lg border px-3 py-1.5 text-sm hover:bg-slate-50"
+            onClick={() => window.print()}
+            type="button"
+          >
             Stampa
           </button>
-          <div className="ml-auto text-xs text-slate-500">A4 Landscape · 1 pagina</div>
+          <div className="ml-auto text-xs text-slate-500">
+            A4 Landscape · 1 pagina
+          </div>
         </div>
       </div>
 
-      <div className="sheet mx-auto max-w-6xl px-4 py-5" style={{ ["--print-scale" as any]: 0.92 }}>
+      <div
+        className="sheet mx-auto max-w-6xl px-4 py-5"
+        style={{ ["--print-scale" as any]: 0.92 }}
+      >
         <div className="toprow">
           <div>
             <h1 className="h1">STAFF · Schedule (Settimana)</h1>
@@ -407,10 +488,14 @@ td { font-size: 10px; color:#0f172a; }
         </div>
 
         {loading ? (
-          <div style={{ marginTop: 12, fontSize: 11, color: "#475569" }}>Caricamento…</div>
+          <div style={{ marginTop: 12, fontSize: 11, color: "#475569" }}>
+            Caricamento…
+          </div>
         ) : (
           deptIds.map((deptId) => {
-            const deptName = byDept.get(deptId)?.name ?? (deptId === "NO_DEPT" ? "Senza reparto" : deptId);
+            const deptName =
+              byDept.get(deptId)?.name ??
+              (deptId === "NO_DEPT" ? "Senza reparto" : deptId);
             const people = staffByDept.get(deptId) ?? [];
 
             return (
@@ -436,7 +521,9 @@ td { font-size: 10px; color:#0f172a; }
 
                   <tbody>
                     {people.map((p) => {
-                      const baseRole = p.role_id ? (byRole.get(String(p.role_id))?.name ?? "—") : "—";
+                      const baseRole = p.role_id
+                        ? (byRole.get(String(p.role_id))?.name ?? "—")
+                        : "—";
 
                       return (
                         <tr key={p.id}>
@@ -448,7 +535,11 @@ td { font-size: 10px; color:#0f172a; }
                           {dayKeys.map((dk) => {
                             const sid = shiftIdByDate.get(dk);
                             const absentKind = isAbsentOnDay(p.id, dk);
-                            const list = sid ? (assignmentsByStaffShift.get(`${p.id}::${sid}`) ?? []) : [];
+                            const list = sid
+                              ? (assignmentsByStaffShift.get(
+                                  `${p.id}::${sid}`,
+                                ) ?? [])
+                              : [];
 
                             const a0 = list.find((x) => x.priority === 0);
                             const a1 = list.find((x) => x.priority === 1);
@@ -456,14 +547,30 @@ td { font-size: 10px; color:#0f172a; }
                             const txt = absentKind
                               ? `ASSENZA\n${absentKind}`
                               : joinHours(
-                                  a0 ? { s: toHHMM(a0.start_time), e: toHHMM(a0.end_time) } : undefined,
-                                  a1 ? { s: toHHMM(a1.start_time), e: toHHMM(a1.end_time) } : undefined
+                                  a0
+                                    ? {
+                                        s: toHHMM(a0.start_time),
+                                        e: toHHMM(a0.end_time),
+                                      }
+                                    : undefined,
+                                  a1
+                                    ? {
+                                        s: toHHMM(a1.start_time),
+                                        e: toHHMM(a1.end_time),
+                                      }
+                                    : undefined,
                                 );
 
                             return (
                               <td key={dk}>
-                                <div className={`cell ${absentKind ? "cellAbs" : ""}`}>
-                                  {txt ? <span>{txt}</span> : <span className="cellEmpty">Vuoto</span>}
+                                <div
+                                  className={`cell ${absentKind ? "cellAbs" : ""}`}
+                                >
+                                  {txt ? (
+                                    <span>{txt}</span>
+                                  ) : (
+                                    <span className="cellEmpty">Vuoto</span>
+                                  )}
                                 </div>
                               </td>
                             );

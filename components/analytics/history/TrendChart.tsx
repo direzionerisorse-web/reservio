@@ -56,16 +56,20 @@ export default function TrendChart({ history }: { history: HistoryRow[] }) {
     ? "Trend operativo — Oggi + prossimi giorni"
     : "Trend operativo — Ultimi giorni";
 
-  const subtitle = hasFuture && hasPast
-    ? "Andamento recente + previsione/programma"
-    : hasFuture
-      ? "Focus su presente e futuro"
-      : "Andamento recente";
+  const subtitle =
+    hasFuture && hasPast
+      ? "Andamento recente + previsione/programma"
+      : hasFuture
+        ? "Focus su presente e futuro"
+        : "Andamento recente";
 
   const options: any = {
     chart: { type: "area", height: 300, toolbar: { show: false } },
     stroke: { curve: "smooth", width: 2 },
-    fill: { type: "gradient", gradient: { shadeIntensity: 0.6, opacityFrom: 0.25, opacityTo: 0.05 } },
+    fill: {
+      type: "gradient",
+      gradient: { shadeIntensity: 0.6, opacityFrom: 0.25, opacityTo: 0.05 },
+    },
     colors: ["#32ffe0", "#00bfff"],
     xaxis: {
       categories: dates.map(fmtShortIT),

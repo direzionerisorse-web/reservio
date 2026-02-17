@@ -14,7 +14,8 @@ function jsonError(message: string, status = 400, extra?: any) {
 }
 
 function getBearerToken(req: Request) {
-  const h = req.headers.get("authorization") || req.headers.get("Authorization") || "";
+  const h =
+    req.headers.get("authorization") || req.headers.get("Authorization") || "";
   const m = h.match(/^Bearer\s+(.+)$/i);
   return m?.[1] || null;
 }
@@ -39,7 +40,11 @@ async function getUserFromToken(token: string) {
 
 const ELEVATED_ROLES = new Set(["owner", "director", "manager", "admin"]);
 
-async function requireTeamAdmin(admin: ReturnType<typeof supabaseAdmin>, restaurantId: string, authUserId: string) {
+async function requireTeamAdmin(
+  admin: ReturnType<typeof supabaseAdmin>,
+  restaurantId: string,
+  authUserId: string,
+) {
   const { data, error } = await admin
     .from("restaurant_members")
     .select("role")
@@ -55,11 +60,15 @@ async function requireTeamAdmin(admin: ReturnType<typeof supabaseAdmin>, restaur
 }
 
 function normEmail(s: any) {
-  return String(s || "").trim().toLowerCase();
+  return String(s || "")
+    .trim()
+    .toLowerCase();
 }
 
 function safeRole(s: any) {
-  const r = String(s || "staff").trim().toLowerCase();
+  const r = String(s || "staff")
+    .trim()
+    .toLowerCase();
   return r || "staff";
 }
 
@@ -88,7 +97,9 @@ export async function GET(req: Request) {
 
     const { data, error } = await admin
       .from("restaurant_members")
-      .select("id, restaurant_id, auth_user_id, role, email, full_name, phone, telegram_chat_id, created_at")
+      .select(
+        "id, restaurant_id, auth_user_id, role, email, full_name, phone, telegram_chat_id, created_at",
+      )
       .eq("restaurant_id", restaurantId)
       .order("created_at", { ascending: false });
 
@@ -113,20 +124,24 @@ export async function POST(req: Request) {
     if (!restaurantId) return jsonError("restaurantId mancante", 400);
 
     const email = normEmail(body?.email);
-    if (!email || !/\S+@\S+\.\S+/.test(email)) return jsonError("Email non valida", 400);
+    if (!email || !/\S+@\S+\.\S+/.test(email))
+      return jsonError("Email non valida", 400);
 
     const admin = supabaseAdmin();
     await requireTeamAdmin(admin, restaurantId, user.id);
 
     // Invite link (perfetto per WhatsApp)
     const origin = getOrigin(req);
-    const redirectTo = String(body?.redirectTo || (origin ? `${origin}/auth/callback` : ""));
+    const redirectTo = String(
+      body?.redirectTo || (origin ? `${origin}/auth/callback` : ""),
+    );
 
-    const { data: linkData, error: linkErr } = await admin.auth.admin.generateLink({
-      type: "invite",
-      email,
-      options: { redirectTo },
-    });
+    const { data: linkData, error: linkErr } =
+      await admin.auth.admin.generateLink({
+        type: "invite",
+        email,
+        options: { redirectTo },
+      });
 
     if (linkErr) throw linkErr;
 
@@ -155,7 +170,9 @@ export async function POST(req: Request) {
     const { data: saved, error: upErr } = await admin
       .from("restaurant_members")
       .upsert(payload as any, { onConflict: "restaurant_id,email" })
-      .select("id, restaurant_id, auth_user_id, role, email, full_name, phone, telegram_chat_id, created_at")
+      .select(
+        "id, restaurant_id, auth_user_id, role, email, full_name, phone, telegram_chat_id, created_at",
+      )
       .single();
 
     if (upErr) throw upErr;

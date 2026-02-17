@@ -5,9 +5,7 @@ export const runtime = "nodejs";
 
 function getAdminClient() {
   const url =
-    process.env.SUPABASE_URL ||
-    process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    "";
+    process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 
@@ -24,7 +22,7 @@ export async function POST(req: Request) {
     if (!supabase) {
       return NextResponse.json(
         { ok: false, error: "Service not configured" },
-        { status: 503 }
+        { status: 503 },
       );
     }
 
@@ -33,7 +31,7 @@ export async function POST(req: Request) {
     if (!tableId) {
       return NextResponse.json(
         { ok: false, error: "tableId mancante" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -48,7 +46,7 @@ export async function POST(req: Request) {
     if (error) {
       return NextResponse.json(
         { ok: false, error: error.message },
-        { status: 500 }
+        { status: 500 },
       );
     }
 
@@ -56,7 +54,7 @@ export async function POST(req: Request) {
   } catch (err: any) {
     return NextResponse.json(
       { ok: false, error: err?.message || "Server error" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

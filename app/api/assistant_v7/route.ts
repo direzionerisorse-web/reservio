@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
           error:
             "restaurantId mancante (tenant obbligatorio). Se stai chiamando assistant_v7 dal client, passa options.restaurantId o header x-restaurant-id.",
         },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -109,7 +109,7 @@ export async function POST(req: NextRequest) {
     if (!userMessage && mode !== "cockpit_decision_cards") {
       return NextResponse.json(
         { ok: false, error: "Messaggio mancante" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -136,7 +136,7 @@ export async function POST(req: NextRequest) {
           mode: "cockpit_decision_cards",
           navigateTo: null,
         },
-        { status: 200 }
+        { status: 200 },
       );
     }
 
@@ -159,7 +159,7 @@ export async function POST(req: NextRequest) {
           brain: { usedLLM: false, parsedIntent: "advisor_today" },
           operations: [],
         },
-        { status: 200 }
+        { status: 200 },
       );
     }
 
@@ -195,7 +195,7 @@ export async function POST(req: NextRequest) {
         },
         operations,
       },
-      { status: 200 }
+      { status: 200 },
     );
   } catch (err: any) {
     console.error("Assistant v7 route error:", err);
@@ -204,7 +204,7 @@ export async function POST(req: NextRequest) {
         ok: false,
         error: err?.message || "Errore interno assistente",
       },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
@@ -326,7 +326,7 @@ function fallbackCockpitAnalysis(opts: {
     lines.push(`## 🚨 NO-SHOW ALERT`);
     lines.push(`- Conteggio: **${metrics.noShowArrivalsCount}** prenotazioni`);
     lines.push(
-      `- Azione: Chiama immediatamente i clienti, valuta rilascio tavoli`
+      `- Azione: Chiama immediatamente i clienti, valuta rilascio tavoli`,
     );
     lines.push("");
   }
@@ -334,7 +334,7 @@ function fallbackCockpitAnalysis(opts: {
   if ((metrics?.serviceQueueCritical || 0) > 0) {
     lines.push(`## ⚠️ SERVICE QUEUE CRITICA`);
     lines.push(
-      `- Richieste critiche: **${metrics.serviceQueueCritical}** (>3min)`
+      `- Richieste critiche: **${metrics.serviceQueueCritical}** (>3min)`,
     );
     lines.push(`- Azione: Assegna runner, allerta kitchen, aggiorna clienti`);
     lines.push("");
@@ -352,7 +352,7 @@ function fallbackCockpitAnalysis(opts: {
     lines.push(`## 🔥 OCCUPANCY ALTA`);
     lines.push(`- Percentuale: **${metrics.occupancy}%**`);
     lines.push(
-      `- Azione: Rinforza staff, accelera seating, managed waiting list`
+      `- Azione: Rinforza staff, accelera seating, managed waiting list`,
     );
     lines.push("");
   }
@@ -360,16 +360,16 @@ function fallbackCockpitAnalysis(opts: {
   if ((metrics?.avgTime || 0) > (config?.long_occ_min || 110)) {
     lines.push(`## 📏 PERMANENZA LUNGA`);
     lines.push(
-      `- Media: **${metrics.avgTime}min** (soglia: ${
-        config?.long_occ_min
-      }min)`
+      `- Media: **${metrics.avgTime}min** (soglia: ${config?.long_occ_min}min)`,
     );
     lines.push(`- Azione: Check discreto, proponi caffè/dolce, poi conto`);
     lines.push("");
   }
 
   lines.push(`## ✅ RACCOMANDAZIONI`);
-  lines.push(`1. Mantieni flusso ordini regolare per evitare colli di bottiglia`);
+  lines.push(
+    `1. Mantieni flusso ordini regolare per evitare colli di bottiglia`,
+  );
   lines.push(`2. Monitora service queue ogni 5min`);
   lines.push(`3. Prepara lista d'attesa se occupancy >90%`);
   lines.push(`4. Allerta staff di supporto per tavoli lunghi`);

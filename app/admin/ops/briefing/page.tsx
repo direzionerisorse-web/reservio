@@ -18,7 +18,10 @@ function getRomeISODate() {
   return new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
 }
 
-async function ensureShift(restaurantId: string, serviceDate: string): Promise<Shift> {
+async function ensureShift(
+  restaurantId: string,
+  serviceDate: string,
+): Promise<Shift> {
   // ✅ FIX: usa upsert su (restaurant_id, service_date) -> niente 409 duplicate key
   // NOTA: aggiungo anche updated_at/created_at gestiti dal DB se esistono, qui non servono.
   const payload = {

@@ -21,7 +21,8 @@ type AIDoc = {
   created_at: string;
 };
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "";
+const SUPABASE_URL =
+  process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "";
 const SUPABASE_SERVICE =
   process.env.SUPABASE_SERVICE_ROLE_KEY ||
   process.env.SUPABASE_SERVICE_ROLE ||
@@ -38,10 +39,18 @@ function detectTopic(text: string): string {
   if (t.includes("tavol")) return "Tavoli";
   if (t.includes("area") || t.includes("veranda") || t.includes("giardino"))
     return "Aree";
-  if (t.includes("attesa") || t.includes("lista d'attesa") || t.includes("wait"))
+  if (
+    t.includes("attesa") ||
+    t.includes("lista d'attesa") ||
+    t.includes("wait")
+  )
     return "Lista d'attesa";
   if (t.includes("check-in") || t.includes("checkin")) return "Check-in";
-  if (t.includes("analytics") || t.includes("statistiche") || t.includes("report"))
+  if (
+    t.includes("analytics") ||
+    t.includes("statistiche") ||
+    t.includes("report")
+  )
     return "Analytics";
   if (t.includes("cliente") || t.includes("storico")) return "Clienti";
 
@@ -115,7 +124,8 @@ export async function GET() {
     const token = jar.get("auth-token")?.value || "";
     const role = jar.get("user-role")?.value || "";
 
-    if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!token)
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     if (role && role !== "admin")
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
@@ -141,7 +151,7 @@ export async function GET() {
           error: "Errore caricamento interaction_logs",
           details: String((logsErr as any)?.message || logsErr),
         },
-        { status: 500 }
+        { status: 500 },
       );
     }
 
@@ -160,10 +170,12 @@ export async function GET() {
       if (dailyMap.has(key)) dailyMap.set(key, (dailyMap.get(key) || 0) + 1);
     });
 
-    const dailySeries30 = Array.from(dailyMap.entries()).map(([date, count]) => ({
-      date,
-      count,
-    }));
+    const dailySeries30 = Array.from(dailyMap.entries()).map(
+      ([date, count]) => ({
+        date,
+        count,
+      }),
+    );
 
     // 3) Heatmap oraria 24h (aggregata)
     const hourlyCounts = new Array(24).fill(0);
@@ -227,7 +239,8 @@ export async function GET() {
       total: totalVoice + totalText,
       voice: totalVoice,
       text: totalText,
-      voiceRate: totalVoice + totalText > 0 ? totalVoice / (totalVoice + totalText) : 0,
+      voiceRate:
+        totalVoice + totalText > 0 ? totalVoice / (totalVoice + totalText) : 0,
     };
 
     const understanding = {
@@ -246,7 +259,9 @@ export async function GET() {
     const topCorrelations = correlations.slice(0, 10);
 
     // 5) Ultimi 7 giorni & helpful rate
-    const logs7 = logs.filter((l) => new Date(l.created_at).getTime() >= from7.getTime());
+    const logs7 = logs.filter(
+      (l) => new Date(l.created_at).getTime() >= from7.getTime(),
+    );
     const total7 = logs7.length;
 
     const withFeedback7 = logs7.filter((l) => l.user_feedback !== null);
@@ -294,7 +309,8 @@ export async function GET() {
     // 8) Busiest hour & top topic
     let busiestHour = null as null | { hour: number; count: number };
     hourlyCounts.forEach((c, h) => {
-      if (!busiestHour || c > busiestHour.count) busiestHour = { hour: h, count: c };
+      if (!busiestHour || c > busiestHour.count)
+        busiestHour = { hour: h, count: c };
     });
 
     const topTopic = topics[0] || null;
@@ -304,30 +320,32 @@ export async function GET() {
 
     if (helpfulRate7 !== null && helpfulRate7 < 0.6 && total7 >= 20) {
       insights.push(
-        "Molte risposte non sono valutate come utili negli ultimi 7 giorni. Valuta di aggiungere esempi specifici alle knowledge base (ai_docs) per le domande più frequenti."
+        "Molte risposte non sono valutate come utili negli ultimi 7 giorni. Valuta di aggiungere esempi specifici alle knowledge base (ai_docs) per le domande più frequenti.",
       );
     }
     if (understanding.unclearRate > 0.25 && understanding.total >= 30) {
       insights.push(
-        "Una grande percentuale di messaggi non viene compresa chiaramente. Potrebbe essere utile aggiungere comandi rapidi più visibili o frasi esempio."
+        "Una grande percentuale di messaggi non viene compresa chiaramente. Potrebbe essere utile aggiungere comandi rapidi più visibili o frasi esempio.",
       );
     }
     if (voiceStats.voiceRate > 0.4) {
       insights.push(
-        "Molte interazioni arrivano dal canale vocale: ha senso investire in comandi vocali ancora più ricchi e conferme vocali automatiche."
+        "Molte interazioni arrivano dal canale vocale: ha senso investire in comandi vocali ancora più ricchi e conferme vocali automatiche.",
       );
     }
     if (busiestHour && busiestHour.count > logs.length * 0.15) {
       insights.push(
-        `C'è un picco di richieste intorno alle ${String(busiestHour.hour).padStart(
+        `C'è un picco di richieste intorno alle ${String(
+          busiestHour.hour,
+        ).padStart(
           2,
-          "0"
-        )}:00. Potresti mostrare in quella fascia oraria avvisi operativi o KPI più in evidenza.`
+          "0",
+        )}:00. Potresti mostrare in quella fascia oraria avvisi operativi o KPI più in evidenza.`,
       );
     }
     if (commonErrorPatterns.length > 0) {
       insights.push(
-        "Ci sono frasi che generano spesso errori: crea risposte dedicate o flussi guidati per queste casistiche."
+        "Ci sono frasi che generano spesso errori: crea risposte dedicate o flussi guidati per queste casistiche.",
       );
     }
 
@@ -358,8 +376,11 @@ export async function GET() {
   } catch (err: any) {
     console.error("AI analytics route error:", err);
     return NextResponse.json(
-      { error: "Errore interno analytics", details: String(err?.message || err) },
-      { status: 500 }
+      {
+        error: "Errore interno analytics",
+        details: String(err?.message || err),
+      },
+      { status: 500 },
     );
   }
 }

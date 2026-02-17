@@ -117,7 +117,10 @@ export function AIAnalysisModal({
   const lastFocusedRef = useRef<HTMLElement | null>(null);
 
   const toastTimerRef = useRef<number | null>(null);
-  const [toast, setToast] = useState<{ msg: string; kind: "ok" | "error" } | null>(null);
+  const [toast, setToast] = useState<{
+    msg: string;
+    kind: "ok" | "error";
+  } | null>(null);
 
   const showToast = (msg: string, kind: "ok" | "error" = "ok") => {
     setToast({ msg, kind });
@@ -140,19 +143,21 @@ export function AIAnalysisModal({
       if (!root) return [] as HTMLElement[];
 
       const selectors = [
-        'a[href]',
-        'button:not([disabled])',
-        'textarea:not([disabled])',
-        'input:not([disabled])',
-        'select:not([disabled])',
+        "a[href]",
+        "button:not([disabled])",
+        "textarea:not([disabled])",
+        "input:not([disabled])",
+        "select:not([disabled])",
         '[tabindex]:not([tabindex="-1"])',
       ].join(",");
 
-      return Array.from(root.querySelectorAll<HTMLElement>(selectors)).filter((el) => {
-        // escludi elementi invisibili
-        const style = window.getComputedStyle(el);
-        return style.visibility !== "hidden" && style.display !== "none";
-      });
+      return Array.from(root.querySelectorAll<HTMLElement>(selectors)).filter(
+        (el) => {
+          // escludi elementi invisibili
+          const style = window.getComputedStyle(el);
+          return style.visibility !== "hidden" && style.display !== "none";
+        },
+      );
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -302,14 +307,24 @@ export function AIAnalysisModal({
                 if (!analysis) return;
                 const ok = await copyToClipboard(analysis);
                 if (ok) showToast("Copiato negli appunti ✅", "ok");
-                else showToast("Impossibile copiare (permessi/clipboard)", "error");
+                else
+                  showToast(
+                    "Impossibile copiare (permessi/clipboard)",
+                    "error",
+                  );
               }}
               className={[
                 "rounded-lg p-2 transition focus:outline-none focus:ring-2 focus:ring-purple-500/40",
-                canCopy ? "hover:bg-slate-800 text-slate-300 hover:text-white" : "opacity-50 text-slate-500",
+                canCopy
+                  ? "hover:bg-slate-800 text-slate-300 hover:text-white"
+                  : "opacity-50 text-slate-500",
               ].join(" ")}
               aria-label="Copia analisi"
-              title={canCopy ? "Copia analisi" : "Copia disponibile quando finisce il loading"}
+              title={
+                canCopy
+                  ? "Copia analisi"
+                  : "Copia disponibile quando finisce il loading"
+              }
             >
               <Copy className="w-5 h-5" />
             </button>
@@ -334,8 +349,12 @@ export function AIAnalysisModal({
               <div className="animate-spin mb-4">
                 <Brain className="w-8 h-8 text-purple-400" />
               </div>
-              <p className="text-slate-300 text-sm">L'IA sta analizzando i dati...</p>
-              <p className="text-slate-500 text-xs mt-2">Questo richiede alcuni secondi</p>
+              <p className="text-slate-300 text-sm">
+                L'IA sta analizzando i dati...
+              </p>
+              <p className="text-slate-500 text-xs mt-2">
+                Questo richiede alcuni secondi
+              </p>
             </div>
           ) : (
             <div className="text-sm text-slate-300 space-y-2">
@@ -344,14 +363,20 @@ export function AIAnalysisModal({
 
                 if (n.kind === "h3")
                   return (
-                    <h3 key={i} className="text-purple-300 font-bold text-base mt-4 mb-2 pt-2">
+                    <h3
+                      key={i}
+                      className="text-purple-300 font-bold text-base mt-4 mb-2 pt-2"
+                    >
                       {n.text}
                     </h3>
                   );
 
                 if (n.kind === "h4")
                   return (
-                    <h4 key={i} className="text-purple-200 font-semibold text-sm mt-3 mb-1">
+                    <h4
+                      key={i}
+                      className="text-purple-200 font-semibold text-sm mt-3 mb-1"
+                    >
                       {n.text}
                     </h4>
                   );
@@ -375,7 +400,10 @@ export function AIAnalysisModal({
 
                 if (n.kind === "ul")
                   return (
-                    <ul key={i} className="ml-5 list-disc space-y-1 text-slate-300">
+                    <ul
+                      key={i}
+                      className="ml-5 list-disc space-y-1 text-slate-300"
+                    >
                       {n.items.map((it, idx) => (
                         <li key={idx}>{it}</li>
                       ))}
@@ -401,7 +429,8 @@ export function AIAnalysisModal({
               if (!analysis) return;
               const ok = await copyToClipboard(analysis);
               if (ok) showToast("Copiato negli appunti ✅", "ok");
-              else showToast("Impossibile copiare (permessi/clipboard)", "error");
+              else
+                showToast("Impossibile copiare (permessi/clipboard)", "error");
             }}
             className={[
               "px-4 py-2 rounded-lg border transition text-sm font-medium focus:outline-none focus:ring-2 focus:ring-purple-500/40",

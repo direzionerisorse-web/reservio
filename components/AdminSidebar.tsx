@@ -1,9 +1,9 @@
-'use client'
+"use client";
 
-import Link from 'next/link'
-import { usePathname } from 'next/navigation'
-import { useRestaurantStore } from '@/lib/store'
-import { useEffect, useMemo, useState } from 'react'
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useRestaurantStore } from "@/lib/store";
+import { useEffect, useMemo, useState } from "react";
 import {
   LayoutDashboard,
   Settings,
@@ -25,207 +25,305 @@ import {
   LayoutGrid,
   Zap,
   Mic,
-} from 'lucide-react'
+} from "lucide-react";
 
 interface MenuItem {
-  label: string
-  href: string
-  icon: LucideIcon
+  label: string;
+  href: string;
+  icon: LucideIcon;
   /**
    * Se impostato, forza il comportamento di prefetch per questa rotta.
    * Se omesso, usiamo una logica smart (disabilitato sulle pagine pesanti).
    */
-  prefetch?: boolean
-  category: 'dashboard' | 'reservations' | 'management' | 'analytics' | 'settings'
-  badge?: string
-  badgeTone?: 'live' | 'today'
+  prefetch?: boolean;
+  category:
+    | "dashboard"
+    | "reservations"
+    | "management"
+    | "analytics"
+    | "settings";
+  badge?: string;
+  badgeTone?: "live" | "today";
 }
 
 const menuItems: MenuItem[] = [
   // DASHBOARD
-  { label: 'Dashboard', href: '/admin', icon: LayoutDashboard, category: 'dashboard' },
   {
-    label: 'Control Center',
-    href: '/admin/cockpit-live',
+    label: "Dashboard",
+    href: "/admin",
+    icon: LayoutDashboard,
+    category: "dashboard",
+  },
+  {
+    label: "Control Center",
+    href: "/admin/cockpit-live",
     icon: LayoutGrid,
-    category: 'dashboard',
-    badge: 'LIVE',
-    badgeTone: 'live',
+    category: "dashboard",
+    badge: "LIVE",
+    badgeTone: "live",
   },
 
   // RESERVATIONS
-  { label: 'Calendario', href: '/admin/calendar', icon: Calendar, category: 'reservations' },
   {
-    label: 'Oggi',
-    href: '/admin/prenotazioni',
-    icon: Clock,
-    category: 'reservations',
-    badge: 'OGGI',
-    badgeTone: 'today',
+    label: "Calendario",
+    href: "/admin/calendar",
+    icon: Calendar,
+    category: "reservations",
   },
-  { label: 'Nuova prenotazione', href: '/admin/reservations/manage', icon: Calendar, category: 'reservations' },
-  { label: 'Archivio prenotazioni', href: '/admin/reservations', icon: Users, category: 'reservations' },
-  { label: 'Check-in & Reception', href: '/admin/checkin', icon: CheckCircle2, category: 'reservations' },
-  { label: '🏛️ GESTIONE TAVOLI', href: '/admin/tables/advanced-page', icon: Zap, category: 'reservations' },
+  {
+    label: "Oggi",
+    href: "/admin/prenotazioni",
+    icon: Clock,
+    category: "reservations",
+    badge: "OGGI",
+    badgeTone: "today",
+  },
+  {
+    label: "Nuova prenotazione",
+    href: "/admin/reservations/manage",
+    icon: Calendar,
+    category: "reservations",
+  },
+  {
+    label: "Archivio prenotazioni",
+    href: "/admin/reservations",
+    icon: Users,
+    category: "reservations",
+  },
+  {
+    label: "Check-in & Reception",
+    href: "/admin/checkin",
+    icon: CheckCircle2,
+    category: "reservations",
+  },
+  {
+    label: "🏛️ GESTIONE TAVOLI",
+    href: "/admin/tables/advanced-page",
+    icon: Zap,
+    category: "reservations",
+  },
 
   // MANAGEMENT
-  { label: 'Menu', href: '/admin/menu', icon: UtensilsCrossed, category: 'management' },
-  { label: 'Clienti', href: '/admin/customers', icon: Users, category: 'management' },
-  { label: 'Loyalty', href: '/admin/loyalty', icon: Gift, category: 'management' },
+  {
+    label: "Menu",
+    href: "/admin/menu",
+    icon: UtensilsCrossed,
+    category: "management",
+  },
+  {
+    label: "Clienti",
+    href: "/admin/customers",
+    icon: Users,
+    category: "management",
+  },
+  {
+    label: "Loyalty",
+    href: "/admin/loyalty",
+    icon: Gift,
+    category: "management",
+  },
 
-  { label: 'Staff Hub', href: '/admin/staff/hub', icon: Users2, category: 'management', badge: 'NEW', badgeTone: 'today' },
-  { label: 'Staff (Persone)', href: '/admin/staff', icon: Users2, category: 'management' },
-  { label: 'Turni & Presenze', href: '/admin/staff/schedule', icon: Calendar, category: 'management', prefetch: false },
+  {
+    label: "Staff Hub",
+    href: "/admin/staff/hub",
+    icon: Users2,
+    category: "management",
+    badge: "NEW",
+    badgeTone: "today",
+  },
+  {
+    label: "Staff (Persone)",
+    href: "/admin/staff",
+    icon: Users2,
+    category: "management",
+  },
+  {
+    label: "Turni & Presenze",
+    href: "/admin/staff/schedule",
+    icon: Calendar,
+    category: "management",
+    prefetch: false,
+  },
 
   // ✅ SOLO UNA VOCE: AUDIO AI (HUB)
   {
-    label: 'Audio AI',
-    href: '/admin/ops-audio',
+    label: "Audio AI",
+    href: "/admin/ops-audio",
     icon: Mic,
-    category: 'management',
-    badge: 'AI',
-    badgeTone: 'today',
+    category: "management",
+    badge: "AI",
+    badgeTone: "today",
     prefetch: false,
   },
 
   // ANALYTICS
-  { label: 'Analytics', href: '/admin/analytics', icon: TrendingUp, category: 'analytics' },
-  { label: 'Marketing', href: '/admin/marketing', icon: Mail, category: 'analytics' },
-  { label: 'AI Analytics', href: '/admin/ai-analytics', icon: Sparkles, category: 'analytics' },
+  {
+    label: "Analytics",
+    href: "/admin/analytics",
+    icon: TrendingUp,
+    category: "analytics",
+  },
+  {
+    label: "Marketing",
+    href: "/admin/marketing",
+    icon: Mail,
+    category: "analytics",
+  },
+  {
+    label: "AI Analytics",
+    href: "/admin/ai-analytics",
+    icon: Sparkles,
+    category: "analytics",
+  },
 
   // SETTINGS
-  { label: 'Impostazioni', href: '/admin/settings', icon: Settings, category: 'settings' },
-  { label: 'Gestisci Aree', href: '/admin/areas', icon: Layers, category: 'settings' },
-]
+  {
+    label: "Impostazioni",
+    href: "/admin/settings",
+    icon: Settings,
+    category: "settings",
+  },
+  {
+    label: "Gestisci Aree",
+    href: "/admin/areas",
+    icon: Layers,
+    category: "settings",
+  },
+];
 
 interface CategoryConfig {
-  label: string
-  color: string
-  bgColor: string
-  borderColor: string
-  textColor: string
-  hoverBg: string
-  miniDivider?: string
+  label: string;
+  color: string;
+  bgColor: string;
+  borderColor: string;
+  textColor: string;
+  hoverBg: string;
+  miniDivider?: string;
 }
 
 const categoryConfig: Record<string, CategoryConfig> = {
   dashboard: {
-    label: 'Dashboard',
-    color: 'from-primary-600 to-primary-700',
-    bgColor: 'bg-primary-900/20',
-    borderColor: 'border-primary-700/50',
-    textColor: 'text-primary-300',
-    hoverBg: 'hover:bg-primary-800/30',
-    miniDivider: 'bg-primary-500/30',
+    label: "Dashboard",
+    color: "from-primary-600 to-primary-700",
+    bgColor: "bg-primary-900/20",
+    borderColor: "border-primary-700/50",
+    textColor: "text-primary-300",
+    hoverBg: "hover:bg-primary-800/30",
+    miniDivider: "bg-primary-500/30",
   },
   reservations: {
-    label: 'Prenotazioni',
-    color: 'from-secondary-600 to-secondary-700',
-    bgColor: 'bg-secondary-900/20',
-    borderColor: 'border-secondary-700/50',
-    textColor: 'text-secondary-300',
-    hoverBg: 'hover:bg-secondary-800/30',
-    miniDivider: 'bg-secondary-500/30',
+    label: "Prenotazioni",
+    color: "from-secondary-600 to-secondary-700",
+    bgColor: "bg-secondary-900/20",
+    borderColor: "border-secondary-700/50",
+    textColor: "text-secondary-300",
+    hoverBg: "hover:bg-secondary-800/30",
+    miniDivider: "bg-secondary-500/30",
   },
   management: {
-    label: 'Gestione',
-    color: 'from-accent-600 to-accent-700',
-    bgColor: 'bg-accent-900/20',
-    borderColor: 'border-accent-700/50',
-    textColor: 'text-accent-300',
-    hoverBg: 'hover:bg-accent-800/30',
-    miniDivider: 'bg-accent-500/30',
+    label: "Gestione",
+    color: "from-accent-600 to-accent-700",
+    bgColor: "bg-accent-900/20",
+    borderColor: "border-accent-700/50",
+    textColor: "text-accent-300",
+    hoverBg: "hover:bg-accent-800/30",
+    miniDivider: "bg-accent-500/30",
   },
   analytics: {
-    label: 'Analytics',
-    color: 'from-emerald-600 to-emerald-700',
-    bgColor: 'bg-emerald-900/20',
-    borderColor: 'border-emerald-700/50',
-    textColor: 'text-emerald-300',
-    hoverBg: 'hover:bg-emerald-800/30',
-    miniDivider: 'bg-emerald-500/30',
+    label: "Analytics",
+    color: "from-emerald-600 to-emerald-700",
+    bgColor: "bg-emerald-900/20",
+    borderColor: "border-emerald-700/50",
+    textColor: "text-emerald-300",
+    hoverBg: "hover:bg-emerald-800/30",
+    miniDivider: "bg-emerald-500/30",
   },
   settings: {
-    label: 'Impostazioni',
-    color: 'from-neutral-600 to-neutral-700',
-    bgColor: 'bg-neutral-700/20',
-    borderColor: 'border-neutral-600/50',
-    textColor: 'text-neutral-300',
-    hoverBg: 'hover:bg-neutral-700/30',
-    miniDivider: 'bg-white/10',
+    label: "Impostazioni",
+    color: "from-neutral-600 to-neutral-700",
+    bgColor: "bg-neutral-700/20",
+    borderColor: "border-neutral-600/50",
+    textColor: "text-neutral-300",
+    hoverBg: "hover:bg-neutral-700/30",
+    miniDivider: "bg-white/10",
   },
-}
+};
 
 function isActivePath(pathname: string, href: string) {
-  if (pathname === href) return true
-  if (href === '/admin') return pathname === '/admin'
-  return pathname.startsWith(href + '/')
+  if (pathname === href) return true;
+  if (href === "/admin") return pathname === "/admin";
+  return pathname.startsWith(href + "/");
 }
 
-const SIDEBAR_OPEN_W = 256
-const SIDEBAR_CLOSED_W = 72
-const LS_KEY = 'reservio_admin_sidebar_open'
+const SIDEBAR_OPEN_W = 256;
+const SIDEBAR_CLOSED_W = 72;
+const LS_KEY = "reservio_admin_sidebar_open";
 
 // Rotte notoriamente pesanti: meglio non prefetcharle (riduce richieste _rsc, CPU e "lag" in navigazione)
 function isHeavyRoute(href: string) {
   return (
-    href === '/admin/tables/advanced-page' ||
-    href === '/admin/analytics' ||
-    href === '/admin/ai-analytics' ||
-    href === '/admin/prenotazioni' ||
-    href.startsWith('/admin/prenotazioni/') ||
+    href === "/admin/tables/advanced-page" ||
+    href === "/admin/analytics" ||
+    href === "/admin/ai-analytics" ||
+    href === "/admin/prenotazioni" ||
+    href.startsWith("/admin/prenotazioni/") ||
     // ✅ Audio AI hub
-    href === '/admin/ops-audio' ||
-    href.startsWith('/admin/ops-audio/')
-  )
+    href === "/admin/ops-audio" ||
+    href.startsWith("/admin/ops-audio/")
+  );
 }
 
 export default function AdminSidebar() {
-  const pathname = usePathname()
-  const { user, setUser } = useRestaurantStore()
-  const [isOpen, setIsOpen] = useState(true)
+  const pathname = usePathname();
+  const { user, setUser } = useRestaurantStore();
+  const [isOpen, setIsOpen] = useState(true);
 
   // restore + persist + CSS var (utile per layout/pagine)
   useEffect(() => {
     try {
-      const saved = window.localStorage.getItem(LS_KEY)
-      if (saved === '0') setIsOpen(false)
-      if (saved === '1') setIsOpen(true)
+      const saved = window.localStorage.getItem(LS_KEY);
+      if (saved === "0") setIsOpen(false);
+      if (saved === "1") setIsOpen(true);
     } catch {}
-  }, [])
+  }, []);
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(LS_KEY, isOpen ? '1' : '0')
+      window.localStorage.setItem(LS_KEY, isOpen ? "1" : "0");
     } catch {}
 
     // css var globale per eventuali layout che la usano
     try {
-      const w = isOpen ? `${SIDEBAR_OPEN_W}px` : `${SIDEBAR_CLOSED_W}px`
-      document.documentElement.style.setProperty('--admin-sidebar-w', w)
+      const w = isOpen ? `${SIDEBAR_OPEN_W}px` : `${SIDEBAR_CLOSED_W}px`;
+      document.documentElement.style.setProperty("--admin-sidebar-w", w);
     } catch {}
-  }, [isOpen])
+  }, [isOpen]);
 
   const handleLogout = () => {
-    document.cookie = 'auth-token=; path=/; max-age=0'
-    document.cookie = 'user-role=; path=/; max-age=0'
-    document.cookie = 'active-restaurant-id=; path=/; max-age=0'
-    setUser(null)
-    window.location.href = '/login'
-  }
+    document.cookie = "auth-token=; path=/; max-age=0";
+    document.cookie = "user-role=; path=/; max-age=0";
+    document.cookie = "active-restaurant-id=; path=/; max-age=0";
+    setUser(null);
+    window.location.href = "/login";
+  };
 
   const groupedItems = useMemo(() => {
-    return menuItems.reduce((acc, item) => {
-      const cat = item.category
-      if (!acc[cat]) acc[cat] = []
-      acc[cat].push(item)
-      return acc
-    }, {} as Record<string, MenuItem[]>)
-  }, [])
+    return menuItems.reduce(
+      (acc, item) => {
+        const cat = item.category;
+        if (!acc[cat]) acc[cat] = [];
+        acc[cat].push(item);
+        return acc;
+      },
+      {} as Record<string, MenuItem[]>,
+    );
+  }, []);
 
-  const shellWClass = isOpen ? 'w-64' : 'w-[72px]'
-  const navGapClass = isOpen ? 'space-y-6 px-2' : 'space-y-3 px-1'
-  const navLinkBase = isOpen ? 'justify-start px-3' : 'justify-center px-0 w-12 mx-auto'
+  const shellWClass = isOpen ? "w-64" : "w-[72px]";
+  const navGapClass = isOpen ? "space-y-6 px-2" : "space-y-3 px-1";
+  const navLinkBase = isOpen
+    ? "justify-start px-3"
+    : "justify-center px-0 w-12 mx-auto";
 
   return (
     <>
@@ -240,36 +338,69 @@ export default function AdminSidebar() {
       >
         {/* Ultra badges animation + scrollbars + optional layout helper */}
         <style jsx global>{`
-          :root { --admin-sidebar-w: ${SIDEBAR_OPEN_W}px; }
+          :root {
+            --admin-sidebar-w: ${SIDEBAR_OPEN_W}px;
+          }
 
           /* opzionale: se nel layout hai un wrapper .admin-shell, questa regola elimina “spazi strani” */
-          .admin-shell { padding-left: var(--admin-sidebar-w); }
+          .admin-shell {
+            padding-left: var(--admin-sidebar-w);
+          }
           @media (min-width: 0px) {
-            .admin-shell { padding-left: 0; } /* se usi già il flex + spacer, non serve padding-left */
+            .admin-shell {
+              padding-left: 0;
+            } /* se usi già il flex + spacer, non serve padding-left */
           }
 
           @keyframes reservioPulseDot {
-            0% { transform: scale(1); opacity: .65; filter: drop-shadow(0 0 0 rgba(255,255,255,0)); }
-            50% { transform: scale(1.25); opacity: 1; filter: drop-shadow(0 0 10px rgba(255,255,255,.35)); }
-            100% { transform: scale(1); opacity: .65; filter: drop-shadow(0 0 0 rgba(255,255,255,0)); }
+            0% {
+              transform: scale(1);
+              opacity: 0.65;
+              filter: drop-shadow(0 0 0 rgba(255, 255, 255, 0));
+            }
+            50% {
+              transform: scale(1.25);
+              opacity: 1;
+              filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.35));
+            }
+            100% {
+              transform: scale(1);
+              opacity: 0.65;
+              filter: drop-shadow(0 0 0 rgba(255, 255, 255, 0));
+            }
           }
           .badgeDot {
-            width: 8px; height: 8px; border-radius: 9999px; display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 9999px;
+            display: inline-block;
             animation: reservioPulseDot 1.35s infinite;
           }
-          .badgeDotLive { background: rgba(34,197,94,1); box-shadow: 0 0 14px rgba(34,197,94,.55); }
-          .badgeDotToday { background: rgba(6,182,212,1); box-shadow: 0 0 14px rgba(6,182,212,.55); }
+          .badgeDotLive {
+            background: rgba(34, 197, 94, 1);
+            box-shadow: 0 0 14px rgba(34, 197, 94, 0.55);
+          }
+          .badgeDotToday {
+            background: rgba(6, 182, 212, 1);
+            box-shadow: 0 0 14px rgba(6, 182, 212, 0.55);
+          }
 
           /* Scrollbar pro */
-          .adminNav::-webkit-scrollbar { width: 10px; }
-          .adminNav::-webkit-scrollbar-track { background: rgba(255,255,255,0.03); }
+          .adminNav::-webkit-scrollbar {
+            width: 10px;
+          }
+          .adminNav::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.03);
+          }
           .adminNav::-webkit-scrollbar-thumb {
-            background: rgba(255,255,255,0.10);
+            background: rgba(255, 255, 255, 0.1);
             border-radius: 9999px;
-            border: 2px solid rgba(0,0,0,0);
+            border: 2px solid rgba(0, 0, 0, 0);
             background-clip: padding-box;
           }
-          .adminNav::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.16); }
+          .adminNav::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.16);
+          }
         `}</style>
 
         {/* Header (fixed inside) */}
@@ -304,63 +435,85 @@ export default function AdminSidebar() {
         </div>
 
         {/* Navigation (scroll SOLO qui) */}
-        <nav className={`adminNav flex-1 overflow-y-auto overscroll-contain py-4 ${navGapClass}`}>
+        <nav
+          className={`adminNav flex-1 overflow-y-auto overscroll-contain py-4 ${navGapClass}`}
+        >
           {Object.entries(groupedItems).map(([category, items]) => {
-            const config = categoryConfig[category as keyof typeof categoryConfig]
+            const config =
+              categoryConfig[category as keyof typeof categoryConfig];
             return (
               <div key={category}>
                 {isOpen ? (
-                  <div className={`px-3 py-2 mb-2 rounded-lg ${config.bgColor} border ${config.borderColor}`}>
-                    <p className={`text-xs font-bold uppercase tracking-wide ${config.textColor}`}>{config.label}</p>
+                  <div
+                    className={`px-3 py-2 mb-2 rounded-lg ${config.bgColor} border ${config.borderColor}`}
+                  >
+                    <p
+                      className={`text-xs font-bold uppercase tracking-wide ${config.textColor}`}
+                    >
+                      {config.label}
+                    </p>
                   </div>
                 ) : (
                   <div className="my-2 flex justify-center">
-                    <div className={`h-px w-10 ${config.miniDivider || 'bg-white/10'} rounded-full`} />
+                    <div
+                      className={`h-px w-10 ${config.miniDivider || "bg-white/10"} rounded-full`}
+                    />
                   </div>
                 )}
 
                 <div className="space-y-1">
                   {items.map((item) => {
-                    const active = isActivePath(pathname, item.href)
-                    const Icon = item.icon
-                    const itemConfig = categoryConfig[item.category as keyof typeof categoryConfig]
+                    const active = isActivePath(pathname, item.href);
+                    const Icon = item.icon;
+                    const itemConfig =
+                      categoryConfig[
+                        item.category as keyof typeof categoryConfig
+                      ];
 
-                    const isTablesPro = item.href.startsWith('/admin/tables')
-                    const isLive = item.badgeTone === 'live'
-                    const isToday = item.badgeTone === 'today'
+                    const isTablesPro = item.href.startsWith("/admin/tables");
+                    const isLive = item.badgeTone === "live";
+                    const isToday = item.badgeTone === "today";
 
-                    const base = `flex items-center gap-3 h-11 rounded-xl transition-all duration-150 group relative ${navLinkBase}`
+                    const base = `flex items-center gap-3 h-11 rounded-xl transition-all duration-150 group relative ${navLinkBase}`;
 
                     const activeCls =
                       active || isTablesPro
-                        ? `bg-gradient-to-r ${isTablesPro ? 'from-cyan-600 to-purple-600' : itemConfig.color} text-white shadow-lg ${
-                            isTablesPro ? 'shadow-cyan-500/30' : ''
+                        ? `bg-gradient-to-r ${isTablesPro ? "from-cyan-600 to-purple-600" : itemConfig.color} text-white shadow-lg ${
+                            isTablesPro ? "shadow-cyan-500/30" : ""
                           }`
-                        : `text-neutral-400 ${itemConfig.hoverBg} hover:text-neutral-200`
+                        : `text-neutral-400 ${itemConfig.hoverBg} hover:text-neutral-200`;
 
-                    const shouldDisablePrefetch = isHeavyRoute(item.href)
+                    const shouldDisablePrefetch = isHeavyRoute(item.href);
                     const computedPrefetch =
-                      typeof item.prefetch === 'boolean' ? item.prefetch : !shouldDisablePrefetch
+                      typeof item.prefetch === "boolean"
+                        ? item.prefetch
+                        : !shouldDisablePrefetch;
 
                     return (
                       <Link
                         key={item.href}
                         href={item.href}
                         prefetch={computedPrefetch}
-                        aria-current={active ? 'page' : undefined}
+                        aria-current={active ? "page" : undefined}
                         title={!isOpen ? item.label : undefined}
                         className={`${base} ${activeCls}`}
                       >
-                        <Icon size={20} className="flex-shrink-0" strokeWidth={1.5} />
+                        <Icon
+                          size={20}
+                          className="flex-shrink-0"
+                          strokeWidth={1.5}
+                        />
 
                         {isOpen && (
                           <div className="flex items-center gap-2 flex-1 min-w-0">
-                            <span className="text-sm font-medium truncate">{item.label}</span>
+                            <span className="text-sm font-medium truncate">
+                              {item.label}
+                            </span>
 
                             {item.badge && (
                               <span className="ml-auto text-xs px-2 py-0.5 bg-white/15 border border-white/10 rounded-full font-bold whitespace-nowrap flex items-center gap-1.5">
                                 <span
-                                  className={`badgeDot ${isLive ? 'badgeDotLive' : isToday ? 'badgeDotToday' : 'badgeDotToday'}`}
+                                  className={`badgeDot ${isLive ? "badgeDotLive" : isToday ? "badgeDotToday" : "badgeDotToday"}`}
                                 />
                                 {item.badge}
                               </span>
@@ -368,11 +521,11 @@ export default function AdminSidebar() {
                           </div>
                         )}
                       </Link>
-                    )
+                    );
                   })}
                 </div>
               </div>
-            )
+            );
           })}
         </nav>
 
@@ -380,8 +533,12 @@ export default function AdminSidebar() {
         <div className="border-t border-neutral-800 p-3 space-y-2 shrink-0">
           {user && isOpen && (
             <div className="px-3 py-2.5 rounded-lg bg-neutral-800/30 border border-neutral-700 hover:bg-neutral-800/50 transition-colors">
-              <p className="text-xs font-semibold text-white truncate">{user.name}</p>
-              <p className="text-xs text-neutral-400 truncate mt-0.5">{user.email}</p>
+              <p className="text-xs font-semibold text-white truncate">
+                {user.name}
+              </p>
+              <p className="text-xs text-neutral-400 truncate mt-0.5">
+                {user.email}
+              </p>
             </div>
           )}
 
@@ -398,5 +555,5 @@ export default function AdminSidebar() {
         </div>
       </aside>
     </>
-  )
+  );
 }

@@ -1,31 +1,46 @@
-'use client'
+"use client";
 
-import type { ReactNode } from 'react'
+import type { ReactNode } from "react";
 
-import { useEffect, useMemo } from 'react'
-import { X, Phone, Mail, Calendar, Clock, Users, MapPin, BadgeCheck, Hash } from 'lucide-react'
+import { useEffect, useMemo } from "react";
+import {
+  X,
+  Phone,
+  Mail,
+  Calendar,
+  Clock,
+  Users,
+  MapPin,
+  BadgeCheck,
+  Hash,
+} from "lucide-react";
 
-type ReservationStatus = 'confirmed' | 'pending' | 'completed' | 'cancelled' | 'waiting_list'
+type ReservationStatus =
+  | "confirmed"
+  | "pending"
+  | "completed"
+  | "cancelled"
+  | "waiting_list";
 
 interface Reservation {
-  id: string
-  name: string
-  phone: string
-  email?: string
-  date: string
-  time: string
-  guests_adults?: number
-  guests_children?: number
-  pax: number
-  area?: string
-  status: ReservationStatus
-  special_requests?: string
+  id: string;
+  name: string;
+  phone: string;
+  email?: string;
+  date: string;
+  time: string;
+  guests_adults?: number;
+  guests_children?: number;
+  pax: number;
+  area?: string;
+  status: ReservationStatus;
+  special_requests?: string;
 }
 
 interface ReservationDetailModalProps {
-  isOpen: boolean
-  reservation: Reservation
-  onClose: () => void
+  isOpen: boolean;
+  reservation: Reservation;
+  onClose: () => void;
 }
 
 const statusMap: Record<
@@ -33,47 +48,49 @@ const statusMap: Record<
   { label: string; pill: string; dot: string }
 > = {
   confirmed: {
-    label: 'Confermata',
-    pill: 'bg-emerald-500/12 border-emerald-500/22 text-emerald-200',
-    dot: 'bg-emerald-400',
+    label: "Confermata",
+    pill: "bg-emerald-500/12 border-emerald-500/22 text-emerald-200",
+    dot: "bg-emerald-400",
   },
   pending: {
-    label: 'In Attesa',
-    pill: 'bg-amber-500/12 border-amber-500/22 text-amber-200',
-    dot: 'bg-amber-400',
+    label: "In Attesa",
+    pill: "bg-amber-500/12 border-amber-500/22 text-amber-200",
+    dot: "bg-amber-400",
   },
   completed: {
-    label: 'Completata',
-    pill: 'bg-sky-500/12 border-sky-500/22 text-sky-200',
-    dot: 'bg-sky-400',
+    label: "Completata",
+    pill: "bg-sky-500/12 border-sky-500/22 text-sky-200",
+    dot: "bg-sky-400",
   },
   cancelled: {
-    label: 'Annullata',
-    pill: 'bg-red-500/12 border-red-500/22 text-red-200',
-    dot: 'bg-red-400',
+    label: "Annullata",
+    pill: "bg-red-500/12 border-red-500/22 text-red-200",
+    dot: "bg-red-400",
   },
   waiting_list: {
-    label: 'Lista Attesa',
-    pill: 'bg-neutral-500/12 border-neutral-500/22 text-neutral-200',
-    dot: 'bg-neutral-300',
+    label: "Lista Attesa",
+    pill: "bg-neutral-500/12 border-neutral-500/22 text-neutral-200",
+    dot: "bg-neutral-300",
   },
-}
+};
 
 function parseIsoDateAsLocal(iso: string) {
-  const s = String(iso || '').trim()
-  if (!s) return new Date()
-  if (s.includes('T')) return new Date(s)
-  return new Date(`${s}T00:00:00`)
+  const s = String(iso || "").trim();
+  if (!s) return new Date();
+  if (s.includes("T")) return new Date(s);
+  return new Date(`${s}T00:00:00`);
 }
 
 function isUuidLike(v: string) {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v)
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+    v,
+  );
 }
 
 function hhmm(v: any): string {
-  const s = String(v || '').trim()
-  if (!s) return ''
-  return s.length >= 5 ? s.slice(0, 5) : s
+  const s = String(v || "").trim();
+  if (!s) return "";
+  return s.length >= 5 ? s.slice(0, 5) : s;
 }
 
 function Field({
@@ -82,12 +99,12 @@ function Field({
   value,
   title,
 }: {
-  icon: ReactNode
-  label: string
-  value?: string | null
-  title?: string
+  icon: ReactNode;
+  label: string;
+  value?: string | null;
+  title?: string;
 }) {
-  if (!value) return null
+  if (!value) return null;
   return (
     <div className="rounded-2xl border border-white/10 bg-white/5 p-4 hover:bg-white/7 transition-colors">
       <div className="flex items-start gap-3">
@@ -96,13 +113,16 @@ function Field({
         </div>
         <div className="min-w-0">
           <p className="text-xs text-neutral-400">{label}</p>
-          <p className="text-sm font-semibold text-white break-words" title={title}>
+          <p
+            className="text-sm font-semibold text-white break-words"
+            title={title}
+          >
             {value}
           </p>
         </div>
       </div>
     </div>
-  )
+  );
 }
 
 export default function ReservationDetailModal({
@@ -111,56 +131,61 @@ export default function ReservationDetailModal({
   onClose,
 }: ReservationDetailModalProps) {
   useEffect(() => {
-    if (!isOpen) return
+    if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [isOpen, onClose])
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, onClose]);
 
-  const statusCfg = statusMap[reservation?.status ?? 'pending'] ?? statusMap.pending
+  const statusCfg =
+    statusMap[reservation?.status ?? "pending"] ?? statusMap.pending;
 
   const dayLabel = useMemo(() => {
-    const iso = reservation?.date
-    if (!iso) return ''
-    const d = parseIsoDateAsLocal(iso)
-    return d.toLocaleDateString('it-IT', {
-      weekday: 'long',
-      day: '2-digit',
-      month: 'long',
-      year: 'numeric',
-    })
-  }, [reservation?.date])
+    const iso = reservation?.date;
+    if (!iso) return "";
+    const d = parseIsoDateAsLocal(iso);
+    return d.toLocaleDateString("it-IT", {
+      weekday: "long",
+      day: "2-digit",
+      month: "long",
+      year: "numeric",
+    });
+  }, [reservation?.date]);
 
   const areaUi = useMemo(() => {
-    const a = (reservation?.area || '').trim()
-    if (!a) return null
+    const a = (reservation?.area || "").trim();
+    if (!a) return null;
     if (isUuidLike(a)) {
-      const short = `${a.slice(0, 8)}…${a.slice(-4)}`
-      return { text: short, title: a }
+      const short = `${a.slice(0, 8)}…${a.slice(-4)}`;
+      return { text: short, title: a };
     }
-    return { text: a, title: a }
-  }, [reservation?.area])
+    return { text: a, title: a };
+  }, [reservation?.area]);
 
   const paxLabel = useMemo(() => {
-    const adults = reservation?.guests_adults ?? 0
-    const kids = reservation?.guests_children ?? 0
-    const pax = reservation?.pax ?? adults + kids
-    return `${pax} (${adults}a + ${kids}b)`
-  }, [reservation?.pax, reservation?.guests_adults, reservation?.guests_children])
+    const adults = reservation?.guests_adults ?? 0;
+    const kids = reservation?.guests_children ?? 0;
+    const pax = reservation?.pax ?? adults + kids;
+    return `${pax} (${adults}a + ${kids}b)`;
+  }, [
+    reservation?.pax,
+    reservation?.guests_adults,
+    reservation?.guests_children,
+  ]);
 
-  const modalTitleId = 'reservation-detail-title'
+  const modalTitleId = "reservation-detail-title";
 
   // Importante: i React Hooks devono essere sempre chiamati nello stesso ordine.
   // Quindi facciamo l'early-return SOLO dopo tutti gli hooks.
-  if (!isOpen || !reservation) return null
+  if (!isOpen || !reservation) return null;
 
   return (
     <div
       className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/55 backdrop-blur-md"
       onMouseDown={(e) => {
-        if (e.currentTarget === e.target) onClose()
+        if (e.currentTarget === e.target) onClose();
       }}
       role="dialog"
       aria-modal="true"
@@ -180,7 +205,10 @@ export default function ReservationDetailModal({
         <div className="relative px-6 py-5 border-b border-white/10 bg-white/5">
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <h2 id={modalTitleId} className="text-xl font-extrabold text-white">
+              <h2
+                id={modalTitleId}
+                className="text-xl font-extrabold text-white"
+              >
                 Dettagli prenotazione
               </h2>
               <p className="text-xs text-neutral-400 mt-1">
@@ -217,19 +245,39 @@ export default function ReservationDetailModal({
             </p>
 
             <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Field icon={<Phone className="w-4 h-4" />} label="Telefono" value={reservation.phone} />
-              <Field icon={<Mail className="w-4 h-4" />} label="Email" value={reservation.email || ''} />
+              <Field
+                icon={<Phone className="w-4 h-4" />}
+                label="Telefono"
+                value={reservation.phone}
+              />
+              <Field
+                icon={<Mail className="w-4 h-4" />}
+                label="Email"
+                value={reservation.email || ""}
+              />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Field icon={<Calendar className="w-4 h-4" />} label="Data" value={dayLabel} />
-            <Field icon={<Clock className="w-4 h-4" />} label="Orario" value={hhmm(reservation.time)} />
-            <Field icon={<Users className="w-4 h-4" />} label="Persone" value={paxLabel} />
+            <Field
+              icon={<Calendar className="w-4 h-4" />}
+              label="Data"
+              value={dayLabel}
+            />
+            <Field
+              icon={<Clock className="w-4 h-4" />}
+              label="Orario"
+              value={hhmm(reservation.time)}
+            />
+            <Field
+              icon={<Users className="w-4 h-4" />}
+              label="Persone"
+              value={paxLabel}
+            />
             <Field
               icon={<MapPin className="w-4 h-4" />}
               label="Area"
-              value={areaUi?.text || ''}
+              value={areaUi?.text || ""}
               title={areaUi?.title}
             />
           </div>
@@ -272,5 +320,5 @@ export default function ReservationDetailModal({
         </div>
       </div>
     </div>
-  )
+  );
 }

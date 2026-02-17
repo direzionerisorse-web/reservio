@@ -12,11 +12,19 @@ function json(data: any, status = 200) {
 }
 
 function getSupabaseUrl(): string {
-  return (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
+  return (
+    process.env.SUPABASE_URL ||
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    ""
+  ).trim();
 }
 
 function getAnonKey(): string {
-  return (process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "").trim();
+  return (
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    ""
+  ).trim();
 }
 
 function getBearerToken(req: Request): string | null {
@@ -53,7 +61,9 @@ function getTokenFromCookies(req: Request): string | null {
   }
 
   // 2) sb-<project-ref>-auth-token = ["access","refresh",...]
-  const authTokenKey = Object.keys(cookieMap).find((k) => k.startsWith("sb-") && k.endsWith("-auth-token"));
+  const authTokenKey = Object.keys(cookieMap).find(
+    (k) => k.startsWith("sb-") && k.endsWith("-auth-token"),
+  );
   if (authTokenKey) {
     try {
       const decoded = decodeURIComponent(cookieMap[authTokenKey]);
@@ -86,21 +96,28 @@ async function readBodyBestEffort(req: Request) {
 async function handle(req: Request) {
   try {
     const supabaseUrl = getSupabaseUrl();
-    if (!supabaseUrl) return json({ ok: false, error: "Missing SUPABASE_URL" }, 500);
+    if (!supabaseUrl)
+      return json({ ok: false, error: "Missing SUPABASE_URL" }, 500);
 
     const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
     if (!serviceRoleKey) {
-      return json({ ok: false, error: "Missing SUPABASE_SERVICE_ROLE_KEY (server only)" }, 500);
+      return json(
+        { ok: false, error: "Missing SUPABASE_SERVICE_ROLE_KEY (server only)" },
+        500,
+      );
     }
 
     const url = new URL(req.url);
-    const restaurantIdFromQuery = (url.searchParams.get("restaurantId") || "").trim();
+    const restaurantIdFromQuery = (
+      url.searchParams.get("restaurantId") || ""
+    ).trim();
 
     // Body può essere vuoto
     const bodyIn: any = await readBodyBestEffort(req);
 
     const restaurantId =
-      restaurantIdFromQuery || String(bodyIn?.restaurantId || bodyIn?.restaurant_id || "").trim();
+      restaurantIdFromQuery ||
+      String(bodyIn?.restaurantId || bodyIn?.restaurant_id || "").trim();
 
     if (!restaurantId) {
       return json({ ok: false, error: "Missing restaurantId" }, 400);
@@ -110,14 +127,20 @@ async function handle(req: Request) {
     const isProd = process.env.NODE_ENV === "production";
 
     const secret = readSecret(req, url, bodyIn);
-    const hasValidSecret = Boolean(expectedSecret && secret && secret === expectedSecret);
+    const hasValidSecret = Boolean(
+      expectedSecret && secret && secret === expectedSecret,
+    );
 
     // Token: prima Authorization, poi cookie best-effort
     const token = getBearerToken(req) || getTokenFromCookies(req);
 
     // Client service-role per membership check (se abbiamo user) e per chiamare la function
     const supaService = createClient(supabaseUrl, serviceRoleKey, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
       global: { headers: { "X-Client-Info": "wepax-ops-audio-proxy" } },
     });
 
@@ -128,21 +151,43 @@ async function handle(req: Request) {
     // - altrimenti: in prod richiedi Bearer valido + membership
     if (!hasValidSecret) {
       if (isProd && !token) {
-        return json({ ok: false, error: "Unauthorized (missing Authorization Bearer token)" }, 401);
+        return json(
+          {
+            ok: false,
+            error: "Unauthorized (missing Authorization Bearer token)",
+          },
+          401,
+        );
       }
 
       if (token) {
         const anonKey = getAnonKey();
         if (!anonKey) {
-          if (isProd) return json({ ok: false, error: "Missing SUPABASE_ANON_KEY for auth validation" }, 500);
+          if (isProd)
+            return json(
+              {
+                ok: false,
+                error: "Missing SUPABASE_ANON_KEY for auth validation",
+              },
+              500,
+            );
         } else {
           const supaAnon = createClient(supabaseUrl, anonKey, {
-            auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+            auth: {
+              persistSession: false,
+              autoRefreshToken: false,
+              detectSessionInUrl: false,
+            },
           });
 
-          const { data: userData, error: userErr } = await supaAnon.auth.getUser(token);
+          const { data: userData, error: userErr } =
+            await supaAnon.auth.getUser(token);
           if (userErr || !userData?.user) {
-            if (isProd) return json({ ok: false, error: userErr?.message || "Unauthorized" }, 401);
+            if (isProd)
+              return json(
+                { ok: false, error: userErr?.message || "Unauthorized" },
+                401,
+              );
           } else {
             requestedBy = userData.user.id;
 
@@ -166,7 +211,7 @@ async function handle(req: Request) {
 
     // 🔥 chiamata diretta alla Edge Function con restaurantId in querystring
     const edgeUrl = `${supabaseUrl.replace(/\/$/, "")}/functions/v1/ops-audio-worker?restaurantId=${encodeURIComponent(
-      restaurantId
+      restaurantId,
     )}`;
 
     const payload = {
@@ -200,7 +245,10 @@ async function handle(req: Request) {
 
       text = await r.text().catch(() => "");
     } catch (e: any) {
-      const msg = e?.name === "AbortError" ? "Worker timeout" : e?.message || "Worker fetch failed";
+      const msg =
+        e?.name === "AbortError"
+          ? "Worker timeout"
+          : e?.message || "Worker fetch failed";
       return json({ ok: false, error: msg }, 504);
     } finally {
       clearTimeout(t);
@@ -219,7 +267,9 @@ async function handle(req: Request) {
     // - se il worker torna JSON valido ma status 500, NON far fallire la UI.
     // - rispondi 200 e allega i metadati
     const normalized = {
-      ...((dataOut && typeof dataOut === "object") ? dataOut : { ok: false, raw: dataOut }),
+      ...(dataOut && typeof dataOut === "object"
+        ? dataOut
+        : { ok: false, raw: dataOut }),
       proxy_ok: true,
       worker_http_status: workerStatus,
       edge_url: undefined as any, // non esporre url interno

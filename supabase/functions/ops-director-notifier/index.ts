@@ -11,13 +11,7 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-type Json =
-  | null
-  | boolean
-  | number
-  | string
-  | Json[]
-  | { [key: string]: Json };
+type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
 type TelegramChannel = {
   type: "telegram";
@@ -357,7 +351,8 @@ function buildCardsMessage(cards: CardsRow[], restaurantId: string): string {
     const s = pickCardSeverity(c);
     const icon = s === "critical" ? "🚨" : s === "warn" ? "⚠️" : "ℹ️";
     const score = Number(c.priority_score ?? c.priority ?? 0);
-    const scoreTxt = Number.isFinite(score) && score > 0 ? `P${Math.round(score)}` : "P?";
+    const scoreTxt =
+      Number.isFinite(score) && score > 0 ? `P${Math.round(score)}` : "P?";
     const title = (c.title ?? "").trim() || "Card";
     const summary = (c.summary ?? "").trim();
     const cat = (c.category ?? "").trim();
@@ -365,7 +360,9 @@ function buildCardsMessage(cards: CardsRow[], restaurantId: string): string {
 
     lines.push(`${icon} [${scoreTxt}] ${title}`);
     if (cat || date) {
-      lines.push(`  - ${[cat || null, date || null].filter(Boolean).join(" · ")}`);
+      lines.push(
+        `  - ${[cat || null, date || null].filter(Boolean).join(" · ")}`,
+      );
     }
     if (summary) lines.push(`  - ${summary}`);
 
@@ -379,16 +376,20 @@ function buildCardsMessage(cards: CardsRow[], restaurantId: string): string {
   return lines.join("\n").trim();
 }
 
-function buildWhatsappPrefillText(cards: CardsRow[], restaurantId: string): string {
+function buildWhatsappPrefillText(
+  cards: CardsRow[],
+  restaurantId: string,
+): string {
   const sev = maxSeverity(cards);
   const head =
-    sev === "critical"
-      ? "DIRECTOR 2030: CRITICO"
-      : "DIRECTOR 2030: ATTENZIONE";
+    sev === "critical" ? "DIRECTOR 2030: CRITICO" : "DIRECTOR 2030: ATTENZIONE";
   const top = `${head}\nTenant: ${restaurantId}\n`;
 
   const items = [...cards]
-    .sort((a, b) => severityRank(pickCardSeverity(b)) - severityRank(pickCardSeverity(a)))
+    .sort(
+      (a, b) =>
+        severityRank(pickCardSeverity(b)) - severityRank(pickCardSeverity(a)),
+    )
     .slice(0, 6) // keep short: WhatsApp-friendly
     .map((c) => {
       const s = pickCardSeverity(c);
@@ -445,14 +446,12 @@ async function fetchJsonSafe(
 }
 
 async function telegramGetMe(botToken: string) {
-  const url =
-    `https://api.telegram.org/bot${encodeURIComponent(botToken)}/getMe`;
+  const url = `https://api.telegram.org/bot${encodeURIComponent(botToken)}/getMe`;
   return await fetchJsonSafe(url, { method: "GET" });
 }
 
 async function telegramGetChat(botToken: string, chatId: string) {
-  const url =
-    `https://api.telegram.org/bot${encodeURIComponent(botToken)}/getChat`;
+  const url = `https://api.telegram.org/bot${encodeURIComponent(botToken)}/getChat`;
   return await fetchJsonSafe(url, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -465,8 +464,7 @@ async function telegramSendMessage(
   chatId: string,
   text: string,
 ): Promise<{ ok: boolean; error?: string; provider?: Json }> {
-  const url =
-    `https://api.telegram.org/bot${encodeURIComponent(botToken)}/sendMessage`;
+  const url = `https://api.telegram.org/bot${encodeURIComponent(botToken)}/sendMessage`;
   const payload = {
     chat_id: chatId,
     text,
@@ -482,8 +480,8 @@ async function telegramSendMessage(
   if (!out.ok) {
     const err = out.status
       ? `Telegram HTTP ${out.status} ${
-        out.json ? JSON.stringify(out.json) : out.text
-      }`.trim()
+          out.json ? JSON.stringify(out.json) : out.text
+        }`.trim()
       : `Telegram network ${out.text}`.trim();
     return { ok: false, error: err, provider: out.json };
   }
@@ -609,7 +607,11 @@ async function wasRecentlyNotified(params: {
   restaurantId: string;
   dedupKey: string;
   cooldownSec: number;
-}): Promise<{ skip: boolean; reason: string | null; lastSentAt: string | null }> {
+}): Promise<{
+  skip: boolean;
+  reason: string | null;
+  lastSentAt: string | null;
+}> {
   const { admin, restaurantId, dedupKey, cooldownSec } = params;
   if (cooldownSec <= 0) return { skip: false, reason: null, lastSentAt: null };
 
@@ -630,9 +632,10 @@ async function wasRecentlyNotified(params: {
       return { skip: false, reason: null, lastSentAt: null };
     }
 
-    const row = Array.isArray(data) && data.length
-      ? (data[0] as { sent_at?: string | null; created_at?: string | null })
-      : null;
+    const row =
+      Array.isArray(data) && data.length
+        ? (data[0] as { sent_at?: string | null; created_at?: string | null })
+        : null;
     if (!row) return { skip: false, reason: null, lastSentAt: null };
 
     return {
@@ -656,9 +659,10 @@ function extractTelegramChatAndStartPayload(update: unknown): {
     }
     const u = update as Record<string, unknown>;
 
-    const msg = (u["message"] ??
-      u["edited_message"] ??
-      null) as Record<string, unknown> | null;
+    const msg = (u["message"] ?? u["edited_message"] ?? null) as Record<
+      string,
+      unknown
+    > | null;
 
     if (!msg || typeof msg !== "object") {
       return { chatId: null, startPayload: null, messageText: null };
@@ -671,8 +675,8 @@ function extractTelegramChatAndStartPayload(update: unknown): {
       typeof chatIdRaw === "number"
         ? String(chatIdRaw)
         : typeof chatIdRaw === "string"
-        ? chatIdRaw.trim()
-        : null;
+          ? chatIdRaw.trim()
+          : null;
 
     const textRaw = msg["text"];
     const text =
@@ -692,7 +696,9 @@ function extractTelegramChatAndStartPayload(update: unknown): {
   }
 }
 
-function extractRestaurantIdFromStartPayload(payload: string | null): string | null {
+function extractRestaurantIdFromStartPayload(
+  payload: string | null,
+): string | null {
   if (!payload) return null;
   const p = payload.trim();
   if (!p) return null;
@@ -749,7 +755,9 @@ async function upsertTelegramChatIdForTenant(params: {
 
     if (cfgErr) return { ok: false, error: cfgErr.message };
 
-    const channels = normalizeNotifyChannels(cfgRow?.notify_channels as unknown);
+    const channels = normalizeNotifyChannels(
+      cfgRow?.notify_channels as unknown,
+    );
 
     let tg = channels.find((c) => c.type === "telegram") as
       | TelegramChannel
@@ -776,12 +784,10 @@ async function upsertTelegramChatIdForTenant(params: {
       return { ok: true };
     }
 
-    const { error: insErr } = await admin
-      .from("restaurant_ai_config")
-      .insert({
-        restaurant_id: restaurantId,
-        notify_channels: nextObj as unknown as Json,
-      });
+    const { error: insErr } = await admin.from("restaurant_ai_config").insert({
+      restaurant_id: restaurantId,
+      notify_channels: nextObj as unknown as Json,
+    });
 
     if (insErr) return { ok: false, error: insErr.message };
     return { ok: true };
@@ -878,29 +884,29 @@ async function writeDirectorRuntime(
       patch.sentCount !== undefined
         ? patch.sentCount
         : patch.status === "ok"
-        ? safeNum(prevRuntime.sentCount, 0) + 1
-        : prevRuntime.sentCount ?? null;
+          ? safeNum(prevRuntime.sentCount, 0) + 1
+          : (prevRuntime.sentCount ?? null);
 
     const nextRuntime: DirectorRuntime = {
       status: patch.status,
       lastAttemptAt: patch.lastAttemptAt ?? now,
       lastOkAt:
         patch.lastOkAt ??
-        (patch.status === "ok" ? now : prevRuntime.lastOkAt ?? null),
+        (patch.status === "ok" ? now : (prevRuntime.lastOkAt ?? null)),
       lastErrorAt:
         patch.lastErrorAt ??
-        (patch.status === "error" ? now : prevRuntime.lastErrorAt ?? null),
+        (patch.status === "error" ? now : (prevRuntime.lastErrorAt ?? null)),
       lastErrorMsg:
         patch.lastErrorMsg !== undefined
           ? patch.lastErrorMsg
           : patch.status === "ok"
-          ? null
-          : prevRuntime.lastErrorMsg ?? null,
-      cooldownUntil: patch.cooldownUntil ?? (prevRuntime.cooldownUntil ?? null),
-      lastKind: patch.lastKind ?? (prevRuntime.lastKind ?? null),
-      lastSeverity: patch.lastSeverity ?? (prevRuntime.lastSeverity ?? null),
+            ? null
+            : (prevRuntime.lastErrorMsg ?? null),
+      cooldownUntil: patch.cooldownUntil ?? prevRuntime.cooldownUntil ?? null,
+      lastKind: patch.lastKind ?? prevRuntime.lastKind ?? null,
+      lastSeverity: patch.lastSeverity ?? prevRuntime.lastSeverity ?? null,
       sentCount: nextSentCount,
-      dedupKey: patch.dedupKey ?? (prevRuntime.dedupKey ?? null),
+      dedupKey: patch.dedupKey ?? prevRuntime.dedupKey ?? null,
     };
 
     const nextState: Record<string, Json> = {
@@ -908,19 +914,17 @@ async function writeDirectorRuntime(
       runtime: nextRuntime as unknown as Json,
     };
 
-    await admin
-      .from("ops_director_state")
-      .upsert(
-        {
-          restaurant_id,
-          scope: "global",
-          version: prevVersion > 0 ? prevVersion + 1 : 1,
-          last_event_at: now,
-          state_json: nextState as unknown as Json,
-          updated_at: now,
-        },
-        { onConflict: "restaurant_id,scope" },
-      );
+    await admin.from("ops_director_state").upsert(
+      {
+        restaurant_id,
+        scope: "global",
+        version: prevVersion > 0 ? prevVersion + 1 : 1,
+        last_event_at: now,
+        state_json: nextState as unknown as Json,
+        updated_at: now,
+      },
+      { onConflict: "restaurant_id,scope" },
+    );
   } catch {
     // swallow
   }
@@ -929,9 +933,12 @@ async function writeDirectorRuntime(
 Deno.serve(async (req: Request) => {
   // ---- Telegram webhook onboarding (auto-bind chat_id) ----
   try {
-    const webhookSecret = (Deno.env.get("TELEGRAM_WEBHOOK_SECRET") ?? "").trim();
-    const gotSecret =
-      (req.headers.get("x-telegram-bot-api-secret-token") ?? "").trim();
+    const webhookSecret = (
+      Deno.env.get("TELEGRAM_WEBHOOK_SECRET") ?? ""
+    ).trim();
+    const gotSecret = (
+      req.headers.get("x-telegram-bot-api-secret-token") ?? ""
+    ).trim();
 
     if (webhookSecret && gotSecret && gotSecret === webhookSecret) {
       if (req.method !== "POST") {
@@ -951,9 +958,8 @@ Deno.serve(async (req: Request) => {
       const { chatId, startPayload, messageText } =
         extractTelegramChatAndStartPayload(payload);
 
-      const restaurantIdFromStart = extractRestaurantIdFromStartPayload(
-        startPayload,
-      );
+      const restaurantIdFromStart =
+        extractRestaurantIdFromStartPayload(startPayload);
 
       const admin = createAdminClient();
 
@@ -1012,8 +1018,8 @@ Deno.serve(async (req: Request) => {
             up.ok
               ? "✅ WePAX collegato. Notifiche Director 2030 attive su questa chat."
               : `⚠️ WePAX: collegamento non riuscito. ${
-                up.error ? `(${safeStr(up.error, 180)}) ` : ""
-              }Riprova /start oppure apri l'Admin.`,
+                  up.error ? `(${safeStr(up.error, 180)}) ` : ""
+                }Riprova /start oppure apri l'Admin.`,
           );
         }
       } catch {
@@ -1027,7 +1033,7 @@ Deno.serve(async (req: Request) => {
           bound: up.ok,
           restaurantId: restaurantIdFromStart,
           chat_id: chatId,
-          error: up.ok ? null : up.error ?? "bind failed",
+          error: up.ok ? null : (up.error ?? "bind failed"),
         },
         200,
       );
@@ -1058,7 +1064,8 @@ Deno.serve(async (req: Request) => {
     const debug = asBool(getQueryParam(req.url, "debug"), false);
 
     // force/test mode (manda ping anche senza cards e bypassa cooldown)
-    const force = asBool(getQueryParam(req.url, "force"), false) ||
+    const force =
+      asBool(getQueryParam(req.url, "force"), false) ||
       asBool(getQueryParam(req.url, "test"), false);
 
     const admin = createAdminClient();
@@ -1124,7 +1131,8 @@ Deno.serve(async (req: Request) => {
           botU = tryExtractBotUsernameFromGetMe(me.json);
         }
 
-        if (botU) onboardingUrl = buildTelegramOnboardingUrl(botU, restaurantId);
+        if (botU)
+          onboardingUrl = buildTelegramOnboardingUrl(botU, restaurantId);
       }
 
       const base = {
@@ -1158,7 +1166,9 @@ Deno.serve(async (req: Request) => {
         },
         dedup: { dedup_key: null, cooldown_sec: null, skipped: false },
         log: { attempted: false, inserted: false },
-        debug: debug ? { note: "No warn/critical open/todo/pending cards." } : null,
+        debug: debug
+          ? { note: "No warn/critical open/todo/pending cards." }
+          : null,
       } as Record<string, Json>;
 
       await writeDirectorRuntime(admin, restaurantId, {
@@ -1209,13 +1219,19 @@ Deno.serve(async (req: Request) => {
         3500,
       );
 
-      const sendRes = await telegramSendMessage(tg.bot_token, tg.chat_id, pingText);
+      const sendRes = await telegramSendMessage(
+        tg.bot_token,
+        tg.chat_id,
+        pingText,
+      );
 
       const sentAt = sendRes.ok ? isoNow() : null;
 
       base.sent = sendRes.ok;
       base.sent_at = sentAt;
-      base.error = sendRes.ok ? null : sendRes.error ?? "Telegram send failed";
+      base.error = sendRes.ok
+        ? null
+        : (sendRes.error ?? "Telegram send failed");
 
       if (sendRes.ok) {
         await writeDirectorRuntime(admin, restaurantId, {
@@ -1239,7 +1255,7 @@ Deno.serve(async (req: Request) => {
         channel: "telegram",
         status: sendRes.ok ? "sent" : "error",
         message: pingText,
-        error: sendRes.ok ? null : sendRes.error ?? "Telegram send failed",
+        error: sendRes.ok ? null : (sendRes.error ?? "Telegram send failed"),
         provider_response: sendRes.provider ?? null,
         cardIds: [],
         sentAt,
@@ -1252,8 +1268,7 @@ Deno.serve(async (req: Request) => {
         const dbg: Record<string, Json> = {
           telegram_getMe: null,
           telegram_getChat: null,
-          note:
-            "Force/test enabled: ping sent even with zero cards (bypasses cooldown).",
+          note: "Force/test enabled: ping sent even with zero cards (bypasses cooldown).",
         };
         const me = await telegramGetMe(tg.bot_token);
         dbg.telegram_getMe = me as unknown as Json;
@@ -1318,7 +1333,8 @@ Deno.serve(async (req: Request) => {
     };
 
     if (!tg.enabled || !tg.bot_token || !tg.chat_id) {
-      let errMsg = "Telegram not configured (missing token/chat_id or disabled)";
+      let errMsg =
+        "Telegram not configured (missing token/chat_id or disabled)";
       let lastErr = "TELEGRAM_NOT_CONFIGURED";
 
       let onboardingUrl: string | null = null;
@@ -1342,9 +1358,11 @@ Deno.serve(async (req: Request) => {
           botU = tryExtractBotUsernameFromGetMe(me.json);
         }
 
-        if (botU) onboardingUrl = buildTelegramOnboardingUrl(botU, restaurantId);
+        if (botU)
+          onboardingUrl = buildTelegramOnboardingUrl(botU, restaurantId);
 
-        (responseBase.telegram as Record<string, Json>)["onboarding_url"] = onboardingUrl;
+        (responseBase.telegram as Record<string, Json>)["onboarding_url"] =
+          onboardingUrl;
       }
 
       await writeDirectorRuntime(admin, restaurantId, {
@@ -1465,8 +1483,7 @@ Deno.serve(async (req: Request) => {
           const dbg: Record<string, Json> = {
             telegram_getMe: null,
             telegram_getChat: null,
-            note:
-              "Skipped by cooldown. To bypass cooldown, call with &force=1.",
+            note: "Skipped by cooldown. To bypass cooldown, call with &force=1.",
           };
           const me = await telegramGetMe(tg.bot_token);
           dbg.telegram_getMe = me as unknown as Json;
@@ -1499,8 +1516,7 @@ Deno.serve(async (req: Request) => {
       dbg = {
         telegram_getMe: null,
         telegram_getChat: null,
-        note:
-          "If getChat fails with 'chat not found', the chat_id is wrong for this bot OR the bot is not in that chat (or missing -100... for supergroups).",
+        note: "If getChat fails with 'chat not found', the chat_id is wrong for this bot OR the bot is not in that chat (or missing -100... for supergroups).",
       };
 
       const me = await telegramGetMe(tg.bot_token);
@@ -1515,7 +1531,9 @@ Deno.serve(async (req: Request) => {
     const sentAt = sendRes.ok ? new Date().toISOString() : null;
     responseBase.sent = sendRes.ok;
     responseBase.sent_at = sentAt;
-    responseBase.error = sendRes.ok ? null : sendRes.error ?? "Telegram send failed";
+    responseBase.error = sendRes.ok
+      ? null
+      : (sendRes.error ?? "Telegram send failed");
     responseBase.debug = (dbg ?? responseBase.debug) as unknown as Json;
 
     if (sendRes.ok) {
@@ -1542,7 +1560,7 @@ Deno.serve(async (req: Request) => {
       channel: "telegram",
       status: sendRes.ok ? "sent" : "error",
       message: text,
-      error: sendRes.ok ? null : sendRes.error ?? "Telegram send failed",
+      error: sendRes.ok ? null : (sendRes.error ?? "Telegram send failed"),
       provider_response: sendRes.provider ?? null,
       cardIds: cards.map((c) => c.id),
       sentAt,

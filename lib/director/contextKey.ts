@@ -22,7 +22,10 @@ export function canonicalSignalsString(s: SignalsForKey) {
   const cov = round2(Number(s.coverage_ratio || 0));
   const chk = round2(Number(s.checkin_ratio || 0));
   const peak = (s.peak_window || "").trim() || "—";
-  const peakIn = s.peak_in_minutes === null || s.peak_in_minutes === undefined ? "—" : String(Math.floor(s.peak_in_minutes));
+  const peakIn =
+    s.peak_in_minutes === null || s.peak_in_minutes === undefined
+      ? "—"
+      : String(Math.floor(s.peak_in_minutes));
 
   return `exp=${exp}|tasks=${tasks}|depts=${depts}|cov=${cov}|chk=${chk}|peak=${peak}|pmin=${peakIn}`;
 }
@@ -47,7 +50,10 @@ function hashStrShort(s: string) {
   return (h >>> 0).toString(36);
 }
 
-export async function computeContextKey(service_date: string, signals: SignalsForKey) {
+export async function computeContextKey(
+  service_date: string,
+  signals: SignalsForKey,
+) {
   const canon = canonicalSignalsString(signals);
   const payload = `d=${service_date}|${canon}`;
 

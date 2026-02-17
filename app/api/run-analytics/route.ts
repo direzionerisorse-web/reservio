@@ -12,8 +12,11 @@ export async function GET() {
 
     if (!base || !key) {
       return Response.json(
-        { ok: false, error: "Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY" },
-        { status: 500 }
+        {
+          ok: false,
+          error: "Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY",
+        },
+        { status: 500 },
       );
     }
 
@@ -30,6 +33,9 @@ export async function GET() {
 
     return Response.json({ ok: true, data });
   } catch (err: any) {
-    return Response.json({ ok: false, error: err?.message ?? String(err) }, { status: 500 });
+    return Response.json(
+      { ok: false, error: err?.message ?? String(err) },
+      { status: 500 },
+    );
   }
 }

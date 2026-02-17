@@ -92,7 +92,9 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
 }
 
 function normPhone(v: any) {
-  return String(v || "").trim().replace(/\s+/g, "");
+  return String(v || "")
+    .trim()
+    .replace(/\s+/g, "");
 }
 
 function hhmm(v: any): string {
@@ -175,7 +177,7 @@ function isTimeWithinSlot(timeHHMM: string, slot: TimeSlot): boolean {
 function generateTimeGrid(
   startHHMM: string,
   endHHMM: string,
-  stepMin = TIME_STEP_MIN
+  stepMin = TIME_STEP_MIN,
 ): string[] {
   const start = parseTimeToMin(startHHMM);
   const end = parseTimeToMin(endHHMM);
@@ -216,13 +218,11 @@ export default function AdminReservationManagePage() {
   const store = useRestaurantStore();
   const restaurantId = useMemo(() => {
     const u: any = store;
-    return (
-      u?.restaurantId ||
+    return (u?.restaurantId ||
       u?.restaurant_id ||
       u?.selectedRestaurantId ||
       u?.selectedRestaurant?.id ||
-      null
-    ) as string | null;
+      null) as string | null;
   }, [store]);
 
   const today = new Date().toISOString().split("T")[0];
@@ -276,7 +276,12 @@ export default function AdminReservationManagePage() {
       ...prev,
       date: qDate || prev.date,
       time: qTime ? qTime : prev.time,
-      status: qStatus === "all" ? "all" : isValidStatus(qStatus) ? qStatus : prev.status,
+      status:
+        qStatus === "all"
+          ? "all"
+          : isValidStatus(qStatus)
+            ? qStatus
+            : prev.status,
     }));
 
     // Prefill form
@@ -325,7 +330,6 @@ export default function AdminReservationManagePage() {
     };
 
     void loadById();
-     
   }, [restaurantId]);
 
   // ── fetch aree
@@ -371,8 +375,7 @@ export default function AdminReservationManagePage() {
             lunch_end_time: data.lunch_end_time?.substring(0, 5) || "15:00",
             evening_start_time:
               data.evening_start_time?.substring(0, 5) || "19:00",
-            evening_end_time:
-              data.evening_end_time?.substring(0, 5) || "23:00",
+            evening_end_time: data.evening_end_time?.substring(0, 5) || "23:00",
           });
         }
       } catch (err) {
@@ -384,9 +387,17 @@ export default function AdminReservationManagePage() {
 
   // opzioni filtro ORA (da settings)
   const filterTimeOptions = useMemo(() => {
-    const lunch = generateTimeGrid(settings.lunch_start_time, settings.lunch_end_time);
-    const dinner = generateTimeGrid(settings.evening_start_time, settings.evening_end_time);
-    return Array.from(new Set([...lunch, ...dinner])).sort((a, b) => a.localeCompare(b));
+    const lunch = generateTimeGrid(
+      settings.lunch_start_time,
+      settings.lunch_end_time,
+    );
+    const dinner = generateTimeGrid(
+      settings.evening_start_time,
+      settings.evening_end_time,
+    );
+    return Array.from(new Set([...lunch, ...dinner])).sort((a, b) =>
+      a.localeCompare(b),
+    );
   }, [
     settings.lunch_start_time,
     settings.lunch_end_time,
@@ -434,7 +445,7 @@ export default function AdminReservationManagePage() {
           list = list.filter(
             (r) =>
               r.name?.toLowerCase().includes(s) ||
-              r.phone?.toLowerCase().includes(s)
+              r.phone?.toLowerCase().includes(s),
           );
         }
 
@@ -465,8 +476,7 @@ export default function AdminReservationManagePage() {
     const matchesDate = created.date === filters.date;
 
     const createdTime = hhmm(created.time);
-    const matchesTime =
-      filters.time === "all" || createdTime === filters.time;
+    const matchesTime = filters.time === "all" || createdTime === filters.time;
 
     const matchesArea = filters.area === "all" || created.area === filters.area;
     const matchesStatus =
@@ -481,12 +491,18 @@ export default function AdminReservationManagePage() {
       );
     })();
 
-    if (matchesDate && matchesTime && matchesArea && matchesStatus && matchesSearch) {
+    if (
+      matchesDate &&
+      matchesTime &&
+      matchesArea &&
+      matchesStatus &&
+      matchesSearch
+    ) {
       setReservations((prev) => {
         const dedup = prev.filter((x) => x.id !== created.id);
         const next = [...dedup, created];
         next.sort((a, b) =>
-          String(a.time || "").localeCompare(String(b.time || ""))
+          String(a.time || "").localeCompare(String(b.time || "")),
         );
         return next;
       });
@@ -504,7 +520,8 @@ export default function AdminReservationManagePage() {
             Gestione Prenotazioni
           </h1>
           <p className="text-sm text-neutral-400 mt-1">
-            Crea nuove prenotazioni, modifica quelle esistenti e controlla la capienza per fascia oraria in tempo reale.
+            Crea nuove prenotazioni, modifica quelle esistenti e controlla la
+            capienza per fascia oraria in tempo reale.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -520,7 +537,8 @@ export default function AdminReservationManagePage() {
 
       {!restaurantId && (
         <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 text-amber-200 text-sm">
-          ⚠️ <b>restaurant_id mancante</b>: seleziona un ristorante (multi-tenant) per vedere e creare prenotazioni.
+          ⚠️ <b>restaurant_id mancante</b>: seleziona un ristorante
+          (multi-tenant) per vedere e creare prenotazioni.
         </div>
       )}
 
@@ -546,7 +564,9 @@ export default function AdminReservationManagePage() {
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-lg font-semibold text-neutral-100 flex items-center gap-2">
                 Prenotazioni del{" "}
-                <span className="font-mono text-secondary-300">{filters.date}</span>
+                <span className="font-mono text-secondary-300">
+                  {filters.date}
+                </span>
                 {filters.time !== "all" ? (
                   <span className="ml-2 inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-white/5 border border-white/10 text-neutral-200">
                     <Clock className="w-3 h-3" /> {filters.time}
@@ -642,7 +662,9 @@ export default function AdminReservationManagePage() {
                     type="text"
                     placeholder="Nome o telefono…"
                     value={filters.search}
-                    onChange={(e) => handleFilterChange("search", e.target.value)}
+                    onChange={(e) =>
+                      handleFilterChange("search", e.target.value)
+                    }
                     className="w-full pl-7 pr-2 py-1.5 rounded-lg bg-white/5 border border-white/15 text-neutral-100 text-xs focus:outline-none focus:ring-1 focus:ring-secondary-400"
                   />
                 </div>
@@ -722,7 +744,8 @@ function StatusBadge({ status }: { status: ReservationStatus }) {
     },
     confirmed: {
       label: "Confermata",
-      className: "bg-emerald-500/10 text-emerald-300 border border-emerald-500/40",
+      className:
+        "bg-emerald-500/10 text-emerald-300 border border-emerald-500/40",
     },
     completed: {
       label: "Completata",
@@ -734,7 +757,8 @@ function StatusBadge({ status }: { status: ReservationStatus }) {
     },
     waiting_list: {
       label: "Lista d'attesa",
-      className: "bg-fuchsia-500/10 text-fuchsia-300 border border-fuchsia-500/40",
+      className:
+        "bg-fuchsia-500/10 text-fuchsia-300 border border-fuchsia-500/40",
     },
   };
 
@@ -785,7 +809,7 @@ function ReservationFormPanel({
     });
 
   const [bookedBySlotKey, setBookedBySlotKey] = useState<Map<string, number>>(
-    new Map()
+    new Map(),
   );
 
   const [totalBookedGlobal, setTotalBookedGlobal] = useState(0);
@@ -797,11 +821,14 @@ function ReservationFormPanel({
     email: reservation?.email || "",
     phone: reservation?.phone || "",
     date: reservation?.date || defaultDate,
-    time: reservation?.time ? hhmm(reservation.time) : (prefill?.time || ""),
+    time: reservation?.time ? hhmm(reservation.time) : prefill?.time || "",
     guests_adults: reservation?.guests_adults || 1,
     guests_children: reservation?.guests_children || 0,
-    area: reservation?.area || (areas[0]?.id || ""),
-    status: reservation?.status || (prefill?.status || ("confirmed" as ReservationStatus)),
+    area: reservation?.area || areas[0]?.id || "",
+    status:
+      reservation?.status ||
+      prefill?.status ||
+      ("confirmed" as ReservationStatus),
     special_requests: reservation?.special_requests || "",
     notes: reservation?.notes || "",
   });
@@ -812,12 +839,18 @@ function ReservationFormPanel({
       name: reservation?.name || "",
       email: reservation?.email || "",
       phone: reservation?.phone || "",
-      date: reservation?.date || (prefill?.date || new Date().toISOString().split("T")[0]),
-      time: reservation?.time ? hhmm(reservation.time) : (prefill?.time || ""),
+      date:
+        reservation?.date ||
+        prefill?.date ||
+        new Date().toISOString().split("T")[0],
+      time: reservation?.time ? hhmm(reservation.time) : prefill?.time || "",
       guests_adults: reservation?.guests_adults || 1,
       guests_children: reservation?.guests_children || 0,
-      area: reservation?.area || (areas[0]?.id || ""),
-      status: reservation?.status || (prefill?.status || ("confirmed" as ReservationStatus)),
+      area: reservation?.area || areas[0]?.id || "",
+      status:
+        reservation?.status ||
+        prefill?.status ||
+        ("confirmed" as ReservationStatus),
       special_requests: reservation?.special_requests || "",
       notes: reservation?.notes || "",
     });
@@ -891,7 +924,8 @@ function ReservationFormPanel({
       const key = `${s}-${e}`;
 
       const slotCapRaw = Number(slot.max_capacity || 0);
-      const slotCap = (slotCapRaw > 0 ? slotCapRaw : globalCap) + OVERBOOKING_TOLERANCE;
+      const slotCap =
+        (slotCapRaw > 0 ? slotCapRaw : globalCap) + OVERBOOKING_TOLERANCE;
 
       const bookedInSlot = bookedBySlotKey.get(key) || 0;
       const slotAvail = slotCap - bookedInSlot;
@@ -906,7 +940,10 @@ function ReservationFormPanel({
     }
 
     // non superare vincolo globale
-    if (globalAvailable < bestAvail || (globalAvailable === bestAvail && globalEffectiveCap < bestCap)) {
+    if (
+      globalAvailable < bestAvail ||
+      (globalAvailable === bestAvail && globalEffectiveCap < bestCap)
+    ) {
       bestAvail = globalAvailable;
       bestCap = globalEffectiveCap;
     }
@@ -932,7 +969,8 @@ function ReservationFormPanel({
           global_capacity: data.global_capacity || 200,
           lunch_start_time: data.lunch_start_time?.substring(0, 5) || "11:00",
           lunch_end_time: data.lunch_end_time?.substring(0, 5) || "15:00",
-          evening_start_time: data.evening_start_time?.substring(0, 5) || "19:00",
+          evening_start_time:
+            data.evening_start_time?.substring(0, 5) || "19:00",
           evening_end_time: data.evening_end_time?.substring(0, 5) || "23:00",
         });
       }
@@ -987,13 +1025,15 @@ function ReservationFormPanel({
 
       if (!filtered.length) {
         setSlotsWarning(
-          "⚠️ Nessuno slot configurato per questo giorno/ristorante. Verifica time_slots.day_of_week e che time_slots.restaurant_id NON sia NULL."
+          "⚠️ Nessuno slot configurato per questo giorno/ristorante. Verifica time_slots.day_of_week e che time_slots.restaurant_id NON sia NULL.",
         );
       }
     } catch (err) {
       console.error("Errore fetch time slots:", err);
       setTimeSlots([]);
-      setSlotsWarning("⚠️ Errore caricamento slot orari. Verifica tabella time_slots.");
+      setSlotsWarning(
+        "⚠️ Errore caricamento slot orari. Verifica tabella time_slots.",
+      );
     }
   };
 
@@ -1015,7 +1055,8 @@ function ReservationFormPanel({
       const globalBooked = rows
         .filter((r) => {
           if (!r?.time) return false;
-          if (reservation?.id && String(r.id) === String(reservation.id)) return false;
+          if (reservation?.id && String(r.id) === String(reservation.id))
+            return false;
           return true;
         })
         .reduce((sum, r) => sum + (Number(r.pax) || 0), 0);
@@ -1030,7 +1071,8 @@ function ReservationFormPanel({
         const bookedInSlot = rows
           .filter((res) => {
             if (!res?.time) return false;
-            if (reservation?.id && String(res.id) === String(reservation.id)) return false;
+            if (reservation?.id && String(res.id) === String(reservation.id))
+              return false;
             const t = hhmm(String(res.time));
             return isTimeWithinSlot(t, slot);
           })
@@ -1072,7 +1114,7 @@ function ReservationFormPanel({
     e:
       | React.ChangeEvent<HTMLInputElement>
       | React.ChangeEvent<HTMLTextAreaElement>
-      | React.ChangeEvent<HTMLSelectElement>
+      | React.ChangeEvent<HTMLSelectElement>,
   ) => {
     const { name, value } = e.target;
     setFormData((prev) => ({
@@ -1202,9 +1244,11 @@ function ReservationFormPanel({
         body: JSON.stringify(payload),
       });
 
-      const json = await res.json().catch(() => ({} as any));
+      const json = await res.json().catch(() => ({}) as any);
       if (!res.ok) {
-        throw new Error(json?.error || json?.message || "Errore creazione prenotazione");
+        throw new Error(
+          json?.error || json?.message || "Errore creazione prenotazione",
+        );
       }
 
       const created = (json?.reservation || null) as Reservation | null;
@@ -1253,11 +1297,11 @@ function ReservationFormPanel({
   const timeOptions = useMemo(() => {
     const lunch = generateTimeGrid(
       restaurantSettings.lunch_start_time,
-      restaurantSettings.lunch_end_time
+      restaurantSettings.lunch_end_time,
     );
     const dinner = generateTimeGrid(
       restaurantSettings.evening_start_time,
-      restaurantSettings.evening_end_time
+      restaurantSettings.evening_end_time,
     );
 
     const all = [...lunch, ...dinner];
@@ -1301,7 +1345,8 @@ function ReservationFormPanel({
         const slotAvail = slotCap - bookedInSlot;
 
         const isMoreRestrictive =
-          slotAvail < bestAvail || (slotAvail === bestAvail && slotCap < bestCap);
+          slotAvail < bestAvail ||
+          (slotAvail === bestAvail && slotCap < bestCap);
 
         if (isMoreRestrictive) {
           bestAvail = slotAvail;
@@ -1329,8 +1374,10 @@ function ReservationFormPanel({
       const a = availabilityFor(time);
 
       const isLunch =
-        parseTimeToMin(time) >= parseTimeToMin(restaurantSettings.lunch_start_time) &&
-        parseTimeToMin(time) < parseTimeToMin(restaurantSettings.lunch_end_time);
+        parseTimeToMin(time) >=
+          parseTimeToMin(restaurantSettings.lunch_start_time) &&
+        parseTimeToMin(time) <
+          parseTimeToMin(restaurantSettings.lunch_end_time);
 
       const label = isLunch ? "Pranzo" : "Cena";
 
@@ -1373,7 +1420,13 @@ function ReservationFormPanel({
     const booked = Math.max(0, cap - available);
     return { t, available, cap, booked, tl: trafficLight(available, cap) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formData.time, totalBookedGlobal, bookedBySlotKey, timeSlots, restaurantSettings.global_capacity]);
+  }, [
+    formData.time,
+    totalBookedGlobal,
+    bookedBySlotKey,
+    timeSlots,
+    restaurantSettings.global_capacity,
+  ]);
 
   return (
     <div className="bg-gradient-to-br from-neutral-900 to-neutral-950 border border-white/10 rounded-2xl shadow-2xl w-full">
@@ -1402,7 +1455,8 @@ function ReservationFormPanel({
             </p>
 
             <p className="text-xs text-neutral-400 mb-6 border-l-2 border-red-500/50 pl-3">
-              Vuoi aggiungere {overbookingDialog.guestName} alla lista d&apos;attesa?
+              Vuoi aggiungere {overbookingDialog.guestName} alla lista
+              d&apos;attesa?
             </p>
 
             <div className="flex gap-3">
@@ -1436,7 +1490,8 @@ function ReservationFormPanel({
             {reservation?.id ? "Modifica Prenotazione" : "Nuova Prenotazione"}
           </h2>
           <p className="text-xs text-neutral-400 mt-1">
-            Semaforo capienza + posti disponibili. (Controllo overbooking solo per nuove confermate)
+            Semaforo capienza + posti disponibili. (Controllo overbooking solo
+            per nuove confermate)
           </p>
         </div>
       </div>
@@ -1465,7 +1520,7 @@ function ReservationFormPanel({
             onChange={handleChange}
             required
             className={`w-full px-4 py-2 border rounded-lg bg-white/5 text-white focus:border-secondary-500 outline-none transition-all ${getFieldBorderClass(
-              "date"
+              "date",
             )}`}
           />
           <p className="text-xs text-neutral-500 mt-1">{dayLabel}</p>
@@ -1483,7 +1538,7 @@ function ReservationFormPanel({
             onChange={handleChange}
             required
             className={`w-full px-4 py-2 border rounded-lg bg-white/5 text-white focus:border-secondary-500 outline-none transition-all ${getFieldBorderClass(
-              "name"
+              "name",
             )}`}
             placeholder="Es. Mario Rossi"
           />
@@ -1503,7 +1558,7 @@ function ReservationFormPanel({
               onChange={handleChange}
               required
               className={`w-full px-4 py-2 border rounded-lg bg-white/5 text-white focus:border-secondary-500 outline-none transition-all ${getFieldBorderClass(
-                "guests_adults"
+                "guests_adults",
               )}`}
             />
           </div>
@@ -1518,7 +1573,7 @@ function ReservationFormPanel({
               value={formData.guests_children}
               onChange={handleChange}
               className={`w-full px-4 py-2 border rounded-lg bg-white/5 text-white focus:border-secondary-500 outline-none transition-all ${getFieldBorderClass(
-                "guests_children"
+                "guests_children",
               )}`}
             />
           </div>
@@ -1531,8 +1586,8 @@ function ReservationFormPanel({
             <span className="text-secondary-200 font-bold">{totalGuests}</span>
           </p>
           <p className="text-xs text-neutral-400 mt-1">
-            Capienza globale: {restaurantSettings.global_capacity}+{OVERBOOKING_TOLERANCE} | Confermati oggi:{" "}
-            {totalBookedGlobal}
+            Capienza globale: {restaurantSettings.global_capacity}+
+            {OVERBOOKING_TOLERANCE} | Confermati oggi: {totalBookedGlobal}
           </p>
         </div>
 
@@ -1546,30 +1601,37 @@ function ReservationFormPanel({
             onChange={handleTimeChange}
             required
             className={`w-full px-4 py-2 border rounded-lg bg-white/5 text-white focus:border-secondary-500 outline-none transition-all ${getFieldBorderClass(
-              "time"
+              "time",
             )}`}
             style={{ colorScheme: "dark" }}
           >
-            <option value="" style={{ backgroundColor: "#1a1a1a", color: "#fff" }}>
+            <option
+              value=""
+              style={{ backgroundColor: "#1a1a1a", color: "#fff" }}
+            >
               -- Seleziona orario --
             </option>
 
-            {timeOptions.map(({ time, label, isDisabled, cap, booked, available, tl }) => (
-              <option
-                key={time}
-                value={time}
-                disabled={isDisabled}
-                style={{ backgroundColor: "#1a1a1a", color: "#fff" }}
-              >
-                {tl.emoji} {time} ({label}) • {available} disp • {booked}/{cap} {isDisabled ? "❌" : ""}
-              </option>
-            ))}
+            {timeOptions.map(
+              ({ time, label, isDisabled, cap, booked, available, tl }) => (
+                <option
+                  key={time}
+                  value={time}
+                  disabled={isDisabled}
+                  style={{ backgroundColor: "#1a1a1a", color: "#fff" }}
+                >
+                  {tl.emoji} {time} ({label}) • {available} disp • {booked}/
+                  {cap} {isDisabled ? "❌" : ""}
+                </option>
+              ),
+            )}
           </select>
 
           {selectedAvail ? (
             <div className="mt-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs text-neutral-200 flex items-center justify-between">
               <span>
-                {selectedAvail.tl.emoji} <b>{selectedAvail.tl.label}</b> • Disponibili:{" "}
+                {selectedAvail.tl.emoji} <b>{selectedAvail.tl.label}</b> •
+                Disponibili:{" "}
                 <b className="text-white">{selectedAvail.available}</b>
               </span>
               <span className="text-neutral-400">
@@ -1590,11 +1652,14 @@ function ReservationFormPanel({
             onChange={handleChange}
             required
             className={`w-full px-4 py-2 border rounded-lg bg-white/5 text-white focus:border-secondary-500 outline-none transition-all ${getFieldBorderClass(
-              "area"
+              "area",
             )}`}
             style={{ colorScheme: "dark" }}
           >
-            <option value="" style={{ backgroundColor: "#1a1a1a", color: "#fff" }}>
+            <option
+              value=""
+              style={{ backgroundColor: "#1a1a1a", color: "#fff" }}
+            >
               -- Seleziona area --
             </option>
             {areas.map((a) => (
@@ -1619,23 +1684,38 @@ function ReservationFormPanel({
             value={formData.status}
             onChange={handleChange}
             className={`w-full px-4 py-2 border rounded-lg bg-white/5 text-white focus:border-secondary-500 outline-none transition-all ${getFieldBorderClass(
-              "status"
+              "status",
             )}`}
             style={{ colorScheme: "dark" }}
           >
-            <option value="pending" style={{ backgroundColor: "#1a1a1a", color: "#fff" }}>
+            <option
+              value="pending"
+              style={{ backgroundColor: "#1a1a1a", color: "#fff" }}
+            >
               In Sospeso
             </option>
-            <option value="confirmed" style={{ backgroundColor: "#1a1a1a", color: "#fff" }}>
+            <option
+              value="confirmed"
+              style={{ backgroundColor: "#1a1a1a", color: "#fff" }}
+            >
               Confermata
             </option>
-            <option value="completed" style={{ backgroundColor: "#1a1a1a", color: "#fff" }}>
+            <option
+              value="completed"
+              style={{ backgroundColor: "#1a1a1a", color: "#fff" }}
+            >
               Completata
             </option>
-            <option value="cancelled" style={{ backgroundColor: "#1a1a1a", color: "#fff" }}>
+            <option
+              value="cancelled"
+              style={{ backgroundColor: "#1a1a1a", color: "#fff" }}
+            >
               Cancellata
             </option>
-            <option value="waiting_list" style={{ backgroundColor: "#1a1a1a", color: "#fff" }}>
+            <option
+              value="waiting_list"
+              style={{ backgroundColor: "#1a1a1a", color: "#fff" }}
+            >
               Lista d'attesa
             </option>
           </select>
@@ -1653,7 +1733,7 @@ function ReservationFormPanel({
             onChange={handleChange}
             required
             className={`w-full px-4 py-2 border rounded-lg bg-white/5 text-white focus:border-secondary-500 outline-none transition-all ${getFieldBorderClass(
-              "phone"
+              "phone",
             )}`}
             placeholder="+39 123 456 7890"
           />
@@ -1670,7 +1750,7 @@ function ReservationFormPanel({
             value={formData.email}
             onChange={handleChange}
             className={`w-full px-4 py-2 border rounded-lg bg-white/5 text-white focus:border-secondary-500 outline-none transition-all ${getFieldBorderClass(
-              "email"
+              "email",
             )}`}
             placeholder="mario@example.com"
           />
@@ -1687,7 +1767,7 @@ function ReservationFormPanel({
             onChange={handleChange}
             rows={3}
             className={`w-full px-4 py-2 border rounded-lg bg-white/5 text-white focus:border-secondary-500 outline-none transition-all ${getFieldBorderClass(
-              "special_requests"
+              "special_requests",
             )}`}
             placeholder="Es. Allergie, preferenze tavolo..."
           />
@@ -1718,10 +1798,16 @@ function ReservationFormPanel({
           </button>
           <button
             type="submit"
-            disabled={loading || !formData.time || !formData.area || !restaurantId}
+            disabled={
+              loading || !formData.time || !formData.area || !restaurantId
+            }
             className="flex-1 px-4 py-3 bg-gradient-to-r from-secondary-600 to-secondary-700 hover:from-secondary-700 hover:to-secondary-800 disabled:opacity-50 text-white rounded-lg transition-all font-semibold"
           >
-            {loading ? "Salvataggio..." : reservation?.id ? "Aggiorna" : "Salva"}
+            {loading
+              ? "Salvataggio..."
+              : reservation?.id
+                ? "Aggiorna"
+                : "Salva"}
           </button>
         </div>
       </form>

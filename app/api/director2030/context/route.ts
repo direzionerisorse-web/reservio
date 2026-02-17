@@ -43,7 +43,10 @@ function asInt(v: string | null, def: number) {
 
 function makeSupabase() {
   const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_ROLE || "";
+  const key =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_SERVICE_ROLE ||
+    "";
   if (!url || !key) throw new Error("CONFIG");
   return createClient(url, key, {
     auth: { persistSession: false },
@@ -77,7 +80,10 @@ function fmtWindow(a: string | null, b: string | null) {
   return aa || bb || null;
 }
 
-function safeParseServiceOrder(notes?: string | null): { tasksTotal: number; departmentsCount: number } {
+function safeParseServiceOrder(notes?: string | null): {
+  tasksTotal: number;
+  departmentsCount: number;
+} {
   if (!notes) return { tasksTotal: 0, departmentsCount: 0 };
   const idx = notes.indexOf(SERVICE_ORDER_MARKER);
   if (idx < 0) return { tasksTotal: 0, departmentsCount: 0 };
@@ -85,7 +91,8 @@ function safeParseServiceOrder(notes?: string | null): { tasksTotal: number; dep
   const after = notes.slice(idx + SERVICE_ORDER_MARKER.length).trim();
   const start = after.indexOf("{");
   const end = after.lastIndexOf("}");
-  if (start < 0 || end < 0 || end <= start) return { tasksTotal: 0, departmentsCount: 0 };
+  if (start < 0 || end < 0 || end <= start)
+    return { tasksTotal: 0, departmentsCount: 0 };
 
   const jsonStr = after.slice(start, end + 1);
 
@@ -126,12 +133,13 @@ function safeParseServiceOrder(notes?: string | null): { tasksTotal: number; dep
 async function tryLatestBriefingExcerpt(
   supabase: ReturnType<typeof makeSupabase>,
   restaurant_id: string,
-  service_date: string
+  service_date: string,
 ): Promise<string | null> {
   const candidates = [
     {
       table: "ops_memory_items",
-      select: "kind,title,summary,details,created_at,service_date,restaurant_id",
+      select:
+        "kind,title,summary,details,created_at,service_date,restaurant_id",
       dateField: "service_date",
       kindField: "kind",
       kinds: ["briefing", "debrief"],
@@ -183,7 +191,13 @@ async function tryLatestBriefingExcerpt(
 
 function estimateNeed(expectedPax: number) {
   // MVP semplice e stabile
-  return expectedPax <= 120 ? 6 : expectedPax <= 180 ? 8 : expectedPax <= 240 ? 10 : 12;
+  return expectedPax <= 120
+    ? 6
+    : expectedPax <= 180
+      ? 8
+      : expectedPax <= 240
+        ? 10
+        : 12;
 }
 
 function safeResponse(out: DirectorContext) {
@@ -213,7 +227,9 @@ export async function GET(req: Request) {
         peak_in_minutes: null,
         briefing_excerpt: null,
       },
-      facts: ["Seleziona ristorante e data per caricare il contesto operativo."],
+      facts: [
+        "Seleziona ristorante e data per caricare il contesto operativo.",
+      ],
     });
   }
 
@@ -229,7 +245,9 @@ export async function GET(req: Request) {
       .maybeSingle();
 
     const expectedPax = Number(shiftRow?.expected_pax ?? 0) || 0;
-    const order = safeParseServiceOrder((shiftRow?.notes ?? "") as string | null);
+    const order = safeParseServiceOrder(
+      (shiftRow?.notes ?? "") as string | null,
+    );
 
     // coverage + checkin
     const [{ data: assigns }, { data: checkins }] = await Promise.all([
@@ -245,8 +263,10 @@ export async function GET(req: Request) {
         .eq("service_date", service_date),
     ]);
 
-    const assignedCount = (assigns?.length ?? 0);
-    const checkedInUnique = new Set((checkins ?? []).map((c: any) => c?.staff_id).filter(Boolean)).size;
+    const assignedCount = assigns?.length ?? 0;
+    const checkedInUnique = new Set(
+      (checkins ?? []).map((c: any) => c?.staff_id).filter(Boolean),
+    ).size;
 
     const need = estimateNeed(expectedPax);
     const coverageRatio = need > 0 ? clamp01(assignedCount / need) : 1;
@@ -288,13 +308,20 @@ export async function GET(req: Request) {
       }
     }
 
-    const briefing_excerpt = await tryLatestBriefingExcerpt(supabase, tenantId, service_date);
+    const briefing_excerpt = await tryLatestBriefingExcerpt(
+      supabase,
+      tenantId,
+      service_date,
+    );
 
     const facts: string[] = [];
     if (expectedPax > 0) facts.push(`Pax previsti: ${expectedPax}`);
-    if (order.tasksTotal > 0) facts.push(`Service Orders: ${order.tasksTotal} task`);
-    if (assignedCount > 0) facts.push(`Copertura pianificata: ${assignedCount} assegnazioni`);
-    if (checkedInUnique > 0) facts.push(`Presenze registrate: ${checkedInUnique}`);
+    if (order.tasksTotal > 0)
+      facts.push(`Service Orders: ${order.tasksTotal} task`);
+    if (assignedCount > 0)
+      facts.push(`Copertura pianificata: ${assignedCount} assegnazioni`);
+    if (checkedInUnique > 0)
+      facts.push(`Presenze registrate: ${checkedInUnique}`);
     if (peak_window) facts.push(`Finestra picco: ${peak_window}`);
     if (briefing_excerpt) facts.push("Briefing operativo disponibile");
 
@@ -331,7 +358,9 @@ export async function GET(req: Request) {
         peak_in_minutes: null,
         briefing_excerpt: null,
       },
-      facts: ["Contesto operativo non disponibile in questo momento. Riprova tra poco."],
+      facts: [
+        "Contesto operativo non disponibile in questo momento. Riprova tra poco.",
+      ],
     });
   }
 }

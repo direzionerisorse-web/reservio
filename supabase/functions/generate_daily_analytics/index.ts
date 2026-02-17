@@ -33,10 +33,13 @@ serve(async (req) => {
       .from("restaurant_areas")
       .select("id, name");
 
-    if (areasError) throw new Error("Errore lettura aree: " + areasError.message);
+    if (areasError)
+      throw new Error("Errore lettura aree: " + areasError.message);
 
     const areaPax: Record<string, number> = {};
-    areas.forEach((a) => { areaPax[a.name] = 0 });
+    areas.forEach((a) => {
+      areaPax[a.name] = 0;
+    });
 
     // ========================
     // Step 2: Prenotazioni di ieri
@@ -95,7 +98,7 @@ serve(async (req) => {
           date: yDateStr,
           total_reservations: totalReservations,
           total_guests: totalGuests,
-          areas: areaPax,  // <- JSON dinamico
+          areas: areaPax, // <- JSON dinamico
           peak_hour: peakHour,
           peak_guests: peakGuests,
         },
@@ -105,14 +108,16 @@ serve(async (req) => {
       throw new Error("Errore inserimento storico: " + insertError.message);
     }
 
-    return new Response(JSON.stringify({
-      ok: true,
-      trigger,
-      date: yDateStr,
-    }), {
-      headers: { "Content-Type": "application/json" },
-    });
-
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        trigger,
+        date: yDateStr,
+      }),
+      {
+        headers: { "Content-Type": "application/json" },
+      },
+    );
   } catch (err) {
     return new Response(JSON.stringify({ error: err.message }), {
       status: 500,

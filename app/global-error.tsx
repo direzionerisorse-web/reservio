@@ -36,7 +36,8 @@ export default function GlobalError({
         name: error?.name ?? "Error",
         message: error?.message ?? "Unknown error",
         url: typeof window !== "undefined" ? window.location.href : null,
-        userAgent: typeof navigator !== "undefined" ? navigator.userAgent : null,
+        userAgent:
+          typeof navigator !== "undefined" ? navigator.userAgent : null,
         at: new Date().toISOString(),
       }),
     }).catch(() => {});
@@ -52,9 +53,12 @@ export default function GlobalError({
               Errore critico
             </div>
 
-            <h1 className="text-3xl font-semibold tracking-tight">Recupero in corso</h1>
+            <h1 className="text-3xl font-semibold tracking-tight">
+              Recupero in corso
+            </h1>
             <p className="text-white/70">
-              È avvenuto un errore a livello globale. Puoi riprovare oppure tornare al punto di ingresso.
+              È avvenuto un errore a livello globale. Puoi riprovare oppure
+              tornare al punto di ingresso.
             </p>
 
             <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
@@ -66,11 +70,15 @@ export default function GlobalError({
                     <>
                       {" "}
                       • Digest:{" "}
-                      <span className="font-mono text-white/85">{String((error as any).digest)}</span>
+                      <span className="font-mono text-white/85">
+                        {String((error as any).digest)}
+                      </span>
                     </>
                   ) : null}
                 </div>
-                <div className="mt-2 text-white/70">{error?.message || "Unknown error"}</div>
+                <div className="mt-2 text-white/70">
+                  {error?.message || "Unknown error"}
+                </div>
               </div>
 
               <div className="mt-4 flex flex-wrap gap-3">
@@ -98,7 +106,8 @@ export default function GlobalError({
             </div>
 
             <p className="text-xs text-white/50">
-              Questo è un fallback globale. Se lo vedi spesso, serve investigazione mirata.
+              Questo è un fallback globale. Se lo vedi spesso, serve
+              investigazione mirata.
             </p>
           </div>
         </main>

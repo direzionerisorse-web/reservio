@@ -82,7 +82,8 @@ function isoAddDays(iso: string, deltaDays: number) {
 function buildHalfHourOptions(): string[] {
   const res: string[] = [];
   for (let h = 0; h < 24; h++) {
-    for (const m of [0, 30]) res.push(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
+    for (const m of [0, 30])
+      res.push(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
   }
   return res;
 }
@@ -99,7 +100,13 @@ function toHHMM(v: unknown): string {
 function minutesBetween(startHHMM: string, endHHMM: string) {
   const [sh, sm] = startHHMM.split(":").map((x) => parseInt(x, 10));
   const [eh, em] = endHHMM.split(":").map((x) => parseInt(x, 10));
-  if (!Number.isFinite(sh) || !Number.isFinite(sm) || !Number.isFinite(eh) || !Number.isFinite(em)) return 0;
+  if (
+    !Number.isFinite(sh) ||
+    !Number.isFinite(sm) ||
+    !Number.isFinite(eh) ||
+    !Number.isFinite(em)
+  )
+    return 0;
   const a = sh * 60 + sm;
   const b = eh * 60 + em;
   return Math.max(0, b - a);
@@ -108,13 +115,20 @@ function minutesBetween(startHHMM: string, endHHMM: string) {
 function formatItDay(iso: string) {
   try {
     const d = new Date(iso + "T00:00:00");
-    return d.toLocaleDateString("it-IT", { weekday: "long", day: "2-digit", month: "long" });
+    return d.toLocaleDateString("it-IT", {
+      weekday: "long",
+      day: "2-digit",
+      month: "long",
+    });
   } catch {
     return iso;
   }
 }
 
-async function probeFirstWorkingColumn(table: string, candidates: string[]): Promise<string | null> {
+async function probeFirstWorkingColumn(
+  table: string,
+  candidates: string[],
+): Promise<string | null> {
   for (const col of candidates) {
     const { error } = await sb.from(table).select(col).limit(1);
     if (!error) return col;
@@ -131,9 +145,13 @@ export default function StaffDayPlannerPage() {
   const urlPresetId = sp.get("preset");
 
   // Multi-tenant puro: restaurant_id dallo store
-   
+
   const restaurantId = useRestaurantStore(
-    (s: any) => s.restaurantId ?? s.restaurant_id ?? s.currentRestaurantId ?? s.restaurant?.id
+    (s: any) =>
+      s.restaurantId ??
+      s.restaurant_id ??
+      s.currentRestaurantId ??
+      s.restaurant?.id,
   ) as string | null | undefined;
 
   const timeOptions = useMemo(() => buildHalfHourOptions(), []);
@@ -162,12 +180,17 @@ export default function StaffDayPlannerPage() {
   const [advancedOpen, setAdvancedOpen] = useState<Set<string>>(new Set());
 
   // “salvataggio” feedback soft
-  const [savePulse, setSavePulse] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [savePulse, setSavePulse] = useState<
+    "idle" | "saving" | "saved" | "error"
+  >("idle");
   const savePulseTimer = useRef<number | null>(null);
   function pulse(state: typeof savePulse) {
     setSavePulse(state);
     if (savePulseTimer.current) window.clearTimeout(savePulseTimer.current);
-    savePulseTimer.current = window.setTimeout(() => setSavePulse("idle"), state === "saving" ? 1200 : 2200);
+    savePulseTimer.current = window.setTimeout(
+      () => setSavePulse("idle"),
+      state === "saving" ? 1200 : 2200,
+    );
   }
 
   const byDept = useMemo(() => new Map(depts.map((d) => [d.id, d])), [depts]);
@@ -241,13 +264,20 @@ export default function StaffDayPlannerPage() {
       m.get(a.staff_id)!.push(a);
     }
     for (const [k, list] of m.entries()) {
-      list.sort((x, y) => x.priority - y.priority || toHHMM(x.start_time).localeCompare(toHHMM(y.start_time)));
+      list.sort(
+        (x, y) =>
+          x.priority - y.priority ||
+          toHHMM(x.start_time).localeCompare(toHHMM(y.start_time)),
+      );
       m.set(k, list);
     }
     return m;
   }, [assignments]);
 
-  function findAssignment(staffId: string, priority: number): AssignmentRow | undefined {
+  function findAssignment(
+    staffId: string,
+    priority: number,
+  ): AssignmentRow | undefined {
     const list = assignmentsByStaff.get(staffId) ?? [];
     return list.find((x) => x.priority === priority);
   }
@@ -295,18 +325,49 @@ export default function StaffDayPlannerPage() {
     setErr(null);
 
     try {
-      const dcol = (await probeFirstWorkingColumn("ops_departments", ["name", "label", "title"])) ?? "name";
-      const sncol = (await probeFirstWorkingColumn("staff_people", ["display_name", "full_name", "name"])) ?? "display_name";
+      const dcol =
+        (await probeFirstWorkingColumn("ops_departments", [
+          "name",
+          "label",
+          "title",
+        ])) ?? "name";
+      const sncol =
+        (await probeFirstWorkingColumn("staff_people", [
+          "display_name",
+          "full_name",
+          "name",
+        ])) ?? "display_name";
       setDeptCol(dcol);
       setStaffNameCol(sncol);
 
-      const [deptRes, roleRes, areaRes, staffRes, presetRes] = await Promise.all([
-        sb.from("ops_departments").select("*").eq("restaurant_id", restaurantId).order(dcol, { ascending: true }),
-        sb.from("ops_roles").select("id,name,department_id").eq("restaurant_id", restaurantId).order("name", { ascending: true }),
-        sb.from("restaurant_areas").select("id,name").eq("restaurant_id", restaurantId).order("name", { ascending: true }),
-        sb.from("staff_people").select("*").eq("restaurant_id", restaurantId).order(sncol, { ascending: true }),
-        sb.from("staff_day_presets").select("*").eq("restaurant_id", restaurantId).order("name", { ascending: true }),
-      ]);
+      const [deptRes, roleRes, areaRes, staffRes, presetRes] =
+        await Promise.all([
+          sb
+            .from("ops_departments")
+            .select("*")
+            .eq("restaurant_id", restaurantId)
+            .order(dcol, { ascending: true }),
+          sb
+            .from("ops_roles")
+            .select("id,name,department_id")
+            .eq("restaurant_id", restaurantId)
+            .order("name", { ascending: true }),
+          sb
+            .from("restaurant_areas")
+            .select("id,name")
+            .eq("restaurant_id", restaurantId)
+            .order("name", { ascending: true }),
+          sb
+            .from("staff_people")
+            .select("*")
+            .eq("restaurant_id", restaurantId)
+            .order(sncol, { ascending: true }),
+          sb
+            .from("staff_day_presets")
+            .select("*")
+            .eq("restaurant_id", restaurantId)
+            .order("name", { ascending: true }),
+        ]);
 
       if (deptRes.error) throw deptRes.error;
       if (roleRes.error) throw roleRes.error;
@@ -315,13 +376,29 @@ export default function StaffDayPlannerPage() {
       if (presetRes.error && presetRes.status !== 406) throw presetRes.error;
 
       const deptRows = (deptRes.data ?? []) as AnyRow[];
-      setDepts(deptRows.map((r) => ({ id: String((r as any).id), name: String((r as any)[dcol] ?? "Reparto") })));
+      setDepts(
+        deptRows.map((r) => ({
+          id: String((r as any).id),
+          name: String((r as any)[dcol] ?? "Reparto"),
+        })),
+      );
 
       const roleRows = (roleRes.data ?? []) as AnyRow[];
-      setRoles(roleRows.map((r) => ({ id: String((r as any).id), name: String((r as any).name ?? "Ruolo"), department_id: ((r as any).department_id as any) ?? null })));
+      setRoles(
+        roleRows.map((r) => ({
+          id: String((r as any).id),
+          name: String((r as any).name ?? "Ruolo"),
+          department_id: ((r as any).department_id as any) ?? null,
+        })),
+      );
 
       const areaRows = (areaRes.data ?? []) as AnyRow[];
-      setAreas(areaRows.map((a) => ({ id: String((a as any).id), name: String((a as any).name ?? "") })));
+      setAreas(
+        areaRows.map((a) => ({
+          id: String((a as any).id),
+          name: String((a as any).name ?? ""),
+        })),
+      );
 
       const staffRows = (staffRes.data ?? []) as AnyRow[];
       setStaff(
@@ -333,7 +410,7 @@ export default function StaffDayPlannerPage() {
             department_id: ((r as any).department_id as any) ?? null,
             role_id: ((r as any).role_id as any) ?? null,
             is_active: ((r as any).is_active as any) ?? true,
-          }))
+          })),
       );
 
       const presetRows = (presetRes.data ?? []) as AnyRow[];
@@ -345,20 +422,37 @@ export default function StaffDayPlannerPage() {
           name: String((p as any).name ?? "Preset"),
           default_start: (p as any).default_start ?? null,
           default_end: (p as any).default_end ?? null,
-          default_area_id: (p as any).default_area_id ? String((p as any).default_area_id) : null,
-        }))
+          default_area_id: (p as any).default_area_id
+            ? String((p as any).default_area_id)
+            : null,
+        })),
       );
 
       const sid = await getOrCreateShiftId(dateStr, restaurantId);
       setShiftId(sid);
 
       const [assRes, absRes, chkRes] = await Promise.all([
-        sb.from("service_shift_assignments").select("*").eq("restaurant_id", restaurantId).eq("shift_id", sid),
-        sb.from("staff_absences").select("*").eq("restaurant_id", restaurantId).lte("date_from", dateStr).gte("date_to", dateStr),
-        sb.from("service_shift_checkins").select("*").eq("restaurant_id", restaurantId).eq("service_date", dateStr),
+        sb
+          .from("service_shift_assignments")
+          .select("*")
+          .eq("restaurant_id", restaurantId)
+          .eq("shift_id", sid),
+        sb
+          .from("staff_absences")
+          .select("*")
+          .eq("restaurant_id", restaurantId)
+          .lte("date_from", dateStr)
+          .gte("date_to", dateStr),
+        sb
+          .from("service_shift_checkins")
+          .select("*")
+          .eq("restaurant_id", restaurantId)
+          .eq("service_date", dateStr),
       ]);
 
-      setAssignments(assRes.error ? [] : ((assRes.data ?? []) as AssignmentRow[]));
+      setAssignments(
+        assRes.error ? [] : ((assRes.data ?? []) as AssignmentRow[]),
+      );
       setAbsences(absRes.error ? [] : ((absRes.data ?? []) as AnyRow[]));
       setCheckins(chkRes.error ? [] : ((chkRes.data ?? []) as AnyRow[]));
     } catch (e: any) {
@@ -378,14 +472,22 @@ export default function StaffDayPlannerPage() {
   const refreshTimer = useRef<number | null>(null);
   function scheduleQuietRefresh() {
     if (refreshTimer.current) window.clearTimeout(refreshTimer.current);
-    refreshTimer.current = window.setTimeout(() => loadAll({ quiet: true }), 650);
+    refreshTimer.current = window.setTimeout(
+      () => loadAll({ quiet: true }),
+      650,
+    );
   }
 
   // ===== CRUD Turni (auto-save) =====
   async function upsertAssignment(
     staffId: string,
     priority: number,
-    patch: Partial<Pick<AssignmentRow, "role" | "area_id" | "start_time" | "end_time" | "notes">>
+    patch: Partial<
+      Pick<
+        AssignmentRow,
+        "role" | "area_id" | "start_time" | "end_time" | "notes"
+      >
+    >,
   ) {
     if (!restaurantId || !shiftId) return;
 
@@ -398,7 +500,10 @@ export default function StaffDayPlannerPage() {
       const existing = findAssignment(staffId, priority);
       const staffRow = staff.find((s) => s.id === staffId);
       const baseRole = staffRow ? roleNameFromStaffBase(staffRow) : "Staff";
-      const nextRole = normalizeRoleName(patch.role ?? existing?.role, baseRole);
+      const nextRole = normalizeRoleName(
+        patch.role ?? existing?.role,
+        baseRole,
+      );
 
       const payload: Record<string, unknown> = {
         restaurant_id: restaurantId,
@@ -415,14 +520,30 @@ export default function StaffDayPlannerPage() {
       // UI ottimistico
       if (existing?.id) {
         setAssignments((prev) =>
-          prev.map((x) => (x.id === existing.id ? ({ ...x, ...(payload as any), id: existing.id } as AssignmentRow) : x))
+          prev.map((x) =>
+            x.id === existing.id
+              ? ({
+                  ...x,
+                  ...(payload as any),
+                  id: existing.id,
+                } as AssignmentRow)
+              : x,
+          ),
         );
-        const { error } = await sb.from("service_shift_assignments").update(payload).eq("id", existing.id);
+        const { error } = await sb
+          .from("service_shift_assignments")
+          .update(payload)
+          .eq("id", existing.id);
         if (error) throw error;
       } else {
-        const ins = await sb.from("service_shift_assignments").insert([payload]).select("*").maybeSingle();
+        const ins = await sb
+          .from("service_shift_assignments")
+          .insert([payload])
+          .select("*")
+          .maybeSingle();
         if (ins.error) throw ins.error;
-        if (ins.data?.id) setAssignments((prev) => [...prev, ins.data as AssignmentRow]);
+        if (ins.data?.id)
+          setAssignments((prev) => [...prev, ins.data as AssignmentRow]);
         else scheduleQuietRefresh();
       }
 
@@ -447,7 +568,10 @@ export default function StaffDayPlannerPage() {
     setAssignments((prev) => prev.filter((x) => x.id !== assignmentId));
 
     try {
-      const { error } = await sb.from("service_shift_assignments").delete().eq("id", assignmentId);
+      const { error } = await sb
+        .from("service_shift_assignments")
+        .delete()
+        .eq("id", assignmentId);
       if (error) throw error;
       pulse("saved");
     } catch (e: any) {
@@ -462,7 +586,9 @@ export default function StaffDayPlannerPage() {
 
   function ensureShiftDefaultsForStaff(st: Staff, preset?: DayPreset) {
     const baseRole = roleNameFromStaffBase(st);
-    const start_time = preset?.default_start ? toHHMM(preset.default_start) : "00:00";
+    const start_time = preset?.default_start
+      ? toHHMM(preset.default_start)
+      : "00:00";
     const end_time = preset?.default_end ? toHHMM(preset.default_end) : "00:00";
     const area_id = preset?.default_area_id ?? null;
     return { baseRole, start_time, end_time, area_id };
@@ -472,7 +598,7 @@ export default function StaffDayPlannerPage() {
     const st = staff.find((s) => s.id === staffId);
     if (!st) return;
 
-    const deptPresets = deptId ? presetsByDept.get(deptId) ?? [] : [];
+    const deptPresets = deptId ? (presetsByDept.get(deptId) ?? []) : [];
     const preset = deptPresets[0];
     const def = ensureShiftDefaultsForStaff(st, preset);
 
@@ -559,7 +685,9 @@ export default function StaffDayPlannerPage() {
         const baseRole = roleNameFromStaffBase(st);
         await upsertAssignment(st.id, 0, {
           role: baseRole,
-          start_time: preset.default_start ? toHHMM(preset.default_start) : "00:00",
+          start_time: preset.default_start
+            ? toHHMM(preset.default_start)
+            : "00:00",
           end_time: preset.default_end ? toHHMM(preset.default_end) : "00:00",
           area_id: preset.default_area_id ?? null,
         });
@@ -615,7 +743,8 @@ export default function StaffDayPlannerPage() {
     };
   }, [assignments, presentByStaff, expectedPax]);
 
-  const containerClass = "min-h-screen bg-slate-950 text-slate-50 selection:bg-emerald-400/30";
+  const containerClass =
+    "min-h-screen bg-slate-950 text-slate-50 selection:bg-emerald-400/30";
   const cardClass =
     "rounded-2xl border border-white/10 bg-white/5 backdrop-blur-xl shadow-[0_0_0_1px_rgba(255,255,255,0.04)]";
 
@@ -638,7 +767,8 @@ export default function StaffDayPlannerPage() {
   }
 
   function SavePill() {
-    const base = "inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs";
+    const base =
+      "inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs";
     if (savePulse === "saving") {
       return (
         <div className={cx(base, "border-white/10 bg-white/5 text-slate-200")}>
@@ -649,7 +779,12 @@ export default function StaffDayPlannerPage() {
     }
     if (savePulse === "saved") {
       return (
-        <div className={cx(base, "border-emerald-400/25 bg-emerald-500/10 text-emerald-100")}>
+        <div
+          className={cx(
+            base,
+            "border-emerald-400/25 bg-emerald-500/10 text-emerald-100",
+          )}
+        >
           <span className="h-2 w-2 rounded-full bg-emerald-300" />
           Salvato
         </div>
@@ -657,7 +792,9 @@ export default function StaffDayPlannerPage() {
     }
     if (savePulse === "error") {
       return (
-        <div className={cx(base, "border-red-500/25 bg-red-500/10 text-red-100")}>
+        <div
+          className={cx(base, "border-red-500/25 bg-red-500/10 text-red-100")}
+        >
           <span className="h-2 w-2 rounded-full bg-red-400" />
           Da riprovare
         </div>
@@ -681,7 +818,9 @@ export default function StaffDayPlannerPage() {
               <Users className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-lg font-semibold tracking-tight">STAFF · Day Planner</div>
+              <div className="text-lg font-semibold tracking-tight">
+                STAFF · Day Planner
+              </div>
               <div className="text-xs text-slate-300">
                 {isISODate(dateStr) ? formatItDay(dateStr) : dateStr}
               </div>
@@ -718,14 +857,16 @@ export default function StaffDayPlannerPage() {
                 onClick={() => setSafeApply((v) => !v)}
                 className={cx(
                   "h-6 w-10 rounded-full border transition-all",
-                  safeApply ? "bg-emerald-500/20 border-emerald-400/30" : "bg-white/5 border-white/10"
+                  safeApply
+                    ? "bg-emerald-500/20 border-emerald-400/30"
+                    : "bg-white/5 border-white/10",
                 )}
                 title="Se attivo, preset e copia non sovrascrivono turni già presenti"
               >
                 <span
                   className={cx(
                     "block h-5 w-5 rounded-full bg-white/80 translate-x-0.5 transition-transform",
-                    safeApply && "translate-x-4"
+                    safeApply && "translate-x-4",
                   )}
                 />
               </button>
@@ -747,7 +888,7 @@ export default function StaffDayPlannerPage() {
                 className={cx(
                   "rounded-lg px-2.5 py-1.5 text-sm inline-flex items-center gap-2 border",
                   "border-emerald-400/30 bg-emerald-500/10 hover:bg-emerald-500/15",
-                  busyKey === "copy" && "opacity-60 cursor-not-allowed"
+                  busyKey === "copy" && "opacity-60 cursor-not-allowed",
                 )}
                 title="Copia i turni dalla data modello"
               >
@@ -761,7 +902,7 @@ export default function StaffDayPlannerPage() {
               className={cx(
                 "rounded-xl border px-3 py-2 text-sm inline-flex items-center gap-2",
                 "border-violet-400/30 bg-violet-500/10 hover:bg-violet-500/15",
-                busyKey != null && "opacity-60 cursor-not-allowed"
+                busyKey != null && "opacity-60 cursor-not-allowed",
               )}
               title="Duplica automaticamente i turni di ieri"
             >
@@ -823,7 +964,9 @@ export default function StaffDayPlannerPage() {
               Turni totali
             </div>
             <div className="mt-1 text-xl font-semibold">{kpi.plannedSlots}</div>
-            <div className="text-xs text-slate-400">{kpi.plannedHours.toFixed(1)}h pianificate</div>
+            <div className="text-xs text-slate-400">
+              {kpi.plannedHours.toFixed(1)}h pianificate
+            </div>
           </div>
         </div>
 
@@ -835,10 +978,15 @@ export default function StaffDayPlannerPage() {
 
         <div className="mt-4 grid gap-4">
           {loading ? (
-            <div className={cx(cardClass, "p-6 text-sm text-slate-300")}>Caricamento…</div>
+            <div className={cx(cardClass, "p-6 text-sm text-slate-300")}>
+              Caricamento…
+            </div>
           ) : (
             deptIds.map((deptId) => {
-              const deptName = deptId === "NO_DEPT" ? "Senza reparto" : (byDept.get(deptId)?.name ?? "Reparto");
+              const deptName =
+                deptId === "NO_DEPT"
+                  ? "Senza reparto"
+                  : (byDept.get(deptId)?.name ?? "Reparto");
               const people = staffByDept.get(deptId) ?? [];
               const presets = presetsByDept.get(deptId) ?? [];
 
@@ -853,8 +1001,18 @@ export default function StaffDayPlannerPage() {
                 const a0 = findAssignment(p.id, 0);
                 const a1 = findAssignment(p.id, 1);
 
-                const ok0 = a0 ? minutesBetween(toHHMM(a0.start_time ?? "00:00"), toHHMM(a0.end_time ?? "00:00")) > 0 : false;
-                const ok1 = a1 ? minutesBetween(toHHMM(a1.start_time ?? "00:00"), toHHMM(a1.end_time ?? "00:00")) > 0 : false;
+                const ok0 = a0
+                  ? minutesBetween(
+                      toHHMM(a0.start_time ?? "00:00"),
+                      toHHMM(a0.end_time ?? "00:00"),
+                    ) > 0
+                  : false;
+                const ok1 = a1
+                  ? minutesBetween(
+                      toHHMM(a1.start_time ?? "00:00"),
+                      toHHMM(a1.end_time ?? "00:00"),
+                    ) > 0
+                  : false;
 
                 if (ok0 || ok1) inTurnoCount += 1;
               }
@@ -863,9 +1021,12 @@ export default function StaffDayPlannerPage() {
                 <div key={deptId} className={cx(cardClass, "overflow-hidden")}>
                   <div className="px-4 py-3 border-b border-white/10 flex flex-wrap items-center justify-between gap-3 bg-white/5">
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold truncate">{deptName}</div>
+                      <div className="text-sm font-semibold truncate">
+                        {deptName}
+                      </div>
                       <div className="text-xs text-slate-300 mt-0.5">
-                        {headcount} persone · {presentCount} presenti · {inTurnoCount} in turno
+                        {headcount} persone · {presentCount} presenti ·{" "}
+                        {inTurnoCount} in turno
                       </div>
                     </div>
 
@@ -879,9 +1040,14 @@ export default function StaffDayPlannerPage() {
                             className={cx(
                               "rounded-xl border px-3 py-2 text-sm inline-flex items-center gap-2",
                               "border-amber-400/30 bg-amber-500/10 hover:bg-amber-500/15",
-                              busyKey != null && "opacity-60 cursor-not-allowed"
+                              busyKey != null &&
+                                "opacity-60 cursor-not-allowed",
                             )}
-                            title={safeApply ? "Applica solo a chi è vuoto" : "Applica e sovrascrive Turno 1"}
+                            title={
+                              safeApply
+                                ? "Applica solo a chi è vuoto"
+                                : "Applica e sovrascrive Turno 1"
+                            }
                           >
                             <Zap className="h-4 w-4" />
                             {p.name}
@@ -908,28 +1074,47 @@ export default function StaffDayPlannerPage() {
                       const a0 = findAssignment(p.id, 0);
                       const a1 = findAssignment(p.id, 1);
 
-                      const isBusy0 = busyKey === `${p.id}:0` || (a0?.id ? busyKey === `del:${a0.id}` : false);
-                      const isBusy1 = busyKey === `${p.id}:1` || (a1?.id ? busyKey === `del:${a1.id}` : false);
+                      const isBusy0 =
+                        busyKey === `${p.id}:0` ||
+                        (a0?.id ? busyKey === `del:${a0.id}` : false);
+                      const isBusy1 =
+                        busyKey === `${p.id}:1` ||
+                        (a1?.id ? busyKey === `del:${a1.id}` : false);
 
                       const showAdv = advancedOpen.has(p.id);
 
-                      const baseRole = p.role_id ? (byRole.get(String(p.role_id))?.name ?? "—") : "—";
+                      const baseRole = p.role_id
+                        ? (byRole.get(String(p.role_id))?.name ?? "—")
+                        : "—";
 
-                      function RoleSelect(props: { valueRoleText: string; onPick: (roleName: string) => void; deptId?: string | null }) {
-                        const currentRoleId = rolesByName.get(props.valueRoleText.trim().toLowerCase())?.id ?? "";
+                      function RoleSelect(props: {
+                        valueRoleText: string;
+                        onPick: (roleName: string) => void;
+                        deptId?: string | null;
+                      }) {
+                        const currentRoleId =
+                          rolesByName.get(
+                            props.valueRoleText.trim().toLowerCase(),
+                          )?.id ?? "";
                         return (
                           <select
                             className="rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-sm"
                             value={currentRoleId}
                             onChange={(e) => {
                               const rid = e.target.value;
-                              const roleName = roles.find((r) => r.id === rid)?.name ?? "";
+                              const roleName =
+                                roles.find((r) => r.id === rid)?.name ?? "";
                               props.onPick(roleName);
                             }}
                           >
                             <option value="">Ruolo…</option>
                             {roles
-                              .filter((r) => !props.deptId || !r.department_id || r.department_id === props.deptId)
+                              .filter(
+                                (r) =>
+                                  !props.deptId ||
+                                  !r.department_id ||
+                                  r.department_id === props.deptId,
+                              )
                               .map((r) => (
                                 <option key={r.id} value={r.id}>
                                   {r.name}
@@ -939,27 +1124,38 @@ export default function StaffDayPlannerPage() {
                         );
                       }
 
-                      function ShiftEditor(props: { row?: AssignmentRow; priority: 0 | 1; deptId: string; disabled?: boolean }) {
+                      function ShiftEditor(props: {
+                        row?: AssignmentRow;
+                        priority: 0 | 1;
+                        deptId: string;
+                        disabled?: boolean;
+                      }) {
                         const row = props.row;
                         const start = toHHMM(row?.start_time ?? "00:00");
                         const end = toHHMM(row?.end_time ?? "00:00");
                         const areaId = String(row?.area_id ?? "");
-                        const roleText = String(row?.role ?? roleNameFromStaffBase(p));
+                        const roleText = String(
+                          row?.role ?? roleNameFromStaffBase(p),
+                        );
 
                         const busy = props.priority === 0 ? isBusy0 : isBusy1;
 
                         if (!row) {
                           return (
                             <button
-                              onClick={() => addShift(p.id, props.priority, props.deptId)}
+                              onClick={() =>
+                                addShift(p.id, props.priority, props.deptId)
+                              }
                               disabled={props.disabled || busyKey != null}
                               className={cx(
                                 "rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10 inline-flex items-center gap-2",
-                                (props.disabled || busyKey != null) && "opacity-60 cursor-not-allowed"
+                                (props.disabled || busyKey != null) &&
+                                  "opacity-60 cursor-not-allowed",
                               )}
                               title="Aggiungi turno"
                             >
-                              <Plus className="h-4 w-4" /> Aggiungi turno {props.priority + 1}
+                              <Plus className="h-4 w-4" /> Aggiungi turno{" "}
+                              {props.priority + 1}
                             </button>
                           );
                         }
@@ -972,7 +1168,11 @@ export default function StaffDayPlannerPage() {
                                 className="w-[108px] rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-sm"
                                 disabled={props.disabled || busy}
                                 value={start}
-                                onChange={(e) => upsertAssignment(p.id, props.priority, { start_time: e.target.value })}
+                                onChange={(e) =>
+                                  upsertAssignment(p.id, props.priority, {
+                                    start_time: e.target.value,
+                                  })
+                                }
                               >
                                 {timeOptions.map((t) => (
                                   <option key={t} value={t}>
@@ -985,7 +1185,11 @@ export default function StaffDayPlannerPage() {
                                 className="w-[108px] rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-sm"
                                 disabled={props.disabled || busy}
                                 value={end}
-                                onChange={(e) => upsertAssignment(p.id, props.priority, { end_time: e.target.value })}
+                                onChange={(e) =>
+                                  upsertAssignment(p.id, props.priority, {
+                                    end_time: e.target.value,
+                                  })
+                                }
                               >
                                 {timeOptions.map((t) => (
                                   <option key={t} value={t}>
@@ -1000,7 +1204,11 @@ export default function StaffDayPlannerPage() {
                               className="rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-sm"
                               disabled={props.disabled || busy}
                               value={areaId}
-                              onChange={(e) => upsertAssignment(p.id, props.priority, { area_id: e.target.value || null })}
+                              onChange={(e) =>
+                                upsertAssignment(p.id, props.priority, {
+                                  area_id: e.target.value || null,
+                                })
+                              }
                             >
                               <option value="">Area…</option>
                               {areas.map((a) => (
@@ -1011,18 +1219,28 @@ export default function StaffDayPlannerPage() {
                             </select>
 
                             {/* Ruolo (solo se dettagli) */}
-                            <div className={cx("w-full", !showAdv && "hidden md:block")}>
+                            <div
+                              className={cx(
+                                "w-full",
+                                !showAdv && "hidden md:block",
+                              )}
+                            >
                               {showAdv ? (
                                 <RoleSelect
                                   valueRoleText={roleText}
                                   deptId={p.department_id ?? null}
                                   onPick={(roleName) => {
-                                    const safe = roleName || roleNameFromStaffBase(p);
-                                    upsertAssignment(p.id, props.priority, { role: safe });
+                                    const safe =
+                                      roleName || roleNameFromStaffBase(p);
+                                    upsertAssignment(p.id, props.priority, {
+                                      role: safe,
+                                    });
                                   }}
                                 />
                               ) : (
-                                <div className="text-xs text-slate-400 md:text-right">Ruolo: {roleText}</div>
+                                <div className="text-xs text-slate-400 md:text-right">
+                                  Ruolo: {roleText}
+                                </div>
                               )}
                             </div>
 
@@ -1033,7 +1251,8 @@ export default function StaffDayPlannerPage() {
                                 disabled={props.disabled || busy}
                                 className={cx(
                                   "rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10 inline-flex items-center gap-2",
-                                  (props.disabled || busy) && "opacity-60 cursor-not-allowed"
+                                  (props.disabled || busy) &&
+                                    "opacity-60 cursor-not-allowed",
                                 )}
                                 title="Rimuovi turno"
                               >
@@ -1049,11 +1268,14 @@ export default function StaffDayPlannerPage() {
                           <div className="flex flex-wrap items-center justify-between gap-3">
                             <div className="min-w-0">
                               <div className="flex items-center gap-2">
-                                <div className="text-sm font-semibold truncate">{p.display_name}</div>
+                                <div className="text-sm font-semibold truncate">
+                                  {p.display_name}
+                                </div>
 
                                 {isPresent && (
                                   <div className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-100">
-                                    <CheckCircle2 className="h-3.5 w-3.5" /> Presente
+                                    <CheckCircle2 className="h-3.5 w-3.5" />{" "}
+                                    Presente
                                   </div>
                                 )}
 
@@ -1064,7 +1286,9 @@ export default function StaffDayPlannerPage() {
                                 )}
                               </div>
 
-                              <div className="text-xs text-slate-400">Ruolo base: {baseRole}</div>
+                              <div className="text-xs text-slate-400">
+                                Ruolo base: {baseRole}
+                              </div>
                             </div>
 
                             <div className="flex items-center gap-2">
@@ -1083,7 +1307,8 @@ export default function StaffDayPlannerPage() {
                                   disabled={busyKey != null}
                                   className={cx(
                                     "rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10 inline-flex items-center gap-2",
-                                    busyKey != null && "opacity-60 cursor-not-allowed"
+                                    busyKey != null &&
+                                      "opacity-60 cursor-not-allowed",
                                   )}
                                   title="Aggiungi Turno 2"
                                 >
@@ -1095,13 +1320,32 @@ export default function StaffDayPlannerPage() {
 
                           <div className="mt-3 space-y-3">
                             <div className="rounded-2xl border border-white/10 bg-slate-950/40 p-3">
-                              <div className="text-xs text-slate-300 mb-2 font-semibold">Turno 1</div>
-                              <ShiftEditor row={a0} priority={0} deptId={deptId} disabled={!!absence} />
+                              <div className="text-xs text-slate-300 mb-2 font-semibold">
+                                Turno 1
+                              </div>
+                              <ShiftEditor
+                                row={a0}
+                                priority={0}
+                                deptId={deptId}
+                                disabled={!!absence}
+                              />
                             </div>
 
-                            <div className={cx("rounded-2xl border border-white/10 bg-slate-950/40 p-3", !a1 && "hidden")}>
-                              <div className="text-xs text-slate-300 mb-2 font-semibold">Turno 2</div>
-                              <ShiftEditor row={a1} priority={1} deptId={deptId} disabled={!!absence} />
+                            <div
+                              className={cx(
+                                "rounded-2xl border border-white/10 bg-slate-950/40 p-3",
+                                !a1 && "hidden",
+                              )}
+                            >
+                              <div className="text-xs text-slate-300 mb-2 font-semibold">
+                                Turno 2
+                              </div>
+                              <ShiftEditor
+                                row={a1}
+                                priority={1}
+                                deptId={deptId}
+                                disabled={!!absence}
+                              />
                             </div>
                           </div>
                         </div>

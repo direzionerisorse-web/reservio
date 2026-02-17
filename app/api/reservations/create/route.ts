@@ -9,7 +9,9 @@ function jsonError(message: string, status = 400, extra?: any) {
 }
 
 function normPhone(v: any) {
-  return String(v || "").trim().replace(/\s+/g, "");
+  return String(v || "")
+    .trim()
+    .replace(/\s+/g, "");
 }
 
 function asString(v: any): string | null {
@@ -53,16 +55,31 @@ function normalizeDate(v: any): string | null {
   return null;
 }
 
-const ALLOWED_STATUS = new Set(["pending", "confirmed", "completed", "cancelled", "waiting_list"]);
+const ALLOWED_STATUS = new Set([
+  "pending",
+  "confirmed",
+  "completed",
+  "cancelled",
+  "waiting_list",
+]);
 
 export async function POST(req: Request) {
   try {
     const sb = supabaseAdmin();
-    if (!sb) return jsonError("Server misconfigured: supabaseAdmin() returned null", 500);
+    if (!sb)
+      return jsonError(
+        "Server misconfigured: supabaseAdmin() returned null",
+        500,
+      );
 
     // Bearer token obbligatorio
-    const authHeader = req.headers.get("authorization") || req.headers.get("Authorization") || "";
-    const token = authHeader.toLowerCase().startsWith("bearer ") ? authHeader.slice(7).trim() : "";
+    const authHeader =
+      req.headers.get("authorization") ||
+      req.headers.get("Authorization") ||
+      "";
+    const token = authHeader.toLowerCase().startsWith("bearer ")
+      ? authHeader.slice(7).trim()
+      : "";
     if (!token) return jsonError("Unauthorized: missing bearer token", 401);
 
     const { data: userData, error: userErr } = await sb.auth.getUser(token);
@@ -94,15 +111,19 @@ export async function POST(req: Request) {
     const guests_adults = body.guests_adults ?? null;
     const guests_children = body.guests_children ?? null;
 
-    const paxRaw = body.pax ?? (Number(body.guests_adults ?? 0) + Number(body.guests_children ?? 0));
+    const paxRaw =
+      body.pax ??
+      Number(body.guests_adults ?? 0) + Number(body.guests_children ?? 0);
     const paxNum = Number(paxRaw);
 
     if (!restaurant_id) return jsonError("restaurant_id mancante", 400);
     if (!name) return jsonError("name mancante", 400);
     if (!phone) return jsonError("phone mancante", 400);
-    if (!date) return jsonError("date non valida (usa YYYY-MM-DD o DD/MM/YYYY)", 400);
+    if (!date)
+      return jsonError("date non valida (usa YYYY-MM-DD o DD/MM/YYYY)", 400);
     if (!time) return jsonError("time non valida (usa HH:MM)", 400);
-    if (!Number.isFinite(paxNum) || paxNum <= 0) return jsonError("pax non valido", 400);
+    if (!Number.isFinite(paxNum) || paxNum <= 0)
+      return jsonError("pax non valido", 400);
 
     // ✅ tenant safety: membership (se tabella esiste)
     try {
@@ -129,7 +150,10 @@ export async function POST(req: Request) {
         .eq("id", area)
         .maybeSingle();
 
-      if (aErr) return jsonError(aErr.message || "Errore validazione area", 500, { code: aErr.code });
+      if (aErr)
+        return jsonError(aErr.message || "Errore validazione area", 500, {
+          code: aErr.code,
+        });
       if (!a) return jsonError("Area non valida per questo ristorante", 400);
     }
 
@@ -158,7 +182,10 @@ export async function POST(req: Request) {
       .select("*")
       .single();
 
-    if (insErr) return jsonError(insErr.message || "Errore insert reservations", 500, { code: insErr.code });
+    if (insErr)
+      return jsonError(insErr.message || "Errore insert reservations", 500, {
+        code: insErr.code,
+      });
 
     // ✅ ritorno anche debug minimo utile
     return NextResponse.json(
@@ -167,7 +194,7 @@ export async function POST(req: Request) {
         reservation: created,
         debug: { restaurant_id, authUserId, date, time, status, pax: paxNum },
       },
-      { status: 200 }
+      { status: 200 },
     );
   } catch (err: any) {
     console.error("POST /api/reservations/create error:", err);

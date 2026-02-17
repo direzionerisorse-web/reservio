@@ -65,8 +65,16 @@ export interface ShiftOutcomeJSON {
   overall_outcome?: "positive" | "mixed" | "negative";
   what_worked?: string[];
   what_failed?: string[];
-  critical_events?: Array<{ type: string; time?: string; impact?: "low" | "medium" | "high" }>; 
-  decisions_taken?: Array<{ decision: string; time?: string; result?: "positive" | "neutral" | "negative" }>; 
+  critical_events?: Array<{
+    type: string;
+    time?: string;
+    impact?: "low" | "medium" | "high";
+  }>;
+  decisions_taken?: Array<{
+    decision: string;
+    time?: string;
+    result?: "positive" | "neutral" | "negative";
+  }>;
   kpi_feedback?: Record<string, "ok" | "warn" | "critical" | "unknown">;
   director_notes?: string;
   source?: { input_text?: string };

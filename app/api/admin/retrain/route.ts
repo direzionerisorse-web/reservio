@@ -19,13 +19,13 @@ export async function POST(req: Request) {
       `${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/ai_retrain_state?select=last_log_id&limit=1`,
       {
         headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY! },
-      }
+      },
     );
 
     if (!stateRes.ok) {
       return NextResponse.json(
         { error: "Errore fetch ai_retrain_state" },
-        { status: 500 }
+        { status: 500 },
       );
     }
 
@@ -39,13 +39,13 @@ export async function POST(req: Request) {
         `&id=gt.${lastLogId}&user_feedback=eq.helpful&order=id.asc`,
       {
         headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY! },
-      }
+      },
     );
 
     if (!logsRes.ok) {
       return NextResponse.json(
         { error: "Errore fetch interaction_logs" },
-        { status: 500 }
+        { status: 500 },
       );
     }
 
@@ -67,7 +67,7 @@ Utente: ${l.user_message}
 AI: ${l.ai_response}
 Feedback: ${l.user_feedback}
 Context: ${JSON.stringify(l.context)}
----`
+---`,
       )
       .join("\n");
 
@@ -111,7 +111,7 @@ Formato output obbligatorio:
             },
           ],
         }),
-      }
+      },
     );
 
     if (!groqRes.ok) {
@@ -119,7 +119,7 @@ Formato output obbligatorio:
       console.error("Groq retrain error:", errTxt);
       return NextResponse.json(
         { error: "Errore chiamata Groq", details: errTxt },
-        { status: 500 }
+        { status: 500 },
       );
     }
 
@@ -143,14 +143,14 @@ Formato output obbligatorio:
             tags: ["auto", "training", "ai"],
           },
         ]),
-      }
+      },
     );
 
     if (!insertDoc.ok) {
       const txt = await insertDoc.text();
       return NextResponse.json(
         { error: "Errore insert ai_docs", details: txt },
-        { status: 500 }
+        { status: 500 },
       );
     }
 
@@ -175,7 +175,7 @@ Formato output obbligatorio:
               embedding: content,
             },
           ]),
-        }
+        },
       );
     }
 
@@ -189,7 +189,7 @@ Formato output obbligatorio:
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ last_log_id: maxId }),
-      }
+      },
     );
 
     return NextResponse.json({
@@ -202,7 +202,7 @@ Formato output obbligatorio:
     console.error("RETRAIN ERROR:", err);
     return NextResponse.json(
       { error: "Errore interno retrain", details: String(err) },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

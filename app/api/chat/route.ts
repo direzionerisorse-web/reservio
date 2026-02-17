@@ -14,20 +14,30 @@ interface ChatRequest {
 
 export async function POST(req: Request) {
   try {
-    const body: ChatRequest = await req.json().catch(() => ({ message: "" } as any));
+    const body: ChatRequest = await req
+      .json()
+      .catch(() => ({ message: "" }) as any);
     const { message, conversationState } = body;
 
     if (!message || typeof message !== "string") {
-      return Response.json({ error: "Missing or invalid message" }, { status: 400 });
+      return Response.json(
+        { error: "Missing or invalid message" },
+        { status: 400 },
+      );
     }
 
     // ✅ Lazy import: evita crash a build-time se complete-system-full ha side-effect/env
     const mod = await import("@/lib/complete-system-full");
-    const handleUserMessage: (msg: string, flow?: any) => Promise<any> = mod.handleUserMessage;
-    const notificationManager: { getAlerts: () => any[] } = mod.notificationManager;
+    const handleUserMessage: (msg: string, flow?: any) => Promise<any> =
+      mod.handleUserMessage;
+    const notificationManager: { getAlerts: () => any[] } =
+      mod.notificationManager;
 
     // 🧠 Processa il messaggio con il bot
-    const response = await handleUserMessage(message, conversationState?.activeFlow);
+    const response = await handleUserMessage(
+      message,
+      conversationState?.activeFlow,
+    );
 
     // 📊 Recupera gli alert
     const alerts = Array.isArray(notificationManager?.getAlerts?.())
@@ -55,7 +65,8 @@ export async function POST(req: Request) {
   } catch (error) {
     console.error("Chat API error:", error);
 
-    const errorMessage = error instanceof Error ? error.message : "Unknown error";
+    const errorMessage =
+      error instanceof Error ? error.message : "Unknown error";
 
     return Response.json(
       {
@@ -63,7 +74,7 @@ export async function POST(req: Request) {
         error: errorMessage,
         message: `❌ Errore nel sistema: ${errorMessage}`,
       },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

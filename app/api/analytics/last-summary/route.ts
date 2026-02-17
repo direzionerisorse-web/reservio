@@ -9,7 +9,7 @@ export async function GET() {
     if (!supabase) {
       return NextResponse.json(
         { ok: false, date: null, error: "Supabase admin not configured" },
-        { status: 503 }
+        { status: 503 },
       );
     }
 
@@ -23,7 +23,7 @@ export async function GET() {
     if (error) {
       return NextResponse.json(
         { ok: false, date: null, error: error.message },
-        { status: 500 }
+        { status: 500 },
       );
     }
 
@@ -32,7 +32,7 @@ export async function GET() {
     console.error("last-summary error:", e);
     return NextResponse.json(
       { ok: false, date: null, error: "Internal error" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

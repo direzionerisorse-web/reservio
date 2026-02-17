@@ -7,7 +7,7 @@ export async function POST(req: Request) {
     if (!secret || secret !== process.env.ADMIN_SECRET) {
       return NextResponse.json(
         { error: "Unauthorized - ADMIN_SECRET mancante o errato" },
-        { status: 401 }
+        { status: 401 },
       );
     }
 
@@ -18,13 +18,13 @@ export async function POST(req: Request) {
         headers: {
           apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
         },
-      }
+      },
     );
 
     if (!logsRes.ok) {
       return NextResponse.json(
         { error: "Errore nel recupero dei log" },
-        { status: 500 }
+        { status: 500 },
       );
     }
 
@@ -43,8 +43,8 @@ export async function POST(req: Request) {
       .map(
         (l: any) =>
           `Utente: ${l.user_message}\nAI: ${l.ai_response}\nContext: ${JSON.stringify(
-            l.context
-          )}\n---`
+            l.context,
+          )}\n---`,
       )
       .join("\n\n")
       .slice(0, 18000); // Prevenzione overflow
@@ -83,13 +83,13 @@ Formato output:
             },
           ],
         }),
-      }
+      },
     );
 
     if (!groqRes.ok) {
       return NextResponse.json(
         { error: "Errore chiamata Groq" },
-        { status: 500 }
+        { status: 500 },
       );
     }
 
@@ -114,13 +114,13 @@ Formato output:
             tags: ["auto", "pattern", "retrain"],
           },
         ]),
-      }
+      },
     );
 
     if (!insertRes.ok) {
       return NextResponse.json(
         { error: "Errore salvataggio ai_docs" },
-        { status: 500 }
+        { status: 500 },
       );
     }
 
@@ -133,7 +133,7 @@ Formato output:
     console.error("RETRAIN ERROR:", err);
     return NextResponse.json(
       { error: "Errore interno retrain", details: String(err) },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

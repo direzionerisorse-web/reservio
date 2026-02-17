@@ -44,7 +44,9 @@ type LegacyPayload = {
   channels?: NotifyChannels;
 };
 
-type AnyPayload = Partial<NewPayload & LegacyPayload> & { restaurantId?: string };
+type AnyPayload = Partial<NewPayload & LegacyPayload> & {
+  restaurantId?: string;
+};
 
 type DirectorContactRow = {
   id: string;
@@ -141,7 +143,9 @@ function normalizeTwilioFrom(fromRaw: any) {
 // ---------------------
 // RESTAURANT CONFIG (optional)
 // ---------------------
-async function fetchRestaurantNotifyConfig(restaurantId: string): Promise<RestaurantNotifyConfig> {
+async function fetchRestaurantNotifyConfig(
+  restaurantId: string,
+): Promise<RestaurantNotifyConfig> {
   const sb = supabaseAdmin();
   if (!sb) return {};
 
@@ -158,7 +162,11 @@ async function fetchRestaurantNotifyConfig(restaurantId: string): Promise<Restau
     const row: any = q.data;
 
     // channels can be in different shapes
-    const ch = (row.notify_channels || row.notifyChannels || row.channels || row.notify || null) as any;
+    const ch = (row.notify_channels ||
+      row.notifyChannels ||
+      row.channels ||
+      row.notify ||
+      null) as any;
     const notifyChannels: NotifyChannels | undefined = ch
       ? {
           telegram: !!(ch.telegram ?? ch.tg ?? ch.Telegram),
@@ -166,11 +174,11 @@ async function fetchRestaurantNotifyConfig(restaurantId: string): Promise<Restau
         }
       : undefined;
 
-    const whatsappProvider = (row.whatsapp_provider || row.whatsappProvider || row.wa_provider || row.waProvider || null) as
-      | "twilio"
-      | "webhook"
-      | "disabled"
-      | null;
+    const whatsappProvider = (row.whatsapp_provider ||
+      row.whatsappProvider ||
+      row.wa_provider ||
+      row.waProvider ||
+      null) as "twilio" | "webhook" | "disabled" | null;
 
     const whatsappFrom =
       row.whatsapp_from ||
@@ -182,12 +190,23 @@ async function fetchRestaurantNotifyConfig(restaurantId: string): Promise<Restau
       null;
 
     const telegramChatId =
-      row.telegram_chat_id || row.telegramChatId || row.director_telegram_chat_id || row.directorTelegramChatId || null;
+      row.telegram_chat_id ||
+      row.telegramChatId ||
+      row.director_telegram_chat_id ||
+      row.directorTelegramChatId ||
+      null;
 
-    const directorPhone = row.director_phone || row.directorPhone || row.whatsapp_phone || row.whatsappPhone || null;
+    const directorPhone =
+      row.director_phone ||
+      row.directorPhone ||
+      row.whatsapp_phone ||
+      row.whatsappPhone ||
+      null;
 
-    const twilioAccountSid = row.twilio_account_sid || row.twilioAccountSid || null;
-    const twilioAuthToken = row.twilio_auth_token || row.twilioAuthToken || null;
+    const twilioAccountSid =
+      row.twilio_account_sid || row.twilioAccountSid || null;
+    const twilioAuthToken =
+      row.twilio_auth_token || row.twilioAuthToken || null;
 
     return {
       notifyChannels,
@@ -211,8 +230,10 @@ async function fetchDirectorRows(restaurantId: string): Promise<{
   const sb = supabaseAdmin();
   if (!sb) return { rows: [], hadColumnFallback: false };
 
-  const baseSelect = "id, restaurant_id, role, phone, telegram_chat_id, email, created_at";
-  const fallbackSelect = "id, restaurant_id, role, telegram_chat_id, email, created_at";
+  const baseSelect =
+    "id, restaurant_id, role, phone, telegram_chat_id, email, created_at";
+  const fallbackSelect =
+    "id, restaurant_id, role, telegram_chat_id, email, created_at";
 
   // prendo tutti i “ruoli responsabili”
   const roles = ["owner", "director", "manager", "admin"];
@@ -225,7 +246,10 @@ async function fetchDirectorRows(restaurantId: string): Promise<{
     .in("role", roles);
 
   if (!q1.error) {
-    return { rows: (q1.data || []) as DirectorContactRow[], hadColumnFallback: false };
+    return {
+      rows: (q1.data || []) as DirectorContactRow[],
+      hadColumnFallback: false,
+    };
   }
 
   // 2) fallback se per qualche motivo phone non esiste (schema vecchio)
@@ -240,7 +264,10 @@ async function fetchDirectorRows(restaurantId: string): Promise<{
     if (!q2.error) {
       const rows = (q2.data || []) as any[];
       // normalizzo phone a null
-      const normalized = rows.map((r) => ({ ...r, phone: null })) as DirectorContactRow[];
+      const normalized = rows.map((r) => ({
+        ...r,
+        phone: null,
+      })) as DirectorContactRow[];
       return { rows: normalized, hadColumnFallback: true };
     }
   }
@@ -269,7 +296,7 @@ function pickTargets(rows: DirectorContactRow[]) {
 // ---------- legacy generator (type/payload) ----------
 function generateLegacyMessage(
   type: LegacyType,
-  payload: Record<string, any>
+  payload: Record<string, any>,
 ): { whatsapp: string; telegram: string } {
   const baseTime = new Date().toLocaleTimeString("it-IT");
 
@@ -313,17 +340,34 @@ async function sendWhatsAppMessage(
   phoneRaw: string,
   message: string,
   restaurantId: string,
-  cfg?: RestaurantNotifyConfig
-): Promise<{ ok: boolean; error?: string; messageId?: string; provider?: string }> {
+  cfg?: RestaurantNotifyConfig,
+): Promise<{
+  ok: boolean;
+  error?: string;
+  messageId?: string;
+  provider?: string;
+}> {
   try {
     const phoneE164 = normalizeE164(phoneRaw);
-    if (!phoneE164) return { ok: false, error: "Numero WhatsApp non valido (serve E.164, es: +39333...)" };
+    if (!phoneE164)
+      return {
+        ok: false,
+        error: "Numero WhatsApp non valido (serve E.164, es: +39333...)",
+      };
 
     const toAddr = toTwilioWhatsAppAddress(phoneE164);
     if (!toAddr) return { ok: false, error: "Numero WhatsApp non valido" };
 
-    const accountSid = (cfg?.twilioAccountSid || process.env.TWILIO_ACCOUNT_SID || "").trim();
-    const authToken = (cfg?.twilioAuthToken || process.env.TWILIO_AUTH_TOKEN || "").trim();
+    const accountSid = (
+      cfg?.twilioAccountSid ||
+      process.env.TWILIO_ACCOUNT_SID ||
+      ""
+    ).trim();
+    const authToken = (
+      cfg?.twilioAuthToken ||
+      process.env.TWILIO_AUTH_TOKEN ||
+      ""
+    ).trim();
     const fromRaw = cfg?.whatsappFrom || process.env.TWILIO_WHATSAPP_FROM || "";
     const fromAddr = normalizeTwilioFrom(fromRaw);
 
@@ -332,25 +376,34 @@ async function sendWhatsAppMessage(
     const forceDisabled = prefer === "disabled";
 
     if (forceDisabled) {
-      return { ok: false, error: "WhatsApp disabilitato per questo ristorante", provider: "disabled" };
+      return {
+        ok: false,
+        error: "WhatsApp disabilitato per questo ristorante",
+        provider: "disabled",
+      };
     }
 
     // 1) Twilio (default if creds present)
     if (!forceWebhook && accountSid && authToken && fromAddr) {
-      const twilioAuth = Buffer.from(`${accountSid}:${authToken}`).toString("base64");
+      const twilioAuth = Buffer.from(`${accountSid}:${authToken}`).toString(
+        "base64",
+      );
 
-      const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`, {
-        method: "POST",
-        headers: {
-          Authorization: `Basic ${twilioAuth}`,
-          "Content-Type": "application/x-www-form-urlencoded",
+      const res = await fetch(
+        `https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Basic ${twilioAuth}`,
+            "Content-Type": "application/x-www-form-urlencoded",
+          },
+          body: new URLSearchParams({
+            From: fromAddr,
+            To: toAddr,
+            Body: message,
+          }).toString(),
         },
-        body: new URLSearchParams({
-          From: fromAddr,
-          To: toAddr,
-          Body: message,
-        }).toString(),
-      });
+      );
 
       // Twilio returns JSON even on errors; keep as text fallback
       const bodyTxt = await res.text().catch(() => "");
@@ -368,9 +421,17 @@ async function sendWhatsAppMessage(
         const j = JSON.parse(bodyTxt || "{}");
         const msg = j?.message ? String(j.message) : bodyTxt;
         const code = j?.code ? ` code=${j.code}` : "";
-        return { ok: false, error: `Twilio ${res.status}${code}: ${msg}`.slice(0, 900), provider: "twilio" };
+        return {
+          ok: false,
+          error: `Twilio ${res.status}${code}: ${msg}`.slice(0, 900),
+          provider: "twilio",
+        };
       } catch {
-        return { ok: false, error: `Twilio ${res.status}: ${bodyTxt}`.slice(0, 900), provider: "twilio" };
+        return {
+          ok: false,
+          error: `Twilio ${res.status}: ${bodyTxt}`.slice(0, 900),
+          provider: "twilio",
+        };
       }
     }
 
@@ -394,7 +455,11 @@ async function sendWhatsAppMessage(
         return { ok: true, messageId: json?.messageId, provider: "webhook" };
       }
       const txt = await res.text().catch(() => "");
-      return { ok: false, error: `Webhook ${res.status}: ${txt}`.slice(0, 900), provider: "webhook" };
+      return {
+        ok: false,
+        error: `Webhook ${res.status}: ${txt}`.slice(0, 900),
+        provider: "webhook",
+      };
     }
 
     // no provider available
@@ -404,47 +469,84 @@ async function sendWhatsAppMessage(
         !authToken ? "TWILIO_AUTH_TOKEN" : null,
         !fromAddr ? "TWILIO_WHATSAPP_FROM" : null,
       ].filter(Boolean);
-      return { ok: false, error: `Twilio non configurato (${missing.join(", ")})`, provider: "twilio" };
+      return {
+        ok: false,
+        error: `Twilio non configurato (${missing.join(", ")})`,
+        provider: "twilio",
+      };
     }
 
-    return { ok: false, error: "WhatsApp provider non configurato", provider: "none" };
+    return {
+      ok: false,
+      error: "WhatsApp provider non configurato",
+      provider: "none",
+    };
   } catch (err: any) {
-    return { ok: false, error: String(err?.message || err), provider: "unknown" };
+    return {
+      ok: false,
+      error: String(err?.message || err),
+      provider: "unknown",
+    };
   }
 }
 
 // ---------- Telegram provider ----------
 async function sendTelegramMessage(
   chatId: string,
-  message: string
-): Promise<{ ok: boolean; error?: string; messageId?: string; provider?: string }> {
+  message: string,
+): Promise<{
+  ok: boolean;
+  error?: string;
+  messageId?: string;
+  provider?: string;
+}> {
   try {
     const botToken = process.env.TELEGRAM_BOT_TOKEN;
-    if (!botToken) return { ok: false, error: "TELEGRAM_BOT_TOKEN non configurato", provider: "telegram" };
+    if (!botToken)
+      return {
+        ok: false,
+        error: "TELEGRAM_BOT_TOKEN non configurato",
+        provider: "telegram",
+      };
 
-    const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text: message,
-        parse_mode: "HTML",
-        disable_web_page_preview: true,
-      }),
-    });
+    const res = await fetch(
+      `https://api.telegram.org/bot${botToken}/sendMessage`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text: message,
+          parse_mode: "HTML",
+          disable_web_page_preview: true,
+        }),
+      },
+    );
 
     const txt = await res.text().catch(() => "");
     if (res.ok) {
       try {
         const json = JSON.parse(txt || "{}");
-        return { ok: true, messageId: String(json?.result?.message_id), provider: "telegram" };
+        return {
+          ok: true,
+          messageId: String(json?.result?.message_id),
+          provider: "telegram",
+        };
       } catch {
         return { ok: true, provider: "telegram" };
       }
     }
-    return { ok: false, error: `Telegram ${res.status}: ${txt}`.slice(0, 900), provider: "telegram" };
+    return {
+      ok: false,
+      error: `Telegram ${res.status}: ${txt}`.slice(0, 900),
+      provider: "telegram",
+    };
   } catch (err: any) {
-    return { ok: false, error: String(err?.message || err), provider: "telegram" };
+    return {
+      ok: false,
+      error: String(err?.message || err),
+      provider: "telegram",
+    };
   }
 }
 
@@ -468,14 +570,19 @@ export async function POST(req: NextRequest) {
     const body = (await req.json()) as AnyPayload;
     const restaurantId = String(body.restaurantId || "").trim();
     if (!restaurantId) {
-      return NextResponse.json({ ok: false, error: "restaurantId obbligatorio" }, { status: 400 });
+      return NextResponse.json(
+        { ok: false, error: "restaurantId obbligatorio" },
+        { status: 400 },
+      );
     }
 
     // Load config (optional, does not fail the route)
     const cfg = await fetchRestaurantNotifyConfig(restaurantId);
 
     // channels: request overrides config; if none provided, fallback to config; else default all false.
-    const incoming: NotifyChannels | undefined = body.channels ? (body.channels as any) : undefined;
+    const incoming: NotifyChannels | undefined = body.channels
+      ? (body.channels as any)
+      : undefined;
     const reqTelegram = !!incoming?.telegram;
     const reqWhatsApp = !!incoming?.whatsapp;
 
@@ -487,8 +594,12 @@ export async function POST(req: NextRequest) {
 
     if (!wantTelegram && !wantWhatsApp) {
       return NextResponse.json(
-        { ok: false, error: "Nessun canale attivo (telegram/whatsapp) nel payload o config ristorante" },
-        { status: 400 }
+        {
+          ok: false,
+          error:
+            "Nessun canale attivo (telegram/whatsapp) nel payload o config ristorante",
+        },
+        { status: 400 },
       );
     }
 
@@ -505,7 +616,12 @@ export async function POST(req: NextRequest) {
     let waText = "";
     let tgText = "";
 
-    if (body.kind && body.severity && body.title != null && body.message != null) {
+    if (
+      body.kind &&
+      body.severity &&
+      body.title != null &&
+      body.message != null
+    ) {
       // NUOVO payload
       const kind = String(body.kind) as DirectorKind;
       const sev = String(body.severity) as DirectorSeverity;
@@ -528,8 +644,12 @@ export async function POST(req: NextRequest) {
       tgText = out.telegram;
     } else {
       return NextResponse.json(
-        { ok: false, error: "Payload non valido (mancano kind/severity/title/message o type/payload)" },
-        { status: 400 }
+        {
+          ok: false,
+          error:
+            "Payload non valido (mancano kind/severity/title/message o type/payload)",
+        },
+        { status: 400 },
       );
     }
 
@@ -539,7 +659,12 @@ export async function POST(req: NextRequest) {
     if (wantWhatsApp) {
       const phone = overridePhone || normalizeE164(bestWhatsApp?.phone) || null;
       if (phone) {
-        const waRes = await sendWhatsAppMessage(phone, waText, restaurantId, cfg);
+        const waRes = await sendWhatsAppMessage(
+          phone,
+          waText,
+          restaurantId,
+          cfg,
+        );
         results.push({
           channel: "whatsapp",
           provider: waRes.provider,
@@ -569,14 +694,16 @@ export async function POST(req: NextRequest) {
         results.push({
           channel: "whatsapp",
           ok: false,
-          error: "Nessun contatto phone per WhatsApp (configura Team > phone o restaurant_ai_config.director_phone).",
+          error:
+            "Nessun contatto phone per WhatsApp (configura Team > phone o restaurant_ai_config.director_phone).",
         });
       }
     }
 
     // Telegram
     if (wantTelegram) {
-      const chatId = overrideChat || (bestTelegram?.telegram_chat_id || "").trim() || null;
+      const chatId =
+        overrideChat || (bestTelegram?.telegram_chat_id || "").trim() || null;
       if (chatId) {
         const tgRes = await sendTelegramMessage(chatId, tgText);
         results.push({
@@ -659,10 +786,13 @@ export async function POST(req: NextRequest) {
             ? "Nessun invio effettuato (mancano contatti/canali/provider)."
             : null,
       },
-      { status: 200 }
+      { status: 200 },
     );
   } catch (err: any) {
     console.error("notify/director error:", err);
-    return NextResponse.json({ ok: false, error: String(err?.message || err) }, { status: 500 });
+    return NextResponse.json(
+      { ok: false, error: String(err?.message || err) },
+      { status: 500 },
+    );
   }
 }

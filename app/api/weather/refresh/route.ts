@@ -6,14 +6,17 @@ function getEnv(name: string): string {
 }
 
 function getBearer(req: Request): string | null {
-  const h = req.headers.get("authorization") || req.headers.get("Authorization");
+  const h =
+    req.headers.get("authorization") || req.headers.get("Authorization");
   if (!h) return null;
   const m = h.match(/^Bearer\s+(.+)$/i);
   return m?.[1]?.trim() || null;
 }
 
 function safeStr(v: unknown, maxLen = 300): string {
-  const s = String(v ?? "").trim().replace(/\s+/g, " ");
+  const s = String(v ?? "")
+    .trim()
+    .replace(/\s+/g, " ");
   if (!s) return "";
   return s.length > maxLen ? s.slice(0, maxLen - 1) + "…" : s;
 }
@@ -71,7 +74,10 @@ async function geocodeOpenMeteo(
 /**
  * Open-Meteo forecast + current
  */
-async function fetchOpenMeteo3DaysWithCurrent(lat: number, lon: number): Promise<{
+async function fetchOpenMeteo3DaysWithCurrent(
+  lat: number,
+  lon: number,
+): Promise<{
   dates: string[];
   weather_code: (number | null)[];
   temperature_max: (number | null)[];
@@ -109,7 +115,9 @@ async function fetchOpenMeteo3DaysWithCurrent(lat: number, lon: number): Promise
   const weathercode = daily?.weathercode as (number | null)[] | undefined;
   const tmax = daily?.temperature_2m_max as (number | null)[] | undefined;
   const tmin = daily?.temperature_2m_min as (number | null)[] | undefined;
-  const rain = daily?.precipitation_probability_max as (number | null)[] | undefined;
+  const rain = daily?.precipitation_probability_max as
+    | (number | null)[]
+    | undefined;
 
   const cur = j?.current ?? null;
   const currentTemperature = cur ? safeNum(cur.temperature_2m) : null;
@@ -123,7 +131,9 @@ async function fetchOpenMeteo3DaysWithCurrent(lat: number, lon: number): Promise
 
   return {
     dates,
-    weather_code: Array.isArray(weathercode) ? weathercode : dates.map(() => null),
+    weather_code: Array.isArray(weathercode)
+      ? weathercode
+      : dates.map(() => null),
     temperature_max: Array.isArray(tmax) ? tmax : dates.map(() => null),
     temperature_min: Array.isArray(tmin) ? tmin : dates.map(() => null),
     rain_prob_max: Array.isArray(rain) ? rain : dates.map(() => null),
@@ -164,7 +174,9 @@ export async function POST(req: Request) {
       );
     }
 
-    const body = (await req.json().catch(() => ({}))) as { restaurantId?: string };
+    const body = (await req.json().catch(() => ({}))) as {
+      restaurantId?: string;
+    };
     const restaurantId = safeStr(body.restaurantId, 60);
     if (!restaurantId) {
       return NextResponse.json(
@@ -215,7 +227,9 @@ export async function POST(req: Request) {
 
     const { data: r, error: rErr } = await admin
       .from("restaurants")
-      .select("id,name,address,city,country,geo_lat,geo_lon,geo_source,geo_updated_at")
+      .select(
+        "id,name,address,city,country,geo_lat,geo_lon,geo_source,geo_updated_at",
+      )
       .eq("id", restaurantId)
       .maybeSingle();
 
@@ -254,8 +268,7 @@ export async function POST(req: Request) {
           {
             ok: false,
             error: "Missing location fields for geocoding",
-            hint:
-              "Compila in Impostazioni ristorante almeno CITY + COUNTRY (o indirizzo completo).",
+            hint: "Compila in Impostazioni ristorante almeno CITY + COUNTRY (o indirizzo completo).",
           },
           { status: 400 },
         );
@@ -281,8 +294,7 @@ export async function POST(req: Request) {
             error: "Geocoding failed (open-meteo geocoding)",
             query: uniq[0] || "",
             tried: uniq,
-            hint:
-              "Completa CITY (es. 'Cagliari') e COUNTRY (es. 'IT') nell'anagrafica ristorante.",
+            hint: "Completa CITY (es. 'Cagliari') e COUNTRY (es. 'IT') nell'anagrafica ristorante.",
           },
           { status: 502 },
         );
@@ -299,7 +311,9 @@ export async function POST(req: Request) {
         })
         .eq("id", restaurantId);
 
-      geoSource = !upGeoErr ? "geocoded" : geoSource || "geocoded_failed_to_persist";
+      geoSource = !upGeoErr
+        ? "geocoded"
+        : geoSource || "geocoded_failed_to_persist";
     } else {
       geoSource = geoSource || "stored";
     }
@@ -335,13 +349,17 @@ export async function POST(req: Request) {
         date: d,
 
         weather_code:
-          forecast.weather_code[i] == null ? null : String(forecast.weather_code[i]),
+          forecast.weather_code[i] == null
+            ? null
+            : String(forecast.weather_code[i]),
         temperature: dailyTemp,
         rain_percentage: forecast.rain_prob_max[i],
 
         current_temperature: forecast.current_temperature,
         current_weather_code:
-          forecast.current_weather_code == null ? null : String(forecast.current_weather_code),
+          forecast.current_weather_code == null
+            ? null
+            : String(forecast.current_weather_code),
         current_observed_at: forecast.current_observed_at,
 
         expected_occupancy_impact: null,
@@ -351,7 +369,10 @@ export async function POST(req: Request) {
 
     const { error: upErr } = await admin
       .from("weather_integration")
-      .upsert(rows, { onConflict: "restaurant_id,date", ignoreDuplicates: false });
+      .upsert(rows, {
+        onConflict: "restaurant_id,date",
+        ignoreDuplicates: false,
+      });
 
     if (upErr) {
       return NextResponse.json(

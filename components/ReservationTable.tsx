@@ -1,33 +1,29 @@
-'use client'
+"use client";
 
-
-import { Edit2, Trash2, Users } from 'lucide-react'
-import { useRouter } from 'next/navigation'
-
+import { Edit2, Trash2, Users } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 interface Reservation {
-  id: string
-  name: string
-  email?: string
-  phone: string
-  date: string
-  time: string
-  pax: number
-  guests_adults?: number
-  guests_children?: number
-  area?: string
-  status: 'confirmed' | 'pending' | 'completed' | 'cancelled'
-  notes?: string
+  id: string;
+  name: string;
+  email?: string;
+  phone: string;
+  date: string;
+  time: string;
+  pax: number;
+  guests_adults?: number;
+  guests_children?: number;
+  area?: string;
+  status: "confirmed" | "pending" | "completed" | "cancelled";
+  notes?: string;
 }
-
 
 interface ReservationTableProps {
-  reservations: Reservation[]
-  loading: boolean
-  onDelete: (id: string) => void
-  onEdit: (reservation: Reservation) => void
+  reservations: Reservation[];
+  loading: boolean;
+  onDelete: (id: string) => void;
+  onEdit: (reservation: Reservation) => void;
 }
-
 
 export default function ReservationTable({
   reservations,
@@ -35,53 +31,51 @@ export default function ReservationTable({
   onDelete,
   onEdit,
 }: ReservationTableProps) {
-  const router = useRouter()
-
+  const router = useRouter();
 
   const getStatusBadge = (status: string) => {
-    const badges: Record<string, { bg: string; text: string; label: string }> = {
-      confirmed: {
-        bg: 'bg-emerald-100 dark:bg-emerald-900/30',
-        text: 'text-emerald-700 dark:text-emerald-300',
-        label: 'Confermata',
-      },
-      pending: {
-        bg: 'bg-amber-100 dark:bg-amber-900/30',
-        text: 'text-amber-700 dark:text-amber-300',
-        label: 'In Sospeso',
-      },
-      completed: {
-        bg: 'bg-blue-100 dark:bg-blue-900/30',
-        text: 'text-blue-700 dark:text-blue-300',
-        label: 'Completata',
-      },
-      cancelled: {
-        bg: 'bg-red-100 dark:bg-red-900/30',
-        text: 'text-red-700 dark:text-red-300',
-        label: 'Annullata',
-      },
-    }
+    const badges: Record<string, { bg: string; text: string; label: string }> =
+      {
+        confirmed: {
+          bg: "bg-emerald-100 dark:bg-emerald-900/30",
+          text: "text-emerald-700 dark:text-emerald-300",
+          label: "Confermata",
+        },
+        pending: {
+          bg: "bg-amber-100 dark:bg-amber-900/30",
+          text: "text-amber-700 dark:text-amber-300",
+          label: "In Sospeso",
+        },
+        completed: {
+          bg: "bg-blue-100 dark:bg-blue-900/30",
+          text: "text-blue-700 dark:text-blue-300",
+          label: "Completata",
+        },
+        cancelled: {
+          bg: "bg-red-100 dark:bg-red-900/30",
+          text: "text-red-700 dark:text-red-300",
+          label: "Annullata",
+        },
+      };
 
-
-    const badge = badges[status] || badges.pending
-
+    const badge = badges[status] || badges.pending;
 
     return (
-      <span className={`px-3 py-1 rounded-full text-sm font-medium ${badge.bg} ${badge.text}`}>
+      <span
+        className={`px-3 py-1 rounded-full text-sm font-medium ${badge.bg} ${badge.text}`}
+      >
         {badge.label}
       </span>
-    )
-  }
-
+    );
+  };
 
   if (loading) {
     return (
       <div className="flex justify-center py-12">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600"></div>
       </div>
-    )
+    );
   }
-
 
   if (reservations.length === 0) {
     return (
@@ -90,14 +84,12 @@ export default function ReservationTable({
           Nessuna prenotazione trovata
         </p>
       </div>
-    )
+    );
   }
-
 
   const handleRowClick = (reservation: Reservation) => {
-    router.push(`/admin/reservations/${reservation.id}`)
-  }
-
+    router.push(`/admin/reservations/${reservation.id}`);
+  };
 
   return (
     <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
@@ -148,7 +140,7 @@ export default function ReservationTable({
                   </div>
                 </td>
                 <td className="px-6 py-4 text-sm text-slate-700 dark:text-slate-300">
-                  {new Date(reservation.date).toLocaleDateString('it-IT')}
+                  {new Date(reservation.date).toLocaleDateString("it-IT")}
                 </td>
                 <td className="px-6 py-4 text-sm text-slate-700 dark:text-slate-300">
                   {reservation.time}
@@ -161,7 +153,8 @@ export default function ReservationTable({
                     </span>
                     {reservation.guests_adults !== undefined && (
                       <span className="text-xs text-slate-500 dark:text-slate-400">
-                        ({reservation.guests_adults}+{reservation.guests_children || 0})
+                        ({reservation.guests_adults}+
+                        {reservation.guests_children || 0})
                       </span>
                     )}
                   </div>
@@ -169,9 +162,11 @@ export default function ReservationTable({
                 <td className="px-6 py-4 text-sm text-slate-700 dark:text-slate-300">
                   {reservation.phone}
                 </td>
-                <td className="px-6 py-4">{getStatusBadge(reservation.status)}</td>
                 <td className="px-6 py-4">
-                  <div 
+                  {getStatusBadge(reservation.status)}
+                </td>
+                <td className="px-6 py-4">
+                  <div
                     className="flex items-center gap-2"
                     onClick={(e) => e.stopPropagation()}
                   >
@@ -195,5 +190,5 @@ export default function ReservationTable({
         </table>
       </div>
     </div>
-  )
+  );
 }

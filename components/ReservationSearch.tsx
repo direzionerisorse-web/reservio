@@ -1,111 +1,98 @@
-'use client'
+"use client";
 
-
-import { useState, useEffect, useRef } from 'react'
-import { Search, X } from 'lucide-react'
-
+import { useState, useEffect, useRef } from "react";
+import { Search, X } from "lucide-react";
 
 interface Reservation {
-  id: string
-  name: string
-  email?: string
-  phone: string
-  date: string
-  time: string
-  pax: number
-  guests_adults?: number
-  guests_children?: number
-  area?: string
-  status: 'confirmed' | 'pending' | 'completed' | 'cancelled'
-  notes?: string
+  id: string;
+  name: string;
+  email?: string;
+  phone: string;
+  date: string;
+  time: string;
+  pax: number;
+  guests_adults?: number;
+  guests_children?: number;
+  area?: string;
+  status: "confirmed" | "pending" | "completed" | "cancelled";
+  notes?: string;
 }
 
-
 interface SavedSearch {
-  id: string
-  query: string
-  timestamp: number
+  id: string;
+  query: string;
+  timestamp: number;
 }
 
 function makeSavedSearch(rawQuery: string): SavedSearch {
-  const query = rawQuery.trim()
-  const now = Date.now()
+  const query = rawQuery.trim();
+  const now = Date.now();
   return {
     id: String(now),
     query,
     timestamp: now,
-  }
+  };
 }
-
-
 
 interface ReservationSearchProps {
-  reservations: Reservation[]
-  onSearch: (filtered: Reservation[]) => void
+  reservations: Reservation[];
+  onSearch: (filtered: Reservation[]) => void;
 }
-
 
 export default function ReservationSearch({
   reservations,
   onSearch,
 }: ReservationSearchProps) {
-  const [searchQuery, setSearchQuery] = useState('')
-  const [suggestions, setSuggestions] = useState<string[]>([])
-  const [savedSearches, setSavedSearches] = useState<SavedSearch[]>([])
-  const [showSuggestions, setShowSuggestions] = useState(false)
-  const [showSaved, setShowSaved] = useState(false)
-  const searchInputRef = useRef<HTMLInputElement>(null)
-  const suggestionsRef = useRef<HTMLDivElement>(null)
-
+  const [searchQuery, setSearchQuery] = useState("");
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [savedSearches, setSavedSearches] = useState<SavedSearch[]>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [showSaved, setShowSaved] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const suggestionsRef = useRef<HTMLDivElement>(null);
 
   // Carica ricerche salvate dal localStorage
   useEffect(() => {
-    const saved = localStorage.getItem('reservationSearches')
+    const saved = localStorage.getItem("reservationSearches");
     if (saved) {
-      setSavedSearches(JSON.parse(saved))
+      setSavedSearches(JSON.parse(saved));
     }
-  }, [])
-
+  }, []);
 
   // Filtra prenotazioni in base alla ricerca
   useEffect(() => {
-    if (searchQuery.trim() === '') {
-      onSearch(reservations)
-      setSuggestions([])
-      setShowSuggestions(false)
-      return
+    if (searchQuery.trim() === "") {
+      onSearch(reservations);
+      setSuggestions([]);
+      setShowSuggestions(false);
+      return;
     }
 
-
-    const query = searchQuery.toLowerCase()
+    const query = searchQuery.toLowerCase();
     const filtered = reservations.filter((res) => {
-      const nameMatch = res.name.toLowerCase().includes(query)
-      const phoneMatch = res.phone.toLowerCase().includes(query)
-      const dateMatch = res.date.includes(query)
-      const emailMatch = res.email?.toLowerCase().includes(query)
-      return nameMatch || phoneMatch || dateMatch || emailMatch
-    })
+      const nameMatch = res.name.toLowerCase().includes(query);
+      const phoneMatch = res.phone.toLowerCase().includes(query);
+      const dateMatch = res.date.includes(query);
+      const emailMatch = res.email?.toLowerCase().includes(query);
+      return nameMatch || phoneMatch || dateMatch || emailMatch;
+    });
 
-
-    onSearch(filtered)
-
+    onSearch(filtered);
 
     // Genera suggerimenti da nomi e telefoni
-    const newSuggestions = new Set<string>()
+    const newSuggestions = new Set<string>();
     reservations.forEach((res) => {
       if (res.name.toLowerCase().includes(query)) {
-        newSuggestions.add(res.name)
+        newSuggestions.add(res.name);
       }
       if (res.phone.toLowerCase().includes(query)) {
-        newSuggestions.add(res.phone)
+        newSuggestions.add(res.phone);
       }
-    })
+    });
 
-
-    setSuggestions(Array.from(newSuggestions).slice(0, 8))
-    setShowSuggestions(true)
-  }, [searchQuery, reservations, onSearch])
-
+    setSuggestions(Array.from(newSuggestions).slice(0, 8));
+    setShowSuggestions(true);
+  }, [searchQuery, reservations, onSearch]);
 
   // Chiudi suggerimenti quando clicchi fuori
   useEffect(() => {
@@ -116,56 +103,52 @@ export default function ReservationSearch({
         searchInputRef.current &&
         !searchInputRef.current.contains(e.target as Node)
       ) {
-        setShowSuggestions(false)
-        setShowSaved(false)
+        setShowSuggestions(false);
+        setShowSaved(false);
       }
-    }
+    };
 
-
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
-
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
   const handleSuggestionClick = (suggestion: string) => {
-    setSearchQuery(suggestion)
-    setShowSuggestions(false)
-    saveSearch(suggestion)
-  }
-
+    setSearchQuery(suggestion);
+    setShowSuggestions(false);
+    saveSearch(suggestion);
+  };
 
   const handleSavedSearchClick = (query: string) => {
-    setSearchQuery(query)
-    setShowSaved(false)
-  }
-
+    setSearchQuery(query);
+    setShowSaved(false);
+  };
 
   const saveSearch = (query: string) => {
-    const trimmed = query.trim()
-    if (trimmed === '') return
+    const trimmed = query.trim();
+    if (trimmed === "") return;
 
-    const newSearch = makeSavedSearch(trimmed)
+    const newSearch = makeSavedSearch(trimmed);
 
-    const updated = [newSearch, ...savedSearches.filter((s) => s.query !== trimmed)].slice(0, 10)
-    setSavedSearches(updated)
-    localStorage.setItem('reservationSearches', JSON.stringify(updated))
-  }
-
+    const updated = [
+      newSearch,
+      ...savedSearches.filter((s) => s.query !== trimmed),
+    ].slice(0, 10);
+    setSavedSearches(updated);
+    localStorage.setItem("reservationSearches", JSON.stringify(updated));
+  };
 
   const deleteSavedSearch = (id: string) => {
-    const updated = savedSearches.filter((s) => s.id !== id)
-    setSavedSearches(updated)
-    localStorage.setItem('reservationSearches', JSON.stringify(updated))
-  }
-
+    const updated = savedSearches.filter((s) => s.id !== id);
+    setSavedSearches(updated);
+    localStorage.setItem("reservationSearches", JSON.stringify(updated));
+  };
 
   const clearSearch = () => {
-    setSearchQuery('')
-    setSuggestions([])
-    setShowSuggestions(false)
-    searchInputRef.current?.focus()
-  }
-
+    setSearchQuery("");
+    setSuggestions([]);
+    setShowSuggestions(false);
+    searchInputRef.current?.focus();
+  };
 
   return (
     <div className="mb-6 relative">
@@ -178,10 +161,10 @@ export default function ReservationSearch({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onFocus={() => {
-              if (searchQuery.trim() === '' && savedSearches.length > 0) {
-                setShowSaved(true)
-              } else if (searchQuery.trim() !== '') {
-                setShowSuggestions(true)
+              if (searchQuery.trim() === "" && savedSearches.length > 0) {
+                setShowSaved(true);
+              } else if (searchQuery.trim() !== "") {
+                setShowSuggestions(true);
               }
             }}
             placeholder="Cerca per nome, telefono, data, email..."
@@ -196,7 +179,6 @@ export default function ReservationSearch({
             </button>
           )}
         </div>
-
 
         {/* Suggerimenti */}
         {showSuggestions && suggestions.length > 0 && (
@@ -220,7 +202,6 @@ export default function ReservationSearch({
             </div>
           </div>
         )}
-
 
         {/* Ricerche Salvate */}
         {showSaved && savedSearches.length > 0 && (
@@ -256,13 +237,16 @@ export default function ReservationSearch({
         )}
       </div>
 
-
       {/* Info ricerca */}
       {searchQuery && (
         <div className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-          Risultati: <span className="font-semibold text-slate-900 dark:text-white">{reservations.length}</span> prenotazioni
+          Risultati:{" "}
+          <span className="font-semibold text-slate-900 dark:text-white">
+            {reservations.length}
+          </span>{" "}
+          prenotazioni
         </div>
       )}
     </div>
-  )
+  );
 }

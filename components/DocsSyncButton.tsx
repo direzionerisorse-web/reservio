@@ -21,7 +21,7 @@ export default function DocsSyncButton() {
         setLastStatus(
           data?.message ||
             data?.error ||
-            "Errore durante la rigenerazione della documentazione."
+            "Errore durante la rigenerazione della documentazione.",
         );
         return;
       }
@@ -29,7 +29,7 @@ export default function DocsSyncButton() {
       setLastStatus(
         `✅ Documentazione aggiornata. File scansionati: ${data.files_scanned ?? "n/d"}, blocchi: ${
           data.chunks ?? "n/d"
-        }.`
+        }.`,
       );
     } catch (_err: any) {
       setLastStatus("Errore di rete o server nel chiamare /api/docs-sync.");
@@ -52,7 +52,9 @@ export default function DocsSyncButton() {
                    disabled:opacity-60 disabled:cursor-not-allowed
                    transition-colors"
       >
-        {loading ? "⏳ Aggiornamento in corso..." : "🔄 Aggiorna documentazione AI"}
+        {loading
+          ? "⏳ Aggiornamento in corso..."
+          : "🔄 Aggiorna documentazione AI"}
       </button>
 
       {lastStatus && (

@@ -1,70 +1,83 @@
-'use client'
+"use client";
 
-import { useEffect, useState } from 'react'
-import { CheckCircle2, Clock, UsersRound, RefreshCw, AlertTriangle } from 'lucide-react'
-import { supabase } from '@/lib/supabaseClient'
-import QRScanner from '@/components/QRScanner'
+import { useEffect, useState } from "react";
+import {
+  CheckCircle2,
+  Clock,
+  UsersRound,
+  RefreshCw,
+  AlertTriangle,
+} from "lucide-react";
+import { supabase } from "@/lib/supabaseClient";
+import QRScanner from "@/components/QRScanner";
 
 interface Reservation {
-  id: string
-  name: string
-  time: string
-  date: string
-  area?: string
-  table_number?: string
-  checked_in_at?: string
-  pax?: number
-  status?: string
+  id: string;
+  name: string;
+  time: string;
+  date: string;
+  area?: string;
+  table_number?: string;
+  checked_in_at?: string;
+  pax?: number;
+  status?: string;
 }
 
 export default function CheckInPage() {
-  const [todayCheckins, setTodayCheckins] = useState<Reservation[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [todayCheckins, setTodayCheckins] = useState<Reservation[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const fetchTodayCheckins = async () => {
-    setLoading(true)
-    setError(null)
+    setLoading(true);
+    setError(null);
     try {
-      const today = new Date().toISOString().split('T')[0]
+      const today = new Date().toISOString().split("T")[0];
 
       // ==================== QUERY CORRETTA ====================
       // Cerca le prenotazioni di oggi che hanno checked_in_at (sono state oggetto di check-in)
       const { data, error: queryError } = await supabase
-        .from('reservations')
-        .select('id, name, time, date, area, table_number, checked_in_at, pax, status')
-        .eq('date', today)
-        .not('checked_in_at', 'is', null) // Filtra solo quelle con check-in registrato
-        .order('checked_in_at', { ascending: false })
+        .from("reservations")
+        .select(
+          "id, name, time, date, area, table_number, checked_in_at, pax, status",
+        )
+        .eq("date", today)
+        .not("checked_in_at", "is", null) // Filtra solo quelle con check-in registrato
+        .order("checked_in_at", { ascending: false });
 
-      if (queryError) throw queryError
+      if (queryError) throw queryError;
 
-      setTodayCheckins(data || [])
+      setTodayCheckins(data || []);
     } catch (err: any) {
-      console.error('Errore caricamento check-in:', err)
-      setError(err?.message || 'Errore nel caricamento dei dati')
+      console.error("Errore caricamento check-in:", err);
+      setError(err?.message || "Errore nel caricamento dei dati");
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   useEffect(() => {
-    fetchTodayCheckins()
+    fetchTodayCheckins();
 
     // ==================== REALTIME SUBSCRIPTION ====================
     const channel = supabase
-      .channel('checkin-realtime')
+      .channel("checkin-realtime")
       .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'reservations', filter: `date=eq.${new Date().toISOString().split('T')[0]}` },
-        () => fetchTodayCheckins()
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "reservations",
+          filter: `date=eq.${new Date().toISOString().split("T")[0]}`,
+        },
+        () => fetchTodayCheckins(),
       )
-      .subscribe()
+      .subscribe();
 
     return () => {
-      supabase.removeChannel(channel)
-    }
-  }, [])
+      supabase.removeChannel(channel);
+    };
+  }, []);
 
   return (
     <div className="p-6 lg:p-10 space-y-10">
@@ -93,7 +106,7 @@ export default function CheckInPage() {
             disabled={loading}
             className="px-3 py-2 rounded-lg bg-white/10 text-white hover:bg-white/20 text-xs flex items-center gap-2 disabled:opacity-50"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
             Aggiorna
           </button>
         </div>
@@ -115,13 +128,19 @@ export default function CheckInPage() {
             <div className="animate-spin">
               <RefreshCw className="w-6 h-6 text-secondary-400" />
             </div>
-            <p className="text-white/60 text-sm ml-3">Caricamento check-in...</p>
+            <p className="text-white/60 text-sm ml-3">
+              Caricamento check-in...
+            </p>
           </div>
         ) : todayCheckins.length === 0 ? (
           <div className="text-center py-12">
             <UsersRound className="w-12 h-12 text-white/20 mx-auto mb-3" />
-            <p className="text-white/60 text-sm">Nessun check-in registrato al momento.</p>
-            <p className="text-white/40 text-xs mt-2">I check-in appariranno qui quando vengono effettuati.</p>
+            <p className="text-white/60 text-sm">
+              Nessun check-in registrato al momento.
+            </p>
+            <p className="text-white/40 text-xs mt-2">
+              I check-in appariranno qui quando vengono effettuati.
+            </p>
           </div>
         ) : (
           <div className="space-y-4">
@@ -138,18 +157,27 @@ export default function CheckInPage() {
                       <CheckCircle2 className="w-4 h-4 text-green-400" />
                     </div>
                     <p className="text-white/70 text-sm">
-                      Tavolo: <span className="font-medium text-white">{res.table_number || '—'}</span> ·{' '}
-                      Area: <span className="font-medium text-white">{res.area || '—'}</span>
+                      Tavolo:{" "}
+                      <span className="font-medium text-white">
+                        {res.table_number || "—"}
+                      </span>{" "}
+                      · Area:{" "}
+                      <span className="font-medium text-white">
+                        {res.area || "—"}
+                      </span>
                     </p>
                     <p className="text-white/50 text-xs mt-2 flex items-center gap-1">
                       <Clock className="w-3 h-3" />
-                      Check-in alle{' '}
+                      Check-in alle{" "}
                       {res.checked_in_at
-                        ? new Date(res.checked_in_at).toLocaleTimeString('it-IT', {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })
-                        : '--:--'}
+                        ? new Date(res.checked_in_at).toLocaleTimeString(
+                            "it-IT",
+                            {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            },
+                          )
+                        : "--:--"}
                     </p>
                   </div>
 
@@ -160,10 +188,10 @@ export default function CheckInPage() {
                       {res.time}
                     </div>
                     <div className="text-xs bg-secondary-500/20 text-secondary-300 px-3 py-1.5 rounded-lg font-semibold">
-                      {res.area || '—'}
+                      {res.area || "—"}
                     </div>
                     <div className="text-xs bg-green-500/20 text-green-300 px-2 py-1 rounded">
-                      {res.pax} {res.pax === 1 ? 'ospite' : 'ospiti'}
+                      {res.pax} {res.pax === 1 ? "ospite" : "ospiti"}
                     </div>
                   </div>
                 </div>
@@ -176,11 +204,14 @@ export default function CheckInPage() {
         {todayCheckins.length > 0 && (
           <div className="mt-6 pt-4 border-t border-white/10">
             <p className="text-white/50 text-sm">
-              <span className="text-white font-semibold">{todayCheckins.length}</span> check-in registrati oggi
+              <span className="text-white font-semibold">
+                {todayCheckins.length}
+              </span>{" "}
+              check-in registrati oggi
             </p>
           </div>
         )}
       </section>
     </div>
-  )
+  );
 }

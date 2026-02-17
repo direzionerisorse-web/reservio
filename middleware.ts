@@ -6,11 +6,15 @@ function hasAnyAuthCookie(req: NextRequest) {
 
   // Supabase (cookie auth helpers): sb-<projectref>-auth-token
   const all = req.cookies.getAll();
-  const sb = all.find((c) => c.name.startsWith("sb-") && c.name.endsWith("-auth-token"));
+  const sb = all.find(
+    (c) => c.name.startsWith("sb-") && c.name.endsWith("-auth-token"),
+  );
   if (sb?.value && sb.value.length > 20) return true;
 
   // fallback opzionali
-  const alt = req.cookies.get("access-token")?.value || req.cookies.get("sb-access-token")?.value;
+  const alt =
+    req.cookies.get("access-token")?.value ||
+    req.cookies.get("sb-access-token")?.value;
   if (alt && alt.length > 20) return true;
 
   return false;
@@ -56,7 +60,10 @@ export function middleware(req: NextRequest) {
 
     if (!okToken) {
       const redirect = new URL("/login", req.url);
-      redirect.searchParams.set("redirect", req.nextUrl.pathname + req.nextUrl.search);
+      redirect.searchParams.set(
+        "redirect",
+        req.nextUrl.pathname + req.nextUrl.search,
+      );
       return NextResponse.redirect(redirect);
     }
 

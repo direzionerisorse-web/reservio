@@ -12,7 +12,7 @@ export async function POST(req: Request) {
     if (!restaurantId) {
       return NextResponse.json(
         { ok: false, error: "restaurantId mancante" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -36,7 +36,9 @@ export async function POST(req: Request) {
     }
 
     const occupied = tables.filter((t: any) =>
-      String(t.status || "").toLowerCase().includes("occ")
+      String(t.status || "")
+        .toLowerCase()
+        .includes("occ"),
     );
 
     const longOccupied = occupied.filter((t: any) => {
@@ -45,7 +47,7 @@ export async function POST(req: Request) {
     });
 
     const delayedService = serviceQueue.filter(
-      (s: any) => (s.waitingMinutes ?? 0) >= 15
+      (s: any) => (s.waitingMinutes ?? 0) >= 15,
     );
 
     const totalReservations = global.totalReservations ?? checkinFeed.length;
@@ -60,7 +62,7 @@ export async function POST(req: Request) {
     lines.push(
       `Data: ${serverSnapshot.date} · Fascia più carica: ${
         global.busiestSlot || "n/d"
-      }`
+      }`,
     );
     lines.push("");
 
@@ -68,7 +70,7 @@ export async function POST(req: Request) {
     lines.push(
       `- Prenotazioni totali: ${totalReservations}${
         totalPax != null ? ` (${totalPax} pax)` : ""
-      }`
+      }`,
     );
     if (arrivedPax != null) {
       lines.push(`- Pax arrivati: ${arrivedPax}`);
@@ -82,21 +84,21 @@ export async function POST(req: Request) {
     lines.push("### Tavoli in ritardo");
     if (longOccupied.length === 0) {
       lines.push(
-        "- Nessun tavolo oltre i 90 minuti di permanenza, situazione sotto controllo."
+        "- Nessun tavolo oltre i 90 minuti di permanenza, situazione sotto controllo.",
       );
     } else {
       lines.push(
-        `- Tavoli oltre i 90 minuti: ${longOccupied.length} (possibile rallentamento del turnover).`
+        `- Tavoli oltre i 90 minuti: ${longOccupied.length} (possibile rallentamento del turnover).`,
       );
       lines.push(
-        "- Priorità: valuta pre-conto o chiusura gentile sui tavoli più lenti."
+        "- Priorità: valuta pre-conto o chiusura gentile sui tavoli più lenti.",
       );
 
       const top = longOccupied
         .slice()
         .sort(
           (a: any, b: any) =>
-            (b.minutesOccupied ?? 0) - (a.minutesOccupied ?? 0)
+            (b.minutesOccupied ?? 0) - (a.minutesOccupied ?? 0),
         )
         .slice(0, 5);
 
@@ -123,7 +125,7 @@ export async function POST(req: Request) {
         lines.push(
           `- Tavolo ${
             t.table_number ?? t.table_number
-          }: ${mins} min · ${name} (${paxText})`
+          }: ${mins} min · ${name} (${paxText})`,
         );
       }
     }
@@ -132,17 +134,16 @@ export async function POST(req: Request) {
     lines.push("### Service queue (tavoli fully seated)");
     if (delayedService.length === 0) {
       lines.push(
-        "- Nessun tavolo fully seated in attesa oltre 15 minuti, flusso servizio ok."
+        "- Nessun tavolo fully seated in attesa oltre 15 minuti, flusso servizio ok.",
       );
     } else {
       lines.push(
-        `- Tavoli in attesa servizio oltre 15 minuti: ${delayedService.length}.`
+        `- Tavoli in attesa servizio oltre 15 minuti: ${delayedService.length}.`,
       );
       const topQ = delayedService
         .slice()
         .sort(
-          (a: any, b: any) =>
-            (b.waitingMinutes ?? 0) - (a.waitingMinutes ?? 0)
+          (a: any, b: any) => (b.waitingMinutes ?? 0) - (a.waitingMinutes ?? 0),
         )
         .slice(0, 5);
 
@@ -159,7 +160,7 @@ export async function POST(req: Request) {
         }
 
         lines.push(
-          `- Tavolo ${q.tableNumber}: ${mins} min fully seated · ${name} (${paxText})`
+          `- Tavolo ${q.tableNumber}: ${mins} min fully seated · ${name} (${paxText})`,
         );
       }
     }
@@ -168,23 +169,23 @@ export async function POST(req: Request) {
     lines.push("### Azioni consigliate");
     if (longOccupied.length > 0) {
       lines.push(
-        "- Pianifica pre-conto sui tavoli oltre i 90 minuti per liberare coperti chiave."
+        "- Pianifica pre-conto sui tavoli oltre i 90 minuti per liberare coperti chiave.",
       );
     } else {
       lines.push(
-        "- Mantieni il ritmo attuale: i tempi di permanenza sono entro range accettabili."
+        "- Mantieni il ritmo attuale: i tempi di permanenza sono entro range accettabili.",
       );
     }
 
     if (delayedService.length > 0) {
       lines.push(
-        "- Coordina sala e cucina sui tavoli fully seated con attesa lunga per ridurre percezione di ritardo."
+        "- Coordina sala e cucina sui tavoli fully seated con attesa lunga per ridurre percezione di ritardo.",
       );
     }
 
     if (global.waitingPax && global.waitingPax > 0) {
       lines.push(
-        `- Gestisci la lista d'attesa (${global.waitingPax} pax) sincronizzando liberazione tavoli e nuovi ingressi.`
+        `- Gestisci la lista d'attesa (${global.waitingPax} pax) sincronizzando liberazione tavoli e nuovi ingressi.`,
       );
     }
 
@@ -195,7 +196,7 @@ export async function POST(req: Request) {
     console.error("cockpit/ai-analysis error:", err);
     return NextResponse.json(
       { ok: false, error: err?.message || "Errore analisi IA" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

@@ -45,13 +45,11 @@ export interface ReservationDraft {
   meta?: Record<string, any>;
 }
 
-export type ActiveFlow =
-  | null
-  | {
-      type: FlowType;
-      step: number;
-      data: ReservationDraft;
-    };
+export type ActiveFlow = null | {
+  type: FlowType;
+  step: number;
+  data: ReservationDraft;
+};
 
 export interface ConversationState {
   activeFlow: ActiveFlow;
@@ -126,7 +124,9 @@ export function addDaysISO(days: number): string {
  *  - "2025-12-09"
  * in `YYYY-MM-DD` oppure null se non valida.
  */
-export function normalizeDateInput(raw: string | null | undefined): string | null {
+export function normalizeDateInput(
+  raw: string | null | undefined,
+): string | null {
   if (!raw) return null;
   const d = raw.toString().trim().toLowerCase();
   if (!d) return null;
@@ -242,7 +242,7 @@ export const notificationManager = new NotificationManager();
 export async function safeLogInteraction(
   user_message: string,
   ai_response: string,
-  context: Record<string, any> = {}
+  context: Record<string, any> = {},
 ) {
   try {
     await supabase.from("interaction_logs").insert({
@@ -262,7 +262,7 @@ export async function safeLogInteraction(
 export function buildReply(
   answer: string,
   action: AssistantAction = { type: "none" },
-  meta: Record<string, any> = {}
+  meta: Record<string, any> = {},
 ): AssistantReply {
   conversationState.lastAIMessage = answer;
   conversationState.lastUpdated = new Date().toISOString();

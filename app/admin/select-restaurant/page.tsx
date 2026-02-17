@@ -1,88 +1,102 @@
 // app/admin/select-restaurant/page.tsx
-'use client'
+"use client";
 
-import { Suspense, useEffect, useMemo, useState } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
-import { supabase } from '@/lib/supabaseClient'
-import { useRestaurantStore } from '@/lib/store'
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { supabase } from "@/lib/supabaseClient";
+import { useRestaurantStore } from "@/lib/store";
 
 type RestaurantPick = {
-  id: string
-  name: string
-  slug: string
-  default_language?: string | null
-  timezone?: string | null
-  role: string
-}
+  id: string;
+  name: string;
+  slug: string;
+  default_language?: string | null;
+  timezone?: string | null;
+  role: string;
+};
 
-function mapMembershipRoleToAppRole(role: string): 'admin' | 'manager' | 'staff' | 'customer' {
-  if (role === 'owner') return 'admin'
-  if (role === 'admin') return 'admin'
-  if (role === 'manager') return 'manager'
-  if (role === 'staff') return 'staff'
-  return 'customer'
+function mapMembershipRoleToAppRole(
+  role: string,
+): "admin" | "manager" | "staff" | "customer" {
+  if (role === "owner") return "admin";
+  if (role === "admin") return "admin";
+  if (role === "manager") return "manager";
+  if (role === "staff") return "staff";
+  return "customer";
 }
 
 type MembershipRow = {
-  role: string
+  role: string;
   restaurant: {
-    id: string
-    name: string
-    slug: string
-    default_language: string | null
-    timezone: string | null
-  } | null
-}
+    id: string;
+    name: string;
+    slug: string;
+    default_language: string | null;
+    timezone: string | null;
+  } | null;
+};
 
 function setCookie(name: string, value: string, maxAgeSeconds: number) {
-  const secure = typeof window !== 'undefined' && window.location.protocol === 'https:' ? '; Secure' : ''
-  document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=${maxAgeSeconds}; SameSite=Lax${secure}`
+  const secure =
+    typeof window !== "undefined" && window.location.protocol === "https:"
+      ? "; Secure"
+      : "";
+  document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=${maxAgeSeconds}; SameSite=Lax${secure}`;
 }
 
 function SelectRestaurantInner() {
-  const router = useRouter()
-  const sp = useSearchParams()
-  const redirect = sp.get('redirect') || '/admin'
+  const router = useRouter();
+  const sp = useSearchParams();
+  const redirect = sp.get("redirect") || "/admin";
 
-  const setUser = useRestaurantStore((s: any) => s.setUser)
-  const setRestaurantId = useRestaurantStore((s: any) => (s as any).setRestaurantId as ((id: string | null) => void) | undefined)
-  const language = useRestaurantStore((s: any) => (s.language || 'it') as string)
+  const setUser = useRestaurantStore((s: any) => s.setUser);
+  const setRestaurantId = useRestaurantStore(
+    (s: any) =>
+      (s as any).setRestaurantId as ((id: string | null) => void) | undefined,
+  );
+  const language = useRestaurantStore(
+    (s: any) => (s.language || "it") as string,
+  );
 
-  const [items, setItems] = useState<RestaurantPick[]>([])
-  const [loading, setLoading] = useState(true)
-  const [busyId, setBusyId] = useState<string | null>(null)
-  const [error, setError] = useState<string>('')
+  const [items, setItems] = useState<RestaurantPick[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState<string>("");
 
   const title = useMemo(
-    () => (language === 'it' ? 'Seleziona ristorante' : 'Select restaurant'),
-    [language]
-  )
+    () => (language === "it" ? "Seleziona ristorante" : "Select restaurant"),
+    [language],
+  );
 
   useEffect(() => {
-    let mounted = true
+    let mounted = true;
 
     const run = async () => {
       try {
-        setLoading(true)
-        setError('')
+        setLoading(true);
+        setError("");
 
-        const { data: auth } = await supabase.auth.getUser()
-        const u = auth?.user
+        const { data: auth } = await supabase.auth.getUser();
+        const u = auth?.user;
         if (!u?.id) {
-          router.replace(`/login?redirect=${encodeURIComponent('/admin/select-restaurant')}`)
-          return
+          router.replace(
+            `/login?redirect=${encodeURIComponent("/admin/select-restaurant")}`,
+          );
+          return;
         }
 
         // 1) Leggo i ristoranti a cui l'utente è associato (membership)
         const { data, error: memErr } = await supabase
-          .from('restaurant_members')
+          .from("restaurant_members")
           // alias singolare "restaurant" => niente errore TS
-          .select('role, restaurant:restaurant_id(id,name,slug,default_language,timezone)')
-          .eq('auth_user_id', u.id)
+          .select(
+            "role, restaurant:restaurant_id(id,name,slug,default_language,timezone)",
+          )
+          .eq("auth_user_id", u.id);
 
-        if (memErr) throw memErr
+        if (memErr) throw memErr;
 
-        const rows = (data || []) as unknown as MembershipRow[]
+        const rows = (data || []) as unknown as MembershipRow[];
 
         const mapped: RestaurantPick[] = rows
           .filter((m) => m?.restaurant?.id)
@@ -93,98 +107,110 @@ function SelectRestaurantInner() {
             default_language: m.restaurant!.default_language ?? null,
             timezone: m.restaurant!.timezone ?? null,
             role: m.role,
-          }))
+          }));
 
-        if (!mounted) return
-        setItems(mapped)
+        if (!mounted) return;
+        setItems(mapped);
       } catch (err: any) {
-        console.error(err)
-        if (!mounted) return
-        setError(language === 'it' ? 'Errore caricamento ristoranti' : 'Error loading restaurants')
+        console.error(err);
+        if (!mounted) return;
+        setError(
+          language === "it"
+            ? "Errore caricamento ristoranti"
+            : "Error loading restaurants",
+        );
       } finally {
-        if (!mounted) return
-        setLoading(false)
+        if (!mounted) return;
+        setLoading(false);
       }
-    }
+    };
 
-    run()
+    run();
     return () => {
-      mounted = false
-    }
+      mounted = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, []);
 
   const choose = async (r: RestaurantPick) => {
-    setBusyId(r.id)
-    setError('')
+    setBusyId(r.id);
+    setError("");
 
     try {
-      const { data: auth } = await supabase.auth.getUser()
-      const u = auth?.user
-      if (!u?.id) throw new Error('No auth user')
+      const { data: auth } = await supabase.auth.getUser();
+      const u = auth?.user;
+      if (!u?.id) throw new Error("No auth user");
 
       // 2) Salvo il ristorante attivo lato DB:
       // - prima provo RPC (se l'hai creata)
       // - se non esiste/errore, fallback su user_settings
-      const { error: rpcErr } = await supabase.rpc('set_active_restaurant', { p_restaurant_id: r.id })
+      const { error: rpcErr } = await supabase.rpc("set_active_restaurant", {
+        p_restaurant_id: r.id,
+      });
       if (rpcErr) {
-        const { error: upErr } = await supabase.from('user_settings').upsert({
+        const { error: upErr } = await supabase.from("user_settings").upsert({
           auth_user_id: u.id,
           active_restaurant_id: r.id,
-        })
-        if (upErr) throw upErr
+        });
+        if (upErr) throw upErr;
       }
 
       // 3) Salvo lato client (cookie + store) per far filtrare TUTTE le pagine multi-tenant
-      const appRole = mapMembershipRoleToAppRole(r.role)
-      const ttl = 7 * 24 * 60 * 60
+      const appRole = mapMembershipRoleToAppRole(r.role);
+      const ttl = 7 * 24 * 60 * 60;
 
-      setCookie('auth-token', u.id, ttl) // Nota: qui è solo “segnaposto”, l’autentico auth è Supabase session
-      setCookie('user-role', appRole, ttl)
-      setCookie('active-restaurant-id', r.id, ttl)
+      setCookie("auth-token", u.id, ttl); // Nota: qui è solo “segnaposto”, l’autentico auth è Supabase session
+      setCookie("user-role", appRole, ttl);
+      setCookie("active-restaurant-id", r.id, ttl);
 
       // store user
       setUser({
         id: u.id,
-        email: u.email || '',
-        name: (u.email || 'user').split('@')[0],
+        email: u.email || "",
+        name: (u.email || "user").split("@")[0],
         restaurant_id: r.id,
         role: appRole,
-      })
+      });
 
       // store restaurantId (se esiste nello store)
-      if (typeof setRestaurantId === 'function') {
-        setRestaurantId(r.id)
+      if (typeof setRestaurantId === "function") {
+        setRestaurantId(r.id);
       }
 
-      router.replace(redirect)
+      router.replace(redirect);
     } catch (err: any) {
-      console.error(err)
-      setError(language === 'it' ? 'Errore selezione ristorante' : 'Error selecting restaurant')
+      console.error(err);
+      setError(
+        language === "it"
+          ? "Errore selezione ristorante"
+          : "Error selecting restaurant",
+      );
     } finally {
-      setBusyId(null)
+      setBusyId(null);
     }
-  }
+  };
 
   return (
     <main className="rs-page">
       <div className="rs-card">
         <h1 className="rs-h1">{title}</h1>
         <p className="rs-p">
-          {language === 'it'
-            ? 'Hai accesso a più ristoranti: scegli quale vuoi gestire.'
-            : 'You have access to multiple restaurants: choose one to manage.'}
+          {language === "it"
+            ? "Hai accesso a più ristoranti: scegli quale vuoi gestire."
+            : "You have access to multiple restaurants: choose one to manage."}
         </p>
 
         {error ? <div className="rs-err">{error}</div> : null}
 
         {loading ? (
-          <div className="rs-loading">{language === 'it' ? 'Caricamento…' : 'Loading…'}</div>
+          <div className="rs-loading">
+            {language === "it" ? "Caricamento…" : "Loading…"}
+          </div>
         ) : items.length === 0 ? (
           <div className="rs-loading">
-            {language === 'it'
-              ? 'Nessun ristorante disponibile per questo account.'
-              : 'No restaurants available for this account.'}
+            {language === "it"
+              ? "Nessun ristorante disponibile per questo account."
+              : "No restaurants available for this account."}
           </div>
         ) : (
           <div className="rs-list">
@@ -205,7 +231,11 @@ function SelectRestaurantInner() {
                   </div>
                 </div>
                 <div className="rs-action">
-                  {busyId === r.id ? (language === 'it' ? 'Imposto…' : 'Setting…') : '→'}
+                  {busyId === r.id
+                    ? language === "it"
+                      ? "Imposto…"
+                      : "Setting…"
+                    : "→"}
                 </div>
               </button>
             ))}
@@ -214,7 +244,7 @@ function SelectRestaurantInner() {
 
         <div className="rs-footer">
           <a className="rs-back" href="/login">
-            ← {language === 'it' ? 'Torna al login' : 'Back to login'}
+            ← {language === "it" ? "Torna al login" : "Back to login"}
           </a>
         </div>
       </div>
@@ -322,7 +352,7 @@ function SelectRestaurantInner() {
         }
       `}</style>
     </main>
-  )
+  );
 }
 
 export default function SelectRestaurantPage() {
@@ -336,5 +366,5 @@ export default function SelectRestaurantPage() {
     >
       <SelectRestaurantInner />
     </Suspense>
-  )
+  );
 }

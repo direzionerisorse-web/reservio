@@ -5,13 +5,18 @@ import { useState, useEffect } from "react";
 export default function RunAnalyticsButton() {
   const [loading, setLoading] = useState(false);
   const [lastGenerated, setLastGenerated] = useState<string | null>(null);
-  const [toast, setToast] = useState<{ type: "success" | "error"; msg: string } | null>(null);
+  const [toast, setToast] = useState<{
+    type: "success" | "error";
+    msg: string;
+  } | null>(null);
 
   // Carica data ultima generazione
   useEffect(() => {
     async function load() {
       try {
-        const res = await fetch("/api/analytics/last-summary", { cache: "no-store" });
+        const res = await fetch("/api/analytics/last-summary", {
+          cache: "no-store",
+        });
         const data = await res.json();
         if (data?.date) setLastGenerated(data.date);
       } catch {}
@@ -55,7 +60,6 @@ export default function RunAnalyticsButton() {
 
   return (
     <div className="mb-6 relative">
-
       {/* Pulsante */}
       <button
         onClick={runAnalytics}
@@ -71,7 +75,8 @@ export default function RunAnalyticsButton() {
       {/* Ultima generazione */}
       {lastGenerated && (
         <p className="mt-2 text-xs text-slate-400">
-          Ultima generazione: <span className="text-teal-300">{lastGenerated}</span>
+          Ultima generazione:{" "}
+          <span className="text-teal-300">{lastGenerated}</span>
         </p>
       )}
 
@@ -81,9 +86,11 @@ export default function RunAnalyticsButton() {
           className={`
           absolute top-[50px] left-0 px-4 py-2 rounded-lg text-sm font-bold min-w-[220px]
           shadow-lg border
-          ${toast.type === "success" 
-            ? "bg-emerald-900/80 text-emerald-300 border-emerald-400" 
-            : "bg-red-900/80 text-red-300 border-red-400"}
+          ${
+            toast.type === "success"
+              ? "bg-emerald-900/80 text-emerald-300 border-emerald-400"
+              : "bg-red-900/80 text-red-300 border-red-400"
+          }
         `}
         >
           {toast.msg}

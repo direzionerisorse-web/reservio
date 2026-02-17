@@ -78,7 +78,9 @@ function pickArray(v: unknown): unknown[] {
 }
 
 function pickObj(v: unknown): Record<string, unknown> | null {
-  return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+  return v && typeof v === "object" && !Array.isArray(v)
+    ? (v as Record<string, unknown>)
+    : null;
 }
 
 function isTranscriptQualityError(msg: string | null | undefined) {
@@ -117,7 +119,8 @@ function statusBadge(s: Status) {
   }
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 text-amber-200 px-2 py-1 text-xs">
-      <Clock className="h-3 w-3" /> {s === "pending" ? "in lavorazione" : "in elaborazione"}
+      <Clock className="h-3 w-3" />{" "}
+      {s === "pending" ? "in lavorazione" : "in elaborazione"}
     </span>
   );
 }
@@ -125,7 +128,9 @@ function statusBadge(s: Status) {
 function getRomeISODate(): string {
   // In client: usa timezone Europe/Rome e format stabile YYYY-MM-DD (en-CA)
   try {
-    const s = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
+    const s = new Date().toLocaleDateString("en-CA", {
+      timeZone: "Europe/Rome",
+    });
     // en-CA -> YYYY-MM-DD
     if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
   } catch {}
@@ -162,7 +167,8 @@ function getPlanCards(kind: Kind, jsonResult: unknown) {
   const j = pickObj(jsonResult) || {};
 
   if (kind === "briefing") {
-    const expectedPax = (j["expected_pax"] as number | null | undefined) ?? null;
+    const expectedPax =
+      (j["expected_pax"] as number | null | undefined) ?? null;
     const peak = pickObj(j["peak_window"]);
     const peakStart = (peak?.["start"] as string | null | undefined) ?? null;
     const peakEnd = (peak?.["end"] as string | null | undefined) ?? null;
@@ -238,7 +244,9 @@ function getPlanCards(kind: Kind, jsonResult: unknown) {
   }
 
   // debrief
-  const wentWell = pickArray(j["what_went_well"]).map((x) => safeStr(x)).filter(Boolean);
+  const wentWell = pickArray(j["what_went_well"])
+    .map((x) => safeStr(x))
+    .filter(Boolean);
   const issues = pickArray(j["issues"])
     .map((it) => {
       const o = pickObj(it) || {};
@@ -269,7 +277,9 @@ function getPlanCards(kind: Kind, jsonResult: unknown) {
       const task = safeStr(o["task"]).trim();
       const due = safeStr(o["due"]).trim();
       const core = task || "";
-      const suffix = [owner && `Owner: ${owner}`, due && `Scadenza: ${due}`].filter(Boolean).join(" · ");
+      const suffix = [owner && `Owner: ${owner}`, due && `Scadenza: ${due}`]
+        .filter(Boolean)
+        .join(" · ");
       if (!core && !suffix) return null;
       return suffix ? `${core} — ${suffix}` : core;
     })
@@ -335,7 +345,10 @@ function InnerPanel(props: { kind: Kind } & AutoResolved) {
   // polling guards
   const pollInFlightRef = useRef(false);
 
-  const busyJobs = useMemo(() => jobs.some((j) => isBusyStatus(j.status)), [jobs]);
+  const busyJobs = useMemo(
+    () => jobs.some((j) => isBusyStatus(j.status)),
+    [jobs],
+  );
 
   // load/persist techMode (staff)
   useEffect(() => {
@@ -395,10 +408,18 @@ function InnerPanel(props: { kind: Kind } & AutoResolved) {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
 
-      const mimeCandidates = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/ogg"];
+      const mimeCandidates = [
+        "audio/webm;codecs=opus",
+        "audio/webm",
+        "audio/ogg;codecs=opus",
+        "audio/ogg",
+      ];
 
       let mimeType = "";
-      if (typeof MediaRecorder !== "undefined" && typeof MediaRecorder.isTypeSupported === "function") {
+      if (
+        typeof MediaRecorder !== "undefined" &&
+        typeof MediaRecorder.isTypeSupported === "function"
+      ) {
         for (const m of mimeCandidates) {
           if (MediaRecorder.isTypeSupported(m)) {
             mimeType = m;
@@ -408,7 +429,10 @@ function InnerPanel(props: { kind: Kind } & AutoResolved) {
       }
 
       chunksRef.current = [];
-      const rec = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      const rec = new MediaRecorder(
+        stream,
+        mimeType ? { mimeType } : undefined,
+      );
 
       rec.ondataavailable = (ev) => {
         if (ev.data && ev.data.size > 0) chunksRef.current.push(ev.data);
@@ -435,7 +459,9 @@ function InnerPanel(props: { kind: Kind } & AutoResolved) {
       const err = e as { name?: string; message?: string } | null;
       const name = err?.name || "";
       if (name === "NotAllowedError") {
-        setError("Permesso microfono negato. Consenti il microfono nelle impostazioni del browser.");
+        setError(
+          "Permesso microfono negato. Consenti il microfono nelle impostazioni del browser.",
+        );
       } else if (name === "NotFoundError") {
         setError("Nessun microfono rilevato.");
       } else {
@@ -471,7 +497,9 @@ function InnerPanel(props: { kind: Kind } & AutoResolved) {
     resetAudio();
     if (!file) return;
 
-    const b = new Blob([await file.arrayBuffer()], { type: file.type || "audio/webm" });
+    const b = new Blob([await file.arrayBuffer()], {
+      type: file.type || "audio/webm",
+    });
     setBlob(b);
     const url = URL.createObjectURL(b);
     setPreviewUrl(url);
@@ -485,7 +513,9 @@ function InnerPanel(props: { kind: Kind } & AutoResolved) {
     try {
       const { data, error: qErr } = await supabase
         .from("ops_audio_jobs")
-        .select("id,kind,status,lang,created_at,transcript,json_result,error_message,audio_object_path,target_id")
+        .select(
+          "id,kind,status,lang,created_at,transcript,json_result,error_message,audio_object_path,target_id",
+        )
         .eq("restaurant_id", restaurantId)
         .eq("shift_id", shiftId)
         .eq("kind", kind)
@@ -523,10 +553,12 @@ function InnerPanel(props: { kind: Kind } & AutoResolved) {
       const ext = blob.type.includes("ogg") ? "ogg" : "webm";
       const objectPath = `${restaurantId}/ops/${kind}/shift_${shiftId}/${ts}-${rnd}.${ext}`;
 
-      const { error: upErr } = await supabase.storage.from("ops-audio").upload(objectPath, blob, {
-        contentType: blob.type || `audio/${ext}`,
-        upsert: false,
-      });
+      const { error: upErr } = await supabase.storage
+        .from("ops-audio")
+        .upload(objectPath, blob, {
+          contentType: blob.type || `audio/${ext}`,
+          upsert: false,
+        });
 
       if (upErr) throw upErr;
 
@@ -547,7 +579,11 @@ function InnerPanel(props: { kind: Kind } & AutoResolved) {
         body: JSON.stringify(payload),
       });
 
-      const j = (await r.json().catch(() => null)) as { ok?: boolean; error?: string; kicked?: boolean } | null;
+      const j = (await r.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+        kicked?: boolean;
+      } | null;
       if (!r.ok || !j?.ok) {
         throw new Error(j?.error || "Operazione non riuscita.");
       }
@@ -560,7 +596,9 @@ function InnerPanel(props: { kind: Kind } & AutoResolved) {
 
       // se l'elaborazione richiede qualche secondo: copy premium, zero dettagli tecnici
       if (j?.kicked === false) {
-        setInfo("Ricevuto. Elaborazione in corso: potrebbe richiedere qualche secondo.");
+        setInfo(
+          "Ricevuto. Elaborazione in corso: potrebbe richiedere qualche secondo.",
+        );
       }
     } catch (e: unknown) {
       const err = e as { message?: string } | null;
@@ -603,8 +641,13 @@ function InnerPanel(props: { kind: Kind } & AutoResolved) {
     const q = query.trim().toLowerCase();
     if (!q) return jobs;
     return jobs.filter((j) => {
-      const hay =
-        (safeStr(j.error_message) + " " + safeStr(j.transcript) + " " + safeStr(prettyJson(j.json_result))).toLowerCase();
+      const hay = (
+        safeStr(j.error_message) +
+        " " +
+        safeStr(j.transcript) +
+        " " +
+        safeStr(prettyJson(j.json_result))
+      ).toLowerCase();
       return hay.includes(q);
     });
   }, [jobs, query]);
@@ -629,12 +672,18 @@ function InnerPanel(props: { kind: Kind } & AutoResolved) {
                 onChange={(e) => setLang(e.target.value as Lang)}
               >
                 {LANG_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value} className="bg-slate-950 text-slate-100">
+                  <option
+                    key={o.value}
+                    value={o.value}
+                    className="bg-slate-950 text-slate-100"
+                  >
                     {o.label}
                   </option>
                 ))}
               </select>
-              <div className="text-[11px] text-slate-500 mt-1">Consiglio: lascia Auto</div>
+              <div className="text-[11px] text-slate-500 mt-1">
+                Consiglio: lascia Auto
+              </div>
             </div>
 
             <button
@@ -643,7 +692,9 @@ function InnerPanel(props: { kind: Kind } & AutoResolved) {
               disabled={loadingJobs}
               type="button"
             >
-              <RefreshCw className={cx("h-4 w-4", loadingJobs && "animate-spin")} />
+              <RefreshCw
+                className={cx("h-4 w-4", loadingJobs && "animate-spin")}
+              />
               Aggiorna
             </button>
           </div>
@@ -654,7 +705,9 @@ function InnerPanel(props: { kind: Kind } & AutoResolved) {
           <div className="rounded-3xl border border-white/10 bg-white/5 p-5">
             <div className="flex items-center justify-between">
               <div className="font-semibold">Cattura audio</div>
-              <div className="text-xs text-slate-400">Consiglio: 10–30 sec parlato chiaro</div>
+              <div className="text-xs text-slate-400">
+                Consiglio: 10–30 sec parlato chiaro
+              </div>
             </div>
 
             <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -718,14 +771,17 @@ function InnerPanel(props: { kind: Kind } & AutoResolved) {
                 className="w-full h-24 bg-transparent outline-none text-sm"
               />
               <div className="mt-2 text-[11px] text-slate-500">
-                Se l’audio è troppo corto o poco chiaro, verrà scartato per evitare risultati inutili.
+                Se l’audio è troppo corto o poco chiaro, verrà scartato per
+                evitare risultati inutili.
               </div>
             </div>
 
             <button
               className={cx(
                 "mt-4 w-full rounded-2xl px-4 py-3 font-semibold",
-                submitting ? "bg-indigo-500/50" : "bg-indigo-500/90 hover:bg-indigo-500"
+                submitting
+                  ? "bg-indigo-500/50"
+                  : "bg-indigo-500/90 hover:bg-indigo-500",
               )}
               onClick={submit}
               disabled={submitting}
@@ -775,7 +831,8 @@ function InnerPanel(props: { kind: Kind } & AutoResolved) {
                 </div>
               ) : filteredJobs.length === 0 ? (
                 <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-slate-300">
-                  Nessun riepilogo disponibile. Registra o carica un audio per iniziare.
+                  Nessun riepilogo disponibile. Registra o carica un audio per
+                  iniziare.
                 </div>
               ) : (
                 filteredJobs.map((j) => {
@@ -790,39 +847,59 @@ function InnerPanel(props: { kind: Kind } & AutoResolved) {
                     const expected = meta?.["expectedPax"];
                     const ps = meta?.["peakStart"];
                     const pe = meta?.["peakEnd"];
-                    if (expected !== null && expected !== undefined) metaPills.push(`Pax attesi: ${String(expected)}`);
-                    if (ps || pe) metaPills.push(`Picco: ${String(ps || "—")}–${String(pe || "—")}`);
+                    if (expected !== null && expected !== undefined)
+                      metaPills.push(`Pax attesi: ${String(expected)}`);
+                    if (ps || pe)
+                      metaPills.push(
+                        `Picco: ${String(ps || "—")}–${String(pe || "—")}`,
+                      );
                   } else {
                     const pax = meta?.["pax"];
                     const dm = meta?.["drinksMin"];
                     const fm = meta?.["foodMin"];
-                    if (pax !== null && pax !== undefined) metaPills.push(`Pax: ${String(pax)}`);
-                    if (dm !== null && dm !== undefined) metaPills.push(`Drink: ${String(dm)}m`);
-                    if (fm !== null && fm !== undefined) metaPills.push(`Food: ${String(fm)}m`);
+                    if (pax !== null && pax !== undefined)
+                      metaPills.push(`Pax: ${String(pax)}`);
+                    if (dm !== null && dm !== undefined)
+                      metaPills.push(`Drink: ${String(dm)}m`);
+                    if (fm !== null && fm !== undefined)
+                      metaPills.push(`Food: ${String(fm)}m`);
                   }
 
                   return (
-                    <div key={j.id} className="rounded-2xl border border-white/10 bg-black/20 p-4">
+                    <div
+                      key={j.id}
+                      className="rounded-2xl border border-white/10 bg-black/20 p-4"
+                    >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3">
-                          <div className="text-sm font-semibold">{formatHHMM(j.created_at)}</div>
+                          <div className="text-sm font-semibold">
+                            {formatHHMM(j.created_at)}
+                          </div>
                           {statusBadge(j.status)}
                         </div>
 
                         <div className="flex items-center gap-2">
                           <button
                             className="text-xs rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1 inline-flex items-center gap-2"
-                            onClick={() => setExpandedId(isExpanded ? null : j.id)}
+                            onClick={() =>
+                              setExpandedId(isExpanded ? null : j.id)
+                            }
                             type="button"
                           >
-                            {isExpanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                            {isExpanded ? (
+                              <ChevronUp className="h-3 w-3" />
+                            ) : (
+                              <ChevronDown className="h-3 w-3" />
+                            )}
                             Apri
                           </button>
 
                           {techMode && (
                             <button
                               className="text-xs rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1 inline-flex items-center gap-2"
-                              onClick={() => setTechOpenId(showTech ? null : j.id)}
+                              onClick={() =>
+                                setTechOpenId(showTech ? null : j.id)
+                              }
                               type="button"
                             >
                               Dettagli
@@ -833,16 +910,32 @@ function InnerPanel(props: { kind: Kind } & AutoResolved) {
 
                       {j.status === "error" && j.error_message && (
                         <div className="mt-3">
-                          <div className="text-sm text-rose-200">{j.error_message}</div>
+                          <div className="text-sm text-rose-200">
+                            {j.error_message}
+                          </div>
 
                           {isTranscriptQualityError(j.error_message) && (
                             <div className="mt-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-100">
-                              <div className="font-semibold mb-2">Suggerimenti rapidi</div>
+                              <div className="font-semibold mb-2">
+                                Suggerimenti rapidi
+                              </div>
                               <ul className="list-disc pl-5 space-y-1 text-amber-100/90">
-                                <li>Registra almeno 10–15 secondi parlando chiaramente.</li>
-                                <li>Controlla che il microfono corretto sia selezionato in Windows.</li>
-                                <li>Evita rumore/musica: possono “sporcare” il parlato.</li>
-                                <li>Riascolta l’Anteprima: se è quasi muta, verrà scartata.</li>
+                                <li>
+                                  Registra almeno 10–15 secondi parlando
+                                  chiaramente.
+                                </li>
+                                <li>
+                                  Controlla che il microfono corretto sia
+                                  selezionato in Windows.
+                                </li>
+                                <li>
+                                  Evita rumore/musica: possono “sporcare” il
+                                  parlato.
+                                </li>
+                                <li>
+                                  Riascolta l’Anteprima: se è quasi muta, verrà
+                                  scartata.
+                                </li>
                               </ul>
                             </div>
                           )}
@@ -865,19 +958,28 @@ function InnerPanel(props: { kind: Kind } & AutoResolved) {
                       {isExpanded && j.status === "done" && (
                         <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
                           {extracted.cards.map((c, idx) => (
-                            <div key={idx} className="rounded-2xl border border-white/10 bg-black/30 p-4">
+                            <div
+                              key={idx}
+                              className="rounded-2xl border border-white/10 bg-black/30 p-4"
+                            >
                               <div className="flex items-center gap-2 mb-2">
-                                <span className="text-slate-200/90">{c.icon}</span>
+                                <span className="text-slate-200/90">
+                                  {c.icon}
+                                </span>
                                 <div className="font-semibold">{c.title}</div>
                               </div>
 
                               {c.items.length === 0 ? (
-                                <div className="text-sm text-slate-400">{c.empty}</div>
+                                <div className="text-sm text-slate-400">
+                                  {c.empty}
+                                </div>
                               ) : (
                                 <ul className="text-sm text-slate-200/90 space-y-2">
                                   {c.items.slice(0, 10).map((it, i) => (
                                     <li key={i} className="leading-relaxed">
-                                      <span className="text-slate-400 mr-2">•</span>
+                                      <span className="text-slate-400 mr-2">
+                                        •
+                                      </span>
                                       {it}
                                     </li>
                                   ))}
@@ -890,23 +992,34 @@ function InnerPanel(props: { kind: Kind } & AutoResolved) {
 
                       {isExpanded && j.status !== "done" && (
                         <div className="mt-4 rounded-2xl border border-white/10 bg-black/30 p-4 text-sm text-slate-300">
-                          Sto preparando il riepilogo. Torna qui tra qualche secondo.
+                          Sto preparando il riepilogo. Torna qui tra qualche
+                          secondo.
                         </div>
                       )}
 
                       {showTech && (
                         <div className="mt-4 rounded-2xl border border-white/10 bg-black/30 p-4">
-                          <div className="text-xs text-slate-400 mb-2">Dettagli</div>
+                          <div className="text-xs text-slate-400 mb-2">
+                            Dettagli
+                          </div>
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                             <div className="rounded-2xl border border-white/10 bg-black/20 p-3">
-                              <div className="text-[11px] text-slate-400 mb-2">Trascrizione</div>
+                              <div className="text-[11px] text-slate-400 mb-2">
+                                Trascrizione
+                              </div>
                               <div className="text-xs text-slate-200 whitespace-pre-wrap">
-                                {j.transcript ? j.transcript : "Non disponibile."}
+                                {j.transcript
+                                  ? j.transcript
+                                  : "Non disponibile."}
                               </div>
                             </div>
                             <div className="rounded-2xl border border-white/10 bg-black/20 p-3 overflow-auto">
-                              <div className="text-[11px] text-slate-400 mb-2">Struttura</div>
-                              <pre className="text-xs text-slate-200">{prettyJson(j.json_result ?? {})}</pre>
+                              <div className="text-[11px] text-slate-400 mb-2">
+                                Struttura
+                              </div>
+                              <pre className="text-xs text-slate-200">
+                                {prettyJson(j.json_result ?? {})}
+                              </pre>
                             </div>
                           </div>
                         </div>
@@ -944,7 +1057,9 @@ export default function OpsAudioEnterprisePanel(props: {
   } = props;
 
   // Restaurant from store (SaaS-ready)
-  const storeRestaurantId = useRestaurantStore((s: any) => s.restaurantId || s.restaurant?.id || null);
+  const storeRestaurantId = useRestaurantStore(
+    (s: any) => s.restaurantId || s.restaurant?.id || null,
+  );
 
   const [activeKind, setActiveKind] = useState<Kind>(kind ?? initialTab);
 
@@ -1002,7 +1117,8 @@ export default function OpsAudioEnterprisePanel(props: {
         <div className="rounded-3xl border border-white/10 bg-white/5 p-6">
           <div className="text-xl font-semibold">OPS Audio</div>
           <div className="text-slate-400 text-sm mt-1">
-            Briefing e Debrief del servizio, collegati automaticamente allo shift di oggi.
+            Briefing e Debrief del servizio, collegati automaticamente allo
+            shift di oggi.
           </div>
 
           <div className="mt-4 rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-slate-300">
@@ -1035,7 +1151,7 @@ export default function OpsAudioEnterprisePanel(props: {
                 "rounded-2xl px-4 py-2 border text-sm font-semibold",
                 activeKind === "briefing"
                   ? "border-emerald-300/60 bg-emerald-500/15 text-emerald-100"
-                  : "border-white/10 bg-white/5 text-slate-200 hover:bg-white/10"
+                  : "border-white/10 bg-white/5 text-slate-200 hover:bg-white/10",
               )}
             >
               Briefing
@@ -1047,7 +1163,7 @@ export default function OpsAudioEnterprisePanel(props: {
                 "rounded-2xl px-4 py-2 border text-sm font-semibold",
                 activeKind === "debrief"
                   ? "border-indigo-300/60 bg-indigo-500/15 text-indigo-100"
-                  : "border-white/10 bg-white/5 text-slate-200 hover:bg-white/10"
+                  : "border-white/10 bg-white/5 text-slate-200 hover:bg-white/10",
               )}
             >
               Debrief
@@ -1056,7 +1172,12 @@ export default function OpsAudioEnterprisePanel(props: {
         </div>
       )}
 
-      <InnerPanel kind={activeKind} restaurantId={resolved.restaurantId} shiftId={resolved.shiftId} serviceDate={resolved.serviceDate} />
+      <InnerPanel
+        kind={activeKind}
+        restaurantId={resolved.restaurantId}
+        shiftId={resolved.shiftId}
+        serviceDate={resolved.serviceDate}
+      />
     </div>
   );
 }

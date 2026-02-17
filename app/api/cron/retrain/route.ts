@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
           "x-admin-secret": process.env.ADMIN_SECRET || "",
         },
         body: JSON.stringify({}),
-      }
+      },
     );
 
     const result = await response.json();
@@ -41,7 +41,7 @@ export async function GET(req: NextRequest) {
         message: "Retrain job executed",
         data: result,
       },
-      { status: 200 }
+      { status: 200 },
     );
   } catch (err: any) {
     console.error("❌ Cron retrain error:", err);
@@ -50,7 +50,7 @@ export async function GET(req: NextRequest) {
       {
         error: err.message || "Cron job failed",
       },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

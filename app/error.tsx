@@ -6,7 +6,8 @@ import { useEffect, useMemo } from "react";
 
 function safeErrorSummary(err: unknown) {
   if (!err) return { name: "Error", message: "Unknown error" };
-  if (err instanceof Error) return { name: err.name || "Error", message: err.message || "Error" };
+  if (err instanceof Error)
+    return { name: err.name || "Error", message: err.message || "Error" };
   if (typeof err === "string") return { name: "Error", message: err };
   try {
     return { name: "Error", message: JSON.stringify(err) };
@@ -52,7 +53,8 @@ export default function ErrorPage({
         name: info.name,
         message: info.message,
         url: typeof window !== "undefined" ? window.location.href : null,
-        userAgent: typeof navigator !== "undefined" ? navigator.userAgent : null,
+        userAgent:
+          typeof navigator !== "undefined" ? navigator.userAgent : null,
         at: new Date().toISOString(),
       }),
     }).catch(() => {});
@@ -81,9 +83,12 @@ export default function ErrorPage({
           Errore applicazione
         </div>
 
-        <h1 className="text-3xl font-semibold tracking-tight">Qualcosa si è rotto</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">
+          Qualcosa si è rotto
+        </h1>
         <p className="text-white/70">
-          L’app ha incontrato un errore imprevisto. Puoi riprovare subito oppure tornare a una sezione sicura.
+          L’app ha incontrato un errore imprevisto. Puoi riprovare subito oppure
+          tornare a una sezione sicura.
         </p>
 
         <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
@@ -99,7 +104,10 @@ export default function ErrorPage({
               </div>
               {(error as any)?.digest ? (
                 <div>
-                  Digest: <span className="font-mono text-white/80">{String((error as any).digest)}</span>
+                  Digest:{" "}
+                  <span className="font-mono text-white/80">
+                    {String((error as any).digest)}
+                  </span>
                 </div>
               ) : null}
             </div>
@@ -129,7 +137,9 @@ export default function ErrorPage({
           </div>
         </div>
 
-        <p className="text-xs text-white/50">Se l’errore è ripetibile, manda uno screenshot includendo ID e digest.</p>
+        <p className="text-xs text-white/50">
+          Se l’errore è ripetibile, manda uno screenshot includendo ID e digest.
+        </p>
       </div>
     </main>
   );

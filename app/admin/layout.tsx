@@ -1,40 +1,42 @@
-'use client'
+"use client";
 
-import type { ReactNode } from 'react'
-import { useEffect, useMemo, useState } from 'react'
-import { useRouter } from 'next/navigation'
-import type { Session } from '@supabase/supabase-js'
+import type { ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import type { Session } from "@supabase/supabase-js";
 
-import AdminSidebar from '@/components/AdminSidebar'
-import AuthTokenSync from '@/components/AuthTokenSync'
-import { RestaurantProvider } from '@/lib/context/RestaurantContext'
-import { useRestaurantStore } from '@/lib/store'
-import { supabaseBrowser } from '@/lib/supabase/browser'
+import AdminSidebar from "@/components/AdminSidebar";
+import AuthTokenSync from "@/components/AuthTokenSync";
+import { RestaurantProvider } from "@/lib/context/RestaurantContext";
+import { useRestaurantStore } from "@/lib/store";
+import { supabaseBrowser } from "@/lib/supabase/browser";
 
 function getCookie(name: string): string | null {
-  if (typeof document === 'undefined') return null
-  const m = document.cookie.match(new RegExp('(?:^|;\\s*)' + name + '=([^;]+)'))
-  return m ? decodeURIComponent(m[1]) : null
+  if (typeof document === "undefined") return null;
+  const m = document.cookie.match(
+    new RegExp("(?:^|;\\s*)" + name + "=([^;]+)"),
+  );
+  return m ? decodeURIComponent(m[1]) : null;
 }
 
 function hasCookie(name: string): boolean {
-  if (typeof document === 'undefined') return false
-  return new RegExp('(?:^|;\\s*)' + name + '=').test(document.cookie)
+  if (typeof document === "undefined") return false;
+  return new RegExp("(?:^|;\\s*)" + name + "=").test(document.cookie);
 }
 
 // supporta sia cookie custom "auth-token" sia quello Supabase "sb-<ref>-auth-token"
 function hasAnyAuthCookie(): boolean {
-  if (typeof document === 'undefined') return false
-  if (hasCookie('auth-token')) return true
-  return /(?:^|;\s*)sb-[^=]+-auth-token=/.test(document.cookie)
+  if (typeof document === "undefined") return false;
+  if (hasCookie("auth-token")) return true;
+  return /(?:^|;\s*)sb-[^=]+-auth-token=/.test(document.cookie);
 }
 
 const BOOT_MESSAGES = [
-  'Accendo i motori…',
-  'Controllo accesso…',
-  'Preparo la giornata…',
-  'Quasi pronto.',
-] as const
+  "Accendo i motori…",
+  "Controllo accesso…",
+  "Preparo la giornata…",
+  "Quasi pronto.",
+] as const;
 
 function AdminShellSkeleton({ message }: { message: string }) {
   return (
@@ -85,7 +87,7 @@ function AdminShellSkeleton({ message }: { message: string }) {
 
       <aside
         className="admin-shell-sidebar fixed left-0 top-0 h-screen border-r border-white/10 bg-black/40"
-        style={{ width: 'var(--admin-sidebar-w)' }}
+        style={{ width: "var(--admin-sidebar-w)" }}
       >
         <div className="flex h-full flex-col px-4 py-5">
           <div className="flex items-center gap-3">
@@ -112,7 +114,7 @@ function AdminShellSkeleton({ message }: { message: string }) {
 
       <main
         className="admin-shell-main h-screen overflow-y-auto px-6 py-10 transition-[padding-left] duration-300"
-        style={{ paddingLeft: 'var(--admin-sidebar-w)' }}
+        style={{ paddingLeft: "var(--admin-sidebar-w)" }}
       >
         <div className="mx-auto max-w-6xl space-y-4">
           <div className="wp-skel h-8 w-72 rounded-2xl border-0" />
@@ -134,152 +136,209 @@ function AdminShellSkeleton({ message }: { message: string }) {
         </div>
       </main>
     </div>
-  )
+  );
 }
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
-  const router = useRouter()
-  const supabase = useMemo(() => supabaseBrowser(), [])
+  const router = useRouter();
+  const supabase = useMemo(() => supabaseBrowser(), []);
 
-  const user = useRestaurantStore((s: any) => s.user)
-  const setUser = useRestaurantStore((s: any) => s.setUser)
-  const setRestaurantId = useRestaurantStore((s: any) => (s as any).setRestaurantId)
+  const user = useRestaurantStore((s: any) => s.user);
+  const setUser = useRestaurantStore((s: any) => s.setUser);
+  const setRestaurantId = useRestaurantStore(
+    (s: any) => (s as any).setRestaurantId,
+  );
 
   const restaurantIdFromStore = useRestaurantStore((s: any) => {
-    return (
-      s?.restaurantId ||
+    return (s?.restaurantId ||
       s?.restaurant_id ||
       s?.selectedRestaurantId ||
       s?.selectedRestaurant?.id ||
-      null
-    ) as string | null
-  })
+      null) as string | null;
+  });
 
   const restaurantId = useMemo(() => {
     return (
       restaurantIdFromStore ||
-      getCookie('active-restaurant-id') ||
-      getCookie('restaurant_id') ||
+      getCookie("active-restaurant-id") ||
+      getCookie("restaurant_id") ||
       null
-    )
-  }, [restaurantIdFromStore])
+    );
+  }, [restaurantIdFromStore]);
 
-  const [ready, setReady] = useState(false)
-  const [isAuthenticated, setIsAuthenticated] = useState(false)
+  const [ready, setReady] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   // 2050 “Director boot”: messaggi profani, zero gergo
-  const [bootStep, setBootStep] = useState(0)
+  const [bootStep, setBootStep] = useState(0);
   const bootMessage =
-    BOOT_MESSAGES[Math.min(bootStep, BOOT_MESSAGES.length - 1)] || BOOT_MESSAGES[0]
+    BOOT_MESSAGES[Math.min(bootStep, BOOT_MESSAGES.length - 1)] ||
+    BOOT_MESSAGES[0];
+
+  // --- PATCH: evitare rerun auth-check quando lo store "user" cambia (es. AuthTokenSync)
+  const userRef = useRef<any>(user);
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+
+  // Dedupe/TTL per evitare raffiche in DEV (StrictMode/HMR) o loop indiretti
+  const authInflightRef = useRef<Promise<void> | null>(null);
+  const lastAuthCheckAtRef = useRef<number>(0);
 
   // AUTH CHECK (ma niente redirect “aggressivo” se hai già cookie auth)
   useEffect(() => {
-    let mounted = true
+    let mounted = true;
 
     // progress microcopy (best-effort)
-    let stepAlive = true
-    setBootStep(0)
+    let stepAlive = true;
+    setBootStep(0);
     const stepTimer = window.setInterval(() => {
-      if (!stepAlive) return
-      setBootStep((s) => (s + 1 < BOOT_MESSAGES.length ? s + 1 : s))
-    }, 650)
+      if (!stepAlive) return;
+      setBootStep((s) => (s + 1 < BOOT_MESSAGES.length ? s + 1 : s));
+    }, 650);
 
     const run = async () => {
-      try {
-        const hasCookieAuth = hasAnyAuthCookie()
-        const sb = supabase
-
-        // ✅ Enterprise-safe: identità autentica dal server Supabase Auth
-        const { data: userData, error: userErr } = await sb.auth.getUser()
-        const authedUser = userData?.user ?? null
-
-        // token: best-effort (serve a cose tipo edge call/client sync), ma NON usare dati user dalla session
-        const { data: sessData } = await sb.auth.getSession()
-        const session: Session | null = sessData?.session ?? null
-
-        const authed = !!authedUser?.id || hasCookieAuth
-
-        if (!mounted) return
-        setIsAuthenticated(authed)
-
-        // idrata store user se ho utente autenticato e non c'è già user
-        if (authedUser?.id && !user) {
-          const role = (getCookie('user-role') || 'staff') as any
-          const activeRid = getCookie('active-restaurant-id') || getCookie('restaurant_id') || null
-
-          setUser?.({
-            id: authedUser.id,
-            email: authedUser.email || '',
-            name: ((authedUser.email || 'user').split('@')[0] || 'user') as string,
-            restaurant_id: activeRid,
-            role,
-            // opzionale: utile se qualche parte del client lo legge (token-only)
-            access_token: session?.access_token || null,
-          })
-        }
-
-        // allinea restaurantId nello store se posso
-        const activeRid = getCookie('active-restaurant-id') || getCookie('restaurant_id') || null
-        if (activeRid && typeof setRestaurantId === 'function') setRestaurantId(activeRid)
-
-        // redirect a /login SOLO se non ho user autenticato E non ho cookie auth
-        if (!authed) {
-          const next = encodeURIComponent(window.location.pathname + window.location.search)
-          router.replace(`/login?redirect=${next}`)
-        }
-
-        // se getUser fallisce ma ho cookie auth, non blocco duro (UX)
-        if (userErr && hasCookieAuth) {
-          // best-effort: log silenzioso
-          console.debug?.('AdminLayout getUser warning (cookie-auth present):', userErr?.message || userErr)
-        }
-
-        setReady(true)
-      } catch (e) {
-        console.error('AdminLayout auth check error:', e)
-        if (!mounted) return
-
-        // stesso criterio: redirect SOLO se non ho cookie auth
-        const hasCookieAuth = hasAnyAuthCookie()
-        setIsAuthenticated(hasCookieAuth)
-
-        if (!hasCookieAuth) {
-          const next = encodeURIComponent(window.location.pathname + window.location.search)
-          router.replace(`/login?redirect=${next}`)
-        }
-
-        setReady(true)
+      // 1) TTL: se per qualsiasi motivo questo effect viene richiamato di nuovo a breve, non risparare
+      const now = Date.now();
+      if (now - lastAuthCheckAtRef.current < 10_000) {
+        if (mounted) setReady(true);
+        return;
       }
-    }
 
-    run()
+      // 2) Inflight dedupe: se già in corso, aspetta quello
+      if (authInflightRef.current) {
+        try {
+          await authInflightRef.current;
+        } finally {
+          if (mounted) setReady(true);
+        }
+        return;
+      }
+
+      const p = (async () => {
+        lastAuthCheckAtRef.current = Date.now();
+
+        try {
+          const hasCookieAuth = hasAnyAuthCookie();
+          const sb = supabase;
+
+          // ✅ Enterprise-safe: identità autentica dal server Supabase Auth
+          const { data: userData, error: userErr } = await sb.auth.getUser();
+          const authedUser = userData?.user ?? null;
+
+          // token: best-effort (serve a cose tipo edge call/client sync), ma NON usare dati user dalla session
+          const { data: sessData } = await sb.auth.getSession();
+          const session: Session | null = sessData?.session ?? null;
+
+          const authed = !!authedUser?.id || hasCookieAuth;
+
+          if (!mounted) return;
+          setIsAuthenticated(authed);
+
+          // idrata store user se ho utente autenticato e non c'è già user
+          if (authedUser?.id && !userRef.current) {
+            const role = (getCookie("user-role") || "staff") as any;
+            const activeRid =
+              getCookie("active-restaurant-id") ||
+              getCookie("restaurant_id") ||
+              null;
+
+            setUser?.({
+              id: authedUser.id,
+              email: authedUser.email || "",
+              name: ((authedUser.email || "user").split("@")[0] ||
+                "user") as string,
+              restaurant_id: activeRid,
+              role,
+              // opzionale: utile se qualche parte del client lo legge (token-only)
+              access_token: session?.access_token || null,
+            });
+          }
+
+          // allinea restaurantId nello store se posso
+          const activeRid =
+            getCookie("active-restaurant-id") ||
+            getCookie("restaurant_id") ||
+            null;
+          if (activeRid && typeof setRestaurantId === "function")
+            setRestaurantId(activeRid);
+
+          // redirect a /login SOLO se non ho user autenticato E non ho cookie auth
+          if (!authed) {
+            const next = encodeURIComponent(
+              window.location.pathname + window.location.search,
+            );
+            router.replace(`/login?redirect=${next}`);
+          }
+
+          // se getUser fallisce ma ho cookie auth, non blocco duro (UX)
+          if (userErr && hasCookieAuth) {
+            // best-effort: log silenzioso
+            console.debug?.(
+              "AdminLayout getUser warning (cookie-auth present):",
+              userErr?.message || userErr,
+            );
+          }
+
+          setReady(true);
+        } catch (e) {
+          console.error("AdminLayout auth check error:", e);
+          if (!mounted) return;
+
+          // stesso criterio: redirect SOLO se non ho cookie auth
+          const hasCookieAuth = hasAnyAuthCookie();
+          setIsAuthenticated(hasCookieAuth);
+
+          if (!hasCookieAuth) {
+            const next = encodeURIComponent(
+              window.location.pathname + window.location.search,
+            );
+            router.replace(`/login?redirect=${next}`);
+          }
+
+          setReady(true);
+        }
+      })();
+
+      authInflightRef.current = p;
+      try {
+        await p;
+      } finally {
+        authInflightRef.current = null;
+      }
+    };
+
+    run();
     return () => {
-      mounted = false
-      stepAlive = false
-      window.clearInterval(stepTimer)
-    }
-  }, [router, supabase, user, setUser, setRestaurantId])
+      mounted = false;
+      stepAlive = false;
+      window.clearInterval(stepTimer);
+    };
+    // PATCH: rimuovo `user` dalle deps per evitare rerun periodici (es. token sync)
+  }, [router, supabase, setUser, setRestaurantId]);
 
   // TENANT GATE: vai a select-restaurant solo quando sono “authed” e manca restaurantId
   useEffect(() => {
-    if (!ready) return
-    if (!isAuthenticated) return
+    if (!ready) return;
+    if (!isAuthenticated) return;
 
-    const path = window.location.pathname
-    if (path === '/admin/select-restaurant') return
+    const path = window.location.pathname;
+    if (path === "/admin/select-restaurant") return;
 
     if (!restaurantId) {
-      const next = encodeURIComponent(window.location.pathname + window.location.search)
-      router.replace(`/admin/select-restaurant?redirect=${next}`)
+      const next = encodeURIComponent(
+        window.location.pathname + window.location.search,
+      );
+      router.replace(`/admin/select-restaurant?redirect=${next}`);
     }
-  }, [ready, isAuthenticated, restaurantId, router])
+  }, [ready, isAuthenticated, restaurantId, router]);
 
   if (!ready) {
-    return <AdminShellSkeleton message={bootMessage} />
+    return <AdminShellSkeleton message={bootMessage} />;
   }
 
   // se non autenticato, qui in pratica sarai già finito su /login
-  if (!isAuthenticated) return null
+  if (!isAuthenticated) return null;
 
   return (
     <RestaurantProvider>
@@ -317,12 +376,12 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           <main
             id="admin-content"
             className="admin-shell-main h-screen overflow-y-auto px-6 py-10 transition-[padding-left] duration-300"
-            style={{ paddingLeft: 'var(--admin-sidebar-w)' }}
+            style={{ paddingLeft: "var(--admin-sidebar-w)" }}
           >
             {children}
           </main>
         </div>
       </>
     </RestaurantProvider>
-  )
+  );
 }

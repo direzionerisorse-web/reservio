@@ -143,18 +143,24 @@ function fmtTimeIT(iso: string | null | undefined) {
   return dt.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
 }
 
-function chipBaseClass(variant: "neutral" | "ok" | "warn" | "crit" = "neutral") {
+function chipBaseClass(
+  variant: "neutral" | "ok" | "warn" | "crit" = "neutral",
+) {
   const base =
     "text-[11px] px-2 py-0.5 rounded-full border inline-flex items-center gap-1 whitespace-nowrap";
-  if (variant === "crit") return `${base} border-rose-400/25 bg-rose-500/10 text-rose-100`;
-  if (variant === "warn") return `${base} border-amber-300/25 bg-amber-500/10 text-amber-100`;
-  if (variant === "ok") return `${base} border-emerald-300/20 bg-emerald-500/10 text-emerald-100`;
+  if (variant === "crit")
+    return `${base} border-rose-400/25 bg-rose-500/10 text-rose-100`;
+  if (variant === "warn")
+    return `${base} border-amber-300/25 bg-amber-500/10 text-amber-100`;
+  if (variant === "ok")
+    return `${base} border-emerald-300/20 bg-emerald-500/10 text-emerald-100`;
   return `${base} border-white/10 bg-white/5 text-slate-200/85`;
 }
 
 function extractNumberFromTitle(title: string, label: "Pax previsti" | "Task") {
   const t = (title || "").toString();
-  const re = label === "Task" ? /Task:\s*([0-9]+)/i : /Pax\s+previsti:\s*([0-9]+)/i;
+  const re =
+    label === "Task" ? /Task:\s*([0-9]+)/i : /Pax\s+previsti:\s*([0-9]+)/i;
   const m = t.match(re);
   if (!m) return null;
   const n = parseInt(m[1], 10);
@@ -210,7 +216,6 @@ export default function StaffHubPage() {
         // ignore
       }
     }
-     
   }, [storeRestaurantId]);
 
   async function loadAll(ridRaw: string) {
@@ -254,7 +259,8 @@ export default function StaffHubPage() {
 
       if (sumRes?.error) {
         const msg = sumRes.error.message || "";
-        if (!/relation .*ops_shift_summary.* does not exist/i.test(msg)) setErr(msg);
+        if (!/relation .*ops_shift_summary.* does not exist/i.test(msg))
+          setErr(msg);
         setSummary(null);
       } else {
         setSummary((sumRes.data as any) ?? null);
@@ -262,7 +268,8 @@ export default function StaffHubPage() {
 
       if (absRes?.error) {
         const msg = absRes.error.message || "";
-        if (!/relation .*staff_absences.* does not exist/i.test(msg)) setErr(msg);
+        if (!/relation .*staff_absences.* does not exist/i.test(msg))
+          setErr(msg);
         setTodayAbsences(0);
       } else {
         setTodayAbsences(((absRes.data as any[]) ?? []).length);
@@ -287,18 +294,27 @@ export default function StaffHubPage() {
     setDirectorLoading(true);
     try {
       const qs = new URLSearchParams({ date: today });
-      const res = await fetch(`/api/staff/director2030/summary?${qs.toString()}`, {
-        method: "GET",
-        headers: { "x-tenant-id": rid },
-        signal: ac.signal,
-      });
+      const res = await fetch(
+        `/api/staff/director2030/summary?${qs.toString()}`,
+        {
+          method: "GET",
+          headers: { "x-tenant-id": rid },
+          signal: ac.signal,
+        },
+      );
 
       const data = res.ok ? ((await res.json()) as DirectorSummary) : null;
 
       const status: DirectorStatus =
-        data?.status === "crit" ? "crit" : data?.status === "warn" ? "warn" : "ok";
+        data?.status === "crit"
+          ? "crit"
+          : data?.status === "warn"
+            ? "warn"
+            : "ok";
 
-      const hints = Array.isArray(data?.hints) ? data!.hints.filter(Boolean).slice(0, 3) : [];
+      const hints = Array.isArray(data?.hints)
+        ? data!.hints.filter(Boolean).slice(0, 3)
+        : [];
 
       setDirector({
         status,
@@ -336,13 +352,20 @@ export default function StaffHubPage() {
     const peak =
       summary?.peak_start && summary?.peak_end
         ? `${fmtTimeFromHHMM(summary.peak_start)}–${fmtTimeFromHHMM(summary.peak_end)}`
-        : fmtTimeFromHHMM(summary?.peak_start ?? summary?.peak_end ?? null) || null;
+        : fmtTimeFromHHMM(summary?.peak_start ?? summary?.peak_end ?? null) ||
+          null;
 
     const lastBrief = summary?.last_briefing_at
-      ? new Date(summary.last_briefing_at).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })
+      ? new Date(summary.last_briefing_at).toLocaleTimeString("it-IT", {
+          hour: "2-digit",
+          minute: "2-digit",
+        })
       : null;
     const lastDebrief = summary?.last_debrief_at
-      ? new Date(summary.last_debrief_at).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })
+      ? new Date(summary.last_debrief_at).toLocaleTimeString("it-IT", {
+          hour: "2-digit",
+          minute: "2-digit",
+        })
       : null;
 
     const coverage = planned > 0 ? Math.round((present / planned) * 100) : null;
@@ -353,21 +376,35 @@ export default function StaffHubPage() {
   const dayLabel = useMemo(() => fmtDateIT(today), [today]);
 
   function goDirector2030() {
-    router.push(`/admin/cockpit-live?date=${encodeURIComponent(today)}&focus=director`);
+    router.push(
+      `/admin/cockpit-live?date=${encodeURIComponent(today)}&focus=director`,
+    );
   }
 
   const dBadge = directorBadge(director.status);
 
-  const directorTime = useMemo(() => fmtTimeIT(director.updated_at), [director.updated_at]);
-  const directorMins = useMemo(() => minutesAgo(director.updated_at), [director.updated_at]);
+  const directorTime = useMemo(
+    () => fmtTimeIT(director.updated_at),
+    [director.updated_at],
+  );
+  const directorMins = useMemo(
+    () => minutesAgo(director.updated_at),
+    [director.updated_at],
+  );
   const directorAgo = useMemo(
     () => (typeof directorMins === "number" ? agoLabel(directorMins) : null),
-    [directorMins]
+    [directorMins],
   );
 
   // Chips: Pax/Task dal titolo (SaaS-ready, no extra API fields)
-  const paxChip = useMemo(() => extractNumberFromTitle(director.title || "", "Pax previsti"), [director.title]);
-  const taskChip = useMemo(() => extractNumberFromTitle(director.title || "", "Task"), [director.title]);
+  const paxChip = useMemo(
+    () => extractNumberFromTitle(director.title || "", "Pax previsti"),
+    [director.title],
+  );
+  const taskChip = useMemo(
+    () => extractNumberFromTitle(director.title || "", "Task"),
+    [director.title],
+  );
 
   // Chip staff/cobertura dal summary (già in pagina)
   const staffChip = useMemo(() => {
@@ -387,9 +424,12 @@ export default function StaffHubPage() {
               <Radar className="w-5 h-5 text-slate-200" />
             </div>
             <div>
-              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">Staff Hub</h1>
+              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">
+                Staff Hub
+              </h1>
               <p className="text-sm text-slate-300/75">
-                Centro di controllo operativo: staff, turni, ordini e sintesi del Direttore.
+                Centro di controllo operativo: staff, turni, ordini e sintesi
+                del Direttore.
               </p>
             </div>
           </div>
@@ -434,7 +474,9 @@ export default function StaffHubPage() {
         {/* Missing tenant */}
         {!tenantId && (
           <div className="mt-5 rounded-2xl border border-amber-400/20 bg-amber-950/10 p-4">
-            <p className="text-sm text-amber-200/90">Seleziona il ristorante per attivare lo Staff Hub.</p>
+            <p className="text-sm text-amber-200/90">
+              Seleziona il ristorante per attivare lo Staff Hub.
+            </p>
             <div className="mt-3 flex flex-col sm:flex-row sm:items-center gap-2">
               <input
                 value={tenantManual}
@@ -472,27 +514,37 @@ export default function StaffHubPage() {
           <div className="rounded-2xl border border-white/10 bg-white/4 p-4">
             <div className="text-xs text-slate-300/70">Giorno</div>
             <div className="mt-1 text-base font-semibold">{dayLabel}</div>
-            <div className="text-[11px] text-slate-400/70 mt-1">{restaurantName || "—"}</div>
+            <div className="text-[11px] text-slate-400/70 mt-1">
+              {restaurantName || "—"}
+            </div>
           </div>
 
           <div className="rounded-2xl border border-white/10 bg-white/4 p-4">
             <div className="text-xs text-slate-300/70">Staff attivi</div>
-            <div className="mt-1 text-2xl font-semibold">{loading ? "…" : activeStaffCount}</div>
+            <div className="mt-1 text-2xl font-semibold">
+              {loading ? "…" : activeStaffCount}
+            </div>
           </div>
 
           <div className="rounded-2xl border border-white/10 bg-white/4 p-4">
             <div className="text-xs text-slate-300/70">Assegnazioni</div>
-            <div className="mt-1 text-2xl font-semibold">{loading ? "…" : kpi.planned}</div>
+            <div className="mt-1 text-2xl font-semibold">
+              {loading ? "…" : kpi.planned}
+            </div>
           </div>
 
           <div className="rounded-2xl border border-white/10 bg-white/4 p-4">
             <div className="text-xs text-slate-300/70">Presenti ora</div>
-            <div className="mt-1 text-2xl font-semibold">{loading ? "…" : kpi.present}</div>
+            <div className="mt-1 text-2xl font-semibold">
+              {loading ? "…" : kpi.present}
+            </div>
           </div>
 
           <div className="rounded-2xl border border-white/10 bg-white/4 p-4">
             <div className="text-xs text-slate-300/70">Assenze</div>
-            <div className="mt-1 text-2xl font-semibold">{loading ? "…" : todayAbsences}</div>
+            <div className="mt-1 text-2xl font-semibold">
+              {loading ? "…" : todayAbsences}
+            </div>
           </div>
 
           <div className="rounded-2xl border border-white/10 bg-white/4 p-4">
@@ -504,7 +556,9 @@ export default function StaffHubPage() {
                 </span>
               )}
             </div>
-            <div className="mt-1 text-base font-semibold">{loading ? "…" : kpi.peak ?? "—"}</div>
+            <div className="mt-1 text-base font-semibold">
+              {loading ? "…" : (kpi.peak ?? "—")}
+            </div>
             <div className="mt-1 text-[11px] text-slate-400/70">
               {kpi.lastBrief ? `Briefing ${kpi.lastBrief}` : "Briefing —"} ·{" "}
               {kpi.lastDebrief ? `Debrief ${kpi.lastDebrief}` : "Debrief —"}
@@ -520,7 +574,9 @@ export default function StaffHubPage() {
               <div>
                 <div className="text-xs text-slate-400/80">Anagrafica</div>
                 <div className="text-lg font-semibold">Staff</div>
-                <p className="mt-1 text-sm text-slate-300/75">Persone e ruoli, pronti per il servizio.</p>
+                <p className="mt-1 text-sm text-slate-300/75">
+                  Persone e ruoli, pronti per il servizio.
+                </p>
               </div>
               <Users2 className="w-6 h-6 text-slate-200/80" />
             </div>
@@ -541,7 +597,9 @@ export default function StaffHubPage() {
               <div>
                 <div className="text-xs text-slate-400/80">Turni</div>
                 <div className="text-lg font-semibold">Schedule</div>
-                <p className="mt-1 text-sm text-slate-300/75">Settimana e stampa pulita.</p>
+                <p className="mt-1 text-sm text-slate-300/75">
+                  Settimana e stampa pulita.
+                </p>
               </div>
               <CalendarDays className="w-6 h-6 text-slate-200/80" />
             </div>
@@ -571,7 +629,9 @@ export default function StaffHubPage() {
               <div>
                 <div className="text-xs text-slate-400/80">Operazioni</div>
                 <div className="text-lg font-semibold">Service Orders</div>
-                <p className="mt-1 text-sm text-slate-300/75">Ordini per reparti, invio e stampa.</p>
+                <p className="mt-1 text-sm text-slate-300/75">
+                  Ordini per reparti, invio e stampa.
+                </p>
               </div>
               <ClipboardList className="w-6 h-6 text-slate-200/80" />
             </div>
@@ -592,7 +652,7 @@ export default function StaffHubPage() {
           className={clsx(
             "mt-4 rounded-3xl border border-white/10 p-6",
             "bg-[radial-gradient(900px_360px_at_10%_10%,rgba(34,211,238,0.10),transparent_55%),radial-gradient(900px_320px_at_90%_30%,rgba(167,139,250,0.08),transparent_55%),linear-gradient(to_bottom,rgba(255,255,255,0.05),rgba(255,255,255,0.03))]",
-            dBadge.glow
+            dBadge.glow,
           )}
         >
           <div className="flex items-start justify-between gap-4">
@@ -600,29 +660,48 @@ export default function StaffHubPage() {
               <div className="text-xs text-slate-300/80">Director 2030</div>
 
               <div className="mt-1 flex items-center gap-2 flex-wrap">
-                <div className="text-xl font-semibold truncate">{director.title || "Director 2030"}</div>
+                <div className="text-xl font-semibold truncate">
+                  {director.title || "Director 2030"}
+                </div>
 
-                <span className={chipBaseClass(director.status === "crit" ? "crit" : director.status === "warn" ? "warn" : "ok")}>
+                <span
+                  className={chipBaseClass(
+                    director.status === "crit"
+                      ? "crit"
+                      : director.status === "warn"
+                        ? "warn"
+                        : "ok",
+                  )}
+                >
                   <dBadge.Icon className="w-3.5 h-3.5" />
                   {dBadge.label}
                 </span>
 
                 {typeof paxChip === "number" && (
-                  <span className={chipBaseClass("neutral")} title="Pax previsti">
+                  <span
+                    className={chipBaseClass("neutral")}
+                    title="Pax previsti"
+                  >
                     <Users className="w-3.5 h-3.5" />
                     Pax {paxChip}
                   </span>
                 )}
 
                 {typeof taskChip === "number" && taskChip > 0 && (
-                  <span className={chipBaseClass("neutral")} title="Task totali (Service Orders)">
+                  <span
+                    className={chipBaseClass("neutral")}
+                    title="Task totali (Service Orders)"
+                  >
                     <ListChecks className="w-3.5 h-3.5" />
                     Task {taskChip}
                   </span>
                 )}
 
                 {staffChip && (
-                  <span className={chipBaseClass("neutral")} title="Staff presenti / assegnazioni">
+                  <span
+                    className={chipBaseClass("neutral")}
+                    title="Staff presenti / assegnazioni"
+                  >
                     <Users className="w-3.5 h-3.5" />
                     Staff {staffChip.present}/{staffChip.planned}
                   </span>
@@ -637,7 +716,8 @@ export default function StaffHubPage() {
               </div>
 
               <p className="mt-2 text-sm text-slate-200/75">
-                Sintesi operativa da ordini, briefing/debrief e coperture. Solo consigli: niente azioni automatiche.
+                Sintesi operativa da ordini, briefing/debrief e coperture. Solo
+                consigli: niente azioni automatiche.
               </p>
             </div>
 
@@ -651,14 +731,19 @@ export default function StaffHubPage() {
               {director.hints?.length ? (
                 <ul className="space-y-2">
                   {director.hints.slice(0, 3).map((h, i) => (
-                    <li key={i} className="text-sm text-slate-100/85 flex items-start gap-2">
+                    <li
+                      key={i}
+                      className="text-sm text-slate-100/85 flex items-start gap-2"
+                    >
                       <span className="mt-[7px] w-1.5 h-1.5 rounded-full bg-white/35 shrink-0" />
                       <span className="leading-snug">{h}</span>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <div className="text-sm text-slate-200/75">Nessun suggerimento al momento.</div>
+                <div className="text-sm text-slate-200/75">
+                  Nessun suggerimento al momento.
+                </div>
               )}
             </div>
 

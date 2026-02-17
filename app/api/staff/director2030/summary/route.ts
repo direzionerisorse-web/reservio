@@ -76,13 +76,7 @@ type DirectorRuntime = {
   dedupKey?: string | null;
 };
 
-type Json =
-  | null
-  | boolean
-  | number
-  | string
-  | Json[]
-  | { [key: string]: Json };
+type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
 type DirectorStateRow = {
   state_json: Json;
@@ -110,7 +104,7 @@ function safeNum(v: unknown, fallback = 0) {
 async function writeDirectorRuntime(
   supabase: ReturnType<typeof makeSupabase>,
   restaurant_id: string,
-  patch: Partial<DirectorRuntime> & { status: RuntimeStatus }
+  patch: Partial<DirectorRuntime> & { status: RuntimeStatus },
 ) {
   // best-effort: non deve mai rompere la risposta UI
   try {
@@ -133,7 +127,7 @@ async function writeDirectorRuntime(
     }
 
     const prevRuntime = asObjectJson(
-      prevState["runtime"] as Json
+      prevState["runtime"] as Json,
     ) as unknown as Partial<DirectorRuntime>;
 
     const nextRuntime: DirectorRuntime = {
@@ -141,24 +135,24 @@ async function writeDirectorRuntime(
       lastAttemptAt: patch.lastAttemptAt ?? now,
       lastOkAt:
         patch.lastOkAt ??
-        (patch.status === "ok" ? now : prevRuntime.lastOkAt ?? null),
+        (patch.status === "ok" ? now : (prevRuntime.lastOkAt ?? null)),
       lastErrorAt:
         patch.lastErrorAt ??
-        (patch.status === "error" ? now : prevRuntime.lastErrorAt ?? null),
+        (patch.status === "error" ? now : (prevRuntime.lastErrorAt ?? null)),
       lastErrorMsg:
         patch.lastErrorMsg !== undefined
           ? patch.lastErrorMsg
           : patch.status === "ok"
-          ? null
-          : prevRuntime.lastErrorMsg ?? null,
-      cooldownUntil: patch.cooldownUntil ?? (prevRuntime.cooldownUntil ?? null),
-      lastKind: patch.lastKind ?? (prevRuntime.lastKind ?? null),
-      lastSeverity: patch.lastSeverity ?? (prevRuntime.lastSeverity ?? null),
+            ? null
+            : (prevRuntime.lastErrorMsg ?? null),
+      cooldownUntil: patch.cooldownUntil ?? prevRuntime.cooldownUntil ?? null,
+      lastKind: patch.lastKind ?? prevRuntime.lastKind ?? null,
+      lastSeverity: patch.lastSeverity ?? prevRuntime.lastSeverity ?? null,
       sentCount:
         patch.sentCount !== undefined
           ? patch.sentCount
-          : prevRuntime.sentCount ?? null,
-      dedupKey: patch.dedupKey ?? (prevRuntime.dedupKey ?? null),
+          : (prevRuntime.sentCount ?? null),
+      dedupKey: patch.dedupKey ?? prevRuntime.dedupKey ?? null,
     };
 
     const nextState: Record<string, Json> = {
@@ -166,19 +160,17 @@ async function writeDirectorRuntime(
       runtime: nextRuntime as unknown as Json,
     };
 
-    await supabase
-      .from("ops_director_state")
-      .upsert(
-        {
-          restaurant_id,
-          scope: "global",
-          version: prevVersion > 0 ? prevVersion + 1 : 1,
-          last_event_at: now,
-          state_json: nextState as unknown as Json,
-          updated_at: now,
-        },
-        { onConflict: "restaurant_id,scope" }
-      );
+    await supabase.from("ops_director_state").upsert(
+      {
+        restaurant_id,
+        scope: "global",
+        version: prevVersion > 0 ? prevVersion + 1 : 1,
+        last_event_at: now,
+        state_json: nextState as unknown as Json,
+        updated_at: now,
+      },
+      { onConflict: "restaurant_id,scope" },
+    );
   } catch {
     // swallow
   }
@@ -240,12 +232,13 @@ function safeParseServiceOrder(notes?: string | null): {
 async function tryLatestBriefingOrDebrief(
   supabase: ReturnType<typeof makeSupabase>,
   restaurant_id: string,
-  service_date: string
+  service_date: string,
 ): Promise<{ ok: boolean; text?: string; updated_at?: string }> {
   const candidates = [
     {
       table: "ops_memory_items",
-      select: "kind,title,summary,details,created_at,updated_at,service_date,restaurant_id",
+      select:
+        "kind,title,summary,details,created_at,updated_at,service_date,restaurant_id",
       dateField: "service_date",
       kindField: "kind",
       kinds: ["briefing", "debrief"],
@@ -256,7 +249,8 @@ async function tryLatestBriefingOrDebrief(
     },
     {
       table: "ops_audio_jobs",
-      select: "kind,summary,transcript,created_at,updated_at,service_date,restaurant_id",
+      select:
+        "kind,summary,transcript,created_at,updated_at,service_date,restaurant_id",
       dateField: "service_date",
       kindField: "kind",
       kinds: ["briefing", "debrief"],
@@ -267,7 +261,8 @@ async function tryLatestBriefingOrDebrief(
     },
     {
       table: "ops_audio_events",
-      select: "kind,summary,details,created_at,updated_at,service_date,restaurant_id",
+      select:
+        "kind,summary,details,created_at,updated_at,service_date,restaurant_id",
       dateField: "service_date",
       kindField: "kind",
       kinds: ["briefing", "debrief"],
@@ -347,34 +342,34 @@ function deriveStatus(params: {
   if (lowCoverage) {
     const pct = Math.round(params.coverageRatio * 100);
     hints.push(
-      `Copertura stimata ${pct}%. Valuta un rinforzo sul reparto più esposto o semplifica i compiti non urgenti.`
+      `Copertura stimata ${pct}%. Valuta un rinforzo sul reparto più esposto o semplifica i compiti non urgenti.`,
     );
   }
 
   if (lowCheckin) {
     const pct = Math.round(params.checkinRatio * 100);
     hints.push(
-      `Presenze registrate ${pct}%. Verifica chi manca e prepara una sostituzione rapida.`
+      `Presenze registrate ${pct}%. Verifica chi manca e prepara una sostituzione rapida.`,
     );
   }
 
   if (veryHeavyLoad) {
     hints.push(
-      `Carico alto (pax previsti ${params.expectedPax}). Prepara un piano B e allinea i tempi tra cucina e sala.`
+      `Carico alto (pax previsti ${params.expectedPax}). Prepara un piano B e allinea i tempi tra cucina e sala.`,
     );
   } else if (heavyLoad) {
     hints.push(
-      `Carico sostenuto (pax previsti ${params.expectedPax}). Allinea apertura reparti e turni di picco.`
+      `Carico sostenuto (pax previsti ${params.expectedPax}). Allinea apertura reparti e turni di picco.`,
     );
   }
 
   if (tasksVeryBusy) {
     hints.push(
-      `Service Orders molto pieni (${params.tasksTotal}). Fai triage: priorità, owner per reparto e deleghe chiare.`
+      `Service Orders molto pieni (${params.tasksTotal}). Fai triage: priorità, owner per reparto e deleghe chiare.`,
     );
   } else if (tasksBusy) {
     hints.push(
-      `Service Orders impegnativi (${params.tasksTotal}). Assegna un owner per reparto e chiudi i punti critici prima del picco.`
+      `Service Orders impegnativi (${params.tasksTotal}). Assegna un owner per reparto e chiudi i punti critici prima del picco.`,
     );
   }
 
@@ -403,7 +398,9 @@ export async function GET(req: Request) {
     return safeResponse({
       status: "warn",
       title: "Director 2030",
-      hints: ["Seleziona ristorante e data per vedere la sintesi del servizio."],
+      hints: [
+        "Seleziona ristorante e data per vedere la sintesi del servizio.",
+      ],
       updated_at: isoNow(),
     });
   }
@@ -438,17 +435,17 @@ export async function GET(req: Request) {
 
     const assignedCount = assigns?.length ?? 0;
     const checkedInUnique = new Set(
-      (checkins ?? []).map((c: any) => c?.staff_id).filter(Boolean)
+      (checkins ?? []).map((c: any) => c?.staff_id).filter(Boolean),
     ).size;
 
     const need =
       expectedPax <= 120
         ? 6
         : expectedPax <= 180
-        ? 8
-        : expectedPax <= 240
-        ? 10
-        : 12;
+          ? 8
+          : expectedPax <= 240
+            ? 10
+            : 12;
 
     const coverageRatio = need > 0 ? Math.min(1, assignedCount / need) : 1;
     const checkinRatio = need > 0 ? Math.min(1, checkedInUnique / need) : 1;
@@ -456,7 +453,7 @@ export async function GET(req: Request) {
     const brief = await tryLatestBriefingOrDebrief(
       supabase,
       tenantId,
-      service_date
+      service_date,
     );
 
     const derived = deriveStatus({
@@ -495,7 +492,7 @@ export async function GET(req: Request) {
       hints: clampHints(hints),
       updated_at: pickUpdatedAt(
         shiftRow?.updated_at || shiftRow?.created_at,
-        brief.updated_at || null
+        brief.updated_at || null,
       ),
     });
   } catch {

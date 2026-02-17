@@ -1,71 +1,74 @@
-'use client'
+"use client";
 
-import { useState } from 'react'
-import { ShieldCheck, UserPlus } from 'lucide-react'
+import { useState } from "react";
+import { ShieldCheck, UserPlus } from "lucide-react";
 
 // Dizionario traduzioni
 const translations = {
   it: {
-    title: 'Registrazione Cliente',
-    subtitle: "Compila il form per creare il tuo profilo e accedere all'area riservata.",
-    name: 'Nome',
-    surname: 'Cognome',
-    dob: 'Data di nascita',
-    phone: 'Telefono',
-    email: 'Email',
-    gender: 'Sesso',
-    male: 'Maschio',
-    female: 'Femmina',
-    other: 'Altro',
-    privacy: 'Autorizzo il trattamento dei dati ai sensi del GDPR 679/2016.',
-    captcha: 'Conferma che sei umano',
-    register: 'Registrati',
-    registering: 'Registrazione...',
-    success: 'Registrazione inserita! Controlla la casella email.',
-    error: 'Errore nella registrazione.',
-    required: 'Campo obbligatorio',
+    title: "Registrazione Cliente",
+    subtitle:
+      "Compila il form per creare il tuo profilo e accedere all'area riservata.",
+    name: "Nome",
+    surname: "Cognome",
+    dob: "Data di nascita",
+    phone: "Telefono",
+    email: "Email",
+    gender: "Sesso",
+    male: "Maschio",
+    female: "Femmina",
+    other: "Altro",
+    privacy: "Autorizzo il trattamento dei dati ai sensi del GDPR 679/2016.",
+    captcha: "Conferma che sei umano",
+    register: "Registrati",
+    registering: "Registrazione...",
+    success: "Registrazione inserita! Controlla la casella email.",
+    error: "Errore nella registrazione.",
+    required: "Campo obbligatorio",
   },
   en: {
-    title: 'Customer Registration',
-    subtitle: 'Fill out the form to create your profile and access the reserved area.',
-    name: 'First Name',
-    surname: 'Last Name',
-    dob: 'Date of Birth',
-    phone: 'Phone',
-    email: 'Email',
-    gender: 'Gender',
-    male: 'Male',
-    female: 'Female',
-    other: 'Other',
-    privacy: 'I authorize the processing of my data in accordance with GDPR 679/2016.',
-    captcha: 'Confirm you are human',
-    register: 'Register',
-    registering: 'Registering...',
-    success: 'Registration successful! Check your inbox.',
-    error: 'Registration error.',
-    required: 'Required field',
+    title: "Customer Registration",
+    subtitle:
+      "Fill out the form to create your profile and access the reserved area.",
+    name: "First Name",
+    surname: "Last Name",
+    dob: "Date of Birth",
+    phone: "Phone",
+    email: "Email",
+    gender: "Gender",
+    male: "Male",
+    female: "Female",
+    other: "Other",
+    privacy:
+      "I authorize the processing of my data in accordance with GDPR 679/2016.",
+    captcha: "Confirm you are human",
+    register: "Register",
+    registering: "Registering...",
+    success: "Registration successful! Check your inbox.",
+    error: "Registration error.",
+    required: "Required field",
   },
   // Puoi aggiungere altre lingue...
-}
+};
 
-type Lang = keyof typeof translations
+type Lang = keyof typeof translations;
 
 export default function ReservationsPage() {
-  const [language, setLanguage] = useState<Lang>('it')
-  const t = translations[language]
+  const [language, setLanguage] = useState<Lang>("it");
+  const t = translations[language];
   const [form, setForm] = useState({
-    name: '',
-    surname: '',
-    dob: '',
-    phone: '',
-    email: '',
-    gender: '',
+    name: "",
+    surname: "",
+    dob: "",
+    phone: "",
+    email: "",
+    gender: "",
     privacy: false,
-    captcha: '',
-  })
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [success, setSuccess] = useState(false)
+    captcha: "",
+  });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState(false);
 
   // Validazione
   const validate = () => {
@@ -77,33 +80,33 @@ export default function ReservationsPage() {
       !form.email ||
       !form.gender ||
       !form.privacy ||
-      form.captcha.toLowerCase() !== '42' // Mock (puoi usare reCAPTCHA/Turnstile)
+      form.captcha.toLowerCase() !== "42" // Mock (puoi usare reCAPTCHA/Turnstile)
     ) {
-      setError(t.required)
-      return false
+      setError(t.required);
+      return false;
     }
-    setError(null)
-    return true
-  }
+    setError(null);
+    return true;
+  };
 
   // Submit
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!validate()) return
-    setLoading(true)
-    setError(null)
-    setSuccess(false)
+    e.preventDefault();
+    if (!validate()) return;
+    setLoading(true);
+    setError(null);
+    setSuccess(false);
     try {
       // Qui inserisci la chiamata a Supabase o API
       // await yourRegisterApi(form)
-      setSuccess(true)
+      setSuccess(true);
     } catch (_err) {
       // eslint: allowed unused caught errors must match /^_/u
-      setError(t.error)
+      setError(t.error);
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   return (
     <main className="max-w-md mx-auto px-4 py-8 space-y-6">
@@ -138,11 +141,15 @@ export default function ReservationsPage() {
         </div>
 
         <div>
-          <label className="block text-sm font-semibold mb-1">{t.surname} *</label>
+          <label className="block text-sm font-semibold mb-1">
+            {t.surname} *
+          </label>
           <input
             type="text"
             value={form.surname}
-            onChange={(e) => setForm((f) => ({ ...f, surname: e.target.value }))}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, surname: e.target.value }))
+            }
             className="w-full px-4 py-2 rounded-lg border border-white/10 bg-white/5 text-white"
             required
           />
@@ -160,7 +167,9 @@ export default function ReservationsPage() {
         </div>
 
         <div>
-          <label className="block text-sm font-semibold mb-1">{t.phone} *</label>
+          <label className="block text-sm font-semibold mb-1">
+            {t.phone} *
+          </label>
           <input
             type="tel"
             value={form.phone}
@@ -171,7 +180,9 @@ export default function ReservationsPage() {
         </div>
 
         <div>
-          <label className="block text-sm font-semibold mb-1">{t.email} *</label>
+          <label className="block text-sm font-semibold mb-1">
+            {t.email} *
+          </label>
           <input
             type="email"
             value={form.email}
@@ -182,7 +193,9 @@ export default function ReservationsPage() {
         </div>
 
         <div>
-          <label className="block text-sm font-semibold mb-1">{t.gender} *</label>
+          <label className="block text-sm font-semibold mb-1">
+            {t.gender} *
+          </label>
           <select
             value={form.gender}
             onChange={(e) => setForm((f) => ({ ...f, gender: e.target.value }))}
@@ -201,7 +214,9 @@ export default function ReservationsPage() {
           <input
             type="checkbox"
             checked={form.privacy}
-            onChange={(e) => setForm((f) => ({ ...f, privacy: e.target.checked }))}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, privacy: e.target.checked }))
+            }
             required
             className="accent-primary-500 w-5 h-5"
             id="privacy"
@@ -217,11 +232,15 @@ export default function ReservationsPage() {
 
         {/* CAPTCHA MOCK */}
         <div>
-          <label className="block text-sm font-semibold mb-1">{t.captcha} *</label>
+          <label className="block text-sm font-semibold mb-1">
+            {t.captcha} *
+          </label>
           <input
             type="text"
             value={form.captcha}
-            onChange={(e) => setForm((f) => ({ ...f, captcha: e.target.value }))}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, captcha: e.target.value }))
+            }
             className="w-full px-4 py-2 rounded-lg border border-white/10 bg-white/5 text-white"
             required
             placeholder="Rispondi 42"
@@ -229,8 +248,12 @@ export default function ReservationsPage() {
         </div>
 
         {/* Messaggi */}
-        {error && <div className="text-red-400 font-semibold mb-2">{error}</div>}
-        {success && <div className="text-green-400 font-semibold mb-2">{t.success}</div>}
+        {error && (
+          <div className="text-red-400 font-semibold mb-2">{error}</div>
+        )}
+        {success && (
+          <div className="text-green-400 font-semibold mb-2">{t.success}</div>
+        )}
 
         <button
           type="submit"
@@ -241,5 +264,5 @@ export default function ReservationsPage() {
         </button>
       </form>
     </main>
-  )
+  );
 }

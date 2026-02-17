@@ -22,13 +22,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 type Status = "queued" | "processing" | "done" | "error";
 type Period = "daily" | "weekly";
 
-type Json =
-  | null
-  | boolean
-  | number
-  | string
-  | Json[]
-  | { [key: string]: Json };
+type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
 type MemoryJob = {
   id: string;
@@ -138,7 +132,9 @@ function mustEnv(name: string): string {
 }
 
 function safeStr(v: unknown, maxLen = 800): string {
-  const s = String(v ?? "").trim().replace(/\s+/g, " ");
+  const s = String(v ?? "")
+    .trim()
+    .replace(/\s+/g, " ");
   if (!s) return "";
   return s.length > maxLen ? s.slice(0, maxLen - 1).trimEnd() + "…" : s;
 }
@@ -284,12 +280,10 @@ async function upsertRollup(
   supabase: SupabaseClient,
   payload: Record<string, Json>,
 ): Promise<void> {
-  const { error } = await supabase
-    .from("ops_memory_rollups")
-    .upsert(payload, {
-      onConflict: "restaurant_id,period,period_start",
-      ignoreDuplicates: false,
-    });
+  const { error } = await supabase.from("ops_memory_rollups").upsert(payload, {
+    onConflict: "restaurant_id,period,period_start",
+    ignoreDuplicates: false,
+  });
 
   if (error) {
     console.log("upsert rollup error:", error.message);
@@ -335,7 +329,9 @@ async function getOrCreateShiftTodaySafe(params: {
       if (!isDuplicateShiftConstraint(msg)) {
         console.log("getOrCreateShiftTodaySafe: rpc failed:", msg);
       } else {
-        console.log("getOrCreateShiftTodaySafe: rpc duplicate key, fallback select/upsert");
+        console.log(
+          "getOrCreateShiftTodaySafe: rpc duplicate key, fallback select/upsert",
+        );
       }
     }
   } catch (e) {
@@ -450,7 +446,9 @@ async function directorTickFromServiceShifts(params: {
   });
 
   if (!shiftId) {
-    console.log("directorTick: shiftId missing (after rpc/select/upsert fallback)");
+    console.log(
+      "directorTick: shiftId missing (after rpc/select/upsert fallback)",
+    );
     return null;
   }
 
@@ -548,40 +546,36 @@ async function directorTickFromServiceShifts(params: {
       updated_at: now,
     };
 
-    await supabase
-      .from("ops_director_state")
-      .upsert(
-        {
-          restaurant_id: restaurantId,
-          scope: "global",
-          version: prevVersion > 0 ? prevVersion + 1 : 1,
-          last_event_at: now,
-          last_job_id: jobId,
-          state_json: nextState as unknown as Json,
-          updated_at: now,
-        },
-        { onConflict: "restaurant_id,scope" },
-      );
+    await supabase.from("ops_director_state").upsert(
+      {
+        restaurant_id: restaurantId,
+        scope: "global",
+        version: prevVersion > 0 ? prevVersion + 1 : 1,
+        last_event_at: now,
+        last_job_id: jobId,
+        state_json: nextState as unknown as Json,
+        updated_at: now,
+      },
+      { onConflict: "restaurant_id,scope" },
+    );
   }
 
   // 5) watermark (incremental)
   {
     const now = new Date().toISOString();
-    await supabase
-      .from("ops_director_source_watermarks")
-      .upsert(
-        {
-          restaurant_id: restaurantId,
-          source: "service_shifts",
-          watermark_json: {
-            last_shift_id: shiftId,
-            last_service_date: serviceDateOrToday,
-            at: now,
-          } as unknown as Json,
-          updated_at: now,
-        },
-        { onConflict: "restaurant_id,source" },
-      );
+    await supabase.from("ops_director_source_watermarks").upsert(
+      {
+        restaurant_id: restaurantId,
+        source: "service_shifts",
+        watermark_json: {
+          last_shift_id: shiftId,
+          last_service_date: serviceDateOrToday,
+          at: now,
+        } as unknown as Json,
+        updated_at: now,
+      },
+      { onConflict: "restaurant_id,source" },
+    );
   }
 
   // 6) decision card "Apri briefing" (valid: evidence + CTA, dedup)
@@ -589,51 +583,49 @@ async function directorTickFromServiceShifts(params: {
     const dedupKey = `card:shift:open-briefing:${shiftId}`;
     const relatedDate = serviceDateOrToday;
 
-    await supabase
-      .from("ops_director_cards")
-      .upsert(
-        {
-          restaurant_id: restaurantId,
-          dedup_key: dedupKey,
+    await supabase.from("ops_director_cards").upsert(
+      {
+        restaurant_id: restaurantId,
+        dedup_key: dedupKey,
 
-          status: "open",
-          priority: 55,
-          category: "ops",
-          related_date: relatedDate,
+        status: "open",
+        priority: 55,
+        category: "ops",
+        related_date: relatedDate,
 
-          title: "Briefing turno: apri e registra",
-          summary:
-            "Per il turno di oggi, registra un briefing rapido (audio o testo) per allineare la squadra.",
-          reason: "Allineamento operativo di inizio turno.",
+        title: "Briefing turno: apri e registra",
+        summary:
+          "Per il turno di oggi, registra un briefing rapido (audio o testo) per allineare la squadra.",
+        reason: "Allineamento operativo di inizio turno.",
 
-          evidence_json: [
-            {
-              kind: "entity",
-              source: "service_shifts",
-              query_ref: "shift_today",
-              window: { date: relatedDate },
-              value: {
-                shift_id: shiftId,
-                service_date: relatedDate,
-                label: safeStr(shift?.label, 120) || null,
-              },
+        evidence_json: [
+          {
+            kind: "entity",
+            source: "service_shifts",
+            query_ref: "shift_today",
+            window: { date: relatedDate },
+            value: {
+              shift_id: shiftId,
+              service_date: relatedDate,
+              label: safeStr(shift?.label, 120) || null,
             },
-          ] as unknown as Json,
+          },
+        ] as unknown as Json,
 
-          cta_json: {
-            type: "open_view",
-            label: "Apri OPS Audio (Shift di oggi)",
-            href: `/admin/cockpit-live?panel=ops-audio&shiftId=${shiftId}`,
-          } as unknown as Json,
+        cta_json: {
+          type: "open_view",
+          label: "Apri OPS Audio (Shift di oggi)",
+          href: `/admin/cockpit-live?panel=ops-audio&shiftId=${shiftId}`,
+        } as unknown as Json,
 
-          tags: ["shift", "ops-audio", "director2030"],
-          payload_json: {
-            shift_id: shiftId,
-            service_date: relatedDate,
-          } as unknown as Json,
-        },
-        { onConflict: "restaurant_id,dedup_key" },
-      );
+        tags: ["shift", "ops-audio", "director2030"],
+        payload_json: {
+          shift_id: shiftId,
+          service_date: relatedDate,
+        } as unknown as Json,
+      },
+      { onConflict: "restaurant_id,dedup_key" },
+    );
   }
 
   return { shiftId, serviceDate };
@@ -759,10 +751,16 @@ function buildPosSnapshotText(args: {
   unpaidAmount: number;
   lastUpdateISO: string | null;
 }): { title: string; summary: string } {
-  const { dayISO, totalRows, tablesWithOrder, unpaidCount, unpaidAmount, lastUpdateISO } = args;
+  const {
+    dayISO,
+    totalRows,
+    tablesWithOrder,
+    unpaidCount,
+    unpaidAmount,
+    lastUpdateISO,
+  } = args;
 
-  const title =
-    `POS ${dayISO}: ordini=${tablesWithOrder}, insoluti=${unpaidCount} (${Math.round(unpaidAmount * 100) / 100}€)`;
+  const title = `POS ${dayISO}: ordini=${tablesWithOrder}, insoluti=${unpaidCount} (${Math.round(unpaidAmount * 100) / 100}€)`;
 
   const summary =
     `KPI POS (snapshot)\n` +
@@ -971,7 +969,12 @@ async function groqSummarize(params: {
       },
       {
         role: "user",
-        content: JSON.stringify({ period, periodStart, stats, items: safeItems }),
+        content: JSON.stringify({
+          period,
+          periodStart,
+          stats,
+          items: safeItems,
+        }),
       },
     ],
     temperature: 0.2,
@@ -1006,7 +1009,11 @@ async function buildAndUpsertRollups(params: {
 
   const { dailyMap, weeklyMap } = splitIntoPeriods(items);
 
-  const rollups: Array<{ period: Period; period_start: string; items: MemoryItem[] }> = [];
+  const rollups: Array<{
+    period: Period;
+    period_start: string;
+    items: MemoryItem[];
+  }> = [];
 
   for (const [d, its] of Object.entries(dailyMap))
     rollups.push({ period: "daily", period_start: d, items: its });
@@ -1040,7 +1047,8 @@ async function buildAndUpsertRollups(params: {
       console.log("groqSummarize skipped:", msg);
     }
 
-    if (!summary) summary = deterministicSummary(r.period, r.period_start, stats, r.items);
+    if (!summary)
+      summary = deterministicSummary(r.period, r.period_start, stats, r.items);
 
     await upsertRollup(supabase, {
       restaurant_id: restaurantId,
@@ -1113,7 +1121,12 @@ async function processOneMemoryJob(
     }
 
     // reload window
-    let items = await loadItemsForWindow(supabase, job.restaurant_id, startISO, endISO);
+    let items = await loadItemsForWindow(
+      supabase,
+      job.restaurant_id,
+      startISO,
+      endISO,
+    );
 
     // fallback breadcrumb only if still empty
     if (!items.length) {
@@ -1136,7 +1149,12 @@ async function processOneMemoryJob(
         source: "ops-memory-worker",
       });
 
-      items = await loadItemsForWindow(supabase, job.restaurant_id, startISO, endISO);
+      items = await loadItemsForWindow(
+        supabase,
+        job.restaurant_id,
+        startISO,
+        endISO,
+      );
     }
 
     const upserted = await buildAndUpsertRollups({
@@ -1197,13 +1215,18 @@ Deno.serve(async (req: Request) => {
     const groqApiKey = Deno.env.get("GROQ_API_KEY") || null;
 
     const url = new URL(req.url);
-    const restaurantId = (url.searchParams.get("restaurantId") || "").trim() || null;
+    const restaurantId =
+      (url.searchParams.get("restaurantId") || "").trim() || null;
 
     const supabase = createClient(supabaseUrl, serviceRole, {
       auth: { persistSession: false },
     });
 
-    const result = await processOneMemoryJob(supabase, groqApiKey, restaurantId);
+    const result = await processOneMemoryJob(
+      supabase,
+      groqApiKey,
+      restaurantId,
+    );
     return json(result, 200);
   } catch (e) {
     const msg = e instanceof Error ? e.message : "worker error";

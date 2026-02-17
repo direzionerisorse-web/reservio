@@ -1,9 +1,15 @@
-'use client'
+"use client";
 
-import { useState, useMemo, useEffect } from 'react'
-import type React from 'react'
-import { useRouter } from 'next/navigation'
-import { Calendar as CalendarIcon, List, Table, ChevronLeft, ChevronRight } from 'lucide-react'
+import { useState, useMemo, useEffect } from "react";
+import type React from "react";
+import { useRouter } from "next/navigation";
+import {
+  Calendar as CalendarIcon,
+  List,
+  Table,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 import {
   startOfMonth,
   endOfMonth,
@@ -14,99 +20,104 @@ import {
   addMonths,
   format,
   isSameMonth,
-} from 'date-fns'
-import { it } from 'date-fns/locale'
-import { RealtimePostgresChangesPayload } from '@supabase/supabase-js'
-import { supabase } from '@/lib/supabaseClient'
-import { useRestaurantStore } from '@/lib/store'
+} from "date-fns";
+import { it } from "date-fns/locale";
+import { RealtimePostgresChangesPayload } from "@supabase/supabase-js";
+import { supabase } from "@/lib/supabaseClient";
+import { useRestaurantStore } from "@/lib/store";
 
-type ReservationStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'waiting_list'
+type ReservationStatus =
+  | "pending"
+  | "confirmed"
+  | "completed"
+  | "cancelled"
+  | "waiting_list";
 
 interface Reservation {
-  id: string
-  restaurant_id?: string
-  name: string
-  email?: string
-  phone: string
-  date: string
-  time: string
-  guests_adults?: number
-  guests_children?: number
-  pax: number
-  area?: string
-  status: ReservationStatus
-  special_requests?: string
-  notes?: string
+  id: string;
+  restaurant_id?: string;
+  name: string;
+  email?: string;
+  phone: string;
+  date: string;
+  time: string;
+  guests_adults?: number;
+  guests_children?: number;
+  pax: number;
+  area?: string;
+  status: ReservationStatus;
+  special_requests?: string;
+  notes?: string;
 }
 
 interface Area {
-  id: string
-  name: string
-  restaurant_id?: string | null
+  id: string;
+  name: string;
+  restaurant_id?: string | null;
 }
 
 interface TabDef {
-  key: 'month' | 'week' | 'list'
-  label: string
-  icon: React.ComponentType<{ className?: string }>
+  key: "month" | "week" | "list";
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
 }
 
 interface MonthViewProps {
-  current: Date
-  setCurrent: React.Dispatch<React.SetStateAction<Date>>
-  reservationsByDay: Record<string, Reservation[]>
-  onSelectDate: (dateIso: string) => void
-  loading: boolean
-  selectedDate: string | null
+  current: Date;
+  setCurrent: React.Dispatch<React.SetStateAction<Date>>;
+  reservationsByDay: Record<string, Reservation[]>;
+  onSelectDate: (dateIso: string) => void;
+  loading: boolean;
+  selectedDate: string | null;
 }
 
 interface WeekViewProps {
-  current: Date
-  setCurrent: React.Dispatch<React.SetStateAction<Date>>
-  reservations: Reservation[]
-  router: ReturnType<typeof useRouter>
-  areaNameMap: Map<string, string>
+  current: Date;
+  setCurrent: React.Dispatch<React.SetStateAction<Date>>;
+  reservations: Reservation[];
+  router: ReturnType<typeof useRouter>;
+  areaNameMap: Map<string, string>;
 }
 
 interface ListViewProps {
-  reservations: Reservation[]
-  router: ReturnType<typeof useRouter>
-  areaNameMap: Map<string, string>
+  reservations: Reservation[];
+  router: ReturnType<typeof useRouter>;
+  areaNameMap: Map<string, string>;
 }
 
 const TABS: TabDef[] = [
-  { key: 'month', label: 'Mese', icon: CalendarIcon },
-  { key: 'week', label: 'Settimana', icon: Table },
-  { key: 'list', label: 'Lista', icon: List },
-]
+  { key: "month", label: "Mese", icon: CalendarIcon },
+  { key: "week", label: "Settimana", icon: Table },
+  { key: "list", label: "Lista", icon: List },
+];
 
 const slotTimes = Array.from({ length: 24 * 4 }, (_, i) => {
-  const h = Math.floor(i / 4)
-  const m = (i % 4) * 15
-  return `${h.toString().padStart(2, '0')}:${m === 0 ? '00' : m}`
-})
+  const h = Math.floor(i / 4);
+  const m = (i % 4) * 15;
+  return `${h.toString().padStart(2, "0")}:${m === 0 ? "00" : m}`;
+});
 
 const statusColor: Record<ReservationStatus, string> = {
-  confirmed: 'bg-green-600 text-white',
-  pending: 'bg-yellow-400 text-black',
-  completed: 'bg-blue-500 text-white',
-  cancelled: 'bg-red-500 text-white',
-  waiting_list: 'bg-orange-500 text-white',
-}
+  confirmed: "bg-green-600 text-white",
+  pending: "bg-yellow-400 text-black",
+  completed: "bg-blue-500 text-white",
+  cancelled: "bg-red-500 text-white",
+  waiting_list: "bg-orange-500 text-white",
+};
 
 // --- Anti-timezone per date tipo "YYYY-MM-DD"
 function parseIsoDateAsLocal(iso: string) {
-  const s = String(iso || '').trim()
-  if (!s) return new Date()
-  if (s.includes('T')) return new Date(s)
-  return new Date(`${s}T00:00:00`)
+  const s = String(iso || "").trim();
+  if (!s) return new Date();
+  if (s.includes("T")) return new Date(s);
+  return new Date(`${s}T00:00:00`);
 }
 
 function formatItalian(dt: Date): string {
-  return format(dt, 'd MMMM yyyy', { locale: it })
+  return format(dt, "d MMMM yyyy", { locale: it });
 }
 function formatItalianIso(iso: string): string {
-  return formatItalian(parseIsoDateAsLocal(iso))
+  return formatItalian(parseIsoDateAsLocal(iso));
 }
 
 function getRestaurantIdFromStore(store: any): string | null {
@@ -116,174 +127,183 @@ function getRestaurantIdFromStore(store: any): string | null {
     store?.selectedRestaurantId,
     store?.currentRestaurantId,
     store?.restaurant?.id,
-  ]
-  const found = cands.find((v) => typeof v === 'string' && v.trim())
-  return found ? String(found).trim() : null
+  ];
+  const found = cands.find((v) => typeof v === "string" && v.trim());
+  return found ? String(found).trim() : null;
 }
 
 function qs(params: Record<string, string | undefined | null>) {
-  const sp = new URLSearchParams()
+  const sp = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
-    if (v === undefined || v === null) continue
-    const s = String(v).trim()
-    if (!s) continue
-    sp.set(k, s)
+    if (v === undefined || v === null) continue;
+    const s = String(v).trim();
+    if (!s) continue;
+    sp.set(k, s);
   }
-  const out = sp.toString()
-  return out ? `?${out}` : ''
+  const out = sp.toString();
+  return out ? `?${out}` : "";
 }
 
 export default function CalendarPage() {
-  const router = useRouter()
-  const store = useRestaurantStore()
-  const restaurantId = useMemo(() => getRestaurantIdFromStore(store), [store])
+  const router = useRouter();
+  const store = useRestaurantStore();
+  const restaurantId = useMemo(() => getRestaurantIdFromStore(store), [store]);
 
-  const [tab, setTab] = useState<'month' | 'week' | 'list'>('month')
-  const [current, setCurrent] = useState<Date>(new Date())
-  const [reservations, setReservations] = useState<Reservation[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [tab, setTab] = useState<"month" | "week" | "list">("month");
+  const [current, setCurrent] = useState<Date>(new Date());
+  const [reservations, setReservations] = useState<Reservation[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const [selectedDate, setSelectedDate] = useState<string | null>(null)
-  const [dayReservations, setDayReservations] = useState<Reservation[]>([])
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [dayReservations, setDayReservations] = useState<Reservation[]>([]);
 
   // ✅ mappa area_id -> nome area
-  const [areaNameMap, setAreaNameMap] = useState<Map<string, string>>(new Map())
+  const [areaNameMap, setAreaNameMap] = useState<Map<string, string>>(
+    new Map(),
+  );
 
   // FETCH MESE - MULTI TENANT
   useEffect(() => {
     async function fetchReservations() {
-      setLoading(true)
-      setError(null)
+      setLoading(true);
+      setError(null);
 
       try {
         if (!restaurantId) {
-          setReservations([])
-          setDayReservations([])
-          setError('restaurant_id mancante: seleziona un ristorante')
-          return
+          setReservations([]);
+          setDayReservations([]);
+          setError("restaurant_id mancante: seleziona un ristorante");
+          return;
         }
 
-        const dateFrom = format(startOfMonth(current), 'yyyy-MM-dd')
-        const dateTo = format(endOfMonth(current), 'yyyy-MM-dd')
+        const dateFrom = format(startOfMonth(current), "yyyy-MM-dd");
+        const dateTo = format(endOfMonth(current), "yyyy-MM-dd");
 
         const { data, error: supabaseError } = await supabase
-          .from('reservations')
-          .select('*')
-          .eq('restaurant_id', restaurantId)
-          .gte('date', dateFrom)
-          .lte('date', dateTo)
-          .order('date', { ascending: true })
-          .order('time', { ascending: true })
+          .from("reservations")
+          .select("*")
+          .eq("restaurant_id", restaurantId)
+          .gte("date", dateFrom)
+          .lte("date", dateTo)
+          .order("date", { ascending: true })
+          .order("time", { ascending: true });
 
         if (supabaseError) {
-          setError(`Errore caricamento: ${supabaseError.message}`)
-          throw supabaseError
+          setError(`Errore caricamento: ${supabaseError.message}`);
+          throw supabaseError;
         }
 
-        setReservations((data as Reservation[]) || [])
-        setError(null)
+        setReservations((data as Reservation[]) || []);
+        setError(null);
       } catch (err: any) {
-        console.error('❌ Errore fetch prenotazioni:', err)
-        setError(err?.message || 'Errore sconosciuto')
-        setReservations([])
+        console.error("❌ Errore fetch prenotazioni:", err);
+        setError(err?.message || "Errore sconosciuto");
+        setReservations([]);
       } finally {
-        setLoading(false)
+        setLoading(false);
       }
     }
 
-    fetchReservations()
-  }, [current, restaurantId])
+    fetchReservations();
+  }, [current, restaurantId]);
 
   // ✅ FETCH NOMI AREE (robusto: tenant-first, poi fallback sugli id presenti nelle prenotazioni)
   useEffect(() => {
     (async () => {
       try {
         if (!restaurantId) {
-          setAreaNameMap(new Map())
-          return
+          setAreaNameMap(new Map());
+          return;
         }
 
         const r1 = await supabase
-          .from('restaurant_areas')
-          .select('id,name,restaurant_id')
-          .eq('restaurant_id', restaurantId)
-          .order('name')
+          .from("restaurant_areas")
+          .select("id,name,restaurant_id")
+          .eq("restaurant_id", restaurantId)
+          .order("name");
 
-        let list: Area[] = (r1.data as Area[]) || []
+        let list: Area[] = (r1.data as Area[]) || [];
 
         // se restaurant_id nelle aree è NULL/rotto, qui spesso torna 0 righe ma senza errore
         if (!r1.error && list.length === 0) {
           const ids = Array.from(
-            new Set(reservations.map((r) => (r.area ? String(r.area) : '')).filter(Boolean))
-          )
+            new Set(
+              reservations
+                .map((r) => (r.area ? String(r.area) : ""))
+                .filter(Boolean),
+            ),
+          );
 
           if (ids.length > 0) {
             const r2 = await supabase
-              .from('restaurant_areas')
-              .select('id,name,restaurant_id')
-              .in('id', ids)
+              .from("restaurant_areas")
+              .select("id,name,restaurant_id")
+              .in("id", ids);
 
-            if (!r2.error) list = (r2.data as Area[]) || []
+            if (!r2.error) list = (r2.data as Area[]) || [];
           }
         }
 
         // fallback legacy (ultima spiaggia)
         if (r1.error) {
-          const r3 = await supabase.from('restaurant_areas').select('id,name,restaurant_id').order('name')
-          if (!r3.error) list = (r3.data as Area[]) || []
+          const r3 = await supabase
+            .from("restaurant_areas")
+            .select("id,name,restaurant_id")
+            .order("name");
+          if (!r3.error) list = (r3.data as Area[]) || [];
         }
 
-        const m = new Map<string, string>()
-        list.forEach((a) => m.set(a.id, a.name))
-        setAreaNameMap(m)
+        const m = new Map<string, string>();
+        list.forEach((a) => m.set(a.id, a.name));
+        setAreaNameMap(m);
       } catch (err) {
-        console.error('❌ Errore fetch aree:', err)
-        setAreaNameMap(new Map())
+        console.error("❌ Errore fetch aree:", err);
+        setAreaNameMap(new Map());
       }
-    })()
-  }, [restaurantId, reservations])
+    })();
+  }, [restaurantId, reservations]);
 
   // MAPPA giorno -> prenotazioni
   const reservationsByDay = useMemo(() => {
-    const map: Record<string, Reservation[]> = {}
+    const map: Record<string, Reservation[]> = {};
     for (const res of reservations) {
-      if (!map[res.date]) map[res.date] = []
-      map[res.date].push(res)
+      if (!map[res.date]) map[res.date] = [];
+      map[res.date].push(res);
     }
-    return map
-  }, [reservations])
+    return map;
+  }, [reservations]);
 
   // CLICK SU GIORNO - MULTI TENANT
   const handleSelectDate = async (dateIso: string) => {
-    setSelectedDate(dateIso)
+    setSelectedDate(dateIso);
 
     try {
       if (!restaurantId) {
-        setDayReservations([])
-        setError('restaurant_id mancante: seleziona un ristorante')
-        return
+        setDayReservations([]);
+        setError("restaurant_id mancante: seleziona un ristorante");
+        return;
       }
 
       const { data, error: supabaseError } = await supabase
-        .from('reservations')
-        .select('*')
-        .eq('restaurant_id', restaurantId)
-        .eq('date', dateIso)
-        .order('time', { ascending: true })
+        .from("reservations")
+        .select("*")
+        .eq("restaurant_id", restaurantId)
+        .eq("date", dateIso)
+        .order("time", { ascending: true });
 
       if (supabaseError) {
-        console.error('❌ Error loading day reservations:', supabaseError)
-        setDayReservations([])
-        return
+        console.error("❌ Error loading day reservations:", supabaseError);
+        setDayReservations([]);
+        return;
       }
 
-      setDayReservations((data as Reservation[]) || [])
+      setDayReservations((data as Reservation[]) || []);
     } catch (err) {
-      console.error('❌ Errore caricamento prenotazioni del giorno:', err)
-      setDayReservations([])
+      console.error("❌ Errore caricamento prenotazioni del giorno:", err);
+      setDayReservations([]);
     }
-  }
+  };
 
   // ✅ Porta SEMPRE al Manage (unico form)
   const goManageNew = (dateIso?: string | null, time?: string | null) => {
@@ -291,116 +311,127 @@ export default function CalendarPage() {
       `/admin/reservations/manage${qs({
         date: dateIso || undefined,
         time: time || undefined,
-        status: 'confirmed',
-        new: '1',
-      })}`
-    )
-  }
+        status: "confirmed",
+        new: "1",
+      })}`,
+    );
+  };
 
   const goManageList = (dateIso?: string | null, time?: string | null) => {
     router.push(
       `/admin/reservations/manage${qs({
         date: dateIso || undefined,
         time: time || undefined,
-        status: 'confirmed',
-      })}`
-    )
-  }
+        status: "confirmed",
+      })}`,
+    );
+  };
 
   const goManageEdit = (id: string) => {
-    router.push(`/admin/reservations/manage${qs({ id })}`)
-  }
+    router.push(`/admin/reservations/manage${qs({ id })}`);
+  };
 
   const handleDeleteReservation = async (id: string) => {
-    if (!window.confirm('Vuoi davvero eliminare questa prenotazione?')) return
+    if (!window.confirm("Vuoi davvero eliminare questa prenotazione?")) return;
 
     if (!restaurantId) {
-      alert('restaurant_id mancante')
-      return
+      alert("restaurant_id mancante");
+      return;
     }
 
     const { error: supabaseError } = await supabase
-      .from('reservations')
+      .from("reservations")
       .delete()
-      .eq('id', id)
-      .eq('restaurant_id', restaurantId)
+      .eq("id", id)
+      .eq("restaurant_id", restaurantId);
 
     if (supabaseError) {
-      console.error('❌ Errore eliminazione prenotazione:', supabaseError)
-      alert("Errore durante l'eliminazione")
-      return
+      console.error("❌ Errore eliminazione prenotazione:", supabaseError);
+      alert("Errore durante l'eliminazione");
+      return;
     }
 
-    setReservations((prev) => prev.filter((r) => r.id !== id))
-    setDayReservations((prev) => prev.filter((r) => r.id !== id))
-  }
+    setReservations((prev) => prev.filter((r) => r.id !== id));
+    setDayReservations((prev) => prev.filter((r) => r.id !== id));
+  };
 
   // REALTIME - MULTI TENANT (channel unico per restaurant)
   useEffect(() => {
-    if (!restaurantId) return
+    if (!restaurantId) return;
 
     const channel = supabase
       .channel(`calendar-realtime:${restaurantId}`)
       .on(
-        'postgres_changes',
+        "postgres_changes",
         {
-          event: '*',
-          schema: 'public',
-          table: 'reservations',
+          event: "*",
+          schema: "public",
+          table: "reservations",
           filter: `restaurant_id=eq.${restaurantId}`,
         },
         (payload: RealtimePostgresChangesPayload<Reservation>) => {
-          const newRow = payload.new as Reservation
-          const oldRow = payload.old as Reservation
+          const newRow = payload.new as Reservation;
+          const oldRow = payload.old as Reservation;
 
           setReservations((prev) => {
-            let next = [...prev]
+            let next = [...prev];
 
-            if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
-              const idx = next.findIndex((r) => r.id === newRow.id)
-              if (idx >= 0) next[idx] = { ...next[idx], ...newRow }
-              else next.push(newRow)
+            if (
+              payload.eventType === "INSERT" ||
+              payload.eventType === "UPDATE"
+            ) {
+              const idx = next.findIndex((r) => r.id === newRow.id);
+              if (idx >= 0) next[idx] = { ...next[idx], ...newRow };
+              else next.push(newRow);
             }
 
-            if (payload.eventType === 'DELETE') {
-              next = next.filter((r) => r.id !== oldRow.id)
+            if (payload.eventType === "DELETE") {
+              next = next.filter((r) => r.id !== oldRow.id);
             }
 
             next.sort((a, b) =>
-              a.date !== b.date ? (a.date > b.date ? 1 : -1) : a.time.localeCompare(b.time)
-            )
-            return next
-          })
+              a.date !== b.date
+                ? a.date > b.date
+                  ? 1
+                  : -1
+                : a.time.localeCompare(b.time),
+            );
+            return next;
+          });
 
           setDayReservations((prev) => {
-            if (!selectedDate) return prev
+            if (!selectedDate) return prev;
 
-            const dateOfRow = payload.eventType === 'DELETE' ? oldRow?.date : newRow?.date
-            if (dateOfRow !== selectedDate) return prev
+            const dateOfRow =
+              payload.eventType === "DELETE" ? oldRow?.date : newRow?.date;
+            if (dateOfRow !== selectedDate) return prev;
 
-            let next = [...prev]
+            let next = [...prev];
 
-            if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
-              const idx = next.findIndex((r) => r.id === newRow.id)
-              if (idx >= 0) next[idx] = { ...next[idx], ...newRow }
-              else next.push(newRow)
+            if (
+              payload.eventType === "INSERT" ||
+              payload.eventType === "UPDATE"
+            ) {
+              const idx = next.findIndex((r) => r.id === newRow.id);
+              if (idx >= 0) next[idx] = { ...next[idx], ...newRow };
+              else next.push(newRow);
             }
 
-            if (payload.eventType === 'DELETE') {
-              next = next.filter((r) => r.id !== oldRow.id)
+            if (payload.eventType === "DELETE") {
+              next = next.filter((r) => r.id !== oldRow.id);
             }
 
-            next.sort((a, b) => a.time.localeCompare(b.time))
-            return next
-          })
-        }
+            next.sort((a, b) => a.time.localeCompare(b.time));
+            return next;
+          });
+        },
       )
-      .subscribe()
+      .subscribe();
 
     return () => {
-      supabase.removeChannel(channel)
-    }
-  }, [selectedDate, restaurantId])
+      supabase.removeChannel(channel);
+    };
+  }, [selectedDate, restaurantId]);
 
   return (
     <div className="max-w-7xl mx-auto p-6 pb-12 space-y-6">
@@ -415,8 +446,8 @@ export default function CalendarPage() {
               onClick={() => setTab(tabdef.key)}
               className={`px-3 py-2 rounded-lg flex items-center gap-2 font-semibold transition border ${
                 tab === tabdef.key
-                  ? 'bg-primary-600 text-white border-primary-400'
-                  : 'bg-white/10 text-primary-400 border-primary-700 hover:bg-primary-700/20'
+                  ? "bg-primary-600 text-white border-primary-400"
+                  : "bg-white/10 text-primary-400 border-primary-700 hover:bg-primary-700/20"
               }`}
             >
               <tabdef.icon className="w-5 h-5" />
@@ -429,13 +460,16 @@ export default function CalendarPage() {
       {error && (
         <div className="bg-red-500/20 border border-red-500 rounded-lg p-3 text-red-200 text-sm">
           <strong>Errore:</strong> {error}
-          <button onClick={() => window.location.reload()} className="ml-3 underline hover:text-red-100">
+          <button
+            onClick={() => window.location.reload()}
+            className="ml-3 underline hover:text-red-100"
+          >
             Ricarica pagina
           </button>
         </div>
       )}
 
-      {tab === 'month' && (
+      {tab === "month" && (
         <div className="grid grid-cols-1 lg:grid-cols-[2fr,1fr] gap-4">
           <div className="shadow-md bg-white/5 p-4 rounded-2xl min-h-[500px]">
             <MonthView
@@ -451,7 +485,9 @@ export default function CalendarPage() {
           <div className="shadow-md bg-white/5 p-4 rounded-2xl min-h-[300px] flex flex-col">
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-lg font-bold text-white">
-                {selectedDate ? `Prenotazioni ${formatItalianIso(selectedDate)}` : 'Seleziona un giorno'}
+                {selectedDate
+                  ? `Prenotazioni ${formatItalianIso(selectedDate)}`
+                  : "Seleziona un giorno"}
               </h2>
               <button
                 type="button"
@@ -459,8 +495,8 @@ export default function CalendarPage() {
                 disabled={!selectedDate}
                 className={`px-3 py-1.5 rounded-lg text-sm font-semibold transition ${
                   selectedDate
-                    ? 'bg-primary-600 text-white hover:bg-primary-700'
-                    : 'bg-white/10 text-slate-400 cursor-not-allowed'
+                    ? "bg-primary-600 text-white hover:bg-primary-700"
+                    : "bg-white/10 text-slate-400 cursor-not-allowed"
                 }`}
               >
                 + Nuova prenotazione
@@ -469,7 +505,8 @@ export default function CalendarPage() {
 
             {!selectedDate ? (
               <p className="text-sm text-neutral-400">
-                Clicca su un giorno nel calendario per vedere o creare le prenotazioni.
+                Clicca su un giorno nel calendario per vedere o creare le
+                prenotazioni.
               </p>
             ) : dayReservations.length === 0 ? (
               <div className="text-sm text-neutral-400 space-y-2">
@@ -484,7 +521,9 @@ export default function CalendarPage() {
             ) : (
               <div className="space-y-2 overflow-y-auto max-h-[420px]">
                 {dayReservations.map((res) => {
-                  const areaLabel = res.area ? areaNameMap.get(res.area) || res.area : ''
+                  const areaLabel = res.area
+                    ? areaNameMap.get(res.area) || res.area
+                    : "";
                   return (
                     <div
                       key={res.id}
@@ -502,13 +541,15 @@ export default function CalendarPage() {
                           </p>
                           <p className="text-xs text-neutral-400 truncate">
                             {res.pax} pax
-                            {areaLabel ? ` · ${areaLabel}` : ''}
-                            {res.phone ? ` · ${res.phone}` : ''}
+                            {areaLabel ? ` · ${areaLabel}` : ""}
+                            {res.phone ? ` · ${res.phone}` : ""}
                           </p>
                         </button>
                       </div>
                       <div className="flex items-center gap-1">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${statusColor[res.status]}`}>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${statusColor[res.status]}`}
+                        >
                           {res.status}
                         </span>
                         <button
@@ -527,7 +568,7 @@ export default function CalendarPage() {
                         </button>
                       </div>
                     </div>
-                  )
+                  );
                 })}
               </div>
             )}
@@ -535,19 +576,29 @@ export default function CalendarPage() {
         </div>
       )}
 
-      {tab === 'week' && (
+      {tab === "week" && (
         <div className="shadow-md bg-white/5 p-4 rounded-2xl min-h-[500px]">
-          <WeekView current={current} setCurrent={setCurrent} reservations={reservations} router={router} areaNameMap={areaNameMap} />
+          <WeekView
+            current={current}
+            setCurrent={setCurrent}
+            reservations={reservations}
+            router={router}
+            areaNameMap={areaNameMap}
+          />
         </div>
       )}
 
-      {tab === 'list' && (
+      {tab === "list" && (
         <div className="shadow-md bg-white/5 p-4 rounded-2xl min-h-[500px]">
-          <ListView reservations={reservations} router={router} areaNameMap={areaNameMap} />
+          <ListView
+            reservations={reservations}
+            router={router}
+            areaNameMap={areaNameMap}
+          />
         </div>
       )}
     </div>
-  )
+  );
 }
 
 /* ---------------------- Month View ---------------------- */
@@ -560,55 +611,71 @@ function MonthView({
   loading,
   selectedDate,
 }: MonthViewProps) {
-  const monthStart = startOfMonth(current)
-  const monthEnd = endOfMonth(current)
-  const startDate = startOfWeek(monthStart, { weekStartsOn: 1 })
-  const endDate = endOfWeek(monthEnd, { weekStartsOn: 1 })
+  const monthStart = startOfMonth(current);
+  const monthEnd = endOfMonth(current);
+  const startDate = startOfWeek(monthStart, { weekStartsOn: 1 });
+  const endDate = endOfWeek(monthEnd, { weekStartsOn: 1 });
 
-  const days: Date[] = []
+  const days: Date[] = [];
   for (let d = new Date(startDate); d <= endDate; d = addDays(d, 1)) {
-    days.push(new Date(d))
+    days.push(new Date(d));
   }
 
   return (
     <div>
       <div className="flex justify-between items-center mb-4">
-        <button onClick={() => setCurrent(subMonths(current, 1))} className="p-2 rounded-lg hover:bg-primary-700/10">
+        <button
+          onClick={() => setCurrent(subMonths(current, 1))}
+          className="p-2 rounded-lg hover:bg-primary-700/10"
+        >
           <ChevronLeft />
         </button>
-        <span className="font-bold text-xl">{format(monthStart, 'MMMM yyyy', { locale: it })}</span>
-        <button onClick={() => setCurrent(addMonths(current, 1))} className="p-2 rounded-lg hover:bg-primary-700/10">
+        <span className="font-bold text-xl">
+          {format(monthStart, "MMMM yyyy", { locale: it })}
+        </span>
+        <button
+          onClick={() => setCurrent(addMonths(current, 1))}
+          className="p-2 rounded-lg hover:bg-primary-700/10"
+        >
           <ChevronRight />
         </button>
       </div>
 
       <div className="grid grid-cols-7 gap-2 text-center font-semibold mb-1 text-slate-500">
-        {['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'].map((k) => (
+        {["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"].map((k) => (
           <div key={k}>{k}</div>
         ))}
       </div>
 
       <div className="grid grid-cols-7 gap-2">
         {days.map((day) => {
-          const isCurrentMonth = isSameMonth(day, monthStart)
-          const dateStr = format(day, 'yyyy-MM-dd')
-          const resToday = reservationsByDay[dateStr] || []
-          const hasRes = resToday.length > 0
-          const isSelected = selectedDate === dateStr
+          const isCurrentMonth = isSameMonth(day, monthStart);
+          const dateStr = format(day, "yyyy-MM-dd");
+          const resToday = reservationsByDay[dateStr] || [];
+          const hasRes = resToday.length > 0;
+          const isSelected = selectedDate === dateStr;
 
           return (
             <button
               key={dateStr}
               onClick={() => onSelectDate(dateStr)}
               className={`rounded-lg h-24 flex flex-col p-1 transition border-2 ${
-                isCurrentMonth ? 'bg-white/5 border-white/10' : 'bg-white/0 border-white/0 opacity-60'
-              } ${hasRes ? 'ring-2 ring-primary-400/40' : ''} ${
-                isSelected ? 'border-primary-500 ring-primary-500/60' : ''
+                isCurrentMonth
+                  ? "bg-white/5 border-white/10"
+                  : "bg-white/0 border-white/0 opacity-60"
+              } ${hasRes ? "ring-2 ring-primary-400/40" : ""} ${
+                isSelected ? "border-primary-500 ring-primary-500/60" : ""
               } hover:border-primary-600`}
               disabled={loading}
-              title={hasRes ? `Prenotazioni: ${resToday.length}` : 'Nessuna prenotazione'}
+              title={
+                hasRes
+                  ? `Prenotazioni: ${resToday.length}`
+                  : "Nessuna prenotazione"
+              }
             >
-              <span className="text-xs font-bold text-primary-400">{format(day, 'd')}</span>
+              <span className="text-xs font-bold text-primary-400">
+                {format(day, "d")}
+              </span>
               <div className="mt-1 flex-1 grid gap-1">
                 {resToday.slice(0, 2).map((res) => (
                   <span
@@ -619,52 +686,71 @@ function MonthView({
                   </span>
                 ))}
                 {resToday.length > 2 && (
-                  <span className="text-xs text-primary-400">+{resToday.length - 2} altro...</span>
+                  <span className="text-xs text-primary-400">
+                    +{resToday.length - 2} altro...
+                  </span>
                 )}
               </div>
             </button>
-          )
+          );
         })}
       </div>
     </div>
-  )
+  );
 }
 
 /* ---------------------- Week View ---------------------- */
 
-function WeekView({ current, setCurrent, reservations, router, areaNameMap }: WeekViewProps) {
-  const weekStart = startOfWeek(current, { weekStartsOn: 1 })
-  const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
+function WeekView({
+  current,
+  setCurrent,
+  reservations,
+  router,
+  areaNameMap,
+}: WeekViewProps) {
+  const weekStart = startOfWeek(current, { weekStartsOn: 1 });
+  const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 
-  const slotMap: Record<string, Record<string, Reservation[]>> = {}
+  const slotMap: Record<string, Record<string, Reservation[]>> = {};
   for (const day of days) {
-    const dateStr = format(day, 'yyyy-MM-dd')
-    slotMap[dateStr] = {}
-    for (const time of slotTimes) slotMap[dateStr][time] = []
+    const dateStr = format(day, "yyyy-MM-dd");
+    slotMap[dateStr] = {};
+    for (const time of slotTimes) slotMap[dateStr][time] = [];
   }
 
   for (const res of reservations) {
-    if (slotMap[res.date]?.[res.time]) slotMap[res.date][res.time].push(res)
+    if (slotMap[res.date]?.[res.time]) slotMap[res.date][res.time].push(res);
   }
 
   const goManageList = (dateStr: string, time: string) => {
-    router.push(`/admin/reservations/manage?date=${dateStr}&time=${time}&status=confirmed`)
-  }
+    router.push(
+      `/admin/reservations/manage?date=${dateStr}&time=${time}&status=confirmed`,
+    );
+  };
 
   const goManageNew = (dateStr: string, time: string) => {
-    router.push(`/admin/reservations/manage?date=${dateStr}&time=${time}&status=confirmed&new=1`)
-  }
+    router.push(
+      `/admin/reservations/manage?date=${dateStr}&time=${time}&status=confirmed&new=1`,
+    );
+  };
 
   return (
     <div>
       <div className="flex justify-between items-center mb-4">
-        <button onClick={() => setCurrent(addDays(current, -7))} className="p-2 rounded-lg hover:bg-primary-700/10">
+        <button
+          onClick={() => setCurrent(addDays(current, -7))}
+          className="p-2 rounded-lg hover:bg-primary-700/10"
+        >
           <ChevronLeft />
         </button>
         <span className="font-bold text-xl">
-          {format(weekStart, 'd MMMM yyyy', { locale: it })} — {format(addDays(weekStart, 6), 'd MMMM', { locale: it })}
+          {format(weekStart, "d MMMM yyyy", { locale: it })} —{" "}
+          {format(addDays(weekStart, 6), "d MMMM", { locale: it })}
         </span>
-        <button onClick={() => setCurrent(addDays(current, 7))} className="p-2 rounded-lg hover:bg-primary-700/10">
+        <button
+          onClick={() => setCurrent(addDays(current, 7))}
+          className="p-2 rounded-lg hover:bg-primary-700/10"
+        >
           <ChevronRight />
         </button>
       </div>
@@ -675,8 +761,11 @@ function WeekView({ current, setCurrent, reservations, router, areaNameMap }: We
             <tr>
               <th className="w-20 text-left"></th>
               {days.map((day) => (
-                <th key={format(day, 'yyyy-MM-dd')} className="px-2 pb-2 font-bold text-primary-500">
-                  {format(day, 'EEE dd', { locale: it })}
+                <th
+                  key={format(day, "yyyy-MM-dd")}
+                  className="px-2 pb-2 font-bold text-primary-500"
+                >
+                  {format(day, "EEE dd", { locale: it })}
                 </th>
               ))}
             </tr>
@@ -684,40 +773,50 @@ function WeekView({ current, setCurrent, reservations, router, areaNameMap }: We
           <tbody>
             {slotTimes.map((time) => (
               <tr key={time}>
-                <td className="pr-2 text-neutral-500 font-mono text-xs">{time}</td>
+                <td className="pr-2 text-neutral-500 font-mono text-xs">
+                  {time}
+                </td>
                 {days.map((day) => {
-                  const dateStr = format(day, 'yyyy-MM-dd')
-                  const slots = slotMap[dateStr]?.[time] || []
-                  const has = slots.length > 0
+                  const dateStr = format(day, "yyyy-MM-dd");
+                  const slots = slotMap[dateStr]?.[time] || [];
+                  const has = slots.length > 0;
 
                   return (
                     <td key={`${dateStr}-${time}`} className="px-1 py-0.5">
                       <button
                         className={`w-full rounded border px-1 py-1 transition text-left ${
                           has
-                            ? 'bg-primary-500/10 border-primary-400 hover:bg-primary-600/20'
-                            : 'bg-white/0 border-white/5 hover:bg-white/5 hover:border-primary-500/25'
+                            ? "bg-primary-500/10 border-primary-400 hover:bg-primary-600/20"
+                            : "bg-white/0 border-white/5 hover:bg-white/5 hover:border-primary-500/25"
                         }`}
-                        onClick={() => (has ? goManageList(dateStr, time) : goManageNew(dateStr, time))}
+                        onClick={() =>
+                          has
+                            ? goManageList(dateStr, time)
+                            : goManageNew(dateStr, time)
+                        }
                         title={
                           has
                             ? slots
                                 .map((s) => {
-                                  const areaLabel = s.area ? areaNameMap.get(s.area) || s.area : ''
-                                  return `${s.name} (${s.pax})${areaLabel ? ` · ${areaLabel}` : ''}`
+                                  const areaLabel = s.area
+                                    ? areaNameMap.get(s.area) || s.area
+                                    : "";
+                                  return `${s.name} (${s.pax})${areaLabel ? ` · ${areaLabel}` : ""}`;
                                 })
-                                .join(', ')
-                            : 'Crea nuova prenotazione a questo orario'
+                                .join(", ")
+                            : "Crea nuova prenotazione a questo orario"
                         }
                       >
                         {has ? (
-                          <span className="font-bold text-primary-300 text-xs">{slots.length} Prenotaz.</span>
+                          <span className="font-bold text-primary-300 text-xs">
+                            {slots.length} Prenotaz.
+                          </span>
                         ) : (
                           <span className="text-xs text-white/25">+</span>
                         )}
                       </button>
                     </td>
-                  )
+                  );
                 })}
               </tr>
             ))}
@@ -725,16 +824,16 @@ function WeekView({ current, setCurrent, reservations, router, areaNameMap }: We
         </table>
       </div>
     </div>
-  )
+  );
 }
 
 /* ---------------------- List View ---------------------- */
 
 function ListView({ reservations, router, areaNameMap }: ListViewProps) {
   const sorted = [...reservations].sort((a, b) => {
-    if (a.date !== b.date) return a.date > b.date ? 1 : -1
-    return a.time.localeCompare(b.time)
-  })
+    if (a.date !== b.date) return a.date > b.date ? 1 : -1;
+    return a.time.localeCompare(b.time);
+  });
 
   return (
     <div>
@@ -752,36 +851,47 @@ function ListView({ reservations, router, areaNameMap }: ListViewProps) {
         </thead>
         <tbody>
           {sorted.map((res) => {
-            const areaLabel = res.area ? areaNameMap.get(res.area) || res.area : '-'
+            const areaLabel = res.area
+              ? areaNameMap.get(res.area) || res.area
+              : "-";
             return (
-              <tr key={res.id} className="h-12 hover:bg-primary-950/10 transition">
+              <tr
+                key={res.id}
+                className="h-12 hover:bg-primary-950/10 transition"
+              >
                 <td>{formatItalianIso(res.date)}</td>
                 <td className="font-mono text-sm">{res.time}</td>
                 <td className="font-bold text-primary-600">{res.name}</td>
                 <td>{res.pax}</td>
                 <td className="text-neutral-400">{areaLabel}</td>
                 <td>
-                  <span className={`px-2 py-1 rounded-full text-xs font-semibold ${statusColor[res.status]}`}>
+                  <span
+                    className={`px-2 py-1 rounded-full text-xs font-semibold ${statusColor[res.status]}`}
+                  >
                     {res.status}
                   </span>
                 </td>
                 <td>
                   <button
-                    onClick={() => router.push(`/admin/reservations/manage?id=${res.id}`)}
+                    onClick={() =>
+                      router.push(`/admin/reservations/manage?id=${res.id}`)
+                    }
                     className="text-primary-400 hover:text-primary-600 text-sm"
                   >
                     Apri in Manage
                   </button>
                 </td>
               </tr>
-            )
+            );
           })}
         </tbody>
       </table>
 
       {sorted.length === 0 && (
-        <div className="text-center text-slate-400 py-16">Nessuna prenotazione trovata nel periodo.</div>
+        <div className="text-center text-slate-400 py-16">
+          Nessuna prenotazione trovata nel periodo.
+        </div>
       )}
     </div>
-  )
+  );
 }

@@ -1,12 +1,12 @@
 // app/r/[slug]/PublicRestaurantClient.tsx
 
-'use client'
+"use client";
 
-import type { CSSProperties } from 'react'
+import type { CSSProperties } from "react";
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from "react";
 
-import Image from 'next/image'
+import Image from "next/image";
 
 import {
   CalendarDays,
@@ -24,519 +24,587 @@ import {
   Building2,
   Map,
   Sparkles,
-} from 'lucide-react'
+} from "lucide-react";
 
-type Lang = 'it' | 'en' | 'es' | 'fr' | 'de' | 'pt-BR'
+type Lang = "it" | "en" | "es" | "fr" | "de" | "pt-BR";
 
 const LANGS: { key: Lang; label: string; flag: string }[] = [
-  { key: 'it', label: 'Italiano', flag: '🇮🇹' },
-  { key: 'en', label: 'English', flag: '🇬🇧' },
-  { key: 'es', label: 'Español', flag: '🇪🇸' },
-  { key: 'fr', label: 'Français', flag: '🇫🇷' },
-  { key: 'de', label: 'Deutsch', flag: '🇩🇪' },
-  { key: 'pt-BR', label: 'Português (BR)', flag: '🇧🇷' },
-]
+  { key: "it", label: "Italiano", flag: "🇮🇹" },
+  { key: "en", label: "English", flag: "🇬🇧" },
+  { key: "es", label: "Español", flag: "🇪🇸" },
+  { key: "fr", label: "Français", flag: "🇫🇷" },
+  { key: "de", label: "Deutsch", flag: "🇩🇪" },
+  { key: "pt-BR", label: "Português (BR)", flag: "🇧🇷" },
+];
 
 const T: Record<Lang, Record<string, string>> = {
   it: {
-    book: 'Prenota un tavolo',
-    booking: 'Prenotazione',
-    pickDate: 'Data',
-    pickTime: 'Orario',
-    pickTimeHint: 'Seleziona un orario',
-    servicePeriod: 'Servizio',
-    lunch: 'Pranzo',
-    dinner: 'Cena',
-    closed: 'Locale chiuso per la data selezionata.',
-    noSlots: 'Nessuno slot disponibile.',
-    area: 'Area',
+    book: "Prenota un tavolo",
+    booking: "Prenotazione",
+    pickDate: "Data",
+    pickTime: "Orario",
+    pickTimeHint: "Seleziona un orario",
+    servicePeriod: "Servizio",
+    lunch: "Pranzo",
+    dinner: "Cena",
+    closed: "Locale chiuso per la data selezionata.",
+    noSlots: "Nessuno slot disponibile.",
+    area: "Area",
     pickArea: "Seleziona un'area",
-    people: 'Persone',
-    adults: 'Adulti',
-    children: 'Bambini',
-    total: 'Totale',
-    name: 'Nome e Cognome',
-    phone: 'Telefono',
-    email: 'Email',
-    notes: 'Note (opzionale)',
-    notesPh: 'Allergie, preferenze, occasioni speciali…',
-    submit: 'Conferma prenotazione',
-    submitting: 'Invio…',
-    successTitle: 'Richiesta inviata',
-    successBody: 'Abbiamo ricevuto la richiesta. Ti contatteremo per conferma, se necessario.',
-    errorGeneric: 'Errore. Riprova tra poco.',
-    required: 'Compila i campi obbligatori.',
-    notEnough: 'Capienza insufficiente per questo orario.',
-    call: 'Chiama',
-    whatsapp: 'WhatsApp',
-    sendEmail: 'Invia email',
-    openMaps: 'Apri su Maps',
-    where: 'Dove siamo',
-    more: 'Opzioni',
-    close: 'Chiudi',
-    recap: 'Riepilogo prenotazione',
+    people: "Persone",
+    adults: "Adulti",
+    children: "Bambini",
+    total: "Totale",
+    name: "Nome e Cognome",
+    phone: "Telefono",
+    email: "Email",
+    notes: "Note (opzionale)",
+    notesPh: "Allergie, preferenze, occasioni speciali…",
+    submit: "Conferma prenotazione",
+    submitting: "Invio…",
+    successTitle: "Richiesta inviata",
+    successBody:
+      "Abbiamo ricevuto la richiesta. Ti contatteremo per conferma, se necessario.",
+    errorGeneric: "Errore. Riprova tra poco.",
+    required: "Compila i campi obbligatori.",
+    notEnough: "Capienza insufficiente per questo orario.",
+    call: "Chiama",
+    whatsapp: "WhatsApp",
+    sendEmail: "Invia email",
+    openMaps: "Apri su Maps",
+    where: "Dove siamo",
+    more: "Opzioni",
+    close: "Chiudi",
+    recap: "Riepilogo prenotazione",
 
-    notifyTitle: 'Ricevi anche una notifica (gratis)',
-    notifyHint: 'WhatsApp apre la chat del ristorante: premi “Invia”. Telegram apre il bot: premi “Start”.',
-    notifyTelegram: 'Telegram (gratis)',
-    notifyWhatsApp: 'WhatsApp (apri e invia)',
-    copyQrLink: 'Copia link QR',
-    openQrLink: 'Apri QR',
-    bookingType: 'Tipo prenotazione',
-    bookingReservation: 'Prenotazione',
-    bookingEvent: 'Evento',
-    eventType: 'Tipologia evento',
-    eventTypePlaceholder: 'Es. compleanno, laurea…',
-    eventTime: 'Orario preferito',
+    notifyTitle: "Ricevi anche una notifica (gratis)",
+    notifyHint:
+      "WhatsApp apre la chat del ristorante: premi “Invia”. Telegram apre il bot: premi “Start”.",
+    notifyTelegram: "Telegram (gratis)",
+    notifyWhatsApp: "WhatsApp (apri e invia)",
+    copyQrLink: "Copia link QR",
+    openQrLink: "Apri QR",
+    bookingType: "Tipo prenotazione",
+    bookingReservation: "Prenotazione",
+    bookingEvent: "Evento",
+    eventType: "Tipologia evento",
+    eventTypePlaceholder: "Es. compleanno, laurea…",
+    eventTime: "Orario preferito",
   },
   en: {
-    book: 'Book a table',
-    booking: 'Booking',
-    pickDate: 'Date',
-    pickTime: 'Time',
-    pickTimeHint: 'Select a time',
-    servicePeriod: 'Service',
-    lunch: 'Lunch',
-    dinner: 'Dinner',
-    closed: 'Restaurant is closed for the selected date.',
-    noSlots: 'No slots available.',
-    area: 'Area',
-    pickArea: 'Select an area',
-    people: 'Guests',
-    adults: 'Adults',
-    children: 'Children',
-    total: 'Total',
-    name: 'Full name',
-    phone: 'Phone',
-    email: 'Email',
-    notes: 'Notes (optional)',
-    notesPh: 'Allergies, preferences, special occasions…',
-    submit: 'Confirm booking',
-    submitting: 'Sending…',
-    successTitle: 'Request sent',
-    successBody: 'We received your request. We will contact you if confirmation is needed.',
-    errorGeneric: 'Error. Please try again shortly.',
-    required: 'Please fill required fields.',
-    notEnough: 'Not enough capacity for this time.',
-    call: 'Call',
-    whatsapp: 'WhatsApp',
-    sendEmail: 'Send email',
-    openMaps: 'Open in Maps',
-    where: 'Location',
-    more: 'Options',
-    close: 'Close',
-    recap: 'Booking summary',
+    book: "Book a table",
+    booking: "Booking",
+    pickDate: "Date",
+    pickTime: "Time",
+    pickTimeHint: "Select a time",
+    servicePeriod: "Service",
+    lunch: "Lunch",
+    dinner: "Dinner",
+    closed: "Restaurant is closed for the selected date.",
+    noSlots: "No slots available.",
+    area: "Area",
+    pickArea: "Select an area",
+    people: "Guests",
+    adults: "Adults",
+    children: "Children",
+    total: "Total",
+    name: "Full name",
+    phone: "Phone",
+    email: "Email",
+    notes: "Notes (optional)",
+    notesPh: "Allergies, preferences, special occasions…",
+    submit: "Confirm booking",
+    submitting: "Sending…",
+    successTitle: "Request sent",
+    successBody:
+      "We received your request. We will contact you if confirmation is needed.",
+    errorGeneric: "Error. Please try again shortly.",
+    required: "Please fill required fields.",
+    notEnough: "Not enough capacity for this time.",
+    call: "Call",
+    whatsapp: "WhatsApp",
+    sendEmail: "Send email",
+    openMaps: "Open in Maps",
+    where: "Location",
+    more: "Options",
+    close: "Close",
+    recap: "Booking summary",
 
-    notifyTitle: 'Get a free notification too',
-    notifyHint: 'WhatsApp opens the restaurant chat: press “Send”. Telegram opens the bot: press “Start”.',
-    notifyTelegram: 'Telegram (free)',
-    notifyWhatsApp: 'WhatsApp (open & send)',
-    copyQrLink: 'Copy QR link',
-    openQrLink: 'Open QR',
-    bookingType: 'Booking type',
-    bookingReservation: 'Reservation',
-    bookingEvent: 'Event',
-    eventType: 'Event type',
-    eventTypePlaceholder: 'e.g. birthday, graduation…',
-    eventTime: 'Preferred time',
+    notifyTitle: "Get a free notification too",
+    notifyHint:
+      "WhatsApp opens the restaurant chat: press “Send”. Telegram opens the bot: press “Start”.",
+    notifyTelegram: "Telegram (free)",
+    notifyWhatsApp: "WhatsApp (open & send)",
+    copyQrLink: "Copy QR link",
+    openQrLink: "Open QR",
+    bookingType: "Booking type",
+    bookingReservation: "Reservation",
+    bookingEvent: "Event",
+    eventType: "Event type",
+    eventTypePlaceholder: "e.g. birthday, graduation…",
+    eventTime: "Preferred time",
   },
   es: {
-    book: 'Reserva una mesa',
-    booking: 'Reserva',
-    pickDate: 'Fecha',
-    pickTime: 'Hora',
-    pickTimeHint: 'Selecciona una hora',
-    servicePeriod: 'Servicio',
-    lunch: 'Almuerzo',
-    dinner: 'Cena',
-    closed: 'El restaurante está cerrado en la fecha seleccionada.',
-    noSlots: 'No hay horarios disponibles.',
-    area: 'Área',
-    pickArea: 'Selecciona un área',
-    people: 'Personas',
-    adults: 'Adultos',
-    children: 'Niños',
-    total: 'Total',
-    name: 'Nombre y apellidos',
-    phone: 'Teléfono',
-    email: 'Email',
-    notes: 'Notas (opcional)',
-    notesPh: 'Alergias, preferencias, ocasiones especiales…',
-    submit: 'Confirmar reserva',
-    submitting: 'Enviando…',
-    successTitle: 'Solicitud enviada',
-    successBody: 'Hemos recibido tu solicitud. Te contactaremos si hace falta confirmación.',
-    errorGeneric: 'Error. Inténtalo de nuevo en breve.',
-    required: 'Completa los campos obligatorios.',
-    notEnough: 'Capacidad insuficiente para ese horario.',
-    call: 'Llamar',
-    whatsapp: 'WhatsApp',
-    sendEmail: 'Enviar email',
-    openMaps: 'Abrir Maps',
-    where: 'Ubicación',
-    more: 'Opciones',
-    close: 'Cerrar',
-    recap: 'Resumen',
+    book: "Reserva una mesa",
+    booking: "Reserva",
+    pickDate: "Fecha",
+    pickTime: "Hora",
+    pickTimeHint: "Selecciona una hora",
+    servicePeriod: "Servicio",
+    lunch: "Almuerzo",
+    dinner: "Cena",
+    closed: "El restaurante está cerrado en la fecha seleccionada.",
+    noSlots: "No hay horarios disponibles.",
+    area: "Área",
+    pickArea: "Selecciona un área",
+    people: "Personas",
+    adults: "Adultos",
+    children: "Niños",
+    total: "Total",
+    name: "Nombre y apellidos",
+    phone: "Teléfono",
+    email: "Email",
+    notes: "Notas (opcional)",
+    notesPh: "Alergias, preferencias, ocasiones especiales…",
+    submit: "Confirmar reserva",
+    submitting: "Enviando…",
+    successTitle: "Solicitud enviada",
+    successBody:
+      "Hemos recibido tu solicitud. Te contactaremos si hace falta confirmación.",
+    errorGeneric: "Error. Inténtalo de nuevo en breve.",
+    required: "Completa los campos obligatorios.",
+    notEnough: "Capacidad insuficiente para ese horario.",
+    call: "Llamar",
+    whatsapp: "WhatsApp",
+    sendEmail: "Enviar email",
+    openMaps: "Abrir Maps",
+    where: "Ubicación",
+    more: "Opciones",
+    close: "Cerrar",
+    recap: "Resumen",
 
-    notifyTitle: 'Recibe también una notificación (gratis)',
-    notifyHint: 'WhatsApp abre el chat del restaurante: pulsa “Enviar”. Telegram abre el bot: pulsa “Start”.',
-    notifyTelegram: 'Telegram (gratis)',
-    notifyWhatsApp: 'WhatsApp (abrir y enviar)',
-    copyQrLink: 'Copiar enlace QR',
-    openQrLink: 'Abrir QR',
-    bookingType: 'Tipo de reserva',
-    bookingReservation: 'Reserva',
-    bookingEvent: 'Evento',
-    eventType: 'Tipo de evento',
-    eventTypePlaceholder: 'Ej. cumpleaños, graduación…',
-    eventTime: 'Hora preferida',
+    notifyTitle: "Recibe también una notificación (gratis)",
+    notifyHint:
+      "WhatsApp abre el chat del restaurante: pulsa “Enviar”. Telegram abre el bot: pulsa “Start”.",
+    notifyTelegram: "Telegram (gratis)",
+    notifyWhatsApp: "WhatsApp (abrir y enviar)",
+    copyQrLink: "Copiar enlace QR",
+    openQrLink: "Abrir QR",
+    bookingType: "Tipo de reserva",
+    bookingReservation: "Reserva",
+    bookingEvent: "Evento",
+    eventType: "Tipo de evento",
+    eventTypePlaceholder: "Ej. cumpleaños, graduación…",
+    eventTime: "Hora preferida",
   },
   fr: {
-    book: 'Réserver une table',
-    booking: 'Réservation',
-    pickDate: 'Date',
-    pickTime: 'Heure',
-    pickTimeHint: 'Choisissez une heure',
-    servicePeriod: 'Service',
-    lunch: 'Déjeuner',
-    dinner: 'Dîner',
-    closed: 'Le restaurant est fermé à la date sélectionnée.',
-    noSlots: 'Aucun créneau disponible.',
-    area: 'Zone',
-    pickArea: 'Choisissez une zone',
-    people: 'Personnes',
-    adults: 'Adultes',
-    children: 'Enfants',
-    total: 'Total',
-    name: 'Nom et prénom',
-    phone: 'Téléphone',
-    email: 'Email',
-    notes: 'Notes (optionnel)',
-    notesPh: 'Allergies, préférences, occasions spéciales…',
-    submit: 'Confirmer',
-    submitting: 'Envoi…',
-    successTitle: 'Demande envoyée',
-    successBody: 'Nous avons reçu votre demande. Nous vous contacterons si nécessaire.',
-    errorGeneric: 'Erreur. Réessayez bientôt.',
-    required: 'Veuillez remplir les champs obligatoires.',
-    notEnough: 'Capacité insuffisante pour cet horaire.',
-    call: 'Appeler',
-    whatsapp: 'WhatsApp',
-    sendEmail: 'Envoyer email',
-    openMaps: 'Ouvrir Maps',
-    where: 'Adresse',
-    more: 'Options',
-    close: 'Fermer',
-    recap: 'Récapitulatif',
+    book: "Réserver une table",
+    booking: "Réservation",
+    pickDate: "Date",
+    pickTime: "Heure",
+    pickTimeHint: "Choisissez une heure",
+    servicePeriod: "Service",
+    lunch: "Déjeuner",
+    dinner: "Dîner",
+    closed: "Le restaurant est fermé à la date sélectionnée.",
+    noSlots: "Aucun créneau disponible.",
+    area: "Zone",
+    pickArea: "Choisissez une zone",
+    people: "Personnes",
+    adults: "Adultes",
+    children: "Enfants",
+    total: "Total",
+    name: "Nom et prénom",
+    phone: "Téléphone",
+    email: "Email",
+    notes: "Notes (optionnel)",
+    notesPh: "Allergies, préférences, occasions spéciales…",
+    submit: "Confirmer",
+    submitting: "Envoi…",
+    successTitle: "Demande envoyée",
+    successBody:
+      "Nous avons reçu votre demande. Nous vous contacterons si nécessaire.",
+    errorGeneric: "Erreur. Réessayez bientôt.",
+    required: "Veuillez remplir les champs obligatoires.",
+    notEnough: "Capacité insuffisante pour cet horaire.",
+    call: "Appeler",
+    whatsapp: "WhatsApp",
+    sendEmail: "Envoyer email",
+    openMaps: "Ouvrir Maps",
+    where: "Adresse",
+    more: "Options",
+    close: "Fermer",
+    recap: "Récapitulatif",
 
-    notifyTitle: 'Recevez aussi une notification gratuite',
-    notifyHint: 'WhatsApp ouvre le chat du restaurant: appuyez sur “Envoyer”. Telegram ouvre le bot: appuyez sur “Start”.',
-    notifyTelegram: 'Telegram (gratuit)',
-    notifyWhatsApp: 'WhatsApp (ouvrir et envoyer)',
-    copyQrLink: 'Copier le lien QR',
-    openQrLink: 'Ouvrir QR',
-    bookingType: 'Type de réservation',
-    bookingReservation: 'Réservation',
-    bookingEvent: 'Événement',
+    notifyTitle: "Recevez aussi une notification gratuite",
+    notifyHint:
+      "WhatsApp ouvre le chat du restaurant: appuyez sur “Envoyer”. Telegram ouvre le bot: appuyez sur “Start”.",
+    notifyTelegram: "Telegram (gratuit)",
+    notifyWhatsApp: "WhatsApp (ouvrir et envoyer)",
+    copyQrLink: "Copier le lien QR",
+    openQrLink: "Ouvrir QR",
+    bookingType: "Type de réservation",
+    bookingReservation: "Réservation",
+    bookingEvent: "Événement",
     eventType: "Type d'événement",
-    eventTypePlaceholder: 'Ex. anniversaire, remise de diplôme…',
-    eventTime: 'Heure souhaitée',
+    eventTypePlaceholder: "Ex. anniversaire, remise de diplôme…",
+    eventTime: "Heure souhaitée",
   },
   de: {
-    book: 'Tisch reservieren',
-    booking: 'Reservierung',
-    pickDate: 'Datum',
-    pickTime: 'Uhrzeit',
-    pickTimeHint: 'Uhrzeit wählen',
-    servicePeriod: 'Service',
-    lunch: 'Mittagessen',
-    dinner: 'Abendessen',
-    closed: 'Das Restaurant ist am gewählten Datum geschlossen.',
-    noSlots: 'Keine Slots verfügbar.',
-    area: 'Bereich',
-    pickArea: 'Bereich auswählen',
-    people: 'Personen',
-    adults: 'Erwachsene',
-    children: 'Kinder',
-    total: 'Gesamt',
-    name: 'Vor- und Nachname',
-    phone: 'Telefon',
-    email: 'Email',
-    notes: 'Notizen (optional)',
-    notesPh: 'Allergien, Wünsche, besondere Anlässe…',
-    submit: 'Bestätigen',
-    submitting: 'Senden…',
-    successTitle: 'Anfrage gesendet',
-    successBody: 'Wir haben deine Anfrage erhalten. Wir melden uns ggf. zur Bestätigung.',
-    errorGeneric: 'Fehler. Bitte später erneut versuchen.',
-    required: 'Bitte Pflichtfelder ausfüllen.',
-    notEnough: 'Nicht genug Kapazität für diese Uhrzeit.',
-    call: 'Anrufen',
-    whatsapp: 'WhatsApp',
-    sendEmail: 'Email senden',
-    openMaps: 'In Maps öffnen',
-    where: 'Standort',
-    more: 'Optionen',
-    close: 'Schließen',
-    recap: 'Übersicht',
+    book: "Tisch reservieren",
+    booking: "Reservierung",
+    pickDate: "Datum",
+    pickTime: "Uhrzeit",
+    pickTimeHint: "Uhrzeit wählen",
+    servicePeriod: "Service",
+    lunch: "Mittagessen",
+    dinner: "Abendessen",
+    closed: "Das Restaurant ist am gewählten Datum geschlossen.",
+    noSlots: "Keine Slots verfügbar.",
+    area: "Bereich",
+    pickArea: "Bereich auswählen",
+    people: "Personen",
+    adults: "Erwachsene",
+    children: "Kinder",
+    total: "Gesamt",
+    name: "Vor- und Nachname",
+    phone: "Telefon",
+    email: "Email",
+    notes: "Notizen (optional)",
+    notesPh: "Allergien, Wünsche, besondere Anlässe…",
+    submit: "Bestätigen",
+    submitting: "Senden…",
+    successTitle: "Anfrage gesendet",
+    successBody:
+      "Wir haben deine Anfrage erhalten. Wir melden uns ggf. zur Bestätigung.",
+    errorGeneric: "Fehler. Bitte später erneut versuchen.",
+    required: "Bitte Pflichtfelder ausfüllen.",
+    notEnough: "Nicht genug Kapazität für diese Uhrzeit.",
+    call: "Anrufen",
+    whatsapp: "WhatsApp",
+    sendEmail: "Email senden",
+    openMaps: "In Maps öffnen",
+    where: "Standort",
+    more: "Optionen",
+    close: "Schließen",
+    recap: "Übersicht",
 
-    notifyTitle: 'Kostenlose Benachrichtigung erhalten',
-    notifyHint: 'WhatsApp öffnet den Chat des Restaurants: „Senden“ drücken. Telegram öffnet den Bot: „Start“ drücken.',
-    notifyTelegram: 'Telegram (gratis)',
-    notifyWhatsApp: 'WhatsApp (öffnen & senden)',
-    copyQrLink: 'QR-Link kopieren',
-    openQrLink: 'QR öffnen',
-    bookingType: 'Buchungstyp',
-    bookingReservation: 'Reservierung',
-    bookingEvent: 'Event',
-    eventType: 'Event-Typ',
-    eventTypePlaceholder: 'z.B. Geburtstag, Abschluss…',
-    eventTime: 'Wunschzeit',
+    notifyTitle: "Kostenlose Benachrichtigung erhalten",
+    notifyHint:
+      "WhatsApp öffnet den Chat des Restaurants: „Senden“ drücken. Telegram öffnet den Bot: „Start“ drücken.",
+    notifyTelegram: "Telegram (gratis)",
+    notifyWhatsApp: "WhatsApp (öffnen & senden)",
+    copyQrLink: "QR-Link kopieren",
+    openQrLink: "QR öffnen",
+    bookingType: "Buchungstyp",
+    bookingReservation: "Reservierung",
+    bookingEvent: "Event",
+    eventType: "Event-Typ",
+    eventTypePlaceholder: "z.B. Geburtstag, Abschluss…",
+    eventTime: "Wunschzeit",
   },
-  'pt-BR': {
-    book: 'Reserve uma mesa',
-    booking: 'Reserva',
-    pickDate: 'Data',
-    pickTime: 'Horário',
-    pickTimeHint: 'Selecione um horário',
-    servicePeriod: 'Serviço',
-    lunch: 'Almoço',
-    dinner: 'Jantar',
-    closed: 'O restaurante está fechado na data selecionada.',
-    noSlots: 'Sem horários disponíveis.',
-    area: 'Área',
-    pickArea: 'Selecione uma área',
-    people: 'Pessoas',
-    adults: 'Adultos',
-    children: 'Crianças',
-    total: 'Total',
-    name: 'Nome completo',
-    phone: 'Telefone',
-    email: 'Email',
-    notes: 'Observações (opcional)',
-    notesPh: 'Alergias, preferências, ocasiões especiais…',
-    submit: 'Confirmar reserva',
-    submitting: 'Enviando…',
-    successTitle: 'Pedido enviado',
-    successBody: 'Recebemos seu pedido. Vamos entrar em contato se precisar confirmar.',
-    errorGeneric: 'Erro. Tente novamente em instantes.',
-    required: 'Preencha os campos obrigatórios.',
-    notEnough: 'Capacidade insuficiente para esse horário.',
-    call: 'Ligar',
-    whatsapp: 'WhatsApp',
-    sendEmail: 'Enviar email',
-    openMaps: 'Abrir Maps',
-    where: 'Local',
-    more: 'Opções',
-    close: 'Fechar',
-    recap: 'Resumo',
+  "pt-BR": {
+    book: "Reserve uma mesa",
+    booking: "Reserva",
+    pickDate: "Data",
+    pickTime: "Horário",
+    pickTimeHint: "Selecione um horário",
+    servicePeriod: "Serviço",
+    lunch: "Almoço",
+    dinner: "Jantar",
+    closed: "O restaurante está fechado na data selecionada.",
+    noSlots: "Sem horários disponíveis.",
+    area: "Área",
+    pickArea: "Selecione uma área",
+    people: "Pessoas",
+    adults: "Adultos",
+    children: "Crianças",
+    total: "Total",
+    name: "Nome completo",
+    phone: "Telefone",
+    email: "Email",
+    notes: "Observações (opcional)",
+    notesPh: "Alergias, preferências, ocasiões especiais…",
+    submit: "Confirmar reserva",
+    submitting: "Enviando…",
+    successTitle: "Pedido enviado",
+    successBody:
+      "Recebemos seu pedido. Vamos entrar em contato se precisar confirmar.",
+    errorGeneric: "Erro. Tente novamente em instantes.",
+    required: "Preencha os campos obrigatórios.",
+    notEnough: "Capacidade insuficiente para esse horário.",
+    call: "Ligar",
+    whatsapp: "WhatsApp",
+    sendEmail: "Enviar email",
+    openMaps: "Abrir Maps",
+    where: "Local",
+    more: "Opções",
+    close: "Fechar",
+    recap: "Resumo",
 
-    notifyTitle: 'Receba também uma notificação (grátis)',
-    notifyHint: 'WhatsApp abre o chat do restaurante: pressione “Enviar”. Telegram abre o bot: pressione “Start”.',
-    notifyTelegram: 'Telegram (grátis)',
-    notifyWhatsApp: 'WhatsApp (abrir e enviar)',
-    copyQrLink: 'Copiar link do QR',
-    openQrLink: 'Abrir QR',
-    bookingType: 'Tipo de reserva',
-    bookingReservation: 'Reserva',
-    bookingEvent: 'Evento',
-    eventType: 'Tipo de evento',
-    eventTypePlaceholder: 'Ex. aniversário, formatura…',
-    eventTime: 'Horário preferido',
+    notifyTitle: "Receba também uma notificação (grátis)",
+    notifyHint:
+      "WhatsApp abre o chat do restaurante: pressione “Enviar”. Telegram abre o bot: pressione “Start”.",
+    notifyTelegram: "Telegram (grátis)",
+    notifyWhatsApp: "WhatsApp (abrir e enviar)",
+    copyQrLink: "Copiar link do QR",
+    openQrLink: "Abrir QR",
+    bookingType: "Tipo de reserva",
+    bookingReservation: "Reserva",
+    bookingEvent: "Evento",
+    eventType: "Tipo de evento",
+    eventTypePlaceholder: "Ex. aniversário, formatura…",
+    eventTime: "Horário preferido",
   },
-}
+};
 
 type RestaurantPublic = {
-  id: string
-  name: string
-  slug: string
-  default_language: string
-  timezone: string
-  phone?: string | null
-  email?: string | null
-  address?: string | null
-  city?: string | null
-  country?: string | null
-  logo_url?: string | null
-  cover_url?: string | null
+  id: string;
+  name: string;
+  slug: string;
+  default_language: string;
+  timezone: string;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  city?: string | null;
+  country?: string | null;
+  logo_url?: string | null;
+  cover_url?: string | null;
   // opzionale: nota orari “umana” (es. "Chiuso il Lunedì..."), se presente nello schema.
-  public_hours_note?: string | null
-  capacity_per_slot?: number | null
-  slot_step_minutes?: number | null
-  operating_hours?: any | null
-  closed_weekdays?: number[] | null
-  public_display_name?: string | null
-  public_place_type?: string | null
-  public_tagline?: string | null
-}
+  public_hours_note?: string | null;
+  capacity_per_slot?: number | null;
+  slot_step_minutes?: number | null;
+  operating_hours?: any | null;
+  closed_weekdays?: number[] | null;
+  public_display_name?: string | null;
+  public_place_type?: string | null;
+  public_tagline?: string | null;
+};
 
-type AvailabilitySlot = { time: string; remaining: number; capacity: number }
+type AvailabilitySlot = { time: string; remaining: number; capacity: number };
 
 type AvailabilityResponse = {
   restaurant: {
-    slug: string
-    timezone: string
-    default_language: string
-    capacity_per_slot?: number
-    slot_step_minutes?: number
-  }
-  date: string
-  closed: boolean
-  slots: AvailabilitySlot[]
-}
+    slug: string;
+    timezone: string;
+    default_language: string;
+    capacity_per_slot?: number;
+    slot_step_minutes?: number;
+  };
+  date: string;
+  closed: boolean;
+  slots: AvailabilitySlot[];
+};
 
-type PublicArea = { id: string; name: string; public_visible?: boolean | null }
+type PublicArea = { id: string; name: string; public_visible?: boolean | null };
 
-type PublicAreasResponse = { ok?: boolean; areas?: PublicArea[]; error?: string }
+type PublicAreasResponse = {
+  ok?: boolean;
+  areas?: PublicArea[];
+  error?: string;
+};
 
 async function readJsonSafe(res: Response) {
   try {
-    return await res.json()
+    return await res.json();
   } catch {
-    return null
+    return null;
   }
 }
 
 function todayISO(): string {
-  return new Date().toISOString().slice(0, 10)
+  return new Date().toISOString().slice(0, 10);
 }
 
-function normalizePhoneForWhatsApp(phone: string | null | undefined, countryHint?: string | null): string | null {
-  const raw = String(phone || '').trim()
-  if (!raw) return null
+function normalizePhoneForWhatsApp(
+  phone: string | null | undefined,
+  countryHint?: string | null,
+): string | null {
+  const raw = String(phone || "").trim();
+  if (!raw) return null;
 
-  let digits = raw.replace(/\D+/g, '')
-  if (!digits) return null
+  let digits = raw.replace(/\D+/g, "");
+  if (!digits) return null;
 
-  if (digits.startsWith('00')) digits = digits.slice(2)
+  if (digits.startsWith("00")) digits = digits.slice(2);
 
-  const hint = String(countryHint || '').toLowerCase()
-  const assumeItaly = !hint || hint === 'it' || hint.includes('ital')
+  const hint = String(countryHint || "").toLowerCase();
+  const assumeItaly = !hint || hint === "it" || hint.includes("ital");
 
   // Best-effort: if number looks local (9–11 digits) and we're likely in Italy, prefix 39
-  if (assumeItaly && !digits.startsWith('39') && digits.length >= 9 && digits.length <= 11) {
-    digits = `39${digits}`
+  if (
+    assumeItaly &&
+    !digits.startsWith("39") &&
+    digits.length >= 9 &&
+    digits.length <= 11
+  ) {
+    digits = `39${digits}`;
   }
 
   // WhatsApp requires full international number without '+'
-  return digits
+  return digits;
 }
 
 function buildCheckinQrLink(reservationId: string | null | undefined) {
-  if (!reservationId) return null
-  const base = typeof window !== 'undefined' ? window.location.origin : ''
-  if (!base) return null
-  return `${base}/checkin?rid=${encodeURIComponent(reservationId)}`
+  if (!reservationId) return null;
+  const base = typeof window !== "undefined" ? window.location.origin : "";
+  if (!base) return null;
+  return `${base}/checkin?rid=${encodeURIComponent(reservationId)}`;
 }
 
-function buildWhatsAppLink(restaurantPhone: string | null | undefined, message: string, countryHint?: string | null) {
-  const digits = normalizePhoneForWhatsApp(restaurantPhone, countryHint)
-  if (!digits) return null
-  return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`
+function buildWhatsAppLink(
+  restaurantPhone: string | null | undefined,
+  message: string,
+  countryHint?: string | null,
+) {
+  const digits = normalizePhoneForWhatsApp(restaurantPhone, countryHint);
+  if (!digits) return null;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }
 
 function safeCopyToClipboard(text: string) {
   try {
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      return navigator.clipboard.writeText(text)
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      return navigator.clipboard.writeText(text);
     }
   } catch {}
   // fallback
   try {
-    const el = document.createElement('textarea')
-    el.value = text
-    el.style.position = 'fixed'
-    el.style.opacity = '0'
-    document.body.appendChild(el)
-    el.focus()
-    el.select()
-    document.execCommand('copy')
-    document.body.removeChild(el)
-    return Promise.resolve()
+    const el = document.createElement("textarea");
+    el.value = text;
+    el.style.position = "fixed";
+    el.style.opacity = "0";
+    document.body.appendChild(el);
+    el.focus();
+    el.select();
+    document.execCommand("copy");
+    document.body.removeChild(el);
+    return Promise.resolve();
   } catch {
-    return Promise.reject(new Error('copy_failed'))
+    return Promise.reject(new Error("copy_failed"));
   }
 }
 
 function phoneForTel(raw: string) {
-  const cleaned = (raw || '').trim()
-  if (!cleaned) return ''
-  const hasPlus = cleaned.startsWith('+')
-  const digits = cleaned.replace(/[^\d]/g, '')
-  if (!digits) return ''
-  return hasPlus ? `+${digits}` : digits
+  const cleaned = (raw || "").trim();
+  if (!cleaned) return "";
+  const hasPlus = cleaned.startsWith("+");
+  const digits = cleaned.replace(/[^\d]/g, "");
+  if (!digits) return "";
+  return hasPlus ? `+${digits}` : digits;
 }
 
 function pickString(...vals: any[]): string {
   for (const v of vals) {
-    if (typeof v === 'string' && v.trim()) return v.trim()
+    if (typeof v === "string" && v.trim()) return v.trim();
   }
-  return ''
+  return "";
 }
 
 function areaAccent(index: number) {
   const presets = [
-    { ring: 'ring-cyan-400/25', border: 'border-cyan-400/25', bg: 'bg-cyan-500/10', text: 'text-cyan-200', dot: 'bg-cyan-400' },
-    { ring: 'ring-purple-400/25', border: 'border-purple-400/25', bg: 'bg-purple-500/10', text: 'text-purple-200', dot: 'bg-purple-400' },
-    { ring: 'ring-amber-400/25', border: 'border-amber-400/25', bg: 'bg-amber-500/10', text: 'text-amber-200', dot: 'bg-amber-400' },
-    { ring: 'ring-emerald-400/25', border: 'border-emerald-400/25', bg: 'bg-emerald-500/10', text: 'text-emerald-200', dot: 'bg-emerald-400' },
-    { ring: 'ring-fuchsia-400/25', border: 'border-fuchsia-400/25', bg: 'bg-fuchsia-500/10', text: 'text-fuchsia-200', dot: 'bg-fuchsia-400' },
-  ]
-  return presets[index % presets.length]
+    {
+      ring: "ring-cyan-400/25",
+      border: "border-cyan-400/25",
+      bg: "bg-cyan-500/10",
+      text: "text-cyan-200",
+      dot: "bg-cyan-400",
+    },
+    {
+      ring: "ring-purple-400/25",
+      border: "border-purple-400/25",
+      bg: "bg-purple-500/10",
+      text: "text-purple-200",
+      dot: "bg-purple-400",
+    },
+    {
+      ring: "ring-amber-400/25",
+      border: "border-amber-400/25",
+      bg: "bg-amber-500/10",
+      text: "text-amber-200",
+      dot: "bg-amber-400",
+    },
+    {
+      ring: "ring-emerald-400/25",
+      border: "border-emerald-400/25",
+      bg: "bg-emerald-500/10",
+      text: "text-emerald-200",
+      dot: "bg-emerald-400",
+    },
+    {
+      ring: "ring-fuchsia-400/25",
+      border: "border-fuchsia-400/25",
+      bg: "bg-fuchsia-500/10",
+      text: "text-fuchsia-200",
+      dot: "bg-fuchsia-400",
+    },
+  ];
+  return presets[index % presets.length];
 }
 
 export default function PublicRestaurantClient({ slug }: { slug: string }) {
-  const [lang, setLang] = useState<Lang>('it')
-  const t = T[lang]
+  const [lang, setLang] = useState<Lang>("it");
+  const t = T[lang];
 
-  const [restaurant, setRestaurant] = useState<RestaurantPublic | null>(null)
-  const [loadingRestaurant, setLoadingRestaurant] = useState(true)
+  const [restaurant, setRestaurant] = useState<RestaurantPublic | null>(null);
+  const [loadingRestaurant, setLoadingRestaurant] = useState(true);
 
-  const [areas, setAreas] = useState<PublicArea[]>([])
-  const [loadingAreas, setLoadingAreas] = useState(false)
-  const [areaId, setAreaId] = useState('')
+  const [areas, setAreas] = useState<PublicArea[]>([]);
+  const [loadingAreas, setLoadingAreas] = useState(false);
+  const [areaId, setAreaId] = useState("");
 
-  const [loadingAvail, setLoadingAvail] = useState(false)
-  const [availability, setAvailability] = useState<AvailabilityResponse | null>(null)
+  const [loadingAvail, setLoadingAvail] = useState(false);
+  const [availability, setAvailability] = useState<AvailabilityResponse | null>(
+    null,
+  );
 
-  const [date, setDate] = useState(todayISO())
-  const [time, setTime] = useState('')
+  const [date, setDate] = useState(todayISO());
+  const [time, setTime] = useState("");
 
-  const [servicePeriod, setServicePeriod] = useState<'lunch' | 'dinner'>('dinner')
-  const [bookingMode, setBookingMode] = useState<'service' | 'event'>('service')
-  const [eventTypeText, setEventTypeText] = useState('')
+  const [servicePeriod, setServicePeriod] = useState<"lunch" | "dinner">(
+    "dinner",
+  );
+  const [bookingMode, setBookingMode] = useState<"service" | "event">(
+    "service",
+  );
+  const [eventTypeText, setEventTypeText] = useState("");
 
-  const [adults, setAdults] = useState(2)
-  const [children, setChildren] = useState(0)
-  const pax = useMemo(() => Math.max(1, Number(adults || 0) + Number(children || 0)), [adults, children])
+  const [adults, setAdults] = useState(2);
+  const [children, setChildren] = useState(0);
+  const pax = useMemo(
+    () => Math.max(1, Number(adults || 0) + Number(children || 0)),
+    [adults, children],
+  );
 
-  const [name, setName] = useState('')
-  const [phone, setPhone] = useState('')
-  const [email, setEmail] = useState('')
-  const [notes, setNotes] = useState('')
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [notes, setNotes] = useState("");
 
-  const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState('')
-  const [success, setSuccess] = useState<{ id?: string } | null>(null)
-  const [showRecap, setShowRecap] = useState(false)
-  const [toast, setToast] = useState('')
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState<{ id?: string } | null>(null);
+  const [showRecap, setShowRecap] = useState(false);
+  const [toast, setToast] = useState("");
 
   const meta = useMemo(
     () =>
-      restaurant?.operating_hours && typeof restaurant.operating_hours === 'object'
+      restaurant?.operating_hours &&
+      typeof restaurant.operating_hours === "object"
         ? (restaurant.operating_hours as any).__meta
         : null,
-    [restaurant?.operating_hours]
-  )
+    [restaurant?.operating_hours],
+  );
 
   const publicDisplayName = useMemo(() => {
     return pickString(
       restaurant?.public_display_name,
       (meta as any)?.public_display_name,
       (meta as any)?.public_name,
-      (meta as any)?.display_name
-    )
-  }, [restaurant?.public_display_name, meta])
+      (meta as any)?.display_name,
+    );
+  }, [restaurant?.public_display_name, meta]);
 
   const venueType = useMemo(() => {
     return pickString(
@@ -544,223 +612,245 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
       (meta as any)?.public_place_type,
       (meta as any)?.place_type,
       (meta as any)?.venue,
-      (meta as any)?.type
-    )
-  }, [restaurant?.public_place_type, meta])
+      (meta as any)?.type,
+    );
+  }, [restaurant?.public_place_type, meta]);
 
   const tagline = useMemo(() => {
     return pickString(
       restaurant?.public_tagline,
       (meta as any)?.public_tagline,
-      (meta as any)?.tagline
-    )
-  }, [restaurant?.public_tagline, meta])
+      (meta as any)?.tagline,
+    );
+  }, [restaurant?.public_tagline, meta]);
 
   const effectiveName = useMemo(() => {
-    return pickString(publicDisplayName, restaurant?.name, slug)
-  }, [publicDisplayName, restaurant?.name, slug])
+    return pickString(publicDisplayName, restaurant?.name, slug);
+  }, [publicDisplayName, restaurant?.name, slug]);
 
   const coverStyle = useMemo(() => {
-    const cover = restaurant?.cover_url
-    if (!cover) return {} as CSSProperties
+    const cover = restaurant?.cover_url;
+    if (!cover) return {} as CSSProperties;
     return {
       backgroundImage: `url(${cover})`,
-      backgroundSize: 'cover',
-      backgroundPosition: 'center',
-    } as CSSProperties
-  }, [restaurant?.cover_url])
+      backgroundSize: "cover",
+      backgroundPosition: "center",
+    } as CSSProperties;
+  }, [restaurant?.cover_url]);
 
   const fullAddress = useMemo(() => {
-    const parts: string[] = []
-    if (restaurant?.address) parts.push(restaurant.address)
-    if (restaurant?.city) parts.push(restaurant.city)
-    if (restaurant?.country) parts.push(restaurant.country)
-    return parts.filter(Boolean).join(', ')
-  }, [restaurant?.address, restaurant?.city, restaurant?.country])
+    const parts: string[] = [];
+    if (restaurant?.address) parts.push(restaurant.address);
+    if (restaurant?.city) parts.push(restaurant.city);
+    if (restaurant?.country) parts.push(restaurant.country);
+    return parts.filter(Boolean).join(", ");
+  }, [restaurant?.address, restaurant?.city, restaurant?.country]);
 
   const mapsQuery = useMemo(() => {
-    const q = [effectiveName, fullAddress].filter(Boolean).join(' ')
-    return q.trim()
-  }, [effectiveName, fullAddress])
+    const q = [effectiveName, fullAddress].filter(Boolean).join(" ");
+    return q.trim();
+  }, [effectiveName, fullAddress]);
 
   const mapOpenUrl = useMemo(() => {
-    if (!mapsQuery) return ''
-    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery)}`
-  }, [mapsQuery])
+    if (!mapsQuery) return "";
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery)}`;
+  }, [mapsQuery]);
 
   const mapEmbedUrl = useMemo(() => {
-    if (!mapsQuery) return ''
-    return `https://www.google.com/maps?q=${encodeURIComponent(mapsQuery)}&output=embed`
-  }, [mapsQuery])
+    if (!mapsQuery) return "";
+    return `https://www.google.com/maps?q=${encodeURIComponent(mapsQuery)}&output=embed`;
+  }, [mapsQuery]);
 
   const telHref = useMemo(() => {
-    const v = restaurant?.phone ? phoneForTel(restaurant.phone) : ''
-    return v ? `tel:${v}` : ''
-  }, [restaurant?.phone])
+    const v = restaurant?.phone ? phoneForTel(restaurant.phone) : "";
+    return v ? `tel:${v}` : "";
+  }, [restaurant?.phone]);
 
   const waHref = useMemo(() => {
-    const digits = normalizePhoneForWhatsApp(restaurant?.phone || null, restaurant?.country || null)
-    return digits ? `https://wa.me/${digits}` : ''
-  }, [restaurant?.phone, restaurant?.country])
+    const digits = normalizePhoneForWhatsApp(
+      restaurant?.phone || null,
+      restaurant?.country || null,
+    );
+    return digits ? `https://wa.me/${digits}` : "";
+  }, [restaurant?.phone, restaurant?.country]);
 
   const mailHref = useMemo(() => {
-    const v = (restaurant?.email || '').trim()
-    return v ? `mailto:${v}` : ''
-  }, [restaurant?.email])
+    const v = (restaurant?.email || "").trim();
+    return v ? `mailto:${v}` : "";
+  }, [restaurant?.email]);
 
-  const areaName = useMemo(() => areas.find((a) => a.id === areaId)?.name || '', [areas, areaId])
+  const areaName = useMemo(
+    () => areas.find((a) => a.id === areaId)?.name || "",
+    [areas, areaId],
+  );
 
   useEffect(() => {
-    let mounted = true
+    let mounted = true;
     const run = async () => {
       try {
-        setLoadingRestaurant(true)
-        setError('')
-        const res = await fetch(`/api/public/restaurants/${encodeURIComponent(slug)}`, { cache: 'no-store' })
-        const j = await readJsonSafe(res)
-        if (!res.ok) throw new Error((j as any)?.error || 'Restaurant error')
-        const r: RestaurantPublic = (j as any)?.restaurant
-        if (!mounted) return
-        setRestaurant(r)
-        const dl = (r?.default_language || 'it') as Lang
-        if (LANGS.some((x) => x.key === dl)) setLang(dl)
+        setLoadingRestaurant(true);
+        setError("");
+        const res = await fetch(
+          `/api/public/restaurants/${encodeURIComponent(slug)}`,
+          { cache: "no-store" },
+        );
+        const j = await readJsonSafe(res);
+        if (!res.ok) throw new Error((j as any)?.error || "Restaurant error");
+        const r: RestaurantPublic = (j as any)?.restaurant;
+        if (!mounted) return;
+        setRestaurant(r);
+        const dl = (r?.default_language || "it") as Lang;
+        if (LANGS.some((x) => x.key === dl)) setLang(dl);
       } catch (e: any) {
-        console.error(e)
-        if (!mounted) return
-        setError(e?.message || t.errorGeneric)
+        console.error(e);
+        if (!mounted) return;
+        setError(e?.message || t.errorGeneric);
       } finally {
-        if (!mounted) return
-        setLoadingRestaurant(false)
+        if (!mounted) return;
+        setLoadingRestaurant(false);
       }
-    }
-    run()
+    };
+    run();
     return () => {
-      mounted = false
-    }
+      mounted = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slug])
+  }, [slug]);
 
   useEffect(() => {
-    let alive = true
+    let alive = true;
     const run = async () => {
-      if (!slug) return
+      if (!slug) return;
       try {
-        setLoadingAreas(true)
-        const res = await fetch(`/api/public/areas?slug=${encodeURIComponent(slug)}`, { cache: 'no-store' })
-        const j = (await readJsonSafe(res)) as PublicAreasResponse | null
-        if (!res.ok) throw new Error((j as any)?.error || 'Areas error')
-        const list = Array.isArray(j?.areas) ? j!.areas! : []
-        const visible = list.filter((a) => a?.public_visible !== false)
-        if (!alive) return
-        setAreas(visible)
+        setLoadingAreas(true);
+        const res = await fetch(
+          `/api/public/areas?slug=${encodeURIComponent(slug)}`,
+          { cache: "no-store" },
+        );
+        const j = (await readJsonSafe(res)) as PublicAreasResponse | null;
+        if (!res.ok) throw new Error((j as any)?.error || "Areas error");
+        const list = Array.isArray(j?.areas) ? j!.areas! : [];
+        const visible = list.filter((a) => a?.public_visible !== false);
+        if (!alive) return;
+        setAreas(visible);
         if (visible.length === 0) {
-          setAreaId('')
+          setAreaId("");
         } else {
-          const stillValid = visible.some((x) => x.id === areaId)
-          if (!stillValid) setAreaId(visible[0].id)
+          const stillValid = visible.some((x) => x.id === areaId);
+          if (!stillValid) setAreaId(visible[0].id);
         }
       } catch (e: any) {
-        console.error('fetch areas error', e)
-        if (!alive) return
-        setAreas([])
-        setAreaId('')
+        console.error("fetch areas error", e);
+        if (!alive) return;
+        setAreas([]);
+        setAreaId("");
       } finally {
-        if (!alive) return
-        setLoadingAreas(false)
+        if (!alive) return;
+        setLoadingAreas(false);
       }
-    }
-    run()
+    };
+    run();
     return () => {
-      alive = false
-    }
+      alive = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slug])
+  }, [slug]);
 
   useEffect(() => {
-    let mounted = true
+    let mounted = true;
     const run = async () => {
-      if (!slug || !date) return
+      if (!slug || !date) return;
       try {
-        setLoadingAvail(true)
-        setError('')
-        setTime('')
-        const url = `/api/public/availability?slug=${encodeURIComponent(slug)}&date=${encodeURIComponent(date)}`
-        const res = await fetch(url, { cache: 'no-store' })
-        const j = await readJsonSafe(res)
-        if (!res.ok) throw new Error((j as any)?.error || 'Availability error')
-        if (!mounted) return
-        setAvailability(j as AvailabilityResponse)
+        setLoadingAvail(true);
+        setError("");
+        setTime("");
+        const url = `/api/public/availability?slug=${encodeURIComponent(slug)}&date=${encodeURIComponent(date)}`;
+        const res = await fetch(url, { cache: "no-store" });
+        const j = await readJsonSafe(res);
+        if (!res.ok) throw new Error((j as any)?.error || "Availability error");
+        if (!mounted) return;
+        setAvailability(j as AvailabilityResponse);
       } catch (e: any) {
-        console.error(e)
-        if (!mounted) return
-        setAvailability(null)
-        setError(e?.message || t.errorGeneric)
+        console.error(e);
+        if (!mounted) return;
+        setAvailability(null);
+        setError(e?.message || t.errorGeneric);
       } finally {
-        if (!mounted) return
-        setLoadingAvail(false)
+        if (!mounted) return;
+        setLoadingAvail(false);
       }
-    }
-    run()
+    };
+    run();
     return () => {
-      mounted = false
-    }
-  }, [slug, date, t.errorGeneric])
+      mounted = false;
+    };
+  }, [slug, date, t.errorGeneric]);
 
-  const areaRequired = useMemo(() => (areas?.length || 0) > 0, [areas])
+  const areaRequired = useMemo(() => (areas?.length || 0) > 0, [areas]);
 
   const canSubmit = useMemo(() => {
-    if (!date || !time) return false
-    if (!name.trim() || !phone.trim()) return false
-    if (areaRequired && !areaId) return false
+    if (!date || !time) return false;
+    if (!name.trim() || !phone.trim()) return false;
+    if (areaRequired && !areaId) return false;
 
     // Event: preferred time, no capacity gate (best-effort request)
-    if (bookingMode === 'event') return true
+    if (bookingMode === "event") return true;
 
     // Service: must respect slot capacity/closure
-    if (!availability || availability.closed) return false
-    const slot = availability.slots.find((s) => s.time === time)
-    if (!slot) return false
-    return slot.remaining >= pax
-  }, [date, time, name, phone, availability, pax, areaRequired, areaId, bookingMode])
+    if (!availability || availability.closed) return false;
+    const slot = availability.slots.find((s) => s.time === time);
+    if (!slot) return false;
+    return slot.remaining >= pax;
+  }, [
+    date,
+    time,
+    name,
+    phone,
+    availability,
+    pax,
+    areaRequired,
+    areaId,
+    bookingMode,
+  ]);
 
   const submit = async () => {
-    setError('')
-    setSuccess(null)
-    setShowRecap(false)
+    setError("");
+    setSuccess(null);
+    setShowRecap(false);
 
     if (!name.trim() || !phone.trim() || !date || !time) {
-      setError(t.required)
-      return
+      setError(t.required);
+      return;
     }
 
     if (areaRequired && !areaId) {
-      setError(t.pickArea)
-      return
+      setError(t.pickArea);
+      return;
     }
 
-    if (bookingMode === 'service') {
-      const slot = availability?.slots?.find((s) => s.time === time)
+    if (bookingMode === "service") {
+      const slot = availability?.slots?.find((s) => s.time === time);
       if (!slot) {
-        setError(t.pickTimeHint)
-        return
+        setError(t.pickTimeHint);
+        return;
       }
 
       if (slot.remaining < pax) {
-        setError(t.notEnough)
-        return
+        setError(t.notEnough);
+        return;
       }
     }
 
     try {
-      setSubmitting(true)
+      setSubmitting(true);
       const notesFinal = (() => {
-        const base = (notes || '').trim()
-        if (bookingMode !== 'event') return base || null
-        const et = eventTypeText.trim()
-        const prefix = et ? `[EVENTO] ${et}` : `[EVENTO]`
-        const merged = base ? `${prefix} · ${base}` : prefix
-        return merged || null
-      })()
+        const base = (notes || "").trim();
+        if (bookingMode !== "event") return base || null;
+        const et = eventTypeText.trim();
+        const prefix = et ? `[EVENTO] ${et}` : `[EVENTO]`;
+        const merged = base ? `${prefix} · ${base}` : prefix;
+        return merged || null;
+      })();
 
       const payload = {
         slug,
@@ -776,44 +866,47 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
         lang,
         area_id: areaId || null,
         area: areaName || null,
-        reservation_kind: bookingMode === 'event' ? 'event' : 'service',
-        service_period: bookingMode === 'service' ? servicePeriod : null,
-      }
+        reservation_kind: bookingMode === "event" ? "event" : "service",
+        service_period: bookingMode === "service" ? servicePeriod : null,
+      };
 
-      const res = await fetch('/api/public/reservations', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/public/reservations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
-      })
+      });
 
-      const j = await readJsonSafe(res)
-      if (!res.ok) throw new Error((j as any)?.error || t.errorGeneric)
-      setSuccess({ id: (j as any)?.reservation?.id })
-      setShowRecap(true)
+      const j = await readJsonSafe(res);
+      if (!res.ok) throw new Error((j as any)?.error || t.errorGeneric);
+      setSuccess({ id: (j as any)?.reservation?.id });
+      setShowRecap(true);
 
       // refresh availability after successful service booking (event doesn't consume slots)
-      if (bookingMode === 'service') {
-        const url = `/api/public/availability?slug=${encodeURIComponent(slug)}&date=${encodeURIComponent(date)}`
-        const ares = await fetch(url, { cache: 'no-store' })
-        const aj = await readJsonSafe(ares)
-        if (ares.ok) setAvailability(aj as AvailabilityResponse)
+      if (bookingMode === "service") {
+        const url = `/api/public/availability?slug=${encodeURIComponent(slug)}&date=${encodeURIComponent(date)}`;
+        const ares = await fetch(url, { cache: "no-store" });
+        const aj = await readJsonSafe(ares);
+        if (ares.ok) setAvailability(aj as AvailabilityResponse);
       }
     } catch (e: any) {
-      console.error(e)
-      setError(e?.message || t.errorGeneric)
+      console.error(e);
+      setError(e?.message || t.errorGeneric);
     } finally {
-      setSubmitting(false)
+      setSubmitting(false);
     }
-  }
+  };
 
   const brandNameStyle: CSSProperties = {
-    fontFamily: 'ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif',
-    letterSpacing: '-0.02em',
-  }
+    fontFamily:
+      'ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif',
+    letterSpacing: "-0.02em",
+  };
 
   return (
     <div className="min-h-screen w-full bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-white">
-      {restaurant?.cover_url ? <div className="absolute inset-0 z-0 opacity-5" style={coverStyle} /> : null}
+      {restaurant?.cover_url ? (
+        <div className="absolute inset-0 z-0 opacity-5" style={coverStyle} />
+      ) : null}
 
       {showRecap && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
@@ -832,7 +925,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
             <div className="space-y-3 text-sm">
               <div className="flex justify-between gap-4">
                 <span className="text-white/60">ID</span>
-                <span className="font-mono">{success?.id || '—'}</span>
+                <span className="font-mono">{success?.id || "—"}</span>
               </div>
               <div className="flex justify-between gap-4">
                 <span className="text-white/60">{t.pickDate}</span>
@@ -845,20 +938,24 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
 
               <div className="flex justify-between gap-4">
                 <span className="text-white/60">{t.bookingType}</span>
-                <span>{bookingMode === 'event' ? t.bookingEvent : t.bookingReservation}</span>
+                <span>
+                  {bookingMode === "event"
+                    ? t.bookingEvent
+                    : t.bookingReservation}
+                </span>
               </div>
 
-              {bookingMode === 'service' ? (
+              {bookingMode === "service" ? (
                 <div className="flex justify-between gap-4">
                   <span className="text-white/60">{t.servicePeriod}</span>
-                  <span>{servicePeriod === 'lunch' ? t.lunch : t.dinner}</span>
+                  <span>{servicePeriod === "lunch" ? t.lunch : t.dinner}</span>
                 </div>
               ) : null}
 
-              {bookingMode === 'event' ? (
+              {bookingMode === "event" ? (
                 <div className="flex justify-between gap-4">
                   <span className="text-white/60">{t.eventType}</span>
-                  <span>{eventTypeText?.trim() || '—'}</span>
+                  <span>{eventTypeText?.trim() || "—"}</span>
                 </div>
               ) : null}
 
@@ -868,7 +965,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
               </div>
               <div className="flex justify-between gap-4">
                 <span className="text-white/60">{t.area}</span>
-                <span>{areaName || '—'}</span>
+                <span>{areaName || "—"}</span>
               </div>
               <div className="flex justify-between gap-4">
                 <span className="text-white/60">{t.name}</span>
@@ -877,7 +974,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
               <div className="flex justify-between gap-4">
                 <span className="text-white/60">{t.phone}</span>
                 <span>
-                  {phone} {email ? `• ${email}` : ''}
+                  {phone} {email ? `• ${email}` : ""}
                 </span>
               </div>
             </div>
@@ -894,16 +991,16 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                     href={
                       success?.id
                         ? `https://t.me/${process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME}?start=${encodeURIComponent(
-                            `rid_${success.id}`
+                            `rid_${success.id}`,
                           )}`
-                        : '#'
+                        : "#"
                     }
                     target="_blank"
                     rel="noreferrer"
                     className="h-11 px-4 rounded-2xl border border-white/14 bg-black/30 hover:bg-black/40 text-white/90 font-extrabold inline-flex items-center justify-center gap-2"
                     aria-disabled={!success?.id}
                     onClick={(e) => {
-                      if (!success?.id) e.preventDefault()
+                      if (!success?.id) e.preventDefault();
                     }}
                   >
                     <MessageCircle className="h-4 w-4" />
@@ -922,26 +1019,40 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
 
                 {/* WhatsApp: click-to-chat to restaurant, user presses send */}
                 <a
-                  href={
-                    (() => {
-                      const qr = buildCheckinQrLink(success?.id)
-                      const msg =
-                        `Ciao! Ho appena prenotato su WePax per ${effectiveName}.\n` +
-                        `Codice: ${success?.id || ''}\n` +
-                        `Data: ${date}  Ora: ${time}  Pax: ${pax}\n` +
-                        (qr ? `QR: ${qr}\n` : '') +
-                        `Invio questo messaggio per ricevere conferma su WhatsApp.`
-                      return buildWhatsAppLink(restaurant?.phone || null, msg, restaurant?.country || null) || '#'
-                    })()
-                  }
+                  href={(() => {
+                    const qr = buildCheckinQrLink(success?.id);
+                    const msg =
+                      `Ciao! Ho appena prenotato su WePax per ${effectiveName}.\n` +
+                      `Codice: ${success?.id || ""}\n` +
+                      `Data: ${date}  Ora: ${time}  Pax: ${pax}\n` +
+                      (qr ? `QR: ${qr}\n` : "") +
+                      `Invio questo messaggio per ricevere conferma su WhatsApp.`;
+                    return (
+                      buildWhatsAppLink(
+                        restaurant?.phone || null,
+                        msg,
+                        restaurant?.country || null,
+                      ) || "#"
+                    );
+                  })()}
                   target="_blank"
                   rel="noreferrer"
                   className="h-11 px-4 rounded-2xl border border-white/14 bg-emerald-500/10 hover:bg-emerald-500/15 text-white/90 font-extrabold inline-flex items-center justify-center gap-2"
                   onClick={(e) => {
-                    const hasPhone = !!(restaurant?.phone && normalizePhoneForWhatsApp(restaurant.phone, restaurant.country))
-                    if (!hasPhone) e.preventDefault()
+                    const hasPhone = !!(
+                      restaurant?.phone &&
+                      normalizePhoneForWhatsApp(
+                        restaurant.phone,
+                        restaurant.country,
+                      )
+                    );
+                    if (!hasPhone) e.preventDefault();
                   }}
-                  title={!restaurant?.phone ? 'Numero WhatsApp del ristorante non disponibile' : undefined}
+                  title={
+                    !restaurant?.phone
+                      ? "Numero WhatsApp del ristorante non disponibile"
+                      : undefined
+                  }
                 >
                   <PhoneCall className="h-4 w-4" />
                   {t.notifyWhatsApp}
@@ -951,12 +1062,12 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
               {/* QR quick actions */}
               <div className="mt-3 flex flex-wrap gap-2">
                 <a
-                  href={buildCheckinQrLink(success?.id) || '#'}
+                  href={buildCheckinQrLink(success?.id) || "#"}
                   target="_blank"
                   rel="noreferrer"
                   className="h-9 px-3 rounded-xl border border-white/12 bg-white/5 hover:bg-white/10 text-white/80 text-xs font-extrabold inline-flex items-center gap-2"
                   onClick={(e) => {
-                    if (!success?.id) e.preventDefault()
+                    if (!success?.id) e.preventDefault();
                   }}
                 >
                   <CheckCircle2 className="h-4 w-4" />
@@ -966,15 +1077,15 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                   type="button"
                   className="h-9 px-3 rounded-xl border border-white/12 bg-white/5 hover:bg-white/10 text-white/80 text-xs font-extrabold inline-flex items-center gap-2"
                   onClick={async () => {
-                    const qr = buildCheckinQrLink(success?.id)
-                    if (!qr) return
+                    const qr = buildCheckinQrLink(success?.id);
+                    if (!qr) return;
                     try {
-                      await safeCopyToClipboard(qr)
-                      setToast('Link QR copiato ✅')
-                      setTimeout(() => setToast(''), 2000)
+                      await safeCopyToClipboard(qr);
+                      setToast("Link QR copiato ✅");
+                      setTimeout(() => setToast(""), 2000);
                     } catch {
-                      setToast('Copia non riuscita')
-                      setTimeout(() => setToast(''), 2000)
+                      setToast("Copia non riuscita");
+                      setTimeout(() => setToast(""), 2000);
                     }
                   }}
                 >
@@ -983,7 +1094,9 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                 </button>
               </div>
 
-              {!!toast && <div className="mt-2 text-xs text-white/70">{toast}</div>}
+              {!!toast && (
+                <div className="mt-2 text-xs text-white/70">{toast}</div>
+              )}
             </div>
 
             <button
@@ -1034,7 +1147,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                       />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center text-white/85 font-black text-xl tracking-tight">
-                        {restaurant?.name?.slice(0, 2)?.toUpperCase() || 'R'}
+                        {restaurant?.name?.slice(0, 2)?.toUpperCase() || "R"}
                       </div>
                     )}
                   </div>
@@ -1043,24 +1156,37 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <Building2 className="h-5 w-5 text-white/55 shrink-0" />
-                    <h1 className="truncate text-2xl font-extrabold tracking-tight" style={brandNameStyle}>
+                    <h1
+                      className="truncate text-2xl font-extrabold tracking-tight"
+                      style={brandNameStyle}
+                    >
                       {effectiveName}
                     </h1>
                   </div>
 
-                  {(venueType || tagline || restaurant?.public_hours_note) ? (
+                  {venueType || tagline || restaurant?.public_hours_note ? (
                     <div className="mt-1.5 space-y-0.5">
-                      {venueType ? <p className="text-[11px] uppercase tracking-[0.22em] text-white/45">{venueType}</p> : null}
-                      {tagline ? <p className="text-sm text-white/70">{tagline}</p> : null}
+                      {venueType ? (
+                        <p className="text-[11px] uppercase tracking-[0.22em] text-white/45">
+                          {venueType}
+                        </p>
+                      ) : null}
+                      {tagline ? (
+                        <p className="text-sm text-white/70">{tagline}</p>
+                      ) : null}
                       {restaurant?.public_hours_note ? (
-                        <p className="text-sm text-white/65 italic">{restaurant.public_hours_note}</p>
+                        <p className="text-sm text-white/65 italic">
+                          {restaurant.public_hours_note}
+                        </p>
                       ) : null}
                     </div>
                   ) : null}
                 </div>
               </div>
 
-              <h2 className="mb-4 text-lg font-extrabold text-cyan-300/90">{t.book}</h2>
+              <h2 className="mb-4 text-lg font-extrabold text-cyan-300/90">
+                {t.book}
+              </h2>
 
               {loadingRestaurant ? (
                 <div className="flex items-center gap-2 text-sm text-white/50">
@@ -1074,10 +1200,14 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
               <div className="rounded-2xl border border-white/12 bg-white/5 p-4">
                 <div className="flex items-center gap-2 mb-2">
                   <PhoneCall className="h-4 w-4 text-cyan-400/70" />
-                  <span className="text-xs uppercase tracking-widest text-white/50">{t.phone}</span>
+                  <span className="text-xs uppercase tracking-widest text-white/50">
+                    {t.phone}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-sm">{restaurant?.phone || '—'}</span>
+                  <span className="font-mono text-sm">
+                    {restaurant?.phone || "—"}
+                  </span>
                   <div className="flex gap-1">
                     {telHref && (
                       <a
@@ -1106,10 +1236,14 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
               <div className="rounded-2xl border border-white/12 bg-white/5 p-4">
                 <div className="flex items-center gap-2 mb-2">
                   <Mail className="h-4 w-4 text-cyan-400/70" />
-                  <span className="text-xs uppercase tracking-widest text-white/50">{t.email}</span>
+                  <span className="text-xs uppercase tracking-widest text-white/50">
+                    {t.email}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-sm text-white/75">{restaurant?.email || '—'}</span>
+                  <span className="font-mono text-sm text-white/75">
+                    {restaurant?.email || "—"}
+                  </span>
                   {mailHref && (
                     <a
                       href={mailHref}
@@ -1125,10 +1259,14 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
               <div className="rounded-2xl border border-white/12 bg-white/5 p-4">
                 <div className="flex items-center gap-2 mb-2">
                   <MapPin className="h-4 w-4 text-cyan-400/70" />
-                  <span className="text-xs uppercase tracking-widest text-white/50">{t.where}</span>
+                  <span className="text-xs uppercase tracking-widest text-white/50">
+                    {t.where}
+                  </span>
                 </div>
                 <div className="flex items-start justify-between gap-2">
-                  <span className="text-sm text-white/75">{fullAddress || '—'}</span>
+                  <span className="text-sm text-white/75">
+                    {fullAddress || "—"}
+                  </span>
                   {mapOpenUrl && (
                     <a
                       href={mapOpenUrl}
@@ -1148,7 +1286,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
               <iframe
                 src={mapEmbedUrl}
                 className="h-80 w-full rounded-2xl border border-white/12"
-                style={{ border: '1px solid rgba(255,255,255,0.12)' }}
+                style={{ border: "1px solid rgba(255,255,255,0.12)" }}
                 allowFullScreen={true}
                 loading="lazy"
                 referrerPolicy="no-referrer-when-downgrade"
@@ -1187,26 +1325,26 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
-                      onClick={() => setBookingMode('service')}
+                      onClick={() => setBookingMode("service")}
                       className={[
-                        'h-11 rounded-2xl border px-4 text-sm font-semibold transition',
-                        bookingMode === 'service'
-                          ? 'border-cyan-300/40 bg-cyan-400/10 text-cyan-100'
-                          : 'border-white/16 bg-black/25 text-white/80 hover:bg-white/5',
-                      ].join(' ')}
+                        "h-11 rounded-2xl border px-4 text-sm font-semibold transition",
+                        bookingMode === "service"
+                          ? "border-cyan-300/40 bg-cyan-400/10 text-cyan-100"
+                          : "border-white/16 bg-black/25 text-white/80 hover:bg-white/5",
+                      ].join(" ")}
                     >
                       {t.bookingReservation}
                     </button>
 
                     <button
                       type="button"
-                      onClick={() => setBookingMode('event')}
+                      onClick={() => setBookingMode("event")}
                       className={[
-                        'h-11 rounded-2xl border px-4 text-sm font-semibold transition',
-                        bookingMode === 'event'
-                          ? 'border-cyan-300/40 bg-cyan-400/10 text-cyan-100'
-                          : 'border-white/16 bg-black/25 text-white/80 hover:bg-white/5',
-                      ].join(' ')}
+                        "h-11 rounded-2xl border px-4 text-sm font-semibold transition",
+                        bookingMode === "event"
+                          ? "border-cyan-300/40 bg-cyan-400/10 text-cyan-100"
+                          : "border-white/16 bg-black/25 text-white/80 hover:bg-white/5",
+                      ].join(" ")}
                     >
                       {t.bookingEvent}
                     </button>
@@ -1214,7 +1352,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                 </div>
 
                 {/* Service period */}
-                {bookingMode === 'service' ? (
+                {bookingMode === "service" ? (
                   <div>
                     <label className="mb-2 block text-xs font-semibold uppercase tracking-widest text-white/60">
                       {t.servicePeriod}
@@ -1223,26 +1361,26 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
-                        onClick={() => setServicePeriod('lunch')}
+                        onClick={() => setServicePeriod("lunch")}
                         className={[
-                          'h-11 rounded-2xl border px-4 text-sm font-semibold transition',
-                          servicePeriod === 'lunch'
-                            ? 'border-cyan-300/40 bg-cyan-400/10 text-cyan-100'
-                            : 'border-white/16 bg-black/25 text-white/80 hover:bg-white/5',
-                        ].join(' ')}
+                          "h-11 rounded-2xl border px-4 text-sm font-semibold transition",
+                          servicePeriod === "lunch"
+                            ? "border-cyan-300/40 bg-cyan-400/10 text-cyan-100"
+                            : "border-white/16 bg-black/25 text-white/80 hover:bg-white/5",
+                        ].join(" ")}
                       >
                         {t.lunch}
                       </button>
 
                       <button
                         type="button"
-                        onClick={() => setServicePeriod('dinner')}
+                        onClick={() => setServicePeriod("dinner")}
                         className={[
-                          'h-11 rounded-2xl border px-4 text-sm font-semibold transition',
-                          servicePeriod === 'dinner'
-                            ? 'border-cyan-300/40 bg-cyan-400/10 text-cyan-100'
-                            : 'border-white/16 bg-black/25 text-white/80 hover:bg-white/5',
-                        ].join(' ')}
+                          "h-11 rounded-2xl border px-4 text-sm font-semibold transition",
+                          servicePeriod === "dinner"
+                            ? "border-cyan-300/40 bg-cyan-400/10 text-cyan-100"
+                            : "border-white/16 bg-black/25 text-white/80 hover:bg-white/5",
+                        ].join(" ")}
                       >
                         {t.dinner}
                       </button>
@@ -1251,7 +1389,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                 ) : null}
 
                 {/* Event extra fields */}
-                {bookingMode === 'event' ? (
+                {bookingMode === "event" ? (
                   <div className="mt-2 space-y-3">
                     <div>
                       <label className="mb-2 block text-xs font-semibold uppercase tracking-widest text-white/60">
@@ -1275,7 +1413,11 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                         onChange={(e) => setTime(e.target.value)}
                         className="w-full h-11 rounded-2xl border border-white/16 bg-black/25 px-4 text-sm font-semibold text-white/90 focus:outline-none focus:ring-2 focus:ring-cyan-400/30"
                       />
-                      {!time ? <div className="text-xs text-white/50 mt-2">{t.pickTimeHint}</div> : null}
+                      {!time ? (
+                        <div className="text-xs text-white/50 mt-2">
+                          {t.pickTimeHint}
+                        </div>
+                      ) : null}
                     </div>
                   </div>
                 ) : null}
@@ -1293,7 +1435,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                   />
                 </div>
 
-                {bookingMode === 'service' ? (
+                {bookingMode === "service" ? (
                   <div>
                     <label className="mb-2 block text-xs font-semibold uppercase tracking-widest text-white/60">
                       {t.pickTime}
@@ -1305,39 +1447,46 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                       </div>
                     ) : null}
 
-                    {!availability?.closed && (availability?.slots?.length || 0) === 0 ? (
+                    {!availability?.closed &&
+                    (availability?.slots?.length || 0) === 0 ? (
                       <div className="text-sm text-orange-300/80 bg-orange-500/10 border border-orange-500/20 rounded-xl p-3">
                         {t.noSlots}
                       </div>
                     ) : null}
 
-                    {!availability?.closed && (availability?.slots?.length || 0) > 0 ? (
+                    {!availability?.closed &&
+                    (availability?.slots?.length || 0) > 0 ? (
                       <div className="grid grid-cols-4 gap-2">
                         {availability!.slots.map((s) => {
-                          const disabled = s.remaining <= 0 || s.remaining < pax
-                          const active = time === s.time
+                          const disabled =
+                            s.remaining <= 0 || s.remaining < pax;
+                          const active = time === s.time;
                           return (
                             <button
                               key={s.time}
                               onClick={() => setTime(s.time)}
                               disabled={disabled}
                               className={[
-                                'h-9 rounded-xl border px-2 flex items-center justify-center transition text-xs font-extrabold',
+                                "h-9 rounded-xl border px-2 flex items-center justify-center transition text-xs font-extrabold",
                                 active
-                                  ? 'border-cyan-400/55 bg-cyan-400/10 text-white'
-                                  : 'border-white/16 bg-black/20 hover:bg-white/5 text-white/85',
-                                disabled ? 'opacity-35 cursor-not-allowed' : '',
-                              ].join(' ')}
-                              title={disabled ? t.notEnough : ''}
+                                  ? "border-cyan-400/55 bg-cyan-400/10 text-white"
+                                  : "border-white/16 bg-black/20 hover:bg-white/5 text-white/85",
+                                disabled ? "opacity-35 cursor-not-allowed" : "",
+                              ].join(" ")}
+                              title={disabled ? t.notEnough : ""}
                             >
                               {s.time}
                             </button>
-                          )
+                          );
                         })}
                       </div>
                     ) : null}
 
-                    {!time ? <div className="text-xs text-white/50 mt-2">{t.pickTimeHint}</div> : null}
+                    {!time ? (
+                      <div className="text-xs text-white/50 mt-2">
+                        {t.pickTimeHint}
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
 
@@ -1354,32 +1503,40 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                   ) : null}
 
                   {areas.length === 0 ? (
-                    <div className="text-xs text-white/50">Nessuna area configurata.</div>
+                    <div className="text-xs text-white/50">
+                      Nessuna area configurata.
+                    </div>
                   ) : (
                     <div className="flex flex-wrap gap-2">
                       {areas.map((a, idx) => {
-                        const acc = areaAccent(idx)
-                        const active = areaId === a.id
+                        const acc = areaAccent(idx);
+                        const active = areaId === a.id;
                         return (
                           <button
                             key={a.id}
                             onClick={() => setAreaId(a.id)}
                             className={[
-                              'inline-flex items-center gap-2 px-3 py-2 rounded-2xl border text-sm font-extrabold transition',
+                              "inline-flex items-center gap-2 px-3 py-2 rounded-2xl border text-sm font-extrabold transition",
                               active
                                 ? `${acc.border} ${acc.bg} ${acc.text} ring-2 ${acc.ring}`
-                                : 'border-white/14 bg-black/20 text-white/75 hover:bg-white/5',
-                            ].join(' ')}
+                                : "border-white/14 bg-black/20 text-white/75 hover:bg-white/5",
+                            ].join(" ")}
                           >
-                            <span className={`h-2 w-2 rounded-full ${active ? acc.dot : 'bg-white/30'}`} />
+                            <span
+                              className={`h-2 w-2 rounded-full ${active ? acc.dot : "bg-white/30"}`}
+                            />
                             {a.name}
                           </button>
-                        )
+                        );
                       })}
                     </div>
                   )}
 
-                  {areas.length > 0 && !areaId ? <div className="mt-2 text-xs text-white/50">{t.pickArea}</div> : null}
+                  {areas.length > 0 && !areaId ? (
+                    <div className="mt-2 text-xs text-white/50">
+                      {t.pickArea}
+                    </div>
+                  ) : null}
                 </div>
 
                 <div>
@@ -1388,21 +1545,30 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                     {t.people}
                   </label>
                   <div className="text-sm text-white/75 mb-2">
-                    {t.total}: <span className="font-extrabold text-cyan-300">{pax}</span>
+                    {t.total}:{" "}
+                    <span className="font-extrabold text-cyan-300">{pax}</span>
                   </div>
 
                   <div className="space-y-2">
                     <div className="flex items-center gap-2">
-                      <span className="flex-1 text-sm text-white/75">{t.adults}</span>
+                      <span className="flex-1 text-sm text-white/75">
+                        {t.adults}
+                      </span>
                       <button
-                        onClick={() => setAdults((v) => Math.max(1, (v || 0) - 1))}
+                        onClick={() =>
+                          setAdults((v) => Math.max(1, (v || 0) - 1))
+                        }
                         className="h-9 w-9 rounded-xl border border-white/16 bg-white/5 hover:bg-white/10 grid place-items-center"
                       >
                         <Minus className="h-3.5 w-3.5" />
                       </button>
-                      <div className="w-8 text-center font-semibold">{adults}</div>
+                      <div className="w-8 text-center font-semibold">
+                        {adults}
+                      </div>
                       <button
-                        onClick={() => setAdults((v) => Math.min(50, (v || 0) + 1))}
+                        onClick={() =>
+                          setAdults((v) => Math.min(50, (v || 0) + 1))
+                        }
                         className="h-9 w-9 rounded-xl border border-white/16 bg-white/5 hover:bg-white/10 grid place-items-center"
                       >
                         <Plus className="h-3.5 w-3.5" />
@@ -1410,16 +1576,24 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <span className="flex-1 text-sm text-white/75">{t.children}</span>
+                      <span className="flex-1 text-sm text-white/75">
+                        {t.children}
+                      </span>
                       <button
-                        onClick={() => setChildren((v) => Math.max(0, (v || 0) - 1))}
+                        onClick={() =>
+                          setChildren((v) => Math.max(0, (v || 0) - 1))
+                        }
                         className="h-9 w-9 rounded-xl border border-white/16 bg-white/5 hover:bg-white/10 grid place-items-center"
                       >
                         <Minus className="h-3.5 w-3.5" />
                       </button>
-                      <div className="w-8 text-center font-semibold">{children}</div>
+                      <div className="w-8 text-center font-semibold">
+                        {children}
+                      </div>
                       <button
-                        onClick={() => setChildren((v) => Math.min(50, (v || 0) + 1))}
+                        onClick={() =>
+                          setChildren((v) => Math.min(50, (v || 0) + 1))
+                        }
                         className="h-9 w-9 rounded-xl border border-white/16 bg-white/5 hover:bg-white/10 grid place-items-center"
                       >
                         <Plus className="h-3.5 w-3.5" />
@@ -1497,11 +1671,11 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                   onClick={submit}
                   disabled={!canSubmit || submitting}
                   className={[
-                    'w-full h-11 rounded-2xl font-extrabold transition flex items-center justify-center gap-2',
+                    "w-full h-11 rounded-2xl font-extrabold transition flex items-center justify-center gap-2",
                     canSubmit && !submitting
-                      ? 'bg-gradient-to-r from-cyan-500 to-purple-500 hover:from-cyan-600 hover:to-purple-600 text-white'
-                      : 'bg-white/5 text-white/50 cursor-not-allowed',
-                  ].join(' ')}
+                      ? "bg-gradient-to-r from-cyan-500 to-purple-500 hover:from-cyan-600 hover:to-purple-600 text-white"
+                      : "bg-white/5 text-white/50 cursor-not-allowed",
+                  ].join(" ")}
                 >
                   {submitting ? (
                     <>
@@ -1529,5 +1703,5 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
         </div>
       ) : null}
     </div>
-  )
+  );
 }

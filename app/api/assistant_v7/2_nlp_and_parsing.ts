@@ -1,33 +1,28 @@
 // app/api/assistant_v7/2_nlp_and_parsing.ts
 // NLP & parsing heuristics v7 (enterprise-safe types)
 
-import {
-  ReservationDraft,
-  normalizeDateInput,
-  normalizeTime,
-} from "./1_core";
+import { ReservationDraft, normalizeDateInput, normalizeTime } from "./1_core";
 
-export type ParsedIntent =
-  | {
-      type:
-        | "open_section"
-        | "create_reservation"
-        | "help"
-        | "smalltalk"
-        | "check_status"
-        | "check_today_status"
-        | "area_query"
-        | "area_status"
-        | "unknown";
-      flowType?: string;
-      confidence: number;
-      debug?: string[];
-      targetSection?: string;
-      targetArea?: string;
-      reservationDraft?: ReservationDraft;
-      rawDate?: string | null;
-      rawTime?: string | null;
-    };
+export type ParsedIntent = {
+  type:
+    | "open_section"
+    | "create_reservation"
+    | "help"
+    | "smalltalk"
+    | "check_status"
+    | "check_today_status"
+    | "area_query"
+    | "area_status"
+    | "unknown";
+  flowType?: string;
+  confidence: number;
+  debug?: string[];
+  targetSection?: string;
+  targetArea?: string;
+  reservationDraft?: ReservationDraft;
+  rawDate?: string | null;
+  rawTime?: string | null;
+};
 
 const SECTION_KEYWORDS: Record<string, string> = {
   tavoli: "tables",
@@ -132,8 +127,8 @@ export function detectSectionShortcut(rawMessage: string): ParsedIntent | null {
           section === "tables"
             ? "assign_table"
             : section === "reservations"
-            ? "create_reservation"
-            : "generic",
+              ? "create_reservation"
+              : "generic",
         confidence: 0.85,
         debug: [`keyword:${key}`],
       };
@@ -151,11 +146,21 @@ function detectHelpOrSmalltalk(raw: string): ParsedIntent | null {
   const msg = normalizeText(raw);
 
   if (/ciao|buong|salve|hey|ehi/.test(msg)) {
-    return { type: "smalltalk", flowType: "generic", confidence: 0.9, debug: ["hello"] };
+    return {
+      type: "smalltalk",
+      flowType: "generic",
+      confidence: 0.9,
+      debug: ["hello"],
+    };
   }
 
   if (/aiuto|help|cosa sai fare|comandi/.test(msg)) {
-    return { type: "help", flowType: "generic", confidence: 0.95, debug: ["help"] };
+    return {
+      type: "help",
+      flowType: "generic",
+      confidence: 0.95,
+      debug: ["help"],
+    };
   }
 
   if (!msg.includes("oggi")) {
@@ -166,7 +171,12 @@ function detectHelpOrSmalltalk(raw: string): ParsedIntent | null {
       msg.includes("come siamo messi") ||
       msg.includes("come va")
     ) {
-      return { type: "check_status", flowType: "generic", confidence: 0.9, debug: ["status"] };
+      return {
+        type: "check_status",
+        flowType: "generic",
+        confidence: 0.9,
+        debug: ["status"],
+      };
     }
   }
 
@@ -245,10 +255,16 @@ function extractPhone(msg: string, debug: string[]) {
 
 function extractPax(msg: string, debug: string[]) {
   const m = msg.match(/(\d{1,3})\s*(pax|persone|coperti|posti)/);
-  if (!m) return { pax: undefined as number | undefined, adults: undefined as number | undefined, children: undefined as number | undefined };
+  if (!m)
+    return {
+      pax: undefined as number | undefined,
+      adults: undefined as number | undefined,
+      children: undefined as number | undefined,
+    };
 
   const pax = Number(m[1]);
-  if (!Number.isFinite(pax) || pax <= 0) return { pax: undefined, adults: undefined, children: undefined };
+  if (!Number.isFinite(pax) || pax <= 0)
+    return { pax: undefined, adults: undefined, children: undefined };
 
   debug.push(`pax:${pax}`);
   return { pax, adults: undefined, children: undefined };
@@ -337,7 +353,9 @@ function extractName(raw: string, debug: string[]) {
   return null;
 }
 
-export function parseReservationLikeMessage(rawMessage: string): ParsedIntent | null {
+export function parseReservationLikeMessage(
+  rawMessage: string,
+): ParsedIntent | null {
   const msg = normalizeText(rawMessage);
   const debug: string[] = [];
 
@@ -391,7 +409,12 @@ export function parseUserMessageHeuristics(message: string): ParsedIntent {
   const msg = normalizeText(message);
 
   if (!msg) {
-    return { type: "unknown", flowType: "generic", confidence: 0, debug: ["empty"] };
+    return {
+      type: "unknown",
+      flowType: "generic",
+      confidence: 0,
+      debug: ["empty"],
+    };
   }
 
   const sec = detectSectionShortcut(message);
@@ -409,5 +432,10 @@ export function parseUserMessageHeuristics(message: string): ParsedIntent {
   const booking = parseReservationLikeMessage(message);
   if (booking) return booking;
 
-  return { type: "unknown", flowType: "generic", confidence: 0.2, debug: ["no_match"] };
+  return {
+    type: "unknown",
+    flowType: "generic",
+    confidence: 0.2,
+    debug: ["no_match"],
+  };
 }

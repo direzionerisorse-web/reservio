@@ -63,7 +63,9 @@ type ServiceOrderModel = {
 
 const MARKER = "WEPAX_SERVICE_ORDER_JSON_V1:";
 
-function safeParseServiceOrder(notes: string | null | undefined): ServiceOrderModel | null {
+function safeParseServiceOrder(
+  notes: string | null | undefined,
+): ServiceOrderModel | null {
   if (!notes) return null;
   const t = notes.trim();
   if (!t.startsWith(MARKER)) return null;
@@ -105,17 +107,32 @@ function formatDateIT(iso: string) {
   const mm = Number(m[2]);
   const d = Number(m[3]);
   const dt = new Date(y, mm - 1, d);
-  return dt.toLocaleDateString("it-IT", { weekday: "long", day: "2-digit", month: "long", year: "numeric" });
+  return dt.toLocaleDateString("it-IT", {
+    weekday: "long",
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  });
 }
 
 function pickContactName(dep: Department) {
-  const v = dep.contact_name ?? dep.referent_name ?? dep.manager_name ?? dep.contact ?? null;
+  const v =
+    dep.contact_name ??
+    dep.referent_name ??
+    dep.manager_name ??
+    dep.contact ??
+    null;
   const s = String(v ?? "").trim();
   return s || "—";
 }
 
 function pickPhone(dep: Department) {
-  const v = dep.phone ?? dep.notify_phone ?? dep.whatsapp_phone ?? dep.notify_whatsapp ?? null;
+  const v =
+    dep.phone ??
+    dep.notify_phone ??
+    dep.whatsapp_phone ??
+    dep.notify_whatsapp ??
+    null;
   const s = String(v ?? "").trim();
   return s || "—";
 }
@@ -125,7 +142,11 @@ export default function StaffServiceOrdersPrintPage() {
   const store: any = useRestaurantStore() as any;
 
   const restaurantId: string | null =
-    store?.restaurantId ?? store?.restaurant_id ?? store?.currentRestaurantId ?? store?.restaurant?.id ?? null;
+    store?.restaurantId ??
+    store?.restaurant_id ??
+    store?.currentRestaurantId ??
+    store?.restaurant?.id ??
+    null;
 
   const date = sp.get("date") || "";
 
@@ -207,9 +228,22 @@ html, body { background: #ffffff !important; }
       }
 
       const [rRes, depRes, shiftRes] = await Promise.all([
-        supabase.from("restaurants").select("id,name").eq("id", restaurantId).maybeSingle(),
-        supabase.from("ops_departments").select("*").eq("restaurant_id", restaurantId).order("name", { ascending: true }),
-        supabase.from("service_shifts").select("*").eq("restaurant_id", restaurantId).eq("service_date", date).maybeSingle(),
+        supabase
+          .from("restaurants")
+          .select("id,name")
+          .eq("id", restaurantId)
+          .maybeSingle(),
+        supabase
+          .from("ops_departments")
+          .select("*")
+          .eq("restaurant_id", restaurantId)
+          .order("name", { ascending: true }),
+        supabase
+          .from("service_shifts")
+          .select("*")
+          .eq("restaurant_id", restaurantId)
+          .eq("service_date", date)
+          .maybeSingle(),
       ]);
 
       if (cancelled) return;
@@ -259,7 +293,10 @@ html, body { background: #ffffff !important; }
     return (
       <div className="p-4">
         <div className="text-sm text-red-700">Data mancante.</div>
-        <Link className="text-blue-600 underline" href="/admin/staff/service-orders">
+        <Link
+          className="text-blue-600 underline"
+          href="/admin/staff/service-orders"
+        >
           Torna a Service Orders
         </Link>
       </div>
@@ -278,14 +315,23 @@ html, body { background: #ffffff !important; }
           >
             ← Indietro
           </Link>
-          <button className="rounded-lg border px-3 py-1.5 text-sm hover:bg-slate-50" onClick={() => window.print()} type="button">
+          <button
+            className="rounded-lg border px-3 py-1.5 text-sm hover:bg-slate-50"
+            onClick={() => window.print()}
+            type="button"
+          >
             Stampa
           </button>
-          <div className="ml-auto text-xs text-slate-500">A4 · 1 pagina (layout compatto)</div>
+          <div className="ml-auto text-xs text-slate-500">
+            A4 · 1 pagina (layout compatto)
+          </div>
         </div>
       </div>
 
-      <div className={cls("wrap shrink mx-auto max-w-4xl px-4 py-5")} style={{ ["--print-scale" as any]: 0.98 }}>
+      <div
+        className={cls("wrap shrink mx-auto max-w-4xl px-4 py-5")}
+        style={{ ["--print-scale" as any]: 0.98 }}
+      >
         {loading ? (
           <div className="text-sm text-slate-600">Caricamento…</div>
         ) : (
@@ -324,7 +370,9 @@ html, body { background: #ffffff !important; }
                 <div className="cardHead">
                   <div className="cardTitle">Evento</div>
                   <div className="small">
-                    {model.updated_at_iso ? `Aggiornato: ${new Date(model.updated_at_iso).toLocaleString("it-IT")}` : ""}
+                    {model.updated_at_iso
+                      ? `Aggiornato: ${new Date(model.updated_at_iso).toLocaleString("it-IT")}`
+                      : ""}
                   </div>
                 </div>
                 <div className="cardBody">
@@ -334,7 +382,9 @@ html, body { background: #ffffff !important; }
                   <div style={{ height: 8 }} />
 
                   <div className="label">Note operative</div>
-                  <div className="value">{model.internal_notes?.trim() || "—"}</div>
+                  <div className="value">
+                    {model.internal_notes?.trim() || "—"}
+                  </div>
                 </div>
               </div>
 
@@ -354,7 +404,10 @@ html, body { background: #ffffff !important; }
             <div className="depts" style={{ marginTop: 10 }}>
               <div className="cardHead">
                 <div className="cardTitle">Istruzioni per reparto</div>
-                <div className="small">Ogni reparto vede solo il suo blocco (qui è la stampa completa interna)</div>
+                <div className="small">
+                  Ogni reparto vede solo il suo blocco (qui è la stampa completa
+                  interna)
+                </div>
               </div>
 
               {departments.length ? (
@@ -362,7 +415,8 @@ html, body { background: #ffffff !important; }
                   const name = String(d.name ?? "Reparto").trim() || "Reparto";
                   const contact = pickContactName(d);
                   const phone = pickPhone(d);
-                  const task = String(model.dept_tasks?.[d.id] ?? "").trim() || "—";
+                  const task =
+                    String(model.dept_tasks?.[d.id] ?? "").trim() || "—";
 
                   return (
                     <div key={d.id} className="deptRow">
@@ -370,7 +424,8 @@ html, body { background: #ffffff !important; }
                         <div>
                           <div className="deptName">{name}</div>
                           <div className="deptMeta">
-                            Referente: <strong>{contact}</strong> · Tel: <strong>{phone}</strong>
+                            Referente: <strong>{contact}</strong> · Tel:{" "}
+                            <strong>{phone}</strong>
                           </div>
                         </div>
                       </div>
@@ -392,10 +447,18 @@ html, body { background: #ffffff !important; }
                 <div className="small">Solo interno</div>
               </div>
               <div className="cardBody">
-                <div className="value">{model.recommendations?.trim() || "—"}</div>
+                <div className="value">
+                  {model.recommendations?.trim() || "—"}
+                </div>
 
                 {legacyNotes ? (
-                  <div style={{ marginTop: 10, borderTop: "1px solid #e5e7eb", paddingTop: 10 }}>
+                  <div
+                    style={{
+                      marginTop: 10,
+                      borderTop: "1px solid #e5e7eb",
+                      paddingTop: 10,
+                    }}
+                  >
                     <div className="label">Note precedenti (storico)</div>
                     <div className="value">{legacyNotes}</div>
                   </div>

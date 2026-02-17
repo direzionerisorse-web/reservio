@@ -1,8 +1,8 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from "@supabase/supabase-js";
 
 const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL || '',
-  process.env.SUPABASE_SERVICE_ROLE_KEY || ''
+  process.env.NEXT_PUBLIC_SUPABASE_URL || "",
+  process.env.SUPABASE_SERVICE_ROLE_KEY || "",
 );
 
 /**
@@ -11,24 +11,24 @@ const supabase = createClient(
 export async function getBotAndRestaurant(botToken: string) {
   try {
     const { data, error } = await supabase
-      .from('telegram_bots')
-      .select('id, restaurant_id, bot_username, is_active')
-      .eq('bot_token', botToken)
+      .from("telegram_bots")
+      .select("id, restaurant_id, bot_username, is_active")
+      .eq("bot_token", botToken)
       .single();
 
     if (error || !data) {
-      console.error('[Telegram] Bot not found:', botToken);
+      console.error("[Telegram] Bot not found:", botToken);
       return null;
     }
 
     if (!data.is_active) {
-      console.warn('[Telegram] Bot is inactive:', botToken);
+      console.warn("[Telegram] Bot is inactive:", botToken);
       return null;
     }
 
     return data;
   } catch (error) {
-    console.error('[Telegram] Error fetching bot:', error);
+    console.error("[Telegram] Error fetching bot:", error);
     return null;
   }
 }
@@ -37,8 +37,8 @@ export async function getBotAndRestaurant(botToken: string) {
  * Estrai il token dalla URL: /api/telegram/webhook/TOKEN
  */
 export function extractTokenFromUrl(pathname: string): string | null {
-  const parts = pathname.split('/');
-  const tokenIndex = parts.lastIndexOf('webhook') + 1;
+  const parts = pathname.split("/");
+  const tokenIndex = parts.lastIndexOf("webhook") + 1;
   return tokenIndex > 0 && parts[tokenIndex] ? parts[tokenIndex] : null;
 }
 

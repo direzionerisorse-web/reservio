@@ -51,7 +51,13 @@ type RoleRow = {
   is_active: boolean;
 };
 
-type AreaRow = { id: string; name?: string; label?: string; title?: string; slug?: string };
+type AreaRow = {
+  id: string;
+  name?: string;
+  label?: string;
+  title?: string;
+  slug?: string;
+};
 
 type RoleAreaRuleRow = {
   id: string;
@@ -125,7 +131,9 @@ export default function StaffPeoplePage() {
   const [deptFilter, setDeptFilter] = useState<string>("ALL");
   const [activeOnly, setActiveOnly] = useState(true);
 
-  const [modal, setModal] = useState<{ open: boolean; edit?: StaffRow | null }>({ open: false });
+  const [modal, setModal] = useState<{ open: boolean; edit?: StaffRow | null }>(
+    { open: false },
+  );
 
   // TS compiler guard
   const sb: any = supabase as any;
@@ -141,10 +149,28 @@ export default function StaffPeoplePage() {
     setErr(null);
 
     const [sRes, dRes, rRes, aRes, ruleRes] = await Promise.all([
-      sb.from("staff_people").select("*").eq("restaurant_id", rid).order("full_name", { ascending: true }),
-      sb.from("ops_departments").select("*").eq("restaurant_id", rid).order("sort_order", { ascending: true }).order("name", { ascending: true }),
-      sb.from("ops_roles").select("*").eq("restaurant_id", rid).order("sort_order", { ascending: true }).order("name", { ascending: true }),
-      sb.from("restaurant_areas").select("*").eq("restaurant_id", rid).order("name", { ascending: true }),
+      sb
+        .from("staff_people")
+        .select("*")
+        .eq("restaurant_id", rid)
+        .order("full_name", { ascending: true }),
+      sb
+        .from("ops_departments")
+        .select("*")
+        .eq("restaurant_id", rid)
+        .order("sort_order", { ascending: true })
+        .order("name", { ascending: true }),
+      sb
+        .from("ops_roles")
+        .select("*")
+        .eq("restaurant_id", rid)
+        .order("sort_order", { ascending: true })
+        .order("name", { ascending: true }),
+      sb
+        .from("restaurant_areas")
+        .select("*")
+        .eq("restaurant_id", rid)
+        .order("name", { ascending: true }),
       sb.from("ops_role_area_rules").select("*").eq("restaurant_id", rid),
     ]);
 
@@ -194,11 +220,13 @@ export default function StaffPeoplePage() {
     const qq = q.trim().toLowerCase();
     return staff.filter((s) => {
       if (activeOnly && !s.is_active) return false;
-      if (deptFilter !== "ALL" && (s.department_id ?? "") !== deptFilter) return false;
+      if (deptFilter !== "ALL" && (s.department_id ?? "") !== deptFilter)
+        return false;
       if (!qq) return true;
       const dept = s.department_id ? deptById.get(s.department_id)?.name : "";
       const role = s.role_id ? roleById.get(s.role_id)?.name : "";
-      const hay = `${s.full_name} ${s.phone ?? ""} ${s.job_title ?? ""} ${dept ?? ""} ${role ?? ""}`.toLowerCase();
+      const hay =
+        `${s.full_name} ${s.phone ?? ""} ${s.job_title ?? ""} ${dept ?? ""} ${role ?? ""}`.toLowerCase();
       return hay.includes(qq);
     });
   }, [staff, q, activeOnly, deptFilter, deptById, roleById]);
@@ -234,9 +262,11 @@ export default function StaffPeoplePage() {
           job_title: (payload.job_title || "").trim() || null,
           department_id: payload.department_id ?? null,
           role_id: payload.role_id ?? null,
-          allowed_area_ids: Array.isArray(payload.allowed_area_ids) ? payload.allowed_area_ids : [],
+          allowed_area_ids: Array.isArray(payload.allowed_area_ids)
+            ? payload.allowed_area_ids
+            : [],
         },
-        { onConflict: "id" }
+        { onConflict: "id" },
       )
       .select("*")
       .single();
@@ -249,9 +279,12 @@ export default function StaffPeoplePage() {
     if (tenantId) return null;
     return (
       <div className="mt-4 rounded-2xl border border-amber-400/20 bg-amber-950/10 p-4">
-        <div className="text-sm text-amber-200/90 font-semibold">Imposta ristorante (tenant)</div>
+        <div className="text-sm text-amber-200/90 font-semibold">
+          Imposta ristorante (tenant)
+        </div>
         <p className="text-xs text-amber-200/80 mt-1">
-          Non trovo <code>active-restaurant-id</code>. Incolla l’UUID del ristorante e salva.
+          Non trovo <code>active-restaurant-id</code>. Incolla l’UUID del
+          ristorante e salva.
         </p>
         <div className="mt-3 flex items-center gap-2">
           <input
@@ -285,9 +318,12 @@ export default function StaffPeoplePage() {
               <Users2 className="w-5 h-5 text-slate-200" />
             </div>
             <div>
-              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">Staff</h1>
+              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">
+                Staff
+              </h1>
               <p className="text-sm text-slate-300/80">
-                Anagrafica persone. Collega reparto/figura e (se serve) le aree consentite.
+                Anagrafica persone. Collega reparto/figura e (se serve) le aree
+                consentite.
               </p>
             </div>
           </div>
@@ -367,7 +403,11 @@ export default function StaffPeoplePage() {
               </select>
 
               <label className="inline-flex items-center gap-2 text-sm text-slate-200 px-3 py-2 rounded-2xl border border-white/10 bg-white/5">
-                <input type="checkbox" checked={activeOnly} onChange={(e) => setActiveOnly(e.target.checked)} />
+                <input
+                  type="checkbox"
+                  checked={activeOnly}
+                  onChange={(e) => setActiveOnly(e.target.checked)}
+                />
                 Solo attivi
               </label>
             </div>
@@ -385,13 +425,23 @@ export default function StaffPeoplePage() {
             {loading ? (
               <div className="p-4 text-sm text-slate-300/70">Caricamento…</div>
             ) : filtered.length === 0 ? (
-              <div className="p-4 text-sm text-slate-300/70">Nessun risultato.</div>
+              <div className="p-4 text-sm text-slate-300/70">
+                Nessun risultato.
+              </div>
             ) : (
               filtered.map((s) => {
-                const dept = s.department_id ? deptById.get(s.department_id) : null;
+                const dept = s.department_id
+                  ? deptById.get(s.department_id)
+                  : null;
                 const role = s.role_id ? roleById.get(s.role_id) : null;
                 return (
-                  <div key={s.id} className={clsx("px-4 py-3 flex items-center justify-between gap-3", !s.is_active && "opacity-80")}>
+                  <div
+                    key={s.id}
+                    className={clsx(
+                      "px-4 py-3 flex items-center justify-between gap-3",
+                      !s.is_active && "opacity-80",
+                    )}
+                  >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         {s.is_active ? (
@@ -399,7 +449,9 @@ export default function StaffPeoplePage() {
                         ) : (
                           <XCircle className="w-4 h-4 text-slate-400/70" />
                         )}
-                        <div className="font-semibold text-slate-50 truncate">{s.full_name}</div>
+                        <div className="font-semibold text-slate-50 truncate">
+                          {s.full_name}
+                        </div>
                         {dept ? (
                           <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-slate-200">
                             <ColorDot color={dept.color} /> {dept.name}
@@ -418,12 +470,19 @@ export default function StaffPeoplePage() {
                             <Phone className="w-3.5 h-3.5" /> {s.phone}
                           </span>
                         ) : null}
-                        {s.job_title ? <span className="truncate">• {s.job_title}</span> : null}
+                        {s.job_title ? (
+                          <span className="truncate">• {s.job_title}</span>
+                        ) : null}
 
                         {s.allowed_area_ids?.length ? (
-                          <span className="truncate">• Aree override: {s.allowed_area_ids.length}</span>
-                        ) : role && ruleByRoleId.get(role.id)?.mode === "ONLY_LIST" ? (
-                          <span className="truncate">• Aree da regola ruolo</span>
+                          <span className="truncate">
+                            • Aree override: {s.allowed_area_ids.length}
+                          </span>
+                        ) : role &&
+                          ruleByRoleId.get(role.id)?.mode === "ONLY_LIST" ? (
+                          <span className="truncate">
+                            • Aree da regola ruolo
+                          </span>
                         ) : (
                           <span className="truncate">• Aree: tutte</span>
                         )}
@@ -490,11 +549,15 @@ function StaffModal({
   const [phone, setPhone] = useState(edit?.phone ?? "");
   const [active, setActive] = useState(edit?.is_active ?? true);
 
-  const [departmentId, setDepartmentId] = useState<string>(edit?.department_id ?? "");
+  const [departmentId, setDepartmentId] = useState<string>(
+    edit?.department_id ?? "",
+  );
   const [roleId, setRoleId] = useState<string>(edit?.role_id ?? "");
   const [jobTitle, setJobTitle] = useState<string>(edit?.job_title ?? "");
 
-  const [overrideAreas, setOverrideAreas] = useState<string[]>(edit?.allowed_area_ids ?? []);
+  const [overrideAreas, setOverrideAreas] = useState<string[]>(
+    edit?.allowed_area_ids ?? [],
+  );
 
   const rolesForDept = useMemo(() => {
     if (!departmentId) return roles;
@@ -516,14 +579,20 @@ function StaffModal({
       // if staff override is set, the picker shows only selected areas (edit), plus others available to add
       return areas;
     }
-    if (roleRule?.mode === "ONLY_LIST" && roleRule.allowed_area_ids.length > 0) {
+    if (
+      roleRule?.mode === "ONLY_LIST" &&
+      roleRule.allowed_area_ids.length > 0
+    ) {
       return areas.filter((a: any) => roleRule.allowed_area_ids.includes(a.id));
     }
     return areas;
   }, [areas, roleRule, overrideAreas.length]);
 
   return (
-    <ModalShell title={edit ? "Modifica persona" : "Nuova persona"} onClose={onClose}>
+    <ModalShell
+      title={edit ? "Modifica persona" : "Nuova persona"}
+      onClose={onClose}
+    >
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div>
           <div className="text-xs text-slate-300/70 mb-1">Nome completo</div>
@@ -584,7 +653,9 @@ function StaffModal({
         </div>
 
         <div className="md:col-span-2">
-          <div className="text-xs text-slate-300/70 mb-1">Titolo lavoro (facoltativo)</div>
+          <div className="text-xs text-slate-300/70 mb-1">
+            Titolo lavoro (facoltativo)
+          </div>
           <input
             value={jobTitle}
             onChange={(e) => setJobTitle(e.target.value)}
@@ -596,9 +667,12 @@ function StaffModal({
         <div className="md:col-span-2 rounded-2xl border border-white/10 bg-slate-950/30 p-3">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <div className="text-sm font-semibold text-slate-50">Aree consentite (override persona)</div>
+              <div className="text-sm font-semibold text-slate-50">
+                Aree consentite (override persona)
+              </div>
               <div className="text-xs text-slate-300/70">
-                Se lasci vuoto: vale la regola del ruolo (o tutte le aree). Se selezioni qui: filtri ancora di più per questa persona.
+                Se lasci vuoto: vale la regola del ruolo (o tutte le aree). Se
+                selezioni qui: filtri ancora di più per questa persona.
               </div>
             </div>
             <button
@@ -615,13 +689,20 @@ function StaffModal({
               const id = a.id as string;
               const checked = overrideAreas.includes(id);
               return (
-                <label key={id} className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-200">
+                <label
+                  key={id}
+                  className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-200"
+                >
                   <input
                     type="checkbox"
                     checked={checked}
                     onChange={(e) => {
                       const v = e.target.checked;
-                      setOverrideAreas((prev) => (v ? Array.from(new Set([...prev, id])) : prev.filter((x) => x !== id)));
+                      setOverrideAreas((prev) =>
+                        v
+                          ? Array.from(new Set([...prev, id]))
+                          : prev.filter((x) => x !== id),
+                      );
                     }}
                   />
                   {safeAreaLabel(a)}
@@ -633,7 +714,11 @@ function StaffModal({
 
         <div className="flex items-end">
           <label className="inline-flex items-center gap-2 text-sm text-slate-200">
-            <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={active}
+              onChange={(e) => setActive(e.target.checked)}
+            />
             Attivo
           </label>
         </div>

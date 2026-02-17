@@ -9,10 +9,7 @@ export async function POST(req: Request) {
     const isVoice = context.input_type === "voice";
 
     if (!message.trim()) {
-      return NextResponse.json(
-        { error: "Messaggio vuoto" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Messaggio vuoto" }, { status: 400 });
     }
 
     // 1) EMBEDDING UTENTE
@@ -34,7 +31,7 @@ export async function POST(req: Request) {
     if (!userEmbedding) {
       return NextResponse.json(
         { error: "Embedding non generato" },
-        { status: 500 }
+        { status: 500 },
       );
     }
 
@@ -45,7 +42,7 @@ export async function POST(req: Request) {
         query_embedding: userEmbedding,
         match_threshold: 0.55,
         match_count: 6,
-      }
+      },
     );
 
     if (matchErr) {
@@ -93,7 +90,7 @@ Se l'input è vocale (isVoice=true) rispondi anche con una variante breve da leg
             },
           ],
         }),
-      }
+      },
     );
 
     const aiJson = await groqRes.json();
@@ -121,7 +118,7 @@ Se l'input è vocale (isVoice=true) rispondi anche con una variante breve da leg
     console.error("AI QUERY ERROR:", err);
     return NextResponse.json(
       { error: "Errore interno", details: String(err) },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

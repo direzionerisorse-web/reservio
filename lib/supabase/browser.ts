@@ -5,8 +5,53 @@ const g = globalThis as any;
 
 function getCookie(name: string): string | null {
   if (typeof document === "undefined") return null;
-  const m = document.cookie.match(new RegExp("(?:^|;\\s*)" + name + "=([^;]+)"));
+  const m = document.cookie.match(
+    new RegExp("(?:^|;\\s*)" + name + "=([^;]+)"),
+  );
   return m ? decodeURIComponent(m[1]) : null;
+}
+
+type BufferedResponse = {
+  status: number;
+  statusText: string;
+  headers: [string, string][];
+  body: Uint8Array;
+};
+
+function headersToPairs(h: Headers): [string, string][] {
+  const out: [string, string][] = [];
+  h.forEach((v, k) => out.push([k, v]));
+  return out;
+}
+
+function pairsToHeaders(pairs: [string, string][]): Headers {
+  const h = new Headers();
+  for (const [k, v] of pairs) h.set(k, v);
+  return h;
+}
+
+function makeResponse(buf: BufferedResponse): Response {
+  // BodyInit accetta ArrayBufferView, ma TS a volte non lo inferisce bene.
+  return new Response(buf.body as unknown as BodyInit, {
+    status: buf.status,
+    statusText: buf.statusText,
+    headers: pairsToHeaders(buf.headers),
+  });
+}
+
+function isAuthUserGet(url: string, method: string) {
+  if (method !== "GET") return false;
+  // match robusto sia con URL assoluto che relativo
+  return url.includes("/auth/v1/user");
+}
+
+function isAuthSessionGet(url: string, method: string) {
+  if (method !== "GET") return false;
+  return url.includes("/auth/v1/session");
+}
+
+function isAuthEndpoint(url: string) {
+  return url.includes("/auth/v1/");
 }
 
 export function supabaseBrowser(): SupabaseClient {
@@ -15,6 +60,23 @@ export function supabaseBrowser(): SupabaseClient {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 
+  // Small in-memory cache to dedupe stormy auth endpoints (dev/HMR + multi-mount safe)
+  if (!g.__wpxFetchAuthCache) {
+    g.__wpxFetchAuthCache = {
+      inflight: new Map<string, Promise<BufferedResponse>>(),
+      cache: new Map<string, { at: number; buf: BufferedResponse }>(),
+      lastToken: null as string | null,
+    };
+  }
+  const AUTH_CACHE: {
+    inflight: Map<string, Promise<BufferedResponse>>;
+    cache: Map<string, { at: number; buf: BufferedResponse }>;
+    lastToken: string | null;
+  } = g.__wpxFetchAuthCache;
+
+  const AUTH_TTL_MS = 15_000; // abbastanza lungo da spegnere raffiche, abbastanza corto da restare "fresh"
+  const MAX_CACHE_ENTRIES = 25;
+
   // IMPORTANT: no credentials to Supabase origin (CORS wildcard)
   const fetchNoCredsWithAuth: typeof fetch = (input, init) => {
     const nextInit: RequestInit = { ...(init || {}) };
@@ -22,15 +84,106 @@ export function supabaseBrowser(): SupabaseClient {
     // never send credentials cross-origin
     if ("credentials" in nextInit) delete (nextInit as any).credentials;
 
+    // Normalize url string for keys
+    const reqUrl =
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.toString()
+          : (input as Request).url;
+
+    const method = (nextInit.method || "GET").toUpperCase();
+
     const h = new Headers(nextInit.headers || {});
     // ensure required headers
     if (!h.get("apikey")) h.set("apikey", anon);
 
+    // token from cookie (best-effort)
     const token = getCookie("auth-token");
-    if (token && !h.get("Authorization")) h.set("Authorization", `Bearer ${token}`);
+
+    // ⚠️ Enterprise perf: Authorization header forza spesso preflight CORS.
+    // Lo applichiamo SOLO sugli endpoint auth (quelli rumorosi), non su ogni chiamata rest/v1.
+    if (token && !h.get("Authorization") && isAuthEndpoint(reqUrl)) {
+      h.set("Authorization", `Bearer ${token}`);
+    }
 
     nextInit.headers = h;
-    return fetch(input, nextInit);
+
+    // Se token cambia, invalida cache/inflight per evitare risposte “incrociate”
+    if (AUTH_CACHE.lastToken !== token) {
+      AUTH_CACHE.lastToken = token || null;
+      AUTH_CACHE.inflight.clear();
+      AUTH_CACHE.cache.clear();
+    }
+
+    // Dedupe only the noisy ones:
+    const shouldDedupe =
+      isAuthUserGet(reqUrl, method) || isAuthSessionGet(reqUrl, method);
+
+    if (!shouldDedupe) {
+      return fetch(input as any, nextInit);
+    }
+
+    // Key includes method + url + auth token (token change must break cache)
+    const key = `${method}|${reqUrl}|t=${token || ""}`;
+
+    // 1) fresh cache hit
+    const cached = AUTH_CACHE.cache.get(key);
+    if (cached && Date.now() - cached.at < AUTH_TTL_MS) {
+      return Promise.resolve(makeResponse(cached.buf));
+    }
+
+    // 2) inflight dedupe
+    const inflight = AUTH_CACHE.inflight.get(key);
+    if (inflight) {
+      return inflight.then((buf) => makeResponse(buf));
+    }
+
+    // 3) do real fetch once, buffer it, serve clones
+    const p: Promise<BufferedResponse> = fetch(input as any, nextInit).then(
+      async (res) => {
+        // Buffer body as bytes to allow multiple Response clones
+        let bodyBytes = new Uint8Array();
+        try {
+          const ab = await res.clone().arrayBuffer();
+          bodyBytes = new Uint8Array(ab);
+        } catch {
+          bodyBytes = new Uint8Array();
+        }
+
+        const buf: BufferedResponse = {
+          status: res.status,
+          statusText: res.statusText,
+          headers: headersToPairs(res.headers),
+          body: bodyBytes,
+        };
+
+        // Cache (anche 401/403: aiuta comunque a spegnere storm in DEV)
+        AUTH_CACHE.cache.set(key, { at: Date.now(), buf });
+
+        // cap size (simple eviction FIFO)
+        if (AUTH_CACHE.cache.size > MAX_CACHE_ENTRIES) {
+          const firstKey = AUTH_CACHE.cache.keys().next().value as
+            | string
+            | undefined;
+          if (firstKey) AUTH_CACHE.cache.delete(firstKey);
+        }
+
+        return buf;
+      },
+    );
+
+    AUTH_CACHE.inflight.set(key, p);
+
+    // ✅ FIX: ritorna SEMPRE Promise<Response>
+    const out = p.then((buf) => makeResponse(buf));
+
+    out.finally(() => {
+      const cur = AUTH_CACHE.inflight.get(key);
+      if (cur === p) AUTH_CACHE.inflight.delete(key);
+    });
+
+    return out;
   };
 
   g.__wpxSupabaseBrowser = createBrowserClient(url, anon, {

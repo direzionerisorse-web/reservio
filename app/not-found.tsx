@@ -13,10 +13,12 @@ export default function NotFound() {
           WePAX / Reservio
         </div>
 
-        <h1 className="text-3xl font-semibold tracking-tight">Pagina non trovata</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">
+          Pagina non trovata
+        </h1>
         <p className="text-white/70">
-          La route che hai richiesto non esiste oppure è stata spostata. Nessun dramma: rientriamo in
-          cockpit.
+          La route che hai richiesto non esiste oppure è stata spostata. Nessun
+          dramma: rientriamo in cockpit.
         </p>
 
         <div className="mt-2 flex flex-wrap gap-3">
@@ -39,8 +41,12 @@ export default function NotFound() {
           <div className="font-medium text-white/80">Suggerimenti rapidi</div>
           <ul className="mt-2 list-inside list-disc space-y-1">
             <li>Controlla l’URL e riprova.</li>
-            <li>Se arrivavi da un link interno, potrebbe essere cambiato un path.</li>
-            <li>Se il problema è ricorrente, segnala l’evento al team tecnico.</li>
+            <li>
+              Se arrivavi da un link interno, potrebbe essere cambiato un path.
+            </li>
+            <li>
+              Se il problema è ricorrente, segnala l’evento al team tecnico.
+            </li>
           </ul>
         </div>
       </div>

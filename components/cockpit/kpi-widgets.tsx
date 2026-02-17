@@ -1,155 +1,161 @@
-'use client'
+"use client";
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from "react";
 
 type AnimatedNumberProps = {
-  value: number | null | undefined
-  fallback?: string
-  durationMs?: number
-  formatAction?: (n: number) => string
+  value: number | null | undefined;
+  fallback?: string;
+  durationMs?: number;
+  formatAction?: (n: number) => string;
 
-  className?: string
-  title?: string
-}
+  className?: string;
+  title?: string;
+};
 
 function clamp(n: number, min: number, max: number) {
-  return Math.max(min, Math.min(max, n))
+  return Math.max(min, Math.min(max, n));
 }
 
 function usePrefersReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false)
+  const [reduced, setReduced] = useState(false);
 
   useEffect(() => {
     // matchMedia esiste solo in browser
-    const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)')
-    if (!mq) return
+    const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    if (!mq) return;
 
-    const onChange = () => setReduced(!!mq.matches)
-    onChange()
+    const onChange = () => setReduced(!!mq.matches);
+    onChange();
 
-    if (typeof mq.addEventListener === 'function') {
-      mq.addEventListener('change', onChange)
-      return () => mq.removeEventListener('change', onChange)
+    if (typeof mq.addEventListener === "function") {
+      mq.addEventListener("change", onChange);
+      return () => mq.removeEventListener("change", onChange);
     }
 
     // Safari legacy
-    mq.addListener(onChange)
-    return () => mq.removeListener(onChange)
-  }, [])
+    mq.addListener(onChange);
+    return () => mq.removeListener(onChange);
+  }, []);
 
-  return reduced
+  return reduced;
 }
 
 export function AnimatedNumber({
   value,
-  fallback = '–',
+  fallback = "–",
   durationMs = 520,
   formatAction,
   className,
   title,
 }: AnimatedNumberProps) {
-  const reducedMotion = usePrefersReducedMotion()
+  const reducedMotion = usePrefersReducedMotion();
 
   const safeValue = useMemo(() => {
-    if (value === null || value === undefined) return null
-    const n = Number(value)
-    if (!Number.isFinite(n)) return null
-    return n
-  }, [value])
+    if (value === null || value === undefined) return null;
+    const n = Number(value);
+    if (!Number.isFinite(n)) return null;
+    return n;
+  }, [value]);
 
-  const fmt = useMemo(() => formatAction ?? ((n: number) => String(n)), [formatAction])
+  const fmt = useMemo(
+    () => formatAction ?? ((n: number) => String(n)),
+    [formatAction],
+  );
 
-  const [rendered, setRendered] = useState<number | null>(safeValue)
-  const rafRef = useRef<number | null>(null)
-  const startRef = useRef<number | null>(null)
-  const fromRef = useRef<number | null>(null)
-  const toRef = useRef<number | null>(null)
+  const [rendered, setRendered] = useState<number | null>(safeValue);
+  const rafRef = useRef<number | null>(null);
+  const startRef = useRef<number | null>(null);
+  const fromRef = useRef<number | null>(null);
+  const toRef = useRef<number | null>(null);
 
   useEffect(() => {
     // cleanup RAF
     return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current)
-    }
-  }, [])
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     // se null -> fallback immediato
     if (safeValue === null) {
-      setRendered(null)
-      return
+      setRendered(null);
+      return;
     }
 
     // reduced motion: niente animazione
     if (reducedMotion) {
-      setRendered(safeValue)
-      return
+      setRendered(safeValue);
+      return;
     }
 
-    const from = rendered ?? safeValue
-    const to = safeValue
+    const from = rendered ?? safeValue;
+    const to = safeValue;
 
     // se uguale, non animare
     if (from === to) {
-      setRendered(to)
-      return
+      setRendered(to);
+      return;
     }
 
     // reset animazione
-    if (rafRef.current) cancelAnimationFrame(rafRef.current)
-    startRef.current = null
-    fromRef.current = from
-    toRef.current = to
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    startRef.current = null;
+    fromRef.current = from;
+    toRef.current = to;
 
     const tick = (ts: number) => {
-      if (startRef.current === null) startRef.current = ts
-      const elapsed = ts - (startRef.current ?? ts)
-      const t = clamp(elapsed / durationMs, 0, 1)
+      if (startRef.current === null) startRef.current = ts;
+      const elapsed = ts - (startRef.current ?? ts);
+      const t = clamp(elapsed / durationMs, 0, 1);
 
       // easing soft (premium feel)
-      const eased = 1 - Math.pow(1 - t, 3)
+      const eased = 1 - Math.pow(1 - t, 3);
 
-      const a = fromRef.current ?? 0
-      const b = toRef.current ?? 0
-      const next = a + (b - a) * eased
+      const a = fromRef.current ?? 0;
+      const b = toRef.current ?? 0;
+      const next = a + (b - a) * eased;
 
       // se stiamo animando interi: arrotonda, altrimenti lascia float
-      const isInt = Number.isInteger(a) && Number.isInteger(b)
-      setRendered(isInt ? Math.round(next) : next)
+      const isInt = Number.isInteger(a) && Number.isInteger(b);
+      setRendered(isInt ? Math.round(next) : next);
 
       if (t < 1) {
-        rafRef.current = requestAnimationFrame(tick)
+        rafRef.current = requestAnimationFrame(tick);
       } else {
-        setRendered(b)
+        setRendered(b);
       }
-    }
+    };
 
-    rafRef.current = requestAnimationFrame(tick)
+    rafRef.current = requestAnimationFrame(tick);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [safeValue, reducedMotion, durationMs])
+  }, [safeValue, reducedMotion, durationMs]);
 
   if (safeValue === null) {
     return (
       <span className={className} title={title} aria-label={fallback}>
         {fallback}
       </span>
-    )
+    );
   }
 
-  const out = rendered === null ? safeValue : rendered
+  const out = rendered === null ? safeValue : rendered;
   return (
     <span className={className} title={title} aria-label={fmt(safeValue)}>
       {fmt(out)}
     </span>
-  )
+  );
 }
 
 type KPISkeletonProps = {
-  rows?: number
-  className?: string
-}
+  rows?: number;
+  className?: string;
+};
 
 export function KPISkeleton({ rows = 4, className }: KPISkeletonProps) {
-  const items = useMemo(() => Array.from({ length: Math.max(1, rows) }), [rows])
+  const items = useMemo(
+    () => Array.from({ length: Math.max(1, rows) }),
+    [rows],
+  );
 
   return (
     <div className={className}>
@@ -192,5 +198,5 @@ export function KPISkeleton({ rows = 4, className }: KPISkeletonProps) {
         `}</style>
       </div>
     </div>
-  )
+  );
 }

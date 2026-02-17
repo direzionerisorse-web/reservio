@@ -90,7 +90,7 @@ export async function POST(req: Request) {
     // 1) Stato retrain (ultimo log elaborato)
     let lastLogId = 0;
     const state = await getJson(
-      `${SUPABASE_URL}/rest/v1/ai_retrain_state?select=last_log_id&limit=1`
+      `${SUPABASE_URL}/rest/v1/ai_retrain_state?select=last_log_id&limit=1`,
     );
     if (state?.length) lastLogId = state[0].last_log_id || 0;
 
@@ -99,14 +99,11 @@ export async function POST(req: Request) {
       `${SUPABASE_URL}/rest/v1/interaction_logs` +
         `?select=id,user_message,ai_response,context,user_feedback` +
         `&id=gt.${lastLogId}&user_feedback=eq.helpful&order=id.asc`,
-      { headers: { apikey: SUPABASE_KEY } }
+      { headers: { apikey: SUPABASE_KEY } },
     );
 
     if (!logsRes.ok) {
-      return NextResponse.json(
-        { error: "Errore fetch logs" },
-        { status: 500 }
-      );
+      return NextResponse.json({ error: "Errore fetch logs" }, { status: 500 });
     }
 
     const logs = await logsRes.json();
@@ -127,7 +124,7 @@ Utente: ${l.user_message}
 AI: ${l.ai_response}
 Feedback: ${l.user_feedback}
 Context: ${JSON.stringify(l.context)}
----`
+---`,
       )
       .join("\n");
 
@@ -171,7 +168,7 @@ Formato output:
             },
           ],
         }),
-      }
+      },
     );
 
     if (!groqRes.ok) {
@@ -181,8 +178,7 @@ Formato output:
 
     const groqJson = await groqRes.json();
     const content =
-      groqJson.choices?.[0]?.message?.content ||
-      "Nessun contenuto generato.";
+      groqJson.choices?.[0]?.message?.content || "Nessun contenuto generato.";
 
     // 5) Salva in ai_docs
     const docInsert = await postJson(`${SUPABASE_URL}/rest/v1/ai_docs`, [
@@ -220,12 +216,11 @@ Formato output:
       new_docs: 1,
       processed_logs: logs.length,
     });
-
   } catch (err: any) {
     console.error("RETRAIN ERROR:", err);
     return NextResponse.json(
       { error: "Errore interno retrain", details: String(err) },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

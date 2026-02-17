@@ -5,12 +5,23 @@
 
 "use client";
 
-import React, {useEffect, useCallback, useMemo, useRef, useState} from "react";
+import React, { useEffect, useCallback, useMemo, useRef, useState } from "react";
+
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
+import dynamic from "next/dynamic";
+import {
+  SERVICE_QUEUE_THRESHOLDS,
+  mapAndSortServiceQueue,
+  isServiceQueueCritical,
+} from "@/lib/cockpit/service-queue";
 import { supabaseBrowser } from "@/lib/supabase/browser";
-import dynamic from 'next/dynamic'
 import { useRestaurantStore } from "@/lib/store";
+import { ServiceQueuePanel } from "@/components/cockpit/panels/ServiceQueuePanel";
+import { StaffQuickPanel } from "@/components/cockpit/panels/StaffQuickPanel";
+import { TableDetailPanel } from "@/components/cockpit/panels/TableDetailPanel";
+import { ConfigRitardiPanel } from "@/components/cockpit/panels/ConfigRitardiPanel";
+
 import {
   Users,
   Clock,
@@ -25,10 +36,6 @@ import {
   EyeOff,
   MessageCircle,
   Receipt,
-  CreditCard,
-  BadgeCheck,
-  BadgeX,
-  Flame,
   Timer,
   TrendingUp,
   Layers,
@@ -44,10 +51,7 @@ import {
   Sun,
 } from "lucide-react";
 
-import type {
-  CockpitLiveSnapshot,
-  CockpitTableItem,
-} from "@/lib/realtime/realtime-cockpit";
+import type { CockpitLiveSnapshot, CockpitTableItem } from "@/lib/realtime/realtime-cockpit";
 
 // ========================================================
 // ERROR BOUNDARY
@@ -118,8 +122,21 @@ const supabase = supabaseBrowser();
 // ========================================================
 
 type ToastLevel = "ok" | "warn" | "error";
-type TableState = "FREE" | "OCCUPIED" | "ARRIVING" | "RESERVED" | "BLOCKED" | "OTHER";
-type TableFilter = "ALL" | "FREE" | "OCCUPIED" | "ARRIVING" | "RESERVED" | "BLOCKED" | "LONG";
+type TableState =
+  | "FREE"
+  | "OCCUPIED"
+  | "ARRIVING"
+  | "RESERVED"
+  | "BLOCKED"
+  | "OTHER";
+type TableFilter =
+  | "ALL"
+  | "FREE"
+  | "OCCUPIED"
+  | "ARRIVING"
+  | "RESERVED"
+  | "BLOCKED"
+  | "LONG";
 
 type Toast = { message: string; level: ToastLevel };
 
@@ -208,8 +225,6 @@ const DEFAULT_AI_CONFIG: RestaurantAiConfig = {
     whatsapp: true,
   },
 };
-
-const SERVICE_QUEUE_THRESHOLDS = { warn: 10, danger: 20, critical: 30 } as const;
 
 const LS_KEYS = {
   notes: "cockpit_notes",
@@ -331,7 +346,8 @@ function formatTime(ts: string | null | undefined) {
   });
 }
 
-function formatDateItalian(dateISO: string, weekday?: string | null) {
+// ✅ PATCH: accetta null/undefined senza rompere call-site
+function formatDateItalian(dateISO: string | null | undefined, weekday?: string | null) {
   const safeISO = String(dateISO || getLocalISODate());
   const d = new Date(safeISO + "T12:00:00");
   const formatted = d.toLocaleDateString("it-IT", {
@@ -344,7 +360,9 @@ function formatDateItalian(dateISO: string, weekday?: string | null) {
 }
 
 function safeStr(v: unknown, maxLen = 800): string {
-  const s = String(v ?? "").trim().replace(/\s+/g, " ");
+  const s = String(v ?? "")
+    .trim()
+    .replace(/\s+/g, " ");
   if (!s) return "";
   return s.length > maxLen ? s.slice(0, maxLen - 1).trimEnd() + "…" : s;
 }
@@ -356,9 +374,40 @@ function safeLower(v: string | null | undefined) {
 function minutesSince(iso: string | null | undefined) {
   if (!iso) return 0;
   const t = new Date(iso).getTime();
-  if (!t) return 0;
+  if (!Number.isFinite(t)) return 0;
   return Math.max(0, Math.round((Date.now() - t) / 60000));
 }
+
+// ✅ PATCH: helper "unknown-safe" (NON metterlo nei deps degli hook)
+// - firma: (ts: unknown) => number  (così risolve TS2345 quando lo passi come callback)
+function minutesSinceAny(ts: unknown): number {
+  if (ts == null) return 0;
+
+  // string (ISO o simili)
+  if (typeof ts === "string") return minutesSince(ts);
+
+  // Date
+  if (ts instanceof Date) {
+    const t = ts.getTime();
+    if (!Number.isFinite(t)) return 0;
+    return Math.max(0, Math.round((Date.now() - t) / 60000));
+  }
+
+  // number (epoch ms o seconds-ish)
+  if (typeof ts === "number" && Number.isFinite(ts)) {
+    const ms = ts > 10_000_000_000 ? ts : ts * 1000; // seconds -> ms
+    return Math.max(0, Math.round((Date.now() - ms) / 60000));
+  }
+
+  // fallback: prova a stringare
+  try {
+    return minutesSince(String(ts));
+  } catch {
+    return 0;
+  }
+}
+
+
 
 function asNumber(v: unknown, fallback = 0) {
   return typeof v === "number" && Number.isFinite(v) ? v : fallback;
@@ -370,7 +419,9 @@ function clamp(n: number, min: number, max: number) {
 
 function playSound(type: "success" | "warning" | "error") {
   try {
-    const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+    const audioContext = new (
+      window.AudioContext || (window as any).webkitAudioContext
+    )();
     const oscillator = audioContext.createOscillator();
     const gainNode = audioContext.createGain();
 
@@ -380,7 +431,10 @@ function playSound(type: "success" | "warning" | "error") {
     const freq = type === "success" ? 880 : type === "warning" ? 620 : 420;
     oscillator.frequency.value = freq;
     gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
-    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.18);
+    gainNode.gain.exponentialRampToValueAtTime(
+      0.01,
+      audioContext.currentTime + 0.18,
+    );
 
     oscillator.start(audioContext.currentTime);
     oscillator.stop(audioContext.currentTime + 0.18);
@@ -473,7 +527,6 @@ function deriveTableState(status: string | null | undefined): TableState {
   return "OTHER";
 }
 
-
 // ========================================================
 // ARRIVING / RESERVED derivation (auto, time-based)
 // ========================================================
@@ -536,7 +589,7 @@ function tableHasReservationSignal(table: any) {
     table?.current_reservation_id ||
       table?.guest_reservation_id ||
       table?.reservation_id ||
-      ""
+      "",
   ).trim();
   const t = String(table?.guest_time || table?.time || "").trim();
   const n = String(table?.guest_name || table?.customer_name || "").trim();
@@ -547,7 +600,7 @@ function deriveTableStateSmart(
   table: any,
   feed: any[],
   now: Date,
-  todayISO: string
+  todayISO: string,
 ): { state: TableState; minutesToRes: number | null; reservation: any | null } {
   const base = deriveTableState(table?.status);
 
@@ -583,7 +636,8 @@ function deriveTableStateSmart(
     !isCancelledReservation(r) &&
     !isCheckedInReservation(r) &&
     minsToRes != null &&
-    minsToRes >= -ARRIVING_GRACE_AFTER_MIN && minsToRes <= ARRIVING_WINDOW_MIN
+    minsToRes >= -ARRIVING_GRACE_AFTER_MIN &&
+    minsToRes <= ARRIVING_WINDOW_MIN
   ) {
     st = "ARRIVING";
   }
@@ -633,7 +687,7 @@ function stableTableSignature(t: any) {
       t?.current_reservation_id ??
         t?.reservation_id ??
         t?.guest_reservation_id ??
-        ""
+        "",
     ),
   ].join("|");
 }
@@ -646,7 +700,7 @@ function findReservationForTable(table: any, candidates: any[]) {
     table?.current_reservation_id ||
       table?.guest_reservation_id ||
       table?.reservation_id ||
-      ""
+      "",
   ).trim();
 
   if (tableResId) {
@@ -681,7 +735,7 @@ function reservationLikeFromTable(table: any, snapshot: any) {
       table?.reservation_id ||
       snapshot?.reservation_id ||
       snapshot?.id ||
-      ""
+      "",
   ).trim();
 
   const name = String(
@@ -690,11 +744,15 @@ function reservationLikeFromTable(table: any, snapshot: any) {
       snapshot?.guest_name ||
       snapshot?.customer_name ||
       snapshot?.name ||
-      "Ospite"
+      "Ospite",
   ).trim();
 
   const phone = String(
-    table?.guest_phone || table?.phone || snapshot?.guest_phone || snapshot?.phone || ""
+    table?.guest_phone ||
+      table?.phone ||
+      snapshot?.guest_phone ||
+      snapshot?.phone ||
+      "",
   ).trim();
 
   const pax = asNumber(
@@ -704,7 +762,7 @@ function reservationLikeFromTable(table: any, snapshot: any) {
       snapshot?.pax ??
       snapshot?.guests_count ??
       0,
-    0
+    0,
   );
 
   const time = String(
@@ -713,7 +771,7 @@ function reservationLikeFromTable(table: any, snapshot: any) {
       snapshot?.guest_time ||
       snapshot?.time ||
       snapshot?.start_time ||
-      ""
+      "",
   ).trim();
 
   return {
@@ -752,7 +810,7 @@ function isCheckedInReservation(r: any) {
 
 function reservationIdOf(r: any) {
   return String(
-    r?.reservationId || r?.reservation_id || r?.id || r?.uuid || ""
+    r?.reservationId || r?.reservation_id || r?.id || r?.uuid || "",
   ).trim();
 }
 
@@ -788,8 +846,10 @@ function reservationTimeOf(r: any) {
   // numbers: treat as minutes since midnight (0..1439) or HHMM (e.g. 1830)
   if (typeof v === "number" && Number.isFinite(v)) {
     const n = Math.trunc(v);
-    if (n >= 0 && n <= 1439) return `${pad2(Math.floor(n / 60))}:${pad2(n % 60)}`;
-    if (n >= 0 && n <= 2359) return `${pad2(Math.floor(n / 100))}:${pad2(n % 100)}`;
+    if (n >= 0 && n <= 1439)
+      return `${pad2(Math.floor(n / 60))}:${pad2(n % 60)}`;
+    if (n >= 0 && n <= 2359)
+      return `${pad2(Math.floor(n / 100))}:${pad2(n % 100)}`;
   }
 
   // Dates
@@ -802,7 +862,10 @@ function reservationTimeOf(r: any) {
 
   // ISO datetime or date-like string
   const d = new Date(s);
-  if (!Number.isNaN(d.getTime()) && (s.includes("T") || s.includes("-") || s.includes("/"))) {
+  if (
+    !Number.isNaN(d.getTime()) &&
+    (s.includes("T") || s.includes("-") || s.includes("/"))
+  ) {
     return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
   }
 
@@ -811,7 +874,14 @@ function reservationTimeOf(r: any) {
   if (m) {
     const hh = Number(m[1]);
     const mm = Number(m[2]);
-    if (Number.isFinite(hh) && Number.isFinite(mm) && hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
+    if (
+      Number.isFinite(hh) &&
+      Number.isFinite(mm) &&
+      hh >= 0 &&
+      hh <= 23 &&
+      mm >= 0 &&
+      mm <= 59
+    ) {
       return `${pad2(hh)}:${pad2(mm)}`;
     }
   }
@@ -821,7 +891,14 @@ function reservationTimeOf(r: any) {
   if (m) {
     const hh = Number(m[1]);
     const mm = Number(m[2]);
-    if (Number.isFinite(hh) && Number.isFinite(mm) && hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
+    if (
+      Number.isFinite(hh) &&
+      Number.isFinite(mm) &&
+      hh >= 0 &&
+      hh <= 23 &&
+      mm >= 0 &&
+      mm <= 59
+    ) {
       return `${pad2(hh)}:${pad2(mm)}`;
     }
   }
@@ -832,7 +909,7 @@ function reservationTimeOf(r: any) {
 
 function reservationNameOf(r: any) {
   return String(
-    r?.name || r?.customer_name || r?.guest_name || r?.fullname || "Ospite"
+    r?.name || r?.customer_name || r?.guest_name || r?.fullname || "Ospite",
   ).trim();
 }
 
@@ -855,51 +932,11 @@ function KpiTile(props: {
     >
       <p className="text-xs uppercase text-slate-400">{props.title}</p>
       <p className="text-3xl font-semibold mt-2">{props.children}</p>
-      {props.sub ? <div className="mt-1 text-[11px] text-slate-400">{props.sub}</div> : null}
+      {props.sub ? (
+        <div className="mt-1 text-[11px] text-slate-400">{props.sub}</div>
+      ) : null}
     </div>
   );
-}
-
-
-function serviceQueueStyle(minutes: number) {
-  if (minutes >= SERVICE_QUEUE_THRESHOLDS.critical) {
-    return {
-      border: "border-rose-400/75",
-      bg: "bg-rose-950/30",
-      glow: "shadow-[0_0_22px_rgba(244,63,94,0.45)]",
-      badge: "bg-rose-500/15 border-rose-400/60 text-rose-100",
-      icon: <Flame className="w-4 h-4 text-rose-200" />,
-      level: "critical" as const,
-    };
-  }
-  if (minutes >= SERVICE_QUEUE_THRESHOLDS.danger) {
-    return {
-      border: "border-orange-400/75",
-      bg: "bg-orange-950/25",
-      glow: "shadow-[0_0_22px_rgba(251,146,60,0.38)]",
-      badge: "bg-orange-500/15 border-orange-400/60 text-orange-100",
-      icon: <AlertTriangle className="w-4 h-4 text-orange-200" />,
-      level: "danger" as const,
-    };
-  }
-  if (minutes >= SERVICE_QUEUE_THRESHOLDS.warn) {
-    return {
-      border: "border-amber-300/75",
-      bg: "bg-amber-950/20",
-      glow: "shadow-[0_0_14px_rgba(251,191,36,0.22)]",
-      badge: "bg-amber-500/15 border-amber-300/60 text-amber-100",
-      icon: <Timer className="w-4 h-4 text-amber-200" />,
-      level: "warn" as const,
-    };
-  }
-  return {
-    border: "border-emerald-400/60",
-    bg: "bg-slate-900/65",
-    glow: "shadow-[0_0_14px_rgba(16,185,129,0.18)]",
-    badge: "bg-emerald-500/12 border-emerald-400/50 text-emerald-100",
-    icon: <BadgeCheck className="w-4 h-4 text-emerald-200" />,
-    level: "ok" as const,
-  };
 }
 
 function toastStyle(level: ToastLevel) {
@@ -914,10 +951,6 @@ function toastStyle(level: ToastLevel) {
 // UI PIECES
 // ========================================================
 
-
-
-
-
 function ToastBar({
   message,
   level,
@@ -929,7 +962,9 @@ function ToastBar({
 }) {
   return (
     <div className="fixed top-4 right-4 z-[9999] animate-in fade-in slide-in-from-right-4 duration-200">
-      <div className={`rounded-2xl border px-4 py-3 text-xs ${toastStyle(level)}`}>
+      <div
+        className={`rounded-2xl border px-4 py-3 text-xs ${toastStyle(level)}`}
+      >
         <div className="flex items-start gap-3">
           <div className="flex-1">{message}</div>
           <button
@@ -976,12 +1011,16 @@ function HUDChip({
 // ========================================================
 
 const AIAnalysisModal = dynamic(
-  () => import('@/components/cockpit/ai-analysis-modal').then((m) => m.AIAnalysisModal),
-  { ssr: false, loading: () => null }
-)
+  () =>
+    import("@/components/cockpit/ai-analysis-modal").then(
+      (m) => m.AIAnalysisModal,
+    ),
+  { ssr: false, loading: () => null },
+);
 
 const AnimatedNumber = dynamic(
-  () => import('@/components/cockpit/kpi-widgets').then((m) => m.AnimatedNumber),
+  () =>
+    import("@/components/cockpit/kpi-widgets").then((m) => m.AnimatedNumber),
   {
     ssr: false,
     loading: () => (
@@ -990,11 +1029,11 @@ const AnimatedNumber = dynamic(
         aria-hidden="true"
       />
     ),
-  }
-)
+  },
+);
 
 const KPISkeleton = dynamic(
-  () => import('@/components/cockpit/kpi-widgets').then((m) => m.KPISkeleton),
+  () => import("@/components/cockpit/kpi-widgets").then((m) => m.KPISkeleton),
   {
     ssr: false,
     loading: () => (
@@ -1005,7 +1044,10 @@ const KPISkeleton = dynamic(
         </div>
         <div className="space-y-3">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div key={`kpi-skel-fallback-${i}`} className="flex items-center justify-between">
+            <div
+              key={`kpi-skel-fallback-${i}`}
+              className="flex items-center justify-between"
+            >
               <div className="h-3 w-36 rounded-full bg-white/10" />
               <div className="h-6 w-14 rounded-xl bg-white/10" />
             </div>
@@ -1013,9 +1055,8 @@ const KPISkeleton = dynamic(
         </div>
       </div>
     ),
-  }
-)
-
+  },
+);
 
 function WeatherBadge2030({
   status,
@@ -1031,20 +1072,49 @@ function WeatherBadge2030({
   const rows = Array.isArray(forecast) ? forecast.slice(0, 3) : [];
   const has = status === "ok" && rows.length > 0;
 
-  const labelFor = (i: number) => (i === 0 ? "Oggi" : i === 1 ? "Domani" : "Dopodomani");
+  const labelFor = (i: number) =>
+    i === 0 ? "Oggi" : i === 1 ? "Domani" : "Dopodomani";
 
   const mainForecast = rows[0] || null;
   const main = todayRow || mainForecast;
-  const mainTemp = (main?.current_temperature ?? main?.temperature) as number | null;
-  const mainCode = (main?.current_weather_code ?? main?.weather_code) as string | number | null;
+  const mainTemp = (main?.current_temperature ?? main?.temperature) as
+    | number
+    | null;
+  const mainCode = (main?.current_weather_code ?? main?.weather_code) as
+    | string
+    | number
+    | null;
   const mainObservedAt = safeStr(main?.current_observed_at, 64) || null;
   const mainObservedLabel = mainObservedAt ? formatTime(mainObservedAt) : null;
   const mainRain = asNumber((mainForecast ?? main)?.rain_percentage, 0);
 
+  // ✅ NEW: "aggiornato X min fa" (enterprise feel: vivo, non inchiodato su un orario)
+  const minutesAgo = mainObservedAt ? minutesSince(mainObservedAt) : null;
+  const minutesAgoSafe =
+    typeof minutesAgo === "number" && Number.isFinite(minutesAgo)
+      ? Math.max(0, Math.round(minutesAgo))
+      : null;
+
+  const mainUpdatedAgoLabel = (() => {
+    if (minutesAgoSafe == null) return null;
+    if (minutesAgoSafe <= 0) return "ora";
+    if (minutesAgoSafe < 60) return `${minutesAgoSafe} min fa`;
+    const h = Math.floor(minutesAgoSafe / 60);
+    const m = minutesAgoSafe % 60;
+    return m ? `${h}h ${m}m fa` : `${h}h fa`;
+  })();
+
   const getWeatherIcon = (code: string | number | null, rain: number) => {
     const s = String(code ?? "").toLowerCase();
-    if (rain >= 0.2 || s.includes("rain") || s.includes("shower") || s.includes("storm")) return <CloudRain className="w-5 h-5" />;
-    if (s.includes("clear") || s.includes("sun")) return <Sun className="w-5 h-5" />;
+    if (
+      rain >= 0.2 ||
+      s.includes("rain") ||
+      s.includes("shower") ||
+      s.includes("storm")
+    )
+      return <CloudRain className="w-5 h-5" />;
+    if (s.includes("clear") || s.includes("sun"))
+      return <Sun className="w-5 h-5" />;
     if (code == null || s === "") return <Thermometer className="w-5 h-5" />;
     return <Cloud className="w-5 h-5" />;
   };
@@ -1052,7 +1122,9 @@ function WeatherBadge2030({
   return (
     <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 flex items-center justify-between gap-4">
       <div className="min-w-[190px]">
-        <div className="text-[10px] uppercase tracking-wide text-slate-400">Meteo</div>
+        <div className="text-[10px] uppercase tracking-wide text-slate-400">
+          Meteo
+        </div>
 
         <div className="mt-1 flex items-center gap-2">
           {getWeatherIcon(mainCode, mainRain)}
@@ -1064,10 +1136,27 @@ function WeatherBadge2030({
           <div className="text-[11px] text-slate-300">
             {has ? (
               <>
-                Pioggia <span className="tabular-nums">{Math.round(mainRain)}%</span>{mainObservedLabel ? (<> · Ora <span className="tabular-nums">{mainObservedLabel}</span></>) : null}
+                Pioggia{" "}
+                <span className="tabular-nums">{Math.round(mainRain)}%</span>
+                {mainObservedLabel ? (
+                  <>
+                    {" "}
+                    · Ora{" "}
+                    <span className="tabular-nums">{mainObservedLabel}</span>
+                  </>
+                ) : null}
+                {mainUpdatedAgoLabel ? (
+                  <>
+                    {" "}
+                    · Agg.{" "}
+                    <span className="tabular-nums">{mainUpdatedAgoLabel}</span>
+                  </>
+                ) : null}
               </>
             ) : (
-              <span className="text-slate-400">Nessun dato (integrazione non alimentata)</span>
+              <span className="text-slate-400">
+                Nessun dato (integrazione non alimentata)
+              </span>
             )}
           </div>
         </div>
@@ -1084,35 +1173,56 @@ function WeatherBadge2030({
 
       {/* mini forecast */}
       <div className="flex flex-wrap gap-2 justify-end">
-        {(rows.length ? rows : [null, null, null]).slice(0, 3).map((r: any, idx: number) => {
-          const rain = asNumber(r?.rain_percentage, 0);
-          const temp = idx === 0 ? (mainTemp ?? r?.temperature ?? "-") : (r?.temperature ?? "-");
-          return (
-            <div
-              key={(r?.date || "x") + "_" + idx}
-              className="rounded-xl border border-white/10 bg-black/20 px-3 py-2 min-w-[128px]"
-            >
-              <div className="text-[10px] uppercase text-slate-500">{labelFor(idx)}</div>
-              <div className="mt-1 flex items-center gap-2">
-                {r ? (
-                  rain >= 40 ? (
-                    <CloudRain className="w-3.5 h-3.5 text-sky-200" />
-                  ) : (
-                    <Thermometer className="w-3.5 h-3.5 text-slate-200" />
-                  )
-                ) : (
-                  <Thermometer className="w-3.5 h-3.5 text-slate-500" />
-                )}
+        {(rows.length ? rows : [null, null, null])
+          .slice(0, 3)
+          .map((r: any, idx: number) => {
+            const rain = asNumber(r?.rain_percentage, 0);
+            const temp =
+              idx === 0
+                ? (mainTemp ?? r?.temperature ?? "-")
+                : (r?.temperature ?? "-");
 
-                <div className="text-sm font-semibold text-slate-100 tabular-nums">{temp}°</div>
-                <div className="text-[11px] text-slate-300 tabular-nums">{r ? `${rain}%` : "-"}</div>
-                {idx === 0 && mainObservedLabel ? (
-                  <div className="text-[10px] text-slate-400 tabular-nums">Ora {mainObservedLabel}</div>
+            return (
+              <div
+                key={(r?.date || "x") + "_" + idx}
+                className="rounded-xl border border-white/10 bg-black/20 px-3 py-2 min-w-[128px]"
+              >
+                <div className="text-[10px] uppercase text-slate-500">
+                  {labelFor(idx)}
+                </div>
+                <div className="mt-1 flex items-center gap-2">
+                  {r ? (
+                    rain >= 40 ? (
+                      <CloudRain className="w-3.5 h-3.5 text-sky-200" />
+                    ) : (
+                      <Thermometer className="w-3.5 h-3.5 text-slate-200" />
+                    )
+                  ) : (
+                    <Thermometer className="w-3.5 h-3.5 text-slate-500" />
+                  )}
+
+                  <div className="text-sm font-semibold text-slate-100 tabular-nums">
+                    {temp}°
+                  </div>
+                  <div className="text-[11px] text-slate-300 tabular-nums">
+                    {r ? `${rain}%` : "-"}
+                  </div>
+                </div>
+
+                {idx === 0 && (mainObservedLabel || mainUpdatedAgoLabel) ? (
+                  <div className="mt-1 text-[10px] text-slate-400 tabular-nums">
+                    {mainObservedLabel ? <>Ora {mainObservedLabel}</> : null}
+                    {mainUpdatedAgoLabel ? (
+                      <>
+                        {mainObservedLabel ? " · " : null}Agg.{" "}
+                        {mainUpdatedAgoLabel}
+                      </>
+                    ) : null}
+                  </div>
                 ) : null}
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
       </div>
     </div>
   );
@@ -1166,239 +1276,300 @@ function DirectorPanelModal({
   }, [open, onClose]);
 
   // Director 2030: Decision Cards (read + quick close)
-type DirectorCardStatus = "open" | "ack" | "done" | "dismissed";
+  type DirectorCardStatus = "open" | "ack" | "done" | "dismissed";
 
-type DirectorCardRow = {
-  id: string;
-  restaurant_id?: string;
-  status: DirectorCardStatus;
-  priority: number | null;
-  title: string | null;
-  summary: string | null;
-  dedup_key: string | null;
-  evidence_json?: unknown;
-  cta_json?: unknown;
-  created_at: string;
-};
+  type DirectorCardRow = {
+    id: string;
+    restaurant_id?: string;
+    status: DirectorCardStatus;
+    priority: number | null;
+    title: string | null;
+    summary: string | null;
+    dedup_key: string | null;
+    evidence_json?: unknown;
+    cta_json?: unknown;
+    created_at: string;
+  };
 
-type DirectorStateRow = {
-  restaurant_id?: string;
-  scope: string;
-  version: number | null;
-  last_event_at: string | null;
-  state_json: unknown;
-  updated_at: string;
-};
+  type DirectorStateRow = {
+    restaurant_id?: string;
+    scope: string;
+    version: number | null;
+    last_event_at: string | null;
+    state_json: unknown;
+    updated_at: string;
+  };
 
-const [tab, setTab] = useState<"cards" | "notify">("cards");
-const [cards, setCards] = useState<DirectorCardRow[]>([]);
-const [directorState, setDirectorState] = useState<DirectorStateRow | null>(null);
-const [cardsLoading, setCardsLoading] = useState(false);
-const [cardsError, setCardsError] = useState<string | null>(null);
-const [refreshNonce, setRefreshNonce] = useState(0);
+  const [tab, setTab] = useState<"cards" | "notify">("cards");
+  const [cards, setCards] = useState<DirectorCardRow[]>([]);
+  const [directorState, setDirectorState] = useState<DirectorStateRow | null>(
+    null,
+  );
+  const [cardsLoading, setCardsLoading] = useState(false);
+  const [cardsError, setCardsError] = useState<string | null>(null);
+  const [refreshNonce, setRefreshNonce] = useState(0);
 
-// ✅ stato “collegato Telegram” letto dal DB (restaurant_ai_config.notify_channels.telegram.chat_id)
-const [tgLinkedDb, setTgLinkedDb] = useState(false);
-const [tgChatIdDb, setTgChatIdDb] = useState<string>("");
+  // ✅ stato “collegato Telegram” letto dal DB (restaurant_ai_config.notify_channels.telegram.chat_id)
+  const [tgLinkedDb, setTgLinkedDb] = useState(false);
+  const [tgChatIdDb, setTgChatIdDb] = useState<string>("");
 
-// -------------------------------
-// UI copy helpers (no DB changes)
-// -------------------------------
-function humanizeCardTitle(raw: string | null | undefined): string {
-  const t = String(raw ?? "").trim();
-  if (!t) return "Avviso Operativo";
+  // -------------------------------
+  // UI copy helpers (no DB changes)
+  // -------------------------------
+  function humanizeCardTitle(raw: string | null | undefined): string {
+    const t = String(raw ?? "").trim();
+    if (!t) return "Avviso Operativo";
 
-  const low = t.toLowerCase();
+    const low = t.toLowerCase();
 
-  // Linguaggio da direttore di sala, non tecnico
-  if (low.includes("service queue") || low.includes("queue")) return "Tavolo fermo da troppo tempo";
-  if (low.includes("long occupancy") || low.includes("permanenza lunga") || low.includes("long occ"))
-    return "Tavolo occupato da troppo";
-  if (low.includes("no-show")) return "Cliente in forte ritardo";
-  if (low.includes("late") || low.includes("ritardo")) return "Cliente in forte ritardo";
+    // Linguaggio da direttore di sala, non tecnico
+    if (low.includes("service queue") || low.includes("queue"))
+      return "Tavolo fermo da troppo tempo";
+    if (
+      low.includes("long occupancy") ||
+      low.includes("permanenza lunga") ||
+      low.includes("long occ")
+    )
+      return "Tavolo occupato da troppo";
+    if (low.includes("no-show")) return "Cliente in forte ritardo";
+    if (low.includes("late") || low.includes("ritardo"))
+      return "Cliente in forte ritardo";
 
-  return t;
-}
-
-function formatDurationFromMinutes(mins: number): string {
-  const m = Math.max(0, Math.round(mins));
-  if (m < 60) return `${m} min`;
-  const h = Math.floor(m / 60);
-  const mm = m % 60;
-  return mm ? `${h}h ${mm}m` : `${h}h`;
-}
-
-function stripManagerNoiseLines(s: string): string {
-  const lines = String(s ?? "")
-    .split(/\r?\n/g)
-    .map((l) => l.trim())
-    .filter(Boolean);
-
-  const out: string[] = [];
-  for (const line of lines) {
-    const low = line.toLowerCase();
-
-    // NON mostrare soglie/limiti tecnici in UI
-    if (low.startsWith("limiti:") || low.startsWith("soglie:")) continue;
-
-    // Evita frasi ambigue tipo "Da quando: sono seduti" senza un orario chiaro
-    if (low.startsWith("da quando:")) continue;
-    if (low.includes("fully_seated_at")) continue;
-
-    // Evita residui tecnici comuni
-    if (low.includes("threshold")) continue;
-    if (low.includes("queue")) {
-      out.push(line.replace(/service\s*queue/gi, "servizio"));
-      continue;
-    }
-
-    out.push(line);
+    return t;
   }
 
-  return out.join("\n").trim();
-}
+  function formatDurationFromMinutes(mins: number): string {
+    const m = Math.max(0, Math.round(mins));
+    if (m < 60) return `${m} min`;
+    const h = Math.floor(m / 60);
+    const mm = m % 60;
+    return mm ? `${h}h ${mm}m` : `${h}h`;
+  }
 
-function presentCardSummary(card: DirectorCardRow): string {
-  const raw = String(card.summary ?? "").trim();
-  if (!raw) return "";
-
-  const titleLow = String(card.title ?? "").toLowerCase();
-  const cleaned = stripManagerNoiseLines(raw);
-
-  // Estrazioni robuste (anche se l'engine cambia wording)
-  const tableMatch = cleaned.match(/\bTavolo\s+(\d+)\b/i);
-  const tableNo = tableMatch?.[1] ?? null;
-
-  const minutesMatches = [...cleaned.matchAll(/(\d+)\s*min\b/gi)]
-    .map((m) => Number(m[1]))
-    .filter((n) => Number.isFinite(n) && n >= 0);
-  const maxMinutes = minutesMatches.length ? Math.max(...minutesMatches) : null;
-
-  // Categorie (dinamiche, ma deterministiche in UI)
-  const isTableStuck =
-    titleLow.includes("service queue") ||
-    titleLow.includes("queue") ||
-    titleLow.includes("table") ||
-    titleLow.includes("tavolo") ||
-    cleaned.toLowerCase().includes("in attesa portate") ||
-    cleaned.toLowerCase().includes("attesa portate");
-
-  const isLateGuest =
-    titleLow.includes("no-show") ||
-    titleLow.includes("late") ||
-    cleaned.toLowerCase().includes("no-show") ||
-    cleaned.toLowerCase().includes("ritardo");
-
-  // 1) Tavolo fermo / servizio bloccato
-  if (isTableStuck) {
-    const lines: string[] = [];
-
-    // Se nel testo c'è "in attesa portate da X min", lo rendiamo leggibile
-    if (maxMinutes != null) {
-      const dur = formatDurationFromMinutes(maxMinutes);
-      if (tableNo) lines.push(`Tavolo ${tableNo} fermo da ${dur}.`);
-      else lines.push(`Servizio fermo da ${dur}.`);
-    } else if (tableNo) {
-      lines.push(`Tavolo ${tableNo} sta rallentando il servizio.`);
-    } else {
-      lines.push(`Un tavolo sta rallentando il servizio.`);
-    }
-
-    // Riga extra se abbiamo contesto "portate"
-    if (cleaned.toLowerCase().includes("attesa portate")) {
-      lines.push("In attesa portate da troppo tempo.");
-    }
-
-    // Mantieni eventuali dettagli utili (ma già ripuliti), senza duplicare
-    const tail = cleaned
+  function stripManagerNoiseLines(s: string): string {
+    const lines = String(s ?? "")
       .split(/\r?\n/g)
       .map((l) => l.trim())
-      .filter(Boolean)
-      .filter((l) => !/^tavolo\s+\d+/i.test(l))
-      .filter((l) => !/(\d+)\s*min\b/i.test(l))
-      .slice(0, 2)
-      .join("\n");
+      .filter(Boolean);
 
-    if (tail) lines.push(tail);
+    const out: string[] = [];
+    for (const line of lines) {
+      const low = line.toLowerCase();
 
-    return lines.join("\n").trim();
-  }
+      // NON mostrare soglie/limiti tecnici in UI
+      if (low.startsWith("limiti:") || low.startsWith("soglie:")) continue;
 
-  // 2) Cliente in ritardo / no-show
-  if (isLateGuest) {
-    const lines: string[] = [];
-    if (maxMinutes != null) {
-      lines.push(`Cliente in ritardo di ${formatDurationFromMinutes(maxMinutes)}.`);
-      lines.push("Valutare riassegnazione del tavolo se necessario.");
-    } else {
-      lines.push("Cliente non ancora arrivato.");
+      // Evita frasi ambigue tipo "Da quando: sono seduti" senza un orario chiaro
+      if (low.startsWith("da quando:")) continue;
+      if (low.includes("fully_seated_at")) continue;
+
+      // Evita residui tecnici comuni
+      if (low.includes("threshold")) continue;
+      if (low.includes("queue")) {
+        out.push(line.replace(/service\s*queue/gi, "servizio"));
+        continue;
+      }
+
+      out.push(line);
     }
 
-    return lines.join("\n").trim();
+    return out.join("\n").trim();
   }
 
-  // Fallback: testo pulito, senza gergo/limiti
-  let s = cleaned;
+  function presentCardSummary(card: DirectorCardRow): string {
+    const raw = String(card.summary ?? "").trim();
+    if (!raw) return "";
 
-  // Piccole conversioni umane (minuti -> ore se grandi)
-  s = s.replace(/(\d+)\s*min\b/gi, (_m, g1) =>
-    formatDurationFromMinutes(Number(g1)),
-  );
+    const titleLow = String(card.title ?? "").toLowerCase();
+    const cleaned = stripManagerNoiseLines(raw);
 
-  // Terminologia “da sala”
-  s = s.replaceAll("Service Queue", "Servizio");
-  s = s.replaceAll("service queue", "servizio");
-  s = s.replaceAll("NO-SHOW", "forte ritardo");
-  s = s.replaceAll("no-show", "forte ritardo");
+    // Estrazioni robuste (anche se l'engine cambia wording)
+    const tableMatch = cleaned.match(/\bTavolo\s+(\d+)\b/i);
+    const tableNo = tableMatch?.[1] ?? null;
 
-  return s.trim();
-}
+    const minutesMatches = [...cleaned.matchAll(/(\d+)\s*min\b/gi)]
+      .map((m) => Number(m[1]))
+      .filter((n) => Number.isFinite(n) && n >= 0);
+    const maxMinutes = minutesMatches.length
+      ? Math.max(...minutesMatches)
+      : null;
 
+    // Categorie (dinamiche, ma deterministiche in UI)
+    const isTableStuck =
+      titleLow.includes("service queue") ||
+      titleLow.includes("queue") ||
+      titleLow.includes("table") ||
+      titleLow.includes("tavolo") ||
+      cleaned.toLowerCase().includes("in attesa portate") ||
+      cleaned.toLowerCase().includes("attesa portate");
 
-useEffect(() => {
-  let alive = true;
+    const isLateGuest =
+      titleLow.includes("no-show") ||
+      titleLow.includes("late") ||
+      cleaned.toLowerCase().includes("no-show") ||
+      cleaned.toLowerCase().includes("ritardo");
 
-  async function load() {
+    // 1) Tavolo fermo / servizio bloccato
+    if (isTableStuck) {
+      const lines: string[] = [];
+
+      // Se nel testo c'è "in attesa portate da X min", lo rendiamo leggibile
+      if (maxMinutes != null) {
+        const dur = formatDurationFromMinutes(maxMinutes);
+        if (tableNo) lines.push(`Tavolo ${tableNo} fermo da ${dur}.`);
+        else lines.push(`Servizio fermo da ${dur}.`);
+      } else if (tableNo) {
+        lines.push(`Tavolo ${tableNo} sta rallentando il servizio.`);
+      } else {
+        lines.push(`Un tavolo sta rallentando il servizio.`);
+      }
+
+      // Riga extra se abbiamo contesto "portate"
+      if (cleaned.toLowerCase().includes("attesa portate")) {
+        lines.push("In attesa portate da troppo tempo.");
+      }
+
+      // Mantieni eventuali dettagli utili (ma già ripuliti), senza duplicare
+      const tail = cleaned
+        .split(/\r?\n/g)
+        .map((l) => l.trim())
+        .filter(Boolean)
+        .filter((l) => !/^tavolo\s+\d+/i.test(l))
+        .filter((l) => !/(\d+)\s*min\b/i.test(l))
+        .slice(0, 2)
+        .join("\n");
+
+      if (tail) lines.push(tail);
+
+      return lines.join("\n").trim();
+    }
+
+    // 2) Cliente in ritardo / no-show
+    if (isLateGuest) {
+      const lines: string[] = [];
+      if (maxMinutes != null) {
+        lines.push(
+          `Cliente in ritardo di ${formatDurationFromMinutes(maxMinutes)}.`,
+        );
+        lines.push("Valutare riassegnazione del tavolo se necessario.");
+      } else {
+        lines.push("Cliente non ancora arrivato.");
+      }
+
+      return lines.join("\n").trim();
+    }
+
+    // Fallback: testo pulito, senza gergo/limiti
+    let s = cleaned;
+
+    // Piccole conversioni umane (minuti -> ore se grandi)
+    s = s.replace(/(\d+)\s*min\b/gi, (_m, g1) =>
+      formatDurationFromMinutes(Number(g1)),
+    );
+
+    // Terminologia “da sala”
+    s = s.replaceAll("Service Queue", "Servizio");
+    s = s.replaceAll("service queue", "servizio");
+    s = s.replaceAll("NO-SHOW", "forte ritardo");
+    s = s.replaceAll("no-show", "forte ritardo");
+
+    return s.trim();
+  }
+
+  useEffect(() => {
+    let alive = true;
+
+    async function load() {
+      if (!open || !restaurantId) return;
+      setCardsLoading(true);
+      setCardsError(null);
+
+      try {
+        const [
+          { data: stateData, error: stateErr },
+          { data: cardsData, error: cardsErr },
+          { data: cfgData, error: cfgErr },
+        ] = await Promise.all([
+          supabaseBrowser()
+            .from("ops_director_state")
+            .select(
+              "restaurant_id,scope,version,last_event_at,state_json,updated_at",
+            )
+            .eq("restaurant_id", restaurantId)
+            .eq("scope", "global")
+            .maybeSingle(),
+
+          supabaseBrowser()
+            .from("ops_director_cards")
+            .select(
+              "id,restaurant_id,status,priority,title,summary,dedup_key,evidence_json,cta_json,created_at",
+            )
+            .eq("restaurant_id", restaurantId)
+            .in("status", ["open", "ack"])
+            .order("priority", { ascending: false })
+            .order("created_at", { ascending: false })
+            .limit(24),
+
+          supabaseBrowser()
+            .from("restaurant_ai_config")
+            .select("notify_channels")
+            .eq("restaurant_id", restaurantId)
+            .maybeSingle(),
+        ]);
+
+        if (!alive) return;
+
+        if (stateErr) throw stateErr;
+        if (cardsErr) throw cardsErr;
+
+        if (!cfgErr) {
+          const nc = (cfgData as any)?.notify_channels ?? null;
+          const tg = nc && typeof nc === "object" ? (nc as any).telegram : null;
+          const enabled = tg && typeof tg === "object" ? !!tg.enabled : false;
+          const chatId =
+            tg && typeof tg === "object" ? String(tg.chat_id || "").trim() : "";
+
+          setTgChatIdDb(chatId);
+          setTgLinkedDb(enabled && !!chatId);
+        }
+
+        setDirectorState((stateData as unknown as DirectorStateRow) ?? null);
+        setCards((cardsData as unknown as DirectorCardRow[]) ?? []);
+      } catch (e) {
+        if (!alive) return;
+        const msg = e instanceof Error ? e.message : "Errore caricamento cards";
+        setCardsError(msg);
+      } finally {
+        if (!alive) return;
+        setCardsLoading(false);
+      }
+    }
+
+    void load();
+
+    return () => {
+      alive = false;
+    };
+  }, [open, restaurantId, refreshNonce]);
+
+  useEffect(() => {
     if (!open || !restaurantId) return;
-    setCardsLoading(true);
-    setCardsError(null);
 
-    try {
-      const [
-        { data: stateData, error: stateErr },
-        { data: cardsData, error: cardsErr },
-        { data: cfgData, error: cfgErr },
-      ] = await Promise.all([
-        supabaseBrowser()
-          .from("ops_director_state")
-          .select("restaurant_id,scope,version,last_event_at,state_json,updated_at")
-          .eq("restaurant_id", restaurantId)
-          .eq("scope", "global")
-          .maybeSingle(),
+    let alive = true;
+    const sb = supabaseBrowser();
 
-        supabaseBrowser()
-          .from("ops_director_cards")
-          .select("id,restaurant_id,status,priority,title,summary,dedup_key,evidence_json,cta_json,created_at")
-          .eq("restaurant_id", restaurantId)
-          .in("status", ["open", "ack"])
-          .order("priority", { ascending: false })
-          .order("created_at", { ascending: false })
-          .limit(24),
-
-        supabaseBrowser()
+    const loadCfg = async () => {
+      try {
+        const { data, error } = await sb
           .from("restaurant_ai_config")
           .select("notify_channels")
           .eq("restaurant_id", restaurantId)
-          .maybeSingle(),
-      ]);
+          .maybeSingle();
 
-      if (!alive) return;
+        if (!alive) return;
+        if (error) return;
 
-      if (stateErr) throw stateErr;
-      if (cardsErr) throw cardsErr;
-
-      if (!cfgErr) {
-        const nc = (cfgData as any)?.notify_channels ?? null;
+        const nc = (data as any)?.notify_channels ?? null;
         const tg = nc && typeof nc === "object" ? (nc as any).telegram : null;
         const enabled = tg && typeof tg === "object" ? !!tg.enabled : false;
         const chatId =
@@ -1406,465 +1577,444 @@ useEffect(() => {
 
         setTgChatIdDb(chatId);
         setTgLinkedDb(enabled && !!chatId);
+      } catch {
+        // best-effort
       }
+    };
 
-      setDirectorState((stateData as unknown as DirectorStateRow) ?? null);
-      setCards((cardsData as unknown as DirectorCardRow[]) ?? []);
-    } catch (e) {
-      if (!alive) return;
-      const msg = e instanceof Error ? e.message : "Errore caricamento cards";
-      setCardsError(msg);
-    } finally {
-      if (!alive) return;
-      setCardsLoading(false);
+    loadCfg();
+    const t = window.setInterval(loadCfg, 5000);
+
+    const ch = sb
+      .channel(`director-panel-config:${restaurantId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "restaurant_ai_config",
+          filter: `restaurant_id=eq.${restaurantId}`,
+        },
+        () => {
+          loadCfg();
+        },
+      )
+      .subscribe();
+
+    return () => {
+      alive = false;
+      window.clearInterval(t);
+      try {
+        sb.removeChannel(ch);
+      } catch {}
+    };
+  }, [open, restaurantId]);
+
+  async function closeCard(cardId: string) {
+    if (!restaurantId) return;
+    const now = new Date().toISOString();
+    const { error } = await supabaseBrowser()
+      .from("ops_director_cards")
+      .update({ status: "done", updated_at: now })
+      .eq("restaurant_id", restaurantId)
+      .eq("id", cardId);
+
+    if (!error) {
+      setCards((prev: DirectorCardRow[]) =>
+        prev.filter((c) => c.id !== cardId),
+      );
+    } else {
+      setCardsError(error.message);
     }
   }
 
-  void load();
+  async function dismissCard(cardId: string) {
+    if (!restaurantId) return;
+    const now = new Date().toISOString();
+    const { error } = await supabaseBrowser()
+      .from("ops_director_cards")
+      .update({ status: "dismissed", updated_at: now })
+      .eq("restaurant_id", restaurantId)
+      .eq("id", cardId);
 
-  return () => {
-    alive = false;
-  };
-}, [open, restaurantId, refreshNonce]);
-
-useEffect(() => {
-  if (!open || !restaurantId) return;
-
-  let alive = true;
-  const sb = supabaseBrowser();
-
-  const loadCfg = async () => {
-    try {
-      const { data, error } = await sb
-        .from("restaurant_ai_config")
-        .select("notify_channels")
-        .eq("restaurant_id", restaurantId)
-        .maybeSingle();
-
-      if (!alive) return;
-      if (error) return;
-
-      const nc = (data as any)?.notify_channels ?? null;
-      const tg = nc && typeof nc === "object" ? (nc as any).telegram : null;
-      const enabled = tg && typeof tg === "object" ? !!tg.enabled : false;
-      const chatId =
-        tg && typeof tg === "object" ? String(tg.chat_id || "").trim() : "";
-
-      setTgChatIdDb(chatId);
-      setTgLinkedDb(enabled && !!chatId);
-    } catch {
-      // best-effort
+    if (!error) {
+      setCards((prev: DirectorCardRow[]) =>
+        prev.filter((c) => c.id !== cardId),
+      );
+    } else {
+      setCardsError(error.message);
     }
+  }
+
+  function ctaLinksFrom(
+    card: DirectorCardRow,
+  ): Array<{ label: string; href: string }> {
+    const raw = (card.cta_json ?? null) as unknown;
+    if (!raw || typeof raw !== "object") return [];
+    const obj = raw as Record<string, unknown>;
+
+    const out: Array<{ label: string; href: string }> = [];
+
+    const pushOne = (x: unknown) => {
+      if (!x || typeof x !== "object") return;
+      const o = x as Record<string, unknown>;
+      const href = typeof o.href === "string" ? o.href : null;
+      const label = typeof o.label === "string" ? o.label : null;
+      if (href && label) out.push({ href, label });
+    };
+
+    if (typeof obj.href === "string") pushOne(obj);
+    if (obj.primary) pushOne(obj.primary);
+    if (Array.isArray(obj.secondary)) for (const x of obj.secondary) pushOne(x);
+    if (Array.isArray(obj.actions)) for (const x of obj.actions) pushOne(x);
+
+    return out.slice(0, 3);
+  }
+
+  if (!open || !mounted) return null;
+
+  const setOnlyCockpit = () => {
+    setChannels((prev) => ({
+      ...prev,
+      cockpit: true,
+      telegram: false,
+      whatsapp: false,
+    }));
   };
 
-  loadCfg();
-  const t = window.setInterval(loadCfg, 5000);
-
-  const ch = sb
-    .channel(`director-panel-config:${restaurantId}`)
-    .on(
-      "postgres_changes",
-      {
-        event: "*",
-        schema: "public",
-        table: "restaurant_ai_config",
-        filter: `restaurant_id=eq.${restaurantId}`,
-      },
-      () => {
-        loadCfg();
-      },
-    )
-    .subscribe();
-
-  return () => {
-    alive = false;
-    window.clearInterval(t);
-    try {
-      sb.removeChannel(ch);
-    } catch {}
-  };
-}, [open, restaurantId]);
-
-async function closeCard(cardId: string) {
-  if (!restaurantId) return;
-  const now = new Date().toISOString();
-  const { error } = await supabaseBrowser()
-    .from("ops_director_cards")
-    .update({ status: "done", updated_at: now })
-    .eq("restaurant_id", restaurantId)
-    .eq("id", cardId);
-
-  if (!error) {
-    setCards((prev: DirectorCardRow[]) => prev.filter((c) => c.id !== cardId));
-  } else {
-    setCardsError(error.message);
-  }
-}
-
-async function dismissCard(cardId: string) {
-  if (!restaurantId) return;
-  const now = new Date().toISOString();
-  const { error } = await supabaseBrowser()
-    .from("ops_director_cards")
-    .update({ status: "dismissed", updated_at: now })
-    .eq("restaurant_id", restaurantId)
-    .eq("id", cardId);
-
-  if (!error) {
-    setCards((prev: DirectorCardRow[]) => prev.filter((c) => c.id !== cardId));
-  } else {
-    setCardsError(error.message);
-  }
-}
-
-function ctaLinksFrom(card: DirectorCardRow): Array<{ label: string; href: string }> {
-  const raw = (card.cta_json ?? null) as unknown;
-  if (!raw || typeof raw !== "object") return [];
-  const obj = raw as Record<string, unknown>;
-
-  const out: Array<{ label: string; href: string }> = [];
-
-  const pushOne = (x: unknown) => {
-    if (!x || typeof x !== "object") return;
-    const o = x as Record<string, unknown>;
-    const href = typeof o.href === "string" ? o.href : null;
-    const label = typeof o.label === "string" ? o.label : null;
-    if (href && label) out.push({ href, label });
+  const toggle = (k: "telegram" | "whatsapp") => {
+    setChannels((prev) => ({
+      ...prev,
+      cockpit: true,
+      [k]: !prev[k],
+    }));
   };
 
-  if (typeof obj.href === "string") pushOne(obj);
-  if (obj.primary) pushOne(obj.primary);
-  if (Array.isArray(obj.secondary)) for (const x of obj.secondary) pushOne(x);
-  if (Array.isArray(obj.actions)) for (const x of obj.actions) pushOne(x);
+  const telegramLinked = tgLinkedDb;
 
-  return out.slice(0, 3);
-}
+  // ✅ PATCH: status string per il Test (solo esito ping, senza “verde finto”)
+  const renderTestStatus = () => {
+    if (!channels.telegram || !!disabled) return null;
+    if (!testState || !testState.status || testState.status === "idle")
+      return null;
 
-if (!open || !mounted) return null;
+    if (testState.status === "loading") {
+      return (
+        <span className="inline-flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-purple-300 animate-pulse" />
+          Invio in corso…
+        </span>
+      );
+    }
 
-const setOnlyCockpit = () => {
-  setChannels((prev) => ({
-    ...prev,
-    cockpit: true,
-    telegram: false,
-    whatsapp: false,
-  }));
-};
+    if (testState.status === "ok") {
+      return (
+        <span className="inline-flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-emerald-300" />
+          Ping inviato{" "}
+          {testState.sent_at ? `(${formatTime(testState.sent_at)})` : ""}
+        </span>
+      );
+    }
 
-const toggle = (k: "telegram" | "whatsapp") => {
-  setChannels((prev) => ({
-    ...prev,
-    cockpit: true,
-    [k]: !prev[k],
-  }));
-};
+    if (testState.status === "onboarding") {
+      return (
+        <span className="inline-flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-amber-300" />
+          Collegamento richiesto:
+          {testState.onboarding_url ? (
+            <a
+              href={testState.onboarding_url}
+              target="_blank"
+              rel="noreferrer"
+              className="ml-1 underline text-cyan-200 hover:text-cyan-100"
+            >
+              apri link Telegram
+            </a>
+          ) : (
+            <span className="ml-1">link non disponibile</span>
+          )}
+        </span>
+      );
+    }
 
-const telegramLinked = tgLinkedDb;
-
-// ✅ PATCH: status string per il Test (solo esito ping, senza “verde finto”)
-const renderTestStatus = () => {
-  if (!channels.telegram || !!disabled) return null;
-  if (!testState || !testState.status || testState.status === "idle") return null;
-
-  if (testState.status === "loading") {
     return (
       <span className="inline-flex items-center gap-2">
-        <span className="w-2 h-2 rounded-full bg-purple-300 animate-pulse" />
-        Invio in corso…
+        <span className="w-2 h-2 rounded-full bg-rose-300" />
+        {testState.message || "Errore invio ping."}
       </span>
     );
-  }
+  };
 
-  if (testState.status === "ok") {
-    return (
-      <span className="inline-flex items-center gap-2">
-        <span className="w-2 h-2 rounded-full bg-emerald-300" />
-        Ping inviato {testState.sent_at ? `(${formatTime(testState.sent_at)})` : ""}
-      </span>
-    );
-  }
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[2147483647] isolate flex items-center justify-center"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="director-modal-title"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      {/* overlay */}
+      <div className="absolute inset-0 bg-black/70 backdrop-blur-md" />
 
-  if (testState.status === "onboarding") {
-    return (
-      <span className="inline-flex items-center gap-2">
-        <span className="w-2 h-2 rounded-full bg-amber-300" />
-        Collegamento richiesto:
-        {testState.onboarding_url ? (
-          <a
-            href={testState.onboarding_url}
-            target="_blank"
-            rel="noreferrer"
-            className="ml-1 underline text-cyan-200 hover:text-cyan-100"
-          >
-            apri link Telegram
-          </a>
-        ) : (
-          <span className="ml-1">link non disponibile</span>
-        )}
-      </span>
-    );
-  }
-
-  return (
-    <span className="inline-flex items-center gap-2">
-      <span className="w-2 h-2 rounded-full bg-rose-300" />
-      {testState.message || "Errore invio ping."}
-    </span>
-  );
-};
-
-return createPortal(
-  <div
-    className="fixed inset-0 z-[2147483647] isolate flex items-center justify-center"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="director-modal-title"
-    onMouseDown={(e) => {
-      if (e.target === e.currentTarget) onClose();
-    }}
-  >
-    {/* overlay */}
-    <div className="absolute inset-0 bg-black/70 backdrop-blur-md" />
-
-    {/* panel */}
-    <div className="relative w-full sm:max-w-2xl mx-4 rounded-3xl border border-cyan-400/25 bg-slate-950/92 shadow-[0_0_70px_rgba(34,211,238,0.18)] overflow-hidden">
-      <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-cyan-200" />
-            <h3 id="director-modal-title" className="text-sm font-semibold text-slate-100">
-              Pannello Direttore
-            </h3>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded-xl border border-white/10 bg-white/[0.03] p-2 text-slate-200 hover:bg-white/[0.06] transition"
-          aria-label="Chiudi"
-          title="Chiudi"
-        >
-          <X className="w-5 h-5" />
-        </button>
-      </div>
-
-      <div className="px-6 py-5">
-        <div className="mb-4 inline-flex rounded-2xl border border-white/10 bg-white/[0.03] p-1">
-          <button
-            type="button"
-            onClick={() => setTab("cards")}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition ${
-              tab === "cards"
-                ? "bg-cyan-500/15 text-cyan-100 border border-cyan-400/30"
-                : "text-slate-300 hover:text-slate-100"
-            }`}
-          >
-            Cards
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("notify")}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition ${
-              tab === "notify"
-                ? "bg-cyan-500/15 text-cyan-100 border border-cyan-400/30"
-                : "text-slate-300 hover:text-slate-100"
-            }`}
-          >
-            Notifiche
-          </button>
-        </div>
-
-        {disabled ? (
-          <div className="mb-4 rounded-2xl border border-rose-400/40 bg-rose-950/20 p-3 text-[12px] text-rose-100">
-            ⚠️ Notifiche Direttore non disponibili in questo ambiente.
-          </div>
-        ) : null}
-
-        {tab === "cards" ? (
-          <div className="mb-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="text-sm font-semibold text-slate-100">Direttore 2030 • Avvisi operativi</div>
-                <div className="text-xs text-slate-400">
-                  {directorState?.last_event_at
-                    ? `Ultimo evento: ${new Date(directorState.last_event_at).toLocaleString("it-IT")}`
-                    : "Ultimo evento: n/d"}
-                </div>
-              </div>
-
-              <button
-                className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-slate-100 hover:bg-white/[0.07]"
-                onClick={() => setRefreshNonce((n) => n + 1)}
-                title="Aggiorna"
+      {/* panel */}
+      <div className="relative w-full sm:max-w-2xl mx-4 rounded-3xl border border-cyan-400/25 bg-slate-950/92 shadow-[0_0_70px_rgba(34,211,238,0.18)] overflow-hidden">
+        <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="w-4 h-4 text-cyan-200" />
+              <h3
+                id="director-modal-title"
+                className="text-sm font-semibold text-slate-100"
               >
-                Aggiorna
-              </button>
+                Pannello Direttore
+              </h3>
             </div>
-
-            {cardsError ? (
-              <div className="mt-3 rounded-xl border border-rose-400/30 bg-rose-950/20 p-3 text-[12px] text-rose-100">
-                {cardsError}
-              </div>
-            ) : null}
-
-            {cardsLoading ? <div className="mt-3 text-sm text-slate-400">Carico avvisi…</div> : null}
-
-            {!cardsLoading && !cards.length ? (
-              <div className="mt-3 text-sm text-slate-400">Nessun avviso attivo.</div>
-            ) : null}
-
-            {!cardsLoading && cards.length ? (
-              <div className="mt-4 space-y-3">
-                {cards.map((c) => {
-                  const links = ctaLinksFrom(c);
-                  const title = humanizeCardTitle(c.title);
-                  const summary = presentCardSummary(c);
-                  return (
-                    <div
-                      key={c.id}
-                      className="rounded-3xl border border-white/10 bg-white/[0.03] p-6 shadow-[0_0_0_1px_rgba(255,255,255,0.03),0_18px_60px_rgba(0,0,0,0.45)]"
-                    >
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="min-w-0">
-                          <div className="text-lg font-semibold text-slate-50 tracking-wide">
-                            {title}
-                          </div>
-
-                          {summary ? (
-                            <div className="mt-3 text-[15px] leading-6 text-slate-200/95 whitespace-pre-wrap">
-                              {summary}
-                            </div>
-                          ) : null}
-
-                          <div className="mt-3 text-xs text-slate-400/80">
-                            {new Date(c.created_at).toLocaleString("it-IT")}
-                          </div>
-                        </div>
-
-                        <div className="shrink-0 flex flex-col gap-2">
-                          <button
-                            className="rounded-2xl border border-emerald-400/50 bg-emerald-950/20 px-4 py-2.5 text-sm font-semibold text-emerald-100 hover:bg-emerald-500/10 transition shadow-[0_0_18px_rgba(16,185,129,0.14)]"
-                            onClick={() => void closeCard(c.id)}
-                            title="Segna come risolto"
-                          >
-                            Risolto
-                          </button>
-                          <button
-                            className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-sm font-semibold text-slate-100 hover:bg-white/[0.07] transition"
-                            onClick={() => void dismissCard(c.id)}
-                            title="Ignora per ora"
-                          >
-                            Ignora
-                          </button>
-                        </div>
-                      </div>
-
-                      {links.length ? (
-                        <div className="mt-4 flex flex-wrap gap-2">
-                          {links.map((a) => (
-                            <button
-                              key={a.href}
-                              className="rounded-2xl border border-cyan-400/25 bg-white/[0.04] px-5 py-3 text-sm font-semibold text-slate-50 hover:bg-white/[0.08] transition shadow-[0_0_18px_rgba(34,211,238,0.10)]"
-                              onClick={() => window.location.assign(a.href)}
-                            >
-                              {a.label}
-                            </button>
-                          ))}
-                        </div>
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </div>
-            ) : null}
           </div>
-        ) : null}
 
-        {tab === "notify" ? (
-          <div className="flex flex-wrap gap-2 items-center">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl border border-white/10 bg-white/[0.03] p-2 text-slate-200 hover:bg-white/[0.06] transition"
+            aria-label="Chiudi"
+            title="Chiudi"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="px-6 py-5">
+          <div className="mb-4 inline-flex rounded-2xl border border-white/10 bg-white/[0.03] p-1">
             <button
               type="button"
-              onClick={setOnlyCockpit}
-              disabled={!!disabled}
-              className={`rounded-2xl border px-4 py-2 text-sm font-semibold transition ${
-                channels.telegram || channels.whatsapp
-                  ? "border-white/10 bg-white/[0.03] text-slate-200 hover:bg-white/[0.06]"
-                  : "border-emerald-400/60 bg-emerald-950/20 text-emerald-100 shadow-[0_0_18px_rgba(16,185,129,0.14)]"
-              } disabled:opacity-50`}
+              onClick={() => setTab("cards")}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition ${
+                tab === "cards"
+                  ? "bg-cyan-500/15 text-cyan-100 border border-cyan-400/30"
+                  : "text-slate-300 hover:text-slate-100"
+              }`}
             >
-              Cockpit
+              Cards
             </button>
-
             <button
               type="button"
-              onClick={() => toggle("telegram")}
-              disabled={!!disabled}
-              className={`rounded-2xl border px-4 py-2 text-sm font-semibold transition ${
-                channels.telegram
-                  ? "border-cyan-400/60 bg-cyan-950/20 text-cyan-100 shadow-[0_0_18px_rgba(34,211,238,0.14)]"
-                  : "border-white/10 bg-white/[0.03] text-slate-200 hover:bg-white/[0.06]"
-              } disabled:opacity-50`}
+              onClick={() => setTab("notify")}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition ${
+                tab === "notify"
+                  ? "bg-cyan-500/15 text-cyan-100 border border-cyan-400/30"
+                  : "text-slate-300 hover:text-slate-100"
+              }`}
             >
-              Telegram
+              Notifiche
             </button>
+          </div>
 
-            <button
-              type="button"
-              onClick={() => toggle("whatsapp")}
-              disabled={!!disabled}
-              className={`rounded-2xl border px-4 py-2 text-sm font-semibold transition ${
-                channels.whatsapp
-                  ? "border-fuchsia-400/60 bg-fuchsia-950/20 text-fuchsia-100 shadow-[0_0_18px_rgba(217,70,239,0.14)]"
-                  : "border-white/10 bg-white/[0.03] text-slate-200 hover:bg-white/[0.06]"
-              } disabled:opacity-50`}
-            >
-              WhatsApp
-            </button>
+          {disabled ? (
+            <div className="mb-4 rounded-2xl border border-rose-400/40 bg-rose-950/20 p-3 text-[12px] text-rose-100">
+              ⚠️ Notifiche Direttore non disponibili in questo ambiente.
+            </div>
+          ) : null}
 
-            <div className="ml-auto flex items-center gap-3">
-              {/* ✅ Stato reale Telegram (DB) */}
-              {!disabled && channels.telegram ? (
-                <div
-                  className="text-xs text-slate-300/80"
-                  title={telegramLinked && tgChatIdDb ? `chat_id: ${tgChatIdDb}` : ""}
+          {tab === "cards" ? (
+            <div className="mb-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="text-sm font-semibold text-slate-100">
+                    Direttore 2030 • Avvisi operativi
+                  </div>
+                  <div className="text-xs text-slate-400">
+                    {directorState?.last_event_at
+                      ? `Ultimo evento: ${new Date(directorState.last_event_at).toLocaleString("it-IT")}`
+                      : "Ultimo evento: n/d"}
+                  </div>
+                </div>
+
+                <button
+                  className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-slate-100 hover:bg-white/[0.07]"
+                  onClick={() => setRefreshNonce((n) => n + 1)}
+                  title="Aggiorna"
                 >
-                  {telegramLinked ? (
-                    <span className="inline-flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-emerald-300" />
-                      Telegram collegato
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-amber-300" />
-                      Telegram non collegato
-                    </span>
-                  )}
+                  Aggiorna
+                </button>
+              </div>
+
+              {cardsError ? (
+                <div className="mt-3 rounded-xl border border-rose-400/30 bg-rose-950/20 p-3 text-[12px] text-rose-100">
+                  {cardsError}
                 </div>
               ) : null}
+
+              {cardsLoading ? (
+                <div className="mt-3 text-sm text-slate-400">
+                  Carico avvisi…
+                </div>
+              ) : null}
+
+              {!cardsLoading && !cards.length ? (
+                <div className="mt-3 text-sm text-slate-400">
+                  Nessun avviso attivo.
+                </div>
+              ) : null}
+
+              {!cardsLoading && cards.length ? (
+                <div className="mt-4 space-y-3">
+                  {cards.map((c) => {
+                    const links = ctaLinksFrom(c);
+                    const title = humanizeCardTitle(c.title);
+                    const summary = presentCardSummary(c);
+                    return (
+                      <div
+                        key={c.id}
+                        className="rounded-3xl border border-white/10 bg-white/[0.03] p-6 shadow-[0_0_0_1px_rgba(255,255,255,0.03),0_18px_60px_rgba(0,0,0,0.45)]"
+                      >
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="min-w-0">
+                            <div className="text-lg font-semibold text-slate-50 tracking-wide">
+                              {title}
+                            </div>
+
+                            {summary ? (
+                              <div className="mt-3 text-[15px] leading-6 text-slate-200/95 whitespace-pre-wrap">
+                                {summary}
+                              </div>
+                            ) : null}
+
+                            <div className="mt-3 text-xs text-slate-400/80">
+                              {new Date(c.created_at).toLocaleString("it-IT")}
+                            </div>
+                          </div>
+
+                          <div className="shrink-0 flex flex-col gap-2">
+                            <button
+                              className="rounded-2xl border border-emerald-400/50 bg-emerald-950/20 px-4 py-2.5 text-sm font-semibold text-emerald-100 hover:bg-emerald-500/10 transition shadow-[0_0_18px_rgba(16,185,129,0.14)]"
+                              onClick={() => void closeCard(c.id)}
+                              title="Segna come risolto"
+                            >
+                              Risolto
+                            </button>
+                            <button
+                              className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-sm font-semibold text-slate-100 hover:bg-white/[0.07] transition"
+                              onClick={() => void dismissCard(c.id)}
+                              title="Ignora per ora"
+                            >
+                              Ignora
+                            </button>
+                          </div>
+                        </div>
+
+                        {links.length ? (
+                          <div className="mt-4 flex flex-wrap gap-2">
+                            {links.map((a) => (
+                              <button
+                                key={a.href}
+                                className="rounded-2xl border border-cyan-400/25 bg-white/[0.04] px-5 py-3 text-sm font-semibold text-slate-50 hover:bg-white/[0.08] transition shadow-[0_0_18px_rgba(34,211,238,0.10)]"
+                                onClick={() => window.location.assign(a.href)}
+                              >
+                                {a.label}
+                              </button>
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {tab === "notify" ? (
+            <div className="flex flex-wrap gap-2 items-center">
+              <button
+                type="button"
+                onClick={setOnlyCockpit}
+                disabled={!!disabled}
+                className={`rounded-2xl border px-4 py-2 text-sm font-semibold transition ${
+                  channels.telegram || channels.whatsapp
+                    ? "border-white/10 bg-white/[0.03] text-slate-200 hover:bg-white/[0.06]"
+                    : "border-emerald-400/60 bg-emerald-950/20 text-emerald-100 shadow-[0_0_18px_rgba(16,185,129,0.14)]"
+                } disabled:opacity-50`}
+              >
+                Cockpit
+              </button>
 
               <button
                 type="button"
-                onClick={() => onSendTest?.({ force: true })} // ✅ PATCH: force=1
+                onClick={() => toggle("telegram")}
                 disabled={!!disabled}
-                className="inline-flex items-center gap-2 rounded-2xl border border-purple-400/70 bg-purple-950/25 px-4 py-2 text-sm font-semibold text-purple-100 hover:bg-purple-500/10 transition disabled:opacity-50 shadow-[0_0_18px_rgba(168,85,247,0.16)]"
+                className={`rounded-2xl border px-4 py-2 text-sm font-semibold transition ${
+                  channels.telegram
+                    ? "border-cyan-400/60 bg-cyan-950/20 text-cyan-100 shadow-[0_0_18px_rgba(34,211,238,0.14)]"
+                    : "border-white/10 bg-white/[0.03] text-slate-200 hover:bg-white/[0.06]"
+                } disabled:opacity-50`}
               >
-                <MessageCircle className="w-4 h-4" />
-                Test
+                Telegram
               </button>
 
-              {/* ✅ Esito ping */}
-              {!disabled && channels.telegram ? (
-                <div className="text-xs text-slate-300/80">{renderTestStatus()}</div>
-              ) : null}
+              <button
+                type="button"
+                onClick={() => toggle("whatsapp")}
+                disabled={!!disabled}
+                className={`rounded-2xl border px-4 py-2 text-sm font-semibold transition ${
+                  channels.whatsapp
+                    ? "border-fuchsia-400/60 bg-fuchsia-950/20 text-fuchsia-100 shadow-[0_0_18px_rgba(217,70,239,0.14)]"
+                    : "border-white/10 bg-white/[0.03] text-slate-200 hover:bg-white/[0.06]"
+                } disabled:opacity-50`}
+              >
+                WhatsApp
+              </button>
+
+              <div className="ml-auto flex items-center gap-3">
+                {/* ✅ Stato reale Telegram (DB) */}
+                {!disabled && channels.telegram ? (
+                  <div
+                    className="text-xs text-slate-300/80"
+                    title={
+                      telegramLinked && tgChatIdDb
+                        ? `chat_id: ${tgChatIdDb}`
+                        : ""
+                    }
+                  >
+                    {telegramLinked ? (
+                      <span className="inline-flex items-center gap-2">
+                        <span className="w-2 h-2 rounded-full bg-emerald-300" />
+                        Telegram collegato
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-2">
+                        <span className="w-2 h-2 rounded-full bg-amber-300" />
+                        Telegram non collegato
+                      </span>
+                    )}
+                  </div>
+                ) : null}
+
+                <button
+                  type="button"
+                  onClick={() => onSendTest?.({ force: true })} // ✅ PATCH: force=1
+                  disabled={!!disabled}
+                  className="inline-flex items-center gap-2 rounded-2xl border border-purple-400/70 bg-purple-950/25 px-4 py-2 text-sm font-semibold text-purple-100 hover:bg-purple-500/10 transition disabled:opacity-50 shadow-[0_0_18px_rgba(168,85,247,0.16)]"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  Test
+                </button>
+
+                {/* ✅ Esito ping */}
+                {!disabled && channels.telegram ? (
+                  <div className="text-xs text-slate-300/80">
+                    {renderTestStatus()}
+                  </div>
+                ) : null}
+              </div>
             </div>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </div>
-    </div>
-  </div>,
-  document.body,
-);
+    </div>,
+    document.body,
+  );
 }
 
 // =========================
@@ -1881,7 +2031,8 @@ async function apiMarkTableFullySeated(tableId: string) {
     body: JSON.stringify({ tableId }),
   });
   const json = await res.json().catch(() => null);
-  if (!res.ok || !json?.ok) throw new Error(json?.error || "Errore marcatura tavolo");
+  if (!res.ok || !json?.ok)
+    throw new Error(json?.error || "Errore marcatura tavolo");
   return true;
 }
 
@@ -1892,7 +2043,8 @@ async function apiUnsetTableFullySeated(tableId: string) {
     body: JSON.stringify({ tableId }),
   });
   const json = await res.json().catch(() => null);
-  if (!res.ok || !json?.ok) throw new Error(json?.error || "Errore annullamento");
+  if (!res.ok || !json?.ok)
+    throw new Error(json?.error || "Errore annullamento");
   return true;
 }
 
@@ -1930,22 +2082,27 @@ function CockpitLivePage() {
       s?.restaurant_id ||
       s?.selectedRestaurantId ||
       s?.selectedRestaurant?.id ||
-      null
+      null,
   );
 
-  const [directorTest, setDirectorTest] = useState<DirectorTestState | null>(null);
+  const [directorTest, setDirectorTest] = useState<DirectorTestState | null>(
+    null,
+  );
 
   const router = useRouter();
 
-  const [snapshot, setSnapshot] = useState<CockpitLiveSnapshot | any | null>(null);
+  const [snapshot, setSnapshot] = useState<CockpitLiveSnapshot | any | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
 
   // AI Config
-  const [aiConfig, setAiConfig] = useState<RestaurantAiConfig>(DEFAULT_AI_CONFIG);
+  const [aiConfig, setAiConfig] =
+    useState<RestaurantAiConfig>(DEFAULT_AI_CONFIG);
 
   // Notify Channels (runtime override for director notify)
   const [notifyChannels, setNotifyChannels] = useState<NotifyChannels>(
-    DEFAULT_AI_CONFIG.notify_channels
+    DEFAULT_AI_CONFIG.notify_channels,
   );
   const [showDirectorPanel, setShowDirectorPanel] = useState(false);
 
@@ -1953,7 +2110,9 @@ function CockpitLivePage() {
   const [opsAudioNavBusy] = useState<null | "briefing" | "debrief">(null);
 
   // NotifyChannels ref (evita stale closure negli effect)
-  const notifyChannelsRef = useRef<NotifyChannels>(DEFAULT_AI_CONFIG.notify_channels);
+  const notifyChannelsRef = useRef<NotifyChannels>(
+    DEFAULT_AI_CONFIG.notify_channels,
+  );
   useEffect(() => {
     notifyChannelsRef.current = notifyChannels;
   }, [notifyChannels]);
@@ -1966,7 +2125,13 @@ function CockpitLivePage() {
   // DIRECTOR RUNTIME STATE (UI/status)
   // ========================================================
 
-  type DirectorNotifyStatus = "idle" | "sending" | "ok" | "error" | "disabled" | "cooldown";
+  type DirectorNotifyStatus =
+    | "idle"
+    | "sending"
+    | "ok"
+    | "error"
+    | "disabled"
+    | "cooldown";
 
   type DirectorRuntimeState = {
     status: DirectorNotifyStatus;
@@ -1980,17 +2145,19 @@ function CockpitLivePage() {
     sentCount: number; // session counter
   };
 
-  const [directorRuntime, setDirectorRuntime] = useState<DirectorRuntimeState>(() => ({
-    status: "idle",
-    lastAttemptAt: null,
-    lastOkAt: null,
-    lastErrorAt: null,
-    lastErrorMsg: null,
-    lastKind: null,
-    lastSeverity: null,
-    cooldownUntil: null,
-    sentCount: 0,
-  }));
+  const [directorRuntime, setDirectorRuntime] = useState<DirectorRuntimeState>(
+    () => ({
+      status: "idle",
+      lastAttemptAt: null,
+      lastOkAt: null,
+      lastErrorAt: null,
+      lastErrorMsg: null,
+      lastKind: null,
+      lastSeverity: null,
+      cooldownUntil: null,
+      sentCount: 0,
+    }),
+  );
 
   const directorRuntimeRef = useRef<DirectorRuntimeState>(directorRuntime);
   useEffect(() => {
@@ -2002,7 +2169,7 @@ function CockpitLivePage() {
     () => (p: Partial<DirectorRuntimeState>) => {
       setDirectorRuntime((prev) => ({ ...prev, ...p }));
     },
-    []
+    [],
   );
 
   // ----------------------------
@@ -2010,57 +2177,68 @@ function CockpitLivePage() {
   // ----------------------------
   // ✅ stabile (non cambia a ogni render)
   const toMs = useMemo(
-    () => (v: unknown): number | null => {
-      if (v == null) return null;
-      if (typeof v === "number") return v > 1_000_000_000_000 ? v : v * 1000; // accept seconds or ms
-      if (typeof v === "string") {
-        const ms = Date.parse(v);
-        return Number.isFinite(ms) ? ms : null;
-      }
-      return null;
-    },
-    []
+    () =>
+      (v: unknown): number | null => {
+        if (v == null) return null;
+        if (typeof v === "number") return v > 1_000_000_000_000 ? v : v * 1000; // accept seconds or ms
+        if (typeof v === "string") {
+          const ms = Date.parse(v);
+          return Number.isFinite(ms) ? ms : null;
+        }
+        return null;
+      },
+    [],
   );
 
   // ✅ stabile (dipende solo da toMs che è stabile)
   const deriveRuntimeFromDirectorState = useMemo(
-    () => (stateJson: any): Partial<DirectorRuntimeState> => {
-      const r = stateJson?.runtime ?? stateJson?.director_runtime ?? stateJson ?? {};
-      const lastAttemptAt = toMs(r?.last_attempt_at ?? r?.lastAttemptAt ?? r?.last_attempt_ts);
-      const lastOkAt = toMs(r?.last_ok_at ?? r?.lastOkAt ?? r?.last_success_at);
-      const lastErrorAt = toMs(r?.last_error_at ?? r?.lastErrorAt ?? r?.last_fail_at);
-      const cooldownUntil = toMs(
-        r?.cooldown_until ??
-          r?.cooldownUntil ??
-          r?.cooldown_until_ts ??
-          r?.next_allowed_at
-      );
+    () =>
+      (stateJson: any): Partial<DirectorRuntimeState> => {
+        const r =
+          stateJson?.runtime ?? stateJson?.director_runtime ?? stateJson ?? {};
+        const lastAttemptAt = toMs(
+          r?.last_attempt_at ?? r?.lastAttemptAt ?? r?.last_attempt_ts,
+        );
+        const lastOkAt = toMs(
+          r?.last_ok_at ?? r?.lastOkAt ?? r?.last_success_at,
+        );
+        const lastErrorAt = toMs(
+          r?.last_error_at ?? r?.lastErrorAt ?? r?.last_fail_at,
+        );
+        const cooldownUntil = toMs(
+          r?.cooldown_until ??
+            r?.cooldownUntil ??
+            r?.cooldown_until_ts ??
+            r?.next_allowed_at,
+        );
 
-      const disabled = !!(r?.disabled ?? r?.is_disabled);
-      const lastErrorMsg =
-        typeof r?.last_error_msg === "string"
-          ? r.last_error_msg
-          : typeof r?.lastErrorMsg === "string"
-          ? r.lastErrorMsg
-          : null;
+        const disabled = !!(r?.disabled ?? r?.is_disabled);
+        const lastErrorMsg =
+          typeof r?.last_error_msg === "string"
+            ? r.last_error_msg
+            : typeof r?.lastErrorMsg === "string"
+              ? r.lastErrorMsg
+              : null;
 
-      // status heuristics: disabled > cooldown > error > ok > idle
-      let status: DirectorRuntimeState["status"] = "idle";
-      if (disabled) status = "disabled";
-      else if (cooldownUntil && cooldownUntil > Date.now()) status = "cooldown";
-      else if (lastErrorAt && (!lastOkAt || lastErrorAt > lastOkAt)) status = "error";
-      else if (lastOkAt) status = "ok";
+        // status heuristics: disabled > cooldown > error > ok > idle
+        let status: DirectorRuntimeState["status"] = "idle";
+        if (disabled) status = "disabled";
+        else if (cooldownUntil && cooldownUntil > Date.now())
+          status = "cooldown";
+        else if (lastErrorAt && (!lastOkAt || lastErrorAt > lastOkAt))
+          status = "error";
+        else if (lastOkAt) status = "ok";
 
-      return {
-        status,
-        lastAttemptAt,
-        lastOkAt,
-        lastErrorAt,
-        lastErrorMsg,
-        cooldownUntil,
-      };
-    },
-    [toMs]
+        return {
+          status,
+          lastAttemptAt,
+          lastOkAt,
+          lastErrorAt,
+          lastErrorMsg,
+          cooldownUntil,
+        };
+      },
+    [toMs],
   );
 
   useEffect(() => {
@@ -2083,7 +2261,8 @@ function CockpitLivePage() {
 
         const patch = deriveRuntimeFromDirectorState((data as any)?.state_json);
         // If DB has never been written yet, keep current local runtime (don't wipe UI)
-        if (Object.values(patch).some((v) => v != null)) patchDirectorRuntime(patch);
+        if (Object.values(patch).some((v) => v != null))
+          patchDirectorRuntime(patch);
       } catch (_err) {
         // non-blocking: runtime panel should not crash cockpit
         // keep local runtime as-is
@@ -2107,7 +2286,7 @@ function CockpitLivePage() {
         },
         () => {
           loadRuntime();
-        }
+        },
       )
       .subscribe();
 
@@ -2229,7 +2408,6 @@ function CockpitLivePage() {
         }),
       });
 
-
       // prova a leggere JSON solo se c’è davvero
       let json: any = null;
       const ct = res.headers.get("content-type") || "";
@@ -2265,19 +2443,20 @@ function CockpitLivePage() {
       }
 
       // ok (con diagnostica canali)
-      const results = json?.results || json?.deliveries || json?.channels || null;
+      const results =
+        json?.results || json?.deliveries || json?.channels || null;
       const partialErrs: string[] = [];
       const waRes = results?.whatsapp;
       const tgRes = results?.telegram;
 
       if ((ch as any)?.whatsapp && waRes && waRes.ok === false) {
         partialErrs.push(
-          `WhatsApp: ${String(waRes.error || waRes.message || "errore invio")}`
+          `WhatsApp: ${String(waRes.error || waRes.message || "errore invio")}`,
         );
       }
       if ((ch as any)?.telegram?.enabled && tgRes && tgRes.ok === false) {
         partialErrs.push(
-          `Telegram: ${String(tgRes.error || tgRes.message || "errore invio")}`
+          `Telegram: ${String(tgRes.error || tgRes.message || "errore invio")}`,
         );
       }
 
@@ -2320,180 +2499,191 @@ function CockpitLivePage() {
     }
   };
 
- const handleDirectorTest = async (opts?: { force?: boolean }) => {
-  if (!restaurantId) {
-    showToast("Tenant mancante: impossibile inviare test.", "error");
+  const handleDirectorTest = async (opts?: { force?: boolean }) => {
+    if (!restaurantId) {
+      showToast("Tenant mancante: impossibile inviare test.", "error");
+      setDirectorTest({
+        status: "error",
+        message: "Tenant mancante",
+        onboarding_url: null,
+        sent_at: null,
+        raw: null,
+      });
+      return;
+    }
+
+    // ✅ PATCH: default force=true per il bottone Test (anti-regressione UI)
+    const force = opts?.force === undefined ? true : !!opts.force;
+
     setDirectorTest({
-      status: "error",
-      message: "Tenant mancante",
+      status: "loading",
+      message: null,
       onboarding_url: null,
       sent_at: null,
       raw: null,
     });
-    return;
-  }
 
-  // ✅ PATCH: default force=true per il bottone Test (anti-regressione UI)
-  const force = opts?.force === undefined ? true : !!opts.force;
+    showToast(
+      force ? "📣 Ping test Direttore (FORZATO)…" : "📣 Invio test Direttore…",
+      "ok",
+    );
 
-  setDirectorTest({
-    status: "loading",
-    message: null,
-    onboarding_url: null,
-    sent_at: null,
-    raw: null,
-  });
+    try {
+      // ✅ PATCH: force=1 (sia query che body, così la route può leggere dove vuole)
+      const url = `/api/director/notifier/test?force=${force ? "1" : "0"}`;
 
-  showToast(force ? "📣 Ping test Direttore (FORZATO)…" : "📣 Invio test Direttore…", "ok");
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          restaurantId,
+          limit: 10,
+          debug: 1,
+          force: force ? 1 : 0,
+        }),
+        cache: "no-store",
+      });
 
-  try {
-    // ✅ PATCH: force=1 (sia query che body, così la route può leggere dove vuole)
-    const url = `/api/director/notifier/test?force=${force ? "1" : "0"}`;
+      const json = (await res.json().catch(() => null)) as any;
 
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        restaurantId,
-        limit: 10,
-        debug: 1,
-        force: force ? 1 : 0,
-      }),
-      cache: "no-store",
-    });
+      // ✅ PATCH: errori “strutturali” leggibili (401/403 spesso sono cookie/auth/guard)
+      if (!res.ok || !json) {
+        const base = safeStr(json?.error || `HTTP ${res.status}`, 240);
 
-    const json = (await res.json().catch(() => null)) as any;
+        if (res.status === 401) {
+          const msg =
+            "Non autorizzato (401). Apri Cockpit Live come utente loggato e riprova. " +
+            "Se stai testando via script/Invoke-RestMethod, serve sessione valida oppure una route di test con secret.";
+          setDirectorTest({
+            status: "error",
+            message: `${base}. ${msg}`,
+            onboarding_url: null,
+            sent_at: null,
+            raw: json,
+          });
+          showToast(`❌ Test non inviato: 401`, "error");
+          return;
+        }
 
-    // ✅ PATCH: errori “strutturali” leggibili (401/403 spesso sono cookie/auth/guard)
-    if (!res.ok || !json) {
-      const base = safeStr(json?.error || `HTTP ${res.status}`, 240);
+        if (res.status === 403) {
+          setDirectorTest({
+            status: "error",
+            message: `${base}. Forbidden: non sei membro del ristorante per questo tenant.`,
+            onboarding_url: null,
+            sent_at: null,
+            raw: json,
+          });
+          showToast(`❌ Test non inviato: 403`, "error");
+          return;
+        }
 
-      if (res.status === 401) {
-        const msg =
-          "Non autorizzato (401). Apri Cockpit Live come utente loggato e riprova. " +
-          "Se stai testando via script/Invoke-RestMethod, serve sessione valida oppure una route di test con secret.";
         setDirectorTest({
           status: "error",
-          message: `${base}. ${msg}`,
+          message: base,
           onboarding_url: null,
           sent_at: null,
           raw: json,
         });
-        showToast(`❌ Test non inviato: 401`, "error");
+        showToast(`❌ Test non inviato: ${base}`, "error");
         return;
       }
 
-      if (res.status === 403) {
+      const onboardingUrl = (json?.telegram?.onboarding_url ?? null) as
+        | string
+        | null;
+      const sent = !!json?.sent;
+      const sentAt = (json?.sent_at ?? null) as string | null;
+      const err = (json?.error ?? null) as string | null;
+      const forced = !!json?.forced;
+
+      // ✅ CASO OK: ping inviato (anche con cardsFound=0)
+      if (sent) {
         setDirectorTest({
-          status: "error",
-          message: `${base}. Forbidden: non sei membro del ristorante per questo tenant.`,
+          status: "ok",
+          message: null,
           onboarding_url: null,
+          sent_at: sentAt,
+          raw: json,
+        });
+
+        const cardsFound =
+          typeof json?.cardsFound === "number" ? json.cardsFound : null;
+        showToast(
+          cardsFound === 0
+            ? "✅ Ping inviato su Telegram (nessuna card aperta)."
+            : "✅ Test inviato su Telegram.",
+          "ok",
+        );
+        return;
+      }
+
+      // ✅ onboarding richiesto (chat_id mancante)
+      if (onboardingUrl) {
+        setDirectorTest({
+          status: "onboarding",
+          message: "Collega Telegram per attivare le notifiche.",
+          onboarding_url: onboardingUrl,
           sent_at: null,
           raw: json,
         });
-        showToast(`❌ Test non inviato: 403`, "error");
+        showToast(
+          "🔗 Collega Telegram: apri il link nel pannello Direttore.",
+          "warn",
+        );
         return;
+      }
+
+      // ✅ non inviato: distinguo “not configured” da errore generico
+      const hasToken = !!json?.telegram?.hasToken;
+      const hasChatId = !!json?.telegram?.hasChatId;
+      const tgEnabled = json?.telegram?.enabled !== false;
+
+      let msg = safeStr(err || "", 220);
+
+      if (!msg) {
+        if (!tgEnabled) msg = "Telegram disabilitato per questo tenant.";
+        else if (!hasToken) msg = "Telegram non configurato: manca bot token.";
+        else if (!hasChatId)
+          msg = "Telegram non collegato: manca chat_id (serve onboarding).";
+        else msg = "Ping non inviato (motivo non specificato).";
+      }
+
+      // ✅ PATCH: se ti torna forced:false quando ti aspettavi true, te lo dice subito
+      if (force && !forced) {
+        msg = `${msg} (diagnostica: force non applicato, controlla onSendTest({force:true}) nel modal)`;
       }
 
       setDirectorTest({
         status: "error",
-        message: base,
+        message: msg,
         onboarding_url: null,
         sent_at: null,
         raw: json,
       });
-      showToast(`❌ Test non inviato: ${base}`, "error");
-      return;
-    }
 
-    const onboardingUrl = (json?.telegram?.onboarding_url ?? null) as string | null;
-    const sent = !!json?.sent;
-    const sentAt = (json?.sent_at ?? null) as string | null;
-    const err = (json?.error ?? null) as string | null;
-    const forced = !!json?.forced;
-
-    // ✅ CASO OK: ping inviato (anche con cardsFound=0)
-    if (sent) {
+      showToast(`⚠️ Ping non inviato: ${msg}`, "warn");
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "network error";
       setDirectorTest({
-        status: "ok",
-        message: null,
+        status: "error",
+        message: msg,
         onboarding_url: null,
-        sent_at: sentAt,
-        raw: json,
-      });
-
-      const cardsFound = typeof json?.cardsFound === "number" ? json.cardsFound : null;
-      showToast(
-        cardsFound === 0
-          ? "✅ Ping inviato su Telegram (nessuna card aperta)."
-          : "✅ Test inviato su Telegram.",
-        "ok",
-      );
-      return;
-    }
-
-    // ✅ onboarding richiesto (chat_id mancante)
-    if (onboardingUrl) {
-      setDirectorTest({
-        status: "onboarding",
-        message: "Collega Telegram per attivare le notifiche.",
-        onboarding_url: onboardingUrl,
         sent_at: null,
-        raw: json,
+        raw: null,
       });
-      showToast("🔗 Collega Telegram: apri il link nel pannello Direttore.", "warn");
-      return;
+      showToast("❌ Errore rete durante il test notifica.", "error");
     }
+  };
 
-    // ✅ non inviato: distinguo “not configured” da errore generico
-    const hasToken = !!json?.telegram?.hasToken;
-    const hasChatId = !!json?.telegram?.hasChatId;
-    const tgEnabled = json?.telegram?.enabled !== false;
-
-    let msg = safeStr(err || "", 220);
-
-    if (!msg) {
-      if (!tgEnabled) msg = "Telegram disabilitato per questo tenant.";
-      else if (!hasToken) msg = "Telegram non configurato: manca bot token.";
-      else if (!hasChatId) msg = "Telegram non collegato: manca chat_id (serve onboarding).";
-      else msg = "Ping non inviato (motivo non specificato).";
-    }
-
-    // ✅ PATCH: se ti torna forced:false quando ti aspettavi true, te lo dice subito
-    if (force && !forced) {
-      msg = `${msg} (diagnostica: force non applicato, controlla onSendTest({force:true}) nel modal)`;
-    }
-
-    setDirectorTest({
-      status: "error",
-      message: msg,
-      onboarding_url: null,
-      sent_at: null,
-      raw: json,
-    });
-
-    showToast(`⚠️ Ping non inviato: ${msg}`, "warn");
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : "network error";
-    setDirectorTest({
-      status: "error",
-      message: msg,
-      onboarding_url: null,
-      sent_at: null,
-      raw: null,
-    });
-    showToast("❌ Errore rete durante il test notifica.", "error");
-  }
-};
-
-useEffect(() => {
-  if (aiConfig?.notify_channels) setNotifyChannels(aiConfig.notify_channels);
-}, [aiConfig]);
-
+  useEffect(() => {
+    if (aiConfig?.notify_channels) setNotifyChannels(aiConfig.notify_channels);
+  }, [aiConfig]);
 
   // ✅ Se Telegram risulta collegato (chat_id presente), non lasciare il pannello bloccato su "collegamento richiesto"
   useEffect(() => {
-    const tgChatId = String((aiConfig as any)?.notify_channels?.telegram?.chat_id || "").trim();
+    const tgChatId = String(
+      (aiConfig as any)?.notify_channels?.telegram?.chat_id || "",
+    ).trim();
     const tgEnabled = !!(aiConfig as any)?.notify_channels?.telegram?.enabled;
 
     if (tgEnabled && tgChatId) {
@@ -2512,7 +2702,11 @@ useEffect(() => {
 
   const lateGraceMin = clamp(asNumber(aiConfig.late_grace_min, 15), 1, 180);
   const noShowMin = clamp(asNumber(aiConfig.no_show_min, 30), 5, 240);
-  const releaseTableMin = clamp(asNumber(aiConfig.release_table_min, 30), 5, 240);
+  const releaseTableMin = clamp(
+    asNumber(aiConfig.release_table_min, 30),
+    5,
+    240,
+  );
   const longOccMin = clamp(asNumber(aiConfig.long_occ_min, 110), 30, 400);
 
   const [aiConfigDraft, setAiConfigDraft] = useState(() => ({
@@ -2565,11 +2759,20 @@ useEffect(() => {
     const draft = aiConfigDraftRef.current || aiConfigDraft;
     const payload: any = {
       restaurant_id: restaurantId,
-      late_grace_min: clamp(asNumber(draft?.late_grace_min, lateGraceMin), 1, 180),
+      late_grace_min: clamp(
+        asNumber(draft?.late_grace_min, lateGraceMin),
+        1,
+        180,
+      ),
       no_show_min: clamp(asNumber(draft?.no_show_min, noShowMin), 5, 240),
-      release_table_min: clamp(asNumber(draft?.release_table_min, releaseTableMin), 5, 240),
+      release_table_min: clamp(
+        asNumber(draft?.release_table_min, releaseTableMin),
+        5,
+        240,
+      ),
       long_occ_min: clamp(asNumber(draft?.long_occ_min, longOccMin), 30, 400),
-      notify_channels: notifyChannelsRef.current || DEFAULT_AI_CONFIG.notify_channels,
+      notify_channels:
+        notifyChannelsRef.current || DEFAULT_AI_CONFIG.notify_channels,
     };
 
     setAiConfigSaving(true);
@@ -2583,7 +2786,11 @@ useEffect(() => {
         showToast(`❌ Salvataggio config fallito: ${msg || "errore"}`, "error");
 
         const low = msg.toLowerCase();
-        if (low.includes("does not exist") || low.includes("permission") || low.includes("rls")) {
+        if (
+          low.includes("does not exist") ||
+          low.includes("permission") ||
+          low.includes("rls")
+        ) {
           aiConfigDisabledRef.current = true;
         }
         return;
@@ -2593,7 +2800,10 @@ useEffect(() => {
       setAiConfigDirty(false);
       showToast("✅ Config ritardi aggiornata.", "ok");
     } catch (e: any) {
-      showToast(`❌ Salvataggio config fallito: ${String(e?.message || "errore rete")}`, "error");
+      showToast(
+        `❌ Salvataggio config fallito: ${String(e?.message || "errore rete")}`,
+        "error",
+      );
     } finally {
       setAiConfigSaving(false);
     }
@@ -2604,7 +2814,8 @@ useEffect(() => {
     if (!restaurantId) return;
     if (aiConfigDisabledRef.current) return;
 
-    if (notifySaveTimerRef.current) window.clearTimeout(notifySaveTimerRef.current);
+    if (notifySaveTimerRef.current)
+      window.clearTimeout(notifySaveTimerRef.current);
     notifySaveTimerRef.current = window.setTimeout(async () => {
       try {
         const payload: any = {
@@ -2613,7 +2824,8 @@ useEffect(() => {
           no_show_min: noShowMin,
           release_table_min: releaseTableMin,
           long_occ_min: longOccMin,
-          notify_channels: notifyChannelsRef.current || DEFAULT_AI_CONFIG.notify_channels,
+          notify_channels:
+            notifyChannelsRef.current || DEFAULT_AI_CONFIG.notify_channels,
         };
 
         const { error } = await supabase
@@ -2622,7 +2834,11 @@ useEffect(() => {
 
         if (error) {
           const msg = String((error as any)?.message || "").toLowerCase();
-          if (msg.includes("does not exist") || msg.includes("permission") || msg.includes("rls")) {
+          if (
+            msg.includes("does not exist") ||
+            msg.includes("permission") ||
+            msg.includes("rls")
+          ) {
             aiConfigDisabledRef.current = true;
           }
         }
@@ -2632,15 +2848,25 @@ useEffect(() => {
     }, 650);
 
     return () => {
-      if (notifySaveTimerRef.current) window.clearTimeout(notifySaveTimerRef.current);
+      if (notifySaveTimerRef.current)
+        window.clearTimeout(notifySaveTimerRef.current);
     };
-  }, [restaurantId, lateGraceMin, noShowMin, releaseTableMin, longOccMin, notifyChannels]);
+  }, [
+    restaurantId,
+    lateGraceMin,
+    noShowMin,
+    releaseTableMin,
+    longOccMin,
+    notifyChannels,
+  ]);
 
   const [aiAnalysis, setAiAnalysis] = useState<string | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [showAIModal, setShowAIModal] = useState(false);
 
-  const [selectedTable, setSelectedTable] = useState<CockpitTableItem | any | null>(null);
+  const [selectedTable, setSelectedTable] = useState<
+    CockpitTableItem | any | null
+  >(null);
 
   const [loading, setLoading] = useState(false);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
@@ -2653,9 +2879,11 @@ useEffect(() => {
   const [perfMode, setPerfMode] = useState(true);
   const [chunkSize, setChunkSize] = useState(48);
 
-   const [toast, setToast] = useState<Toast | null>(null);
+  const [toast, setToast] = useState<Toast | null>(null);
 
-  const [rtStatus, setRtStatus] = useState<"OFF" | "CONNECTING" | "LIVE" | "ERROR">("OFF");
+  const [rtStatus, setRtStatus] = useState<
+    "OFF" | "CONNECTING" | "LIVE" | "ERROR"
+  >("OFF");
   const [rtLastEventAt, setRtLastEventAt] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState(true);
 
@@ -2674,12 +2902,17 @@ useEffect(() => {
   const [showRightPanels, setShowRightPanels] = useState(true);
   const [noteDraft, setNoteDraft] = useState("");
 
-  const [reservationsCountToday, setReservationsCountToday] = useState<number | null>(null);
-  const [reservationsCancelledToday, setReservationsCancelledToday] =
-    useState<number | null>(null);
+  const [reservationsCountToday, setReservationsCountToday] = useState<
+    number | null
+  >(null);
+  const [reservationsCancelledToday, setReservationsCancelledToday] = useState<
+    number | null
+  >(null);
   const lastResCountFetchAtRef = useRef(0);
 
-  const [posByTableId, setPosByTableId] = useState<Record<string, PosTableStateRow>>({});
+  const [posByTableId, setPosByTableId] = useState<
+    Record<string, PosTableStateRow>
+  >({});
   const posDisabledRef = useRef(false);
   const lastPosFetchAtRef = useRef(0);
 
@@ -2697,9 +2930,9 @@ useEffect(() => {
   // Weather + Staff + Alerts
   const [weatherToday, setWeatherToday] = useState<any | null>(null);
   const [weatherForecast, setWeatherForecast] = useState<any[]>([]);
-  const [weatherStatus, setWeatherStatus] = useState<"ok" | "missing" | "disabled">(
-    "missing"
-  );
+  const [weatherStatus, setWeatherStatus] = useState<
+    "ok" | "missing" | "disabled"
+  >("missing");
   const [staffToday, setStaffToday] = useState<any[]>([]);
   const weatherDisabledRef = useRef(false);
   const staffDisabledRef = useRef(false);
@@ -2758,11 +2991,14 @@ useEffect(() => {
       if (!raw) return;
       const p = JSON.parse(raw);
       if (typeof p?.autoRefresh === "boolean") setAutoRefresh(p.autoRefresh);
-      if (typeof p?.showRightPanels === "boolean") setShowRightPanels(p.showRightPanels);
+      if (typeof p?.showRightPanels === "boolean")
+        setShowRightPanels(p.showRightPanels);
       if (typeof p?.perfMode === "boolean") setPerfMode(p.perfMode);
-      if (typeof p?.chunkSize === "number") setChunkSize(clamp(p.chunkSize, 16, 120));
+      if (typeof p?.chunkSize === "number")
+        setChunkSize(clamp(p.chunkSize, 16, 120));
       if (typeof p?.filter === "string") setFilter(p.filter);
-      if (typeof p?.focusArrivals === "boolean") setFocusArrivals(p.focusArrivals);
+      if (typeof p?.focusArrivals === "boolean")
+        setFocusArrivals(p.focusArrivals);
       if (typeof p?.search === "string") setSearch(p.search);
     } catch {
       // ignore
@@ -2784,8 +3020,15 @@ useEffect(() => {
     } catch {
       // ignore
     }
-  }, [autoRefresh, showRightPanels, perfMode, chunkSize, filter, focusArrivals, search]);
-
+  }, [
+    autoRefresh,
+    showRightPanels,
+    perfMode,
+    chunkSize,
+    filter,
+    focusArrivals,
+    search,
+  ]);
 
   // Notes + Bookmarks
   useEffect(() => {
@@ -2813,34 +3056,34 @@ useEffect(() => {
 
   useEffect(() => {
     try {
-      localStorage.setItem(LS_KEYS.bookmarks, JSON.stringify([...tableBookmarks]));
+      localStorage.setItem(
+        LS_KEYS.bookmarks,
+        JSON.stringify([...tableBookmarks]),
+      );
     } catch {}
   }, [tableBookmarks]);
 
-    // Online/Offline
-  useEffect(() => {
-    const handleOnline = () => {
-      isOnlineRef.current = true;
-      setIsOnline(true);
-    };
-    const handleOffline = () => {
-      isOnlineRef.current = false;
-      setIsOnline(false);
-    };
+  // online/offline (single source of truth: isOnline state + ref)
+useEffect(() => {
+  const apply = (v: boolean) => {
+    isOnlineRef.current = v;
+    setIsOnline(v);
+  };
 
-    // init
-    isOnlineRef.current = navigator.onLine;
-    setIsOnline(navigator.onLine);
+  // init
+  apply(typeof navigator !== "undefined" ? navigator.onLine : true);
 
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
+  const onOnline = () => apply(true);
+  const onOffline = () => apply(false);
 
-    return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-    };
-  }, []);
+  window.addEventListener("online", onOnline);
+  window.addEventListener("offline", onOffline);
 
+  return () => {
+    window.removeEventListener("online", onOnline);
+    window.removeEventListener("offline", onOffline);
+  };
+}, []);
 
   // Cleanup
   useEffect(() => {
@@ -2855,7 +3098,9 @@ useEffect(() => {
   const showToast = (message: string, level: ToastLevel = "ok") => {
     setToast({ message, level });
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    playSound(level === "ok" ? "success" : level === "warn" ? "warning" : "error");
+    playSound(
+      level === "ok" ? "success" : level === "warn" ? "warning" : "error",
+    );
     toastTimerRef.current = window.setTimeout(() => setToast(null), 2600);
   };
 
@@ -2895,7 +3140,6 @@ useEffect(() => {
 
     router.push(`/admin/ops/${mode}?${params.toString()}`);
   };
-
 
   // Auth
   useEffect(() => {
@@ -2941,8 +3185,13 @@ useEffect(() => {
     alertsDedupeRef.current.set(dedupeKey, now);
 
     try {
-      const payload: AiAlertsLogInsert = { restaurant_id: restaurantId, ...entry };
-      const { error: insErr } = await supabase.from("ai_alerts_log").insert(payload);
+      const payload: AiAlertsLogInsert = {
+        restaurant_id: restaurantId,
+        ...entry,
+      };
+      const { error: insErr } = await supabase
+        .from("ai_alerts_log")
+        .insert(payload);
 
       if (insErr) {
         const msg = String((insErr as any)?.message || "").toLowerCase();
@@ -2965,61 +3214,64 @@ useEffect(() => {
   // ========================================================
   // AI CONFIG load
   // ========================================================
-  const loadAiConfig = useCallback(async (opts?: { force?: boolean }) => {
-    if (!restaurantId) return;
-    if (!isOnlineRef.current) return;
-    if (aiConfigDisabledRef.current) return;
+  const loadAiConfig = useCallback(
+    async (opts?: { force?: boolean }) => {
+      if (!restaurantId) return;
+      if (!isOnlineRef.current) return;
+      if (aiConfigDisabledRef.current) return;
 
-    const now = Date.now();
-    const minGapMs = 2000;
-    if (!opts?.force && now - lastAiConfigFetchAtRef.current < minGapMs) return;
-    lastAiConfigFetchAtRef.current = now;
-
-    try {
-      const { data, error: cfgErr } = await supabase
-        .from("restaurant_ai_config")
-        .select(
-          "late_grace_min, no_show_min, release_table_min, long_occ_min, notify_channels"
-        )
-        .eq("restaurant_id", restaurantId)
-        .maybeSingle();
-
-      if (cfgErr) {
-        const msg = String((cfgErr as any)?.message || "").toLowerCase();
-        if (
-          msg.includes("does not exist") ||
-          msg.includes("relation") ||
-          msg.includes("permission") ||
-          msg.includes("rls")
-        ) {
-          aiConfigDisabledRef.current = true;
-        }
+      const now = Date.now();
+      const minGapMs = 2000;
+      if (!opts?.force && now - lastAiConfigFetchAtRef.current < minGapMs)
         return;
+      lastAiConfigFetchAtRef.current = now;
+
+      try {
+        const { data, error: cfgErr } = await supabase
+          .from("restaurant_ai_config")
+          .select(
+            "late_grace_min, no_show_min, release_table_min, long_occ_min, notify_channels",
+          )
+          .eq("restaurant_id", restaurantId)
+          .maybeSingle();
+
+        if (cfgErr) {
+          const msg = String((cfgErr as any)?.message || "").toLowerCase();
+          if (
+            msg.includes("does not exist") ||
+            msg.includes("relation") ||
+            msg.includes("permission") ||
+            msg.includes("rls")
+          ) {
+            aiConfigDisabledRef.current = true;
+          }
+          return;
+        }
+
+        if (!data) return;
+
+        const notify = (data as any)?.notify_channels;
+        const merged: RestaurantAiConfig = {
+          ...DEFAULT_AI_CONFIG,
+          ...(data as any),
+          notify_channels: {
+            ...DEFAULT_AI_CONFIG.notify_channels,
+            ...(typeof notify === "object" && notify ? notify : {}),
+          },
+        };
+
+        setAiConfig(merged);
+      } catch {
+        // ignore
       }
-
-      if (!data) return;
-
-      const notify = (data as any)?.notify_channels;
-      const merged: RestaurantAiConfig = {
-        ...DEFAULT_AI_CONFIG,
-        ...(data as any),
-        notify_channels: {
-          ...DEFAULT_AI_CONFIG.notify_channels,
-          ...(typeof notify === "object" && notify ? notify : {}),
-        },
-      };
-
-      setAiConfig(merged);
-    } catch {
-      // ignore
-    }
-  }, [restaurantId]);
+    },
+    [restaurantId],
+  );
 
   useEffect(() => {
-  if (!restaurantId) return;
-  void loadAiConfig({ force: true });
-}, [restaurantId, loadAiConfig]);
-
+    if (!restaurantId) return;
+    void loadAiConfig({ force: true });
+  }, [restaurantId, loadAiConfig]);
 
   // ========================================================
   // WEATHER INTEGRATION (safe)
@@ -3035,20 +3287,29 @@ useEffect(() => {
       return;
     }
 
-    try {
-      const today = getLocalISODate();
-      const to = addDaysISODate(today, 2);
+    const today = getLocalISODate();
+    const to = addDaysISODate(today, 2);
 
+    const readFromDB = async () => {
       const { data, error: wErr } = await supabase
         .from("weather_integration")
-        .select("date, weather_code, temperature, rain_percentage, expected_occupancy_impact, current_temperature, current_weather_code, current_observed_at")
+        .select(
+          "date, weather_code, temperature, rain_percentage, expected_occupancy_impact, current_temperature, current_weather_code, current_observed_at",
+        )
         .eq("restaurant_id", restaurantId)
         .gte("date", today)
         .lte("date", to)
         .order("date", { ascending: true });
 
-      if (wErr) {
-        const msg = String((wErr as any)?.message || "").toLowerCase();
+      return { data, wErr };
+    };
+
+    try {
+      // 1) prima prova: leggi cache DB
+      const first = await readFromDB();
+
+      if (first.wErr) {
+        const msg = String((first.wErr as any)?.message || "").toLowerCase();
         if (
           msg.includes("does not exist") ||
           msg.includes("relation") ||
@@ -3068,17 +3329,120 @@ useEffect(() => {
         return;
       }
 
-      const rows = Array.isArray(data) ? data : data ? [data] : [];
-      if (!rows.length) {
+      const rows1 = Array.isArray(first.data)
+        ? first.data
+        : first.data
+          ? [first.data]
+          : [];
+      if (rows1.length) {
+        setWeatherForecast(rows1);
+        const todayRow =
+          (rows1 as any[]).find(
+            (r) => String((r as any)?.date || "") === today,
+          ) ||
+          (rows1 as any[])[0] ||
+          null;
+
+        setWeatherToday(todayRow);
+        setWeatherStatus("ok");
+        return;
+      }
+
+      // 2) se DB vuoto: prova refresh (POST) con Bearer, poi rileggi
+      //    NB: refresh route richiede Authorization + body {restaurantId}
+      const token =
+        accessToken ||
+        (() => {
+          try {
+            const ck = typeof document !== "undefined" ? document.cookie : "";
+            const m =
+              ck.match(/(?:^|;\s*)auth-token=([^;]+)/i) ||
+              ck.match(/(?:^|;\s*)sb-access-token=([^;]+)/i);
+            return m ? decodeURIComponent(m[1]) : "";
+          } catch {
+            return "";
+          }
+        })();
+
+      if (!token) {
+        // niente token => non possiamo fare refresh server-side, resta "missing"
         setWeatherStatus("missing");
         setWeatherToday(null);
         setWeatherForecast([]);
         return;
       }
 
-      setWeatherForecast(rows);
+      const res = await fetch("/api/weather/refresh", {
+        method: "POST",
+        cache: "no-store",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ restaurantId }),
+      });
+
+      // anche se refresh fallisce, non rompiamo UX
+      if (!res.ok) {
+        const j = await res.json().catch(() => null);
+        const errMsg = String(
+          j?.error || res.statusText || "weather refresh failed",
+        ).toLowerCase();
+
+        // se è un problema di permessi/rls/tabella, disabilita hard
+        if (
+          errMsg.includes("not a member") ||
+          errMsg.includes("invalid user token") ||
+          errMsg.includes("missing authorization") ||
+          errMsg.includes("permission") ||
+          errMsg.includes("rls") ||
+          errMsg.includes("does not exist") ||
+          errMsg.includes("relation")
+        ) {
+          // non disabilito “per sempre” per un semplice 401 temporaneo,
+          // ma se è schema/rls/permessi, sì.
+          if (
+            errMsg.includes("rls") ||
+            errMsg.includes("permission") ||
+            errMsg.includes("does not exist") ||
+            errMsg.includes("relation")
+          ) {
+            weatherDisabledRef.current = true;
+            setWeatherStatus("disabled");
+            setWeatherToday(null);
+            setWeatherForecast([]);
+            return;
+          }
+        }
+
+        setWeatherStatus("missing");
+        setWeatherToday(null);
+        setWeatherForecast([]);
+        return;
+      }
+
+      // 3) refresh ok -> rileggi DB
+      const second = await readFromDB();
+      const rows2 = Array.isArray(second.data)
+        ? second.data
+        : second.data
+          ? [second.data]
+          : [];
+
+      if (!rows2.length) {
+        setWeatherStatus("missing");
+        setWeatherToday(null);
+        setWeatherForecast([]);
+        return;
+      }
+
+      setWeatherForecast(rows2);
       const todayRow =
-        (rows as any[]).find((r) => String((r as any)?.date || "") === today) || (rows as any[])[0] || null;
+        (rows2 as any[]).find(
+          (r) => String((r as any)?.date || "") === today,
+        ) ||
+        (rows2 as any[])[0] ||
+        null;
 
       setWeatherToday(todayRow);
       setWeatherStatus("ok");
@@ -3088,7 +3452,6 @@ useEffect(() => {
       setWeatherForecast([]);
     }
   };
-
 
   // ========================================================
   // STAFF ALLOCATION (safe)
@@ -3142,7 +3505,7 @@ useEffect(() => {
       const { data, error: posErr } = await supabase
         .from("pos_table_state")
         .select(
-          "table_id, has_order, last_order_at, ticket_id, amount, paid, paid_at, source, note, updated_at"
+          "table_id, has_order, last_order_at, ticket_id, amount, paid, paid_at, source, note, updated_at",
         )
         .eq("restaurant_id", restaurantId);
 
@@ -3175,9 +3538,9 @@ useEffect(() => {
       // ignore
     }
   };
-// =========================
-// BLOCK 5/6
-// =========================
+  // =========================
+  // BLOCK 5/6
+  // =========================
 
   // ========================================================
   // PATCH A: markHotTables()
@@ -3234,7 +3597,9 @@ useEffect(() => {
       const paid = !!(p as any)?.paid;
       const amountRaw = (p as any)?.amount;
       const amount =
-        typeof amountRaw === "number" && Number.isFinite(amountRaw) ? amountRaw : 0;
+        typeof amountRaw === "number" && Number.isFinite(amountRaw)
+          ? amountRaw
+          : 0;
 
       if (!paid) {
         unpaid += 1;
@@ -3259,10 +3624,12 @@ useEffect(() => {
 
         const amountRaw = (p as any)?.amount;
         const amount =
-          typeof amountRaw === "number" && Number.isFinite(amountRaw) ? amountRaw : null;
+          typeof amountRaw === "number" && Number.isFinite(amountRaw)
+            ? amountRaw
+            : null;
 
         const ageMin = minutesSince(
-          (p as any)?.last_order_at || (p as any)?.updated_at || null
+          (p as any)?.last_order_at || (p as any)?.updated_at || null,
         );
 
         return {
@@ -3281,7 +3648,7 @@ useEffect(() => {
 
     rows.sort(
       (a, b) =>
-        (asNumber(b.amount, 0) - asNumber(a.amount, 0)) || (b.ageMin - a.ageMin)
+        asNumber(b.amount, 0) - asNumber(a.amount, 0) || b.ageMin - a.ageMin,
     );
     return rows.slice(0, 5);
   }, [posByTableId]);
@@ -3307,12 +3674,14 @@ useEffect(() => {
       ] = await Promise.all([
         supabase
           .from("reservations")
-          .select("id", { count: "exact" }).range(0, 0)
+          .select("id", { count: "exact" })
+          .range(0, 0)
           .eq("restaurant_id", restaurantId)
           .eq("date", date),
         supabase
           .from("reservations")
-          .select("id", { count: "exact" }).range(0, 0)
+          .select("id", { count: "exact" })
+          .range(0, 0)
           .eq("restaurant_id", restaurantId)
           .eq("date", date)
           .in("status", ["Cancellata", "cancellata", "cancelled", "Cancelled"]),
@@ -3322,7 +3691,11 @@ useEffect(() => {
         setReservationsCountToday(total);
       }
 
-      if (!cancelledErr && typeof cancelled === "number" && Number.isFinite(cancelled)) {
+      if (
+        !cancelledErr &&
+        typeof cancelled === "number" &&
+        Number.isFinite(cancelled)
+      ) {
         setReservationsCancelledToday(cancelled);
       }
     } catch {
@@ -3338,44 +3711,49 @@ useEffect(() => {
   // LOADING PHASES (B1)
   // Phase 1: shell + header + KPI skeleton (no heavy compute, no realtime)
   // Phase 2: snapshot loaded (heavy compute ok, still no realtime)
-  // Phase 3: realtime + right panels
+  // Phase 3: realtime + secondary panels
   // ========================================================
-  const [cockpitPhase, setCockpitPhase] = useState<1 | 2 | 3>(1)
-  const snapshotReadyRef = useRef(false)
-  const phase3ArmedRef = useRef(false)
+  const [cockpitPhase, setCockpitPhase] = useState<1 | 2 | 3>(1);
+  const snapshotReadyRef = useRef(false);
+  const phase3ArmedRef = useRef(false);
 
-  const canComputeHeavy = cockpitPhase >= 2
-  const canStartRealtime = cockpitPhase >= 3
-
+  const canComputeHeavy = cockpitPhase >= 2;
+  const canStartRealtime = cockpitPhase >= 3;
 
   const markSnapshotReady = () => {
-    if (snapshotReadyRef.current) return
-    snapshotReadyRef.current = true
-    setCockpitPhase((p) => (p < 2 ? 2 : p))
-  }
+    if (snapshotReadyRef.current) return;
+    snapshotReadyRef.current = true;
+    setCockpitPhase((p) => (p < 2 ? 2 : p));
+  };
 
-  // arm phase 3 only after first snapshot is present (and we are online/allowed)
-  // NOTE: intentionally exclude `snapshot` from deps to avoid rerunning on every snapshot refresh.
-  // We only need the first "snapshot is here" moment to arm phase 3.
+  // Arm Phase 3 after first snapshot is present (and we are online/allowed).
+  // We intentionally arm only once (phase3ArmedRef).
   useEffect(() => {
-    if (!snapshotReadyRef.current) return
-    if (phase3ArmedRef.current) return
-    if (!autoRefresh) return
-    if (!restaurantId || !accessToken) return
-    if (!isOnlineRef.current) return
+    if (phase3ArmedRef.current) return;
+    if (!autoRefresh) return;
+    if (!restaurantId || !accessToken) return;
+    if (!isOnlineRef.current) return;
 
-    // extra guard: ensure we actually have at least one snapshot before arming phase 3
-    if (!snapshot) return
+    // Need at least Phase 2 + a snapshot object to proceed
+    if (cockpitPhase < 2) return;
+    if (!snapshot) return;
 
-    phase3ArmedRef.current = true
+    phase3ArmedRef.current = true;
+
     // tiny delay avoids thundering herd on first hit (UI stabilizes first)
     const t = window.setTimeout(() => {
-      setCockpitPhase((p) => (p < 3 ? 3 : p))
-    }, 220)
+      setCockpitPhase((p) => (p < 3 ? 3 : p));
+    }, 220);
 
-    return () => window.clearTimeout(t)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoRefresh, restaurantId, accessToken, isOnline])
+    return () => window.clearTimeout(t);
+  }, [
+    cockpitPhase,
+    snapshot,
+    autoRefresh,
+    restaurantId,
+    accessToken,
+    isOnline,
+  ]);
 
   // ========================================================
   // CLIENT NET DEDUPE (dev-proof)
@@ -3383,175 +3761,179 @@ useEffect(() => {
   // - Condivide la stessa Promise per la stessa richiesta
   // ========================================================
   const NET = useMemo(() => {
-    const g = globalThis as any
+    const g = globalThis as any;
     if (!g.__cockpit_client_net) {
       g.__cockpit_client_net = {
         inflight: new Map<string, Promise<any>>(),
         lastDoneAt: new Map<string, number>(),
         bootAt: Date.now(),
-      }
+      };
     }
     return g.__cockpit_client_net as {
-      inflight: Map<string, Promise<any>>
-      lastDoneAt: Map<string, number>
-      bootAt: number
-    }
-  }, [])
+      inflight: Map<string, Promise<any>>;
+      lastDoneAt: Map<string, number>;
+      bootAt: number;
+    };
+  }, []);
   const scheduleReload = () => {
     // coalesce: in un burst di eventi realtime, scheduliamo UNA sola reload
-    if (reloadTimerRef.current) return
+    if (reloadTimerRef.current) return;
 
     reloadTimerRef.current = window.setTimeout(() => {
-      reloadTimerRef.current = null
+      reloadTimerRef.current = null;
 
       // se tab nascosta, non sprechiamo chiamate: al ritorno ci penserà il prossimo tick
-      if (typeof document !== 'undefined' && document.hidden) return
+      if (typeof document !== "undefined" && document.hidden) return;
 
-      void loadSnapshot({ silent: true, force: false })
-    }, 200)
-  }
+      void loadSnapshot({ silent: true, force: false });
+    }, 200);
+  };
 
   const loadSnapshot = async (opts?: { silent?: boolean; force?: boolean }) => {
-    if (!restaurantId || !accessToken) return
-    if (!isOnlineRef.current) return
+    if (!restaurantId || !accessToken) return;
+    if (!isOnlineRef.current) return;
 
-    const now = Date.now()
+    const now = Date.now();
 
-    const dateISO = getLocalISODate()
+    const dateISO = getLocalISODate();
 
     // cookie restaurant override (in caso di store momentaneamente vuoto)
     const ridCookie = (() => {
       try {
-        const ck = typeof document !== 'undefined' ? document.cookie : ''
+        const ck = typeof document !== "undefined" ? document.cookie : "";
         const m =
           ck.match(/(?:^|;\s*)active-restaurant-id=([^;]+)/i) ||
-          ck.match(/(?:^|;\s*)restaurant_id=([^;]+)/i)
-        return m ? decodeURIComponent(m[1]) : ''
+          ck.match(/(?:^|;\s*)restaurant_id=([^;]+)/i);
+        return m ? decodeURIComponent(m[1]) : "";
       } catch {
-        return ''
+        return "";
       }
-    })()
+    })();
 
-    const effectiveRestaurantId = ridCookie || restaurantId
+    const effectiveRestaurantId = ridCookie || restaurantId;
 
     // key logica richiesta
-    const reqKey = `snap|${effectiveRestaurantId}|${dateISO}|lite=1`
+    const reqKey = `snap|${effectiveRestaurantId}|${dateISO}|lite=1`;
 
     // 1) dedupe inflight: se già in corso (e non force), aspetta quella
     if (!opts?.force) {
-      const inflight = NET.inflight.get(reqKey)
+      const inflight = NET.inflight.get(reqKey);
       if (inflight) {
         try {
-          await inflight
+          await inflight;
         } catch {
           // ignore
         }
-        return
+        return;
       }
     }
 
     // 2) anti-burst: se abbiamo finito da pochissimo (e non force), salta
-    const lastDone = NET.lastDoneAt.get(reqKey) || 0
-    const minGapMs = 650
-    if (!opts?.force && now - lastDone < minGapMs) return
+    const lastDone = NET.lastDoneAt.get(reqKey) || 0;
+    const minGapMs = 650;
+    if (!opts?.force && now - lastDone < minGapMs) return;
 
     // 3) evita doppioni locali
-    if (busyRef.current) return
+    if (busyRef.current) return;
 
     const run = (async () => {
       try {
-        busyRef.current = true
-        lastFetchAtRef.current = now
-        setError(null)
-        setLoading(!opts?.silent)
+        busyRef.current = true;
+        lastFetchAtRef.current = now;
+        setError(null);
+        setLoading(!opts?.silent);
 
-        if (abortRef.current) abortRef.current.abort()
-        abortRef.current = new AbortController()
+        if (abortRef.current) abortRef.current.abort();
+        abortRef.current = new AbortController();
 
-        const params = new URLSearchParams()
-        params.set('date', dateISO)
-        params.set('restaurantId', effectiveRestaurantId)
-        params.set('lite', '1')
+        const params = new URLSearchParams();
+        params.set("date", dateISO);
+        params.set("restaurantId", effectiveRestaurantId);
+        params.set("lite", "1");
 
-        const url = `/api/cockpit/realtime?${params.toString()}`
+        const url = `/api/cockpit/realtime?${params.toString()}`;
 
         // fallback token da cookie se serve
-        const cookieHeader = typeof document !== 'undefined' ? document.cookie : ''
-        const m = cookieHeader.match(/(?:^|;\s*)auth-token=([^;]+)/i)
-        const cookieAccessToken = m ? decodeURIComponent(m[1]) : ''
+        const cookieHeader =
+          typeof document !== "undefined" ? document.cookie : "";
+        const m = cookieHeader.match(/(?:^|;\s*)auth-token=([^;]+)/i);
+        const cookieAccessToken = m ? decodeURIComponent(m[1]) : "";
 
         const res = await fetch(url, {
-          cache: 'no-store',
+          cache: "no-store",
           signal: abortRef.current.signal,
           headers: {
-            'Content-Type': 'application/json',
-            ...((accessToken || cookieAccessToken)
+            "Content-Type": "application/json",
+            ...(accessToken || cookieAccessToken
               ? { Authorization: `Bearer ${accessToken || cookieAccessToken}` }
               : {}),
           },
-        })
+        });
 
-        const data = await res.json().catch(() => null)
+        const data = await res.json().catch(() => null);
 
         if (!res.ok || !data?.ok) {
-          const errorMsg = data?.error || res.statusText || 'Errore aggiornamento'
-          setError(errorMsg)
-          return
+          const errorMsg =
+            data?.error || res.statusText || "Errore aggiornamento";
+          setError(errorMsg);
+          return;
         }
 
-        const snap = data.snapshot
-        setSnapshot(snap)
-        markSnapshotReady()
+        const snap = data.snapshot;
+        setSnapshot(snap);
+        markSnapshotReady();
 
-        const newTables = snap?.liveTables || snap?.tables || []
+        const newTables = snap?.liveTables || snap?.tables || [];
         try {
           liveTableIdsRef.current = new Set(
-            (newTables || []).map((t: any) => String(t?.id || '')).filter(Boolean)
-          )
+            (newTables || [])
+              .map((t: any) => String(t?.id || ""))
+              .filter(Boolean),
+          );
         } catch {
-          liveTableIdsRef.current = new Set()
+          liveTableIdsRef.current = new Set();
         }
 
         // Phase 2 work: ok once snapshot is here (still no realtime)
-        void loadReservationsCount({ force: false })
-        void loadAiConfig({ force: false })
-        void loadPosState({ force: false })
-        void loadWeatherToday()
-        void loadStaffToday()
+        void loadReservationsCount({ force: false });
+        void loadAiConfig({ force: false });
+        void loadPosState({ force: false });
+        void loadWeatherToday();
+        void loadStaffToday();
 
-        markHotTables(newTables)
+        markHotTables(newTables);
 
         // marca fine richiesta (per minGap reale)
-        NET.lastDoneAt.set(reqKey, Date.now())
+        NET.lastDoneAt.set(reqKey, Date.now());
       } catch (e: any) {
-        if (String(e?.name || '') === 'AbortError') return
-        console.error('❌ [COCKPIT] Network error:', e)
-        setError('Errore di rete')
+        if (String(e?.name || "") === "AbortError") return;
+        console.error("❌ [COCKPIT] Network error:", e);
+        setError("Errore di rete");
       } finally {
-        setLoading(false)
-        busyRef.current = false
+        setLoading(false);
+        busyRef.current = false;
       }
-    })()
+    })();
 
-    NET.inflight.set(reqKey, run)
+    NET.inflight.set(reqKey, run);
 
     try {
-      await run
+      await run;
     } finally {
-      const cur = NET.inflight.get(reqKey)
-      if (cur === run) NET.inflight.delete(reqKey)
+      const cur = NET.inflight.get(reqKey);
+      if (cur === run) NET.inflight.delete(reqKey);
     }
-  }
+  };
   useEffect(() => {
-    if (!restaurantId || !accessToken) return
+    if (!restaurantId || !accessToken) return;
     // reset phases on tenant/token change
-    snapshotReadyRef.current = false
-    phase3ArmedRef.current = false
-    setCockpitPhase(1)
+    snapshotReadyRef.current = false;
+    phase3ArmedRef.current = false;
+    setCockpitPhase(1);
 
-    void loadSnapshot({ force: true, silent: false })
+    void loadSnapshot({ force: true, silent: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [restaurantId, accessToken])
+  }, [restaurantId, accessToken]);
 
   // ========================================================
   // REALTIME
@@ -3559,313 +3941,317 @@ useEffect(() => {
   useEffect(() => {
     // Phase gating (B1): no realtime until Phase 3
     if (!canStartRealtime) {
-      setRtStatus('OFF')
-      return
+      setRtStatus("OFF");
+      return;
     }
 
     if (!autoRefresh || !restaurantId || !accessToken) {
-      setRtStatus('OFF')
-      return
+      setRtStatus("OFF");
+      return;
     }
 
     // se sei offline, non provare a sottoscrivere: resta stabile e riprova quando torna online
     if (!isOnlineRef.current) {
-      setRtStatus('OFF')
-      return
+      setRtStatus("OFF");
+      return;
     }
 
-    setRtStatus('CONNECTING')
+    setRtStatus("CONNECTING");
 
-    let alive = true
+    let alive = true;
 
     const clearRetry = () => {
-      if (rtRetryTimerRef.current) window.clearTimeout(rtRetryTimerRef.current)
-      rtRetryTimerRef.current = null
-    }
+      if (rtRetryTimerRef.current) window.clearTimeout(rtRetryTimerRef.current);
+      rtRetryTimerRef.current = null;
+    };
 
-    const chRef: { current: any } = { current: null }
+    const chRef: { current: any } = { current: null };
 
     const startChannel = () => {
-      if (!alive) return null
+      if (!alive) return null;
       if (!isOnlineRef.current) {
-        setRtStatus('OFF')
-        return null
+        setRtStatus("OFF");
+        return null;
       }
 
       const ch = supabase
         .channel(`cockpit-live-${restaurantId}`)
         .on(
-          'postgres_changes',
+          "postgres_changes",
           {
-            event: '*',
-            schema: 'public',
-            table: 'table_occupancy',
+            event: "*",
+            schema: "public",
+            table: "table_occupancy",
             filter: `restaurant_id=eq.${restaurantId}`,
           },
           () => {
-            setRtLastEventAt(new Date().toISOString())
-            scheduleReload()
-          }
+            setRtLastEventAt(new Date().toISOString());
+            scheduleReload();
+          },
         )
         .on(
-          'postgres_changes',
+          "postgres_changes",
           {
-            event: '*',
-            schema: 'public',
-            table: 'reservations',
+            event: "*",
+            schema: "public",
+            table: "reservations",
             filter: `restaurant_id=eq.${restaurantId}`,
           },
           () => {
-            setRtLastEventAt(new Date().toISOString())
-            scheduleReload()
-            void loadReservationsCount({ force: false })
-          }
+            setRtLastEventAt(new Date().toISOString());
+            scheduleReload();
+            void loadReservationsCount({ force: false });
+          },
         )
         .on(
-          'postgres_changes',
+          "postgres_changes",
           {
-            event: '*',
-            schema: 'public',
-            table: 'pos_table_state',
+            event: "*",
+            schema: "public",
+            table: "pos_table_state",
             filter: `restaurant_id=eq.${restaurantId}`,
           },
           () => {
-            setRtLastEventAt(new Date().toISOString())
-            void loadPosState({ force: false })
-          }
+            setRtLastEventAt(new Date().toISOString());
+            void loadPosState({ force: false });
+          },
         )
         .on(
-          'postgres_changes',
+          "postgres_changes",
           {
-            event: '*',
-            schema: 'public',
-            table: 'table_events',
+            event: "*",
+            schema: "public",
+            table: "table_events",
             filter: `restaurant_id=eq.${restaurantId}`,
           },
           (payload: any) => {
-            const tid = String(payload?.new?.table_id || payload?.old?.table_id || '').trim()
+            const tid = String(
+              payload?.new?.table_id || payload?.old?.table_id || "",
+            ).trim();
 
             // se abbiamo liveTableIds, ignora eventi di tavoli non presenti nello snapshot
-            const live = liveTableIdsRef.current
-            if (tid && live && live.size > 0 && !live.has(tid)) return
+            const live = liveTableIdsRef.current;
+            if (tid && live && live.size > 0 && !live.has(tid)) return;
 
-            setRtLastEventAt(new Date().toISOString())
-            scheduleReload()
-          }
+            setRtLastEventAt(new Date().toISOString());
+            scheduleReload();
+          },
         )
         .subscribe((status: any) => {
-          if (!alive) return
+          if (!alive) return;
 
-          if (status === 'SUBSCRIBED') {
-            rtAttemptRef.current = 0
-            clearRetry()
-            setRtStatus('LIVE')
-            return
+          if (status === "SUBSCRIBED") {
+            rtAttemptRef.current = 0;
+            clearRetry();
+            setRtStatus("LIVE");
+            return;
           }
 
-          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
             // backoff esponenziale (max ~30s) + jitter leggero
-            rtAttemptRef.current = Math.min(rtAttemptRef.current + 1, 6)
-            const base = Math.min(30_000, 900 * Math.pow(2, rtAttemptRef.current))
-            const jitter = Math.floor(Math.random() * 250)
-            const delay = base + jitter
+            rtAttemptRef.current = Math.min(rtAttemptRef.current + 1, 6);
+            const base = Math.min(
+              30_000,
+              900 * Math.pow(2, rtAttemptRef.current),
+            );
+            const jitter = Math.floor(Math.random() * 250);
+            const delay = base + jitter;
 
-            setRtStatus('ERROR')
-            clearRetry()
+            setRtStatus("ERROR");
+            clearRetry();
 
             rtRetryTimerRef.current = window.setTimeout(() => {
-              if (!alive) return
+              if (!alive) return;
               if (!isOnlineRef.current) {
-                setRtStatus('OFF')
-                return
+                setRtStatus("OFF");
+                return;
               }
 
               try {
-                if (chRef.current) supabase.removeChannel(chRef.current)
+                if (chRef.current) supabase.removeChannel(chRef.current);
               } catch {}
 
-              chRef.current = startChannel()
-            }, delay)
+              chRef.current = startChannel();
+            }, delay);
 
-            return
+            return;
           }
 
-          setRtStatus('CONNECTING')
-        })
+          setRtStatus("CONNECTING");
+        });
 
-      return ch
-    }
+      return ch;
+    };
 
-    clearRetry()
-    chRef.current = startChannel()
+    clearRetry();
+    chRef.current = startChannel();
 
     return () => {
-      alive = false
-      clearRetry()
+      alive = false;
+      clearRetry();
       try {
-        if (chRef.current) supabase.removeChannel(chRef.current)
+        if (chRef.current) supabase.removeChannel(chRef.current);
       } catch {}
-      setRtStatus('OFF')
-    }
+      setRtStatus("OFF");
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [restaurantId, autoRefresh, accessToken, isOnline, canStartRealtime])
+  }, [restaurantId, autoRefresh, accessToken, isOnline, canStartRealtime]);
 
   // ========================================================
   // DERIVED SAFE (useMemo)
   // ========================================================
 
   const tablesSafe = useMemo<any[]>(() => {
-    if (!canComputeHeavy) return []
-    const t = (snapshot as any)?.liveTables || (snapshot as any)?.tables || []
-    return Array.isArray(t) ? t : []
-  }, [snapshot, canComputeHeavy])
+    if (!canComputeHeavy) return [];
+    const t = (snapshot as any)?.liveTables || (snapshot as any)?.tables || [];
+    return Array.isArray(t) ? t : [];
+  }, [snapshot, canComputeHeavy]);
 
   const checkinFeedSafe = useMemo<any[]>(() => {
-    if (!canComputeHeavy) return []
+    if (!canComputeHeavy) return [];
     const feed =
       (snapshot as any)?.checkinFeed ||
       (snapshot as any)?.arrivals ||
       (snapshot as any)?.reservations ||
-      []
-    return Array.isArray(feed) ? feed : []
-  }, [snapshot, canComputeHeavy])
+      [];
+    return Array.isArray(feed) ? feed : [];
+  }, [snapshot, canComputeHeavy]);
 
   const queueSorted = useMemo(() => {
-    if (!canComputeHeavy) return []
-    const q =
-      (snapshot as any)?.serviceQueue ||
-      (snapshot as any)?.service_queue ||
-      (snapshot as any)?.queue ||
-      []
-    const arr = Array.isArray(q) ? q : []
-    const mapped = arr
-      .map((it: any) => {
-        const minutes =
-          typeof it?.minutes === 'number'
-            ? it.minutes
-            : minutesSince(it?.startedAt || it?.createdAt || it?.created_at || null)
-        return {
-          ...it,
-          minutes,
-          key: String(it?.id || it?.table_id || it?.reservation_id || it?.created_at || clockTick),
-        }
-      })
-      .filter((x: any) => Number.isFinite(x.minutes))
-    mapped.sort((a: any, b: any) => b.minutes - a.minutes)
-    return mapped.slice(0, 10)
-  }, [snapshot, clockTick, canComputeHeavy])
+  return mapAndSortServiceQueue({
+    snapshot,
+    clockTick,
+    enabled: canComputeHeavy,
+    minutesSince: minutesSinceAny,
+    limit: 10,
+  });
+}, [snapshot, clockTick, canComputeHeavy]);
 
   const tableCounts = useMemo(() => {
     if (!canComputeHeavy) {
-      return { free: 0, occupied: 0, blocked: 0, arriving: 0, reserved: 0 }
+      return { free: 0, occupied: 0, blocked: 0, arriving: 0, reserved: 0 };
     }
 
-    const now = new Date(clockTick)
-    const todayISO = getLocalISODate()
+    const now = new Date(clockTick);
+    const todayISO = getLocalISODate();
 
-    let free = 0
-    let occupied = 0
-    let blocked = 0
-    let arriving = 0
-    let reserved = 0
+    let free = 0;
+    let occupied = 0;
+    let blocked = 0;
+    let arriving = 0;
+    let reserved = 0;
 
     for (const t of tablesSafe) {
-      const st = deriveTableStateSmart(t, checkinFeedSafe, now, todayISO).state
-      if (st === 'FREE') free += 1
-      else if (st === 'OCCUPIED') occupied += 1
-      else if (st === 'BLOCKED') blocked += 1
-      else if (st === 'ARRIVING') arriving += 1
-      else if (st === 'RESERVED') reserved += 1
+      const st = deriveTableStateSmart(t, checkinFeedSafe, now, todayISO).state;
+      if (st === "FREE") free += 1;
+      else if (st === "OCCUPIED") occupied += 1;
+      else if (st === "BLOCKED") blocked += 1;
+      else if (st === "ARRIVING") arriving += 1;
+      else if (st === "RESERVED") reserved += 1;
     }
 
-    return { free, occupied, blocked, arriving, reserved }
-  }, [tablesSafe, checkinFeedSafe, clockTick, canComputeHeavy])
+    return { free, occupied, blocked, arriving, reserved };
+  }, [tablesSafe, checkinFeedSafe, clockTick, canComputeHeavy]);
 
-  const freeTablesCount = tableCounts.free
-  const occupiedTablesCount = tableCounts.occupied
-  const blockedTablesCount = tableCounts.blocked
-  const arrivingTablesCount = tableCounts.arriving
-  const reservedTablesCount = tableCounts.reserved
+  const freeTablesCount = tableCounts.free;
+  const occupiedTablesCount = tableCounts.occupied;
+  const blockedTablesCount = tableCounts.blocked;
+  const arrivingTablesCount = tableCounts.arriving;
+  const reservedTablesCount = tableCounts.reserved;
 
   const occupancyPct = useMemo(
     () =>
-      tablesSafe.length > 0 ? Math.round((occupiedTablesCount / tablesSafe.length) * 100) : 0,
-    [tablesSafe.length, occupiedTablesCount]
-  )
+      tablesSafe.length > 0
+        ? Math.round((occupiedTablesCount / tablesSafe.length) * 100)
+        : 0,
+    [tablesSafe.length, occupiedTablesCount],
+  );
 
   const longOccCount = useMemo(() => {
-    if (!canComputeHeavy) return 0
-    const now = new Date(clockTick)
-    const todayISO = getLocalISODate()
+    if (!canComputeHeavy) return 0;
+    const now = new Date(clockTick);
+    const todayISO = getLocalISODate();
 
     return tablesSafe.filter((t: any) => {
-      const st = deriveTableStateSmart(t, checkinFeedSafe, now, todayISO).state
-      const mins = t.minutesOccupied ?? minutesSince(t.check_in_time)
-      return st === 'OCCUPIED' && mins >= longOccMin
-    }).length
-  }, [tablesSafe, checkinFeedSafe, clockTick, longOccMin, canComputeHeavy])
+      const st = deriveTableStateSmart(t, checkinFeedSafe, now, todayISO).state;
+      const mins = t.minutesOccupied ?? minutesSince(t.check_in_time);
+      return st === "OCCUPIED" && mins >= longOccMin;
+    }).length;
+  }, [tablesSafe, checkinFeedSafe, clockTick, longOccMin, canComputeHeavy]);
 
   const selectedTableFresh = useMemo(() => {
-    if (!selectedTable?.id) return null
-    const id = String(selectedTable.id)
-    return tablesSafe.find((t: any) => String(t.id) === id) || selectedTable
-  }, [selectedTable, tablesSafe])
+    if (!selectedTable?.id) return null;
+    const id = String(selectedTable.id);
+    return tablesSafe.find((t: any) => String(t.id) === id) || selectedTable;
+  }, [selectedTable, tablesSafe]);
 
   const filteredTables = useMemo(() => {
-    if (!canComputeHeavy) return []
-    const q = safeLower(search)
-    const now = new Date(clockTick)
-    const todayISO = getLocalISODate()
+    if (!canComputeHeavy) return [];
+    const q = safeLower(search);
+    const now = new Date(clockTick);
+    const todayISO = getLocalISODate();
 
     return tablesSafe.filter((t: any) => {
-      const sig = deriveTableStateSmart(t, checkinFeedSafe, now, todayISO)
-      const st = sig.state
+      const sig = deriveTableStateSmart(t, checkinFeedSafe, now, todayISO);
+      const st = sig.state;
 
-      const mins = t.minutesOccupied ?? minutesSince(t.check_in_time)
+      const mins = t.minutesOccupied ?? minutesSince(t.check_in_time);
 
-      if (filter === 'FREE' && st !== 'FREE') return false
-      if (filter === 'OCCUPIED' && st !== 'OCCUPIED') return false
-      if (filter === 'ARRIVING' && st !== 'ARRIVING') return false
-      if (filter === 'RESERVED' && st !== 'RESERVED') return false
-      if (filter === 'BLOCKED' && st !== 'BLOCKED') return false
-      if (filter === 'LONG' && !(st === 'OCCUPIED' && mins >= longOccMin)) return false
+      if (filter === "FREE" && st !== "FREE") return false;
+      if (filter === "OCCUPIED" && st !== "OCCUPIED") return false;
+      if (filter === "ARRIVING" && st !== "ARRIVING") return false;
+      if (filter === "RESERVED" && st !== "RESERVED") return false;
+      if (filter === "BLOCKED" && st !== "BLOCKED") return false;
+      if (filter === "LONG" && !(st === "OCCUPIED" && mins >= longOccMin))
+        return false;
 
       // Quick focus: only Reserved + Arriving (ideal for accoglienza)
-      if (focusArrivals && !(st === 'ARRIVING' || st === 'RESERVED')) return false
+      if (focusArrivals && !(st === "ARRIVING" || st === "RESERVED"))
+        return false;
 
-      if (!q) return true
+      if (!q) return true;
 
       const hay = [
-        String(t.table_number ?? ''),
-        String(t.table_label ?? ''),
-        String(t.area_name ?? ''),
-        String(t.guest_name ?? ''),
-        String(sig?.reservation ? reservationNameOf(sig.reservation) : ''),
-        String(sig?.reservation ? reservationTimeOf(sig.reservation) : ''),
+        String(t.table_number ?? ""),
+        String(t.table_label ?? ""),
+        String(t.area_name ?? ""),
+        String(t.guest_name ?? ""),
+        String(sig?.reservation ? reservationNameOf(sig.reservation) : ""),
+        String(sig?.reservation ? reservationTimeOf(sig.reservation) : ""),
       ]
-        .join(' ')
-        .toLowerCase()
+        .join(" ")
+        .toLowerCase();
 
-      return hay.includes(q)
-    })
-  }, [tablesSafe, checkinFeedSafe, clockTick, search, filter, focusArrivals, longOccMin, canComputeHeavy])
+      return hay.includes(q);
+    });
+  }, [
+    tablesSafe,
+    checkinFeedSafe,
+    clockTick,
+    search,
+    filter,
+    focusArrivals,
+    longOccMin,
+    canComputeHeavy,
+  ]);
 
   const tablesByArea = useMemo(() => {
-    if (!canComputeHeavy) return []
-    const map = new Map<string, any[]>()
+    if (!canComputeHeavy) return [];
+    const map = new Map<string, any[]>();
     for (const t of filteredTables) {
-      const area = String(t.area_name || t.area || 'Area').trim() || 'Area'
-      if (!map.has(area)) map.set(area, [])
-      map.get(area)!.push(t)
+      const area = String(t.area_name || t.area || "Area").trim() || "Area";
+      if (!map.has(area)) map.set(area, []);
+      map.get(area)!.push(t);
     }
 
-    const now = new Date(clockTick)
-    const todayISO = getLocalISODate()
+    const now = new Date(clockTick);
+    const todayISO = getLocalISODate();
 
     const out = [...map.entries()].map(([area, raw]) => {
-      const list = raw.sort(
-        (a: any, b: any) => asNumber(a.table_number, 0) - asNumber(b.table_number, 0)
-      )
+      const list = [...raw].sort(
+        (a: any, b: any) =>
+          asNumber(a.table_number, 0) - asNumber(b.table_number, 0),
+      );
 
       const stats: Record<TableState, number> = {
         FREE: 0,
@@ -3874,132 +4260,152 @@ useEffect(() => {
         RESERVED: 0,
         BLOCKED: 0,
         OTHER: 0,
-      }
+      };
 
       for (const t of list) {
-        const s = deriveTableStateSmart(t, checkinFeedSafe, now, todayISO).state
-        stats[s] = (stats[s] || 0) + 1
+        const s = deriveTableStateSmart(
+          t,
+          checkinFeedSafe,
+          now,
+          todayISO,
+        ).state;
+        stats[s] = (stats[s] || 0) + 1;
       }
 
-      return { area, list, stats }
-    })
+      return { area, list, stats };
+    });
 
-    out.sort((a, b) => a.area.localeCompare(b.area))
-    return out
-  }, [filteredTables, checkinFeedSafe, clockTick, canComputeHeavy])
+    out.sort((a, b) => a.area.localeCompare(b.area));
+    return out;
+  }, [filteredTables, checkinFeedSafe, clockTick, canComputeHeavy]);
 
   const staffSummary = useMemo(() => {
-    if (!canComputeHeavy) return null
-    if (!Array.isArray(staffToday) || staffToday.length === 0) return null
+    if (!canComputeHeavy) return null;
 
-    const byRole = new Map<string, { alloc: number; rec: number }>()
+    // B1: in Phase 2 teniamo leggero; staff panel si popola in Phase 3
+    const canComputeSecondary = cockpitPhase >= 3;
+    if (!canComputeSecondary) return null;
+
+    if (!Array.isArray(staffToday) || staffToday.length === 0) return null;
+
+    const byRole = new Map<string, { alloc: number; rec: number }>();
     for (const r of staffToday) {
-      const role = String(r.role || 'ruolo').toLowerCase()
-      const alloc = asNumber(r.count_allocated, 0)
-      const rec = asNumber(r.count_recommended_by_ai, 0)
-      const prev = byRole.get(role) || { alloc: 0, rec: 0 }
-      byRole.set(role, { alloc: prev.alloc + alloc, rec: prev.rec + rec })
+      const role = String(r.role || "ruolo").toLowerCase();
+      const alloc = asNumber(r.count_allocated, 0);
+      const rec = asNumber(r.count_recommended_by_ai, 0);
+      const prev = byRole.get(role) || { alloc: 0, rec: 0 };
+      byRole.set(role, { alloc: prev.alloc + alloc, rec: prev.rec + rec });
     }
 
     const rows = [...byRole.entries()].map(([role, v]) => ({
       role,
       alloc: v.alloc,
       rec: v.rec,
-    }))
-    rows.sort((a, b) => b.rec - b.alloc - (a.rec - a.alloc))
-    const topGap = rows[0] ? rows[0].rec - rows[0].alloc : 0
-    return { rows: rows.slice(0, 4), topGap }
-  }, [staffToday, canComputeHeavy])
+    }));
+    rows.sort((a, b) => b.rec - b.alloc - (a.rec - a.alloc));
+    const topGap = rows[0] ? rows[0].rec - rows[0].alloc : 0;
+    return { rows: rows.slice(0, 4), topGap };
+  }, [staffToday, canComputeHeavy, cockpitPhase]);
 
   const tableLabelById = useMemo(() => {
-    if (!canComputeHeavy) return {}
-    const map: Record<string, string> = {}
+    if (!canComputeHeavy) return {};
+    const map: Record<string, string> = {};
     for (const t of tablesSafe) {
-      const id = String(t?.id || '')
-      if (!id) continue
-      map[id] = String(t.table_label || t.table_number || id)
+      const id = String(t?.id || "");
+      if (!id) continue;
+      map[id] = String(t.table_label || t.table_number || id);
     }
-    return map
-  }, [tablesSafe, canComputeHeavy])
+    return map;
+  }, [tablesSafe, canComputeHeavy]);
 
   // ========================================================
   // LATE / NO-SHOW (computed)
   // ========================================================
 
   const lateAndNoShow = useMemo(() => {
-    if (!canComputeHeavy) {
-      return {
-        late: [],
-        noshow: [],
-        lateCount: 0,
-        noShowCount: 0,
-        latePax: 0,
-        noShowPax: 0,
-        lateIds: new Set<string>(),
-        noShowIds: new Set<string>(),
-      }
-    }
+    const empty = {
+      late: [],
+      noshow: [],
+      lateCount: 0,
+      noShowCount: 0,
+      latePax: 0,
+      noShowPax: 0,
+      lateIds: new Set<string>(),
+      noShowIds: new Set<string>(),
+    };
 
-    const dateISO = String((snapshot as any)?.date || getLocalISODate())
-    const now = Date.now()
+    if (!canComputeHeavy) return empty;
+
+    // B1 perf: if user paused refresh or tab is hidden/offline, don't burn CPU for alerts
+    if (!autoRefresh) return empty;
+    if (!isOnlineRef.current) return empty;
+    if (typeof document !== "undefined" && document.hidden) return empty;
+
+    // Use clockTick so the derived values update even without snapshot reload
+    const now = asNumber(clockTick, Date.now());
+    const dateISO = getLocalISODate();
 
     // Merge sources so alerts stay aligned even if snapshot.checkinFeed is missing/partial:
     // 1) snapshot feed (checkinFeed/arrivals/reservations)
     // 2) fallback derived from tables when they carry reservation signals (assigned booking)
-    const merged: any[] = []
-    const seen = new Set<string>()
+    const merged: any[] = [];
+    const seen = new Set<string>();
 
     const pushUnique = (r: any, keyHint?: string) => {
-      if (!r) return
-      const rid = String(reservationIdOf(r) || '')
-      const key = rid || String(keyHint || '')
-      if (!key) return
-      if (seen.has(key)) return
-      seen.add(key)
-      merged.push(r)
-    }
+      if (!r) return;
+      const rid = String(reservationIdOf(r) || "");
+      const key = rid || String(keyHint || "");
+      if (!key) return;
+      if (seen.has(key)) return;
+      seen.add(key);
+      merged.push(r);
+    };
 
-    const baseFeed = Array.isArray(checkinFeedSafe) ? checkinFeedSafe : []
+    const baseFeed = Array.isArray(checkinFeedSafe) ? checkinFeedSafe : [];
     for (const r of baseFeed) {
-      const timeStr = reservationTimeOf(r) || ''
-      const name = reservationNameOf(r) || ''
-      const tableKey = String((r as any)?.table_id || (r as any)?.tableId || '')
-      pushUnique(r, `${tableKey}|${timeStr}|${name}`)
+      const timeStr = reservationTimeOf(r) || "";
+      const name = reservationNameOf(r) || "";
+      const tableKey = String(
+        (r as any)?.table_id || (r as any)?.tableId || "",
+      );
+      pushUnique(r, `${tableKey}|${timeStr}|${name}`);
     }
 
-    const baseTables = Array.isArray(tablesSafe) ? tablesSafe : []
+    const baseTables = Array.isArray(tablesSafe) ? tablesSafe : [];
     for (const t of baseTables) {
-      if (!t) continue
-      const base = deriveTableState((t as any)?.status)
-      if (base === 'OCCUPIED' || base === 'BLOCKED') continue
-      if (!tableHasReservationSignal(t)) continue
-      const r = reservationLikeFromTable(t, null)
-      if (!r) continue
-      const timeStr = reservationTimeOf(r) || ''
-      const name = reservationNameOf(r) || ''
-      const tableKey = String((t as any)?.id || (t as any)?.table_id || '')
-      pushUnique(r, `${tableKey}|${timeStr}|${name}`)
+      if (!t) continue;
+      const base = deriveTableState((t as any)?.status);
+      if (base === "OCCUPIED" || base === "BLOCKED") continue;
+      if (!tableHasReservationSignal(t)) continue;
+      const r = reservationLikeFromTable(t, null);
+      if (!r) continue;
+      const timeStr = reservationTimeOf(r) || "";
+      const name = reservationNameOf(r) || "";
+      const tableKey = String((t as any)?.id || (t as any)?.table_id || "");
+      pushUnique(r, `${tableKey}|${timeStr}|${name}`);
     }
 
-    const late: Array<any> = []
-    const noshow: Array<any> = []
+    if (merged.length === 0) return empty;
+
+    const late: Array<any> = [];
+    const noshow: Array<any> = [];
 
     for (const r of merged) {
-      if (!r) continue
-      if (isCancelledReservation(r)) continue
-      if (isCheckedInReservation(r)) continue
+      if (!r) continue;
+      if (isCancelledReservation(r)) continue;
+      if (isCheckedInReservation(r)) continue;
 
-      const timeStr = reservationTimeOf(r)
-      const mm = parseHHMMToMinutes(timeStr)
-      if (mm == null) continue
+      const timeStr = reservationTimeOf(r);
+      const mm = parseHHMMToMinutes(timeStr);
+      if (mm == null) continue;
 
-      const sched = localDateAtMinutes(dateISO, mm).getTime()
-      const diffMin = Math.floor((now - sched) / 60000)
-      if (diffMin < lateGraceMin) continue
+      const sched = localDateAtMinutes(dateISO, mm).getTime();
+      const diffMin = Math.floor((now - sched) / 60000);
+      if (diffMin < lateGraceMin) continue;
 
-      const rid = reservationIdOf(r)
-      const name = reservationNameOf(r)
-      const pax = reservationPaxOf(r)
+      const rid = reservationIdOf(r);
+      const name = reservationNameOf(r);
+      const pax = reservationPaxOf(r);
 
       const payload = {
         reservationId: rid,
@@ -4008,17 +4414,19 @@ useEffect(() => {
         time: timeStr,
         diffMin,
         raw: r,
-      }
+      };
 
-      if (diffMin >= noShowMin) noshow.push(payload)
-      else late.push(payload)
+      if (diffMin >= noShowMin) noshow.push(payload);
+      else late.push(payload);
     }
 
-    late.sort((a, b) => b.diffMin - a.diffMin)
-    noshow.sort((a, b) => b.diffMin - a.diffMin)
+    if (late.length === 0 && noshow.length === 0) return empty;
 
-    const latePax = late.reduce((s, x) => s + asNumber(x.pax, 0), 0)
-    const noShowPax = noshow.reduce((s, x) => s + asNumber(x.pax, 0), 0)
+    late.sort((a, b) => b.diffMin - a.diffMin);
+    noshow.sort((a, b) => b.diffMin - a.diffMin);
+
+    const latePax = late.reduce((s, x) => s + asNumber(x.pax, 0), 0);
+    const noShowPax = noshow.reduce((s, x) => s + asNumber(x.pax, 0), 0);
 
     return {
       late,
@@ -4029,115 +4437,139 @@ useEffect(() => {
       noShowPax,
       lateIds: new Set(late.map((x) => x.reservationId).filter(Boolean)),
       noShowIds: new Set(noshow.map((x) => x.reservationId).filter(Boolean)),
-    }
-  }, [checkinFeedSafe, tablesSafe, snapshot, lateGraceMin, noShowMin, canComputeHeavy])
+    };
+  }, [
+    checkinFeedSafe,
+    tablesSafe,
+    clockTick,
+    autoRefresh,
+    lateGraceMin,
+    noShowMin,
+    canComputeHeavy,
+  ]);
 
   // Toast + log (dedupe)
   useEffect(() => {
-    if (!canComputeHeavy) return
+    if (!canComputeHeavy) return;
 
-    const now = Date.now()
-    const toastCooldownMs = 2200
+    const now = Date.now();
+    const toastCooldownMs = 2200;
 
     const maybeToast = (msg: string, level: ToastLevel) => {
-      if (now - lastAlertsToastAtRef.current < toastCooldownMs) return
-      lastAlertsToastAtRef.current = now
-      showToast(msg, level)
-    }
+      if (now - lastAlertsToastAtRef.current < toastCooldownMs) return;
+      lastAlertsToastAtRef.current = now;
+      showToast(msg, level);
+    };
 
     // Late
     for (const it of lateAndNoShow.late) {
-      const id = String(it.reservationId || '')
-      if (!id) continue
-      if (lateAlertedIdsRef.current.has(id)) continue
+      const id = String(it.reservationId || "");
+      if (!id) continue;
+      if (lateAlertedIdsRef.current.has(id)) continue;
 
-      lateAlertedIdsRef.current.add(id)
-      maybeToast(`⏰ Cliente in ritardo: ${it.name} (${it.time}) +${it.diffMin}m`, 'warn')
+      lateAlertedIdsRef.current.add(id);
+      maybeToast(
+        `⏰ Cliente in ritardo: ${it.name} (${it.time}) +${it.diffMin}m`,
+        "warn",
+      );
 
-      const sev: 'warn' | 'danger' =
-        it.diffMin >= Math.max(lateGraceMin + 20, noShowMin - 5) ? 'danger' : 'warn'
+      const sev: "warn" | "danger" =
+        it.diffMin >= Math.max(lateGraceMin + 20, noShowMin - 5)
+          ? "danger"
+          : "warn";
 
       void logAlert({
-        alert_type: 'LATE',
+        alert_type: "LATE",
         reservation_id: id,
         severity: sev,
         message: `Cliente in ritardo di ${it.diffMin}m · ${it.name} · ${it.time} · pax ${it.pax}`,
-      })
+      });
       void maybeNotifyDirector({
-        kind: 'LATE',
+        kind: "LATE",
         severity: sev,
-        title: '⏰ Cliente in ritardo',
+        title: "⏰ Cliente in ritardo",
         message: `Cliente in ritardo di ${it.diffMin}m · ${it.name} · ${it.time} · pax ${it.pax}`,
         reservationId: id,
         tableId: null,
         cooldownMs: 4 * 60_000,
-      })
+      });
 
-      break
+      break;
     }
 
     // No-show
     for (const it of lateAndNoShow.noshow) {
-      const id = String(it.reservationId || '')
-      if (!id) continue
-      if (noShowAlertedIdsRef.current.has(id)) continue
+      const id = String(it.reservationId || "");
+      if (!id) continue;
+      if (noShowAlertedIdsRef.current.has(id)) continue;
 
-      noShowAlertedIdsRef.current.add(id)
-      maybeToast(`🚫 Cliente in forte ritardo: ${it.name} (${it.time}) +${it.diffMin}m`, 'error')
+      noShowAlertedIdsRef.current.add(id);
+      maybeToast(
+        `🚫 Cliente in forte ritardo: ${it.name} (${it.time}) +${it.diffMin}m`,
+        "error",
+      );
 
-      const sev: 'danger' | 'critical' = it.diffMin >= noShowMin + 15 ? 'critical' : 'danger'
+      const sev: "danger" | "critical" =
+        it.diffMin >= noShowMin + 15 ? "critical" : "danger";
 
       void logAlert({
-        alert_type: 'NOSHOW',
+        alert_type: "NOSHOW",
         reservation_id: id,
         severity: sev,
         message: `Cliente in forte ritardo di ${it.diffMin}m · ${it.name} · ${it.time} · pax ${it.pax}`,
-      })
+      });
 
       void maybeNotifyDirector({
-        kind: 'NOSHOW',
+        kind: "NOSHOW",
         severity: sev,
-        title: '🚫 Cliente in forte ritardo',
+        title: "🚫 Cliente in forte ritardo",
         message: `Cliente in forte ritardo di ${it.diffMin}m · ${it.name} · ${it.time} · pax ${it.pax}`,
         reservationId: id,
         tableId: null,
         cooldownMs: 6 * 60_000,
-      })
+      });
 
-      break
+      break;
     }
 
     // Queue critical
-    const top = queueSorted[0]
-    if (top && asNumber(top.minutes, 0) >= SERVICE_QUEUE_THRESHOLDS.critical) {
-      const key = String(top.key || 'queue')
-      const last = queueCritAlertedRef.current.get(key) || 0
+    const top = queueSorted[0];
+if (top && isServiceQueueCritical(asNumber(top.minutes, 0))) {
+
+      const key = String(top.key || "queue");
+      const last = queueCritAlertedRef.current.get(key) || 0;
       if (now - last > 10 * 60_000) {
-        queueCritAlertedRef.current.set(key, now)
-        maybeToast(`🔥 Tavolo fermo da troppo: ${top.minutes}m`, 'error')
+        queueCritAlertedRef.current.set(key, now);
+        maybeToast(`🔥 Tavolo fermo da troppo: ${top.minutes}m`, "error");
 
         void logAlert({
-          alert_type: 'QUEUE_CRITICAL',
-          reservation_id: String(top.reservation_id || top.reservationId || '') || null,
-          table_id: String(top.table_id || top.tableId || '') || null,
-          severity: 'critical',
+          alert_type: "QUEUE_CRITICAL",
+          reservation_id:
+            String(top.reservation_id || top.reservationId || "") || null,
+          table_id: String(top.table_id || top.tableId || "") || null,
+          severity: "critical",
           message: `Tavolo fermo da ${top.minutes}m`,
-        })
+        });
         void maybeNotifyDirector({
-          kind: 'QUEUE_CRITICAL',
-          severity: 'critical',
-          title: '🔥 Tavolo fermo da troppo',
+          kind: "QUEUE_CRITICAL",
+          severity: "critical",
+          title: "🔥 Tavolo fermo da troppo",
           message: `Tavolo fermo da ${top.minutes}m · ${String(
-            top.title || top.label || top.table_label || top.table_number || 'item'
+            top.title ||
+              top.label ||
+              top.table_label ||
+              top.table_number ||
+              "item",
           )}`,
-          reservationId: String(top.reservation_id || top.reservationId || '') || null,
-          tableId: String(top.table_id || top.tableId || '') || null,
+          reservationId:
+            String(top.reservation_id || top.reservationId || "") || null,
+          tableId: String(top.table_id || top.tableId || "") || null,
           cooldownMs: 10 * 60_000,
-        })
+        });
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lateAndNoShow, noShowMin, lateGraceMin, queueSorted, canComputeHeavy])
+  }, [lateAndNoShow, noShowMin, lateGraceMin, queueSorted, canComputeHeavy]);
 
   // ========================================================
   // ACTIONS
@@ -4145,58 +4577,58 @@ useEffect(() => {
 
   const handleToggleBookmark = (id: string) => {
     setTableBookmarks((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
-  }
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   const handleAddNote = () => {
-    if (!selectedTableFresh?.id) return
-    const text = noteDraft.trim()
-    if (!text) return
+    if (!selectedTableFresh?.id) return;
+    const text = noteDraft.trim();
+    if (!text) return;
 
     const note: TableNote = {
       tableId: String(selectedTableFresh.id),
       text,
       createdAt: new Date().toISOString(),
-    }
-    setTableNotes((prev) => [...prev, note])
-    setNoteDraft('')
-    showToast('📝 Nota salvata', 'ok')
-  }
+    };
+    setTableNotes((prev) => [...prev, note]);
+    setNoteDraft("");
+    showToast("📝 Nota salvata", "ok");
+  };
 
   const handleExportSnapshot = () => {
     try {
-      const payload = { exportedAt: new Date().toISOString(), snapshot }
+      const payload = { exportedAt: new Date().toISOString(), snapshot };
       const blob = new Blob([JSON.stringify(payload, null, 2)], {
-        type: 'application/json',
-      })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `cockpit_snapshot_${getLocalISODate()}.json`
-      a.click()
-      URL.revokeObjectURL(url)
-      showToast('📦 Snapshot esportata', 'ok')
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `cockpit_snapshot_${getLocalISODate()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("📦 Snapshot esportata", "ok");
     } catch {
-      showToast('Errore export', 'error')
+      showToast("Errore export", "error");
     }
-  }
+  };
 
   const toWaDigits = (raw: string): string | null => {
-    const s = String(raw || '').trim()
-    if (!s) return null
+    const s = String(raw || "").trim();
+    if (!s) return null;
     // keep digits only
-    let d = s.replace(/\D/g, '')
-    if (!d) return null
+    let d = s.replace(/\D/g, "");
+    if (!d) return null;
     // normalize 00-prefixed international numbers
-    if (d.startsWith('00')) d = d.slice(2)
+    if (d.startsWith("00")) d = d.slice(2);
     // avoid leading zeros-only numbers
-    d = d.replace(/^0+(?=\d{8,})/, '')
-    return d.length >= 8 ? d : null
-  }
+    d = d.replace(/^0+(?=\d{8,})/, "");
+    return d.length >= 8 ? d : null;
+  };
 
   const handleOpenWhatsApp = (table: any) => {
     const r =
@@ -4209,97 +4641,107 @@ useEffect(() => {
       table?.tel ||
       table?.whatsapp ||
       table?.whatsapp_phone ||
-      ''
-    const phone = String(r || '').trim()
-    const digits = toWaDigits(phone)
+      "";
+    const phone = String(r || "").trim();
+    const digits = toWaDigits(phone);
     if (!digits) {
-      showToast('Numero non disponibile per WhatsApp', 'warn')
-      return
+      showToast("Numero non disponibile per WhatsApp", "warn");
+      return;
     }
-    const name = String(table?.guest_name || 'Ospite')
-    const pax = table?.guest_pax ?? ''
-    const time = String(table?.guest_time || '')
+    const name = String(table?.guest_name || "Ospite");
+    const pax = table?.guest_pax ?? "";
+    const time = String(table?.guest_time || "");
     const msg = encodeURIComponent(
-      `Ciao ${name}! Confermiamo prenotazione ${time ? `ore ${time}` : ''}${pax ? ` per ${pax} pax` : ''}.`
-    )
+      `Ciao ${name}! Confermiamo prenotazione ${time ? `ore ${time}` : ""}${pax ? ` per ${pax} pax` : ""}.`,
+    );
     // wa.me expects digits only (no +)
-    window.open(`https://wa.me/${digits}?text=${msg}`, '_blank', 'noopener,noreferrer')
-  }
+    window.open(
+      `https://wa.me/${digits}?text=${msg}`,
+      "_blank",
+      "noopener,noreferrer",
+    );
+  };
 
   const handleMarkFullySeated = async (tableId: string) => {
-    setActionBusy(tableId)
+    setActionBusy(tableId);
     try {
-      await apiMarkTableFullySeated(tableId)
-      showToast('✅ Segnato: tutti seduti', 'ok')
-      scheduleReload()
+      await apiMarkTableFullySeated(tableId);
+      showToast("✅ Segnato: tutti seduti", "ok");
+      scheduleReload();
     } catch (e: any) {
-      showToast(e?.message || 'Errore', 'error')
+      showToast(e?.message || "Errore", "error");
     } finally {
-      setActionBusy(null)
+      setActionBusy(null);
     }
-  }
+  };
 
   const handleUnsetFullySeated = async (tableId: string) => {
-    setActionBusy(tableId)
+    setActionBusy(tableId);
     try {
-      await apiUnsetTableFullySeated(tableId)
-      showToast('↩️ Annullato: tutti seduti', 'ok')
-      scheduleReload()
+      await apiUnsetTableFullySeated(tableId);
+      showToast("↩️ Annullato: tutti seduti", "ok");
+      scheduleReload();
     } catch (e: any) {
-      showToast(e?.message || 'Errore', 'error')
+      showToast(e?.message || "Errore", "error");
     } finally {
-      setActionBusy(null)
+      setActionBusy(null);
     }
-  }
+  };
 
   const handleCheckout = async (tableId: string) => {
-    setActionBusy(tableId)
+    setActionBusy(tableId);
     try {
-      await apiCheckoutTable(tableId)
-      showToast('💳 Checkout eseguito', 'ok')
-      scheduleReload()
+      await apiCheckoutTable(tableId);
+      showToast("💳 Checkout eseguito", "ok");
+      scheduleReload();
     } catch (e: any) {
-      showToast(e?.message || 'Errore checkout', 'error')
+      showToast(e?.message || "Errore checkout", "error");
     } finally {
-      setActionBusy(null)
+      setActionBusy(null);
     }
-  }
+  };
 
   // AI ask (rich fallback + auto-enrich if minimal response)
   const handleAskAI = async () => {
-    if (!snapshot || !restaurantId) return
-    if (aiLoading) return
+    if (!snapshot || !restaurantId) return;
+    if (aiLoading) return;
 
-    setShowAIModal(true)
-    setAiLoading(true)
-    setAiAnalysis(null)
+    setShowAIModal(true);
+    setAiLoading(true);
+    setAiAnalysis(null);
 
     try {
       // -----------------------------
       // SAFE data from snapshot
       // -----------------------------
-      const tables = (snapshot as any)?.liveTables || (snapshot as any)?.tables || []
+      const tables =
+        (snapshot as any)?.liveTables || (snapshot as any)?.tables || [];
 
-      const tablesArr: any[] = Array.isArray(tables) ? tables : []
+      const tablesArr: any[] = Array.isArray(tables) ? tables : [];
 
-      const now = new Date(clockTick)
-      const todayISO = getLocalISODate()
-      const stateOf = (t: any) => deriveTableStateSmart(t, checkinFeedSafe, now, todayISO).state
+      const now = new Date(clockTick);
+      const todayISO = getLocalISODate();
+      const stateOf = (t: any) =>
+        deriveTableStateSmart(t, checkinFeedSafe, now, todayISO).state;
 
-      const occupiedCount = tablesArr.filter((t) => stateOf(t) === 'OCCUPIED').length
-      const freeCount = tablesArr.filter((t) => stateOf(t) === 'FREE').length
+      const occupiedCount = tablesArr.filter(
+        (t) => stateOf(t) === "OCCUPIED",
+      ).length;
+      const freeCount = tablesArr.filter((t) => stateOf(t) === "FREE").length;
 
       const occupancyPctLocal =
-        tablesArr.length > 0 ? Math.round((occupiedCount / tablesArr.length) * 100) : 0
+        tablesArr.length > 0
+          ? Math.round((occupiedCount / tablesArr.length) * 100)
+          : 0;
 
       const inHousePaxLocal = tablesArr
-        .filter((t) => stateOf(t) === 'OCCUPIED')
+        .filter((t) => stateOf(t) === "OCCUPIED")
         .reduce((sum, t) => {
-          const pax = asNumber(t?.guest_pax, NaN)
-          if (Number.isFinite(pax)) return sum + pax
-          const res = reservationLikeFromTable(t, snapshot)
-          return sum + asNumber((res as any)?.pax, 0)
-        }, 0)
+          const pax = asNumber(t?.guest_pax, NaN);
+          if (Number.isFinite(pax)) return sum + pax;
+          const res = reservationLikeFromTable(t, snapshot);
+          return sum + asNumber((res as any)?.pax, 0);
+        }, 0);
 
       // -----------------------------
       // Late / NoShow lists (safe)
@@ -4307,24 +4749,32 @@ useEffect(() => {
       const lateList: any[] = Array.isArray((globalThis as any).lateArrivals)
         ? (globalThis as any).lateArrivals
         : Array.isArray((snapshot as any)?.lateArrivals)
-        ? (snapshot as any).lateArrivals
-        : Array.isArray((snapshot as any)?.delays?.late)
-        ? (snapshot as any).delays.late
-        : []
+          ? (snapshot as any).lateArrivals
+          : Array.isArray((snapshot as any)?.delays?.late)
+            ? (snapshot as any).delays.late
+            : [];
 
-      const noShowList: any[] = Array.isArray((globalThis as any).noShowArrivals)
+      const noShowList: any[] = Array.isArray(
+        (globalThis as any).noShowArrivals,
+      )
         ? (globalThis as any).noShowArrivals
         : Array.isArray((snapshot as any)?.noShowArrivals)
-        ? (snapshot as any).noShowArrivals
-        : Array.isArray((snapshot as any)?.delays?.noShow)
-        ? (snapshot as any).delays.noShow
-        : []
+          ? (snapshot as any).noShowArrivals
+          : Array.isArray((snapshot as any)?.delays?.noShow)
+            ? (snapshot as any).delays.noShow
+            : [];
 
-      const lateCountLocal = lateList.length
-      const noShowCountLocal = noShowList.length
+      const lateCountLocal = lateList.length;
+      const noShowCountLocal = noShowList.length;
 
-      const latePaxLocal = lateList.reduce((s, r) => s + asNumber(r?.pax, 0), 0)
-      const noShowPaxLocal = noShowList.reduce((s, r) => s + asNumber(r?.pax, 0), 0)
+      const latePaxLocal = lateList.reduce(
+        (s, r) => s + asNumber(r?.pax, 0),
+        0,
+      );
+      const noShowPaxLocal = noShowList.reduce(
+        (s, r) => s + asNumber(r?.pax, 0),
+        0,
+      );
 
       // -----------------------------
       // Service Queue CRIT (safe)
@@ -4333,46 +4783,51 @@ useEffect(() => {
         (snapshot as any)?.serviceQueue ||
         (snapshot as any)?.service_queue ||
         (snapshot as any)?.serviceQueueItems ||
-        []
+        [];
 
-      const queueArr: any[] = Array.isArray(queue) ? queue : []
+      const queueArr: any[] = Array.isArray(queue) ? queue : [];
 
       const serviceQueueCriticalLocal = queueArr.filter((q) => {
-        const mins = asNumber(q?.minutes, minutesSince(q?.startedAt || q?.createdAt || null))
-        return mins >= SERVICE_QUEUE_THRESHOLDS.critical
-      }).length
+        const mins = asNumber(
+          q?.minutes,
+          minutesSince(q?.startedAt || q?.createdAt || null),
+        );
+        return mins >= SERVICE_QUEUE_THRESHOLDS.critical;
+      }).length;
 
       // -----------------------------
       // POS safe values (se non esistono: 0)
       // (qui uso posStats/posUnpaidTop SOLO se esistono, altrimenti fallback)
       // -----------------------------
       const posOpen =
-        typeof (globalThis as any).posStats !== 'undefined'
+        typeof (globalThis as any).posStats !== "undefined"
           ? asNumber((globalThis as any).posStats?.open, 0)
-          : asNumber((posStats as any)?.open, 0)
+          : asNumber((posStats as any)?.open, 0);
 
       const posUnpaid =
-        typeof (globalThis as any).posStats !== 'undefined'
+        typeof (globalThis as any).posStats !== "undefined"
           ? asNumber((globalThis as any).posStats?.unpaid, 0)
-          : asNumber((posStats as any)?.unpaid, 0)
+          : asNumber((posStats as any)?.unpaid, 0);
 
       const posOpenAmountNum =
-        typeof (globalThis as any).posStats !== 'undefined'
+        typeof (globalThis as any).posStats !== "undefined"
           ? asNumber((globalThis as any).posStats?.openAmount, 0)
-          : asNumber((posStats as any)?.openAmount, 0)
+          : asNumber((posStats as any)?.openAmount, 0);
 
-      const posOpenAmount = Number.isFinite(posOpenAmountNum) ? posOpenAmountNum : 0
+      const posOpenAmount = Number.isFinite(posOpenAmountNum)
+        ? posOpenAmountNum
+        : 0;
 
-      const unpaidTopSafe = Array.isArray(posUnpaidTop) ? posUnpaidTop : []
+      const unpaidTopSafe = Array.isArray(posUnpaidTop) ? posUnpaidTop : [];
 
       // -----------------------------
       // API call
       // -----------------------------
-      const res = await fetch('/api/assistant_v7', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/assistant_v7", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          mode: 'cockpit_decision_cards',
+          mode: "cockpit_decision_cards",
           restaurantId,
           config: aiConfig,
           snapshot,
@@ -4388,53 +4843,56 @@ useEffect(() => {
             },
           },
         }),
-      })
+      });
 
-      const json = await res.json().catch(() => null)
-      const raw = String(json?.analysis || json?.text || '').trim()
+      const json = await res.json().catch(() => null);
+      const raw = String(json?.analysis || json?.text || "").trim();
 
       const fallbackLines = [
-        'Decision Cards (fallback locale)',
-        '',
+        "Decision Cards (fallback locale)",
+        "",
         `🔴 Forti ritardi: ${noShowCountLocal} (pax ${noShowPaxLocal})`,
         `🟡 Clienti in ritardo: ${lateCountLocal} (pax ${latePaxLocal})`,
         `🚨 Tavoli fermi: ${serviceQueueCriticalLocal}`,
         `💳 POS: conti aperti ${posOpen} · non pagati ${posUnpaid} · € ${posOpenAmount.toFixed(2)}`,
-        '',
+        "",
         `📊 Occupazione: ${occupancyPctLocal}% | In sala (pax): ${inHousePaxLocal} | Tavoli: ${occupiedCount} occupati, ${freeCount} liberi`,
         `🔥 Tavoli oltre soglia lunga permanenza: ${longOccCount} (soglia ${longOccMin}m)`,
-        '',
-        'Suggerimenti rapidi:',
+        "",
+        "Suggerimenti rapidi:",
         serviceQueueCriticalLocal > 0
-          ? '• Priorità: sbloccare i tavoli fermi (assegna runner/capo sala).'
-          : '• Flusso cucina sotto controllo.',
+          ? "• Priorità: sbloccare i tavoli fermi (assegna runner/capo sala)."
+          : "• Flusso cucina sotto controllo.",
         noShowCountLocal >= 1
-          ? '• Forte ritardo: chiama subito, valuta rilascio/riassegno tavolo.'
-          : '• Forti ritardi: 0.',
-        lateCountLocal >= 1 ? '• Ritardi: soft-hold e update accoglienza.' : '• Ritardi: 0.',
+          ? "• Forte ritardo: chiama subito, valuta rilascio/riassegno tavolo."
+          : "• Forti ritardi: 0.",
+        lateCountLocal >= 1
+          ? "• Ritardi: soft-hold e update accoglienza."
+          : "• Ritardi: 0.",
         longOccCount > 0
-          ? '• Lunga permanenza: check discreto, proposta caffè/dessert, poi conto.'
-          : '• Permanenze ok.',
-        '',
-        'Apri il pannello Direttore a destra per azioni rapide.',
-      ]
+          ? "• Lunga permanenza: check discreto, proposta caffè/dessert, poi conto."
+          : "• Permanenze ok.",
+        "",
+        "Apri il pannello Direttore a destra per azioni rapide.",
+      ];
 
       if (res.ok && json?.ok && raw) {
-        if (raw.length < 140) setAiAnalysis(raw + '\n\n' + fallbackLines.join('\n'))
-        else setAiAnalysis(raw)
+        if (raw.length < 140)
+          setAiAnalysis(raw + "\n\n" + fallbackLines.join("\n"));
+        else setAiAnalysis(raw);
       } else {
-        setAiAnalysis(fallbackLines.join('\n'))
+        setAiAnalysis(fallbackLines.join("\n"));
       }
     } catch {
-      setAiAnalysis('Errore AI: route non disponibile o errore di rete.')
+      setAiAnalysis("Errore AI: route non disponibile o errore di rete.");
     } finally {
-      setAiLoading(false)
+      setAiLoading(false);
     }
-  }
+  };
 
-// =========================
-// BLOCK 6/6
-// =========================
+  // =========================
+  // BLOCK 6/6
+  // =========================
 
   // ========================================================
   // EARLY RETURN (error state)
@@ -4461,7 +4919,9 @@ useEffect(() => {
 
   if (!snapshot) {
     return (
-      <main className={`min-h-screen ${UI.shipBg} bg-slate-950 text-slate-50 px-4 sm:px-6 py-6`}>
+      <main
+        className={`min-h-screen ${UI.shipBg} bg-slate-950 text-slate-50 px-4 sm:px-6 py-6`}
+      >
         <div className="max-w-screen-2xl mx-auto space-y-6">
           <div className="h-12 bg-slate-800/50 rounded-2xl animate-pulse" />
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
@@ -4501,7 +4961,7 @@ useEffect(() => {
         return {
           text: "RT: OFFLINE",
           cls: "border-amber-400/60 bg-amber-950/25 text-amber-100 shadow-[0_0_14px_rgba(245,158,11,0.18)]",
-                    icon: <WifiOff className="w-3 h-3" />,
+          icon: <WifiOff className="w-3 h-3" />,
         };
       }
       return {
@@ -4514,16 +4974,14 @@ useEffect(() => {
     if (rtStatus === "LIVE") {
       return {
         text: "RT: LIVE",
-        cls:
-          "border-emerald-400/70 bg-emerald-950/25 text-emerald-100 shadow-[0_0_14px_rgba(16,185,129,0.18)]",
+        cls: "border-emerald-400/70 bg-emerald-950/25 text-emerald-100 shadow-[0_0_14px_rgba(16,185,129,0.18)]",
         icon: <Sparkles className="w-3 h-3" />,
       };
     }
     if (rtStatus === "ERROR") {
       return {
         text: "RT: ERROR",
-        cls:
-          "border-rose-400/70 bg-rose-950/25 text-rose-100 shadow-[0_0_14px_rgba(244,63,94,0.18)]",
+        cls: "border-rose-400/70 bg-rose-950/25 text-rose-100 shadow-[0_0_14px_rgba(244,63,94,0.18)]",
         icon: <AlertTriangle className="w-3 h-3" />,
       };
     }
@@ -4545,11 +5003,21 @@ useEffect(() => {
     };
   })();
 
-  const posUnpaidTopSafe: any[] = Array.isArray(posUnpaidTop) ? posUnpaidTop : [];
+  const posUnpaidTopSafe: any[] = Array.isArray(posUnpaidTop)
+    ? posUnpaidTop
+    : [];
 
   return (
-    <main className={`min-h-screen ${UI.shipBg} bg-slate-950 text-slate-50 px-4 sm:px-6 py-6 font-sans`}>
-      {toast && <ToastBar message={toast.message} level={toast.level} onClose={() => setToast(null)} />}
+    <main
+      className={`min-h-screen ${UI.shipBg} bg-slate-950 text-slate-50 px-4 sm:px-6 py-6 font-sans`}
+    >
+      {toast && (
+        <ToastBar
+          message={toast.message}
+          level={toast.level}
+          onClose={() => setToast(null)}
+        />
+      )}
 
       <AIAnalysisModal
         analysis={showAIModal ? aiAnalysis : null}
@@ -4566,7 +5034,6 @@ useEffect(() => {
         onClose={() => setShowDirectorPanel(false)}
         channels={notifyChannels}
         setChannels={setNotifyChannels}
-
         onSendTest={(opts) => {
           void handleDirectorTest(opts);
         }}
@@ -4589,7 +5056,10 @@ useEffect(() => {
             </h1>
 
             <p className="text-sm text-slate-400 mt-2">
-              {formatDateItalian((snapshot as any)?.date ?? null, (snapshot as any)?.weekdayLabel ?? null)}
+              {formatDateItalian(
+                (snapshot as any)?.date ?? null,
+                (snapshot as any)?.weekdayLabel ?? null,
+              )}
             </p>
 
             {/* HUD */}
@@ -4597,7 +5067,13 @@ useEffect(() => {
               <HUDChip
                 text={autoRefresh ? "REALTIME" : "MANUAL"}
                 cls="border-white/10 bg-white/[0.05] text-slate-200/80"
-                icon={autoRefresh ? <Sparkles className="w-3 h-3" /> : <Layers className="w-3 h-3" />}
+                icon={
+                  autoRefresh ? (
+                    <Sparkles className="w-3 h-3" />
+                  ) : (
+                    <Layers className="w-3 h-3" />
+                  )
+                }
               />
 
               <HUDChip text={rtChip.text} cls={rtChip.cls} icon={rtChip.icon} />
@@ -4658,7 +5134,9 @@ useEffect(() => {
               {staffSummary ? (
                 <HUDChip
                   text={`Staff gap: ${
-                    staffSummary.topGap > 0 ? `+${staffSummary.topGap}` : staffSummary.topGap
+                    staffSummary.topGap > 0
+                      ? `+${staffSummary.topGap}`
+                      : staffSummary.topGap
                   }`}
                   cls={
                     staffSummary.topGap > 0
@@ -4685,7 +5163,9 @@ useEffect(() => {
 
               <HUDChip
                 text={`Notify: ${notifyChannels.telegram ? "TG " : ""}${notifyChannels.whatsapp ? "WA" : ""}${
-                  !notifyChannels.telegram && !notifyChannels.whatsapp ? "Cockpit" : ""
+                  !notifyChannels.telegram && !notifyChannels.whatsapp
+                    ? "Cockpit"
+                    : ""
                 }`}
                 cls="border-white/10 bg-white/[0.05] text-slate-200/80"
                 icon={<MessageCircle className="w-3 h-3" />}
@@ -4694,7 +5174,11 @@ useEffect(() => {
 
               {weatherStatus !== "disabled" ? (
                 <div className="mt-3">
-                  <WeatherBadge2030 status={weatherStatus} forecast={weatherForecast} todayRow={weatherToday} />
+                  <WeatherBadge2030
+                    status={weatherStatus}
+                    forecast={weatherForecast}
+                    todayRow={weatherToday}
+                  />
                 </div>
               ) : null}
             </div>
@@ -4770,11 +5254,15 @@ useEffect(() => {
 
                 <button
                   type="button"
-                  onClick={() => void loadSnapshot({ force: true, silent: false })}
+                  onClick={() =>
+                    void loadSnapshot({ force: true, silent: false })
+                  }
                   disabled={loading}
                   className="inline-flex items-center gap-2 rounded-xl border border-cyan-400/80 bg-slate-950/80 px-4 py-2 text-sm font-medium text-cyan-100 hover:bg-cyan-500/10 hover:shadow-[0_0_22px_rgba(34,211,238,0.35)] transition-all disabled:opacity-60"
                 >
-                  <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+                  <RefreshCw
+                    className={`w-4 h-4 ${loading ? "animate-spin" : ""}`}
+                  />
                   Aggiorna
                 </button>
 
@@ -4831,66 +5319,70 @@ useEffect(() => {
             </div>
 
             <button
-  type="button"
-  onClick={() => {
-    // Non blocchiamo più l'utente: se è presto, apriamo lo stesso
-    // (se poi dentro i pannelli ci sono dati non pronti, verranno gestiti dai fallback)
-    setShowRightPanels((v) => !v)
-  }}
-  className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2 text-sm font-medium text-slate-200 hover:border-cyan-400/70 hover:bg-slate-900 transition"
-  title="Mostra/Nascondi pannelli"
->
-  {showRightPanels ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-  Panels
-</button>
+              type="button"
+              onClick={() => {
+                // Non blocchiamo più l'utente: se è presto, apriamo lo stesso
+                // (se poi dentro i pannelli ci sono dati non pronti, verranno gestiti dai fallback)
+                setShowRightPanels((v) => !v);
+              }}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2 text-sm font-medium text-slate-200 hover:border-cyan-400/70 hover:bg-slate-900 transition"
+              title="Mostra/Nascondi pannelli"
+            >
+              {showRightPanels ? (
+                <EyeOff className="w-4 h-4" />
+              ) : (
+                <Eye className="w-4 h-4" />
+              )}
+              Panels
+            </button>
+          </div>
+        </header>
 
-</div>
-</header>
+        {/* KPI */}
+        <section className="grid grid-cols-1 md:grid-cols-5 gap-4">
+          {cockpitPhase === 1 ? (
+            <section className="md:col-span-5 rounded-3xl border border-white/10 bg-white/[0.03] p-5">
+              <KPISkeleton />
+            </section>
+          ) : (
+            <>
+              <KpiTile title="Tavoli liberi">
+                <AnimatedNumber value={freeTablesCount} />
+              </KpiTile>
 
-{/* KPI */}
-<section className="grid grid-cols-1 md:grid-cols-5 gap-4">
-  {cockpitPhase === 1 ? (
-    <section className="md:col-span-5 rounded-3xl border border-white/10 bg-white/[0.03] p-5">
-      <KPISkeleton />
-    </section>
-  ) : (
-    <>
-      <KpiTile title="Tavoli liberi">
-        <AnimatedNumber value={freeTablesCount} />
-      </KpiTile>
+              <KpiTile
+                title="In sala"
+                sub={
+                  <>
+                    <span className="text-amber-200">In arrivo:</span>{" "}
+                    <AnimatedNumber value={arrivingTablesCount} /> ·{" "}
+                    <span className="text-sky-200">Prenotati:</span>{" "}
+                    <AnimatedNumber value={reservedTablesCount} />
+                  </>
+                }
+              >
+                <AnimatedNumber value={occupiedTablesCount} />
+              </KpiTile>
 
-      <KpiTile
-        title="In sala"
-        sub={
-          <>
-            <span className="text-amber-200">In arrivo:</span>{" "}
-            <AnimatedNumber value={arrivingTablesCount} /> ·{" "}
-            <span className="text-sky-200">Prenotati:</span>{" "}
-            <AnimatedNumber value={reservedTablesCount} />
-          </>
-        }
-      >
-        <AnimatedNumber value={occupiedTablesCount} />
-      </KpiTile>
+              <KpiTile title="Offline">
+                <AnimatedNumber value={blockedTablesCount} />
+              </KpiTile>
 
-      <KpiTile title="Offline">
-        <AnimatedNumber value={blockedTablesCount} />
-      </KpiTile>
+              <KpiTile title="Occupazione">
+                <AnimatedNumber value={occupancyPct} fallback="0" />%
+              </KpiTile>
 
-      <KpiTile title="Occupazione">
-        <AnimatedNumber value={occupancyPct} fallback="0" />%
-      </KpiTile>
-
-      <KpiTile title="Lunga permanenza" className="border-rose-400/70 bg-rose-950/25">
-        <span className="text-rose-100">
-          <AnimatedNumber value={longOccCount} />
-        </span>
-      </KpiTile>
-    </>
-  )}
-</section>
-
-
+              <KpiTile
+                title="Lunga permanenza"
+                className="border-rose-400/70 bg-rose-950/25"
+              >
+                <span className="text-rose-100">
+                  <AnimatedNumber value={longOccCount} />
+                </span>
+              </KpiTile>
+            </>
+          )}
+        </section>
 
         {/* FILTERS */}
         <section className={`rounded-3xl p-4 ${UI.glass}`}>
@@ -4983,19 +5475,32 @@ useEffect(() => {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-              <p className="text-xs uppercase text-slate-400 mb-2">Tavoli con ordine</p>
-              <p className="text-2xl font-semibold text-slate-50">{posStatsSafe.open}</p>
+              <p className="text-xs uppercase text-slate-400 mb-2">
+                Tavoli con ordine
+              </p>
+              <p className="text-2xl font-semibold text-slate-50">
+                {posStatsSafe.open}
+              </p>
             </div>
 
             <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-              <p className="text-xs uppercase text-slate-400 mb-2">Non pagati</p>
-              <p className="text-2xl font-semibold text-amber-200">{posStatsSafe.unpaid}</p>
+              <p className="text-xs uppercase text-slate-400 mb-2">
+                Non pagati
+              </p>
+              <p className="text-2xl font-semibold text-amber-200">
+                {posStatsSafe.unpaid}
+              </p>
             </div>
 
             <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-              <p className="text-xs uppercase text-slate-400 mb-2">Importo in sospeso</p>
+              <p className="text-xs uppercase text-slate-400 mb-2">
+                Importo in sospeso
+              </p>
               <p className="text-2xl font-semibold text-rose-200 tabular-nums">
-                €{Number.isFinite(posStatsSafe.openAmount) ? posStatsSafe.openAmount.toFixed(2) : "0.00"}
+                €
+                {Number.isFinite(posStatsSafe.openAmount)
+                  ? posStatsSafe.openAmount.toFixed(2)
+                  : "0.00"}
               </p>
             </div>
           </div>
@@ -5025,1196 +5530,709 @@ useEffect(() => {
         </section>
 
         {/* MAIN GRID (TABLES + RIGHT PANELS) */}
-        <section
-          className={
-            showRightPanels
-              ? "grid grid-cols-1 xl:grid-cols-[1fr_380px] gap-6 items-start"
-              : "space-y-6"
-          }
-        >
-          {/* TABLES GRID */}
-          <div className="space-y-6">
-            {tablesByArea.length === 0 ? (
-              <div className="text-center py-12 text-slate-400">
-                <p className="text-sm">
-                  {cockpitPhase === 1
-                    ? "Caricamento in corso…"
-                    : "Nessun tavolo corrisponde ai filtri selezionati"}
-                </p>
-              </div>
-            ) : (
-              tablesByArea.map(({ area, list, stats }) => {
-                const theme = pickAreaTheme(area);
-                const visible = canComputeHeavy
-  ? perfMode
-    ? list.slice(0, chunkSize)
-    : list
-  : [];
-                const hiddenCount = Math.max(0, list.length - visible.length);
+        {(() => {
+          const showRightPanelsEffective = showRightPanels && canStartRealtime;
 
-                return (
-                  <div key={area} className={`rounded-3xl border ${theme.edge} ${theme.panelBg} p-6`}>
-                    <div className="flex items-start justify-between gap-4 mb-4">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-3">
-                          <h2 className="text-lg font-semibold tracking-wide text-slate-50">
-                            {area}
-                          </h2>
+          return (
+            <section
+              className={
+                showRightPanelsEffective
+                  ? "grid grid-cols-1 xl:grid-cols-[1fr_380px] gap-6 items-start"
+                  : "space-y-6"
+              }
+            >
+              {/* TABLES GRID */}
+              <div className="space-y-6">
+                {tablesByArea.length === 0 ? (
+                  <div className="text-center py-12 text-slate-400">
+                    <p className="text-sm">
+                      {cockpitPhase === 1
+                        ? "Caricamento in corso…"
+                        : "Nessun tavolo corrisponde ai filtri selezionati"}
+                    </p>
+                  </div>
+                ) : (
+                  tablesByArea.map(({ area, list, stats }) => {
+                    const theme = pickAreaTheme(area);
+                    const visible = canComputeHeavy
+                      ? perfMode
+                        ? list.slice(0, chunkSize)
+                        : list
+                      : [];
+                    const hiddenCount = Math.max(
+                      0,
+                      list.length - visible.length,
+                    );
 
-                          {Number((stats as any)?.ARRIVING || 0) > 0 ? (
-                            <div className="inline-flex items-center gap-2 rounded-lg border border-amber-300/55 bg-amber-950/15 px-2.5 py-1 text-[11px] font-semibold text-amber-100 shadow-[0_0_16px_rgba(245,158,11,0.14)]">
-                              <Timer className="w-3.5 h-3.5" />
-                              Arrivi imminenti
-                              <span className="ml-1 inline-flex items-center justify-center min-w-[18px] h-[18px] rounded-md bg-amber-500/15 border border-amber-300/40 text-amber-100 tabular-nums">
-                                {Number((stats as any)?.ARRIVING || 0)}
-                              </span>
+                    return (
+                      <div
+                        key={area}
+                        className={`rounded-3xl border ${theme.edge} ${theme.panelBg} p-6`}
+                      >
+                        <div className="flex items-start justify-between gap-4 mb-4">
+                          <div>
+                            <div className="flex flex-wrap items-center gap-3">
+                              <h2 className="text-lg font-semibold tracking-wide text-slate-50">
+                                {area}
+                              </h2>
+
+                              {Number((stats as any)?.ARRIVING || 0) > 0 ? (
+                                <div className="inline-flex items-center gap-2 rounded-lg border border-amber-300/55 bg-amber-950/15 px-2.5 py-1 text-[11px] font-semibold text-amber-100 shadow-[0_0_16px_rgba(245,158,11,0.14)]">
+                                  <Timer className="w-3.5 h-3.5" />
+                                  Arrivi imminenti
+                                  <span className="ml-1 inline-flex items-center justify-center min-w-[18px] h-[18px] rounded-md bg-amber-500/15 border border-amber-300/40 text-amber-100 tabular-nums">
+                                    {Number((stats as any)?.ARRIVING || 0)}
+                                  </span>
+                                </div>
+                              ) : null}
                             </div>
-                          ) : null}
+
+                            <p className="mt-1 text-[11px] text-slate-400">
+                              {list.length} tavoli
+                              {hiddenCount > 0
+                                ? ` (${hiddenCount} nascosti)`
+                                : ""}
+                            </p>
+                          </div>
+
+                          {/* AREA COUNTERS (enterprise HUD) */}
+                          <div className="flex flex-wrap items-center justify-end gap-2">
+                            {(() => {
+                              const chip = (
+                                label: string,
+                                value: number,
+                                rgb: string,
+                              ) => (
+                                <div
+                                  key={label}
+                                  className="relative inline-flex items-center gap-2 rounded-lg border bg-white/[0.02] px-2.5 py-1.5"
+                                  style={{ borderColor: `rgba(${rgb},0.30)` }}
+                                  title={`${label}: ${value}`}
+                                >
+                                  <div
+                                    className="absolute left-1.5 top-1.5 bottom-1.5 w-[2px] rounded-full"
+                                    style={{
+                                      background: `rgba(${rgb},0.95)`,
+                                      boxShadow: `0 0 16px rgba(${rgb},0.35)`,
+                                    }}
+                                  />
+                                  <span className="pl-2 text-[10px] font-semibold text-slate-300">
+                                    {label}
+                                  </span>
+                                  <span className="text-[12px] font-semibold text-slate-50 tabular-nums">
+                                    {value}
+                                  </span>
+                                </div>
+                              );
+
+                              const s = stats || ({} as any);
+                              return [
+                                chip(
+                                  "Liberi",
+                                  Number(s.FREE || 0),
+                                  accentRgbForTableState("FREE"),
+                                ),
+                                chip(
+                                  "In arrivo",
+                                  Number(s.ARRIVING || 0),
+                                  accentRgbForTableState("ARRIVING"),
+                                ),
+                                chip(
+                                  "Prenotati",
+                                  Number(s.RESERVED || 0),
+                                  accentRgbForTableState("RESERVED"),
+                                ),
+                                chip(
+                                  "In sala",
+                                  Number(s.OCCUPIED || 0),
+                                  accentRgbForTableState("OCCUPIED"),
+                                ),
+                                chip(
+                                  "Offline",
+                                  Number(s.BLOCKED || 0),
+                                  accentRgbForTableState("BLOCKED"),
+                                ),
+                              ];
+                            })()}
+                          </div>
                         </div>
 
-                        <p className="mt-1 text-[11px] text-slate-400">
-                          {list.length} tavoli{hiddenCount > 0 ? ` (${hiddenCount} nascosti)` : ""}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                          {visible.map((t: any, idx: number) => {
+                            const now = new Date(clockTick);
+                            const todayISO = getLocalISODate();
+                            const sig = deriveTableStateSmart(
+                              t,
+                              checkinFeedSafe,
+                              now,
+                              todayISO,
+                            );
+                            const st = sig.state;
+                            const accentRgb = accentRgbForTableState(st);
+                            const minsToRes = sig.minutesToRes;
+                            const resTime =
+                              (sig.reservation
+                                ? reservationTimeOf(sig.reservation)
+                                : "") ||
+                              String(t?.guest_time || t?.time || "").trim() ||
+                              null;
+                            const id = String(t.id ?? "");
+                            const minsOcc = asNumber(
+                              t.minutesOccupied,
+                              minutesSince(t.check_in_time || null),
+                            );
+                            const isLong =
+                              st === "OCCUPIED" && minsOcc >= longOccMin;
+                            const hot = id && hotTableIds.has(id);
+                            const busy = actionBusy === id;
+
+                            const resId = String(
+                              t?.current_reservation_id ||
+                                t?.guest_reservation_id ||
+                                t?.reservation_id ||
+                                "",
+                            );
+                            const isLate =
+                              resId && lateAndNoShow.lateIds.has(resId);
+                            const isNoShow =
+                              resId && lateAndNoShow.noShowIds.has(resId);
+
+                            const bookmarked = id && tableBookmarks.has(id);
+
+                            return (
+                              <div
+                                key={
+                                  id ||
+                                  `${area}-${t.table_number || "x"}-${idx}`
+                                }
+                                role="button"
+                                tabIndex={0}
+                                onClick={() => setSelectedTable(t)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter" || e.key === " ") {
+                                    e.preventDefault();
+                                    setSelectedTable(t);
+                                  }
+                                }}
+                                style={
+                                  {
+                                    ["--accent-rgb" as any]: accentRgb,
+                                  } as React.CSSProperties
+                                }
+                                className={`relative rounded-xl border p-3 text-left transition-all duration-200 cursor-pointer select-none overflow-hidden ${
+                                  hot
+                                    ? "border-cyan-300/80 bg-cyan-900/30 shadow-[0_0_18px_rgba(34,211,238,0.35)]"
+                                    : isNoShow
+                                      ? "border-rose-400/70 bg-rose-950/30 shadow-[0_0_18px_rgba(244,63,94,0.22)]"
+                                      : isLate
+                                        ? "border-amber-300/70 bg-amber-950/20 shadow-[0_0_14px_rgba(251,191,36,0.18)]"
+                                        : bookmarked
+                                          ? "border-fuchsia-400/50 bg-white/[0.04]"
+                                          : st === "FREE"
+                                            ? "border-[rgb(var(--accent-rgb)/0.55)] bg-[radial-gradient(120%_120%_at_10%_0%,rgb(var(--accent-rgb)/0.26)_0%,rgba(0,0,0,0)_62%)] hover:border-[rgb(var(--accent-rgb)/0.85)]"
+                                            : st === "OCCUPIED"
+                                              ? isLong
+                                                ? "border-rose-400/70 bg-rose-950/25 shadow-[0_0_18px_rgba(244,63,94,0.18)]"
+                                                : "border-[rgb(var(--accent-rgb)/0.60)] bg-[radial-gradient(120%_120%_at_10%_0%,rgb(var(--accent-rgb)/0.22)_0%,rgba(0,0,0,0)_62%)]"
+                                              : st === "ARRIVING"
+                                                ? "border-[rgb(var(--accent-rgb)/0.70)] bg-[radial-gradient(120%_120%_at_10%_0%,rgb(var(--accent-rgb)/0.30)_0%,rgba(0,0,0,0)_62%)] shadow-[0_0_20px_rgba(245,158,11,0.15)]"
+                                                : st === "RESERVED"
+                                                  ? "border-[rgb(var(--accent-rgb)/0.60)] bg-[radial-gradient(120%_120%_at_10%_0%,rgb(var(--accent-rgb)/0.22)_0%,rgba(0,0,0,0)_62%)]"
+                                                  : st === "BLOCKED"
+                                                    ? "border-[rgb(var(--accent-rgb)/0.45)] bg-slate-900/20"
+                                                    : "border-slate-600/40 bg-slate-800/15"
+                                }`}
+                              >
+                                {/* HUD rails */}
+                                <div className="pointer-events-none absolute inset-0">
+                                  <div className="absolute inset-x-0 top-0 h-px bg-[rgb(var(--accent-rgb)/0.55)]" />
+                                  <div className="absolute left-0 top-0 bottom-0 w-[2px] bg-[rgb(var(--accent-rgb)/0.25)]" />
+                                  <div className="absolute right-0 top-0 bottom-0 w-px bg-white/6" />
+                                  <div className="absolute left-2 top-2 h-2 w-2 border-l border-t border-white/10" />
+                                  <div className="absolute right-2 top-2 h-2 w-2 border-r border-t border-white/10" />
+                                  <div className="absolute left-2 bottom-2 h-2 w-2 border-l border-b border-white/10" />
+                                  <div className="absolute right-2 bottom-2 h-2 w-2 border-r border-b border-white/10" />
+                                </div>
+
+                                {/* Bookmark */}
+                                {id ? (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.preventDefault();
+                                      e.stopPropagation();
+                                      handleToggleBookmark(id);
+                                    }}
+                                    className="absolute right-2 top-2 rounded-lg border border-white/10 bg-white/[0.03] p-1.5 hover:bg-white/[0.06] transition"
+                                    title={
+                                      bookmarked
+                                        ? "Rimuovi bookmark"
+                                        : "Aggiungi bookmark"
+                                    }
+                                    aria-label={
+                                      bookmarked
+                                        ? "Rimuovi bookmark"
+                                        : "Aggiungi bookmark"
+                                    }
+                                  >
+                                    {bookmarked ? (
+                                      <BookmarkMinus className="w-4 h-4 text-fuchsia-200" />
+                                    ) : (
+                                      <BookmarkPlus className="w-4 h-4 text-slate-300" />
+                                    )}
+                                  </button>
+                                ) : null}
+
+                                {/* ... (resto invariato) */}
+                                {/* NOTA: qui sotto ho lasciato tutto com’era nel tuo blocco */}
+                                <div className="flex items-start justify-between gap-3 mb-2">
+                                  <div className="min-w-0">
+                                    <div className="flex items-end gap-3">
+                                      <div className="text-[34px] font-black tracking-tight text-slate-100 tabular-nums leading-none">
+                                        {String(
+                                          t.table_label ||
+                                            t.table_number ||
+                                            "-",
+                                        )}
+                                      </div>
+                                      <div className="pb-[3px] text-[10px] uppercase tracking-[0.22em] text-slate-400/95">
+                                        {String(t.area_name || t.area || "")}
+                                      </div>
+                                    </div>
+
+                                    {(() => {
+                                      const nm = String(
+                                        (sig.reservation
+                                          ? reservationNameOf(sig.reservation)
+                                          : "") ||
+                                          t?.guest_name ||
+                                          t?.customer_name ||
+                                          "",
+                                      ).trim();
+
+                                      const show =
+                                        nm &&
+                                        (st === "OCCUPIED" ||
+                                          st === "RESERVED" ||
+                                          st === "ARRIVING");
+
+                                      if (!show) return null;
+
+                                      const pax = sig.reservation
+                                        ? reservationPaxOf(sig.reservation)
+                                        : asNumber(
+                                            t?.guest_pax ?? t?.pax ?? 0,
+                                            0,
+                                          );
+
+                                      const note = String(
+                                        sig.reservation?.note ??
+                                          sig.reservation?.notes ??
+                                          sig.reservation?.internal_note ??
+                                          sig.reservation?.customer_note ??
+                                          sig.reservation?.special_requests ??
+                                          (t as any)?.note ??
+                                          (t as any)?.notes ??
+                                          "",
+                                      ).trim();
+
+                                      return (
+                                        <div className="mt-2 flex items-start gap-2 min-w-0">
+                                          <div className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/20 px-3 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]">
+                                            <div
+                                              className="text-[15px] font-semibold text-slate-50 leading-snug tracking-[0.01em]"
+                                              title={nm}
+                                              style={{
+                                                display: "-webkit-box",
+                                                WebkitLineClamp: 2,
+                                                WebkitBoxOrient: "vertical",
+                                                overflow: "hidden",
+                                              }}
+                                            >
+                                              {nm}
+                                            </div>
+                                          </div>
+
+                                          {pax > 0 ? (
+                                            <span
+                                              className="flex-shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-black/20 px-2.5 py-2 text-[12px] font-semibold text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                                              title={`Coperti: ${pax}`}
+                                            >
+                                              <Users className="h-4 w-4 text-slate-200/90" />
+                                              <span className="tabular-nums">
+                                                {pax}
+                                              </span>
+                                            </span>
+                                          ) : null}
+
+                                          {note ? (
+                                            <span
+                                              className="flex-shrink-0 inline-flex items-center justify-center rounded-lg border border-white/12 bg-black/20 p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                                              title={note}
+                                              aria-label="Nota"
+                                            >
+                                              <MessageCircle className="h-4 w-4 text-slate-200/90" />
+                                            </span>
+                                          ) : null}
+                                        </div>
+                                      );
+                                    })()}
+                                  </div>
+
+                                  {busy ? (
+                                    <div className="animate-spin flex-shrink-0 pt-1">
+                                      <RefreshCw className="w-4 h-4 text-cyan-300" />
+                                    </div>
+                                  ) : null}
+                                </div>
+
+                                <div className="flex items-center gap-2">
+                                  <div className="relative text-[11px] font-semibold tracking-wide px-2.5 py-1 rounded-lg border border-[rgb(var(--accent-rgb)/0.45)] bg-[linear-gradient(180deg,rgba(255,255,255,0.06),rgba(0,0,0,0.14))] inline-flex items-center text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+                                    <span className="absolute left-1.5 top-1/2 -translate-y-1/2 h-3 w-[2px] rounded-full bg-[rgb(var(--accent-rgb)/0.90)]" />
+                                    <span className="pl-3">
+                                      {uiTableStateLabel(st)}
+                                    </span>
+                                  </div>
+
+                                  {st === "ARRIVING" &&
+                                  typeof minsToRes === "number" ? (
+                                    <span className="text-[10px] px-2.5 py-1 rounded-lg border border-[rgb(var(--accent-rgb)/0.60)] bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(0,0,0,0.16))] text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] animate-pulse">
+                                      <Timer className="w-3 h-3 inline -mt-[1px] mr-1" />
+                                      {typeof minsToRes === "number"
+                                        ? minsToRes >= 0
+                                          ? `${minsToRes}m`
+                                          : `${Math.abs(minsToRes)}m fa`
+                                        : "-"}
+                                    </span>
+                                  ) : st === "ARRIVING" && resTime ? (
+                                    <span className="text-[10px] px-2.5 py-1 rounded-lg border border-[rgb(var(--accent-rgb)/0.55)] bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(0,0,0,0.16))] text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]">
+                                      <Clock className="w-3 h-3 inline -mt-[1px] mr-1" />{" "}
+                                      {resTime}
+                                    </span>
+                                  ) : null}
+
+                                  {st === "RESERVED" && resTime ? (
+                                    <span className="text-[10px] px-2.5 py-1 rounded-lg border border-[rgb(var(--accent-rgb)/0.55)] bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(0,0,0,0.16))] text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]">
+                                      <Clock className="w-3 h-3 inline -mt-[1px] mr-1" />{" "}
+                                      {resTime}
+                                    </span>
+                                  ) : null}
+
+                                  {isLate ? (
+                                    <span className="text-[10px] px-2.5 py-1 rounded-lg border border-amber-300/60 bg-[linear-gradient(180deg,rgba(251,191,36,0.12),rgba(0,0,0,0.16))] text-amber-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+                                      RITARDO
+                                    </span>
+                                  ) : null}
+
+                                  {isNoShow ? (
+                                    <span className="text-[10px] px-2.5 py-1 rounded-lg border border-rose-400/60 bg-[linear-gradient(180deg,rgba(244,63,94,0.12),rgba(0,0,0,0.16))] text-rose-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+                                      NO-SHOW
+                                    </span>
+                                  ) : null}
+                                </div>
+
+                                {minsOcc > 0 && st === "OCCUPIED" ? (
+                                  <div
+                                    className={`mt-2 text-[10px] ${isLong ? "text-rose-200" : "text-cyan-200"}`}
+                                  >
+                                    <Timer className="w-3 h-3 inline mr-1" />
+                                    {minsOcc}m
+                                  </div>
+                                ) : null}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* RIGHT PANELS */}
+              {showRightPanelsEffective ? (
+                <aside className="space-y-4">
+                  {/* DIRECTOR PANEL */}
+                  <div className={`rounded-3xl p-5 ${UI.glass}`}>
+                    <div className="flex items-center justify-between gap-3">
+                      <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
+                        <ShieldAlert className="w-4 h-4 text-fuchsia-200" />
+                        Direttore
+                        {directorDisabledRef.current ? (
+                          <span className="ml-1 text-[10px] px-2 py-0.5 rounded-full border border-rose-400/60 bg-rose-950/25 text-rose-100">
+                            disabled
+                          </span>
+                        ) : (
+                          <span className="ml-1 text-[10px] px-2 py-0.5 rounded-full border border-white/10 bg-white/[0.03] text-slate-200/80">
+                            {notifyChannels.telegram ? "TG " : ""}
+                            {notifyChannels.whatsapp ? "WA" : ""}
+                            {!notifyChannels.telegram &&
+                            !notifyChannels.whatsapp
+                              ? "solo cockpit"
+                              : "esterno"}
+                          </span>
+                        )}
+                      </h3>
+
+                      <button
+                        type="button"
+                        onClick={() => setShowDirectorPanel((v) => !v)}
+                        className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.06] transition"
+                        title="Apri/Chiudi pannello Direttore"
+                      >
+                        {showDirectorPanel ? (
+                          <>
+                            <EyeOff className="w-4 h-4" />
+                            Chiudi
+                          </>
+                        ) : (
+                          <>
+                            <Eye className="w-4 h-4" />
+                            Apri
+                          </>
+                        )}
+                      </button>
+                    </div>
+
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={directorDisabledRef.current}
+                        onClick={() =>
+                          setNotifyChannels((p: NotifyChannels) => ({
+                            ...p,
+                            cockpit: true,
+                            telegram: !p.telegram,
+                          }))
+                        }
+                        className={`rounded-xl border px-3 py-2 text-xs font-semibold transition disabled:opacity-50 ${
+                          notifyChannels.telegram
+                            ? "border-cyan-400/80 bg-cyan-950/25 text-cyan-100 shadow-[0_0_14px_rgba(34,211,238,0.18)]"
+                            : "border-white/10 bg-white/[0.03] text-slate-200 hover:border-white/20"
+                        }`}
+                        title="Toggle Telegram"
+                      >
+                        TELEGRAM
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={directorDisabledRef.current}
+                        onClick={() =>
+                          setNotifyChannels((p: NotifyChannels) => ({
+                            ...p,
+                            cockpit: true,
+                            whatsapp: !p.whatsapp,
+                          }))
+                        }
+                        className={`rounded-xl border px-3 py-2 text-xs font-semibold transition disabled:opacity-50 ${
+                          notifyChannels.whatsapp
+                            ? "border-emerald-400/80 bg-emerald-950/25 text-emerald-100 shadow-[0_0_14px_rgba(16,185,129,0.18)]"
+                            : "border-white/10 bg-white/[0.03] text-slate-200 hover:border-white/20"
+                        }`}
+                        title="Toggle WhatsApp"
+                      >
+                        WHATSAPP
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={directorDisabledRef.current}
+                        onClick={() => void handleDirectorTest({ force: true })}
+                        className="ml-auto inline-flex items-center gap-2 rounded-xl border border-fuchsia-400/70 bg-fuchsia-950/20 px-3 py-2 text-xs font-semibold text-fuchsia-100 hover:bg-fuchsia-500/10 transition disabled:opacity-50 shadow-[0_0_14px_rgba(236,72,153,0.18)]"
+                        title="Invia test al Direttore"
+                      >
+                        <MessageCircle className="w-4 h-4" />
+                        Test
+                      </button>
+                    </div>
+
+                    <p className="mt-3 text-[11px] text-slate-300 leading-relaxed">
+                      Quando ON, gli alert (Ritardo, No-show, Queue critica)
+                      possono essere inviati alla Direzione.
+                    </p>
+                  </div>
+
+                  {/* ALERTS */}
+                  <div className={`rounded-3xl p-5 ${UI.glass}`}>
+                    <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
+                      <ShieldAlert className="w-4 h-4 text-rose-200" />
+                      Alert Operativi
+                    </h3>
+
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <div className="rounded-2xl border border-amber-300/40 bg-amber-950/15 p-3">
+                        <p className="text-[10px] uppercase text-amber-200/90">
+                          Ritardi
+                        </p>
+                        <p className="mt-1 text-2xl font-semibold text-amber-100 tabular-nums">
+                          {lateAndNoShow.lateCount}
+                        </p>
+                        <p className="text-[11px] text-amber-200/70">
+                          {lateAndNoShow.latePax} pax
                         </p>
                       </div>
 
-                      {/* AREA COUNTERS (enterprise HUD) */}
-                      <div className="flex flex-wrap items-center justify-end gap-2">
-                        {(() => {
-                          const chip = (label: string, value: number, rgb: string) => (
-                            <div
-                              key={label}
-                              className="relative inline-flex items-center gap-2 rounded-lg border bg-white/[0.02] px-2.5 py-1.5"
-                              style={{ borderColor: `rgba(${rgb},0.30)` }}
-                              title={`${label}: ${value}`}
-                            >
-                              <div
-                                className="absolute left-1.5 top-1.5 bottom-1.5 w-[2px] rounded-full"
-                                style={{
-                                  background: `rgba(${rgb},0.95)`,
-                                  boxShadow: `0 0 16px rgba(${rgb},0.35)`,
-                                }}
-                              />
-                              <span className="pl-2 text-[10px] font-semibold text-slate-300">
-                                {label}
-                              </span>
-                              <span className="text-[12px] font-semibold text-slate-50 tabular-nums">
-                                {value}
-                              </span>
-                            </div>
-                          );
-
-                          const s = stats || ({} as any);
-                          return [
-                            chip("Liberi", Number(s.FREE || 0), accentRgbForTableState("FREE")),
-                            chip("In arrivo", Number(s.ARRIVING || 0), accentRgbForTableState("ARRIVING")),
-                            chip("Prenotati", Number(s.RESERVED || 0), accentRgbForTableState("RESERVED")),
-                            chip("In sala", Number(s.OCCUPIED || 0), accentRgbForTableState("OCCUPIED")),
-                            chip("Offline", Number(s.BLOCKED || 0), accentRgbForTableState("BLOCKED")),
-                          ];
-                        })()}
+                      <div className="rounded-2xl border border-rose-400/40 bg-rose-950/15 p-3">
+                        <p className="text-[10px] uppercase text-rose-200/90">
+                          No-show
+                        </p>
+                        <p className="mt-1 text-2xl font-semibold text-rose-100 tabular-nums">
+                          {lateAndNoShow.noShowCount}
+                        </p>
+                        <p className="text-[11px] text-rose-200/70">
+                          {lateAndNoShow.noShowPax} pax
+                        </p>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-                      {visible.map((t: any, idx: number) => {
-                        const now = new Date(clockTick);
-                        const todayISO = getLocalISODate();
-                        const sig = deriveTableStateSmart(t, checkinFeedSafe, now, todayISO);
-                        const st = sig.state;
-                        const accentRgb = accentRgbForTableState(st);
-                        const minsToRes = sig.minutesToRes;
-                        const resTime =
-                          (sig.reservation ? reservationTimeOf(sig.reservation) : "") ||
-                          String(t?.guest_time || t?.time || "").trim() ||
-                          null;
-                        const id = String(t.id ?? "");
-                        const minsOcc = asNumber(
-                          t.minutesOccupied,
-                          minutesSince(t.check_in_time || null)
-                        );
-                        const isLong = st === "OCCUPIED" && minsOcc >= longOccMin;
-                        const hot = id && hotTableIds.has(id);
-                        const busy = actionBusy === id;
-
-                        const resId = String(
-                          t?.current_reservation_id ||
-                            t?.guest_reservation_id ||
-                            t?.reservation_id ||
-                            ""
-                        );
-                        const isLate = resId && lateAndNoShow.lateIds.has(resId);
-                        const isNoShow = resId && lateAndNoShow.noShowIds.has(resId);
-
-                        const bookmarked = id && tableBookmarks.has(id);
-
-                        return (
+                    {(lateAndNoShow.late.length > 0 ||
+                      lateAndNoShow.noshow.length > 0) && (
+                      <div className="mt-4 space-y-2">
+                        {lateAndNoShow.late.slice(0, 3).map((it: any) => (
                           <div
-                            key={id || `${area}-${t.table_number || "x"}-${idx}`}
-                            role="button"
-                            tabIndex={0}
-                            onClick={() => setSelectedTable(t)}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter" || e.key === " ") {
-                                e.preventDefault();
-                                setSelectedTable(t);
-                              }
-                            }}
-                            style={{ ["--accent-rgb" as any]: accentRgb } as React.CSSProperties}
-                            className={`relative rounded-xl border p-3 text-left transition-all duration-200 cursor-pointer select-none overflow-hidden ${
-                              hot
-                                ? "border-cyan-300/80 bg-cyan-900/30 shadow-[0_0_18px_rgba(34,211,238,0.35)]"
-                                : isNoShow
-                                ? "border-rose-400/70 bg-rose-950/30 shadow-[0_0_18px_rgba(244,63,94,0.22)]"
-                                : isLate
-                                ? "border-amber-300/70 bg-amber-950/20 shadow-[0_0_14px_rgba(251,191,36,0.18)]"
-                                : bookmarked
-                                ? "border-fuchsia-400/50 bg-white/[0.04]"
-                                : st === "FREE"
-                                ? "border-[rgb(var(--accent-rgb)/0.55)] bg-[radial-gradient(120%_120%_at_10%_0%,rgb(var(--accent-rgb)/0.26)_0%,rgba(0,0,0,0)_62%)] hover:border-[rgb(var(--accent-rgb)/0.85)]"
-                                : st === "OCCUPIED"
-                                ? isLong
-                                  ? "border-rose-400/70 bg-rose-950/25 shadow-[0_0_18px_rgba(244,63,94,0.18)]"
-                                  : "border-[rgb(var(--accent-rgb)/0.60)] bg-[radial-gradient(120%_120%_at_10%_0%,rgb(var(--accent-rgb)/0.22)_0%,rgba(0,0,0,0)_62%)]"
-                                : st === "ARRIVING"
-                                ? "border-[rgb(var(--accent-rgb)/0.70)] bg-[radial-gradient(120%_120%_at_10%_0%,rgb(var(--accent-rgb)/0.30)_0%,rgba(0,0,0,0)_62%)] shadow-[0_0_20px_rgba(245,158,11,0.15)]"
-                                : st === "RESERVED"
-                                ? "border-[rgb(var(--accent-rgb)/0.60)] bg-[radial-gradient(120%_120%_at_10%_0%,rgb(var(--accent-rgb)/0.22)_0%,rgba(0,0,0,0)_62%)]"
-                                : st === "BLOCKED"
-                                ? "border-[rgb(var(--accent-rgb)/0.45)] bg-slate-900/20"
-                                : "border-slate-600/40 bg-slate-800/15"
-                            }`}
+                            key={`late-${it.reservationId}`}
+                            className="rounded-2xl border border-amber-300/30 bg-amber-950/10 p-3 text-sm"
                           >
-                            {/* HUD rails */}
-                            <div className="pointer-events-none absolute inset-0">
-                              <div className="absolute inset-x-0 top-0 h-px bg-[rgb(var(--accent-rgb)/0.55)]" />
-                              <div className="absolute left-0 top-0 bottom-0 w-[2px] bg-[rgb(var(--accent-rgb)/0.25)]" />
-                              <div className="absolute right-0 top-0 bottom-0 w-px bg-white/6" />
-                              <div className="absolute left-2 top-2 h-2 w-2 border-l border-t border-white/10" />
-                              <div className="absolute right-2 top-2 h-2 w-2 border-r border-t border-white/10" />
-                              <div className="absolute left-2 bottom-2 h-2 w-2 border-l border-b border-white/10" />
-                              <div className="absolute right-2 bottom-2 h-2 w-2 border-r border-b border-white/10" />
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-slate-100 font-semibold">
+                                {it.name}
+                              </span>
+                              <span className="text-amber-200 tabular-nums">
+                                +{it.diffMin}m
+                              </span>
                             </div>
-
-                            {/* Bookmark */}
-                            {id ? (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  handleToggleBookmark(id);
-                                }}
-                                className="absolute right-2 top-2 rounded-lg border border-white/10 bg-white/[0.03] p-1.5 hover:bg-white/[0.06] transition"
-                                title={bookmarked ? "Rimuovi bookmark" : "Aggiungi bookmark"}
-                                aria-label={bookmarked ? "Rimuovi bookmark" : "Aggiungi bookmark"}
-                              >
-                                {bookmarked ? (
-                                  <BookmarkMinus className="w-4 h-4 text-fuchsia-200" />
-                                ) : (
-                                  <BookmarkPlus className="w-4 h-4 text-slate-300" />
-                                )}
-                              </button>
-                            ) : null}
-
-                            {/* ... (resto invariato) */}
-                            {/* NOTA: qui sotto ho lasciato tutto com’era nel tuo blocco */}
-                            <div className="flex items-start justify-between gap-3 mb-2">
-                              <div className="min-w-0">
-                                <div className="flex items-end gap-3">
-                                  <div className="text-[34px] font-black tracking-tight text-slate-100 tabular-nums leading-none">
-                                    {String(t.table_label || t.table_number || "-")}
-                                  </div>
-                                  <div className="pb-[3px] text-[10px] uppercase tracking-[0.22em] text-slate-400/95">
-                                    {String(t.area_name || t.area || "")}
-                                  </div>
-                                </div>
-
-                                {(() => {
-                                  const nm = String(
-                                    (sig.reservation ? reservationNameOf(sig.reservation) : "") ||
-                                      t?.guest_name ||
-                                      t?.customer_name ||
-                                      ""
-                                  ).trim();
-
-                                  const show =
-                                    nm &&
-                                    (st === "OCCUPIED" || st === "RESERVED" || st === "ARRIVING");
-
-                                  if (!show) return null;
-
-                                  const pax = sig.reservation
-                                    ? reservationPaxOf(sig.reservation)
-                                    : asNumber(t?.guest_pax ?? t?.pax ?? 0, 0);
-
-                                  const note = String(
-                                    sig.reservation?.note ??
-                                      sig.reservation?.notes ??
-                                      sig.reservation?.internal_note ??
-                                      sig.reservation?.customer_note ??
-                                      sig.reservation?.special_requests ??
-                                      (t as any)?.note ??
-                                      (t as any)?.notes ??
-                                      ""
-                                  ).trim();
-
-                                  return (
-                                    <div className="mt-2 flex items-start gap-2 min-w-0">
-                                      <div className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/20 px-3 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]">
-                                        <div
-                                          className="text-[15px] font-semibold text-slate-50 leading-snug tracking-[0.01em]"
-                                          title={nm}
-                                          style={{
-                                            display: "-webkit-box",
-                                            WebkitLineClamp: 2,
-                                            WebkitBoxOrient: "vertical",
-                                            overflow: "hidden",
-                                          }}
-                                        >
-                                          {nm}
-                                        </div>
-                                      </div>
-
-                                      {pax > 0 ? (
-                                        <span
-                                          className="flex-shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-black/20 px-2.5 py-2 text-[12px] font-semibold text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
-                                          title={`Coperti: ${pax}`}
-                                        >
-                                          <Users className="h-4 w-4 text-slate-200/90" />
-                                          <span className="tabular-nums">{pax}</span>
-                                        </span>
-                                      ) : null}
-
-                                      {note ? (
-                                        <span
-                                          className="flex-shrink-0 inline-flex items-center justify-center rounded-lg border border-white/12 bg-black/20 p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
-                                          title={note}
-                                          aria-label="Nota"
-                                        >
-                                          <MessageCircle className="h-4 w-4 text-slate-200/90" />
-                                        </span>
-                                      ) : null}
-                                    </div>
-                                  );
-                                })()}
-                              </div>
-
-                              {busy ? (
-                                <div className="animate-spin flex-shrink-0 pt-1">
-                                  <RefreshCw className="w-4 h-4 text-cyan-300" />
-                                </div>
-                              ) : null}
+                            <div className="mt-1 text-[11px] text-slate-400 flex items-center gap-3">
+                              <span className="inline-flex items-center gap-1">
+                                <Clock className="w-3 h-3" /> {it.time}
+                              </span>
+                              <span className="inline-flex items-center gap-1">
+                                <Users className="w-3 h-3" /> {it.pax}
+                              </span>
                             </div>
-
-                            <div className="flex items-center gap-2">
-                              <div className="relative text-[11px] font-semibold tracking-wide px-2.5 py-1 rounded-lg border border-[rgb(var(--accent-rgb)/0.45)] bg-[linear-gradient(180deg,rgba(255,255,255,0.06),rgba(0,0,0,0.14))] inline-flex items-center text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
-                                <span className="absolute left-1.5 top-1/2 -translate-y-1/2 h-3 w-[2px] rounded-full bg-[rgb(var(--accent-rgb)/0.90)]" />
-                                <span className="pl-3">{uiTableStateLabel(st)}</span>
-                              </div>
-
-                              {st === "ARRIVING" && typeof minsToRes === "number" ? (
-                                <span className="text-[10px] px-2.5 py-1 rounded-lg border border-[rgb(var(--accent-rgb)/0.60)] bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(0,0,0,0.16))] text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] animate-pulse">
-                                  <Timer className="w-3 h-3 inline -mt-[1px] mr-1" />
-                                  {typeof minsToRes === "number" ? (minsToRes >= 0 ? `${minsToRes}m` : `${Math.abs(minsToRes)}m fa`) : "-"}
-                                </span>
-                              ) : st === "ARRIVING" && resTime ? (
-                                <span className="text-[10px] px-2.5 py-1 rounded-lg border border-[rgb(var(--accent-rgb)/0.55)] bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(0,0,0,0.16))] text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]">
-                                  <Clock className="w-3 h-3 inline -mt-[1px] mr-1" /> {resTime}
-                                </span>
-                              ) : null}
-
-                              {st === "RESERVED" && resTime ? (
-                                <span className="text-[10px] px-2.5 py-1 rounded-lg border border-[rgb(var(--accent-rgb)/0.55)] bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(0,0,0,0.16))] text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]">
-                                  <Clock className="w-3 h-3 inline -mt-[1px] mr-1" /> {resTime}
-                                </span>
-                              ) : null}
-
-                              {isLate ? (
-                                <span className="text-[10px] px-2.5 py-1 rounded-lg border border-amber-300/60 bg-[linear-gradient(180deg,rgba(251,191,36,0.12),rgba(0,0,0,0.16))] text-amber-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
-                                  RITARDO
-                                </span>
-                              ) : null}
-
-                              {isNoShow ? (
-                                <span className="text-[10px] px-2.5 py-1 rounded-lg border border-rose-400/60 bg-[linear-gradient(180deg,rgba(244,63,94,0.12),rgba(0,0,0,0.16))] text-rose-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
-                                  NO-SHOW
-                                </span>
-                              ) : null}
-                            </div>
-
-                            {minsOcc > 0 && st === "OCCUPIED" ? (
-                              <div className={`mt-2 text-[10px] ${isLong ? "text-rose-200" : "text-cyan-200"}`}>
-                                <Timer className="w-3 h-3 inline mr-1" />
-                                {minsOcc}m
-                              </div>
-                            ) : null}
                           </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
+                        ))}
 
-          {/* RIGHT PANELS */}
-{(() => {
-  const showRightPanelsEffective = showRightPanels && canStartRealtime;
-
-  return showRightPanelsEffective ? (
-    <aside className="space-y-4">
-      {/* DIRECTOR PANEL */}
-      <div className={`rounded-3xl p-5 ${UI.glass}`}>
-        <div className="flex items-center justify-between gap-3">
-          <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-fuchsia-200" />
-            Direttore
-
-            {directorDisabledRef.current ? (
-              <span className="ml-1 text-[10px] px-2 py-0.5 rounded-full border border-rose-400/60 bg-rose-950/25 text-rose-100">
-                disabled
-              </span>
-            ) : (
-              <span className="ml-1 text-[10px] px-2 py-0.5 rounded-full border border-white/10 bg-white/[0.03] text-slate-200/80">
-                {notifyChannels.telegram ? "TG " : ""}
-                {notifyChannels.whatsapp ? "WA" : ""}
-                {!notifyChannels.telegram && !notifyChannels.whatsapp ? "solo cockpit" : "esterno"}
-              </span>
-            )}
-          </h3>
-
-          <button
-            type="button"
-            onClick={() => setShowDirectorPanel((v) => !v)}
-            className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.06] transition"
-            title="Apri/Chiudi pannello Direttore"
-          >
-            {showDirectorPanel ? (
-              <>
-                <EyeOff className="w-4 h-4" />
-                Chiudi
-              </>
-            ) : (
-              <>
-                <Eye className="w-4 h-4" />
-                Apri
-              </>
-            )}
-          </button>
-        </div>
-
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={directorDisabledRef.current}
-            onClick={() =>
-              setNotifyChannels((p: NotifyChannels) => ({
-                ...p,
-                cockpit: true,
-                telegram: !p.telegram,
-              }))
-            }
-            className={`rounded-xl border px-3 py-2 text-xs font-semibold transition disabled:opacity-50 ${
-              notifyChannels.telegram
-                ? "border-cyan-400/80 bg-cyan-950/25 text-cyan-100 shadow-[0_0_14px_rgba(34,211,238,0.18)]"
-                : "border-white/10 bg-white/[0.03] text-slate-200 hover:border-white/20"
-            }`}
-            title="Toggle Telegram"
-          >
-            TELEGRAM
-          </button>
-
-          <button
-            type="button"
-            disabled={directorDisabledRef.current}
-            onClick={() =>
-              setNotifyChannels((p: NotifyChannels) => ({
-                ...p,
-                cockpit: true,
-                whatsapp: !p.whatsapp,
-              }))
-            }
-            className={`rounded-xl border px-3 py-2 text-xs font-semibold transition disabled:opacity-50 ${
-              notifyChannels.whatsapp
-                ? "border-emerald-400/80 bg-emerald-950/25 text-emerald-100 shadow-[0_0_14px_rgba(16,185,129,0.18)]"
-                : "border-white/10 bg-white/[0.03] text-slate-200 hover:border-white/20"
-            }`}
-            title="Toggle WhatsApp"
-          >
-            WHATSAPP
-          </button>
-
-          <button
-            type="button"
-            disabled={directorDisabledRef.current}
-            onClick={() => void handleDirectorTest({ force: true })}
-            className="ml-auto inline-flex items-center gap-2 rounded-xl border border-fuchsia-400/70 bg-fuchsia-950/20 px-3 py-2 text-xs font-semibold text-fuchsia-100 hover:bg-fuchsia-500/10 transition disabled:opacity-50 shadow-[0_0_14px_rgba(236,72,153,0.18)]"
-            title="Invia test al Direttore"
-          >
-            <MessageCircle className="w-4 h-4" />
-            Test
-          </button>
-        </div>
-
-        <p className="mt-3 text-[11px] text-slate-300 leading-relaxed">
-          Quando ON, gli alert (Ritardo, No-show, Queue critica) possono essere inviati alla Direzione.
-        </p>
-      </div>
-
-      {/* ALERTS */}
-      <div className={`rounded-3xl p-5 ${UI.glass}`}>
-        <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
-          <ShieldAlert className="w-4 h-4 text-rose-200" />
-          Alert Operativi
-        </h3>
-
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <div className="rounded-2xl border border-amber-300/40 bg-amber-950/15 p-3">
-            <p className="text-[10px] uppercase text-amber-200/90">Ritardi</p>
-            <p className="mt-1 text-2xl font-semibold text-amber-100 tabular-nums">
-              {lateAndNoShow.lateCount}
-            </p>
-            <p className="text-[11px] text-amber-200/70">{lateAndNoShow.latePax} pax</p>
-          </div>
-
-          <div className="rounded-2xl border border-rose-400/40 bg-rose-950/15 p-3">
-            <p className="text-[10px] uppercase text-rose-200/90">No-show</p>
-            <p className="mt-1 text-2xl font-semibold text-rose-100 tabular-nums">
-              {lateAndNoShow.noShowCount}
-            </p>
-            <p className="text-[11px] text-rose-200/70">{lateAndNoShow.noShowPax} pax</p>
-          </div>
-        </div>
-
-        {(lateAndNoShow.late.length > 0 || lateAndNoShow.noshow.length > 0) && (
-          <div className="mt-4 space-y-2">
-            {lateAndNoShow.late.slice(0, 3).map((it: any) => (
-              <div
-                key={`late-${it.reservationId}`}
-                className="rounded-2xl border border-amber-300/30 bg-amber-950/10 p-3 text-sm"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-slate-100 font-semibold">{it.name}</span>
-                  <span className="text-amber-200 tabular-nums">+{it.diffMin}m</span>
-                </div>
-                <div className="mt-1 text-[11px] text-slate-400 flex items-center gap-3">
-                  <span className="inline-flex items-center gap-1">
-                    <Clock className="w-3 h-3" /> {it.time}
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <Users className="w-3 h-3" /> {it.pax}
-                  </span>
-                </div>
-              </div>
-            ))}
-
-            {lateAndNoShow.noshow.slice(0, 3).map((it: any) => (
-              <div
-                key={`ns-${it.reservationId}`}
-                className="rounded-2xl border border-rose-400/30 bg-rose-950/10 p-3 text-sm"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-slate-100 font-semibold">{it.name}</span>
-                  <span className="text-rose-200 tabular-nums">+{it.diffMin}m</span>
-                </div>
-                <div className="mt-1 text-[11px] text-slate-400 flex items-center gap-3">
-                  <span className="inline-flex items-center gap-1">
-                    <Clock className="w-3 h-3" /> {it.time}
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <Users className="w-3 h-3" /> {it.pax}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* SERVICE QUEUE */}
-      {queueSorted.length > 0 ? (
-        <div className={`rounded-3xl p-5 ${UI.glass}`}>
-          <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
-            <Activity className="w-4 h-4 text-cyan-200" />
-            Piatti in attesa
-          </h3>
-
-          <div className="mt-3 space-y-2">
-            {queueSorted.slice(0, 6).map((q: any) => {
-              const mins = asNumber(q.minutes, 0);
-              const style = serviceQueueStyle(mins);
-              return (
-                <div
-                  key={String(q.key)}
-                  className={`rounded-2xl border ${style.border} ${style.bg} ${style.glow} p-3`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      {style.icon}
-                      <span className="text-sm text-slate-100 font-semibold">
-                        {String(
-                          q.title ||
-                            q.label ||
-                            q.table_label ||
-                            q.table_number ||
-                            q.table_id ||
-                            "Item"
-                        )}
-                      </span>
-                    </div>
-                    <span
-                      className={`text-[11px] tabular-nums rounded-full border px-2 py-1 ${style.badge}`}
-                    >
-                      {mins}m
-                    </span>
-                  </div>
-                  {q.note ? (
-                    <div className="mt-1 text-[11px] text-slate-300/80">{String(q.note)}</div>
-                  ) : null}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      ) : null}
-
-      {/* TABLE DETAILS */}
-      <div className={`rounded-3xl p-5 ${UI.glass}`}>
-        <h3 className="text-sm font-semibold text-slate-100">Dettaglio tavolo</h3>
-
-        {!selectedTableFresh ? (
-          <p className="mt-3 text-sm text-slate-400">Seleziona un tavolo per vedere dettagli.</p>
-        ) : (
-          <div className="mt-4 space-y-3">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="text-xl font-bold text-slate-50 tabular-nums">
-                  {String(selectedTableFresh.table_label || selectedTableFresh.table_number || "-")}
-                </div>
-                <div className="mt-1 text-[11px] text-slate-400">
-                  {String(selectedTableFresh.area_name || selectedTableFresh.area || "Area")}
-                </div>
-              </div>
-
-              {selectedTableFresh?.id ? (
-                <button
-                  type="button"
-                  onClick={() => handleToggleBookmark(String(selectedTableFresh.id))}
-                  className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.06] transition"
-                  title="Bookmark"
-                >
-                  {tableBookmarks.has(String(selectedTableFresh.id)) ? (
-                    <span className="inline-flex items-center gap-2">
-                      <BookmarkMinus className="w-4 h-4 text-fuchsia-200" />
-                      Unbookmark
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-2">
-                      <BookmarkPlus className="w-4 h-4 text-slate-300" />
-                      Bookmark
-                    </span>
-                  )}
-                </button>
-              ) : null}
-            </div>
-
-            {(() => {
-              const tid = String((selectedTableFresh as any)?.id || "");
-              const busy = !!tid && actionBusy === tid;
-
-              const now = new Date(clockTick);
-              const todayISO = getLocalISODate();
-              const selSig = deriveTableStateSmart(selectedTableFresh, checkinFeedSafe, now, todayISO);
-              const st = selSig.state;
-              const minsOcc = asNumber(
-                (selectedTableFresh as any)?.minutesOccupied,
-                minutesSince((selectedTableFresh as any)?.check_in_time || null)
-              );
-
-              const res =
-                selSig.reservation ||
-                findReservationForTable(selectedTableFresh, checkinFeedSafe) ||
-                reservationLikeFromTable(selectedTableFresh, snapshot);
-
-              const minsToRes = selSig.minutesToRes;
-
-              const guestName =
-                String(reservationNameOf(res) || (selectedTableFresh as any)?.guest_name || "-").trim();
-
-              const guestPax =
-                asNumber(reservationPaxOf(res), asNumber((selectedTableFresh as any)?.guest_pax, 0)) || 0;
-
-              const guestTime =
-                String(reservationTimeOf(res) || (selectedTableFresh as any)?.guest_time || "").trim();
-
-              const guestPhone = String(
-                (res as any)?.phone ||
-                  (res as any)?.phone_number ||
-                  (res as any)?.customer_phone ||
-                  (res as any)?.mobile ||
-                  (res as any)?.tel ||
-                  (res as any)?.whatsapp ||
-                  (res as any)?.whatsapp_phone ||
-                  (selectedTableFresh as any)?.guest_phone ||
-                  (selectedTableFresh as any)?.phone ||
-                  (selectedTableFresh as any)?.customer_phone ||
-                  ""
-              ).trim();
-
-              const waTable = {
-                ...(selectedTableFresh as any),
-                guest_name: guestName,
-                guest_pax: guestPax,
-                guest_time: guestTime,
-                guest_phone: guestPhone,
-                phone: guestPhone,
-              } as any;
-
-              const resId =
-                reservationIdOf(res) ||
-                String(
-                  (selectedTableFresh as any)?.current_reservation_id ||
-                    (selectedTableFresh as any)?.guest_reservation_id ||
-                    (selectedTableFresh as any)?.reservation_id ||
-                    ""
-                ).trim();
-
-              const isLate = !!resId && lateAndNoShow.lateIds.has(resId);
-              const isNoShow = !!resId && lateAndNoShow.noShowIds.has(resId);
-
-              const fullySeated = !!(selectedTableFresh as any)?.fully_seated;
-
-              const pos = tid ? (posByTableId?.[tid] as any) : null;
-              const hasTicket = !!pos?.has_order || !!pos?.ticket_id;
-              const isPaid = !!pos?.paid;
-              const amount = Number.isFinite(pos?.amount) ? Number(pos.amount) : null;
-              const posAge = minutesSince(pos?.last_order_at || pos?.updated_at || null);
-
-              const notes = (tableNotes || [])
-                .filter((n) => String(n.tableId) === tid)
-                .slice()
-                .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-
-              return (
-                <>
-                  {/* INFO */}
-                  <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="text-[10px] uppercase text-slate-400">Stato</div>
-                      {tid ? (
-                        <div className="text-[10px] text-slate-500 tabular-nums" title={tid}>
-                          id {tid.slice(0, 8)}…
-                        </div>
-                      ) : null}
-                    </div>
-
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <span className="text-[11px] font-semibold tracking-wide px-2 py-1 rounded-full border border-white/10 bg-white/[0.02] text-slate-100">
-                        {uiTableStateLabel(st)}
-                      </span>
-
-                      {st === "ARRIVING" && minsToRes != null ? (
-                        <span className="inline-flex items-center gap-1 text-[10px] px-2 py-1 rounded-lg border border-amber-300/60 bg-amber-950/20 text-amber-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
-                          <Timer className="w-3 h-3" />
-                          {typeof minsToRes === "number"
-                            ? minsToRes >= 0
-                              ? `${minsToRes}m`
-                              : `${Math.abs(minsToRes)}m fa`
-                            : "-"}
-                        </span>
-                      ) : null}
-
-                      {st === "RESERVED" && guestTime ? (
-                        <span className="inline-flex items-center gap-1 text-[10px] px-2 py-1 rounded-lg border border-sky-300/55 bg-sky-950/18 text-sky-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
-                          <Clock className="w-3 h-3" />
-                          {guestTime}
-                        </span>
-                      ) : null}
-
-                      {fullySeated ? (
-                        <span className="text-[10px] px-2 py-1 rounded-full border border-emerald-400/60 bg-emerald-950/20 text-emerald-100">
-                          TUTTI SEDUTI
-                        </span>
-                      ) : null}
-
-                      {isLate ? (
-                        <span className="text-[10px] px-2.5 py-1 rounded-lg border border-amber-300/60 bg-[linear-gradient(180deg,rgba(251,191,36,0.12),rgba(0,0,0,0.16))] text-amber-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
-                          RITARDO
-                        </span>
-                      ) : null}
-
-                      {isNoShow ? (
-                        <span className="text-[10px] px-2.5 py-1 rounded-lg border border-rose-400/60 bg-[linear-gradient(180deg,rgba(244,63,94,0.12),rgba(0,0,0,0.16))] text-rose-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
-                          NO-SHOW
-                        </span>
-                      ) : null}
-
-                      {hasTicket ? (
-                        <span
-                          className={`text-[10px] px-2 py-1 rounded-full border ${
-                            isPaid
-                              ? "border-emerald-400/50 bg-emerald-950/15 text-emerald-100"
-                              : "border-rose-400/50 bg-rose-950/15 text-rose-100"
-                          }`}
-                          title={pos?.ticket_id ? `Ticket: ${String(pos.ticket_id)}` : "Ticket POS"}
-                        >
-                          POS {isPaid ? "PAGATO" : "APERTO"}
-                        </span>
-                      ) : null}
-                    </div>
-
-                    <div className="mt-3 grid grid-cols-2 gap-2 text-[12px]">
-                      <div className="rounded-xl border border-white/10 bg-black/20 p-3">
-                        <div className="text-[10px] text-slate-400 uppercase mb-1">Ospite</div>
-                        <div className="text-slate-100 font-semibold truncate" title={guestName}>
-                          {guestName || "-"}
-                        </div>
-                        <div className="mt-1 flex items-center gap-3 text-[11px] text-slate-300/80">
-                          <span className="inline-flex items-center gap-1">
-                            <Users className="w-3 h-3" /> {guestPax || "-"}
-                          </span>
-                          <span className="inline-flex items-center gap-1">
-                            <Clock className="w-3 h-3" /> {guestTime || "-"}
-                          </span>
-                        </div>
-                        {guestPhone ? (
-                          <div className="mt-2 text-[11px] text-slate-400 truncate" title={guestPhone}>
-                            {guestPhone}
+                        {lateAndNoShow.noshow.slice(0, 3).map((it: any) => (
+                          <div
+                            key={`ns-${it.reservationId}`}
+                            className="rounded-2xl border border-rose-400/30 bg-rose-950/10 p-3 text-sm"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-slate-100 font-semibold">
+                                {it.name}
+                              </span>
+                              <span className="text-rose-200 tabular-nums">
+                                +{it.diffMin}m
+                              </span>
+                            </div>
+                            <div className="mt-1 text-[11px] text-slate-400 flex items-center gap-3">
+                              <span className="inline-flex items-center gap-1">
+                                <Clock className="w-3 h-3" /> {it.time}
+                              </span>
+                              <span className="inline-flex items-center gap-1">
+                                <Users className="w-3 h-3" /> {it.pax}
+                              </span>
+                            </div>
                           </div>
-                        ) : null}
+                        ))}
                       </div>
-
-                      <div className="rounded-xl border border-white/10 bg-black/20 p-3">
-                        <div className="text-[10px] text-slate-400 uppercase mb-1">Permanenza</div>
-                        <div className="text-slate-100 font-semibold tabular-nums">
-                          {st === "OCCUPIED" ? `${minsOcc}m` : "-"}
-                        </div>
-                        <div className="mt-1 text-[11px] text-slate-300/80">
-                          Check-in:{" "}
-                          {formatTime(
-                            (selectedTableFresh as any)?.check_in_time ||
-                              (selectedTableFresh as any)?.check_in_at ||
-                              null
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* ACTIONS */}
-                  <div className="flex flex-wrap gap-2">
-                    {(() => {
-                      const waDigits = toWaDigits(guestPhone);
-                      const name = String(waTable?.guest_name || "Ospite");
-                      const pax = waTable?.guest_pax ?? "";
-                      const time = String(waTable?.guest_time || "");
-                      const msg = encodeURIComponent(
-                        `Ciao ${name}! Confermiamo prenotazione ${time ? `ore ${time}` : ""}${
-                          pax ? ` per ${pax} pax` : ""
-                        }.`
-                      );
-                      const href = waDigits ? `https://wa.me/${waDigits}?text=${msg}` : null;
-
-                      return href ? (
-                        <a
-                          href={href}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-2 rounded-2xl border border-emerald-400/50 bg-emerald-950/15 px-3 py-2 text-xs font-semibold text-emerald-100 hover:bg-emerald-500/10 transition"
-                          title="Apri WhatsApp Web"
-                        >
-                          <MessageCircle className="w-4 h-4" />
-                          WhatsApp
-                        </a>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => handleOpenWhatsApp(waTable)}
-                          disabled
-                          className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-semibold text-slate-300 transition opacity-50 cursor-not-allowed"
-                          title="Numero non disponibile"
-                        >
-                          <MessageCircle className="w-4 h-4" />
-                          WhatsApp
-                        </button>
-                      );
-                    })()}
-
-                    <button
-                      type="button"
-                      onClick={() => tid && void handleCheckout(tid)}
-                      disabled={!tid || busy}
-                      className="inline-flex items-center gap-2 rounded-2xl border border-cyan-400/50 bg-cyan-950/15 px-3 py-2 text-xs font-semibold text-cyan-100 hover:bg-cyan-500/10 transition disabled:opacity-50"
-                      title="Checkout tavolo"
-                    >
-                      <CreditCard className="w-4 h-4" />
-                      Checkout
-                    </button>
-
-                    {fullySeated ? (
-                      <button
-                        type="button"
-                        onClick={() => tid && void handleUnsetFullySeated(tid)}
-                        disabled={!tid || busy}
-                        className="inline-flex items-center gap-2 rounded-2xl border border-amber-300/50 bg-amber-950/15 px-3 py-2 text-xs font-semibold text-amber-100 hover:bg-amber-500/10 transition disabled:opacity-50"
-                        title="Annulla tutti seduti"
-                      >
-                        <BadgeX className="w-4 h-4" />
-                        Annulla seduti
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => tid && void handleMarkFullySeated(tid)}
-                        disabled={!tid || busy}
-                        className="inline-flex items-center gap-2 rounded-2xl border border-emerald-400/50 bg-emerald-950/15 px-3 py-2 text-xs font-semibold text-emerald-100 hover:bg-emerald-500/10 transition disabled:opacity-50"
-                        title="Segna tutti seduti"
-                      >
-                        <BadgeCheck className="w-4 h-4" />
-                        Tutti seduti
-                      </button>
                     )}
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void loadAiConfig({ force: true });
-                        showToast("⚙️ Config IA aggiornata", "ok");
-                      }}
-                      className="ml-auto inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.06] transition"
-                      title="Ricarica config IA dal DB"
-                    >
-                      <RefreshCw className="w-4 h-4" />
-                      Config
-                    </button>
                   </div>
 
-                  {/* POS DETAIL (per tavolo) */}
-                  {hasTicket ? (
-                    <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="text-[10px] uppercase text-slate-400">POS</div>
-                        <span
-                          className={`text-[10px] px-2 py-0.5 rounded-full border ${
-                            isPaid
-                              ? "border-emerald-400/50 bg-emerald-950/15 text-emerald-100"
-                              : "border-rose-400/50 bg-rose-950/15 text-rose-100"
-                          }`}
-                        >
-                          {isPaid ? "PAGATO" : "DA PAGARE"}
-                        </span>
-                      </div>
-
-                      <div className="mt-2 text-sm text-slate-100 font-semibold">
-                        Ticket: {String(pos?.ticket_id || "-")}
-                      </div>
-
-                      <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-slate-300">
-                        <span className="inline-flex items-center gap-1">
-                          <Receipt className="w-3 h-3" />{" "}
-                          {amount != null ? `€${typeof amount === "number" ? amount.toFixed(2) : "0.00"}` : "€-"}
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <Timer className="w-3 h-3" /> {posAge}m
-                        </span>
-                      </div>
-
-                      {pos?.note ? (
-                        <div className="mt-2 text-[11px] text-slate-400">{String(pos.note)}</div>
-                      ) : null}
-                    </div>
+                  {/* SERVICE QUEUE */}
+                  {queueSorted.length > 0 ? (
+                    <ServiceQueuePanel
+                      queueSorted={queueSorted}
+                      glassClass={UI.glass}
+                    />
                   ) : null}
 
-                  {/* NOTES */}
-                  <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="text-xs font-semibold text-slate-100">Note</div>
-                      <div className="text-[10px] text-slate-500 tabular-nums">{notes.length}</div>
-                    </div>
+                  {/* TABLE DETAILS */}
+<div className={`rounded-3xl p-5 ${UI.glass}`}>
+  <h3 className="text-sm font-semibold text-slate-100">Dettaglio tavolo</h3>
 
-                    <div className="mt-3 space-y-2 max-h-40 overflow-y-auto pr-1">
-                      {notes.length === 0 ? (
-                        <div className="text-[11px] text-slate-400">Nessuna nota per questo tavolo.</div>
-                      ) : (
-                        notes.slice(0, 6).map((n) => (
-                          <div
-                            key={`${n.tableId}-${n.createdAt}`}
-                            className="rounded-xl border border-white/10 bg-black/20 p-3"
-                          >
-                            <div className="text-[11px] text-slate-200 whitespace-pre-wrap leading-relaxed">
-                              {n.text}
-                            </div>
-                            <div className="mt-1 text-[10px] text-slate-500">
-                              {formatTime(n.createdAt)}
-                            </div>
-                          </div>
-                        ))
-                      )}
-                    
-                                  </div>
+  {!selectedTableFresh ? (
+    <p className="mt-3 text-sm text-slate-400">
+      Seleziona un tavolo per vedere dettagli.
+    </p>
+  ) : (
+    <div className="mt-4 space-y-3">
+      {/* PANNELLO DETTAGLIO (modulare) */}
+      <TableDetailPanel
+        glassClass={UI.glass}
+        ctx={{
+          selectedTableFresh,
+          actionBusy,
+          clockTick,
+          checkinFeedSafe,
+          snapshot,
+          lateAndNoShow,
+          posByTableId,
+          tableNotes,
+          noteDraft,
+          setNoteDraft,
+          handleAddNote,
+          handleCheckout,
+          handleUnsetFullySeated,
+          handleMarkFullySeated,
+          handleToggleBookmark,
+          tableBookmarks,
+          handleOpenWhatsApp,
+          toWaDigits,
+          loadAiConfig,
+          showToast,
+          deriveTableStateSmart,
+          getLocalISODate,
+          minutesSince,
+          asNumber,
+          findReservationForTable,
+          reservationLikeFromTable,
+          reservationNameOf,
+          reservationPaxOf,
+          reservationTimeOf,
+          reservationIdOf,
+          uiTableStateLabel,
+          formatTime,
+        }}
+      />
 
-
-                    <div className="mt-3 flex gap-2">
-                      <input
-                        value={noteDraft}
-                        onChange={(e) => setNoteDraft(e.target.value)}
-                        placeholder="Scrivi una nota rapida…"
-                        className="flex-1 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-400 outline-none focus:border-cyan-400/70"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleAddNote}
-                        className="rounded-xl border border-cyan-400/60 bg-cyan-950/20 px-3 py-2 text-sm font-semibold text-cyan-100 hover:bg-cyan-500/10 transition"
-                      >
-                        Salva
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* CONFIG RITARDI */}
-                  <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <div className="text-xs font-semibold text-slate-100">Config ritardi</div>
-                        <div className="mt-1 text-[11px] text-slate-400 leading-relaxed">
-                          Minuti usati per Ritardi, No-show, Release tavolo e Lunga permanenza.
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        {aiConfigDisabledRef.current ? (
-                          <span className="text-[10px] uppercase text-rose-200 border border-rose-400/40 bg-rose-950/20 px-2 py-0.5 rounded-full">
-                            OFF
-                          </span>
-                        ) : aiConfigDirty ? (
-                          <span className="text-[10px] uppercase text-amber-200 border border-amber-400/40 bg-amber-950/20 px-2 py-0.5 rounded-full">
-                            non salvato
-                          </span>
-                        ) : (
-                          <span className="text-[10px] uppercase text-emerald-200 border border-emerald-400/40 bg-emerald-950/20 px-2 py-0.5 rounded-full">
-                            ok
-                          </span>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setAiConfigDirty(false);
-                            setAiConfigDraft({
-                              late_grace_min: lateGraceMin,
-                              no_show_min: noShowMin,
-                              release_table_min: releaseTableMin,
-                              long_occ_min: longOccMin,
-                            });
-                          }}
-                          className="px-3 py-1.5 rounded-xl border border-white/10 bg-white/[0.04] text-[11px] text-slate-200 hover:bg-white/[0.07]"
-                          title="Ripristina dai valori attivi"
-                        >
-                          Reset
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={saveAiConfigFromDraft}
-                          disabled={!aiConfigDirty || aiConfigSaving || aiConfigDisabledRef.current}
-                          className={`px-3 py-1.5 rounded-xl border text-[11px] font-semibold ${
-                            !aiConfigDirty || aiConfigDisabledRef.current
-                              ? "border-white/10 bg-white/[0.03] text-slate-500"
-                              : "border-emerald-400/50 bg-emerald-950/25 text-emerald-100 hover:bg-emerald-950/35"
-                          }`}
-                          title="Salva i minuti"
-                        >
-                          {aiConfigSaving ? "Salvo..." : "Salva"}
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="mt-4 grid grid-cols-2 gap-3 text-[11px] text-slate-200">
-                      {/* Late grace */}
-                      <div className="rounded-xl border border-white/10 bg-black/20 p-3">
-                        <div className="text-[10px] uppercase tracking-wide text-slate-500">Late grace</div>
-                        <div className="mt-2 flex items-center justify-between gap-2">
-                          <button
-                            type="button"
-                            onClick={() => stepDraft("late_grace_min", -1, 1, 180)}
-                            className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
-                          >
-                            −
-                          </button>
-
-                          <input
-                            type="number"
-                            min={1}
-                            max={180}
-                            value={asNumber(aiConfigDraft?.late_grace_min, lateGraceMin)}
-                            onChange={(e) => setDraftVal("late_grace_min", clamp(asNumber(e.target.value, lateGraceMin), 1, 180))}
-                            className="w-20 text-center rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-slate-100 tabular-nums"
-                          />
-
-                          <button
-                            type="button"
-                            onClick={() => stepDraft("late_grace_min", +1, 1, 180)}
-                            className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
-                          >
-                            +
-                          </button>
-
-                          <div className="text-[11px] text-slate-400">min</div>
-                        </div>
-                      </div>
-
-                      {/* No-show */}
-                      <div className="rounded-xl border border-white/10 bg-black/20 p-3">
-                        <div className="text-[10px] uppercase tracking-wide text-slate-500">No-show</div>
-                        <div className="mt-2 flex items-center justify-between gap-2">
-                          <button
-                            type="button"
-                            onClick={() => stepDraft("no_show_min", -5, 5, 240)}
-                            className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
-                          >
-                            −
-                          </button>
-
-                          <input
-                            type="number"
-                            min={5}
-                            max={240}
-                            step={5}
-                            value={asNumber(aiConfigDraft?.no_show_min, noShowMin)}
-                            onChange={(e) => setDraftVal("no_show_min", clamp(asNumber(e.target.value, noShowMin), 5, 240))}
-                            className="w-20 text-center rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-slate-100 tabular-nums"
-                          />
-
-                          <button
-                            type="button"
-                            onClick={() => stepDraft("no_show_min", +5, 5, 240)}
-                            className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
-                          >
-                            +
-                          </button>
-
-                          <div className="text-[11px] text-slate-400">min</div>
-                        </div>
-                      </div>
-
-                      {/* Release tavolo */}
-                      <div className="rounded-xl border border-white/10 bg-black/20 p-3">
-                        <div className="text-[10px] uppercase tracking-wide text-slate-500">Release tavolo</div>
-                        <div className="mt-2 flex items-center justify-between gap-2">
-                          <button
-                            type="button"
-                            onClick={() => stepDraft("release_table_min", -5, 5, 240)}
-                            className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
-                          >
-                            −
-                          </button>
-
-                          <input
-                            type="number"
-                            min={5}
-                            max={240}
-                            step={5}
-                            value={asNumber(aiConfigDraft?.release_table_min, releaseTableMin)}
-                            onChange={(e) =>
-                              setDraftVal("release_table_min", clamp(asNumber(e.target.value, releaseTableMin), 5, 240))
-                            }
-                            className="w-20 text-center rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-slate-100 tabular-nums"
-                          />
-
-                          <button
-                            type="button"
-                            onClick={() => stepDraft("release_table_min", +5, 5, 240)}
-                            className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
-                          >
-                            +
-                          </button>
-
-                          <div className="text-[11px] text-slate-400">min</div>
-                        </div>
-                      </div>
-
-                      {/* Lunga permanenza */}
-                      <div className="rounded-xl border border-white/10 bg-black/20 p-3">
-                        <div className="text-[10px] uppercase tracking-wide text-slate-500">Lunga permanenza</div>
-                        <div className="mt-2 flex items-center justify-between gap-2">
-                          <button
-                            type="button"
-                            onClick={() => stepDraft("long_occ_min", -10, 30, 400)}
-                            className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
-                          >
-                            −
-                          </button>
-
-                          <input
-                            type="number"
-                            min={30}
-                            max={400}
-                            step={10}
-                            value={asNumber(aiConfigDraft?.long_occ_min, longOccMin)}
-                            onChange={(e) => setDraftVal("long_occ_min", clamp(asNumber(e.target.value, longOccMin), 30, 400))}
-                            className="w-20 text-center rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-slate-100 tabular-nums"
-                          />
-
-                          <button
-                            type="button"
-                            onClick={() => stepDraft("long_occ_min", +10, 30, 400)}
-                            className="w-8 h-8 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
-                          >
-                            +
-                          </button>
-
-                          <div className="text-[11px] text-slate-400">min</div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {aiConfigDisabledRef.current ? (
-                      <div className="mt-3 text-[11px] text-rose-200">
-                        Config non disponibile. Se vuoi, abilitiamo il pannello in Impostazioni.
-                      </div>
-                    ) : null}
-                  </div>
-                </>
-              );
-            })()}
-          </div>
-        )}
-      </div>
-
-      {/* STAFF QUICK */}
-      {staffSummary ? (
-        <div className={`rounded-3xl p-5 ${UI.glass}`}>
-          <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
-            <Users className="w-4 h-4 text-cyan-200" />
-            Staff (oggi)
-          </h3>
-          <div className="mt-3 space-y-2">
-            {(staffSummary?.rows ?? []).map((r: any) => {
-              const gap = asNumber(r.rec, 0) - asNumber(r.alloc, 0);
-              return (
-                <div
-                  key={r.role}
-                  className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 flex items-center justify-between"
-                >
-                  <div className="text-sm text-slate-100 font-semibold capitalize">{r.role}</div>
-                  <div className="text-[11px] text-slate-300 tabular-nums">
-                    alloc {r.alloc} · rec {r.rec} ·{" "}
-                    <span className={gap > 0 ? "text-amber-200" : "text-emerald-200"}>
-                      {gap > 0 ? `+${gap}` : gap}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      ) : null}
-    </aside>
-  ) : null;
-})()}
-</section>
+      {/* CONFIG RITARDI (Opzione A: resta nel page.tsx) */}
+      <ConfigRitardiPanel
+        glassClass={UI.glass}
+        ctx={{
+          aiConfigDisabledRef,
+          aiConfigDirty,
+          aiConfigSaving, // ✅ ora è LETTO
+          aiConfigDraft,
+          lateGraceMin,
+          noShowMin,
+          releaseTableMin,
+          longOccMin,
+          setAiConfigDirty,
+          setAiConfigDraft,
+          setDraftVal, // ✅ ora è LETTO
+          stepDraft, // ✅ ora è LETTO
+          saveAiConfigFromDraft, // ✅ ora è LETTO
+        }}
+      />
+    </div>
+  )}
 </div>
-</main>
-);
+
+
+
+                  {/* STAFF QUICK */}
+                  <StaffQuickPanel
+                    staffSummary={staffSummary}
+                    glassClass={UI.glass}
+                  />
+                </aside>
+              ) : null}
+            </section>
+          );
+        })()}
+      </div>
+    </main>
+  );
 }

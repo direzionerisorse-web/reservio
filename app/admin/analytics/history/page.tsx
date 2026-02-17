@@ -37,13 +37,11 @@ export default function HistoryPage() {
 
   // tenant (SaaS)
   const restaurantId = useRestaurantStore((s: any) => {
-    return (
-      s?.restaurantId ||
+    return (s?.restaurantId ||
       s?.restaurant_id ||
       s?.selectedRestaurantId ||
       s?.selectedRestaurant?.id ||
-      null
-    ) as string | null;
+      null) as string | null;
   });
 
   // CARICA STORICO (tenant-aware)
@@ -151,9 +149,21 @@ export default function HistoryPage() {
   function exportCsv() {
     if (!filtered.length) return;
 
-    const headers = ["date", "total_reservations", "total_guests", "peak_hour", "peak_guests"];
+    const headers = [
+      "date",
+      "total_reservations",
+      "total_guests",
+      "peak_hour",
+      "peak_guests",
+    ];
     const rows = filtered.map((r) =>
-      [r.date, r.total_reservations, r.total_guests, r.peak_hour ?? "", r.peak_guests ?? ""].join(";")
+      [
+        r.date,
+        r.total_reservations,
+        r.total_guests,
+        r.peak_hour ?? "",
+        r.peak_guests ?? "",
+      ].join(";"),
     );
     const csv = [headers.join(";"), ...rows].join("\n");
 
@@ -222,8 +232,12 @@ export default function HistoryPage() {
       {/* HEADER */}
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-3xl font-bold text-teal-300 mb-1">📚 Analytics — Storico</h1>
-          <p className="text-slate-400 text-sm">Trend e base dati per previsione e pianificazione.</p>
+          <h1 className="text-3xl font-bold text-teal-300 mb-1">
+            📚 Analytics — Storico
+          </h1>
+          <p className="text-slate-400 text-sm">
+            Trend e base dati per previsione e pianificazione.
+          </p>
         </div>
 
         <div className="flex gap-3 no-print">
@@ -238,22 +252,30 @@ export default function HistoryPage() {
 
       {!restaurantId && (
         <div className="neon-card p-4">
-          <p className="text-slate-300 text-sm">Seleziona un ristorante per vedere lo storico.</p>
+          <p className="text-slate-300 text-sm">
+            Seleziona un ristorante per vedere lo storico.
+          </p>
         </div>
       )}
 
-      {restaurantId && loading && <p className="text-slate-300">Caricamento storico…</p>}
+      {restaurantId && loading && (
+        <p className="text-slate-300">Caricamento storico…</p>
+      )}
       {restaurantId && error && <p className="text-rose-300">{error}</p>}
 
       {restaurantId && !loading && !error && (
         <div className="space-y-8">
           {/* FILTRI PERIODO */}
           <div className="neon-card p-4">
-            <h2 className="text-lg font-bold text-teal-300 mb-2">🎛️ Filtri periodo</h2>
+            <h2 className="text-lg font-bold text-teal-300 mb-2">
+              🎛️ Filtri periodo
+            </h2>
 
             <div className="flex flex-wrap gap-4 items-end">
               <div>
-                <label className="block text-xs text-slate-400 mb-1">Tipo periodo</label>
+                <label className="block text-xs text-slate-400 mb-1">
+                  Tipo periodo
+                </label>
                 <select
                   value={periodType}
                   onChange={(e) => setPeriodType(e.target.value as PeriodType)}
@@ -270,7 +292,9 @@ export default function HistoryPage() {
               {periodType === "month" && (
                 <>
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1">Mese</label>
+                    <label className="block text-xs text-slate-400 mb-1">
+                      Mese
+                    </label>
                     <select
                       value={month}
                       onChange={(e) => setMonth(Number(e.target.value))}
@@ -285,7 +309,9 @@ export default function HistoryPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1">Anno</label>
+                    <label className="block text-xs text-slate-400 mb-1">
+                      Anno
+                    </label>
                     <select
                       value={year}
                       onChange={(e) => setYear(Number(e.target.value))}
@@ -303,7 +329,9 @@ export default function HistoryPage() {
 
               {periodType === "year" && (
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">Anno</label>
+                  <label className="block text-xs text-slate-400 mb-1">
+                    Anno
+                  </label>
                   <select
                     value={year}
                     onChange={(e) => setYear(Number(e.target.value))}
@@ -321,7 +349,9 @@ export default function HistoryPage() {
               {periodType === "custom" && (
                 <>
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1">Dal</label>
+                    <label className="block text-xs text-slate-400 mb-1">
+                      Dal
+                    </label>
                     <input
                       type="date"
                       value={customFrom}
@@ -330,7 +360,9 @@ export default function HistoryPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1">Al</label>
+                    <label className="block text-xs text-slate-400 mb-1">
+                      Al
+                    </label>
                     <input
                       type="date"
                       value={customTo}
@@ -343,7 +375,8 @@ export default function HistoryPage() {
 
               <div className="ml-auto text-right text-xs text-slate-400">
                 <p>
-                  Righe attive: <span className="text-teal-300">{filtered.length}</span>
+                  Righe attive:{" "}
+                  <span className="text-teal-300">{filtered.length}</span>
                 </p>
               </div>
             </div>
@@ -354,11 +387,20 @@ export default function HistoryPage() {
 
           {/* TREND */}
           <div className="neon-card p-4">
-            <h2 className="text-xl font-bold text-teal-300 mb-2">📈 Trend — Ospiti & Prenotazioni</h2>
+            <h2 className="text-xl font-bold text-teal-300 mb-2">
+              📈 Trend — Ospiti & Prenotazioni
+            </h2>
             {filtered.length === 0 ? (
-              <p className="text-slate-300 text-sm">Nessun dato nel periodo selezionato.</p>
+              <p className="text-slate-300 text-sm">
+                Nessun dato nel periodo selezionato.
+              </p>
             ) : (
-              <Chart options={trendOptions} series={trendSeries.series} type="area" height={300} />
+              <Chart
+                options={trendOptions}
+                series={trendSeries.series}
+                type="area"
+                height={300}
+              />
             )}
           </div>
 
@@ -382,13 +424,17 @@ export default function HistoryPage() {
               </div>
             )}
             {!aiText && !aiError && !aiLoading && (
-              <p className="text-slate-400 text-sm">Usa lo storico come base per pianificazione e stima carico.</p>
+              <p className="text-slate-400 text-sm">
+                Usa lo storico come base per pianificazione e stima carico.
+              </p>
             )}
           </div>
 
           {/* ESPORTAZIONI */}
           <div className="neon-card p-4 no-print">
-            <h2 className="text-lg font-bold text-teal-300 mb-2">📦 Esportazioni</h2>
+            <h2 className="text-lg font-bold text-teal-300 mb-2">
+              📦 Esportazioni
+            </h2>
             <div className="flex flex-wrap gap-3">
               <button
                 onClick={exportCsv}
@@ -406,7 +452,8 @@ export default function HistoryPage() {
               </button>
             </div>
             <p className="text-xs text-slate-500 mt-2">
-              Per il PDF, usa la finestra di stampa del browser e seleziona "Salva come PDF".
+              Per il PDF, usa la finestra di stampa del browser e seleziona
+              "Salva come PDF".
             </p>
           </div>
         </div>

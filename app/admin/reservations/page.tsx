@@ -1,46 +1,51 @@
-'use client'
+"use client";
 
-import { useEffect, useMemo, useState, useCallback, useRef } from 'react'
-import { Printer, Eye, Edit2, Trash2, ChevronDown } from 'lucide-react'
-import { supabase } from '@/lib/supabaseClient'
-import { useRestaurantStore } from '@/lib/store'
-import ReservationModal from '@/components/ReservationModal'
-import ReservationDetailModal from '@/components/ReservationDetailModal'
+import { useEffect, useMemo, useState, useCallback, useRef } from "react";
+import { Printer, Eye, Edit2, Trash2, ChevronDown } from "lucide-react";
+import { supabase } from "@/lib/supabaseClient";
+import { useRestaurantStore } from "@/lib/store";
+import ReservationModal from "@/components/ReservationModal";
+import ReservationDetailModal from "@/components/ReservationDetailModal";
 
-type ReservationStatus = 'confirmed' | 'pending' | 'completed' | 'cancelled' | 'waiting_list'
+type ReservationStatus =
+  | "confirmed"
+  | "pending"
+  | "completed"
+  | "cancelled"
+  | "waiting_list";
 
 interface Reservation {
-  id: string
-  restaurant_id?: string | null
-  name: string
-  phone: string
-  email?: string
-  date: string
-  time: string
-  guests_adults?: number
-  guests_children?: number
-  pax: number
-  area?: string
-  status: ReservationStatus
-  special_requests?: string
-  created_at?: string
+  id: string;
+  restaurant_id?: string | null;
+  name: string;
+  phone: string;
+  email?: string;
+  date: string;
+  time: string;
+  guests_adults?: number;
+  guests_children?: number;
+  pax: number;
+  area?: string;
+  status: ReservationStatus;
+  special_requests?: string;
+  created_at?: string;
 }
 
 interface Area {
-  id: string
-  restaurant_id?: string | null
-  name: string
-  max_tables: number
-  max_capacity?: number
+  id: string;
+  restaurant_id?: string | null;
+  name: string;
+  max_tables: number;
+  max_capacity?: number;
 }
 
 const statusLabels: Record<ReservationStatus, string> = {
-  confirmed: 'Confermata',
-  pending: 'In Attesa',
-  completed: 'Completata',
-  cancelled: 'Annullata',
-  waiting_list: 'Lista Attesa',
-}
+  confirmed: "Confermata",
+  pending: "In Attesa",
+  completed: "Completata",
+  cancelled: "Annullata",
+  waiting_list: "Lista Attesa",
+};
 
 // ✅ COLORI SUPER TECH
 const statusStyles: Record<
@@ -48,135 +53,145 @@ const statusStyles: Record<
   { bg: string; badge: string; text: string; border: string }
 > = {
   confirmed: {
-    bg: 'from-emerald-900/40 to-emerald-950/60',
-    badge: 'bg-emerald-500/20 text-emerald-200 border border-emerald-500/30',
-    text: 'text-emerald-200',
-    border: 'border-emerald-500/20',
+    bg: "from-emerald-900/40 to-emerald-950/60",
+    badge: "bg-emerald-500/20 text-emerald-200 border border-emerald-500/30",
+    text: "text-emerald-200",
+    border: "border-emerald-500/20",
   },
   pending: {
-    bg: 'from-amber-900/40 to-amber-950/60',
-    badge: 'bg-amber-500/20 text-amber-200 border border-amber-500/30',
-    text: 'text-amber-200',
-    border: 'border-amber-500/20',
+    bg: "from-amber-900/40 to-amber-950/60",
+    badge: "bg-amber-500/20 text-amber-200 border border-amber-500/30",
+    text: "text-amber-200",
+    border: "border-amber-500/20",
   },
   completed: {
-    bg: 'from-cyan-900/40 to-cyan-950/60',
-    badge: 'bg-cyan-500/20 text-cyan-200 border border-cyan-500/30',
-    text: 'text-cyan-200',
-    border: 'border-cyan-500/20',
+    bg: "from-cyan-900/40 to-cyan-950/60",
+    badge: "bg-cyan-500/20 text-cyan-200 border border-cyan-500/30",
+    text: "text-cyan-200",
+    border: "border-cyan-500/20",
   },
   cancelled: {
-    bg: 'from-rose-900/40 to-rose-950/60',
-    badge: 'bg-rose-500/20 text-rose-200 border border-rose-500/30',
-    text: 'text-rose-200',
-    border: 'border-rose-500/20',
+    bg: "from-rose-900/40 to-rose-950/60",
+    badge: "bg-rose-500/20 text-rose-200 border border-rose-500/30",
+    text: "text-rose-200",
+    border: "border-rose-500/20",
   },
   waiting_list: {
-    bg: 'from-purple-900/40 to-purple-950/60',
-    badge: 'bg-purple-500/20 text-purple-200 border border-purple-500/30',
-    text: 'text-purple-200',
-    border: 'border-purple-500/20',
+    bg: "from-purple-900/40 to-purple-950/60",
+    badge: "bg-purple-500/20 text-purple-200 border border-purple-500/30",
+    text: "text-purple-200",
+    border: "border-purple-500/20",
   },
-}
+};
 
 function todayISO() {
-  const d = new Date()
-  const yyyy = d.getFullYear()
-  const mm = String(d.getMonth() + 1).padStart(2, '0')
-  const dd = String(d.getDate()).padStart(2, '0')
-  return `${yyyy}-${mm}-${dd}`
+  const d = new Date();
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
 }
 
 function hhmm(t: string) {
-  if (!t) return ''
-  const s = String(t).trim()
-  if (!s) return ''
-  if (/^\d{2}:\d{2}$/.test(s)) return s
-  const m = s.match(/^(\d{1,2})(?::?(\d{2}))?$/)
-  if (!m) return s
-  const h = String(Number(m[1] || 0)).padStart(2, '0')
-  const mi = String(Number(m[2] || 0)).padStart(2, '0')
-  return `${h}:${mi}`
+  if (!t) return "";
+  const s = String(t).trim();
+  if (!s) return "";
+  if (/^\d{2}:\d{2}$/.test(s)) return s;
+  const m = s.match(/^(\d{1,2})(?::?(\d{2}))?$/);
+  if (!m) return s;
+  const h = String(Number(m[1] || 0)).padStart(2, "0");
+  const mi = String(Number(m[2] || 0)).padStart(2, "0");
+  return `${h}:${mi}`;
 }
 
 function safeDateLabel(date: string) {
   try {
-    const [y, m, d] = date.split('-').map((x) => Number(x))
-    if (!y || !m || !d) return date
-    const dt = new Date(y, m - 1, d)
-    return dt.toLocaleDateString('it-IT', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })
+    const [y, m, d] = date.split("-").map((x) => Number(x));
+    if (!y || !m || !d) return date;
+    const dt = new Date(y, m - 1, d);
+    return dt.toLocaleDateString("it-IT", {
+      weekday: "short",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
   } catch {
-    return date
+    return date;
   }
 }
 
 export default function ReservationsPage() {
-  const restaurantId = useRestaurantStore((s) => s.restaurantId)
+  const restaurantId = useRestaurantStore((s) => s.restaurantId);
 
-  const [reservations, setReservations] = useState<Reservation[]>([])
-  const [areas, setAreas] = useState<Area[]>([])
-  const [areaNameMap, setAreaNameMap] = useState<Map<string, string>>(new Map())
-  const [loading, setLoading] = useState(true)
+  const [reservations, setReservations] = useState<Reservation[]>([]);
+  const [areas, setAreas] = useState<Area[]>([]);
+  const [areaNameMap, setAreaNameMap] = useState<Map<string, string>>(
+    new Map(),
+  );
+  const [loading, setLoading] = useState(true);
 
-  const [selectedReservation, setSelectedReservation] = useState<Reservation | null>(null)
-  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false)
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false)
+  const [selectedReservation, setSelectedReservation] =
+    useState<Reservation | null>(null);
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 
   // ✅ focus date dalla query (per badge "posti disponibili" e auto-expand)
-  const [focusDate, setFocusDate] = useState<string | null>(null)
+  const [focusDate, setFocusDate] = useState<string | null>(null);
 
-  const [expandedDates, setExpandedDates] = useState<Set<string>>(new Set())
+  const [expandedDates, setExpandedDates] = useState<Set<string>>(new Set());
 
   // ✅ capacità globale (restaurant_settings.global_capacity)
-  const [globalCapacity, setGlobalCapacity] = useState<number>(200)
+  const [globalCapacity, setGlobalCapacity] = useState<number>(200);
 
   // ✅ evita reopening continuo
-  const didAutoOpenRef = useRef(false)
+  const didAutoOpenRef = useRef(false);
 
   // --------------------------------------------
   // 1) Auto-open MODAL se arrivi con ?new=1
   //    (questo risolve il problema del Calendar)
   // --------------------------------------------
   useEffect(() => {
-    if (typeof window === 'undefined') return
+    if (typeof window === "undefined") return;
 
-    const sp = new URLSearchParams(window.location.search)
-    const qDate = sp.get('date') || null
-    const qTime = sp.get('time') || ''
-    const qStatus = (sp.get('status') as ReservationStatus) || 'confirmed'
+    const sp = new URLSearchParams(window.location.search);
+    const qDate = sp.get("date") || null;
+    const qTime = sp.get("time") || "";
+    const qStatus = (sp.get("status") as ReservationStatus) || "confirmed";
 
-    if (qDate) setFocusDate(qDate)
+    if (qDate) setFocusDate(qDate);
 
-    const isNew = sp.get('new') === '1'
-    if (!isNew) return
-    if (didAutoOpenRef.current) return
-    didAutoOpenRef.current = true
+    const isNew = sp.get("new") === "1";
+    if (!isNew) return;
+    if (didAutoOpenRef.current) return;
+    didAutoOpenRef.current = true;
 
     const draft: Reservation = {
-      id: '',
+      id: "",
       restaurant_id: restaurantId || null,
-      name: '',
-      phone: '',
-      email: '',
+      name: "",
+      phone: "",
+      email: "",
       date: qDate || todayISO(),
       time: hhmm(qTime),
       guests_adults: 1,
       guests_children: 0,
       pax: 1,
-      area: '',
-      status: qStatus || 'confirmed',
-      special_requests: '',
-    }
+      area: "",
+      status: qStatus || "confirmed",
+      special_requests: "",
+    };
 
-    setSelectedReservation(draft)
-    setIsEditModalOpen(true)
+    setSelectedReservation(draft);
+    setIsEditModalOpen(true);
 
     // ✅ rimuovo "new=1" dalla URL così non si riapre ad ogni refresh
-    sp.delete('new')
-    const qs = sp.toString()
-    const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname
-    window.history.replaceState(null, '', nextUrl)
-  }, [restaurantId])
+    sp.delete("new");
+    const qs = sp.toString();
+    const nextUrl = qs
+      ? `${window.location.pathname}?${qs}`
+      : window.location.pathname;
+    window.history.replaceState(null, "", nextUrl);
+  }, [restaurantId]);
 
   // --------------------------------------------
   // 2) fetch settings: global_capacity
@@ -184,183 +199,216 @@ export default function ReservationsPage() {
   useEffect(() => {
     const fetchCap = async () => {
       try {
-        if (!restaurantId) return
+        if (!restaurantId) return;
         const { data, error } = await supabase
-          .from('restaurant_settings')
-          .select('global_capacity')
-          .eq('restaurant_id', restaurantId)
-          .maybeSingle()
+          .from("restaurant_settings")
+          .select("global_capacity")
+          .eq("restaurant_id", restaurantId)
+          .maybeSingle();
 
-        if (error) throw error
-        const cap = Number((data as any)?.global_capacity || 0) || 200
-        setGlobalCapacity(cap)
+        if (error) throw error;
+        const cap = Number((data as any)?.global_capacity || 0) || 200;
+        setGlobalCapacity(cap);
       } catch {
-        setGlobalCapacity(200)
+        setGlobalCapacity(200);
       }
-    }
-    fetchCap()
-  }, [restaurantId])
+    };
+    fetchCap();
+  }, [restaurantId]);
 
   // Fetch aree (MULTI-TENANT + fallback schema)
   const fetchAreas = useCallback(async () => {
     try {
       if (!restaurantId) {
-        setAreas([])
-        setAreaNameMap(new Map())
-        return
+        setAreas([]);
+        setAreaNameMap(new Map());
+        return;
       }
 
-      const r1 = await supabase.from('restaurant_areas').select('*').eq('restaurant_id', restaurantId).order('name')
-      let list: Area[] = []
+      const r1 = await supabase
+        .from("restaurant_areas")
+        .select("*")
+        .eq("restaurant_id", restaurantId)
+        .order("name");
+      let list: Area[] = [];
 
       if (!r1.error) {
-        list = (r1.data as Area[]) || []
+        list = (r1.data as Area[]) || [];
       } else {
-        const r2 = await supabase.from('restaurant_areas').select('*').order('name')
-        if (r2.error) throw r2.error
-        list = (r2.data as Area[]) || []
+        const r2 = await supabase
+          .from("restaurant_areas")
+          .select("*")
+          .order("name");
+        if (r2.error) throw r2.error;
+        list = (r2.data as Area[]) || [];
       }
 
-      setAreas(list)
-      const m = new Map<string, string>()
-      list.forEach((a) => m.set(a.id, a.name))
-      setAreaNameMap(m)
+      setAreas(list);
+      const m = new Map<string, string>();
+      list.forEach((a) => m.set(a.id, a.name));
+      setAreaNameMap(m);
     } catch (err) {
-      console.error('❌ Errore fetch aree:', err)
-      setAreas([])
-      setAreaNameMap(new Map())
+      console.error("❌ Errore fetch aree:", err);
+      setAreas([]);
+      setAreaNameMap(new Map());
     }
-  }, [restaurantId])
+  }, [restaurantId]);
 
   const refreshReservations = useCallback(
     async (opts?: { silent?: boolean }) => {
-      const silent = opts?.silent ?? true
+      const silent = opts?.silent ?? true;
       try {
         if (!restaurantId) {
-          setReservations([])
-          return
+          setReservations([]);
+          return;
         }
 
-        if (!silent) setLoading(true)
+        if (!silent) setLoading(true);
 
         const { data, error } = await supabase
-          .from('reservations')
-          .select('*')
-          .eq('restaurant_id', restaurantId)
-          .order('date', { ascending: false })
-          .order('time', { ascending: true })
+          .from("reservations")
+          .select("*")
+          .eq("restaurant_id", restaurantId)
+          .order("date", { ascending: false })
+          .order("time", { ascending: true });
 
-        if (error) throw error
-        setReservations((data as Reservation[]) || [])
+        if (error) throw error;
+        setReservations((data as Reservation[]) || []);
       } catch (err) {
-        console.error('❌ Errore fetch prenotazioni:', err)
-        setReservations([])
+        console.error("❌ Errore fetch prenotazioni:", err);
+        setReservations([]);
       } finally {
-        if (!silent) setLoading(false)
+        if (!silent) setLoading(false);
       }
     },
-    [restaurantId]
-  )
+    [restaurantId],
+  );
 
   // Fetch iniziale (aree + prenotazioni)
   useEffect(() => {
     (async () => {
-      setLoading(true)
-      await fetchAreas()
-      await refreshReservations({ silent: true })
-      setLoading(false)
-    })()
-  }, [fetchAreas, refreshReservations])
+      setLoading(true);
+      await fetchAreas();
+      await refreshReservations({ silent: true });
+      setLoading(false);
+    })();
+  }, [fetchAreas, refreshReservations]);
 
   // ✅ REALTIME (MULTI-TENANT)
   useEffect(() => {
-    if (!restaurantId) return
+    if (!restaurantId) return;
 
     const channel = supabase
       .channel(`reservations-all:${restaurantId}`)
       .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'reservations', filter: `restaurant_id=eq.${restaurantId}` },
-        () => refreshReservations({ silent: true })
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "reservations",
+          filter: `restaurant_id=eq.${restaurantId}`,
+        },
+        () => refreshReservations({ silent: true }),
       )
-      .subscribe()
+      .subscribe();
 
     return () => {
-      supabase.removeChannel(channel)
-    }
-  }, [restaurantId, refreshReservations])
+      supabase.removeChannel(channel);
+    };
+  }, [restaurantId, refreshReservations]);
 
   // Delete
   const handleDelete = async (id: string) => {
     if (!restaurantId) {
-      alert('⚠️ restaurant_id mancante')
-      return
+      alert("⚠️ restaurant_id mancante");
+      return;
     }
-    if (!window.confirm('Sei sicuro di voler eliminare questa prenotazione?')) return
+    if (!window.confirm("Sei sicuro di voler eliminare questa prenotazione?"))
+      return;
 
-    const { error } = await supabase.from('reservations').delete().eq('id', id).eq('restaurant_id', restaurantId)
+    const { error } = await supabase
+      .from("reservations")
+      .delete()
+      .eq("id", id)
+      .eq("restaurant_id", restaurantId);
 
     if (!error) {
-      setReservations((prev) => prev.filter((r) => r.id !== id))
-      alert('✅ Prenotazione eliminata')
+      setReservations((prev) => prev.filter((r) => r.id !== id));
+      alert("✅ Prenotazione eliminata");
     } else {
-      console.error('❌ Errore eliminazione:', error)
-      alert("❌ Errore nell'eliminazione")
+      console.error("❌ Errore eliminazione:", error);
+      alert("❌ Errore nell'eliminazione");
     }
-  }
+  };
 
   // Toggle expand
   const toggleDate = (date: string) => {
-    const newSet = new Set(expandedDates)
-    if (newSet.has(date)) newSet.delete(date)
-    else newSet.add(date)
-    setExpandedDates(newSet)
-  }
+    const newSet = new Set(expandedDates);
+    if (newSet.has(date)) newSet.delete(date);
+    else newSet.add(date);
+    setExpandedDates(newSet);
+  };
 
   // Raggruppa per data (memoized: evita oggetti nuovi ad ogni render)
   const groupedByDate: Record<string, Reservation[]> = useMemo(() => {
-    const grouped: Record<string, Reservation[]> = {}
+    const grouped: Record<string, Reservation[]> = {};
     for (const res of reservations) {
-      const d = res.date
-      ;(grouped[d] ??= []).push(res)
+      const d = res.date;
+      (grouped[d] ??= []).push(res);
     }
-    return grouped
-  }, [reservations])
+    return grouped;
+  }, [reservations]);
 
   const sortedDates = useMemo(
     () => Object.keys(groupedByDate).sort((a, b) => (a < b ? 1 : -1)),
-    [groupedByDate]
-  )
-
+    [groupedByDate],
+  );
 
   // ✅ auto expand del giorno in query (quando arrivano i dati)
   useEffect(() => {
-    if (!focusDate) return
-    if (!groupedByDate[focusDate]) return
-    setExpandedDates((prev) => new Set([...Array.from(prev), focusDate]))
-  }, [focusDate, groupedByDate])
+    if (!focusDate) return;
+    if (!groupedByDate[focusDate]) return;
+    setExpandedDates((prev) => new Set([...Array.from(prev), focusDate]));
+  }, [focusDate, groupedByDate]);
 
   // ✅ posti disponibili + semaforo (solo confirmed, per la data in query)
   const availabilityBadge = useMemo(() => {
-    if (!focusDate) return null
-    const day = groupedByDate[focusDate] || []
-    const booked = day.filter((r) => r.status === 'confirmed').reduce((sum, r) => sum + (Number(r.pax) || 0), 0)
-    const cap = Math.max(Number(globalCapacity || 0) || 0, 1)
-    const remaining = Math.max(cap - booked, 0)
+    if (!focusDate) return null;
+    const day = groupedByDate[focusDate] || [];
+    const booked = day
+      .filter((r) => r.status === "confirmed")
+      .reduce((sum, r) => sum + (Number(r.pax) || 0), 0);
+    const cap = Math.max(Number(globalCapacity || 0) || 0, 1);
+    const remaining = Math.max(cap - booked, 0);
 
-    const usedPct = booked / cap
+    const usedPct = booked / cap;
     const sema =
       usedPct >= 0.95
-        ? { dot: 'bg-rose-500', ring: 'ring-rose-500/40', text: 'text-rose-200', label: 'Pieno/quasi pieno' }
+        ? {
+            dot: "bg-rose-500",
+            ring: "ring-rose-500/40",
+            text: "text-rose-200",
+            label: "Pieno/quasi pieno",
+          }
         : usedPct >= 0.8
-          ? { dot: 'bg-amber-400', ring: 'ring-amber-400/40', text: 'text-amber-200', label: 'Quasi pieno' }
-          : { dot: 'bg-emerald-400', ring: 'ring-emerald-400/40', text: 'text-emerald-200', label: 'OK' }
+          ? {
+              dot: "bg-amber-400",
+              ring: "ring-amber-400/40",
+              text: "text-amber-200",
+              label: "Quasi pieno",
+            }
+          : {
+              dot: "bg-emerald-400",
+              ring: "ring-emerald-400/40",
+              text: "text-emerald-200",
+              label: "OK",
+            };
 
-    return { booked, cap, remaining, ...sema }
-  }, [focusDate, groupedByDate, globalCapacity])
+    return { booked, cap, remaining, ...sema };
+  }, [focusDate, groupedByDate, globalCapacity]);
 
   if (loading) {
-    return <div className="text-white p-8 text-center">Caricamento...</div>
+    return <div className="text-white p-8 text-center">Caricamento...</div>;
   }
 
   return (
@@ -370,7 +418,8 @@ export default function ReservationsPage() {
       {!restaurantId && (
         <div className="p-6">
           <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 text-amber-200 text-sm">
-            ⚠️ <b>restaurant_id mancante</b>: seleziona un ristorante per vedere le prenotazioni.
+            ⚠️ <b>restaurant_id mancante</b>: seleziona un ristorante per vedere
+            le prenotazioni.
           </div>
         </div>
       )}
@@ -383,17 +432,29 @@ export default function ReservationsPage() {
               📊 PRENOTAZIONI
             </h1>
             <div className="flex flex-wrap items-center gap-2 mt-2">
-              <p className="text-slate-400 text-sm">Tutte le prenotazioni • {reservations.length} totali • {areas.length} aree</p>
+              <p className="text-slate-400 text-sm">
+                Tutte le prenotazioni • {reservations.length} totali •{" "}
+                {areas.length} aree
+              </p>
 
               {focusDate && availabilityBadge && (
                 <span
                   className={`inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 ring-1 ${availabilityBadge.ring}`}
                   title={`Capienza globale: ${availabilityBadge.cap}. Confermate: ${availabilityBadge.booked}. Disponibili: ${availabilityBadge.remaining}.`}
                 >
-                  <span className={`w-2.5 h-2.5 rounded-full ${availabilityBadge.dot}`} />
+                  <span
+                    className={`w-2.5 h-2.5 rounded-full ${availabilityBadge.dot}`}
+                  />
                   <span className="text-xs text-slate-200">
-                    {safeDateLabel(focusDate)} • <b className={availabilityBadge.text}>{availabilityBadge.remaining}</b> posti disponibili
-                    <span className="text-slate-400"> ( {availabilityBadge.booked}/{availabilityBadge.cap} )</span>
+                    {safeDateLabel(focusDate)} •{" "}
+                    <b className={availabilityBadge.text}>
+                      {availabilityBadge.remaining}
+                    </b>{" "}
+                    posti disponibili
+                    <span className="text-slate-400">
+                      {" "}
+                      ( {availabilityBadge.booked}/{availabilityBadge.cap} )
+                    </span>
                   </span>
                 </span>
               )}
@@ -402,22 +463,22 @@ export default function ReservationsPage() {
                 type="button"
                 onClick={() => {
                   const draft: Reservation = {
-                    id: '',
+                    id: "",
                     restaurant_id: restaurantId || null,
-                    name: '',
-                    phone: '',
-                    email: '',
+                    name: "",
+                    phone: "",
+                    email: "",
                     date: focusDate || todayISO(),
-                    time: '',
+                    time: "",
                     guests_adults: 1,
                     guests_children: 0,
                     pax: 1,
-                    area: '',
-                    status: 'confirmed',
-                    special_requests: '',
-                  }
-                  setSelectedReservation(draft)
-                  setIsEditModalOpen(true)
+                    area: "",
+                    status: "confirmed",
+                    special_requests: "",
+                  };
+                  setSelectedReservation(draft);
+                  setIsEditModalOpen(true);
                 }}
                 className="ml-1 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-cyan-200 hover:bg-white/10 transition text-xs font-semibold"
               >
@@ -444,19 +505,28 @@ export default function ReservationsPage() {
           </div>
         ) : (
           sortedDates.map((date) => {
-            const dayReservations = groupedByDate[date]
-            const isExpanded = expandedDates.has(date)
-            const dateLabel = safeDateLabel(date)
+            const dayReservations = groupedByDate[date];
+            const isExpanded = expandedDates.has(date);
+            const dateLabel = safeDateLabel(date);
 
             const statusCounts = {
-              confirmed: dayReservations.filter((r) => r.status === 'confirmed').length,
-              pending: dayReservations.filter((r) => r.status === 'pending').length,
-              completed: dayReservations.filter((r) => r.status === 'completed').length,
-              cancelled: dayReservations.filter((r) => r.status === 'cancelled').length,
-              waiting_list: dayReservations.filter((r) => r.status === 'waiting_list').length,
-            }
+              confirmed: dayReservations.filter((r) => r.status === "confirmed")
+                .length,
+              pending: dayReservations.filter((r) => r.status === "pending")
+                .length,
+              completed: dayReservations.filter((r) => r.status === "completed")
+                .length,
+              cancelled: dayReservations.filter((r) => r.status === "cancelled")
+                .length,
+              waiting_list: dayReservations.filter(
+                (r) => r.status === "waiting_list",
+              ).length,
+            };
 
-            const totalPeople = dayReservations.reduce((sum, r) => sum + (r.pax || 0), 0)
+            const totalPeople = dayReservations.reduce(
+              (sum, r) => sum + (r.pax || 0),
+              0,
+            );
 
             return (
               <div key={date} className="space-y-2">
@@ -469,9 +539,12 @@ export default function ReservationsPage() {
                   <div className="relative flex items-center justify-between">
                     <div className="flex items-center gap-4 flex-1">
                       <div className="min-w-fit">
-                        <p className="text-sm font-bold text-cyan-400 uppercase tracking-widest">{dateLabel}</p>
+                        <p className="text-sm font-bold text-cyan-400 uppercase tracking-widest">
+                          {dateLabel}
+                        </p>
                         <p className="text-xs text-slate-500 mt-0.5">
-                          {dayReservations.length} prenotazion{dayReservations.length !== 1 ? 'i' : 'e'}
+                          {dayReservations.length} prenotazion
+                          {dayReservations.length !== 1 ? "i" : "e"}
                         </p>
                       </div>
 
@@ -499,14 +572,16 @@ export default function ReservationsPage() {
                       </div>
 
                       <div className="ml-auto text-right">
-                        <p className="text-lg font-bold text-white">{totalPeople}</p>
+                        <p className="text-lg font-bold text-white">
+                          {totalPeople}
+                        </p>
                         <p className="text-xs text-slate-400">persone</p>
                       </div>
                     </div>
 
                     <ChevronDown
                       size={20}
-                      className={`ml-4 text-cyan-400 transition-transform duration-300 ${isExpanded ? 'rotate-180' : ''}`}
+                      className={`ml-4 text-cyan-400 transition-transform duration-300 ${isExpanded ? "rotate-180" : ""}`}
                     />
                   </div>
                 </button>
@@ -514,9 +589,13 @@ export default function ReservationsPage() {
                 {isExpanded && (
                   <div className="space-y-2 pl-2 animate-in fade-in slide-in-from-top-2 duration-300">
                     {dayReservations.map((reservation) => {
-                      const style = statusStyles[reservation.status]
+                      const style = statusStyles[reservation.status];
                       const areaLabel =
-                        (reservation.area ? areaNameMap.get(reservation.area) : null) || reservation.area || 'N/A'
+                        (reservation.area
+                          ? areaNameMap.get(reservation.area)
+                          : null) ||
+                        reservation.area ||
+                        "N/A";
 
                       return (
                         <div
@@ -525,26 +604,40 @@ export default function ReservationsPage() {
                         >
                           <div className="flex items-center justify-between gap-3">
                             <div className="flex items-center gap-3 flex-1 min-w-0">
-                              <span className={`text-sm font-bold font-mono ${style.text}`}>{reservation.time}</span>
-                              <span className={`px-2 py-0.5 rounded text-xs ${style.badge} whitespace-nowrap`}>
+                              <span
+                                className={`text-sm font-bold font-mono ${style.text}`}
+                              >
+                                {reservation.time}
+                              </span>
+                              <span
+                                className={`px-2 py-0.5 rounded text-xs ${style.badge} whitespace-nowrap`}
+                              >
                                 {statusLabels[reservation.status]}
                               </span>
                               <div className="flex-1 min-w-0">
-                                <p className="text-white font-semibold text-sm truncate">{reservation.name}</p>
-                                <p className="text-slate-400 text-xs truncate">{reservation.phone}</p>
+                                <p className="text-white font-semibold text-sm truncate">
+                                  {reservation.name}
+                                </p>
+                                <p className="text-slate-400 text-xs truncate">
+                                  {reservation.phone}
+                                </p>
                               </div>
                             </div>
 
                             <div className="flex items-center gap-4 text-xs font-semibold text-slate-300">
-                              <span className="bg-slate-700/50 px-2 py-1 rounded">{reservation.pax} 👥</span>
-                              <span className="bg-slate-700/50 px-2 py-1 rounded hidden sm:inline">{areaLabel}</span>
+                              <span className="bg-slate-700/50 px-2 py-1 rounded">
+                                {reservation.pax} 👥
+                              </span>
+                              <span className="bg-slate-700/50 px-2 py-1 rounded hidden sm:inline">
+                                {areaLabel}
+                              </span>
                             </div>
 
                             <div className="flex gap-1 no-print opacity-0 group-hover:opacity-100 transition-opacity">
                               <button
                                 onClick={() => {
-                                  setSelectedReservation(reservation)
-                                  setIsDetailModalOpen(true)
+                                  setSelectedReservation(reservation);
+                                  setIsDetailModalOpen(true);
                                 }}
                                 className="p-1.5 rounded bg-cyan-600/30 hover:bg-cyan-600/60 text-cyan-300 transition"
                                 title="Visualizza"
@@ -553,8 +646,8 @@ export default function ReservationsPage() {
                               </button>
                               <button
                                 onClick={() => {
-                                  setSelectedReservation(reservation)
-                                  setIsEditModalOpen(true)
+                                  setSelectedReservation(reservation);
+                                  setIsEditModalOpen(true);
                                 }}
                                 className="p-1.5 rounded bg-blue-600/30 hover:bg-blue-600/60 text-blue-300 transition"
                                 title="Modifica"
@@ -577,12 +670,12 @@ export default function ReservationsPage() {
                             </p>
                           )}
                         </div>
-                      )
+                      );
                     })}
                   </div>
                 )}
               </div>
-            )
+            );
           })
         )}
       </div>
@@ -593,7 +686,9 @@ export default function ReservationsPage() {
           reservation={{
             ...selectedReservation,
             area:
-              (selectedReservation.area ? areaNameMap.get(selectedReservation.area) : null) ||
+              (selectedReservation.area
+                ? areaNameMap.get(selectedReservation.area)
+                : null) ||
               selectedReservation.area ||
               undefined,
           }}
@@ -607,16 +702,16 @@ export default function ReservationsPage() {
           isOpen={isEditModalOpen}
           reservation={selectedReservation}
           onClose={() => {
-            setIsEditModalOpen(false)
-            setSelectedReservation(null)
+            setIsEditModalOpen(false);
+            setSelectedReservation(null);
           }}
           onSuccess={async () => {
-            setIsEditModalOpen(false)
-            setSelectedReservation(null)
-            await refreshReservations({ silent: true })
+            setIsEditModalOpen(false);
+            setSelectedReservation(null);
+            await refreshReservations({ silent: true });
           }}
         />
       )}
     </>
-  )
+  );
 }

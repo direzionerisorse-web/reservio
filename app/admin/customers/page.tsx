@@ -325,11 +325,11 @@ export default function AdminCustomersPage() {
     // local toast state
     setToasts((prev) => [
       ...prev,
-      ({
+      {
         id,
         type: level === "warning" ? "info" : (level as any),
         message,
-      } as any as Toast),
+      } as any as Toast,
     ]);
 
     window.setTimeout(() => {
@@ -560,7 +560,10 @@ export default function AdminCustomersPage() {
     const c = customers.find((x) => x.id === id);
     if (!c) return;
 
-    const hasTagsColumn = Object.prototype.hasOwnProperty.call(c as any, "tags");
+    const hasTagsColumn = Object.prototype.hasOwnProperty.call(
+      c as any,
+      "tags",
+    );
     if (hasTagsColumn) {
       await patchCustomer(id, { tags: nextTags } as any);
       return;
@@ -685,7 +688,9 @@ export default function AdminCustomersPage() {
     }
   };
 
-  const selectedName = selectedCustomer ? getCustomerName(selectedCustomer) : "—";
+  const selectedName = selectedCustomer
+    ? getCustomerName(selectedCustomer)
+    : "—";
   const selectedPhone = selectedCustomer?.phone
     ? normalizePhoneDigits(selectedCustomer.phone)
     : "";
@@ -775,13 +780,21 @@ export default function AdminCustomersPage() {
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
-              <ModernButton onClick={loadAll} title="Ricarica" variant="default">
+              <ModernButton
+                onClick={loadAll}
+                title="Ricarica"
+                variant="default"
+              >
                 <RefreshCw
                   className={`w-4 h-4 ${loading ? "animate-spin" : ""}`}
                 />
                 Refresh
               </ModernButton>
-              <ModernButton onClick={exportCsv} title="Esporta CSV" variant="default">
+              <ModernButton
+                onClick={exportCsv}
+                title="Esporta CSV"
+                variant="default"
+              >
                 <Download className="w-4 h-4" />
                 Export
               </ModernButton>
@@ -802,7 +815,11 @@ export default function AdminCustomersPage() {
                 }`}
                 title={darkMode ? "Light mode" : "Dark mode"}
               >
-                {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                {darkMode ? (
+                  <Sun className="w-4 h-4" />
+                ) : (
+                  <Moon className="w-4 h-4" />
+                )}
               </button>
             </div>
           </div>
@@ -1031,7 +1048,9 @@ export default function AdminCustomersPage() {
                     >
                       Creato:{" "}
                       <span
-                        className={darkMode ? "text-slate-200" : "text-slate-900"}
+                        className={
+                          darkMode ? "text-slate-200" : "text-slate-900"
+                        }
                       >
                         {formatCreatedIT(selectedCustomer.created_at)}
                       </span>
@@ -1098,7 +1117,9 @@ export default function AdminCustomersPage() {
                       WhatsApp
                     </ModernButton>
                     <ModernButton
-                      href={selectedEmail ? `mailto:${selectedEmail}` : undefined}
+                      href={
+                        selectedEmail ? `mailto:${selectedEmail}` : undefined
+                      }
                       disabled={!selectedEmail}
                       variant="primary"
                       title="Email"
@@ -1235,9 +1256,9 @@ export default function AdminCustomersPage() {
                         type="number"
                         value={
                           editingIds.has(selectedCustomer?.id || "")
-                            ? editValues[
+                            ? (editValues[
                                 `${selectedCustomer?.id}_loyalty_points`
-                              ] ?? getLoyaltyPoints(selectedCustomer)
+                              ] ?? getLoyaltyPoints(selectedCustomer))
                             : getLoyaltyPoints(selectedCustomer)
                         }
                         onChange={(e) => {
@@ -1372,7 +1393,8 @@ export default function AdminCustomersPage() {
                         {t}
                         <button
                           onClick={() =>
-                            selectedCustomer && removeTag(selectedCustomer.id, t)
+                            selectedCustomer &&
+                            removeTag(selectedCustomer.id, t)
                           }
                           className="rounded hover:opacity-80 p-0.5"
                           title="Rimuovi"
@@ -1453,9 +1475,7 @@ export default function AdminCustomersPage() {
                           <div className="flex items-center justify-between gap-2">
                             <span
                               className={`font-semibold ${
-                                darkMode
-                                  ? "text-slate-100"
-                                  : "text-slate-900"
+                                darkMode ? "text-slate-100" : "text-slate-900"
                               }`}
                             >
                               {formatDateIT(h.date)} · {formatTimeIT(h.time)}
@@ -1470,9 +1490,7 @@ export default function AdminCustomersPage() {
                           </div>
                           <div
                             className={`mt-1 text-xs ${
-                              darkMode
-                                ? "text-slate-400"
-                                : "text-slate-600"
+                              darkMode ? "text-slate-400" : "text-slate-600"
                             }`}
                           >
                             {h.pax} pax · Area: {getAreaLabel(h.area)} · Tavolo:{" "}

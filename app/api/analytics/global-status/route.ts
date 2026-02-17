@@ -21,8 +21,12 @@ export async function GET() {
     // Build/CI safe: niente env pubbliche configurate nel runner
     if (!supabase) {
       return NextResponse.json(
-        { ok: false, globalLoad: 0, error: "Supabase public env not configured" },
-        { status: 503 }
+        {
+          ok: false,
+          globalLoad: 0,
+          error: "Supabase public env not configured",
+        },
+        { status: 503 },
       );
     }
 
@@ -40,12 +44,12 @@ export async function GET() {
 
     const totalGuests = data.reduce(
       (s, r) => s + (typeof r.guests === "number" ? r.guests : 0),
-      0
+      0,
     );
 
     const globalLoad = Math.min(
       100,
-      Math.round((totalGuests / MAX_CAPACITY) * 100)
+      Math.round((totalGuests / MAX_CAPACITY) * 100),
     );
 
     return NextResponse.json({ ok: true, globalLoad });

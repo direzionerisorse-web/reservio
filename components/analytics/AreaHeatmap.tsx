@@ -1,4 +1,4 @@
-'use client'
+"use client";
 
 // ========================================================
 //  HEATMAP FUTURISTICA — TRON EDITION 2026
@@ -14,7 +14,6 @@ export default function AreaHeatmap({
     occupancyPct: number;
   }[];
 }) {
-
   const getColor = (pct: number) => {
     if (pct < 40) return "from-[#00ffcc33] to-[#0088ff33] border-[#00ffd5]";
     if (pct < 70) return "from-[#ffe60033] to-[#ff990033] border-[#ffd200]";
@@ -24,13 +23,18 @@ export default function AreaHeatmap({
 
   return (
     <div className="neon-card mt-10 relative overflow-hidden">
-
       {/* GRID TRON BACKGROUND */}
       <div className="absolute inset-0 pointer-events-none opacity-25">
         <svg className="w-full h-full" xmlns="http://www.w3.org/2000/svg">
           <defs>
-            <pattern id="tronGrid" width="50" height="50" patternUnits="userSpaceOnUse">
-              <path d="M 50 0 L 0 0 0 50"
+            <pattern
+              id="tronGrid"
+              width="50"
+              height="50"
+              patternUnits="userSpaceOnUse"
+            >
+              <path
+                d="M 50 0 L 0 0 0 50"
                 fill="none"
                 stroke="#00ffd5"
                 strokeWidth="0.6"
@@ -63,7 +67,6 @@ export default function AreaHeatmap({
               relative overflow-hidden
             `}
           >
-
             {/* LINEE NEON */}
             <div className="absolute inset-0 opacity-30 pointer-events-none">
               <svg className="w-full h-full" xmlns="http://www.w3.org/2000/svg">
@@ -86,7 +89,6 @@ export default function AreaHeatmap({
 
             {/* CONTENUTO */}
             <div className="relative z-20">
-
               <p className="text-lg font-semibold text-teal-100 drop-shadow-neon">
                 {a.areaName}
               </p>
@@ -99,15 +101,15 @@ export default function AreaHeatmap({
                 {a.occupancyPct}%
               </p>
 
-              <div className="mt-3 px-3 py-1 rounded-lg text-xs font-bold text-black
+              <div
+                className="mt-3 px-3 py-1 rounded-lg text-xs font-bold text-black
                             bg-gradient-to-r from-[#00ffd5] to-[#00aaff]
                             shadow-[0_0_12px_rgba(0,255,240,0.6)]
-                            animate-pulse-slow inline-block">
+                            animate-pulse-slow inline-block"
+              >
                 Live • Realtime Sync
               </div>
-
             </div>
-
           </div>
         ))}
       </div>

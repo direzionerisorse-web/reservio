@@ -79,7 +79,9 @@ function Card({ tall = false }: { tall?: boolean }) {
         <Skel className="h-8 w-20 rounded-xl border-0 bg-white/10" />
       </div>
 
-      <div className={`mt-4 grid grid-cols-3 gap-3 ${tall ? "min-h-[160px]" : "min-h-[96px]"}`}>
+      <div
+        className={`mt-4 grid grid-cols-3 gap-3 ${tall ? "min-h-[160px]" : "min-h-[96px]"}`}
+      >
         <Skel className="rounded-xl border-0 bg-white/10" />
         <Skel className="rounded-xl border-0 bg-white/10" />
         <Skel className="rounded-xl border-0 bg-white/10" />
@@ -208,7 +210,9 @@ export default function AdminLoading() {
             </div>
           </div>
 
-          <div className="text-xs text-white/50 wp-pulse">Allineamento sessione…</div>
+          <div className="text-xs text-white/50 wp-pulse">
+            Allineamento sessione…
+          </div>
         </div>
       </main>
     </div>

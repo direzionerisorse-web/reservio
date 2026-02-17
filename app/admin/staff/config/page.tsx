@@ -37,7 +37,13 @@ type RoleRow = {
   is_active: boolean;
 };
 
-type AreaRow = { id: string; name?: string; label?: string; title?: string; slug?: string };
+type AreaRow = {
+  id: string;
+  name?: string;
+  label?: string;
+  title?: string;
+  slug?: string;
+};
 
 type RoleAreaRuleRow = {
   id: string;
@@ -65,7 +71,6 @@ function ColorDot({ color }: { color?: string | null }) {
     />
   );
 }
-
 
 const PRESET_COLORS: Array<{ label: string; value: string }> = [
   { label: "Verde", value: "#22c55e" },
@@ -113,7 +118,6 @@ export default function StaffConfigPage() {
   const [restaurantName, setRestaurantName] = useState<string>("");
   const [restaurantSlug, setRestaurantSlug] = useState<string>("");
 
-
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
 
@@ -125,9 +129,18 @@ export default function StaffConfigPage() {
   const [activeDeptId, setActiveDeptId] = useState<string>("");
 
   // modals
-  const [deptModal, setDeptModal] = useState<{ open: boolean; edit?: DepartmentRow | null }>({ open: false });
-  const [roleModal, setRoleModal] = useState<{ open: boolean; edit?: RoleRow | null }>({ open: false });
-  const [ruleModal, setRuleModal] = useState<{ open: boolean; role?: RoleRow | null }>({ open: false });
+  const [deptModal, setDeptModal] = useState<{
+    open: boolean;
+    edit?: DepartmentRow | null;
+  }>({ open: false });
+  const [roleModal, setRoleModal] = useState<{
+    open: boolean;
+    edit?: RoleRow | null;
+  }>({ open: false });
+  const [ruleModal, setRuleModal] = useState<{
+    open: boolean;
+    role?: RoleRow | null;
+  }>({ open: false });
 
   // TS compiler guard (avoid TS2589)
   const sb: any = supabase as any;
@@ -144,9 +157,23 @@ export default function StaffConfigPage() {
 
     const [metaRes, dRes, rRes, aRes, ruleRes] = await Promise.all([
       sb.from("restaurants").select("name,slug").eq("id", rid).maybeSingle(),
-      sb.from("ops_departments").select("*").eq("restaurant_id", rid).order("sort_order", { ascending: true }).order("name", { ascending: true }),
-      sb.from("ops_roles").select("*").eq("restaurant_id", rid).order("sort_order", { ascending: true }).order("name", { ascending: true }),
-      sb.from("restaurant_areas").select("*").eq("restaurant_id", rid).order("name", { ascending: true }),
+      sb
+        .from("ops_departments")
+        .select("*")
+        .eq("restaurant_id", rid)
+        .order("sort_order", { ascending: true })
+        .order("name", { ascending: true }),
+      sb
+        .from("ops_roles")
+        .select("*")
+        .eq("restaurant_id", rid)
+        .order("sort_order", { ascending: true })
+        .order("name", { ascending: true }),
+      sb
+        .from("restaurant_areas")
+        .select("*")
+        .eq("restaurant_id", rid)
+        .order("name", { ascending: true }),
       sb.from("ops_role_area_rules").select("*").eq("restaurant_id", rid),
     ]);
 
@@ -157,7 +184,6 @@ export default function StaffConfigPage() {
       setRestaurantName("");
       setRestaurantSlug("");
     }
-
 
     if (dRes.error) setErr(dRes.error.message);
     if (rRes.error) setErr(rRes.error.message);
@@ -208,7 +234,9 @@ export default function StaffConfigPage() {
     return roles.filter((r) => r.department_id === activeDeptId);
   }, [roles, activeDeptId]);
 
-  async function upsertDepartment(payload: Partial<DepartmentRow>): Promise<boolean> {
+  async function upsertDepartment(
+    payload: Partial<DepartmentRow>,
+  ): Promise<boolean> {
     if (!tenantId) return false;
     setErr(null);
     const res = await sb
@@ -219,10 +247,12 @@ export default function StaffConfigPage() {
           id: payload.id,
           name: (payload.name || "").trim(),
           color: payload.color ?? null,
-          sort_order: Number.isFinite(payload.sort_order as any) ? payload.sort_order : 100,
+          sort_order: Number.isFinite(payload.sort_order as any)
+            ? payload.sort_order
+            : 100,
           is_active: payload.is_active ?? true,
         },
-        { onConflict: "id" }
+        { onConflict: "id" },
       )
       .select("*")
       .single();
@@ -237,7 +267,12 @@ export default function StaffConfigPage() {
 
   async function deleteDepartment(id: string) {
     if (!tenantId) return;
-    if (!confirm("Eliminare reparto? (I ruoli collegati resteranno senza reparto)")) return;
+    if (
+      !confirm(
+        "Eliminare reparto? (I ruoli collegati resteranno senza reparto)",
+      )
+    )
+      return;
     setErr(null);
     const res = await sb.from("ops_departments").delete().eq("id", id);
     if (res.error) {
@@ -249,36 +284,37 @@ export default function StaffConfigPage() {
   }
 
   async function upsertRole(payload: Partial<RoleRow>): Promise<boolean> {
-  if (!tenantId) return false;
-  setErr(null);
+    if (!tenantId) return false;
+    setErr(null);
 
-  try {
-    const row: any = {
-      restaurant_id: tenantId,
-      // se id non c'è, non lo mando (così il DB può generarlo)
-      ...(payload.id ? { id: payload.id } : {}),
-      department_id: payload.department_id ?? activeDeptId ?? null,
-      name: (payload.name || "").trim(),
-      color: (payload.color || "").trim() || null,
-      sort_order: Number.isFinite(Number(payload.sort_order)) ? Number(payload.sort_order) : 100,
-      is_active: payload.is_active ?? true,
-    };
+    try {
+      const row: any = {
+        restaurant_id: tenantId,
+        // se id non c'è, non lo mando (così il DB può generarlo)
+        ...(payload.id ? { id: payload.id } : {}),
+        department_id: payload.department_id ?? activeDeptId ?? null,
+        name: (payload.name || "").trim(),
+        color: (payload.color || "").trim() || null,
+        sort_order: Number.isFinite(Number(payload.sort_order))
+          ? Number(payload.sort_order)
+          : 100,
+        is_active: payload.is_active ?? true,
+      };
 
-    const { error } = await sb.from("ops_roles").upsert(row);
+      const { error } = await sb.from("ops_roles").upsert(row);
 
-    if (error) {
-      setErr(error.message);
+      if (error) {
+        setErr(error.message);
+        return false;
+      }
+
+      await loadAll(tenantId);
+      return true;
+    } catch (e: any) {
+      setErr(e?.message ?? "Errore salvataggio figura");
       return false;
     }
-
-    await loadAll(tenantId);
-    return true;
-  } catch (e: any) {
-    setErr(e?.message ?? "Errore salvataggio figura");
-    return false;
   }
-}
-
 
   async function deleteRole(id: string) {
     if (!tenantId) return;
@@ -289,7 +325,11 @@ export default function StaffConfigPage() {
     await loadAll(tenantId);
   }
 
-  async function saveRule(role: RoleRow, mode: "ANY" | "ONLY_LIST", allowed_area_ids: string[]): Promise<boolean> {
+  async function saveRule(
+    role: RoleRow,
+    mode: "ANY" | "ONLY_LIST",
+    allowed_area_ids: string[],
+  ): Promise<boolean> {
     if (!tenantId) return false;
     setErr(null);
 
@@ -300,10 +340,15 @@ export default function StaffConfigPage() {
       restaurant_id: tenantId,
       role_id: role.id,
       mode,
-      allowed_area_ids: mode === "ONLY_LIST" ? Array.from(new Set(allowed_area_ids)) : [],
+      allowed_area_ids:
+        mode === "ONLY_LIST" ? Array.from(new Set(allowed_area_ids)) : [],
     };
 
-    const res = await sb.from("ops_role_area_rules").upsert(payload, { onConflict: "role_id" }).select("*").single();
+    const res = await sb
+      .from("ops_role_area_rules")
+      .upsert(payload, { onConflict: "role_id" })
+      .select("*")
+      .single();
     if (res.error) {
       setErr(res.error.message);
       return false;
@@ -316,9 +361,12 @@ export default function StaffConfigPage() {
     if (tenantId) return null;
     return (
       <div className="mt-4 rounded-2xl border border-amber-400/20 bg-amber-950/10 p-4">
-        <div className="text-sm text-amber-200/90 font-semibold">Imposta ristorante (tenant)</div>
+        <div className="text-sm text-amber-200/90 font-semibold">
+          Imposta ristorante (tenant)
+        </div>
         <p className="text-xs text-amber-200/80 mt-1">
-          Non trovo <code>active-restaurant-id</code>. Incolla l’UUID del ristorante e salva.
+          Non trovo <code>active-restaurant-id</code>. Incolla l’UUID del
+          ristorante e salva.
         </p>
         <div className="mt-3 flex items-center gap-2">
           <input
@@ -353,21 +401,32 @@ export default function StaffConfigPage() {
               <Layers className="w-5 h-5 text-slate-200" />
             </div>
             <div>
-              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">Config Staff</h1>
+              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">
+                Config Staff
+              </h1>
               <p className="text-sm text-slate-300/80">
-                Reparti, figure, e regole “figura → aree” per evitare assegnazioni sbagliate.
+                Reparti, figure, e regole “figura → aree” per evitare
+                assegnazioni sbagliate.
               </p>
               <div className="mt-2 inline-flex flex-wrap items-center gap-2 text-xs text-slate-300/75">
                 <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-2.5 py-1">
                   <MapPin className="w-3.5 h-3.5 opacity-80" />
                   <span className="font-semibold">Locale:</span>
-                  <span className="truncate max-w-[220px] sm:max-w-[320px]" title={tenantId ?? ""}>
-                    {restaurantName ? restaurantName : tenantId ? tenantId : "non selezionato"}
+                  <span
+                    className="truncate max-w-[220px] sm:max-w-[320px]"
+                    title={tenantId ?? ""}
+                  >
+                    {restaurantName
+                      ? restaurantName
+                      : tenantId
+                        ? tenantId
+                        : "non selezionato"}
                   </span>
                 </span>
                 {restaurantSlug ? (
                   <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-2.5 py-1">
-                    <span className="font-semibold">Slug:</span> {restaurantSlug}
+                    <span className="font-semibold">Slug:</span>{" "}
+                    {restaurantSlug}
                   </span>
                 ) : null}
               </div>
@@ -428,7 +487,9 @@ export default function StaffConfigPage() {
 
             <div className="p-2">
               {loading ? (
-                <div className="p-4 text-sm text-slate-300/70">Caricamento…</div>
+                <div className="p-4 text-sm text-slate-300/70">
+                  Caricamento…
+                </div>
               ) : departments.length === 0 ? (
                 <div className="p-4 text-sm text-slate-300/70">
                   Nessun reparto. Creane uno (es. SALA, BAR, CUCINA, PIZZERIA).
@@ -438,19 +499,35 @@ export default function StaffConfigPage() {
                   {departments.map((d) => {
                     const active = d.id === activeDeptId;
                     return (
-                      <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setActiveDeptId(d.id); } }}
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            setActiveDeptId(d.id);
+                          }
+                        }}
                         key={d.id}
                         onClick={() => setActiveDeptId(d.id)}
                         className={clsx(
                           "w-full text-left rounded-2xl border px-3 py-2 transition",
-                          active ? "border-cyan-300/30 bg-cyan-500/10" : "border-white/10 bg-white/0 hover:bg-white/5"
+                          active
+                            ? "border-cyan-300/30 bg-cyan-500/10"
+                            : "border-white/10 bg-white/0 hover:bg-white/5",
                         )}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
                             <ColorDot color={d.color} />
-                            <div className="font-semibold text-slate-50">{d.name}</div>
-                            {!d.is_active ? <span className="text-xs text-slate-300/70">(off)</span> : null}
+                            <div className="font-semibold text-slate-50">
+                              {d.name}
+                            </div>
+                            {!d.is_active ? (
+                              <span className="text-xs text-slate-300/70">
+                                (off)
+                              </span>
+                            ) : null}
                           </div>
                           <div className="flex items-center gap-1">
                             <button
@@ -500,15 +577,20 @@ export default function StaffConfigPage() {
 
             <div className="p-3">
               {loading ? (
-                <div className="p-4 text-sm text-slate-300/70">Caricamento…</div>
+                <div className="p-4 text-sm text-slate-300/70">
+                  Caricamento…
+                </div>
               ) : roles.length === 0 ? (
                 <div className="p-4 text-sm text-slate-300/70">
-                  Nessun ruolo. Creane alcuni (es. Chef de rang, Runner, Barman, Cuoco, Pizzaiolo).
+                  Nessun ruolo. Creane alcuni (es. Chef de rang, Runner, Barman,
+                  Cuoco, Pizzaiolo).
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {filteredRoles.map((r) => {
-                    const dept = r.department_id ? deptById.get(r.department_id) : null;
+                    const dept = r.department_id
+                      ? deptById.get(r.department_id)
+                      : null;
                     const rule = ruleByRoleId.get(r.id);
 
                     const ruleLabel =
@@ -519,16 +601,28 @@ export default function StaffConfigPage() {
                           : "Nessuna regola";
 
                     return (
-                      <div key={r.id} className="rounded-3xl border border-white/10 bg-slate-950/30 p-4">
+                      <div
+                        key={r.id}
+                        className="rounded-3xl border border-white/10 bg-slate-950/30 p-4"
+                      >
                         <div className="flex items-start justify-between gap-2">
                           <div>
                             <div className="flex items-center gap-2">
                               <ColorDot color={r.color || dept?.color} />
-                              <div className="font-semibold text-slate-50">{r.name}</div>
-                              {!r.is_active ? <span className="text-xs text-slate-300/70">(off)</span> : null}
+                              <div className="font-semibold text-slate-50">
+                                {r.name}
+                              </div>
+                              {!r.is_active ? (
+                                <span className="text-xs text-slate-300/70">
+                                  (off)
+                                </span>
+                              ) : null}
                             </div>
                             <div className="mt-1 text-xs text-slate-300/70">
-                              Reparto: <span className="text-slate-200">{dept?.name ?? "—"}</span>
+                              Reparto:{" "}
+                              <span className="text-slate-200">
+                                {dept?.name ?? "—"}
+                              </span>
                             </div>
 
                             <div className="mt-2 inline-flex items-center gap-2">
@@ -541,14 +635,18 @@ export default function StaffConfigPage() {
 
                           <div className="flex items-center gap-1">
                             <button
-                              onClick={() => setRuleModal({ open: true, role: r })}
+                              onClick={() =>
+                                setRuleModal({ open: true, role: r })
+                              }
                               className="w-9 h-9 rounded-2xl border border-white/10 bg-white/5 hover:bg-white/10 flex items-center justify-center"
                               title="Regole aree"
                             >
                               <ShieldCheck className="w-4 h-4" />
                             </button>
                             <button
-                              onClick={() => setRoleModal({ open: true, edit: r })}
+                              onClick={() =>
+                                setRoleModal({ open: true, edit: r })
+                              }
                               className="w-9 h-9 rounded-2xl border border-white/10 bg-white/5 hover:bg-white/10 flex items-center justify-center"
                               title="Modifica"
                             >
@@ -564,7 +662,8 @@ export default function StaffConfigPage() {
                           </div>
                         </div>
 
-                        {rule?.mode === "ONLY_LIST" && rule.allowed_area_ids.length > 0 ? (
+                        {rule?.mode === "ONLY_LIST" &&
+                        rule.allowed_area_ids.length > 0 ? (
                           <div className="mt-3 flex flex-wrap gap-2">
                             {rule.allowed_area_ids.slice(0, 8).map((aid) => {
                               const a = areas.find((x: any) => x.id === aid);
@@ -579,7 +678,9 @@ export default function StaffConfigPage() {
                               );
                             })}
                             {rule.allowed_area_ids.length > 8 ? (
-                              <span className="text-xs text-slate-300/70">+{rule.allowed_area_ids.length - 8}</span>
+                              <span className="text-xs text-slate-300/70">
+                                +{rule.allowed_area_ids.length - 8}
+                              </span>
                             ) : null}
                           </div>
                         ) : null}
@@ -624,7 +725,11 @@ export default function StaffConfigPage() {
         )}
 
         <div className="mt-6 text-xs text-slate-400/80">
-          Tip: assegna prima i reparti/ruoli, poi vai su <Link href="/admin/staff" className="underline">Staff</Link> e collega ogni persona.
+          Tip: assegna prima i reparti/ruoli, poi vai su{" "}
+          <Link href="/admin/staff" className="underline">
+            Staff
+          </Link>{" "}
+          e collega ogni persona.
         </div>
       </div>
     </main>
@@ -646,7 +751,10 @@ function DepartmentModal({
   const [isActive, setIsActive] = useState<boolean>(edit?.is_active ?? true);
 
   return (
-    <ModalShell title={edit ? "Modifica reparto" : "Nuovo reparto"} onClose={onClose}>
+    <ModalShell
+      title={edit ? "Modifica reparto" : "Nuovo reparto"}
+      onClose={onClose}
+    >
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div>
           <div className="text-xs text-slate-300/70 mb-1">Nome</div>
@@ -658,11 +766,13 @@ function DepartmentModal({
           />
         </div>
         <div>
-          <div className="text-xs text-slate-300/70 mb-1">Colore (facoltativo)</div>
+          <div className="text-xs text-slate-300/70 mb-1">
+            Colore (facoltativo)
+          </div>
           <div className="flex items-center gap-2">
             <input
               type="color"
-              value={(color && color.startsWith("#") ? color : "#22c55e")}
+              value={color && color.startsWith("#") ? color : "#22c55e"}
               onChange={(e) => setColor(e.target.value)}
               className="w-12 h-10 rounded-xl border border-white/10 bg-white/5 p-1"
               title="Scegli colore"
@@ -677,7 +787,8 @@ function DepartmentModal({
 
           <div className="mt-2 flex flex-wrap gap-2">
             {PRESET_COLORS.map((c) => {
-              const active = (color || "").toLowerCase() === c.value.toLowerCase();
+              const active =
+                (color || "").toLowerCase() === c.value.toLowerCase();
               return (
                 <button
                   key={c.value}
@@ -685,7 +796,9 @@ function DepartmentModal({
                   onClick={() => setColor(c.value)}
                   className={clsx(
                     "inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-semibold transition",
-                    active ? "border-cyan-300/40 bg-cyan-500/10" : "border-white/10 bg-white/5 hover:bg-white/10"
+                    active
+                      ? "border-cyan-300/40 bg-cyan-500/10"
+                      : "border-white/10 bg-white/5 hover:bg-white/10",
                   )}
                   title={c.value}
                 >
@@ -708,7 +821,9 @@ function DepartmentModal({
           </div>
         </div>
         <div>
-          <div className="text-xs text-slate-300/70 mb-1">Ordine (posizione in lista)</div>
+          <div className="text-xs text-slate-300/70 mb-1">
+            Ordine (posizione in lista)
+          </div>
           <input
             type="number"
             value={sortOrder}
@@ -718,7 +833,11 @@ function DepartmentModal({
         </div>
         <div className="flex items-end">
           <label className="inline-flex items-center gap-2 text-sm text-slate-200">
-            <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={isActive}
+              onChange={(e) => setIsActive(e.target.checked)}
+            />
             Attivo
           </label>
         </div>
@@ -735,7 +854,13 @@ function DepartmentModal({
           onClick={async () => {
             const n = name.trim();
             if (!n) return;
-            const ok = await onSave({ id: edit?.id, name: n, color: (color || "").trim() || null, sort_order: sortOrder, is_active: isActive });
+            const ok = await onSave({
+              id: edit?.id,
+              name: n,
+              color: (color || "").trim() || null,
+              sort_order: sortOrder,
+              is_active: isActive,
+            });
             if (ok) onClose();
           }}
           className="rounded-2xl border border-emerald-400/20 bg-emerald-500/15 hover:bg-emerald-500/20 px-4 py-2 text-sm font-semibold text-emerald-100"
@@ -761,13 +886,18 @@ function RoleModal({
   onSave: (payload: Partial<RoleRow>) => Promise<boolean>;
 }) {
   const [name, setName] = useState(edit?.name ?? "");
-  const [departmentId, setDepartmentId] = useState<string>(edit?.department_id ?? activeDeptId ?? "");
+  const [departmentId, setDepartmentId] = useState<string>(
+    edit?.department_id ?? activeDeptId ?? "",
+  );
   const [color, setColor] = useState(edit?.color ?? "");
   const [sortOrder, setSortOrder] = useState<number>(edit?.sort_order ?? 100);
   const [isActive, setIsActive] = useState<boolean>(edit?.is_active ?? true);
 
   return (
-    <ModalShell title={edit ? "Modifica figura" : "Nuova figura"} onClose={onClose}>
+    <ModalShell
+      title={edit ? "Modifica figura" : "Nuova figura"}
+      onClose={onClose}
+    >
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div>
           <div className="text-xs text-slate-300/70 mb-1">Nome</div>
@@ -794,11 +924,13 @@ function RoleModal({
           </select>
         </div>
         <div>
-          <div className="text-xs text-slate-300/70 mb-1">Colore (facoltativo)</div>
+          <div className="text-xs text-slate-300/70 mb-1">
+            Colore (facoltativo)
+          </div>
           <div className="flex items-center gap-2">
             <input
               type="color"
-              value={(color && color.startsWith("#") ? color : "#06b6d4")}
+              value={color && color.startsWith("#") ? color : "#06b6d4"}
               onChange={(e) => setColor(e.target.value)}
               className="w-12 h-10 rounded-xl border border-white/10 bg-white/5 p-1"
               title="Scegli colore"
@@ -813,7 +945,8 @@ function RoleModal({
 
           <div className="mt-2 flex flex-wrap gap-2">
             {PRESET_COLORS.map((c) => {
-              const active = (color || "").toLowerCase() === c.value.toLowerCase();
+              const active =
+                (color || "").toLowerCase() === c.value.toLowerCase();
               return (
                 <button
                   key={c.value}
@@ -821,7 +954,9 @@ function RoleModal({
                   onClick={() => setColor(c.value)}
                   className={clsx(
                     "inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-semibold transition",
-                    active ? "border-cyan-300/40 bg-cyan-500/10" : "border-white/10 bg-white/5 hover:bg-white/10"
+                    active
+                      ? "border-cyan-300/40 bg-cyan-500/10"
+                      : "border-white/10 bg-white/5 hover:bg-white/10",
                   )}
                   title={c.value}
                 >
@@ -844,7 +979,9 @@ function RoleModal({
           </div>
         </div>
         <div>
-          <div className="text-xs text-slate-300/70 mb-1">Ordine (posizione in lista)</div>
+          <div className="text-xs text-slate-300/70 mb-1">
+            Ordine (posizione in lista)
+          </div>
           <input
             type="number"
             value={sortOrder}
@@ -854,7 +991,11 @@ function RoleModal({
         </div>
         <div className="flex items-end">
           <label className="inline-flex items-center gap-2 text-sm text-slate-200">
-            <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={isActive}
+              onChange={(e) => setIsActive(e.target.checked)}
+            />
             Attivo
           </label>
         </div>
@@ -871,7 +1012,14 @@ function RoleModal({
           onClick={async () => {
             const n = name.trim();
             if (!n) return;
-            const ok = await onSave({ id: edit?.id, name: n, department_id: departmentId || null, color: color.trim() || null, sort_order: sortOrder, is_active: isActive });
+            const ok = await onSave({
+              id: edit?.id,
+              name: n,
+              department_id: departmentId || null,
+              color: color.trim() || null,
+              sort_order: sortOrder,
+              is_active: isActive,
+            });
             if (ok) onClose();
           }}
           className="rounded-2xl border border-emerald-400/20 bg-emerald-500/15 hover:bg-emerald-500/20 px-4 py-2 text-sm font-semibold text-emerald-100"
@@ -896,8 +1044,12 @@ function RoleRuleModal({
   onClose: () => void;
   onSave: (mode: "ANY" | "ONLY_LIST", allowed: string[]) => Promise<boolean>;
 }) {
-  const [mode, setMode] = useState<"ANY" | "ONLY_LIST">(existing?.mode ?? "ANY");
-  const [allowed, setAllowed] = useState<string[]>(existing?.allowed_area_ids ?? []);
+  const [mode, setMode] = useState<"ANY" | "ONLY_LIST">(
+    existing?.mode ?? "ANY",
+  );
+  const [allowed, setAllowed] = useState<string[]>(
+    existing?.allowed_area_ids ?? [],
+  );
 
   return (
     <ModalShell title={`Regole aree: ${role.name}`} onClose={onClose}>
@@ -906,22 +1058,53 @@ function RoleRuleModal({
           <ShieldCheck className="w-4 h-4" /> Selezione aree consentite
         </div>
         <p className="mt-1 text-xs text-slate-300/80">
-          Questa regola filtra il menu “Area” quando assegni un turno a una persona con questa figura.
-          La persona può anche avere un override con “Aree consentite” in anagrafica.
+          Questa regola filtra il menu “Area” quando assegni un turno a una
+          persona con questa figura. La persona può anche avere un override con
+          “Aree consentite” in anagrafica.
         </p>
       </div>
 
       <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">
-        <label className={clsx("rounded-2xl border px-3 py-3 cursor-pointer", mode === "ANY" ? "border-cyan-300/30 bg-cyan-500/10" : "border-white/10 bg-white/5")}>
-          <input type="radio" name="mode" checked={mode === "ANY"} onChange={() => setMode("ANY")} className="mr-2" />
+        <label
+          className={clsx(
+            "rounded-2xl border px-3 py-3 cursor-pointer",
+            mode === "ANY"
+              ? "border-cyan-300/30 bg-cyan-500/10"
+              : "border-white/10 bg-white/5",
+          )}
+        >
+          <input
+            type="radio"
+            name="mode"
+            checked={mode === "ANY"}
+            onChange={() => setMode("ANY")}
+            className="mr-2"
+          />
           Tutte le aree
-          <div className="mt-1 text-xs text-slate-300/80">Qualsiasi area del locale.</div>
+          <div className="mt-1 text-xs text-slate-300/80">
+            Qualsiasi area del locale.
+          </div>
         </label>
 
-        <label className={clsx("rounded-2xl border px-3 py-3 cursor-pointer", mode === "ONLY_LIST" ? "border-cyan-300/30 bg-cyan-500/10" : "border-white/10 bg-white/5")}>
-          <input type="radio" name="mode" checked={mode === "ONLY_LIST"} onChange={() => setMode("ONLY_LIST")} className="mr-2" />
+        <label
+          className={clsx(
+            "rounded-2xl border px-3 py-3 cursor-pointer",
+            mode === "ONLY_LIST"
+              ? "border-cyan-300/30 bg-cyan-500/10"
+              : "border-white/10 bg-white/5",
+          )}
+        >
+          <input
+            type="radio"
+            name="mode"
+            checked={mode === "ONLY_LIST"}
+            onChange={() => setMode("ONLY_LIST")}
+            className="mr-2"
+          />
           Solo elenco
-          <div className="mt-1 text-xs text-slate-300/80">Mostra solo le aree selezionate qui sotto.</div>
+          <div className="mt-1 text-xs text-slate-300/80">
+            Mostra solo le aree selezionate qui sotto.
+          </div>
         </label>
       </div>
 
@@ -933,13 +1116,20 @@ function RoleRuleModal({
               const id = a.id as string;
               const checked = allowed.includes(id);
               return (
-                <label key={id} className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-200">
+                <label
+                  key={id}
+                  className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-200"
+                >
                   <input
                     type="checkbox"
                     checked={checked}
                     onChange={(e) => {
                       const v = e.target.checked;
-                      setAllowed((prev) => (v ? Array.from(new Set([...prev, id])) : prev.filter((x) => x !== id)));
+                      setAllowed((prev) =>
+                        v
+                          ? Array.from(new Set([...prev, id]))
+                          : prev.filter((x) => x !== id),
+                      );
                     }}
                   />
                   {safeAreaLabel(a)}
@@ -951,7 +1141,10 @@ function RoleRuleModal({
       )}
 
       <div className="mt-4 flex justify-end gap-2">
-        <button onClick={onClose} className="rounded-2xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2 text-sm font-semibold">
+        <button
+          onClick={onClose}
+          className="rounded-2xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2 text-sm font-semibold"
+        >
           Annulla
         </button>
         <button

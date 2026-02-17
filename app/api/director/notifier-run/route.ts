@@ -62,7 +62,10 @@ async function isRestaurantMember(params: {
     // se la colonna non esiste o altra anomalia, proviamo l’altra
     const second = await tryMembership("auth_user_id");
     if (second?.error) {
-      return { ok: false, error: `Membership check failed: ${second.error.message}` };
+      return {
+        ok: false,
+        error: `Membership check failed: ${second.error.message}`,
+      };
     }
     if (!second?.data) {
       return { ok: false, error: "Forbidden (not member of restaurant)" };
@@ -75,7 +78,10 @@ async function isRestaurantMember(params: {
     // non membro via user_id -> proviamo auth_user_id
     const second = await tryMembership("auth_user_id");
     if (second?.error) {
-      return { ok: false, error: `Membership check failed: ${second.error.message}` };
+      return {
+        ok: false,
+        error: `Membership check failed: ${second.error.message}`,
+      };
     }
     if (!second?.data) {
       return { ok: false, error: "Forbidden (not member of restaurant)" };
@@ -89,7 +95,8 @@ async function isRestaurantMember(params: {
 }
 
 function extractBearerToken(req: Request): string {
-  const h = req.headers.get("authorization") || req.headers.get("Authorization") || "";
+  const h =
+    req.headers.get("authorization") || req.headers.get("Authorization") || "";
   if (!h) return "";
   const m = h.match(/^Bearer\s+(.+)$/i);
   return m ? m[1].trim() : "";
@@ -103,7 +110,10 @@ export async function GET(req: Request) {
     const debug = url.searchParams.get("debug"); // qualsiasi valore => debug attivo
 
     if (!restaurantId) {
-      return NextResponse.json({ ok: false, error: "Missing restaurantId" }, { status: 400 });
+      return NextResponse.json(
+        { ok: false, error: "Missing restaurantId" },
+        { status: 400 },
+      );
     }
 
     // 1) Supabase SSR client (cookie session) — build-safe
@@ -127,7 +137,10 @@ export async function GET(req: Request) {
     } = await supabase.auth.getUser();
 
     if (userErr || !user?.id) {
-      return NextResponse.json({ ok: false, error: "Not authenticated" }, { status: 401 });
+      return NextResponse.json(
+        { ok: false, error: "Not authenticated" },
+        { status: 401 },
+      );
     }
 
     // ✅ Token per chiamare Edge Function:
@@ -139,8 +152,7 @@ export async function GET(req: Request) {
         {
           ok: false,
           error: "Missing Authorization Bearer token",
-          hint:
-            "Chiama questa route passando Authorization: Bearer <access_token> (puoi ottenere il token lato client).",
+          hint: "Chiama questa route passando Authorization: Bearer <access_token> (puoi ottenere il token lato client).",
         },
         { status: 401 },
       );
@@ -154,7 +166,10 @@ export async function GET(req: Request) {
     });
 
     if (!guard.ok) {
-      return NextResponse.json({ ok: false, error: guard.error }, { status: 403 });
+      return NextResponse.json(
+        { ok: false, error: guard.error },
+        { status: 403 },
+      );
     }
 
     // 3) Call Edge Function
@@ -166,7 +181,10 @@ export async function GET(req: Request) {
 
     const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     if (!anon) {
-      return NextResponse.json({ ok: false, error: "Missing NEXT_PUBLIC_SUPABASE_ANON_KEY" }, { status: 500 });
+      return NextResponse.json(
+        { ok: false, error: "Missing NEXT_PUBLIC_SUPABASE_ANON_KEY" },
+        { status: 500 },
+      );
     }
 
     const res = await fetch(fnUrl, {

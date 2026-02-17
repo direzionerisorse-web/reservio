@@ -36,7 +36,7 @@ export async function GET(req: Request) {
         ok: false,
         error: err?.message || "Errore interno Cockpit Live",
       },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

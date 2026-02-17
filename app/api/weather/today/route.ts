@@ -6,14 +6,17 @@ function getEnv(name: string): string {
 }
 
 function getBearer(req: Request): string | null {
-  const h = req.headers.get("authorization") || req.headers.get("Authorization");
+  const h =
+    req.headers.get("authorization") || req.headers.get("Authorization");
   if (!h) return null;
   const m = h.match(/^Bearer\s+(.+)$/i);
   return m?.[1]?.trim() || null;
 }
 
 function safeStr(v: unknown, maxLen = 120): string {
-  const s = String(v ?? "").trim().replace(/\s+/g, " ");
+  const s = String(v ?? "")
+    .trim()
+    .replace(/\s+/g, " ");
   if (!s) return "";
   return s.length > maxLen ? s.slice(0, maxLen - 1) + "…" : s;
 }
@@ -50,7 +53,10 @@ export async function GET(req: Request) {
     }
 
     const url = new URL(req.url);
-    const restaurantId = safeStr(url.searchParams.get("restaurantId") || "", 60);
+    const restaurantId = safeStr(
+      url.searchParams.get("restaurantId") || "",
+      60,
+    );
     if (!restaurantId) {
       return NextResponse.json(
         { ok: false, error: "Missing restaurantId" },

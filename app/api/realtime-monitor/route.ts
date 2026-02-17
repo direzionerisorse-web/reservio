@@ -1,12 +1,14 @@
 // app/api/realtime-monitor/route.ts
 // ============================================================================
-//  WePax — Real-Time Monitor API 2026
-//  Lettura STATO LIVE di oggi (prenotati, check-in, in arrivo, waiting list)
-//  NESSUN DATO INVENTATO: tutto derivato da Supabase (reservations + waiting_list)
+//  WePax — Real-Time Monitor API 2026 (ADMIN)
+//  Lettura stato live di oggi, tenant-safe cookie-only
 // ============================================================================
 
-import { NextResponse } from "next/server";
-import { supabase } from "@/lib/supabaseClient";
+import { NextRequest, NextResponse } from "next/server";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 type RealtimeArea = {
   area: string;
@@ -24,6 +26,8 @@ type RealtimeTimelinePoint = {
 };
 
 type RealtimePayload = {
+  ok: true;
+  restaurantId: string;
   generatedAt: string;
   date: string;
   totals: {
@@ -37,6 +41,13 @@ type RealtimePayload = {
   areas: RealtimeArea[];
   timeline: RealtimeTimelinePoint[];
 };
+
+function jsonNoStore(body: any, status: number = 200) {
+  return NextResponse.json(body, {
+    status,
+    headers: { "Cache-Control": "no-store, max-age=0" },
+  });
+}
 
 function todayISO(): string {
   const d = new Date();
@@ -58,24 +69,58 @@ function isCheckedIn(status: string | null | undefined): boolean {
   );
 }
 
-export async function GET() {
+function isLikelyUuid(v: string) {
+  return /^[0-9a-fA-F-]{32,36}$/.test(v);
+}
+
+function getCookieFromHeader(cookieHeader: string | null, name: string) {
+  if (!cookieHeader) return null;
+  const parts = cookieHeader.split(";").map((s) => s.trim());
+  for (const p of parts) {
+    const eq = p.indexOf("=");
+    if (eq <= 0) continue;
+    const k = p.slice(0, eq).trim();
+    const v = p.slice(eq + 1).trim();
+    if (k === name) return decodeURIComponent(v);
+  }
+  return null;
+}
+
+function getRestaurantIdFromCookies(req: NextRequest): string | null {
+  const cookieHeader = req.headers.get("cookie");
+  const rid =
+    getCookieFromHeader(cookieHeader, "active-restaurant-id") ||
+    getCookieFromHeader(cookieHeader, "restaurant_id");
+  return rid && rid.trim() ? rid.trim() : null;
+}
+
+export async function GET(req: NextRequest) {
   try {
+    const sb = supabaseAdmin();
+    if (!sb) return jsonNoStore({ ok: false, error: "supabaseAdmin non disponibile" }, 500);
+
+    const restaurantId = getRestaurantIdFromCookies(req);
+    if (!restaurantId) {
+      return jsonNoStore(
+        { ok: false, error: "restaurant_id mancante (cookie)." },
+        400,
+      );
+    }
+    if (!isLikelyUuid(restaurantId)) {
+      return jsonNoStore({ ok: false, error: "restaurant_id non valido" }, 400);
+    }
+
     const date = todayISO();
 
-    // ============================================================
-    // 1) PRENOTAZIONI DI OGGI
-    // ============================================================
-    const { data: reservations, error: reservationsError } = await supabase
+    // 1) PRENOTAZIONI DI OGGI (TENANT SCOPED)
+    const { data: reservations, error: reservationsError } = await sb
       .from("reservations")
-      .select("id, date, time, pax, area, status")
+      .select("id, date, time, pax, area, status, restaurant_id")
+      .eq("restaurant_id", restaurantId)
       .eq("date", date);
 
     if (reservationsError) {
-      console.error("realtime-monitor.reservations error:", reservationsError);
-      return NextResponse.json(
-        { ok: false, error: reservationsError.message },
-        { status: 500 }
-      );
+      return jsonNoStore({ ok: false, error: reservationsError.message }, 500);
     }
 
     const resRows =
@@ -88,14 +133,15 @@ export async function GET() {
         status: string | null;
       }[]) || [];
 
-    // ============================================================
-    // 2) WAITING LIST (tabella waiting_list)
-    // ============================================================
-    const { data: waiting, error: waitingError } = await supabase
+    // 2) WAITING LIST (TENANT SCOPED)
+    // Nota: assumo waiting_list abbia restaurant_id (coerente col multi-tenant).
+    const { data: waiting, error: waitingError } = await sb
       .from("waiting_list")
-      .select("id, party_size");
+      .select("id, party_size, restaurant_id")
+      .eq("restaurant_id", restaurantId);
 
     if (waitingError) {
+      // non blocco tutto: restituisco comunque prenotazioni e totals senza waiting
       console.error("realtime-monitor.waiting_list error:", waitingError);
     }
 
@@ -105,12 +151,10 @@ export async function GET() {
     const waitingListCount = waitingRows.length;
     const waitingListPax = waitingRows.reduce(
       (sum, w) => sum + (w.party_size || 0),
-      0
+      0,
     );
 
-    // ============================================================
     // 3) AGGREGAZIONI GLOBALI
-    // ============================================================
     let totalReservations = 0;
     let totalPax = 0;
     let totalCheckedInPax = 0;
@@ -119,16 +163,12 @@ export async function GET() {
       const pax = r.pax || 0;
       totalReservations += 1;
       totalPax += pax;
-      if (isCheckedIn(r.status)) {
-        totalCheckedInPax += pax;
-      }
+      if (isCheckedIn(r.status)) totalCheckedInPax += pax;
     }
 
     const toArrivePax = Math.max(totalPax - totalCheckedInPax, 0);
 
-    // ============================================================
     // 4) AGGREGAZIONE PER AREA
-    // ============================================================
     const areaMap = new Map<
       string,
       { reservations: number; totalPax: number; checkedInPax: number }
@@ -137,19 +177,13 @@ export async function GET() {
     for (const r of resRows) {
       const key = (r.area || "Area non definita").trim();
       if (!areaMap.has(key)) {
-        areaMap.set(key, {
-          reservations: 0,
-          totalPax: 0,
-          checkedInPax: 0,
-        });
+        areaMap.set(key, { reservations: 0, totalPax: 0, checkedInPax: 0 });
       }
       const agg = areaMap.get(key)!;
       const pax = r.pax || 0;
       agg.reservations += 1;
       agg.totalPax += pax;
-      if (isCheckedIn(r.status)) {
-        agg.checkedInPax += pax;
-      }
+      if (isCheckedIn(r.status)) agg.checkedInPax += pax;
     }
 
     const areas: RealtimeArea[] = [];
@@ -162,33 +196,24 @@ export async function GET() {
         toArrivePax: Math.max(agg.totalPax - agg.checkedInPax, 0),
       });
     }
-
     areas.sort((a, b) => b.totalPax - a.totalPax);
 
-    // ============================================================
-    // 5) TIMELINE PER FASCIA ORARIA (OGGI)
-    // ============================================================
+    // 5) TIMELINE PER FASCIA ORARIA
     const timeMap = new Map<
       string,
       { reservations: number; bookedPax: number; checkedInPax: number }
     >();
 
     for (const r of resRows) {
-      const time = (r.time || "n/d").slice(0, 5); // HH:MM
+      const time = (r.time || "n/d").slice(0, 5);
       if (!timeMap.has(time)) {
-        timeMap.set(time, {
-          reservations: 0,
-          bookedPax: 0,
-          checkedInPax: 0,
-        });
+        timeMap.set(time, { reservations: 0, bookedPax: 0, checkedInPax: 0 });
       }
       const agg = timeMap.get(time)!;
       const pax = r.pax || 0;
       agg.reservations += 1;
       agg.bookedPax += pax;
-      if (isCheckedIn(r.status)) {
-        agg.checkedInPax += pax;
-      }
+      if (isCheckedIn(r.status)) agg.checkedInPax += pax;
     }
 
     const timeline: RealtimeTimelinePoint[] = [];
@@ -203,6 +228,8 @@ export async function GET() {
     timeline.sort((a, b) => a.time.localeCompare(b.time));
 
     const payload: RealtimePayload = {
+      ok: true,
+      restaurantId,
       generatedAt: new Date().toISOString(),
       date,
       totals: {
@@ -217,12 +244,11 @@ export async function GET() {
       timeline,
     };
 
-    return NextResponse.json(payload, { status: 200 });
+    return jsonNoStore(payload, 200);
   } catch (err: any) {
-    console.error("realtime-monitor fatal error:", err);
-    return NextResponse.json(
+    return jsonNoStore(
       { ok: false, error: err?.message || "Errore interno Real-Time Monitor" },
-      { status: 500 }
+      500,
     );
   }
 }

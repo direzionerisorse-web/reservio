@@ -1,7 +1,13 @@
-import { supabase } from "@/lib/supabaseClient";
 import { NextRequest, NextResponse } from "next/server";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
-function getCookieFromHeader(cookieHeader: string | null, name: string): string | null {
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+function getCookieFromHeader(
+  cookieHeader: string | null,
+  name: string,
+): string | null {
   if (!cookieHeader) return null;
 
   const parts = cookieHeader.split(";").map((s) => s.trim());
@@ -13,6 +19,10 @@ function getCookieFromHeader(cookieHeader: string | null, name: string): string 
     if (k === name) return decodeURIComponent(v);
   }
   return null;
+}
+
+function isLikelyUuid(v: string) {
+  return /^[0-9a-fA-F-]{32,36}$/.test(v);
 }
 
 function getRestaurantId(request: NextRequest): string | null {
@@ -39,32 +49,57 @@ export async function GET(request: NextRequest) {
     if (!restaurantId) {
       return NextResponse.json(
         {
+          ok: false,
           error:
             "restaurant_id mancante (cookie active-restaurant-id/restaurant_id oppure query ?restaurant_id=)",
         },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    console.log("🔍 Fetching reservations...", { restaurantId });
+    if (!isLikelyUuid(restaurantId)) {
+      return NextResponse.json(
+        { ok: false, error: "restaurant_id non valido" },
+        { status: 400 },
+      );
+    }
 
-    const { data, error } = await supabase
+    const sb = supabaseAdmin();
+    if (!sb) {
+      return NextResponse.json(
+        { ok: false, error: "supabaseAdmin non disponibile" },
+        { status: 500 },
+      );
+    }
+
+    if (process.env.NODE_ENV !== "production") {
+      console.log("🔍 Fetching reservations...", { restaurantId });
+    }
+
+    const { data, error } = await sb
       .from("reservations")
       .select("*")
       .eq("restaurant_id", restaurantId)
       .order("date", { ascending: false });
 
-    console.log("📊 Data returned:", data?.length || 0, "records");
-    if (error) console.log("❌ Error:", error);
-
     if (error) throw error;
 
-    return NextResponse.json({ ok: true, restaurantId, data });
-  } catch (err) {
+    if (process.env.NODE_ENV !== "production") {
+      console.log("📊 Data returned:", data?.length || 0, "records");
+    }
+
+    return NextResponse.json(
+      { ok: true, restaurantId, data },
+      {
+        status: 200,
+        headers: { "Cache-Control": "no-store, max-age=0" },
+      },
+    );
+  } catch (err: any) {
     console.error("API Error:", err);
     return NextResponse.json(
-      { error: "Failed to fetch reservations", details: String(err) },
-      { status: 500 }
+      { ok: false, error: "Failed to fetch reservations", details: String(err) },
+      { status: 500 },
     );
   }
 }

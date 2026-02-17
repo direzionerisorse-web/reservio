@@ -5,7 +5,14 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { useRestaurantStore } from "@/lib/store";
-import { ChevronDown, ChevronRight, RefreshCw, Calendar, Printer, Zap } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  RefreshCw,
+  Calendar,
+  Printer,
+  Zap,
+} from "lucide-react";
 
 type AnyRow = Record<string, unknown>;
 type Dept = { id: string; name: string };
@@ -17,7 +24,11 @@ type Staff = {
   role_id?: string | null;
 };
 
-type ShiftRow = { id: string; service_date: string; expected_pax?: number | null };
+type ShiftRow = {
+  id: string;
+  service_date: string;
+  expected_pax?: number | null;
+};
 type AssignmentRow = {
   id: string;
   shift_id: string;
@@ -43,7 +54,11 @@ const sb: any = supabase;
 
 function useRestaurantId(): string | null {
   const rid = useRestaurantStore(
-    (s: any) => s.restaurantId ?? s.restaurant_id ?? s.currentRestaurantId ?? s.restaurant?.id
+    (s: any) =>
+      s.restaurantId ??
+      s.restaurant_id ??
+      s.currentRestaurantId ??
+      s.restaurant?.id,
   );
   return rid ?? null;
 }
@@ -87,7 +102,9 @@ function formatShortTime(hhmm: string): string {
   if (!m) return hhmm || "--";
   const hh = m[1];
   const mm = m[2];
-  return mm === "00" ? String(parseInt(hh, 10)) : `${String(parseInt(hh, 10))}:${mm}`;
+  return mm === "00"
+    ? String(parseInt(hh, 10))
+    : `${String(parseInt(hh, 10))}:${mm}`;
 }
 
 function formatRange(start: unknown, end: unknown): string {
@@ -108,16 +125,44 @@ function hashStr(s: string) {
 function deptTintClasses(name: string) {
   const h = hashStr(name);
   const picks = [
-    { ring: "ring-cyan-400/25", bg: "bg-cyan-500/10", border: "border-cyan-400/20", text: "text-cyan-100" },
-    { ring: "ring-emerald-400/25", bg: "bg-emerald-500/10", border: "border-emerald-400/20", text: "text-emerald-100" },
-    { ring: "ring-violet-400/25", bg: "bg-violet-500/10", border: "border-violet-400/20", text: "text-violet-100" },
-    { ring: "ring-amber-400/25", bg: "bg-amber-500/10", border: "border-amber-400/20", text: "text-amber-100" },
-    { ring: "ring-rose-400/25", bg: "bg-rose-500/10", border: "border-rose-400/20", text: "text-rose-100" },
+    {
+      ring: "ring-cyan-400/25",
+      bg: "bg-cyan-500/10",
+      border: "border-cyan-400/20",
+      text: "text-cyan-100",
+    },
+    {
+      ring: "ring-emerald-400/25",
+      bg: "bg-emerald-500/10",
+      border: "border-emerald-400/20",
+      text: "text-emerald-100",
+    },
+    {
+      ring: "ring-violet-400/25",
+      bg: "bg-violet-500/10",
+      border: "border-violet-400/20",
+      text: "text-violet-100",
+    },
+    {
+      ring: "ring-amber-400/25",
+      bg: "bg-amber-500/10",
+      border: "border-amber-400/20",
+      text: "text-amber-100",
+    },
+    {
+      ring: "ring-rose-400/25",
+      bg: "bg-rose-500/10",
+      border: "border-rose-400/20",
+      text: "text-rose-100",
+    },
   ];
   return picks[h % picks.length];
 }
 
-async function probeFirstWorkingColumn(table: string, candidates: string[]): Promise<string | null> {
+async function probeFirstWorkingColumn(
+  table: string,
+  candidates: string[],
+): Promise<string | null> {
   for (const col of candidates) {
     const { error } = await sb.from(table).select(col).limit(1);
     if (!error) return col;
@@ -142,11 +187,18 @@ export default function StaffSchedulePage() {
   const [roles, setRoles] = useState<Role[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
 
-  const [weekStart, setWeekStart] = useState<Date>(() => startOfWeekMonday(new Date()));
-  const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)), [weekStart]);
+  const [weekStart, setWeekStart] = useState<Date>(() =>
+    startOfWeekMonday(new Date()),
+  );
+  const days = useMemo(
+    () => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)),
+    [weekStart],
+  );
   const dayKeys = useMemo(() => days.map(toISO), [days]);
 
-  const [expandedDepts, setExpandedDepts] = useState<Record<string, boolean>>({});
+  const [expandedDepts, setExpandedDepts] = useState<Record<string, boolean>>(
+    {},
+  );
 
   const [shifts, setShifts] = useState<ShiftRow[]>([]);
   const [assignments, setAssignments] = useState<AssignmentRow[]>([]);
@@ -172,7 +224,9 @@ export default function StaffSchedulePage() {
 
   const deptIds = useMemo(() => {
     const keys = Array.from(staffByDept.keys());
-    keys.sort((a, b) => (byDept.get(a)?.name ?? "").localeCompare(byDept.get(b)?.name ?? ""));
+    keys.sort((a, b) =>
+      (byDept.get(a)?.name ?? "").localeCompare(byDept.get(b)?.name ?? ""),
+    );
     return keys;
   }, [staffByDept, byDept]);
 
@@ -184,7 +238,8 @@ export default function StaffSchedulePage() {
 
   const paxByDate = useMemo(() => {
     const m = new Map<string, number>();
-    for (const s of shifts) m.set(s.service_date, Math.max(0, Number(s.expected_pax ?? 0) || 0));
+    for (const s of shifts)
+      m.set(s.service_date, Math.max(0, Number(s.expected_pax ?? 0) || 0));
     return m;
   }, [shifts]);
 
@@ -196,7 +251,11 @@ export default function StaffSchedulePage() {
       m.get(k)!.push(a);
     }
     for (const [k, list] of m.entries()) {
-      list.sort((x, y) => (x.priority - y.priority) || toHHMM(x.start_time).localeCompare(toHHMM(y.start_time)));
+      list.sort(
+        (x, y) =>
+          x.priority - y.priority ||
+          toHHMM(x.start_time).localeCompare(toHHMM(y.start_time)),
+      );
       m.set(k, list);
     }
     return m;
@@ -246,18 +305,40 @@ export default function StaffSchedulePage() {
     setErr(null);
 
     try {
-      const dcol = await probeFirstWorkingColumn("ops_departments", ["name", "label", "title"]);
+      const dcol = await probeFirstWorkingColumn("ops_departments", [
+        "name",
+        "label",
+        "title",
+      ]);
       setDeptCol(dcol ?? "name");
-      const sncol = await probeFirstWorkingColumn("staff_people", ["full_name", "name", "display_name"]);
+      const sncol = await probeFirstWorkingColumn("staff_people", [
+        "full_name",
+        "name",
+        "display_name",
+      ]);
       setStaffNameCol(sncol ?? "full_name");
 
       const [deptRes, roleRes, staffRes, presetRes] = await Promise.all([
-        sb.from("ops_departments").select("*").eq("restaurant_id", restaurantId).order(dcol ?? "name", { ascending: true }),
-        sb.from("ops_roles").select("id,name,department_id").eq("restaurant_id", restaurantId).order("name", { ascending: true }),
-        sb.from("staff_people").select("*").eq("restaurant_id", restaurantId).order(sncol ?? "full_name", { ascending: true }),
+        sb
+          .from("ops_departments")
+          .select("*")
+          .eq("restaurant_id", restaurantId)
+          .order(dcol ?? "name", { ascending: true }),
+        sb
+          .from("ops_roles")
+          .select("id,name,department_id")
+          .eq("restaurant_id", restaurantId)
+          .order("name", { ascending: true }),
+        sb
+          .from("staff_people")
+          .select("*")
+          .eq("restaurant_id", restaurantId)
+          .order(sncol ?? "full_name", { ascending: true }),
         sb
           .from("staff_day_presets")
-          .select("id,restaurant_id,dept_id,name,default_start,default_end,default_area_id")
+          .select(
+            "id,restaurant_id,dept_id,name,default_start,default_end,default_area_id",
+          )
           .eq("restaurant_id", restaurantId)
           .order("name", { ascending: true }),
       ]);
@@ -271,7 +352,7 @@ export default function StaffSchedulePage() {
         (deptRes.data ?? []).map((r: AnyRow) => ({
           id: String((r as any).id),
           name: String((r as any)[dcol ?? "name"] ?? "Reparto"),
-        }))
+        })),
       );
 
       setRoles(
@@ -279,7 +360,7 @@ export default function StaffSchedulePage() {
           id: String((r as any).id),
           name: String((r as any).name ?? "Ruolo"),
           department_id: ((r as any).department_id as any) ?? null,
-        }))
+        })),
       );
 
       setStaff(
@@ -287,21 +368,25 @@ export default function StaffSchedulePage() {
           .filter((r: AnyRow) => (r as any).is_active !== false)
           .map((r: AnyRow) => ({
             id: String((r as any).id),
-            display_name: String((r as any)[sncol ?? "full_name"] ?? "Senza nome"),
+            display_name: String(
+              (r as any)[sncol ?? "full_name"] ?? "Senza nome",
+            ),
             department_id: ((r as any).department_id as any) ?? null,
             role_id: ((r as any).role_id as any) ?? null,
-          }))
+          })),
       );
 
-      setPresets(((presetRes.data ?? []) as AnyRow[]).map((p) => ({
-        id: String((p as any).id),
-        restaurant_id: String((p as any).restaurant_id),
-        dept_id: (p as any).dept_id ?? null,
-        name: String((p as any).name ?? "Preset"),
-        default_start: (p as any).default_start ?? null,
-        default_end: (p as any).default_end ?? null,
-        default_area_id: (p as any).default_area_id ?? null,
-      })));
+      setPresets(
+        ((presetRes.data ?? []) as AnyRow[]).map((p) => ({
+          id: String((p as any).id),
+          restaurant_id: String((p as any).restaurant_id),
+          dept_id: (p as any).dept_id ?? null,
+          name: String((p as any).name ?? "Preset"),
+          default_start: (p as any).default_start ?? null,
+          default_end: (p as any).default_end ?? null,
+          default_area_id: (p as any).default_area_id ?? null,
+        })),
+      );
 
       const fromISO = dayKeys[0];
       const toISOinc = dayKeys[6];
@@ -325,7 +410,9 @@ export default function StaffSchedulePage() {
       if (shiftIds.length) {
         const ass = await sb
           .from("service_shift_assignments")
-          .select("id,shift_id,staff_id,role,area_id,start_time,end_time,priority")
+          .select(
+            "id,shift_id,staff_id,role,area_id,start_time,end_time,priority",
+          )
           .eq("restaurant_id", restaurantId)
           .in("shift_id", shiftIds);
 
@@ -341,7 +428,7 @@ export default function StaffSchedulePage() {
             start_time: ((r as any).start_time as any) ?? null,
             end_time: ((r as any).end_time as any) ?? null,
             priority: Number((r as any).priority ?? 0),
-          }))
+          })),
         );
       } else {
         setAssignments([]);
@@ -362,9 +449,13 @@ export default function StaffSchedulePage() {
         const currentDeptIds = Array.from(
           new Set<string>([
             ...deptIds,
-            ...((deptRes.data ?? []) as AnyRow[]).map((d: AnyRow) => String((d as any).id)),
-            ...((staffRes.data ?? []) as AnyRow[]).map((s: AnyRow) => String((s as any).department_id ?? "NO_DEPT")),
-          ])
+            ...((deptRes.data ?? []) as AnyRow[]).map((d: AnyRow) =>
+              String((d as any).id),
+            ),
+            ...((staffRes.data ?? []) as AnyRow[]).map((s: AnyRow) =>
+              String((s as any).department_id ?? "NO_DEPT"),
+            ),
+          ]),
         );
         for (const id of currentDeptIds) if (next[id] == null) next[id] = true;
         return next;
@@ -422,7 +513,9 @@ export default function StaffSchedulePage() {
   }, [presets]);
 
   function openDayWithPreset(dayISO: string, presetId: string) {
-    router.push(`/admin/staff/day/${dayISO}?preset=${encodeURIComponent(presetId)}`);
+    router.push(
+      `/admin/staff/day/${dayISO}?preset=${encodeURIComponent(presetId)}`,
+    );
   }
 
   const printCss = useMemo(() => {
@@ -457,15 +550,18 @@ th, td { padding: 6px 8px !important; }
   const colHint = useMemo(() => {
     const parts: string[] = [];
     if (deptCol && deptCol !== "name") parts.push(`reparti: ${deptCol}`);
-    if (staffNameCol && staffNameCol !== "full_name") parts.push(`staff: ${staffNameCol}`);
+    if (staffNameCol && staffNameCol !== "full_name")
+      parts.push(`staff: ${staffNameCol}`);
     return parts.join(" · ");
   }, [deptCol, staffNameCol]);
 
   const presetDeptEntries = useMemo(() => {
     const entries = Array.from(presetsByDept.entries());
     entries.sort((a, b) => {
-      const an = a[0] === "GLOBAL" ? "ZZZ_GLOBAL" : (byDept.get(a[0])?.name ?? a[0]);
-      const bn = b[0] === "GLOBAL" ? "ZZZ_GLOBAL" : (byDept.get(b[0])?.name ?? b[0]);
+      const an =
+        a[0] === "GLOBAL" ? "ZZZ_GLOBAL" : (byDept.get(a[0])?.name ?? a[0]);
+      const bn =
+        b[0] === "GLOBAL" ? "ZZZ_GLOBAL" : (byDept.get(b[0])?.name ?? b[0]);
       return an.localeCompare(bn);
     });
     return entries;
@@ -475,25 +571,56 @@ th, td { padding: 6px 8px !important; }
     <div className={containerClass}>
       {isPrint && <style dangerouslySetInnerHTML={{ __html: printCss }} />}
 
-      <div className={cx("mx-auto max-w-7xl px-4 py-5", isPrint && "printScale")}>
-        <div className={cx("flex flex-wrap items-center justify-between gap-3", isPrint && "noprint")}>
+      <div
+        className={cx("mx-auto max-w-7xl px-4 py-5", isPrint && "printScale")}
+      >
+        <div
+          className={cx(
+            "flex flex-wrap items-center justify-between gap-3",
+            isPrint && "noprint",
+          )}
+        >
           <div className="flex items-center gap-2">
             <div
               className={cx(
                 "h-10 w-10 rounded-2xl grid place-items-center border",
-                isPrint ? "bg-white border-slate-200" : "bg-white/10 border-white/10"
+                isPrint
+                  ? "bg-white border-slate-200"
+                  : "bg-white/10 border-white/10",
               )}
             >
-              <Calendar className={cx("h-5 w-5", isPrint ? "text-slate-900" : "text-slate-50")} />
+              <Calendar
+                className={cx(
+                  "h-5 w-5",
+                  isPrint ? "text-slate-900" : "text-slate-50",
+                )}
+              />
             </div>
             <div>
-              <div className={cx("text-lg font-semibold tracking-tight", isPrint ? "text-slate-900" : "text-slate-50")}>
+              <div
+                className={cx(
+                  "text-lg font-semibold tracking-tight",
+                  isPrint ? "text-slate-900" : "text-slate-50",
+                )}
+              >
                 STAFF · Schedule (Settimana)
               </div>
-              <div className={cx("text-xs", isPrint ? "text-slate-600" : "text-slate-300")}>
+              <div
+                className={cx(
+                  "text-xs",
+                  isPrint ? "text-slate-600" : "text-slate-300",
+                )}
+              >
                 {toISO(days[0])} → {toISO(days[6])}
                 {colHint ? (
-                  <span className={cx("ml-2", isPrint ? "text-slate-500" : "text-slate-400")}>· colonne: {colHint}</span>
+                  <span
+                    className={cx(
+                      "ml-2",
+                      isPrint ? "text-slate-500" : "text-slate-400",
+                    )}
+                  >
+                    · colonne: {colHint}
+                  </span>
                 ) : null}
               </div>
             </div>
@@ -501,13 +628,22 @@ th, td { padding: 6px 8px !important; }
 
           {!isPrint && (
             <div className="flex flex-wrap items-center gap-2">
-              <button onClick={prevWeek} className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10">
+              <button
+                onClick={prevWeek}
+                className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
+              >
                 ← Settimana
               </button>
-              <button onClick={thisWeek} className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10">
+              <button
+                onClick={thisWeek}
+                className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
+              >
                 Oggi
               </button>
-              <button onClick={nextWeek} className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10">
+              <button
+                onClick={nextWeek}
+                className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
+              >
                 Settimana →
               </button>
 
@@ -534,7 +670,10 @@ th, td { padding: 6px 8px !important; }
                 <Printer className="h-4 w-4" /> Stampa
               </Link>
 
-              <Link href="/admin/staff/hub" className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10">
+              <Link
+                href="/admin/staff/hub"
+                className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
+              >
                 Torna a Hub
               </Link>
             </div>
@@ -545,15 +684,30 @@ th, td { padding: 6px 8px !important; }
           <div
             className={cx(
               "mt-4 rounded-2xl p-4 text-sm",
-              isPrint ? "border border-rose-300 bg-rose-50 text-rose-900" : "border border-red-500/30 bg-red-500/10 text-red-100"
+              isPrint
+                ? "border border-rose-300 bg-rose-50 text-rose-900"
+                : "border border-red-500/30 bg-red-500/10 text-red-100",
             )}
           >
             {err}
           </div>
         )}
 
-        <div className={cx("mt-4 rounded-2xl p-4", cardClass, isPrint && "printSmall")}>
-          <div className={cx("text-xs font-semibold mb-2", isPrint ? "text-slate-700" : "text-slate-300")}>Riepilogo settimana</div>
+        <div
+          className={cx(
+            "mt-4 rounded-2xl p-4",
+            cardClass,
+            isPrint && "printSmall",
+          )}
+        >
+          <div
+            className={cx(
+              "text-xs font-semibold mb-2",
+              isPrint ? "text-slate-700" : "text-slate-300",
+            )}
+          >
+            Riepilogo settimana
+          </div>
 
           <div className="flex flex-wrap gap-2">
             {dayKeys.map((dk) => {
@@ -567,11 +721,17 @@ th, td { padding: 6px 8px !important; }
                   key={dk}
                   className={cx(
                     "rounded-full px-3 py-1 text-xs border",
-                    isPrint ? "border-slate-200 bg-slate-50 text-slate-900" : "border-white/10 bg-white/5 text-slate-100"
+                    isPrint
+                      ? "border-slate-200 bg-slate-50 text-slate-900"
+                      : "border-white/10 bg-white/5 text-slate-100",
                   )}
                 >
                   <span className="font-semibold">{label}</span>{" "}
-                  <span className={cx(isPrint ? "text-slate-700" : "text-slate-300")}>
+                  <span
+                    className={cx(
+                      isPrint ? "text-slate-700" : "text-slate-300",
+                    )}
+                  >
                     Pax {pax} · {sc} staff
                   </span>
                 </div>
@@ -581,20 +741,28 @@ th, td { padding: 6px 8px !important; }
 
           {!isPrint && presets.length > 0 && (
             <div className="mt-3">
-              <div className="text-xs text-slate-300 font-semibold mb-2">Preset (1 click) → apre Day Planner del giorno</div>
+              <div className="text-xs text-slate-300 font-semibold mb-2">
+                Preset (1 click) → apre Day Planner del giorno
+              </div>
 
               <div className="space-y-3">
                 {presetDeptEntries.map(([deptId, list]) => {
                   const deptName =
-                    deptId === "GLOBAL" ? "Preset" : (byDept.get(deptId)?.name ?? deptId);
+                    deptId === "GLOBAL"
+                      ? "Preset"
+                      : (byDept.get(deptId)?.name ?? deptId);
                   const tint = deptTintClasses(deptName);
                   const todayISO = toISO(new Date());
 
                   return (
                     <div key={deptId}>
-                      <div className={cx("text-xs font-semibold mb-2", tint.text)}>
+                      <div
+                        className={cx("text-xs font-semibold mb-2", tint.text)}
+                      >
                         {deptName}
-                        <span className="ml-2 text-[11px] text-slate-400">({list.length})</span>
+                        <span className="ml-2 text-[11px] text-slate-400">
+                          ({list.length})
+                        </span>
                       </div>
 
                       <div className="flex flex-wrap gap-2">
@@ -607,13 +775,15 @@ th, td { padding: 6px 8px !important; }
                               "rounded-xl border px-3 py-2 text-sm inline-flex items-center gap-2",
                               "transition-colors hover:brightness-110",
                               tint.border,
-                              "bg-white/5 hover:bg-white/10"
+                              "bg-white/5 hover:bg-white/10",
                             )}
                             title={`Apri ${todayISO} con preset "${p.name}" (${deptName})`}
                           >
                             <Zap className={cx("h-4 w-4", tint.text)} />
                             <span className="font-semibold">{p.name}</span>
-                            <span className="text-xs text-slate-300">· {deptName}</span>
+                            <span className="text-xs text-slate-300">
+                              · {deptName}
+                            </span>
                           </button>
                         ))}
                       </div>
@@ -627,59 +797,149 @@ th, td { padding: 6px 8px !important; }
 
         <div className="mt-4 grid gap-4">
           {loading ? (
-            <div className={cx(cardClass, "p-6 text-sm", isPrint ? "text-slate-600" : "text-slate-300")}>Caricamento…</div>
+            <div
+              className={cx(
+                cardClass,
+                "p-6 text-sm",
+                isPrint ? "text-slate-600" : "text-slate-300",
+              )}
+            >
+              Caricamento…
+            </div>
           ) : (
             deptIds.map((deptId) => {
-              const deptName = byDept.get(deptId)?.name ?? (deptId === "NO_DEPT" ? "Senza reparto" : deptId);
+              const deptName =
+                byDept.get(deptId)?.name ??
+                (deptId === "NO_DEPT" ? "Senza reparto" : deptId);
               const people = staffByDept.get(deptId) ?? [];
               const open = expandedDepts[deptId] ?? true;
               const tint = deptTintClasses(deptName);
 
               return (
-                <div key={deptId} className={cx(cardClass, !isPrint && "overflow-hidden ring-1", !isPrint && tint.ring)}>
+                <div
+                  key={deptId}
+                  className={cx(
+                    cardClass,
+                    !isPrint && "overflow-hidden ring-1",
+                    !isPrint && tint.ring,
+                  )}
+                >
                   <div
                     className={cx(
-                      isPrint ? "printDeptBar" : "px-4 py-3 border-b flex items-center justify-between",
+                      isPrint
+                        ? "printDeptBar"
+                        : "px-4 py-3 border-b flex items-center justify-between",
                       !isPrint && "border-white/10",
-                      !isPrint && tint.bg
+                      !isPrint && tint.bg,
                     )}
                   >
                     <button
                       type="button"
-                      onClick={() => setExpandedDepts((p) => ({ ...p, [deptId]: !(p[deptId] ?? true) }))}
-                      className={cx("flex items-center gap-2 text-left", isPrint ? "cursor-default" : "w-full")}
+                      onClick={() =>
+                        setExpandedDepts((p) => ({
+                          ...p,
+                          [deptId]: !(p[deptId] ?? true),
+                        }))
+                      }
+                      className={cx(
+                        "flex items-center gap-2 text-left",
+                        isPrint ? "cursor-default" : "w-full",
+                      )}
                       disabled={isPrint}
                       title={isPrint ? "" : "Apri/chiudi reparto"}
                     >
                       {!isPrint &&
-                        (open ? <ChevronDown className="h-4 w-4 text-slate-200" /> : <ChevronRight className="h-4 w-4 text-slate-200" />)}
-                      <div className={cx("text-sm font-semibold", isPrint ? "text-white" : tint.text)}>{deptName}</div>
-                      <div className={cx("text-xs", isPrint ? "text-white/80" : "text-slate-300")}>({people.length})</div>
+                        (open ? (
+                          <ChevronDown className="h-4 w-4 text-slate-200" />
+                        ) : (
+                          <ChevronRight className="h-4 w-4 text-slate-200" />
+                        ))}
+                      <div
+                        className={cx(
+                          "text-sm font-semibold",
+                          isPrint ? "text-white" : tint.text,
+                        )}
+                      >
+                        {deptName}
+                      </div>
+                      <div
+                        className={cx(
+                          "text-xs",
+                          isPrint ? "text-white/80" : "text-slate-300",
+                        )}
+                      >
+                        ({people.length})
+                      </div>
                     </button>
                   </div>
 
                   {(isPrint || open) && (
                     <div className="overflow-x-auto">
-                      <table className={cx("w-full", isPrint ? "printSmall" : "text-sm")}>
+                      <table
+                        className={cx(
+                          "w-full",
+                          isPrint ? "printSmall" : "text-sm",
+                        )}
+                      >
                         <thead>
-                          <tr className={cx("text-left", isPrint ? "text-slate-700" : "text-slate-300")}>
-                            <th className={cx("px-4 py-2 w-[260px]", isPrint && "printTiny")}>Staff</th>
+                          <tr
+                            className={cx(
+                              "text-left",
+                              isPrint ? "text-slate-700" : "text-slate-300",
+                            )}
+                          >
+                            <th
+                              className={cx(
+                                "px-4 py-2 w-[260px]",
+                                isPrint && "printTiny",
+                              )}
+                            >
+                              Staff
+                            </th>
                             {days.map((d, i) => (
-                              <th key={i} className={cx("px-3 py-2 min-w-[150px]", isPrint && "min-w-[132px] printTiny")}>
-                                {d.toLocaleDateString("it-IT", { weekday: "short", day: "2-digit", month: "2-digit" })}
+                              <th
+                                key={i}
+                                className={cx(
+                                  "px-3 py-2 min-w-[150px]",
+                                  isPrint && "min-w-[132px] printTiny",
+                                )}
+                              >
+                                {d.toLocaleDateString("it-IT", {
+                                  weekday: "short",
+                                  day: "2-digit",
+                                  month: "2-digit",
+                                })}
                               </th>
                             ))}
                           </tr>
                         </thead>
 
-                        <tbody className={cx(isPrint ? "" : "divide-y divide-white/10")}>
+                        <tbody
+                          className={cx(
+                            isPrint ? "" : "divide-y divide-white/10",
+                          )}
+                        >
                           {people.map((p) => (
                             <tr key={p.id} className="align-top">
                               <td className="px-4 py-3">
-                                <div className={cx("font-semibold", isPrint ? "text-slate-900" : "text-slate-50")}>
+                                <div
+                                  className={cx(
+                                    "font-semibold",
+                                    isPrint
+                                      ? "text-slate-900"
+                                      : "text-slate-50",
+                                  )}
+                                >
                                   {p.display_name}
                                 </div>
-                                <div className={cx("text-xs", isPrint ? "text-slate-600" : "text-slate-400")}>
+                                <div
+                                  className={cx(
+                                    "text-xs",
+                                    isPrint
+                                      ? "text-slate-600"
+                                      : "text-slate-400",
+                                  )}
+                                >
                                   Ruolo: {roleBaseName(p)}
                                 </div>
                               </td>
@@ -688,45 +948,107 @@ th, td { padding: 6px 8px !important; }
                                 const sid = shiftIdByDate.get(dk);
                                 const absentKind = isAbsentOnDay(p.id, dk);
 
-                                const list = sid ? assignmentsByStaffShift.get(`${p.id}::${sid}`) ?? [] : [];
+                                const list = sid
+                                  ? (assignmentsByStaffShift.get(
+                                      `${p.id}::${sid}`,
+                                    ) ?? [])
+                                  : [];
                                 const a0 = list.find((x) => x.priority === 0);
                                 const a1 = list.find((x) => x.priority === 1);
 
-                                const r0 = a0 ? formatRange(a0.start_time, a0.end_time) : "";
-                                const r1 = a1 ? formatRange(a1.start_time, a1.end_time) : "";
+                                const r0 = a0
+                                  ? formatRange(a0.start_time, a0.end_time)
+                                  : "";
+                                const r1 = a1
+                                  ? formatRange(a1.start_time, a1.end_time)
+                                  : "";
 
                                 const has = !!(r0 || r1);
 
                                 const cellInner = absentKind ? (
-                                  <div className={cx(isPrint ? "printTiny" : "text-sm", "font-semibold")}>❌ {absentKind}</div>
+                                  <div
+                                    className={cx(
+                                      isPrint ? "printTiny" : "text-sm",
+                                      "font-semibold",
+                                    )}
+                                  >
+                                    ❌ {absentKind}
+                                  </div>
                                 ) : has ? (
                                   <div className="space-y-1">
-                                    {r0 && <div className={cx(isPrint ? "printTiny" : "text-xs", "font-semibold")}>{r0}</div>}
-                                    {r1 && <div className={cx(isPrint ? "printTiny" : "text-xs", "font-semibold")}>{r1}</div>}
-                                    {!r0 && r1 && <div className={cx(isPrint ? "printTiny" : "text-xs")}>{r1}</div>}
+                                    {r0 && (
+                                      <div
+                                        className={cx(
+                                          isPrint ? "printTiny" : "text-xs",
+                                          "font-semibold",
+                                        )}
+                                      >
+                                        {r0}
+                                      </div>
+                                    )}
+                                    {r1 && (
+                                      <div
+                                        className={cx(
+                                          isPrint ? "printTiny" : "text-xs",
+                                          "font-semibold",
+                                        )}
+                                      >
+                                        {r1}
+                                      </div>
+                                    )}
+                                    {!r0 && r1 && (
+                                      <div
+                                        className={cx(
+                                          isPrint ? "printTiny" : "text-xs",
+                                        )}
+                                      >
+                                        {r1}
+                                      </div>
+                                    )}
                                   </div>
                                 ) : (
-                                  <div className={cx(isPrint ? "printTiny" : "text-xs", isPrint ? "text-slate-500" : "text-slate-400")}>
+                                  <div
+                                    className={cx(
+                                      isPrint ? "printTiny" : "text-xs",
+                                      isPrint
+                                        ? "text-slate-500"
+                                        : "text-slate-400",
+                                    )}
+                                  >
                                     Vuoto
                                   </div>
                                 );
 
                                 const baseButtonClass = isPrint
-                                  ? cx("w-full rounded-xl px-3 py-3 text-left", "printCell", !has && "printCellEmpty", absentKind && "printCellAbs")
+                                  ? cx(
+                                      "w-full rounded-xl px-3 py-3 text-left",
+                                      "printCell",
+                                      !has && "printCellEmpty",
+                                      absentKind && "printCellAbs",
+                                    )
                                   : cx(
                                       "w-full rounded-xl border px-3 py-3 text-left transition-colors",
                                       "border-white/10",
                                       "hover:bg-white/10",
-                                      absentKind && "bg-red-500/10 border-red-500/30",
-                                      has && !absentKind && "bg-emerald-500/10 border-emerald-400/20"
+                                      absentKind &&
+                                        "bg-red-500/10 border-red-500/30",
+                                      has &&
+                                        !absentKind &&
+                                        "bg-emerald-500/10 border-emerald-400/20",
                                     );
 
                                 return (
                                   <td key={dk} className="px-3 py-3">
                                     {isPrint ? (
-                                      <div className={baseButtonClass}>{cellInner}</div>
+                                      <div className={baseButtonClass}>
+                                        {cellInner}
+                                      </div>
                                     ) : (
-                                      <button onClick={() => goDay(dk)} className={baseButtonClass} title={`Apri Day Planner · ${dk}`}>
+                                      <button
+                                        onClick={() => goDay(dk)}
+                                        className={baseButtonClass}
+                                        title={`Apri Day Planner · ${dk}`}
+                                      >
                                         {cellInner}
                                       </button>
                                     )}
@@ -747,10 +1069,17 @@ th, td { padding: 6px 8px !important; }
 
         {isPrint && (
           <div className="noprint mt-4 flex gap-2">
-            <Link className="rounded-lg border px-3 py-1.5 text-sm hover:bg-slate-50" href="/admin/staff/schedule">
+            <Link
+              className="rounded-lg border px-3 py-1.5 text-sm hover:bg-slate-50"
+              href="/admin/staff/schedule"
+            >
               ← Indietro
             </Link>
-            <button className="rounded-lg border px-3 py-1.5 text-sm hover:bg-slate-50" onClick={() => window.print()} type="button">
+            <button
+              className="rounded-lg border px-3 py-1.5 text-sm hover:bg-slate-50"
+              onClick={() => window.print()}
+              type="button"
+            >
               Stampa
             </button>
           </div>

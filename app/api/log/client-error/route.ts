@@ -29,7 +29,9 @@ function safeText(v: unknown, max = 2000): string | null {
 
 export async function POST(req: Request) {
   try {
-    const json = (await req.json().catch(() => null)) as ClientErrorPayload | null;
+    const json = (await req
+      .json()
+      .catch(() => null)) as ClientErrorPayload | null;
 
     const payload: ClientErrorPayload = {
       errorId: safeText(json?.errorId, 120),
@@ -39,7 +41,9 @@ export async function POST(req: Request) {
       url: safeText(json?.url, 500),
       userAgent: safeText(json?.userAgent, 400),
       at: safeText(json?.at, 80) ?? new Date().toISOString(),
-      meta: (json?.meta && typeof json.meta === "object" ? json.meta : null) as any,
+      meta: (json?.meta && typeof json.meta === "object"
+        ? json.meta
+        : null) as any,
     };
 
     // Best-effort log: non deve MAI rompere l'app

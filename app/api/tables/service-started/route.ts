@@ -16,13 +16,14 @@ function supabaseAdmin() {
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json().catch(() => ({} as any));
-    const tableId = typeof body?.tableId === "string" ? body.tableId.trim() : "";
+    const body = await req.json().catch(() => ({}) as any);
+    const tableId =
+      typeof body?.tableId === "string" ? body.tableId.trim() : "";
 
     if (!tableId) {
       return NextResponse.json(
         { ok: false, error: "tableId mancante" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -30,7 +31,7 @@ export async function POST(req: Request) {
     if (!supabase) {
       return NextResponse.json(
         { ok: false, error: "Supabase admin not configured" },
-        { status: 503 }
+        { status: 503 },
       );
     }
 
@@ -45,7 +46,7 @@ export async function POST(req: Request) {
     if (error) {
       return NextResponse.json(
         { ok: false, error: error.message },
-        { status: 500 }
+        { status: 500 },
       );
     }
 
@@ -53,7 +54,7 @@ export async function POST(req: Request) {
   } catch (err: any) {
     return NextResponse.json(
       { ok: false, error: err?.message || "Server error" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

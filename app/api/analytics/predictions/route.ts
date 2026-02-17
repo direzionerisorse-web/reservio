@@ -9,7 +9,7 @@ export async function POST(req: Request) {
     if (!apiKey) {
       return NextResponse.json(
         { error: "OPENAI_API_KEY mancante" },
-        { status: 500 }
+        { status: 500 },
       );
     }
 
@@ -23,7 +23,7 @@ Dati:
 ${last30
   .map(
     (r) =>
-      `- ${r.date}: ${r.total_guests} ospiti, ${r.total_reservations} prenotazioni, picco ${r.peak_guests} ospiti alle ${r.peak_hour}`
+      `- ${r.date}: ${r.total_guests} ospiti, ${r.total_reservations} prenotazioni, picco ${r.peak_guests} ospiti alle ${r.peak_hour}`,
   )
   .join("\n")}
 
@@ -43,7 +43,10 @@ Rispondi in italiano, stile operativo, concreto.
       body: JSON.stringify({
         model: "gpt-4.1-mini",
         messages: [
-          { role: "system", content: "Sei un assistente per analisi ristoranti." },
+          {
+            role: "system",
+            content: "Sei un assistente per analisi ristoranti.",
+          },
           { role: "user", content: prompt },
         ],
         temperature: 0.4,

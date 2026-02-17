@@ -48,7 +48,7 @@ export default function AssistantChat({
     {
       role: "assistant",
       content:
-        "Ciao, sono l’assistente WePax v7.\nPosso aiutarti con prenotazioni, tavoli, calendario, stato del locale e WhatsApp.\nScrivi ad esempio:\n• \"oggi\"\n• \"domani 20:30 ristorante 4 persone a nome Luca 333...\"\n• \"/tavoli\" per aprire la piantina.",
+        'Ciao, sono l’assistente WePax v7.\nPosso aiutarti con prenotazioni, tavoli, calendario, stato del locale e WhatsApp.\nScrivi ad esempio:\n• "oggi"\n• "domani 20:30 ristorante 4 persone a nome Luca 333..."\n• "/tavoli" per aprire la piantina.',
     },
   ]);
 
@@ -236,7 +236,7 @@ export default function AssistantChat({
           type="button"
           onClick={() =>
             handleQuickCommand(
-              "domani 20:30 ristorante 4 persone di cui 2 bambini a nome Luca 3331234567"
+              "domani 20:30 ristorante 4 persone di cui 2 bambini a nome Luca 3331234567",
             )
           }
           className="px-2.5 py-1 rounded-full border border-zinc-700 text-xs text-zinc-200 hover:bg-zinc-800 transition"
@@ -276,8 +276,8 @@ export default function AssistantChat({
                   isSystem
                     ? "bg-zinc-800/80 text-xs text-zinc-300 border border-zinc-700"
                     : isUser
-                    ? "bg-emerald-600 text-white"
-                    : "bg-zinc-800 text-zinc-100 border border-zinc-700",
+                      ? "bg-emerald-600 text-white"
+                      : "bg-zinc-800 text-zinc-100 border border-zinc-700",
                 ].join(" ")}
               >
                 {m.content}

@@ -288,14 +288,19 @@ function isProbablyUUID(v: string): boolean {
   return s.length >= 32 && s.includes("-");
 }
 
-function minutesSince(input: string | number | null | undefined, nowMs: number = Date.now()): number {
+function minutesSince(
+  input: string | number | null | undefined,
+  nowMs: number = Date.now(),
+): number {
   if (input == null) return 0;
   const t = typeof input === "number" ? input : new Date(input).getTime();
   if (!t || !Number.isFinite(t)) return 0;
   return Math.max(0, Math.round((nowMs - t) / 60000));
 }
 
-function derivePosBillStatus(pos: PosTableStateRow | null): "PAID" | "OPEN" | "NO_ORDER" | null {
+function derivePosBillStatus(
+  pos: PosTableStateRow | null,
+): "PAID" | "OPEN" | "NO_ORDER" | null {
   if (!pos) return null;
   const paid = typeof pos.paid === "boolean" ? pos.paid : null;
   const hasOrder = typeof pos.has_order === "boolean" ? pos.has_order : null;
@@ -329,7 +334,8 @@ function deriveCourseProgress(courses: any | null | undefined): {
     const v = safeLower(s);
     if (v.includes("serv") || v === "served") return 3;
     if (v.includes("pront") || v === "ready") return 2;
-    if (v.includes("cucin") || v.includes("prep") || v === "preparing") return 1;
+    if (v.includes("cucin") || v.includes("prep") || v === "preparing")
+      return 1;
     if (v.includes("ordin") || v === "ordered") return 0;
     return 0;
   };
@@ -349,7 +355,13 @@ function deriveCourseProgress(courses: any | null | undefined): {
   }
 
   const stage =
-    maxRank >= 3 ? "SERVED" : maxRank === 2 ? "READY" : maxRank === 1 ? "PREPARING" : "ORDERED";
+    maxRank >= 3
+      ? "SERVED"
+      : maxRank === 2
+        ? "READY"
+        : maxRank === 1
+          ? "PREPARING"
+          : "ORDERED";
 
   const summary = `🍽️ ord:${counts.ordered} · 🔥 cuc:${counts.preparing} · ✅ pront:${counts.ready} · 🏁 serv:${counts.served}`;
 
@@ -441,12 +453,12 @@ type PosTableStateRow = {
 // ✅ PATCHED: Aggiunto restaurantId parameter
 async function fetchReservationsForDate(
   date: string,
-  restaurantId?: string | null
+  restaurantId?: string | null,
 ): Promise<ReservationRow[]> {
   let query = supabase
     .from("reservations")
     .select(
-      "id, name, date, time, pax, status, check_in_at, check_out_at, area, source, table_number" as any
+      "id, name, date, time, pax, status, check_in_at, check_out_at, area, source, table_number" as any,
     )
     .eq("date", date);
 
@@ -469,12 +481,12 @@ async function fetchReservationsForDate(
 async function fetchReservationsForRange(
   startDate: string,
   endDate: string,
-  restaurantId?: string | null
+  restaurantId?: string | null,
 ): Promise<ReservationRow[]> {
   let query = supabase
     .from("reservations")
     .select(
-      "id, name, date, time, pax, status, check_in_at, check_out_at, area, source, table_number" as any
+      "id, name, date, time, pax, status, check_in_at, check_out_at, area, source, table_number" as any,
     )
     .gte("date", startDate)
     .lte("date", endDate);
@@ -497,7 +509,7 @@ async function fetchReservationsForRange(
 // ✅ PATCHED: Aggiunto restaurantId parameter
 async function fetchWaitingListForDate(
   date: string,
-  restaurantId?: string | null
+  restaurantId?: string | null,
 ): Promise<WaitingRow[]> {
   const baseSelect =
     "id, name, party_size, reservation_time, status, reservation_date" as any;
@@ -518,7 +530,7 @@ async function fetchWaitingListForDate(
   if (error) {
     console.warn(
       "realtimeCockpit.fetchWaitingList order(created_at) failed:",
-      error
+      error,
     );
 
     let retryQuery = supabase
@@ -552,11 +564,9 @@ async function fetchWaitingListForDate(
 
 // ✅ PATCHED: Aggiunto restaurantId parameter
 async function fetchRestaurantAreasMap(
-  restaurantId?: string | null
+  restaurantId?: string | null,
 ): Promise<Map<string, string>> {
-  let query = supabase
-    .from("restaurant_areas")
-    .select("id, name" as any);
+  let query = supabase.from("restaurant_areas").select("id, name" as any);
 
   if (restaurantId) {
     query = query.eq("restaurant_id", restaurantId);
@@ -569,7 +579,7 @@ async function fetchRestaurantAreasMap(
   if (error) {
     console.warn(
       "realtimeCockpit.fetchRestaurantAreasMap order(name) failed:",
-      error
+      error,
     );
 
     let retryQuery = supabase
@@ -593,7 +603,8 @@ async function fetchRestaurantAreasMap(
   const map = new Map<string, string>();
   const rawRows: any[] = Array.isArray(data) ? (data as any[]) : [];
   const rows: AreaRow[] = rawRows.filter((v): v is AreaRow => {
-    const idOk = typeof (v as any)?.id === "string" || typeof (v as any)?.id === "number";
+    const idOk =
+      typeof (v as any)?.id === "string" || typeof (v as any)?.id === "number";
     const nameOk = typeof (v as any)?.name === "string";
     return Boolean(idOk && nameOk);
   });
@@ -609,7 +620,7 @@ async function fetchRestaurantAreasMap(
 
 // ✅ PATCHED: Aggiunto restaurantId parameter
 async function fetchTableAreaLookup(
-  restaurantId?: string | null
+  restaurantId?: string | null,
 ): Promise<Map<number, string>> {
   const candidates: Array<{ table: string; select: string }> = [
     { table: "restaurant_tables", select: "table_number, area_id" },
@@ -654,7 +665,7 @@ async function fetchTableAreaLookup(
 
 // ✅ PATCHED: Aggiunto restaurantId parameter
 async function fetchTableOccupancyRows(
-  restaurantId?: string | null
+  restaurantId?: string | null,
 ): Promise<TableRowFlexible[]> {
   const BASE =
     "id, table_number, status, capacity, guests_count, check_in_time, estimated_check_out, actual_check_out, current_reservation_id, fully_seated, fully_seated_at";
@@ -692,16 +703,13 @@ async function fetchTableOccupancyRows(
     const { data, error } = result;
 
     if (!error) {
-      return ((data ?? []) as unknown) as TableRowFlexible[];
+      return (data ?? []) as unknown as TableRowFlexible[];
     }
 
     lastError = error;
   }
 
-  console.error(
-    "realtimeCockpit.fetchTableOccupancyRows error:",
-    lastError
-  );
+  console.error("realtimeCockpit.fetchTableOccupancyRows error:", lastError);
   return [];
 }
 
@@ -722,7 +730,10 @@ async function fetchPosTableStateMap(params: {
   const withCourses = `${baseCols},courses,courses_updated_at`;
 
   const run = async (selectCols: string) => {
-    let q = supabase.from("pos_table_state").select(selectCols as any).eq("restaurant_id", restaurantId);
+    let q = supabase
+      .from("pos_table_state")
+      .select(selectCols as any)
+      .eq("restaurant_id", restaurantId);
     if (params.tableIds && params.tableIds.length > 0) {
       q = q.in("table_id", params.tableIds as any);
     }
@@ -736,7 +747,8 @@ async function fetchPosTableStateMap(params: {
   if (error) {
     const msg = String((error as any)?.message || "");
     const looksLikeMissingCol =
-      msg.toLowerCase().includes("column") && msg.toLowerCase().includes("courses");
+      msg.toLowerCase().includes("column") &&
+      msg.toLowerCase().includes("courses");
     if (looksLikeMissingCol) {
       const retry = await run(baseCols);
       data = retry.data;
@@ -868,7 +880,10 @@ function computeTableSummaryAndItems(params: {
     }
 
     let minutesOccupied: number | null = null;
-    if ((statusLower.includes("occ") || statusLower === "occupied") && t.check_in_time) {
+    if (
+      (statusLower.includes("occ") || statusLower === "occupied") &&
+      t.check_in_time
+    ) {
       const diffMs = now - new Date(t.check_in_time).getTime();
       minutesOccupied = Math.max(Math.round(diffMs / 60000), 0);
     }
@@ -881,14 +896,18 @@ function computeTableSummaryAndItems(params: {
       resByTable,
     });
 
-    const effectiveResId = (t.current_reservation_id ?? t.booking_id ?? null) as string | null;
+    const effectiveResId = (t.current_reservation_id ??
+      t.booking_id ??
+      null) as string | null;
 
     // linked reservation (per UI)
     let linked: ReservationRow | null = null;
     if (effectiveResId) linked = resById.get(effectiveResId) || null;
-    if (!linked && t.table_number != null) linked = resByTable.get(t.table_number)?.[0] || null;
+    if (!linked && t.table_number != null)
+      linked = resByTable.get(t.table_number)?.[0] || null;
 
-    const linkedReservationsCount = t.table_number != null ? (resByTable.get(t.table_number)?.length || 0) : 0;
+    const linkedReservationsCount =
+      t.table_number != null ? resByTable.get(t.table_number)?.length || 0 : 0;
 
     // POS merge
     const pos = params.posByTableId?.get(String(t.id)) || null;
@@ -926,7 +945,8 @@ function computeTableSummaryAndItems(params: {
       pos_has_order: typeof pos?.has_order === "boolean" ? pos.has_order : null,
       pos_last_order_at: pos?.last_order_at ?? null,
       pos_ticket_id: pos?.ticket_id ?? null,
-      pos_amount: typeof pos?.amount === "number" ? pos.amount : (pos?.amount ?? null),
+      pos_amount:
+        typeof pos?.amount === "number" ? pos.amount : (pos?.amount ?? null),
       pos_paid: typeof pos?.paid === "boolean" ? pos.paid : null,
       pos_paid_at: pos?.paid_at ?? null,
       pos_source: pos?.source ?? null,
@@ -955,9 +975,7 @@ function computeTableSummaryAndItems(params: {
 // ANALISI STATISTICHE (OGGI) — GLOBAL + SLOT + CHECKIN
 // ---------------------------------------------------------------------------
 
-function computeGlobalAndSlots(
-  reservations: ReservationRow[]
-): {
+function computeGlobalAndSlots(reservations: ReservationRow[]): {
   global: CockpitGlobalStats;
   slots: CockpitSlotStats[];
   checkins: CockpitCheckinSummary;
@@ -1022,8 +1040,7 @@ function computeGlobalAndSlots(
     const status = safeLower(r.status);
     const hasCheckIn = !!r.check_in_at;
     const hasCheckOut = !!r.check_out_at;
-    const isNoShow =
-      status.includes("no_show") || status.includes("no-show");
+    const isNoShow = status.includes("no_show") || status.includes("no-show");
 
     if (hasCheckIn) {
       arrivedPax += pax;
@@ -1095,7 +1112,7 @@ function computeGlobalAndSlots(
 function computeHistory7d(
   allReservations: ReservationRow[],
   startDate: string,
-  endDate: string
+  endDate: string,
 ): CockpitHistoryPoint[] {
   if (!allReservations.length) return [];
 
@@ -1113,8 +1130,7 @@ function computeHistory7d(
     const pax = r.pax || 0;
     const status = safeLower(r.status);
     const hasCheckIn = !!r.check_in_at;
-    const isNoShow =
-      status.includes("no_show") || status.includes("no-show");
+    const isNoShow = status.includes("no_show") || status.includes("no-show");
 
     agg.totalPax += pax;
     if (hasCheckIn) agg.arrivedPax += pax;
@@ -1131,8 +1147,7 @@ function computeHistory7d(
     d.setDate(d.getDate() + 1)
   ) {
     const iso = d.toISOString().split("T")[0];
-    const agg =
-      dayMap.get(iso) || { totalPax: 0, arrivedPax: 0, noShowPax: 0 };
+    const agg = dayMap.get(iso) || { totalPax: 0, arrivedPax: 0, noShowPax: 0 };
 
     result.push({
       date: iso,
@@ -1151,7 +1166,7 @@ function computeHistory7d(
 // ---------------------------------------------------------------------------
 
 function computeAreaBreakdown(
-  reservations: ReservationRow[]
+  reservations: ReservationRow[],
 ): CockpitAreaBreakdown[] {
   if (!reservations.length) return [];
 
@@ -1186,8 +1201,7 @@ function computeAreaBreakdown(
     const status = safeLower(r.status);
     const hasCheckIn = !!r.check_in_at;
     const hasCheckOut = !!r.check_out_at;
-    const isNoShow =
-      status.includes("no_show") || status.includes("no-show");
+    const isNoShow = status.includes("no_show") || status.includes("no-show");
 
     agg.reservations += 1;
     agg.totalPax += pax;
@@ -1235,7 +1249,7 @@ function normalizeChannel(source: string | null): string {
 }
 
 function computeChannelBreakdown(
-  reservations: ReservationRow[]
+  reservations: ReservationRow[],
 ): CockpitChannelBreakdown[] {
   if (!reservations.length) return [];
 
@@ -1270,8 +1284,7 @@ function computeChannelBreakdown(
     const status = safeLower(r.status);
     const hasCheckIn = !!r.check_in_at;
     const hasCheckOut = !!r.check_out_at;
-    const isNoShow =
-      status.includes("no_show") || status.includes("no-show");
+    const isNoShow = status.includes("no_show") || status.includes("no-show");
 
     agg.reservations += 1;
     agg.totalPax += pax;
@@ -1311,7 +1324,7 @@ function computeChannelBreakdown(
 
 function buildArrivalTimeline(
   reservations: ReservationRow[],
-  tables: CockpitTableItem[]
+  tables: CockpitTableItem[],
 ): CockpitArrivalTimelineItem[] {
   const arrived = reservations.filter((r) => !!r.check_in_at);
 
@@ -1323,7 +1336,7 @@ function buildArrivalTimeline(
       tables.find(
         (t) =>
           t.current_reservation_id === r.id ||
-          (r.table_number != null && t.table_number === r.table_number)
+          (r.table_number != null && t.table_number === r.table_number),
       ) || null;
 
     let seatingStatus: "unknown" | "partial" | "full" = "unknown";
@@ -1359,15 +1372,14 @@ function buildArrivalTimeline(
 // ---------------------------------------------------------------------------
 
 function computeAreaBreakdownSimple(
-  reservations: ReservationRow[]
+  reservations: ReservationRow[],
 ): CockpitAreaBreakdownSimple[] {
   if (!reservations.length) return [];
 
   const map = new Map<string, { pax: number; reservations: number }>();
 
   for (const r of reservations) {
-    const area =
-      (r.area || "Area non definita").trim() || "Area non definita";
+    const area = (r.area || "Area non definita").trim() || "Area non definita";
     const pax = r.pax || 0;
 
     if (!map.has(area)) map.set(area, { pax: 0, reservations: 0 });
@@ -1388,7 +1400,7 @@ function computeAreaBreakdownSimple(
 }
 
 function computeChannelBreakdownSimple(
-  reservations: ReservationRow[]
+  reservations: ReservationRow[],
 ): CockpitChannelBreakdownSimple[] {
   if (!reservations.length) return [];
 
@@ -1420,7 +1432,7 @@ function computeChannelBreakdownSimple(
 // ---------------------------------------------------------------------------
 
 function buildCheckinFeed(
-  reservations: ReservationRow[]
+  reservations: ReservationRow[],
 ): CockpitCheckinFeedItem[] {
   const arrived = reservations.filter((r) => !!r.check_in_at);
 
@@ -1453,7 +1465,7 @@ function buildCheckinFeed(
 
 function buildServiceQueue(
   reservations: ReservationRow[],
-  tables: CockpitTableItem[]
+  tables: CockpitTableItem[],
 ): CockpitServiceQueueItem[] {
   const now = Date.now();
   const byId = new Map(reservations.map((r) => [r.id, r]));
@@ -1483,7 +1495,10 @@ function buildServiceQueue(
       const seatedAtMs = t.fully_seated_at
         ? new Date(t.fully_seated_at).getTime()
         : null;
-      const waitingMinutes = minutesSince(seatedAtMs ?? (t.fully_seated_at as any), now);
+      const waitingMinutes = minutesSince(
+        seatedAtMs ?? (t.fully_seated_at as any),
+        now,
+      );
 
       return {
         tableId: t.id,
@@ -1505,7 +1520,7 @@ function buildServiceQueue(
     .sort(
       (a, b) =>
         new Date(a.fullySeatedAt).getTime() -
-        new Date(b.fullySeatedAt).getTime()
+        new Date(b.fullySeatedAt).getTime(),
     );
 }
 
@@ -1537,7 +1552,7 @@ function buildAlerts(params: {
     (t) =>
       (safeLower(t.status) === "occupied" ||
         safeLower(t.status).includes("occ")) &&
-      (t.minutesOccupied ?? 0) >= TH_LONG_OCC_MIN
+      (t.minutesOccupied ?? 0) >= TH_LONG_OCC_MIN,
   );
 
   if (longOccupied.length >= TH_LONG_OCC_COUNT_CRIT) {
@@ -1558,7 +1573,7 @@ function buildAlerts(params: {
 
   const waitingPax = params.waitingList.reduce(
     (sum, w) => sum + (w.party_size || 0),
-    0
+    0,
   );
 
   if (waitingPax >= TH_WAITING_PAX_CRIT) {
@@ -1687,12 +1702,11 @@ export async function buildCockpitLiveSnapshot(options?: {
   const channelBreakdown = computeChannelBreakdown(todayReservations);
   const arrivalTimeline = buildArrivalTimeline(
     todayReservations,
-    tableData.tables
+    tableData.tables,
   );
   const areaBreakdownSimple = computeAreaBreakdownSimple(todayReservations);
-  const channelBreakdownSimple = computeChannelBreakdownSimple(
-    todayReservations
-  );
+  const channelBreakdownSimple =
+    computeChannelBreakdownSimple(todayReservations);
   const checkinFeed = buildCheckinFeed(todayReservations);
   const serviceQueue = buildServiceQueue(todayReservations, tableData.tables);
   const alerts = buildAlerts({

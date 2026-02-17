@@ -1,40 +1,55 @@
-'use client'
+"use client";
 
-import { useRestaurantStore } from '@/lib/store'
-import { t } from '@/lib/locales'
-import { useEffect, useMemo, useState } from 'react'
-import toast from 'react-hot-toast'
-import { Calendar, Clock3, Users, Phone, Mail, MapPin, Sparkles } from 'lucide-react'
+import { useRestaurantStore } from "@/lib/store";
+import { t } from "@/lib/locales";
+import { useEffect, useMemo, useState } from "react";
+import toast from "react-hot-toast";
+import {
+  Calendar,
+  Clock3,
+  Users,
+  Phone,
+  Mail,
+  MapPin,
+  Sparkles,
+} from "lucide-react";
 
 type Area = {
-  id: string
-  name: string
-}
+  id: string;
+  name: string;
+};
 
 function getLocalISODate(): string {
-  const d = new Date()
-  const yyyy = d.getFullYear()
-  const mm = String(d.getMonth() + 1).padStart(2, '0')
-  const dd = String(d.getDate()).padStart(2, '0')
-  return `${yyyy}-${mm}-${dd}`
+  const d = new Date();
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
 }
 
 function hhmm(v: any): string {
-  const s = String(v || '').trim()
-  if (!s) return ''
-  return s.length >= 5 ? s.slice(0, 5) : s
+  const s = String(v || "").trim();
+  if (!s) return "";
+  return s.length >= 5 ? s.slice(0, 5) : s;
 }
 
 function normPhone(v: any) {
-  return String(v || '').trim().replace(/\s+/g, '')
+  return String(v || "")
+    .trim()
+    .replace(/\s+/g, "");
 }
 
-function safeT(language: any, key: string, fallbackIt: string, fallbackEn: string) {
+function safeT(
+  language: any,
+  key: string,
+  fallbackIt: string,
+  fallbackEn: string,
+) {
   try {
-    const out = t(language, key)
-    if (typeof out === 'string' && out.trim()) return out
+    const out = t(language, key);
+    if (typeof out === "string" && out.trim()) return out;
   } catch {}
-  return language === 'it' ? fallbackIt : fallbackEn
+  return language === "it" ? fallbackIt : fallbackEn;
 }
 
 function getRestaurantSlugFromStore(store: any): string | null {
@@ -43,9 +58,9 @@ function getRestaurantSlugFromStore(store: any): string | null {
     store?.selectedRestaurant?.slug,
     store?.restaurant?.slug,
     store?.activeRestaurant?.slug,
-  ]
-  const found = cands.find((v) => typeof v === 'string' && v.trim())
-  return found ? String(found).trim() : null
+  ];
+  const found = cands.find((v) => typeof v === "string" && v.trim());
+  return found ? String(found).trim() : null;
 }
 
 function getRestaurantIdFromStore(store: any): string | null {
@@ -56,115 +71,139 @@ function getRestaurantIdFromStore(store: any): string | null {
     store?.currentRestaurantId,
     store?.restaurant?.id,
     store?.selectedRestaurant?.id,
-  ]
-  const found = cands.find((v) => typeof v === 'string' && v.trim())
-  return found ? String(found).trim() : null
+  ];
+  const found = cands.find((v) => typeof v === "string" && v.trim());
+  return found ? String(found).trim() : null;
 }
 
 export default function ReservationForm() {
-  const store = useRestaurantStore() as any
-  const { language, user } = store
+  const store = useRestaurantStore() as any;
+  const { language, user } = store;
 
-  const restaurantSlug = useMemo(() => getRestaurantSlugFromStore(store), [store])
-  const restaurantId = useMemo(() => getRestaurantIdFromStore(store), [store])
+  const restaurantSlug = useMemo(
+    () => getRestaurantSlugFromStore(store),
+    [store],
+  );
+  const restaurantId = useMemo(() => getRestaurantIdFromStore(store), [store]);
 
-  const [loading, setLoading] = useState(false)
-  const [areas, setAreas] = useState<Area[]>([])
-  const [areasLoading, setAreasLoading] = useState(false)
+  const [loading, setLoading] = useState(false);
+  const [areas, setAreas] = useState<Area[]>([]);
+  const [areasLoading, setAreasLoading] = useState(false);
 
   const [formData, setFormData] = useState({
-    name: '',
-    phone: '',
-    email: '',
+    name: "",
+    phone: "",
+    email: "",
     date: getLocalISODate(),
-    time: '',
+    time: "",
     adults: 2,
     children: 0,
-    area_id: '',
-    specialRequests: '',
-  })
+    area_id: "",
+    specialRequests: "",
+  });
 
   const pax = useMemo(() => {
-    const a = Number(formData.adults) || 0
-    const c = Number(formData.children) || 0
-    return Math.max(1, a + c)
-  }, [formData.adults, formData.children])
+    const a = Number(formData.adults) || 0;
+    const c = Number(formData.children) || 0;
+    return Math.max(1, a + c);
+  }, [formData.adults, formData.children]);
 
   // Fetch aree (se hai endpoint pubblico per le aree, usalo; altrimenti fallback “no area”)
   useEffect(() => {
     const run = async () => {
       try {
-        setAreasLoading(true)
-        setAreas([])
+        setAreasLoading(true);
+        setAreas([]);
 
         // Se non ho nulla, stop
-        if (!restaurantSlug && !restaurantId) return
+        if (!restaurantSlug && !restaurantId) return;
 
         // ✅ Consiglio: crea una route /api/public/areas?slug=...
         // Se già esiste nel tuo repo: perfetto.
         // Se non esiste: questo try fallirà e andiamo avanti senza aree.
-        const qs = restaurantSlug ? `?slug=${encodeURIComponent(restaurantSlug)}` : restaurantId ? `?restaurant_id=${encodeURIComponent(restaurantId)}` : ''
-        const res = await fetch(`/api/public/areas${qs}`, { method: 'GET' })
-        const json = await res.json().catch(() => ({}))
+        const qs = restaurantSlug
+          ? `?slug=${encodeURIComponent(restaurantSlug)}`
+          : restaurantId
+            ? `?restaurant_id=${encodeURIComponent(restaurantId)}`
+            : "";
+        const res = await fetch(`/api/public/areas${qs}`, { method: "GET" });
+        const json = await res.json().catch(() => ({}));
 
-        if (!res.ok || !Array.isArray(json?.areas)) return
+        if (!res.ok || !Array.isArray(json?.areas)) return;
 
         const list = (json.areas as any[])
-          .map((a) => ({ id: String(a.id), name: String(a.name || '') }))
-          .filter((a) => a.id && a.name)
+          .map((a) => ({ id: String(a.id), name: String(a.name || "") }))
+          .filter((a) => a.id && a.name);
 
-        setAreas(list)
+        setAreas(list);
         if (list.length && !formData.area_id) {
-          setFormData((p) => ({ ...p, area_id: list[0].id }))
+          setFormData((p) => ({ ...p, area_id: list[0].id }));
         }
       } catch {
         // ok: aree opzionali, non blocchiamo il form
       } finally {
-        setAreasLoading(false)
+        setAreasLoading(false);
       }
-    }
+    };
 
-    run()
+    run();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [restaurantSlug, restaurantId])
+  }, [restaurantSlug, restaurantId]);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    const { name, value } = e.target
+  const handleChange = (
+    e: React.ChangeEvent<
+      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+    >,
+  ) => {
+    const { name, value } = e.target;
     setFormData((prev) => {
-      if (name === 'adults' || name === 'children') return { ...prev, [name]: Number(value) }
-      return { ...prev, [name]: value }
-    })
-  }
+      if (name === "adults" || name === "children")
+        return { ...prev, [name]: Number(value) };
+      return { ...prev, [name]: value };
+    });
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
+    e.preventDefault();
 
     // Se lo vuoi “solo logged-in”, tieni questo check.
     // Se lo vuoi pubblico, basta togliere queste 3 righe.
     if (!user) {
-      toast.error(safeT(language, 'auth.loginFirst', 'Effettua il login prima.', 'Please login first.'))
-      return
+      toast.error(
+        safeT(
+          language,
+          "auth.loginFirst",
+          "Effettua il login prima.",
+          "Please login first.",
+        ),
+      );
+      return;
     }
 
     if (!formData.date || !formData.time || !formData.name || !formData.phone) {
       toast.error(
-        safeT(language, 'reservation.fillAllFields', 'Compila tutti i campi obbligatori.', 'Please fill all required fields.')
-      )
-      return
+        safeT(
+          language,
+          "reservation.fillAllFields",
+          "Compila tutti i campi obbligatori.",
+          "Please fill all required fields.",
+        ),
+      );
+      return;
     }
 
     if (!restaurantSlug) {
       toast.error(
-        '❌ slug ristorante mancante (serve per /api/public/reservations).'
-      )
-      return
+        "❌ slug ristorante mancante (serve per /api/public/reservations).",
+      );
+      return;
     }
 
     // area è fortemente consigliata nel tuo sistema (area_id + area)
-    const chosenArea = areas.find((a) => a.id === formData.area_id)
-    const areaName = chosenArea?.name || ''
+    const chosenArea = areas.find((a) => a.id === formData.area_id);
+    const areaName = chosenArea?.name || "";
 
-    setLoading(true)
+    setLoading(true);
     try {
       const payload: any = {
         slug: restaurantSlug,
@@ -177,52 +216,64 @@ export default function ReservationForm() {
         // compat: se la tua route vuole area_id + area
         area_id: formData.area_id || null,
         area: areaName || null,
-        special_requests: formData.specialRequests || '',
-        source: 'components/ReservationForm',
-      }
+        special_requests: formData.specialRequests || "",
+        source: "components/ReservationForm",
+      };
 
-      const res = await fetch('/api/public/reservations', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
+      const res = await fetch("/api/public/reservations", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
         body: JSON.stringify(payload),
-      })
+      });
 
-      const json = await res.json().catch(() => ({}))
+      const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(json?.error || 'Errore inserimento prenotazione')
+        throw new Error(json?.error || "Errore inserimento prenotazione");
       }
 
-      toast.success(safeT(language, 'reservation.success', '✅ Prenotazione inviata!', '✅ Reservation submitted!'))
+      toast.success(
+        safeT(
+          language,
+          "reservation.success",
+          "✅ Prenotazione inviata!",
+          "✅ Reservation submitted!",
+        ),
+      );
 
       // reset
       setFormData({
-        name: '',
-        phone: '',
-        email: '',
+        name: "",
+        phone: "",
+        email: "",
         date: getLocalISODate(),
-        time: '',
+        time: "",
         adults: 2,
         children: 0,
-        area_id: areas?.[0]?.id || '',
-        specialRequests: '',
-      })
+        area_id: areas?.[0]?.id || "",
+        specialRequests: "",
+      });
     } catch (err: any) {
-      console.error(err)
+      console.error(err);
       toast.error(
         err?.message ||
-          safeT(language, 'reservation.error', '❌ Errore nella prenotazione.', '❌ Booking error.')
-      )
+          safeT(
+            language,
+            "reservation.error",
+            "❌ Errore nella prenotazione.",
+            "❌ Booking error.",
+          ),
+      );
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   const cardBase =
-    'rounded-[28px] border border-white/10 bg-gradient-to-br from-neutral-950 via-slate-950 to-neutral-950 shadow-2xl'
+    "rounded-[28px] border border-white/10 bg-gradient-to-br from-neutral-950 via-slate-950 to-neutral-950 shadow-2xl";
   const inputBase =
-    'w-full px-4 py-3 rounded-2xl border border-white/10 bg-white/5 text-white placeholder-neutral-500 outline-none transition-all focus:bg-white/10 focus:border-primary-500/60'
-  const labelBase = 'text-sm font-semibold text-neutral-200'
-  const helperBase = 'text-xs text-neutral-500 mt-1'
+    "w-full px-4 py-3 rounded-2xl border border-white/10 bg-white/5 text-white placeholder-neutral-500 outline-none transition-all focus:bg-white/10 focus:border-primary-500/60";
+  const labelBase = "text-sm font-semibold text-neutral-200";
+  const helperBase = "text-xs text-neutral-500 mt-1";
 
   return (
     <div className="w-full max-w-xl mx-auto">
@@ -241,7 +292,12 @@ export default function ReservationForm() {
             </div>
             <div className="min-w-0">
               <h2 className="text-xl font-extrabold text-white">
-                {safeT(language, 'reservation.title', 'Prenota un tavolo', 'Book a table')}
+                {safeT(
+                  language,
+                  "reservation.title",
+                  "Prenota un tavolo",
+                  "Book a table",
+                )}
               </h2>
               <p className="text-xs text-neutral-400 mt-1">
                 {restaurantSlug ? (
@@ -262,7 +318,7 @@ export default function ReservationForm() {
               <label className={labelBase}>
                 <span className="inline-flex items-center gap-2">
                   <Calendar className="w-4 h-4 text-neutral-300" />
-                  {safeT(language, 'reservation.selectDate', 'Data', 'Date')}
+                  {safeT(language, "reservation.selectDate", "Data", "Date")}
                 </span>
               </label>
               <input
@@ -280,7 +336,7 @@ export default function ReservationForm() {
               <label className={labelBase}>
                 <span className="inline-flex items-center gap-2">
                   <Clock3 className="w-4 h-4 text-neutral-300" />
-                  {safeT(language, 'reservation.selectTime', 'Orario', 'Time')}
+                  {safeT(language, "reservation.selectTime", "Orario", "Time")}
                 </span>
               </label>
               <input
@@ -359,17 +415,23 @@ export default function ReservationForm() {
                 value={formData.area_id}
                 onChange={handleChange}
                 className={inputBase}
-                style={{ colorScheme: 'dark' }}
+                style={{ colorScheme: "dark" }}
                 disabled={areasLoading}
               >
                 {!areas.length ? (
                   <option value="" className="bg-neutral-950 text-white">
-                    {areasLoading ? 'Caricamento aree...' : 'Nessuna area disponibile'}
+                    {areasLoading
+                      ? "Caricamento aree..."
+                      : "Nessuna area disponibile"}
                   </option>
                 ) : null}
 
                 {areas.map((a) => (
-                  <option key={a.id} value={a.id} className="bg-neutral-950 text-white">
+                  <option
+                    key={a.id}
+                    value={a.id}
+                    className="bg-neutral-950 text-white"
+                  >
                     {a.name}
                   </option>
                 ))}
@@ -377,7 +439,8 @@ export default function ReservationForm() {
 
               {!areas.length ? (
                 <p className={helperBase}>
-                  Se vuoi area obbligatoria, aggiungi endpoint <span className="text-neutral-300">/api/public/areas</span>.
+                  Se vuoi area obbligatoria, aggiungi endpoint{" "}
+                  <span className="text-neutral-300">/api/public/areas</span>.
                 </p>
               ) : null}
             </div>
@@ -424,7 +487,12 @@ export default function ReservationForm() {
           {/* Special requests */}
           <div>
             <label className={labelBase}>
-              {safeT(language, 'reservation.specialRequests', 'Richieste speciali', 'Special requests')}
+              {safeT(
+                language,
+                "reservation.specialRequests",
+                "Richieste speciali",
+                "Special requests",
+              )}
             </label>
             <textarea
               name="specialRequests"
@@ -432,7 +500,11 @@ export default function ReservationForm() {
               onChange={handleChange}
               rows={3}
               className={inputBase}
-              placeholder={language === 'it' ? 'Allergie, occasioni speciali…' : 'Allergies, special occasions…'}
+              placeholder={
+                language === "it"
+                  ? "Allergie, occasioni speciali…"
+                  : "Allergies, special occasions…"
+              }
             />
           </div>
 
@@ -443,16 +515,21 @@ export default function ReservationForm() {
                        bg-gradient-to-r from-secondary-600 to-secondary-700 hover:from-secondary-500 hover:to-secondary-600
                        disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {loading ? (language === 'it' ? 'Invio…' : 'Booking…') : safeT(language, 'reservation.book', 'Prenota', 'Book')}
+            {loading
+              ? language === "it"
+                ? "Invio…"
+                : "Booking…"
+              : safeT(language, "reservation.book", "Prenota", "Book")}
           </button>
 
           {!restaurantSlug ? (
             <p className="text-xs text-amber-200">
-              ⚠️ Imposta lo slug del ristorante nello store (es. selectedRestaurant.slug) per abilitare l’invio.
+              ⚠️ Imposta lo slug del ristorante nello store (es.
+              selectedRestaurant.slug) per abilitare l’invio.
             </p>
           ) : null}
         </form>
       </div>
     </div>
-  )
+  );
 }

@@ -3,9 +3,9 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
 type Body = {
-  pattern_key: string;          // es: "high_pax_low_checkin"
-  summary?: string;             // frase breve
-  recommendations?: string[];   // max 3
+  pattern_key: string; // es: "high_pax_low_checkin"
+  summary?: string; // frase breve
+  recommendations?: string[]; // max 3
   meta?: Record<string, any>;
 };
 
@@ -16,7 +16,10 @@ function getTenantId(req: Request) {
 
 function makeSupabase() {
   const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_ROLE || "";
+  const key =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_SERVICE_ROLE ||
+    "";
   if (!url || !key) throw new Error("CONFIG");
   return createClient(url, key, {
     auth: { persistSession: false },
@@ -69,7 +72,7 @@ export async function POST(req: Request) {
           last_recommendations: recommendations,
           meta,
         },
-        { onConflict: "restaurant_id,pattern_key" }
+        { onConflict: "restaurant_id,pattern_key" },
       )
       .select("id,count_seen")
       .maybeSingle();

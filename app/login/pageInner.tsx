@@ -1,304 +1,336 @@
-'use client'
+"use client";
 
-import { useMemo, useState } from 'react'
-import type { FormEvent, MouseEvent } from 'react'
-import { useRouter } from 'next/navigation'
-import { supabaseBrowser } from '@/lib/supabase/browser'
-import { useRestaurantStore } from '@/lib/store'
+import { useMemo, useState } from "react";
+import type { FormEvent, MouseEvent } from "react";
+import { useRouter } from "next/navigation";
+import { supabaseBrowser } from "@/lib/supabase/browser";
+import { useRestaurantStore } from "@/lib/store";
 
-const bg1 = '/login/bg-1.jpg'
+const bg1 = "/login/bg-1.jpg";
 
-const DEMO_RESTAURANT_ID = '00000000-0000-0000-0000-000000000001'
+const DEMO_RESTAURANT_ID = "00000000-0000-0000-0000-000000000001";
 
-type AppRole = 'admin' | 'manager' | 'staff' | 'customer'
+type AppRole = "admin" | "manager" | "staff" | "customer";
 
 function mapMembershipRoleToAppRole(role: string): AppRole {
   // NB: nel tuo DB "owner" al momento NON è ammesso dal constraint,
   // ma lasciamo la mappatura (se in futuro lo abiliti non devi toccare qui).
-  if (role === 'owner') return 'admin'
-  if (role === 'admin') return 'admin'
-  if (role === 'manager') return 'manager'
-  if (role === 'staff') return 'staff'
-  return 'customer'
+  if (role === "owner") return "admin";
+  if (role === "admin") return "admin";
+  if (role === "manager") return "manager";
+  if (role === "staff") return "staff";
+  return "customer";
 }
 
-type Lang = 'it' | 'en' | 'es' | 'fr' | 'de' | 'pt-BR'
+type Lang = "it" | "en" | "es" | "fr" | "de" | "pt-BR";
 
 const LANG_OPTIONS: Array<{ code: Lang; label: string }> = [
-  { code: 'it', label: '🇮🇹 Italiano' },
-  { code: 'en', label: '🇬🇧 English' },
-  { code: 'es', label: '🇪🇸 Español' },
-  { code: 'fr', label: '🇫🇷 Français' },
-  { code: 'de', label: '🇩🇪 Deutsch' },
-  { code: 'pt-BR', label: '🇧🇷 Português (BR)' },
-]
+  { code: "it", label: "🇮🇹 Italiano" },
+  { code: "en", label: "🇬🇧 English" },
+  { code: "es", label: "🇪🇸 Español" },
+  { code: "fr", label: "🇫🇷 Français" },
+  { code: "de", label: "🇩🇪 Deutsch" },
+  { code: "pt-BR", label: "🇧🇷 Português (BR)" },
+];
 
 const I18N = {
   it: {
-    home: 'Home WePax',
-    login: 'Accedi',
-    signup: 'Registrati',
-    subtitleLogin: 'Entra nel pannello operativo',
-    subtitleSignup: 'Crea il tuo account',
-    email: 'Email',
-    password: 'Password',
-    phEmail: 'nome@azienda.com',
-    phPass: 'Almeno 6 caratteri',
-    loading: 'Accesso…',
-    loading2: 'Registrazione…',
-    switchToSignup: 'Registrati',
-    switchToLogin: 'Accedi',
-    demo: 'Entra in Demo Operativa',
-    errFill: 'Compila tutti i campi',
-    errPass: 'Password almeno 6 caratteri',
-    errEmail: 'Email non valida',
+    home: "Home WePax",
+    login: "Accedi",
+    signup: "Registrati",
+    subtitleLogin: "Entra nel pannello operativo",
+    subtitleSignup: "Crea il tuo account",
+    email: "Email",
+    password: "Password",
+    phEmail: "nome@azienda.com",
+    phPass: "Almeno 6 caratteri",
+    loading: "Accesso…",
+    loading2: "Registrazione…",
+    switchToSignup: "Registrati",
+    switchToLogin: "Accedi",
+    demo: "Entra in Demo Operativa",
+    errFill: "Compila tutti i campi",
+    errPass: "Password almeno 6 caratteri",
+    errEmail: "Email non valida",
     errAuth: "Errore durante l'accesso",
     errNoRestaurant:
-      'Account valido, ma nessun ristorante associato. Vai su “Demo” o contatta l’amministratore.',
+      "Account valido, ma nessun ristorante associato. Vai su “Demo” o contatta l’amministratore.",
     signupCheckEmail:
-      'Registrazione avviata. Controlla la mail (anche spam) e conferma, poi fai login.',
+      "Registrazione avviata. Controlla la mail (anche spam) e conferma, poi fai login.",
   },
   en: {
-    home: 'Back to home',
-    login: 'Login',
-    signup: 'Sign up',
-    subtitleLogin: 'Enter the operations panel',
-    subtitleSignup: 'Create your account',
-    email: 'Email',
-    password: 'Password',
-    phEmail: 'name@company.com',
-    phPass: 'At least 6 characters',
-    loading: 'Signing in…',
-    loading2: 'Signing up…',
-    switchToSignup: 'Sign up',
-    switchToLogin: 'Sign in',
+    home: "Back to home",
+    login: "Login",
+    signup: "Sign up",
+    subtitleLogin: "Enter the operations panel",
+    subtitleSignup: "Create your account",
+    email: "Email",
+    password: "Password",
+    phEmail: "name@company.com",
+    phPass: "At least 6 characters",
+    loading: "Signing in…",
+    loading2: "Signing up…",
+    switchToSignup: "Sign up",
+    switchToLogin: "Sign in",
     noAccount: "Don't have an account?",
-    haveAccount: 'Already have an account?',
-    demo: 'Enter Operational Demo',
-    errFill: 'Fill all fields',
-    errPass: 'Password at least 6 characters',
-    errEmail: 'Invalid email',
-    errAuth: 'Error during login',
+    haveAccount: "Already have an account?",
+    demo: "Enter Operational Demo",
+    errFill: "Fill all fields",
+    errPass: "Password at least 6 characters",
+    errEmail: "Invalid email",
+    errAuth: "Error during login",
     errNoRestaurant:
-      'Account is valid, but no restaurant is linked. Use “Demo” or contact the admin.',
+      "Account is valid, but no restaurant is linked. Use “Demo” or contact the admin.",
     signupCheckEmail:
-      'Signup started. Check your email (spam too) and confirm, then login.',
+      "Signup started. Check your email (spam too) and confirm, then login.",
   },
-} as const
+} as const;
 
 type RestaurantJoin = {
-  id: string
-  name: string
-  slug: string
-  default_language: string | null
-  timezone: string | null
-}
+  id: string;
+  name: string;
+  slug: string;
+  default_language: string | null;
+  timezone: string | null;
+};
 
 type MembershipRow = {
-  role: string
-  restaurant: RestaurantJoin | null
-}
+  role: string;
+  restaurant: RestaurantJoin | null;
+};
 
 function extractAuthErrorMessage(err: any): string {
-  if (!err) return 'Unknown error'
-  if (typeof err === 'string') return err
-  if (typeof err?.message === 'string' && err.message.trim()) return err.message
-  if (typeof err?.error_description === 'string' && err.error_description.trim())
-    return err.error_description
-  if (typeof err?.error === 'string' && err.error.trim()) return err.error
-  if (typeof err?.cause?.message === 'string' && err.cause.message.trim())
-    return err.cause.message
+  if (!err) return "Unknown error";
+  if (typeof err === "string") return err;
+  if (typeof err?.message === "string" && err.message.trim())
+    return err.message;
+  if (
+    typeof err?.error_description === "string" &&
+    err.error_description.trim()
+  )
+    return err.error_description;
+  if (typeof err?.error === "string" && err.error.trim()) return err.error;
+  if (typeof err?.cause?.message === "string" && err.cause.message.trim())
+    return err.cause.message;
   try {
-    const s = JSON.stringify(err)
-    if (s && s !== '{}' && s !== 'null') return s
+    const s = JSON.stringify(err);
+    if (s && s !== "{}" && s !== "null") return s;
   } catch {}
-  return 'Unknown error'
+  return "Unknown error";
 }
 
-export default function LoginInner({ redirect = '/admin' }: { redirect?: string }) {
-  const router = useRouter()
+export default function LoginInner({
+  redirect = "/admin",
+}: {
+  redirect?: string;
+}) {
+  const router = useRouter();
 
   // Client Supabase "browser" (persist session, coerente con SSR strategy)
-  const supabase = useMemo(() => supabaseBrowser(), [])
+  const supabase = useMemo(() => supabaseBrowser(), []);
 
-  const store = useRestaurantStore() as any
-  const setUser = store?.setUser as ((u: any) => void) | undefined
-  const storeLang = (store?.language || 'it') as Lang
-  const setLanguage = store?.setLanguage as ((l: Lang) => void) | undefined
+  const store = useRestaurantStore() as any;
+  const setUser = store?.setUser as ((u: any) => void) | undefined;
+  const storeLang = (store?.language || "it") as Lang;
+  const setLanguage = store?.setLanguage as ((l: Lang) => void) | undefined;
 
-  const [lang, setLang] = useState<Lang>(storeLang)
+  const [lang, setLang] = useState<Lang>(storeLang);
   const t = useMemo(() => {
-    return lang === 'en' ? I18N.en : I18N.it
-  }, [lang])
+    return lang === "en" ? I18N.en : I18N.it;
+  }, [lang]);
 
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
-  const [isLogin, setIsLogin] = useState(true)
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [isLogin, setIsLogin] = useState(true);
 
   // Background served from /public to avoid TS module resolution issues in CI (Linux)
-  const bgUrl = bg1
+  const bgUrl = bg1;
 
   const applyLang = (l: Lang) => {
-    setLang(l)
-    if (typeof setLanguage === 'function') setLanguage(l)
-  }
+    setLang(l);
+    if (typeof setLanguage === "function") setLanguage(l);
+  };
 
-  const setCookies = (args: { authToken: string; role: AppRole; restaurantId?: string }) => {
-    document.cookie = `auth-token=${args.authToken}; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Lax`
-    document.cookie = `user-role=${args.role}; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Lax`
+  const setCookies = (args: {
+    authToken: string;
+    role: AppRole;
+    restaurantId?: string;
+  }) => {
+    document.cookie = `auth-token=${args.authToken}; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Lax`;
+    document.cookie = `user-role=${args.role}; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Lax`;
     if (args.restaurantId) {
-      document.cookie = `active-restaurant-id=${args.restaurantId}; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Lax`
+      document.cookie = `active-restaurant-id=${args.restaurantId}; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Lax`;
     }
-  }
+  };
 
   const fetchMemberships = async (authUserId: string) => {
     const { data, error: memErr } = await supabase
-      .from('restaurant_members')
-      .select('role, restaurant:restaurant_id(id,name,slug,default_language,timezone)')
-      .eq('auth_user_id', authUserId)
+      .from("restaurant_members")
+      .select(
+        "role, restaurant:restaurant_id(id,name,slug,default_language,timezone)",
+      )
+      .eq("auth_user_id", authUserId);
 
-    if (memErr) throw memErr
-    return (data || []) as unknown as MembershipRow[]
-  }
+    if (memErr) throw memErr;
+    return (data || []) as unknown as MembershipRow[];
+  };
 
-  const setActiveRestaurant = async (authUserId: string, restaurantId: string) => {
-    const { error: rpcErr } = await supabase.rpc('set_active_restaurant', {
+  const setActiveRestaurant = async (
+    authUserId: string,
+    restaurantId: string,
+  ) => {
+    const { error: rpcErr } = await supabase.rpc("set_active_restaurant", {
       p_restaurant_id: restaurantId,
-    })
-    if (!rpcErr) return
+    });
+    if (!rpcErr) return;
 
-    const { error: upErr } = await supabase.from('user_settings').upsert({
+    const { error: upErr } = await supabase.from("user_settings").upsert({
       auth_user_id: authUserId,
       active_restaurant_id: restaurantId,
-    })
+    });
 
     if (upErr) {
-      console.warn('Fallback user_settings failed:', upErr.message)
+      console.warn("Fallback user_settings failed:", upErr.message);
     }
-  }
+  };
 
   const afterAuth = async (authUserId: string, authEmail: string | null) => {
-    const memberships = await fetchMemberships(authUserId)
+    const memberships = await fetchMemberships(authUserId);
 
     if (memberships.length > 1) {
-      router.push(`/admin/select-restaurant?redirect=${encodeURIComponent(redirect)}`)
-      return
+      router.push(
+        `/admin/select-restaurant?redirect=${encodeURIComponent(redirect)}`,
+      );
+      return;
     }
 
     if (memberships.length === 1 && memberships[0]?.restaurant?.id) {
-      const m = memberships[0]
-      const r = m.restaurant!
-      const appRole = mapMembershipRoleToAppRole(m.role)
+      const m = memberships[0];
+      const r = m.restaurant!;
+      const appRole = mapMembershipRoleToAppRole(m.role);
 
-      await setActiveRestaurant(authUserId, r.id)
+      await setActiveRestaurant(authUserId, r.id);
 
-      const { data: sessData } = await supabase.auth.getSession()
-      const accessToken = sessData?.session?.access_token || ''
-      setCookies({ authToken: accessToken || authUserId, role: appRole, restaurantId: r.id })
+      const { data: sessData } = await supabase.auth.getSession();
+      const accessToken = sessData?.session?.access_token || "";
+      setCookies({
+        authToken: accessToken || authUserId,
+        role: appRole,
+        restaurantId: r.id,
+      });
 
-      if (typeof setUser === 'function') {
+      if (typeof setUser === "function") {
         setUser({
           id: authUserId,
-          email: authEmail || '',
-          name: (authEmail || 'user').split('@')[0],
+          email: authEmail || "",
+          name: (authEmail || "user").split("@")[0],
           restaurant_id: r.id,
           role: appRole,
-        })
+        });
       }
 
-      const dl = (r.default_language || '').trim() as Lang
-      if (dl && LANG_OPTIONS.some((x) => x.code === dl)) applyLang(dl)
+      const dl = (r.default_language || "").trim() as Lang;
+      if (dl && LANG_OPTIONS.some((x) => x.code === dl)) applyLang(dl);
 
-      router.push(redirect)
-      router.refresh()
-      return
+      router.push(redirect);
+      router.refresh();
+      return;
     }
 
-    setError(t.errNoRestaurant)
-  }
+    setError(t.errNoRestaurant);
+  };
 
   const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault()
-    setError('')
-    setLoading(true)
+    e.preventDefault();
+    setError("");
+    setLoading(true);
 
     try {
       if (!email || !password) {
-        setError(t.errFill)
-        return
+        setError(t.errFill);
+        return;
       }
       if (password.length < 6) {
-        setError(t.errPass)
-        return
+        setError(t.errPass);
+        return;
       }
-      if (!email.includes('@')) {
-        setError(t.errEmail)
-        return
+      if (!email.includes("@")) {
+        setError(t.errEmail);
+        return;
       }
 
-      let authUser: { id: string; email?: string | null } | null = null
+      let authUser: { id: string; email?: string | null } | null = null;
 
       if (isLogin) {
-        const { data, error: signErr } = await supabase.auth.signInWithPassword({ email, password })
-        if (signErr) throw signErr
+        const { data, error: signErr } = await supabase.auth.signInWithPassword(
+          { email, password },
+        );
+        if (signErr) throw signErr;
 
         // IMPORTANT: usa subito l'user restituito (stabile), non fare getUser() immediato
-        authUser = data?.user ?? data?.session?.user ?? null
+        authUser = data?.user ?? data?.session?.user ?? null;
       } else {
-        const { data, error: signUpErr } = await supabase.auth.signUp({ email, password })
-        if (signUpErr) throw signUpErr
+        const { data, error: signUpErr } = await supabase.auth.signUp({
+          email,
+          password,
+        });
+        if (signUpErr) throw signUpErr;
 
         // Con confirm email ON spesso non arriva sessione: è normale.
-        authUser = data?.user ?? data?.session?.user ?? null
+        authUser = data?.user ?? data?.session?.user ?? null;
 
         if (!data?.session && !authUser?.id) {
-          setError(t.signupCheckEmail)
-          return
+          setError(t.signupCheckEmail);
+          return;
         }
       }
 
       // Fallback: se per qualche motivo non abbiamo user, proviamo sessione locale
       if (!authUser?.id) {
-        const { data: s } = await supabase.auth.getSession()
-        const u = s?.session?.user
-        if (u?.id) authUser = { id: u.id, email: u.email }
+        const { data: s } = await supabase.auth.getSession();
+        const u = s?.session?.user;
+        if (u?.id) authUser = { id: u.id, email: u.email };
       }
 
       if (!authUser?.id) {
-        throw new Error('Auth user not available (no session/user returned)')
+        throw new Error("Auth user not available (no session/user returned)");
       }
 
-      await afterAuth(authUser.id, authUser.email || null)
+      await afterAuth(authUser.id, authUser.email || null);
     } catch (err: any) {
-      const msg = extractAuthErrorMessage(err)
-      console.error('AUTH ERROR:', msg, err)
-      setError(msg || t.errAuth)
+      const msg = extractAuthErrorMessage(err);
+      console.error("AUTH ERROR:", msg, err);
+      setError(msg || t.errAuth);
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   const handleDemo = (e: MouseEvent<HTMLButtonElement>) => {
-    e.preventDefault()
+    e.preventDefault();
 
-    document.cookie = `demo-mode=true; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Lax`
+    document.cookie = `demo-mode=true; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Lax`;
 
     const mockUser = {
       id: `user_demo_${Date.now()}`,
-      email: 'demo@reservio.ai',
-      name: 'Demo User',
+      email: "demo@reservio.ai",
+      name: "Demo User",
       restaurant_id: DEMO_RESTAURANT_ID,
-      role: 'admin' as const,
-    }
+      role: "admin" as const,
+    };
 
-    setCookies({ authToken: mockUser.id, role: 'admin', restaurantId: DEMO_RESTAURANT_ID })
-    if (typeof setUser === 'function') setUser(mockUser)
+    setCookies({
+      authToken: mockUser.id,
+      role: "admin",
+      restaurantId: DEMO_RESTAURANT_ID,
+    });
+    if (typeof setUser === "function") setUser(mockUser);
 
-    router.push('/admin')
-    router.refresh()
-  }
+    router.push("/admin");
+    router.refresh();
+  };
 
   return (
     <div className="min-h-screen relative overflow-hidden text-white">
@@ -307,10 +339,10 @@ export default function LoginInner({ redirect = '/admin' }: { redirect?: string 
         className="fixed inset-0"
         style={{
           backgroundImage: `url(${bgUrl})`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          backgroundRepeat: 'no-repeat',
-          backgroundColor: '#05070b',
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+          backgroundRepeat: "no-repeat",
+          backgroundColor: "#05070b",
         }}
       />
       <div aria-hidden="true" className="fixed inset-0 bg-black/70" />
@@ -323,14 +355,16 @@ export default function LoginInner({ redirect = '/admin' }: { redirect?: string 
                 className="h-10 w-10 rounded-xl"
                 style={{
                   backgroundImage: `url(${bgUrl})`,
-                  backgroundRepeat: 'no-repeat',
-                  backgroundPosition: '50% 48%',
-                  backgroundSize: '260%',
-                  boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.18)',
+                  backgroundRepeat: "no-repeat",
+                  backgroundPosition: "50% 48%",
+                  backgroundSize: "260%",
+                  boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.18)",
                 }}
               />
             </div>
-            <div className="font-extrabold tracking-wide text-white/95">WePax</div>
+            <div className="font-extrabold tracking-wide text-white/95">
+              WePax
+            </div>
           </div>
 
           <div className="flex items-center gap-2">
@@ -349,7 +383,7 @@ export default function LoginInner({ redirect = '/admin' }: { redirect?: string 
 
             <button
               type="button"
-              onClick={() => router.push('/')}
+              onClick={() => router.push("/")}
               className="px-4 py-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 transition font-extrabold"
             >
               {t.home}
@@ -361,15 +395,18 @@ export default function LoginInner({ redirect = '/admin' }: { redirect?: string 
       <main className="relative z-10 min-h-[calc(100vh-88px)] flex items-center justify-center px-6 py-14">
         <div className="w-full max-w-[460px]">
           <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-black/45 backdrop-blur-2xl shadow-[0_24px_80px_rgba(0,0,0,0.55)] p-6">
-            <div aria-hidden="true" className="absolute inset-0 grid place-items-center pointer-events-none">
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 grid place-items-center pointer-events-none"
+            >
               <div
                 className="opacity-[0.10] w-[420px] max-w-[92%] aspect-square"
                 style={{
                   backgroundImage: `url(${bgUrl})`,
-                  backgroundRepeat: 'no-repeat',
-                  backgroundPosition: '50% 52%',
-                  backgroundSize: '220%',
-                  filter: 'grayscale(10%) contrast(1.08)',
+                  backgroundRepeat: "no-repeat",
+                  backgroundPosition: "50% 52%",
+                  backgroundSize: "220%",
+                  filter: "grayscale(10%) contrast(1.08)",
                 }}
               />
             </div>
@@ -380,17 +417,21 @@ export default function LoginInner({ redirect = '/admin' }: { redirect?: string 
                   className="h-[62px] w-[62px] rounded-2xl"
                   style={{
                     backgroundImage: `url(${bgUrl})`,
-                    backgroundRepeat: 'no-repeat',
-                    backgroundPosition: '50% 48%',
-                    backgroundSize: '280%',
-                    boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.18)',
+                    backgroundRepeat: "no-repeat",
+                    backgroundPosition: "50% 48%",
+                    backgroundSize: "280%",
+                    boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.18)",
                   }}
                 />
               </div>
 
               <div>
-                <h1 className="m-0 text-[22px] font-black text-white/95">{isLogin ? t.login : t.signup}</h1>
-                <p className="mt-1 text-[13px] text-white/65">{isLogin ? t.subtitleLogin : t.subtitleSignup}</p>
+                <h1 className="m-0 text-[22px] font-black text-white/95">
+                  {isLogin ? t.login : t.signup}
+                </h1>
+                <p className="mt-1 text-[13px] text-white/65">
+                  {isLogin ? t.subtitleLogin : t.subtitleSignup}
+                </p>
               </div>
             </div>
 
@@ -400,9 +441,15 @@ export default function LoginInner({ redirect = '/admin' }: { redirect?: string 
               </div>
             ) : null}
 
-            <form onSubmit={handleSubmit} className="relative z-10 mt-4 grid gap-3">
+            <form
+              onSubmit={handleSubmit}
+              className="relative z-10 mt-4 grid gap-3"
+            >
               <div className="grid gap-1">
-                <label htmlFor="email" className="text-[12px] font-extrabold text-white/75">
+                <label
+                  htmlFor="email"
+                  className="text-[12px] font-extrabold text-white/75"
+                >
                   {t.email}
                 </label>
                 <input
@@ -417,7 +464,10 @@ export default function LoginInner({ redirect = '/admin' }: { redirect?: string 
               </div>
 
               <div className="grid gap-1">
-                <label htmlFor="password" className="text-[12px] font-extrabold text-white/75">
+                <label
+                  htmlFor="password"
+                  className="text-[12px] font-extrabold text-white/75"
+                >
                   {t.password}
                 </label>
                 <input
@@ -436,13 +486,19 @@ export default function LoginInner({ redirect = '/admin' }: { redirect?: string 
                 disabled={loading}
                 className="mt-1 w-full rounded-xl px-4 py-3 font-black text-white shadow-lg bg-emerald-500/90 hover:bg-emerald-400/95 disabled:opacity-60 disabled:cursor-not-allowed transition"
               >
-                {loading ? (isLogin ? t.loading : t.loading2) : isLogin ? t.login : t.signup}
+                {loading
+                  ? isLogin
+                    ? t.loading
+                    : t.loading2
+                  : isLogin
+                    ? t.login
+                    : t.signup}
               </button>
             </form>
 
             <div className="relative z-10 mt-4 flex items-center justify-between gap-3">
               <p className="m-0 text-[12px] text-white/60 font-semibold">
-                {isLogin ? 'Non hai un account?' : 'Hai già un account?'}
+                {isLogin ? "Non hai un account?" : "Hai già un account?"}
               </p>
               <button
                 type="button"
@@ -464,5 +520,5 @@ export default function LoginInner({ redirect = '/admin' }: { redirect?: string 
         </div>
       </main>
     </div>
-  )
+  );
 }

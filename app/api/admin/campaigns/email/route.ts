@@ -70,7 +70,8 @@ export async function POST(req: Request) {
       ? authHeader.slice("Bearer ".length).trim()
       : "";
 
-    if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!token)
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const body = (await req.json().catch(() => ({}))) as Body;
 
@@ -78,19 +79,37 @@ export async function POST(req: Request) {
     const subject = (body.subject || "").trim();
     const message = (body.message || "").trim();
     const onlyConsented = body.onlyConsented !== false; // default true
-    const tags = Array.isArray(body.tags) ? body.tags.map(String).map((t) => t.trim()).filter(Boolean) : [];
+    const tags = Array.isArray(body.tags)
+      ? body.tags
+          .map(String)
+          .map((t) => t.trim())
+          .filter(Boolean)
+      : [];
 
     if (!isUuid(restaurantId)) {
-      return NextResponse.json({ error: "Invalid restaurantId" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Invalid restaurantId" },
+        { status: 400 },
+      );
     }
     if (!subject || !message) {
-      return NextResponse.json({ error: "Missing subject/message" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Missing subject/message" },
+        { status: 400 },
+      );
     }
 
-    const { url: SUPABASE_URL, anon: SUPABASE_ANON_KEY, service: SUPABASE_SERVICE_ROLE_KEY } = getSupabaseBase();
+    const {
+      url: SUPABASE_URL,
+      anon: SUPABASE_ANON_KEY,
+      service: SUPABASE_SERVICE_ROLE_KEY,
+    } = getSupabaseBase();
     if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !SUPABASE_SERVICE_ROLE_KEY) {
       // CI/build-safe + prod-safe: non è un errore applicativo, è config mancante
-      return NextResponse.json({ error: "Supabase not configured" }, { status: 503 });
+      return NextResponse.json(
+        { error: "Supabase not configured" },
+        { status: 503 },
+      );
     }
 
     // 1) Token -> auth.uid()
@@ -98,9 +117,11 @@ export async function POST(req: Request) {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
-    const { data: userData, error: userErr } = await authClient.auth.getUser(token);
+    const { data: userData, error: userErr } =
+      await authClient.auth.getUser(token);
     const userId = userData?.user?.id;
-    if (userErr || !userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (userErr || !userId)
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     // 2) Service role client (membership enforced in code)
     const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
@@ -117,7 +138,11 @@ export async function POST(req: Request) {
       .eq("user_id", userId)
       .maybeSingle();
 
-    if (memberErr || !member?.role || !allowedRoles.includes(member.role as any)) {
+    if (
+      memberErr ||
+      !member?.role ||
+      !allowedRoles.includes(member.role as any)
+    ) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -140,7 +165,11 @@ export async function POST(req: Request) {
     if (tags.length) q = q.overlaps("tags", tags);
 
     const { data: customers, error: cErr } = await q.limit(5000);
-    if (cErr) return NextResponse.json({ error: "Cannot load customers" }, { status: 500 });
+    if (cErr)
+      return NextResponse.json(
+        { error: "Cannot load customers" },
+        { status: 500 },
+      );
 
     const targets = (customers || [])
       .map((c: any) => ({
@@ -164,7 +193,10 @@ export async function POST(req: Request) {
       .maybeSingle();
 
     if (campErr) {
-      return NextResponse.json({ error: "Cannot create campaign" }, { status: 500 });
+      return NextResponse.json(
+        { error: "Cannot create campaign" },
+        { status: 500 },
+      );
     }
 
     const campaignId = campRow?.id || null;
@@ -173,7 +205,10 @@ export async function POST(req: Request) {
     const RESEND_API_KEY = (process.env.RESEND_API_KEY || "").trim();
     const RESEND_FROM = (process.env.RESEND_FROM || "").trim();
     if (!RESEND_API_KEY || !RESEND_FROM) {
-      return NextResponse.json({ error: "Email provider not configured" }, { status: 503 });
+      return NextResponse.json(
+        { error: "Email provider not configured" },
+        { status: 503 },
+      );
     }
 
     const safeMessage = message.replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -228,7 +263,7 @@ export async function POST(req: Request) {
               });
             }
           }
-        })
+        }),
       );
     }
 

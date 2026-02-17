@@ -20,7 +20,10 @@ export async function POST(req: Request) {
     const t = typeof token === "string" ? token.trim() : "";
 
     if (!t) {
-      return NextResponse.json({ ok: false, error: "token required" }, { status: 400 });
+      return NextResponse.json(
+        { ok: false, error: "token required" },
+        { status: 400 },
+      );
     }
 
     const sb = supabaseAdmin();
@@ -28,7 +31,7 @@ export async function POST(req: Request) {
       // CI/build-safe: non abbiamo env admin sul runner
       return NextResponse.json(
         { ok: false, error: "Supabase admin not configured" },
-        { status: 503 }
+        { status: 503 },
       );
     }
 
@@ -39,7 +42,10 @@ export async function POST(req: Request) {
       .maybeSingle();
 
     if (error || !c) {
-      return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });
+      return NextResponse.json(
+        { ok: false, error: "Not found" },
+        { status: 404 },
+      );
     }
 
     const { error: updErr } = await sb
@@ -52,7 +58,10 @@ export async function POST(req: Request) {
       .eq("id", c.id);
 
     if (updErr) {
-      return NextResponse.json({ ok: false, error: updErr.message }, { status: 500 });
+      return NextResponse.json(
+        { ok: false, error: updErr.message },
+        { status: 500 },
+      );
     }
 
     return NextResponse.json({ ok: true });
@@ -60,7 +69,7 @@ export async function POST(req: Request) {
     console.error("unsubscribe error:", e);
     return NextResponse.json(
       { ok: false, error: e?.message || "Server error" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

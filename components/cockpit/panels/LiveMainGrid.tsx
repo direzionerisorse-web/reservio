@@ -1,15 +1,15 @@
-'use client'
+"use client";
 
-import { AnimatedNumber } from '@/components/cockpit/kpi-widgets'
+import { AnimatedNumber } from "@/components/cockpit/kpi-widgets";
 
 export function LiveMainGrid(props: {
-  freeTablesCount: number
-  occupiedTablesCount: number
-  arrivingTablesCount: number
-  reservedTablesCount: number
-  blockedTablesCount: number
-  occupancyPct: number
-  longOccCount: number
+  freeTablesCount: number;
+  occupiedTablesCount: number;
+  arrivingTablesCount: number;
+  reservedTablesCount: number;
+  blockedTablesCount: number;
+  occupancyPct: number;
+  longOccCount: number;
 }) {
   const {
     freeTablesCount,
@@ -19,7 +19,7 @@ export function LiveMainGrid(props: {
     blockedTablesCount,
     occupancyPct,
     longOccCount,
-  } = props
+  } = props;
 
   return (
     <section className="grid grid-cols-1 md:grid-cols-5 gap-4">
@@ -36,9 +36,9 @@ export function LiveMainGrid(props: {
           <AnimatedNumber value={occupiedTablesCount} />
         </p>
         <p className="mt-1 text-[11px] text-slate-400">
-          <span className="text-amber-200">In arrivo:</span>{' '}
-          <AnimatedNumber value={arrivingTablesCount} /> ·{' '}
-          <span className="text-sky-200">Prenotati:</span>{' '}
+          <span className="text-amber-200">In arrivo:</span>{" "}
+          <AnimatedNumber value={arrivingTablesCount} /> ·{" "}
+          <span className="text-sky-200">Prenotati:</span>{" "}
           <AnimatedNumber value={reservedTablesCount} />
         </p>
       </div>
@@ -64,5 +64,5 @@ export function LiveMainGrid(props: {
         </p>
       </div>
     </section>
-  )
+  );
 }

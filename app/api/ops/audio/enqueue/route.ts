@@ -26,11 +26,19 @@ function json(data: any, status = 200) {
 }
 
 function getSupabaseUrl(): string {
-  return (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
+  return (
+    process.env.SUPABASE_URL ||
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    ""
+  ).trim();
 }
 
 function getAnonKey(): string {
-  return (process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "").trim();
+  return (
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    ""
+  ).trim();
 }
 
 function getServiceRoleKey(): string {
@@ -65,7 +73,9 @@ function getTokenFromCookies(req: Request): string | null {
     }
   }
 
-  const authTokenKey = Object.keys(cookieMap).find((k) => k.startsWith("sb-") && k.endsWith("-auth-token"));
+  const authTokenKey = Object.keys(cookieMap).find(
+    (k) => k.startsWith("sb-") && k.endsWith("-auth-token"),
+  );
   if (authTokenKey) {
     try {
       const decoded = decodeURIComponent(cookieMap[authTokenKey]);
@@ -91,15 +101,20 @@ async function readBodyJson(req: Request): Promise<any | null> {
 }
 
 function normalizeKind(v: any): Kind | null {
-  const s = String(v ?? "").trim().toLowerCase();
+  const s = String(v ?? "")
+    .trim()
+    .toLowerCase();
   if (s === "briefing" || s === "debrief") return s as Kind;
   return null;
 }
 
 function normalizeLang(v: any): Lang | null {
-  const s = String(v ?? "").trim().toLowerCase();
+  const s = String(v ?? "")
+    .trim()
+    .toLowerCase();
   if (!s) return null;
-  if (s === "auto" || s === "it" || s === "en" || s === "fr" || s === "es") return s as Lang;
+  if (s === "auto" || s === "it" || s === "en" || s === "fr" || s === "es")
+    return s as Lang;
   return null;
 }
 
@@ -115,21 +130,41 @@ const UUID_RE =
 export async function POST(req: Request) {
   try {
     const supabaseUrl = getSupabaseUrl();
-    if (!supabaseUrl) return json({ ok: false, error: "Missing SUPABASE_URL" }, 500);
+    if (!supabaseUrl)
+      return json({ ok: false, error: "Missing SUPABASE_URL" }, 500);
 
     const serviceRoleKey = getServiceRoleKey();
-    if (!serviceRoleKey) return json({ ok: false, error: "Missing SUPABASE_SERVICE_ROLE_KEY (server only)" }, 500);
+    if (!serviceRoleKey)
+      return json(
+        { ok: false, error: "Missing SUPABASE_SERVICE_ROLE_KEY (server only)" },
+        500,
+      );
 
     const isProd = process.env.NODE_ENV === "production";
-    const expectedSecret = (process.env.OPS_AUDIO_ENQUEUE_SECRET || process.env.OPS_AUDIO_WORKER_SECRET || "").trim();
+    const expectedSecret = (
+      process.env.OPS_AUDIO_ENQUEUE_SECRET ||
+      process.env.OPS_AUDIO_WORKER_SECRET ||
+      ""
+    ).trim();
 
     const url = new URL(req.url);
-    const qRestaurantId = (url.searchParams.get("restaurantId") || url.searchParams.get("restaurant_id") || "").trim();
-    const qShiftId = (url.searchParams.get("shiftId") || url.searchParams.get("shift_id") || "").trim();
+    const qRestaurantId = (
+      url.searchParams.get("restaurantId") ||
+      url.searchParams.get("restaurant_id") ||
+      ""
+    ).trim();
+    const qShiftId = (
+      url.searchParams.get("shiftId") ||
+      url.searchParams.get("shift_id") ||
+      ""
+    ).trim();
     const qKind = (url.searchParams.get("kind") || "").trim();
     const qLang = (url.searchParams.get("lang") || "").trim();
-    const qAudioPath =
-      (url.searchParams.get("audioObjectPath") || url.searchParams.get("audio_object_path") || "").trim();
+    const qAudioPath = (
+      url.searchParams.get("audioObjectPath") ||
+      url.searchParams.get("audio_object_path") ||
+      ""
+    ).trim();
     const qSecret = (url.searchParams.get("secret") || "").trim();
 
     const body = ((await readBodyJson(req)) || {}) as EnqueueBody;
@@ -141,12 +176,24 @@ export async function POST(req: Request) {
       }
     }
 
-    const restaurantId = (qRestaurantId || body.restaurantId || body.restaurant_id || "").trim();
+    const restaurantId = (
+      qRestaurantId ||
+      body.restaurantId ||
+      body.restaurant_id ||
+      ""
+    ).trim();
     const shiftId = (qShiftId || body.shiftId || body.shift_id || "").trim();
     const kind = normalizeKind(qKind || body.kind);
     const lang = normalizeLang(qLang || body.lang);
-    const audioObjectPath = (qAudioPath || body.audioObjectPath || body.audio_object_path || "").trim();
-    const inputText = (body.inputText ?? body.input_text ?? null) as string | null;
+    const audioObjectPath = (
+      qAudioPath ||
+      body.audioObjectPath ||
+      body.audio_object_path ||
+      ""
+    ).trim();
+    const inputText = (body.inputText ?? body.input_text ?? null) as
+      | string
+      | null;
 
     if (!body || Object.keys(body).length === 0) {
       if (!restaurantId && !shiftId && !kind && !audioObjectPath) {
@@ -154,20 +201,35 @@ export async function POST(req: Request) {
       }
     }
 
-    if (!restaurantId) return json({ ok: false, error: "Missing restaurantId" }, 400);
-    if (!UUID_RE.test(restaurantId)) return json({ ok: false, error: "Invalid restaurantId (uuid required)" }, 400);
+    if (!restaurantId)
+      return json({ ok: false, error: "Missing restaurantId" }, 400);
+    if (!UUID_RE.test(restaurantId))
+      return json(
+        { ok: false, error: "Invalid restaurantId (uuid required)" },
+        400,
+      );
 
     if (!shiftId) return json({ ok: false, error: "Missing shiftId" }, 400);
-    if (!UUID_RE.test(shiftId)) return json({ ok: false, error: "Invalid shiftId (uuid required)" }, 400);
+    if (!UUID_RE.test(shiftId))
+      return json({ ok: false, error: "Invalid shiftId (uuid required)" }, 400);
 
-    if (!kind) return json({ ok: false, error: "Missing/invalid kind (briefing|debrief)" }, 400);
-    if (!audioObjectPath) return json({ ok: false, error: "Missing audioObjectPath" }, 400);
+    if (!kind)
+      return json(
+        { ok: false, error: "Missing/invalid kind (briefing|debrief)" },
+        400,
+      );
+    if (!audioObjectPath)
+      return json({ ok: false, error: "Missing audioObjectPath" }, 400);
 
     const token = getBearerToken(req) || getTokenFromCookies(req);
     const anonKey = getAnonKey();
 
     const supaService = createClient(supabaseUrl, serviceRoleKey, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
       global: { headers: { "X-Client-Info": "wepax-ops-audio-enqueue" } },
     });
 
@@ -175,16 +237,39 @@ export async function POST(req: Request) {
 
     if (!expectedSecret) {
       if (!token) {
-        if (isProd) return json({ ok: false, error: "Unauthorized (missing Authorization Bearer token)" }, 401);
+        if (isProd)
+          return json(
+            {
+              ok: false,
+              error: "Unauthorized (missing Authorization Bearer token)",
+            },
+            401,
+          );
       } else {
-        if (!anonKey) return json({ ok: false, error: "Missing SUPABASE_ANON_KEY for auth validation" }, 500);
+        if (!anonKey)
+          return json(
+            {
+              ok: false,
+              error: "Missing SUPABASE_ANON_KEY for auth validation",
+            },
+            500,
+          );
 
         const supaAnon = createClient(supabaseUrl, anonKey, {
-          auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+          auth: {
+            persistSession: false,
+            autoRefreshToken: false,
+            detectSessionInUrl: false,
+          },
         });
 
-        const { data: userData, error: userErr } = await supaAnon.auth.getUser(token);
-        if (userErr || !userData?.user) return json({ ok: false, error: userErr?.message || "Unauthorized" }, 401);
+        const { data: userData, error: userErr } =
+          await supaAnon.auth.getUser(token);
+        if (userErr || !userData?.user)
+          return json(
+            { ok: false, error: userErr?.message || "Unauthorized" },
+            401,
+          );
 
         requestedBy = userData.user.id;
 
@@ -212,7 +297,8 @@ export async function POST(req: Request) {
       json_result: null,
     };
 
-    if (inputText && inputText.trim()) insertPayload.input_text = inputText.trim();
+    if (inputText && inputText.trim())
+      insertPayload.input_text = inputText.trim();
     if (requestedBy) insertPayload.created_by_auth_user_id = requestedBy;
 
     const { data: job, error: insErr } = await supaService
@@ -225,7 +311,7 @@ export async function POST(req: Request) {
 
     const functionsBase = getFunctionsBaseFromSupabaseUrl(supabaseUrl);
     const workerUrl = `${functionsBase.replace(/\/$/, "")}/ops-audio-worker?restaurantId=${encodeURIComponent(
-      restaurantId
+      restaurantId,
     )}`;
 
     let kickOk = false;
@@ -239,7 +325,13 @@ export async function POST(req: Request) {
           Authorization: `Bearer ${serviceRoleKey}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ restaurantId, restaurant_id: restaurantId, shiftId, shift_id: shiftId, kind }),
+        body: JSON.stringify({
+          restaurantId,
+          restaurant_id: restaurantId,
+          shiftId,
+          shift_id: shiftId,
+          kind,
+        }),
         cache: "no-store",
       });
 

@@ -98,7 +98,7 @@ export const getReservations = async (userId: string) => {
 // ------------------------------------------------------
 export const updateReservation = async (
   id: string,
-  updates: Record<string, any>
+  updates: Record<string, any>,
 ) => {
   try {
     const { data, error } = await supabase
@@ -147,10 +147,10 @@ export const generateQRCode = async (reservationId: string) => {
 export const updateReservationStatus = async (
   id: string,
   updates: {
-    status: string,
-    check_in_at?: string | null,
-    check_out_at?: string | null
-  }
+    status: string;
+    check_in_at?: string | null;
+    check_out_at?: string | null;
+  },
 ) => {
   try {
     const payload: any = {
@@ -179,7 +179,6 @@ export const updateReservationStatus = async (
     return { reservation: null, error };
   }
 };
-
 
 // ------------------------------------------------------
 // MENU / EVENTI / LOYALTY (INVARIATI)

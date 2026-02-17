@@ -1,6 +1,6 @@
-'use client'
+"use client";
 
-import QRScanner from '@/components/QRScanner'
+import QRScanner from "@/components/QRScanner";
 
 export default function CheckInPage() {
   return (
@@ -8,5 +8,5 @@ export default function CheckInPage() {
       <h1 className="text-3xl font-bold mb-6">Scanner Check-in</h1>
       <QRScanner />
     </main>
-  )
+  );
 }

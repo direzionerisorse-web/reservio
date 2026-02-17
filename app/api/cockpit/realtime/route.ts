@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { webcrypto as nodeCrypto } from "crypto";
 
-
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 export const runtime = "nodejs";
@@ -64,12 +63,16 @@ function getCockpitState() {
   if (!s.bornAt) s.bornAt = Date.now();
   if (!s.instanceId) s.instanceId = mkId();
 
-  if (!s.cache || typeof s.cache?.get !== "function") s.cache = new Map<string, CacheEntry>();
-  if (!s.authCache || typeof s.authCache?.get !== "function") s.authCache = new Map<string, AuthCacheEntry>();
-  if (!s.memberCache || typeof s.memberCache?.get !== "function") s.memberCache = new Map<string, AuthCacheEntry>();
+  if (!s.cache || typeof s.cache?.get !== "function")
+    s.cache = new Map<string, CacheEntry>();
+  if (!s.authCache || typeof s.authCache?.get !== "function")
+    s.authCache = new Map<string, AuthCacheEntry>();
+  if (!s.memberCache || typeof s.memberCache?.get !== "function")
+    s.memberCache = new Map<string, AuthCacheEntry>();
 
   if (!s.textEncoder) s.textEncoder = new TextEncoder();
-  if (typeof s.hmacKeyMemo === "undefined") s.hmacKeyMemo = null as HmacKeyMemo | null;
+  if (typeof s.hmacKeyMemo === "undefined")
+    s.hmacKeyMemo = null as HmacKeyMemo | null;
 
   g.__cockpit_state = s;
   return s;
@@ -90,7 +93,9 @@ const AUTH_CACHE = STATE.authCache;
 const MEMBER_CACHE = STATE.memberCache;
 
 // preferisci WebCrypto sempre disponibile in runtime=nodejs
-const WEBCRYPTO: Crypto = (globalThis as any).crypto?.subtle ? ((globalThis as any).crypto as Crypto) : (nodeCrypto as any);
+const WEBCRYPTO: Crypto = (globalThis as any).crypto?.subtle
+  ? ((globalThis as any).crypto as Crypto)
+  : (nodeCrypto as any);
 
 // tiny helper: evita rotture TS con Promise.all su PostgrestBuilder
 function asPromise<T>(q: any): Promise<T> {
@@ -98,11 +103,15 @@ function asPromise<T>(q: any): Promise<T> {
 }
 
 function normRestaurantId(x: string) {
-  return String(x || "").trim().toLowerCase();
+  return String(x || "")
+    .trim()
+    .toLowerCase();
 }
 
 function normToken(x: string) {
-  return String(x || "").trim().replace(/^"+|"+$/g, "");
+  return String(x || "")
+    .trim()
+    .replace(/^"+|"+$/g, "");
 }
 
 function weekdayIT(dateISO: string) {
@@ -125,9 +134,11 @@ function isCancelledStatus(status: any) {
 function deriveState(status: string | null | undefined) {
   const s = (status || "").toLowerCase();
   if (s.includes("offline")) return "OFFLINE";
-  if (s.includes("free") || s === "available" || s.includes("liber")) return "FREE";
+  if (s.includes("free") || s === "available" || s.includes("liber"))
+    return "FREE";
   if (s.includes("occ") || s === "occupied") return "OCCUPIED";
-  if (s.includes("block") || s === "blocked" || s.includes("blocc")) return "BLOCKED";
+  if (s.includes("block") || s === "blocked" || s.includes("blocc"))
+    return "BLOCKED";
   return "OTHER";
 }
 
@@ -182,7 +193,9 @@ function b64urlToString(b64url: string) {
 
 const ENC: TextEncoder = STATE.textEncoder;
 
-async function getHmacKey(secret: string): Promise<{ key: CryptoKey; memoHit: boolean }> {
+async function getHmacKey(
+  secret: string,
+): Promise<{ key: CryptoKey; memoHit: boolean }> {
   const memo: HmacKeyMemo | null = STATE.hmacKeyMemo;
 
   if (memo && memo.secret === secret) {
@@ -203,12 +216,21 @@ async function getHmacKey(secret: string): Promise<{ key: CryptoKey; memoHit: bo
   return { key, memoHit: false };
 }
 
-async function hmacSha256Verify(secret: string, data: string, signatureB64Url: string) {
+async function hmacSha256Verify(
+  secret: string,
+  data: string,
+  signatureB64Url: string,
+) {
   try {
     const { key } = await getHmacKey(secret);
     const sigBytes = b64urlToBytes(signatureB64Url);
     if (!sigBytes || sigBytes.length === 0) return false;
-    return await WEBCRYPTO.subtle.verify("HMAC", key, sigBytes, ENC.encode(data));
+    return await WEBCRYPTO.subtle.verify(
+      "HMAC",
+      key,
+      sigBytes,
+      ENC.encode(data),
+    );
   } catch {
     return false;
   }
@@ -224,7 +246,12 @@ type JwtPayloadLike = {
 
 async function tryVerifySupabaseJwtLocally(
   token: string,
-): Promise<null | { userId: string; email?: string; payload: JwtPayloadLike; _debug: any }> {
+): Promise<null | {
+  userId: string;
+  email?: string;
+  payload: JwtPayloadLike;
+  _debug: any;
+}> {
   if (!SUPABASE_JWT_SECRET) return null;
 
   const parts = token.split(".");
@@ -234,7 +261,12 @@ async function tryVerifySupabaseJwtLocally(
 
   // guard segmenti
   if (!h || !p || !s) return null;
-  if (h.length > MAX_JWT_SEGMENT_CHARS || p.length > MAX_JWT_SEGMENT_CHARS || s.length > MAX_JWT_SEGMENT_CHARS) return null;
+  if (
+    h.length > MAX_JWT_SEGMENT_CHARS ||
+    p.length > MAX_JWT_SEGMENT_CHARS ||
+    s.length > MAX_JWT_SEGMENT_CHARS
+  )
+    return null;
 
   const signingInput = `${h}.${p}`;
 
@@ -248,7 +280,9 @@ async function tryVerifySupabaseJwtLocally(
   const alg = String(header?.alg || "");
   if (alg !== "HS256") return null;
 
-  const memoHit = Boolean(STATE.hmacKeyMemo && STATE.hmacKeyMemo.secret === SUPABASE_JWT_SECRET);
+  const memoHit = Boolean(
+    STATE.hmacKeyMemo && STATE.hmacKeyMemo.secret === SUPABASE_JWT_SECRET,
+  );
 
   const ok = await hmacSha256Verify(SUPABASE_JWT_SECRET, signingInput, s);
   if (!ok) return null;
@@ -278,11 +312,19 @@ async function tryVerifySupabaseJwtLocally(
 // TENANT VERIFY (SaaS ready) - PARALLEL CHECKS + CACHE
 // ========================================================
 type AccessOk = { ok: true; userId: string; _debug?: any };
-type AccessErr = { ok: false; error: "Unauthorized" | "Forbidden"; _debug?: any };
+type AccessErr = {
+  ok: false;
+  error: "Unauthorized" | "Forbidden";
+  _debug?: any;
+};
 type AccessResult = AccessOk | AccessErr;
 
 // sliding cache: su hit, aggiorna at=now così resta viva finché arrivano chiamate
-function readCache<K, V extends { at: number }>(m: Map<K, V>, key: K, ttlMs: number): V | null {
+function readCache<K, V extends { at: number }>(
+  m: Map<K, V>,
+  key: K,
+  ttlMs: number,
+): V | null {
   const now = Date.now();
   const v = m.get(key);
   if (!v) return null;
@@ -298,7 +340,11 @@ function readCache<K, V extends { at: number }>(m: Map<K, V>, key: K, ttlMs: num
 async function verifyUserAndTenant(
   tokenRaw: string,
   restaurantIdRaw: string,
-): Promise<{ access: AccessResult; tokenCacheHit: boolean; memberCacheHit: boolean }> {
+): Promise<{
+  access: AccessResult;
+  tokenCacheHit: boolean;
+  memberCacheHit: boolean;
+}> {
   const now = Date.now();
   const restaurantId = normRestaurantId(restaurantIdRaw);
   const token = normToken(tokenRaw);
@@ -306,7 +352,11 @@ async function verifyUserAndTenant(
   const tokenKey = buildAuthTokenCacheKey(token, restaurantId);
   const tokenCached = readCache(AUTH_CACHE, tokenKey, AUTH_TTL_MS);
   if (tokenCached) {
-    return { access: tokenCached.access, tokenCacheHit: true, memberCacheHit: false };
+    return {
+      access: tokenCached.access,
+      tokenCacheHit: true,
+      memberCacheHit: false,
+    };
   }
 
   const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE || SUPABASE_ANON, {
@@ -327,7 +377,11 @@ async function verifyUserAndTenant(
     const memberCached = readCache(MEMBER_CACHE, memberKey, AUTH_TTL_MS);
     if (memberCached) {
       AUTH_CACHE.set(tokenKey, { at: now, access: memberCached.access });
-      return { access: memberCached.access, tokenCacheHit: false, memberCacheHit: true };
+      return {
+        access: memberCached.access,
+        tokenCacheHit: false,
+        memberCacheHit: true,
+      };
     }
 
     const metaRid =
@@ -339,7 +393,11 @@ async function verifyUserAndTenant(
       const access: AccessResult = {
         ok: true,
         userId: local.userId,
-        _debug: { authPath: "local", metaRid: 1, authKeyMemo: local._debug?.authKeyMemo },
+        _debug: {
+          authPath: "local",
+          metaRid: 1,
+          authKeyMemo: local._debug?.authKeyMemo,
+        },
       };
       AUTH_CACHE.set(tokenKey, { at: now, access });
       MEMBER_CACHE.set(memberKey, { at: now, access });
@@ -347,7 +405,13 @@ async function verifyUserAndTenant(
     }
 
     const [p, s1, s2, s2b, s3] = await Promise.all([
-      tryTable(() => admin.from("profiles").select("restaurant_id").eq("id", local.userId).maybeSingle()),
+      tryTable(() =>
+        admin
+          .from("profiles")
+          .select("restaurant_id")
+          .eq("id", local.userId)
+          .maybeSingle(),
+      ),
       tryTable(() =>
         admin
           .from("restaurant_staff")
@@ -372,14 +436,27 @@ async function verifyUserAndTenant(
           .eq("restaurant_id", restaurantId)
           .maybeSingle(),
       ),
-      tryTable(() => admin.from("restaurants").select("id,owner_email,owner_id").eq("id", restaurantId).maybeSingle()),
+      tryTable(() =>
+        admin
+          .from("restaurants")
+          .select("id,owner_email,owner_id")
+          .eq("id", restaurantId)
+          .maybeSingle(),
+      ),
     ]);
 
-    if (p?.data?.restaurant_id && String(p.data.restaurant_id).toLowerCase() === restaurantId) {
+    if (
+      p?.data?.restaurant_id &&
+      String(p.data.restaurant_id).toLowerCase() === restaurantId
+    ) {
       const access: AccessResult = {
         ok: true,
         userId: local.userId,
-        _debug: { authPath: "local", via: "profiles", authKeyMemo: local._debug?.authKeyMemo },
+        _debug: {
+          authPath: "local",
+          via: "profiles",
+          authKeyMemo: local._debug?.authKeyMemo,
+        },
       };
       AUTH_CACHE.set(tokenKey, { at: now, access });
       MEMBER_CACHE.set(memberKey, { at: now, access });
@@ -389,7 +466,11 @@ async function verifyUserAndTenant(
       const access: AccessResult = {
         ok: true,
         userId: local.userId,
-        _debug: { authPath: "local", via: "restaurant_staff", authKeyMemo: local._debug?.authKeyMemo },
+        _debug: {
+          authPath: "local",
+          via: "restaurant_staff",
+          authKeyMemo: local._debug?.authKeyMemo,
+        },
       };
       AUTH_CACHE.set(tokenKey, { at: now, access });
       MEMBER_CACHE.set(memberKey, { at: now, access });
@@ -399,7 +480,11 @@ async function verifyUserAndTenant(
       const access: AccessResult = {
         ok: true,
         userId: local.userId,
-        _debug: { authPath: "local", via: "user_restaurants", authKeyMemo: local._debug?.authKeyMemo },
+        _debug: {
+          authPath: "local",
+          via: "user_restaurants",
+          authKeyMemo: local._debug?.authKeyMemo,
+        },
       };
       AUTH_CACHE.set(tokenKey, { at: now, access });
       MEMBER_CACHE.set(memberKey, { at: now, access });
@@ -409,20 +494,31 @@ async function verifyUserAndTenant(
       const access: AccessResult = {
         ok: true,
         userId: local.userId,
-        _debug: { authPath: "local", via: "restaurant_members", authKeyMemo: local._debug?.authKeyMemo },
+        _debug: {
+          authPath: "local",
+          via: "restaurant_members",
+          authKeyMemo: local._debug?.authKeyMemo,
+        },
       };
       AUTH_CACHE.set(tokenKey, { at: now, access });
       MEMBER_CACHE.set(memberKey, { at: now, access });
       return { access, tokenCacheHit: false, memberCacheHit: false };
     }
     if (s3?.data?.id) {
-      const okByEmail = s3.data.owner_email && local.email && s3.data.owner_email === local.email;
+      const okByEmail =
+        s3.data.owner_email &&
+        local.email &&
+        s3.data.owner_email === local.email;
       const okById = s3.data.owner_id && s3.data.owner_id === local.userId;
       if (okByEmail || okById) {
         const access: AccessResult = {
           ok: true,
           userId: local.userId,
-          _debug: { authPath: "local", via: "restaurants", authKeyMemo: local._debug?.authKeyMemo },
+          _debug: {
+            authPath: "local",
+            via: "restaurants",
+            authKeyMemo: local._debug?.authKeyMemo,
+          },
         };
         AUTH_CACHE.set(tokenKey, { at: now, access });
         MEMBER_CACHE.set(memberKey, { at: now, access });
@@ -433,17 +529,27 @@ async function verifyUserAndTenant(
     const access: AccessResult = {
       ok: false,
       error: "Forbidden",
-      _debug: { authPath: "local", via: "none", authKeyMemo: local._debug?.authKeyMemo },
+      _debug: {
+        authPath: "local",
+        via: "none",
+        authKeyMemo: local._debug?.authKeyMemo,
+      },
     };
     AUTH_CACHE.set(tokenKey, { at: now, access });
     MEMBER_CACHE.set(memberKey, { at: now, access });
     return { access, tokenCacheHit: false, memberCacheHit: false };
   }
 
-  const supaAuth = createClient(SUPABASE_URL, SUPABASE_ANON, { auth: { persistSession: false } });
+  const supaAuth = createClient(SUPABASE_URL, SUPABASE_ANON, {
+    auth: { persistSession: false },
+  });
   const { data: u, error: ue } = await supaAuth.auth.getUser(token);
   if (ue || !u?.user) {
-    const access: AccessResult = { ok: false, error: "Unauthorized", _debug: { authPath: "fallback" } };
+    const access: AccessResult = {
+      ok: false,
+      error: "Unauthorized",
+      _debug: { authPath: "fallback" },
+    };
     AUTH_CACHE.set(tokenKey, { at: now, access });
     return { access, tokenCacheHit: false, memberCacheHit: false };
   }
@@ -454,7 +560,11 @@ async function verifyUserAndTenant(
   const memberCached = readCache(MEMBER_CACHE, memberKey, AUTH_TTL_MS);
   if (memberCached) {
     AUTH_CACHE.set(tokenKey, { at: now, access: memberCached.access });
-    return { access: memberCached.access, tokenCacheHit: false, memberCacheHit: true };
+    return {
+      access: memberCached.access,
+      tokenCacheHit: false,
+      memberCacheHit: true,
+    };
   }
 
   const metaRid =
@@ -463,14 +573,24 @@ async function verifyUserAndTenant(
     null;
 
   if (metaRid && String(metaRid).toLowerCase() === restaurantId) {
-    const access: AccessResult = { ok: true, userId: user.id, _debug: { authPath: "fallback", metaRid: 1 } };
+    const access: AccessResult = {
+      ok: true,
+      userId: user.id,
+      _debug: { authPath: "fallback", metaRid: 1 },
+    };
     AUTH_CACHE.set(tokenKey, { at: now, access });
     MEMBER_CACHE.set(memberKey, { at: now, access });
     return { access, tokenCacheHit: false, memberCacheHit: false };
   }
 
   const [p, s1, s2, s2b, s3] = await Promise.all([
-    tryTable(() => admin.from("profiles").select("restaurant_id").eq("id", user.id).maybeSingle()),
+    tryTable(() =>
+      admin
+        .from("profiles")
+        .select("restaurant_id")
+        .eq("id", user.id)
+        .maybeSingle(),
+    ),
     tryTable(() =>
       admin
         .from("restaurant_staff")
@@ -495,11 +615,24 @@ async function verifyUserAndTenant(
         .eq("restaurant_id", restaurantId)
         .maybeSingle(),
     ),
-    tryTable(() => admin.from("restaurants").select("id,owner_email,owner_id").eq("id", restaurantId).maybeSingle()),
+    tryTable(() =>
+      admin
+        .from("restaurants")
+        .select("id,owner_email,owner_id")
+        .eq("id", restaurantId)
+        .maybeSingle(),
+    ),
   ]);
 
-  if (p?.data?.restaurant_id && String(p.data.restaurant_id).toLowerCase() === restaurantId) {
-    const access: AccessResult = { ok: true, userId: user.id, _debug: { authPath: "fallback", via: "profiles" } };
+  if (
+    p?.data?.restaurant_id &&
+    String(p.data.restaurant_id).toLowerCase() === restaurantId
+  ) {
+    const access: AccessResult = {
+      ok: true,
+      userId: user.id,
+      _debug: { authPath: "fallback", via: "profiles" },
+    };
     AUTH_CACHE.set(tokenKey, { at: now, access });
     MEMBER_CACHE.set(memberKey, { at: now, access });
     return { access, tokenCacheHit: false, memberCacheHit: false };
@@ -515,7 +648,11 @@ async function verifyUserAndTenant(
     return { access, tokenCacheHit: false, memberCacheHit: false };
   }
   if (s2?.data?.id) {
-    const access: AccessResult = { ok: true, userId: user.id, _debug: { authPath: "fallback", via: "user_restaurants" } };
+    const access: AccessResult = {
+      ok: true,
+      userId: user.id,
+      _debug: { authPath: "fallback", via: "user_restaurants" },
+    };
     AUTH_CACHE.set(tokenKey, { at: now, access });
     MEMBER_CACHE.set(memberKey, { at: now, access });
     return { access, tokenCacheHit: false, memberCacheHit: false };
@@ -531,17 +668,26 @@ async function verifyUserAndTenant(
     return { access, tokenCacheHit: false, memberCacheHit: false };
   }
   if (s3?.data?.id) {
-    const okByEmail = s3.data.owner_email && user.email && s3.data.owner_email === user.email;
+    const okByEmail =
+      s3.data.owner_email && user.email && s3.data.owner_email === user.email;
     const okById = s3.data.owner_id && s3.data.owner_id === user.id;
     if (okByEmail || okById) {
-      const access: AccessResult = { ok: true, userId: user.id, _debug: { authPath: "fallback", via: "restaurants" } };
+      const access: AccessResult = {
+        ok: true,
+        userId: user.id,
+        _debug: { authPath: "fallback", via: "restaurants" },
+      };
       AUTH_CACHE.set(tokenKey, { at: now, access });
       MEMBER_CACHE.set(memberKey, { at: now, access });
       return { access, tokenCacheHit: false, memberCacheHit: false };
     }
   }
 
-  const access: AccessResult = { ok: false, error: "Forbidden", _debug: { authPath: "fallback", via: "none" } };
+  const access: AccessResult = {
+    ok: false,
+    error: "Forbidden",
+    _debug: { authPath: "fallback", via: "none" },
+  };
   AUTH_CACHE.set(tokenKey, { at: now, access });
   MEMBER_CACHE.set(memberKey, { at: now, access });
   return { access, tokenCacheHit: false, memberCacheHit: false };
@@ -577,7 +723,10 @@ async function fetchPosMap(
 
   try {
     // 1) prima prova: filtro stretto (se table_id combacia con occupancyIds)
-    let q = db.from("pos_table_state").select(lite ? selectLite : selectFull).eq("restaurant_id", restaurantId);
+    let q = db
+      .from("pos_table_state")
+      .select(lite ? selectLite : selectFull)
+      .eq("restaurant_id", restaurantId);
 
     if (tableIds && tableIds.length > 0) {
       q = q.in("table_id", tableIds);
@@ -613,13 +762,19 @@ async function fetchPosMap(
   }
 }
 
-async function fetchAreasMap(db: SupabaseClient<any, "public", "public">, restaurantId: string) {
+async function fetchAreasMap(
+  db: SupabaseClient<any, "public", "public">,
+  restaurantId: string,
+) {
   const rid = String(restaurantId || "").trim();
   if (!rid) return {} as Record<string, string>;
 
   const trySelect = async (table: string) => {
     try {
-      const { data, error } = await db.from(table).select("id,name,restaurant_id").eq("restaurant_id", rid);
+      const { data, error } = await db
+        .from(table)
+        .select("id,name,restaurant_id")
+        .eq("restaurant_id", rid);
       if (error) return null;
       return (data || []) as any[];
     } catch {
@@ -627,8 +782,8 @@ async function fetchAreasMap(db: SupabaseClient<any, "public", "public">, restau
     }
   };
 
-
-  const rows = (await trySelect("areas")) ?? (await trySelect("restaurant_areas")) ?? null;
+  const rows =
+    (await trySelect("areas")) ?? (await trySelect("restaurant_areas")) ?? null;
 
   const map: Record<string, string> = {};
   if (rows) {
@@ -644,7 +799,12 @@ function groupByArea(liveTables: any[]) {
   for (const t of liveTables) {
     const key = String(t.area_id || t.area_name || "unknown");
     const name = String(t.area_name || "Senza area");
-    if (!m.has(key)) m.set(key, { area_id: t.area_id || null, area_name: name, tables: [] as any[] });
+    if (!m.has(key))
+      m.set(key, {
+        area_id: t.area_id || null,
+        area_name: name,
+        tables: [] as any[],
+      });
     m.get(key).tables.push(t);
   }
 
@@ -667,12 +827,23 @@ function groupByArea(liveTables: any[]) {
 
     return {
       ...a,
-      summary: { total: a.tables.length, occupied, free, blocked, offline, delayed },
-      tables: a.tables.sort((x: any, y: any) => (x.table_number ?? 0) - (y.table_number ?? 0)),
+      summary: {
+        total: a.tables.length,
+        occupied,
+        free,
+        blocked,
+        offline,
+        delayed,
+      },
+      tables: a.tables.sort(
+        (x: any, y: any) => (x.table_number ?? 0) - (y.table_number ?? 0),
+      ),
     };
   });
 
-  areas.sort((a: any, b: any) => String(a.area_name).localeCompare(String(b.area_name)));
+  areas.sort((a: any, b: any) =>
+    String(a.area_name).localeCompare(String(b.area_name)),
+  );
   return areas;
 }
 
@@ -705,11 +876,19 @@ export async function GET(req: Request) {
     const layout = url.searchParams.get("layout") || "flat";
 
     if (!date || !restaurantId) {
-      return NextResponse.json({ ok: false, error: "Missing date or restaurantId" }, { status: 400 });
+      return NextResponse.json(
+        { ok: false, error: "Missing date or restaurantId" },
+        { status: 400 },
+      );
     }
 
-    const auth = req.headers.get("authorization") || req.headers.get("Authorization") || "";
-    let token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+    const auth =
+      req.headers.get("authorization") ||
+      req.headers.get("Authorization") ||
+      "";
+    let token = auth.toLowerCase().startsWith("bearer ")
+      ? auth.slice(7).trim()
+      : "";
     if (token) tokenSource = "header";
 
     if (!token) {
@@ -722,18 +901,32 @@ export async function GET(req: Request) {
     token = normToken(token);
 
     // guardrail anti-OOM su token “corrotto/duplicato”
-    if (!token) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+    if (!token)
+      return NextResponse.json(
+        { ok: false, error: "Unauthorized" },
+        { status: 401 },
+      );
     if (token.length > MAX_TOKEN_CHARS) {
-      return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json(
+        { ok: false, error: "Unauthorized" },
+        { status: 401 },
+      );
     }
 
-    cacheWarm = (AUTH_CACHE?.size || 0) > 0 || (MEMBER_CACHE?.size || 0) > 0 ? 1 : 0;
+    cacheWarm =
+      (AUTH_CACHE?.size || 0) > 0 || (MEMBER_CACHE?.size || 0) > 0 ? 1 : 0;
     authTokenCacheSize = AUTH_CACHE?.size || 0;
     authMemberCacheSize = MEMBER_CACHE?.size || 0;
-    cacheInstanceAgeSec = Math.max(0, Math.round((Date.now() - STATE.bornAt) / 1000));
+    cacheInstanceAgeSec = Math.max(
+      0,
+      Math.round((Date.now() - STATE.bornAt) / 1000),
+    );
 
     const t1 = performance.now();
-    const { access, tokenCacheHit, memberCacheHit } = await verifyUserAndTenant(token, restaurantId);
+    const { access, tokenCacheHit, memberCacheHit } = await verifyUserAndTenant(
+      token,
+      restaurantId,
+    );
     tAuth = performance.now() - t1;
 
     authTokenHit = tokenCacheHit ? 1 : 0;
@@ -755,14 +948,21 @@ export async function GET(req: Request) {
       console.log(
         `[cockpit/realtime] auth=${tAuth.toFixed(1)}ms baseQueries=0ms pos=0ms resLink=0ms build=0ms total=${(
           performance.now() - t0
-        ).toFixed(1)}ms occ=${cached.data?.tables?.length || cached.data?.liveTables?.length || 0} res=${
+        ).toFixed(
+          1,
+        )}ms occ=${cached.data?.tables?.length || cached.data?.liveTables?.length || 0} res=${
           cached.data?.reservations?.length || 0
         } lite=${lite ? 1 : 0} layout=${layout} cacheHit=1 authPath=${(access as any)._debug?.authPath || "?"} authTokenHit=${authTokenHit} authMemberHit=${authMemberHit} authKeyMemo=${authKeyMemo} cacheWarm=${cacheWarm} tokenSrc=${tokenSource} authTokenCacheSize=${authTokenCacheSize} authMemberCacheSize=${authMemberCacheSize} instAgeSec=${cacheInstanceAgeSec} posFallback=${posFallback}`,
       );
 
       return NextResponse.json(
         { ok: true, snapshot: { ...cached.data, cacheHit: true } },
-        { headers: { "Cache-Control": "private, max-age=0", Vary: "Authorization" } },
+        {
+          headers: {
+            "Cache-Control": "private, max-age=0",
+            Vary: "Authorization",
+          },
+        },
       );
     }
 
@@ -788,7 +988,9 @@ export async function GET(req: Request) {
       ? asPromise<any>(
           db
             .from("reservations")
-            .select("id,name,pax,time,area,table_number,status,check_in_at,check_out_at,created_at")
+            .select(
+              "id,name,pax,time,area,table_number,status,check_in_at,check_out_at,created_at",
+            )
             .eq("restaurant_id", restaurantId)
             .eq("date", date),
         )
@@ -798,7 +1000,9 @@ export async function GET(req: Request) {
       ? asPromise<any>(
           db
             .from("reservations")
-            .select("id,name,pax,time,area,table_number,status,check_in_at,check_out_at,created_at,restaurant_id,date")
+            .select(
+              "id,name,pax,time,area,table_number,status,check_in_at,check_out_at,created_at,restaurant_id,date",
+            )
             .eq("restaurant_id", restaurantId)
             .eq("date", date),
         )
@@ -813,13 +1017,24 @@ export async function GET(req: Request) {
 
     tBase = performance.now() - t2;
 
-    if (occ?.error) return NextResponse.json({ ok: false, error: occ.error.message }, { status: 500 });
+    if (occ?.error)
+      return NextResponse.json(
+        { ok: false, error: occ.error.message },
+        { status: 500 },
+      );
     const occupancy = occ?.data || [];
 
     // POS
     const t3 = performance.now();
-    const occupancyIds = (occupancy as any[]).map((t: any) => String(t.id)).filter(Boolean);
-    const posResult = await fetchPosMap(db, restaurantId, occupancyIds.length ? occupancyIds : null, lite);
+    const occupancyIds = (occupancy as any[])
+      .map((t: any) => String(t.id))
+      .filter(Boolean);
+    const posResult = await fetchPosMap(
+      db,
+      restaurantId,
+      occupancyIds.length ? occupancyIds : null,
+      lite,
+    );
     const posMap = posResult.map;
     posFallback = posResult.usedFallback ? 1 : 0;
     tPos = performance.now() - t3;
@@ -829,10 +1044,18 @@ export async function GET(req: Request) {
     let reservations: any[] = [];
 
     if (!lite) {
-      if (resFull?.error) return NextResponse.json({ ok: false, error: resFull.error.message }, { status: 500 });
+      if (resFull?.error)
+        return NextResponse.json(
+          { ok: false, error: resFull.error.message },
+          { status: 500 },
+        );
       reservations = resFull?.data || [];
     } else {
-      if (liteAll?.error) return NextResponse.json({ ok: false, error: liteAll.error.message }, { status: 500 });
+      if (liteAll?.error)
+        return NextResponse.json(
+          { ok: false, error: liteAll.error.message },
+          { status: 500 },
+        );
       reservations = liteAll?.data || [];
     }
 
@@ -851,7 +1074,10 @@ export async function GET(req: Request) {
       }
     }
     for (const k of Object.keys(resByTable)) {
-      resByTable[k].sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+      resByTable[k].sort(
+        (a: any, b: any) =>
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+      );
     }
 
     // build liveTables + summaries
@@ -872,7 +1098,8 @@ export async function GET(req: Request) {
         else if (st === "OFFLINE") offlineCount++;
 
         let linked = null as any;
-        if (t.current_reservation_id) linked = resById[String(t.current_reservation_id)] || null;
+        if (t.current_reservation_id)
+          linked = resById[String(t.current_reservation_id)] || null;
         if (!linked && t.table_number != null) {
           const arr = resByTable[String(t.table_number)] || [];
           linked = arr.length ? arr[0] : null;
@@ -880,8 +1107,10 @@ export async function GET(req: Request) {
 
         const areaName = (areasMap || {})[String(t.area_id)] || "";
 
-        const effectiveResId = t.current_reservation_id || (linked ? String(linked.id) : null);
-        const effectiveCheckInAt = linked?.check_in_at || t.check_in_time || null;
+        const effectiveResId =
+          t.current_reservation_id || (linked ? String(linked.id) : null);
+        const effectiveCheckInAt =
+          linked?.check_in_at || t.check_in_time || null;
 
         const mins = minutesSince(effectiveCheckInAt);
 
@@ -890,11 +1119,18 @@ export async function GET(req: Request) {
         const pos = posMap[String(t.id)] || null;
 
         const pos_paid = typeof pos?.paid === "boolean" ? pos.paid : null;
-        const pos_has_order = typeof pos?.has_order === "boolean" ? pos.has_order : null;
+        const pos_has_order =
+          typeof pos?.has_order === "boolean" ? pos.has_order : null;
         const pos_amount = typeof pos?.amount === "number" ? pos.amount : null;
 
         const pos_bill_status =
-          pos_paid === true ? "PAID" : pos_has_order === true || pos?.ticket_id ? "OPEN" : pos ? "NO_ORDER" : null;
+          pos_paid === true
+            ? "PAID"
+            : pos_has_order === true || pos?.ticket_id
+              ? "OPEN"
+              : pos
+                ? "NO_ORDER"
+                : null;
 
         const base: any = {
           id: String(t.id),
@@ -992,7 +1228,11 @@ export async function GET(req: Request) {
     if (lite) {
       checkinFeed = (reservations as any[])
         .filter((r) => r?.check_in_at)
-        .sort((a, b) => new Date(a.check_in_at).getTime() - new Date(b.check_in_at).getTime())
+        .sort(
+          (a, b) =>
+            new Date(a.check_in_at).getTime() -
+            new Date(b.check_in_at).getTime(),
+        )
         .slice(0, 120)
         .map((r) => ({
           reservationId: String(r.id),
@@ -1007,7 +1247,9 @@ export async function GET(req: Request) {
       pendingArrivals = (reservations as any[])
         .filter((r) => !isCancelledStatus(r?.status))
         .filter((r) => !r?.check_in_at)
-        .sort((a, b) => String(a?.time || "").localeCompare(String(b?.time || "")))
+        .sort((a, b) =>
+          String(a?.time || "").localeCompare(String(b?.time || "")),
+        )
         .slice(0, 300)
         .map((r) => ({
           id: String(r.id),
@@ -1022,7 +1264,11 @@ export async function GET(req: Request) {
     } else {
       checkinFeed = (reservations as any[])
         .filter((r) => r?.check_in_at)
-        .sort((a, b) => new Date(a.check_in_at).getTime() - new Date(b.check_in_at).getTime())
+        .sort(
+          (a, b) =>
+            new Date(a.check_in_at).getTime() -
+            new Date(b.check_in_at).getTime(),
+        )
         .slice(0, 500)
         .map((r) => ({
           reservationId: String(r.id),
@@ -1037,7 +1283,9 @@ export async function GET(req: Request) {
       pendingArrivals = (reservations as any[])
         .filter((r) => !isCancelledStatus(r?.status))
         .filter((r) => !r?.check_in_at)
-        .sort((a, b) => String(a?.time || "").localeCompare(String(b?.time || "")))
+        .sort((a, b) =>
+          String(a?.time || "").localeCompare(String(b?.time || "")),
+        )
         .slice(0, 800)
         .map((r) => ({
           id: String(r.id),
@@ -1053,7 +1301,12 @@ export async function GET(req: Request) {
 
     // service queue
     const serviceQueue = liveTables
-      .filter((t: any) => t.fully_seated && t.fully_seated_at && deriveState(t.status) === "OCCUPIED")
+      .filter(
+        (t: any) =>
+          t.fully_seated &&
+          t.fully_seated_at &&
+          deriveState(t.status) === "OCCUPIED",
+      )
       .map((t: any) => {
         const minutes = minutesSince(t.fully_seated_at);
         return {
@@ -1123,18 +1376,26 @@ export async function GET(req: Request) {
               longOccupancyMin: DELAY_THRESHOLD_MIN,
             },
             truncated: true,
-            notice: "Sto alleggerendo i dati: payload troppo grande. Ti aggiorno a breve.",
+            notice:
+              "Sto alleggerendo i dati: payload troppo grande. Ti aggiorno a breve.",
           };
 
           console.log(
             `[cockpit/realtime] litePayloadTooBig=1 chars=${probe.length} auth=${tAuth?.toFixed?.(1) ?? "?"}ms total=${(
               performance.now() - t0
-            ).toFixed(1)}ms occ=${occupancy?.length || 0} res=${reservations?.length || 0} layout=${layout}`,
+            ).toFixed(
+              1,
+            )}ms occ=${occupancy?.length || 0} res=${reservations?.length || 0} layout=${layout}`,
           );
 
           return NextResponse.json(
             { ok: true, snapshot: minimal },
-            { headers: { "Cache-Control": "private, max-age=0", Vary: "Authorization" } },
+            {
+              headers: {
+                "Cache-Control": "private, max-age=0",
+                Vary: "Authorization",
+              },
+            },
           );
         }
       } catch {
@@ -1153,12 +1414,18 @@ export async function GET(req: Request) {
             longOccupancyMin: DELAY_THRESHOLD_MIN,
           },
           truncated: true,
-          notice: "Sto alleggerendo i dati: serializzazione non riuscita. Ti aggiorno a breve.",
+          notice:
+            "Sto alleggerendo i dati: serializzazione non riuscita. Ti aggiorno a breve.",
         };
 
         return NextResponse.json(
           { ok: true, snapshot: minimal },
-          { headers: { "Cache-Control": "private, max-age=0", Vary: "Authorization" } },
+          {
+            headers: {
+              "Cache-Control": "private, max-age=0",
+              Vary: "Authorization",
+            },
+          },
         );
       }
     }
@@ -1170,7 +1437,9 @@ export async function GET(req: Request) {
     console.log(
       `[cockpit/realtime] auth=${tAuth.toFixed(1)}ms baseQueries=${tBase.toFixed(1)}ms pos=${tPos.toFixed(
         1,
-      )}ms resLink=${tResLink.toFixed(1)}ms build=${tBuild.toFixed(1)}ms total=${(performance.now() - t0).toFixed(
+      )}ms resLink=${tResLink.toFixed(1)}ms build=${tBuild.toFixed(1)}ms total=${(
+        performance.now() - t0
+      ).toFixed(
         1,
       )}ms occ=${occupancy?.length || 0} res=${reservations?.length || 0} lite=${lite ? 1 : 0} layout=${layout} authPath=${(access as any)._debug?.authPath || "?"} authTokenHit=${authTokenHit} authMemberHit=${authMemberHit} authKeyMemo=${authKeyMemo} cacheWarm=${cacheWarm} tokenSrc=${tokenSource} authTokenCacheSize=${AUTH_CACHE?.size || 0} authMemberCacheSize=${MEMBER_CACHE?.size || 0} instAgeSec=${Math.max(
         0,
@@ -1180,10 +1449,18 @@ export async function GET(req: Request) {
 
     return NextResponse.json(
       { ok: true, snapshot },
-      { headers: { "Cache-Control": "private, max-age=0", Vary: "Authorization" } },
+      {
+        headers: {
+          "Cache-Control": "private, max-age=0",
+          Vary: "Authorization",
+        },
+      },
     );
   } catch (e: any) {
     console.error("cockpit/realtime error:", e);
-    return NextResponse.json({ ok: false, error: "Internal error" }, { status: 500 });
+    return NextResponse.json(
+      { ok: false, error: "Internal error" },
+      { status: 500 },
+    );
   }
 }

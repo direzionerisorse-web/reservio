@@ -1,35 +1,35 @@
-'use client'
+"use client";
 
-import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import Link from "next/link";
+import { useEffect, useState } from "react";
 
-import AnalyticsStatsMini from '@/components/analytics/AnalyticsStats'
-import RealTimeOccupancy from '@/components/analytics/RealTimeOccupancy'
-import RadarMini from '@/components/analytics/RadarMini'
-import HeatmapMini from '@/components/analytics/Heatmap24hModern'
-import RunAnalyticsButton from '@/components/RunAnalyticsButton'
+import AnalyticsStatsMini from "@/components/analytics/AnalyticsStats";
+import RealTimeOccupancy from "@/components/analytics/RealTimeOccupancy";
+import RadarMini from "@/components/analytics/RadarMini";
+import HeatmapMini from "@/components/analytics/Heatmap24hModern";
+import RunAnalyticsButton from "@/components/RunAnalyticsButton";
 import DocsSyncButton from "@/components/DocsSyncButton";
 
 // nuovi componenti insights PRO
-import PeakHours from '@/components/analytics/PeakHours'
-import RotationTables from '@/components/analytics/RotationTables'
-import TrendWeek from '@/components/analytics/TrendWeek'
+import PeakHours from "@/components/analytics/PeakHours";
+import RotationTables from "@/components/analytics/RotationTables";
+import TrendWeek from "@/components/analytics/TrendWeek";
 
-type PrintLayout = 'normal' | 'compact'
+type PrintLayout = "normal" | "compact";
 
 interface PrintableSections {
-  kpiGlobal: boolean
-  analyticsStats: boolean
-  live: boolean
-  radar: boolean
-  heatmap: boolean
-  insights: boolean
+  kpiGlobal: boolean;
+  analyticsStats: boolean;
+  live: boolean;
+  radar: boolean;
+  heatmap: boolean;
+  insights: boolean;
 }
 
 export default function AnalyticsPage() {
-  const [globalLoad, setGlobalLoad] = useState(0)
-  const [isPrintModalOpen, setIsPrintModalOpen] = useState(false)
-  const [printLayout, setPrintLayout] = useState<PrintLayout>('normal')
+  const [globalLoad, setGlobalLoad] = useState(0);
+  const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
+  const [printLayout, setPrintLayout] = useState<PrintLayout>("normal");
 
   const [selectedSections, setSelectedSections] = useState<PrintableSections>({
     kpiGlobal: true,
@@ -38,7 +38,7 @@ export default function AnalyticsPage() {
     radar: true,
     heatmap: true,
     insights: true,
-  })
+  });
 
   const hasSelectedSections =
     selectedSections.kpiGlobal ||
@@ -46,7 +46,7 @@ export default function AnalyticsPage() {
     selectedSections.live ||
     selectedSections.radar ||
     selectedSections.heatmap ||
-    selectedSections.insights
+    selectedSections.insights;
 
   // ===========================
   // CARICO GLOBALE (API)
@@ -54,25 +54,27 @@ export default function AnalyticsPage() {
   useEffect(() => {
     const load = async () => {
       try {
-        const r = await fetch('/api/analytics/global-status', { cache: 'no-store' })
-        if (!r.ok) return
-        const d = await r.json()
-        setGlobalLoad(d.globalLoad ?? 0)
+        const r = await fetch("/api/analytics/global-status", {
+          cache: "no-store",
+        });
+        if (!r.ok) return;
+        const d = await r.json();
+        setGlobalLoad(d.globalLoad ?? 0);
       } catch {
         // se l'API non esiste ancora, nessun blocco della pagina
       }
-    }
-    load()
-    const t = setInterval(load, 15000)
-    return () => clearInterval(t)
-  }, [])
+    };
+    load();
+    const t = setInterval(load, 15000);
+    return () => clearInterval(t);
+  }, []);
 
   // ===========================
   // GESTIONE CHECKBOX / RADIO
   // ===========================
   const toggleSection = (key: keyof PrintableSections) => {
-    setSelectedSections(prev => ({ ...prev, [key]: !prev[key] }))
-  }
+    setSelectedSections((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   const handleSelectAll = () => {
     setSelectedSections({
@@ -82,8 +84,8 @@ export default function AnalyticsPage() {
       radar: true,
       heatmap: true,
       insights: true,
-    })
-  }
+    });
+  };
 
   const handleClearAll = () => {
     setSelectedSections({
@@ -93,67 +95,68 @@ export default function AnalyticsPage() {
       radar: false,
       heatmap: false,
       insights: false,
-    })
-  }
+    });
+  };
 
   // ===========================
   // STAMPA ROYAL A4
   // ===========================
   const handlePrint = () => {
     if (!hasSelectedSections) {
-      alert('Seleziona almeno una sezione da stampare.')
-      return
+      alert("Seleziona almeno una sezione da stampare.");
+      return;
     }
 
-    const body = document.body
+    const body = document.body;
 
     // attivo modalità print
-    body.classList.add('print-mode')
+    body.classList.add("print-mode");
 
-    if (printLayout === 'compact') {
-      body.classList.add('print-compact')
+    if (printLayout === "compact") {
+      body.classList.add("print-compact");
     } else {
-      body.classList.remove('print-compact')
+      body.classList.remove("print-compact");
     }
 
     // pulisco le classi precedenti
     body.classList.remove(
-      'print-kpi-global',
-      'print-analytics-stats',
-      'print-live',
-      'print-radar',
-      'print-heatmap',
-      'print-insights'
-    )
+      "print-kpi-global",
+      "print-analytics-stats",
+      "print-live",
+      "print-radar",
+      "print-heatmap",
+      "print-insights",
+    );
 
-    if (selectedSections.kpiGlobal) body.classList.add('print-kpi-global')
-    if (selectedSections.analyticsStats) body.classList.add('print-analytics-stats')
-    if (selectedSections.live) body.classList.add('print-live')
-    if (selectedSections.radar) body.classList.add('print-radar')
-    if (selectedSections.heatmap) body.classList.add('print-heatmap')
-    if (selectedSections.insights) body.classList.add('print-insights')
+    if (selectedSections.kpiGlobal) body.classList.add("print-kpi-global");
+    if (selectedSections.analyticsStats)
+      body.classList.add("print-analytics-stats");
+    if (selectedSections.live) body.classList.add("print-live");
+    if (selectedSections.radar) body.classList.add("print-radar");
+    if (selectedSections.heatmap) body.classList.add("print-heatmap");
+    if (selectedSections.insights) body.classList.add("print-insights");
 
-    setIsPrintModalOpen(false)
+    setIsPrintModalOpen(false);
 
     // piccolo delay per permettere al browser di applicare le classi
     setTimeout(() => {
-      window.print()
-    }, 150)
+      window.print();
+    }, 150);
 
     // ripulisco dopo la stampa
     setTimeout(() => {
       body.classList.remove(
-        'print-mode',
-        'print-compact',
-        'print-kpi-global',
-        'print-analytics-stats',
-        'print-live',
-        'print-radar',
-        'print-heatmap',
-        'print-insights'
-      )
-    }, 1000)
-  }
+        "print-mode",
+        "print-compact",
+        "print-kpi-global",
+        "print-analytics-stats",
+        "print-live",
+        "print-radar",
+        "print-heatmap",
+        "print-insights",
+      );
+    }, 1000);
+  };
 
   return (
     <>
@@ -172,7 +175,8 @@ export default function AnalyticsPage() {
                   Analytics — Vision 2026
                 </h1>
                 <p className="mt-1 text-gray-300 text-sm">
-                  Intelligenza operativa in tempo reale, per decisioni immediate.
+                  Intelligenza operativa in tempo reale, per decisioni
+                  immediate.
                 </p>
               </div>
             </div>
@@ -186,9 +190,9 @@ export default function AnalyticsPage() {
                 🖨️ Stampa
               </button>
 
-            <Link href="/admin/analytics/history">📚 Storico</Link>
+              <Link href="/admin/analytics/history">📚 Storico</Link>
 
-               <DocsSyncButton />
+              <DocsSyncButton />
 
               <Link
                 href="/admin/tables/advanced-page"
@@ -210,8 +214,12 @@ export default function AnalyticsPage() {
             <div className="space-y-6">
               {/* Carico globale */}
               <div className="neon-card p-4 printable-section printable-kpi-global">
-                <p className="text-xs text-slate-400 uppercase">Carico Globale Stimato</p>
-                <span className="text-3xl font-bold text-teal-300">{globalLoad}%</span>
+                <p className="text-xs text-slate-400 uppercase">
+                  Carico Globale Stimato
+                </p>
+                <span className="text-3xl font-bold text-teal-300">
+                  {globalLoad}%
+                </span>
                 <p className="text-[11px] text-slate-500 mt-1">
                   Basato su prenotazioni attive e capacità configurata.
                 </p>
@@ -234,12 +242,15 @@ export default function AnalyticsPage() {
               <div className="neon-card p-4 printable-section printable-radar">
                 <div className="flex items-center justify-between mb-3">
                   <div>
-                    <p className="text-[11px] uppercase text-slate-400">Radar Aree</p>
+                    <p className="text-[11px] uppercase text-slate-400">
+                      Radar Aree
+                    </p>
                     <h2 className="text-lg font-bold text-teal-300">
                       Premium 2026 — Carico Relativo
                     </h2>
                     <p className="text-[11px] text-slate-500">
-                      Confronto visivo tra le aree principali per capire dove si concentra il flusso.
+                      Confronto visivo tra le aree principali per capire dove si
+                      concentra il flusso.
                     </p>
                   </div>
                   <span className="text-[10px] px-3 py-1 rounded-full border border-teal-500/60 text-teal-300 bg-teal-500/10">
@@ -256,12 +267,15 @@ export default function AnalyticsPage() {
               <div className="neon-card p-4 printable-section printable-heatmap">
                 <div className="flex items-center justify-between mb-3">
                   <div>
-                    <p className="text-[11px] uppercase text-slate-400">Heatmap Aree</p>
+                    <p className="text-[11px] uppercase text-slate-400">
+                      Heatmap Aree
+                    </p>
                     <h2 className="text-lg font-bold text-teal-300">
                       Intensità ospiti per area
                     </h2>
                     <p className="text-[11px] text-slate-500">
-                      Barre compatte per capire a colpo d&apos;occhio quali zone sono più stressate.
+                      Barre compatte per capire a colpo d&apos;occhio quali zone
+                      sono più stressate.
                     </p>
                   </div>
                   <span className="text-[10px] px-3 py-1 rounded-full border border-fuchsia-500/60 text-fuchsia-300 bg-fuchsia-500/10">
@@ -279,9 +293,12 @@ export default function AnalyticsPage() {
             <div className="space-y-6 printable-section printable-insights">
               {/* Peak Hours */}
               <div className="neon-card p-4">
-                <h2 className="text-lg font-bold text-teal-300 mb-1">⏱️ Peak Hours (oggi)</h2>
+                <h2 className="text-lg font-bold text-teal-300 mb-1">
+                  ⏱️ Peak Hours (oggi)
+                </h2>
                 <p className="text-slate-300 text-sm">
-                  Visualizza i momenti di maggiore concentrazione di prenotazioni e check-in.
+                  Visualizza i momenti di maggiore concentrazione di
+                  prenotazioni e check-in.
                 </p>
                 <p className="text-[11px] text-slate-500 mt-1">
                   Analisi basata sulle prenotazioni confermate e in arrivo.
@@ -291,22 +308,28 @@ export default function AnalyticsPage() {
 
               {/* Rotazione Tavoli */}
               <div className="neon-card p-4">
-                <h2 className="text-lg font-bold text-teal-300 mb-1">🔄 Rotazione Tavoli</h2>
+                <h2 className="text-lg font-bold text-teal-300 mb-1">
+                  🔄 Rotazione Tavoli
+                </h2>
                 <p className="text-slate-300 text-sm">
-                  Indicatore sintetico basato sui flussi serali e sui tempi medi di permanenza.
+                  Indicatore sintetico basato sui flussi serali e sui tempi medi
+                  di permanenza.
                 </p>
                 <p className="text-[11px] text-slate-500 mt-1">
-                  Usa i dati di check-in / check-out per stimare la performance dei tavoli.
+                  Usa i dati di check-in / check-out per stimare la performance
+                  dei tavoli.
                 </p>
                 <RotationTables />
               </div>
 
               {/* Trend Settimanale */}
               <div className="neon-card p-4">
-                <h2 className="text-lg font-bold text-teal-300 mb-1">📈 Trend Settimanale</h2>
+                <h2 className="text-lg font-bold text-teal-300 mb-1">
+                  📈 Trend Settimanale
+                </h2>
                 <p className="text-slate-300 text-sm">
-                  Mini-trend dei volumi rispetto alla media della settimana, utile per capire se si è
-                  sopra o sotto le attese.
+                  Mini-trend dei volumi rispetto alla media della settimana,
+                  utile per capire se si è sopra o sotto le attese.
                 </p>
                 <p className="text-[11px] text-slate-500 mt-1">
                   Basato sulle prenotazioni degli ultimi 7 giorni su Supabase.
@@ -330,25 +353,31 @@ export default function AnalyticsPage() {
             </h2>
 
             <p className="text-slate-300 text-sm mb-3">
-              Scegli cosa includere nella stampa. Puoi selezionare una o più sezioni.
+              Scegli cosa includere nella stampa. Puoi selezionare una o più
+              sezioni.
             </p>
 
             {/* Sezioni */}
             <div className="space-y-2 text-sm text-slate-200 mb-4">
               {[
-                ['kpiGlobal', 'Carico globale'],
-                ['analyticsStats', 'Statistiche KPI'],
-                ['live', 'Occupazione live'],
-                ['radar', 'Radar Aree'],
-                ['heatmap', 'Heatmap Aree'],
-                ['insights', 'Box insights (Peak, Rotazione, Trend)'],
+                ["kpiGlobal", "Carico globale"],
+                ["analyticsStats", "Statistiche KPI"],
+                ["live", "Occupazione live"],
+                ["radar", "Radar Aree"],
+                ["heatmap", "Heatmap Aree"],
+                ["insights", "Box insights (Peak, Rotazione, Trend)"],
               ].map(([key, label]) => (
-                <label key={key} className="flex items-center gap-2 cursor-pointer">
+                <label
+                  key={key}
+                  className="flex items-center gap-2 cursor-pointer"
+                >
                   <input
                     type="checkbox"
                     className="accent-teal-400"
                     checked={selectedSections[key as keyof PrintableSections]}
-                    onChange={() => toggleSection(key as keyof PrintableSections)}
+                    onChange={() =>
+                      toggleSection(key as keyof PrintableSections)
+                    }
                   />
                   <span>{label}</span>
                 </label>
@@ -380,8 +409,8 @@ export default function AnalyticsPage() {
                   type="radio"
                   name="layout"
                   className="accent-teal-400"
-                  checked={printLayout === 'normal'}
-                  onChange={() => setPrintLayout('normal')}
+                  checked={printLayout === "normal"}
+                  onChange={() => setPrintLayout("normal")}
                 />
                 <span>Normale multipagina A4</span>
               </label>
@@ -391,16 +420,18 @@ export default function AnalyticsPage() {
                   type="radio"
                   name="layout"
                   className="accent-teal-400"
-                  checked={printLayout === 'compact'}
-                  onChange={() => setPrintLayout('compact')}
+                  checked={printLayout === "compact"}
+                  onChange={() => setPrintLayout("compact")}
                 />
-                <span>A4 compatto (margini ridotti, più elementi per pagina)</span>
+                <span>
+                  A4 compatto (margini ridotti, più elementi per pagina)
+                </span>
               </label>
             </div>
 
             <p className="text-[11px] text-slate-500 mb-4">
-              Suggerimento: per avere il miglior risultato, imposta la stampante in modalità A4 verticale
-              e abilita la stampa di sfondi/colore.
+              Suggerimento: per avere il miglior risultato, imposta la stampante
+              in modalità A4 verticale e abilita la stampa di sfondi/colore.
             </p>
 
             <div className="flex justify-end gap-3">
@@ -458,7 +489,12 @@ export default function AnalyticsPage() {
             box-shadow:
               0 0 0 3px rgba(250, 204, 21, 0.4),
               0 0 25px rgba(56, 189, 248, 0.6);
-            background: radial-gradient(circle at top, #020617 0%, #020617 40%, #000000 100%);
+            background: radial-gradient(
+              circle at top,
+              #020617 0%,
+              #020617 40%,
+              #000000 100%
+            );
           }
 
           body.print-compact .analytics-a4 {
@@ -504,5 +540,5 @@ export default function AnalyticsPage() {
         }
       `}</style>
     </>
-  )
+  );
 }

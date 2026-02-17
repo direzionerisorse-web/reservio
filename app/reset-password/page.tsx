@@ -1,24 +1,24 @@
-'use client'
-import { useState } from 'react'
-import { supabase } from '@/lib/supabaseClient'
+"use client";
+import { useState } from "react";
+import { supabase } from "@/lib/supabaseClient";
 
 export default function PasswordResetPage() {
-  const [email, setEmail] = useState('')
-  const [sent, setSent] = useState(false)
-  const [error, setError] = useState('')
+  const [email, setEmail] = useState("");
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState("");
 
   const handleReset = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError('')
+    e.preventDefault();
+    setError("");
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/reset-password/confirm`
-    })
+      redirectTo: `${window.location.origin}/reset-password/confirm`,
+    });
     if (error) {
-      setError('Errore invio email')
+      setError("Errore invio email");
     } else {
-      setSent(true)
+      setSent(true);
     }
-  }
+  };
 
   return (
     <main className="max-w-md mx-auto px-4 py-12">
@@ -27,7 +27,7 @@ export default function PasswordResetPage() {
         <input
           type="email"
           value={email}
-          onChange={e => setEmail(e.target.value)}
+          onChange={(e) => setEmail(e.target.value)}
           placeholder="Inserisci la tua email"
           className="w-full px-4 py-2 rounded-lg border border-neutral-300"
           required
@@ -38,9 +38,11 @@ export default function PasswordResetPage() {
         >
           Invia link di ripristino
         </button>
-        {sent && <div className="text-green-600 my-2">Email di reset inviata!</div>}
+        {sent && (
+          <div className="text-green-600 my-2">Email di reset inviata!</div>
+        )}
         {error && <div className="text-red-600 my-2">{error}</div>}
       </form>
     </main>
-  )
+  );
 }

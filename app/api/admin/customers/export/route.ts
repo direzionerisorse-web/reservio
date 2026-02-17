@@ -29,14 +29,15 @@ function csvEscape(v: any) {
 export async function GET(req: Request) {
   try {
     const token = getBearer(req);
-    if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!token)
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const sb = supabaseAdmin();
     if (!sb) {
       // CI/build-safe: env admin non presenti sul runner
       return NextResponse.json(
         { error: "Supabase admin not configured" },
-        { status: 503 }
+        { status: 503 },
       );
     }
 
@@ -52,7 +53,10 @@ export async function GET(req: Request) {
     const tag = (searchParams.get("tag") || "").trim();
 
     if (!restaurantId) {
-      return NextResponse.json({ error: "restaurantId required" }, { status: 400 });
+      return NextResponse.json(
+        { error: "restaurantId required" },
+        { status: 400 },
+      );
     }
 
     // membership check
@@ -72,14 +76,19 @@ export async function GET(req: Request) {
 
     let q = sb
       .from("customers")
-      .select("name,phone,email,birthday,tags,marketing_consent,marketing_consent_at,created_at")
+      .select(
+        "name,phone,email,birthday,tags,marketing_consent,marketing_consent_at,created_at",
+      )
       .eq("restaurant_id", restaurantId);
 
     if (onlyConsented) q = q.eq("marketing_consent", true);
     if (tag) q = q.filter("tags", "cs", `{${tag}}`);
 
-    const { data, error } = await q.order("name", { ascending: true }).limit(20000);
-    if (error) return NextResponse.json({ error: "Export failed" }, { status: 500 });
+    const { data, error } = await q
+      .order("name", { ascending: true })
+      .limit(20000);
+    if (error)
+      return NextResponse.json({ error: "Export failed" }, { status: 500 });
 
     const rows = data || [];
     const header = [
@@ -106,7 +115,7 @@ export async function GET(req: Request) {
           csvEscape(r.marketing_consent ? "1" : "0"),
           csvEscape(r.marketing_consent_at),
           csvEscape(r.created_at),
-        ].join(",")
+        ].join(","),
       );
     }
 
@@ -123,6 +132,9 @@ export async function GET(req: Request) {
     });
   } catch (e: any) {
     console.error("customers export error:", e);
-    return NextResponse.json({ error: e?.message || "Server error" }, { status: 500 });
+    return NextResponse.json(
+      { error: e?.message || "Server error" },
+      { status: 500 },
+    );
   }
 }

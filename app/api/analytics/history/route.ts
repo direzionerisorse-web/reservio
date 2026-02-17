@@ -25,7 +25,10 @@ export async function GET(req: Request) {
   try {
     const tenantId = getTenantId(req);
     if (!tenantId) {
-      return NextResponse.json({ error: "Tenant non selezionato." }, { status: 400 });
+      return NextResponse.json(
+        { error: "Tenant non selezionato." },
+        { status: 400 },
+      );
     }
 
     const supabase = makeAdminSupabase();
@@ -45,11 +48,17 @@ export async function GET(req: Request) {
     const { data, error } = await query.order("date", { ascending: true });
 
     if (error) {
-      return NextResponse.json({ error: "Storico non disponibile." }, { status: 500 });
+      return NextResponse.json(
+        { error: "Storico non disponibile." },
+        { status: 500 },
+      );
     }
 
     return NextResponse.json({ data: data || [] }, { status: 200 });
   } catch {
-    return NextResponse.json({ error: "Storico non disponibile." }, { status: 500 });
+    return NextResponse.json(
+      { error: "Storico non disponibile." },
+      { status: 500 },
+    );
   }
 }

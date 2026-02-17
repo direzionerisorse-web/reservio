@@ -211,7 +211,9 @@ function transcriptStats(t: string) {
   };
 }
 
-function assessTranscript(t: string): { ok: true } | { ok: false; message: string } {
+function assessTranscript(
+  t: string,
+): { ok: true } | { ok: false; message: string } {
   const s = (t ?? "").trim();
   if (!s) {
     return {
@@ -231,7 +233,11 @@ function assessTranscript(t: string): { ok: true } | { ok: false; message: strin
     };
   }
 
-  if (st.words < TRANSCRIPT_MIN_WORDS || st.alnum < TRANSCRIPT_MIN_ALNUM || st.unique < TRANSCRIPT_MIN_UNIQUE) {
+  if (
+    st.words < TRANSCRIPT_MIN_WORDS ||
+    st.alnum < TRANSCRIPT_MIN_ALNUM ||
+    st.unique < TRANSCRIPT_MIN_UNIQUE
+  ) {
     return {
       ok: false,
       message: `Audio poco informativo. Prova ${TRANSCRIPT_MIN_SECONDS_HINT} di parlato chiaro (evita rumore/musica).`,
@@ -245,11 +251,16 @@ function assessTranscript(t: string): { ok: true } | { ok: false; message: strin
    GROQ (Transcribe + JSON)
    ============================================================ */
 
-async function groqTranscribe(params: { apiKey: string; audio: Blob; lang?: string | null }) {
+async function groqTranscribe(params: {
+  apiKey: string;
+  audio: Blob;
+  lang?: string | null;
+}) {
   const form = new FormData();
   form.append("file", params.audio, "audio.webm");
   form.append("model", "whisper-large-v3-turbo");
-  if (params.lang && params.lang !== "auto") form.append("language", params.lang);
+  if (params.lang && params.lang !== "auto")
+    form.append("language", params.lang);
 
   const r = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
     method: "POST",
@@ -258,7 +269,8 @@ async function groqTranscribe(params: { apiKey: string; audio: Blob; lang?: stri
   });
 
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(`groq transcribe failed: ${r.status} ${JSON.stringify(j)}`);
+  if (!r.ok)
+    throw new Error(`groq transcribe failed: ${r.status} ${JSON.stringify(j)}`);
 
   const text = (j?.text || "").toString();
   if (!text.trim()) throw new Error("empty transcript");
@@ -407,15 +419,25 @@ ${params.transcript}`;
    DB helpers
    ============================================================ */
 
-async function safeUpdateJob(supabase: any, id: string, patch: Record<string, any>) {
-  const { error } = await supabase.from("ops_audio_jobs").update(patch).eq("id", id);
+async function safeUpdateJob(
+  supabase: any,
+  id: string,
+  patch: Record<string, any>,
+) {
+  const { error } = await supabase
+    .from("ops_audio_jobs")
+    .update(patch)
+    .eq("id", id);
   if (!error) return;
 
   console.log("safeUpdateJob error:", error.message);
 
   // best-effort fallback: update only status if present
   if (patch?.status) {
-    await supabase.from("ops_audio_jobs").update({ status: patch.status }).eq("id", id);
+    await supabase
+      .from("ops_audio_jobs")
+      .update({ status: patch.status })
+      .eq("id", id);
   }
 }
 
@@ -456,18 +478,37 @@ async function upsertTargetRowForJob(params: {
       tactics_flexible: deriveTacticsFlexible(jsonResult),
     };
 
-    const up = await supabase.from("shift_briefings").upsert(payload, { onConflict: "shift_id" }).select("id").single();
+    const up = await supabase
+      .from("shift_briefings")
+      .upsert(payload, { onConflict: "shift_id" })
+      .select("id")
+      .single();
     if (!up.error && up.data?.id) return { id: up.data.id as string };
 
-    const ex = await supabase.from("shift_briefings").select("id").eq("shift_id", job.shift_id).maybeSingle();
+    const ex = await supabase
+      .from("shift_briefings")
+      .select("id")
+      .eq("shift_id", job.shift_id)
+      .maybeSingle();
     if (ex.data?.id) {
-      const u = await supabase.from("shift_briefings").update(payload).eq("id", ex.data.id).select("id").single();
-      if (u.error) throw new Error(`shift_briefings update: ${u.error.message}`);
+      const u = await supabase
+        .from("shift_briefings")
+        .update(payload)
+        .eq("id", ex.data.id)
+        .select("id")
+        .single();
+      if (u.error)
+        throw new Error(`shift_briefings update: ${u.error.message}`);
       return { id: u.data.id as string };
     }
 
-    const ins = await supabase.from("shift_briefings").insert(payload).select("id").single();
-    if (ins.error) throw new Error(`shift_briefings insert: ${ins.error.message}`);
+    const ins = await supabase
+      .from("shift_briefings")
+      .insert(payload)
+      .select("id")
+      .single();
+    if (ins.error)
+      throw new Error(`shift_briefings insert: ${ins.error.message}`);
     return { id: ins.data.id as string };
   }
 
@@ -477,17 +518,34 @@ async function upsertTargetRowForJob(params: {
     outcome_json: jsonResult,
   };
 
-  const up = await supabase.from("shift_debriefs").upsert(payload, { onConflict: "shift_id" }).select("id").single();
+  const up = await supabase
+    .from("shift_debriefs")
+    .upsert(payload, { onConflict: "shift_id" })
+    .select("id")
+    .single();
   if (!up.error && up.data?.id) return { id: up.data.id as string };
 
-  const ex = await supabase.from("shift_debriefs").select("id").eq("shift_id", job.shift_id).maybeSingle();
+  const ex = await supabase
+    .from("shift_debriefs")
+    .select("id")
+    .eq("shift_id", job.shift_id)
+    .maybeSingle();
   if (ex.data?.id) {
-    const u = await supabase.from("shift_debriefs").update(payload).eq("id", ex.data.id).select("id").single();
+    const u = await supabase
+      .from("shift_debriefs")
+      .update(payload)
+      .eq("id", ex.data.id)
+      .select("id")
+      .single();
     if (u.error) throw new Error(`shift_debriefs update: ${u.error.message}`);
     return { id: u.data.id as string };
   }
 
-  const ins = await supabase.from("shift_debriefs").insert(payload).select("id").single();
+  const ins = await supabase
+    .from("shift_debriefs")
+    .insert(payload)
+    .select("id")
+    .single();
   if (ins.error) throw new Error(`shift_debriefs insert: ${ins.error.message}`);
   return { id: ins.data.id as string };
 }
@@ -571,7 +629,10 @@ function toHHMMOrNull(v: any): string | null {
   return null;
 }
 
-function dateISOToBounds(serviceDateISO: string | null, _kind: Kind): { start: string | null; end: string | null } {
+function dateISOToBounds(
+  serviceDateISO: string | null,
+  _kind: Kind,
+): { start: string | null; end: string | null } {
   if (!serviceDateISO) return { start: null, end: null };
   // Service memory wants a clear window. If we do not know shift times, default to evening range.
   // Briefing tends to precede service, debrief follows. We keep the same day window and let rollups consolidate.
@@ -593,7 +654,9 @@ function clampInt(n: any, lo: number, hi: number): number {
 }
 
 function safeStr(v: any, maxLen = 260) {
-  const s = String(v ?? "").trim().replace(/\s+/g, " ");
+  const s = String(v ?? "")
+    .trim()
+    .replace(/\s+/g, " ");
   if (!s) return "";
   return s.length > maxLen ? s.slice(0, maxLen - 1).trimEnd() + "…" : s;
 }
@@ -622,7 +685,12 @@ function buildMemoryV2(job: Job, jsonResult: any): MemoryItemV2[] {
   const out: MemoryItemV2[] = [];
 
   // IMPORTANT: we inject these fields to avoid duplicates ("restaurant_id specified more than once")
-  const push = (it: Omit<MemoryItemV2, "restaurant_id" | "shift_id" | "source_job_id" | "source">) => {
+  const push = (
+    it: Omit<
+      MemoryItemV2,
+      "restaurant_id" | "shift_id" | "source_job_id" | "source"
+    >,
+  ) => {
     const summary = safeStr(it.summary, 320);
     if (!summary) return;
 
@@ -636,7 +704,13 @@ function buildMemoryV2(job: Job, jsonResult: any): MemoryItemV2[] {
     });
   };
 
-  const pushService = (kind: MemoryKind, summary: string, evidence?: any, importance = 55, confidence = 0.72) => {
+  const pushService = (
+    kind: MemoryKind,
+    summary: string,
+    evidence?: any,
+    importance = 55,
+    confidence = 0.72,
+  ) => {
     push({
       scope: "service",
       kind,
@@ -649,7 +723,13 @@ function buildMemoryV2(job: Job, jsonResult: any): MemoryItemV2[] {
     });
   };
 
-  const pushRestaurant = (kind: MemoryKind, summary: string, evidence?: any, importance = 60, confidence = 0.55) => {
+  const pushRestaurant = (
+    kind: MemoryKind,
+    summary: string,
+    evidence?: any,
+    importance = 60,
+    confidence = 0.55,
+  ) => {
     push({
       scope: "restaurant",
       kind,
@@ -682,11 +762,17 @@ function buildMemoryV2(job: Job, jsonResult: any): MemoryItemV2[] {
   };
 
   // peak window can be a restaurant pattern hint
-  const pw = j.peak_window && typeof j.peak_window === "object" ? j.peak_window : null;
+  const pw =
+    j.peak_window && typeof j.peak_window === "object" ? j.peak_window : null;
   const peakStart = pw ? toHHMMOrNull(pw.start) : null;
   const peakEnd = pw ? toHHMMOrNull(pw.end) : null;
   if (peakStart || peakEnd) {
-    const s = [peakStart ? `inizio ${peakStart}` : null, peakEnd ? `fine ${peakEnd}` : null].filter(Boolean).join(", ");
+    const s = [
+      peakStart ? `inizio ${peakStart}` : null,
+      peakEnd ? `fine ${peakEnd}` : null,
+    ]
+      .filter(Boolean)
+      .join(", ");
     pushRestaurant(
       "pattern_candidate",
       `Finestra di picco citata: ${s}`,
@@ -699,8 +785,20 @@ function buildMemoryV2(job: Job, jsonResult: any): MemoryItemV2[] {
   // expected pax can be a KPI signal (service + restaurant)
   const expectedPax = Number(j.expected_pax);
   if (Number.isFinite(expectedPax) && expectedPax > 0) {
-    pushService("kpi_signal", `PAX attesi: ${Math.trunc(expectedPax)}`, { expected_pax: Math.trunc(expectedPax), service_date }, 58, 0.75);
-    pushRestaurant("kpi_signal", `Trend PAX (citato): ${Math.trunc(expectedPax)}`, { expected_pax: Math.trunc(expectedPax), service_date }, 45, 0.42);
+    pushService(
+      "kpi_signal",
+      `PAX attesi: ${Math.trunc(expectedPax)}`,
+      { expected_pax: Math.trunc(expectedPax), service_date },
+      58,
+      0.75,
+    );
+    pushRestaurant(
+      "kpi_signal",
+      `Trend PAX (citato): ${Math.trunc(expectedPax)}`,
+      { expected_pax: Math.trunc(expectedPax), service_date },
+      45,
+      0.42,
+    );
   }
 
   // briefing: priorities/rules/fallbacks/risks
@@ -710,7 +808,13 @@ function buildMemoryV2(job: Job, jsonResult: any): MemoryItemV2[] {
     if (!t) return;
     pushService("priority", t, { service_date }, 63, 0.78);
     // A repeated priority becomes a restaurant pattern later. We plant a candidate.
-    pushRestaurant("pattern_candidate", `Priorità ricorrente? ${t}`, { service_date }, 40, 0.35);
+    pushRestaurant(
+      "pattern_candidate",
+      `Priorità ricorrente? ${t}`,
+      { service_date },
+      40,
+      0.35,
+    );
   });
 
   const rules = Array.isArray(j.rules) ? j.rules : [];
@@ -718,7 +822,13 @@ function buildMemoryV2(job: Job, jsonResult: any): MemoryItemV2[] {
     const t = safeStr(r, 220);
     if (!t) return;
     pushService("rule", t, { service_date }, 60, 0.76);
-    pushRestaurant("pattern_candidate", `Regola operativa citata: ${t}`, { service_date }, 55, 0.52);
+    pushRestaurant(
+      "pattern_candidate",
+      `Regola operativa citata: ${t}`,
+      { service_date },
+      55,
+      0.52,
+    );
   });
 
   const fallbacks = Array.isArray(j.fallbacks) ? j.fallbacks : [];
@@ -726,7 +836,13 @@ function buildMemoryV2(job: Job, jsonResult: any): MemoryItemV2[] {
     const t = safeStr(f, 220);
     if (!t) return;
     pushService("fallback", t, { service_date }, 54, 0.7);
-    pushRestaurant("pattern_candidate", `Fallback operativo: ${t}`, { service_date }, 46, 0.45);
+    pushRestaurant(
+      "pattern_candidate",
+      `Fallback operativo: ${t}`,
+      { service_date },
+      46,
+      0.45,
+    );
   });
 
   const risks = Array.isArray(j.risks) ? j.risks : [];
@@ -737,7 +853,13 @@ function buildMemoryV2(job: Job, jsonResult: any): MemoryItemV2[] {
     const mitigation = safeStr(o.mitigation || "", 220);
     const line = mitigation ? `${title}. Mitigazione: ${mitigation}` : title;
     pushService("risk", line, { service_date, risk: o }, 75, 0.74);
-    pushRestaurant("pattern_candidate", `Rischio ricorrente? ${title}`, { service_date, risk: o }, 55, 0.45);
+    pushRestaurant(
+      "pattern_candidate",
+      `Rischio ricorrente? ${title}`,
+      { service_date, risk: o },
+      55,
+      0.45,
+    );
   });
 
   // roles: staff memory seeds (names/roles/areas)
@@ -753,7 +875,15 @@ function buildMemoryV2(job: Job, jsonResult: any): MemoryItemV2[] {
     if (!label) return;
 
     const summary = notes ? `${label}: ${notes}` : label;
-    pushStaff("role_note", summary, name || label, { role: o, service_date }, 58, 0.62, "staff_role");
+    pushStaff(
+      "role_note",
+      summary,
+      name || label,
+      { role: o, service_date },
+      58,
+      0.62,
+      "staff_role",
+    );
   });
 
   // debrief: what went well, issues, action items, metrics
@@ -762,7 +892,13 @@ function buildMemoryV2(job: Job, jsonResult: any): MemoryItemV2[] {
     const t = safeStr(w, 240);
     if (!t) return;
     pushService("went_well", t, { service_date }, 50, 0.7);
-    pushRestaurant("pattern_candidate", `Cosa ha funzionato: ${t}`, { service_date }, 38, 0.38);
+    pushRestaurant(
+      "pattern_candidate",
+      `Cosa ha funzionato: ${t}`,
+      { service_date },
+      38,
+      0.38,
+    );
   });
 
   const issues = Array.isArray(j.issues) ? j.issues : [];
@@ -783,7 +919,13 @@ function buildMemoryV2(job: Job, jsonResult: any): MemoryItemV2[] {
 
     const line = parts.join(" · ");
     pushService("issue", line, { service_date, issue: o }, 78, 0.76);
-    pushRestaurant("pattern_candidate", `Problema ricorrente? ${issue}`, { service_date, issue: o }, 62, 0.5);
+    pushRestaurant(
+      "pattern_candidate",
+      `Problema ricorrente? ${issue}`,
+      { service_date, issue: o },
+      62,
+      0.5,
+    );
   });
 
   const actionItems = Array.isArray(j.action_items) ? j.action_items : [];
@@ -794,11 +936,31 @@ function buildMemoryV2(job: Job, jsonResult: any): MemoryItemV2[] {
     const owner = pickOwnerLabel(o.owner);
     const due = safeStr(o.due || "", 40);
 
-    const line = [task, owner ? `Owner: ${owner}` : null, due ? `Due: ${due}` : null].filter(Boolean).join(" · ");
-    pushService("action_item", line, { service_date, action_item: o }, 72, 0.74);
+    const line = [
+      task,
+      owner ? `Owner: ${owner}` : null,
+      due ? `Due: ${due}` : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    pushService(
+      "action_item",
+      line,
+      { service_date, action_item: o },
+      72,
+      0.74,
+    );
 
     if (owner) {
-      pushStaff("action_item", `Azione assegnata: ${task}${due ? ` (due: ${due})` : ""}`, owner, { service_date, action_item: o }, 65, 0.62, "staff_owner");
+      pushStaff(
+        "action_item",
+        `Azione assegnata: ${task}${due ? ` (due: ${due})` : ""}`,
+        owner,
+        { service_date, action_item: o },
+        65,
+        0.62,
+        "staff_owner",
+      );
     }
   });
 
@@ -806,22 +968,51 @@ function buildMemoryV2(job: Job, jsonResult: any): MemoryItemV2[] {
   if (metrics) {
     const pax = Number((metrics as any).pax);
     if (Number.isFinite(pax) && pax > 0) {
-      pushService("kpi_signal", `PAX (consuntivo): ${Math.trunc(pax)}`, { service_date, metrics }, 60, 0.72);
-      pushRestaurant("kpi_signal", `KPI PAX (consuntivo): ${Math.trunc(pax)}`, { service_date, metrics }, 50, 0.5);
+      pushService(
+        "kpi_signal",
+        `PAX (consuntivo): ${Math.trunc(pax)}`,
+        { service_date, metrics },
+        60,
+        0.72,
+      );
+      pushRestaurant(
+        "kpi_signal",
+        `KPI PAX (consuntivo): ${Math.trunc(pax)}`,
+        { service_date, metrics },
+        50,
+        0.5,
+      );
     }
 
     const wt =
-      (metrics as any).wait_times && typeof (metrics as any).wait_times === "object" ? (metrics as any).wait_times : null;
+      (metrics as any).wait_times &&
+      typeof (metrics as any).wait_times === "object"
+        ? (metrics as any).wait_times
+        : null;
     if (wt) {
       const drinks = Number(wt.drinks_min);
       const food = Number(wt.food_min);
       const bits: string[] = [];
-      if (Number.isFinite(drinks) && drinks > 0) bits.push(`drink ${Math.trunc(drinks)}m`);
-      if (Number.isFinite(food) && food > 0) bits.push(`food ${Math.trunc(food)}m`);
+      if (Number.isFinite(drinks) && drinks > 0)
+        bits.push(`drink ${Math.trunc(drinks)}m`);
+      if (Number.isFinite(food) && food > 0)
+        bits.push(`food ${Math.trunc(food)}m`);
       if (bits.length) {
         const line = `Attese: ${bits.join(" · ")}`;
-        pushService("kpi_signal", line, { service_date, wait_times: wt }, 66, 0.7);
-        pushRestaurant("pattern_candidate", `Attese segnalate: ${bits.join(", ")}`, { service_date, wait_times: wt }, 55, 0.45);
+        pushService(
+          "kpi_signal",
+          line,
+          { service_date, wait_times: wt },
+          66,
+          0.7,
+        );
+        pushRestaurant(
+          "pattern_candidate",
+          `Attese segnalate: ${bits.join(", ")}`,
+          { service_date, wait_times: wt },
+          55,
+          0.45,
+        );
       }
     }
   }
@@ -914,7 +1105,11 @@ async function saveMemoryItemsCompat(supabase: any, job: Job, jsonResult: any) {
   if (e2) console.log("saveMemoryItemsCompat legacy insert error:", e2.message);
 }
 
-async function enqueueMemoryConsolidationJob(supabase: any, restaurantId: string, sourceJobId: string) {
+async function enqueueMemoryConsolidationJob(
+  supabase: any,
+  restaurantId: string,
+  sourceJobId: string,
+) {
   // This is best-effort. If table does not exist, we do not block audio processing.
   try {
     const payload = {
@@ -925,13 +1120,21 @@ async function enqueueMemoryConsolidationJob(supabase: any, restaurantId: string
       attempts: 0,
     };
     const { error } = await supabase.from("ops_memory_jobs").insert(payload);
-    if (error) console.log("enqueueMemoryConsolidationJob error:", error.message);
+    if (error)
+      console.log("enqueueMemoryConsolidationJob error:", error.message);
   } catch (e: any) {
-    console.log("enqueueMemoryConsolidationJob skipped:", e?.message || "unknown");
+    console.log(
+      "enqueueMemoryConsolidationJob skipped:",
+      e?.message || "unknown",
+    );
   }
 }
 
-async function loadRecentMemoryForPrompt(supabase: any, restaurantId: string, limit = 22) {
+async function loadRecentMemoryForPrompt(
+  supabase: any,
+  restaurantId: string,
+  limit = 22,
+) {
   // Prefer rollups if available (premium recall without noise)
   try {
     const { data: roll, error: er } = await supabase
@@ -973,7 +1176,9 @@ async function loadRecentMemoryForPrompt(supabase: any, restaurantId: string, li
         const summary = x?.summary ? String(x.summary).trim() : "";
         if (!summary) return "";
         const tag = [scope, kind].filter(Boolean).join(":");
-        const when = x?.time_start ? `(${String(x.time_start).slice(0, 10)}) ` : "";
+        const when = x?.time_start
+          ? `(${String(x.time_start).slice(0, 10)}) `
+          : "";
         return `- ${when}${tag ? `[${tag}] ` : ""}${summary}`.trim();
       });
 
@@ -1014,7 +1219,10 @@ async function loadRecentMemoryForPrompt(supabase: any, restaurantId: string, li
    CLAIM + PROCESS
    ============================================================ */
 
-async function claimOneJob(supabase: any, restaurantId: string | null): Promise<Job | null> {
+async function claimOneJob(
+  supabase: any,
+  restaurantId: string | null,
+): Promise<Job | null> {
   const { data, error } = await supabase.rpc("ops_claim_audio_job", {
     p_restaurant_id: restaurantId,
   });
@@ -1040,25 +1248,42 @@ async function claimOneJob(supabase: any, restaurantId: string | null): Promise<
   return j;
 }
 
-async function processOneJob(supabase: any, groqApiKey: string, restaurantId: string | null): Promise<WorkerResult> {
+async function processOneJob(
+  supabase: any,
+  groqApiKey: string,
+  restaurantId: string | null,
+): Promise<WorkerResult> {
   const j = await claimOneJob(supabase, restaurantId);
   if (!j) return { ok: true, message: "no pending jobs" };
 
   // minimal “good logs”
-  console.log("ops-audio: claimed", { id: j.id, kind: j.kind, restaurant: j.restaurant_id });
+  console.log("ops-audio: claimed", {
+    id: j.id,
+    kind: j.kind,
+    restaurant: j.restaurant_id,
+  });
 
   let transcript: string | null = null;
 
   try {
     // 1) download audio
-    const { data: audioBlob, error: dlErr } = await supabase.storage.from("ops-audio").download(j.audio_object_path);
-    if (dlErr || !audioBlob) throw new Error(dlErr?.message || "audio download failed");
+    const { data: audioBlob, error: dlErr } = await supabase.storage
+      .from("ops-audio")
+      .download(j.audio_object_path);
+    if (dlErr || !audioBlob)
+      throw new Error(dlErr?.message || "audio download failed");
 
     // 2) transcribe
     const jobLang = normalizeLang(j.lang);
     const transcribeLang = jobLang && jobLang !== "auto" ? jobLang : null;
 
-    transcript = String(await groqTranscribe({ apiKey: groqApiKey, audio: audioBlob, lang: transcribeLang })).trim();
+    transcript = String(
+      await groqTranscribe({
+        apiKey: groqApiKey,
+        audio: audioBlob,
+        lang: transcribeLang,
+      }),
+    ).trim();
     if (!transcript) throw new Error("empty transcript");
 
     // 3) quality gate
@@ -1083,7 +1308,11 @@ async function processOneJob(supabase: any, groqApiKey: string, restaurantId: st
     }
 
     // 4) load memory context (rollups first, then items)
-    const memoryContext = await loadRecentMemoryForPrompt(supabase, j.restaurant_id, 22);
+    const memoryContext = await loadRecentMemoryForPrompt(
+      supabase,
+      j.restaurant_id,
+      22,
+    );
 
     // 5) extract JSON
     const localeHint = jobLang && jobLang !== "auto" ? jobLang : "auto";
@@ -1171,7 +1400,8 @@ Deno.serve(async (req: Request) => {
     const groqApiKey = mustEnv("GROQ_API_KEY");
 
     const url = new URL(req.url);
-    const restaurantId = (url.searchParams.get("restaurantId") || "").trim() || null;
+    const restaurantId =
+      (url.searchParams.get("restaurantId") || "").trim() || null;
 
     const supabase = createClient(supabaseUrl, serviceRole, {
       auth: { persistSession: false },

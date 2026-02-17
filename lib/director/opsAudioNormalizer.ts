@@ -4,10 +4,10 @@ type Kind = "briefing" | "debrief";
 type DirectorSignal = {
   source: "ops_audio";
   kind: Kind;
-  key: string;          // es: expected_pax, peak_window, top_risks...
-  label: string;        // testo umano
+  key: string; // es: expected_pax, peak_window, top_risks...
+  label: string; // testo umano
   severity?: "low" | "medium" | "high";
-  payload?: any;        // json compatto
+  payload?: any; // json compatto
 };
 
 function safeStr(v: any) {
@@ -15,14 +15,19 @@ function safeStr(v: any) {
 }
 
 function pickObj(v: any): Record<string, any> | null {
-  return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, any>) : null;
+  return v && typeof v === "object" && !Array.isArray(v)
+    ? (v as Record<string, any>)
+    : null;
 }
 
 function pickArr(v: any): any[] {
   return Array.isArray(v) ? v : [];
 }
 
-export function normalizeOpsAudio(kind: Kind, jsonResult: unknown): DirectorSignal[] {
+export function normalizeOpsAudio(
+  kind: Kind,
+  jsonResult: unknown,
+): DirectorSignal[] {
   const j = pickObj(jsonResult) || {};
   const signals: DirectorSignal[] = [];
 
@@ -34,7 +39,8 @@ export function normalizeOpsAudio(kind: Kind, jsonResult: unknown): DirectorSign
         kind,
         key: "expected_pax",
         label: `Pax attesi: ${expectedPax}`,
-        severity: expectedPax >= 200 ? "high" : expectedPax >= 120 ? "medium" : "low",
+        severity:
+          expectedPax >= 200 ? "high" : expectedPax >= 120 ? "medium" : "low",
         payload: { expected_pax: expectedPax },
       });
     }
@@ -66,13 +72,20 @@ export function normalizeOpsAudio(kind: Kind, jsonResult: unknown): DirectorSign
         source: "ops_audio",
         kind,
         key: "top_risks",
-        label: `Rischi: ${top.map((t) => t.risk).filter(Boolean).join(" · ") || "—"}`,
+        label: `Rischi: ${
+          top
+            .map((t) => t.risk)
+            .filter(Boolean)
+            .join(" · ") || "—"
+        }`,
         severity: "high",
         payload: { risks: top },
       });
     }
 
-    const priorities = pickArr(j["priorities"]).map((x) => safeStr(x).trim()).filter(Boolean);
+    const priorities = pickArr(j["priorities"])
+      .map((x) => safeStr(x).trim())
+      .filter(Boolean);
     if (priorities.length) {
       signals.push({
         source: "ops_audio",
@@ -103,7 +116,12 @@ export function normalizeOpsAudio(kind: Kind, jsonResult: unknown): DirectorSign
       source: "ops_audio",
       kind,
       key: "issues",
-      label: `Problemi: ${top.map((t) => t.issue).filter(Boolean).join(" · ") || "—"}`,
+      label: `Problemi: ${
+        top
+          .map((t) => t.issue)
+          .filter(Boolean)
+          .join(" · ") || "—"
+      }`,
       severity: "high",
       payload: { issues: top },
     });
@@ -123,7 +141,12 @@ export function normalizeOpsAudio(kind: Kind, jsonResult: unknown): DirectorSign
       source: "ops_audio",
       kind,
       key: "action_items",
-      label: `Azioni: ${top.map((t) => t.task).filter(Boolean).join(" · ") || "—"}`,
+      label: `Azioni: ${
+        top
+          .map((t) => t.task)
+          .filter(Boolean)
+          .join(" · ") || "—"
+      }`,
       severity: "medium",
       payload: { action_items: top },
     });

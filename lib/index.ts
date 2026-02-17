@@ -8,7 +8,7 @@ import { createClient } from "@supabase/supabase-js";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
 );
 
 // ============================================================
@@ -104,7 +104,7 @@ class NotificationManager {
   addAlert(
     type: "warning" | "critical" | "info",
     title: string,
-    message: string
+    message: string,
   ): AlertNotification {
     const alert: AlertNotification = {
       id: `alert_${generateUUID()}`,
@@ -164,7 +164,7 @@ export const notificationManager = new NotificationManager();
 export async function createTable(
   tableNumber: number,
   capacity: number,
-  areaId: string
+  areaId: string,
 ): Promise<string> {
   const { data: existing } = await supabase
     .from("table_occupancy")
@@ -175,7 +175,7 @@ export async function createTable(
     notificationManager.addAlert(
       "warning",
       "Tavolo duplicato",
-      `Tavolo ${tableNumber} esiste già`
+      `Tavolo ${tableNumber} esiste già`,
     );
     return `❌ Tavolo ${tableNumber} esiste già`;
   }
@@ -191,14 +191,18 @@ export async function createTable(
   ]);
 
   if (error) {
-    notificationManager.addAlert("critical", "Errore creazione tavolo", error.message);
+    notificationManager.addAlert(
+      "critical",
+      "Errore creazione tavolo",
+      error.message,
+    );
     return `❌ Errore: ${error.message}`;
   }
 
   notificationManager.addAlert(
     "info",
     "Tavolo creato",
-    `Tavolo ${tableNumber} (${capacity} posti)`
+    `Tavolo ${tableNumber} (${capacity} posti)`,
   );
   return `✅ Tavolo ${tableNumber} creato!\n• Capacità: ${capacity} posti`;
 }
@@ -214,7 +218,7 @@ export async function deleteTable(tableNumber: number): Promise<string> {
     notificationManager.addAlert(
       "warning",
       "Impossibile eliminare tavolo",
-      `Tavolo ${tableNumber} è occupato`
+      `Tavolo ${tableNumber} è occupato`,
     );
     return `⚠️ Tavolo ${tableNumber} è occupato. Libera prima.`;
   }
@@ -225,17 +229,25 @@ export async function deleteTable(tableNumber: number): Promise<string> {
     .eq("table_number", tableNumber);
 
   if (error) {
-    notificationManager.addAlert("critical", "Errore eliminazione tavolo", error.message);
+    notificationManager.addAlert(
+      "critical",
+      "Errore eliminazione tavolo",
+      error.message,
+    );
     return `❌ Errore: ${error.message}`;
   }
 
-  notificationManager.addAlert("info", "Tavolo eliminato", `Tavolo ${tableNumber}`);
+  notificationManager.addAlert(
+    "info",
+    "Tavolo eliminato",
+    `Tavolo ${tableNumber}`,
+  );
   return `✅ Tavolo ${tableNumber} eliminato!`;
 }
 
 export async function mergeTables(
   table1: number,
-  table2: number
+  table2: number,
 ): Promise<string> {
   const { data: tables, error } = await supabase
     .from("table_occupancy")
@@ -255,7 +267,11 @@ export async function mergeTables(
     .eq("table_number", mergedNumber);
 
   if (updateError) {
-    notificationManager.addAlert("critical", "Errore fusione tavoli", updateError.message);
+    notificationManager.addAlert(
+      "critical",
+      "Errore fusione tavoli",
+      updateError.message,
+    );
     return `❌ Errore: ${updateError.message}`;
   }
 
@@ -267,7 +283,7 @@ export async function mergeTables(
   notificationManager.addAlert(
     "info",
     "Tavoli fusi",
-    `Tavoli ${table1} + ${table2} = Tavolo ${mergedNumber} (${newCapacity} posti)`
+    `Tavoli ${table1} + ${table2} = Tavolo ${mergedNumber} (${newCapacity} posti)`,
   );
 
   return (
@@ -280,7 +296,7 @@ export async function mergeTables(
 export async function splitTable(
   tableNumber: number,
   newCapacity1: number,
-  newCapacity2: number
+  newCapacity2: number,
 ): Promise<string> {
   const { data: table, error } = await supabase
     .from("table_occupancy")
@@ -294,7 +310,7 @@ export async function splitTable(
     notificationManager.addAlert(
       "warning",
       "Split tavolo non valido",
-      "Capacità totale supera quella originale"
+      "Capacità totale supera quella originale",
     );
     return `❌ La somma delle nuove capacità (${newCapacity1 + newCapacity2}) supera l'originale (${table.capacity})`;
   }
@@ -328,7 +344,7 @@ export async function splitTable(
   notificationManager.addAlert(
     "info",
     "Tavolo diviso",
-    `Tavolo ${tableNumber} → Tavoli ${tableNumber} (${newCapacity1}) + ${newTableNumber} (${newCapacity2})`
+    `Tavolo ${tableNumber} → Tavoli ${tableNumber} (${newCapacity1}) + ${newTableNumber} (${newCapacity2})`,
   );
 
   return (
@@ -350,17 +366,25 @@ export async function setTableAvailable(tableNumber: number): Promise<string> {
     .eq("table_number", tableNumber);
 
   if (error) {
-    notificationManager.addAlert("critical", "Errore sblocca tavolo", error.message);
+    notificationManager.addAlert(
+      "critical",
+      "Errore sblocca tavolo",
+      error.message,
+    );
     return `❌ Errore: ${error.message}`;
   }
 
-  notificationManager.addAlert("info", "Tavolo disponibile", `Tavolo ${tableNumber}`);
+  notificationManager.addAlert(
+    "info",
+    "Tavolo disponibile",
+    `Tavolo ${tableNumber}`,
+  );
   return `✅ Tavolo ${tableNumber} è ora disponibile!`;
 }
 
 export async function setTableUnavailable(
   tableNumber: number,
-  reason: string
+  reason: string,
 ): Promise<string> {
   const { error } = await supabase
     .from("table_occupancy")
@@ -368,21 +392,25 @@ export async function setTableUnavailable(
     .eq("table_number", tableNumber);
 
   if (error) {
-    notificationManager.addAlert("critical", "Errore blocca tavolo", error.message);
+    notificationManager.addAlert(
+      "critical",
+      "Errore blocca tavolo",
+      error.message,
+    );
     return `❌ Errore: ${error.message}`;
   }
 
   notificationManager.addAlert(
     "warning",
     "Tavolo indisponibile",
-    `Tavolo ${tableNumber}: ${reason}`
+    `Tavolo ${tableNumber}: ${reason}`,
   );
   return `✅ Tavolo ${tableNumber} bloccato (${reason})`;
 }
 
 export async function moveReservationToTable(
   reservationId: string,
-  newTableNumber: number
+  newTableNumber: number,
 ): Promise<string> {
   const { data: reservation, error: resError } = await supabase
     .from("reservations")
@@ -404,7 +432,7 @@ export async function moveReservationToTable(
     notificationManager.addAlert(
       "warning",
       "Tavolo insufficiente",
-      `Tavolo ${newTableNumber} ha ${table.capacity} posti, richiesti ${reservation.pax}`
+      `Tavolo ${newTableNumber} ha ${table.capacity} posti, richiesti ${reservation.pax}`,
     );
     return `❌ Tavolo ${newTableNumber} non ha abbastanza posti (${table.capacity} < ${reservation.pax})`;
   }
@@ -425,7 +453,7 @@ export async function moveReservationToTable(
     notificationManager.addAlert(
       "critical",
       "Errore spostamento prenotazione",
-      updateError.message
+      updateError.message,
     );
     return `❌ Errore: ${updateError.message}`;
   }
@@ -443,7 +471,7 @@ export async function moveReservationToTable(
   notificationManager.addAlert(
     "info",
     "Prenotazione spostata",
-    `${reservation.name}: Tavolo ${reservation.table_number || "?"} → Tavolo ${newTableNumber}`
+    `${reservation.name}: Tavolo ${reservation.table_number || "?"} → Tavolo ${newTableNumber}`,
   );
 
   return (
@@ -475,13 +503,13 @@ export async function handleTableStatus(params: any): Promise<string> {
     return `🪑 Nessun tavolo${params.area ? ` in ${params.area}` : ""}`;
 
   const available = data.filter(
-    (t: TableOccupancy) => t.status === "available"
+    (t: TableOccupancy) => t.status === "available",
   ).length;
   const occupied = data.filter(
-    (t: TableOccupancy) => t.status === "occupied"
+    (t: TableOccupancy) => t.status === "occupied",
   ).length;
   const blocked = data.filter(
-    (t: TableOccupancy) => t.status === "blocked"
+    (t: TableOccupancy) => t.status === "blocked",
   ).length;
 
   let msg = `🪑 Stato Tavoli${params.area ? ` - ${params.area}` : ""}\n\n`;
@@ -528,7 +556,7 @@ async function handleViewReservations(params: any): Promise<string> {
       acc.count += 1;
       return acc;
     },
-    { total: 0, count: 0 }
+    { total: 0, count: 0 },
   );
 
   let msg = `📋 Prenotazioni del ${date}\n\n`;
@@ -629,8 +657,7 @@ async function handleClientHistory(params: any): Promise<string> {
     .order("date", { ascending: false })
     .limit(10);
 
-  if (error || !data?.length)
-    return `📜 Nessuna cronologia per ${params.name}`;
+  if (error || !data?.length) return `📜 Nessuna cronologia per ${params.name}`;
 
   let msg = `📜 Storico Cliente: ${params.name}\n\n`;
   data.forEach((r: any) => {
@@ -648,7 +675,7 @@ async function handleClientHistory(params: any): Promise<string> {
 
 export async function callGroqAPI(
   prompt: string,
-  context: string = ""
+  context: string = "",
 ): Promise<string> {
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) return "⚠️ Groq API key non configurato";
@@ -681,7 +708,7 @@ Se non sai rispondere, suggerisci un'azione alternativa.`;
           temperature: 0.7,
           max_tokens: 500,
         }),
-      }
+      },
     );
 
     if (!response.ok) {
@@ -846,12 +873,12 @@ async function parseUserCommand(userMsg: string): Promise<Command> {
     return { type: "create_reservation", params: {}, confidence };
   }
 
-  if (/quante prenotazioni|vedi prenotazioni|mostra prenotazioni|lista prenotazioni/.test(
-    m
-  )) {
-    const dateMatch = m.match(
-      /(oggi|domani|dopodomani|\d{4}-\d{2}-\d{2})/i
-    );
+  if (
+    /quante prenotazioni|vedi prenotazioni|mostra prenotazioni|lista prenotazioni/.test(
+      m,
+    )
+  ) {
+    const dateMatch = m.match(/(oggi|domani|dopodomani|\d{4}-\d{2}-\d{2})/i);
     return {
       type: "view_reservations",
       params: { date: dateMatch?.[1] },
@@ -861,9 +888,7 @@ async function parseUserCommand(userMsg: string): Promise<Command> {
 
   if (/quanti.*area|occupazione.*area|pax.*area|prenotazioni.*area/.test(m)) {
     const areaMatch = m.match(/area\s+([a-zàèéìòù\s]+?)(?:\s+|$)/i);
-    const dateMatch = m.match(
-      /(oggi|domani|dopodomani|\d{4}-\d{2}-\d{2})/i
-    );
+    const dateMatch = m.match(/(oggi|domani|dopodomani|\d{4}-\d{2}-\d{2})/i);
     return {
       type: "stats_area",
       params: { area: areaMatch?.[1], date: dateMatch?.[1] },
@@ -873,9 +898,7 @@ async function parseUserCommand(userMsg: string): Promise<Command> {
 
   if (/occupazione.*ora|prenotazioni.*alle|slot/i.test(m)) {
     const timeMatch = m.match(/(\\d{1,2}):(\\d{2})/);
-    const dateMatch = m.match(
-      /(oggi|domani|dopodomani|\d{4}-\d{2}-\d{2})/i
-    );
+    const dateMatch = m.match(/(oggi|domani|dopodomani|\d{4}-\d{2}-\d{2})/i);
     return {
       type: "stats_slot",
       params: {
@@ -927,7 +950,7 @@ async function parseUserCommand(userMsg: string): Promise<Command> {
 
 async function executeCommand(command: Command): Promise<string> {
   console.log(
-    `Comando: ${command.type} | Confidenza: ${(command.confidence * 100).toFixed(0)}%`
+    `Comando: ${command.type} | Confidenza: ${(command.confidence * 100).toFixed(0)}%`,
   );
 
   switch (command.type) {
@@ -952,7 +975,11 @@ async function executeCommand(command: Command): Promise<string> {
         .limit(1);
       const areaId = areaData?.[0]?.id ?? null;
       if (!areaId) return "❌ Area non trovata";
-      return await createTable(command.params.number, command.params.capacity, areaId);
+      return await createTable(
+        command.params.number,
+        command.params.capacity,
+        areaId,
+      );
     }
     case "delete_table":
       return await deleteTable(command.params.tableNumber);
@@ -962,7 +989,7 @@ async function executeCommand(command: Command): Promise<string> {
       return await splitTable(
         command.params.tableNumber,
         command.params.newCapacity1,
-        command.params.newCapacity2
+        command.params.newCapacity2,
       );
     case "move_reservation": {
       const { data: res } = await supabase
@@ -971,10 +998,16 @@ async function executeCommand(command: Command): Promise<string> {
         .ilike("name", `%${command.params.reservationName}%`)
         .limit(1);
       if (!res?.length) return "❌ Prenotazione non trovata";
-      return await moveReservationToTable(res[0].id, command.params.newTableNumber);
+      return await moveReservationToTable(
+        res[0].id,
+        command.params.newTableNumber,
+      );
     }
     case "block_table":
-      return await setTableUnavailable(command.params.tableNumber, "Manual block");
+      return await setTableUnavailable(
+        command.params.tableNumber,
+        "Manual block",
+      );
     case "unblock_table":
       return await setTableAvailable(command.params.tableNumber);
     case "get_alerts":
@@ -1006,14 +1039,14 @@ async function executeCommand(command: Command): Promise<string> {
  */
 export async function createReservationFromDraft(
   draftId: string,
-  restaurantId?: string
+  restaurantId?: string,
 ): Promise<string> {
   // ✅ VALIDATE draftId BEFORE QUERY
   if (!isValidUUID(draftId)) {
     notificationManager.addAlert(
       "critical",
       "Invalid Draft ID",
-      `Draft ID "${draftId}" is not a valid UUID`
+      `Draft ID "${draftId}" is not a valid UUID`,
     );
     console.error(`[UUID VALIDATION] Invalid draftId: ${draftId}`);
     return `❌ ID prenotazione non valido: ${draftId}`;
@@ -1024,7 +1057,7 @@ export async function createReservationFromDraft(
     notificationManager.addAlert(
       "critical",
       "Invalid Restaurant ID",
-      `Restaurant ID must be UUID, got: ${restaurantId}`
+      `Restaurant ID must be UUID, got: ${restaurantId}`,
     );
     console.error(`[UUID VALIDATION] Invalid restaurantId: ${restaurantId}`);
     return `❌ ID ristorante non valido`;
@@ -1049,7 +1082,7 @@ export async function createReservationFromDraft(
       notificationManager.addAlert(
         "critical",
         "Errore creazione prenotazione",
-        error.message
+        error.message,
       );
       return `❌ Errore: ${error.message}`;
     }
@@ -1057,16 +1090,18 @@ export async function createReservationFromDraft(
     notificationManager.addAlert(
       "info",
       "Prenotazione confermata",
-      `Draft ${draftId} convertito in prenotazione${data?.id ? ` (id: ${data.id})` : ""}`
+      `Draft ${draftId} convertito in prenotazione${data?.id ? ` (id: ${data.id})` : ""}`,
     );
 
-    return data?.id ? `✅ Prenotazione creata! (id: ${data.id})` : `✅ Prenotazione creata con successo!`;
+    return data?.id
+      ? `✅ Prenotazione creata! (id: ${data.id})`
+      : `✅ Prenotazione creata con successo!`;
   } catch (err) {
     console.error("Exception in createReservationFromDraft:", err);
     notificationManager.addAlert(
       "critical",
       "Eccezione creazione prenotazione",
-      String(err)
+      String(err),
     );
     throw err;
   }
@@ -1074,7 +1109,7 @@ export async function createReservationFromDraft(
 
 export async function handleUserMessage(
   userMsg: string,
-  existingFlow?: any
+  existingFlow?: any,
 ): Promise<string> {
   if (existingFlow?.type === "create_reservation") {
     return "✏️ (Flow prenotazione attivo: da collegare a handleActiveFlow)";
@@ -1088,6 +1123,6 @@ export async function handleUserMessage(
 
   return await callGroqAPI(
     userMsg,
-    "L'utente ha chiesto qualcosa non standard."
+    "L'utente ha chiesto qualcosa non standard.",
   );
 }

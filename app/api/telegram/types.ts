@@ -18,7 +18,7 @@ export interface TelegramMessage {
 
 export interface TelegramChat {
   id: number;
-  type: 'private' | 'group' | 'supergroup' | 'channel';
+  type: "private" | "group" | "supergroup" | "channel";
   title?: string;
   username?: string;
   first_name?: string;
@@ -35,7 +35,7 @@ export interface TelegramUser {
 }
 
 export interface TelegramEntity {
-  type: 'bot_command' | 'mention' | 'hashtag' | 'url' | string;
+  type: "bot_command" | "mention" | "hashtag" | "url" | string;
   offset: number;
   length: number;
 }
@@ -51,7 +51,7 @@ export interface TelegramCallbackQuery {
 export interface SendMessageParams {
   chat_id: number;
   text: string;
-  parse_mode?: 'HTML' | 'Markdown' | 'MarkdownV2';
+  parse_mode?: "HTML" | "Markdown" | "MarkdownV2";
   reply_markup?: TelegramReplyMarkup;
   disable_web_page_preview?: boolean;
 }

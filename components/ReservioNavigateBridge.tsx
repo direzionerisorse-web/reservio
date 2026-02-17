@@ -17,13 +17,13 @@ export function WePaxNavigateBridge() {
 
     window.addEventListener(
       "reservio:navigate",
-      handler as unknown as EventListener
+      handler as unknown as EventListener,
     );
 
     return () => {
       window.removeEventListener(
         "reservio:navigate",
-        handler as unknown as EventListener
+        handler as unknown as EventListener,
       );
     };
   }, [router]);

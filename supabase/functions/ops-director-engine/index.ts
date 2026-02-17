@@ -2,13 +2,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 
-type Json =
-  | null
-  | boolean
-  | number
-  | string
-  | Json[]
-  | { [key: string]: Json };
+type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
 type DbRow = Record<string, unknown>;
 
@@ -205,7 +199,11 @@ function clamp(n: number, a: number, b: number) {
   return Math.max(a, Math.min(b, n));
 }
 
-function severityFromMinutes(min: number, warn: number, crit: number): CardSeverity {
+function severityFromMinutes(
+  min: number,
+  warn: number,
+  crit: number,
+): CardSeverity {
   if (min >= crit) return "critical";
   if (min >= warn) return "warn";
   return "info";
@@ -256,7 +254,11 @@ function minutesFromHHMM(hh: string, mm: string) {
  *
  * Enterprise-safe: if anything goes weird, returns null (we prefer "no false positives").
  */
-function zonedIsoFromDateAndMinutes(dateISO: string, minutes: number, tz: string): string | null {
+function zonedIsoFromDateAndMinutes(
+  dateISO: string,
+  minutes: number,
+  tz: string,
+): string | null {
   const m = clamp(Math.round(minutes), 0, 1439);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateISO)) return null;
 
@@ -293,7 +295,11 @@ function zonedIsoFromDateAndMinutes(dateISO: string, minutes: number, tz: string
   return guess.toISOString();
 }
 
-function pickReservationForTable(reservations: ReservationRow[], date: string, tableNumber: number | null) {
+function pickReservationForTable(
+  reservations: ReservationRow[],
+  date: string,
+  tableNumber: number | null,
+) {
   if (tableNumber == null) return null;
 
   const list = reservations
@@ -309,7 +315,9 @@ function pickReservationForTable(reservations: ReservationRow[], date: string, t
       r,
       checkedIn: !!r.check_in_at,
       tmin: parseHHMM(r.time),
-      created: isValidIso(r.created_at) ? new Date(r.created_at as string).getTime() : Number.POSITIVE_INFINITY,
+      created: isValidIso(r.created_at)
+        ? new Date(r.created_at as string).getTime()
+        : Number.POSITIVE_INFINITY,
     }))
     .sort((a, b) => {
       if (a.checkedIn !== b.checkedIn) return a.checkedIn ? -1 : 1;
@@ -340,12 +348,15 @@ function pickBestTableStartIso(args: {
 }): { iso: string | null; source: string } {
   const { t, reservations, date, tz } = args;
 
-  if (isValidIso(t.fully_seated_at)) return { iso: t.fully_seated_at, source: "fully_seated_at" };
-  if (isValidIso(t.check_in_time)) return { iso: t.check_in_time, source: "check_in_time" };
+  if (isValidIso(t.fully_seated_at))
+    return { iso: t.fully_seated_at, source: "fully_seated_at" };
+  if (isValidIso(t.check_in_time))
+    return { iso: t.check_in_time, source: "check_in_time" };
 
   const rr = pickReservationForTable(reservations, date, t.table_number);
   if (rr) {
-    if (isValidIso(rr.check_in_at)) return { iso: rr.check_in_at, source: "reservation.check_in_at" };
+    if (isValidIso(rr.check_in_at))
+      return { iso: rr.check_in_at, source: "reservation.check_in_at" };
 
     const tmin = parseHHMM(rr.time);
     if (tmin != null) {
@@ -361,13 +372,19 @@ function pickBestTableStartIso(args: {
  * Late/no-show reference time:
  * - use scheduled time in tz, built from date + HH:MM
  */
-function scheduledIsoForReservation(r: ReservationRow, tz: string): string | null {
+function scheduledIsoForReservation(
+  r: ReservationRow,
+  tz: string,
+): string | null {
   const tmin = parseHHMM(r.time);
   if (tmin == null) return null;
   return zonedIsoFromDateAndMinutes(r.date, tmin, tz);
 }
 
-function ensureNonEmptyObject(input: Json, fallback: Record<string, Json>): Record<string, Json> {
+function ensureNonEmptyObject(
+  input: Json,
+  fallback: Record<string, Json>,
+): Record<string, Json> {
   if (input == null) return { ...fallback };
 
   if (Array.isArray(input)) {
@@ -390,32 +407,51 @@ function ensureNonEmptyObject(input: Json, fallback: Record<string, Json>): Reco
  * DB constraint requires:
  * jsonb_typeof(evidence_json)='array' AND jsonb_array_length(evidence_json)>0
  */
-function ensureEvidenceArrayNonEmpty(evidence: Json, fallbackItem: Record<string, Json>): Json[] {
+function ensureEvidenceArrayNonEmpty(
+  evidence: Json,
+  fallbackItem: Record<string, Json>,
+): Json[] {
   // Evidence already array
   if (Array.isArray(evidence)) {
     if (evidence.length > 0) {
       return evidence.map((it) =>
         typeof it === "object" && it !== null && !Array.isArray(it)
           ? it
-          : ensureNonEmptyObject(it as Json, { ...fallbackItem, note: "wrapped_evidence_item" }),
+          : ensureNonEmptyObject(it as Json, {
+              ...fallbackItem,
+              note: "wrapped_evidence_item",
+            }),
       );
     }
-    return [ensureNonEmptyObject(null, { ...fallbackItem, note: "auto_evidence_empty_array" })];
+    return [
+      ensureNonEmptyObject(null, {
+        ...fallbackItem,
+        note: "auto_evidence_empty_array",
+      }),
+    ];
   }
 
   // Object
   if (typeof evidence === "object" && evidence !== null) {
-    const obj = ensureNonEmptyObject(evidence, { ...fallbackItem, note: "auto_evidence_empty_object" });
+    const obj = ensureNonEmptyObject(evidence, {
+      ...fallbackItem,
+      note: "auto_evidence_empty_object",
+    });
     return [obj];
   }
 
   // Primitive / null
-  const obj = ensureNonEmptyObject(evidence, { ...fallbackItem, note: "auto_evidence_primitive" });
+  const obj = ensureNonEmptyObject(evidence, {
+    ...fallbackItem,
+    note: "auto_evidence_primitive",
+  });
   return [obj];
 }
 
 function normalizeStatus(s: unknown) {
-  return String(s ?? "").trim().toLowerCase();
+  return String(s ?? "")
+    .trim()
+    .toLowerCase();
 }
 
 /**
@@ -433,7 +469,13 @@ function isOccupiedLike(t: OccupancyRow, startIso: string | null) {
 
   // hard negatives
   if (!s) return false;
-  if (s.includes("available") || s.includes("free") || s.includes("open") || s.includes("idle")) return false;
+  if (
+    s.includes("available") ||
+    s.includes("free") ||
+    s.includes("open") ||
+    s.includes("idle")
+  )
+    return false;
 
   // positives
   if (
@@ -453,7 +495,10 @@ function isOccupiedLike(t: OccupancyRow, startIso: string | null) {
   return false;
 }
 
-async function upsertCard(admin: ReturnType<typeof createAdminClient>, row: CardUpsert) {
+async function upsertCard(
+  admin: ReturnType<typeof createAdminClient>,
+  row: CardUpsert,
+) {
   // Preserve the FIRST valid_from we ever set for this dedup_key (idempotence w/ stable "first seen").
   try {
     const { data: existing } = await admin
@@ -542,7 +587,10 @@ async function closeStaleForRule(
   const chunkSize = 200;
   for (let i = 0; i < toCloseIds.length; i += chunkSize) {
     const chunk = toCloseIds.slice(i, i + chunkSize);
-    await admin.from("ops_director_cards").update({ status: "done", updated_at: now }).in("id", chunk);
+    await admin
+      .from("ops_director_cards")
+      .update({ status: "done", updated_at: now })
+      .in("id", chunk);
   }
 }
 
@@ -562,32 +610,37 @@ async function writeEngineState(
       .maybeSingle();
 
     const prevJson =
-      st?.state_json && typeof st.state_json === "object" && !Array.isArray(st.state_json)
+      st?.state_json &&
+      typeof st.state_json === "object" &&
+      !Array.isArray(st.state_json)
         ? (st.state_json as Record<string, Json>)
         : {};
 
     const prevVer = Number(st?.version ?? 0) || 0;
 
     const prevEngine =
-      prevJson.engine && typeof prevJson.engine === "object" && !Array.isArray(prevJson.engine)
+      prevJson.engine &&
+      typeof prevJson.engine === "object" &&
+      !Array.isArray(prevJson.engine)
         ? (prevJson.engine as Record<string, Json>)
         : {};
 
-    const next: Record<string, Json> = { ...prevJson, engine: { ...prevEngine, ...patch } };
+    const next: Record<string, Json> = {
+      ...prevJson,
+      engine: { ...prevEngine, ...patch },
+    };
 
-    await admin
-      .from("ops_director_state")
-      .upsert(
-        {
-          restaurant_id: restaurantId,
-          scope: "global",
-          version: prevVer > 0 ? prevVer + 1 : 1,
-          last_event_at: now,
-          state_json: next as unknown as Json,
-          updated_at: now,
-        },
-        { onConflict: "restaurant_id,scope" },
-      );
+    await admin.from("ops_director_state").upsert(
+      {
+        restaurant_id: restaurantId,
+        scope: "global",
+        version: prevVer > 0 ? prevVer + 1 : 1,
+        last_event_at: now,
+        state_json: next as unknown as Json,
+        updated_at: now,
+      },
+      { onConflict: "restaurant_id,scope" },
+    );
   } catch {
     // best-effort
   }
@@ -629,7 +682,12 @@ function buildBaseCard(args: {
   const payloadObj =
     typeof payload === "object" && payload !== null && !Array.isArray(payload)
       ? (payload as Record<string, Json>)
-      : ensureNonEmptyObject(payload, { scope: "engine", date: relatedDate, tz, category });
+      : ensureNonEmptyObject(payload, {
+          scope: "engine",
+          date: relatedDate,
+          tz,
+          category,
+        });
 
   const evidenceArr = ensureEvidenceArrayNonEmpty(evidence, {
     kind: category,
@@ -686,7 +744,8 @@ Deno.serve(async (req: Request) => {
 
   const url = new URL(req.url);
   const restaurantId = (url.searchParams.get("restaurantId") ?? "").trim();
-  if (!restaurantId) return jsonResponse({ ok: false, error: "Missing restaurantId" }, 400);
+  if (!restaurantId)
+    return jsonResponse({ ok: false, error: "Missing restaurantId" }, 400);
 
   const tz = (url.searchParams.get("tz") ?? "Europe/Rome").trim();
   const date = (url.searchParams.get("date") ?? nowInTZDateISO(tz)).trim();
@@ -705,7 +764,9 @@ Deno.serve(async (req: Request) => {
   try {
     const occRes = await admin
       .from("table_occupancy")
-      .select("id,table_number,area_id,status,fully_seated,fully_seated_at,check_in_time,restaurant_id")
+      .select(
+        "id,table_number,area_id,status,fully_seated,fully_seated_at,check_in_time,restaurant_id",
+      )
       .eq("restaurant_id", restaurantId);
 
     if (occRes.error) throw new Error(occRes.error.message);
@@ -716,33 +777,38 @@ Deno.serve(async (req: Request) => {
       area_id: r.area_id == null ? null : String(r.area_id),
       status: r.status == null ? null : String(r.status),
       fully_seated: r.fully_seated == null ? null : Boolean(r.fully_seated),
-      fully_seated_at: r.fully_seated_at == null ? null : String(r.fully_seated_at),
+      fully_seated_at:
+        r.fully_seated_at == null ? null : String(r.fully_seated_at),
       check_in_time: r.check_in_time == null ? null : String(r.check_in_time),
       restaurant_id: String(r.restaurant_id ?? ""),
     }));
 
     const resRes = await admin
       .from("reservations")
-      .select("id,name,pax,time,area,table_number,status,check_in_at,check_out_at,created_at,restaurant_id,date")
+      .select(
+        "id,name,pax,time,area,table_number,status,check_in_at,check_out_at,created_at,restaurant_id,date",
+      )
       .eq("restaurant_id", restaurantId)
       .eq("date", date);
 
     if (resRes.error) throw new Error(resRes.error.message);
 
-    const reservations: ReservationRow[] = (resRes.data ?? []).map((r: DbRow) => ({
-      id: String(r.id ?? ""),
-      name: r.name == null ? null : String(r.name),
-      pax: r.pax == null ? null : Number(r.pax),
-      time: r.time == null ? null : String(r.time),
-      area: r.area == null ? null : String(r.area),
-      table_number: r.table_number == null ? null : Number(r.table_number),
-      status: r.status == null ? null : String(r.status),
-      check_in_at: r.check_in_at == null ? null : String(r.check_in_at),
-      check_out_at: r.check_out_at == null ? null : String(r.check_out_at),
-      created_at: r.created_at == null ? null : String(r.created_at),
-      restaurant_id: String(r.restaurant_id ?? restaurantId),
-      date: String(r.date ?? date),
-    }));
+    const reservations: ReservationRow[] = (resRes.data ?? []).map(
+      (r: DbRow) => ({
+        id: String(r.id ?? ""),
+        name: r.name == null ? null : String(r.name),
+        pax: r.pax == null ? null : Number(r.pax),
+        time: r.time == null ? null : String(r.time),
+        area: r.area == null ? null : String(r.area),
+        table_number: r.table_number == null ? null : Number(r.table_number),
+        status: r.status == null ? null : String(r.status),
+        check_in_at: r.check_in_at == null ? null : String(r.check_in_at),
+        check_out_at: r.check_out_at == null ? null : String(r.check_out_at),
+        created_at: r.created_at == null ? null : String(r.created_at),
+        restaurant_id: String(r.restaurant_id ?? restaurantId),
+        date: String(r.date ?? date),
+      }),
+    );
 
     // ======================================================
     // RULE A: SERVICE QUEUE
@@ -806,7 +872,10 @@ Deno.serve(async (req: Request) => {
         relatedDate: date,
         areaId: t.area_id ?? null,
         dedupKey,
-        title: sev === "critical" ? "Service Queue critica" : "Service Queue: attenzione",
+        title:
+          sev === "critical"
+            ? "Service Queue critica"
+            : "Service Queue: attenzione",
         summary,
         severity: sev,
         priorityScore: pr,
@@ -819,7 +888,13 @@ Deno.serve(async (req: Request) => {
       await upsertCard(admin, row);
     }
 
-    await closeStaleForRule(admin, restaurantId, svcCategory, date, svcKeysActive);
+    await closeStaleForRule(
+      admin,
+      restaurantId,
+      svcCategory,
+      date,
+      svcKeysActive,
+    );
 
     // ======================================================
     // RULE B: LATE / NO-SHOW
@@ -858,7 +933,11 @@ Deno.serve(async (req: Request) => {
 
       const lateMin = Number(r.lateByMin ?? 0) || 0;
       const sev: CardSeverity =
-        lateMin >= lateGraceMin + 25 ? "critical" : lateMin >= lateGraceMin + 10 ? "warn" : "info";
+        lateMin >= lateGraceMin + 25
+          ? "critical"
+          : lateMin >= lateGraceMin + 10
+            ? "warn"
+            : "info";
       const pr = priorityFromSeverity(sev, 52);
 
       const summary =
@@ -905,7 +984,13 @@ Deno.serve(async (req: Request) => {
       await upsertCard(admin, row);
     }
 
-    await closeStaleForRule(admin, restaurantId, lateCategory, date, lateKeysActive);
+    await closeStaleForRule(
+      admin,
+      restaurantId,
+      lateCategory,
+      date,
+      lateKeysActive,
+    );
 
     // ======================================================
     // RULE C: LONG OCCUPANCY (NO DOPPIA SE SERVICE QUEUE)
@@ -943,7 +1028,11 @@ Deno.serve(async (req: Request) => {
       longKeysActive.push(dedupKey);
 
       const sev: CardSeverity =
-        x.minutes >= longOccMin + 45 ? "critical" : x.minutes >= longOccMin + 20 ? "warn" : "info";
+        x.minutes >= longOccMin + 45
+          ? "critical"
+          : x.minutes >= longOccMin + 20
+            ? "warn"
+            : "info";
       const pr = priorityFromSeverity(sev, 56);
 
       const summary =
@@ -976,7 +1065,8 @@ Deno.serve(async (req: Request) => {
         relatedDate: date,
         areaId: x.area_id ?? null,
         dedupKey,
-        title: sev === "critical" ? "Permanenza lunga critica" : "Permanenza lunga",
+        title:
+          sev === "critical" ? "Permanenza lunga critica" : "Permanenza lunga",
         summary,
         severity: sev,
         priorityScore: pr,
@@ -987,11 +1077,17 @@ Deno.serve(async (req: Request) => {
       });
 
       // PULITA: lo stato "in lavorazione" è ack (DB-allowed).
-row.status = sev === "critical" ? "open" : "ack";
+      row.status = sev === "critical" ? "open" : "ack";
       await upsertCard(admin, row);
     }
 
-    await closeStaleForRule(admin, restaurantId, longCategory, date, longKeysActive);
+    await closeStaleForRule(
+      admin,
+      restaurantId,
+      longCategory,
+      date,
+      longKeysActive,
+    );
 
     await writeEngineState(admin, restaurantId, {
       last_run_at: nowIso,
@@ -1018,9 +1114,18 @@ row.status = sev === "critical" ? "open" : "ack";
         tz,
         generatedAt: nowIso,
         rules: {
-          service_queue: { active: svcKeysActive.length > 0, count: svcKeysActive.length },
-          late_no_show: { active: lateKeysActive.length > 0, count: lateKeysActive.length },
-          long_occupancy: { active: longKeysActive.length > 0, count: longKeysActive.length },
+          service_queue: {
+            active: svcKeysActive.length > 0,
+            count: svcKeysActive.length,
+          },
+          late_no_show: {
+            active: lateKeysActive.length > 0,
+            count: lateKeysActive.length,
+          },
+          long_occupancy: {
+            active: longKeysActive.length > 0,
+            count: longKeysActive.length,
+          },
         },
         debug: debug
           ? {

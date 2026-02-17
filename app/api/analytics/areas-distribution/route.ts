@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
       // CI/build-safe: non abbiamo segreti in GitHub Actions, quindi fail-closed ma senza rompere build
       return NextResponse.json(
         { ok: false, error: "Supabase not configured" },
-        { status: 503 }
+        { status: 503 },
       );
     }
 
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
     if (!restaurantId) {
       return NextResponse.json(
         { ok: false, error: "restaurant_id required" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -66,11 +66,11 @@ export async function GET(req: NextRequest) {
     // Build distribution by area
     const distribution = safeAreas.map((area) => {
       const areaReservations = safeReservations.filter(
-        (r) => r.area_id === area.id
+        (r) => r.area_id === area.id,
       );
       const totalGuests = areaReservations.reduce(
         (sum, r) => sum + (typeof r.pax === "number" ? r.pax : 0),
-        0
+        0,
       );
       return {
         name: area.name,
@@ -90,7 +90,7 @@ export async function GET(req: NextRequest) {
     console.error("areas-distribution error:", error);
     return NextResponse.json(
       { ok: false, error: "Failed to fetch areas distribution" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
