@@ -1,5 +1,6 @@
 import { createBrowserClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/supabase/database.types";
 
 const g = globalThis as any;
 
@@ -54,11 +55,36 @@ function isAuthEndpoint(url: string) {
   return url.includes("/auth/v1/");
 }
 
-export function supabaseBrowser(): SupabaseClient {
-  if (g.__wpxSupabaseBrowser) return g.__wpxSupabaseBrowser as SupabaseClient;
+function missingEnvClient(message: string): SupabaseClient<Database> {
+  // Enterprise: fail-closed ma con errore leggibile.
+  // In dev esplode subito; in prod esplode solo quando lo usi.
+  const err = new Error(message);
+  if (process.env.NODE_ENV !== "production") {
+    throw err;
+  }
+  return new Proxy({} as SupabaseClient<Database>, {
+    get() {
+      throw err;
+    },
+    set() {
+      throw err;
+    },
+  }) as SupabaseClient<Database>;
+}
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
-  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
+export function supabaseBrowser(): SupabaseClient<Database> {
+  if (g.__wpxSupabaseBrowser)
+    return g.__wpxSupabaseBrowser as SupabaseClient<Database>;
+
+  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
+  const anon = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "").trim();
+
+  // Fail-closed: non creare client rotto in silenzio
+  if (!url || !anon) {
+    return missingEnvClient(
+      "Supabase client: manca NEXT_PUBLIC_SUPABASE_URL o NEXT_PUBLIC_SUPABASE_ANON_KEY",
+    );
+  }
 
   // Small in-memory cache to dedupe stormy auth endpoints (dev/HMR + multi-mount safe)
   if (!g.__wpxFetchAuthCache) {
@@ -78,7 +104,7 @@ export function supabaseBrowser(): SupabaseClient {
   const MAX_CACHE_ENTRIES = 25;
 
   // IMPORTANT: no credentials to Supabase origin (CORS wildcard)
-  const fetchNoCredsWithAuth: typeof fetch = (input, init) => {
+  const fetchNoCredsWithAuth = ((input: RequestInfo | URL, init?: RequestInit) => {
     const nextInit: RequestInit = { ...(init || {}) };
 
     // never send credentials cross-origin
@@ -184,11 +210,11 @@ export function supabaseBrowser(): SupabaseClient {
     });
 
     return out;
-  };
+  }) as typeof fetch;
 
-  g.__wpxSupabaseBrowser = createBrowserClient(url, anon, {
+  g.__wpxSupabaseBrowser = createBrowserClient<Database>(url, anon, {
     global: { fetch: fetchNoCredsWithAuth },
   } as any);
 
-  return g.__wpxSupabaseBrowser as SupabaseClient;
+  return g.__wpxSupabaseBrowser as SupabaseClient<Database>;
 }

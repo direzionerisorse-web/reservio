@@ -1,13 +1,14 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/supabase/database.types";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 
 /**
  * Getter unico per tutto il codice client-side.
  * Evita creazione a import-time (HMR/StrictMode friendly).
  */
-export function getSupabase(): SupabaseClient {
+export function getSupabase(): SupabaseClient<Database> {
   return supabaseBrowser();
 }
 
@@ -17,14 +18,17 @@ export function getSupabase(): SupabaseClient {
  *
  * USO CONSIGLIATO: sostituire gradualmente con getSupabase().
  */
-export const supabase: SupabaseClient = new Proxy({} as SupabaseClient, {
-  get(_target, prop) {
-    const sb = supabaseBrowser() as any;
-    return sb[prop as any];
+export const supabase: SupabaseClient<Database> = new Proxy(
+  {} as SupabaseClient<Database>,
+  {
+    get(_target, prop) {
+      const sb = supabaseBrowser();
+      return (sb as any)[prop as any];
+    },
+    set(_target, prop, value) {
+      const sb = supabaseBrowser();
+      (sb as any)[prop as any] = value;
+      return true;
+    },
   },
-  set(_target, prop, value) {
-    const sb = supabaseBrowser() as any;
-    sb[prop as any] = value;
-    return true;
-  },
-}) as SupabaseClient;
+) as SupabaseClient<Database>;

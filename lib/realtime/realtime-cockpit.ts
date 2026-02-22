@@ -6,7 +6,11 @@
 // e costruisce uno snapshot unico per la pagina /admin/cockpit-live
 // ============================================================================
 
-import { supabase } from "@/lib/supabaseClient";
+// ❌ NO: import browser client in un modulo usato da API routes
+// import { supabase } from "@/lib/supabaseClient";
+
+// ✅ SI: admin/server client (server-safe)
+import { supabaseAdmin } from "@/lib/supabase/admin";
 
 // ---------------------------------------------------------------------------
 // TIPI BASE
@@ -251,9 +255,31 @@ export type CockpitLiveSnapshot = {
 // HELPERS
 // ---------------------------------------------------------------------------
 
+function localISODate(d: Date = new Date()): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 function todayISO(): string {
-  const d = new Date();
-  return d.toISOString().split("T")[0];
+  // 2030 hardening: evita UTC-shift (toISOString) che può “spostare giorno”
+  // quando il server/client è vicino a mezzanotte.
+  return localISODate(new Date());
+}
+
+/**
+ * 2030 hardening: accetta solo YYYY-MM-DD reali (no 2026-99-99).
+ */
+function isValidISODate(input: string | null | undefined): boolean {
+  if (!input) return false;
+  const s = String(input).trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const t = new Date(`${s}T12:00:00`).getTime();
+  if (!Number.isFinite(t)) return false;
+  // round-trip check
+  const back = new Date(`${s}T12:00:00`).toISOString().slice(0, 10);
+  return back === s;
 }
 
 function formatDateHuman(date: Date): string {
@@ -447,22 +473,37 @@ type PosTableStateRow = {
 };
 
 // ---------------------------------------------------------------------------
+// SUPABASE RESOLVER (server-safe / fail-closed)
+// ---------------------------------------------------------------------------
+
+function getSbOrThrow(passed?: any): any {
+  if (passed) return passed;
+  const sb = supabaseAdmin();
+  if (!sb) {
+    throw new Error(
+      "Supabase admin client unavailable (missing env?) in realtime-cockpit",
+    );
+  }
+  return sb as any;
+}
+
+// ---------------------------------------------------------------------------
 // FETCH DAL DB
 // ---------------------------------------------------------------------------
 
-// ✅ PATCHED: Aggiunto restaurantId parameter
+// ✅ PATCHED: Aggiunto restaurantId parameter + sb injection
 async function fetchReservationsForDate(
+  sb: any,
   date: string,
   restaurantId?: string | null,
 ): Promise<ReservationRow[]> {
-  let query = supabase
+  let query = sb
     .from("reservations")
     .select(
       "id, name, date, time, pax, status, check_in_at, check_out_at, area, source, table_number" as any,
     )
     .eq("date", date);
 
-  // ✅ PATCHED: Aggiunto filtro restaurantId
   if (restaurantId) {
     query = query.eq("restaurant_id", restaurantId);
   }
@@ -477,13 +518,14 @@ async function fetchReservationsForDate(
   return (data || []) as unknown as ReservationRow[];
 }
 
-// ✅ PATCHED: Aggiunto restaurantId parameter
+// ✅ PATCHED: Aggiunto restaurantId parameter + sb injection
 async function fetchReservationsForRange(
+  sb: any,
   startDate: string,
   endDate: string,
   restaurantId?: string | null,
 ): Promise<ReservationRow[]> {
-  let query = supabase
+  let query = sb
     .from("reservations")
     .select(
       "id, name, date, time, pax, status, check_in_at, check_out_at, area, source, table_number" as any,
@@ -491,7 +533,6 @@ async function fetchReservationsForRange(
     .gte("date", startDate)
     .lte("date", endDate);
 
-  // ✅ PATCHED: Aggiunto filtro restaurantId
   if (restaurantId) {
     query = query.eq("restaurant_id", restaurantId);
   }
@@ -506,15 +547,16 @@ async function fetchReservationsForRange(
   return (data || []) as unknown as ReservationRow[];
 }
 
-// ✅ PATCHED: Aggiunto restaurantId parameter
+// ✅ PATCHED: Aggiunto restaurantId parameter + sb injection
 async function fetchWaitingListForDate(
+  sb: any,
   date: string,
   restaurantId?: string | null,
 ): Promise<WaitingRow[]> {
   const baseSelect =
     "id, name, party_size, reservation_time, status, reservation_date" as any;
 
-  let query = supabase
+  let query = sb
     .from("waiting_list")
     .select(baseSelect)
     .eq("reservation_date", date);
@@ -533,7 +575,7 @@ async function fetchWaitingListForDate(
       error,
     );
 
-    let retryQuery = supabase
+    let retryQuery = sb
       .from("waiting_list")
       .select(baseSelect)
       .eq("reservation_date", date);
@@ -562,11 +604,12 @@ async function fetchWaitingListForDate(
   }));
 }
 
-// ✅ PATCHED: Aggiunto restaurantId parameter
+// ✅ PATCHED: Aggiunto restaurantId parameter + sb injection
 async function fetchRestaurantAreasMap(
+  sb: any,
   restaurantId?: string | null,
 ): Promise<Map<string, string>> {
-  let query = supabase.from("restaurant_areas").select("id, name" as any);
+  let query = sb.from("restaurant_areas").select("id, name" as any);
 
   if (restaurantId) {
     query = query.eq("restaurant_id", restaurantId);
@@ -582,9 +625,7 @@ async function fetchRestaurantAreasMap(
       error,
     );
 
-    let retryQuery = supabase
-      .from("restaurant_areas")
-      .select("id, name" as any);
+    let retryQuery = sb.from("restaurant_areas").select("id, name" as any);
 
     if (restaurantId) {
       retryQuery = retryQuery.eq("restaurant_id", restaurantId);
@@ -618,8 +659,9 @@ async function fetchRestaurantAreasMap(
   return map;
 }
 
-// ✅ PATCHED: Aggiunto restaurantId parameter
+// ✅ PATCHED: Aggiunto restaurantId parameter + sb injection
 async function fetchTableAreaLookup(
+  sb: any,
   restaurantId?: string | null,
 ): Promise<Map<number, string>> {
   const candidates: Array<{ table: string; select: string }> = [
@@ -630,7 +672,7 @@ async function fetchTableAreaLookup(
   ];
 
   for (const c of candidates) {
-    let query = supabase.from(c.table).select(c.select as any);
+    let query = (sb as any).from(c.table).select(c.select as any);
 
     if (restaurantId) {
       query = query.eq("restaurant_id", restaurantId);
@@ -663,8 +705,9 @@ async function fetchTableAreaLookup(
   return new Map();
 }
 
-// ✅ PATCHED: Aggiunto restaurantId parameter
+// ✅ PATCHED: Aggiunto restaurantId parameter + sb injection
 async function fetchTableOccupancyRows(
+  sb: any,
   restaurantId?: string | null,
 ): Promise<TableRowFlexible[]> {
   const BASE =
@@ -691,7 +734,7 @@ async function fetchTableOccupancyRows(
   let lastError: any = null;
 
   for (const sel of selects) {
-    let query = supabase.from("table_occupancy").select(sel as any);
+    let query = sb.from("table_occupancy").select(sel as any);
 
     if (restaurantId) {
       query = query.eq("restaurant_id", restaurantId);
@@ -718,10 +761,12 @@ async function fetchTableOccupancyRows(
  * Robusto: prova select con courses, se non esiste colonna -> retry senza.
  */
 async function fetchPosTableStateMap(params: {
+  sb: any;
   restaurantId?: string | null;
   tableIds?: string[];
 }): Promise<Map<string, PosTableStateRow>> {
   const map = new Map<string, PosTableStateRow>();
+  const sb = params.sb;
   const restaurantId = params.restaurantId || null;
   if (!restaurantId) return map;
 
@@ -730,7 +775,7 @@ async function fetchPosTableStateMap(params: {
   const withCourses = `${baseCols},courses,courses_updated_at`;
 
   const run = async (selectCols: string) => {
-    let q = supabase
+    let q = sb
       .from("pos_table_state")
       .select(selectCols as any)
       .eq("restaurant_id", restaurantId);
@@ -743,7 +788,7 @@ async function fetchPosTableStateMap(params: {
   // 1) tenta con courses
   let { data, error } = await run(withCourses);
 
-  // 2) fallback senza courses (schema attuale della tua foto)
+  // 2) fallback senza courses
   if (error) {
     const msg = String((error as any)?.message || "");
     const looksLikeMissingCol =
@@ -851,7 +896,6 @@ function computeTableSummaryAndItems(params: {
     resByTable.get(r.table_number)!.push(r);
   }
 
-  // preferisco quella con check-in più recente
   for (const [, list] of resByTable.entries()) {
     list.sort((a, b) => {
       const ta = a.check_in_at ? new Date(a.check_in_at).getTime() : 0;
@@ -900,7 +944,6 @@ function computeTableSummaryAndItems(params: {
       t.booking_id ??
       null) as string | null;
 
-    // linked reservation (per UI)
     let linked: ReservationRow | null = null;
     if (effectiveResId) linked = resById.get(effectiveResId) || null;
     if (!linked && t.table_number != null)
@@ -909,7 +952,6 @@ function computeTableSummaryAndItems(params: {
     const linkedReservationsCount =
       t.table_number != null ? resByTable.get(t.table_number)?.length || 0 : 0;
 
-    // POS merge
     const pos = params.posByTableId?.get(String(t.id)) || null;
     const billStatus = derivePosBillStatus(pos);
 
@@ -932,7 +974,6 @@ function computeTableSummaryAndItems(params: {
       fully_seated: t.fully_seated ?? null,
       fully_seated_at: t.fully_seated_at ?? null,
 
-      // guest link
       guest_reservation_id: linked ? linked.id : effectiveResId,
       guest_name: linked?.name ?? null,
       guest_pax: linked?.pax ?? null,
@@ -941,7 +982,6 @@ function computeTableSummaryAndItems(params: {
       has_reservation_link: Boolean(linked),
       linkedReservationsCount,
 
-      // POS (conto)
       pos_has_order: typeof pos?.has_order === "boolean" ? pos.has_order : null,
       pos_last_order_at: pos?.last_order_at ?? null,
       pos_ticket_id: pos?.ticket_id ?? null,
@@ -954,11 +994,9 @@ function computeTableSummaryAndItems(params: {
       pos_updated_at: pos?.updated_at ?? null,
       pos_created_at: pos?.created_at ?? null,
 
-      // courses (se esiste)
       pos_courses: pos?.courses ?? null,
       pos_courses_updated_at: pos?.courses_updated_at ?? null,
 
-      // helpers UI
       pos_bill_status: billStatus,
       pos_course_stage: courseProg.stage,
       pos_course_summary: courseProg.summary,
@@ -1509,7 +1547,6 @@ function buildServiceQueue(
         fullySeatedAt: t.fully_seated_at as string,
         waitingMinutes,
 
-        // extra compat
         id: `svc_${t.id}`,
         title: "Attesa portate",
         minutes: waitingMinutes,
@@ -1646,15 +1683,21 @@ function buildAlerts(params: {
 }
 
 // ---------------------------------------------------------------------------
-// COSTRUTTORE PRINCIPALE SNAPSHOT — ✅ PATCHED VERSION
+// COSTRUTTORE PRINCIPALE SNAPSHOT — ✅ PATCHED VERSION (server-safe)
 // ---------------------------------------------------------------------------
 
-// ✅ PATCHED: Aggiunto restaurantId alle options
 export async function buildCockpitLiveSnapshot(options?: {
   date?: string;
   restaurantId?: string | null;
+
+  // ✅ injection: route handler può passare il suo client (cookie-aware)
+  supabase?: any;
 }): Promise<CockpitLiveSnapshot> {
-  const date = options?.date || todayISO();
+  const sb = getSbOrThrow(options?.supabase);
+
+  const dateCandidate = options?.date || null;
+  const date = isValidISODate(dateCandidate) ? (dateCandidate as string) : todayISO();
+
   const restaurantId = options?.restaurantId || null;
   const now = new Date();
 
@@ -1663,7 +1706,6 @@ export async function buildCockpitLiveSnapshot(options?: {
   startDateObj.setDate(startDateObj.getDate() - 6);
   const startDate = startDateObj.toISOString().split("T")[0];
 
-  // 1) fetch base
   const [
     areasById,
     tableAreaLookup,
@@ -1672,22 +1714,21 @@ export async function buildCockpitLiveSnapshot(options?: {
     waitingList,
     tableRows,
   ] = await Promise.all([
-    fetchRestaurantAreasMap(restaurantId),
-    fetchTableAreaLookup(restaurantId),
-    fetchReservationsForDate(date, restaurantId),
-    fetchReservationsForRange(startDate, endDate, restaurantId),
-    fetchWaitingListForDate(date, restaurantId),
-    fetchTableOccupancyRows(restaurantId),
+    fetchRestaurantAreasMap(sb, restaurantId),
+    fetchTableAreaLookup(sb, restaurantId),
+    fetchReservationsForDate(sb, date, restaurantId),
+    fetchReservationsForRange(sb, startDate, endDate, restaurantId),
+    fetchWaitingListForDate(sb, date, restaurantId),
+    fetchTableOccupancyRows(sb, restaurantId),
   ]);
 
-  // 2) fetch POS in base ai tavoli presenti (ottimizzato)
   const tableIds = (tableRows || []).map((t) => String(t.id)).filter(Boolean);
   const posByTableId = await fetchPosTableStateMap({
+    sb,
     restaurantId,
     tableIds,
   });
 
-  // 3) compute tables (+ POS merge)
   const tableData = computeTableSummaryAndItems({
     rows: tableRows,
     areasById,
