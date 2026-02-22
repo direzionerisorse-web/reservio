@@ -114,3 +114,5 @@ temp_supabase.ts
 # local temp
 temp_supabase.ts
 
+_docs_page_dump.txt
+_schema_local.sql
