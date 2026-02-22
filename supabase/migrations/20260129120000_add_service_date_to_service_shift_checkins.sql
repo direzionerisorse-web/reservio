@@ -103,6 +103,12 @@ end $$;
 -- 3) Indexes (schema-proof: if restaurant_id exists create composite index, otherwise date-only)
 do $$
 begin
+  -- 2030 hardening: table may not exist in this migration chain (replay/db pull)
+  if to_regclass('public.service_shift_checkins') is null then
+    raise notice 'Skipping indexes: public.service_shift_checkins does not exist (yet).';
+    return;
+  end if;
+
   if exists (
     select 1 from information_schema.columns
     where table_schema='public' and table_name='service_shift_checkins' and column_name='restaurant_id'

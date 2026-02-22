@@ -37,20 +37,38 @@ do $$
 declare
   r record;
 begin
+  -- raccogli restaurant_id da più fonti senza rompere se qualche tabella non esiste
+  create temp table if not exists tmp_rids(restaurant_id uuid) on commit drop;
+
+  insert into tmp_rids(restaurant_id)
+  select restaurant_id from public.restaurant_areas where restaurant_id is not null;
+
+  -- ops_departments (solo se esiste)
+  if to_regclass('public.ops_departments') is not null then
+    execute 'insert into tmp_rids(restaurant_id)
+             select restaurant_id from public.ops_departments where restaurant_id is not null';
+  end if;
+
+  -- staff_people (solo se esiste)
+  if to_regclass('public.staff_people') is not null then
+    execute 'insert into tmp_rids(restaurant_id)
+             select restaurant_id from public.staff_people where restaurant_id is not null';
+  end if;
+
+  -- service_shifts (solo se esiste)
+  if to_regclass('public.service_shifts') is not null then
+    execute 'insert into tmp_rids(restaurant_id)
+             select restaurant_id from public.service_shifts where restaurant_id is not null';
+  end if;
+
+  -- reservations (solo se esiste)
+  if to_regclass('public.reservations') is not null then
+    execute 'insert into tmp_rids(restaurant_id)
+             select restaurant_id from public.reservations where restaurant_id is not null';
+  end if;
+
   for r in
-    select distinct restaurant_id
-    from (
-      select restaurant_id from public.restaurant_areas
-      union all
-      select restaurant_id from public.ops_departments
-      union all
-      select restaurant_id from public.staff_people
-      union all
-      select restaurant_id from public.service_shifts
-      union all
-      select restaurant_id from public.reservations
-    ) t
-    where restaurant_id is not null
+    select distinct restaurant_id from tmp_rids where restaurant_id is not null
   loop
     perform public.ensure_default_restaurant_areas(r.restaurant_id);
   end loop;
