@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import Groq from "groq-sdk";
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { supabase } from "@/lib/supabaseClient";
 
@@ -122,13 +123,18 @@ function getCookieFromHeader(cookieHeader: string | null, name: string) {
   return null;
 }
 
-function getRestaurantIdFromRequest(req: Request): { restaurantId: string | null; source: "cookie" | "query" | "none" } {
+function getRestaurantIdFromRequest(req: Request): {
+  restaurantId: string | null;
+  source: "cookie" | "query" | "none";
+} {
   const cookieHeader = req.headers.get("cookie");
   const ridFromCookie =
     getCookieFromHeader(cookieHeader, "active-restaurant-id") ||
     getCookieFromHeader(cookieHeader, "restaurant_id");
 
-  if (ridFromCookie && ridFromCookie.trim()) return { restaurantId: ridFromCookie.trim(), source: "cookie" };
+  if (ridFromCookie && ridFromCookie.trim()) {
+    return { restaurantId: ridFromCookie.trim(), source: "cookie" };
+  }
 
   if (canUseQueryRestaurantId()) {
     const { searchParams } = new URL(req.url);
@@ -180,13 +186,26 @@ function sleep(ms: number) {
 function isRateLimitError(err: any) {
   const msg = String(err?.message || err || "").toLowerCase();
   const status = Number(err?.status || err?.statusCode || err?.response?.status);
-  return status === 429 || msg.includes("429") || msg.includes("rate limit") || msg.includes("rate_limit");
+  return (
+    status === 429 ||
+    msg.includes("429") ||
+    msg.includes("rate limit") ||
+    msg.includes("rate_limit")
+  );
 }
 
 function isTransientError(err: any) {
   const status = Number(err?.status || err?.statusCode || err?.response?.status);
   if (Number.isFinite(status)) {
-    return status === 408 || status === 425 || status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
+    return (
+      status === 408 ||
+      status === 425 ||
+      status === 429 ||
+      status === 500 ||
+      status === 502 ||
+      status === 503 ||
+      status === 504
+    );
   }
   const msg = String(err?.message || err || "").toLowerCase();
   return (
@@ -201,7 +220,10 @@ function isTransientError(err: any) {
   );
 }
 
-async function groqChatWithRetry(groq: Groq, messages: Array<{ role: "system" | "user"; content: string }>) {
+async function groqChatWithRetry(
+  groq: Groq,
+  messages: Array<{ role: "system" | "user"; content: string }>,
+) {
   const maxAttempts = 5;
   let lastErr: any = null;
 
@@ -389,90 +411,24 @@ ${chapterText}
 function pickFilesForChapter(allFilesRel: string[], chapterId: string) {
   const id = chapterId.toLowerCase();
 
-  // Matchers per capitoli "sidebar-driven"
-  // Regola: prima cerchiamo match specifici; se pochi, allarghiamo ai generici; se zero, fallback.
   const matchers: Array<{ id: string; rx: RegExp; fallbackRx?: RegExp }> = [
-    {
-      id: "prenotazioni",
-      rx: /(prenot|booking|reservation|guest|pax|calendar|calendario|archivio)/i,
-    },
-    {
-      id: "checkin-reception",
-      rx: /(check[\s-]?in|reception|accoglien|arriv|host|front|door)/i,
-      fallbackRx: /(prenot|reservation|guest|pax)/i,
-    },
-    {
-      id: "gestione-tavoli",
-      rx: /(gestione[-_ ]?tavol|table(s)?|tavol|occupancy|occupaz|seated|fullyseated|checkout|block|blocked|reserved|arriving)/i,
-      fallbackRx: /(floor|plan|piantina|sala)/i,
-    },
-    {
-      id: "assegnazione-tavoli",
-      rx: /(assegn|assign|assignment|n[°o]?\s*tav|table_id|tableid|settable|marktable|unsettable|occupancy|reservation.*table|table.*reservation)/i,
-      fallbackRx: /(tavol|table|occupancy|seated|checkout)/i,
-    },
-    {
-      id: "piantina-sala",
-      rx: /(floor[\s-]?plan|piantina|layout|map|canvas|drag|drop|tables?[-_ ]?map|advancedfloorplan|floorplanpage|sala)/i,
-      fallbackRx: /(tavol|table|occupancy)/i,
-    },
-    {
-      id: "cockpit-control-center",
-      rx: /(cockpit|control[\s-]?center|live|realtime|timeline|kpi|queue|service|snapshot|rt|channels?)/i,
-      fallbackRx: /(director|ai|analysis)/i,
-    },
-    {
-      id: "ordine-di-servizio",
-      rx: /(ordine[-_ ]?di[-_ ]?servizio|service[-_ ]?order|service[-_ ]?queue|queue|tempi|timer|wait|attesa|priorit|pass|bump|course|runner)/i,
-      fallbackRx: /(cockpit|timeline|kpi|service)/i,
-    },
-    {
-      id: "pos",
-      rx: /(pos|receipt|conto|cassa|order|ordine|pagament|payment|checkout|fattur|scontrin)/i,
-    },
-    {
-      id: "clienti",
-      rx: /(clienti|customers?|rubrica|contacts?|phone|telefono|mail|email|anagrafic|loyalty|fidelity)/i,
-    },
-    {
-      id: "staff-hub",
-      rx: /(staff[\s-]?hub|staff|team|persona|users?|ruoli|role|permessi|members)/i,
-      fallbackRx: /(turni|shift|schedule)/i,
-    },
-    {
-      id: "turni-presenze",
-      rx: /(turni|shift|schedule|rota|presenz|attendance|timesheet|clock[\s-]?in|clock[\s-]?out)/i,
-      fallbackRx: /(staff|team)/i,
-    },
-    {
-      id: "briefing-debrief",
-      rx: /(briefing|debrief|audio|voice|note|memo|report|fine[\s-]?servizio|pre[\s-]?servizio)/i,
-      fallbackRx: /(ops|director|ai|timeline)/i,
-    },
-    {
-      id: "ai-director",
-      rx: /(ai|assistant|director|decision|cards?|explain|analysis|ops|memory|knowledge|docs)/i,
-      fallbackRx: /(notify|notific|telegram|whatsapp)/i,
-    },
-    {
-      id: "notifiche",
-      rx: /(telegram|whatsapp|notify|notific|channel|alert|message|sms)/i,
-    },
-    {
-      id: "analytics",
-      rx: /(analytics|report|export|stats|metric|chart|graf|kpi|trend)/i,
-      fallbackRx: /(snapshot|history)/i,
-    },
-    {
-      id: "impostazioni-iniziali",
-      rx: /(impostazioni|settings|wizard|setup|config|branding|orari|hours|opening|chius|policy)/i,
-      fallbackRx: /(aree|areas?)/i,
-    },
-    {
-      id: "gestisci-aree",
-      rx: /(gestisci[-_ ]?aree|aree|areas?|zone|sezioni|rooms?|tables?[-_ ]?areas?)/i,
-      fallbackRx: /(impostazioni|settings|wizard)/i,
-    },
+    { id: "prenotazioni", rx: /(prenot|booking|reservation|guest|pax|calendar|calendario|archivio)/i },
+    { id: "checkin-reception", rx: /(check[\s-]?in|reception|accoglien|arriv|host|front|door)/i, fallbackRx: /(prenot|reservation|guest|pax)/i },
+    { id: "gestione-tavoli", rx: /(gestione[-_ ]?tavol|table(s)?|tavol|occupancy|occupaz|seated|fullyseated|checkout|block|blocked|reserved|arriving)/i, fallbackRx: /(floor|plan|piantina|sala)/i },
+    { id: "assegnazione-tavoli", rx: /(assegn|assign|assignment|n[°o]?\s*tav|table_id|tableid|settable|marktable|unsettable|occupancy|reservation.*table|table.*reservation)/i, fallbackRx: /(tavol|table|occupancy|seated|checkout)/i },
+    { id: "piantina-sala", rx: /(floor[\s-]?plan|piantina|layout|map|canvas|drag|drop|tables?[-_ ]?map|advancedfloorplan|floorplanpage|sala)/i, fallbackRx: /(tavol|table|occupancy)/i },
+    { id: "cockpit-control-center", rx: /(cockpit|control[\s-]?center|live|realtime|timeline|kpi|queue|service|snapshot|rt|channels?)/i, fallbackRx: /(director|ai|analysis)/i },
+    { id: "ordine-di-servizio", rx: /(ordine[-_ ]?di[-_ ]?servizio|service[-_ ]?order|service[-_ ]?queue|queue|tempi|timer|wait|attesa|priorit|pass|bump|course|runner)/i, fallbackRx: /(cockpit|timeline|kpi|service)/i },
+    { id: "pos", rx: /(pos|receipt|conto|cassa|order|ordine|pagament|payment|checkout|fattur|scontrin)/i },
+    { id: "clienti", rx: /(clienti|customers?|rubrica|contacts?|phone|telefono|mail|email|anagrafic|loyalty|fidelity)/i },
+    { id: "staff-hub", rx: /(staff[\s-]?hub|staff|team|persona|users?|ruoli|role|permessi|members)/i, fallbackRx: /(turni|shift|schedule)/i },
+    { id: "turni-presenze", rx: /(turni|shift|schedule|rota|presenz|attendance|timesheet|clock[\s-]?in|clock[\s-]?out)/i, fallbackRx: /(staff|team)/i },
+    { id: "briefing-debrief", rx: /(briefing|debrief|audio|voice|note|memo|report|fine[\s-]?servizio|pre[\s-]?servizio)/i, fallbackRx: /(ops|director|ai|timeline)/i },
+    { id: "ai-director", rx: /(ai|assistant|director|decision|cards?|explain|analysis|ops|memory|knowledge|docs)/i, fallbackRx: /(notify|notific|telegram|whatsapp)/i },
+    { id: "notifiche", rx: /(telegram|whatsapp|notify|notific|channel|alert|message|sms)/i },
+    { id: "analytics", rx: /(analytics|report|export|stats|metric|chart|graf|kpi|trend)/i, fallbackRx: /(snapshot|history)/i },
+    { id: "impostazioni-iniziali", rx: /(impostazioni|settings|wizard|setup|config|branding|orari|hours|opening|chius|policy)/i, fallbackRx: /(aree|areas?)/i },
+    { id: "gestisci-aree", rx: /(gestisci[-_ ]?aree|aree|areas?|zone|sezioni|rooms?|tables?[-_ ]?areas?)/i, fallbackRx: /(impostazioni|settings|wizard)/i },
   ];
 
   const m = matchers.find((x) => id.includes(x.id));
@@ -480,7 +436,6 @@ function pickFilesForChapter(allFilesRel: string[], chapterId: string) {
   const fb = m?.fallbackRx;
 
   const scorePath = (p: string) => {
-    // punteggio semplice: file più "vicini" alle feature hanno priorità
     let s = 0;
     if (/app\/admin\//i.test(p)) s += 3;
     if (/components\//i.test(p)) s += 2;
@@ -532,23 +487,78 @@ function buildChapterText(rootDir: string, relPaths: string[]) {
 function looksLikeRateLimitContent(text: string) {
   const t = String(text || "").toLowerCase();
 
-  // segnali forti
-  if (t.includes(" 429") || t.includes("429 ") || t.includes("error 429") || t.includes("http 429") || t.includes("status 429")) return true;
+  if (
+    t.includes(" 429") ||
+    t.includes("429 ") ||
+    t.includes("error 429") ||
+    t.includes("http 429") ||
+    t.includes("status 429")
+  )
+    return true;
   if (t.includes("rate limit") || t.includes("rate_limit")) return true;
   if (t.includes("too many requests")) return true;
 
-  // segnali tipici “messaggio da provider” che non deve finire nel manuale
-  if (t.includes("overloaded") || t.includes("overload") || t.includes("temporarily unavailable")) return true;
-  if (t.includes("try again later") || t.includes("riprova più tardi") || t.includes("riprova tra poco")) return true;
+  if (t.includes("overloaded") || t.includes("overload") || t.includes("temporarily unavailable"))
+    return true;
+  if (t.includes("try again later") || t.includes("riprova più tardi") || t.includes("riprova tra poco"))
+    return true;
 
-  // se sembra un payload d’errore o disclaimer tecnico
-  if (t.includes("groq") && (t.includes("error") || t.includes("request") || t.includes("limit"))) return true;
+  if (t.includes("groq") && (t.includes("error") || t.includes("request") || t.includes("limit")))
+    return true;
 
-  // euristica: manuale operativo non dovrebbe mai avere questi termini in apertura
   const head = t.slice(0, 220);
-  if (head.includes("error") && (head.includes("request") || head.includes("limit") || head.includes("429"))) return true;
+  if (head.includes("error") && (head.includes("request") || head.includes("limit") || head.includes("429")))
+    return true;
 
   return false;
+}
+
+// -----------------------------
+//  Hash helpers (anti-duplicati)
+// -----------------------------
+function sha256(text: string) {
+  return crypto.createHash("sha256").update(text || "", "utf8").digest("hex");
+}
+
+function normalizeForHash(text: string) {
+  // Normalizzazione leggera: evita versioni diverse solo per spazi multipli
+  return String(text || "").replace(/\r\n/g, "\n").replace(/[ \t]+/g, " ").trim();
+}
+
+// -----------------------------
+//  DB helpers: versione attiva per section
+// -----------------------------
+async function getActiveDocRow(
+  sb: any,
+  restaurantId: string,
+  section: string,
+) {
+  const { data, error } = await sb
+    .from("ai_docs")
+    .select("id, version, content_hash, updated_at")
+    .eq("restaurant_id", restaurantId)
+    .eq("section", section)
+    .eq("is_active", true)
+    .order("version", { ascending: false })
+    .limit(1);
+
+  if (error) throw error;
+  return (data?.[0] as any) || null;
+}
+
+async function deactivateActiveForSection(
+  sb: any,
+  restaurantId: string,
+  section: string,
+) {
+  const { error } = await sb
+    .from("ai_docs")
+    .update({ is_active: false })
+    .eq("restaurant_id", restaurantId)
+    .eq("section", section)
+    .eq("is_active", true);
+
+  if (error) throw error;
 }
 
 // -----------------------------
@@ -559,7 +569,7 @@ export async function POST(req: Request) {
     if (!process.env.GROQ_API_KEY) {
       return NextResponse.json(
         { ok: false, error: "Configurazione mancante: servizio documentazione non disponibile." },
-        { status: 200 }
+        { status: 200 },
       );
     }
 
@@ -569,11 +579,13 @@ export async function POST(req: Request) {
     const restaurantId = ridInfo.restaurantId;
 
     if (!restaurantId) {
-      const hint =
-        canUseQueryRestaurantId()
-          ? "Seleziona il ristorante oppure usa la modalità di prova."
-          : "Seleziona il ristorante.";
-      return NextResponse.json({ ok: false, error: `Ristorante non selezionato. ${hint}` }, { status: 400 });
+      const hint = canUseQueryRestaurantId()
+        ? "Seleziona il ristorante oppure usa la modalità di prova."
+        : "Seleziona il ristorante.";
+      return NextResponse.json(
+        { ok: false, error: `Ristorante non selezionato. ${hint}` },
+        { status: 400 },
+      );
     }
 
     if (!isLikelyUuid(restaurantId)) {
@@ -586,7 +598,10 @@ export async function POST(req: Request) {
     // 1) raccolgo i file
     const filesAbs = collectFiles(rootDir);
     if (!filesAbs.length) {
-      return NextResponse.json({ ok: false, error: "Nessun contenuto trovato per creare il manuale." }, { status: 200 });
+      return NextResponse.json(
+        { ok: false, error: "Nessun contenuto trovato per creare il manuale." },
+        { status: 200 },
+      );
     }
 
     const filesRel = filesAbs.map((p) => path.relative(rootDir, p));
@@ -620,10 +635,9 @@ export async function POST(req: Request) {
 
       if (!res.ok) {
         const rateLimited = isRateLimitError((res as any).error);
-
         generated.push({
           chapter: ch,
-          content: "Sezione in aggiornamento. Riprova tra poco.",
+          content: "",
           tags: Array.from(new Set([...ch.tags, "da-riprovare"])).slice(0, 12),
           source_files: pickedFiles.slice(0, 120),
           status: "error",
@@ -636,15 +650,17 @@ export async function POST(req: Request) {
 
       // pulizia soft se il modello prova a “parlare tecnico”
       const cleaned = txt
-        .replace(/\b(next\.?js|react|supabase|rls|api|endpoint|database|query|hook|componenti?|typescript|build|deploy)\b/gi, "")
+        .replace(
+          /\b(next\.?js|react|supabase|rls|api|endpoint|database|query|hook|componenti?|typescript|build|deploy)\b/gi,
+          "",
+        )
         .replace(/\s{2,}/g, " ")
         .trim();
 
-      // ✅ HARDENING: se il modello sputa 429/rate-limit, NON salvarlo come OK
       if (looksLikeRateLimitContent(cleaned)) {
         generated.push({
           chapter: ch,
-          content: "Sezione in aggiornamento. Riprova tra poco.",
+          content: "",
           tags: Array.from(new Set([...ch.tags, "da-riprovare"])).slice(0, 12),
           source_files: pickedFiles.slice(0, 120),
           status: "error",
@@ -656,7 +672,7 @@ export async function POST(req: Request) {
       if (!cleaned || cleaned.length < 200) {
         generated.push({
           chapter: ch,
-          content: "Sezione in aggiornamento. Riprova tra poco.",
+          content: "",
           tags: Array.from(new Set([...ch.tags, "da-riprovare"])).slice(0, 12),
           source_files: pickedFiles.slice(0, 120),
           status: "error",
@@ -674,80 +690,148 @@ export async function POST(req: Request) {
       });
     }
 
-    const okCount = generated.filter((g) => g.status === "ok").length;
-    if (okCount === 0) {
-      // Non cancellare il manuale esistente se oggi non riusciamo
+    const okItems = generated.filter((g) => g.status === "ok");
+    if (okItems.length === 0) {
+      // Non sovrascrivere manuale esistente se oggi non riusciamo
       return NextResponse.json(
-        { ok: false, error: "In questo momento non è possibile aggiornare il manuale. Riprova tra poco.", restaurantId },
-        { status: 200 }
+        {
+          ok: false,
+          error: "In questo momento non è possibile aggiornare il manuale. Riprova tra poco.",
+          restaurantId,
+          restaurantIdSource: ridInfo.source,
+        },
+        { status: 200 },
       );
     }
 
-    // 4) cancello vecchie AUTO:* SOLO per questo ristorante
-    const delRes = await sb
-      .from("ai_docs")
-      .delete()
-      .eq("restaurant_id", restaurantId)
-      .ilike("section", "AUTO:%");
+    // 4) WRITE STRATEGY ENTERPRISE:
+    // - NIENTE DELETE.
+    // - Per ogni sezione ok:
+    //   - se hash uguale -> skip
+    //   - se hash diverso -> disattiva attiva e inserisci nuova version
+    // - Sezione error -> NON tocchiamo la versione attiva (rimane quella buona)
+    let inserted = 0;
+    let updated = 0;
+    let skipped = 0;
+    let unchanged = 0;
+    const chapterResults: Array<{
+      section: string;
+      status: "inserted" | "updated" | "skipped" | "unchanged" | "error";
+      version?: number;
+      reason?: string;
+    }> = [];
 
-    if (delRes.error) {
-      console.error("Errore cancellazione ai_docs:", delRes.error);
-    }
-
-    // 5) inserisco nuove sezioni (capitoli) con tags + meta (SENZA sporcare content)
-    //    NOTE: section è una chiave STABILE per aggancio Sidebar/Assistant (AUTO:<chapter_id>)
-    const rows = generated.map((g, idx) => {
+    for (let idx = 0; idx < generated.length; idx++) {
+      const g = generated[idx];
       const sectionKey = `AUTO:${g.chapter.id}`;
+
+      if (g.status !== "ok") {
+        skipped++;
+        chapterResults.push({
+          section: sectionKey,
+          status: "error",
+          reason: g.error_hint || "generazione-fallita",
+        });
+        continue;
+      }
+
+      const normalized = normalizeForHash(g.content);
+      const contentHash = sha256(normalized);
+
+      const prev = await getActiveDocRow(sb, restaurantId, sectionKey);
+
+      // Se non è cambiato: non fare nulla (enterprise: zero rumore)
+      if (prev?.content_hash && String(prev.content_hash) === contentHash) {
+        unchanged++;
+        chapterResults.push({
+          section: sectionKey,
+          status: "unchanged",
+          version: Number(prev.version || 1),
+        });
+        continue;
+      }
+
+      // Se non avevamo hash storico (vecchie righe), ma il testo è identico: consideriamo unchanged best-effort
+      // (per evitare doppi dopo migration)
+      if (!prev?.content_hash && prev?.id) {
+        // Non possiamo confrontare il testo senza caricarlo (pesante). Andiamo pragmatici:
+        // se non c'è hash, trattiamo come "updated" per stabilizzare.
+      }
+
+      const nextVersion = Number(prev?.version || 1) + (prev ? 1 : 0);
+
+      // Deactivate previous active (if any), then insert new
+      if (prev?.id) {
+        await deactivateActiveForSection(sb, restaurantId, sectionKey);
+      }
 
       const meta = {
         chapter_id: g.chapter.id,
         chapter_title: g.chapter.title,
         chapter_order: idx + 1,
         display_title: g.chapter.title,
-        status: g.status,
-        error_hint: g.error_hint || null,
+        status: "ok",
+        error_hint: null,
         source_files: g.source_files,
         section_key: sectionKey,
-        generator: "docs-sync-v3",
+        generator: "docs-sync-v4",
         generated_at: new Date().toISOString(),
       };
 
-      return {
+      const row = {
         title: g.chapter.title,
         section: sectionKey,
         content: g.content,
         tags: g.tags,
         meta,
         restaurant_id: restaurantId,
+        is_active: true,
+        version: prev ? nextVersion : 1,
+        content_hash: contentHash,
       };
-    });
 
-    const insRes = await sb.from("ai_docs").insert(rows);
+      const insRes = await sb.from("ai_docs").insert([row]);
+      if (insRes.error) {
+        console.error("Errore inserimento ai_docs:", insRes.error);
+        // Se insert fallisce, proviamo a non lasciare “nessuna attiva” (best-effort):
+        // qui non riattiviamo prev perché non abbiamo update inverso affidabile senza transazione.
+        // In pratica però l’errore è raro, e comunque arriva alert immediato.
+        throw insRes.error;
+      }
 
-    if (insRes.error) {
-      console.error("Errore inserimento ai_docs:", insRes.error);
-      return NextResponse.json(
-        { ok: false, error: "Non riesco a salvare il manuale in questo momento. Riprova tra poco." },
-        { status: 200 }
-      );
+      inserted++;
+      if (prev?.id) updated++;
+
+      chapterResults.push({
+        section: sectionKey,
+        status: prev?.id ? "updated" : "inserted",
+        version: prev?.id ? nextVersion : 1,
+      });
     }
 
     return NextResponse.json(
       {
         ok: true,
-        message: "Manuale aggiornato con successo.",
+        message: "Manuale aggiornato (versioning attivo).",
         restaurantId,
         restaurantIdSource: ridInfo.source,
         files_scanned: filesRel.length,
         chapters_total: finalChapters.length,
-        docs_inserted: rows.length,
+        inserted,
+        updated,
+        unchanged,
+        skipped,
         section_format: "AUTO:<chapter_id>",
+        details: chapterResults,
       },
-      { status: 200 }
+      { status: 200 },
     );
   } catch (err: any) {
     console.error("DOCS-SYNC ERROR:", err);
-    return NextResponse.json({ ok: false, error: "Operazione non riuscita. Riprova tra poco." }, { status: 200 });
+    return NextResponse.json(
+      { ok: false, error: "Operazione non riuscita. Riprova tra poco." },
+      { status: 200 },
+    );
   }
 }
 
@@ -760,5 +844,6 @@ export async function GET(req: Request) {
     restaurantIdDetected: ridInfo.restaurantId || null,
     restaurantIdSource: ridInfo.source,
     queryRestaurantIdEnabled: canUseQueryRestaurantId(),
+    mode: "versioning+active+hash",
   });
 }

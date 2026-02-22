@@ -2,50 +2,83 @@
 import { NextRequest, NextResponse } from "next/server";
 import { runAssistantOperatorV7 } from "./4_operations";
 import { buildAdvisorUltraSnapshot } from "@/lib/advisorUltra";
+import { setConversationContext, safeLogInteraction } from "./1_core";
+
+const ADMIN_DASH_CANONICAL = "/admin/admin-dashboard";
+const ADMIN_DASH_LEGACY = "/admin-dashboard";
+
+function canonicalizeAdminDashboardPath(to: string) {
+  const t = (to || "").trim();
+  if (!t) return t;
+
+  if (t === ADMIN_DASH_LEGACY) return ADMIN_DASH_CANONICAL;
+  if (t.startsWith(ADMIN_DASH_LEGACY + "/")) {
+    return ADMIN_DASH_CANONICAL + t.slice(ADMIN_DASH_LEGACY.length);
+  }
+
+  return t;
+}
 
 function mapLogicalTargetToPath(target?: string): string | null {
   if (!target) return null;
   const t = target.toLowerCase().trim();
+
   switch (t) {
     case "dashboard":
     case "oggi":
     case "home":
-      return "/admin";
+      // ✅ Canonical dashboard
+      return ADMIN_DASH_CANONICAL;
+
     case "new_reservation":
     case "new-booking":
     case "prenotazione":
       return "/admin/reservations/manage";
+
     case "calendar":
     case "calendario":
-      return "/admin/reservations";
+      // ✅ bugfix: calendario deve andare al calendario, non a /reservations
+      return "/admin/calendar";
+
     case "reservations_general":
     case "prenotazioni_generale":
       return "/admin/reservations";
+
     case "waiting_list":
       return "/admin/prenotazioni";
+
     case "checkin":
     case "reception":
       return "/admin/checkin";
+
     case "tables":
     case "tavoli":
     case "floor":
     case "gestione_tavoli":
       return "/admin/tables/advanced-page";
+
     case "areas":
     case "aree":
       return "/admin/areas";
+
     case "analytics":
     case "analisi":
       return "/admin/analytics";
+
     case "ai_analytics":
     case "ai":
       return "/admin/ai-analytics";
+
     case "settings":
     case "setup":
     case "impostazioni":
       return "/admin/settings";
-    default:
+
+    default: {
+      // ✅ se qualcuno manda già un path, lo lasciamo passare (con canonical dashboard)
+      if (t.startsWith("/")) return canonicalizeAdminDashboardPath(t);
       return null;
+    }
   }
 }
 
@@ -66,25 +99,68 @@ function detectAdvisorIntent(message: string): boolean {
   );
 }
 
+function pickSessionId(req: NextRequest, body: any): string {
+  const fromBody =
+    body?.sessionId ||
+    body?.session_id ||
+    body?.options?.sessionId ||
+    body?.options?.session_id ||
+    null;
+
+  const fromHeader =
+    req.headers.get("x-session-id") ||
+    req.headers.get("x-wepax-session-id") ||
+    null;
+
+  const fromCookie =
+    req.cookies.get("wepax_session_id")?.value ||
+    req.cookies.get("session_id")?.value ||
+    null;
+
+  const raw = String(fromBody || fromHeader || fromCookie || "").trim();
+  if (raw) return raw.slice(0, 180);
+
+  // Node runtime: crypto.randomUUID disponibile.
+  // Fallback ultra-safe: timestamp + random.
+  try {
+    
+    const uuid = (globalThis as any)?.crypto?.randomUUID?.();
+    if (uuid) return String(uuid);
+  } catch {
+    //
+  }
+
+  return `sess_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
 // ============================================================================
 // HANDLER PRINCIPALE
 // ============================================================================
 
 export async function POST(req: NextRequest) {
+  const t0 = Date.now();
+
+  // variabili che vogliamo loggare anche in catch
+  let restaurantId: string | null = null;
+  let sessionId: string | null = null;
+  let userMessage = "";
+  let mode = "chat";
+
   try {
     const body: any = await req.json().catch(() => ({}));
 
-    const userMessage: string = String(body?.message || "").trim();
-    const mode: string = String(body?.mode || "chat"); // chat | advisor | cockpit_decision_cards
+    userMessage = String(body?.message || "").trim();
+    mode = String(body?.mode || "chat"); // chat | advisor | cockpit_decision_cards
     const options: any = body?.options || {};
 
     // ✅ ENTERPRISE TENANT GUARD (evita prenotazioni "chat" senza restaurant_id)
-    const restaurantId: string | null =
+    restaurantId =
       body?.restaurantId ||
       body?.tenantId ||
       options?.restaurantId ||
       options?.tenantId ||
       req.headers.get("x-restaurant-id") ||
+      req.headers.get("x-tenant-id") ||
       null;
 
     if (!restaurantId) {
@@ -98,19 +174,23 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // ✅ session_id (enterprise): per tracing + state scope + logging
+    sessionId = pickSessionId(req, body);
+
+    // Imposta contesto conversazione (tenant/session) per state scoped (fail-soft)
+    setConversationContext({ restaurant_id: restaurantId, session_id: sessionId });
+
     // Normalizza in tutte le shape possibili (body + options)
     body.restaurantId = restaurantId;
     body.tenantId = restaurantId;
-    body.options = { ...(options || {}), restaurantId, tenantId: restaurantId };
+    body.sessionId = sessionId;
+    body.options = { ...(options || {}), restaurantId, tenantId: restaurantId, sessionId };
 
     const autoCreateReservations = body.options.autoCreateReservations ?? true;
     const autoSendWhatsApp = body.options.autoSendWhatsApp ?? false;
 
     if (!userMessage && mode !== "cockpit_decision_cards") {
-      return NextResponse.json(
-        { ok: false, error: "Messaggio mancante" },
-        { status: 400 },
-      );
+      return NextResponse.json({ ok: false, error: "Messaggio mancante" }, { status: 400 });
     }
 
     // ======================================================================
@@ -121,7 +201,6 @@ export async function POST(req: NextRequest) {
       // body contiene: restaurantId, config, snapshot, metrics
       const { config, snapshot, metrics } = body;
 
-      // Genera analisi con Groq diretta (senza conversazione)
       const analysis = await generateCockpitAnalysisWithGroq({
         restaurantId,
         config,
@@ -129,25 +208,52 @@ export async function POST(req: NextRequest) {
         metrics,
       });
 
+      // best-effort log: anche qui
+      void safeLogInteraction(
+        "cockpit_decision_cards",
+        analysis,
+        {
+          mode,
+          feature: "cockpit_decision_cards",
+          has_metrics: !!metrics,
+          has_config: !!config,
+        },
+        {
+          restaurant_id: restaurantId,
+          session_id: sessionId,
+          latency_ms: Date.now() - t0,
+        },
+      );
+
       return NextResponse.json(
         {
           ok: true,
           analysis, // testo markdown con raccomandazioni
           mode: "cockpit_decision_cards",
           navigateTo: null,
+          meta: { sessionId },
         },
         { status: 200 },
       );
     }
 
     // ======================================================================
-    // MODE: default (chat / advisor)
+    // MODE: advisor “oggi”
     // ======================================================================
 
     if (detectAdvisorIntent(userMessage)) {
-      const markdownSnapshot = await buildAdvisorUltraSnapshot({
-        restaurantId,
-      });
+      const markdownSnapshot = await buildAdvisorUltraSnapshot({ restaurantId });
+
+      void safeLogInteraction(
+        userMessage,
+        markdownSnapshot,
+        { mode: "advisor", advisor: true },
+        {
+          restaurant_id: restaurantId,
+          session_id: sessionId,
+          latency_ms: Date.now() - t0,
+        },
+      );
 
       return NextResponse.json(
         {
@@ -155,7 +261,7 @@ export async function POST(req: NextRequest) {
           answer: markdownSnapshot,
           action: null,
           navigateTo: null,
-          meta: { advisor: true },
+          meta: { advisor: true, sessionId },
           brain: { usedLLM: false, parsedIntent: "advisor_today" },
           operations: [],
         },
@@ -163,12 +269,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Standard chat + LLM
+    // ======================================================================
+    // MODE: standard chat + LLM
+    // ======================================================================
+
     const result = await runAssistantOperatorV7(userMessage, {
       autoCreateReservations,
       autoSendWhatsApp,
       restaurantId,
-    });
+      sessionId, // passthrough (se 4_operations lo ignora, ok)
+    } as any);
 
     const { reply, brain, operations } = result;
 
@@ -181,13 +291,35 @@ export async function POST(req: NextRequest) {
       navigateTo = mapLogicalTargetToPath(logical);
     }
 
+    // Canonicalizzazione extra (se arriva legacy)
+    if (navigateTo) navigateTo = canonicalizeAdminDashboardPath(navigateTo);
+
+    // ✅ Log best-effort (latency + tenant + session)
+    void safeLogInteraction(
+      userMessage,
+      reply.answer,
+      {
+        mode: "chat",
+        parsed_intent: brain?.parsedIntent || null,
+        used_llm: !!brain?.usedLLM,
+        used_rag: !!brain?.ragContext,
+        has_action: !!reply?.action,
+        navigate_to: navigateTo,
+      },
+      {
+        restaurant_id: restaurantId,
+        session_id: sessionId,
+        latency_ms: Date.now() - t0,
+      },
+    );
+
     return NextResponse.json(
       {
         ok: true,
         answer: reply.answer,
         action: reply.action,
         navigateTo,
-        meta: reply.meta || {},
+        meta: { ...(reply.meta || {}), sessionId },
         brain: {
           usedLLM: brain.usedLLM,
           parsedIntent: brain.parsedIntent,
@@ -199,6 +331,20 @@ export async function POST(req: NextRequest) {
     );
   } catch (err: any) {
     console.error("Assistant v7 route error:", err);
+
+    // ✅ log fail-soft anche su crash route
+    void safeLogInteraction(
+      userMessage || "(no_message)",
+      err?.message || "Errore interno assistente",
+      { mode: mode || "unknown", route: "assistant_v7", crashed: true },
+      {
+        restaurant_id: restaurantId,
+        session_id: sessionId,
+        latency_ms: Date.now() - t0,
+        error: err,
+      },
+    );
+
     return NextResponse.json(
       {
         ok: false,
@@ -219,8 +365,7 @@ async function generateCockpitAnalysisWithGroq(opts: {
   snapshot?: any;
   metrics?: any;
 }): Promise<string> {
-  const GROQ_API_KEY =
-    process.env.GROQ_API_KEY || process.env.NEXT_PUBLIC_GROQ_API_KEY || "";
+  const GROQ_API_KEY = process.env.GROQ_API_KEY || process.env.NEXT_PUBLIC_GROQ_API_KEY || "";
 
   if (!GROQ_API_KEY) {
     return fallbackCockpitAnalysis(opts);
@@ -237,20 +382,22 @@ async function generateCockpitAnalysisWithGroq(opts: {
       },
       body: JSON.stringify({
         model: process.env.GROQ_CHAT_MODEL || "llama-3.3-70b-versatile",
-        temperature: 0.3,
+        temperature: 0.25,
         max_tokens: 1200,
         messages: [
           {
             role: "system",
-            content: `Sei un assistant operativo per ristorante. 
-Analizza i dati COCKPIT forniti e genera decisioni operative sintetiche in markdown.
-Sii concreto: ogni punto deve essere actionable dal direttore sala.
-Rispondi SOLO in italiano.`,
+            content: [
+              "Sei un assistant operativo per ristorante.",
+              "Analizza i dati COCKPIT forniti e genera decisioni operative sintetiche in markdown.",
+              "Regole:",
+              "- Priorità: sicurezza servizio > flusso sala > tempi cucina > incassi/conti.",
+              "- Ogni punto deve avere: AZIONE + MOTIVO + URGENZA (bassa/media/alta).",
+              "- Linguaggio semplice, zero tecnicismi, stile direttore di sala.",
+              "Rispondi SOLO in italiano.",
+            ].join("\n"),
           },
-          {
-            role: "user",
-            content: prompt,
-          },
+          { role: "user", content: prompt },
         ],
       }),
     });
@@ -275,30 +422,33 @@ function buildCockpitPrompt(opts: {
   snapshot?: any;
   metrics?: any;
 }): string {
-  const { config, snapshot, metrics } = opts;
+  const { config, snapshot, metrics, restaurantId } = opts;
 
   const lines: string[] = [
-    "=== ANALISI COCKPIT LIVE 2026 ===\n",
+    "=== ANALISI COCKPIT LIVE ===",
+    "",
+    `RISTORANTE: ${restaurantId || "N/D"}`,
+    "",
     "DATI ATTUALI:",
-    `- Occupancy: ${metrics?.occupancy || 0}%`,
-    `- In sala: ${metrics?.inHousePax || 0} persone`,
-    `- Tempo medio: ${metrics?.avgTime || 0}min`,
-    `- NO-SHOW count: ${metrics?.noShowArrivalsCount || 0}`,
-    `- Service Queue CRIT: ${metrics?.serviceQueueCritical || 0}`,
-    `- POS aperti: ${metrics?.pos?.openTickets || 0} conti`,
-    `- POS non pagati: ${metrics?.pos?.unpaidTickets || 0} conti (€${
-      metrics?.pos?.openAmount || 0
-    })`,
+    `- Occupancy: ${metrics?.occupancy ?? 0}%`,
+    `- In sala: ${metrics?.inHousePax ?? 0} persone`,
+    `- Tempo medio: ${metrics?.avgTime ?? 0} min`,
+    `- NO-SHOW count: ${metrics?.noShowArrivalsCount ?? 0}`,
+    `- Service Queue CRIT: ${metrics?.serviceQueueCritical ?? 0}`,
+    `- POS aperti: ${metrics?.pos?.openTickets ?? 0} conti`,
+    `- POS non pagati: ${metrics?.pos?.unpaidTickets ?? 0} conti (€${metrics?.pos?.openAmount ?? 0})`,
     "",
     "CONFIGURAZIONE AI:",
-    `- Late grace: ${config?.late_grace_min || 15}min`,
-    `- No-show threshold: ${config?.no_show_min || 30}min`,
-    `- Long occupancy: ${config?.long_occ_min || 110}min`,
+    `- Late grace: ${config?.late_grace_min ?? 15} min`,
+    `- No-show threshold: ${config?.no_show_min ?? 30} min`,
+    `- Long occupancy: ${config?.long_occ_min ?? 110} min`,
     "",
-    "TASK: Genera 5-7 punti decisioni con azioni concrete per il direttore/maître.",
+    "TASK:",
+    "Genera 5-7 decisioni operative per il direttore/maître.",
+    "Ogni decisione deve essere: **AZIONE** + motivo + urgenza.",
   ];
 
-  // snapshot non usato nel prompt “lite”, ma lo teniamo nel tipo per futuri upgrade
+  // snapshot: lasciato per upgrade futuro (2050: includere dettagli tavoli/arrivi)
   void snapshot;
 
   return lines.join("\n");
@@ -313,66 +463,56 @@ function fallbackCockpitAnalysis(opts: {
   const { config, metrics } = opts;
 
   const lines: string[] = [
-    "# 📊 ANALISI COCKPIT 2026",
+    "# 📊 ANALISI COCKPIT",
     "",
     "## 🎯 SITUAZIONE ATTUALE",
     `- **Occupancy**: ${metrics?.occupancy || 0}%`,
     `- **In sala**: ${metrics?.inHousePax || 0} persone`,
-    `- **Tempo medio**: ${metrics?.avgTime || 0}min`,
+    `- **Tempo medio**: ${metrics?.avgTime || 0} min`,
     "",
   ];
 
   if ((metrics?.noShowArrivalsCount || 0) > 0) {
-    lines.push(`## 🚨 NO-SHOW ALERT`);
-    lines.push(`- Conteggio: **${metrics.noShowArrivalsCount}** prenotazioni`);
-    lines.push(
-      `- Azione: Chiama immediatamente i clienti, valuta rilascio tavoli`,
-    );
+    lines.push("## 🚨 NO-SHOW");
+    lines.push(`- Conteggio: **${metrics.noShowArrivalsCount}**`);
+    lines.push("- AZIONE: chiama subito i clienti e valuta rilascio tavoli (urgenza: alta).");
     lines.push("");
   }
 
   if ((metrics?.serviceQueueCritical || 0) > 0) {
-    lines.push(`## ⚠️ SERVICE QUEUE CRITICA`);
-    lines.push(
-      `- Richieste critiche: **${metrics.serviceQueueCritical}** (>3min)`,
-    );
-    lines.push(`- Azione: Assegna runner, allerta kitchen, aggiorna clienti`);
+    lines.push("## ⚠️ SERVICE QUEUE");
+    lines.push(`- Richieste critiche: **${metrics.serviceQueueCritical}**`);
+    lines.push("- AZIONE: assegna un runner e fai check cucina (urgenza: alta).");
     lines.push("");
   }
 
   if ((metrics?.pos?.unpaidTickets || 0) > 0) {
-    lines.push(`## 💳 POS — CONTI APERTI`);
+    lines.push("## 💳 POS");
     lines.push(`- Non pagati: **${metrics.pos.unpaidTickets}** conti`);
     lines.push(`- Importo: **€${metrics.pos.openAmount || 0}**`);
-    lines.push(`- Azione: Chiudi conti, verifica pagamenti`);
+    lines.push("- AZIONE: chiudi i conti più vecchi e verifica pagamenti (urgenza: media).");
     lines.push("");
   }
 
   if ((metrics?.occupancy || 0) >= 85) {
-    lines.push(`## 🔥 OCCUPANCY ALTA`);
+    lines.push("## 🔥 OCCUPANCY ALTA");
     lines.push(`- Percentuale: **${metrics.occupancy}%**`);
-    lines.push(
-      `- Azione: Rinforza staff, accelera seating, managed waiting list`,
-    );
+    lines.push("- AZIONE: prepara lista attesa e velocizza seating (urgenza: alta).");
     lines.push("");
   }
 
   if ((metrics?.avgTime || 0) > (config?.long_occ_min || 110)) {
-    lines.push(`## 📏 PERMANENZA LUNGA`);
-    lines.push(
-      `- Media: **${metrics.avgTime}min** (soglia: ${config?.long_occ_min}min)`,
-    );
-    lines.push(`- Azione: Check discreto, proponi caffè/dolce, poi conto`);
+    lines.push("## 📏 PERMANENZA LUNGA");
+    lines.push(`- Media: **${metrics.avgTime} min** (soglia: ${config?.long_occ_min} min)`);
+    lines.push("- AZIONE: check discreto e proposta conto (urgenza: media).");
     lines.push("");
   }
 
-  lines.push(`## ✅ RACCOMANDAZIONI`);
-  lines.push(
-    `1. Mantieni flusso ordini regolare per evitare colli di bottiglia`,
-  );
-  lines.push(`2. Monitora service queue ogni 5min`);
-  lines.push(`3. Prepara lista d'attesa se occupancy >90%`);
-  lines.push(`4. Allerta staff di supporto per tavoli lunghi`);
+  lines.push("## ✅ 4 MOSSE RAPIDE");
+  lines.push("1) Controllo service queue ogni 5 min (urgenza: alta)");
+  lines.push("2) Gestione no-show: chiamata immediata (urgenza: alta)");
+  lines.push("3) Tavoli lunghi: proposta dolce/caffè + conto (urgenza: media)");
+  lines.push("4) Se occupancy >90%: lista attesa e priorità turni (urgenza: alta)");
 
   return lines.join("\n");
 }

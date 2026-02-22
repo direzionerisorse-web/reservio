@@ -1,3 +1,4 @@
+// components/AssistantWidget.tsx
 "use client";
 
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
@@ -13,12 +14,39 @@ import { useRestaurantStore } from "@/lib/store";
 type SpeechRecognitionEvent = any;
 type SpeechRecognition = any;
 
+type FeedbackRating = -1 | 0 | 1;
+
+type AssistantAction =
+  | { type: "navigate"; target: string }
+  | { type: "open_new_reservation" }
+  | { type: "open_tables" }
+  | { type: "open_calendar" }
+  | {
+      type: "inject_notification";
+      level: "success" | "error" | "info" | "warning";
+      message: string;
+    }
+  | { type: "none" };
+
 type ChatMessage = {
   id: string;
   role: "assistant" | "user";
   kind?: "welcome" | "help" | "normal";
   content: string;
   timestamp: number;
+
+  // ✅ Enterprise UX: azione suggerita (CTA)
+  action?: AssistantAction;
+  navigateTo?: string | null;
+
+  // opzionale: meta per debug/telemetria futura
+  meta?: {
+    usedLLM?: boolean;
+    usedRAG?: boolean;
+    parsedIntent?: string;
+    confidence?: number;
+    latencyMs?: number;
+  };
 };
 
 type InteractionLog = {
@@ -33,18 +61,6 @@ type InteractionLog = {
     mode?: "proactive" | "standard";
   };
 };
-
-type AssistantAction =
-  | { type: "navigate"; target: string }
-  | { type: "open_new_reservation" }
-  | { type: "open_tables" }
-  | { type: "open_calendar" }
-  | {
-      type: "inject_notification";
-      level: "success" | "error" | "info" | "warning";
-      message: string;
-    }
-  | { type: "none" };
 
 type AssistantApiResponse = {
   ok: boolean;
@@ -73,7 +89,84 @@ type QuickCommand = {
   preMessage: string;
 };
 
-type FeedbackRating = -1 | 0 | 1;
+// ============================================
+// EVENT BRIDGE (Docs/Cockpit → Assistant) — enterprise decoupled
+// ============================================
+
+type AssistantAskEventDetail = {
+  prompt: string;
+  autoSend?: boolean;
+  focus?: boolean;
+  source?: "docs" | "sidebar" | "cockpit" | "unknown";
+  open?: boolean; // default true
+  doc?: {
+    id?: string | number;
+    title?: string | null;
+    section?: string | null;
+    tags?: string[] | null;
+    excerpt?: string | null; // small excerpt (<= 1800)
+  };
+};
+
+function safeAskDetail(input: any): AssistantAskEventDetail | null {
+  const d = input && typeof input === "object" ? input : null;
+  if (!d) return null;
+
+  const prompt = String((d as any).prompt ?? "").trim();
+  if (!prompt) return null;
+
+  const docIn = (d as any).doc && typeof (d as any).doc === "object" ? (d as any).doc : null;
+
+  const clean: AssistantAskEventDetail = {
+    prompt: prompt.slice(0, 2400),
+    autoSend: Boolean((d as any).autoSend),
+    focus: (d as any).focus === undefined ? true : Boolean((d as any).focus),
+    open: (d as any).open === undefined ? true : Boolean((d as any).open),
+    source: (d as any).source || "unknown",
+    doc: docIn
+      ? {
+          id: docIn.id,
+          title: docIn.title ? String(docIn.title).slice(0, 180) : null,
+          section: docIn.section ? String(docIn.section).slice(0, 220) : null,
+          tags: Array.isArray(docIn.tags)
+            ? docIn.tags
+                .map((x: any) => String(x || "").trim())
+                .filter(Boolean)
+                .slice(0, 12)
+            : null,
+          excerpt: docIn.excerpt ? String(docIn.excerpt).slice(0, 1800) : null,
+        }
+      : undefined,
+  };
+
+  return clean;
+}
+
+function buildPrefillFromAsk(d: AssistantAskEventDetail) {
+  const bits: string[] = [];
+  bits.push(d.prompt);
+
+  if (d.doc) {
+    const t = d.doc.title ? String(d.doc.title).trim() : "";
+    const s = d.doc.section ? String(d.doc.section).trim() : "";
+    const tags = Array.isArray(d.doc.tags) && d.doc.tags.length ? d.doc.tags.join(", ") : "";
+    const ex = d.doc.excerpt ? String(d.doc.excerpt).trim() : "";
+
+    const ctx: string[] = [];
+    if (t) ctx.push(`Documento: ${t}`);
+    if (s) ctx.push(`Sezione: ${s}`);
+    if (tags) ctx.push(`Tag: ${tags}`);
+    if (ex) ctx.push(`Estratto: ${ex}`);
+
+    if (ctx.length) {
+      bits.push("");
+      bits.push("Contesto:");
+      bits.push(ctx.map((x) => `- ${x}`).join("\n"));
+    }
+  }
+
+  return bits.join("\n");
+}
 
 const WAKE_WORD = "wepax";
 
@@ -90,19 +183,79 @@ function setCookie(name: string, value: string, days = 30) {
   document.cookie = `${name}=${v}; Path=/; Max-Age=${maxAge}; SameSite=Lax`;
 }
 
+const ADMIN_DASH_CANONICAL = "/admin/admin-dashboard";
+const ADMIN_DASH_LEGACY = "/admin-dashboard";
+
+function canonicalizeAdminDashboardPath(to: string) {
+  const t = (to || "").trim();
+  if (!t) return t;
+
+  if (t === ADMIN_DASH_LEGACY) return ADMIN_DASH_CANONICAL;
+  if (t.startsWith(ADMIN_DASH_LEGACY + "/")) {
+    return ADMIN_DASH_CANONICAL + t.slice(ADMIN_DASH_LEGACY.length);
+  }
+
+  return t;
+}
+
+function safeStr(x: any, fallback = "") {
+  const s = String(x ?? "").trim();
+  return s || fallback;
+}
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+  } catch {
+    return false;
+  }
+}
+
+function labelForSuggestedNav(target: string) {
+  const t = safeStr(target, "").toLowerCase();
+
+  if (t.includes("tables") || t.includes("tavol")) return "Vai ai tavoli";
+  if (t.includes("calendar") || t.includes("calend")) return "Apri calendario";
+  if (t.includes("prenot") || t.includes("reservations") || t.includes("booking")) return "Vai alle prenotazioni";
+  if (t.includes("analytics") || t.includes("analit") || t.includes("stat")) return "Apri analisi";
+  if (t.includes("realtime") || t.includes("live") || t.includes("sala")) return "Apri sala live";
+  if (t.includes("dashboard")) return "Vai alla dashboard";
+
+  return "Vai alla schermata suggerita";
+}
+
+function deriveSuggestedTarget(msg: ChatMessage): string | null {
+  // priorità: navigateTo esplicito (server)
+  const nav = safeStr(msg.navigateTo, "");
+  if (nav) return nav;
+
+  const a = msg.action;
+  if (!a) return null;
+
+  if (a.type === "navigate") return safeStr((a as any).target, "");
+  if (a.type === "open_new_reservation") return "/admin/reservations/manage";
+  if (a.type === "open_tables") return "/admin/tables/advanced-page";
+  if (a.type === "open_calendar") return "/admin/calendar";
+  // open_analytics non presente qui, ma nel core chat c’era: teniamo mapping “best effort”
+  if ((a as any).type === "open_analytics") return "/admin/analytics";
+
+  return null;
+}
+
 const WELCOME_MESSAGE: ChatMessage = {
   id: "welcome",
   role: "assistant",
   kind: "welcome",
   content: [
-    "Ciao, sono l'assistente AI di WePax.",
+    "Ciao, sono l’assistente WePax.",
     "",
-    "Posso aiutarti con prenotazioni, tavoli, lista d'attesa e analisi operative.",
+    "Ti aiuto con prenotazioni, tavoli, sala e riepiloghi.",
     "",
-    "Esempi:",
-    "• 'oggi' per vedere le prenotazioni del giorno",
-    "• 'WePax, riepilogo di oggi' per un riepilogo intelligente",
-    "• usa i pulsanti in alto per azioni rapide",
+    "Suggerimenti rapidi:",
+    "• scrivi “oggi” oppure “come va la serata”",
+    "• premi i pulsanti in alto per andare subito dove serve",
+    "• se attivi il microfono, puoi parlare come fai con un collega",
   ].join("\n"),
   timestamp: 0,
 };
@@ -112,66 +265,54 @@ const HELP_MESSAGE: ChatMessage = {
   role: "assistant",
   kind: "help",
   content: [
-    "Ecco alcuni esempi di cosa puoi chiedermi:",
+    "Esempi pratici:",
     "",
-    '📅  "oggi" oppure "WePax, elencami i prenotati di oggi"',
-    "📍  riepilogo per area e fascia oraria",
-    '🪑  "tavoli liberi" oppure "WePax, fammi vedere i tavoli liberi"',
-    '⏳  "attesa" per la lista d\'attesa',
-    '📊  "come sono messo questa sera?" per KPI della serata',
+    '📅 "fammi il riepilogo di oggi"',
+    '🪑 "quali tavoli sono liberi adesso?"',
+    '⏳ "ho arrivi nei prossimi 30 minuti?"',
+    '📊 "come va la serata per area?"',
+    '🧾 "mi dai una checklist veloce per il servizio?"',
   ].join("\n"),
   timestamp: 0,
 };
 
 const QUICK_ACTIONS: QuickAction[] = [
-  {
-    label: "➕ Nuova prenotazione",
-    to: "/admin/reservations/manage",
-    hint: "Apri il form",
-  },
-  {
-    label: "📅 Calendario",
-    to: "/admin/calendar",
-    hint: "Vai al calendario prenotazioni",
-  },
-  {
-    label: "🪑 Gestione tavoli",
-    to: "/admin/tables/advanced-page",
-    hint: "Apri la piantina tavoli",
-  },
-  { label: "📡 Sala", to: "/admin/realtime", hint: "Apri il monitor di sala" },
-  {
-    label: "📊 Analisi",
-    to: "/admin/analytics",
-    hint: "Vai alla dashboard Analisi",
-  },
+  { label: "➕ Nuova prenotazione", to: "/admin/reservations/manage", hint: "Apri il form" },
+  { label: "📅 Calendario", to: "/admin/calendar", hint: "Vai al calendario" },
+  { label: "🪑 Tavoli", to: "/admin/tables/advanced-page", hint: "Apri la piantina tavoli" },
+  { label: "📡 Sala", to: "/admin/realtime", hint: "Monitor sala in tempo reale" },
+  { label: "📊 Analisi", to: "/admin/analytics", hint: "Riepiloghi e numeri" },
 ];
 
 const QUICK_COMMANDS: QuickCommand[] = [
   {
-    label: "📅 oggi",
-    cmd: "riepilogo prenotazioni di oggi",
-    preMessage: "📅 Ti preparo il riepilogo delle prenotazioni di oggi…",
+    label: "📅 Oggi",
+    cmd: "Fammi un riepilogo operativo di oggi: prenotazioni, arrivi, criticità e checklist finale.",
+    preMessage: "📅 Ok. Ti preparo il riepilogo di oggi…",
   },
   {
-    label: "🪑 tavoli",
-    cmd: "vai a tavoli",
-    preMessage: "🪑 Apro la gestione tavoli…",
+    label: "⏳ Arrivi 30m",
+    cmd: "Ho arrivi nei prossimi 30 minuti? Dammi una lista breve con orario, nome, pax e note.",
+    preMessage: "⏳ Controllo i prossimi arrivi…",
   },
   {
-    label: "⏳ attesa",
-    cmd: "vai a lista d'attesa",
-    preMessage: "⏳ Apro la lista d'attesa…",
+    label: "🪑 Tavoli",
+    cmd: "Situazione tavoli adesso: cosa è libero, cosa sta arrivando, e cosa devo controllare subito.",
+    preMessage: "🪑 Controllo la sala…",
   },
   {
-    label: "📡 sala",
-    cmd: "vai a realtime",
-    preMessage: "📡 Apro il monitor di sala…",
+    label: "📡 Sala adesso",
+    cmd: "Dammi una fotografia della sala adesso: tempi, code, punti critici e azioni consigliate.",
+    preMessage: "📡 Un attimo, ti preparo la fotografia della sala…",
+  },
+  {
+    label: "✅ Checklist",
+    cmd: "Fammi una checklist semplice (prima, durante, dopo) per gestire il servizio senza dimenticare nulla.",
+    preMessage: "✅ Ti preparo una checklist semplice…",
   },
 ];
 
-const generateId = () =>
-  `msg_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+const generateId = () => `msg_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
 
 export default function AssistantWidget() {
   const pathname = usePathname();
@@ -179,34 +320,25 @@ export default function AssistantWidget() {
 
   // ✅ restaurantId: store + cookie fallback
   const restaurantIdFromStore = useRestaurantStore((s: any) => {
-    return (s?.restaurantId ||
-      s?.restaurant_id ||
-      s?.selectedRestaurantId ||
-      s?.selectedRestaurant?.id ||
-      null) as string | null;
+    return (s?.restaurantId || s?.restaurant_id || s?.selectedRestaurantId || s?.selectedRestaurant?.id || null) as
+      | string
+      | null;
   });
 
   const restaurantId = useMemo(() => {
-    return (
-      restaurantIdFromStore ||
-      getCookie("active-restaurant-id") ||
-      getCookie("restaurant_id") ||
-      null
-    );
+    return restaurantIdFromStore || getCookie("active-restaurant-id") || getCookie("restaurant_id") || null;
   }, [restaurantIdFromStore]);
 
-  // ✅ PATCH: persisto il tenant in cookie + localStorage con tutte le chiavi compat
+  // ✅ Persisto tenant id
   useEffect(() => {
     const rid = (restaurantId || "").toString().trim();
     if (!rid) return;
 
-    // cookie compat
     setCookie("active-restaurant-id", rid);
     setCookie("restaurant_id", rid);
     setCookie("restaurantId", rid);
     setCookie("tenantId", rid);
 
-    // localStorage compat
     try {
       localStorage.setItem("wepax_restaurant_id", rid);
       localStorage.setItem("restaurantId", rid);
@@ -222,28 +354,28 @@ export default function AssistantWidget() {
     if (!pathname) return false;
     return (
       pathname.startsWith("/admin") ||
-      pathname === "/admin-dashboard" ||
-      pathname.startsWith("/admin-dashboard")
+      pathname === ADMIN_DASH_LEGACY ||
+      pathname.startsWith(ADMIN_DASH_LEGACY) ||
+      pathname === ADMIN_DASH_CANONICAL ||
+      pathname.startsWith(ADMIN_DASH_CANONICAL)
     );
   }, [pathname]);
 
   // UI state
   const [open, setOpen] = useState(false);
   const [compact, setCompact] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>(() => [
-    { ...WELCOME_MESSAGE, timestamp: Date.now() },
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>(() => [{ ...WELCOME_MESSAGE, timestamp: Date.now() }]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [hasSpeechInput, setHasSpeechInput] = useState(false);
-  const [voiceEnabled, setVoiceEnabled] = useState(false);
-  const [autoListen, setAutoListen] = useState(false);
 
-  // ✅ Feedback per-messaggio (solo assistant normal)
-  const [feedbackByMsgId, setFeedbackByMsgId] = useState<
-    Record<string, FeedbackRating>
-  >({});
+  // Voice
+  const [hasSpeechInput, setHasSpeechInput] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(false); // TTS
+  const [autoListen, setAutoListen] = useState(false); // mic always-on
+
+  // ✅ Feedback per-messaggio
+  const [feedbackByMsgId, setFeedbackByMsgId] = useState<Record<string, FeedbackRating>>({});
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -251,28 +383,102 @@ export default function AssistantWidget() {
   const abortControllerRef = useRef<AbortController | null>(null);
 
   // =========================
+  // SCROLL (Enterprise 2030)
+  // =========================
+  const [isAtBottom, setIsAtBottom] = useState(true);
+  const [unseenCount, setUnseenCount] = useState(0);
+  const lastLenRef = useRef<number>(messages.length);
+  const justSentRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+
+    const threshold = 110;
+
+    const onScroll = () => {
+      const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
+      const atBottomNow = dist < threshold;
+      setIsAtBottom(atBottomNow);
+      if (atBottomNow) setUnseenCount(0);
+    };
+
+    onScroll();
+    el.addEventListener("scroll", onScroll, { passive: true } as any);
+    return () => el.removeEventListener("scroll", onScroll as any);
+  }, [open]);
+
+  const scrollToBottom = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+
+    const behavior: ScrollBehavior = prefersReducedMotion() ? "auto" : "smooth";
+    requestAnimationFrame(() => {
+      el.scrollTo({ top: el.scrollHeight, behavior });
+    });
+
+    setUnseenCount(0);
+    setIsAtBottom(true);
+  }, []);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) {
+      lastLenRef.current = messages.length;
+      return;
+    }
+
+    const prevLen = lastLenRef.current;
+    const nextLen = messages.length;
+
+    if (nextLen <= prevLen) {
+      lastLenRef.current = nextLen;
+      return;
+    }
+
+    const lastMsg = messages[nextLen - 1];
+    const isAssistantish = lastMsg?.role === "assistant";
+
+    const forceFollow = justSentRef.current;
+    if (forceFollow) justSentRef.current = false;
+
+    if (isAtBottom || forceFollow) {
+      scrollToBottom();
+    } else {
+      if (isAssistantish) setUnseenCount((c) => Math.min(99, c + 1));
+    }
+
+    lastLenRef.current = nextLen;
+  }, [messages, isAtBottom, scrollToBottom]);
+
+  // quando apro o cambio layout, segui solo se già in fondo
+  useEffect(() => {
+    if (!open) return;
+    if (!isAtBottom) return;
+    scrollToBottom();
+  }, [open, compact, isAtBottom, scrollToBottom]);
+
+  // =========================
   // NAVIGATION (reliable)
   // =========================
   const navigate = useCallback(
     (to: string, replace?: boolean) => {
-      const target = (to || "").trim();
-      if (!target) return;
+      const targetRaw = (to || "").trim();
+      if (!targetRaw) return;
 
-      if (replace) router.replace(target);
-      else router.push(target);
+      // ⚠️ Important: con AdminAssistantMount che ascolta gli eventi,
+      // evitiamo doppio push. Qui usiamo l’event bridge come fonte unica.
+      const target = canonicalizeAdminDashboardPath(targetRaw);
 
       if (typeof window !== "undefined") {
-        window.dispatchEvent(
-          new CustomEvent("reservio:navigate", {
-            detail: { to: target, replace: !!replace },
-          }),
-        );
-        window.dispatchEvent(
-          new CustomEvent("wepax:navigate", {
-            detail: { to: target, replace: !!replace },
-          }),
-        );
+        window.dispatchEvent(new CustomEvent("wepax:navigate", { detail: { to: target, replace: !!replace } }));
+        window.dispatchEvent(new CustomEvent("reservio:navigate", { detail: { to: target, replace: !!replace } }));
+        return;
       }
+
+      // fallback ultra-safe
+      if (replace) router.replace(target);
+      else router.push(target);
     },
     [router],
   );
@@ -280,49 +486,20 @@ export default function AssistantWidget() {
   const navigationRules = useMemo(
     () =>
       [
-        {
-          keys: ["vai a prenotazioni", "prenotazioni", "gestione prenotazioni"],
-          to: "/admin/prenotazioni",
-        },
-        {
-          keys: [
-            "nuova prenotazione",
-            "apri nuova prenotazione",
-            "crea prenotazione",
-          ],
-          to: "/admin/reservations/manage",
-        },
+        { keys: ["vai a prenotazioni", "prenotazioni", "gestione prenotazioni"], to: "/admin/prenotazioni" },
+        { keys: ["nuova prenotazione", "apri nuova prenotazione", "crea prenotazione"], to: "/admin/reservations/manage" },
         { keys: ["vai al calendario", "calendario"], to: "/admin/calendar" },
-        {
-          keys: ["vai a tavoli", "gestione tavoli", "tavoli", "tavolo"],
-          to: "/admin/tables/advanced-page",
-        },
+        { keys: ["vai a tavoli", "gestione tavoli", "tavoli", "tavolo"], to: "/admin/tables/advanced-page" },
         { keys: ["vai a clienti", "clienti"], to: "/admin/customers" },
-        {
-          keys: [
-            "vai a realtime",
-            "real time",
-            "realtime",
-            "situazione in tempo reale",
-            "situazione sala",
-          ],
-          to: "/admin/realtime",
-        },
-        {
-          keys: ["analisi", "analytics", "statistiche"],
-          to: "/admin/analytics",
-        },
-        {
-          keys: ["lista d'attesa", "attesa", "waiting list"],
-          to: "/admin/prenotazioni",
-        },
-        { keys: ["dashboard", "vai a dashboard"], to: "/admin-dashboard" },
+        { keys: ["vai a realtime", "real time", "realtime", "situazione sala", "sala adesso"], to: "/admin/realtime" },
+        { keys: ["analisi", "analytics", "statistiche"], to: "/admin/analytics" },
+        { keys: ["dashboard", "vai a dashboard"], to: ADMIN_DASH_CANONICAL },
       ] as const,
     [],
   );
 
   // =========================
-  // VOICE
+  // VOICE (TTS)
   // =========================
   const speakIfEnabled = useCallback(
     (text: string) => {
@@ -378,12 +555,7 @@ export default function AssistantWidget() {
   // FEEDBACK (thumbs)
   // =========================
   const sendFeedback = useCallback(
-    async (opts: {
-      contextKey: string;
-      rating: FeedbackRating;
-      message?: string;
-      meta?: Record<string, any>;
-    }) => {
+    async (opts: { contextKey: string; rating: FeedbackRating; message?: string; meta?: Record<string, any> }) => {
       if (!restaurantId) return;
 
       try {
@@ -429,12 +601,7 @@ export default function AssistantWidget() {
         answer_preview: String(msg.content || "").slice(0, 800),
       };
 
-      await sendFeedback({
-        contextKey: msg.id,
-        rating: finalRating,
-        message: "",
-        meta,
-      });
+      await sendFeedback({ contextKey: msg.id, rating: finalRating, message: "", meta });
     },
     [feedbackByMsgId, pathname, restaurantId, sendFeedback],
   );
@@ -447,6 +614,16 @@ export default function AssistantWidget() {
       const trimmed = rawText.trim();
       if (!trimmed || loading) return;
 
+      // abort eventuale request precedente (enterprise: niente code zombie)
+      try {
+        abortControllerRef.current?.abort?.();
+      } catch {
+        //
+      }
+
+      justSentRef.current = true;
+
+      // quick navigation rules
       const lower = trimmed.toLowerCase();
       for (const rule of navigationRules) {
         if (rule.keys.some((k) => lower.includes(k))) {
@@ -456,19 +633,14 @@ export default function AssistantWidget() {
             id: generateId(),
             role: "assistant",
             kind: "normal",
-            content: "👌 Perfetto. Ti porto lì adesso.",
+            content: "Ok. Ti porto lì adesso.",
             timestamp: Date.now(),
+            navigateTo: rule.to,
           };
 
           setMessages((prev) => [
             ...prev,
-            {
-              id: generateId(),
-              role: "user",
-              kind: "normal",
-              content: trimmed,
-              timestamp: Date.now(),
-            },
+            { id: generateId(), role: "user", kind: "normal", content: trimmed, timestamp: Date.now() },
             aiMsg,
           ]);
 
@@ -479,38 +651,20 @@ export default function AssistantWidget() {
       }
 
       if (!restaurantId) {
-        const warn =
-          "Per usare l'assistente devo avere un ristorante selezionato. Seleziona un ristorante e riprova.";
+        const warn = "Per usare l’assistente serve prima selezionare un ristorante.";
         setMessages((prev) => [
           ...prev,
-          {
-            id: generateId(),
-            role: "user",
-            kind: "normal",
-            content: trimmed,
-            timestamp: Date.now(),
-          },
-          {
-            id: generateId(),
-            role: "assistant",
-            kind: "normal",
-            content: warn,
-            timestamp: Date.now(),
-          },
+          { id: generateId(), role: "user", kind: "normal", content: trimmed, timestamp: Date.now() },
+          { id: generateId(), role: "assistant", kind: "normal", content: warn, timestamp: Date.now() },
         ]);
         speakIfEnabled(warn);
         setInput("");
         return;
       }
 
-      const userMsg: ChatMessage = {
-        id: generateId(),
-        role: "user",
-        kind: "normal",
-        content: trimmed,
-        timestamp: Date.now(),
-      };
+      const userMsg: ChatMessage = { id: generateId(), role: "user", kind: "normal", content: trimmed, timestamp: Date.now() };
       setMessages((prev) => [...prev, userMsg]);
+
       setInput("");
       setLoading(true);
       setError(null);
@@ -560,46 +714,43 @@ export default function AssistantWidget() {
 
         const data: AssistantApiResponse = await res.json();
         if (!data?.ok) {
-          const errMsg = data?.error || "Risposta non valida dal server AI.";
+          const errMsg = data?.error || "Risposta non valida dal server.";
           setError(errMsg);
           throw new Error(errMsg);
         }
 
-        const aiContent =
-          data?.answer?.trim() ||
-          "Risposta non disponibile. Riprova tra pochi secondi.";
+        const aiContent = data?.answer?.trim() || "Non ho una risposta pronta. Riprova tra pochi secondi.";
 
         setMessages((prev) => {
           const idx = prev.findIndex((m) => m.id === aiMsgId);
           if (idx === -1) return prev;
           const updated = [...prev];
-          updated[idx] = { ...updated[idx], content: aiContent };
+          updated[idx] = {
+            ...updated[idx],
+            content: aiContent,
+            action: data.action,
+            navigateTo: data.navigateTo ?? null,
+            meta: data.meta,
+          };
           return updated;
         });
 
         speakIfEnabled(aiContent);
         await logInteraction(trimmed, aiContent);
 
+        // navigazioni server-side (best effort)
         if (data?.navigateTo) navigate(data.navigateTo);
+
         if (data?.action) {
           const action = data.action;
-          if (action.type === "navigate" && (action as any).target)
-            navigate((action as any).target);
-          if (action.type === "open_new_reservation")
-            navigate("/admin/reservations/manage");
-          if (action.type === "open_tables")
-            navigate("/admin/tables/advanced-page");
+          if (action.type === "navigate" && (action as any).target) navigate((action as any).target);
+          if (action.type === "open_new_reservation") navigate("/admin/reservations/manage");
+          if (action.type === "open_tables") navigate("/admin/tables/advanced-page");
           if (action.type === "open_calendar") navigate("/admin/calendar");
-          if (
-            action.type === "inject_notification" &&
-            typeof window !== "undefined"
-          ) {
+          if (action.type === "inject_notification" && typeof window !== "undefined") {
             window.dispatchEvent(
               new CustomEvent("reservio:notify", {
-                detail: {
-                  level: (action as any).level,
-                  message: (action as any).message,
-                },
+                detail: { level: (action as any).level, message: (action as any).message },
               }),
             );
           }
@@ -607,7 +758,7 @@ export default function AssistantWidget() {
       } catch (err: any) {
         if (err?.name === "AbortError") return;
 
-        const errorMsg = "Impossibile aggiornare ora. Riprova tra poco.";
+        const errorMsg = "Non riesco a rispondere ora. Riprova tra poco.";
         setError(errorMsg);
 
         setMessages((prev) => {
@@ -622,32 +773,59 @@ export default function AssistantWidget() {
       } finally {
         setLoading(false);
         abortControllerRef.current = null;
-        if (inputRef.current) inputRef.current.focus();
+        try {
+          inputRef.current?.focus?.();
+        } catch {
+          //
+        }
       }
     },
-    [
-      loading,
-      restaurantId,
-      navigationRules,
-      navigate,
-      speakIfEnabled,
-      logInteraction,
-    ],
+    [loading, restaurantId, navigationRules, navigate, speakIfEnabled, logInteraction],
   );
 
   // =========================
-  // EFFECTS
+  // VOICE INPUT (SpeechRecognition)
   // =========================
+  const processVoiceTranscript = useCallback(
+    (transcriptRaw: string) => {
+      const transcript = String(transcriptRaw || "").trim();
+      if (!transcript) return;
+
+      // Se il microfono è ON, inviamo sempre (semplicità 2030).
+      // Se c'è la wake-word "wepax", la togliamo.
+      const cleaned = transcript.replace(new RegExp(`\\b${WAKE_WORD}\\b`, "ig"), "").trim();
+
+      if (!cleaned) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: generateId(),
+            role: "assistant",
+            kind: "normal",
+            content: 'Dimmi pure cosa ti serve. Esempio: "riepilogo di oggi" oppure "vai a tavoli".',
+            timestamp: Date.now(),
+          },
+        ]);
+        return;
+      }
+
+      // apri sempre il pannello quando arriva la voce
+      setOpen(true);
+      void sendMessage(cleaned);
+    },
+    [sendMessage],
+  );
+
+  // Setup recognition once per admin route
   useEffect(() => {
     if (!isAdminRoute) return;
-
     if (typeof window === "undefined") return;
-    const SR =
-      (window as any).SpeechRecognition ||
-      (window as any).webkitSpeechRecognition;
+
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SR) return;
 
     setHasSpeechInput(true);
+
     const recognition = new SR();
     recognition.lang = "it-IT";
     recognition.interimResults = false;
@@ -664,22 +842,133 @@ export default function AssistantWidget() {
       }
     };
 
+    recognition.onerror = (e: any) => {
+      const code = String(e?.error || "").trim();
+      setAutoListen(false);
+      setError(
+        code
+          ? `Microfono non disponibile (${code}). Controlla i permessi del browser.`
+          : "Microfono non disponibile. Controlla i permessi del browser.",
+      );
+      try {
+        recognition.stop?.();
+      } catch {
+        //
+      }
+    };
+
     recognitionRef.current = recognition;
 
     return () => {
-      recognition.onend = null;
-      recognition.onresult = null;
-      recognition.stop?.();
+      try {
+        recognition.onend = null;
+        recognition.onresult = null;
+        recognition.onerror = null;
+        recognition.stop?.();
+      } catch {
+        //
+      }
     };
   }, [autoListen, isAdminRoute]);
 
+  const toggleListen = useCallback(() => {
+    if (!hasSpeechInput || !recognitionRef.current) return;
+    const recognition = recognitionRef.current;
+
+    if (autoListen) {
+      setAutoListen(false);
+      recognition.onresult = null;
+      try {
+        recognition.stop();
+      } catch {
+        //
+      }
+      return;
+    }
+
+    setError(null);
+    setAutoListen(true);
+
+    recognition.onresult = (e: SpeechRecognitionEvent) => {
+      const lastIdx = (e?.results?.length || 1) - 1;
+      const transcript = e?.results?.[lastIdx]?.[0]?.transcript as string;
+      if (transcript) processVoiceTranscript(transcript);
+      try {
+        inputRef.current?.focus?.();
+      } catch {
+        //
+      }
+    };
+
+    try {
+      recognition.start();
+    } catch (err) {
+      console.error("Speech recognition error", err);
+      setAutoListen(false);
+      setError("Microfono non avviabile. Controlla i permessi del browser.");
+    }
+  }, [autoListen, hasSpeechInput, processVoiceTranscript]);
+
+  // ✅ Docs/Cockpit → Assistant (Event bridge)
   useEffect(() => {
-    if (!scrollRef.current) return;
-    const el = scrollRef.current;
-    requestAnimationFrame(() => {
-      el.scrollTop = el.scrollHeight;
-    });
-  }, [messages, open, compact]);
+    if (typeof window === "undefined") return;
+
+    function onAsk(ev: Event) {
+      const ce = ev as CustomEvent;
+      const detail = safeAskDetail((ce as any)?.detail);
+      if (!detail) return;
+
+      if (detail.open !== false) setOpen(true);
+
+      const prefill = buildPrefillFromAsk(detail);
+      setInput(prefill);
+
+      if (detail.focus !== false) {
+        window.setTimeout(() => {
+          try {
+            inputRef.current?.focus?.();
+          } catch {
+            //
+          }
+        }, 60);
+      }
+
+      if (detail.autoSend) {
+        window.setTimeout(() => {
+          void sendMessage(prefill);
+        }, 90);
+      }
+    }
+
+    function onOpen(ev: Event) {
+      const ce = ev as CustomEvent;
+      const prefill = String((ce as any)?.detail?.prefill ?? "").trim();
+      if (!prefill) return;
+
+      setOpen(true);
+      setInput(prefill);
+
+      window.setTimeout(() => {
+        try {
+          inputRef.current?.focus?.();
+        } catch {
+          //
+        }
+      }, 60);
+    }
+
+    window.addEventListener("wepax:assistant:ask", onAsk as any);
+    window.addEventListener("reservio:assistant:ask", onAsk as any);
+    window.addEventListener("wepax:assistant:open", onOpen as any);
+    window.addEventListener("reservio:assistant:open", onOpen as any);
+
+    return () => {
+      window.removeEventListener("wepax:assistant:ask", onAsk as any);
+      window.removeEventListener("reservio:assistant:ask", onAsk as any);
+      window.removeEventListener("wepax:assistant:open", onOpen as any);
+      window.removeEventListener("reservio:assistant:open", onOpen as any);
+    };
+  }, [sendMessage]);
 
   // =========================
   // UI HANDLERS
@@ -690,69 +979,6 @@ export default function AssistantWidget() {
       if (!next) stopVoice();
       return next;
     });
-  };
-
-  const processVoiceTranscript = useCallback(
-    (transcriptRaw: string) => {
-      const transcript = transcriptRaw.trim();
-      if (!transcript) return;
-      const lower = transcript.toLowerCase();
-      const hasWake = lower.includes(WAKE_WORD);
-
-      if (!hasWake) {
-        setInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
-        return;
-      }
-
-      const commandText = transcript
-        .replace(new RegExp(WAKE_WORD, "ig"), "")
-        .trim();
-
-      if (!commandText) {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: generateId(),
-            role: "assistant",
-            kind: "normal",
-            content:
-              '👂 Ti ascolto. Esempio: "WePax, vai a tavoli" oppure "WePax, riepilogo di oggi".',
-            timestamp: Date.now(),
-          },
-        ]);
-        return;
-      }
-
-      void sendMessage(commandText);
-    },
-    [sendMessage],
-  );
-
-  const toggleListen = () => {
-    if (!hasSpeechInput || !recognitionRef.current) return;
-    const recognition = recognitionRef.current;
-
-    if (autoListen) {
-      setAutoListen(false);
-      recognition.onresult = null;
-      recognition.stop();
-      return;
-    }
-
-    setAutoListen(true);
-
-    recognition.onresult = (e: SpeechRecognitionEvent) => {
-      const transcript = e.results[0]?.[0]?.transcript as string;
-      if (transcript) processVoiceTranscript(transcript);
-      if (inputRef.current) inputRef.current.focus();
-    };
-
-    try {
-      recognition.start();
-    } catch (err) {
-      console.error("Speech recognition error", err);
-      setAutoListen(false);
-    }
   };
 
   const handleSend = async () => {
@@ -772,15 +998,12 @@ export default function AssistantWidget() {
     setMessages([{ ...WELCOME_MESSAGE, timestamp: Date.now() }]);
     setError(null);
     setFeedbackByMsgId({});
+    setUnseenCount(0);
   };
 
   const showHelp = () => {
     const hasHelp = messages.some((m) => m.kind === "help");
-    if (!hasHelp)
-      setMessages((prev) => [
-        ...prev,
-        { ...HELP_MESSAGE, timestamp: Date.now() },
-      ]);
+    if (!hasHelp) setMessages((prev) => [...prev, { ...HELP_MESSAGE, timestamp: Date.now() }]);
   };
 
   const handleQuickAction = (action: QuickAction) => {
@@ -789,8 +1012,9 @@ export default function AssistantWidget() {
       id: generateId(),
       role: "assistant",
       kind: "normal",
-      content: `Apro ${action.label}…`,
+      content: `Ok. Apro ${action.label}…`,
       timestamp: Date.now(),
+      navigateTo: action.to,
     };
     setMessages((prev) => [...prev, msg]);
     speakIfEnabled(msg.content);
@@ -810,18 +1034,16 @@ export default function AssistantWidget() {
   };
 
   const headerButtons = [
-    { icon: "?", title: "Mostra esempi", onClick: showHelp, active: false },
+    { icon: "?", title: "Esempi", onClick: showHelp, active: false },
     {
-      icon: "🔊",
-      title: voiceEnabled ? "Disattiva voce" : "Attiva voce",
+      icon: voiceEnabled ? "🔊" : "🔈",
+      title: voiceEnabled ? "Voce ON" : "Voce OFF",
       onClick: toggleVoice,
       active: voiceEnabled,
     },
     {
       icon: autoListen ? "🎙️" : "🎤",
-      title: autoListen
-        ? 'Disattiva ascolto continuo "WePax…"'
-        : 'Attiva ascolto continuo (wake-word "WePax")',
+      title: autoListen ? "Microfono ON" : "Microfono OFF",
       onClick: toggleListen,
       active: autoListen,
     },
@@ -831,13 +1053,18 @@ export default function AssistantWidget() {
       onClick: () => setCompact((prev) => !prev),
       active: false,
     },
-    { icon: "🧹", title: "Pulisci chat", onClick: handleClear, active: false },
+    { icon: "🧹", title: "Pulisci", onClick: handleClear, active: false },
     {
       icon: "✕",
       title: "Chiudi",
       onClick: () => {
         stopVoice();
         setAutoListen(false);
+        try {
+          recognitionRef.current?.stop?.();
+        } catch {
+          //
+        }
         setOpen(false);
       },
       active: false,
@@ -855,19 +1082,17 @@ export default function AssistantWidget() {
           <button
             type="button"
             onClick={() => setOpen(true)}
-            aria-label="Apri assistente AI"
+            aria-label="Apri assistente"
             className={`flex items-center gap-2 rounded-full px-4 py-2 text-[14px] font-semibold transition-all shadow-[0_0_18px_rgba(56,189,248,0.28)]
-              ${restaurantId ? "bg-gradient-to-r from-cyan-400 to-sky-500 text-slate-950 hover:brightness-110" : "bg-gray-400 text-gray-800 opacity-80"}
+              ${
+                restaurantId
+                  ? "bg-gradient-to-r from-cyan-400 to-sky-500 text-slate-950 hover:brightness-110"
+                  : "bg-gray-400 text-gray-800 opacity-80"
+              }
             `}
-            title={
-              restaurantId
-                ? "Apri assistente"
-                : "Seleziona un ristorante per attivare l'assistente"
-            }
+            title={restaurantId ? "Apri assistente" : "Seleziona un ristorante per iniziare"}
           >
-            <span className="h-7 w-7 rounded-full bg-slate-950/90 flex items-center justify-center text-[16px]">
-              🤖
-            </span>
+            <span className="h-7 w-7 rounded-full bg-slate-950/90 flex items-center justify-center text-[16px]">🤖</span>
             <span>Assistente</span>
           </button>
         </div>
@@ -883,7 +1108,7 @@ export default function AssistantWidget() {
             transition={{ type: "spring", stiffness: 260, damping: 22 }}
           >
             <div
-              className={`w-[580px] max-w-[96vw] ${panelHeightClass} rounded-3xl border border-cyan-400/45 bg-gradient-to-b from-[#050816] via-[#020711] to-[#03030a] shadow-[0_0_34px_rgba(56,189,248,0.32)] text-slate-50 flex flex-col overflow-hidden`}
+              className={`relative w-[580px] max-w-[96vw] ${panelHeightClass} rounded-3xl border border-cyan-400/45 bg-gradient-to-b from-[#050816] via-[#020711] to-[#03030a] shadow-[0_0_34px_rgba(56,189,248,0.32)] text-slate-50 flex flex-col overflow-hidden`}
             >
               <header className="flex items-center justify-between px-5 py-3 border-b border-cyan-400/35 bg-black/70">
                 <div className="flex items-center gap-3">
@@ -891,13 +1116,9 @@ export default function AssistantWidget() {
                     🤖
                   </div>
                   <div className="leading-tight">
-                    <div className="text-[15px] font-semibold">
-                      WePax AI Assistant
-                    </div>
+                    <div className="text-[15px] font-semibold">WePax Assistant</div>
                     <div className="text-[12px] text-cyan-200/80">
-                      {restaurantId
-                        ? "Operativo e pronto"
-                        : "Seleziona un ristorante per iniziare"}
+                      {restaurantId ? "Pronto per aiutarti" : "Seleziona un ristorante per iniziare"}
                     </div>
                   </div>
                 </div>
@@ -924,8 +1145,9 @@ export default function AssistantWidget() {
 
               <div className="px-5 pt-2 pb-2 border-b border-cyan-400/25 bg-black/60">
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-[12px] text-cyan-200/90">
-                    Azioni rapide
+                  <span className="text-[12px] text-cyan-200/90">Azioni rapide</span>
+                  <span className="text-[11px] text-cyan-200/60">
+                    {autoListen ? "🎙️ Microfono ON" : hasSpeechInput ? "🎤 Microfono OFF" : "Microfono non supportato"}
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-2 text-[12px]">
@@ -951,21 +1173,18 @@ export default function AssistantWidget() {
               <div className="flex-1 flex flex-col px-5 py-3 min-h-0">
                 <div
                   ref={scrollRef}
-                  className="flex-1 space-y-3 overflow-y-auto pr-1 text-[15px] leading-relaxed custom-scroll"
+                  className="relative flex-1 space-y-3 overflow-y-auto pr-1 text-[15px] leading-relaxed custom-scroll"
                   role="log"
                   aria-live="polite"
                   aria-label="Messaggi della chat"
                 >
                   {messages.map((msg) => {
-                    const isAssistantNormal =
-                      msg.role === "assistant" &&
-                      msg.kind === "normal" &&
-                      !!msg.content?.trim();
-                    const canFeedback =
-                      isAssistantNormal &&
-                      msg.id !== "welcome" &&
-                      msg.id !== "help";
+                    const isAssistantNormal = msg.role === "assistant" && msg.kind === "normal" && !!msg.content?.trim();
+                    const canFeedback = isAssistantNormal && msg.id !== "welcome" && msg.id !== "help";
                     const fbVal: FeedbackRating = feedbackByMsgId[msg.id] ?? 0;
+
+                    const suggested = isAssistantNormal ? deriveSuggestedTarget(msg) : null;
+                    const ctaLabel = suggested ? labelForSuggestedNav(suggested) : null;
 
                     return (
                       <MessageBubble
@@ -974,8 +1193,14 @@ export default function AssistantWidget() {
                         isSystem={msg.kind !== "normal"}
                         showFeedback={canFeedback}
                         feedbackValue={fbVal}
-                        onFeedback={(rating) =>
-                          void handleFeedback(msg, rating)
+                        onFeedback={(rating) => void handleFeedback(msg, rating)}
+                        ctaLabel={ctaLabel || undefined}
+                        onCtaClick={
+                          suggested
+                            ? () => {
+                                navigate(suggested);
+                              }
+                            : undefined
                         }
                       >
                         {msg.content}
@@ -987,9 +1212,21 @@ export default function AssistantWidget() {
                     <div className="flex justify-start">
                       <div className="inline-flex items-center gap-2 rounded-2xl bg-slate-950/80 border border-cyan-400/55 px-3 py-2 text-[14px] text-cyan-100">
                         <span className="h-2 w-2 rounded-full bg-cyan-400 animate-pulse" />
-                        <span>Sto ragionando…</span>
+                        <span>Sto preparando la risposta…</span>
                       </div>
                     </div>
+                  )}
+
+                  {/* ✅ Badge nuovi messaggi */}
+                  {unseenCount > 0 && !isAtBottom && (
+                    <button
+                      type="button"
+                      onClick={scrollToBottom}
+                      className="sticky bottom-3 ml-auto mr-1 block rounded-full border border-cyan-300/40 bg-black/75 backdrop-blur px-3 py-2 text-[12px] text-cyan-50 shadow-[0_0_14px_rgba(56,189,248,0.25)] hover:bg-black/85 transition-all"
+                      title="Vai all’ultima risposta"
+                    >
+                      ↓ Nuove risposte {unseenCount > 1 ? `(${unseenCount})` : ""}
+                    </button>
                   )}
                 </div>
               </div>
@@ -1008,24 +1245,28 @@ export default function AssistantWidget() {
                 </div>
 
                 <div className="flex items-end gap-2.5">
-                  <div
-                    className={`h-9 w-9 rounded-full border flex items-center justify-center text-[15px] ${
-                      hasSpeechInput
-                        ? autoListen
+                  <button
+                    type="button"
+                    onClick={toggleListen}
+                    disabled={!hasSpeechInput}
+                    className={`h-10 w-10 rounded-2xl border flex items-center justify-center text-[15px] transition-all ${
+                      !hasSpeechInput
+                        ? "border-slate-700 text-slate-500 cursor-not-allowed"
+                        : autoListen
                           ? "border-emerald-400 bg-emerald-500/18 text-emerald-100 shadow-[0_0_10px_rgba(16,185,129,0.35)]"
-                          : "border-cyan-400/70 text-cyan-100"
-                        : "border-slate-700 text-slate-500"
+                          : "border-cyan-400/70 text-cyan-100 hover:bg-cyan-500/8"
                     }`}
                     title={
-                      hasSpeechInput
-                        ? autoListen
-                          ? 'Ascolto continuo attivo: dì "WePax…"'
-                          : "Attiva il microfono dall'icona in alto"
-                        : "Browser non supporta dettatura"
+                      !hasSpeechInput
+                        ? "Browser non supporta dettatura"
+                        : autoListen
+                          ? "Microfono ON (parla liberamente)"
+                          : "Microfono OFF"
                     }
+                    aria-label="Microfono"
                   >
-                    🎙️
-                  </div>
+                    {autoListen ? "🎙️" : "🎤"}
+                  </button>
 
                   <div className="flex-1">
                     <textarea
@@ -1033,9 +1274,9 @@ export default function AssistantWidget() {
                       value={input}
                       onChange={(e) => setInput(e.target.value)}
                       onKeyDown={handleKeyDown}
-                      placeholder='Scrivi o dì: "WePax, vai a tavoli"'
+                      placeholder='Scrivi qui. Esempio: "riepilogo di oggi"'
                       rows={4}
-                      className="w-full rounded-2xl bg-slate-950/80 border border-cyan-400/60 px-3 py-2.5 text-[14px] text-cyan-50 placeholder:text-cyan-200/55 outline-none focus:border-cyan-200 focus:ring-1 focus:ring-cyan-300/60 resize-none"
+                      className="w-full rounded-2xl bg-slate-950/80 border border-cyan-400/60 px-3 py-2.5 text-[15px] leading-relaxed text-cyan-50 placeholder:text-cyan-200/55 outline-none focus:border-cyan-200 focus:ring-1 focus:ring-cyan-300/60 resize-none"
                       aria-label="Input chat"
                     />
                   </div>
@@ -1052,9 +1293,7 @@ export default function AssistantWidget() {
                 </div>
 
                 <div className="mt-1.5 text-[11px] text-cyan-200/80">
-                  Tip: prova{" "}
-                  <span className="font-semibold">"vai a tavoli"</span> oppure{" "}
-                  <span className="font-semibold">"vai a realtime"</span>.
+                  Tip: {autoListen ? "parla normalmente, invio automatico." : 'puoi attivare il microfono per parlare.'}
                 </div>
               </footer>
             </div>
@@ -1089,6 +1328,10 @@ interface MessageBubbleProps {
   showFeedback?: boolean;
   feedbackValue?: FeedbackRating;
   onFeedback?: (rating: FeedbackRating) => void;
+
+  // ✅ CTA “Vai ora”
+  ctaLabel?: string;
+  onCtaClick?: () => void;
 }
 
 function MessageBubble({
@@ -1098,6 +1341,8 @@ function MessageBubble({
   showFeedback = false,
   feedbackValue = 0,
   onFeedback,
+  ctaLabel,
+  onCtaClick,
 }: MessageBubbleProps) {
   const isUser = role === "user";
   const baseClasses = "max-w-[84%] whitespace-pre-wrap px-4 py-2.5 rounded-2xl";
@@ -1109,10 +1354,23 @@ function MessageBubble({
 
   return (
     <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
-      <div
-        className={`${baseClasses} ${isUser ? userClasses : assistantClasses}`}
-      >
+      <div className={`${baseClasses} ${isUser ? userClasses : assistantClasses}`}>
         <div>{children}</div>
+
+        {/* ✅ CTA enterprise: semplice fuori, potenza dentro */}
+        {!isUser && !!ctaLabel && typeof onCtaClick === "function" && (
+          <div className="mt-3 flex justify-end">
+            <button
+              type="button"
+              onClick={onCtaClick}
+              className="inline-flex items-center gap-2 rounded-full border border-cyan-300/35 bg-cyan-500/10 px-3 py-1.5 text-[12px] text-cyan-50 hover:bg-cyan-500/16 hover:border-cyan-200/50 transition-all"
+              title={ctaLabel}
+            >
+              <span className="text-[13px]">➡️</span>
+              <span className="font-semibold">{ctaLabel}</span>
+            </button>
+          </div>
+        )}
 
         {showFeedback && !isUser && (
           <div className="mt-2 flex items-center justify-end gap-1.5">

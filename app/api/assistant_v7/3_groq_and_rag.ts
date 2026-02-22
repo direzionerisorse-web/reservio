@@ -81,11 +81,30 @@ const GROQ_BASE_URL =
 const DEFAULT_GROQ_CHAT_MODEL =
   process.env.GROQ_CHAT_MODEL || "llama-3.3-70b-versatile";
 
+/**
+ * ✅ Enterprise 2030:
+ * - embeddings Groq spesso non disponibili (404).
+ * - di default li teniamo OFF, e li abiliti solo se vuoi (env).
+ *
+ * Per abilitarli:
+ *   GROQ_EMBEDDINGS_ENABLED=true
+ *   GROQ_EMBEDDINGS_MODEL=<modello supportato da Groq>
+ */
+const GROQ_EMBEDDINGS_ENABLED =
+  String(process.env.GROQ_EMBEDDINGS_ENABLED || "").toLowerCase() === "true";
+
 const DEFAULT_GROQ_EMBEDDINGS_MODEL =
-  process.env.GROQ_EMBEDDINGS_MODEL || "text-embedding-3-large";
+  process.env.GROQ_EMBEDDINGS_MODEL || ""; // vuoto = disabilitato
 
 const RAG_RPC_FUNCTION =
   process.env.RAG_RPC_FUNCTION || "match_assistant_knowledge";
+
+/**
+ * ✅ fallback “testuale” (se presente nel DB).
+ * Se non esiste, fail-soft e RAG = vuoto.
+ */
+const RAG_RPC_FUNCTION_TEXT =
+  process.env.RAG_RPC_FUNCTION_TEXT || "match_assistant_knowledge_text";
 
 const RAG_MAX_CHUNKS = Number(process.env.RAG_MAX_CHUNKS || 6);
 
@@ -121,11 +140,25 @@ function getLocalISODate(d: Date = new Date()): string {
 }
 
 // ============================================================
-// EMBEDDINGS (Groq)
+// EMBEDDINGS (Groq) — HARDENED
 // ============================================================
+
+let warnedEmbeddingsOnce = false;
+let warnedEmbeddings404 = false;
 
 async function createGroqEmbedding(input: string): Promise<number[] | null> {
   if (!GROQ_API_KEY) return null;
+
+  // ✅ default OFF unless explicitly enabled
+  if (!GROQ_EMBEDDINGS_ENABLED || !DEFAULT_GROQ_EMBEDDINGS_MODEL) {
+    if (!warnedEmbeddingsOnce) {
+      warnedEmbeddingsOnce = true;
+      console.warn(
+        "Groq embeddings disattivati (default). Abilita con GROQ_EMBEDDINGS_ENABLED=true + GROQ_EMBEDDINGS_MODEL.",
+      );
+    }
+    return null;
+  }
 
   try {
     const res = await fetch(`${GROQ_BASE_URL}/embeddings`, {
@@ -139,6 +172,17 @@ async function createGroqEmbedding(input: string): Promise<number[] | null> {
         input,
       }),
     });
+
+    // ✅ Groq: embeddings spesso non supportati → 404
+    if (res.status === 404) {
+      if (!warnedEmbeddings404) {
+        warnedEmbeddings404 = true;
+        console.warn(
+          "Groq embeddings non disponibili (404). RAG embeddings disattivato; useremo fallback testuale (se disponibile).",
+        );
+      }
+      return null;
+    }
 
     if (!res.ok) {
       console.warn("Groq Embeddings API error:", res.status, res.statusText);
@@ -156,7 +200,7 @@ async function createGroqEmbedding(input: string): Promise<number[] | null> {
 }
 
 // ============================================================
-// RAG: Recupero contesto (tenant-aware)
+// RAG: Recupero contesto (tenant-aware) + fallback text
 // ============================================================
 
 interface RagChunk {
@@ -167,55 +211,110 @@ interface RagChunk {
   score?: number;
 }
 
+function buildContextText(chunks: RagChunk[]): string {
+  return chunks.map((c, idx) => `[[DOC_${idx + 1}]]\n${c.content}`).join("\n\n");
+}
+
+function normalizeRagRowsToChunks(data: any): RagChunk[] {
+  const chunks: RagChunk[] = [];
+  if (!Array.isArray(data)) return chunks;
+
+  for (const row of data) {
+    chunks.push({
+      id: row.id ?? row.doc_id ?? undefined,
+      content: row.content ?? row.chunk ?? "",
+      source: row.source ?? row.path ?? null,
+      metadata: row.metadata ?? null,
+      score: row.score ?? row.similarity ?? undefined,
+    });
+  }
+
+  // filtra vuoti
+  return chunks.filter((c) => String(c.content || "").trim().length > 0);
+}
+
+async function tryRagRpcEmbedding(opts: {
+  sb: ReturnType<typeof sbAdmin>;
+  embedding: number[];
+  restaurantId?: string | null;
+}): Promise<RagChunk[]> {
+  const rpcArgs: any = {
+    query_embedding: opts.embedding,
+    match_count: RAG_MAX_CHUNKS,
+    match_threshold: 0.75,
+  };
+  if (opts.restaurantId) rpcArgs.restaurant_id = opts.restaurantId;
+
+  const { data, error } = await opts.sb.rpc(RAG_RPC_FUNCTION, rpcArgs);
+  if (error) {
+    console.warn("RAG RPC embedding error (ignored):", error.message);
+    return [];
+  }
+  return normalizeRagRowsToChunks(data);
+}
+
+/**
+ * ✅ Fallback testuale:
+ * 1) prova RAG_RPC_FUNCTION_TEXT (se la hai creata)
+ * 2) altrimenti prova la stessa RAG_RPC_FUNCTION ma con query_text (se la funzione lo supporta)
+ * 3) se fallisce, ritorna vuoto (fail-soft)
+ */
+async function tryRagRpcText(opts: {
+  sb: ReturnType<typeof sbAdmin>;
+  query: string;
+  restaurantId?: string | null;
+}): Promise<RagChunk[]> {
+  const rpcArgsText: any = {
+    query_text: opts.query,
+    match_count: RAG_MAX_CHUNKS,
+    match_threshold: 0.0, // testuale: soglia gestita internamente (se presente)
+  };
+  if (opts.restaurantId) rpcArgsText.restaurant_id = opts.restaurantId;
+
+  // (1) funzione dedicata
+  try {
+    const { data, error } = await opts.sb.rpc(RAG_RPC_FUNCTION_TEXT, rpcArgsText);
+    if (!error) return normalizeRagRowsToChunks(data);
+    console.warn("RAG RPC text error (ignored):", error.message);
+  } catch (e) {
+    console.warn("RAG RPC text call failed (ignored):", e);
+  }
+
+  // (2) stessa funzione principale con query_text (se supportata)
+  try {
+    const { data, error } = await opts.sb.rpc(RAG_RPC_FUNCTION, rpcArgsText);
+    if (!error) return normalizeRagRowsToChunks(data);
+    console.warn("RAG RPC fallback query_text error (ignored):", error.message);
+  } catch (e) {
+    console.warn("RAG RPC fallback query_text call failed (ignored):", e);
+  }
+
+  return [];
+}
+
 export async function fetchRagContext(
   query: string,
   opts?: { restaurantId?: string | null },
 ): Promise<{ contextText: string; chunks: RagChunk[] }> {
-  const chunks: RagChunk[] = [];
-
   try {
-    const embedding = await createGroqEmbedding(query);
-    if (!embedding) {
-      return { contextText: "", chunks };
-    }
-
     const sb = sbAdmin();
+    const restaurantId = opts?.restaurantId ?? null;
 
-    // ✅ pass restaurant_id per RAG tenant-aware
-    const rpcArgs: any = {
-      query_embedding: embedding,
-      match_count: RAG_MAX_CHUNKS,
-      match_threshold: 0.75,
-    };
-    if (opts?.restaurantId) rpcArgs.restaurant_id = opts.restaurantId;
-
-    const { data, error } = await sb.rpc(RAG_RPC_FUNCTION, rpcArgs);
-
-    if (error) {
-      console.warn("RAG RPC error (ignored):", error.message);
-      return { contextText: "", chunks };
+    // 1) tenta embeddings (solo se abilitati e disponibili)
+    const embedding = await createGroqEmbedding(query);
+    if (embedding && embedding.length) {
+      const chunks = await tryRagRpcEmbedding({ sb, embedding, restaurantId });
+      const contextText = chunks.length ? buildContextText(chunks) : "";
+      return { contextText, chunks };
     }
 
-    if (Array.isArray(data)) {
-      for (const row of data) {
-        chunks.push({
-          id: row.id ?? row.doc_id ?? undefined,
-          content: row.content ?? row.chunk ?? "",
-          source: row.source ?? row.path ?? null,
-          metadata: row.metadata ?? null,
-          score: row.score ?? row.similarity ?? undefined,
-        });
-      }
-    }
-
-    const contextText = chunks
-      .map((c, idx) => `[[DOC_${idx + 1}]]\n${c.content}`)
-      .join("\n\n");
-
-    return { contextText, chunks };
+    // 2) fallback text (tenant-aware)
+    const chunksText = await tryRagRpcText({ sb, query, restaurantId });
+    const contextText = chunksText.length ? buildContextText(chunksText) : "";
+    return { contextText, chunks: chunksText };
   } catch (err) {
     console.warn("fetchRagContext error (ignored):", err);
-    return { contextText: "", chunks };
+    return { contextText: "", chunks: [] };
   }
 }
 
@@ -894,6 +993,8 @@ function buildUserPromptForGroq(
         lastUserMessage: conversationState.lastUserMessage,
         lastAIMessage: conversationState.lastAIMessage,
         lastUpdated: conversationState.lastUpdated,
+        restaurant_id: (conversationState as any).restaurant_id || null,
+        session_id: (conversationState as any).session_id || null,
       },
       null,
       2,
@@ -966,24 +1067,34 @@ export async function processUserMessageWithGroqBrain(
   userMessage: string,
   opts?: { restaurantId?: string | null },
 ): Promise<GroqBrainResult> {
+  const t0 = Date.now();
+
   const parsed: ParsedIntent = parseUserMessageHeuristics(userMessage);
   conversationState.lastUserMessage = userMessage;
   conversationState.lastUpdated = new Date().toISOString();
 
   const restaurantId = opts?.restaurantId ?? null;
+  const rid = restaurantId || (conversationState as any).restaurant_id || null;
+  const sid = (conversationState as any).session_id || null;
 
   // 1) INTENT "SITUAZIONE OGGI" / "STATO" → TODAY ENGINE v3 (DB reali)
   if (parsed.type === "check_status" || parsed.type === "check_today_status") {
     const status = await getTodayOperationalStatus(restaurantId);
     const reply = buildTodayStatusReply(status);
 
-    await safeLogInteraction(userMessage, reply.answer, {
-      source: "groq_brain",
-      usedLLM: false,
-      parsedIntent: parsed,
-      todayStatus: status,
-      restaurantId,
-    });
+    await safeLogInteraction(
+      userMessage,
+      reply.answer,
+      {
+        source: "groq_brain",
+        usedLLM: false,
+        parsedIntent: parsed,
+        todayStatus: status,
+        restaurantId,
+        latency_ms: Date.now() - t0,
+      },
+      { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
+    );
 
     return {
       reply,
@@ -996,12 +1107,18 @@ export async function processUserMessageWithGroqBrain(
   // 2) Risposte cheap (help / smalltalk / ecc.)
   const cheap = answerWithoutLLM(parsed);
   if (cheap) {
-    await safeLogInteraction(userMessage, cheap.answer, {
-      source: "groq_brain",
-      usedLLM: false,
-      parsedIntent: parsed,
-      restaurantId,
-    });
+    await safeLogInteraction(
+      userMessage,
+      cheap.answer,
+      {
+        source: "groq_brain",
+        usedLLM: false,
+        parsedIntent: parsed,
+        restaurantId,
+        latency_ms: Date.now() - t0,
+      },
+      { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
+    );
 
     return {
       reply: cheap,
@@ -1063,13 +1180,19 @@ export async function processUserMessageWithGroqBrain(
       "Imposta GROQ_API_KEY nel file .env per abilitare il cervello avanzato dell'assistente.",
     );
 
-    await safeLogInteraction(userMessage, reply.answer, {
-      source: "groq_brain",
-      usedLLM: false,
-      parsedIntent: parsed,
-      missingGroqKey: true,
-      restaurantId,
-    });
+    await safeLogInteraction(
+      userMessage,
+      reply.answer,
+      {
+        source: "groq_brain",
+        usedLLM: false,
+        parsedIntent: parsed,
+        missingGroqKey: true,
+        restaurantId,
+        latency_ms: Date.now() - t0,
+      },
+      { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
+    );
 
     return {
       reply,
@@ -1078,7 +1201,7 @@ export async function processUserMessageWithGroqBrain(
     };
   }
 
-  // 5) RAG + Groq (tenant-aware)
+  // 5) RAG + Groq (tenant-aware, con fallback testuale se embeddings non ci sono)
   const { contextText, chunks } = await fetchRagContext(userMessage, {
     restaurantId,
   });
@@ -1090,10 +1213,13 @@ export async function processUserMessageWithGroqBrain(
   let modelJson: ModelPlannedReply | null;
 
   try {
-    const completion = await callGroqChat([
-      { role: "system", content: systemPrompt },
-      { role: "user", content: userPrompt },
-    ]);
+    const completion = await callGroqChat(
+      [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt },
+      ],
+      { temperature: 0.35 },
+    );
 
     modelContent = completion.choices?.[0]?.message?.content || "";
     modelJson = safeParseModelReply(modelContent);
@@ -1110,13 +1236,19 @@ export async function processUserMessageWithGroqBrain(
       String(err?.message || err),
     );
 
-    await safeLogInteraction(userMessage, reply.answer, {
-      source: "groq_brain",
-      usedLLM: false,
-      parsedIntent: parsed,
-      groqError: String(err?.message || err),
-      restaurantId,
-    });
+    await safeLogInteraction(
+      userMessage,
+      reply.answer,
+      {
+        source: "groq_brain",
+        usedLLM: false,
+        parsedIntent: parsed,
+        groqError: String(err?.message || err),
+        restaurantId,
+        latency_ms: Date.now() - t0,
+      },
+      { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0, error: err },
+    );
 
     return {
       reply,
@@ -1173,15 +1305,21 @@ export async function processUserMessageWithGroqBrain(
 
   const reply = buildReply(finalAnswer, finalAction, meta);
 
-  await safeLogInteraction(userMessage, reply.answer, {
-    source: "groq_brain",
-    usedLLM: true,
-    parsedIntent: parsed,
-    ragChunksUsed: chunks.length,
-    modelContent,
-    modelJson,
-    restaurantId,
-  });
+  await safeLogInteraction(
+    userMessage,
+    reply.answer,
+    {
+      source: "groq_brain",
+      usedLLM: true,
+      parsedIntent: parsed,
+      ragChunksUsed: chunks.length,
+      modelContent,
+      modelJson,
+      restaurantId,
+      latency_ms: Date.now() - t0,
+    },
+    { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
+  );
 
   return {
     reply,
