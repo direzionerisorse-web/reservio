@@ -15,44 +15,42 @@ type ReservationStatus =
   | "cancelled"
   | "waiting_list";
 
-/** DB RAW: può contenere null */
-type AreaDB = {
-  id: string;
-  restaurant_id?: string | null;
-  name: string | null;
-  max_tables: number | null;
-  max_capacity: number | null;
-  // eventuali colonne legacy/alternative (non tipizzate)
-  [key: string]: any;
+/** DB RAW: può contenere null + schemi diversi (max_capacity può mancare del tutto) */
+type AreaDBRaw = {
+  id?: unknown;
+  restaurant_id?: unknown;
+  name?: unknown;
+  max_tables?: unknown;
+  max_capacity?: unknown;
+  // eventuali colonne legacy/alternative
+  [key: string]: unknown;
 };
 
 /** DB RAW: può contenere null + campi legacy (adults/children) */
-type ReservationDB = {
-  id: string;
-  restaurant_id?: string | null;
-  name: string | null;
-  phone: string | null;
-  email?: string | null;
-  date: string | null;
-  time: string | null;
-  pax?: number | null;
-  guests_adults?: number | null;
-  guests_children?: number | null;
-  adults?: number | null;
-  children?: number | null;
+type ReservationDBRaw = {
+  id?: unknown;
+  restaurant_id?: unknown;
+  name?: unknown;
+  phone?: unknown;
+  email?: unknown;
+  date?: unknown;
+  time?: unknown;
+  pax?: unknown;
 
-  // ✅ schema nuovo quasi sempre ha area_id
-  area_id?: string | null;
+  guests_adults?: unknown;
+  guests_children?: unknown;
+  adults?: unknown;
+  children?: unknown;
 
-  // legacy: area può contenere nome oppure id (a seconda della tua storia DB)
-  area?: string | null;
+  area_id?: unknown; // schema nuovo
+  area?: unknown; // legacy
 
-  status?: ReservationStatus | null;
-  special_requests?: string | null;
-  notes?: string | null;
-  created_at?: string | null;
+  status?: unknown;
+  special_requests?: unknown;
+  notes?: unknown;
+  created_at?: unknown;
 
-  [key: string]: any;
+  [key: string]: unknown;
 };
 
 /** UI: quello che vogliono i modali (no null) */
@@ -68,7 +66,7 @@ type ReservationUI = {
   guests_adults?: number;
   guests_children?: number;
 
-  // ✅ qui ci teniamo UNA chiave “areaKey”: preferibilmente area_id, altrimenti area (nome)
+  // ✅ una chiave “areaKey”: preferibilmente area_id, altrimenti area (nome/id legacy)
   area?: string;
 
   status: ReservationStatus;
@@ -129,15 +127,27 @@ const statusStyles: Record<
   },
 };
 
-function getRestaurantIdFromStore(store: any): string | null {
-  const cands = [
-    store?.restaurantId,
-    store?.restaurant_id,
-    store?.selectedRestaurantId,
-    store?.currentRestaurantId,
-    store?.restaurant?.id,
-    store?.selectedRestaurant?.id,
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null;
+}
+
+function getRestaurantIdFromStore(store: unknown): string | null {
+  if (!isRecord(store)) return null;
+
+  const restaurant = isRecord(store.restaurant) ? store.restaurant : null;
+  const selectedRestaurant = isRecord(store.selectedRestaurant)
+    ? store.selectedRestaurant
+    : null;
+
+  const cands: unknown[] = [
+    store.restaurantId,
+    store.restaurant_id,
+    store.selectedRestaurantId,
+    store.currentRestaurantId,
+    restaurant?.id,
+    selectedRestaurant?.id,
   ];
+
   const found = cands.find((v) => typeof v === "string" && v.trim());
   return found ? String(found).trim() : null;
 }
@@ -150,24 +160,35 @@ function getLocalISODate(): string {
   return `${yyyy}-${mm}-${dd}`;
 }
 
-function hhmm(v: any): string {
+function hhmm(v: unknown): string {
   const s = String(v ?? "").trim();
   if (!s) return "";
   return s.length >= 5 ? s.slice(0, 5) : s;
 }
 
-function safeInt(v: any, fallback = 0): number {
+function safeInt(v: unknown, fallback = 0): number {
   const n = Number(v);
   return Number.isFinite(n) ? n : fallback;
 }
 
-function safeText(v: any): string | undefined {
+function safeText(v: unknown): string | undefined {
   if (v === null || v === undefined) return undefined;
   const s = String(v).trim();
   return s ? s : undefined;
 }
 
-function computePax(r: ReservationDB): number {
+function normalizeStatus(v: unknown): ReservationStatus {
+  const raw = safeText(v) as ReservationStatus | undefined;
+  return raw === "confirmed" ||
+    raw === "pending" ||
+    raw === "completed" ||
+    raw === "cancelled" ||
+    raw === "waiting_list"
+    ? raw
+    : "confirmed";
+}
+
+function computePaxRaw(r: ReservationDBRaw): number {
   const pax = safeInt(r.pax, -1);
   if (pax > 0) return pax;
 
@@ -177,22 +198,34 @@ function computePax(r: ReservationDB): number {
   return sum > 0 ? sum : 0;
 }
 
-function normalizeReservation(r: ReservationDB): ReservationUI {
+function normalizeReservationRow(raw: unknown): ReservationUI | null {
+  if (!isRecord(raw)) return null;
+  const r = raw as ReservationDBRaw;
+
+  const id = safeText(r.id);
+  if (!id) return null;
+
+  const name = String(r.name ?? "").trim();
+  const phone = String(r.phone ?? "").trim();
+  const date = String(r.date ?? "").trim();
+  const time = hhmm(r.time);
+
+  // Fail-closed “soft”: se mancano data/ora, lo teniamo ma non crasha UI
+  // (se preferisci scartare: basta fare if (!date || !time) return null;)
   const adults = r.guests_adults ?? r.adults;
   const children = r.guests_children ?? r.children;
 
-  // ✅ chiave area robusta: prima area_id, poi area (legacy)
   const areaKey = safeText(r.area_id ?? r.area);
 
   return {
-    id: String(r.id),
-    restaurant_id: r.restaurant_id ?? null,
-    name: String(r.name ?? "").trim(),
-    phone: String(r.phone ?? "").trim(),
+    id,
+    restaurant_id: safeText(r.restaurant_id) ?? null,
+    name,
+    phone,
     email: safeText(r.email),
-    date: String(r.date ?? "").trim(),
-    time: hhmm(r.time),
-    pax: computePax(r),
+    date,
+    time,
+    pax: computePaxRaw(r),
     guests_adults:
       adults === null || adults === undefined ? undefined : safeInt(adults, 0),
     guests_children:
@@ -200,32 +233,38 @@ function normalizeReservation(r: ReservationDB): ReservationUI {
         ? undefined
         : safeInt(children, 0),
     area: areaKey,
-    status: (r.status ?? "confirmed") as ReservationStatus,
+    status: normalizeStatus(r.status),
     special_requests: safeText(r.special_requests),
     notes: safeText(r.notes),
     created_at: safeText(r.created_at),
   };
 }
 
-function pickAreaCapacity(a: AreaDB): number {
+function pickAreaCapacity(a: AreaDBRaw): number {
   // ✅ supporta schemi diversi: max_capacity, max_pax, capacity, max_seats, pax_limit...
   const raw =
     a.max_capacity ??
-    a.max_pax ??
-    a.capacity ??
-    a.max_seats ??
-    a.pax_limit ??
-    a.maxGuests ??
+    (a as Record<string, unknown>).max_pax ??
+    (a as Record<string, unknown>).capacity ??
+    (a as Record<string, unknown>).max_seats ??
+    (a as Record<string, unknown>).pax_limit ??
+    (a as Record<string, unknown>).maxGuests ??
     null;
 
   const n = safeInt(raw, 0);
   return n > 0 ? n : 0;
 }
 
-function normalizeArea(a: AreaDB): AreaUI {
+function normalizeAreaRow(raw: unknown): AreaUI | null {
+  if (!isRecord(raw)) return null;
+  const a = raw as AreaDBRaw;
+
+  const id = safeText(a.id);
+  if (!id) return null;
+
   return {
-    id: String(a.id),
-    restaurant_id: a.restaurant_id ?? null,
+    id,
+    restaurant_id: safeText(a.restaurant_id) ?? null,
     name: String(a.name ?? "").trim() || "—",
     max_tables: safeInt(a.max_tables, 0),
     max_capacity: pickAreaCapacity(a), // 0 = non impostata / non disponibile
@@ -264,21 +303,22 @@ export default function PrenotazioniOggiPage() {
         .select("*")
         .eq("restaurant_id", restaurantId)
         .order("name");
-      let list: AreaDB[] = [];
+
+      let rawRows: unknown[] = [];
 
       if (!r1.error) {
-        list = (r1.data as AreaDB[]) || [];
+        rawRows = Array.isArray(r1.data) ? r1.data : [];
       } else {
         // fallback legacy
-        const r2 = await supabase
-          .from("restaurant_areas")
-          .select("*")
-          .order("name");
+        const r2 = await supabase.from("restaurant_areas").select("*").order("name");
         if (r2.error) throw r2.error;
-        list = (r2.data as AreaDB[]) || [];
+        rawRows = Array.isArray(r2.data) ? r2.data : [];
       }
 
-      const ui = list.map(normalizeArea);
+      const ui = rawRows
+        .map(normalizeAreaRow)
+        .filter((x): x is AreaUI => Boolean(x));
+
       setAreas(ui);
 
       const m = new Map<string, string>();
@@ -315,7 +355,11 @@ export default function PrenotazioniOggiPage() {
 
       if (error) throw error;
 
-      const rows = ((data || []) as ReservationDB[]).map(normalizeReservation);
+      const rawRows: unknown[] = Array.isArray(data) ? data : [];
+      const rows = rawRows
+        .map(normalizeReservationRow)
+        .filter((x): x is ReservationUI => Boolean(x));
+
       setReservations(rows);
     } catch (err) {
       console.error("❌ Errore fetch prenotazioni oggi:", err);
@@ -347,8 +391,14 @@ export default function PrenotazioniOggiPage() {
           filter: `restaurant_id=eq.${restaurantId}`,
         },
         (payload) => {
-          const newDate: string | undefined = (payload as any)?.new?.date;
-          const oldDate: string | undefined = (payload as any)?.old?.date;
+          const p = payload as unknown as {
+            new?: { date?: string | null };
+            old?: { date?: string | null };
+          };
+
+          const newDate = p?.new?.date ?? undefined;
+          const oldDate = p?.old?.date ?? undefined;
+
           // ✅ refresh se entra/esce da "oggi"
           if (newDate !== today && oldDate !== today) return;
           fetchReservations();
