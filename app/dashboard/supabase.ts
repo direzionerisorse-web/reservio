@@ -1,12 +1,11 @@
+// app/dashboard/supabase.ts
 // ------------------------------------------------------
-// SUPABASE CLIENT
+// SUPABASE CLIENT (2030-ready)
+// - usa singleton tipizzato (Database) già hardenato in lib/supabaseClient
+// - naming DB coerente snake_case
+// - nessun createClient qui (evita drift / doppio client / env mismatch)
 // ------------------------------------------------------
-import { createClient } from "@supabase/supabase-js";
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
-
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+import { supabase } from "@/lib/supabaseClient";
 
 // ------------------------------------------------------
 // AUTH
@@ -15,7 +14,7 @@ export const signUpWithEmail = async (email: string, password: string) => {
   try {
     const { data, error } = await supabase.auth.signUp({ email, password });
     if (error) throw error;
-    return { user: data.user, error: null };
+    return { user: data.user, error: null as any };
   } catch (error) {
     return { user: null, error };
   }
@@ -28,7 +27,7 @@ export const signInWithEmail = async (email: string, password: string) => {
       password,
     });
     if (error) throw error;
-    return { user: data.user, session: data.session, error: null };
+    return { user: data.user, session: data.session, error: null as any };
   } catch (error) {
     return { user: null, session: null, error };
   }
@@ -38,7 +37,7 @@ export const signOut = async () => {
   try {
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
-    return { error: null };
+    return { error: null as any };
   } catch (error) {
     return { error };
   }
@@ -48,7 +47,7 @@ export const getCurrentUser = async () => {
   try {
     const { data, error } = await supabase.auth.getUser();
     if (error) throw error;
-    return { user: data.user, error: null };
+    return { user: data.user, error: null as any };
   } catch (error) {
     return { user: null, error };
   }
@@ -57,22 +56,25 @@ export const getCurrentUser = async () => {
 // ------------------------------------------------------
 // RESERVATIONS
 // ------------------------------------------------------
-export const createReservation = async (reservation: any) => {
+export const createReservation = async (reservation: Record<string, any>) => {
   try {
+    const now = new Date().toISOString();
+
     const { data, error } = await supabase
       .from("reservations")
       .insert([
         {
           ...reservation,
           status: "pending",
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        },
+          // 2030: snake_case coerente con DB
+          created_at: now,
+          updated_at: now,
+        } as any,
       ])
       .select();
 
     if (error) throw error;
-    return { reservation: data?.[0], error: null };
+    return { reservation: data?.[0] ?? null, error: null as any };
   } catch (error) {
     return { reservation: null, error };
   }
@@ -83,11 +85,12 @@ export const getReservations = async (userId: string) => {
     const { data, error } = await supabase
       .from("reservations")
       .select("*")
-      .eq("userId", userId)
+      // 2030: snake_case coerente con DB
+      .eq("user_id", userId)
       .order("date", { ascending: false });
 
     if (error) throw error;
-    return { reservations: data || [], error: null };
+    return { reservations: data || [], error: null as any };
   } catch (error) {
     return { reservations: [], error };
   }
@@ -105,15 +108,16 @@ export const updateReservation = async (
       .from("reservations")
       .update({
         ...updates,
-        updatedAt: new Date().toISOString(),
-      })
+        // 2030: snake_case coerente con DB
+        updated_at: new Date().toISOString(),
+      } as any)
       .eq("id", id)
       .select()
       .single();
 
     if (error) throw error;
 
-    return { reservation: data, error: null };
+    return { reservation: data, error: null as any };
   } catch (error) {
     return { reservation: null, error };
   }
@@ -130,12 +134,13 @@ export const generateQRCode = async (reservationId: string) => {
   try {
     const { data, error } = await supabase
       .from("reservations")
-      .select("qrCode")
+      // 2030: snake_case coerente con DB
+      .select("qr_code")
       .eq("id", reservationId)
       .single();
 
     if (error) throw error;
-    return { qrCode: data?.qrCode, error: null };
+    return { qrCode: (data as any)?.qr_code ?? null, error: null as any };
   } catch (error) {
     return { qrCode: null, error };
   }
@@ -155,15 +160,12 @@ export const updateReservationStatus = async (
   try {
     const payload: any = {
       status: updates.status,
-      updatedAt: new Date().toISOString(),
+      // 2030: snake_case coerente con DB
+      updated_at: new Date().toISOString(),
     };
 
-    if (updates.check_in_at !== undefined) {
-      payload.check_in_at = updates.check_in_at;
-    }
-    if (updates.check_out_at !== undefined) {
-      payload.check_out_at = updates.check_out_at;
-    }
+    if (updates.check_in_at !== undefined) payload.check_in_at = updates.check_in_at;
+    if (updates.check_out_at !== undefined) payload.check_out_at = updates.check_out_at;
 
     const { data, error } = await supabase
       .from("reservations")
@@ -174,25 +176,25 @@ export const updateReservationStatus = async (
 
     if (error) throw error;
 
-    return { reservation: data, error: null };
+    return { reservation: data, error: null as any };
   } catch (error) {
     return { reservation: null, error };
   }
 };
 
 // ------------------------------------------------------
-// MENU / EVENTI / LOYALTY (INVARIATI)
+// MENU / EVENTI / LOYALTY (2030 hardening naming)
 // ------------------------------------------------------
-
 export const getMenuItems = async (restaurantId?: string) => {
   try {
     let query = supabase.from("menu_items").select("*");
-    if (restaurantId) query = query.eq("restaurantId", restaurantId);
+    // 2030: snake_case coerente con DB
+    if (restaurantId) query = query.eq("restaurant_id", restaurantId);
 
     const { data, error } = await query;
     if (error) throw error;
 
-    return { items: data || [], error: null };
+    return { items: data || [], error: null as any };
   } catch (error) {
     return { items: [], error };
   }
@@ -201,12 +203,13 @@ export const getMenuItems = async (restaurantId?: string) => {
 export const getEvents = async (restaurantId?: string) => {
   try {
     let query = supabase.from("events").select("*").order("date");
-    if (restaurantId) query = query.eq("restaurantId", restaurantId);
+    // 2030: snake_case coerente con DB
+    if (restaurantId) query = query.eq("restaurant_id", restaurantId);
 
     const { data, error } = await query;
     if (error) throw error;
 
-    return { events: data || [], error: null };
+    return { events: data || [], error: null as any };
   } catch (error) {
     return { events: [], error };
   }
@@ -214,14 +217,48 @@ export const getEvents = async (restaurantId?: string) => {
 
 export const bookEvent = async (eventId: string, userId: string) => {
   try {
+    const payload = [
+      {
+        // 2030: snake_case coerente con DB
+        event_id: eventId,
+        user_id: userId,
+        booked_at: new Date().toISOString(),
+      },
+    ];
+
     const { data, error } = await supabase
       .from("event_bookings")
-      .insert([{ eventId, userId, bookedAt: new Date().toISOString() }])
+      .insert(payload as any)
       .select();
 
     if (error) throw error;
-    return { booking: data?.[0], error: null };
+    return { booking: data?.[0] ?? null, error: null as any };
   } catch (error) {
     return { booking: null, error };
+  }
+};
+
+// ------------------------------------------------------
+// EVENT INQUIRIES (public slug: richiesta preventivo / info)
+// ------------------------------------------------------
+export const createEventInquiry = async (inquiry: Record<string, any>) => {
+  try {
+    const now = new Date().toISOString();
+
+    const payload = {
+      ...inquiry,
+      created_at: inquiry.created_at ?? now,
+      updated_at: inquiry.updated_at ?? now,
+    };
+
+    const { data, error } = await supabase
+      .from("event_inquiries")
+      .insert([payload as any])
+      .select();
+
+    if (error) throw error;
+    return { inquiry: data?.[0] ?? null, error: null as any };
+  } catch (error) {
+    return { inquiry: null, error };
   }
 };

@@ -250,7 +250,6 @@ const normalizeError = (e: any): ErrInfo => {
 };
 
 const logError = (label: string, e: any) => {
-  // Nota: logghiamo un oggetto "plain" per evitare console che mostra "{}" per errori non-enumerabili (es. PostgrestError).
   const info = normalizeError(e);
   console.error(label, info);
 };
@@ -280,7 +279,6 @@ const addDaysISO = (days: number) => {
 };
 
 const randomToken = (bytes = 24) => {
-  // ~48 chars hex
   const arr = new Uint8Array(bytes);
   if (typeof crypto !== "undefined" && crypto.getRandomValues)
     crypto.getRandomValues(arr);
@@ -348,7 +346,6 @@ export default function SettingsWizard() {
   const [slotStepMinutes, setSlotStepMinutes] = useState(15);
   const [publicEnabled, setPublicEnabled] = useState(false);
 
-  // clamp automatico: slot <= global
   useEffect(() => {
     setCapacityPerSlot((prev) =>
       prev > globalCapacity ? globalCapacity : prev,
@@ -456,8 +453,6 @@ export default function SettingsWizard() {
 
   const makeInviteUrl = useCallback(
     (token: string) => {
-      // pagina da creare in seguito: /join?token=...
-      // per ora link coerente e stabile
       return `${baseUrl}/join?token=${encodeURIComponent(token)}`;
     },
     [baseUrl],
@@ -480,7 +475,6 @@ export default function SettingsWizard() {
       await navigator.clipboard.writeText(text);
       showMessage("Link copiato negli appunti", "success");
     } catch {
-      // fallback
       try {
         window.prompt("Copia questo link:", text);
       } catch {
@@ -488,7 +482,7 @@ export default function SettingsWizard() {
       }
     }
   }, []);
-  // =========================
+    // =========================
   // BLOCK 3/8
   // app/admin/settings/page.tsx
   // =========================
@@ -531,7 +525,6 @@ export default function SettingsWizard() {
       );
       setSlotStepMinutes(safeInt((data as any).slot_step_minutes, 15, 5, 120));
 
-      // global_capacity da restaurant_settings (fallback)
       let gc = safeInt((data as any).global_capacity, 200, 1, 5000);
       try {
         const { data: rs, error: rsErr } = await supabase
@@ -584,7 +577,6 @@ export default function SettingsWizard() {
     setTeamLoading(true);
     setTeamError("");
 
-    // 1) prova con full_name
     try {
       const { data, error } = await supabase
         .from("restaurant_members")
@@ -596,7 +588,7 @@ export default function SettingsWizard() {
 
       if (error) {
         const code = String((error as any)?.code || "");
-        if (code === "42703") throw error; // trigger fallback
+        if (code === "42703") throw error;
         throw error;
       }
 
@@ -614,7 +606,6 @@ export default function SettingsWizard() {
       }
     }
 
-    // 2) fallback senza full_name
     try {
       const { data, error } = await supabase
         .from("restaurant_members")
@@ -679,43 +670,49 @@ export default function SettingsWizard() {
   }, [restaurant?.id]);
 
   // ─────────────────────────────────────────────────────
-  // TEAM: RESOLVE AUTH USER ID BY EMAIL
+  // TEAM: UPSERT MEMBER VIA SERVER (email -> user_id -> restaurant_members)
+  // NO profiles. server-only lookup email->user_id.
   // ─────────────────────────────────────────────────────
 
-  const resolveAuthUserIdForEmail = useCallback(
-    async (emailVal: string): Promise<string | null> => {
-      const { data: authData, error: authErr } = await supabase.auth.getUser();
-      if (authErr) throw authErr;
-      const me = authData?.user;
-      if (!me) return null;
+  const upsertMemberViaServer = useCallback(
+    async (p: { restaurant_id: string; email: string; role?: TeamRole }) => {
+      const emailVal = String(p.email || "").trim();
 
-      const meEmail = String(me.email || "")
-        .trim()
-        .toLowerCase();
-      const targetEmail = String(emailVal || "")
-        .trim()
-        .toLowerCase();
-
-      if (meEmail && targetEmail && meEmail === targetEmail) return me.id;
-
+      // best-effort token (se disponibile): route può usarlo per identificare l'utente
+      let token: string | null = null;
       try {
-        const { data: prof, error: profErr } = await supabase
-          .from("profiles")
-          .select("id,email")
-          .ilike("email", targetEmail)
-          .limit(1)
-          .maybeSingle();
+        const { data } = await supabase.auth.getSession();
+        token = data?.session?.access_token || null;
+      } catch {}
 
-        if (!profErr && prof?.id) return prof.id;
-      } catch {
-        // ignore
+      const res = await fetch("/api/admin/members/upsert", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        credentials: "include",
+        body: JSON.stringify({
+          restaurant_id: p.restaurant_id,
+          email: emailVal,
+          role: p.role || "staff",
+        }),
+      });
+
+      const json = await res.json().catch(() => ({} as any));
+      if (!res.ok) {
+        const msg = json?.error || json?.message || "Errore upsert membro";
+        const err: any = new Error(msg);
+        err.status = res.status;
+        err.payload = json;
+        throw err;
       }
-
-      return null;
+      return json as any;
     },
     [],
   );
-  // =========================
+
+    // =========================
   // BLOCK 4/8
   // app/admin/settings/page.tsx
   // =========================
@@ -746,7 +743,6 @@ export default function SettingsWizard() {
         return null;
       }
 
-      // prova a riusare invito pending non scaduto
       try {
         const { data: existing, error: exErr } = await supabase
           .from("restaurant_member_invites")
@@ -853,7 +849,6 @@ export default function SettingsWizard() {
           inviteUrl,
         );
 
-        // share sheet Telegram (non richiede chat_id, funziona sempre)
         const tg = `https://t.me/share/url?url=${encodeURIComponent(inviteUrl)}&text=${encodeURIComponent(text)}`;
         window.open(tg, "_blank", "noopener,noreferrer");
       } catch (err: any) {
@@ -865,7 +860,7 @@ export default function SettingsWizard() {
   );
 
   // ─────────────────────────────────────────────────────
-  // TEAM: ADD MEMBER (se non esiste utente, crea INVITO)
+  // TEAM: ADD MEMBER (server upsert; se non esiste utente -> INVITO)
   // ─────────────────────────────────────────────────────
 
   const addMember = useCallback(async () => {
@@ -886,26 +881,38 @@ export default function SettingsWizard() {
     setTeamError("");
 
     try {
-      const authUserId = await resolveAuthUserIdForEmail(emailVal);
-
-      if (!authUserId) {
-        // niente auth_user_id: crea INVITO
-        if (!invitesAvailable) {
-          setTeamError(
-            "Questo utente non risulta registrato. Per invitarlo devi attivare gli inviti (SQL: restaurant_member_invites).",
-          );
-          return;
-        }
-
-        const token = await createOrReuseInvite({
-          full_name: fullNameVal || null,
+      // 1) upsert server-side: email -> user_id -> restaurant_members
+      let upsertRes: any = null;
+      try {
+        upsertRes = await upsertMemberViaServer({
+          restaurant_id: restaurant.id,
           email: emailVal,
           role: roleVal,
-          phone: phoneVal || null,
-          telegram_chat_id: tgramVal || null,
         });
+      } catch (e: any) {
+        const status = Number(e?.status || 0);
+        // 404 = utente non registrato
+        if (status !== 404) throw e;
+      }
 
-        if (!token) return;
+      if (upsertRes?.ok) {
+        // aggiorna i campi "anagrafici" lato DB (best-effort) usando member_id ritornato
+        const memberId = String(upsertRes?.member_id || "").trim();
+        if (memberId) {
+          const patch: any = {
+            role: roleVal,
+            email: emailVal,
+            phone: phoneVal || null,
+            telegram_chat_id: tgramVal || null,
+          };
+          if (membersHasFullNameCol) patch.full_name = fullNameVal || null;
+
+          await supabase
+            .from("restaurant_members")
+            .update(patch)
+            .eq("id", memberId)
+            .eq("restaurant_id", restaurant.id);
+        }
 
         setNewMember({
           full_name: "",
@@ -914,43 +921,29 @@ export default function SettingsWizard() {
           phone: "",
           telegram_chat_id: "",
         });
-        showMessage("Invito creato (utente non ancora registrato)", "success");
+
+        await loadTeam();
+        showMessage("Membro aggiunto", "success");
         return;
       }
 
-      // evita duplicati
-      const { data: existing, error: existsErr } = await supabase
-        .from("restaurant_members")
-        .select("id")
-        .eq("restaurant_id", restaurant.id)
-        .eq("auth_user_id", authUserId)
-        .limit(1)
-        .maybeSingle();
-
-      if (existsErr && (existsErr as any).code !== "PGRST116") throw existsErr;
-      if (existing?.id) {
-        setTeamError("Questo utente è già presente nel team.");
+      // 2) utente non registrato -> INVITO
+      if (!invitesAvailable) {
+        setTeamError(
+          "Questo utente non risulta registrato. Per invitarlo devi attivare gli inviti (SQL: restaurant_member_invites).",
+        );
         return;
       }
 
-      const payload: any = {
-        restaurant_id: restaurant.id,
-        role: roleVal,
+      const token = await createOrReuseInvite({
+        full_name: fullNameVal || null,
         email: emailVal,
+        role: roleVal,
         phone: phoneVal || null,
         telegram_chat_id: tgramVal || null,
-        auth_user_id: authUserId,
-        user_id: authUserId,
-      };
+      });
 
-      if (membersHasFullNameCol) {
-        payload.full_name = fullNameVal || null;
-      }
-
-      const { error } = await supabase
-        .from("restaurant_members")
-        .insert(payload);
-      if (error) throw error;
+      if (!token) return;
 
       setNewMember({
         full_name: "",
@@ -959,8 +952,8 @@ export default function SettingsWizard() {
         phone: "",
         telegram_chat_id: "",
       });
-      await loadTeam();
-      showMessage("Membro aggiunto", "success");
+      showMessage("Invito creato (utente non ancora registrato)", "success");
+      return;
     } catch (err: any) {
       console.error("Errore aggiunta membro:", err);
       setTeamError(err?.message || "Errore aggiunta membro");
@@ -970,633 +963,593 @@ export default function SettingsWizard() {
   }, [
     restaurant?.id,
     newMember,
-    resolveAuthUserIdForEmail,
+    upsertMemberViaServer,
     loadTeam,
     invitesAvailable,
     createOrReuseInvite,
     membersHasFullNameCol,
   ]);
+
   // =========================
-  // BLOCK 5/8
-  // app/admin/settings/page.tsx
-  // =========================
-  // ─────────────────────────────────────────────────────
-  // TEAM: UPDATE LOCAL STATE (Upsert)
-  // ─────────────────────────────────────────────────────
+// BLOCK 5/8
+// app/admin/settings/page.tsx
+// =========================
+// ─────────────────────────────────────────────────────
+// TEAM: UPDATE LOCAL STATE (Upsert)
+// ─────────────────────────────────────────────────────
 
-  const upsertLocal = useCallback(
-    (
-      id: string,
-      patch: Partial<
-        Pick<
-          TeamMemberRow,
-          "role" | "phone" | "telegram_chat_id" | "email" | "full_name"
-        >
-      >,
-    ) => {
-      setTeamRows((prev) =>
-        prev.map((r) => (r.id === id ? { ...r, ...patch } : r)),
-      );
-    },
-    [],
-  );
+const upsertLocal = useCallback(
+  (
+    id: string,
+    patch: Partial<
+      Pick<TeamMemberRow, "role" | "phone" | "telegram_chat_id" | "email" | "full_name">
+    >,
+  ) => {
+    setTeamRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  },
+  [],
+);
 
-  // ─────────────────────────────────────────────────────
-  // TEAM: SAVE MEMBER ROW
-  // ─────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────
+// TEAM: SAVE MEMBER ROW
+// ─────────────────────────────────────────────────────
 
-  const saveMemberRow = useCallback(
-    async (row: TeamMemberRow) => {
-      if (!restaurant?.id) return;
-
-      const emailVal = String(row.email || "").trim();
-      if (emailVal && !isValidEmail(emailVal)) {
-        setTeamError("Email non valida.");
-        return;
-      }
-
-      setTeamLoading(true);
-      setTeamError("");
-
-      try {
-        const payload: any = {
-          role: row.role || "staff",
-          email: emailVal || null,
-          phone: row.phone ? String(row.phone).trim() : null,
-          telegram_chat_id: row.telegram_chat_id
-            ? String(row.telegram_chat_id).trim()
-            : null,
-        };
-
-        if (membersHasFullNameCol) {
-          payload.full_name = row.full_name
-            ? String(row.full_name).trim()
-            : null;
-        }
-
-        const { error } = await supabase
-          .from("restaurant_members")
-          .update(payload)
-          .eq("id", row.id)
-          .eq("restaurant_id", restaurant.id);
-        if (error) throw error;
-
-        showMessage("Membro salvato", "success");
-        await loadTeam();
-      } catch (err: any) {
-        console.error("Errore salvataggio membro:", err);
-        setTeamError(err?.message || "Errore salvataggio membro");
-      } finally {
-        setTeamLoading(false);
-      }
-    },
-    [restaurant?.id, loadTeam, membersHasFullNameCol],
-  );
-
-  // ─────────────────────────────────────────────────────
-  // TEAM: DELETE MEMBER
-  // ─────────────────────────────────────────────────────
-
-  const deleteMember = useCallback(
-    async (id: string) => {
-      if (!restaurant?.id) return;
-      if (!confirm("Eliminare questo membro?")) return;
-
-      setTeamLoading(true);
-      setTeamError("");
-
-      try {
-        const { error } = await supabase
-          .from("restaurant_members")
-          .delete()
-          .eq("id", id)
-          .eq("restaurant_id", restaurant.id);
-        if (error) throw error;
-
-        showMessage("Membro eliminato", "success");
-        await loadTeam();
-      } catch (err: any) {
-        console.error("Errore eliminazione membro:", err);
-        setTeamError(err?.message || "Errore eliminazione membro");
-      } finally {
-        setTeamLoading(false);
-      }
-    },
-    [restaurant?.id, loadTeam],
-  );
-
-  // ─────────────────────────────────────────────────────
-  // INVITES: DELETE / REVOKE
-  // ─────────────────────────────────────────────────────
-
-  const revokeInvite = useCallback(
-    async (inviteId: string) => {
-      if (!restaurant?.id) return;
-      if (!confirm("Revocare questo invito?")) return;
-
-      try {
-        const { error } = await supabase
-          .from("restaurant_member_invites")
-          .update({ status: "revoked" } as any)
-          .eq("id", inviteId)
-          .eq("restaurant_id", restaurant.id);
-
-        if (error) throw error;
-        await loadInvites();
-        showMessage("Invito revocato", "success");
-      } catch (err: any) {
-        console.error("Errore revoca invito:", err);
-        showMessage(err?.message || "Errore revoca invito", "error");
-      }
-    },
-    [restaurant?.id, loadInvites],
-  );
-
-  const deleteInvite = useCallback(
-    async (inviteId: string) => {
-      if (!restaurant?.id) return;
-      if (!confirm("Eliminare questo invito?")) return;
-
-      try {
-        const { error } = await supabase
-          .from("restaurant_member_invites")
-          .delete()
-          .eq("id", inviteId)
-          .eq("restaurant_id", restaurant.id);
-        if (error) throw error;
-        await loadInvites();
-        showMessage("Invito eliminato", "success");
-      } catch (err: any) {
-        console.error("Errore eliminazione invito:", err);
-        showMessage(err?.message || "Errore eliminazione invito", "error");
-      }
-    },
-    [restaurant?.id, loadInvites],
-  );
-
-  // ─────────────────────────────────────────────────────
-  // AREAS API HELPERS (usa /api/areas come la pagina che funziona)
-  // ─────────────────────────────────────────────────────
-
-  const getAccessToken = useCallback(async (): Promise<string | null> => {
-    // 1) prova session supabase
-    try {
-      const { data } = await supabase.auth.getSession();
-      const tok = data?.session?.access_token || null;
-      if (tok) return tok;
-    } catch {}
-
-    // 2) fallback cookie auth-token
-    try {
-      if (typeof document !== "undefined") {
-        const m = document.cookie.match(/(?:^|;\s*)auth-token=([^;]+)/i);
-        if (m?.[1]) return decodeURIComponent(m[1]);
-      }
-    } catch {}
-
-    return null;
-  }, []);
-
-  // ─────────────────────────────────────────────────────
-  // FETCH AREAS (via API)
-  // ─────────────────────────────────────────────────────
-
-  const fetchAreas = useCallback(async () => {
+const saveMemberRow = useCallback(
+  async (row: TeamMemberRow) => {
     if (!restaurant?.id) return;
+
+    const emailVal = String(row.email || "").trim();
+    if (emailVal && !isValidEmail(emailVal)) {
+      setTeamError("Email non valida.");
+      return;
+    }
+
+    setTeamLoading(true);
+    setTeamError("");
+
+    try {
+      const payload: any = {
+        role: row.role || "staff",
+        email: emailVal || null,
+        phone: row.phone ? String(row.phone).trim() : null,
+        telegram_chat_id: row.telegram_chat_id ? String(row.telegram_chat_id).trim() : null,
+      };
+
+      if (membersHasFullNameCol) {
+        payload.full_name = row.full_name ? String(row.full_name).trim() : null;
+      }
+
+      const { error } = await supabase
+        .from("restaurant_members")
+        .update(payload)
+        .eq("id", row.id)
+        .eq("restaurant_id", restaurant.id);
+      if (error) throw error;
+
+      showMessage("Membro salvato", "success");
+      await loadTeam();
+    } catch (err: any) {
+      console.error("Errore salvataggio membro:", err);
+      setTeamError(err?.message || "Errore salvataggio membro");
+    } finally {
+      setTeamLoading(false);
+    }
+  },
+  [restaurant?.id, loadTeam, membersHasFullNameCol],
+);
+
+// ─────────────────────────────────────────────────────
+// TEAM: DELETE MEMBER
+// ─────────────────────────────────────────────────────
+
+const deleteMember = useCallback(
+  async (id: string) => {
+    if (!restaurant?.id) return;
+    if (!confirm("Eliminare questo membro?")) return;
+
+    setTeamLoading(true);
+    setTeamError("");
+
+    try {
+      const { error } = await supabase
+        .from("restaurant_members")
+        .delete()
+        .eq("id", id)
+        .eq("restaurant_id", restaurant.id);
+      if (error) throw error;
+
+      showMessage("Membro eliminato", "success");
+      await loadTeam();
+    } catch (err: any) {
+      console.error("Errore eliminazione membro:", err);
+      setTeamError(err?.message || "Errore eliminazione membro");
+    } finally {
+      setTeamLoading(false);
+    }
+  },
+  [restaurant?.id, loadTeam],
+);
+
+// ─────────────────────────────────────────────────────
+// INVITES: DELETE / REVOKE
+// ─────────────────────────────────────────────────────
+
+const revokeInvite = useCallback(
+  async (inviteId: string) => {
+    if (!restaurant?.id) return;
+    if (!confirm("Revocare questo invito?")) return;
+
+    try {
+      const { error } = await supabase
+        .from("restaurant_member_invites")
+        .update({ status: "revoked" } as any)
+        .eq("id", inviteId)
+        .eq("restaurant_id", restaurant.id);
+
+      if (error) throw error;
+      await loadInvites();
+      showMessage("Invito revocato", "success");
+    } catch (err: any) {
+      console.error("Errore revoca invito:", err);
+      showMessage(err?.message || "Errore revoca invito", "error");
+    }
+  },
+  [restaurant?.id, loadInvites],
+);
+
+const deleteInvite = useCallback(
+  async (inviteId: string) => {
+    if (!restaurant?.id) return;
+    if (!confirm("Eliminare questo invito?")) return;
+
+    try {
+      const { error } = await supabase
+        .from("restaurant_member_invites")
+        .delete()
+        .eq("id", inviteId)
+        .eq("restaurant_id", restaurant.id);
+      if (error) throw error;
+      await loadInvites();
+      showMessage("Invito eliminato", "success");
+    } catch (err: any) {
+      console.error("Errore eliminazione invito:", err);
+      showMessage(err?.message || "Errore eliminazione invito", "error");
+    }
+  },
+  [restaurant?.id, loadInvites],
+);
+
+// ─────────────────────────────────────────────────────
+// AREAS API HELPERS (usa /api/areas come la pagina che funziona)
+// ─────────────────────────────────────────────────────
+
+const getAccessToken = useCallback(async (): Promise<string | null> => {
+  // 1) prova session supabase
+  try {
+    const { data } = await supabase.auth.getSession();
+    const tok = data?.session?.access_token || null;
+    if (tok) return tok;
+  } catch {}
+
+  // 2) fallback cookie auth-token
+  try {
+    if (typeof document !== "undefined") {
+      const m = document.cookie.match(/(?:^|;\s*)auth-token=([^;]+)/i);
+      if (m?.[1]) return decodeURIComponent(m[1]);
+    }
+  } catch {}
+
+  return null;
+}, []);
+
+// ─────────────────────────────────────────────────────
+// FETCH AREAS (via API)
+// ─────────────────────────────────────────────────────
+
+const fetchAreas = useCallback(async () => {
+  if (!restaurant?.id) return;
+
+  try {
+    const token = await getAccessToken();
+    const qs = `?restaurant_id=${encodeURIComponent(restaurant.id)}`;
+
+    const res = await fetch(`/api/areas${qs}`, {
+      method: "GET",
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      credentials: "include",
+    });
+
+    const result = await res.json().catch(() => ({} as any));
+
+    if (!res.ok) {
+      const msg = result?.error || result?.message || "Errore caricamento aree";
+      throw new Error(msg);
+    }
+
+    const list = (result?.areas || []) as any[];
+
+    // Normalizza campi per UI (max_tables, tables)
+    const normalized = list.map((a) => ({
+      ...a,
+      max_tables: a?.max_tables ?? 0,
+      tables: Array.isArray(a?.tables) ? a.tables : [],
+    }));
+
+    setAreas(normalized as any);
+  } catch (err: any) {
+    console.error("Errore caricamento aree:", err);
+    showMessage(
+      err?.message ? `Errore caricamento aree: ${err.message}` : "Errore caricamento aree",
+      "error",
+    );
+  }
+}, [restaurant?.id, getAccessToken]);
+
+// ─────────────────────────────────────────────────────
+// ADD AREA (via API)
+// ─────────────────────────────────────────────────────
+
+const addArea = useCallback(async () => {
+  if (!restaurant?.id || !areaName.trim()) return;
+  if (loadingArea) return;
+
+  setLoadingArea(true);
+
+  try {
+    const token = await getAccessToken();
+
+    // In settings wizard creiamo SOLO l'area.
+    // Se la tua API richiede tavoli obbligatori, puoi:
+    // - lasciare tables: [] e l'API decide
+    // - oppure spostare la creazione tavoli alla pagina dedicata (che già funziona)
+    const body = {
+      restaurant_id: restaurant.id,
+      name: areaName.trim(),
+      tables: [],
+    };
+
+    const res = await fetch("/api/areas", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      credentials: "include",
+      body: JSON.stringify(body),
+    });
+
+    const result = await res.json().catch(() => ({} as any));
+
+    if (!res.ok && !(result?.ok || result?.success)) {
+      const msg = result?.error || result?.message || "Errore aggiunta area";
+      throw new Error(msg);
+    }
+
+    setAreaName("");
+    setNewTables([]);
+    await fetchAreas();
+    showMessage(result?.message || "Area aggiunta", "success");
+  } catch (err: any) {
+    showMessage(err?.message || "Errore aggiunta area", "error");
+  } finally {
+    setLoadingArea(false);
+  }
+}, [restaurant?.id, areaName, fetchAreas, getAccessToken, loadingArea]);
+
+// ─────────────────────────────────────────────────────
+// DELETE AREA (via API)
+// ─────────────────────────────────────────────────────
+
+const deleteArea = useCallback(
+  async (areaId: string) => {
+    if (loadingArea) return;
+    if (!restaurant?.id) return;
+    if (!confirm("Eliminare questa area?")) return;
+
+    setLoadingArea(true);
 
     try {
       const token = await getAccessToken();
-      const qs = `?restaurant_id=${encodeURIComponent(restaurant.id)}`;
 
-      const res = await fetch(`/api/areas${qs}`, {
-        method: "GET",
+      const res = await fetch(`/api/areas?id=${encodeURIComponent(areaId)}`, {
+        method: "DELETE",
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         credentials: "include",
       });
 
-      const result = await res.json().catch(() => ({}) as any);
-
-      if (!res.ok) {
-        const msg =
-          result?.error || result?.message || "Errore caricamento aree";
-        throw new Error(msg);
-      }
-
-      const list = (result?.areas || []) as any[];
-
-      // Normalizza campi per UI (max_tables, tables)
-      const normalized = list.map((a) => ({
-        ...a,
-        max_tables: a?.max_tables ?? 0,
-        tables: Array.isArray(a?.tables) ? a.tables : [],
-      }));
-
-      setAreas(normalized as any);
-    } catch (err: any) {
-      console.error("Errore caricamento aree:", err);
-      showMessage(
-        err?.message
-          ? `Errore caricamento aree: ${err.message}`
-          : "Errore caricamento aree",
-        "error",
-      );
-    }
-  }, [restaurant?.id, getAccessToken]);
-
-  // ─────────────────────────────────────────────────────
-  // ADD AREA (via API)
-  // ─────────────────────────────────────────────────────
-
-  const addArea = useCallback(async () => {
-    if (!restaurant?.id || !areaName.trim()) return;
-    if (loadingArea) return;
-
-    setLoadingArea(true);
-
-    try {
-      const token = await getAccessToken();
-
-      // In settings wizard creiamo SOLO l'area.
-      // Se la tua API richiede tavoli obbligatori, puoi:
-      // - lasciare tables: [] e l'API decide
-      // - oppure spostare la creazione tavoli alla pagina dedicata (che già funziona)
-      const body = {
-        restaurant_id: restaurant.id,
-        name: areaName.trim(),
-        tables: [],
-      };
-
-      const res = await fetch("/api/areas", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        credentials: "include",
-        body: JSON.stringify(body),
-      });
-
-      const result = await res.json().catch(() => ({}) as any);
+      const result = await res.json().catch(() => ({} as any));
 
       if (!res.ok && !(result?.ok || result?.success)) {
-        const msg = result?.error || result?.message || "Errore aggiunta area";
+        const msg = result?.error || result?.message || "Errore eliminazione area";
         throw new Error(msg);
       }
 
-      setAreaName("");
-      setNewTables([]);
       await fetchAreas();
-      showMessage(result?.message || "Area aggiunta", "success");
+      showMessage(result?.message || "Area eliminata", "success");
     } catch (err: any) {
-      showMessage(err?.message || "Errore aggiunta area", "error");
+      showMessage(err?.message || "Errore eliminazione area", "error");
     } finally {
       setLoadingArea(false);
     }
-  }, [restaurant?.id, areaName, fetchAreas, getAccessToken, loadingArea]);
+  },
+  [restaurant?.id, fetchAreas, getAccessToken, loadingArea],
+);
 
-  // ─────────────────────────────────────────────────────
-  // DELETE AREA (via API)
-  // ─────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────
+// EDIT AREA START
+// ─────────────────────────────────────────────────────
 
-  const deleteArea = useCallback(
-    async (areaId: string) => {
-      if (loadingArea) return;
-      if (!restaurant?.id) return;
-      if (!confirm("Eliminare questa area?")) return;
+const startEditArea = useCallback((area: any) => {
+  setEditingAreaId(area.id);
+  setEditingAreaName(area.name || "");
+  // qui arrivano davvero i tables dall'API (come nella pagina funzionante)
+  setEditingTables((Array.isArray(area.tables) ? area.tables : []) as any);
+}, []);
 
-      setLoadingArea(true);
+// ─────────────────────────────────────────────────────
+// SAVE AREA EDIT (via API)
+// ─────────────────────────────────────────────────────
 
-      try {
-        const token = await getAccessToken();
+const saveAreaEdit = useCallback(async () => {
+  if (loadingArea) return;
+  if (!restaurant?.id) return;
+  if (!editingAreaId || !editingAreaName.trim()) return;
 
-        const res = await fetch(`/api/areas?id=${encodeURIComponent(areaId)}`, {
-          method: "DELETE",
-          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-          credentials: "include",
-        });
+  setLoadingArea(true);
 
-        const result = await res.json().catch(() => ({}) as any);
+  try {
+    const token = await getAccessToken();
 
-        if (!res.ok && !(result?.ok || result?.success)) {
-          const msg =
-            result?.error || result?.message || "Errore eliminazione area";
-          throw new Error(msg);
-        }
+    // Normalizza tables come fa la pagina funzionante:
+    const cleanTables = (editingTables || []).map((t: any) => ({
+      id: t?.id || undefined,
+      table_label: String(t?.table_label || "").trim(),
+      table_number:
+        t?.table_number === null ||
+        t?.table_number === undefined ||
+        String(t?.table_number).trim() === ""
+          ? null
+          : Number.isFinite(Number(t.table_number))
+            ? Math.trunc(Number(t.table_number))
+            : null,
+      capacity: safeInt(t?.capacity, 4, 1, 50),
+    }));
 
-        await fetchAreas();
-        showMessage(result?.message || "Area eliminata", "success");
-      } catch (err: any) {
-        showMessage(err?.message || "Errore eliminazione area", "error");
-      } finally {
-        setLoadingArea(false);
-      }
-    },
-    [restaurant?.id, fetchAreas, getAccessToken, loadingArea],
-  );
+    const body = {
+      id: editingAreaId,
+      restaurant_id: restaurant.id,
+      name: editingAreaName.trim(),
+      tables: cleanTables,
+    };
 
-  // ─────────────────────────────────────────────────────
-  // EDIT AREA START
-  // ─────────────────────────────────────────────────────
-
-  const startEditArea = useCallback((area: any) => {
-    setEditingAreaId(area.id);
-    setEditingAreaName(area.name || "");
-    // qui arrivano davvero i tables dall'API (come nella pagina funzionante)
-    setEditingTables((Array.isArray(area.tables) ? area.tables : []) as any);
-  }, []);
-
-  // ─────────────────────────────────────────────────────
-  // SAVE AREA EDIT (via API)
-  // ─────────────────────────────────────────────────────
-
-  const saveAreaEdit = useCallback(async () => {
-    if (loadingArea) return;
-    if (!restaurant?.id) return;
-    if (!editingAreaId || !editingAreaName.trim()) return;
-
-    setLoadingArea(true);
-
-    try {
-      const token = await getAccessToken();
-
-      // Normalizza tables come fa la pagina funzionante:
-      const cleanTables = (editingTables || []).map((t: any) => ({
-        id: t?.id || undefined,
-        table_label: String(t?.table_label || "").trim(),
-        table_number:
-          t?.table_number === null ||
-          t?.table_number === undefined ||
-          String(t?.table_number).trim() === ""
-            ? null
-            : Number.isFinite(Number(t.table_number))
-              ? Math.trunc(Number(t.table_number))
-              : null,
-        capacity: safeInt(t?.capacity, 4, 1, 50),
-      }));
-
-      const body = {
-        id: editingAreaId,
-        restaurant_id: restaurant.id,
-        name: editingAreaName.trim(),
-        tables: cleanTables,
-      };
-
-      const res = await fetch("/api/areas", {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        credentials: "include",
-        body: JSON.stringify(body),
-      });
-
-      const result = await res.json().catch(() => ({}) as any);
-
-      if (!res.ok && !(result?.ok || result?.success)) {
-        const msg =
-          result?.error || result?.message || "Errore salvataggio area";
-        throw new Error(msg);
-      }
-
-      setEditingAreaId(null);
-      setEditingAreaName("");
-      setEditingTables([]);
-      await fetchAreas();
-      showMessage(result?.message || "Area aggiornata", "success");
-    } catch (err: any) {
-      showMessage(err?.message || "Errore salvataggio area", "error");
-    } finally {
-      setLoadingArea(false);
-    }
-  }, [
-    restaurant?.id,
-    editingAreaId,
-    editingAreaName,
-    editingTables,
-    fetchAreas,
-    getAccessToken,
-    loadingArea,
-  ]);
-
-  // ─────────────────────────────────────────────────────
-  // TABLES (UI helpers)
-  // ─────────────────────────────────────────────────────
-
-  const addTable = useCallback(() => {
-    setEditingTables((prev) => [
-      ...(prev as any[]),
-      { table_label: "", table_number: null, capacity: 4 },
-    ]);
-  }, []);
-
-  const deleteTable = useCallback((index: number) => {
-    setEditingTables(
-      (prev) => (prev as any[]).filter((_, i) => i !== index) as any,
-    );
-  }, []);
-
-  const addNewTable = useCallback(() => {
-    setNewTables((prev) => [
-      ...prev,
-      { table_label: "", table_number: null, capacity: 4 },
-    ]);
-  }, []);
-
-  const deleteNewTable = useCallback((index: number) => {
-    setNewTables((prev) => prev.filter((_, i) => i !== index));
-  }, []);
-
-  const updateNewTable = useCallback((index: number, patch: Partial<Table>) => {
-    setNewTables((prev) => {
-      const next = [...prev];
-      next[index] = { ...next[index], ...patch };
-      return next;
+    const res = await fetch("/api/areas", {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      credentials: "include",
+      body: JSON.stringify(body),
     });
-  }, []);
 
-  const addWindow = useCallback(() => {
-    if (!selectedDay || !newWindow.start || !newWindow.end) return;
+    const result = await res.json().catch(() => ({} as any));
 
-    setOperatingHours((prev) => ({
-      ...prev,
-      [selectedDay]: [
-        ...(prev[selectedDay] || []),
-        {
-          start: newWindow.start,
-          end: newWindow.end,
-          cap: newWindow.cap,
-        },
-      ],
-    }));
-
-    setNewWindow({ start: "11:00", end: "15:00", cap: null });
-  }, [selectedDay, newWindow]);
-
-  const removeWindow = useCallback((dayKey: string, index: number) => {
-    setOperatingHours((prev) => ({
-      ...prev,
-      [dayKey]: (prev[dayKey] || []).filter((_, i) => i !== index),
-    }));
-  }, []);
-
-  // ─────────────────────────────────────────────────────
-  // OPERATING HOURS - Toggle day closed
-  // ─────────────────────────────────────────────────────
-
-  const toggleClosedDay = useCallback((dayIndex: number) => {
-    setClosedWeekdays((prev) =>
-      prev.includes(dayIndex)
-        ? prev.filter((d) => d !== dayIndex)
-        : [...prev, dayIndex],
-    );
-  }, []);
-
-  // ─────────────────────────────────────────────────────
-  // IMAGE UPLOAD
-  // ─────────────────────────────────────────────────────
-
-  const handleLogoUpload = useCallback(
-    async (file: File) => {
-      if (!restaurant?.id) return;
-      try {
-        setUploadingLogo(true);
-        const fileName = `logo_${restaurant.id}_${Date.now()}.webp`;
-        const { error: uploadErr } = await supabase.storage
-          .from("restaurant-images")
-          .upload(fileName, file, { upsert: true });
-        if (uploadErr) throw uploadErr;
-
-        const { data } = supabase.storage
-          .from("restaurant-images")
-          .getPublicUrl(fileName);
-        const publicUrl = data?.publicUrl;
-
-        setLogoUrl(publicUrl || "");
-        setLogoPreview(publicUrl || "");
-        showMessage("Logo caricato", "success");
-      } catch (err: any) {
-        console.error("Errore upload logo:", err);
-        showMessage("Errore upload logo", "error");
-      } finally {
-        setUploadingLogo(false);
-      }
-    },
-    [restaurant?.id],
-  );
-
-  const handleCoverUpload = useCallback(
-    async (file: File) => {
-      if (!restaurant?.id) return;
-      try {
-        setUploadingCover(true);
-        const fileName = `cover_${restaurant.id}_${Date.now()}.webp`;
-        const { error: uploadErr } = await supabase.storage
-          .from("restaurant-images")
-          .upload(fileName, file, { upsert: true });
-        if (uploadErr) throw uploadErr;
-
-        const { data } = supabase.storage
-          .from("restaurant-images")
-          .getPublicUrl(fileName);
-        const publicUrl = data?.publicUrl;
-
-        setCoverUrl(publicUrl || "");
-        setCoverPreview(publicUrl || "");
-        showMessage("Copertina caricata", "success");
-      } catch (err: any) {
-        console.error("Errore upload cover:", err);
-        showMessage("Errore upload cover", "error");
-      } finally {
-        setUploadingCover(false);
-      }
-    },
-    [restaurant?.id],
-  );
-
-  const handleLogoFileSelect = useCallback(
-    (e: ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (file) {
-        setLogoFile(file);
-        const reader = new FileReader();
-        reader.onload = (event) =>
-          setLogoPreview(event.target?.result as string);
-        reader.readAsDataURL(file);
-        void handleLogoUpload(file);
-      }
-    },
-    [handleLogoUpload],
-  );
-
-  const handleCoverFileSelect = useCallback(
-    (e: ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (file) {
-        setCoverFile(file);
-        const reader = new FileReader();
-        reader.onload = (event) =>
-          setCoverPreview(event.target?.result as string);
-        reader.readAsDataURL(file);
-        void handleCoverUpload(file);
-      }
-    },
-    [handleCoverUpload],
-  );
-
-  // ─────────────────────────────────────────────────────
-  // CALCULATE PROGRESS
-  // ─────────────────────────────────────────────────────
-
-  const progress = useMemo(() => {
-    const checks = [
-      !!name && name.length >= 2,
-      !!slug && slug.length >= 2,
-      !!phone && isValidPhone(phone),
-      !!email && isValidEmail(email),
-      !!address && address.length >= 2,
-      !!city && city.length >= 2,
-      !!country && country.length >= 2,
-      Object.keys(operatingHours).length > 0,
-      teamRows.length > 0,
-      !!logoUrl,
-      !!coverUrl,
-    ];
-    return Math.round((checks.filter(Boolean).length / checks.length) * 100);
-  }, [
-    name,
-    slug,
-    phone,
-    email,
-    address,
-    city,
-    country,
-    operatingHours,
-    teamRows,
-    logoUrl,
-    coverUrl,
-  ]);
-
-  const stepProgress = useMemo(() => {
-    const stepIndex = STEPS.indexOf(currentStep);
-    return Math.round(((stepIndex + 1) / STEPS.length) * 100);
-  }, [currentStep]);
-
-  const goToStep = useCallback((step: Step) => setCurrentStep(step), []);
-  const nextStep = useCallback(() => {
-    const currentIndex = STEPS.indexOf(currentStep);
-    if (currentIndex < STEPS.length - 1) {
-      const next = STEPS[currentIndex + 1];
-      setCompletedSteps((prev) => new Set([...prev, currentStep]));
-      setCurrentStep(next);
+    if (!res.ok && !(result?.ok || result?.success)) {
+      const msg = result?.error || result?.message || "Errore salvataggio area";
+      throw new Error(msg);
     }
-  }, [currentStep]);
 
-  const prevStep = useCallback(() => {
-    const currentIndex = STEPS.indexOf(currentStep);
-    if (currentIndex > 0) setCurrentStep(STEPS[currentIndex - 1]);
-  }, [currentStep]);
-  // =========================
+    setEditingAreaId(null);
+    setEditingAreaName("");
+    setEditingTables([]);
+    await fetchAreas();
+    showMessage(result?.message || "Area aggiornata", "success");
+  } catch (err: any) {
+    showMessage(err?.message || "Errore salvataggio area", "error");
+  } finally {
+    setLoadingArea(false);
+  }
+}, [
+  restaurant?.id,
+  editingAreaId,
+  editingAreaName,
+  editingTables,
+  fetchAreas,
+  getAccessToken,
+  loadingArea,
+]);
+
+// ─────────────────────────────────────────────────────
+// TABLES (UI helpers)
+// ─────────────────────────────────────────────────────
+
+const addTable = useCallback(() => {
+  setEditingTables((prev) => [...(prev as any[]), { table_label: "", table_number: null, capacity: 4 }]);
+}, []);
+
+const deleteTable = useCallback((index: number) => {
+  setEditingTables((prev) => (prev as any[]).filter((_, i) => i !== index) as any);
+}, []);
+
+const addNewTable = useCallback(() => {
+  setNewTables((prev) => [...prev, { table_label: "", table_number: null, capacity: 4 }]);
+}, []);
+
+const deleteNewTable = useCallback((index: number) => {
+  setNewTables((prev) => prev.filter((_, i) => i !== index));
+}, []);
+
+const updateNewTable = useCallback((index: number, patch: Partial<Table>) => {
+  setNewTables((prev) => {
+    const next = [...prev];
+    next[index] = { ...next[index], ...patch };
+    return next;
+  });
+}, []);
+
+const addWindow = useCallback(() => {
+  if (!selectedDay || !newWindow.start || !newWindow.end) return;
+
+  setOperatingHours((prev) => ({
+    ...prev,
+    [selectedDay]: [
+      ...(prev[selectedDay] || []),
+      {
+        start: newWindow.start,
+        end: newWindow.end,
+        cap: newWindow.cap,
+      },
+    ],
+  }));
+
+  setNewWindow({ start: "11:00", end: "15:00", cap: null });
+}, [selectedDay, newWindow]);
+
+const removeWindow = useCallback((dayKey: string, index: number) => {
+  setOperatingHours((prev) => ({
+    ...prev,
+    [dayKey]: (prev[dayKey] || []).filter((_, i) => i !== index),
+  }));
+}, []);
+
+// ─────────────────────────────────────────────────────
+// OPERATING HOURS - Toggle day closed
+// ─────────────────────────────────────────────────────
+
+const toggleClosedDay = useCallback((dayIndex: number) => {
+  setClosedWeekdays((prev) =>
+    prev.includes(dayIndex) ? prev.filter((d) => d !== dayIndex) : [...prev, dayIndex],
+  );
+}, []);
+
+// ─────────────────────────────────────────────────────
+// IMAGE UPLOAD
+// ─────────────────────────────────────────────────────
+
+const handleLogoUpload = useCallback(
+  async (file: File) => {
+    if (!restaurant?.id) return;
+    try {
+      setUploadingLogo(true);
+      const fileName = `logo_${restaurant.id}_${Date.now()}.webp`;
+      const { error: uploadErr } = await supabase.storage
+        .from("restaurant-images")
+        .upload(fileName, file, { upsert: true });
+      if (uploadErr) throw uploadErr;
+
+      const { data } = supabase.storage.from("restaurant-images").getPublicUrl(fileName);
+      const publicUrl = data?.publicUrl;
+
+      setLogoUrl(publicUrl || "");
+      setLogoPreview(publicUrl || "");
+      showMessage("Logo caricato", "success");
+    } catch (err: any) {
+      console.error("Errore upload logo:", err);
+      showMessage("Errore upload logo", "error");
+    } finally {
+      setUploadingLogo(false);
+    }
+  },
+  [restaurant?.id],
+);
+
+const handleCoverUpload = useCallback(
+  async (file: File) => {
+    if (!restaurant?.id) return;
+    try {
+      setUploadingCover(true);
+      const fileName = `cover_${restaurant.id}_${Date.now()}.webp`;
+      const { error: uploadErr } = await supabase.storage
+        .from("restaurant-images")
+        .upload(fileName, file, { upsert: true });
+      if (uploadErr) throw uploadErr;
+
+      const { data } = supabase.storage.from("restaurant-images").getPublicUrl(fileName);
+      const publicUrl = data?.publicUrl;
+
+      setCoverUrl(publicUrl || "");
+      setCoverPreview(publicUrl || "");
+      showMessage("Copertina caricata", "success");
+    } catch (err: any) {
+      console.error("Errore upload cover:", err);
+      showMessage("Errore upload cover", "error");
+    } finally {
+      setUploadingCover(false);
+    }
+  },
+  [restaurant?.id],
+);
+
+const handleLogoFileSelect = useCallback(
+  (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setLogoFile(file);
+      const reader = new FileReader();
+      reader.onload = (event) => setLogoPreview(event.target?.result as string);
+      reader.readAsDataURL(file);
+      void handleLogoUpload(file);
+    }
+  },
+  [handleLogoUpload],
+);
+
+const handleCoverFileSelect = useCallback(
+  (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setCoverFile(file);
+      const reader = new FileReader();
+      reader.onload = (event) => setCoverPreview(event.target?.result as string);
+      reader.readAsDataURL(file);
+      void handleCoverUpload(file);
+    }
+  },
+  [handleCoverUpload],
+);
+
+// ─────────────────────────────────────────────────────
+// CALCULATE PROGRESS
+// ─────────────────────────────────────────────────────
+
+const progress = useMemo(() => {
+  const checks = [
+    !!name && name.length >= 2,
+    !!slug && slug.length >= 2,
+    !!phone && isValidPhone(phone),
+    !!email && isValidEmail(email),
+    !!address && address.length >= 2,
+    !!city && city.length >= 2,
+    !!country && country.length >= 2,
+    Object.keys(operatingHours).length > 0,
+    teamRows.length > 0,
+    !!logoUrl,
+    !!coverUrl,
+  ];
+  return Math.round((checks.filter(Boolean).length / checks.length) * 100);
+}, [name, slug, phone, email, address, city, country, operatingHours, teamRows, logoUrl, coverUrl]);
+
+const stepProgress = useMemo(() => {
+  const stepIndex = STEPS.indexOf(currentStep);
+  return Math.round(((stepIndex + 1) / STEPS.length) * 100);
+}, [currentStep]);
+
+const goToStep = useCallback((step: Step) => setCurrentStep(step), []);
+const nextStep = useCallback(() => {
+  const currentIndex = STEPS.indexOf(currentStep);
+  if (currentIndex < STEPS.length - 1) {
+    const next = STEPS[currentIndex + 1];
+    setCompletedSteps((prev) => new Set([...prev, currentStep]));
+    setCurrentStep(next);
+  }
+}, [currentStep]);
+
+const prevStep = useCallback(() => {
+  const currentIndex = STEPS.indexOf(currentStep);
+  if (currentIndex > 0) setCurrentStep(STEPS[currentIndex - 1]);
+}, [currentStep]);
+
+// =========================
   // BLOCK 7/8
   // app/admin/settings/page.tsx
   // =========================
@@ -1803,8 +1756,7 @@ export default function SettingsWizard() {
   // ─────────────────────────────────────────────────────
   // RENDER
   // ─────────────────────────────────────────────────────
-
-  return (
+    return (
     <div className="min-h-screen text-slate-100 bg-slate-950 [background:radial-gradient(1200px_circle_at_15%_0%,rgba(34,211,238,0.10),transparent_55%),radial-gradient(900px_circle_at_85%_20%,rgba(16,185,129,0.08),transparent_55%),radial-gradient(800px_circle_at_50%_100%,rgba(59,130,246,0.06),transparent_60%)]">
       {/* HEADER */}
       <div className="border-b border-white/10 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 px-6 py-6 backdrop-blur supports-[backdrop-filter]:bg-slate-950/70">

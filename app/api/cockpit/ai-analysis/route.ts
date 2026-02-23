@@ -3,14 +3,29 @@ import { buildCockpitLiveSnapshot } from "@/lib/realtime/realtime-cockpit";
 
 export const dynamic = "force-dynamic";
 
+function noStoreJson(body: any, init?: { status?: number }) {
+  const res = NextResponse.json(body, init);
+  res.headers.set("Cache-Control", "no-store, max-age=0");
+  res.headers.set("Pragma", "no-cache");
+  return res;
+}
+
+function safeLower(v: unknown): string {
+  return String(v ?? "").trim().toLowerCase();
+}
+
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const restaurantId = body?.restaurantId as string | null;
+    const body = await req.json().catch(() => null);
+
+    const restaurantId = (body?.restaurantId ??
+      body?.restaurant_id ??
+      null) as string | null;
+
     const clientSnapshot = body?.snapshot;
 
     if (!restaurantId) {
-      return NextResponse.json(
+      return noStoreJson(
         { ok: false, error: "restaurantId mancante" },
         { status: 400 },
       );
@@ -26,20 +41,7 @@ export async function POST(req: Request) {
     const serviceQueue = serverSnapshot.serviceQueue || [];
     const checkinFeed = serverSnapshot.checkinFeed || [];
 
-    // reservationsToday NON è nel tipo pubblico, quindi castiamo
-    const reservationsToday: any[] =
-      (serverSnapshot as any).reservationsToday || [];
-
-    const reservationsById = new Map<string, any>();
-    for (const r of reservationsToday) {
-      reservationsById.set(String(r.id), r);
-    }
-
-    const occupied = tables.filter((t: any) =>
-      String(t.status || "")
-        .toLowerCase()
-        .includes("occ"),
-    );
+    const occupied = tables.filter((t: any) => safeLower(t.status).includes("occ"));
 
     const longOccupied = occupied.filter((t: any) => {
       const mins = t.minutesOccupied ?? 0;
@@ -105,27 +107,17 @@ export async function POST(req: Request) {
       for (const t of top) {
         const mins = t.minutesOccupied ?? 0;
 
-        let name = "Ospite";
-        let paxText = "n/d";
-
-        const resId = t.current_reservation_id ?? t.current_reservation_id;
-        if (resId && reservationsById.size > 0) {
-          const r = reservationsById.get(String(resId));
-          if (r) {
-            if (r.name) name = r.name;
-            const adults = Number(r.guests_adults ?? 0);
-            const children = Number(r.guests_children ?? 0);
-            const pax = adults + children;
-            if (pax > 0) {
-              paxText = `${pax} pax`;
-            }
-          }
-        }
+        // 2030 hardening: non dipendere da campi “privati” non presenti nello snapshot pubblico.
+        // Usiamo i campi già esposti dal motore realtime: guest_name / guest_pax.
+        const name = (t.guest_name as string | null) || "Ospite";
+        const paxNum =
+          typeof t.guest_pax === "number" && Number.isFinite(t.guest_pax)
+            ? t.guest_pax
+            : null;
+        const paxText = paxNum && paxNum > 0 ? `${paxNum} pax` : "n/d";
 
         lines.push(
-          `- Tavolo ${
-            t.table_number ?? t.table_number
-          }: ${mins} min · ${name} (${paxText})`,
+          `- Tavolo ${t.table_number ?? "n/d"}: ${mins} min · ${name} (${paxText})`,
         );
       }
     }
@@ -143,7 +135,8 @@ export async function POST(req: Request) {
       const topQ = delayedService
         .slice()
         .sort(
-          (a: any, b: any) => (b.waitingMinutes ?? 0) - (a.waitingMinutes ?? 0),
+          (a: any, b: any) =>
+            (b.waitingMinutes ?? 0) - (a.waitingMinutes ?? 0),
         )
         .slice(0, 5);
 
@@ -191,10 +184,10 @@ export async function POST(req: Request) {
 
     const analysis = lines.join("\n");
 
-    return NextResponse.json({ ok: true, analysis });
+    return noStoreJson({ ok: true, analysis });
   } catch (err: any) {
     console.error("cockpit/ai-analysis error:", err);
-    return NextResponse.json(
+    return noStoreJson(
       { ok: false, error: err?.message || "Errore analisi IA" },
       { status: 500 },
     );

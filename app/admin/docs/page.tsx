@@ -37,7 +37,7 @@ type DocRow = {
   status?: "ok" | "error";
   error_hint?: string;
 
-  // meta (nuovo: docs-sync-v3+)
+  // meta (docs-sync-v3+)
   meta?: AIDocMeta | null;
 };
 
@@ -79,8 +79,14 @@ async function copyToClipboard(text: string) {
   }
 }
 
-function scopeLabel(d: DocRow): "TENANT" | "GLOBAL" {
-  return d.restaurant_id ? "TENANT" : "GLOBAL";
+type DocScopeUi = "INTERNO" | "WEPAX";
+
+function scopeLabel(d: DocRow): DocScopeUi {
+  return d.restaurant_id ? "INTERNO" : "WEPAX";
+}
+
+function scopeUiName(s: DocScopeUi) {
+  return s === "INTERNO" ? "Manuale interno" : "Manuale WePAX";
 }
 
 function isDocErrorHeuristic(d: DocRow): boolean {
@@ -157,7 +163,6 @@ function displayTitle(d: DocRow): string {
 }
 
 function shortTitle(d: DocRow): string {
-  // lasciamo compat con UI esistente, ma ora preferiamo displayTitle
   return displayTitle(d);
 }
 
@@ -281,7 +286,7 @@ function renderManualBlocks(content: string) {
 /**
  * Chiave stabile per selezione:
  * - se è un capitolo AUTO, usiamo la section "AUTO:<chapter_id>" (stabile, sidebar/assistant-ready)
- * - altrimenti fallback su id (compat)
+ * - altrimenti fallback su id
  */
 function stableKey(d: DocRow): string {
   const sec = String(d.section || "").trim();
@@ -303,7 +308,7 @@ function compareDocsForIndex(a: DocRow, b: DocRow) {
     if (bo === null) return -1;
     if (ao !== bo) return ao - bo;
 
-    // stesso capitolo: tenant prima del global
+    // stesso capitolo: interno prima del WePAX
     const aTenant = a.restaurant_id ? 1 : 0;
     const bTenant = b.restaurant_id ? 1 : 0;
     if (aTenant !== bTenant) return bTenant - aTenant;
@@ -316,7 +321,7 @@ function compareDocsForIndex(a: DocRow, b: DocRow) {
     return stableKey(a).localeCompare(stableKey(b));
   }
 
-  // fallback: tenant first, then date desc
+  // fallback: interno first, then date desc
   const aTenant = a.restaurant_id ? 1 : 0;
   const bTenant = b.restaurant_id ? 1 : 0;
   if (aTenant !== bTenant) return bTenant - aTenant;
@@ -326,6 +331,264 @@ function compareDocsForIndex(a: DocRow, b: DocRow) {
   if (at !== bt) return bt - at;
 
   return stableKey(a).localeCompare(stableKey(b));
+}
+
+function shortId(id: string) {
+  const s = String(id || "");
+  if (!s) return "";
+  if (s.length <= 12) return s;
+  return `${s.slice(0, 6)}…${s.slice(-4)}`;
+}
+
+/* =========================
+   EXTRA 2050 UI: Ask Docs
+   ========================= */
+
+function AskDocsModal(props: { open: boolean; onClose: () => void; defaultQuestion: string }) {
+  const { open, onClose, defaultQuestion } = props;
+
+  const [q, setQ] = useState(defaultQuestion);
+  const [loading, setLoading] = useState(false);
+  const [answer, setAnswer] = useState<string>("");
+  const [sources, setSources] = useState<Array<{ title: string; section: string; scope: "tenant" | "global"; version: number }>>(
+    []
+  );
+
+  // reset on open
+  useEffect(() => {
+    if (!open) return;
+    setQ(defaultQuestion);
+    setAnswer("");
+    setSources([]);
+  }, [open, defaultQuestion]);
+
+  // Esc to close
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  // body scroll lock (enterprise UX)
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [open]);
+
+  if (!open) return null;
+
+  const ask = async () => {
+    const question = q.trim();
+    if (!question) return;
+
+    setLoading(true);
+    try {
+      const res = await fetch("/api/ai/ask-docs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({ q: question }),
+      });
+
+      const json = await res.json().catch(() => ({}));
+      setAnswer(String(json?.answer || "Nessuna risposta disponibile."));
+      setSources(Array.isArray(json?.sources) ? json.sources : []);
+    } catch {
+      setAnswer("Errore di rete. Riprova.");
+      setSources([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const quicks = [
+    {
+      label: "5 passi",
+      build: (base: string) => `${base}\n\nDammi 5 passi operativi chiari, con controlli finali.`,
+    },
+    {
+      label: "Checklist",
+      build: (base: string) => `${base}\n\nFammi una checklist rapida (spunta mentale) prima, durante e dopo.`,
+    },
+    {
+      label: "Casi tipici",
+      build: (base: string) => `${base}\n\nElenca 3 casi tipici e cosa fare, in modo pratico.`,
+    },
+  ];
+
+  const openMainAssistant = async () => {
+    // Hook “enterprise”: nessun coupling diretto.
+    // Il tuo AssistantWidget può ascoltare questo evento e aprirsi con prefill.
+    try {
+      window.dispatchEvent(new CustomEvent("wepax:assistant:open", { detail: { prefill: q } }));
+    } catch {}
+
+    // fallback: se nessuno ascolta, almeno copiamo la domanda
+    await copyToClipboard(q);
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[80] bg-black/60 backdrop-blur-sm flex items-center justify-center px-4 py-6"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      role="dialog"
+      aria-modal="true"
+    >
+      <div
+        className={[
+          "w-full max-w-4xl rounded-3xl border border-white/10 bg-slate-950/85 shadow-[0_0_60px_rgba(0,0,0,0.55)]",
+          "max-h-[92vh] flex flex-col overflow-hidden",
+        ].join(" ")}
+      >
+        {/* Header (sticky inside modal) */}
+        <div className="shrink-0 px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-sm font-semibold text-slate-100 truncate">Chiedi all’Assistente (Manuale)</div>
+            <div className="text-xs text-slate-400">Risposta operativa, semplice, con fonti</div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={openMainAssistant}
+              disabled={loading || !q.trim()}
+              className={[
+                "rounded-xl border border-white/10 px-3 py-2 text-xs",
+                loading || !q.trim()
+                  ? "bg-white/[0.05] text-slate-500"
+                  : "bg-white/[0.06] hover:bg-white/[0.10] text-slate-200",
+              ].join(" ")}
+              title="Apri l’assistente principale con questa domanda (fallback: copia negli appunti)"
+            >
+              Apri Assistente
+            </button>
+
+            <button
+              onClick={onClose}
+              className="rounded-xl border border-white/10 bg-white/[0.06] hover:bg-white/[0.10] px-3 py-2 text-xs text-slate-200"
+            >
+              Chiudi
+            </button>
+          </div>
+        </div>
+
+        {/* Body scroll area */}
+        <div className="flex-1 min-h-0 overflow-y-auto">
+          <div className="p-5 sm:p-6 space-y-5">
+            {/* Question */}
+            <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-4 sm:p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="text-xs font-semibold text-slate-300">Domanda</div>
+                  <div className="text-[11px] text-slate-500 mt-1">
+                    Scrivi come parleresti a un collega: pochi concetti, chiari, operativi.
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-2">
+                {quicks.map((b) => (
+                  <button
+                    key={b.label}
+                    disabled={loading}
+                    onClick={() => setQ((prev) => b.build((prev || "").trim() || defaultQuestion))}
+                    className="rounded-2xl px-3 py-1.5 text-xs border border-white/10 bg-white/[0.06] hover:bg-white/[0.10] text-slate-200"
+                    title="Inserisci un prompt rapido"
+                  >
+                    ✨ {b.label}
+                  </button>
+                ))}
+              </div>
+
+              <textarea
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                rows={7}
+                className="mt-3 w-full min-h-[220px] sm:min-h-[260px] resize-y rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-[15px] leading-relaxed text-slate-100 outline-none focus:ring-2 focus:ring-cyan-500/30"
+                placeholder='Es: "Come assegno un tavolo e cosa devo controllare prima di confermare?"'
+              />
+
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <button
+                  disabled={loading || !q.trim()}
+                  onClick={ask}
+                  className={[
+                    "rounded-2xl px-4 py-2 text-sm font-semibold border border-white/10",
+                    loading || !q.trim()
+                      ? "bg-white/[0.05] text-slate-400"
+                      : "bg-gradient-to-r from-cyan-600 to-purple-600 text-white hover:opacity-95",
+                  ].join(" ")}
+                >
+                  {loading ? "Sto pensando…" : "Chiedi"}
+                </button>
+
+                <button
+                  disabled={loading}
+                  onClick={() => {
+                    setAnswer("");
+                    setSources([]);
+                  }}
+                  className="rounded-2xl px-4 py-2 text-sm border border-white/10 bg-white/[0.06] hover:bg-white/[0.10] text-slate-200"
+                >
+                  Pulisci
+                </button>
+
+                <div className="ml-auto text-[11px] text-slate-500">
+                  Tip: fai domande “da operatore”. Es: “Cosa controllo quando un cliente è in ritardo?”
+                </div>
+              </div>
+            </div>
+
+            {/* Answer */}
+            <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-4 sm:p-5">
+              <div className="text-xs font-semibold text-slate-300 mb-2">Risposta</div>
+              {answer ? (
+                <div className="whitespace-pre-wrap text-[15px] leading-relaxed text-slate-100">{answer}</div>
+              ) : (
+                <div className="text-sm text-slate-400">Qui comparirà la risposta operativa.</div>
+              )}
+            </div>
+
+            {/* Sources */}
+            {sources.length > 0 && (
+              <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-4 sm:p-5">
+                <div className="text-xs font-semibold text-slate-300 mb-2">Fonti</div>
+                <div className="space-y-2">
+                  {sources.map((s, idx) => {
+                    const uiScope: DocScopeUi = s.scope === "tenant" ? "INTERNO" : "WEPAX";
+                    return (
+                      <div key={`${s.section}-${idx}`} className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2">
+                        <div className="text-xs text-slate-200 font-semibold">
+                          {s.title}{" "}
+                          <span className="text-slate-400 font-normal">
+                            ({scopeUiName(uiScope)}, v{s.version})
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-400">{s.section}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Footer (optional space, keeps scroll stable on some browsers) */}
+        <div className="shrink-0 border-t border-white/10 bg-black/10 px-5 py-3 text-[11px] text-slate-500">
+          Manuale “a prova di tecnologia”: risposte brevi, operative, e verificabili.
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export default function AdminDocsPage() {
@@ -345,6 +608,9 @@ export default function AdminDocsPage() {
   const [tagFilter, setTagFilter] = useState<string>("");
 
   const [collapsedChapters, setCollapsedChapters] = useState<Record<string, boolean>>({});
+
+  // EXTRA 2050 UI
+  const [askOpen, setAskOpen] = useState(false);
 
   const restaurantId = useMemo(() => {
     return getCookie("active-restaurant-id") || getCookie("restaurant_id") || null;
@@ -423,7 +689,7 @@ export default function AdminDocsPage() {
     });
   }, [docs, q, showOnlyErrors, tagFilter]);
 
-  // ✅ ordine enterprise: chapter_order -> tenant/global -> date
+  // ordine enterprise: chapter_order -> interno/wepax -> date
   const sorted = useMemo(() => {
     return filtered.slice().sort(compareDocsForIndex);
   }, [filtered]);
@@ -432,6 +698,13 @@ export default function AdminDocsPage() {
     if (!selectedKey) return null;
     return sorted.find((d) => stableKey(d) === selectedKey) || docs.find((d) => stableKey(d) === selectedKey) || null;
   }, [docs, sorted, selectedKey]);
+
+  // default question per modal
+  const askDefaultQuestion = useMemo(() => {
+    const title = selected ? displayTitle(selected) : "questa sezione";
+    const sec = selected?.section ? ` (${selected.section})` : "";
+    return `Spiegami come usare "${title}"${sec}. Dammi istruzioni pratiche, cosa controllare e una mini checklist finale.`;
+  }, [selected]);
 
   const counts = useMemo(() => {
     const total = filtered.length;
@@ -465,7 +738,6 @@ export default function AdminDocsPage() {
       return prio(a) - prio(b) || a.localeCompare(b);
     });
 
-    // sort inside each chapter con lo stesso criterio enterprise
     for (const k of Object.keys(map)) {
       map[k].sort(compareDocsForIndex);
     }
@@ -487,8 +759,6 @@ export default function AdminDocsPage() {
     setError(null);
 
     try {
-      // Per global: /api/docs-sync
-      // Per tenant: /api/docs-sync?restaurantId=...
       const isTenantMode = scope === "tenant" || scope === "both";
       const canTenant = !!restaurantId;
 
@@ -543,6 +813,8 @@ export default function AdminDocsPage() {
   const topBarTone =
     "bg-slate-950/70 backdrop-blur-xl border-b border-white/10 shadow-[0_10px_40px_rgba(0,0,0,0.35)]";
 
+  const restaurantUi = restaurantId ? `Ristorante selezionato` : `Ristorante non selezionato`;
+
   return (
     <div className="min-h-screen bg-slate-950 text-white">
       {/* Top sticky bar */}
@@ -556,19 +828,25 @@ export default function AdminDocsPage() {
                 </span>
                 <div className="min-w-0">
                   <h1 className="text-xl sm:text-2xl font-semibold tracking-tight truncate">Manuale operativo</h1>
-                  <p className="text-xs sm:text-sm text-white/55 truncate">Manuale globale + manuale del tuo ristorante.</p>
+                  <p className="text-xs sm:text-sm text-white/55 truncate">Manuale WePAX + manuale interno del ristorante.</p>
                 </div>
               </div>
-              <p className="text-[11px] text-white/35 mt-2">
-                RID: <span className="text-white/55">{restaurantId || "mancante (seleziona un ristorante)"}</span>
-              </p>
+
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-white/45">
+                <span className="px-2 py-1 rounded-xl bg-white/5 border border-white/10">{restaurantUi}</span>
+                {restaurantId ? (
+                  <span className="px-2 py-1 rounded-xl bg-white/5 border border-white/10" title={`ID tecnico: ${restaurantId}`}>
+                    ID tecnico: <span className="text-white/70">{shortId(restaurantId)}</span>
+                  </span>
+                ) : null}
+              </div>
             </div>
 
             <div className="flex flex-wrap gap-2 items-center">
-              <KPIChip label="Tot" value={counts.total} tone="slate" />
-              <KPIChip label="Tenant" value={counts.tenant} tone="cyan" />
-              <KPIChip label="Global" value={counts.global} tone="slate" />
-              <KPIChip label="Da riprovare" value={counts.errors} tone={counts.errors ? "rose" : "emerald"} />
+              <KPIChip label="Totale" value={counts.total} tone="slate" />
+              <KPIChip label="Interno" value={counts.tenant} tone="cyan" />
+              <KPIChip label="WePAX" value={counts.global} tone="slate" />
+              <KPIChip label="Da sistemare" value={counts.errors} tone={counts.errors ? "rose" : "emerald"} />
 
               <div className="mx-1 hidden sm:block h-8 w-px bg-white/10" />
 
@@ -610,15 +888,30 @@ export default function AdminDocsPage() {
               >
                 {busy === "regen_errors" ? "⏳ Riprovo…" : `Riprova (${counts.errors})`}
               </button>
+
+              {/* EXTRA 2050 UI */}
+              <button
+                onClick={() => setAskOpen(true)}
+                disabled={!selected}
+                className={[
+                  "px-4 py-2 rounded-2xl border transition text-sm",
+                  !selected
+                    ? "opacity-60 cursor-not-allowed bg-white/5 border-white/10 text-white/55"
+                    : "bg-gradient-to-r from-cyan-600 to-purple-600 border-white/10 text-white hover:opacity-95",
+                ].join(" ")}
+                title="Chiedi all’assistente sulla sezione selezionata"
+              >
+                ✨ Chiedi all’Assistente
+              </button>
             </div>
           </div>
 
           {/* Controls row */}
           <div className="mt-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap gap-2 items-center">
-              <Toggle label="Both" active={scope === "both"} onClick={() => setScope("both")} />
-              <Toggle label="Tenant" active={scope === "tenant"} onClick={() => setScope("tenant")} />
-              <Toggle label="Global" active={scope === "global"} onClick={() => setScope("global")} />
+              <Toggle label="Tutti" active={scope === "both"} onClick={() => setScope("both")} />
+              <Toggle label="Interno" active={scope === "tenant"} onClick={() => setScope("tenant")} />
+              <Toggle label="WePAX" active={scope === "global"} onClick={() => setScope("global")} />
 
               <span className="mx-1 hidden sm:block h-8 w-px bg-white/10" />
 
@@ -630,9 +923,9 @@ export default function AdminDocsPage() {
                     ? "bg-rose-500/15 border-rose-400/30 text-rose-200"
                     : "bg-white/5 border-white/10 text-white/70 hover:bg-white/10 hover:text-white",
                 ].join(" ")}
-                title="Mostra solo sezioni da riprovare"
+                title="Mostra solo sezioni da sistemare"
               >
-                {showOnlyErrors ? "Da riprovare: ON" : "Da riprovare: OFF"}
+                {showOnlyErrors ? "Da sistemare: ON" : "Da sistemare: OFF"}
               </button>
 
               <div className="hidden sm:block">
@@ -663,9 +956,7 @@ export default function AdminDocsPage() {
                 <div className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40">⌕</div>
               </div>
 
-              <div className="text-xs text-white/45">
-                Tip: cerca per parole chiave (es. “prenotazioni”, “tavoli”, “cassa”, “notifiche”).
-              </div>
+              <div className="text-xs text-white/45">Tip: cerca parole chiave (es. “prenotazioni”, “tavoli”, “cassa”, “notifiche”).</div>
             </div>
           </div>
         </div>
@@ -708,7 +999,7 @@ export default function AdminDocsPage() {
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
-                          {hasErrors ? <Badge tone="rose">DA RIPROVARE</Badge> : <Badge tone="emerald">OK</Badge>}
+                          {hasErrors ? <Badge tone="rose">DA SISTEMARE</Badge> : <Badge tone="emerald">OK</Badge>}
                         </div>
                       </button>
 
@@ -725,10 +1016,9 @@ export default function AdminDocsPage() {
                               <button
                                 key={key}
                                 onClick={() => onSelect(key)}
-                                className={[
-                                  "w-full text-left px-4 py-3 transition",
-                                  active ? "bg-white/10" : "hover:bg-white/5",
-                                ].join(" ")}
+                                className={["w-full text-left px-4 py-3 transition", active ? "bg-white/10" : "hover:bg-white/5"].join(
+                                  " "
+                                )}
                               >
                                 <div className="flex items-start justify-between gap-3">
                                   <div className="min-w-0">
@@ -737,8 +1027,8 @@ export default function AdminDocsPage() {
                                   </div>
 
                                   <div className="flex items-center gap-2 shrink-0">
-                                    <Badge tone={sc === "TENANT" ? "cyan" : "slate"}>{sc}</Badge>
-                                    <Badge tone={err ? "rose" : "emerald"}>{err ? "DA RIPROVARE" : "OK"}</Badge>
+                                    <Badge tone={sc === "INTERNO" ? "cyan" : "slate"}>{scopeUiName(sc)}</Badge>
+                                    <Badge tone={err ? "rose" : "emerald"}>{err ? "DA SISTEMARE" : "OK"}</Badge>
                                   </div>
                                 </div>
 
@@ -779,10 +1069,8 @@ export default function AdminDocsPage() {
                 <div className="flex flex-wrap gap-2 items-center">
                   {selected ? (
                     <>
-                      <Badge tone={scopeLabel(selected) === "TENANT" ? "cyan" : "slate"}>{scopeLabel(selected)}</Badge>
-                      <Badge tone={docIsError(selected) ? "rose" : "emerald"}>
-                        {docIsError(selected) ? "DA RIPROVARE" : "OK"}
-                      </Badge>
+                      <Badge tone={scopeLabel(selected) === "INTERNO" ? "cyan" : "slate"}>{scopeUiName(scopeLabel(selected))}</Badge>
+                      <Badge tone={docIsError(selected) ? "rose" : "emerald"}>{docIsError(selected) ? "DA SISTEMARE" : "OK"}</Badge>
                       <span className="text-xs text-white/40">{toLocal(selected.created_at)}</span>
                     </>
                   ) : null}
@@ -792,9 +1080,7 @@ export default function AdminDocsPage() {
                     disabled={!selected?.content}
                     className={[
                       "px-3 py-2 rounded-2xl border text-sm transition",
-                      selected?.content
-                        ? "bg-white/10 border-white/15 hover:bg-white/15"
-                        : "opacity-60 cursor-not-allowed bg-white/5 border-white/10",
+                      selected?.content ? "bg-white/10 border-white/15 hover:bg-white/15" : "opacity-60 cursor-not-allowed bg-white/5 border-white/10",
                     ].join(" ")}
                     title="Copia"
                   >
@@ -804,9 +1090,7 @@ export default function AdminDocsPage() {
               </div>
 
               {copied ? (
-                <div className="px-4 py-2 text-xs text-emerald-200 bg-emerald-500/10 border-b border-white/10">
-                  {copied}
-                </div>
+                <div className="px-4 py-2 text-xs text-emerald-200 bg-emerald-500/10 border-b border-white/10">{copied}</div>
               ) : null}
 
               <Viewer doc={selected} query={q} prev={nav.prev} next={nav.next} onSelect={onSelect} />
@@ -814,6 +1098,9 @@ export default function AdminDocsPage() {
           </div>
         )}
       </div>
+
+      {/* EXTRA 2050 UI MODAL */}
+      <AskDocsModal open={askOpen} onClose={() => setAskOpen(false)} defaultQuestion={askDefaultQuestion} />
     </div>
   );
 }
@@ -833,7 +1120,7 @@ function Viewer({
 }) {
   const [expanded, setExpanded] = useState(false);
 
-  // ✅ hooks sempre chiamati, anche quando doc è null
+  // hooks sempre chiamati, anche quando doc è null
   const raw = doc?.content || "";
   const err = doc ? docIsError(doc) : false;
 
@@ -857,19 +1144,15 @@ function Viewer({
     <div className="p-4 sm:p-6">
       {err ? (
         <div className="mb-4 rounded-3xl border border-rose-400/40 bg-rose-950/25 p-4 text-rose-200">
-          <div className="font-semibold text-sm">Sezione da riprovare</div>
-          <div className="text-xs text-rose-200/80 mt-1">
-            Questa sezione non è stata completata. Premi “Riprova” in alto per aggiornarla.
-          </div>
+          <div className="font-semibold text-sm">Sezione da sistemare</div>
+          <div className="text-xs text-rose-200/80 mt-1">Questa sezione non è stata completata. Premi “Riprova” in alto per aggiornarla.</div>
         </div>
       ) : null}
 
       <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-2 text-xs text-white/50">
           {Array.isArray(doc.tags) && doc.tags.length ? (
-            <span className="px-2 py-1 rounded-xl bg-white/5 border border-white/10">
-              {normalizeTags(doc.tags).slice(0, 6).join(" • ")}
-            </span>
+            <span className="px-2 py-1 rounded-xl bg-white/5 border border-white/10">{normalizeTags(doc.tags).slice(0, 6).join(" • ")}</span>
           ) : null}
         </div>
 
@@ -879,9 +1162,7 @@ function Viewer({
             disabled={!prev}
             className={[
               "px-3 py-2 rounded-2xl border text-sm transition",
-              prev
-                ? "bg-white/10 border-white/15 hover:bg-white/15"
-                : "opacity-60 cursor-not-allowed bg-white/5 border-white/10",
+              prev ? "bg-white/10 border-white/15 hover:bg-white/15" : "opacity-60 cursor-not-allowed bg-white/5 border-white/10",
             ].join(" ")}
             title="Sezione precedente"
           >
@@ -893,9 +1174,7 @@ function Viewer({
             disabled={!next}
             className={[
               "px-3 py-2 rounded-2xl border text-sm transition",
-              next
-                ? "bg-white/10 border-white/15 hover:bg-white/15"
-                : "opacity-60 cursor-not-allowed bg-white/5 border-white/10",
+              next ? "bg-white/10 border-white/15 hover:bg-white/15" : "opacity-60 cursor-not-allowed bg-white/5 border-white/10",
             ].join(" ")}
             title="Sezione successiva"
           >
@@ -962,10 +1241,7 @@ function ManualRenderer({ blocks, query }: { blocks: ReturnType<typeof renderMan
         }
         if (b.kind === "code") {
           return (
-            <pre
-              key={idx}
-              className="mt-4 rounded-2xl border border-white/10 bg-black/40 p-4 overflow-auto text-[12px] leading-relaxed text-white/80"
-            >
+            <pre key={idx} className="mt-4 rounded-2xl border border-white/10 bg-black/40 p-4 overflow-auto text-[12px] leading-relaxed text-white/80">
               <code>{b.text}</code>
             </pre>
           );
@@ -1004,9 +1280,7 @@ function Toggle(props: { label: string; active: boolean; onClick: () => void }) 
       onClick={props.onClick}
       className={[
         "px-3 py-2 rounded-2xl border transition text-sm",
-        props.active
-          ? "bg-white/10 border-white/20 text-white"
-          : "bg-transparent border-white/10 text-white/70 hover:bg-white/5 hover:text-white",
+        props.active ? "bg-white/10 border-white/20 text-white" : "bg-transparent border-white/10 text-white/70 hover:bg-white/5 hover:text-white",
       ].join(" ")}
     >
       {props.label}

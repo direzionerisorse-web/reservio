@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { useRestaurantStore } from "@/lib/store";
 import ReservationModal from "@/components/ReservationModal";
 import ReservationDetailModal from "@/components/ReservationDetailModal";
+import type { Database } from "@/lib/supabase/database.types";
 
 type ReservationStatus =
   | "confirmed"
@@ -37,6 +38,68 @@ interface Area {
   name: string;
   max_tables: number;
   max_capacity?: number;
+}
+
+type AreaRow = Database["public"]["Tables"]["restaurant_areas"]["Row"];
+type ReservationRow = Database["public"]["Tables"]["reservations"]["Row"];
+
+function toReservationStatus(v: unknown): ReservationStatus {
+  const s = String(v || "");
+  if (
+    s === "confirmed" ||
+    s === "pending" ||
+    s === "completed" ||
+    s === "cancelled" ||
+    s === "waiting_list"
+  ) {
+    return s;
+  }
+  return "pending";
+}
+
+function hhmmFromDb(t: unknown): string {
+  return hhmm(String(t ?? ""));
+}
+
+function toAreaUI(a: AreaRow): Area {
+  return {
+    id: String((a as any).id),
+    restaurant_id: (a as any).restaurant_id ?? null,
+    name: String((a as any).name ?? ""),
+    max_tables: Number((a as any).max_tables ?? 0) || 0,
+    max_capacity:
+      (a as any).max_capacity == null ? undefined : Number((a as any).max_capacity) || 0,
+  };
+}
+
+function toReservationUI(r: ReservationRow): Reservation {
+  const pax =
+    (r as any).pax ??
+    (r as any).guests ??
+    ((r as any).guests_adults ?? (r as any).adults ?? 0) +
+      ((r as any).guests_children ?? (r as any).children ?? 0);
+
+  return {
+    id: String((r as any).id),
+    restaurant_id: (r as any).restaurant_id ?? null,
+    name: String((r as any).name ?? ""),
+    phone: String((r as any).phone ?? ""),
+    email: (r as any).email ?? undefined,
+    date: String((r as any).date ?? ""),
+    time: hhmmFromDb((r as any).time),
+    guests_adults:
+      (r as any).guests_adults ?? (r as any).adults ?? undefined,
+    guests_children:
+      (r as any).guests_children ?? (r as any).children ?? undefined,
+    pax: Number(pax ?? 0) || 0,
+    area: ((r as any).area ?? (r as any).area_id ?? undefined) as
+      | string
+      | undefined,
+    status: toReservationStatus((r as any).status),
+    special_requests:
+      (r as any).special_requests ?? (r as any).notes ?? undefined,
+    created_at: (r as any).created_at ?? undefined,
+  };
 }
 
 const statusLabels: Record<ReservationStatus, string> = {
@@ -233,14 +296,14 @@ export default function ReservationsPage() {
       let list: Area[] = [];
 
       if (!r1.error) {
-        list = (r1.data as Area[]) || [];
+        list = ((r1.data ?? []) as AreaRow[]).map(toAreaUI);
       } else {
         const r2 = await supabase
           .from("restaurant_areas")
           .select("*")
           .order("name");
         if (r2.error) throw r2.error;
-        list = (r2.data as Area[]) || [];
+        list = ((r2.data ?? []) as AreaRow[]).map(toAreaUI);
       }
 
       setAreas(list);
@@ -273,7 +336,7 @@ export default function ReservationsPage() {
           .order("time", { ascending: true });
 
         if (error) throw error;
-        setReservations((data as Reservation[]) || []);
+        setReservations(((data ?? []) as ReservationRow[]).map(toReservationUI));
       } catch (err) {
         console.error("❌ Errore fetch prenotazioni:", err);
         setReservations([]);

@@ -1,3 +1,4 @@
+// app/admin/staff/schedule/page.tsx
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -14,7 +15,6 @@ import {
   Zap,
 } from "lucide-react";
 
-type AnyRow = Record<string, unknown>;
 type Dept = { id: string; name: string };
 type Role = { id: string; name: string; department_id?: string | null };
 type Staff = {
@@ -29,6 +29,7 @@ type ShiftRow = {
   service_date: string;
   expected_pax?: number | null;
 };
+
 type AssignmentRow = {
   id: string;
   shift_id: string;
@@ -50,16 +51,176 @@ type StaffDayPreset = {
   default_area_id: string | null;
 };
 
-const sb: any = supabase;
+type AbsenceRow = {
+  id: string;
+  restaurant_id: string;
+  staff_id: string;
+  date_from: string;
+  date_to: string;
+  kind: string;
+};
+
+const sb: any = supabase as any;
+
+// ==========================
+// DBRaw → UI helpers
+// ==========================
+function isRecord(x: unknown): x is Record<string, unknown> {
+  return !!x && typeof x === "object" && !Array.isArray(x);
+}
+
+function asArray(x: unknown): unknown[] {
+  return Array.isArray(x) ? x : [];
+}
+
+function getUnknown(o: unknown, key: string): unknown {
+  if (!isRecord(o)) return undefined;
+  return o[key];
+}
+
+function asString(x: unknown): string | null {
+  return typeof x === "string" ? x : null;
+}
+
+function asNumber(x: unknown): number | null {
+  if (typeof x === "number") return Number.isFinite(x) ? x : null;
+  if (typeof x === "string" && x.trim() !== "") {
+    const n = Number(x);
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
+function asBoolean(x: unknown): boolean | null {
+  return typeof x === "boolean" ? x : null;
+}
+
+function normalizeDept(raw: unknown, labelCol: string): Dept | null {
+  const id = asString(getUnknown(raw, "id"));
+  if (!id) return null;
+  const name = String(getUnknown(raw, labelCol) ?? "Reparto");
+  return { id, name };
+}
+
+function normalizeRole(raw: unknown): Role | null {
+  const id = asString(getUnknown(raw, "id"));
+  if (!id) return null;
+  const name = String(getUnknown(raw, "name") ?? "Ruolo");
+  const department_id = asString(getUnknown(raw, "department_id"));
+  return { id, name, department_id: department_id && department_id.trim() ? department_id : null };
+}
+
+function normalizeStaff(raw: unknown, nameCol: string): Staff | null {
+  const id = asString(getUnknown(raw, "id"));
+  if (!id) return null;
+
+  const is_active = asBoolean(getUnknown(raw, "is_active"));
+  if (is_active === false) return null;
+
+  const display_name = String(getUnknown(raw, nameCol) ?? "Senza nome");
+  const department_id = asString(getUnknown(raw, "department_id"));
+  const role_id = asString(getUnknown(raw, "role_id"));
+
+  return {
+    id,
+    display_name,
+    department_id: department_id && department_id.trim() ? department_id : null,
+    role_id: role_id && role_id.trim() ? role_id : null,
+  };
+}
+
+function normalizePreset(raw: unknown): StaffDayPreset | null {
+  const id = asString(getUnknown(raw, "id"));
+  const restaurant_id = asString(getUnknown(raw, "restaurant_id"));
+  if (!id || !restaurant_id) return null;
+
+  const dept_id = asString(getUnknown(raw, "dept_id"));
+  const name = String(getUnknown(raw, "name") ?? "Preset");
+
+  const default_start = asString(getUnknown(raw, "default_start"));
+  const default_end = asString(getUnknown(raw, "default_end"));
+  const default_area_id = asString(getUnknown(raw, "default_area_id"));
+
+  return {
+    id,
+    restaurant_id,
+    dept_id: dept_id && dept_id.trim() ? dept_id : null,
+    name,
+    default_start: default_start && default_start.trim() ? default_start : null,
+    default_end: default_end && default_end.trim() ? default_end : null,
+    default_area_id: default_area_id && default_area_id.trim() ? default_area_id : null,
+  };
+}
+
+function normalizeShift(raw: unknown): ShiftRow | null {
+  const id = asString(getUnknown(raw, "id"));
+  const service_date = asString(getUnknown(raw, "service_date"));
+  if (!id || !service_date) return null;
+
+  return {
+    id,
+    service_date,
+    expected_pax: asNumber(getUnknown(raw, "expected_pax")),
+  };
+}
+
+function normalizeAssignment(raw: unknown): AssignmentRow | null {
+  const id = asString(getUnknown(raw, "id"));
+  const shift_id = asString(getUnknown(raw, "shift_id"));
+  const staff_id = asString(getUnknown(raw, "staff_id"));
+  if (!id || !shift_id || !staff_id) return null;
+
+  const role = String(getUnknown(raw, "role") ?? "");
+  const area_id = asString(getUnknown(raw, "area_id"));
+  const start_time = asString(getUnknown(raw, "start_time"));
+  const end_time = asString(getUnknown(raw, "end_time"));
+  const priority = asNumber(getUnknown(raw, "priority")) ?? 0;
+
+  return {
+    id,
+    shift_id,
+    staff_id,
+    role,
+    area_id: area_id && area_id.trim() ? area_id : null,
+    start_time: start_time && start_time.trim() ? start_time : null,
+    end_time: end_time && end_time.trim() ? end_time : null,
+    priority: Number(priority) || 0,
+  };
+}
+
+function normalizeAbsence(raw: unknown): AbsenceRow | null {
+  const id = asString(getUnknown(raw, "id"));
+  const restaurant_id = asString(getUnknown(raw, "restaurant_id"));
+  const staff_id = asString(getUnknown(raw, "staff_id"));
+  const date_from = asString(getUnknown(raw, "date_from"));
+  const date_to = asString(getUnknown(raw, "date_to"));
+  if (!id || !restaurant_id || !staff_id || !date_from || !date_to) return null;
+
+  const kind =
+    asString(getUnknown(raw, "kind")) ??
+    asString(getUnknown(raw, "type")) ??
+    "ASSENZA";
+
+  return {
+    id,
+    restaurant_id,
+    staff_id,
+    date_from,
+    date_to,
+    kind: String(kind),
+  };
+}
 
 function useRestaurantId(): string | null {
-  const rid = useRestaurantStore(
-    (s: any) =>
+  const rid = useRestaurantStore((s: unknown) => {
+    if (!isRecord(s)) return null;
+    const v =
       s.restaurantId ??
       s.restaurant_id ??
       s.currentRestaurantId ??
-      s.restaurant?.id,
-  );
+      (isRecord(s.restaurant) ? s.restaurant.id : undefined);
+    return typeof v === "string" ? v : null;
+  });
   return rid ?? null;
 }
 
@@ -102,9 +263,7 @@ function formatShortTime(hhmm: string): string {
   if (!m) return hhmm || "--";
   const hh = m[1];
   const mm = m[2];
-  return mm === "00"
-    ? String(parseInt(hh, 10))
-    : `${String(parseInt(hh, 10))}:${mm}`;
+  return mm === "00" ? String(parseInt(hh, 10)) : `${String(parseInt(hh, 10))}:${mm}`;
 }
 
 function formatRange(start: unknown, end: unknown): string {
@@ -164,7 +323,7 @@ async function probeFirstWorkingColumn(
   candidates: string[],
 ): Promise<string | null> {
   for (const col of candidates) {
-    const { error } = await sb.from(table).select(col).limit(1);
+    const { error } = await (sb as any).from(table).select(col).limit(1);
     if (!error) return col;
   }
   return null;
@@ -202,7 +361,7 @@ export default function StaffSchedulePage() {
 
   const [shifts, setShifts] = useState<ShiftRow[]>([]);
   const [assignments, setAssignments] = useState<AssignmentRow[]>([]);
-  const [absences, setAbsences] = useState<AnyRow[]>([]);
+  const [absences, setAbsences] = useState<AbsenceRow[]>([]);
   const [presets, setPresets] = useState<StaffDayPreset[]>([]);
 
   const byDept = useMemo(() => new Map(depts.map((d) => [d.id, d])), [depts]);
@@ -262,9 +421,9 @@ export default function StaffSchedulePage() {
   }, [assignments]);
 
   const absencesByStaff = useMemo(() => {
-    const m = new Map<string, AnyRow[]>();
+    const m = new Map<string, AbsenceRow[]>();
     for (const r of absences) {
-      const sid = String((r as any).staff_id ?? "");
+      const sid = r.staff_id;
       if (!sid) continue;
       if (!m.has(sid)) m.set(sid, []);
       m.get(sid)!.push(r);
@@ -275,10 +434,10 @@ export default function StaffSchedulePage() {
   function isAbsentOnDay(staffId: string, dayISO: string): string | null {
     const list = absencesByStaff.get(staffId) ?? [];
     for (const r of list) {
-      const from = String((r as any).date_from ?? "");
-      const to = String((r as any).date_to ?? "");
+      const from = r.date_from;
+      const to = r.date_to;
       if (from && to && from <= dayISO && dayISO <= to) {
-        return String((r as any).kind ?? (r as any).type ?? "ASSENZA");
+        return r.kind || "ASSENZA";
       }
     }
     return null;
@@ -311,6 +470,7 @@ export default function StaffSchedulePage() {
         "title",
       ]);
       setDeptCol(dcol ?? "name");
+
       const sncol = await probeFirstWorkingColumn("staff_people", [
         "full_name",
         "name",
@@ -346,47 +506,37 @@ export default function StaffSchedulePage() {
       if (deptRes.error) throw deptRes.error;
       if (roleRes.error) throw roleRes.error;
       if (staffRes.error) throw staffRes.error;
-      if (presetRes.error && presetRes.status !== 406) throw presetRes.error;
+      if (presetRes.error && (presetRes as { status?: number }).status !== 406)
+        throw presetRes.error;
 
-      setDepts(
-        (deptRes.data ?? []).map((r: AnyRow) => ({
-          id: String((r as any).id),
-          name: String((r as any)[dcol ?? "name"] ?? "Reparto"),
-        })),
-      );
+      const deptUI: Dept[] = [];
+      for (const r of asArray(deptRes.data)) {
+        const v = normalizeDept(r, dcol ?? "name");
+        if (v) deptUI.push(v);
+      }
+      setDepts(deptUI);
 
-      setRoles(
-        (roleRes.data ?? []).map((r: AnyRow) => ({
-          id: String((r as any).id),
-          name: String((r as any).name ?? "Ruolo"),
-          department_id: ((r as any).department_id as any) ?? null,
-        })),
-      );
+      const roleUI: Role[] = [];
+      for (const r of asArray(roleRes.data)) {
+        const v = normalizeRole(r);
+        if (v) roleUI.push(v);
+      }
+      setRoles(roleUI);
 
-      setStaff(
-        (staffRes.data ?? [])
-          .filter((r: AnyRow) => (r as any).is_active !== false)
-          .map((r: AnyRow) => ({
-            id: String((r as any).id),
-            display_name: String(
-              (r as any)[sncol ?? "full_name"] ?? "Senza nome",
-            ),
-            department_id: ((r as any).department_id as any) ?? null,
-            role_id: ((r as any).role_id as any) ?? null,
-          })),
-      );
+      const staffUI: Staff[] = [];
+      for (const r of asArray(staffRes.data)) {
+        const v = normalizeStaff(r, sncol ?? "full_name");
+        if (v) staffUI.push(v);
+      }
+      setStaff(staffUI);
 
-      setPresets(
-        ((presetRes.data ?? []) as AnyRow[]).map((p) => ({
-          id: String((p as any).id),
-          restaurant_id: String((p as any).restaurant_id),
-          dept_id: (p as any).dept_id ?? null,
-          name: String((p as any).name ?? "Preset"),
-          default_start: (p as any).default_start ?? null,
-          default_end: (p as any).default_end ?? null,
-          default_area_id: (p as any).default_area_id ?? null,
-        })),
-      );
+      const presetUI: StaffDayPreset[] = [];
+      for (const p of asArray(presetRes.data)) {
+        const v = normalizePreset(p);
+        if (v) presetUI.push(v);
+      }
+      presetUI.sort((a, b) => a.name.localeCompare(b.name));
+      setPresets(presetUI);
 
       const fromISO = dayKeys[0];
       const toISOinc = dayKeys[6];
@@ -399,11 +549,11 @@ export default function StaffSchedulePage() {
 
       if (sh.error) throw sh.error;
 
-      const shiftRows: ShiftRow[] = (sh.data ?? []).map((x: AnyRow) => ({
-        id: String((x as any).id),
-        service_date: String((x as any).service_date),
-        expected_pax: (x as any).expected_pax ?? null,
-      }));
+      const shiftRows: ShiftRow[] = [];
+      for (const x of asArray(sh.data)) {
+        const v = normalizeShift(x);
+        if (v) shiftRows.push(v);
+      }
       setShifts(shiftRows);
 
       const shiftIds = shiftRows.map((x) => x.id);
@@ -418,18 +568,12 @@ export default function StaffSchedulePage() {
 
         if (ass.error) throw ass.error;
 
-        setAssignments(
-          (ass.data ?? []).map((r: AnyRow) => ({
-            id: String((r as any).id),
-            shift_id: String((r as any).shift_id),
-            staff_id: String((r as any).staff_id),
-            role: String((r as any).role ?? ""),
-            area_id: ((r as any).area_id as any) ?? null,
-            start_time: ((r as any).start_time as any) ?? null,
-            end_time: ((r as any).end_time as any) ?? null,
-            priority: Number((r as any).priority ?? 0),
-          })),
-        );
+        const assUI: AssignmentRow[] = [];
+        for (const r of asArray(ass.data)) {
+          const v = normalizeAssignment(r);
+          if (v) assUI.push(v);
+        }
+        setAssignments(assUI);
       } else {
         setAssignments([]);
       }
@@ -442,27 +586,34 @@ export default function StaffSchedulePage() {
         .gte("date_to", dayKeys[0]);
 
       if (abs.error) throw abs.error;
-      setAbsences((abs.data ?? []) as AnyRow[]);
+
+      const absUI: AbsenceRow[] = [];
+      for (const r of asArray(abs.data)) {
+        const v = normalizeAbsence(r);
+        if (v) absUI.push(v);
+      }
+      setAbsences(absUI);
 
       setExpandedDepts((prev) => {
         const next = { ...prev };
+
         const currentDeptIds = Array.from(
           new Set<string>([
             ...deptIds,
-            ...((deptRes.data ?? []) as AnyRow[]).map((d: AnyRow) =>
-              String((d as any).id),
-            ),
-            ...((staffRes.data ?? []) as AnyRow[]).map((s: AnyRow) =>
-              String((s as any).department_id ?? "NO_DEPT"),
-            ),
+            ...deptUI.map((d) => d.id),
+            ...staffUI.map((s) => String(s.department_id ?? "NO_DEPT")),
           ]),
         );
+
         for (const id of currentDeptIds) if (next[id] == null) next[id] = true;
         return next;
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.error(e);
-      setErr(e?.message ?? "Errore caricamento schedule.");
+      const msg =
+        (isRecord(e) && typeof e.message === "string" && e.message) ||
+        "Errore caricamento schedule.";
+      setErr(msg);
     } finally {
       setLoading(false);
     }
@@ -728,9 +879,7 @@ th, td { padding: 6px 8px !important; }
                 >
                   <span className="font-semibold">{label}</span>{" "}
                   <span
-                    className={cx(
-                      isPrint ? "text-slate-700" : "text-slate-300",
-                    )}
+                    className={cx(isPrint ? "text-slate-700" : "text-slate-300")}
                   >
                     Pax {pax} · {sc} staff
                   </span>
@@ -756,9 +905,7 @@ th, td { padding: 6px 8px !important; }
 
                   return (
                     <div key={deptId}>
-                      <div
-                        className={cx("text-xs font-semibold mb-2", tint.text)}
-                      >
+                      <div className={cx("text-xs font-semibold mb-2", tint.text)}>
                         {deptName}
                         <span className="ml-2 text-[11px] text-slate-400">
                           ({list.length})
@@ -876,10 +1023,7 @@ th, td { padding: 6px 8px !important; }
                   {(isPrint || open) && (
                     <div className="overflow-x-auto">
                       <table
-                        className={cx(
-                          "w-full",
-                          isPrint ? "printSmall" : "text-sm",
-                        )}
+                        className={cx("w-full", isPrint ? "printSmall" : "text-sm")}
                       >
                         <thead>
                           <tr
@@ -914,20 +1058,14 @@ th, td { padding: 6px 8px !important; }
                           </tr>
                         </thead>
 
-                        <tbody
-                          className={cx(
-                            isPrint ? "" : "divide-y divide-white/10",
-                          )}
-                        >
+                        <tbody className={cx(isPrint ? "" : "divide-y divide-white/10")}>
                           {people.map((p) => (
                             <tr key={p.id} className="align-top">
                               <td className="px-4 py-3">
                                 <div
                                   className={cx(
                                     "font-semibold",
-                                    isPrint
-                                      ? "text-slate-900"
-                                      : "text-slate-50",
+                                    isPrint ? "text-slate-900" : "text-slate-50",
                                   )}
                                 >
                                   {p.display_name}
@@ -935,9 +1073,7 @@ th, td { padding: 6px 8px !important; }
                                 <div
                                   className={cx(
                                     "text-xs",
-                                    isPrint
-                                      ? "text-slate-600"
-                                      : "text-slate-400",
+                                    isPrint ? "text-slate-600" : "text-slate-400",
                                   )}
                                 >
                                   Ruolo: {roleBaseName(p)}
@@ -949,19 +1085,13 @@ th, td { padding: 6px 8px !important; }
                                 const absentKind = isAbsentOnDay(p.id, dk);
 
                                 const list = sid
-                                  ? (assignmentsByStaffShift.get(
-                                      `${p.id}::${sid}`,
-                                    ) ?? [])
+                                  ? (assignmentsByStaffShift.get(`${p.id}::${sid}`) ?? [])
                                   : [];
                                 const a0 = list.find((x) => x.priority === 0);
                                 const a1 = list.find((x) => x.priority === 1);
 
-                                const r0 = a0
-                                  ? formatRange(a0.start_time, a0.end_time)
-                                  : "";
-                                const r1 = a1
-                                  ? formatRange(a1.start_time, a1.end_time)
-                                  : "";
+                                const r0 = a0 ? formatRange(a0.start_time, a0.end_time) : "";
+                                const r1 = a1 ? formatRange(a1.start_time, a1.end_time) : "";
 
                                 const has = !!(r0 || r1);
 
@@ -997,11 +1127,7 @@ th, td { padding: 6px 8px !important; }
                                       </div>
                                     )}
                                     {!r0 && r1 && (
-                                      <div
-                                        className={cx(
-                                          isPrint ? "printTiny" : "text-xs",
-                                        )}
-                                      >
+                                      <div className={cx(isPrint ? "printTiny" : "text-xs")}>
                                         {r1}
                                       </div>
                                     )}
@@ -1010,9 +1136,7 @@ th, td { padding: 6px 8px !important; }
                                   <div
                                     className={cx(
                                       isPrint ? "printTiny" : "text-xs",
-                                      isPrint
-                                        ? "text-slate-500"
-                                        : "text-slate-400",
+                                      isPrint ? "text-slate-500" : "text-slate-400",
                                     )}
                                   >
                                     Vuoto
@@ -1030,19 +1154,14 @@ th, td { padding: 6px 8px !important; }
                                       "w-full rounded-xl border px-3 py-3 text-left transition-colors",
                                       "border-white/10",
                                       "hover:bg-white/10",
-                                      absentKind &&
-                                        "bg-red-500/10 border-red-500/30",
-                                      has &&
-                                        !absentKind &&
-                                        "bg-emerald-500/10 border-emerald-400/20",
+                                      absentKind && "bg-red-500/10 border-red-500/30",
+                                      has && !absentKind && "bg-emerald-500/10 border-emerald-400/20",
                                     );
 
                                 return (
                                   <td key={dk} className="px-3 py-3">
                                     {isPrint ? (
-                                      <div className={baseButtonClass}>
-                                        {cellInner}
-                                      </div>
+                                      <div className={baseButtonClass}>{cellInner}</div>
                                     ) : (
                                       <button
                                         onClick={() => goDay(dk)}

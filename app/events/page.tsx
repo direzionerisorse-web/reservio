@@ -1,3 +1,4 @@
+// app/events/page.tsx
 "use client";
 
 import Navigation from "@/components/Navigation";
@@ -9,8 +10,8 @@ interface Event {
   id: string;
   name: string;
   description: string;
-  date: string;
-  time: string;
+  date: string; // YYYY-MM-DD
+  time: string; // HH:MM
   maxGuests: number;
   currentGuests: number;
   price: number;
@@ -18,13 +19,64 @@ interface Event {
   status: "upcoming" | "ongoing" | "completed" | "cancelled";
 }
 
+function pad2(n: number) {
+  return String(n).padStart(2, "0");
+}
+
+function toISODate(d: Date) {
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+function addDays(base: Date, days: number) {
+  const d = new Date(base);
+  d.setDate(d.getDate() + days);
+  return d;
+}
+
+function minutesOfHHMM(hhmm: string) {
+  const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec((hhmm || "").trim());
+  if (!m) return null;
+  const hh = Number(m[1]);
+  const mm = Number(m[2]);
+  return hh * 60 + mm;
+}
+
+/**
+ * Calcolo semplice:
+ * - upcoming: start > now
+ * - ongoing: start <= now < start+dur
+ * - completed: now >= start+dur
+ */
+function computeStatus(dateISO: string, timeHHMM: string, durationMinutes = 180): Event["status"] {
+  const mins = minutesOfHHMM(timeHHMM);
+  if (mins == null) return "upcoming";
+
+  const [y, mo, da] = dateISO.split("-").map((x) => Number(x));
+  if (!y || !mo || !da) return "upcoming";
+
+  const start = new Date(y, mo - 1, da, Math.floor(mins / 60), mins % 60, 0, 0);
+  const end = new Date(start.getTime() + durationMinutes * 60_000);
+  const now = new Date();
+
+  if (now < start) return "upcoming";
+  if (now >= start && now < end) return "ongoing";
+  return "completed";
+}
+
 export default function EventsPage() {
   const { language, user } = useRestaurantStore();
   const [selectedEvent, setSelectedEvent] = useState<string | null>(null);
 
-  // Eventi di esempio - in produzione verrebbero da Supabase
-  const events = useMemo<Event[]>(
-    () => [
+  // Eventi di esempio - in produzione verranno da Supabase.
+  // Patch: rendiamo le date future rispetto a oggi, così la pagina resta “viva”.
+  const events = useMemo<Event[]>(() => {
+    const today = new Date();
+    const e1Date = toISODate(addDays(today, 10));
+    const e2Date = toISODate(addDays(today, 17));
+    const e3Date = toISODate(addDays(today, 30));
+    const e4Date = toISODate(addDays(today, 5));
+
+    const list: Array<Omit<Event, "status"> & { durationMinutes?: number }> = [
       {
         id: "1",
         name: language === "it" ? "Cena Degustazione" : "Tasting Dinner",
@@ -32,12 +84,12 @@ export default function EventsPage() {
           language === "it"
             ? "Menu degustazione di 5 portate con abbinamento vini"
             : "5-course tasting menu with wine pairing",
-        date: "2025-12-15",
+        date: e1Date,
         time: "20:00",
         maxGuests: 40,
         currentGuests: 28,
         price: 85.0,
-        status: "upcoming",
+        durationMinutes: 180,
       },
       {
         id: "2",
@@ -46,26 +98,26 @@ export default function EventsPage() {
           language === "it"
             ? "Brunch completo con bevande incluse"
             : "Full brunch with drinks included",
-        date: "2025-12-21",
+        date: e2Date,
         time: "11:30",
         maxGuests: 60,
         currentGuests: 45,
         price: 35.0,
-        status: "upcoming",
+        durationMinutes: 150,
       },
       {
         id: "3",
-        name: language === "it" ? "Cena di Capodanno" : "New Year's Eve Dinner",
+        name: language === "it" ? "Cena Speciale" : "Special Dinner",
         description:
           language === "it"
-            ? "Cena spettacolare per festeggiare l'arrivo del nuovo anno"
-            : "Spectacular dinner to celebrate the new year",
-        date: "2025-12-31",
+            ? "Cena speciale con menù dedicato e intrattenimento"
+            : "Special dinner with dedicated menu and entertainment",
+        date: e3Date,
         time: "20:30",
         maxGuests: 80,
         currentGuests: 72,
         price: 150.0,
-        status: "upcoming",
+        durationMinutes: 210,
       },
       {
         id: "4",
@@ -74,16 +126,20 @@ export default function EventsPage() {
           language === "it"
             ? "Lezione di cucina italiana con chef professionista"
             : "Italian cooking lesson with professional chef",
-        date: "2025-12-10",
+        date: e4Date,
         time: "18:00",
         maxGuests: 20,
         currentGuests: 16,
         price: 75.0,
-        status: "upcoming",
+        durationMinutes: 120,
       },
-    ],
-    [language],
-  );
+    ];
+
+    return list.map((e) => ({
+      ...e,
+      status: computeStatus(e.date, e.time, e.durationMinutes ?? 180),
+    }));
+  }, [language]);
 
   const getStatusColor = (status: string) => {
     switch (status) {

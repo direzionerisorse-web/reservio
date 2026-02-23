@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import type React from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -33,28 +33,66 @@ type ReservationStatus =
   | "cancelled"
   | "waiting_list";
 
-interface Reservation {
+/** -----------------------------
+ *  DB RAW: può contenere null
+ *  ----------------------------- */
+type ReservationDB = {
   id: string;
-  restaurant_id?: string;
+  restaurant_id?: string | null;
+  name: string | null;
+  email?: string | null;
+  phone: string | null;
+  date: string | null;
+  time: string | null;
+
+  pax?: number | null;
+  guests_adults?: number | null;
+  guests_children?: number | null;
+  adults?: number | null;
+  children?: number | null;
+
+  area_id?: string | null;
+  area?: string | null;
+
+  status?: ReservationStatus | null;
+  special_requests?: string | null;
+  notes?: string | null;
+
+  [key: string]: any;
+};
+
+type AreaDB = {
+  id: string;
+  name: string | null;
+  restaurant_id?: string | null;
+  [key: string]: any;
+};
+
+/** -----------------------------
+ *  UI: no null (build-safe)
+ *  ----------------------------- */
+type ReservationUI = {
+  id: string;
+  restaurant_id?: string | null;
   name: string;
   email?: string;
   phone: string;
-  date: string;
-  time: string;
+  date: string; // YYYY-MM-DD
+  time: string; // HH:MM
+  pax: number;
   guests_adults?: number;
   guests_children?: number;
-  pax: number;
-  area?: string;
+  area?: string; // areaKey: prefer area_id, fallback legacy area
   status: ReservationStatus;
   special_requests?: string;
   notes?: string;
-}
+};
 
-interface Area {
+type AreaUI = {
   id: string;
   name: string;
   restaurant_id?: string | null;
-}
+};
 
 interface TabDef {
   key: "month" | "week" | "list";
@@ -65,7 +103,7 @@ interface TabDef {
 interface MonthViewProps {
   current: Date;
   setCurrent: React.Dispatch<React.SetStateAction<Date>>;
-  reservationsByDay: Record<string, Reservation[]>;
+  reservationsByDay: Record<string, ReservationUI[]>;
   onSelectDate: (dateIso: string) => void;
   loading: boolean;
   selectedDate: string | null;
@@ -74,13 +112,13 @@ interface MonthViewProps {
 interface WeekViewProps {
   current: Date;
   setCurrent: React.Dispatch<React.SetStateAction<Date>>;
-  reservations: Reservation[];
+  reservations: ReservationUI[];
   router: ReturnType<typeof useRouter>;
   areaNameMap: Map<string, string>;
 }
 
 interface ListViewProps {
-  reservations: Reservation[];
+  reservations: ReservationUI[];
   router: ReturnType<typeof useRouter>;
   areaNameMap: Map<string, string>;
 }
@@ -144,6 +182,114 @@ function qs(params: Record<string, string | undefined | null>) {
   return out ? `?${out}` : "";
 }
 
+function safeInt(v: any, fallback = 0): number {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function safeText(v: any): string | undefined {
+  if (v === null || v === undefined) return undefined;
+  const s = String(v).trim();
+  return s ? s : undefined;
+}
+
+function hhmm(v: any): string {
+  const s = String(v ?? "").trim();
+  if (!s) return "";
+  if (/^\d{2}:\d{2}/.test(s)) return s.slice(0, 5);
+  const m = s.match(/^(\d{1,2})(?::?(\d{2}))?/);
+  if (!m) return s.slice(0, 5);
+  const h = String(Number(m[1] || 0)).padStart(2, "0");
+  const mi = String(Number(m[2] || 0)).padStart(2, "0");
+  return `${h}:${mi}`;
+}
+
+function computePax(r: ReservationDB): number {
+  const pax = safeInt(r.pax, -1);
+  if (pax > 0) return pax;
+
+  const a = safeInt(r.guests_adults ?? r.adults, 0);
+  const c = safeInt(r.guests_children ?? r.children, 0);
+  const sum = a + c;
+  return sum > 0 ? sum : 0;
+}
+
+function normalizeReservation(r: ReservationDB): ReservationUI {
+  const adults = r.guests_adults ?? r.adults;
+  const children = r.guests_children ?? r.children;
+
+  const areaKey = safeText(r.area_id ?? r.area);
+
+  return {
+    id: String(r.id),
+    restaurant_id: r.restaurant_id ?? null,
+    name: String(r.name ?? "").trim() || "—",
+    email: safeText(r.email),
+    phone: String(r.phone ?? "").trim(),
+    date: String(r.date ?? "").trim(),
+    time: hhmm(r.time),
+    pax: computePax(r),
+    guests_adults:
+      adults === null || adults === undefined ? undefined : safeInt(adults, 0),
+    guests_children:
+      children === null || children === undefined
+        ? undefined
+        : safeInt(children, 0),
+    area: areaKey,
+    status: (r.status ?? "confirmed") as ReservationStatus,
+    special_requests: safeText(r.special_requests),
+    notes: safeText(r.notes),
+  };
+}
+
+function normalizeArea(a: AreaDB): AreaUI {
+  return {
+    id: String(a.id),
+    name: String(a.name ?? "").trim() || "—",
+    restaurant_id: a.restaurant_id ?? null,
+  };
+}
+
+function mergeReservationUI(
+  prev: ReservationUI,
+  patch: ReservationUI,
+): ReservationUI {
+  return {
+    ...prev,
+    ...patch,
+    // campi chiave sempre puliti
+    name: patch.name || prev.name,
+    phone: patch.phone || prev.phone,
+    date: patch.date || prev.date,
+    time: patch.time || prev.time,
+    pax: Number.isFinite(patch.pax) ? patch.pax : prev.pax,
+    status: (patch.status || prev.status) as ReservationStatus,
+  };
+}
+
+/** ---------------------------------------------
+ *  2050 telemetry: best-effort, zero impatto UI
+ *  --------------------------------------------- */
+async function trackInteraction(input: {
+  userMessage: string;
+  timestamp?: number;
+  context?: any;
+}) {
+  try {
+    await fetch("/api/interactions/log", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        userMessage: input.userMessage,
+        timestamp: input.timestamp ?? Date.now(),
+        context: input.context ?? null,
+      }),
+    });
+  } catch {
+    // best-effort: mai rompere la UI
+  }
+}
+
 export default function CalendarPage() {
   const router = useRouter();
   const store = useRestaurantStore();
@@ -151,68 +297,113 @@ export default function CalendarPage() {
 
   const [tab, setTab] = useState<"month" | "week" | "list">("month");
   const [current, setCurrent] = useState<Date>(new Date());
-  const [reservations, setReservations] = useState<Reservation[]>([]);
+  const [reservations, setReservations] = useState<ReservationUI[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const [dayReservations, setDayReservations] = useState<Reservation[]>([]);
+  const [dayReservations, setDayReservations] = useState<ReservationUI[]>([]);
 
   // ✅ mappa area_id -> nome area
   const [areaNameMap, setAreaNameMap] = useState<Map<string, string>>(
     new Map(),
   );
 
-  // FETCH MESE - MULTI TENANT
+  // per evitare fetch doppioni su selectDate durante realtime
+  const lastDayFetchRef = useRef<{ date: string; at: number } | null>(null);
+
+  // hardening: evita setState dopo unmount / cambio restaurant
+  const aliveRef = useRef(true);
   useEffect(() => {
-    async function fetchReservations() {
-      setLoading(true);
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
+
+  const dateFrom = useMemo(
+    () => format(startOfMonth(current), "yyyy-MM-dd"),
+    [current],
+  );
+  const dateTo = useMemo(
+    () => format(endOfMonth(current), "yyyy-MM-dd"),
+    [current],
+  );
+
+  const fetchMonthReservations = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+
+    try {
+      if (!restaurantId) {
+        if (!aliveRef.current) return;
+        setReservations([]);
+        setDayReservations([]);
+        setAreaNameMap(new Map());
+        setError("restaurant_id mancante: seleziona un ristorante");
+        return;
+      }
+
+      const { data, error: supabaseError } = await supabase
+        .from("reservations")
+        .select("*")
+        .eq("restaurant_id", restaurantId)
+        .gte("date", dateFrom)
+        .lte("date", dateTo)
+        .order("date", { ascending: true })
+        .order("time", { ascending: true });
+
+      if (supabaseError) {
+        if (!aliveRef.current) return;
+        setError(`Errore caricamento: ${supabaseError.message}`);
+        throw supabaseError;
+      }
+
+      const rows = ((data || []) as ReservationDB[]).map(normalizeReservation);
+      if (!aliveRef.current) return;
+      setReservations(rows);
       setError(null);
 
-      try {
-        if (!restaurantId) {
-          setReservations([]);
-          setDayReservations([]);
-          setError("restaurant_id mancante: seleziona un ristorante");
-          return;
-        }
+      void trackInteraction({
+        userMessage: "CALENDAR_MONTH_FETCH_OK",
+        context: {
+          restaurantId,
+          dateFrom,
+          dateTo,
+          count: rows.length,
+        },
+      });
+    } catch (err: any) {
+      console.error("❌ Errore fetch prenotazioni:", err);
+      if (!aliveRef.current) return;
+      setError(err?.message || "Errore sconosciuto");
+      setReservations([]);
 
-        const dateFrom = format(startOfMonth(current), "yyyy-MM-dd");
-        const dateTo = format(endOfMonth(current), "yyyy-MM-dd");
-
-        const { data, error: supabaseError } = await supabase
-          .from("reservations")
-          .select("*")
-          .eq("restaurant_id", restaurantId)
-          .gte("date", dateFrom)
-          .lte("date", dateTo)
-          .order("date", { ascending: true })
-          .order("time", { ascending: true });
-
-        if (supabaseError) {
-          setError(`Errore caricamento: ${supabaseError.message}`);
-          throw supabaseError;
-        }
-
-        setReservations((data as Reservation[]) || []);
-        setError(null);
-      } catch (err: any) {
-        console.error("❌ Errore fetch prenotazioni:", err);
-        setError(err?.message || "Errore sconosciuto");
-        setReservations([]);
-      } finally {
-        setLoading(false);
-      }
+      void trackInteraction({
+        userMessage: "CALENDAR_MONTH_FETCH_FAIL",
+        context: {
+          restaurantId: restaurantId ?? null,
+          dateFrom,
+          dateTo,
+          error: String(err?.message || err || "unknown"),
+        },
+      });
+    } finally {
+      if (!aliveRef.current) return;
+      setLoading(false);
     }
+  }, [restaurantId, dateFrom, dateTo]);
 
-    fetchReservations();
-  }, [current, restaurantId]);
-
-  // ✅ FETCH NOMI AREE (robusto: tenant-first, poi fallback sugli id presenti nelle prenotazioni)
+  // FETCH MESE - MULTI TENANT
   useEffect(() => {
-    (async () => {
+    fetchMonthReservations();
+  }, [fetchMonthReservations]);
+
+  const fetchAreas = useCallback(
+    async (opts?: { seedAreaIds?: string[] }) => {
       try {
         if (!restaurantId) {
+          if (!aliveRef.current) return;
           setAreaNameMap(new Map());
           return;
         }
@@ -223,17 +414,14 @@ export default function CalendarPage() {
           .eq("restaurant_id", restaurantId)
           .order("name");
 
-        let list: Area[] = (r1.data as Area[]) || [];
+        let list: AreaDB[] = !r1.error ? ((r1.data || []) as AreaDB[]) : [];
 
-        // se restaurant_id nelle aree è NULL/rotto, qui spesso torna 0 righe ma senza errore
+        // se tenant-first torna 0 righe ma senza errore, prova seed sugli id presenti
         if (!r1.error && list.length === 0) {
-          const ids = Array.from(
-            new Set(
-              reservations
-                .map((r) => (r.area ? String(r.area) : ""))
-                .filter(Boolean),
-            ),
-          );
+          const ids =
+            opts?.seedAreaIds && opts.seedAreaIds.length
+              ? Array.from(new Set(opts.seedAreaIds.filter(Boolean)))
+              : [];
 
           if (ids.length > 0) {
             const r2 = await supabase
@@ -241,7 +429,7 @@ export default function CalendarPage() {
               .select("id,name,restaurant_id")
               .in("id", ids);
 
-            if (!r2.error) list = (r2.data as Area[]) || [];
+            if (!r2.error) list = ((r2.data || []) as AreaDB[]) || [];
           }
         }
 
@@ -251,62 +439,148 @@ export default function CalendarPage() {
             .from("restaurant_areas")
             .select("id,name,restaurant_id")
             .order("name");
-          if (!r3.error) list = (r3.data as Area[]) || [];
+          if (!r3.error) list = ((r3.data || []) as AreaDB[]) || [];
         }
 
+        const ui = list.map(normalizeArea);
         const m = new Map<string, string>();
-        list.forEach((a) => m.set(a.id, a.name));
+        ui.forEach((a) => m.set(a.id, a.name));
+
+        if (!aliveRef.current) return;
         setAreaNameMap(m);
       } catch (err) {
         console.error("❌ Errore fetch aree:", err);
+        if (!aliveRef.current) return;
         setAreaNameMap(new Map());
       }
-    })();
-  }, [restaurantId, reservations]);
+    },
+    [restaurantId],
+  );
+
+  // ✅ FETCH NOMI AREE (tenant-first, poi seed sugli id presenti nelle prenotazioni mese)
+  useEffect(() => {
+    // seed robusto: usa sia area_id (nuovo) che area (legacy)
+    const seedIds = Array.from(
+      new Set(
+        reservations
+          .map((r) => (r.area ? String(r.area) : ""))
+          .filter(Boolean),
+      ),
+    );
+    fetchAreas({ seedAreaIds: seedIds });
+  }, [fetchAreas, reservations]);
 
   // MAPPA giorno -> prenotazioni
   const reservationsByDay = useMemo(() => {
-    const map: Record<string, Reservation[]> = {};
+    const map: Record<string, ReservationUI[]> = {};
     for (const res of reservations) {
-      if (!map[res.date]) map[res.date] = [];
-      map[res.date].push(res);
+      const d = res.date;
+      if (!d) continue;
+      if (!map[d]) map[d] = [];
+      map[d].push(res);
     }
     return map;
   }, [reservations]);
 
-  // CLICK SU GIORNO - MULTI TENANT
-  const handleSelectDate = async (dateIso: string) => {
-    setSelectedDate(dateIso);
+  // CLICK SU GIORNO - MULTI TENANT (fetch day: utile se vuoi dati sempre freschi)
+  const handleSelectDate = useCallback(
+    async (dateIso: string) => {
+      setSelectedDate(dateIso);
 
-    try {
-      if (!restaurantId) {
-        setDayReservations([]);
-        setError("restaurant_id mancante: seleziona un ristorante");
-        return;
+      // UX hardening: mostra subito ciò che già hai dal mese (così non “vuota”)
+      const fallback = reservationsByDay[dateIso] || [];
+      setDayReservations(fallback);
+
+      void trackInteraction({
+        userMessage: "CALENDAR_SELECT_DATE",
+        context: {
+          restaurantId: restaurantId ?? null,
+          dateIso,
+          fallbackCount: fallback.length,
+        },
+      });
+
+      try {
+        if (!restaurantId) {
+          if (!aliveRef.current) return;
+          setDayReservations([]);
+          setError("restaurant_id mancante: seleziona un ristorante");
+          return;
+        }
+
+        // anti-spam: se chiamato due volte di seguito a distanza microscopica
+        const now = Date.now();
+        if (
+          lastDayFetchRef.current &&
+          lastDayFetchRef.current.date === dateIso &&
+          now - lastDayFetchRef.current.at < 300
+        ) {
+          return;
+        }
+        lastDayFetchRef.current = { date: dateIso, at: now };
+
+        const { data, error: supabaseError } = await supabase
+          .from("reservations")
+          .select("*")
+          .eq("restaurant_id", restaurantId)
+          .eq("date", dateIso)
+          .order("time", { ascending: true });
+
+        if (supabaseError) {
+          console.error("❌ Error loading day reservations:", supabaseError);
+          void trackInteraction({
+            userMessage: "CALENDAR_DAY_FETCH_FAIL",
+            context: {
+              restaurantId,
+              dateIso,
+              error: String(supabaseError.message || "unknown"),
+            },
+          });
+          if (!aliveRef.current) return;
+          // mantieni fallback già mostrato
+          return;
+        }
+
+        const rows = ((data || []) as ReservationDB[]).map(normalizeReservation);
+        if (!aliveRef.current) return;
+        setDayReservations(rows);
+
+        void trackInteraction({
+          userMessage: "CALENDAR_DAY_FETCH_OK",
+          context: {
+            restaurantId,
+            dateIso,
+            count: rows.length,
+          },
+        });
+      } catch (err) {
+        console.error("❌ Errore caricamento prenotazioni del giorno:", err);
+        void trackInteraction({
+          userMessage: "CALENDAR_DAY_FETCH_FAIL",
+          context: {
+            restaurantId: restaurantId ?? null,
+            dateIso,
+            error: String((err as any)?.message || err || "unknown"),
+          },
+        });
+        if (!aliveRef.current) return;
+        // mantieni fallback già mostrato
       }
-
-      const { data, error: supabaseError } = await supabase
-        .from("reservations")
-        .select("*")
-        .eq("restaurant_id", restaurantId)
-        .eq("date", dateIso)
-        .order("time", { ascending: true });
-
-      if (supabaseError) {
-        console.error("❌ Error loading day reservations:", supabaseError);
-        setDayReservations([]);
-        return;
-      }
-
-      setDayReservations((data as Reservation[]) || []);
-    } catch (err) {
-      console.error("❌ Errore caricamento prenotazioni del giorno:", err);
-      setDayReservations([]);
-    }
-  };
+    },
+    [restaurantId, reservationsByDay],
+  );
 
   // ✅ Porta SEMPRE al Manage (unico form)
   const goManageNew = (dateIso?: string | null, time?: string | null) => {
+    void trackInteraction({
+      userMessage: "CALENDAR_OPEN_MANAGE_NEW",
+      context: {
+        restaurantId: restaurantId ?? null,
+        dateIso: dateIso ?? null,
+        time: time ?? null,
+      },
+    });
+
     router.push(
       `/admin/reservations/manage${qs({
         date: dateIso || undefined,
@@ -318,6 +592,15 @@ export default function CalendarPage() {
   };
 
   const goManageList = (dateIso?: string | null, time?: string | null) => {
+    void trackInteraction({
+      userMessage: "CALENDAR_OPEN_MANAGE_LIST",
+      context: {
+        restaurantId: restaurantId ?? null,
+        dateIso: dateIso ?? null,
+        time: time ?? null,
+      },
+    });
+
     router.push(
       `/admin/reservations/manage${qs({
         date: dateIso || undefined,
@@ -328,6 +611,11 @@ export default function CalendarPage() {
   };
 
   const goManageEdit = (id: string) => {
+    void trackInteraction({
+      userMessage: "CALENDAR_OPEN_MANAGE_EDIT",
+      context: { restaurantId: restaurantId ?? null, reservationId: id },
+    });
+
     router.push(`/admin/reservations/manage${qs({ id })}`);
   };
 
@@ -339,6 +627,16 @@ export default function CalendarPage() {
       return;
     }
 
+    void trackInteraction({
+      userMessage: "CALENDAR_DELETE_ATTEMPT",
+      context: {
+        restaurantId,
+        reservationId: id,
+        selectedDate: selectedDate ?? null,
+        tab,
+      },
+    });
+
     const { error: supabaseError } = await supabase
       .from("reservations")
       .delete()
@@ -348,11 +646,26 @@ export default function CalendarPage() {
     if (supabaseError) {
       console.error("❌ Errore eliminazione prenotazione:", supabaseError);
       alert("Errore durante l'eliminazione");
+
+      void trackInteraction({
+        userMessage: "CALENDAR_DELETE_FAIL",
+        context: {
+          restaurantId,
+          reservationId: id,
+          error: String(supabaseError.message || "unknown"),
+        },
+      });
+
       return;
     }
 
     setReservations((prev) => prev.filter((r) => r.id !== id));
     setDayReservations((prev) => prev.filter((r) => r.id !== id));
+
+    void trackInteraction({
+      userMessage: "CALENDAR_DELETE_OK",
+      context: { restaurantId, reservationId: id },
+    });
   };
 
   // REALTIME - MULTI TENANT (channel unico per restaurant)
@@ -369,9 +682,12 @@ export default function CalendarPage() {
           table: "reservations",
           filter: `restaurant_id=eq.${restaurantId}`,
         },
-        (payload: RealtimePostgresChangesPayload<Reservation>) => {
-          const newRow = payload.new as Reservation;
-          const oldRow = payload.old as Reservation;
+        (payload: RealtimePostgresChangesPayload<ReservationDB>) => {
+          const newRow = (payload.new || null) as ReservationDB | null;
+          const oldRow = (payload.old || null) as ReservationDB | null;
+
+          const newUI = newRow ? normalizeReservation(newRow) : null;
+          const oldUI = oldRow ? normalizeReservation(oldRow) : null;
 
           setReservations((prev) => {
             let next = [...prev];
@@ -380,13 +696,15 @@ export default function CalendarPage() {
               payload.eventType === "INSERT" ||
               payload.eventType === "UPDATE"
             ) {
-              const idx = next.findIndex((r) => r.id === newRow.id);
-              if (idx >= 0) next[idx] = { ...next[idx], ...newRow };
-              else next.push(newRow);
+              if (!newUI) return prev;
+              const idx = next.findIndex((r) => r.id === newUI.id);
+              if (idx >= 0) next[idx] = mergeReservationUI(next[idx], newUI);
+              else next.push(newUI);
             }
 
             if (payload.eventType === "DELETE") {
-              next = next.filter((r) => r.id !== oldRow.id);
+              if (!oldUI) return prev;
+              next = next.filter((r) => r.id !== oldUI.id);
             }
 
             next.sort((a, b) =>
@@ -403,8 +721,9 @@ export default function CalendarPage() {
             if (!selectedDate) return prev;
 
             const dateOfRow =
-              payload.eventType === "DELETE" ? oldRow?.date : newRow?.date;
-            if (dateOfRow !== selectedDate) return prev;
+              payload.eventType === "DELETE" ? oldUI?.date : newUI?.date;
+
+            if (!dateOfRow || dateOfRow !== selectedDate) return prev;
 
             let next = [...prev];
 
@@ -412,13 +731,15 @@ export default function CalendarPage() {
               payload.eventType === "INSERT" ||
               payload.eventType === "UPDATE"
             ) {
-              const idx = next.findIndex((r) => r.id === newRow.id);
-              if (idx >= 0) next[idx] = { ...next[idx], ...newRow };
-              else next.push(newRow);
+              if (!newUI) return prev;
+              const idx = next.findIndex((r) => r.id === newUI.id);
+              if (idx >= 0) next[idx] = mergeReservationUI(next[idx], newUI);
+              else next.push(newUI);
             }
 
             if (payload.eventType === "DELETE") {
-              next = next.filter((r) => r.id !== oldRow.id);
+              if (!oldUI) return prev;
+              next = next.filter((r) => r.id !== oldUI.id);
             }
 
             next.sort((a, b) => a.time.localeCompare(b.time));
@@ -433,6 +754,21 @@ export default function CalendarPage() {
     };
   }, [selectedDate, restaurantId]);
 
+  // Telemetry tab change (2050 “occhi” su navigazione)
+  const handleTabChange = (next: "month" | "week" | "list") => {
+    setTab(next);
+    void trackInteraction({
+      userMessage: "CALENDAR_TAB_CHANGE",
+      context: {
+        restaurantId: restaurantId ?? null,
+        tabFrom: tab,
+        tabTo: next,
+        selectedDate: selectedDate ?? null,
+        month: format(startOfMonth(current), "yyyy-MM"),
+      },
+    });
+  };
+
   return (
     <div className="max-w-7xl mx-auto p-6 pb-12 space-y-6">
       <div className="flex items-center gap-4 mb-4">
@@ -443,7 +779,7 @@ export default function CalendarPage() {
           {TABS.map((tabdef) => (
             <button
               key={tabdef.key}
-              onClick={() => setTab(tabdef.key)}
+              onClick={() => handleTabChange(tabdef.key)}
               className={`px-3 py-2 rounded-lg flex items-center gap-2 font-semibold transition border ${
                 tab === tabdef.key
                   ? "bg-primary-600 text-white border-primary-400"
@@ -548,7 +884,9 @@ export default function CalendarPage() {
                       </div>
                       <div className="flex items-center gap-1">
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${statusColor[res.status]}`}
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                            statusColor[res.status]
+                          }`}
                         >
                           {res.status}
                         </span>
@@ -680,7 +1018,9 @@ function MonthView({
                 {resToday.slice(0, 2).map((res) => (
                   <span
                     key={res.id}
-                    className={`truncate px-2 py-1 rounded-full text-xs font-semibold ${statusColor[res.status]}`}
+                    className={`truncate px-2 py-1 rounded-full text-xs font-semibold ${
+                      statusColor[res.status]
+                    }`}
                   >
                     {res.name} ({res.pax})
                   </span>
@@ -711,7 +1051,7 @@ function WeekView({
   const weekStart = startOfWeek(current, { weekStartsOn: 1 });
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 
-  const slotMap: Record<string, Record<string, Reservation[]>> = {};
+  const slotMap: Record<string, Record<string, ReservationUI[]>> = {};
   for (const day of days) {
     const dateStr = format(day, "yyyy-MM-dd");
     slotMap[dateStr] = {};
@@ -801,7 +1141,9 @@ function WeekView({
                                   const areaLabel = s.area
                                     ? areaNameMap.get(s.area) || s.area
                                     : "";
-                                  return `${s.name} (${s.pax})${areaLabel ? ` · ${areaLabel}` : ""}`;
+                                  return `${s.name} (${s.pax})${
+                                    areaLabel ? ` · ${areaLabel}` : ""
+                                  }`;
                                 })
                                 .join(", ")
                             : "Crea nuova prenotazione a questo orario"
@@ -866,7 +1208,9 @@ function ListView({ reservations, router, areaNameMap }: ListViewProps) {
                 <td className="text-neutral-400">{areaLabel}</td>
                 <td>
                   <span
-                    className={`px-2 py-1 rounded-full text-xs font-semibold ${statusColor[res.status]}`}
+                    className={`px-2 py-1 rounded-full text-xs font-semibold ${
+                      statusColor[res.status]
+                    }`}
                   >
                     {res.status}
                   </span>

@@ -1,8 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { Send, Mic, Copy, AlertCircle } from "lucide-react";
+
+type ReservationStatus = "confirmed" | "pending" | "cancelled";
 
 interface Reservation {
   id: string;
@@ -10,11 +12,13 @@ interface Reservation {
   date: string;
   time: string;
   pax: number;
-  status: "confirmed" | "pending" | "cancelled";
+  status: ReservationStatus;
   area?: string;
   table_number?: number;
   phone?: string;
 }
+
+type TableStatus = "available" | "occupied" | "blocked";
 
 interface TableOccupancy {
   id: string;
@@ -45,6 +49,7 @@ type LanguageKey =
   | "noBooking"
   | "confirmed"
   | "pending"
+  | "cancelled"
   | "chatPlaceholder"
   | "send"
   | "tables"
@@ -58,6 +63,7 @@ const translations: Record<string, Record<LanguageKey, string>> = {
     noBooking: "Nessuna prenotazione per oggi",
     confirmed: "Confermata",
     pending: "In sospeso",
+    cancelled: "Annullata",
     chatPlaceholder: 'Scrivi un comando... (es: "prenota Mario")',
     send: "Invia",
     tables: "Stato Tavoli",
@@ -70,6 +76,7 @@ const translations: Record<string, Record<LanguageKey, string>> = {
     noBooking: "No bookings for today",
     confirmed: "Confirmed",
     pending: "Pending",
+    cancelled: "Cancelled",
     chatPlaceholder: 'Write a command... (e.g. "book Mario")',
     send: "Send",
     tables: "Table Status",
@@ -78,6 +85,90 @@ const translations: Record<string, Record<LanguageKey, string>> = {
     blocked: "Blocked",
   },
 };
+
+// ------------------------------------------------------------
+// Helpers (2030-ready: runtime guards + timezone-safe date)
+// ------------------------------------------------------------
+
+function getLocalISODate(d = new Date()): string {
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function asString(v: unknown): string {
+  return typeof v === "string" ? v : v == null ? "" : String(v);
+}
+
+function asNumber(v: unknown, fallback = 0): number {
+  const n = typeof v === "number" ? v : Number(v);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function normalizeReservationStatus(v: unknown): ReservationStatus {
+  const s = asString(v).toLowerCase().trim();
+  if (s === "confirmed") return "confirmed";
+  if (s === "cancelled" || s === "canceled") return "cancelled";
+  if (s === "pending") return "pending";
+  return "pending";
+}
+
+function normalizeTableStatus(v: unknown): TableStatus | "unknown" {
+  const s = asString(v).toLowerCase().trim();
+  if (s === "available" || s === "free") return "available";
+  if (s === "occupied" || s === "busy") return "occupied";
+  if (s === "blocked") return "blocked";
+  return "unknown";
+}
+
+function mapReservationRow(row: any): Reservation {
+  const id = asString(row?.id) || `row_${Date.now()}`;
+  const name =
+    asString(row?.name).trim() ||
+    asString(row?.guest_name).trim() ||
+    asString(row?.full_name).trim() ||
+    "Senza nome";
+
+  const date =
+    asString(row?.date).trim() || asString(row?.booking_date).trim() || "";
+  const time =
+    asString(row?.time).trim() || asString(row?.booking_time).trim() || "";
+
+  const pax =
+    Math.max(
+      0,
+      asNumber(row?.pax, NaN),
+      asNumber(row?.guests_count, NaN),
+      asNumber(row?.guests, NaN),
+      asNumber(row?.party_size, NaN),
+      asNumber(row?.total_guests, NaN),
+      asNumber(row?.adults, 0) + asNumber(row?.children, 0),
+    ) || 0;
+
+  const status = normalizeReservationStatus(row?.status);
+
+  const area = asString(row?.area).trim() || undefined;
+
+  const tableNumberRaw = row?.table_number ?? row?.table ?? null;
+  const table_number = Number.isFinite(Number(tableNumberRaw))
+    ? Number(tableNumberRaw)
+    : undefined;
+
+  const phone = asString(row?.phone).trim() || undefined;
+
+  return {
+    id,
+    name,
+    date,
+    time,
+    pax,
+    status,
+    area,
+    table_number,
+    phone,
+  };
+}
 
 export default function DashboardPage() {
   const [language, setLanguage] = useState<"it" | "en">("it");
@@ -90,70 +181,87 @@ export default function DashboardPage() {
 
   const t = translations[language];
 
+  // avoid spam reloads in dev / realtime storms
+  const lastReservationsReloadAtRef = useRef<number>(0);
+  const lastTablesReloadAtRef = useRef<number>(0);
+  const MIN_RELOAD_GAP_MS = 400;
+
+  const todayISO = useMemo(() => getLocalISODate(), []);
+
   // ============================================================
-  //  LOAD + REALTIME (stable callbacks for ESLint)
+  //  LOAD + REALTIME (stable callbacks)
   // ============================================================
 
   const loadReservations = useCallback(async () => {
     try {
-      const today = new Date().toISOString().split("T")[0];
+      const now = Date.now();
+      if (now - lastReservationsReloadAtRef.current < MIN_RELOAD_GAP_MS) return;
+      lastReservationsReloadAtRef.current = now;
+
       const { data, error } = await supabase
         .from("reservations")
         .select("*")
-        .eq("date", today)
+        .eq("date", todayISO)
         .order("time");
 
       if (error) throw error;
-      setReservations(data || []);
+
+      const rows = Array.isArray(data) ? data : [];
+      setReservations(rows.map(mapReservationRow));
     } catch (error) {
       console.error("Load reservations error:", error);
     }
-  }, []);
+  }, [todayISO]);
 
   const loadTables = useCallback(async () => {
     try {
+      const now = Date.now();
+      if (now - lastTablesReloadAtRef.current < MIN_RELOAD_GAP_MS) return;
+      lastTablesReloadAtRef.current = now;
+
       const { data, error } = await supabase
         .from("table_occupancy")
         .select("*")
         .order("table_number");
 
       if (error) throw error;
-      setTables(data || []);
+      setTables((Array.isArray(data) ? data : []) as TableOccupancy[]);
     } catch (error) {
       console.error("Load tables error:", error);
     }
   }, []);
 
   const setupRealtimeListeners = useCallback(() => {
-    // Ascolta cambiamenti su reservations
     const reservationChannel = supabase
       .channel("reservations-changes")
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "reservations" },
         () => {
-          console.log("Reservations updated");
           void loadReservations();
         },
       )
       .subscribe();
 
-    // Ascolta cambiamenti su table_occupancy
     const tableChannel = supabase
       .channel("tables-changes")
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "table_occupancy" },
         () => {
-          console.log("Tables updated");
           void loadTables();
         },
       )
       .subscribe();
 
     return () => {
-      reservationChannel.unsubscribe();
-      tableChannel.unsubscribe();
+      // best-effort cleanup
+      try {
+        reservationChannel.unsubscribe();
+      } catch {}
+      try {
+        tableChannel.unsubscribe();
+      } catch {}
     };
   }, [loadReservations, loadTables]);
 
@@ -171,7 +279,7 @@ export default function DashboardPage() {
   //  CHAT FUNCTIONS
   // ============================================================
 
-  async function handleSendMessage() {
+  const handleSendMessage = useCallback(async () => {
     if (!chatInput.trim()) return;
 
     const userMessage = chatInput;
@@ -179,7 +287,6 @@ export default function DashboardPage() {
     setIsLoading(true);
 
     try {
-      // Aggiungi messaggio utente
       const userMsg: ChatMessage = {
         id: `user_${Date.now()}`,
         type: "user",
@@ -188,7 +295,6 @@ export default function DashboardPage() {
       };
       setChatMessages((prev) => [...prev, userMsg]);
 
-      // Chiama il bot API
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -200,20 +306,18 @@ export default function DashboardPage() {
 
       if (!response.ok) throw new Error("API error");
 
-      const data = await response.json();
+      const data = (await response.json()) as any;
 
-      // Aggiungi risposta bot
       const botMsg: ChatMessage = {
         id: `bot_${Date.now()}`,
         type: "bot",
-        content: data.message,
-        alerts: data.alerts,
+        content: asString(data?.message) || "",
+        alerts: Array.isArray(data?.alerts) ? data.alerts : undefined,
         timestamp: new Date(),
       };
       setChatMessages((prev) => [...prev, botMsg]);
 
-      // Refresh dati se il bot ha modificato qualcosa
-      if (data.shouldRefreshTables) {
+      if (data?.shouldRefreshTables) {
         await loadReservations();
         await loadTables();
       }
@@ -229,19 +333,24 @@ export default function DashboardPage() {
     } finally {
       setIsLoading(false);
     }
-  }
+  }, [chatInput, loadReservations, loadTables]);
 
   // ============================================================
   //  SPEECH-TO-TEXT
   // ============================================================
 
-  function handleSpeechStart() {
-    if (!("webkitSpeechRecognition" in window)) {
+  const handleSpeechStart = useCallback(() => {
+    if (typeof window === "undefined") return;
+
+    const SpeechRecognitionCtor =
+      (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
+
+    if (!SpeechRecognitionCtor) {
       alert("Speech Recognition non supportato");
       return;
     }
 
-    const recognition = new (window as any).webkitSpeechRecognition();
+    const recognition = new SpeechRecognitionCtor();
     recognition.language = language === "it" ? "it-IT" : "en-US";
     recognition.continuous = false;
     recognition.interimResults = false;
@@ -249,29 +358,77 @@ export default function DashboardPage() {
     recognition.onstart = () => setIsSpeaking(true);
     recognition.onend = () => setIsSpeaking(false);
     recognition.onresult = (event: any) => {
-      const transcript = Array.from(event.results)
-        .map((result: any) => result[0].transcript)
+      const transcript = Array.from(event.results || [])
+        .map((result: any) => result?.[0]?.transcript || "")
         .join("");
       setChatInput(transcript);
     };
     recognition.onerror = (event: any) => {
-      console.error("Speech error:", event.error);
+      console.error("Speech error:", event?.error);
       setIsSpeaking(false);
     };
 
-    recognition.start();
-  }
+    try {
+      recognition.start();
+    } catch (e) {
+      console.error("Speech start error:", e);
+      setIsSpeaking(false);
+    }
+  }, [language]);
 
   // ============================================================
   //  RENDER TABLE STATUS SUMMARY
   // ============================================================
 
-  const tableStats = {
-    total: tables.length,
-    available: tables.filter((t) => t.status === "available").length,
-    occupied: tables.filter((t) => t.status === "occupied").length,
-    blocked: tables.filter((t) => t.status === "blocked").length,
-  };
+  const tableStats = useMemo(() => {
+    let available = 0;
+    let occupied = 0;
+    let blocked = 0;
+
+    for (const tb of tables) {
+      const s = normalizeTableStatus(tb.status);
+      if (s === "available") available += 1;
+      else if (s === "occupied") occupied += 1;
+      else if (s === "blocked") blocked += 1;
+    }
+
+    return {
+      total: tables.length,
+      available,
+      occupied,
+      blocked,
+    };
+  }, [tables]);
+
+  const statusBadge = useCallback(
+    (status: ReservationStatus) => {
+      if (status === "confirmed") {
+        return {
+          cls: "bg-emerald-900/40 text-emerald-300",
+          label: t.confirmed,
+        };
+      }
+      if (status === "cancelled") {
+        return {
+          cls: "bg-rose-900/40 text-rose-300",
+          label: t.cancelled,
+        };
+      }
+      return {
+        cls: "bg-yellow-900/40 text-yellow-300",
+        label: t.pending,
+      };
+    },
+    [t],
+  );
+
+  const copyText = useCallback(async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (e) {
+      console.error("Clipboard error:", e);
+    }
+  }, []);
 
   return (
     <div className="flex h-screen bg-slate-900 text-white">
@@ -285,17 +442,26 @@ export default function DashboardPage() {
             <h1 className="text-4xl font-bold mb-2">{t.welcome}</h1>
             <div className="flex gap-2">
               <button
+                type="button"
                 onClick={() => setLanguage("it")}
-                className={`px-3 py-1 rounded ${language === "it" ? "bg-teal-600" : "bg-slate-700"}`}
+                className={`px-3 py-1 rounded ${
+                  language === "it" ? "bg-teal-600" : "bg-slate-700"
+                }`}
               >
                 🇮🇹 IT
               </button>
               <button
+                type="button"
                 onClick={() => setLanguage("en")}
-                className={`px-3 py-1 rounded ${language === "en" ? "bg-teal-600" : "bg-slate-700"}`}
+                className={`px-3 py-1 rounded ${
+                  language === "en" ? "bg-teal-600" : "bg-slate-700"
+                }`}
               >
                 🇬🇧 EN
               </button>
+            </div>
+            <div className="mt-2 text-xs text-slate-500">
+              Oggi: <span className="font-mono">{todayISO}</span>
             </div>
           </div>
 
@@ -332,49 +498,45 @@ export default function DashboardPage() {
               <p className="text-slate-400">{t.noBooking}</p>
             ) : (
               <div className="space-y-3">
-                {reservations.map((res) => (
-                  <div
-                    key={res.id}
-                    className="bg-slate-700 p-3 rounded border border-slate-600 hover:border-teal-500 transition"
-                  >
-                    <div className="flex justify-between items-start mb-2">
-                      <div>
-                        <div className="font-semibold">{res.name}</div>
-                        <div className="text-sm text-slate-400">
-                          {res.date} • {res.time}
+                {reservations.map((res) => {
+                  const badge = statusBadge(res.status);
+                  return (
+                    <div
+                      key={res.id}
+                      className="bg-slate-700 p-3 rounded border border-slate-600 hover:border-teal-500 transition"
+                    >
+                      <div className="flex justify-between items-start mb-2">
+                        <div>
+                          <div className="font-semibold">{res.name}</div>
+                          <div className="text-sm text-slate-400">
+                            {res.date} • {res.time}
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className="font-bold">{res.pax} 👥</div>
+                          <div className={`text-xs px-2 py-1 rounded ${badge.cls}`}>
+                            {badge.label}
+                          </div>
                         </div>
                       </div>
-                      <div className="text-right">
-                        <div className="font-bold">{res.pax} 👥</div>
-                        <div
-                          className={`text-xs px-2 py-1 rounded ${
-                            res.status === "confirmed"
-                              ? "bg-emerald-900/40 text-emerald-300"
-                              : "bg-yellow-900/40 text-yellow-300"
-                          }`}
+                      {res.table_number ? (
+                        <div className="text-xs text-slate-300">
+                          🪑 Tavolo {res.table_number}{" "}
+                          {res.area ? `• ${res.area}` : ""}
+                        </div>
+                      ) : null}
+                      {res.phone ? (
+                        <button
+                          type="button"
+                          onClick={() => void copyText(res.phone || "")}
+                          className="text-xs text-slate-400 hover:text-teal-400 flex items-center gap-1 mt-1"
                         >
-                          {res.status === "confirmed" ? t.confirmed : t.pending}
-                        </div>
-                      </div>
+                          <Copy size={12} /> {res.phone}
+                        </button>
+                      ) : null}
                     </div>
-                    {res.table_number && (
-                      <div className="text-xs text-slate-300">
-                        🪑 Tavolo {res.table_number}{" "}
-                        {res.area && `• ${res.area}`}
-                      </div>
-                    )}
-                    {res.phone && (
-                      <button
-                        onClick={() => {
-                          navigator.clipboard.writeText(res.phone || "");
-                        }}
-                        className="text-xs text-slate-400 hover:text-teal-400 flex items-center gap-1 mt-1"
-                      >
-                        <Copy size={12} /> {res.phone}
-                      </button>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -383,26 +545,32 @@ export default function DashboardPage() {
           <div className="bg-slate-800 rounded-lg border border-slate-700 p-6">
             <h2 className="text-xl font-semibold mb-4">🪑 {t.tables}</h2>
             <div className="grid grid-cols-3 gap-2">
-              {tables.map((table) => (
-                <div
-                  key={table.id}
-                  className={`p-3 rounded border text-center transition ${
-                    table.status === "available"
-                      ? "bg-emerald-900/20 border-emerald-600 text-emerald-300"
-                      : table.status === "occupied"
-                        ? "bg-blue-900/20 border-blue-600 text-blue-300"
-                        : "bg-red-900/20 border-red-600 text-red-300"
-                  }`}
-                >
-                  <div className="font-bold">#{table.table_number}</div>
-                  <div className="text-xs text-slate-400">
-                    {table.capacity} posti
+              {tables.map((table) => {
+                const s = normalizeTableStatus(table.status);
+                const cls =
+                  s === "available"
+                    ? "bg-emerald-900/20 border-emerald-600 text-emerald-300"
+                    : s === "occupied"
+                      ? "bg-blue-900/20 border-blue-600 text-blue-300"
+                      : s === "blocked"
+                        ? "bg-red-900/20 border-red-600 text-red-300"
+                        : "bg-slate-800/30 border-slate-600 text-slate-300";
+
+                return (
+                  <div
+                    key={table.id}
+                    className={`p-3 rounded border text-center transition ${cls}`}
+                  >
+                    <div className="font-bold">#{table.table_number}</div>
+                    <div className="text-xs text-slate-400">
+                      {table.capacity} posti
+                    </div>
+                    {s === "occupied" && table.guests_count ? (
+                      <div className="text-xs mt-1">👥 {table.guests_count}</div>
+                    ) : null}
                   </div>
-                  {table.status === "occupied" && table.guests_count && (
-                    <div className="text-xs mt-1">👥 {table.guests_count}</div>
-                  )}
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
@@ -424,8 +592,7 @@ export default function DashboardPage() {
             <div className="text-slate-500 text-sm text-center py-8">
               <div className="mb-2">👋 Ciao! Sono Reservio</div>
               <div className="text-xs text-slate-600">
-                Puoi chiedermi di gestire prenotazioni, tavoli e ricevere
-                informazioni
+                Puoi chiedermi di gestire prenotazioni, tavoli e ricevere informazioni
               </div>
             </div>
           ) : (
@@ -442,7 +609,7 @@ export default function DashboardPage() {
                   }`}
                 >
                   {msg.content}
-                  {msg.alerts && msg.alerts.length > 0 && (
+                  {msg.alerts && msg.alerts.length > 0 ? (
                     <div className="mt-2 pt-2 border-t border-slate-500 space-y-1">
                       {msg.alerts.map((alert) => (
                         <div
@@ -453,15 +620,12 @@ export default function DashboardPage() {
                               : "text-yellow-300"
                           }`}
                         >
-                          <AlertCircle
-                            size={12}
-                            className="flex-shrink-0 mt-0.5"
-                          />
+                          <AlertCircle size={12} className="flex-shrink-0 mt-0.5" />
                           <span>{alert.title}</span>
                         </div>
                       ))}
                     </div>
-                  )}
+                  ) : null}
                 </div>
               </div>
             ))
@@ -475,10 +639,10 @@ export default function DashboardPage() {
               type="text"
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
-              onKeyPress={(e) => {
+              onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
-                  handleSendMessage();
+                  void handleSendMessage();
                 }
               }}
               placeholder={t.chatPlaceholder}
@@ -486,25 +650,27 @@ export default function DashboardPage() {
               className="flex-1 bg-slate-700 border border-slate-600 rounded px-3 py-2 text-sm focus:outline-none focus:border-teal-500 disabled:opacity-50"
             />
             <button
-              onClick={handleSendMessage}
+              type="button"
+              onClick={() => void handleSendMessage()}
               disabled={isLoading || !chatInput.trim()}
               className="bg-teal-600 hover:bg-teal-700 disabled:opacity-50 rounded px-3 py-2 transition"
+              title={t.send}
             >
               <Send size={18} />
             </button>
             <button
+              type="button"
               onClick={handleSpeechStart}
               disabled={isLoading || isSpeaking}
               className={`rounded px-3 py-2 transition ${
                 isSpeaking ? "bg-red-600" : "bg-slate-700 hover:bg-slate-600"
               }`}
+              title="Speech"
             >
               <Mic size={18} />
             </button>
           </div>
-          <div className="text-xs text-slate-500">
-            {isSpeaking && "🎤 Ascoltando..."}
-          </div>
+          <div className="text-xs text-slate-500">{isSpeaking && "🎤 Ascoltando..."}</div>
         </div>
       </div>
     </div>

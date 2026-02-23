@@ -1,3 +1,4 @@
+// app/admin/staff/config/page.tsx
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -57,8 +58,128 @@ function clsx(...xs: Array<string | false | null | undefined>) {
   return xs.filter(Boolean).join(" ");
 }
 
-function safeAreaLabel(a: any) {
-  return a?.name ?? a?.label ?? a?.title ?? a?.slug ?? a?.id ?? "Area";
+// ==========================
+// DBRaw → UI helpers (no casts bugiardi)
+// ==========================
+function isRecord(x: unknown): x is Record<string, unknown> {
+  return !!x && typeof x === "object" && !Array.isArray(x);
+}
+
+function asArray(x: unknown): unknown[] {
+  return Array.isArray(x) ? x : [];
+}
+
+function asString(x: unknown): string | null {
+  return typeof x === "string" ? x : null;
+}
+
+function asNumber(x: unknown): number | null {
+  if (typeof x === "number") return Number.isFinite(x) ? x : null;
+  if (typeof x === "string" && x.trim() !== "") {
+    const n = Number(x);
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
+function asBoolean(x: unknown): boolean | null {
+  return typeof x === "boolean" ? x : null;
+}
+
+function toMode(x: unknown): "ANY" | "ONLY_LIST" {
+  return x === "ONLY_LIST" ? "ONLY_LIST" : "ANY";
+}
+
+function stringArray(x: unknown): string[] {
+  if (!Array.isArray(x)) return [];
+  const out: string[] = [];
+  for (const v of x) {
+    if (typeof v === "string" && v.trim()) out.push(v);
+  }
+  return out;
+}
+
+function normalizeRestaurantMeta(raw: unknown): { name: string; slug: string } {
+  if (!isRecord(raw)) return { name: "", slug: "" };
+  return {
+    name: String(raw.name ?? ""),
+    slug: String(raw.slug ?? ""),
+  };
+}
+
+function normalizeDepartment(raw: unknown): DepartmentRow | null {
+  if (!isRecord(raw)) return null;
+  const id = asString(raw.id);
+  const restaurant_id = asString(raw.restaurant_id);
+  if (!id || !restaurant_id) return null;
+
+  const name = (asString(raw.name) ?? "").trim();
+  const color = asString(raw.color);
+  const sort_order = asNumber(raw.sort_order) ?? 100;
+
+  return {
+    id,
+    restaurant_id,
+    name,
+    color: color && color.trim() ? color.trim() : null,
+    sort_order: Number(sort_order) || 100,
+    is_active: asBoolean(raw.is_active) ?? true,
+  };
+}
+
+function normalizeRole(raw: unknown): RoleRow | null {
+  if (!isRecord(raw)) return null;
+  const id = asString(raw.id);
+  const restaurant_id = asString(raw.restaurant_id);
+  if (!id || !restaurant_id) return null;
+
+  const department_id = asString(raw.department_id);
+  const name = (asString(raw.name) ?? "").trim();
+  const color = asString(raw.color);
+  const sort_order = asNumber(raw.sort_order) ?? 100;
+
+  return {
+    id,
+    restaurant_id,
+    department_id: department_id && department_id.trim() ? department_id : null,
+    name,
+    color: color && color.trim() ? color.trim() : null,
+    sort_order: Number(sort_order) || 100,
+    is_active: asBoolean(raw.is_active) ?? true,
+  };
+}
+
+function normalizeArea(raw: unknown): AreaRow | null {
+  if (!isRecord(raw)) return null;
+  const id = asString(raw.id);
+  if (!id) return null;
+
+  const name = asString(raw.name) ?? undefined;
+  const label = asString(raw.label) ?? undefined;
+  const title = asString(raw.title) ?? undefined;
+  const slug = asString(raw.slug) ?? undefined;
+
+  return { id, name, label, title, slug };
+}
+
+function normalizeRule(raw: unknown): RoleAreaRuleRow | null {
+  if (!isRecord(raw)) return null;
+  const id = asString(raw.id);
+  const restaurant_id = asString(raw.restaurant_id);
+  const role_id = asString(raw.role_id);
+  if (!id || !restaurant_id || !role_id) return null;
+
+  return {
+    id,
+    restaurant_id,
+    role_id,
+    mode: toMode(raw.mode),
+    allowed_area_ids: stringArray(raw.allowed_area_ids),
+  };
+}
+
+function safeAreaLabel(a: AreaRow) {
+  return a.name ?? a.label ?? a.title ?? a.slug ?? a.id ?? "Area";
 }
 
 function ColorDot({ color }: { color?: string | null }) {
@@ -142,8 +263,7 @@ export default function StaffConfigPage() {
     role?: RoleRow | null;
   }>({ open: false });
 
-  // TS compiler guard (avoid TS2589)
-  const sb: any = supabase as any;
+  const sb = supabase;
 
   useEffect(() => {
     const rid = getTenantId();
@@ -177,27 +297,55 @@ export default function StaffConfigPage() {
       sb.from("ops_role_area_rules").select("*").eq("restaurant_id", rid),
     ]);
 
+    // Meta ristorante (fail-closed)
     if (metaRes?.data) {
-      setRestaurantName((metaRes.data.name || "").toString());
-      setRestaurantSlug((metaRes.data.slug || "").toString());
+      const meta = normalizeRestaurantMeta(metaRes.data);
+      setRestaurantName(meta.name);
+      setRestaurantSlug(meta.slug);
     } else {
       setRestaurantName("");
       setRestaurantSlug("");
     }
 
-    if (dRes.error) setErr(dRes.error.message);
-    if (rRes.error) setErr(rRes.error.message);
-    if (aRes.error) setErr(aRes.error.message);
-    if (ruleRes.error) setErr(ruleRes.error.message);
+    const firstErr =
+      dRes.error?.message ||
+      rRes.error?.message ||
+      aRes.error?.message ||
+      ruleRes.error?.message ||
+      null;
 
-    const ds = ((dRes.data as any) ?? []) as DepartmentRow[];
-    const rs = ((rRes.data as any) ?? []) as RoleRow[];
+    if (firstErr) setErr(firstErr);
+
+    const ds: DepartmentRow[] = [];
+    for (const item of asArray(dRes.data)) {
+      const v = normalizeDepartment(item);
+      if (v) ds.push(v);
+    }
+
+    const rs: RoleRow[] = [];
+    for (const item of asArray(rRes.data)) {
+      const v = normalizeRole(item);
+      if (v) rs.push(v);
+    }
+
+    const asUI: AreaRow[] = [];
+    for (const item of asArray(aRes.data)) {
+      const v = normalizeArea(item);
+      if (v) asUI.push(v);
+    }
+
+    const rulesUI: RoleAreaRuleRow[] = [];
+    for (const item of asArray(ruleRes.data)) {
+      const v = normalizeRule(item);
+      if (v) rulesUI.push(v);
+    }
 
     setDepartments(ds);
     setRoles(rs);
-    setAreas(((aRes.data as any) ?? []) as AreaRow[]);
-    setRules(((ruleRes.data as any) ?? []) as RoleAreaRuleRow[]);
+    setAreas(asUI);
+    setRules(rulesUI);
 
+    // activeDeptId guard (usa la lista normalizzata)
     if (!activeDeptId) {
       const first = ds[0]?.id || "";
       setActiveDeptId(first);
@@ -239,17 +387,26 @@ export default function StaffConfigPage() {
   ): Promise<boolean> {
     if (!tenantId) return false;
     setErr(null);
+
+    const name = (payload.name || "").trim();
+    if (!name) {
+      setErr("Nome reparto obbligatorio");
+      return false;
+    }
+
+    const sortOrder = Number.isFinite(Number(payload.sort_order))
+      ? Number(payload.sort_order)
+      : 100;
+
     const res = await sb
       .from("ops_departments")
       .upsert(
         {
           restaurant_id: tenantId,
           id: payload.id,
-          name: (payload.name || "").trim(),
-          color: payload.color ?? null,
-          sort_order: Number.isFinite(payload.sort_order as any)
-            ? payload.sort_order
-            : 100,
+          name,
+          color: (payload.color || "").trim() || null,
+          sort_order: sortOrder,
           is_active: payload.is_active ?? true,
         },
         { onConflict: "id" },
@@ -287,33 +444,35 @@ export default function StaffConfigPage() {
     if (!tenantId) return false;
     setErr(null);
 
-    try {
-      const row: any = {
-        restaurant_id: tenantId,
-        // se id non c'è, non lo mando (così il DB può generarlo)
-        ...(payload.id ? { id: payload.id } : {}),
-        department_id: payload.department_id ?? activeDeptId ?? null,
-        name: (payload.name || "").trim(),
-        color: (payload.color || "").trim() || null,
-        sort_order: Number.isFinite(Number(payload.sort_order))
-          ? Number(payload.sort_order)
-          : 100,
-        is_active: payload.is_active ?? true,
-      };
-
-      const { error } = await sb.from("ops_roles").upsert(row);
-
-      if (error) {
-        setErr(error.message);
-        return false;
-      }
-
-      await loadAll(tenantId);
-      return true;
-    } catch (e: any) {
-      setErr(e?.message ?? "Errore salvataggio figura");
+    const name = (payload.name || "").trim();
+    if (!name) {
+      setErr("Nome figura obbligatorio");
       return false;
     }
+
+    const sortOrder = Number.isFinite(Number(payload.sort_order))
+      ? Number(payload.sort_order)
+      : 100;
+
+    const row = {
+      restaurant_id: tenantId,
+      ...(payload.id ? { id: payload.id } : {}),
+      department_id: payload.department_id ?? activeDeptId ?? null,
+      name,
+      color: (payload.color || "").trim() || null,
+      sort_order: sortOrder,
+      is_active: payload.is_active ?? true,
+    };
+
+    const { error } = await sb.from("ops_roles").upsert(row);
+
+    if (error) {
+      setErr(error.message);
+      return false;
+    }
+
+    await loadAll(tenantId);
+    return true;
   }
 
   async function deleteRole(id: string) {
@@ -425,8 +584,7 @@ export default function StaffConfigPage() {
                 </span>
                 {restaurantSlug ? (
                   <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-2.5 py-1">
-                    <span className="font-semibold">Slug:</span>{" "}
-                    {restaurantSlug}
+                    <span className="font-semibold">Slug:</span> {restaurantSlug}
                   </span>
                 ) : null}
               </div>
@@ -588,9 +746,7 @@ export default function StaffConfigPage() {
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {filteredRoles.map((r) => {
-                    const dept = r.department_id
-                      ? deptById.get(r.department_id)
-                      : null;
+                    const dept = r.department_id ? deptById.get(r.department_id) : null;
                     const rule = ruleByRoleId.get(r.id);
 
                     const ruleLabel =
@@ -635,18 +791,14 @@ export default function StaffConfigPage() {
 
                           <div className="flex items-center gap-1">
                             <button
-                              onClick={() =>
-                                setRuleModal({ open: true, role: r })
-                              }
+                              onClick={() => setRuleModal({ open: true, role: r })}
                               className="w-9 h-9 rounded-2xl border border-white/10 bg-white/5 hover:bg-white/10 flex items-center justify-center"
                               title="Regole aree"
                             >
                               <ShieldCheck className="w-4 h-4" />
                             </button>
                             <button
-                              onClick={() =>
-                                setRoleModal({ open: true, edit: r })
-                              }
+                              onClick={() => setRoleModal({ open: true, edit: r })}
                               className="w-9 h-9 rounded-2xl border border-white/10 bg-white/5 hover:bg-white/10 flex items-center justify-center"
                               title="Modifica"
                             >
@@ -666,7 +818,7 @@ export default function StaffConfigPage() {
                         rule.allowed_area_ids.length > 0 ? (
                           <div className="mt-3 flex flex-wrap gap-2">
                             {rule.allowed_area_ids.slice(0, 8).map((aid) => {
-                              const a = areas.find((x: any) => x.id === aid);
+                              const a = areas.find((x) => x.id === aid);
                               return (
                                 <span
                                   key={aid}
@@ -751,10 +903,7 @@ function DepartmentModal({
   const [isActive, setIsActive] = useState<boolean>(edit?.is_active ?? true);
 
   return (
-    <ModalShell
-      title={edit ? "Modifica reparto" : "Nuovo reparto"}
-      onClose={onClose}
-    >
+    <ModalShell title={edit ? "Modifica reparto" : "Nuovo reparto"} onClose={onClose}>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div>
           <div className="text-xs text-slate-300/70 mb-1">Nome</div>
@@ -787,8 +936,7 @@ function DepartmentModal({
 
           <div className="mt-2 flex flex-wrap gap-2">
             {PRESET_COLORS.map((c) => {
-              const active =
-                (color || "").toLowerCase() === c.value.toLowerCase();
+              const active = (color || "").toLowerCase() === c.value.toLowerCase();
               return (
                 <button
                   key={c.value}
@@ -894,10 +1042,7 @@ function RoleModal({
   const [isActive, setIsActive] = useState<boolean>(edit?.is_active ?? true);
 
   return (
-    <ModalShell
-      title={edit ? "Modifica figura" : "Nuova figura"}
-      onClose={onClose}
-    >
+    <ModalShell title={edit ? "Modifica figura" : "Nuova figura"} onClose={onClose}>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div>
           <div className="text-xs text-slate-300/70 mb-1">Nome</div>
@@ -945,8 +1090,7 @@ function RoleModal({
 
           <div className="mt-2 flex flex-wrap gap-2">
             {PRESET_COLORS.map((c) => {
-              const active =
-                (color || "").toLowerCase() === c.value.toLowerCase();
+              const active = (color || "").toLowerCase() === c.value.toLowerCase();
               return (
                 <button
                   key={c.value}
@@ -1044,12 +1188,8 @@ function RoleRuleModal({
   onClose: () => void;
   onSave: (mode: "ANY" | "ONLY_LIST", allowed: string[]) => Promise<boolean>;
 }) {
-  const [mode, setMode] = useState<"ANY" | "ONLY_LIST">(
-    existing?.mode ?? "ANY",
-  );
-  const [allowed, setAllowed] = useState<string[]>(
-    existing?.allowed_area_ids ?? [],
-  );
+  const [mode, setMode] = useState<"ANY" | "ONLY_LIST">(existing?.mode ?? "ANY");
+  const [allowed, setAllowed] = useState<string[]>(existing?.allowed_area_ids ?? []);
 
   return (
     <ModalShell title={`Regole aree: ${role.name}`} onClose={onClose}>
@@ -1112,8 +1252,8 @@ function RoleRuleModal({
         <div className="mt-4 rounded-2xl border border-white/10 bg-slate-950/30 p-3">
           <div className="text-xs text-slate-300/70 mb-2">Aree consentite</div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-[260px] overflow-auto pr-1">
-            {areas.map((a: any) => {
-              const id = a.id as string;
+            {areas.map((a) => {
+              const id = a.id;
               const checked = allowed.includes(id);
               return (
                 <label

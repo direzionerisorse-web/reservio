@@ -1,3 +1,4 @@
+// app/admin/staff/page.tsx
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -71,8 +72,154 @@ function clsx(...xs: Array<string | false | null | undefined>) {
   return xs.filter(Boolean).join(" ");
 }
 
-function safeAreaLabel(a: any) {
-  return a?.name ?? a?.label ?? a?.title ?? a?.slug ?? a?.id ?? "Area";
+// ==========================
+// DBRaw → UI helpers (no casts bugiardi)
+// ==========================
+function isRecord(x: unknown): x is Record<string, unknown> {
+  return !!x && typeof x === "object" && !Array.isArray(x);
+}
+
+function asArray(x: unknown): unknown[] {
+  return Array.isArray(x) ? x : [];
+}
+
+function asString(x: unknown): string | null {
+  return typeof x === "string" ? x : null;
+}
+
+function asNumber(x: unknown): number | null {
+  if (typeof x === "number") return Number.isFinite(x) ? x : null;
+  if (typeof x === "string" && x.trim() !== "") {
+    const n = Number(x);
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
+function asBoolean(x: unknown): boolean | null {
+  return typeof x === "boolean" ? x : null;
+}
+
+function toMode(x: unknown): "ANY" | "ONLY_LIST" {
+  return x === "ONLY_LIST" ? "ONLY_LIST" : "ANY";
+}
+
+function stringArray(x: unknown): string[] {
+  if (!Array.isArray(x)) return [];
+  const out: string[] = [];
+  for (const v of x) {
+    if (typeof v === "string" && v.trim()) out.push(v);
+  }
+  return out;
+}
+
+// ==========================
+// Normalizers per tabella
+// ==========================
+function normalizeStaff(raw: unknown): StaffRow | null {
+  if (!isRecord(raw)) return null;
+
+  const id = asString(raw.id);
+  const restaurant_id = asString(raw.restaurant_id);
+  if (!id || !restaurant_id) return null;
+
+  const full_name = (asString(raw.full_name) ?? "").trim();
+  const phone = asString(raw.phone);
+  const job_title = asString(raw.job_title);
+  const department_id = asString(raw.department_id);
+  const role_id = asString(raw.role_id);
+
+  return {
+    id,
+    restaurant_id,
+    full_name,
+    phone: phone && phone.trim() ? phone.trim() : null,
+    is_active: asBoolean(raw.is_active) ?? true,
+    roles: stringArray(raw.roles), // legacy
+    job_title: job_title && job_title.trim() ? job_title.trim() : null,
+    department_id: department_id && department_id.trim() ? department_id : null,
+    role_id: role_id && role_id.trim() ? role_id : null,
+    allowed_area_ids: stringArray(raw.allowed_area_ids),
+  };
+}
+
+function normalizeDepartment(raw: unknown): DepartmentRow | null {
+  if (!isRecord(raw)) return null;
+
+  const id = asString(raw.id);
+  const restaurant_id = asString(raw.restaurant_id);
+  if (!id || !restaurant_id) return null;
+
+  const name = (asString(raw.name) ?? "").trim();
+  const color = asString(raw.color);
+  const sort_order = asNumber(raw.sort_order) ?? 0;
+
+  return {
+    id,
+    restaurant_id,
+    name,
+    color: color && color.trim() ? color.trim() : null,
+    sort_order: Number(sort_order) || 0,
+    is_active: asBoolean(raw.is_active) ?? true,
+  };
+}
+
+function normalizeRole(raw: unknown): RoleRow | null {
+  if (!isRecord(raw)) return null;
+
+  const id = asString(raw.id);
+  const restaurant_id = asString(raw.restaurant_id);
+  if (!id || !restaurant_id) return null;
+
+  const department_id = asString(raw.department_id);
+  const name = (asString(raw.name) ?? "").trim();
+  const color = asString(raw.color);
+  const sort_order = asNumber(raw.sort_order) ?? 0;
+
+  return {
+    id,
+    restaurant_id,
+    department_id: department_id && department_id.trim() ? department_id : null,
+    name,
+    color: color && color.trim() ? color.trim() : null,
+    sort_order: Number(sort_order) || 0,
+    is_active: asBoolean(raw.is_active) ?? true,
+  };
+}
+
+function normalizeArea(raw: unknown): AreaRow | null {
+  if (!isRecord(raw)) return null;
+
+  const id = asString(raw.id);
+  if (!id) return null;
+
+  const name = asString(raw.name) ?? undefined;
+  const label = asString(raw.label) ?? undefined;
+  const title = asString(raw.title) ?? undefined;
+  const slug = asString(raw.slug) ?? undefined;
+
+  return { id, name, label, title, slug };
+}
+
+function normalizeRule(raw: unknown): RoleAreaRuleRow | null {
+  if (!isRecord(raw)) return null;
+
+  const id = asString(raw.id);
+  const restaurant_id = asString(raw.restaurant_id);
+  const role_id = asString(raw.role_id);
+  if (!id || !restaurant_id || !role_id) return null;
+
+  return {
+    id,
+    restaurant_id,
+    role_id,
+    mode: toMode(raw.mode),
+    allowed_area_ids: stringArray(raw.allowed_area_ids),
+  };
+}
+
+function safeAreaLabel(a: AreaRow) {
+  return a.name ?? a.label ?? a.title ?? a.slug ?? a.id ?? "Area";
 }
 
 function ColorDot({ color }: { color?: string | null }) {
@@ -135,8 +282,7 @@ export default function StaffPeoplePage() {
     { open: false },
   );
 
-  // TS compiler guard
-  const sb: any = supabase as any;
+  const sb = supabase;
 
   useEffect(() => {
     const rid = getTenantId();
@@ -174,17 +320,51 @@ export default function StaffPeoplePage() {
       sb.from("ops_role_area_rules").select("*").eq("restaurant_id", rid),
     ]);
 
-    if (sRes.error) setErr(sRes.error.message);
-    if (dRes.error) setErr(dRes.error.message);
-    if (rRes.error) setErr(rRes.error.message);
-    if (aRes.error) setErr(aRes.error.message);
-    if (ruleRes.error) setErr(ruleRes.error.message);
+    const firstErr =
+      sRes.error?.message ||
+      dRes.error?.message ||
+      rRes.error?.message ||
+      aRes.error?.message ||
+      ruleRes.error?.message ||
+      null;
 
-    setStaff(((sRes.data as any) ?? []) as StaffRow[]);
-    setDepartments(((dRes.data as any) ?? []) as DepartmentRow[]);
-    setRoles(((rRes.data as any) ?? []) as RoleRow[]);
-    setAreas(((aRes.data as any) ?? []) as AreaRow[]);
-    setRules(((ruleRes.data as any) ?? []) as RoleAreaRuleRow[]);
+    if (firstErr) setErr(firstErr);
+
+    const staffUI: StaffRow[] = [];
+    for (const item of asArray(sRes.data)) {
+      const v = normalizeStaff(item);
+      if (v) staffUI.push(v);
+    }
+
+    const deptUI: DepartmentRow[] = [];
+    for (const item of asArray(dRes.data)) {
+      const v = normalizeDepartment(item);
+      if (v) deptUI.push(v);
+    }
+
+    const roleUI: RoleRow[] = [];
+    for (const item of asArray(rRes.data)) {
+      const v = normalizeRole(item);
+      if (v) roleUI.push(v);
+    }
+
+    const areaUI: AreaRow[] = [];
+    for (const item of asArray(aRes.data)) {
+      const v = normalizeArea(item);
+      if (v) areaUI.push(v);
+    }
+
+    const ruleUI: RoleAreaRuleRow[] = [];
+    for (const item of asArray(ruleRes.data)) {
+      const v = normalizeRule(item);
+      if (v) ruleUI.push(v);
+    }
+
+    setStaff(staffUI);
+    setDepartments(deptUI);
+    setRoles(roleUI);
+    setAreas(areaUI);
+    setRules(ruleUI);
 
     setLoading(false);
   }
@@ -430,9 +610,7 @@ export default function StaffPeoplePage() {
               </div>
             ) : (
               filtered.map((s) => {
-                const dept = s.department_id
-                  ? deptById.get(s.department_id)
-                  : null;
+                const dept = s.department_id ? deptById.get(s.department_id) : null;
                 const role = s.role_id ? roleById.get(s.role_id) : null;
                 return (
                   <div
@@ -480,9 +658,7 @@ export default function StaffPeoplePage() {
                           </span>
                         ) : role &&
                           ruleByRoleId.get(role.id)?.mode === "ONLY_LIST" ? (
-                          <span className="truncate">
-                            • Aree da regola ruolo
-                          </span>
+                          <span className="truncate">• Aree da regola ruolo</span>
                         ) : (
                           <span className="truncate">• Aree: tutte</span>
                         )}
@@ -579,11 +755,8 @@ function StaffModal({
       // if staff override is set, the picker shows only selected areas (edit), plus others available to add
       return areas;
     }
-    if (
-      roleRule?.mode === "ONLY_LIST" &&
-      roleRule.allowed_area_ids.length > 0
-    ) {
-      return areas.filter((a: any) => roleRule.allowed_area_ids.includes(a.id));
+    if (roleRule?.mode === "ONLY_LIST" && roleRule.allowed_area_ids.length > 0) {
+      return areas.filter((a) => roleRule.allowed_area_ids.includes(a.id));
     }
     return areas;
   }, [areas, roleRule, overrideAreas.length]);
@@ -685,8 +858,8 @@ function StaffModal({
           </div>
 
           <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2 max-h-[220px] overflow-auto pr-1">
-            {effectiveAreaOptions.map((a: any) => {
-              const id = a.id as string;
+            {effectiveAreaOptions.map((a) => {
+              const id = a.id;
               const checked = overrideAreas.includes(id);
               return (
                 <label
