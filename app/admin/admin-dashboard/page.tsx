@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { Printer, ArrowRight, Eye, Edit2 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
+import type { Database } from "@/lib/supabase/database.types";
 import ReservationModal from "@/components/ReservationModal";
 import ReservationDetailModal from "@/components/ReservationDetailModal";
 import AdminSidebar from "@/components/AdminSidebar";
@@ -14,12 +15,18 @@ type ReservationStatus =
   | "cancelled"
   | "waiting_list";
 
-interface Area {
-  id: string;
-  name: string;
-  max_tables: number;
-  max_capacity: number;
-}
+type AreaRow = Database["public"]["Tables"]["restaurant_areas"]["Row"];
+type ReservationRow = Database["public"]["Tables"]["reservations"]["Row"];
+
+/**
+ * Area UI type:
+ * - In DB we have at least max_tables (nullable)
+ * - max_capacity NON è presente nei types (build crashava). La teniamo come compat,
+ *   ma NON la rendiamo required e la normalizziamo sempre.
+ */
+type Area = AreaRow & {
+  max_capacity?: number | null;
+};
 
 interface Reservation {
   id: string;
@@ -53,6 +60,72 @@ const statusColors: Record<ReservationStatus, string> = {
   waiting_list: "bg-neutral-600 text-white",
 };
 
+function isReservationStatus(v: any): v is ReservationStatus {
+  return (
+    v === "confirmed" ||
+    v === "pending" ||
+    v === "completed" ||
+    v === "cancelled" ||
+    v === "waiting_list"
+  );
+}
+
+function normalizeArea(row: any): Area | null {
+  const id = row?.id ? String(row.id) : "";
+  if (!id) return null;
+
+  const max_capacity =
+    typeof row?.max_capacity === "number"
+      ? row.max_capacity
+      : typeof row?.max_tables === "number"
+        ? row.max_tables
+        : 0;
+
+  // Manteniamo tutti i campi di AreaRow che conosciamo (e non inventiamo max_capacity required)
+  return {
+    ...(row as AreaRow),
+    id,
+    restaurant_id: (row?.restaurant_id ?? null) as string | null,
+    name: String(row?.name ?? ""),
+    public_visible: Boolean(row?.public_visible ?? true),
+    created_at: (row?.created_at ?? null) as string | null,
+    updated_at: (row?.updated_at ?? null) as string | null,
+    max_tables:
+      typeof row?.max_tables === "number" ? row.max_tables : (row?.max_tables ?? null),
+    max_capacity,
+  };
+}
+
+function normalizeReservation(row: any): Reservation | null {
+  if (!row?.id) return null;
+
+  const paxFromDb = typeof row.pax === "number" ? row.pax : 0;
+  const adults = typeof row.guests_adults === "number" ? row.guests_adults : 0;
+  const children =
+    typeof row.guests_children === "number" ? row.guests_children : 0;
+  const paxComputed = paxFromDb || adults + children;
+
+  const status: ReservationStatus = isReservationStatus(row.status)
+    ? row.status
+    : "pending";
+
+  return {
+    id: String(row.id),
+    name: String(row.name ?? ""),
+    phone: String(row.phone ?? ""),
+    email: row.email ?? undefined,
+    date: String(row.date ?? ""),
+    time: String(row.time ?? ""),
+    guests_adults: row.guests_adults ?? undefined,
+    guests_children: row.guests_children ?? undefined,
+    pax: paxComputed,
+    area: row.area ?? undefined,
+    status,
+    notes: row.notes ?? undefined,
+    created_at: row.created_at ?? undefined,
+  };
+}
+
 export default function ReservationsPage() {
   const [areas, setAreas] = useState<Area[]>([]);
   const [areaNameMap, setAreaNameMap] = useState<Map<string, string>>(
@@ -80,8 +153,17 @@ export default function ReservationsPage() {
         supabase.from("reservations").select("*").eq("date", today),
       ]);
 
-      const areasData = (resAreas.data as Area[]) || [];
-      const resData = (resRes.data as Reservation[]) || [];
+      // ✅ FIX BUILD: niente cast forzato a Area[] con campi non presenti nei types
+      // ✅ READ ALL: se data è null → [], se è array → map di tutti gli elementi
+      const areasData: Area[] = (Array.isArray(resAreas.data) ? resAreas.data : [])
+        .map(normalizeArea)
+        .filter(Boolean) as Area[];
+
+      // Reservation rows (DB types) → UI normalize (fail-closed)
+      const resRows: ReservationRow[] = (resRes.data ?? []) as ReservationRow[];
+      const resData: Reservation[] = resRows
+        .map((r) => normalizeReservation(r))
+        .filter((x): x is Reservation => Boolean(x && x.id && x.date && x.time));
 
       setAreas(areasData);
       const m = new Map<string, string>();
@@ -101,36 +183,30 @@ export default function ReservationsPage() {
         "postgres_changes",
         { event: "*", schema: "public", table: "reservations" },
         (payload) => {
-          const r = payload.new as Reservation;
-          const old = payload.old as Reservation | undefined;
+          const r = payload.new as any;
+          const old = payload.old as any | undefined;
 
-          // Riguarda solo il giorno di oggi
-          const isTodayNew = r && r.date === today;
-          const isTodayOld = old && old.date === today;
+          const newR = normalizeReservation(r);
+          const oldR = normalizeReservation(old);
+
+          const isTodayNew = newR && newR.date === today;
+          const isTodayOld = oldR && oldR.date === today;
 
           setReservations((current) => {
             let next = [...current];
 
-            // Rimuovo sempre l'eventuale vecchia versione
-            if (old?.id) {
-              next = next.filter((x) => x.id !== old.id);
-            }
-            if (r?.id) {
-              next = next.filter((x) => x.id !== r.id);
-            }
+            if (oldR?.id) next = next.filter((x) => x.id !== oldR.id);
+            if (newR?.id) next = next.filter((x) => x.id !== newR.id);
 
             if (payload.eventType === "DELETE") {
-              // se delete su oggi, semplicemente non ri-aggiungo
               return isTodayOld ? next : current;
             }
 
             if (!isTodayNew) {
-              // se la nuova riga non è di oggi, esco
               return next;
             }
 
-            // Insert/Update su oggi → aggiungo la nuova versione
-            return [...next, r];
+            return newR ? [...next, newR] : next;
           });
         },
       )
@@ -176,11 +252,16 @@ export default function ReservationsPage() {
     const resList = reservationsByArea[areaId] || [];
     const tablesUsed = resList.length;
     const guestsUsed = resList.reduce((sum, r) => sum + (r.pax || 0), 0);
+
+    // max_capacity non garantito: fallback a 0 (evita NaN e crash)
+    const guestsTotal =
+      typeof area?.max_capacity === "number" ? area.max_capacity : 0;
+
     return {
       tablesUsed,
       tablesTotal: area?.max_tables ?? 0,
       guestsUsed,
-      guestsTotal: area?.max_capacity ?? 0,
+      guestsTotal,
       areaName: area?.name ?? "-",
     };
   }
@@ -274,19 +355,14 @@ export default function ReservationsPage() {
               {areas.map((area) => {
                 const occ = getAreaOccupancy(area.id);
                 const paxPercent = getPercent(occ.guestsUsed, occ.guestsTotal);
-                const tablePercent = getPercent(
-                  occ.tablesUsed,
-                  occ.tablesTotal,
-                );
+                const tablePercent = getPercent(occ.tablesUsed, occ.tablesTotal);
 
                 return (
                   <div
                     key={area.id}
                     className="bg-white/5 backdrop-blur-lg border border-white/10 rounded-xl p-6"
                   >
-                    <h3 className="text-white font-bold mb-4">
-                      {occ.areaName}
-                    </h3>
+                    <h3 className="text-white font-bold mb-4">{occ.areaName}</h3>
                     <div className="space-y-3">
                       <div>
                         <div className="flex justify-between text-xs text-white/60 mb-1">
@@ -384,8 +460,7 @@ export default function ReservationsPage() {
                       {reservation.area && (
                         <p className="text-white/40 text-xs">
                           Area:{" "}
-                          {areaNameMap.get(reservation.area) ||
-                            reservation.area}
+                          {areaNameMap.get(reservation.area) || reservation.area}
                         </p>
                       )}
                     </div>
