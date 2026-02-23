@@ -1,14 +1,13 @@
+// app/login/pageInner.tsx
 "use client";
 
 import { useMemo, useState } from "react";
-import type { FormEvent, MouseEvent } from "react";
+import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { useRestaurantStore } from "@/lib/store";
 
 const bg1 = "/login/bg-1.jpg";
-
-const DEMO_RESTAURANT_ID = "00000000-0000-0000-0000-000000000001";
 
 type AppRole = "admin" | "manager" | "staff" | "customer";
 
@@ -48,13 +47,12 @@ const I18N = {
     loading2: "Registrazione…",
     switchToSignup: "Registrati",
     switchToLogin: "Accedi",
-    demo: "Entra in Demo Operativa",
     errFill: "Compila tutti i campi",
     errPass: "Password almeno 6 caratteri",
     errEmail: "Email non valida",
     errAuth: "Errore durante l'accesso",
     errNoRestaurant:
-      "Account valido, ma nessun ristorante associato. Vai su “Demo” o contatta l’amministratore.",
+      "Account valido, ma nessun ristorante associato. Contatta l’amministratore.",
     signupCheckEmail:
       "Registrazione avviata. Controlla la mail (anche spam) e conferma, poi fai login.",
   },
@@ -74,13 +72,12 @@ const I18N = {
     switchToLogin: "Sign in",
     noAccount: "Don't have an account?",
     haveAccount: "Already have an account?",
-    demo: "Enter Operational Demo",
     errFill: "Fill all fields",
     errPass: "Password at least 6 characters",
     errEmail: "Invalid email",
     errAuth: "Error during login",
     errNoRestaurant:
-      "Account is valid, but no restaurant is linked. Use “Demo” or contact the admin.",
+      "Account is valid, but no restaurant is linked. Contact the admin.",
     signupCheckEmail:
       "Signup started. Check your email (spam too) and confirm, then login.",
   },
@@ -119,11 +116,7 @@ function extractAuthErrorMessage(err: any): string {
   return "Unknown error";
 }
 
-export default function LoginInner({
-  redirect = "/admin",
-}: {
-  redirect?: string;
-}) {
+export default function LoginInner({ redirect = "/admin" }: { redirect?: string }) {
   const router = useRouter();
 
   // Client Supabase "browser" (persist session, coerente con SSR strategy)
@@ -177,10 +170,7 @@ export default function LoginInner({
     return (data || []) as unknown as MembershipRow[];
   };
 
-  const setActiveRestaurant = async (
-    authUserId: string,
-    restaurantId: string,
-  ) => {
+  const setActiveRestaurant = async (authUserId: string, restaurantId: string) => {
     const { error: rpcErr } = await supabase.rpc("set_active_restaurant", {
       p_restaurant_id: restaurantId,
     });
@@ -306,30 +296,6 @@ export default function LoginInner({
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleDemo = (e: MouseEvent<HTMLButtonElement>) => {
-    e.preventDefault();
-
-    document.cookie = `demo-mode=true; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Lax`;
-
-    const mockUser = {
-      id: `user_demo_${Date.now()}`,
-      email: "demo@reservio.ai",
-      name: "Demo User",
-      restaurant_id: DEMO_RESTAURANT_ID,
-      role: "admin" as const,
-    };
-
-    setCookies({
-      authToken: mockUser.id,
-      role: "admin",
-      restaurantId: DEMO_RESTAURANT_ID,
-    });
-    if (typeof setUser === "function") setUser(mockUser);
-
-    router.push("/admin");
-    router.refresh();
   };
 
   return (
@@ -508,14 +474,6 @@ export default function LoginInner({
                 {isLogin ? t.switchToSignup : t.switchToLogin}
               </button>
             </div>
-
-            <button
-              type="button"
-              onClick={handleDemo}
-              className="relative z-10 mt-4 w-full rounded-xl px-4 py-3 font-black border border-white/15 bg-white/5 hover:bg-white/10 transition"
-            >
-              {t.demo}
-            </button>
           </div>
         </div>
       </main>

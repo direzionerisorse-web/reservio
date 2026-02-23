@@ -12,6 +12,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
+import type { Database } from "@/lib/supabase/database.types";
 
 type ReservationStatus =
   | "confirmed"
@@ -19,6 +20,11 @@ type ReservationStatus =
   | "completed"
   | "cancelled"
   | "waiting_list";
+
+// DB rows (source of truth)
+type ReservationRow = Database["public"]["Tables"]["reservations"]["Row"];
+type AreaRow = Database["public"]["Tables"]["restaurant_areas"]["Row"];
+type WaitingListRow = Database["public"]["Tables"]["waiting_list"]["Row"];
 
 interface Reservation {
   id: string;
@@ -57,6 +63,58 @@ function getBarColor(percent: number) {
   return "from-cyan-400 to-emerald-400";
 }
 
+// -------- MAPPERS (2030-ready: DB -> UI model) --------
+function toReservationStatus(v: unknown): ReservationStatus {
+  const s = String(v || "");
+  if (
+    s === "confirmed" ||
+    s === "pending" ||
+    s === "completed" ||
+    s === "cancelled" ||
+    s === "waiting_list"
+  ) {
+    return s;
+  }
+  // fail-closed: se arriva qualcosa di nuovo dal DB, lo tratto come pending
+  return "pending";
+}
+
+function rowToReservationUI(r: ReservationRow): Reservation {
+  const pax =
+    (r as any).pax ??
+    (r as any).guests ??
+    ((r as any).adults ?? 0) + ((r as any).children ?? 0);
+
+  return {
+    id: String(r.id),
+    date: String((r as any).date ?? ""),
+    time: String((r as any).time ?? ""),
+    guests: Number(pax ?? 0) || 0,
+    status: toReservationStatus((r as any).status),
+    area: (r as any).area ?? undefined, // DB può essere null
+  };
+}
+
+function rowToAreaUI(a: AreaRow): Area {
+  // Alcuni schema hanno max_tables nullable + max_capacity potrebbe non esistere.
+  const maxTables = Number((a as any).max_tables ?? 0) || 0;
+  const maxCapacity = Number((a as any).max_capacity ?? 0) || 0;
+
+  return {
+    id: String((a as any).id),
+    name: String((a as any).name ?? ""),
+    max_tables: maxTables,
+    max_capacity: maxCapacity,
+  };
+}
+
+function rowToWaitingListUI(w: WaitingListRow): WaitingListItem {
+  return {
+    id: String((w as any).id),
+    reservation_date: String((w as any).reservation_date ?? ""),
+  };
+}
+
 export default function DashboardStandalone() {
   const router = useRouter();
 
@@ -90,16 +148,29 @@ export default function DashboardStandalone() {
       setLoading(true);
 
       const [res1, res2, res3] = await Promise.all([
-        supabase.from("reservations").select("*").eq("date", today),
-        supabase.from("restaurant_areas").select("*").order("name"),
-        supabase.from("waiting_list").select("*").eq("reservation_date", today),
+        supabase
+          .from("reservations")
+          .select("*")
+          .eq("date", today),
+        supabase
+          .from("restaurant_areas")
+          .select("*")
+          .order("name"),
+        supabase
+          .from("waiting_list")
+          .select("*")
+          .eq("reservation_date", today),
       ]);
 
       if (!active) return;
 
-      setReservations((res1.data as Reservation[]) ?? []);
-      setAreas((res2.data as Area[]) ?? []);
-      setWaitingList((res3.data as WaitingListItem[]) ?? []);
+      const rRows = (res1.data ?? []) as ReservationRow[];
+      const aRows = (res2.data ?? []) as AreaRow[];
+      const wRows = (res3.data ?? []) as WaitingListRow[];
+
+      setReservations(rRows.map(rowToReservationUI));
+      setAreas(aRows.map(rowToAreaUI));
+      setWaitingList(wRows.map(rowToWaitingListUI));
 
       setLoading(false);
     };
@@ -111,28 +182,43 @@ export default function DashboardStandalone() {
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "reservations" },
-        ({ new: r, eventType }) => {
-          const row = r as Reservation;
-          if (!row || row.date !== today) return;
+        (payload) => {
+          // Per DELETE Supabase mette la riga in payload.old
+          const raw =
+            payload.eventType === "DELETE" ? payload.old : payload.new;
+
+          const row = raw as ReservationRow | undefined;
+          if (!row) return;
+
+          const ui = rowToReservationUI(row);
+
+          // Riguarda solo il giorno di oggi
+          if (!ui.date || ui.date !== today) return;
 
           setReservations((old) => {
-            const no = old.filter((x) => x.id !== row.id);
-            if (eventType === "DELETE") return no;
-            return [...no, row];
+            const no = old.filter((x) => x.id !== ui.id);
+            if (payload.eventType === "DELETE") return no;
+            return [...no, ui];
           });
         },
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "waiting_list" },
-        ({ new: w, eventType }) => {
-          const row = w as any;
-          if (!row || row.reservation_date !== today) return;
+        (payload) => {
+          const raw =
+            payload.eventType === "DELETE" ? payload.old : payload.new;
+
+          const row = raw as WaitingListRow | undefined;
+          if (!row) return;
+
+          const ui = rowToWaitingListUI(row);
+          if (!ui.reservation_date || ui.reservation_date !== today) return;
 
           setWaitingList((old) => {
-            const no = old.filter((x) => x.id !== row.id);
-            if (eventType === "DELETE") return no;
-            return [...no, row];
+            const no = old.filter((x) => x.id !== ui.id);
+            if (payload.eventType === "DELETE") return no;
+            return [...no, ui];
           });
         },
       )

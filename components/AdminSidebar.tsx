@@ -1,3 +1,4 @@
+// components/AdminSidebar.tsx
 "use client";
 
 import Link from "next/link";
@@ -25,16 +26,14 @@ import {
   LayoutGrid,
   Zap,
   Mic,
+  BookOpen,
+  Ticket, // ✅ Modern events icon
 } from "lucide-react";
 
 interface MenuItem {
   label: string;
   href: string;
   icon: LucideIcon;
-  /**
-   * Se impostato, forza il comportamento di prefetch per questa rotta.
-   * Se omesso, usiamo una logica smart (disabilitato sulle pagine pesanti).
-   */
   prefetch?: boolean;
   category:
     | "dashboard"
@@ -55,7 +54,7 @@ const menuItems: MenuItem[] = [
     category: "dashboard",
   },
   {
-    label: "Control Center",
+    label: "Cockpit Live",
     href: "/admin/cockpit-live",
     icon: LayoutGrid,
     category: "dashboard",
@@ -97,10 +96,19 @@ const menuItems: MenuItem[] = [
     category: "reservations",
   },
   {
-    label: "🏛️ GESTIONE TAVOLI",
+    label: "Gestione tavoli",
     href: "/admin/tables/advanced-page",
     icon: Zap,
     category: "reservations",
+  },
+
+  // ✅ EVENTS HUB (Prenotazioni)
+  {
+    label: "Eventi & Preventivi",
+    href: "/admin/events",
+    icon: Ticket,
+    category: "reservations",
+    prefetch: false,
   },
 
   // MANAGEMENT
@@ -128,7 +136,7 @@ const menuItems: MenuItem[] = [
     href: "/admin/staff/hub",
     icon: Users2,
     category: "management",
-    badge: "NEW",
+    badge: "AI",
     badgeTone: "today",
   },
   {
@@ -145,7 +153,6 @@ const menuItems: MenuItem[] = [
     prefetch: false,
   },
 
-  // ✅ SOLO UNA VOCE: AUDIO AI (HUB)
   {
     label: "Audio AI",
     href: "/admin/ops-audio",
@@ -174,6 +181,16 @@ const menuItems: MenuItem[] = [
     href: "/admin/ai-analytics",
     icon: Sparkles,
     category: "analytics",
+  },
+
+  {
+    label: "Manuale",
+    href: "/admin/docs",
+    icon: BookOpen,
+    category: "analytics",
+    badge: "AI",
+    badgeTone: "today",
+    prefetch: false,
   },
 
   // SETTINGS
@@ -259,7 +276,6 @@ const SIDEBAR_OPEN_W = 256;
 const SIDEBAR_CLOSED_W = 72;
 const LS_KEY = "reservio_admin_sidebar_open";
 
-// Rotte notoriamente pesanti: meglio non prefetcharle (riduce richieste _rsc, CPU e "lag" in navigazione)
 function isHeavyRoute(href: string) {
   return (
     href === "/admin/tables/advanced-page" ||
@@ -267,9 +283,12 @@ function isHeavyRoute(href: string) {
     href === "/admin/ai-analytics" ||
     href === "/admin/prenotazioni" ||
     href.startsWith("/admin/prenotazioni/") ||
-    // ✅ Audio AI hub
     href === "/admin/ops-audio" ||
-    href.startsWith("/admin/ops-audio/")
+    href.startsWith("/admin/ops-audio/") ||
+    href === "/admin/docs" ||
+    href.startsWith("/admin/docs/") ||
+    href === "/admin/events" ||
+    href.startsWith("/admin/events/")
   );
 }
 
@@ -278,7 +297,6 @@ export default function AdminSidebar() {
   const { user, setUser } = useRestaurantStore();
   const [isOpen, setIsOpen] = useState(true);
 
-  // restore + persist + CSS var (utile per layout/pagine)
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(LS_KEY);
@@ -292,7 +310,6 @@ export default function AdminSidebar() {
       window.localStorage.setItem(LS_KEY, isOpen ? "1" : "0");
     } catch {}
 
-    // css var globale per eventuali layout che la usano
     try {
       const w = isOpen ? `${SIDEBAR_OPEN_W}px` : `${SIDEBAR_CLOSED_W}px`;
       document.documentElement.style.setProperty("--admin-sidebar-w", w);
@@ -327,7 +344,6 @@ export default function AdminSidebar() {
 
   return (
     <>
-      {/* Spacer: fa sì che il contenuto si “adatti” sempre alla sidebar (aperta/chiusa) */}
       <div aria-hidden className={`shrink-0 ${shellWClass}`} />
 
       <aside
@@ -336,22 +352,18 @@ export default function AdminSidebar() {
         border-r border-neutral-800 transition-[width] duration-300
         flex flex-col overflow-hidden`}
       >
-        {/* Ultra badges animation + scrollbars + optional layout helper */}
         <style jsx global>{`
           :root {
             --admin-sidebar-w: ${SIDEBAR_OPEN_W}px;
           }
-
-          /* opzionale: se nel layout hai un wrapper .admin-shell, questa regola elimina “spazi strani” */
           .admin-shell {
             padding-left: var(--admin-sidebar-w);
           }
           @media (min-width: 0px) {
             .admin-shell {
               padding-left: 0;
-            } /* se usi già il flex + spacer, non serve padding-left */
+            }
           }
-
           @keyframes reservioPulseDot {
             0% {
               transform: scale(1);
@@ -384,8 +396,6 @@ export default function AdminSidebar() {
             background: rgba(6, 182, 212, 1);
             box-shadow: 0 0 14px rgba(6, 182, 212, 0.55);
           }
-
-          /* Scrollbar pro */
           .adminNav::-webkit-scrollbar {
             width: 10px;
           }
@@ -403,7 +413,6 @@ export default function AdminSidebar() {
           }
         `}</style>
 
-        {/* Header (fixed inside) */}
         <div className="h-16 px-4 border-b border-neutral-800 flex items-center justify-between gap-3 shrink-0">
           {isOpen ? (
             <div className="flex items-center gap-3 flex-1 min-w-0">
@@ -434,7 +443,6 @@ export default function AdminSidebar() {
           </button>
         </div>
 
-        {/* Navigation (scroll SOLO qui) */}
         <nav
           className={`adminNav flex-1 overflow-y-auto overscroll-contain py-4 ${navGapClass}`}
         >
@@ -456,7 +464,9 @@ export default function AdminSidebar() {
                 ) : (
                   <div className="my-2 flex justify-center">
                     <div
-                      className={`h-px w-10 ${config.miniDivider || "bg-white/10"} rounded-full`}
+                      className={`h-px w-10 ${
+                        config.miniDivider || "bg-white/10"
+                      } rounded-full`}
                     />
                   </div>
                 )}
@@ -470,16 +480,22 @@ export default function AdminSidebar() {
                         item.category as keyof typeof categoryConfig
                       ];
 
-                    const isTablesPro = item.href.startsWith("/admin/tables");
+                    const isTablesRoute =
+                      item.href.startsWith("/admin/tables") &&
+                      pathname.startsWith("/admin/tables");
                     const isLive = item.badgeTone === "live";
                     const isToday = item.badgeTone === "today";
 
                     const base = `flex items-center gap-3 h-11 rounded-xl transition-all duration-150 group relative ${navLinkBase}`;
 
                     const activeCls =
-                      active || isTablesPro
-                        ? `bg-gradient-to-r ${isTablesPro ? "from-cyan-600 to-purple-600" : itemConfig.color} text-white shadow-lg ${
-                            isTablesPro ? "shadow-cyan-500/30" : ""
+                      active || isTablesRoute
+                        ? `bg-gradient-to-r ${
+                            isTablesRoute
+                              ? "from-cyan-600 to-purple-600"
+                              : itemConfig.color
+                          } text-white shadow-lg ${
+                            isTablesRoute ? "shadow-cyan-500/30" : ""
                           }`
                         : `text-neutral-400 ${itemConfig.hoverBg} hover:text-neutral-200`;
 
@@ -513,7 +529,13 @@ export default function AdminSidebar() {
                             {item.badge && (
                               <span className="ml-auto text-xs px-2 py-0.5 bg-white/15 border border-white/10 rounded-full font-bold whitespace-nowrap flex items-center gap-1.5">
                                 <span
-                                  className={`badgeDot ${isLive ? "badgeDotLive" : isToday ? "badgeDotToday" : "badgeDotToday"}`}
+                                  className={`badgeDot ${
+                                    isLive
+                                      ? "badgeDotLive"
+                                      : isToday
+                                        ? "badgeDotToday"
+                                        : "badgeDotToday"
+                                  }`}
                                 />
                                 {item.badge}
                               </span>
@@ -529,7 +551,6 @@ export default function AdminSidebar() {
           })}
         </nav>
 
-        {/* Footer (sempre visibile, nav scrolla sopra) */}
         <div className="border-t border-neutral-800 p-3 space-y-2 shrink-0">
           {user && isOpen && (
             <div className="px-3 py-2.5 rounded-lg bg-neutral-800/30 border border-neutral-700 hover:bg-neutral-800/50 transition-colors">
