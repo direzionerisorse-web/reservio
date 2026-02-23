@@ -1,7 +1,7 @@
 "use client";
 
 import type React from "react";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { AlertTriangle, Search, Filter, Clock } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useRestaurantStore } from "@/lib/store";
@@ -15,12 +15,28 @@ const OVERBOOKING_TOLERANCE = 10; // +10 pax tolleranza
 // ─────────────────────────────────────────────
 // Tipi
 // ─────────────────────────────────────────────
+interface TimeSlotDB {
+  id: string;
+  start_time: string | null; // "18:30:00" o "18:30"
+  end_time: string | null;
+  max_capacity: number | null;
+  day_of_week: any;
+  restaurant_id?: string | null;
+}
+
 interface TimeSlot {
   id: string;
-  start_time: string; // "18:30:00" o "18:30"
-  end_time: string;
+  start_time: string; // "18:30"
+  end_time: string; // "19:00"
   max_capacity: number;
   day_of_week: any;
+  restaurant_id?: string | null;
+}
+
+interface AreaDB {
+  id: string;
+  name: string | null;
+  max_tables: number | null;
   restaurant_id?: string | null;
 }
 
@@ -38,6 +54,24 @@ type ReservationStatus =
   | "cancelled"
   | "waiting_list";
 
+interface ReservationDB {
+  id: string;
+  restaurant_id?: string | null;
+  name: string | null;
+  email?: string | null;
+  phone: string | null;
+  date: string | null;
+  time: string | null;
+  guests_adults?: number | null;
+  guests_children?: number | null;
+  pax?: number | null;
+  area?: string | null; // id area (salvato in colonna text)
+  status?: ReservationStatus | null;
+  special_requests?: string | null;
+  notes?: string | null;
+  [key: string]: any;
+}
+
 interface Reservation {
   id: string;
   restaurant_id?: string | null;
@@ -53,6 +87,15 @@ interface Reservation {
   status: ReservationStatus;
   special_requests?: string;
   notes?: string;
+}
+
+interface RestaurantSettingsDB {
+  global_capacity?: number | null;
+  lunch_start_time?: string | null;
+  lunch_end_time?: string | null;
+  evening_start_time?: string | null;
+  evening_end_time?: string | null;
+  restaurant_id?: string | null;
 }
 
 interface RestaurantSettings {
@@ -79,8 +122,44 @@ type Prefill = {
 };
 
 // ─────────────────────────────────────────────
+// 2050 telemetry: best-effort, zero impatto UI
+// ─────────────────────────────────────────────
+async function trackInteraction(input: {
+  userMessage: string;
+  timestamp?: number;
+  context?: any;
+}) {
+  try {
+    await fetch("/api/interactions/log", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        userMessage: input.userMessage,
+        timestamp: input.timestamp ?? Date.now(),
+        context: input.context ?? null,
+      }),
+    });
+  } catch {
+    // best-effort: mai rompere la UI
+  }
+}
+
+// ─────────────────────────────────────────────
 // Helpers
 // ─────────────────────────────────────────────
+function getRestaurantIdFromStore(store: any): string | null {
+  const cands = [
+    store?.restaurantId,
+    store?.restaurant_id,
+    store?.selectedRestaurantId,
+    store?.selectedRestaurant?.id,
+    store?.restaurant?.id,
+    store?.currentRestaurantId,
+  ];
+  const found = cands.find((v) => typeof v === "string" && v.trim());
+  return found ? String(found).trim() : null;
+}
+
 async function getAuthHeaders(): Promise<Record<string, string>> {
   try {
     const { data } = await supabase.auth.getSession();
@@ -89,6 +168,17 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
   } catch {
     return {};
   }
+}
+
+function safeInt(v: any, fallback = 0): number {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function safeText(v: any): string | undefined {
+  if (v === null || v === undefined) return undefined;
+  const s = String(v).trim();
+  return s ? s : undefined;
 }
 
 function normPhone(v: any) {
@@ -211,19 +301,75 @@ function isValidStatus(s: any): s is ReservationStatus {
   );
 }
 
+function normalizeArea(a: AreaDB): Area {
+  return {
+    id: String(a.id),
+    name: String(a.name ?? "").trim() || "—",
+    max_tables: safeInt(a.max_tables, 0),
+    restaurant_id: a.restaurant_id ?? null,
+  };
+}
+
+function normalizeSettings(
+  s: RestaurantSettingsDB | null | undefined,
+): RestaurantSettings {
+  const d = s || {};
+  return {
+    global_capacity: safeInt(d.global_capacity, 200) || 200,
+    lunch_start_time: hhmm(d.lunch_start_time || "11:00") || "11:00",
+    lunch_end_time: hhmm(d.lunch_end_time || "15:00") || "15:00",
+    evening_start_time: hhmm(d.evening_start_time || "19:00") || "19:00",
+    evening_end_time: hhmm(d.evening_end_time || "23:00") || "23:00",
+    restaurant_id: d.restaurant_id ?? null,
+  };
+}
+
+function computePaxFromRow(r: ReservationDB): number {
+  const pax = safeInt(r.pax, -1);
+  if (pax >= 0) return pax;
+  const a = safeInt(r.guests_adults, 0);
+  const c = safeInt(r.guests_children, 0);
+  const sum = a + c;
+  return sum > 0 ? sum : 0;
+}
+
+function normalizeReservation(r: ReservationDB): Reservation {
+  const name = String(r.name ?? "").trim() || "—";
+  const phone = String(r.phone ?? "").trim();
+  const date = String(r.date ?? "").trim();
+  const time = hhmm(r.time);
+  const status = (isValidStatus(r.status) ? r.status : "confirmed") as ReservationStatus;
+
+  return {
+    id: String(r.id),
+    restaurant_id: r.restaurant_id ?? null,
+    name,
+    email: safeText(r.email),
+    phone,
+    date,
+    time,
+    guests_adults:
+      r.guests_adults === null || r.guests_adults === undefined
+        ? undefined
+        : safeInt(r.guests_adults, 0),
+    guests_children:
+      r.guests_children === null || r.guests_children === undefined
+        ? undefined
+        : safeInt(r.guests_children, 0),
+    pax: computePaxFromRow(r),
+    area: safeText(r.area),
+    status,
+    special_requests: safeText(r.special_requests),
+    notes: safeText(r.notes),
+  };
+}
+
 // ─────────────────────────────────────────────
 // PAGINA PRINCIPALE: FORM + LISTA PRENOTAZIONI
 // ─────────────────────────────────────────────
 export default function AdminReservationManagePage() {
   const store = useRestaurantStore();
-  const restaurantId = useMemo(() => {
-    const u: any = store;
-    return (u?.restaurantId ||
-      u?.restaurant_id ||
-      u?.selectedRestaurantId ||
-      u?.selectedRestaurant?.id ||
-      null) as string | null;
-  }, [store]);
+  const restaurantId = useMemo(() => getRestaurantIdFromStore(store), [store]);
 
   const today = new Date().toISOString().split("T")[0];
 
@@ -258,6 +404,21 @@ export default function AdminReservationManagePage() {
     search: "",
   });
 
+  // hardening: evita setState dopo unmount / cambio tenant
+  const aliveRef = useRef(true);
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
+
+  const areaNameMap = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const a of areas) m.set(a.id, a.name);
+    return m;
+  }, [areas]);
+
   // ✅ bootstrap dai query params (date/time/status/new/id)
   useEffect(() => {
     if (!restaurantId) return;
@@ -270,6 +431,18 @@ export default function AdminReservationManagePage() {
     const qStatus = (sp.get("status") || "").trim();
     const qNew = (sp.get("new") || "").trim();
     const qId = (sp.get("id") || "").trim();
+
+    void trackInteraction({
+      userMessage: "MANAGE_BOOTSTRAP_QUERY",
+      context: {
+        restaurantId,
+        qDate: qDate || null,
+        qTime: qTime || null,
+        qStatus: qStatus || null,
+        qNew: qNew || null,
+        qId: qId || null,
+      },
+    });
 
     // Filtri lista
     setFilters((prev) => ({
@@ -310,9 +483,11 @@ export default function AdminReservationManagePage() {
         if (error) throw error;
         if (!data) return;
 
-        const r = data as Reservation;
+        const r = normalizeReservation((data as unknown) as ReservationDB);
 
+        if (!aliveRef.current) return;
         setSelectedReservation(r);
+
         setFilters((prev) => ({
           ...prev,
           date: r.date || prev.date,
@@ -324,8 +499,21 @@ export default function AdminReservationManagePage() {
           time: r.time ? hhmm(r.time) : prev.time,
           status: r.status || prev.status,
         }));
-      } catch (e) {
+
+        void trackInteraction({
+          userMessage: "MANAGE_LOAD_BY_ID_OK",
+          context: { restaurantId, id: qId, date: r.date, time: r.time },
+        });
+      } catch (e: any) {
         console.error("Errore load reservation by id:", e);
+        void trackInteraction({
+          userMessage: "MANAGE_LOAD_BY_ID_FAIL",
+          context: {
+            restaurantId,
+            id: qId,
+            error: String(e?.message || e || "unknown"),
+          },
+        });
       }
     };
 
@@ -337,21 +525,39 @@ export default function AdminReservationManagePage() {
     const fetchAreas = async () => {
       try {
         if (!restaurantId) {
+          if (!aliveRef.current) return;
           setAreas([]);
           return;
         }
+
         const { data, error } = await supabase
           .from("restaurant_areas")
           .select("*")
           .eq("restaurant_id", restaurantId)
           .order("name");
+
         if (error) throw error;
-        setAreas(data || []);
-      } catch (err) {
+
+        // ✅ DBRaw (nullable) → normalize → UI (no null)
+        const rows = (Array.isArray(data) ? data : []) as unknown as AreaDB[];
+        const list: Area[] = rows.map(normalizeArea);
+
+        if (!aliveRef.current) return;
+        setAreas(list);
+      } catch (err: any) {
         console.error("Errore fetch aree (lista):", err);
+        void trackInteraction({
+          userMessage: "MANAGE_FETCH_AREAS_FAIL",
+          context: {
+            restaurantId: restaurantId ?? null,
+            error: String(err?.message || err || "unknown"),
+          },
+        });
+        if (!aliveRef.current) return;
+        setAreas([]);
       }
     };
-    fetchAreas();
+    void fetchAreas();
   }, [restaurantId]);
 
   // ── fetch settings
@@ -368,21 +574,21 @@ export default function AdminReservationManagePage() {
 
         if (error) throw error;
 
-        if (data) {
-          setSettings({
-            global_capacity: data.global_capacity || 200,
-            lunch_start_time: data.lunch_start_time?.substring(0, 5) || "11:00",
-            lunch_end_time: data.lunch_end_time?.substring(0, 5) || "15:00",
-            evening_start_time:
-              data.evening_start_time?.substring(0, 5) || "19:00",
-            evening_end_time: data.evening_end_time?.substring(0, 5) || "23:00",
-          });
-        }
-      } catch (err) {
+        const normalized = normalizeSettings((data as unknown as RestaurantSettingsDB) || null);
+        if (!aliveRef.current) return;
+        setSettings(normalized);
+      } catch (err: any) {
         console.error("Errore fetch settings (lista):", err);
+        void trackInteraction({
+          userMessage: "MANAGE_FETCH_SETTINGS_FAIL",
+          context: {
+            restaurantId: restaurantId ?? null,
+            error: String(err?.message || err || "unknown"),
+          },
+        });
       }
     };
-    fetchRestaurantSettings();
+    void fetchRestaurantSettings();
   }, [restaurantId]);
 
   // opzioni filtro ORA (da settings)
@@ -412,6 +618,7 @@ export default function AdminReservationManagePage() {
       setListError("");
       try {
         if (!restaurantId) {
+          if (!aliveRef.current) return;
           setReservations([]);
           return;
         }
@@ -438,7 +645,9 @@ export default function AdminReservationManagePage() {
         const { data, error } = await query;
         if (error) throw error;
 
-        let list = (data || []) as Reservation[];
+        // ✅ DBRaw (nullable) → normalize → UI (no null)
+        const rows = (Array.isArray(data) ? data : []) as unknown as ReservationDB[];
+        let list: Reservation[] = rows.map(normalizeReservation);
 
         if (filters.search.trim()) {
           const s = filters.search.toLowerCase();
@@ -449,17 +658,45 @@ export default function AdminReservationManagePage() {
           );
         }
 
+        if (!aliveRef.current) return;
         setReservations(list);
+
+        void trackInteraction({
+          userMessage: "MANAGE_LIST_FETCH_OK",
+          context: {
+            restaurantId,
+            date: filters.date,
+            time: filters.time,
+            area: filters.area,
+            status: filters.status,
+            search: filters.search?.trim() || "",
+            count: list.length,
+          },
+        });
       } catch (err: any) {
         console.error("Errore fetch prenotazioni (lista):", err);
+        if (!aliveRef.current) return;
         setReservations([]);
         setListError(err?.message || "Errore caricamento prenotazioni");
+
+        void trackInteraction({
+          userMessage: "MANAGE_LIST_FETCH_FAIL",
+          context: {
+            restaurantId: restaurantId ?? null,
+            date: filters.date,
+            time: filters.time,
+            area: filters.area,
+            status: filters.status,
+            error: String(err?.message || err || "unknown"),
+          },
+        });
       } finally {
+        if (!aliveRef.current) return;
         setListLoading(false);
       }
     };
 
-    fetchReservations();
+    void fetchReservations();
   }, [filters, refreshKey, restaurantId]);
 
   const handleFilterChange = (field: keyof typeof filters, value: string) => {
@@ -470,6 +707,16 @@ export default function AdminReservationManagePage() {
   const handleReservationSaved = (created?: Reservation) => {
     setRefreshKey((k) => k + 1);
     setSelectedReservation(null);
+
+    void trackInteraction({
+      userMessage: "MANAGE_FORM_SAVED",
+      context: {
+        restaurantId: restaurantId ?? null,
+        created: created
+          ? { id: created.id, date: created.date, time: created.time, status: created.status }
+          : null,
+      },
+    });
 
     if (!created) return;
 
@@ -491,13 +738,7 @@ export default function AdminReservationManagePage() {
       );
     })();
 
-    if (
-      matchesDate &&
-      matchesTime &&
-      matchesArea &&
-      matchesStatus &&
-      matchesSearch
-    ) {
+    if (matchesDate && matchesTime && matchesArea && matchesStatus && matchesSearch) {
       setReservations((prev) => {
         const dedup = prev.filter((x) => x.id !== created.id);
         const next = [...dedup, created];
@@ -509,7 +750,13 @@ export default function AdminReservationManagePage() {
     }
   };
 
-  const resetToNew = () => setSelectedReservation(null);
+  const resetToNew = () => {
+    setSelectedReservation(null);
+    void trackInteraction({
+      userMessage: "MANAGE_RESET_TO_NEW",
+      context: { restaurantId: restaurantId ?? null },
+    });
+  };
 
   return (
     <div className="px-6 py-6 space-y-6">
@@ -692,7 +939,19 @@ export default function AdminReservationManagePage() {
                   <li key={r.id}>
                     <button
                       type="button"
-                      onClick={() => setSelectedReservation(r)}
+                      onClick={() => {
+                        setSelectedReservation(r);
+                        void trackInteraction({
+                          userMessage: "MANAGE_OPEN_EDIT",
+                          context: {
+                            restaurantId: restaurantId ?? null,
+                            id: r.id,
+                            date: r.date,
+                            time: r.time,
+                            status: r.status,
+                          },
+                        });
+                      }}
                       className="w-full text-left px-3 py-2 rounded-xl bg-white/3 hover:bg-white/8 border border-white/10 hover:border-secondary-500/60 transition-all flex flex-col gap-1"
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -709,7 +968,7 @@ export default function AdminReservationManagePage() {
                       <div className="flex flex-wrap items-center gap-2 text-[11px] text-neutral-400">
                         {r.area && (
                           <span className="px-2 py-0.5 rounded-full bg-secondary-500/10 text-secondary-200 border border-secondary-500/30">
-                            {areas.find((a) => a.id === r.area)?.name || r.area}
+                            {areaNameMap.get(r.area) || r.area}
                           </span>
                         )}
                         <span className="px-2 py-0.5 rounded-full bg-white/5 border border-white/10">
@@ -822,8 +1081,8 @@ function ReservationFormPanel({
     phone: reservation?.phone || "",
     date: reservation?.date || defaultDate,
     time: reservation?.time ? hhmm(reservation.time) : prefill?.time || "",
-    guests_adults: reservation?.guests_adults || 1,
-    guests_children: reservation?.guests_children || 0,
+    guests_adults: reservation?.guests_adults ?? 1,
+    guests_children: reservation?.guests_children ?? 0,
     area: reservation?.area || areas[0]?.id || "",
     status:
       reservation?.status ||
@@ -832,6 +1091,15 @@ function ReservationFormPanel({
     special_requests: reservation?.special_requests || "",
     notes: reservation?.notes || "",
   });
+
+  // hardening: evita setState dopo unmount
+  const aliveRef = useRef(true);
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
 
   // reset quando cambia reservation (edit/new)
   useEffect(() => {
@@ -844,8 +1112,8 @@ function ReservationFormPanel({
         prefill?.date ||
         new Date().toISOString().split("T")[0],
       time: reservation?.time ? hhmm(reservation.time) : prefill?.time || "",
-      guests_adults: reservation?.guests_adults || 1,
-      guests_children: reservation?.guests_children || 0,
+      guests_adults: reservation?.guests_adults ?? 1,
+      guests_children: reservation?.guests_children ?? 0,
       area: reservation?.area || areas[0]?.id || "",
       status:
         reservation?.status ||
@@ -891,69 +1159,81 @@ function ReservationFormPanel({
       : "border-white/10";
   };
 
-  const getCoveringSlotsForTime = (timeHHMM: string): TimeSlot[] => {
-    const t = hhmm(timeHHMM);
-    if (!t) return [];
-    return timeSlots.filter((slot) => isTimeWithinSlot(t, slot));
-  };
+  const getCoveringSlotsForTime = useCallback(
+    (timeHHMM: string): TimeSlot[] => {
+      const t = hhmm(timeHHMM);
+      if (!t) return [];
+      return timeSlots.filter((slot) => isTimeWithinSlot(t, slot));
+    },
+    [timeSlots],
+  );
 
   // ✅ calcola disponibilità effettiva (logica interna), ma UI mostra SOLO semaforo + posti disponibili
-  const getAvailabilityForTime = (timeHHMM: string) => {
-    const time = hhmm(timeHHMM);
-    const globalCap = Number(restaurantSettings.global_capacity || 0) || 0;
+  const getAvailabilityForTime = useCallback(
+    (timeHHMM: string) => {
+      const time = hhmm(timeHHMM);
+      const globalCap = Number(restaurantSettings.global_capacity || 0) || 0;
 
-    const globalEffectiveCap = globalCap + OVERBOOKING_TOLERANCE;
-    const globalAvailable = globalEffectiveCap - totalBookedGlobal;
+      const globalEffectiveCap = globalCap + OVERBOOKING_TOLERANCE;
+      const globalAvailable = globalEffectiveCap - totalBookedGlobal;
 
-    const covering = getCoveringSlotsForTime(time);
+      const covering = getCoveringSlotsForTime(time);
 
-    if (!covering.length) {
+      if (!covering.length) {
+        return {
+          time,
+          effectiveCap: globalEffectiveCap,
+          effectiveAvailable: globalAvailable,
+        };
+      }
+
+      let bestAvail = globalAvailable;
+      let bestCap = globalEffectiveCap;
+
+      for (const slot of covering) {
+        const s = hhmm(slot.start_time);
+        const e = hhmm(slot.end_time);
+        const key = `${s}-${e}`;
+
+        const slotCapRaw = Number(slot.max_capacity || 0);
+        const slotCap =
+          (slotCapRaw > 0 ? slotCapRaw : globalCap) + OVERBOOKING_TOLERANCE;
+
+        const bookedInSlot = bookedBySlotKey.get(key) || 0;
+        const slotAvail = slotCap - bookedInSlot;
+
+        const isMoreRestrictive =
+          slotAvail < bestAvail ||
+          (slotAvail === bestAvail && slotCap < bestCap);
+
+        if (isMoreRestrictive) {
+          bestAvail = slotAvail;
+          bestCap = slotCap;
+        }
+      }
+
+      // non superare vincolo globale
+      if (
+        globalAvailable < bestAvail ||
+        (globalAvailable === bestAvail && globalEffectiveCap < bestCap)
+      ) {
+        bestAvail = globalAvailable;
+        bestCap = globalEffectiveCap;
+      }
+
       return {
         time,
-        effectiveCap: globalEffectiveCap,
-        effectiveAvailable: globalAvailable,
+        effectiveCap: bestCap,
+        effectiveAvailable: bestAvail,
       };
-    }
-
-    let bestAvail = globalAvailable;
-    let bestCap = globalEffectiveCap;
-
-    for (const slot of covering) {
-      const s = hhmm(slot.start_time);
-      const e = hhmm(slot.end_time);
-      const key = `${s}-${e}`;
-
-      const slotCapRaw = Number(slot.max_capacity || 0);
-      const slotCap =
-        (slotCapRaw > 0 ? slotCapRaw : globalCap) + OVERBOOKING_TOLERANCE;
-
-      const bookedInSlot = bookedBySlotKey.get(key) || 0;
-      const slotAvail = slotCap - bookedInSlot;
-
-      const isMoreRestrictive =
-        slotAvail < bestAvail || (slotAvail === bestAvail && slotCap < bestCap);
-
-      if (isMoreRestrictive) {
-        bestAvail = slotAvail;
-        bestCap = slotCap;
-      }
-    }
-
-    // non superare vincolo globale
-    if (
-      globalAvailable < bestAvail ||
-      (globalAvailable === bestAvail && globalEffectiveCap < bestCap)
-    ) {
-      bestAvail = globalAvailable;
-      bestCap = globalEffectiveCap;
-    }
-
-    return {
-      time,
-      effectiveCap: bestCap,
-      effectiveAvailable: bestAvail,
-    };
-  };
+    },
+    [
+      restaurantSettings.global_capacity,
+      totalBookedGlobal,
+      bookedBySlotKey,
+      getCoveringSlotsForTime,
+    ],
+  );
 
   const fetchRestaurantSettingsLocal = async () => {
     try {
@@ -964,18 +1244,19 @@ function ReservationFormPanel({
         .eq("restaurant_id", restaurantId)
         .maybeSingle();
       if (error) throw error;
-      if (data) {
-        setRestaurantSettings({
-          global_capacity: data.global_capacity || 200,
-          lunch_start_time: data.lunch_start_time?.substring(0, 5) || "11:00",
-          lunch_end_time: data.lunch_end_time?.substring(0, 5) || "15:00",
-          evening_start_time:
-            data.evening_start_time?.substring(0, 5) || "19:00",
-          evening_end_time: data.evening_end_time?.substring(0, 5) || "23:00",
-        });
-      }
-    } catch (err) {
+
+      const normalized = normalizeSettings((data as unknown as RestaurantSettingsDB) || null);
+      if (!aliveRef.current) return;
+      setRestaurantSettings(normalized);
+    } catch (err: any) {
       console.error("Errore fetch settings (form):", err);
+      void trackInteraction({
+        userMessage: "MANAGE_FORM_FETCH_SETTINGS_FAIL",
+        context: {
+          restaurantId: restaurantId ?? null,
+          error: String(err?.message || err || "unknown"),
+        },
+      });
     }
   };
 
@@ -983,6 +1264,7 @@ function ReservationFormPanel({
     try {
       setSlotsWarning("");
       if (!restaurantId) {
+        if (!aliveRef.current) return;
         setTimeSlots([]);
         return;
       }
@@ -997,10 +1279,13 @@ function ReservationFormPanel({
 
       if (error) throw error;
 
-      const all = ((data as TimeSlot[]) || []).map((s) => ({
-        ...s,
+      const all = ((Array.isArray(data) ? data : []) as unknown as TimeSlotDB[]).map((s) => ({
+        id: String(s.id),
         start_time: hhmm(s.start_time),
         end_time: hhmm(s.end_time),
+        max_capacity: safeInt(s.max_capacity, 0),
+        day_of_week: s.day_of_week,
+        restaurant_id: s.restaurant_id ?? null,
       }));
 
       const filtered = all.filter((slot) => {
@@ -1014,13 +1299,14 @@ function ReservationFormPanel({
         const n = Number(sRaw);
         if (Number.isFinite(n) && String(n) === String(dayNum)) return true;
 
-        const s = stripAccents(sRaw.toLowerCase());
+        const sNorm = stripAccents(sRaw.toLowerCase());
         if (variants.has(sRaw) || variants.has(sRaw.toLowerCase())) return true;
-        if (variants.has(s)) return true;
+        if (variants.has(sNorm)) return true;
 
         return false;
       });
 
+      if (!aliveRef.current) return;
       setTimeSlots(filtered);
 
       if (!filtered.length) {
@@ -1028,12 +1314,22 @@ function ReservationFormPanel({
           "⚠️ Nessuno slot configurato per questo giorno/ristorante. Verifica time_slots.day_of_week e che time_slots.restaurant_id NON sia NULL.",
         );
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("Errore fetch time slots:", err);
+      if (!aliveRef.current) return;
       setTimeSlots([]);
       setSlotsWarning(
         "⚠️ Errore caricamento slot orari. Verifica tabella time_slots.",
       );
+
+      void trackInteraction({
+        userMessage: "MANAGE_FORM_FETCH_TIMESLOTS_FAIL",
+        context: {
+          restaurantId: restaurantId ?? null,
+          date: formData.date,
+          error: String(err?.message || err || "unknown"),
+        },
+      });
     }
   };
 
@@ -1050,7 +1346,7 @@ function ReservationFormPanel({
 
       if (error) throw error;
 
-      const rows = (data as any[]) || [];
+      const rows = (Array.isArray(data) ? data : []) as any[];
 
       const globalBooked = rows
         .filter((r) => {
@@ -1061,6 +1357,7 @@ function ReservationFormPanel({
         })
         .reduce((sum, r) => sum + (Number(r.pax) || 0), 0);
 
+      if (!aliveRef.current) return;
       setTotalBookedGlobal(globalBooked);
 
       const slotMap = new Map<string, number>();
@@ -1081,27 +1378,38 @@ function ReservationFormPanel({
         slotMap.set(key, bookedInSlot);
       }
 
+      if (!aliveRef.current) return;
       setBookedBySlotKey(slotMap);
-    } catch (err) {
+    } catch (err: any) {
       console.error("Errore caricamento prenotazioni:", err);
+      if (!aliveRef.current) return;
       setTotalBookedGlobal(0);
       setBookedBySlotKey(new Map());
+
+      void trackInteraction({
+        userMessage: "MANAGE_FORM_FETCH_BOOKED_FAIL",
+        context: {
+          restaurantId: restaurantId ?? null,
+          date: formData.date,
+          error: String(err?.message || err || "unknown"),
+        },
+      });
     }
   };
 
   // EFFECTS
   useEffect(() => {
-    fetchRestaurantSettingsLocal();
+    void fetchRestaurantSettingsLocal();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restaurantId]);
 
   useEffect(() => {
-    if (formData.date) fetchTimeSlots();
+    if (formData.date) void fetchTimeSlots();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [formData.date, restaurantId]);
 
   useEffect(() => {
-    fetchBookedData();
+    void fetchBookedData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timeSlots, formData.date, restaurantId]);
 
@@ -1153,6 +1461,19 @@ function ReservationFormPanel({
 
       const desiredStatus = formData.status as ReservationStatus;
 
+      void trackInteraction({
+        userMessage: "MANAGE_SUBMIT_ATTEMPT",
+        context: {
+          restaurantId,
+          isEdit: Boolean(reservation?.id),
+          date: formData.date,
+          time: formData.time,
+          area: formData.area,
+          status: desiredStatus,
+          pax: totalGuests,
+        },
+      });
+
       // overbooking check: SOLO create + confirmed
       if (!reservation?.id && desiredStatus === "confirmed") {
         const a = getAvailabilityForTime(formData.time);
@@ -1165,15 +1486,35 @@ function ReservationFormPanel({
             guestPhone: formData.phone,
           });
           setLoading(false);
+
+          void trackInteraction({
+            userMessage: "MANAGE_OVERBOOKING_BLOCK",
+            context: {
+              restaurantId,
+              date: formData.date,
+              time: formData.time,
+              requested: totalGuests,
+              available: a.effectiveAvailable,
+            },
+          });
+
           return;
         }
       }
 
       await saveReservation(desiredStatus);
-    } catch (err) {
+    } catch (err: any) {
       console.error("Errore:", err);
       alert("Errore nel salvataggio della prenotazione");
       setLoading(false);
+
+      void trackInteraction({
+        userMessage: "MANAGE_SUBMIT_FAIL",
+        context: {
+          restaurantId: restaurantId ?? null,
+          error: String(err?.message || err || "unknown"),
+        },
+      });
     }
   };
 
@@ -1221,8 +1562,21 @@ function ReservationFormPanel({
         };
 
         setLoading(false);
-        fetchBookedData();
+        void fetchBookedData();
         onSaved(updated);
+
+        void trackInteraction({
+          userMessage: "MANAGE_UPDATE_OK",
+          context: {
+            restaurantId,
+            id: reservation.id,
+            date: updated.date,
+            time: updated.time,
+            status: updated.status,
+            pax: updated.pax,
+          },
+        });
+
         return;
       }
 
@@ -1251,7 +1605,8 @@ function ReservationFormPanel({
         );
       }
 
-      const created = (json?.reservation || null) as Reservation | null;
+      const createdDb = (json?.reservation || null) as ReservationDB | null;
+      const created = createdDb ? normalizeReservation(createdDb) : null;
 
       const statusMsg: Record<string, string> = {
         confirmed: "Prenotazione confermata!",
@@ -1280,12 +1635,31 @@ function ReservationFormPanel({
       });
 
       setLoading(false);
-      fetchBookedData();
+      void fetchBookedData();
       onSaved(created || undefined);
-    } catch (err) {
+
+      void trackInteraction({
+        userMessage: "MANAGE_CREATE_OK",
+        context: {
+          restaurantId,
+          created: created
+            ? { id: created.id, date: created.date, time: created.time, status: created.status, pax: created.pax }
+            : null,
+        },
+      });
+    } catch (err: any) {
       console.error("Errore salvataggio:", err);
       alert("Errore nel salvataggio della prenotazione");
       setLoading(false);
+
+      void trackInteraction({
+        userMessage: "MANAGE_SAVE_FAIL",
+        context: {
+          restaurantId: restaurantId ?? null,
+          isEdit: Boolean(reservation?.id),
+          error: String(err?.message || err || "unknown"),
+        },
+      });
     }
   };
 
@@ -1419,14 +1793,7 @@ function ReservationFormPanel({
     const cap = Number(a.effectiveCap) || 0;
     const booked = Math.max(0, cap - available);
     return { t, available, cap, booked, tl: trafficLight(available, cap) };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    formData.time,
-    totalBookedGlobal,
-    bookedBySlotKey,
-    timeSlots,
-    restaurantSettings.global_capacity,
-  ]);
+  }, [formData.time, getAvailabilityForTime]);
 
   return (
     <div className="bg-gradient-to-br from-neutral-900 to-neutral-950 border border-white/10 rounded-2xl shadow-2xl w-full">
@@ -1471,7 +1838,18 @@ function ReservationFormPanel({
               </button>
               <button
                 onClick={() => {
-                  saveReservation("waiting_list");
+                  void trackInteraction({
+                    userMessage: "MANAGE_OVERBOOKING_TO_WAITING_LIST",
+                    context: {
+                      restaurantId: restaurantId ?? null,
+                      date: formData.date,
+                      time: formData.time,
+                      requested: overbookingDialog.requestedGuests,
+                      available: overbookingDialog.availableSlots,
+                    },
+                  });
+
+                  void saveReservation("waiting_list");
                   setOverbookingDialog({ ...overbookingDialog, isOpen: false });
                 }}
                 className="flex-1 px-4 py-2 bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white rounded-lg transition-all font-medium"
@@ -1791,6 +2169,11 @@ function ReservationFormPanel({
                 special_requests: "",
                 notes: "",
               });
+
+              void trackInteraction({
+                userMessage: "MANAGE_FORM_CLEAR",
+                context: { restaurantId: restaurantId ?? null },
+              });
             }}
             className="flex-1 px-4 py-3 bg-white/5 border border-white/10 hover:bg-white/10 text-neutral-200 rounded-lg transition-all font-semibold"
           >
@@ -1798,16 +2181,10 @@ function ReservationFormPanel({
           </button>
           <button
             type="submit"
-            disabled={
-              loading || !formData.time || !formData.area || !restaurantId
-            }
+            disabled={loading || !formData.time || !formData.area || !restaurantId}
             className="flex-1 px-4 py-3 bg-gradient-to-r from-secondary-600 to-secondary-700 hover:from-secondary-700 hover:to-secondary-800 disabled:opacity-50 text-white rounded-lg transition-all font-semibold"
           >
-            {loading
-              ? "Salvataggio..."
-              : reservation?.id
-                ? "Aggiorna"
-                : "Salva"}
+            {loading ? "Salvataggio..." : reservation?.id ? "Aggiorna" : "Salva"}
           </button>
         </div>
       </form>
