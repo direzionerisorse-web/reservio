@@ -116,16 +116,88 @@ function extractAuthErrorMessage(err: any): string {
   return "Unknown error";
 }
 
-export default function LoginInner({ redirect = "/admin" }: { redirect?: string }) {
+// ============================================================
+// DBRaw → UI normalizers (no cast bugiardi)
+// ============================================================
+
+function isRecord(x: unknown): x is Record<string, unknown> {
+  return !!x && typeof x === "object" && !Array.isArray(x);
+}
+
+function asArray(x: unknown): unknown[] {
+  return Array.isArray(x) ? x : [];
+}
+
+function asString(x: unknown): string | null {
+  return typeof x === "string" ? x : null;
+}
+
+function normalizeRestaurantJoin(raw: unknown): RestaurantJoin | null {
+  if (!isRecord(raw)) return null;
+
+  const id = asString(raw.id);
+  const name = asString(raw.name);
+  const slug = asString(raw.slug);
+
+  if (!id || !name || !slug) return null;
+
+  const default_language = asString(raw.default_language);
+  const timezone = asString(raw.timezone);
+
+  return {
+    id,
+    name,
+    slug,
+    default_language: default_language ?? null,
+    timezone: timezone ?? null,
+  };
+}
+
+function normalizeMembershipRow(raw: unknown): MembershipRow | null {
+  if (!isRecord(raw)) return null;
+
+  const role = asString(raw.role);
+  if (!role) return null;
+
+  const restaurant = normalizeRestaurantJoin(raw.restaurant);
+
+  return {
+    role,
+    restaurant,
+  };
+}
+
+function normalizeLang(raw: unknown): Lang | undefined {
+  const s = asString(raw);
+  if (!s) return undefined;
+  const trimmed = s.trim();
+  const hit = LANG_OPTIONS.find((x) => x.code === trimmed);
+  return hit ? hit.code : undefined;
+}
+
+export default function LoginInner({
+  redirect = "/admin",
+}: {
+  redirect?: string;
+}) {
   const router = useRouter();
 
   // Client Supabase "browser" (persist session, coerente con SSR strategy)
   const supabase = useMemo(() => supabaseBrowser(), []);
 
-  const store = useRestaurantStore() as any;
-  const setUser = store?.setUser as ((u: any) => void) | undefined;
-  const storeLang = (store?.language || "it") as Lang;
-  const setLanguage = store?.setLanguage as ((l: Lang) => void) | undefined;
+  const store = useRestaurantStore() as unknown;
+  const storeRec = isRecord(store) ? store : null;
+
+  const setUser =
+    typeof storeRec?.setUser === "function"
+      ? (storeRec.setUser as (u: any) => void)
+      : undefined;
+
+  const storeLang = normalizeLang(storeRec?.language) ?? "it";
+  const setLanguage =
+    typeof storeRec?.setLanguage === "function"
+      ? (storeRec.setLanguage as (l: Lang) => void)
+      : undefined;
 
   const [lang, setLang] = useState<Lang>(storeLang);
   const t = useMemo(() => {
@@ -151,14 +223,22 @@ export default function LoginInner({ redirect = "/admin" }: { redirect?: string 
     role: AppRole;
     restaurantId?: string;
   }) => {
-    document.cookie = `auth-token=${args.authToken}; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Lax`;
-    document.cookie = `user-role=${args.role}; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Lax`;
+    document.cookie = `auth-token=${args.authToken}; path=/; max-age=${
+      7 * 24 * 60 * 60
+    }; SameSite=Lax`;
+    document.cookie = `user-role=${args.role}; path=/; max-age=${
+      7 * 24 * 60 * 60
+    }; SameSite=Lax`;
     if (args.restaurantId) {
-      document.cookie = `active-restaurant-id=${args.restaurantId}; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Lax`;
+      document.cookie = `active-restaurant-id=${args.restaurantId}; path=/; max-age=${
+        7 * 24 * 60 * 60
+      }; SameSite=Lax`;
     }
   };
 
-  const fetchMemberships = async (authUserId: string) => {
+  const fetchMemberships = async (
+    authUserId: string,
+  ): Promise<MembershipRow[]> => {
     const { data, error: memErr } = await supabase
       .from("restaurant_members")
       .select(
@@ -167,7 +247,13 @@ export default function LoginInner({ redirect = "/admin" }: { redirect?: string 
       .eq("auth_user_id", authUserId);
 
     if (memErr) throw memErr;
-    return (data || []) as unknown as MembershipRow[];
+
+    const out: MembershipRow[] = [];
+    for (const item of asArray(data)) {
+      const m = normalizeMembershipRow(item);
+      if (m) out.push(m);
+    }
+    return out;
   };
 
   const setActiveRestaurant = async (authUserId: string, restaurantId: string) => {
@@ -221,8 +307,8 @@ export default function LoginInner({ redirect = "/admin" }: { redirect?: string 
         });
       }
 
-      const dl = (r.default_language || "").trim() as Lang;
-      if (dl && LANG_OPTIONS.some((x) => x.code === dl)) applyLang(dl);
+      const dl = normalizeLang(r.default_language);
+      if (dl) applyLang(dl);
 
       router.push(redirect);
       router.refresh();
