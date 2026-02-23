@@ -1,9 +1,9 @@
+// app/admin/admin-dashboard/page.tsx
 "use client";
 
 import { useState, useEffect } from "react";
 import { Printer, ArrowRight, Eye, Edit2 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
-import type { Database } from "@/lib/supabase/database.types";
 import ReservationModal from "@/components/ReservationModal";
 import ReservationDetailModal from "@/components/ReservationDetailModal";
 import AdminSidebar from "@/components/AdminSidebar";
@@ -15,17 +15,23 @@ type ReservationStatus =
   | "cancelled"
   | "waiting_list";
 
-type AreaRow = Database["public"]["Tables"]["restaurant_areas"]["Row"];
-type ReservationRow = Database["public"]["Tables"]["reservations"]["Row"];
+type OrderBy = "orario" | "area-orario" | "chronology" | "waiting_list";
 
 /**
- * Area UI type:
- * - In DB we have at least max_tables (nullable)
- * - max_capacity NON è presente nei types (build crashava). La teniamo come compat,
- *   ma NON la rendiamo required e la normalizziamo sempre.
+ * Area UI type (fail-closed):
+ * - max_tables: number (0 se missing/nullable)
+ * - max_capacity: number (0 se missing; compat legacy)
+ * - fields minimali usati in UI
  */
-type Area = AreaRow & {
-  max_capacity?: number | null;
+type Area = {
+  id: string;
+  name: string;
+  max_tables: number;
+  max_capacity: number;
+  public_visible: boolean;
+  restaurant_id?: string;
+  created_at?: string;
+  updated_at?: string;
 };
 
 interface Reservation {
@@ -60,91 +66,151 @@ const statusColors: Record<ReservationStatus, string> = {
   waiting_list: "bg-neutral-600 text-white",
 };
 
-function isReservationStatus(v: any): v is ReservationStatus {
-  return (
-    v === "confirmed" ||
-    v === "pending" ||
-    v === "completed" ||
-    v === "cancelled" ||
-    v === "waiting_list"
-  );
+// ============================================================
+// Helpers: DBRaw (unknown) → safe primitives
+// ============================================================
+
+function isRecord(x: unknown): x is Record<string, unknown> {
+  return !!x && typeof x === "object" && !Array.isArray(x);
 }
 
-function normalizeArea(row: any): Area | null {
-  const id = row?.id ? String(row.id) : "";
+function asArray(x: unknown): unknown[] {
+  return Array.isArray(x) ? x : [];
+}
+
+function asString(x: unknown): string | null {
+  return typeof x === "string" ? x : null;
+}
+
+function asNumber(x: unknown): number | null {
+  if (typeof x === "number") return Number.isFinite(x) ? x : null;
+  if (typeof x === "string" && x.trim() !== "") {
+    const n = Number(x);
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
+function asBoolean(x: unknown): boolean | null {
+  if (typeof x === "boolean") return x;
+  return null;
+}
+
+function nullToUndef<T>(v: T | null | undefined): T | undefined {
+  return v === null || v === undefined ? undefined : v;
+}
+
+function toReservationStatus(v: unknown): ReservationStatus {
+  const s = typeof v === "string" ? v : String(v ?? "");
+  if (
+    s === "confirmed" ||
+    s === "pending" ||
+    s === "completed" ||
+    s === "cancelled" ||
+    s === "waiting_list"
+  ) {
+    return s;
+  }
+  return "pending";
+}
+
+function parseOrderBy(v: string): OrderBy {
+  if (v === "orario" || v === "area-orario" || v === "chronology" || v === "waiting_list") {
+    return v;
+  }
+  return "orario";
+}
+
+// ============================================================
+// Normalizers: unknown → UI types (fail-closed)
+// ============================================================
+
+function normalizeArea(raw: unknown): Area | null {
+  if (!isRecord(raw)) return null;
+
+  const id = asString(raw.id);
   if (!id) return null;
 
-  const max_capacity =
-    typeof row?.max_capacity === "number"
-      ? row.max_capacity
-      : typeof row?.max_tables === "number"
-        ? row.max_tables
-        : 0;
+  const name = asString(raw.name) ?? "";
 
-  // Manteniamo tutti i campi di AreaRow che conosciamo (e non inventiamo max_capacity required)
+  const maxTables = asNumber(raw.max_tables) ?? 0;
+
+  // Compat legacy: max_capacity può non esistere.
+  // NON inventiamo required nullable: in UI vogliamo un numero (0 se assente).
+  const maxCapacity =
+    asNumber(raw.max_capacity) ??
+    // fallback legacy brutale ma controllato (se qualcuno usava max_tables come cap)
+    (asNumber(raw.max_tables) ?? 0);
+
+  const publicVisible = asBoolean(raw.public_visible) ?? true;
+
   return {
-    ...(row as AreaRow),
     id,
-    restaurant_id: (row?.restaurant_id ?? null) as string | null,
-    name: String(row?.name ?? ""),
-    public_visible: Boolean(row?.public_visible ?? true),
-    created_at: (row?.created_at ?? null) as string | null,
-    updated_at: (row?.updated_at ?? null) as string | null,
-    max_tables:
-      typeof row?.max_tables === "number" ? row.max_tables : (row?.max_tables ?? null),
-    max_capacity,
+    name,
+    max_tables: Number(maxTables) || 0,
+    max_capacity: Number(maxCapacity) || 0,
+    public_visible: publicVisible,
+    restaurant_id: nullToUndef(asString(raw.restaurant_id)),
+    created_at: nullToUndef(asString(raw.created_at)),
+    updated_at: nullToUndef(asString(raw.updated_at)),
   };
 }
 
-function normalizeReservation(row: any): Reservation | null {
-  if (!row?.id) return null;
+function normalizeReservation(raw: unknown): Reservation | null {
+  if (!isRecord(raw)) return null;
 
-  const paxFromDb = typeof row.pax === "number" ? row.pax : 0;
-  const adults = typeof row.guests_adults === "number" ? row.guests_adults : 0;
-  const children =
-    typeof row.guests_children === "number" ? row.guests_children : 0;
+  const id = asString(raw.id);
+  if (!id) return null;
+
+  const date = asString(raw.date) ?? "";
+  const time = asString(raw.time) ?? "";
+
+  // pax compat: pax | (guests_adults + guests_children)
+  const paxFromDb = asNumber(raw.pax) ?? 0;
+  const adults = asNumber(raw.guests_adults) ?? 0;
+  const children = asNumber(raw.guests_children) ?? 0;
   const paxComputed = paxFromDb || adults + children;
 
-  const status: ReservationStatus = isReservationStatus(row.status)
-    ? row.status
-    : "pending";
+  const areaRaw = asString(raw.area);
+  const area = areaRaw && areaRaw.trim() ? areaRaw : undefined;
+
+  const email = nullToUndef(asString(raw.email));
+  const notes = nullToUndef(asString(raw.notes));
+  const created_at = nullToUndef(asString(raw.created_at));
 
   return {
-    id: String(row.id),
-    name: String(row.name ?? ""),
-    phone: String(row.phone ?? ""),
-    email: row.email ?? undefined,
-    date: String(row.date ?? ""),
-    time: String(row.time ?? ""),
-    guests_adults: row.guests_adults ?? undefined,
-    guests_children: row.guests_children ?? undefined,
-    pax: paxComputed,
-    area: row.area ?? undefined,
-    status,
-    notes: row.notes ?? undefined,
-    created_at: row.created_at ?? undefined,
+    id,
+    name: asString(raw.name) ?? "",
+    phone: asString(raw.phone) ?? "",
+    email,
+    date,
+    time,
+    guests_adults: nullToUndef(asNumber(raw.guests_adults)),
+    guests_children: nullToUndef(asNumber(raw.guests_children)),
+    pax: Number(paxComputed) || 0,
+    area,
+    status: toReservationStatus(raw.status),
+    notes,
+    created_at,
   };
 }
 
 export default function ReservationsPage() {
   const [areas, setAreas] = useState<Area[]>([]);
-  const [areaNameMap, setAreaNameMap] = useState<Map<string, string>>(
-    new Map(),
-  );
+  const [areaNameMap, setAreaNameMap] = useState<Map<string, string>>(new Map());
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedReservation, setSelectedReservation] =
-    useState<Reservation | null>(null);
+  const [selectedReservation, setSelectedReservation] = useState<Reservation | null>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [orderBy, setOrderBy] = useState<
-    "orario" | "area-orario" | "chronology" | "waiting_list"
-  >("orario");
+  const [orderBy, setOrderBy] = useState<OrderBy>("orario");
 
   const today = new Date().toISOString().split("T")[0];
 
   // Fetch iniziale + realtime
   useEffect(() => {
+    let active = true;
+
     async function fetchAll() {
       setLoading(true);
 
@@ -153,24 +219,28 @@ export default function ReservationsPage() {
         supabase.from("reservations").select("*").eq("date", today),
       ]);
 
-      // ✅ FIX BUILD: niente cast forzato a Area[] con campi non presenti nei types
-      // ✅ READ ALL: se data è null → [], se è array → map di tutti gli elementi
-      const areasData: Area[] = (Array.isArray(resAreas.data) ? resAreas.data : [])
-        .map(normalizeArea)
-        .filter(Boolean) as Area[];
+      if (!active) return;
 
-      // Reservation rows (DB types) → UI normalize (fail-closed)
-      const resRows: ReservationRow[] = (resRes.data ?? []) as ReservationRow[];
-      const resData: Reservation[] = resRows
-        .map((r) => normalizeReservation(r))
-        .filter((x): x is Reservation => Boolean(x && x.id && x.date && x.time));
+      const areasUI: Area[] = [];
+      for (const item of asArray(resAreas.data)) {
+        const a = normalizeArea(item);
+        if (a) areasUI.push(a);
+      }
 
-      setAreas(areasData);
+      const resUI: Reservation[] = [];
+      for (const item of asArray(resRes.data)) {
+        const r = normalizeReservation(item);
+        // qui possiamo essere più “stretti”: se mancano date/time/id non entra in UI
+        if (r && r.id && r.date && r.time) resUI.push(r);
+      }
+
+      setAreas(areasUI);
+
       const m = new Map<string, string>();
-      areasData.forEach((a) => m.set(a.id, a.name));
+      areasUI.forEach((a) => m.set(a.id, a.name));
       setAreaNameMap(m);
 
-      setReservations(resData);
+      setReservations(resUI);
       setLoading(false);
     }
 
@@ -183,28 +253,30 @@ export default function ReservationsPage() {
         "postgres_changes",
         { event: "*", schema: "public", table: "reservations" },
         (payload) => {
-          const r = payload.new as any;
-          const old = payload.old as any | undefined;
+          const rawNew: unknown =
+            payload.eventType === "DELETE" ? payload.old : payload.new;
+          const rawOld: unknown = payload.old;
 
-          const newR = normalizeReservation(r);
-          const oldR = normalizeReservation(old);
+          const newR = normalizeReservation(rawNew);
+          const oldR = normalizeReservation(rawOld);
 
-          const isTodayNew = newR && newR.date === today;
-          const isTodayOld = oldR && oldR.date === today;
+          const isTodayNew = !!(newR && newR.date === today);
+          const isTodayOld = !!(oldR && oldR.date === today);
 
           setReservations((current) => {
             let next = [...current];
 
+            // rimuovo eventuali duplicati/vecchi
             if (oldR?.id) next = next.filter((x) => x.id !== oldR.id);
             if (newR?.id) next = next.filter((x) => x.id !== newR.id);
 
             if (payload.eventType === "DELETE") {
+              // per delete: aggiorno solo se l'old era today
               return isTodayOld ? next : current;
             }
 
-            if (!isTodayNew) {
-              return next;
-            }
+            // per insert/update: se non è today, non lo aggiungo
+            if (!isTodayNew) return next;
 
             return newR ? [...next, newR] : next;
           });
@@ -213,6 +285,7 @@ export default function ReservationsPage() {
       .subscribe();
 
     return () => {
+      active = false;
       channel.unsubscribe();
     };
   }, [today]);
@@ -227,15 +300,12 @@ export default function ReservationsPage() {
 
   // Stats
   const waitingList = reservations.filter((r) => r.status === "waiting_list");
-  const orderedReservations = reservations.filter(
-    (r) => r.status !== "waiting_list",
-  );
+  const orderedReservations = reservations.filter((r) => r.status !== "waiting_list");
 
   if (orderBy === "area-orario") {
     orderedReservations.sort(
       (a, b) =>
-        (a.area ?? "").localeCompare(b.area ?? "") ||
-        a.time.localeCompare(b.time),
+        (a.area ?? "").localeCompare(b.area ?? "") || a.time.localeCompare(b.time),
     );
   } else if (orderBy === "orario") {
     orderedReservations.sort((a, b) => a.time.localeCompare(b.time));
@@ -253,9 +323,7 @@ export default function ReservationsPage() {
     const tablesUsed = resList.length;
     const guestsUsed = resList.reduce((sum, r) => sum + (r.pax || 0), 0);
 
-    // max_capacity non garantito: fallback a 0 (evita NaN e crash)
-    const guestsTotal =
-      typeof area?.max_capacity === "number" ? area.max_capacity : 0;
+    const guestsTotal = area?.max_capacity ?? 0;
 
     return {
       tablesUsed,
@@ -276,16 +344,9 @@ export default function ReservationsPage() {
     return "bg-red-500";
   }
 
-  const totalBooked = orderedReservations.reduce(
-    (sum, r) => sum + (r.pax || 0),
-    0,
-  );
-  const totalConfirmed = orderedReservations.filter(
-    (r) => r.status === "confirmed",
-  ).length;
-  const totalPending = orderedReservations.filter(
-    (r) => r.status === "pending",
-  ).length;
+  const totalBooked = orderedReservations.reduce((sum, r) => sum + (r.pax || 0), 0);
+  const totalConfirmed = orderedReservations.filter((r) => r.status === "confirmed").length;
+  const totalPending = orderedReservations.filter((r) => r.status === "pending").length;
 
   if (loading) {
     return (
@@ -332,21 +393,15 @@ export default function ReservationsPage() {
               </div>
               <div className="bg-white/5 backdrop-blur-lg border border-white/10 rounded-xl p-6">
                 <p className="text-white/60 text-sm mb-2">Confermate</p>
-                <p className="text-3xl font-bold text-green-400">
-                  {totalConfirmed}
-                </p>
+                <p className="text-3xl font-bold text-green-400">{totalConfirmed}</p>
               </div>
               <div className="bg-white/5 backdrop-blur-lg border border-white/10 rounded-xl p-6">
                 <p className="text-white/60 text-sm mb-2">In Attesa</p>
-                <p className="text-3xl font-bold text-amber-400">
-                  {totalPending}
-                </p>
+                <p className="text-3xl font-bold text-amber-400">{totalPending}</p>
               </div>
               <div className="bg-white/5 backdrop-blur-lg border border-white/10 rounded-xl p-6">
                 <p className="text-white/60 text-sm mb-2">Lista Attesa</p>
-                <p className="text-3xl font-bold text-neutral-400">
-                  {waitingList.length}
-                </p>
+                <p className="text-3xl font-bold text-neutral-400">{waitingList.length}</p>
               </div>
             </div>
 
@@ -373,9 +428,7 @@ export default function ReservationsPage() {
                         </div>
                         <div className="w-full bg-white/10 rounded-full h-2">
                           <div
-                            className={`h-2 rounded-full ${getProgressColor(
-                              tablePercent,
-                            )}`}
+                            className={`h-2 rounded-full ${getProgressColor(tablePercent)}`}
                             style={{ width: `${tablePercent}%` }}
                           />
                         </div>
@@ -389,9 +442,7 @@ export default function ReservationsPage() {
                         </div>
                         <div className="w-full bg-white/10 rounded-full h-2">
                           <div
-                            className={`h-2 rounded-full ${getProgressColor(
-                              paxPercent,
-                            )}`}
+                            className={`h-2 rounded-full ${getProgressColor(paxPercent)}`}
                             style={{ width: `${paxPercent}%` }}
                           />
                         </div>
@@ -424,7 +475,7 @@ export default function ReservationsPage() {
             <div className="mb-8">
               <select
                 value={orderBy}
-                onChange={(e) => setOrderBy(e.target.value as any)}
+                onChange={(e) => setOrderBy(parseOrderBy(e.target.value))}
                 className="px-4 py-3 rounded-lg bg-white/5 border border-white/10 text-white focus:border-secondary-500 outline-none transition-all"
               >
                 <option value="orario">Per Orario</option>
@@ -436,61 +487,57 @@ export default function ReservationsPage() {
 
             {/* LISTA PRENOTAZIONI */}
             <div className="space-y-3">
-              {(orderBy !== "waiting_list" ? orderedReservations : waitingList)
-                .length === 0 ? (
+              {(orderBy !== "waiting_list" ? orderedReservations : waitingList).length === 0 ? (
                 <div className="text-center py-12 text-white/50">
                   Nessuna prenotazione per oggi.
                 </div>
               ) : (
-                (orderBy !== "waiting_list"
-                  ? orderedReservations
-                  : waitingList
-                ).map((reservation) => (
-                  <div
-                    key={reservation.id}
-                    className="bg-white/5 backdrop-blur-lg border border-white/10 rounded-lg p-4 flex items-center justify-between"
-                  >
-                    <div>
-                      <p className="text-white font-bold">
-                        {reservation.time} - {reservation.name}
-                      </p>
-                      <p className="text-white/60 text-sm">
-                        ({reservation.pax} pax)
-                      </p>
-                      {reservation.area && (
-                        <p className="text-white/40 text-xs">
-                          Area:{" "}
-                          {areaNameMap.get(reservation.area) || reservation.area}
+                (orderBy !== "waiting_list" ? orderedReservations : waitingList).map(
+                  (reservation) => (
+                    <div
+                      key={reservation.id}
+                      className="bg-white/5 backdrop-blur-lg border border-white/10 rounded-lg p-4 flex items-center justify-between"
+                    >
+                      <div>
+                        <p className="text-white font-bold">
+                          {reservation.time} - {reservation.name}
                         </p>
-                      )}
+                        <p className="text-white/60 text-sm">({reservation.pax} pax)</p>
+                        {reservation.area && (
+                          <p className="text-white/40 text-xs">
+                            Area:{" "}
+                            {areaNameMap.get(reservation.area) || reservation.area}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span
+                          className={`px-3 py-1 rounded-full text-xs font-bold ${statusColors[reservation.status]}`}
+                        >
+                          {statusLabels[reservation.status]}
+                        </span>
+                        <button
+                          onClick={() => {
+                            setSelectedReservation(reservation);
+                            setIsDetailModalOpen(true);
+                          }}
+                          className="p-1.5 rounded-lg bg-secondary-600/20 hover:bg-secondary-600/40 text-secondary-400 transition-colors"
+                        >
+                          <Eye size={16} />
+                        </button>
+                        <button
+                          onClick={() => {
+                            setSelectedReservation(reservation);
+                            setIsEditModalOpen(true);
+                          }}
+                          className="p-1.5 rounded-lg bg-primary-600/20 hover:bg-primary-600/40 text-primary-400 transition-colors"
+                        >
+                          <Edit2 size={16} />
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-3">
-                      <span
-                        className={`px-3 py-1 rounded-full text-xs font-bold ${statusColors[reservation.status]}`}
-                      >
-                        {statusLabels[reservation.status]}
-                      </span>
-                      <button
-                        onClick={() => {
-                          setSelectedReservation(reservation);
-                          setIsDetailModalOpen(true);
-                        }}
-                        className="p-1.5 rounded-lg bg-secondary-600/20 hover:bg-secondary-600/40 text-secondary-400 transition-colors"
-                      >
-                        <Eye size={16} />
-                      </button>
-                      <button
-                        onClick={() => {
-                          setSelectedReservation(reservation);
-                          setIsEditModalOpen(true);
-                        }}
-                        className="p-1.5 rounded-lg bg-primary-600/20 hover:bg-primary-600/40 text-primary-400 transition-colors"
-                      >
-                        <Edit2 size={16} />
-                      </button>
-                    </div>
-                  </div>
-                ))
+                  ),
+                )
               )}
             </div>
 

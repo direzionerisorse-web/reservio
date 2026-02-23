@@ -1,3 +1,4 @@
+// app/admin/page.tsx
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -12,7 +13,6 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
-import type { Database } from "@/lib/supabase/database.types";
 
 type ReservationStatus =
   | "confirmed"
@@ -20,11 +20,6 @@ type ReservationStatus =
   | "completed"
   | "cancelled"
   | "waiting_list";
-
-// DB rows (source of truth)
-type ReservationRow = Database["public"]["Tables"]["reservations"]["Row"];
-type AreaRow = Database["public"]["Tables"]["restaurant_areas"]["Row"];
-type WaitingListRow = Database["public"]["Tables"]["waiting_list"]["Row"];
 
 interface Reservation {
   id: string;
@@ -63,9 +58,33 @@ function getBarColor(percent: number) {
   return "from-cyan-400 to-emerald-400";
 }
 
-// -------- MAPPERS (2030-ready: DB -> UI model) --------
+// ============================================================
+// DBRaw → UI normalizers (no cast bugiardi)
+// ============================================================
+
+function isRecord(x: unknown): x is Record<string, unknown> {
+  return !!x && typeof x === "object" && !Array.isArray(x);
+}
+
+function asArray(x: unknown): unknown[] {
+  return Array.isArray(x) ? x : [];
+}
+
+function asString(x: unknown): string | null {
+  return typeof x === "string" ? x : null;
+}
+
+function asNumber(x: unknown): number | null {
+  if (typeof x === "number") return Number.isFinite(x) ? x : null;
+  if (typeof x === "string" && x.trim() !== "") {
+    const n = Number(x);
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
 function toReservationStatus(v: unknown): ReservationStatus {
-  const s = String(v || "");
+  const s = typeof v === "string" ? v : String(v ?? "");
   if (
     s === "confirmed" ||
     s === "pending" ||
@@ -79,39 +98,67 @@ function toReservationStatus(v: unknown): ReservationStatus {
   return "pending";
 }
 
-function rowToReservationUI(r: ReservationRow): Reservation {
+// -------- MAPPERS (2030-ready: DB -> UI model) --------
+
+function rowToReservationUI(raw: unknown): Reservation | null {
+  if (!isRecord(raw)) return null;
+
+  const id = asString(raw.id);
+  if (!id) return null;
+
+  const date = asString(raw.date) ?? "";
+  const time = asString(raw.time) ?? "";
+
+  // Legacy compat: pax | guests | (adults+children)
   const pax =
-    (r as any).pax ??
-    (r as any).guests ??
-    ((r as any).adults ?? 0) + ((r as any).children ?? 0);
+    asNumber(raw.pax) ??
+    asNumber(raw.guests) ??
+    ((asNumber(raw.adults) ?? 0) + (asNumber(raw.children) ?? 0));
+
+  const areaRaw = asString(raw.area);
+  const area = areaRaw && areaRaw.trim() ? areaRaw : undefined;
 
   return {
-    id: String(r.id),
-    date: String((r as any).date ?? ""),
-    time: String((r as any).time ?? ""),
+    id,
+    date,
+    time,
     guests: Number(pax ?? 0) || 0,
-    status: toReservationStatus((r as any).status),
-    area: (r as any).area ?? undefined, // DB può essere null
+    status: toReservationStatus(raw.status),
+    area,
   };
 }
 
-function rowToAreaUI(a: AreaRow): Area {
+function rowToAreaUI(raw: unknown): Area | null {
+  if (!isRecord(raw)) return null;
+
+  const id = asString(raw.id);
+  if (!id) return null;
+
+  const name = asString(raw.name) ?? "";
+
   // Alcuni schema hanno max_tables nullable + max_capacity potrebbe non esistere.
-  const maxTables = Number((a as any).max_tables ?? 0) || 0;
-  const maxCapacity = Number((a as any).max_capacity ?? 0) || 0;
+  const maxTables = asNumber(raw.max_tables) ?? 0;
+  const maxCapacity = asNumber(raw.max_capacity) ?? 0;
 
   return {
-    id: String((a as any).id),
-    name: String((a as any).name ?? ""),
-    max_tables: maxTables,
-    max_capacity: maxCapacity,
+    id,
+    name,
+    max_tables: Number(maxTables) || 0,
+    max_capacity: Number(maxCapacity) || 0,
   };
 }
 
-function rowToWaitingListUI(w: WaitingListRow): WaitingListItem {
+function rowToWaitingListUI(raw: unknown): WaitingListItem | null {
+  if (!isRecord(raw)) return null;
+
+  const id = asString(raw.id);
+  if (!id) return null;
+
+  const reservation_date = asString(raw.reservation_date) ?? "";
+
   return {
-    id: String((w as any).id),
-    reservation_date: String((w as any).reservation_date ?? ""),
+    id,
+    reservation_date,
   };
 }
 
@@ -148,29 +195,35 @@ export default function DashboardStandalone() {
       setLoading(true);
 
       const [res1, res2, res3] = await Promise.all([
-        supabase
-          .from("reservations")
-          .select("*")
-          .eq("date", today),
-        supabase
-          .from("restaurant_areas")
-          .select("*")
-          .order("name"),
-        supabase
-          .from("waiting_list")
-          .select("*")
-          .eq("reservation_date", today),
+        supabase.from("reservations").select("*").eq("date", today),
+        supabase.from("restaurant_areas").select("*").order("name"),
+        supabase.from("waiting_list").select("*").eq("reservation_date", today),
       ]);
 
       if (!active) return;
 
-      const rRows = (res1.data ?? []) as ReservationRow[];
-      const aRows = (res2.data ?? []) as AreaRow[];
-      const wRows = (res3.data ?? []) as WaitingListRow[];
+      // Normalizzazione: DBRaw (unknown) → UI (typed) senza cast bugiardi
+      const rUI: Reservation[] = [];
+      for (const item of asArray(res1.data)) {
+        const ui = rowToReservationUI(item);
+        if (ui) rUI.push(ui);
+      }
 
-      setReservations(rRows.map(rowToReservationUI));
-      setAreas(aRows.map(rowToAreaUI));
-      setWaitingList(wRows.map(rowToWaitingListUI));
+      const aUI: Area[] = [];
+      for (const item of asArray(res2.data)) {
+        const ui = rowToAreaUI(item);
+        if (ui) aUI.push(ui);
+      }
+
+      const wUI: WaitingListItem[] = [];
+      for (const item of asArray(res3.data)) {
+        const ui = rowToWaitingListUI(item);
+        if (ui) wUI.push(ui);
+      }
+
+      setReservations(rUI);
+      setAreas(aUI);
+      setWaitingList(wUI);
 
       setLoading(false);
     };
@@ -187,10 +240,8 @@ export default function DashboardStandalone() {
           const raw =
             payload.eventType === "DELETE" ? payload.old : payload.new;
 
-          const row = raw as ReservationRow | undefined;
-          if (!row) return;
-
-          const ui = rowToReservationUI(row);
+          const ui = rowToReservationUI(raw);
+          if (!ui) return;
 
           // Riguarda solo il giorno di oggi
           if (!ui.date || ui.date !== today) return;
@@ -209,10 +260,9 @@ export default function DashboardStandalone() {
           const raw =
             payload.eventType === "DELETE" ? payload.old : payload.new;
 
-          const row = raw as WaitingListRow | undefined;
-          if (!row) return;
+          const ui = rowToWaitingListUI(raw);
+          if (!ui) return;
 
-          const ui = rowToWaitingListUI(row);
           if (!ui.reservation_date || ui.reservation_date !== today) return;
 
           setWaitingList((old) => {
@@ -498,7 +548,9 @@ export default function DashboardStandalone() {
         <KpiCard
           title="Persone"
           value={totalGuests}
-          subtitle={`${todays.length} prenotazione${todays.length === 1 ? "" : "i"} oggi`}
+          subtitle={`${todays.length} prenotazione${
+            todays.length === 1 ? "" : "i"
+          } oggi`}
           icon={<Users className="w-5 h-5" />}
           color="cyan"
           onClick={() => goToReservationsWith({})}
@@ -534,9 +586,7 @@ export default function DashboardStandalone() {
           icon={<Users className="w-5 h-5" />}
           color="blue"
           onClick={() => goToReservationsWith({})}
-          percent={
-            totalTables ? Math.round((usedTables / totalTables) * 100) : 0
-          }
+          percent={totalTables ? Math.round((usedTables / totalTables) * 100) : 0}
         />
       </section>
 
