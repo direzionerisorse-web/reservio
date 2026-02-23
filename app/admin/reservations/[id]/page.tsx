@@ -14,7 +14,34 @@ type ReservationStatus =
   | "cancelled"
   | "waiting_list";
 
-interface Reservation {
+/** DB RAW: può contenere null + campi legacy */
+type ReservationDB = {
+  id: string;
+  restaurant_id?: string | null;
+  name: string | null;
+  phone: string | null;
+  email?: string | null;
+  date: string | null;
+  time: string | null;
+
+  pax?: number | null;
+  guests_adults?: number | null;
+  guests_children?: number | null;
+  adults?: number | null;
+  children?: number | null;
+
+  area_id?: string | null;
+  area?: string | null;
+
+  status?: ReservationStatus | string | null;
+  special_requests?: string | null;
+  notes?: string | null;
+
+  [key: string]: unknown;
+};
+
+/** UI: no null */
+type ReservationUI = {
   id: string;
   restaurant_id?: string | null;
   name: string;
@@ -22,43 +49,127 @@ interface Reservation {
   email?: string;
   date: string;
   time: string;
+
+  pax: number;
   guests_adults?: number;
   guests_children?: number;
-  pax: number;
+
+  // chiave area (id o nome legacy)
   area?: string;
+
   status: ReservationStatus;
   special_requests?: string;
   notes?: string;
+};
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null;
 }
 
-function getRestaurantIdFromStore(store: any): string | null {
-  const cands = [
-    store?.restaurantId,
-    store?.restaurant_id,
-    store?.selectedRestaurantId,
-    store?.currentRestaurantId,
-    store?.restaurant?.id,
-    store?.selectedRestaurant?.id,
+function getRestaurantIdFromStore(store: unknown): string | null {
+  if (!isRecord(store)) return null;
+
+  const restaurant = isRecord(store.restaurant) ? store.restaurant : null;
+  const selectedRestaurant = isRecord(store.selectedRestaurant)
+    ? store.selectedRestaurant
+    : null;
+
+  const cands: unknown[] = [
+    store.restaurantId,
+    store.restaurant_id,
+    store.selectedRestaurantId,
+    store.currentRestaurantId,
+    restaurant?.id,
+    selectedRestaurant?.id,
   ];
+
   const found = cands.find((v) => typeof v === "string" && v.trim());
   return found ? String(found).trim() : null;
+}
+
+function safeInt(v: unknown, fallback = 0): number {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function safeText(v: unknown): string | undefined {
+  if (v === null || v === undefined) return undefined;
+  const s = String(v).trim();
+  return s ? s : undefined;
+}
+
+function normalizeStatus(v: unknown): ReservationStatus {
+  const s = safeText(v);
+  if (
+    s === "confirmed" ||
+    s === "pending" ||
+    s === "completed" ||
+    s === "cancelled" ||
+    s === "waiting_list"
+  )
+    return s;
+  return "confirmed";
+}
+
+function computePax(r: ReservationDB): number {
+  const pax = safeInt(r.pax, -1);
+  if (pax > 0) return pax;
+
+  const a = safeInt(r.guests_adults ?? r.adults, 0);
+  const c = safeInt(r.guests_children ?? r.children, 0);
+  const sum = a + c;
+  return sum > 0 ? sum : 0;
+}
+
+function normalizeReservation(r: ReservationDB): ReservationUI {
+  const adults = r.guests_adults ?? r.adults;
+  const children = r.guests_children ?? r.children;
+
+  const areaKey = safeText(r.area_id ?? r.area);
+
+  return {
+    id: String(r.id),
+    restaurant_id: r.restaurant_id ?? null,
+    name: String(r.name ?? "").trim(),
+    phone: String(r.phone ?? "").trim(),
+    email: safeText(r.email),
+    date: String(r.date ?? "").trim(),
+    time: String(r.time ?? "").trim(),
+    pax: computePax(r),
+    guests_adults:
+      adults === null || adults === undefined ? undefined : safeInt(adults, 0),
+    guests_children:
+      children === null || children === undefined
+        ? undefined
+        : safeInt(children, 0),
+    area: areaKey,
+    status: normalizeStatus(r.status),
+    special_requests: safeText(r.special_requests),
+    notes: safeText(r.notes),
+  };
 }
 
 export default function ReservationDetailPage() {
   const router = useRouter();
   const params = useParams();
-  const id = String((params as any)?.id || "").trim();
+
+  // ✅ niente any: tipizzo il params come record e leggo id in modo safe
+  const id = useMemo(() => {
+    const p = params as unknown as Record<string, string | string[] | undefined>;
+    const v = p?.id;
+    return Array.isArray(v) ? String(v[0] ?? "").trim() : String(v ?? "").trim();
+  }, [params]);
 
   const store = useRestaurantStore();
   const restaurantId = useMemo(() => getRestaurantIdFromStore(store), [store]);
 
   const [loading, setLoading] = useState(true);
-  const [reservation, setReservation] = useState<Reservation | null>(null);
+  const [reservation, setReservation] = useState<ReservationUI | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isEditOpen, setIsEditOpen] = useState(false);
 
-  useEffect(() => {
-    (async () => {
+  const fetchDetail = useMemo(() => {
+    return async () => {
       setLoading(true);
       setError(null);
 
@@ -74,34 +185,50 @@ export default function ReservationDetailPage() {
           return;
         }
 
+        // ✅ TS-proof: dopo la guard, restaurantId è string
+        const rid: string = restaurantId;
+
         const { data, error: e } = await supabase
           .from("reservations")
           .select("*")
           .eq("id", id)
-          .eq("restaurant_id", restaurantId)
+          .eq("restaurant_id", rid)
           .single();
 
         if (e) throw e;
-        setReservation((data as Reservation) || null);
-      } catch (err: any) {
+
+        // DBRaw → normalize → UI (no null)
+        const raw = (data as unknown) as ReservationDB;
+        setReservation(raw ? normalizeReservation(raw) : null);
+      } catch (err: unknown) {
         console.error("❌ Errore fetch dettaglio:", err);
-        setError(err?.message || "Errore sconosciuto");
+        const msg =
+          isRecord(err) && typeof err.message === "string"
+            ? err.message
+            : "Errore sconosciuto";
+        setError(msg);
         setReservation(null);
       } finally {
         setLoading(false);
       }
-    })();
+    };
   }, [id, restaurantId]);
+
+  useEffect(() => {
+    fetchDetail();
+  }, [fetchDetail]);
 
   const handleDelete = async () => {
     if (!reservation || !restaurantId) return;
     if (!window.confirm("Vuoi davvero eliminare questa prenotazione?")) return;
 
+    const rid: string = restaurantId;
+
     const { error } = await supabase
       .from("reservations")
       .delete()
       .eq("id", reservation.id)
-      .eq("restaurant_id", restaurantId);
+      .eq("restaurant_id", rid);
 
     if (error) {
       console.error("❌ Delete error:", error);
@@ -242,14 +369,7 @@ export default function ReservationDetailPage() {
           onClose={() => setIsEditOpen(false)}
           onSuccess={async () => {
             setIsEditOpen(false);
-            // refresh dettaglio
-            const { data } = await supabase
-              .from("reservations")
-              .select("*")
-              .eq("id", reservation.id)
-              .eq("restaurant_id", restaurantId)
-              .single();
-            setReservation((data as Reservation) || null);
+            await fetchDetail();
           }}
         />
       )}
