@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckCircle2,
   Clock,
@@ -17,10 +17,55 @@ interface Reservation {
   time: string;
   date: string;
   area?: string;
-  table_number?: string;
+  table_number?: number;
   checked_in_at?: string;
   pax?: number;
   status?: string;
+}
+
+function todayISO(): string {
+  return new Date().toISOString().split("T")[0];
+}
+
+/**
+ * DBRaw shape coerente col select: valori nullable → normalizziamo in UI
+ * (Enterprise 2030: DBRaw (nullable) → normalize → UI (undefined/optional))
+ */
+type ReservationDBRaw = {
+  id: string | number | null;
+  name: string | null;
+  time: string | null;
+  date: string | null;
+  area: string | null;
+  table_number: number | null;
+  checked_in_at: string | null;
+  pax: number | null;
+  status: string | null;
+};
+
+function asStringOrEmpty(v: unknown): string {
+  return typeof v === "string" ? v : v == null ? "" : String(v);
+}
+
+function rowToReservation(raw: unknown): Reservation | null {
+  if (!raw || typeof raw !== "object") return null;
+
+  const r = raw as Partial<ReservationDBRaw>;
+
+  if (r.id == null) return null;
+
+  return {
+    id: String(r.id),
+    name: asStringOrEmpty(r.name),
+    time: asStringOrEmpty(r.time),
+    date: asStringOrEmpty(r.date),
+    // 🔥 fix Vercel: null → undefined (area?: string)
+    area: r.area ?? undefined,
+    table_number: r.table_number ?? undefined,
+    checked_in_at: r.checked_in_at ?? undefined,
+    pax: r.pax ?? undefined,
+    status: r.status ?? undefined,
+  };
 }
 
 export default function CheckInPage() {
@@ -28,38 +73,63 @@ export default function CheckInPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const aliveRef = useRef(true);
+  const debounceTimerRef = useRef<number | null>(null);
+  const inFlightRef = useRef<Promise<void> | null>(null);
+
+  const today = useMemo(() => todayISO(), []);
+
   const fetchTodayCheckins = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const today = new Date().toISOString().split("T")[0];
+    if (inFlightRef.current) return inFlightRef.current;
 
-      // ==================== QUERY CORRETTA ====================
-      // Cerca le prenotazioni di oggi che hanno checked_in_at (sono state oggetto di check-in)
-      const { data, error: queryError } = await supabase
-        .from("reservations")
-        .select(
-          "id, name, time, date, area, table_number, checked_in_at, pax, status",
-        )
-        .eq("date", today)
-        .not("checked_in_at", "is", null) // Filtra solo quelle con check-in registrato
-        .order("checked_in_at", { ascending: false });
+    const p = (async () => {
+      setLoading(true);
+      setError(null);
 
-      if (queryError) throw queryError;
+      try {
+        const { data, error: queryError } = await supabase
+          .from("reservations")
+          .select(
+            "id, name, time, date, area, table_number, checked_in_at, pax, status"
+          )
+          .eq("date", today)
+          .not("checked_in_at", "is", null)
+          .order("checked_in_at", { ascending: false });
 
-      setTodayCheckins(data || []);
-    } catch (err: any) {
-      console.error("Errore caricamento check-in:", err);
-      setError(err?.message || "Errore nel caricamento dei dati");
-    } finally {
-      setLoading(false);
-    }
+        if (queryError) throw queryError;
+
+        const rows: unknown[] = Array.isArray(data) ? data : [];
+
+        const normalized: Reservation[] = rows
+          .map(rowToReservation)
+          .filter((x): x is Reservation => Boolean(x));
+
+        if (aliveRef.current) setTodayCheckins(normalized);
+      } catch (err: unknown) {
+        console.error("Errore caricamento check-in:", err);
+        if (aliveRef.current) {
+          const msg =
+            err && typeof err === "object" && "message" in err
+              ? asStringOrEmpty((err as any).message)
+              : "Errore nel caricamento dei dati";
+          setError(msg);
+        }
+      } finally {
+        if (aliveRef.current) setLoading(false);
+      }
+    })();
+
+    inFlightRef.current = p.finally(() => {
+      inFlightRef.current = null;
+    });
+
+    return inFlightRef.current;
   };
 
   useEffect(() => {
-    fetchTodayCheckins();
+    aliveRef.current = true;
+    void fetchTodayCheckins();
 
-    // ==================== REALTIME SUBSCRIPTION ====================
     const channel = supabase
       .channel("checkin-realtime")
       .on(
@@ -68,20 +138,32 @@ export default function CheckInPage() {
           event: "*",
           schema: "public",
           table: "reservations",
-          filter: `date=eq.${new Date().toISOString().split("T")[0]}`,
+          filter: `date=eq.${today}`,
         },
-        () => fetchTodayCheckins(),
+        () => {
+          if (debounceTimerRef.current) {
+            window.clearTimeout(debounceTimerRef.current);
+          }
+          debounceTimerRef.current = window.setTimeout(() => {
+            void fetchTodayCheckins();
+          }, 250);
+        }
       )
       .subscribe();
 
     return () => {
+      aliveRef.current = false;
+      if (debounceTimerRef.current) {
+        window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
       supabase.removeChannel(channel);
     };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [today]);
 
   return (
     <div className="p-6 lg:p-10 space-y-10">
-      {/* TITOLO + DESCRIZIONE */}
       <div className="space-y-2">
         <h1 className="text-3xl font-bold bg-gradient-to-r from-secondary-400 to-primary-400 bg-clip-text text-transparent">
           Check-in & Reception
@@ -91,10 +173,8 @@ export default function CheckInPage() {
         </p>
       </div>
 
-      {/* BLOCCO QR SCANNER */}
       <QRScanner />
 
-      {/* LISTA CHECK-IN DI OGGI */}
       <section className="border border-white/10 rounded-2xl p-6 bg-gradient-to-br from-neutral-900 to-neutral-950">
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-xl font-semibold text-white flex gap-2 items-center">
@@ -102,7 +182,7 @@ export default function CheckInPage() {
             Check-in di oggi
           </h2>
           <button
-            onClick={fetchTodayCheckins}
+            onClick={() => void fetchTodayCheckins()}
             disabled={loading}
             className="px-3 py-2 rounded-lg bg-white/10 text-white hover:bg-white/20 text-xs flex items-center gap-2 disabled:opacity-50"
           >
@@ -111,7 +191,6 @@ export default function CheckInPage() {
           </button>
         </div>
 
-        {/* ERRORE */}
         {error && (
           <div className="mb-4 p-4 rounded-lg bg-red-500/10 border border-red-500/20 flex gap-2 items-start">
             <AlertTriangle className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
@@ -122,7 +201,6 @@ export default function CheckInPage() {
           </div>
         )}
 
-        {/* LOADING */}
         {loading ? (
           <div className="flex items-center justify-center py-12">
             <div className="animate-spin">
@@ -138,9 +216,6 @@ export default function CheckInPage() {
             <p className="text-white/60 text-sm">
               Nessun check-in registrato al momento.
             </p>
-            <p className="text-white/40 text-xs mt-2">
-              I check-in appariranno qui quando vengono effettuati.
-            </p>
           </div>
         ) : (
           <div className="space-y-4">
@@ -150,7 +225,6 @@ export default function CheckInPage() {
                 className="border border-white/10 rounded-xl p-4 bg-gradient-to-r from-green-500/5 to-transparent hover:bg-white/10 transition-all"
               >
                 <div className="flex items-center justify-between gap-4">
-                  {/* SINISTRA: DATI CLIENTE */}
                   <div className="flex-1">
                     <div className="flex items-center gap-2 mb-1">
                       <p className="text-white font-semibold">{res.name}</p>
@@ -159,7 +233,9 @@ export default function CheckInPage() {
                     <p className="text-white/70 text-sm">
                       Tavolo:{" "}
                       <span className="font-medium text-white">
-                        {res.table_number || "—"}
+                        {typeof res.table_number === "number"
+                          ? res.table_number
+                          : "—"}
                       </span>{" "}
                       · Area:{" "}
                       <span className="font-medium text-white">
@@ -172,43 +248,25 @@ export default function CheckInPage() {
                       {res.checked_in_at
                         ? new Date(res.checked_in_at).toLocaleTimeString(
                             "it-IT",
-                            {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            },
+                            { hour: "2-digit", minute: "2-digit" }
                           )
                         : "--:--"}
                     </p>
                   </div>
 
-                  {/* DESTRA: ORA PRENOTAZIONE E AREA */}
                   <div className="flex flex-col items-end gap-3">
                     <div className="flex items-center gap-2 text-secondary-300 text-sm font-medium">
                       <Clock className="w-4 h-4" />
                       {res.time}
                     </div>
-                    <div className="text-xs bg-secondary-500/20 text-secondary-300 px-3 py-1.5 rounded-lg font-semibold">
-                      {res.area || "—"}
-                    </div>
                     <div className="text-xs bg-green-500/20 text-green-300 px-2 py-1 rounded">
-                      {res.pax} {res.pax === 1 ? "ospite" : "ospiti"}
+                      {typeof res.pax === "number" ? res.pax : 0}{" "}
+                      {res.pax === 1 ? "ospite" : "ospiti"}
                     </div>
                   </div>
                 </div>
               </div>
             ))}
-          </div>
-        )}
-
-        {/* CONTATORE */}
-        {todayCheckins.length > 0 && (
-          <div className="mt-6 pt-4 border-t border-white/10">
-            <p className="text-white/50 text-sm">
-              <span className="text-white font-semibold">
-                {todayCheckins.length}
-              </span>{" "}
-              check-in registrati oggi
-            </p>
           </div>
         )}
       </section>
