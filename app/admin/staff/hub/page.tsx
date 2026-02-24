@@ -48,6 +48,14 @@ type DirectorSummary = {
   updated_at?: string | null;
 };
 
+type ServiceOrderMini = {
+  id: string;
+  service_date: string | null;
+  title: string | null;
+  created_at: string | null;
+  targets: any;
+};
+
 function clsx(...xs: Array<string | false | null | undefined>) {
   return xs.filter(Boolean).join(" ");
 }
@@ -167,6 +175,54 @@ function extractNumberFromTitle(title: string, label: "Pax previsti" | "Task") {
   return Number.isFinite(n) ? n : null;
 }
 
+function normalizeTimeHHMM(v: unknown) {
+  const s = String(v ?? "").trim();
+  if (!s) return "";
+  const m = s.match(/^(\d{1,2}):(\d{2})/);
+  if (!m) return s;
+  const hh = String(m[1]).padStart(2, "0");
+  const mm = String(m[2]).padStart(2, "0");
+  return `${hh}:${mm}`;
+}
+
+function pickTargetsObj(targets: any) {
+  // targets può essere oggetto o array: prendiamo il primo oggetto “sensato”
+  if (!targets) return null;
+  if (Array.isArray(targets)) {
+    for (const x of targets) {
+      if (x && typeof x === "object") return x;
+    }
+    return null;
+  }
+  if (targets && typeof targets === "object") return targets;
+  return null;
+}
+
+function miniLineFromOrder(o: ServiceOrderMini) {
+  const t = pickTargetsObj(o.targets) || {};
+  const time = normalizeTimeHHMM(t?.event_time || t?.preferred_time || "");
+  const pax =
+    typeof t?.guests_total === "number"
+      ? t.guests_total
+      : typeof t?.guests === "number"
+        ? t.guests
+        : null;
+
+  const location = String(t?.location || t?.place || t?.area || "").trim();
+  const cx =
+    String(t?.contact?.full_name || t?.contact_name || t?.full_name || "").trim() ||
+    "";
+
+  const parts: string[] = [];
+  if (time) parts.push(`Ore ${time}`);
+  if (typeof pax === "number") parts.push(`${pax} persone`);
+  if (location) parts.push(`Zona: ${location}`);
+  if (cx) parts.push(`Cliente: ${cx}`);
+
+  const line = parts.join(" · ").trim();
+  return line || (o.title || "Ordine di servizio");
+}
+
 export default function StaffHubPage() {
   const sp = useSearchParams();
   const router = useRouter();
@@ -191,6 +247,8 @@ export default function StaffHubPage() {
   const [activeStaffCount, setActiveStaffCount] = useState<number>(0);
   const [summary, setSummary] = useState<OpsShiftSummary | null>(null);
   const [todayAbsences, setTodayAbsences] = useState<number>(0);
+
+  const [serviceOrders, setServiceOrders] = useState<ServiceOrderMini[]>([]);
 
   const [director, setDirector] = useState<DirectorSummary>({
     status: "ok",
@@ -226,7 +284,7 @@ export default function StaffHubPage() {
     setErr(null);
 
     try {
-      const [rRes, staffRes, sumRes, absRes] = await Promise.all([
+      const [rRes, staffRes, sumRes, absRes, ordersRes] = await Promise.all([
         sb.from("restaurants").select("id,name").eq("id", rid).maybeSingle(),
         sb
           .from("staff_people")
@@ -245,6 +303,13 @@ export default function StaffHubPage() {
           .eq("restaurant_id", rid)
           .lte("date_from", today)
           .gte("date_to", today),
+        sb
+          .from("ops_service_orders")
+          .select("id,service_date,title,created_at,targets")
+          .eq("restaurant_id", rid)
+          .eq("service_date", today)
+          .order("created_at", { ascending: false })
+          .limit(3),
       ]);
 
       if (rRes?.error) console.warn(rRes.error);
@@ -273,6 +338,13 @@ export default function StaffHubPage() {
         setTodayAbsences(0);
       } else {
         setTodayAbsences(((absRes.data as any[]) ?? []).length);
+      }
+
+      if (ordersRes?.error) {
+        // non blocchiamo l’hub: semplicemente non mostriamo la mini lista
+        setServiceOrders([]);
+      } else {
+        setServiceOrders(((ordersRes.data as any[]) ?? []) as ServiceOrderMini[]);
       }
     } catch (e: any) {
       setErr(e?.message || "Errore inatteso.");
@@ -413,6 +485,8 @@ export default function StaffHubPage() {
     if (planned <= 0 && present <= 0) return null;
     return { planned, present };
   }, [summary]);
+
+  const serviceOrdersCount = serviceOrders.length;
 
   return (
     <main className="min-h-[calc(100vh-1px)] bg-[radial-gradient(1200px_700px_at_10%_-10%,rgba(34,211,238,0.08),transparent_55%),radial-gradient(900px_600px_at_110%_10%,rgba(167,139,250,0.07),transparent_45%),linear-gradient(to_bottom,#020617,#020617,#0b1224)] text-slate-50 px-4 sm:px-6 py-6">
@@ -628,13 +702,51 @@ export default function StaffHubPage() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="text-xs text-slate-400/80">Operazioni</div>
-                <div className="text-lg font-semibold">Service Orders</div>
+                <div className="text-lg font-semibold inline-flex items-center gap-2">
+                  Service Orders
+                  {serviceOrdersCount > 0 ? (
+                    <span className="text-[11px] px-2 py-0.5 rounded-full border border-white/10 bg-white/5 text-slate-200/85">
+                      {serviceOrdersCount} oggi
+                    </span>
+                  ) : null}
+                </div>
                 <p className="mt-1 text-sm text-slate-300/75">
                   Ordini per reparti, invio e stampa.
                 </p>
               </div>
               <ClipboardList className="w-6 h-6 text-slate-200/80" />
             </div>
+
+            {serviceOrdersCount > 0 ? (
+              <div className="mt-4 space-y-2">
+                {serviceOrders.slice(0, 3).map((o) => (
+                  <div
+                    key={o.id}
+                    className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2"
+                  >
+                    <div className="text-sm font-semibold text-slate-100/90 truncate">
+                      {o.title || "Ordine di servizio"}
+                    </div>
+                    <div className="mt-1 text-xs text-slate-300/75 truncate">
+                      {miniLineFromOrder(o)}
+                    </div>
+
+                    <div className="mt-2 flex gap-2">
+                      <Link
+                        href={`/admin/service-orders/${encodeURIComponent(o.id)}`}
+                        className="inline-flex items-center gap-2 rounded-xl bg-white/10 hover:bg-white/14 border border-white/10 px-3 py-1.5 text-xs font-semibold"
+                      >
+                        Apri <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="mt-4 text-sm text-slate-300/70">
+                Nessun ordine registrato per oggi.
+              </div>
+            )}
 
             <div className="mt-4 flex gap-2">
               <Link
@@ -643,6 +755,19 @@ export default function StaffHubPage() {
               >
                 Apri <ArrowRight className="w-4 h-4" />
               </Link>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (!tenantId) return;
+                  void loadAll(tenantId);
+                }}
+                className="inline-flex items-center gap-2 rounded-2xl bg-white/6 hover:bg-white/10 border border-white/10 px-4 py-2 text-sm font-medium text-slate-200"
+                title="Aggiorna"
+              >
+                <RefreshCw className="w-4 h-4" />
+                Aggiorna
+              </button>
             </div>
           </div>
         </div>

@@ -1,0 +1,391 @@
+// app/api/admin/service-orders/sync/route.ts
+import { NextResponse, type NextRequest } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+
+function mustEnv(name: string) {
+  const v = process.env[name];
+  return v && String(v).trim() ? String(v).trim() : null;
+}
+
+function getSupabaseUrl() {
+  return (
+    mustEnv("SUPABASE_URL") ||
+    mustEnv("NEXT_PUBLIC_SUPABASE_URL") ||
+    mustEnv("NEXT_PUBLIC_SUPABASE_PROJECT_URL")
+  );
+}
+
+function getAnonKey() {
+  return mustEnv("SUPABASE_ANON_KEY") || mustEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY");
+}
+
+function getServiceRoleKey() {
+  return mustEnv("SUPABASE_SERVICE_ROLE_KEY");
+}
+
+function parseCookieHeader(cookieHeader: string | null): Record<string, string> {
+  const out: Record<string, string> = {};
+  const raw = String(cookieHeader || "");
+  if (!raw) return out;
+
+  const parts = raw
+    .split(";")
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  for (const p of parts) {
+    const idx = p.indexOf("=");
+    if (idx <= 0) continue;
+    const k = p.slice(0, idx).trim();
+    const v = p.slice(idx + 1).trim();
+    if (!k) continue;
+    out[k] = v;
+  }
+  return out;
+}
+
+function extractBearerToken(req: NextRequest): string {
+  // 1) Authorization: Bearer <token>
+  const auth = req.headers.get("authorization");
+  if (auth && /^Bearer\s+/i.test(auth)) {
+    const t = auth.replace(/^Bearer\s+/i, "").trim();
+    if (t) return t;
+  }
+
+  // 2) Cookie: sb-access-token=<token>
+  const cookies = parseCookieHeader(req.headers.get("cookie"));
+  const direct = cookies["sb-access-token"];
+  if (direct) return decodeURIComponent(direct);
+
+  // 3) Cookie: sb-<projectref>-auth-token=<urlencoded json>
+  const authTokenCookieKey = Object.keys(cookies).find((k) => /^sb-.*-auth-token$/i.test(k));
+  if (authTokenCookieKey) {
+    const raw = cookies[authTokenCookieKey];
+    try {
+      const decoded = decodeURIComponent(raw);
+      const obj = JSON.parse(decoded);
+      const t =
+        obj?.access_token ||
+        obj?.currentSession?.access_token ||
+        obj?.session?.access_token ||
+        "";
+      if (t && typeof t === "string") return t.trim();
+    } catch {
+      // ignore
+    }
+  }
+
+  return "";
+}
+
+function safeStr(v: unknown, max = 1600) {
+  const s = String(v ?? "").trim();
+  if (!s) return "";
+  return s.length > max ? s.slice(0, max) : s;
+}
+
+function isValidUuid(v: string) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
+}
+
+function isISODate(v: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(v);
+}
+
+function clampInt(n: any) {
+  const x = Number.isFinite(n) ? Number(n) : parseInt(String(n || "0"), 10);
+  if (!Number.isFinite(x)) return 0;
+  return Math.max(0, Math.floor(x));
+}
+
+type SyncPayload = {
+  restaurant_id: string;
+  service_date: string;
+
+  // “evento”
+  event_type?: string;
+  event_time?: string;
+  location?: string;
+
+  // pax
+  adults?: number;
+  children?: number;
+
+  // referente
+  contact_name?: string;
+  contact_phone?: string;
+
+  // contenuti
+  menu?: string;
+  drinks?: string;
+
+  // per reparto
+  dept_tasks?: Record<string, string>;
+
+  // interno
+  recommendations?: string;
+  internal_notes?: string;
+};
+
+function fmtDateIT(iso: string) {
+  const [y, m, d] = iso.split("-").map((v) => parseInt(v, 10));
+  const dt = new Date(y, (m || 1) - 1, d || 1);
+  return dt.toLocaleDateString("it-IT", {
+    weekday: "long",
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  });
+}
+
+function normalizeTimeHHMM(v: string | undefined | null) {
+  const s = String(v || "").trim();
+  if (!s) return "";
+  const m = s.match(/^(\d{1,2}):(\d{2})/);
+  if (!m) return s;
+  const hh = String(m[1]).padStart(2, "0");
+  const mm = String(m[2]).padStart(2, "0");
+  return `${hh}:${mm}`;
+}
+
+function buildOrderTitle(p: SyncPayload) {
+  const who = safeStr(p.contact_name, 80) || "Cliente";
+  const type = safeStr(p.event_type, 60);
+  if (type) return safeStr(`Evento: ${type} · ${who}`, 80);
+  return safeStr(`Ordine di servizio · ${who}`, 80);
+}
+
+function buildOrderMessage(p: SyncPayload) {
+  const dateLabel = fmtDateIT(p.service_date);
+  const time = normalizeTimeHHMM(p.event_time);
+  const place = safeStr(p.location, 120) || "—";
+  const type = safeStr(p.event_type, 120) || "—";
+
+  const adults = clampInt(p.adults);
+  const children = clampInt(p.children);
+  const total = adults + children;
+
+  const refName = safeStr(p.contact_name, 120);
+  const refPhone = safeStr(p.contact_phone, 40);
+
+  const lines: string[] = [];
+  lines.push(`ORDINE DI SERVIZIO · ${p.service_date}`);
+  lines.push(dateLabel);
+  lines.push("");
+
+  lines.push(`Evento: ${type}`);
+  if (time) lines.push(`Ora: ${time}`);
+  lines.push(`Luogo: ${place}`);
+  lines.push(`Persone: ${total} (adulti ${adults}${children ? ` + bimbi ${children}` : ""})`);
+  lines.push("");
+
+  if (refName || refPhone) {
+    lines.push(`Referente: ${refName || "—"}${refPhone ? ` · ${refPhone}` : ""}`);
+    lines.push("");
+  }
+
+  if (safeStr(p.menu, 5000)) {
+    lines.push("MENU");
+    lines.push(safeStr(p.menu, 5000));
+    lines.push("");
+  }
+
+  if (safeStr(p.drinks, 5000)) {
+    lines.push("BEVANDE");
+    lines.push(safeStr(p.drinks, 5000));
+    lines.push("");
+  }
+
+  // Reparti: testo “pulito” (solo se c’è qualcosa)
+  const tasks = p.dept_tasks && typeof p.dept_tasks === "object" ? p.dept_tasks : null;
+  if (tasks) {
+    const entries = Object.entries(tasks).filter(([, v]) => safeStr(v, 2000));
+    if (entries.length) {
+      lines.push("ISTRUZIONI PER REPARTI");
+      for (const [deptId, txt] of entries.slice(0, 12)) {
+        lines.push("");
+        lines.push(`• Reparto ${deptId}`);
+        lines.push(safeStr(txt, 2000));
+      }
+      lines.push("");
+    }
+  }
+
+  const rec = safeStr(p.recommendations, 4000);
+  const notes = safeStr(p.internal_notes, 4000);
+  if (rec || notes) {
+    lines.push("NOTE INTERNE");
+    if (rec) {
+      lines.push("");
+      lines.push("Raccomandazioni:");
+      lines.push(rec);
+    }
+    if (notes) {
+      lines.push("");
+      lines.push("Note:");
+      lines.push(notes);
+    }
+  }
+
+  return lines.join("\n").trim();
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = (await req.json().catch(() => null)) as SyncPayload | null;
+
+    const restaurantId = String(body?.restaurant_id || "").trim();
+    const serviceDate = String(body?.service_date || "").trim();
+
+    if (!restaurantId || !isValidUuid(restaurantId)) {
+      return NextResponse.json({ ok: false, error: "Ristorante mancante o non valido." }, { status: 400 });
+    }
+    if (!serviceDate || !isISODate(serviceDate)) {
+      return NextResponse.json({ ok: false, error: "Data non valida." }, { status: 400 });
+    }
+
+    const url = getSupabaseUrl();
+    const anonKey = getAnonKey();
+    const serviceKey = getServiceRoleKey();
+    if (!url || !anonKey || !serviceKey) {
+      return NextResponse.json({ ok: false, error: "Configurazione server incompleta." }, { status: 500 });
+    }
+
+    // Auth (fail-closed)
+    const token = extractBearerToken(req);
+    if (!token) {
+      return NextResponse.json({ ok: false, error: "Accesso non autorizzato." }, { status: 401 });
+    }
+
+    const authClient = createClient(url, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: `Bearer ${token}` } },
+    });
+
+    const { data: userData, error: userErr } = await authClient.auth.getUser();
+    const user = userData?.user ?? null;
+    if (userErr || !user?.id) {
+      return NextResponse.json({ ok: false, error: "Accesso non autorizzato." }, { status: 401 });
+    }
+
+    // Admin client (service role) + membership gate
+    const admin = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { "X-Client-Info": "wepax-admin-service-orders-sync" } },
+    });
+
+    const { data: mem, error: memErr } = await admin
+      .from("restaurant_members")
+      .select("user_id,restaurant_id,role")
+      .eq("restaurant_id", restaurantId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (memErr || !(mem as any)?.user_id) {
+      return NextResponse.json({ ok: false, error: "Permesso negato per questo ristorante." }, { status: 403 });
+    }
+
+    const adults = clampInt(body?.adults);
+    const children = clampInt(body?.children);
+    const total = adults + children;
+
+    const time = normalizeTimeHHMM(body?.event_time);
+    const targets = {
+      kind: "staff_service_order_v2",
+      source: "staff_service_orders",
+      service_date: serviceDate,
+      event_type: safeStr(body?.event_type, 140) || null,
+      event_time: time || null,
+      location: safeStr(body?.location, 140) || null,
+      guests_total: total,
+      guests_adults: adults,
+      guests_children: children,
+      contact: {
+        full_name: safeStr(body?.contact_name, 120) || null,
+        phone: safeStr(body?.contact_phone, 40) || null,
+      },
+    };
+
+    const now = new Date().toISOString();
+    const title = buildOrderTitle({
+      ...body,
+      restaurant_id: restaurantId,
+      service_date: serviceDate,
+      adults,
+      children,
+    });
+    const message = buildOrderMessage({
+      ...body,
+      restaurant_id: restaurantId,
+      service_date: serviceDate,
+      adults,
+      children,
+      event_time: time,
+    });
+
+    // Dedup soft: stesso giorno + stessa “kind”
+    const { data: existing, error: exErr } = await admin
+      .from("ops_service_orders")
+      .select("id,created_at")
+      .eq("restaurant_id", restaurantId)
+      .eq("service_date", serviceDate)
+      .contains("targets", { kind: "staff_service_order_v2", source: "staff_service_orders" } as any)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (exErr) {
+      // Non failiamo “a caso”: diamo errore chiaro
+      return NextResponse.json({ ok: false, error: "Errore ricerca ordine esistente." }, { status: 500 });
+    }
+
+    // Update se esiste
+    if ((existing as any)?.id) {
+      const id = String((existing as any).id);
+
+      const { data: updated, error: upErr } = await admin
+        .from("ops_service_orders")
+        .update({
+          title,
+          message,
+          targets: targets as any,
+          updated_at: now,
+        })
+        .eq("restaurant_id", restaurantId)
+        .eq("id", id)
+        .select("id")
+        .maybeSingle();
+
+      if (upErr) {
+        return NextResponse.json({ ok: false, error: upErr.message || "Errore aggiornamento ordine." }, { status: 500 });
+      }
+
+      return NextResponse.json({ ok: true, order_id: (updated as any)?.id ? String((updated as any).id) : id });
+    }
+
+    // Insert se non esiste
+    const { data: inserted, error: insErr } = await admin
+      .from("ops_service_orders")
+      .insert({
+        restaurant_id: restaurantId,
+        service_date: serviceDate,
+        status: "open",
+        title,
+        message,
+        targets: targets as any,
+        created_by_auth_user_id: user.id,
+        created_at: now,
+        updated_at: now,
+      })
+      .select("id")
+      .maybeSingle();
+
+    if (insErr) {
+      return NextResponse.json({ ok: false, error: insErr.message || "Errore creazione ordine." }, { status: 500 });
+    }
+
+    return NextResponse.json({ ok: true, order_id: (inserted as any)?.id ? String((inserted as any).id) : null });
+  } catch {
+    return NextResponse.json({ ok: false, error: "Errore imprevisto." }, { status: 500 });
+  }
+}

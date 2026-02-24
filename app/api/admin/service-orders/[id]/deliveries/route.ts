@@ -57,6 +57,10 @@ function extractBearerToken(req: NextRequest): string {
   const direct = cookies["sb-access-token"];
   if (direct) return decodeURIComponent(direct);
 
+    // 2.5) Cookie: auth-token=<token> (WePAX browser auth cookie)
+  const authed = cookies["auth-token"];
+  if (authed) return decodeURIComponent(authed);
+
   // 3) Cookie: sb-<projectref>-auth-token=<urlencoded json>
   const authTokenCookieKey = Object.keys(cookies).find((k) => /^sb-.*-auth-token$/i.test(k));
   if (authTokenCookieKey) {
@@ -93,6 +97,96 @@ function normalizeStatus(v: unknown): DeliveryStatus {
   const s = String(v ?? "").trim();
   if (s === "opened" || s === "sent_manual" || s === "failed") return s;
   return "draft";
+}
+
+export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  try {
+    const { id } = await ctx.params;
+    const orderId = String(id || "").trim();
+    if (!orderId || !isValidUuid(orderId)) {
+      return NextResponse.json({ ok: false, error: "Ordine non valido." }, { status: 400 });
+    }
+
+    const url = getSupabaseUrl();
+    const anonKey = getAnonKey();
+    const serviceKey = getServiceRoleKey();
+    if (!url || !anonKey || !serviceKey) {
+      return NextResponse.json(
+        { ok: false, error: "Configurazione server incompleta." },
+        { status: 500 },
+      );
+    }
+
+    // Auth (fail-closed)
+    const token = extractBearerToken(_req);
+    if (!token) {
+      return NextResponse.json({ ok: false, error: "Accesso non autorizzato." }, { status: 401 });
+    }
+
+    const authClient = createClient(url, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: `Bearer ${token}` } },
+    });
+
+    const { data: userData, error: userErr } = await authClient.auth.getUser();
+    const user = userData?.user ?? null;
+
+    if (userErr || !user?.id) {
+      return NextResponse.json({ ok: false, error: "Accesso non autorizzato." }, { status: 401 });
+    }
+
+    // Admin client (service role)
+    const admin = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { "X-Client-Info": "wepax-admin-service-orders-deliveries" } },
+    });
+
+    // Resolve restaurant_id from the order itself (do NOT trust client input)
+    const { data: ord, error: ordErr } = await admin
+      .from("ops_service_orders")
+      .select("id,restaurant_id")
+      .eq("id", orderId)
+      .maybeSingle();
+
+    if (ordErr) {
+      return NextResponse.json({ ok: false, error: "Errore lettura ordine." }, { status: 500 });
+    }
+    const restaurantId = String((ord as any)?.restaurant_id || "").trim();
+    if (!(ord as any)?.id || !restaurantId || !isValidUuid(restaurantId)) {
+      return NextResponse.json({ ok: false, error: "Ordine non trovato." }, { status: 404 });
+    }
+
+    // Membership gate
+    const { data: mem, error: memErr } = await admin
+      .from("restaurant_members")
+      .select("user_id,restaurant_id,role")
+      .eq("restaurant_id", restaurantId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (memErr || !(mem as any)?.user_id) {
+      return NextResponse.json(
+        { ok: false, error: "Permesso negato per questo ristorante." },
+        { status: 403 },
+      );
+    }
+
+    // Fetch deliveries
+    const { data: rows, error: qErr } = await admin
+      .from("ops_service_order_deliveries")
+      .select("id,order_id,restaurant_id,staff_id,phone,status,opened_at,sent_at,created_at,updated_at,meta")
+      .eq("restaurant_id", restaurantId)
+      .eq("order_id", orderId)
+      .order("created_at", { ascending: false });
+
+    if (qErr) {
+      return NextResponse.json({ ok: false, error: "Errore lettura consegne." }, { status: 500 });
+    }
+
+    return NextResponse.json({ ok: true, deliveries: rows ?? [] });
+  } catch {
+    return NextResponse.json({ ok: false, error: "Errore imprevisto." }, { status: 500 });
+  }
 }
 
 export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {

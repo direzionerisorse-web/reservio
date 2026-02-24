@@ -312,6 +312,47 @@ export default function StaffServiceOrdersPage() {
         .maybeSingle();
 
       if (up.error) throw up.error;
+
+      // Sync “vista ufficiale” (ops_service_orders) per Hub + Ordini di Servizio
+      // Best-effort: se fallisce non blocchiamo il salvataggio
+      try {
+        const r = await fetch("/api/admin/service-orders/sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            restaurant_id: restaurantId,
+            service_date: date,
+
+            event_type: payload.event_type,
+            event_time: payload.event_time,
+            location: payload.location,
+
+            adults: payload.adults,
+            children: payload.children,
+
+            contact_name: (payload.contact_name || "").trim(),
+            contact_phone: (payload.contact_phone || "").trim(),
+
+            menu: payload.menu,
+            drinks: payload.drinks,
+
+            dept_tasks: payload.dept_tasks || {},
+
+            recommendations: payload.recommendations,
+            internal_notes: payload.internal_notes,
+          }),
+        });
+
+        // Se non ok, ignoriamo (no rumore in UI)
+        if (!r.ok) {
+          // keep silent
+          await r.json().catch(() => null);
+        } else {
+          await r.json().catch(() => null);
+        }
+      } catch {
+        // ignore
+      }
     } catch (e: any) {
       alert(e?.message || "Errore salvataggio.");
     } finally {

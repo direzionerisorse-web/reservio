@@ -97,6 +97,10 @@ function extractBearerToken(req: NextRequest): string {
   const direct = cookies["sb-access-token"];
   if (direct) return decodeURIComponent(direct);
 
+  // 2.5) Cookie: auth-token=<token> (WePAX browser auth cookie)
+  const authed = cookies["auth-token"];
+  if (authed) return decodeURIComponent(authed);
+
   // 3) Cookie: sb-<projectref>-auth-token=<urlencoded json>
   const authTokenCookieKey = Object.keys(cookies).find((k) =>
     /^sb-.*-auth-token$/i.test(k),
