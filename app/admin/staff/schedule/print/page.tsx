@@ -34,6 +34,13 @@ type AssignmentRow = {
   priority: number;
 };
 
+type AbsenceRowUI = {
+  staff_id: string;
+  date_from: string;
+  date_to: string;
+  kind: string;
+};
+
 const sb: any = supabase;
 
 function toISO(d: Date) {
@@ -105,6 +112,24 @@ function joinHours(
   return l0 || l1 || "";
 }
 
+function toAbsenceUI(r: AnyRow): AbsenceRowUI | null {
+  const staffId = String((r as any)?.staff_id ?? "").trim();
+  const from = String((r as any)?.date_from ?? "").trim();
+  const to = String((r as any)?.date_to ?? "").trim();
+  const kindRaw =
+    String((r as any)?.kind ?? (r as any)?.type ?? "").trim() || "ASSENZA";
+
+  if (!staffId || !from || !to) return null;
+  if (!isISODate(from) || !isISODate(to)) return null;
+
+  return {
+    staff_id: staffId,
+    date_from: from,
+    date_to: to,
+    kind: kindRaw,
+  };
+}
+
 export default function StaffSchedulePrintPage() {
   const sp = useSearchParams();
   const { restaurantId } = useRestaurantStore() as any;
@@ -136,7 +161,7 @@ export default function StaffSchedulePrintPage() {
   const [staff, setStaff] = useState<Staff[]>([]);
   const [shifts, setShifts] = useState<ShiftRow[]>([]);
   const [assignments, setAssignments] = useState<AssignmentRow[]>([]);
-  const [absences, setAbsences] = useState<AnyRow[]>([]);
+  const [absences, setAbsences] = useState<AbsenceRowUI[]>([]);
 
   const byDept = useMemo(() => new Map(depts.map((d) => [d.id, d])), [depts]);
   const byRole = useMemo(() => new Map(roles.map((r) => [r.id, r])), [roles]);
@@ -194,9 +219,9 @@ export default function StaffSchedulePrintPage() {
   }, [assignments]);
 
   const absencesByStaff = useMemo(() => {
-    const m = new Map<string, AnyRow[]>();
+    const m = new Map<string, AbsenceRowUI[]>();
     for (const r of absences) {
-      const sid = String((r as any).staff_id ?? "");
+      const sid = r.staff_id;
       if (!sid) continue;
       if (!m.has(sid)) m.set(sid, []);
       m.get(sid)!.push(r);
@@ -207,11 +232,7 @@ export default function StaffSchedulePrintPage() {
   function isAbsentOnDay(staffId: string, dayISO: string): string | null {
     const list = absencesByStaff.get(staffId) ?? [];
     for (const r of list) {
-      const from = String((r as any).date_from ?? "");
-      const to = String((r as any).date_to ?? "");
-      if (from && to && from <= dayISO && dayISO <= to) {
-        return String((r as any).kind ?? (r as any).type ?? "ASSENZA");
-      }
+      if (r.date_from <= dayISO && dayISO <= r.date_to) return r.kind || "ASSENZA";
     }
     return null;
   }
@@ -385,7 +406,13 @@ td { font-size: 10px; color:#0f172a; }
         }));
         setShifts(shiftRows);
 
-        setAbsences((absRes.data ?? []) as AnyRow[]);
+        // DBRaw -> normalize -> UI (absences)
+        const absUI: AbsenceRowUI[] = [];
+        for (const r of absRes.data ?? []) {
+          const x = toAbsenceUI(r as AnyRow);
+          if (x) absUI.push(x);
+        }
+        setAbsences(absUI);
 
         const shiftIds = shiftRows.map((x) => x.id);
         if (shiftIds.length) {
