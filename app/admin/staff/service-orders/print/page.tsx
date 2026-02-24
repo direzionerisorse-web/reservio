@@ -63,6 +63,44 @@ type ServiceOrderModel = {
 
 const MARKER = "WEPAX_SERVICE_ORDER_JSON_V1:";
 
+function isISODate(v: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(v);
+}
+
+function safeStr(v: unknown, max = 4000) {
+  const s = String(v ?? "").trim();
+  if (!s) return "";
+  return s.length > max ? s.slice(0, max) : s;
+}
+
+function asNumberOrNull(v: unknown): number | null {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  const n = Number(String(v ?? "").trim());
+  return Number.isFinite(n) ? n : null;
+}
+
+// DBRaw -> normalize -> UI
+function normalizeServiceShiftRow(raw: unknown): ServiceShiftRow | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+
+  const restaurant_id = safeStr(r.restaurant_id, 80);
+  const service_date = safeStr(r.service_date, 20);
+  if (!restaurant_id || !service_date || !isISODate(service_date)) return null;
+
+  const notes = safeStr(r.notes, 20000) || "";
+  const label = safeStr(r.label, 120) || "";
+  const expected_pax = asNumberOrNull(r.expected_pax);
+
+  return {
+    restaurant_id,
+    service_date,
+    notes: notes ? notes : null,
+    label: label ? label : null,
+    expected_pax: expected_pax == null ? null : expected_pax,
+  };
+}
+
 function safeParseServiceOrder(
   notes: string | null | undefined,
 ): ServiceOrderModel | null {
@@ -251,8 +289,8 @@ html, body { background: #ffffff !important; }
       setRestaurantName(rRes.data?.name || "");
       setDepartments(((depRes.data as any[]) || []) as Department[]);
 
-      const row = (shiftRes.data as ServiceShiftRow | null) ?? null;
-      const parsed = safeParseServiceOrder(row?.notes);
+      const shift = normalizeServiceShiftRow(shiftRes.data ?? null);
+      const parsed = safeParseServiceOrder(shift?.notes);
 
       if (parsed) {
         const base = emptyModel();
@@ -265,7 +303,7 @@ html, body { background: #ffffff !important; }
         });
         setLegacyNotes("");
       } else {
-        setLegacyNotes(row?.notes || "");
+        setLegacyNotes(shift?.notes || "");
         setModel(emptyModel());
       }
 
@@ -371,7 +409,9 @@ html, body { background: #ffffff !important; }
                   <div className="cardTitle">Evento</div>
                   <div className="small">
                     {model.updated_at_iso
-                      ? `Aggiornato: ${new Date(model.updated_at_iso).toLocaleString("it-IT")}`
+                      ? `Aggiornato: ${new Date(model.updated_at_iso).toLocaleString(
+                          "it-IT",
+                        )}`
                       : ""}
                   </div>
                 </div>

@@ -82,6 +82,44 @@ function cls(...parts: Array<string | false | null | undefined>) {
   return parts.filter(Boolean).join(" ");
 }
 
+function isISODate(v: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(v);
+}
+
+function safeStr(v: unknown, max = 4000) {
+  const s = String(v ?? "").trim();
+  if (!s) return "";
+  return s.length > max ? s.slice(0, max) : s;
+}
+
+function asNumberOrNull(v: unknown): number | null {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  const n = Number(String(v ?? "").trim());
+  return Number.isFinite(n) ? n : null;
+}
+
+// DBRaw -> normalize -> UI
+function normalizeServiceShiftRow(raw: unknown): ServiceShiftRow | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+
+  const restaurant_id = safeStr(r.restaurant_id, 80);
+  const service_date = safeStr(r.service_date, 20);
+  if (!restaurant_id || !service_date || !isISODate(service_date)) return null;
+
+  const notes = safeStr(r.notes, 20000) || "";
+  const label = safeStr(r.label, 120) || "";
+  const expected_pax = asNumberOrNull(r.expected_pax);
+
+  return {
+    restaurant_id,
+    service_date,
+    notes: notes ? notes : null,
+    label: label ? label : null,
+    expected_pax: expected_pax == null ? null : expected_pax,
+  };
+}
+
 function getLocalISODate(d: Date) {
   const year = d.getFullYear();
   const month = String(d.getMonth() + 1).padStart(2, "0");
@@ -246,15 +284,15 @@ export default function StaffServiceOrdersPage() {
       setAreas((areaRes.data as any[]) || []);
       setDepartments((depRes.data as any[]) || []);
 
-      const row = shiftRes.data as ServiceShiftRow | null;
-      const parsed = safeParseServiceOrder(row?.notes);
+      const shift = normalizeServiceShiftRow(shiftRes.data ?? null);
+      const parsed = safeParseServiceOrder(shift?.notes);
 
       if (parsed) {
         // merge con emptyModel per avere le nuove chiavi sempre presenti
         setModel({ ...emptyModel, ...parsed });
         setLegacyNotes("");
       } else {
-        setLegacyNotes(row?.notes || "");
+        setLegacyNotes(shift?.notes || "");
         setModel({ ...emptyModel });
       }
 
@@ -398,7 +436,9 @@ export default function StaffServiceOrdersPage() {
     }
 
     lines.push(
-      `Pax: ${paxTotal.total} (adulti ${paxTotal.adults}${paxTotal.children ? ` + bimbi ${paxTotal.children}` : ""})`,
+      `Pax: ${paxTotal.total} (adulti ${paxTotal.adults}${
+        paxTotal.children ? ` + bimbi ${paxTotal.children}` : ""
+      })`,
     );
     lines.push("");
 
