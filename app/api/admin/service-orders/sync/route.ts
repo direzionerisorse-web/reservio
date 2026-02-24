@@ -281,7 +281,12 @@ export async function POST(req: NextRequest) {
       .eq("user_id", user.id)
       .maybeSingle();
 
-    if (memErr || !(mem as any)?.user_id) {
+    const memUserId =
+      mem && typeof (mem as { user_id?: unknown }).user_id === "string"
+        ? String((mem as { user_id: string }).user_id)
+        : "";
+
+    if (memErr || !memUserId) {
       return NextResponse.json({ ok: false, error: "Permesso negato per questo ristorante." }, { status: 403 });
     }
 
@@ -290,6 +295,7 @@ export async function POST(req: NextRequest) {
     const total = adults + children;
 
     const time = normalizeTimeHHMM(body?.event_time);
+
     const targets = {
       kind: "staff_service_order_v2",
       source: "staff_service_orders",
@@ -323,13 +329,18 @@ export async function POST(req: NextRequest) {
       event_time: time,
     });
 
+    const dedupTargets = {
+      kind: "staff_service_order_v2",
+      source: "staff_service_orders",
+    };
+
     // Dedup soft: stesso giorno + stessa “kind”
     const { data: existing, error: exErr } = await admin
       .from("ops_service_orders")
       .select("id,created_at")
       .eq("restaurant_id", restaurantId)
       .eq("service_date", serviceDate)
-      .contains("targets", { kind: "staff_service_order_v2", source: "staff_service_orders" } as any)
+      .contains("targets", dedupTargets)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -339,20 +350,23 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "Errore ricerca ordine esistente." }, { status: 500 });
     }
 
-    // Update se esiste
-    if ((existing as any)?.id) {
-      const id = String((existing as any).id);
+    const existingId =
+      existing && typeof (existing as { id?: unknown }).id === "string"
+        ? String((existing as { id: string }).id)
+        : "";
 
+    // Update se esiste
+    if (existingId) {
       const { data: updated, error: upErr } = await admin
         .from("ops_service_orders")
         .update({
           title,
           message,
-          targets: targets as any,
+          targets,
           updated_at: now,
         })
         .eq("restaurant_id", restaurantId)
-        .eq("id", id)
+        .eq("id", existingId)
         .select("id")
         .maybeSingle();
 
@@ -360,7 +374,12 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: false, error: upErr.message || "Errore aggiornamento ordine." }, { status: 500 });
       }
 
-      return NextResponse.json({ ok: true, order_id: (updated as any)?.id ? String((updated as any).id) : id });
+      const updatedId =
+        updated && typeof (updated as { id?: unknown }).id === "string"
+          ? String((updated as { id: string }).id)
+          : existingId;
+
+      return NextResponse.json({ ok: true, order_id: updatedId });
     }
 
     // Insert se non esiste
@@ -372,7 +391,7 @@ export async function POST(req: NextRequest) {
         status: "open",
         title,
         message,
-        targets: targets as any,
+        targets,
         created_by_auth_user_id: user.id,
         created_at: now,
         updated_at: now,
@@ -384,7 +403,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: insErr.message || "Errore creazione ordine." }, { status: 500 });
     }
 
-    return NextResponse.json({ ok: true, order_id: (inserted as any)?.id ? String((inserted as any).id) : null });
+    const insertedId =
+      inserted && typeof (inserted as { id?: unknown }).id === "string"
+        ? String((inserted as { id: string }).id)
+        : null;
+
+    return NextResponse.json({ ok: true, order_id: insertedId });
   } catch {
     return NextResponse.json({ ok: false, error: "Errore imprevisto." }, { status: 500 });
   }
