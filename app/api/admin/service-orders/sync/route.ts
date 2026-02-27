@@ -1,6 +1,7 @@
 // app/api/admin/service-orders/sync/route.ts
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import crypto from "crypto";
 
 function mustEnv(name: string) {
   const v = process.env[name];
@@ -98,9 +99,41 @@ function clampInt(n: any) {
   return Math.max(0, Math.floor(x));
 }
 
+function normalizeRequestId(raw: unknown) {
+  const s = safeStr(raw, 160);
+  if (!s) return "";
+  // Evita spazi/robe strane, ma non essere troppo aggressivo
+  return s.replace(/\s+/g, " ").trim();
+}
+
+function getRequestId(req: NextRequest, body: any): string {
+  // 1) Header standard / idempotency
+  const h1 = req.headers.get("x-request-id");
+  const h2 = req.headers.get("x-idempotency-key");
+  const h3 = req.headers.get("idempotency-key");
+  const fromHeader = normalizeRequestId(h1 || h2 || h3);
+
+  // 2) Body (se client lo manda)
+  const fromBody = normalizeRequestId(body?.request_id);
+
+  const picked = fromHeader || fromBody;
+  if (picked) return picked;
+
+  // 3) Fallback (server-generated)
+  try {
+    return crypto.randomUUID();
+  } catch {
+    // ultra fallback
+    return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  }
+}
+
 type SyncPayload = {
   restaurant_id: string;
   service_date: string;
+
+  // idempotenza (opzionale)
+  request_id?: string;
 
   // “evento”
   event_type?: string;
@@ -290,6 +323,33 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "Permesso negato per questo ristorante." }, { status: 403 });
     }
 
+    const requestId = getRequestId(req, body);
+
+    // ====== IDEMPOTENZA HARD: se già creato con questo request_id, ritorna quello ======
+    if (requestId) {
+      const { data: byReq, error: byReqErr } = await admin
+        .from("ops_service_orders")
+        .select("id")
+        .eq("restaurant_id", restaurantId)
+        .eq("request_id", requestId)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (byReqErr) {
+        return NextResponse.json({ ok: false, error: "Errore verifica idempotenza ordine." }, { status: 500 });
+      }
+
+      const byReqId =
+        byReq && typeof (byReq as { id?: unknown }).id === "string"
+          ? String((byReq as { id: string }).id)
+          : "";
+
+      if (byReqId) {
+        return NextResponse.json({ ok: true, order_id: byReqId, idempotent: true });
+      }
+    }
+
     const adults = clampInt(body?.adults);
     const children = clampInt(body?.children);
     const total = adults + children;
@@ -363,6 +423,7 @@ export async function POST(req: NextRequest) {
           title,
           message,
           targets,
+          actor_user_id: user.id,
           updated_at: now,
         })
         .eq("restaurant_id", restaurantId)
@@ -392,6 +453,8 @@ export async function POST(req: NextRequest) {
         title,
         message,
         targets,
+        request_id: requestId || null,
+        actor_user_id: user.id,
         created_by_auth_user_id: user.id,
         created_at: now,
         updated_at: now,
@@ -400,7 +463,30 @@ export async function POST(req: NextRequest) {
       .maybeSingle();
 
     if (insErr) {
-      return NextResponse.json({ ok: false, error: insErr.message || "Errore creazione ordine." }, { status: 500 });
+      const code = String((insErr as any)?.code || "");
+      const msg = String((insErr as any)?.message || "");
+
+      // Race: due richieste uguali con stesso request_id
+      if (requestId && (code === "23505" || /duplicate key/i.test(msg))) {
+        const { data: again, error: againErr } = await admin
+          .from("ops_service_orders")
+          .select("id")
+          .eq("restaurant_id", restaurantId)
+          .eq("request_id", requestId)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (!againErr) {
+          const againId =
+            again && typeof (again as { id?: unknown }).id === "string"
+              ? String((again as { id: string }).id)
+              : null;
+          if (againId) return NextResponse.json({ ok: true, order_id: againId, idempotent: true });
+        }
+      }
+
+      return NextResponse.json({ ok: false, error: (insErr as any).message || "Errore creazione ordine." }, { status: 500 });
     }
 
     const insertedId =
