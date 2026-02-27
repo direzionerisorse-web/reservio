@@ -128,6 +128,22 @@ function todayISO() {
   return new Date().toISOString().slice(0, 10);
 }
 
+function pickRequestId(req: NextRequest, body: any): string | null {
+  const fromBody = safeStr(body?.request_id, 140);
+  if (fromBody) return fromBody;
+
+  const candidates = [
+    req.headers.get("x-request-id"),
+    req.headers.get("x-idempotency-key"),
+    req.headers.get("idempotency-key"),
+    req.headers.get("x-client-request-id"),
+  ]
+    .map((v) => safeStr(v, 140))
+    .filter(Boolean);
+
+  return candidates.length ? candidates[0] : null;
+}
+
 /**
  * NOTE TS:
  * - Qui evitiamo di tipizzare "admin" in modo stretto per non incappare in inferenze schema=never.
@@ -137,6 +153,8 @@ async function ensureEventServiceOrder(args: {
   admin: any; // Supabase client (service role) - intentionally loose typed
   restaurantId: string;
   createdByAuthUserId: string;
+  actorUserId: string;
+  requestId: string | null;
   inquiryId: string;
   eventId: string | null;
   fullName: string;
@@ -151,6 +169,8 @@ async function ensureEventServiceOrder(args: {
     admin,
     restaurantId,
     createdByAuthUserId,
+    actorUserId,
+    requestId,
     inquiryId,
     eventId,
     fullName,
@@ -179,7 +199,24 @@ async function ensureEventServiceOrder(args: {
     },
   };
 
-  // Dedup soft: se esiste già un ordine agganciato alla inquiry, riusalo
+  // 0) Idempotency hard: request_id (se presente) → deve restituire sempre lo stesso ordine
+  const rid = safeStr(requestId, 140);
+  if (rid) {
+    const { data: byReq, error: byReqErr } = await admin
+      .from("ops_service_orders")
+      .select("id,created_at")
+      .eq("restaurant_id", restaurantId)
+      .eq("request_id", rid)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (!byReqErr && (byReq as any)?.id) {
+      return { id: String((byReq as any).id), created: false as const };
+    }
+  }
+
+  // 1) Dedup soft: se esiste già un ordine agganciato alla inquiry, riusalo
   const { data: existing, error: exErr } = await admin
     .from("ops_service_orders")
     .select("id,created_at")
@@ -214,22 +251,42 @@ async function ensureEventServiceOrder(args: {
 
   const now = new Date().toISOString();
 
+  const insertRow: any = {
+    restaurant_id: restaurantId,
+    service_date: serviceDate,
+    title,
+    message: messageParts.join("\n"),
+    targets: targets as any,
+    created_by_auth_user_id: createdByAuthUserId,
+    actor_user_id: actorUserId,
+    request_id: rid || null,
+    created_at: now,
+    updated_at: now,
+  };
+
   const { data: inserted, error: insErr } = await admin
     .from("ops_service_orders")
-    .insert({
-      restaurant_id: restaurantId,
-      service_date: serviceDate,
-      title,
-      message: messageParts.join("\n"),
-      targets: targets as any,
-      created_by_auth_user_id: createdByAuthUserId,
-      created_at: now,
-      updated_at: now,
-    })
+    .insert(insertRow)
     .select("id")
     .maybeSingle();
 
   if (insErr) {
+    // Se request_id è già usato (idempotenza), proviamo a recuperare quello esistente
+    if (rid) {
+      const { data: again, error: againErr } = await admin
+        .from("ops_service_orders")
+        .select("id,created_at")
+        .eq("restaurant_id", restaurantId)
+        .eq("request_id", rid)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (!againErr && (again as any)?.id) {
+        return { id: String((again as any).id), created: false as const };
+      }
+    }
+
     return { id: null as any, created: false as const, error: insErr };
   }
 
@@ -305,6 +362,9 @@ export async function PATCH(
       );
     }
 
+    const actorUserId = String(user.id);
+    const requestId = pickRequestId(req, body);
+
     // Membership gate (tenant-first) con service role
     const admin = createClient(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
@@ -330,7 +390,7 @@ export async function PATCH(
     const { data: current, error: curErr } = await admin
       .from("event_inquiries")
       .select(
-        "id,restaurant_id,event_id,full_name,phone,email,adults,children,guests_total,preferred_date,preferred_time,message,status,source,created_at,updated_at,meta",
+        "id,restaurant_id,event_id,full_name,phone,email,adults,children,guests_total,preferred_date,preferred_time,message,status,source,created_at,updated_at,meta,request_id,actor_user_id",
       )
       .eq("id", inquiryId)
       .eq("restaurant_id", restaurantId)
@@ -349,13 +409,20 @@ export async function PATCH(
       );
     }
 
+    const updatePatch: any = {
+      status: nextStatus,
+      updated_at: now,
+      actor_user_id: actorUserId,
+    };
+    if (requestId) updatePatch.request_id = requestId;
+
     const { data: updated, error: upErr } = await admin
       .from("event_inquiries")
-      .update({ status: nextStatus, updated_at: now })
+      .update(updatePatch)
       .eq("id", inquiryId)
       .eq("restaurant_id", restaurantId)
       .select(
-        "id,restaurant_id,event_id,full_name,phone,email,adults,children,guests_total,preferred_date,preferred_time,message,status,source,created_at,updated_at,meta",
+        "id,restaurant_id,event_id,full_name,phone,email,adults,children,guests_total,preferred_date,preferred_time,message,status,source,created_at,updated_at,meta,request_id,actor_user_id",
       )
       .maybeSingle();
 
@@ -380,6 +447,8 @@ export async function PATCH(
           admin,
           restaurantId,
           createdByAuthUserId: user.id,
+          actorUserId,
+          requestId,
           inquiryId,
           eventId: (current as any)?.event_id
             ? String((current as any).event_id)
@@ -449,6 +518,8 @@ export async function PATCH(
                   preferred_date: (current as any)?.preferred_date ?? null,
                   preferred_time: (current as any)?.preferred_time ?? null,
                   guests_total: Math.max(0, Number(pax) || 0),
+                  actor_user_id: actorUserId,
+                  request_id: requestId,
                 },
               },
             ] as any,
@@ -471,6 +542,8 @@ export async function PATCH(
               preferred_date: (current as any)?.preferred_date ?? null,
               preferred_time: (current as any)?.preferred_time ?? null,
               guests_total: Math.max(0, Number(pax) || 0),
+              actor_user_id: actorUserId,
+              request_id: requestId,
             } as any,
           } as any,
           { onConflict: "restaurant_id,dedup_key" } as any,
@@ -484,6 +557,7 @@ export async function PATCH(
       ok: true,
       inquiry: (updated as any) ?? (current as any),
       service_order_id: serviceOrderId,
+      request_id: requestId,
     });
   } catch {
     return NextResponse.json(
