@@ -1,6 +1,7 @@
 // app/api/admin/event-inquiries/[id]/route.ts
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import crypto from "crypto";
 
 type InquiryStatusUI = "new" | "contacted" | "confirmed" | "cancelled" | "closed";
 
@@ -124,6 +125,69 @@ function extractBearerToken(req: NextRequest): string {
   return "";
 }
 
+function clampInt(n: any) {
+  const x = Number.isFinite(n) ? Number(n) : parseInt(String(n || "0"), 10);
+  if (!Number.isFinite(x)) return 0;
+  return Math.max(0, Math.floor(x));
+}
+
+/**
+ * Enterprise 2030 (Dev-only): idempotency telemetry
+ * - No request_id in chiaro (solo hash corto)
+ * - No impatto in produzione
+ */
+function devIdempoHashShort(raw: string) {
+  const s = safeStr(raw, 256);
+  if (!s) return "";
+  return crypto.createHash("sha256").update(s, "utf8").digest("hex").slice(0, 12);
+}
+
+function devIdempoBump(params: {
+  endpoint: string;
+  restaurant_id: string;
+  request_id?: string | null;
+  deduped: boolean;
+  hit_type?: "normal" | "idempotent" | "dedupe";
+}) {
+  if (process.env.NODE_ENV === "production") return;
+
+  const endpoint = safeStr(params.endpoint, 80) || "unknown";
+  const restaurant_id = safeStr(params.restaurant_id, 80) || "unknown";
+  const rid_hash = params.request_id ? devIdempoHashShort(params.request_id) : "";
+  const deduped = !!params.deduped;
+  const hit_type = params.hit_type || (deduped ? "idempotent" : "normal");
+
+  try {
+    const g = globalThis as any;
+    if (!g.__WEPAX_IDEMPO__) {
+      g.__WEPAX_IDEMPO__ = { hits: 0, dedupes: 0, byEndpoint: {} as Record<string, { hits: number; dedupes: number }> };
+    }
+    g.__WEPAX_IDEMPO__.hits = clampInt(g.__WEPAX_IDEMPO__.hits) + 1;
+    if (deduped) g.__WEPAX_IDEMPO__.dedupes = clampInt(g.__WEPAX_IDEMPO__.dedupes) + 1;
+
+    const cur = g.__WEPAX_IDEMPO__.byEndpoint?.[endpoint] || { hits: 0, dedupes: 0 };
+    cur.hits = clampInt(cur.hits) + 1;
+    if (deduped) cur.dedupes = clampInt(cur.dedupes) + 1;
+    g.__WEPAX_IDEMPO__.byEndpoint[endpoint] = cur;
+
+    console.debug("[idempo]", {
+      endpoint,
+      restaurant_id,
+      rid_hash: rid_hash || null,
+      deduped,
+      hit_type,
+      counters: {
+        hits: g.__WEPAX_IDEMPO__.hits,
+        dedupes: g.__WEPAX_IDEMPO__.dedupes,
+        endpoint_hits: cur.hits,
+        endpoint_dedupes: cur.dedupes,
+      },
+    });
+  } catch {
+    // Non deve mai rompere l'endpoint
+  }
+}
+
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
 }
@@ -212,7 +276,7 @@ async function ensureEventServiceOrder(args: {
       .maybeSingle();
 
     if (!byReqErr && (byReq as any)?.id) {
-      return { id: String((byReq as any).id), created: false as const };
+      return { id: String((byReq as any).id), created: false as const, idempotent_hit: true as const };
     }
   }
 
@@ -230,7 +294,7 @@ async function ensureEventServiceOrder(args: {
     .maybeSingle();
 
   if (!exErr && (existing as any)?.id) {
-    return { id: String((existing as any).id), created: false as const };
+    return { id: String((existing as any).id), created: false as const, idempotent_hit: false as const };
   }
 
   const when = `${fmtDateOnly(preferredDate)} ${fmtTimeHHMM(preferredTime)}`;
@@ -283,16 +347,17 @@ async function ensureEventServiceOrder(args: {
         .maybeSingle();
 
       if (!againErr && (again as any)?.id) {
-        return { id: String((again as any).id), created: false as const };
+        return { id: String((again as any).id), created: false as const, idempotent_hit: true as const };
       }
     }
 
-    return { id: null as any, created: false as const, error: insErr };
+    return { id: null as any, created: false as const, error: insErr, idempotent_hit: false as const };
   }
 
   return {
     id: (inserted as any)?.id ? String((inserted as any).id) : null,
     created: true as const,
+    idempotent_hit: false as const,
   };
 }
 
@@ -341,6 +406,13 @@ export async function PATCH(
     // Auth (fail-closed): token da header o cookie
     const token = extractBearerToken(req);
     if (!token) {
+      devIdempoBump({
+        endpoint: "admin/event-inquiries/patch",
+        restaurant_id: restaurantId || "unknown",
+        request_id: null,
+        deduped: false,
+        hit_type: "normal",
+      });
       return NextResponse.json(
         { ok: false, error: "Accesso non autorizzato." },
         { status: 401 },
@@ -356,6 +428,13 @@ export async function PATCH(
     const user = userData?.user ?? null;
 
     if (userErr || !user?.id) {
+      devIdempoBump({
+        endpoint: "admin/event-inquiries/patch",
+        restaurant_id: restaurantId || "unknown",
+        request_id: null,
+        deduped: false,
+        hit_type: "normal",
+      });
       return NextResponse.json(
         { ok: false, error: "Accesso non autorizzato." },
         { status: 401 },
@@ -379,6 +458,13 @@ export async function PATCH(
       .maybeSingle();
 
     if (memErr || !(mem as any)?.user_id) {
+      devIdempoBump({
+        endpoint: "admin/event-inquiries/patch",
+        restaurant_id: restaurantId,
+        request_id: requestId,
+        deduped: false,
+        hit_type: "normal",
+      });
       return NextResponse.json(
         { ok: false, error: "Permesso negato per questo ristorante." },
         { status: 403 },
@@ -397,16 +483,49 @@ export async function PATCH(
       .maybeSingle();
 
     if (curErr) {
+      devIdempoBump({
+        endpoint: "admin/event-inquiries/patch",
+        restaurant_id: restaurantId,
+        request_id: requestId,
+        deduped: false,
+        hit_type: "normal",
+      });
       return NextResponse.json(
         { ok: false, error: "Errore lettura richiesta." },
         { status: 500 },
       );
     }
     if (!(current as any)?.id) {
+      devIdempoBump({
+        endpoint: "admin/event-inquiries/patch",
+        restaurant_id: restaurantId,
+        request_id: requestId,
+        deduped: false,
+        hit_type: "normal",
+      });
       return NextResponse.json(
         { ok: false, error: "Richiesta non trovata." },
         { status: 404 },
       );
+    }
+
+    // Idempotenza: se request_id coincide con quello già applicato, non tocchiamo nulla
+    const prevReqId = safeStr((current as any)?.request_id, 140);
+    if (requestId && prevReqId && safeStr(requestId, 140) === prevReqId) {
+      devIdempoBump({
+        endpoint: "admin/event-inquiries/patch",
+        restaurant_id: restaurantId,
+        request_id: requestId,
+        deduped: true,
+        hit_type: "idempotent",
+      });
+      return NextResponse.json({
+        ok: true,
+        inquiry: (current as any),
+        service_order_id: null,
+        request_id: requestId,
+        deduped: true,
+      });
     }
 
     const updatePatch: any = {
@@ -427,6 +546,13 @@ export async function PATCH(
       .maybeSingle();
 
     if (upErr) {
+      devIdempoBump({
+        endpoint: "admin/event-inquiries/patch",
+        restaurant_id: restaurantId,
+        request_id: requestId,
+        deduped: false,
+        hit_type: "normal",
+      });
       return NextResponse.json(
         { ok: false, error: "Errore aggiornamento stato." },
         { status: 500 },
@@ -441,6 +567,8 @@ export async function PATCH(
         Number((current as any)?.guests_total ?? 0) ||
         (Number((current as any)?.adults ?? 0) || 0) +
           (Number((current as any)?.children ?? 0) || 0);
+
+      let soIdempotentHit = false;
 
       try {
         const so = await ensureEventServiceOrder({
@@ -468,6 +596,7 @@ export async function PATCH(
         });
 
         if (so?.id) serviceOrderId = String(so.id);
+        soIdempotentHit = !!(so as any)?.idempotent_hit;
       } catch {
         // best-effort
       }
@@ -551,7 +680,26 @@ export async function PATCH(
       } catch {
         // best-effort
       }
+
+      // Telemetry: se la creazione ordine servizio è rientrata per idempotenza
+      if (requestId && soIdempotentHit) {
+        devIdempoBump({
+          endpoint: "admin/event-inquiries/patch",
+          restaurant_id: restaurantId,
+          request_id: requestId,
+          deduped: true,
+          hit_type: "dedupe",
+        });
+      }
     }
+
+    devIdempoBump({
+      endpoint: "admin/event-inquiries/patch",
+      restaurant_id: restaurantId,
+      request_id: requestId,
+      deduped: false,
+      hit_type: "normal",
+    });
 
     return NextResponse.json({
       ok: true,

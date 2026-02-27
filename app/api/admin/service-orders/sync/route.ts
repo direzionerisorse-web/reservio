@@ -128,6 +128,64 @@ function getRequestId(req: NextRequest, body: any): string {
   }
 }
 
+/**
+ * Enterprise 2030 (Dev-only): idempotency telemetry
+ * - No request_id in chiaro (solo hash corto)
+ * - No impatto in produzione
+ */
+function devIdempoHashShort(raw: string) {
+  const s = safeStr(raw, 256);
+  if (!s) return "";
+  return crypto.createHash("sha256").update(s, "utf8").digest("hex").slice(0, 12);
+}
+
+function devIdempoBump(params: {
+  endpoint: string;
+  restaurant_id: string;
+  request_id?: string | null;
+  deduped: boolean;
+  hit_type?: "normal" | "idempotent" | "dedupe";
+}) {
+  if (process.env.NODE_ENV === "production") return;
+
+  const endpoint = safeStr(params.endpoint, 80) || "unknown";
+  const restaurant_id = safeStr(params.restaurant_id, 80) || "unknown";
+  const rid_hash = params.request_id ? devIdempoHashShort(params.request_id) : "";
+  const deduped = !!params.deduped;
+  const hit_type = params.hit_type || (deduped ? "idempotent" : "normal");
+
+  try {
+    const g = globalThis as any;
+    if (!g.__WEPAX_IDEMPO__) {
+      g.__WEPAX_IDEMPO__ = { hits: 0, dedupes: 0, byEndpoint: {} as Record<string, { hits: number; dedupes: number }> };
+    }
+    g.__WEPAX_IDEMPO__.hits = clampInt(g.__WEPAX_IDEMPO__.hits) + 1;
+    if (deduped) g.__WEPAX_IDEMPO__.dedupes = clampInt(g.__WEPAX_IDEMPO__.dedupes) + 1;
+
+    const cur = g.__WEPAX_IDEMPO__.byEndpoint?.[endpoint] || { hits: 0, dedupes: 0 };
+    cur.hits = clampInt(cur.hits) + 1;
+    if (deduped) cur.dedupes = clampInt(cur.dedupes) + 1;
+    g.__WEPAX_IDEMPO__.byEndpoint[endpoint] = cur;
+
+    // Log minimale: niente PII, niente request_id in chiaro
+    console.debug("[idempo]", {
+      endpoint,
+      restaurant_id,
+      rid_hash: rid_hash || null,
+      deduped,
+      hit_type,
+      counters: {
+        hits: g.__WEPAX_IDEMPO__.hits,
+        dedupes: g.__WEPAX_IDEMPO__.dedupes,
+        endpoint_hits: cur.hits,
+        endpoint_dedupes: cur.dedupes,
+      },
+    });
+  } catch {
+    // Non deve mai rompere l'endpoint
+  }
+}
+
 type SyncPayload = {
   restaurant_id: string;
   service_date: string;
@@ -337,6 +395,13 @@ export async function POST(req: NextRequest) {
         .maybeSingle();
 
       if (byReqErr) {
+        devIdempoBump({
+          endpoint: "admin/service-orders/sync",
+          restaurant_id: restaurantId,
+          request_id: requestId,
+          deduped: false,
+          hit_type: "normal",
+        });
         return NextResponse.json({ ok: false, error: "Errore verifica idempotenza ordine." }, { status: 500 });
       }
 
@@ -346,6 +411,13 @@ export async function POST(req: NextRequest) {
           : "";
 
       if (byReqId) {
+        devIdempoBump({
+          endpoint: "admin/service-orders/sync",
+          restaurant_id: restaurantId,
+          request_id: requestId,
+          deduped: true,
+          hit_type: "idempotent",
+        });
         return NextResponse.json({ ok: true, order_id: byReqId, idempotent: true });
       }
     }
@@ -406,6 +478,13 @@ export async function POST(req: NextRequest) {
       .maybeSingle();
 
     if (exErr) {
+      devIdempoBump({
+        endpoint: "admin/service-orders/sync",
+        restaurant_id: restaurantId,
+        request_id: requestId || null,
+        deduped: false,
+        hit_type: "normal",
+      });
       // Non failiamo “a caso”: diamo errore chiaro
       return NextResponse.json({ ok: false, error: "Errore ricerca ordine esistente." }, { status: 500 });
     }
@@ -432,6 +511,13 @@ export async function POST(req: NextRequest) {
         .maybeSingle();
 
       if (upErr) {
+        devIdempoBump({
+          endpoint: "admin/service-orders/sync",
+          restaurant_id: restaurantId,
+          request_id: requestId || null,
+          deduped: false,
+          hit_type: "normal",
+        });
         return NextResponse.json({ ok: false, error: upErr.message || "Errore aggiornamento ordine." }, { status: 500 });
       }
 
@@ -440,6 +526,13 @@ export async function POST(req: NextRequest) {
           ? String((updated as { id: string }).id)
           : existingId;
 
+      devIdempoBump({
+        endpoint: "admin/service-orders/sync",
+        restaurant_id: restaurantId,
+        request_id: requestId || null,
+        deduped: false,
+        hit_type: "normal",
+      });
       return NextResponse.json({ ok: true, order_id: updatedId });
     }
 
@@ -482,10 +575,26 @@ export async function POST(req: NextRequest) {
             again && typeof (again as { id?: unknown }).id === "string"
               ? String((again as { id: string }).id)
               : null;
-          if (againId) return NextResponse.json({ ok: true, order_id: againId, idempotent: true });
+          if (againId) {
+            devIdempoBump({
+              endpoint: "admin/service-orders/sync",
+              restaurant_id: restaurantId,
+              request_id: requestId,
+              deduped: true,
+              hit_type: "dedupe",
+            });
+            return NextResponse.json({ ok: true, order_id: againId, idempotent: true });
+          }
         }
       }
 
+      devIdempoBump({
+        endpoint: "admin/service-orders/sync",
+        restaurant_id: restaurantId,
+        request_id: requestId || null,
+        deduped: false,
+        hit_type: "normal",
+      });
       return NextResponse.json({ ok: false, error: (insErr as any).message || "Errore creazione ordine." }, { status: 500 });
     }
 
@@ -494,6 +603,13 @@ export async function POST(req: NextRequest) {
         ? String((inserted as { id: string }).id)
         : null;
 
+    devIdempoBump({
+      endpoint: "admin/service-orders/sync",
+      restaurant_id: restaurantId,
+      request_id: requestId || null,
+      deduped: false,
+      hit_type: "normal",
+    });
     return NextResponse.json({ ok: true, order_id: insertedId });
   } catch {
     return NextResponse.json({ ok: false, error: "Errore imprevisto." }, { status: 500 });
