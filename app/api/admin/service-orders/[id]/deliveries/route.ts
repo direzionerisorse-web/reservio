@@ -57,7 +57,7 @@ function extractBearerToken(req: NextRequest): string {
   const direct = cookies["sb-access-token"];
   if (direct) return decodeURIComponent(direct);
 
-    // 2.5) Cookie: auth-token=<token> (WePAX browser auth cookie)
+  // 2.5) Cookie: auth-token=<token> (WePAX browser auth cookie)
   const authed = cookies["auth-token"];
   if (authed) return decodeURIComponent(authed);
 
@@ -90,6 +90,29 @@ function safeStr(v: unknown, max = 140) {
 
 function isValidUuid(v: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
+}
+
+function isPlainObject(v: unknown): v is Record<string, any> {
+  if (!v || typeof v !== "object") return false;
+  const proto = Object.getPrototypeOf(v);
+  return proto === Object.prototype || proto === null;
+}
+
+function normalizeMeta(v: unknown): Record<string, any> {
+  return isPlainObject(v) ? v : {};
+}
+
+function getRequestId(req: NextRequest, body: any): string {
+  const h =
+    req.headers.get("x-request-id") ||
+    req.headers.get("x-idempotency-key") ||
+    req.headers.get("idempotency-key") ||
+    "";
+  const fromHeader = safeStr(h, 160);
+  if (fromHeader) return fromHeader;
+
+  const fromBody = safeStr(body?.request_id, 160);
+  return fromBody || "";
 }
 
 type DeliveryStatus = "draft" | "opened" | "sent_manual" | "failed";
@@ -174,7 +197,9 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
     // Fetch deliveries
     const { data: rows, error: qErr } = await admin
       .from("ops_service_order_deliveries")
-      .select("id,order_id,restaurant_id,staff_id,phone,status,opened_at,sent_at,created_at,updated_at,meta")
+      .select(
+        "id,order_id,restaurant_id,staff_id,phone,status,opened_at,sent_at,created_at,updated_at,meta,request_id,actor_user_id",
+      )
       .eq("restaurant_id", restaurantId)
       .eq("order_id", orderId)
       .order("created_at", { ascending: false });
@@ -198,15 +223,10 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     }
 
     const body = await req.json().catch(() => null);
-    const restaurantId = String(body?.restaurant_id || "").trim();
-    if (!restaurantId || !isValidUuid(restaurantId)) {
-      return NextResponse.json({ ok: false, error: "Ristorante mancante." }, { status: 400 });
-    }
 
     const phone = safeStr(body?.phone, 40);
     const staffId = String(body?.staff_id || "").trim();
     const status = normalizeStatus(body?.status);
-    const meta = body?.meta ?? {};
 
     if (!phone && !staffId) {
       return NextResponse.json(
@@ -246,12 +266,28 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       return NextResponse.json({ ok: false, error: "Accesso non autorizzato." }, { status: 401 });
     }
 
-    // Admin client (service role) + membership gate
+    // Admin client (service role)
     const admin = createClient(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
       global: { headers: { "X-Client-Info": "wepax-admin-service-orders-deliveries" } },
     });
 
+    // Resolve restaurant_id from the order itself (do NOT trust client input)
+    const { data: ord, error: ordErr } = await admin
+      .from("ops_service_orders")
+      .select("id,restaurant_id")
+      .eq("id", orderId)
+      .maybeSingle();
+
+    if (ordErr) {
+      return NextResponse.json({ ok: false, error: "Errore lettura ordine." }, { status: 500 });
+    }
+    const restaurantId = String((ord as any)?.restaurant_id || "").trim();
+    if (!(ord as any)?.id || !restaurantId || !isValidUuid(restaurantId)) {
+      return NextResponse.json({ ok: false, error: "Ordine non trovato." }, { status: 404 });
+    }
+
+    // Membership gate
     const { data: mem, error: memErr } = await admin
       .from("restaurant_members")
       .select("user_id,restaurant_id,role")
@@ -266,24 +302,41 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       );
     }
 
-    // Guard: order must belong to restaurant
-    const { data: ord, error: ordErr } = await admin
-      .from("ops_service_orders")
-      .select("id,restaurant_id")
-      .eq("restaurant_id", restaurantId)
-      .eq("id", orderId)
-      .maybeSingle();
-
-    if (ordErr) {
-      return NextResponse.json({ ok: false, error: "Errore lettura ordine." }, { status: 500 });
-    }
-    if (!(ord as any)?.id) {
-      return NextResponse.json({ ok: false, error: "Ordine non trovato." }, { status: 404 });
-    }
-
     const now = new Date().toISOString();
     const opened_at = status === "opened" ? now : null;
     const sent_at = status === "sent_manual" ? now : null;
+
+    const requestId = getRequestId(req, body);
+    const actorUserId = user.id;
+
+    // Meta: sempre oggetto (jsonb non null)
+    const baseMeta = normalizeMeta(body?.meta);
+    const meta = requestId ? { ...baseMeta, request_id: requestId } : baseMeta;
+
+    // Idempotenza (soft): se arriva request_id e la riga esiste già, ritorniamo quella
+    if (requestId) {
+      const { data: existing, error: exErr } = await admin
+        .from("ops_service_order_deliveries")
+        .select(
+          "id,order_id,restaurant_id,staff_id,phone,status,opened_at,sent_at,created_at,updated_at,meta,request_id,actor_user_id",
+        )
+        .eq("restaurant_id", restaurantId)
+        .eq("request_id", requestId)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (exErr) {
+        return NextResponse.json(
+          { ok: false, error: "Errore ricerca consegna esistente." },
+          { status: 500 },
+        );
+      }
+
+      if (existing && typeof (existing as any)?.id === "string") {
+        return NextResponse.json({ ok: true, delivery: existing, deduped: true });
+      }
+    }
 
     const { data: inserted, error: insErr } = await admin
       .from("ops_service_order_deliveries")
@@ -296,20 +349,42 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
         opened_at,
         sent_at,
         meta,
+        request_id: requestId || null,
+        actor_user_id: actorUserId,
         created_at: now,
         updated_at: now,
       })
-      .select("id,order_id,restaurant_id,staff_id,phone,status,opened_at,sent_at,created_at,updated_at,meta")
+      .select(
+        "id,order_id,restaurant_id,staff_id,phone,status,opened_at,sent_at,created_at,updated_at,meta,request_id,actor_user_id",
+      )
       .maybeSingle();
 
     if (insErr) {
+      // Se è idempotency collision (unique), facciamo fallback di lettura pulito
+      if (requestId) {
+        const { data: existing2, error: exErr2 } = await admin
+          .from("ops_service_order_deliveries")
+          .select(
+            "id,order_id,restaurant_id,staff_id,phone,status,opened_at,sent_at,created_at,updated_at,meta,request_id,actor_user_id",
+          )
+          .eq("restaurant_id", restaurantId)
+          .eq("request_id", requestId)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (!exErr2 && existing2 && typeof (existing2 as any)?.id === "string") {
+          return NextResponse.json({ ok: true, delivery: existing2, deduped: true });
+        }
+      }
+
       return NextResponse.json(
         { ok: false, error: insErr.message || "Errore creazione consegna." },
         { status: 500 },
       );
     }
 
-    return NextResponse.json({ ok: true, delivery: inserted ?? null });
+    return NextResponse.json({ ok: true, delivery: inserted ?? null, deduped: false });
   } catch {
     return NextResponse.json({ ok: false, error: "Errore imprevisto." }, { status: 500 });
   }
