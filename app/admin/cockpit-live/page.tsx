@@ -17,6 +17,7 @@ import {
 } from "@/lib/cockpit/service-queue";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { useRestaurantStore } from "@/lib/store";
+import { ensureAuthSubscription, subscribeAuthSnapshot, getAuthSnapshotCached } from "@/lib/supabaseClient";
 import { ServiceQueuePanel } from "@/components/cockpit/panels/ServiceQueuePanel";
 import { StaffQuickPanel } from "@/components/cockpit/panels/StaffQuickPanel";
 import { TableDetailPanel } from "@/components/cockpit/panels/TableDetailPanel";
@@ -2896,6 +2897,45 @@ function CockpitLivePage() {
 
   const [accessToken, setAccessToken] = useState<string | null>(null);
 
+
+  const isDev = process.env.NODE_ENV !== "production";
+  const [authCallsHUD, setAuthCallsHUD] = useState<string>("");
+
+  useEffect(() => {
+    if (!isDev) return;
+    let alive = true;
+
+    const fmt = (n: any) => {
+      const v = typeof n === "number" ? n : Number(n || 0);
+      return Number.isFinite(v) ? v : 0;
+    };
+
+    const tick = () => {
+      try {
+        const stats = (globalThis as any).__wpxAuthFetchStats;
+        if (!stats) {
+          if (alive) setAuthCallsHUD("");
+          return;
+        }
+        const gs = fmt(stats.getSession);
+        const gu = fmt(stats.getUser);
+        const ev = fmt(stats.events);
+        const last = stats.lastAt ? String(stats.lastAt) : "";
+        const msg = `AUTH gs:${gs} gu:${gu} ev:${ev}${last ? " · " + last : ""}`;
+        if (alive) setAuthCallsHUD(msg);
+      } catch {
+        if (alive) setAuthCallsHUD("");
+      }
+    };
+
+    tick();
+    const t = setInterval(tick, 1500);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [isDev]);
+
   const [tableNotes, setTableNotes] = useState<TableNote[]>([]);
   const [tableBookmarks, setTableBookmarks] = useState<Set<string>>(new Set());
 
@@ -2923,6 +2963,8 @@ function CockpitLivePage() {
 
   const toastTimerRef = useRef<number | null>(null);
   const reloadTimerRef = useRef<number | null>(null);
+  const rtResCountTimerRef = useRef<number | null>(null);
+  const rtPosTimerRef = useRef<number | null>(null);
   const lastFetchAtRef = useRef<number>(0);
   const abortRef = useRef<AbortController | null>(null);
   const busyRef = useRef(false);
@@ -3143,24 +3185,33 @@ useEffect(() => {
 
   // Auth
   useEffect(() => {
+    // Single-source auth (cached) — stop "mitragliatrice" getSession/getUser
+    ensureAuthSubscription();
+
     let alive = true;
 
-    supabase.auth.getSession().then(({ data }) => {
-      if (!alive) return;
-      setAccessToken(data.session?.access_token ?? null);
-    });
+    (async () => {
+      try {
+        const snap = await getAuthSnapshotCached();
+        if (!alive) return;
+        setAccessToken(snap.session?.access_token ?? null);
+      } catch {
+        if (!alive) return;
+        setAccessToken(null);
+      }
+    })();
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_evt, session) => {
-      setAccessToken(session?.access_token ?? null);
+    const unsub = subscribeAuthSnapshot((s) => {
+      setAccessToken(s.session?.access_token ?? null);
     });
 
     return () => {
       alive = false;
-      sub?.subscription?.unsubscribe();
+      unsub();
     };
   }, []);
 
-  // ========================================================
+// ========================================================
   // AI ALERTS LOGGING (safe + dedup)
   // ========================================================
   const logAlert = async (entry: Omit<AiAlertsLogInsert, "restaurant_id">) => {
@@ -3789,6 +3840,25 @@ useEffect(() => {
     }, 200);
   };
 
+  const scheduleResCountReload = () => {
+    if (rtResCountTimerRef.current) return;
+    rtResCountTimerRef.current = window.setTimeout(() => {
+      rtResCountTimerRef.current = null;
+      if (typeof document !== "undefined" && document.hidden) return;
+      void loadReservationsCount({ force: false });
+    }, 350);
+  };
+
+  const schedulePosReload = () => {
+    if (rtPosTimerRef.current) return;
+    rtPosTimerRef.current = window.setTimeout(() => {
+      rtPosTimerRef.current = null;
+      if (typeof document !== "undefined" && document.hidden) return;
+      void loadPosState({ force: false });
+    }, 350);
+  };
+
+
   const loadSnapshot = async (opts?: { silent?: boolean; force?: boolean }) => {
     if (!restaurantId || !accessToken) return;
     if (!isOnlineRef.current) return;
@@ -3895,10 +3965,10 @@ useEffect(() => {
         }
 
         // Phase 2 work: ok once snapshot is here (still no realtime)
-        void loadReservationsCount({ force: false });
-        void loadAiConfig({ force: false });
-        void loadPosState({ force: false });
-        void loadWeatherToday();
+        scheduleResCountReload();
+void loadAiConfig({ force: false });
+        schedulePosReload();
+void loadWeatherToday();
         void loadStaffToday();
 
         markHotTables(newTables);
@@ -4000,8 +4070,8 @@ useEffect(() => {
           () => {
             setRtLastEventAt(new Date().toISOString());
             scheduleReload();
-            void loadReservationsCount({ force: false });
-          },
+            scheduleResCountReload();
+},
         )
         .on(
           "postgres_changes",
@@ -4013,8 +4083,8 @@ useEffect(() => {
           },
           () => {
             setRtLastEventAt(new Date().toISOString());
-            void loadPosState({ force: false });
-          },
+            schedulePosReload();
+},
         )
         .on(
           "postgres_changes",
@@ -4071,6 +4141,15 @@ useEffect(() => {
                 if (chRef.current) supabase.removeChannel(chRef.current);
               } catch {}
 
+              if (rtResCountTimerRef.current) {
+                window.clearTimeout(rtResCountTimerRef.current);
+                rtResCountTimerRef.current = null;
+              }
+              if (rtPosTimerRef.current) {
+                window.clearTimeout(rtPosTimerRef.current);
+                rtPosTimerRef.current = null;
+              }
+
               chRef.current = startChannel();
             }, delay);
 
@@ -4089,6 +4168,14 @@ useEffect(() => {
     return () => {
       alive = false;
       clearRetry();
+      if (rtResCountTimerRef.current) {
+        window.clearTimeout(rtResCountTimerRef.current);
+        rtResCountTimerRef.current = null;
+      }
+      if (rtPosTimerRef.current) {
+        window.clearTimeout(rtPosTimerRef.current);
+        rtPosTimerRef.current = null;
+      }
       try {
         if (chRef.current) supabase.removeChannel(chRef.current);
       } catch {}
@@ -5064,6 +5151,14 @@ if (top && isServiceQueueCritical(asNumber(top.minutes, 0))) {
 
             {/* HUD */}
             <div className="mt-3 flex flex-wrap gap-2">
+              {isDev && authCallsHUD ? (
+                <HUDChip
+                  text={authCallsHUD}
+                  cls="border-cyan-400/30 bg-cyan-950/20 text-cyan-100"
+                  icon={<ShieldAlert className="w-3.5 h-3.5 text-cyan-300" />}
+                />
+              ) : null}
+
               <HUDChip
                 text={autoRefresh ? "REALTIME" : "MANUAL"}
                 cls="border-white/10 bg-white/[0.05] text-slate-200/80"

@@ -12,6 +12,36 @@ function getCookie(name: string): string | null {
   return m ? decodeURIComponent(m[1]) : null;
 }
 
+
+function getSupabaseAccessTokenFromCookies(): string | null {
+  if (typeof document === "undefined") return null;
+
+  // Supabase cookie tipica: sb-<project-ref>-auth-token
+  // Il valore è spesso JSON urlencoded. Best-effort: parse e prendi access_token.
+  try {
+    const all = document.cookie.split(";").map((s) => s.trim());
+    const tokenPair = all.find((c) => {
+      const eq = c.indexOf("=");
+      const name = eq >= 0 ? c.slice(0, eq) : c;
+      return /^sb-[A-Za-z0-9_-]+-auth-token$/.test(name);
+    });
+    if (!tokenPair) return null;
+
+    const eq = tokenPair.indexOf("=");
+    if (eq < 0) return null;
+    const raw = decodeURIComponent(tokenPair.slice(eq + 1));
+
+    // Alcune versioni salvano direttamente JSON; altre salvano stringa che contiene JSON.
+    const obj = JSON.parse(raw);
+    const at = (obj?.access_token || obj?.currentSession?.access_token) as
+      | string
+      | undefined;
+    return at ? String(at) : null;
+  } catch {
+    return null;
+  }
+}
+
 type BufferedResponse = {
   status: number;
   statusText: string;
@@ -94,6 +124,15 @@ export function supabaseBrowser(): SupabaseClient<Database> {
       lastToken: null as string | null,
     };
   }
+
+  if (!g.__wpxAuthFetchStats) {
+    g.__wpxAuthFetchStats = {
+      authUserGet: 0,
+      authSessionGet: 0,
+      authOther: 0,
+      lastAt: 0,
+    };
+  }
   const AUTH_CACHE: {
     inflight: Map<string, Promise<BufferedResponse>>;
     cache: Map<string, { at: number; buf: BufferedResponse }>;
@@ -125,7 +164,7 @@ export function supabaseBrowser(): SupabaseClient<Database> {
     if (!h.get("apikey")) h.set("apikey", anon);
 
     // token from cookie (best-effort)
-    const token = getCookie("auth-token");
+    const token = getCookie("auth-token") || getSupabaseAccessTokenFromCookies();
 
     // ⚠️ Enterprise perf: Authorization header forza spesso preflight CORS.
     // Lo applichiamo SOLO sugli endpoint auth (quelli rumorosi), non su ogni chiamata rest/v1.
@@ -145,6 +184,17 @@ export function supabaseBrowser(): SupabaseClient<Database> {
     // Dedupe only the noisy ones:
     const shouldDedupe =
       isAuthUserGet(reqUrl, method) || isAuthSessionGet(reqUrl, method);
+
+    // Dev/diagnostic: contatore chiamate (utile per verificare che la “mitragliatrice” si spegne)
+    try {
+      const st = g.__wpxAuthFetchStats as any;
+      st.lastAt = Date.now();
+      if (isAuthUserGet(reqUrl, method)) st.authUserGet++;
+      else if (isAuthSessionGet(reqUrl, method)) st.authSessionGet++;
+      else if (isAuthEndpoint(reqUrl)) st.authOther++;
+    } catch {
+      // ignore
+    }
 
     if (!shouldDedupe) {
       return fetch(input as any, nextInit);
