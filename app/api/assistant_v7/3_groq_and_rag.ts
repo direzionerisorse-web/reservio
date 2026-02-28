@@ -348,37 +348,173 @@ async function fetchAreasFromDB(
 }
 
 // ============================================================
-// Estrattore JSON dalla risposta modello
+// Estrattore JSON dalla risposta modello — HARDENED (G1)
 // ============================================================
 
+function stripCodeFences(s: string): string {
+  const t = String(s || "").trim();
+  if (!t) return "";
+  // ```json ... ``` or ``` ... ```
+  if (t.startsWith("```")) {
+    const lines = t.split("\n");
+    // remove first fence line
+    lines.shift();
+    // remove last fence if present
+    if (lines.length && lines[lines.length - 1].trim().startsWith("```")) {
+      lines.pop();
+    }
+    return lines.join("\n").trim();
+  }
+  return t;
+}
+
+function tryExtractFencedJson(text: string): string | null {
+  // matches ```json ... ``` or ``` ... ``` blocks
+  const re = /```(?:json)?\s*([\s\S]*?)```/gi;
+
+  // ✅ FIX lint: no-useless-assignment (non inizializzare a null se non serve)
+  let m: RegExpExecArray | null;
+  let last: string | null = null;
+
+  while ((m = re.exec(text))) {
+    const candidate = String(m[1] || "").trim();
+    if (candidate) last = candidate;
+  }
+  return last;
+}
+
 function extractJsonFromText(text: string): string | null {
-  const firstBrace = text.indexOf("{");
-  const lastBrace = text.lastIndexOf("}");
+  const t = String(text || "");
+  const fenced = tryExtractFencedJson(t);
+  if (fenced) return fenced;
+
+  const firstBrace = t.indexOf("{");
+  const lastBrace = t.lastIndexOf("}");
   if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) {
     return null;
   }
-  return text.slice(firstBrace, lastBrace + 1);
+  return t.slice(firstBrace, lastBrace + 1);
 }
 
-function safeParseModelReply(content: string): ModelPlannedReply | null {
+function safeJsonParseLoose(raw: string): any | null {
+  const s = stripCodeFences(raw);
+  if (!s) return null;
+
+  // 1) direct
   try {
-    const rawJson = extractJsonFromText(content) ?? content;
-    const parsed = JSON.parse(rawJson);
-
-    if (!parsed || typeof parsed !== "object") return null;
-    if (typeof parsed.answer !== "string") return null;
-
-    return {
-      answer: parsed.answer,
-      action: parsed.action ?? null,
-      reservationDraftPatch: parsed.reservationDraftPatch ?? null,
-      flow: parsed.flow ?? null,
-      meta: parsed.meta ?? null,
-    };
-  } catch (err) {
-    console.warn("safeParseModelReply JSON error:", err);
-    return null;
+    return JSON.parse(s);
+  } catch {
+    // ignore
   }
+
+  // 2) extracted braces
+  const extracted = extractJsonFromText(s);
+  if (extracted && extracted !== s) {
+    try {
+      return JSON.parse(stripCodeFences(extracted));
+    } catch {
+      // ignore
+    }
+  }
+
+  return null;
+}
+
+function normalizeModelPlannedReply(
+  parsed: any,
+  fallbackText: string,
+): ModelPlannedReply {
+  const fallback = String(fallbackText || "").trim();
+
+  // best-effort: allow alternative keys
+  const answerMaybe =
+    typeof parsed?.answer === "string"
+      ? parsed.answer
+      : typeof parsed?.text === "string"
+        ? parsed.text
+        : typeof parsed?.message === "string"
+          ? parsed.message
+          : "";
+
+  const answer =
+    String(answerMaybe || "").trim() ||
+    fallback ||
+    "Ok. Dimmi cosa vuoi fare: prenotazione, tavoli, calendario o situazione di oggi.";
+
+  const actionRaw = parsed?.action ?? null;
+  const action: ModelPlannedAction | null =
+    actionRaw && typeof actionRaw === "object"
+      ? {
+          type: actionRaw.type,
+          target: actionRaw.target,
+          payload: actionRaw.payload,
+        }
+      : null;
+
+  const reservationDraftPatch =
+    parsed?.reservationDraftPatch && typeof parsed.reservationDraftPatch === "object"
+      ? (parsed.reservationDraftPatch as Partial<ReservationDraft>)
+      : null;
+
+  const flowRaw = parsed?.flow ?? null;
+  const flow =
+    flowRaw && typeof flowRaw === "object"
+      ? {
+          type: String(flowRaw.type || ""),
+          step:
+            typeof flowRaw.step === "number" && Number.isFinite(flowRaw.step)
+              ? Math.max(0, Math.floor(flowRaw.step))
+              : undefined,
+        }
+      : null;
+
+  const meta =
+    parsed?.meta && typeof parsed.meta === "object"
+      ? (parsed.meta as Record<string, any>)
+      : null;
+
+  return {
+    answer,
+    action,
+    reservationDraftPatch,
+    flow,
+    meta,
+  };
+}
+
+/**
+ * ✅ G1: Contratto stabile
+ * - Non torna mai null.
+ * - Se il modello sgarra (testo fuori JSON / JSON rotto), fail-soft:
+ *   answer = testo ripulito + meta.parse_warning.
+ */
+function safeParseModelReply(content: string): ModelPlannedReply {
+  const raw = String(content || "");
+  const parsed = safeJsonParseLoose(raw);
+
+  if (parsed && typeof parsed === "object") {
+    const out = normalizeModelPlannedReply(parsed, raw);
+
+    // warning se non era un JSON "pulito" o se mancava answer
+    const hadAnswer = typeof (parsed as any).answer === "string";
+    const usedFallbackAnswer = !hadAnswer && out.answer === String(raw || "").trim();
+    const needsWarn = !hadAnswer || usedFallbackAnswer;
+
+    if (needsWarn) {
+      out.meta = {
+        ...(out.meta || {}),
+        parse_warning: "model_reply_missing_or_nonstandard_answer",
+      };
+    }
+
+    return out;
+  }
+
+  // total fail-soft: treat as plain text
+  const plain = stripCodeFences(raw).trim();
+  const out = normalizeModelPlannedReply(null, plain || raw);
+  out.meta = { ...(out.meta || {}), parse_warning: "model_reply_not_json" };
+  return out;
 }
 
 // ============================================================
@@ -1210,7 +1346,7 @@ export async function processUserMessageWithGroqBrain(
   const userPrompt = buildUserPromptForGroq(userMessage, parsed, contextText);
 
   let modelContent: string;
-  let modelJson: ModelPlannedReply | null;
+  let modelJson: ModelPlannedReply;
 
   try {
     const completion = await callGroqChat(
@@ -1222,6 +1358,7 @@ export async function processUserMessageWithGroqBrain(
     );
 
     modelContent = completion.choices?.[0]?.message?.content || "";
+    // ✅ G1: non torna mai null, fail-soft su testo libero / JSON rotto
     modelJson = safeParseModelReply(modelContent);
   } catch (err: any) {
     console.error("processUserMessageWithGroqBrain error:", err);
@@ -1259,10 +1396,10 @@ export async function processUserMessageWithGroqBrain(
   }
 
   const finalAnswer =
-    modelJson?.answer ||
+    modelJson.answer ||
     modelContent ||
     "Non ho ricevuto alcuna risposta dal modello.";
-  const finalAction: AssistantAction = normalizeModelAction(modelJson?.action);
+  const finalAction: AssistantAction = normalizeModelAction(modelJson.action);
 
   const meta: Record<string, any> = {
     parsedIntent: parsed,
@@ -1270,7 +1407,7 @@ export async function processUserMessageWithGroqBrain(
     restaurantId,
   };
 
-  if (modelJson?.reservationDraftPatch) {
+  if (modelJson.reservationDraftPatch) {
     const patch = { ...modelJson.reservationDraftPatch };
     delete (patch as any).id;
 
@@ -1295,11 +1432,11 @@ export async function processUserMessageWithGroqBrain(
     }
   }
 
-  if (modelJson?.flow?.type) {
+  if (modelJson.flow?.type) {
     meta.flowSuggested = modelJson.flow;
   }
 
-  if (modelJson?.meta) {
+  if (modelJson.meta) {
     meta.modelMeta = modelJson.meta;
   }
 
