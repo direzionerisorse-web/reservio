@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { runAssistantOperatorV7 } from "./4_operations";
 import { buildAdvisorUltraSnapshot } from "@/lib/advisorUltra";
 import { setConversationContext, safeLogInteraction } from "./1_core";
+import { createHash } from "crypto";
 
 const ADMIN_DASH_CANONICAL = "/admin/admin-dashboard";
 const ADMIN_DASH_LEGACY = "/admin-dashboard";
@@ -123,7 +124,6 @@ function pickSessionId(req: NextRequest, body: any): string {
   // Node runtime: crypto.randomUUID disponibile.
   // Fallback ultra-safe: timestamp + random.
   try {
-    
     const uuid = (globalThis as any)?.crypto?.randomUUID?.();
     if (uuid) return String(uuid);
   } catch {
@@ -131,6 +131,168 @@ function pickSessionId(req: NextRequest, body: any): string {
   }
 
   return `sess_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+// ============================================================================
+// G2: SOFT RATE-LIMIT + BACKOFF (anti-spam, fail-safe, no PII)
+// ============================================================================
+
+function sha256Hex(s: string) {
+  return createHash("sha256").update(String(s || ""), "utf8").digest("hex");
+}
+
+function safeShortHash(s: string, len = 12) {
+  return sha256Hex(s).slice(0, Math.max(6, Math.min(24, len)));
+}
+
+function getClientIp(req: NextRequest): string {
+  const xff = req.headers.get("x-forwarded-for") || "";
+  const xrip = req.headers.get("x-real-ip") || "";
+  const ccip = req.headers.get("cf-connecting-ip") || "";
+  const ip =
+    (xff.split(",")[0] || "").trim() ||
+    xrip.trim() ||
+    ccip.trim() ||
+    "";
+  return ip.slice(0, 120);
+}
+
+type RateLimitBucket = {
+  hits: number[]; // timestamps ms
+  penaltyUntil: number; // ms
+  strikes: number; // grows on violations
+  lastSeenAt: number; // ms
+};
+
+type RateLimitStore = Map<string, RateLimitBucket>;
+
+function getRateLimitStore(): RateLimitStore {
+  const g = globalThis as any;
+  if (!g.__WEPAX_RATE_LIMIT__) {
+    g.__WEPAX_RATE_LIMIT__ = new Map();
+  }
+  return g.__WEPAX_RATE_LIMIT__ as RateLimitStore;
+}
+
+function pruneStore(store: RateLimitStore, now: number) {
+  // keep it tiny: drop buckets idle > 30 min
+  const IDLE_DROP_MS = 30 * 60_000;
+  if (store.size < 200) return;
+  for (const [k, v] of store.entries()) {
+    if (!v || now - (v.lastSeenAt || 0) > IDLE_DROP_MS) {
+      store.delete(k);
+    }
+  }
+}
+
+function computeLimitProfile(mode: string) {
+  const m = String(mode || "chat").toLowerCase();
+  // advisor is cheap (no LLM), but still protect
+  if (m === "advisor") {
+    return { windowMs: 60_000, maxHits: 30, burstWindowMs: 10_000, maxBurst: 8 };
+  }
+  // cockpit decision cards can be heavy (LLM), keep tighter
+  if (m === "cockpit_decision_cards") {
+    return { windowMs: 60_000, maxHits: 10, burstWindowMs: 10_000, maxBurst: 3 };
+  }
+  // default chat
+  return { windowMs: 60_000, maxHits: 12, burstWindowMs: 10_000, maxBurst: 4 };
+}
+
+function rateLimitCheck(args: {
+  restaurantId: string;
+  mode: string;
+  req: NextRequest;
+  userKeyHint?: string | null;
+}) {
+  const now = Date.now();
+  const store = getRateLimitStore();
+  pruneStore(store, now);
+
+  const ua = (args.req.headers.get("user-agent") || "").slice(0, 300);
+  const ip = getClientIp(args.req);
+
+  // Key preference: authenticated user id if provided by upstream (best-effort), else ip+ua hashed.
+  // Never store raw identifiers.
+  const hinted = String(args.userKeyHint || "").trim();
+  const rawKeyMaterial = hinted
+    ? `rid=${args.restaurantId}|mode=${args.mode}|user=${hinted}`
+    : `rid=${args.restaurantId}|mode=${args.mode}|ip=${ip}|ua=${ua}`;
+
+  const key = safeShortHash(rawKeyMaterial, 20);
+
+  const { windowMs, maxHits, burstWindowMs, maxBurst } = computeLimitProfile(
+    args.mode,
+  );
+
+  const b: RateLimitBucket =
+    store.get(key) || ({ hits: [], penaltyUntil: 0, strikes: 0, lastSeenAt: now } as RateLimitBucket);
+
+  b.lastSeenAt = now;
+
+  // if in penalty, block
+  if (b.penaltyUntil && b.penaltyUntil > now) {
+    const retryAfterMs = Math.max(250, b.penaltyUntil - now);
+    store.set(key, b);
+    return {
+      allowed: false as const,
+      key,
+      retryAfterMs,
+      retryAfterSec: Math.max(1, Math.ceil(retryAfterMs / 1000)),
+      reason: "penalty" as const,
+    };
+  }
+
+  // prune hits outside windows
+  b.hits = (b.hits || []).filter((t) => now - t <= windowMs);
+
+  // burst check (last 10s)
+  const recent = b.hits.filter((t) => now - t <= burstWindowMs);
+  const burstViolation = recent.length >= maxBurst;
+
+  // main window check
+  const windowViolation = b.hits.length >= maxHits;
+
+  if (burstViolation || windowViolation) {
+    b.strikes = Math.min(10, (b.strikes || 0) + 1);
+
+    // progressive backoff (soft)
+    const steps = [5_000, 15_000, 60_000, 180_000, 300_000];
+    const penalty = steps[Math.min(steps.length - 1, b.strikes - 1)] || 60_000;
+
+    b.penaltyUntil = now + penalty;
+
+    store.set(key, b);
+
+    return {
+      allowed: false as const,
+      key,
+      retryAfterMs: penalty,
+      retryAfterSec: Math.max(1, Math.ceil(penalty / 1000)),
+      reason: burstViolation ? ("burst" as const) : ("window" as const),
+    };
+  }
+
+  // allow and record hit
+  b.hits.push(now);
+  store.set(key, b);
+
+  return { allowed: true as const, key };
+}
+
+function rateLimitedResponse(args: { retryAfterSec: number; retryAfterMs: number }) {
+  return NextResponse.json(
+    {
+      ok: false,
+      error_code: "RATE_LIMITED",
+      message: "Troppe richieste ravvicinate. Riprova tra poco.",
+      retry_after_ms: args.retryAfterMs,
+    },
+    {
+      status: 429,
+      headers: { "Retry-After": String(Math.max(1, args.retryAfterSec)) },
+    },
+  );
 }
 
 // ============================================================================
@@ -191,6 +353,52 @@ export async function POST(req: NextRequest) {
 
     if (!userMessage && mode !== "cockpit_decision_cards") {
       return NextResponse.json({ ok: false, error: "Messaggio mancante" }, { status: 400 });
+    }
+
+    // ======================================================================
+    // G2: SOFT RATE-LIMIT + BACKOFF (tenant-aware)
+    // - Best-effort: se headers/user non ci sono, cade su IP+UA hash
+    // - No PII: niente ip/user in chiaro
+    // ======================================================================
+
+    const userKeyHint =
+      body?.userId ||
+      body?.user_id ||
+      body?.auth_user_id ||
+      body?.authUserId ||
+      body?.options?.userId ||
+      body?.options?.user_id ||
+      req.headers.get("x-user-id") ||
+      req.headers.get("x-auth-user-id") ||
+      req.headers.get("x-wepax-user-id") ||
+      null;
+
+    const rl = rateLimitCheck({
+      restaurantId,
+      mode,
+      req,
+      userKeyHint: userKeyHint ? String(userKeyHint).slice(0, 200) : null,
+    });
+
+    if (!rl.allowed) {
+      // optional: best-effort log (no PII)
+      void safeLogInteraction(
+        userMessage || "(no_message)",
+        "RATE_LIMITED",
+        {
+          mode,
+          route: "assistant_v7",
+          rate_limited: true,
+          rl_reason: rl.reason,
+        },
+        {
+          restaurant_id: restaurantId,
+          session_id: sessionId,
+          latency_ms: Date.now() - t0,
+        },
+      );
+
+      return rateLimitedResponse({ retryAfterSec: rl.retryAfterSec, retryAfterMs: rl.retryAfterMs });
     }
 
     // ======================================================================
