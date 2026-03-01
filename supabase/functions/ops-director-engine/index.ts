@@ -316,7 +316,7 @@ function pickReservationForTable(
       checkedIn: !!r.check_in_at,
       tmin: parseHHMM(r.time),
       created: isValidIso(r.created_at)
-        ? new Date(r.created_at as string).getTime()
+        ? new Date(String(r.created_at)).getTime()
         : Number.POSITIVE_INFINITY,
     }))
     .sort((a, b) => {
@@ -372,10 +372,7 @@ function pickBestTableStartIso(args: {
  * Late/no-show reference time:
  * - use scheduled time in tz, built from date + HH:MM
  */
-function scheduledIsoForReservation(
-  r: ReservationRow,
-  tz: string,
-): string | null {
+function scheduledIsoForReservation(r: ReservationRow, tz: string): string | null {
   const tmin = parseHHMM(r.time);
   if (tmin == null) return null;
   return zonedIsoFromDateAndMinutes(r.date, tmin, tz);
