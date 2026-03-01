@@ -295,21 +295,26 @@ async function upsertDirectorCard(params: {
     safeStr((resultJson as any)?.note) ||
     "Regola valutata dal Direttore automatico. Nessuna azione reale ancora eseguita (stub).";
 
-  const evidenceJson: Json = {
-    at: nowIso,
-    window_key: windowKey,
-    execution_dedup_key: dedupKey,
-    rule: {
-      id: ruleRow.id,
-      title: cardTitle,
-      section: section || null,
-      rule_type: ruleType,
-      execution_mode: safeStr(ruleRow.execution_mode),
-      confidence: ruleRow.confidence ?? null,
-      priority,
+  // ✅ FIX D2.7: evidence_json DEVE essere array non vuoto (vincolo ops_director_cards_evidence_nonempty)
+  // Prima era un oggetto → falliva: jsonb_typeof(evidence_json) deve essere 'array' e array_length > 0.
+  const evidenceJson: Json = [
+    {
+      kind: "ops_rule_execution",
+      at: nowIso,
+      window_key: windowKey,
+      execution_dedup_key: dedupKey,
+      rule: {
+        id: ruleRow.id,
+        title: cardTitle,
+        section: section || null,
+        rule_type: ruleType,
+        execution_mode: safeStr(ruleRow.execution_mode),
+        confidence: ruleRow.confidence ?? null,
+        priority,
+      },
+      result: resultJson,
     },
-    result: resultJson,
-  };
+  ];
 
   // ✅ CTA MINIMO (compatibile con ops_director_cards_cta_minimum)
   // Le tue card esistenti usano {href,type,label}. Usiamo lo stesso formato.
@@ -345,7 +350,12 @@ async function upsertDirectorCard(params: {
   // ✅ Actions: qui possiamo mettere più bottoni senza violare il vincolo CTA
   const actions: Json = [
     { type: "link", label: "Apri schede Direttore", href: "/admin/director" },
-    { type: "link", label: "Apri Manuale", href: manualUrl, hint: `Cerca: ${manualSearch}` },
+    {
+      type: "link",
+      label: "Apri Manuale",
+      href: manualUrl,
+      hint: `Cerca: ${manualSearch}`,
+    },
   ];
 
   const context: Json = {
@@ -403,7 +413,11 @@ async function upsertDirectorCard(params: {
     };
   }
 
-  return { ok: true as const, manual_url: manualUrl, manual_search: manualSearch };
+  return {
+    ok: true as const,
+    manual_url: manualUrl,
+    manual_search: manualSearch,
+  };
 }
 
 Deno.serve(async (req: Request) => {
