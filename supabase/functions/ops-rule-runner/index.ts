@@ -13,6 +13,118 @@ type Json =
   | Json[]
   | { [key: string]: Json };
 
+// ─────────────────────────────────────────────────────────────
+// Minimal DB typing for this Edge Function (fixes `never` upsert)
+// ─────────────────────────────────────────────────────────────
+
+type CardSeverity = "info" | "warn" | "critical";
+
+type OpsDirectorCardInsert = {
+  restaurant_id: string;
+  status: string;
+  priority: number;
+  category: string;
+  area_id?: string | null;
+  related_date?: string | null;
+  dedup_key: string;
+  valid_from: string;
+  valid_to?: string | null;
+  created_by: string;
+  updated_at?: string; // may be NOT NULL in your schema; we set it anyway
+  title: string;
+  summary: string;
+  reason?: string | null;
+  evidence_json: Json;
+  cta_json: Json;
+  tags: string[];
+  payload_json: Json;
+  severity: CardSeverity;
+  priority_score: number;
+  fingerprint?: string | null;
+  cooldown_until?: string | null;
+  expires_at?: string | null;
+  actions: Json;
+  context: Json;
+  source_refs: Json;
+  last_snapshot_at?: string | null;
+};
+
+type OpsRuleExecutionInsert = {
+  restaurant_id: string;
+  rule_id: string; // uuid
+  executed_at: string;
+  status: string;
+  mode_used: string;
+  dedupe_key: string;
+  input_json: Json;
+  result_json: Json;
+};
+
+type RestaurantMemberRow = {
+  id: string;
+  restaurant_id: string;
+  auth_user_id: string;
+  role: string | null;
+};
+
+type OpsRulesRow = {
+  id: string; // uuid (view)
+  restaurant_id: string | null;
+  is_active: boolean;
+  priority: number | null;
+  rule_type: string | null;
+  execution_mode: string | null;
+  confidence: number | null;
+  section: string | null;
+  title: string | null;
+  description: string | null;
+  config_json: Json | null;
+  created_at: string | null;
+  updated_at: string | null;
+};
+
+type OpsRuleExecutionRow = {
+  dedupe_key: string | null;
+};
+
+type Database = {
+  public: {
+    Tables: {
+      restaurant_members: {
+        Row: RestaurantMemberRow;
+        Insert: RestaurantMemberRow; // ok: non lo usiamo, ma evita never
+        Update: Partial<RestaurantMemberRow>;
+        Relationships: [];
+      };
+      ops_rule_executions: {
+        Row: OpsRuleExecutionRow;
+        Insert: OpsRuleExecutionInsert;
+        Update: Partial<OpsRuleExecutionInsert>;
+        Relationships: [];
+      };
+      ops_director_cards: {
+        Row: { id: string };
+        Insert: OpsDirectorCardInsert;
+        Update: Partial<OpsDirectorCardInsert>;
+        Relationships: [];
+      };
+    };
+    Views: {
+      ops_rules: {
+        Row: OpsRulesRow;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+    };
+    Functions: Record<string, never>;
+    Enums: Record<string, never>;
+    CompositeTypes: Record<string, never>;
+  };
+};
+
+// ─────────────────────────────────────────────────────────────
+
 type RunRequest = {
   restaurant_id?: string;
   dry_run?: boolean;
@@ -21,11 +133,10 @@ type RunRequest = {
   // Se non passa, usiamo un fallback "manual|<iso-minuto>" (ok per test).
   window_key?: string;
 
-  // ops_rules.id è UUID (VIEW su ops_playbook_rules)
+  // ops_rules.id (VIEW) è UUID
   rule_ids?: string[];
   limit?: number;
 
-  // se true, include anche regole "global" (restaurant_id null) se esistono
   include_global?: boolean;
 };
 
@@ -56,15 +167,12 @@ function clampInt(n: number, min: number, max: number) {
 }
 
 function computeFallbackWindowKey(): string {
-  // fallback per test manuali: stabile al minuto (non al millisecondo),
-  // così la dedupe funziona davvero.
-  // es: manual|2026-03-01T09:58Z
+  // stabile al minuto, così la dedupe funziona davvero anche nei test manuali
   const iso = new Date().toISOString();
   return `manual|${iso.slice(0, 16)}Z`;
 }
 
 function isUuid(s: string): boolean {
-  // UUID v1-v5
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
     s,
   );
@@ -93,7 +201,7 @@ async function requireMembership(params: {
 }) {
   const { supabaseUrl, anonKey, authHeader, restaurantId } = params;
 
-  const userClient = createClient(supabaseUrl, anonKey, {
+  const userClient = createClient<Database>(supabaseUrl, anonKey, {
     global: { headers: authHeader ? { Authorization: authHeader } : {} },
     auth: { persistSession: false },
   });
@@ -118,13 +226,183 @@ async function requireMembership(params: {
   return {
     ok: true as const,
     user_id: userId,
-    role: safeStr((m[0] as any)?.role),
+    role: safeStr(m[0]?.role ?? ""),
   };
 }
 
 function buildDedupeKey(restaurantId: string, windowKey: string, ruleId: string) {
-  // ruleId è UUID
   return `ruleexec:${restaurantId}:${windowKey}:${ruleId}`;
+}
+
+function pickSeverity(priority: number): CardSeverity {
+  if (priority >= 80) return "critical";
+  if (priority >= 40) return "warn";
+  return "info";
+}
+
+function buildManualSearch(r: OpsRulesRow): string {
+  const section = safeStr(r.section).trim();
+  const ruleType = safeStr(r.rule_type).trim();
+  const title = safeStr(r.title).trim();
+
+  const base = section || ruleType || title || "operativo";
+  return base.length > 80 ? base.slice(0, 80) : base;
+}
+
+function buildManualUrl(search: string): string {
+  const q = encodeURIComponent(search.trim() || "operativo");
+  return `/admin/docs?search=${q}`;
+}
+
+async function upsertDirectorCard(params: {
+  admin: ReturnType<typeof createClient<Database>>;
+  restaurantId: string;
+  dedupKey: string;
+  nowIso: string;
+  windowKey: string;
+  createdBy: string;
+  ruleRow: OpsRulesRow;
+  resultJson: Record<string, Json>;
+}) {
+  const {
+    admin,
+    restaurantId,
+    dedupKey,
+    nowIso,
+    windowKey,
+    createdBy,
+    ruleRow,
+    resultJson,
+  } = params;
+
+  const priority = clampInt(Number(ruleRow.priority ?? 0), 0, 9999);
+  const severity = pickSeverity(priority);
+
+  const section = safeStr(ruleRow.section).trim();
+  const ruleType = safeStr(ruleRow.rule_type).trim() || "playbook";
+  const titleRaw = safeStr(ruleRow.title).trim();
+
+  const manualSearch = buildManualSearch(ruleRow);
+  const manualUrl = buildManualUrl(manualSearch);
+
+  const cardTitle = titleRaw || "Regola operativa";
+  const cardSummary =
+    `Controllo automatico eseguito.` +
+    (section ? ` Reparto: ${section}.` : "") +
+    ` (Finestra: ${windowKey})`;
+
+  const reason =
+    safeStr((resultJson as any)?.note) ||
+    "Regola valutata dal Direttore automatico. Nessuna azione reale ancora eseguita (stub).";
+
+  const evidenceJson: Json = {
+    at: nowIso,
+    window_key: windowKey,
+    execution_dedup_key: dedupKey,
+    rule: {
+      id: ruleRow.id,
+      title: cardTitle,
+      section: section || null,
+      rule_type: ruleType,
+      execution_mode: safeStr(ruleRow.execution_mode),
+      confidence: ruleRow.confidence ?? null,
+      priority,
+    },
+    result: resultJson,
+  };
+
+  const ctaJson: Json = {
+    primary: {
+      label: "Apri Manuale",
+      url: manualUrl,
+      hint: `Cerca: ${manualSearch}`,
+    },
+    secondary: [
+      {
+        label: "Apri schede Direttore",
+        url: "/admin/director",
+      },
+    ],
+  };
+
+  const tags: string[] = Array.from(
+    new Set(
+      [
+        "director",
+        "regole",
+        severity,
+        section ? `reparto:${section}` : null,
+        `tipo:${ruleType}`,
+        `window:${windowKey}`,
+      ].filter(Boolean) as string[],
+    ),
+  );
+
+  const payloadJson: Json = {
+    kind: "ops_rule_execution",
+    rule_id: ruleRow.id,
+    dedup_key: dedupKey,
+    window_key: windowKey,
+    manual: { search: manualSearch, url: manualUrl },
+    result: resultJson,
+  };
+
+  const actions: Json = [];
+  const context: Json = {
+    restaurant_id: restaurantId,
+    area_id: null,
+    section: section || null,
+    source: "ops-rule-runner",
+  };
+
+  const sourceRefs: Json = [
+    { kind: "ops_rules", id: ruleRow.id },
+    { kind: "ops_rule_executions", dedup_key: dedupKey },
+  ];
+
+  const row: OpsDirectorCardInsert = {
+    restaurant_id: restaurantId,
+    status: "open",
+    priority,
+    category: section || "Operativo",
+    area_id: null,
+    related_date: null,
+    dedup_key: dedupKey,
+    valid_from: nowIso,
+    valid_to: null,
+    created_by: createdBy,
+    updated_at: nowIso,
+    title: cardTitle,
+    summary: cardSummary,
+    reason: reason || null,
+    evidence_json: evidenceJson,
+    cta_json: ctaJson,
+    tags,
+    payload_json: payloadJson,
+    severity,
+    priority_score: priority,
+    fingerprint: null,
+    cooldown_until: null,
+    expires_at: null,
+    actions,
+    context,
+    source_refs: sourceRefs,
+    last_snapshot_at: nowIso,
+  };
+
+  const { error } = await admin
+    .from("ops_director_cards")
+    .upsert(row, { onConflict: "restaurant_id,dedup_key" });
+
+  if (error) {
+    return {
+      ok: false as const,
+      error: String((error as any)?.message || error),
+      code: String((error as any)?.code || ""),
+    };
+  }
+
+  return { ok: true as const, manual_url: manualUrl, manual_search: manualSearch };
 }
 
 Deno.serve(async (req: Request) => {
@@ -168,16 +446,14 @@ Deno.serve(async (req: Request) => {
     const includeGlobal = safeBool(body.include_global);
 
     const limit = clampInt(Number(body.limit ?? 50), 1, 200);
-
     const ruleIds = normalizeRuleIds(body.rule_ids);
 
     // 2) Admin client (solo dopo membership ok)
-    const admin = createClient(supabaseUrl, serviceRoleKey, {
+    const admin = createClient<Database>(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false },
     });
 
     // 3) Load rules: tenant-first (+ optional global fallback)
-    // Nota: ops_rules è una VIEW su ops_playbook_rules
     let rulesQuery = admin
       .from("ops_rules")
       .select(
@@ -191,7 +467,6 @@ Deno.serve(async (req: Request) => {
     if (ruleIds.length > 0) {
       rulesQuery = rulesQuery.in("id", ruleIds);
     } else {
-      // filtro “scope”: tenant-first; se include_global true, includiamo anche restaurant_id null
       if (includeGlobal) {
         rulesQuery = rulesQuery.or(`restaurant_id.eq.${restaurantId},restaurant_id.is.null`);
       } else {
@@ -208,18 +483,17 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // tenant-first ordering (se include_global)
-    const ordered = (rules ?? []).slice().sort((a: any, b: any) => {
-      const aTenant = a?.restaurant_id === restaurantId ? 0 : 1;
-      const bTenant = b?.restaurant_id === restaurantId ? 0 : 1;
+    const ordered = (rules ?? []).slice().sort((a, b) => {
+      const aTenant = a.restaurant_id === restaurantId ? 0 : 1;
+      const bTenant = b.restaurant_id === restaurantId ? 0 : 1;
       if (aTenant !== bTenant) return aTenant - bTenant;
 
-      const ap = Number(a?.priority ?? 0);
-      const bp = Number(b?.priority ?? 0);
+      const ap = Number(a.priority ?? 0);
+      const bp = Number(b.priority ?? 0);
       if (bp !== ap) return bp - ap;
 
-      const ad = String(a?.updated_at ?? "");
-      const bd = String(b?.updated_at ?? "");
+      const ad = String(a.updated_at ?? "");
+      const bd = String(b.updated_at ?? "");
       return bd.localeCompare(ad);
     });
 
@@ -231,7 +505,7 @@ Deno.serve(async (req: Request) => {
     const existingKeys = new Set<string>();
 
     for (const r of ordered) {
-      const ruleId = safeStr((r as any)?.id).trim().toLowerCase();
+      const ruleId = safeStr(r.id).trim().toLowerCase();
       if (!ruleId || !isUuid(ruleId)) continue;
       candidateKeys.push(buildDedupeKey(restaurantId, windowKey, ruleId));
     }
@@ -252,7 +526,7 @@ Deno.serve(async (req: Request) => {
       }
 
       for (const row of exRows ?? []) {
-        const k = safeStr((row as any)?.dedupe_key).trim();
+        const k = safeStr(row.dedupe_key ?? "").trim();
         if (k) existingKeys.add(k);
       }
     }
@@ -263,12 +537,11 @@ Deno.serve(async (req: Request) => {
     let countErr = 0;
 
     for (const r of ordered) {
-      const ruleId = safeStr((r as any)?.id).trim().toLowerCase();
+      const ruleId = safeStr(r.id).trim().toLowerCase();
       if (!ruleId || !isUuid(ruleId)) continue;
 
       const dedupeKey = buildDedupeKey(restaurantId, windowKey, ruleId);
 
-      // già eseguita in questa finestra → dedupe
       if (!dryRun && existingKeys.has(dedupeKey)) {
         results.push({
           rule_id: ruleId,
@@ -286,26 +559,27 @@ Deno.serve(async (req: Request) => {
         note: "Rule runner stub: evaluated rule, no business action executed yet.",
         rule: {
           id: ruleId,
-          title: safeStr((r as any)?.title),
-          section: safeStr((r as any)?.section),
-          rule_type: safeStr((r as any)?.rule_type),
-          execution_mode: safeStr((r as any)?.execution_mode),
-          confidence: (r as any)?.confidence ?? null,
+          title: safeStr(r.title),
+          section: safeStr(r.section),
+          rule_type: safeStr(r.rule_type),
+          execution_mode: safeStr(r.execution_mode),
+          confidence: r.confidence ?? null,
+          priority: r.priority ?? null,
         },
       };
 
       if (!dryRun) {
-        const insertPayload: Record<string, unknown> = {
+        const insertPayload: OpsRuleExecutionInsert = {
           restaurant_id: restaurantId,
-          rule_id: ruleId, // uuid (FK -> ops_playbook_rules.id)
+          rule_id: ruleId,
           executed_at: nowIso,
           status: "ok",
-          mode_used: (r as any)?.execution_mode ?? "manual",
+          mode_used: safeStr(r.execution_mode || "manual"),
           dedupe_key: dedupeKey,
           input_json: {
             window_key: windowKey,
             include_global: includeGlobal,
-          } satisfies Json,
+          },
           result_json: resultJson,
         };
 
@@ -332,15 +606,34 @@ Deno.serve(async (req: Request) => {
           continue;
         }
 
+        // 5) Decision Card + Manuale (solo se execution ok)
+        const createdBy = `auth:${mem.user_id}`;
+        const cardRes = await upsertDirectorCard({
+          admin,
+          restaurantId,
+          dedupKey: dedupeKey,
+          nowIso,
+          windowKey,
+          createdBy,
+          ruleRow: r,
+          resultJson,
+        });
+
         results.push({
           rule_id: ruleId,
           dedupe_key: dedupeKey,
           status: "ok",
           deduped: false,
+          director_card: cardRes.ok
+            ? {
+                ok: true,
+                manual_url: cardRes.manual_url,
+                manual_search: cardRes.manual_search,
+              }
+            : { ok: false, error: cardRes.error, code: cardRes.code },
         });
-        countOk++;
 
-        // evita doppioni nello stesso giro
+        countOk++;
         existingKeys.add(dedupeKey);
         continue;
       }
