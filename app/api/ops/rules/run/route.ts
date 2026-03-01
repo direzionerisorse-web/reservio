@@ -44,6 +44,21 @@ function normalizeRuleIds(input: unknown): string[] {
   return Array.from(new Set(out));
 }
 
+export async function GET() {
+  return NextResponse.json({ ok: true, route: "/api/ops/rules/run" });
+}
+
+export async function OPTIONS() {
+  return new Response(null, {
+    status: 204,
+    headers: {
+      "access-control-allow-origin": "*",
+      "access-control-allow-methods": "POST, GET, OPTIONS",
+      "access-control-allow-headers": "content-type, authorization",
+    },
+  });
+}
+
 export async function POST(req: Request) {
   try {
     const supabaseUrl =
