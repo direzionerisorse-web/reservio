@@ -311,18 +311,12 @@ async function upsertDirectorCard(params: {
     result: resultJson,
   };
 
+  // ✅ CTA MINIMO (compatibile con ops_director_cards_cta_minimum)
+  // Le tue card esistenti usano {href,type,label}. Usiamo lo stesso formato.
   const ctaJson: Json = {
-    primary: {
-      label: "Apri Manuale",
-      url: manualUrl,
-      hint: `Cerca: ${manualSearch}`,
-    },
-    secondary: [
-      {
-        label: "Apri schede Direttore",
-        url: "/admin/director",
-      },
-    ],
+    href: manualUrl,
+    type: "link",
+    label: "Apri Manuale",
   };
 
   const tags: string[] = Array.from(
@@ -330,6 +324,7 @@ async function upsertDirectorCard(params: {
       [
         "director",
         "regole",
+        "manuale",
         severity,
         section ? `reparto:${section}` : null,
         `tipo:${ruleType}`,
@@ -347,7 +342,12 @@ async function upsertDirectorCard(params: {
     result: resultJson,
   };
 
-  const actions: Json = [];
+  // ✅ Actions: qui possiamo mettere più bottoni senza violare il vincolo CTA
+  const actions: Json = [
+    { type: "link", label: "Apri schede Direttore", href: "/admin/director" },
+    { type: "link", label: "Apri Manuale", href: manualUrl, hint: `Cerca: ${manualSearch}` },
+  ];
+
   const context: Json = {
     restaurant_id: restaurantId,
     area_id: null,
@@ -360,11 +360,12 @@ async function upsertDirectorCard(params: {
     { kind: "ops_rule_executions", dedup_key: dedupKey },
   ];
 
+  // ✅ category: usiamo un valore stabile in stile tabella esistente ("ops", "service_queue", ecc.)
   const row: OpsDirectorCardInsert = {
     restaurant_id: restaurantId,
     status: "open",
     priority,
-    category: section || "Operativo",
+    category: "ops",
     area_id: null,
     related_date: null,
     dedup_key: dedupKey,
