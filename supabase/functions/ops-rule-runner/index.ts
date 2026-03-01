@@ -1,3 +1,4 @@
+// supabase/functions/ops-rule-runner/index.ts
 
 /// <reference lib="deno.ns" />
 
@@ -16,11 +17,12 @@ type RunRequest = {
   restaurant_id?: string;
   dry_run?: boolean;
 
-  // windowKey = finestra idempotenza (es: "2026-03-01T10:00+01:00|15m")
-  // Se non passa, usiamo un fallback "manual|<iso>" (NON ideale per scheduling, ok per test).
+  // window_key = finestra idempotenza (es: "2026-03-01T10:00+01:00|15m")
+  // Se non passa, usiamo un fallback "manual|<iso-minuto>" (ok per test).
   window_key?: string;
 
-  rule_ids?: number[]; // ops_rules.id è bigint
+  // ops_rules.id è bigint → meglio accettare anche stringhe
+  rule_ids?: Array<number | string>;
   limit?: number;
 
   // se true, include anche regole "global" (restaurant_id null) se esistono
@@ -54,8 +56,39 @@ function clampInt(n: number, min: number, max: number) {
 }
 
 function computeFallbackWindowKey(): string {
-  // fallback per test manuali
-  return `manual|${new Date().toISOString()}`;
+  // fallback per test manuali: stabile al minuto (non al millisecondo),
+  // così la dedupe funziona davvero.
+  // es: manual|2026-03-01T09:58Z
+  const iso = new Date().toISOString();
+  return `manual|${iso.slice(0, 16)}Z`;
+}
+
+function normalizeRuleIds(input: unknown): string[] {
+  // ops_rules.id è bigint: in JS è più sicuro trattarlo come stringa numerica
+  if (!Array.isArray(input)) return [];
+
+  const out: string[] = [];
+  for (const v of input) {
+    if (typeof v === "number") {
+      if (!Number.isFinite(v)) continue;
+      // evita numeri non safe-integer
+      if (!Number.isSafeInteger(v)) continue;
+      if (v <= 0) continue;
+      out.push(String(v));
+      continue;
+    }
+    if (typeof v === "string") {
+      const s = v.trim();
+      if (!s) continue;
+      if (!/^\d+$/.test(s)) continue;
+      if (s === "0") continue;
+      out.push(s);
+      continue;
+    }
+  }
+
+  // dedupe
+  return Array.from(new Set(out));
 }
 
 async function requireMembership(params: {
@@ -95,7 +128,7 @@ async function requireMembership(params: {
   };
 }
 
-function buildDedupeKey(restaurantId: string, windowKey: string, ruleId: number) {
+function buildDedupeKey(restaurantId: string, windowKey: string, ruleId: string) {
   return `ruleexec:${restaurantId}:${windowKey}:${ruleId}`;
 }
 
@@ -141,8 +174,7 @@ Deno.serve(async (req: Request) => {
 
     const limit = clampInt(Number(body.limit ?? 50), 1, 200);
 
-    const ruleIds =
-      Array.isArray(body.rule_ids) ? body.rule_ids.filter((x) => Number.isFinite(x)) : [];
+    const ruleIds = normalizeRuleIds(body.rule_ids);
 
     // 2) Admin client (solo dopo membership ok)
     const admin = createClient(supabaseUrl, serviceRoleKey, {
@@ -150,8 +182,7 @@ Deno.serve(async (req: Request) => {
     });
 
     // 3) Load rules: tenant-first (+ optional global fallback)
-    // Nota: ops_rules definisce restaurant_id; se global = null è ammesso, includiamo.
-    // Se nel tuo schema restaurant_id è NOT NULL, il ramo "global" semplicemente non trova niente.
+    // Nota: se nel tuo schema restaurant_id è NOT NULL, il ramo "global" non troverà nulla (ok).
     let rulesQuery = admin
       .from("ops_rules")
       .select(
@@ -165,7 +196,6 @@ Deno.serve(async (req: Request) => {
     if (ruleIds.length > 0) {
       rulesQuery = rulesQuery.in("id", ruleIds);
     } else {
-      // filtro “scope”: tenant-first; se include_global true, includiamo anche restaurant_id null
       if (includeGlobal) {
         rulesQuery = rulesQuery.or(`restaurant_id.eq.${restaurantId},restaurant_id.is.null`);
       } else {
@@ -187,9 +217,11 @@ Deno.serve(async (req: Request) => {
       const aTenant = a?.restaurant_id === restaurantId ? 0 : 1;
       const bTenant = b?.restaurant_id === restaurantId ? 0 : 1;
       if (aTenant !== bTenant) return aTenant - bTenant;
+
       const ap = Number(a?.priority ?? 0);
       const bp = Number(b?.priority ?? 0);
       if (bp !== ap) return bp - ap;
+
       const ad = String(a?.updated_at ?? "");
       const bd = String(b?.updated_at ?? "");
       return bd.localeCompare(ad);
@@ -198,9 +230,68 @@ Deno.serve(async (req: Request) => {
     const nowIso = new Date().toISOString();
     const results: Array<Record<string, unknown>> = [];
 
+    // 4) Dedupe/idempotenza: pre-check in 1 chiamata
+    // Costruiamo le dedupe_key candidate e chiediamo quali esistono già.
+    const candidateKeys: string[] = [];
+    const ruleIdByKey = new Map<string, string>();
+
     for (const r of ordered) {
-      const ruleId = Number((r as any)?.id);
-      if (!Number.isFinite(ruleId)) continue;
+      const ridRaw = (r as any)?.id;
+      const ruleId = safeStr(ridRaw).trim() || String(ridRaw ?? "").trim();
+      if (!ruleId || !/^\d+$/.test(ruleId)) continue;
+
+      const k = buildDedupeKey(restaurantId, windowKey, ruleId);
+      candidateKeys.push(k);
+      ruleIdByKey.set(k, ruleId);
+    }
+
+    const existingKeys = new Set<string>();
+    if (!dryRun && candidateKeys.length > 0) {
+      // Nota: se candidateKeys è grande, resta comunque entro limit (max 200).
+      const { data: exRows, error: exErr } = await admin
+        .from("ops_rule_executions")
+        .select("dedupe_key")
+        .eq("restaurant_id", restaurantId)
+        .in("dedupe_key", candidateKeys);
+
+      if (exErr) {
+        return jsonResponse(500, {
+          ok: false,
+          error: "DEDUPE_PRECHECK_FAILED",
+          details: String((exErr as any)?.message || exErr),
+        });
+      }
+
+      for (const row of exRows ?? []) {
+        const k = safeStr((row as any)?.dedupe_key).trim();
+        if (k) existingKeys.add(k);
+      }
+    }
+
+    let countOk = 0;
+    let countDry = 0;
+    let countDeduped = 0;
+    let countErr = 0;
+
+    for (const r of ordered) {
+      const ridRaw = (r as any)?.id;
+      const ruleId = safeStr(ridRaw).trim() || String(ridRaw ?? "").trim();
+      if (!ruleId || !/^\d+$/.test(ruleId)) continue;
+
+      const dedupeKey = buildDedupeKey(restaurantId, windowKey, ruleId);
+
+      // già eseguita in questa finestra → dedupe
+      if (!dryRun && existingKeys.has(dedupeKey)) {
+        results.push({
+          rule_id: ruleId,
+          dedupe_key: dedupeKey,
+          status: "deduped",
+          deduped: true,
+          error: null,
+        });
+        countDeduped++;
+        continue;
+      }
 
       // Stub controllato: registriamo che “abbiamo valutato” la regola,
       // ma NON facciamo ancora azioni reali.
@@ -217,12 +308,10 @@ Deno.serve(async (req: Request) => {
         },
       };
 
-      const dedupeKey = buildDedupeKey(restaurantId, windowKey, ruleId);
-
       if (!dryRun) {
         const insertPayload: Record<string, unknown> = {
           restaurant_id: restaurantId,
-          rule_id: ruleId,
+          rule_id: ruleId, // bigint-safe (string)
           executed_at: nowIso,
           status: "ok",
           mode_used: (r as any)?.execution_mode ?? "manual",
@@ -241,7 +330,8 @@ Deno.serve(async (req: Request) => {
         if (insErr) {
           const code = String((insErr as any)?.code || "");
           const msg = String((insErr as any)?.message || insErr);
-          const deduped = code === "23505" || msg.toLowerCase().includes("duplicate");
+          const deduped =
+            code === "23505" || msg.toLowerCase().includes("duplicate");
 
           results.push({
             rule_id: ruleId,
@@ -250,16 +340,35 @@ Deno.serve(async (req: Request) => {
             deduped,
             error: deduped ? null : msg,
           });
+
+          if (deduped) {
+            countDeduped++;
+          } else {
+            countErr++;
+          }
           continue;
         }
+
+        results.push({
+          rule_id: ruleId,
+          dedupe_key: dedupeKey,
+          status: "ok",
+          deduped: false,
+        });
+        countOk++;
+
+        // aggiorna set per evitare doppioni nello stesso giro (se regole duplicate in lista)
+        existingKeys.add(dedupeKey);
+        continue;
       }
 
       results.push({
         rule_id: ruleId,
         dedupe_key: dedupeKey,
-        status: dryRun ? "dry_run" : "ok",
+        status: "dry_run",
         deduped: false,
       });
+      countDry++;
     }
 
     return jsonResponse(200, {
@@ -269,6 +378,12 @@ Deno.serve(async (req: Request) => {
       dry_run: dryRun,
       include_global: includeGlobal,
       rules_loaded: ordered.length,
+      summary: {
+        ok: countOk,
+        deduped: countDeduped,
+        dry_run: countDry,
+        error: countErr,
+      },
       results,
     });
   } catch (e) {
