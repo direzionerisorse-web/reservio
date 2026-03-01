@@ -1,0 +1,11 @@
+{
+  "imports": {
+    "@supabase/edge-runtime": "jsr:@supabase/functions-js@2.91.0/edge-runtime.d.ts",
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2.91.0"
+  },
+  "lint": {
+    "rules": {
+      "exclude": ["no-explicit-any"]
+    }
+  }
+}
