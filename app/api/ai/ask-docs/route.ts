@@ -6,6 +6,9 @@ import { supabase } from "@/lib/supabaseClient";
 
 export const runtime = "nodejs";
 
+// -----------------------------
+//  Cookie helpers
+// -----------------------------
 function getCookieFromHeader(cookieHeader: string | null, name: string) {
   if (!cookieHeader) return null;
   const parts = cookieHeader.split(";").map((s) => s.trim());
@@ -19,12 +22,19 @@ function getCookieFromHeader(cookieHeader: string | null, name: string) {
   return null;
 }
 
+function isLikelyUuid(v: string) {
+  return /^[0-9a-fA-F-]{32,36}$/.test(v);
+}
+
 function getTenantId(req: Request) {
   const cookieHeader = req.headers.get("cookie");
   const rid =
     getCookieFromHeader(cookieHeader, "active-restaurant-id") ||
     getCookieFromHeader(cookieHeader, "restaurant_id");
-  return (rid || "").trim() || null;
+  const t = (rid || "").trim();
+  if (!t) return null;
+  if (!isLikelyUuid(t)) return null;
+  return t;
 }
 
 function getDbClientOrThrow() {
@@ -33,6 +43,98 @@ function getDbClientOrThrow() {
   return sb;
 }
 
+// -----------------------------
+//  Auth + membership (fail-closed)
+// -----------------------------
+function parseJsonSafe(raw: string): any | null {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function extractAccessTokenFromCookieHeader(cookieHeader: string | null): string | null {
+  if (!cookieHeader) return null;
+
+  // 1) cookie "sb-access-token" (alcuni setup)
+  const direct = getCookieFromHeader(cookieHeader, "sb-access-token");
+  if (direct && direct.trim()) return direct.trim();
+
+  // 2) cookie "sb-*-auth-token" (Supabase auth helpers)
+  // Valore può essere:
+  // - JSON object { access_token, refresh_token, ... }
+  // - JSON array ["access_token","refresh_token",...]
+  const parts = cookieHeader.split(";").map((s) => s.trim());
+  for (const p of parts) {
+    const eq = p.indexOf("=");
+    if (eq <= 0) continue;
+    const k = p.slice(0, eq).trim();
+    let v = p.slice(eq + 1).trim();
+    if (!k) continue;
+
+    const lk = k.toLowerCase();
+    if (!lk.includes("auth-token")) continue;
+    if (!lk.startsWith("sb-") && lk !== "supabase-auth-token") continue;
+
+    try {
+      v = decodeURIComponent(v);
+    } catch {
+      // ignore
+    }
+
+    const obj = parseJsonSafe(v);
+    if (!obj) continue;
+
+    if (Array.isArray(obj) && typeof obj[0] === "string" && obj[0].trim()) {
+      return obj[0].trim();
+    }
+    if (typeof obj === "object" && typeof obj.access_token === "string" && obj.access_token.trim()) {
+      return obj.access_token.trim();
+    }
+  }
+
+  return null;
+}
+
+async function getAuthedUserOrNull(req: Request) {
+  const cookieHeader = req.headers.get("cookie");
+  const token = extractAccessTokenFromCookieHeader(cookieHeader);
+  if (!token) return null;
+
+  const sb = supabaseAdmin() || supabase;
+  if (!sb) return null;
+
+  try {
+    const res = await sb.auth.getUser(token);
+    const user = (res as any)?.data?.user || null;
+    return user;
+  } catch {
+    return null;
+  }
+}
+
+async function assertMemberOrThrow(sb: any, restaurantId: string, authUserId: string) {
+  const { data, error } = await sb
+    .from("restaurant_members")
+    .select("id")
+    .eq("restaurant_id", restaurantId)
+    .eq("auth_user_id", authUserId)
+    .limit(1);
+
+  if (error) throw error;
+
+  const row = (data?.[0] as any) || null;
+  if (!row?.id) {
+    const e: any = new Error("not-a-member");
+    e.code = "NOT_MEMBER";
+    throw e;
+  }
+}
+
+// -----------------------------
+//  Ranking helper
+// -----------------------------
 function scoreDoc(q: string, d: any) {
   const query = (q || "").toLowerCase();
   const title = String(d?.title || "").toLowerCase();
@@ -44,7 +146,6 @@ function scoreDoc(q: string, d: any) {
   if (title.includes(query)) s += 10;
   if (section.includes(query)) s += 6;
 
-  // keywords split
   const words = query.split(/\s+/).filter(Boolean).slice(0, 12);
   for (const w of words) {
     if (w.length < 3) continue;
@@ -71,42 +172,68 @@ Formato:
 
 export async function POST(req: Request) {
   try {
-    const { q } = (await req.json().catch(() => ({}))) as { q?: string };
+    const body = (await req.json().catch(() => ({}))) as { q?: string };
+    const question = String(body?.q || "").trim();
 
-    const question = String(q || "").trim();
     if (!question) {
       return NextResponse.json({ ok: false, error: "Domanda mancante." }, { status: 400 });
+    }
+
+    // Auth required (enterprise, non pubblico)
+    const user = await getAuthedUserOrNull(req);
+    if (!user?.id) {
+      return NextResponse.json(
+        { ok: false, error: "Accesso non autorizzato. Effettua l’accesso e riprova." },
+        { status: 401 },
+      );
     }
 
     const tenantId = getTenantId(req);
     const sb = getDbClientOrThrow();
 
-    // 1) tenant docs attive
+    // membership-first (fail-closed): se ho un tenant selezionato, devo essere membro
+    if (tenantId) {
+      try {
+        await assertMemberOrThrow(sb, tenantId, String(user.id));
+      } catch (e: any) {
+        if (String(e?.code || "") === "NOT_MEMBER") {
+          return NextResponse.json(
+            { ok: false, error: "Accesso non autorizzato per questo ristorante." },
+            { status: 403 },
+          );
+        }
+        throw e;
+      }
+    }
+
+    // 1) tenant docs attive (solo se tenantId valido + membership ok)
     let tenantDocs: any[] = [];
     if (tenantId) {
       const { data, error } = await sb
         .from("ai_docs")
-        .select("id,title,section,content,tags,meta,restaurant_id,version,is_active,updated_at")
+        .select("id,title,section,content,tags,restaurant_id,version,is_active,updated_at")
         .eq("restaurant_id", tenantId)
         .eq("is_active", true)
         .order("updated_at", { ascending: false })
         .limit(200);
 
-      if (!error && data) tenantDocs = data as any[];
+      if (error) throw error;
+      tenantDocs = (data || []) as any[];
     }
 
     // 2) global docs attive
-    const { data: gData } = await sb
+    const { data: gData, error: gErr } = await sb
       .from("ai_docs")
-      .select("id,title,section,content,tags,meta,restaurant_id,version,is_active,updated_at")
+      .select("id,title,section,content,tags,restaurant_id,version,is_active,updated_at")
       .is("restaurant_id", null)
       .eq("is_active", true)
       .order("updated_at", { ascending: false })
       .limit(200);
 
+    if (gErr) throw gErr;
     const globalDocs = (gData || []) as any[];
 
-    // 3) ranking
+    // 3) ranking (tenant-first by pool order, then score)
     const pool = [...tenantDocs, ...globalDocs];
     const ranked = pool
       .map((d) => ({ d, s: scoreDoc(question, d) }))
@@ -120,6 +247,7 @@ export async function POST(req: Request) {
         answer:
           "Non trovo ancora una sezione del manuale adatta. Prova a rigenerare la documentazione e ripeti la domanda.",
         sources: [],
+        tenantIdUsed: tenantId || null,
       });
     }
 
@@ -128,8 +256,8 @@ export async function POST(req: Request) {
       .map((d, i) => {
         const src = d.restaurant_id ? "TENANT" : "GLOBAL";
         const head = `Fonte ${i + 1} (${src}) — ${d.title} — ${d.section} — v${d.version ?? 1}`;
-        const body = String(d.content || "").slice(0, 2600); // cap
-        return `${head}\n${body}`;
+        const bodyTxt = String(d.content || "").slice(0, 2600);
+        return `${head}\n${bodyTxt}`;
       })
       .join("\n\n---\n\n");
 
@@ -146,6 +274,7 @@ export async function POST(req: Request) {
           version: d.version ?? 1,
         })),
         context_preview: context.slice(0, 2000),
+        tenantIdUsed: tenantId || null,
       });
     }
 
@@ -156,10 +285,7 @@ export async function POST(req: Request) {
       temperature: 0.2,
       messages: [
         { role: "system", content: SYSTEM },
-        {
-          role: "user",
-          content: `Domanda: ${question}\n\nManuale (estratti):\n${context}`,
-        },
+        { role: "user", content: `Domanda: ${question}\n\nManuale (estratti):\n${context}` },
       ],
     });
 
