@@ -19,6 +19,20 @@ const CHUNK_SIZE = 11000;
 const MAX_CHUNKS = 10;
 const MAX_FILES_PER_CHAPTER = 60;
 
+// Guard rails "DEV stability"
+const REQUIRE_MANUAL_HEADER = true;
+const MANUAL_HEADER_NAME = "x-wpx-manual";
+const MANUAL_HEADER_VALUE = "1";
+
+// In prod: richiede anche secret esplicito (evita trigger accidentali/esterni)
+const SECRET_HEADER_NAME = "x-wpx-docs-sync-secret";
+const SECRET_ENV_NAME = "DOCS_SYNC_SECRET";
+
+// Cooldown best-effort (in-memory): evita doppio click / refresh aggressivi in DEV
+const COOLDOWN_MS_DEV = 60_000; // 1 min
+const COOLDOWN_MS_PROD = 180_000; // 3 min
+const lastRunByKey = new Map<string, number>();
+
 // In prod: query restaurantId disabilitata (salvo override esplicito)
 function canUseQueryRestaurantId(): boolean {
   if (process.env.NODE_ENV !== "production") return true;
@@ -27,16 +41,29 @@ function canUseQueryRestaurantId(): boolean {
 }
 
 // -----------------------------
-//  HELPER: cartelle da escludere
+//  HELPER: cartelle da escludere (segment-based, robusto)
 // -----------------------------
+function hasExcludedSegment(p: string, segment: string) {
+  const norm = String(p || "").replace(/\\/g, "/").toLowerCase();
+  const seg = String(segment || "").replace(/\\/g, "/").toLowerCase();
+  // match per "segmento" (evita falsi positivi tipo "my.next.notes")
+  return norm.split("/").includes(seg);
+}
+
+function containsExcludedPath(normLower: string, needle: string) {
+  // per casi tipo "supabase/functions"
+  return normLower.includes(needle.toLowerCase());
+}
+
 function isExcludedDir(p: string) {
-  const lower = p.toLowerCase();
+  const lower = String(p || "").replace(/\\/g, "/").toLowerCase();
+
   return (
-    lower.includes("node_modules") ||
-    lower.includes(".next") ||
-    lower.includes(".git") ||
-    lower.includes("supabase/functions") ||
-    lower.includes(".vercel")
+    hasExcludedSegment(lower, "node_modules") ||
+    hasExcludedSegment(lower, ".next") ||
+    hasExcludedSegment(lower, ".git") ||
+    hasExcludedSegment(lower, ".vercel") ||
+    containsExcludedPath(lower, "supabase/functions")
   );
 }
 
@@ -146,6 +173,160 @@ function getRestaurantIdFromRequest(req: Request): {
 }
 
 // -----------------------------
+//  AUTH + MEMBERSHIP (fail-closed)
+// -----------------------------
+function parseJsonSafe(raw: string): any | null {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function extractAccessTokenFromCookieHeader(cookieHeader: string | null): string | null {
+  if (!cookieHeader) return null;
+
+  // 1) cookie "sb-access-token" (alcuni setup)
+  const direct = getCookieFromHeader(cookieHeader, "sb-access-token");
+  if (direct && direct.trim()) return direct.trim();
+
+  // 2) cookie "sb-*-auth-token" (Supabase auth helpers)
+  // Valore può essere:
+  // - JSON object { access_token, refresh_token, ... }
+  // - JSON array ["access_token","refresh_token",...]
+  const parts = cookieHeader.split(";").map((s) => s.trim());
+
+  for (const p of parts) {
+    const eq = p.indexOf("=");
+    if (eq <= 0) continue;
+    const k = p.slice(0, eq).trim();
+    let v = p.slice(eq + 1).trim();
+    if (!k) continue;
+
+    const lk = k.toLowerCase();
+    if (!lk.includes("auth-token")) continue;
+    if (!lk.startsWith("sb-") && lk !== "supabase-auth-token") continue;
+
+    // prova decode + parse
+    try {
+      v = decodeURIComponent(v);
+    } catch {
+      // ignore
+    }
+
+    const obj = parseJsonSafe(v);
+    if (!obj) continue;
+
+    // array: [access_token, refresh_token, ...]
+    if (Array.isArray(obj) && typeof obj[0] === "string" && obj[0].trim()) {
+      return obj[0].trim();
+    }
+
+    // object: { access_token: "..." }
+    if (typeof obj === "object" && typeof obj.access_token === "string" && obj.access_token.trim()) {
+      return obj.access_token.trim();
+    }
+  }
+
+  return null;
+}
+
+async function getAuthedUserOrNull(req: Request) {
+  const cookieHeader = req.headers.get("cookie");
+  const token = extractAccessTokenFromCookieHeader(cookieHeader);
+  if (!token) return null;
+
+  const sb = supabaseAdmin() || supabase;
+  if (!sb) return null;
+
+  try {
+    const res = await sb.auth.getUser(token);
+    const user = (res as any)?.data?.user || null;
+    return user;
+  } catch {
+    return null;
+  }
+}
+
+async function assertMemberOrThrow(sb: any, restaurantId: string, authUserId: string) {
+  const { data, error } = await sb
+    .from("restaurant_members")
+    .select("id")
+    .eq("restaurant_id", restaurantId)
+    .eq("auth_user_id", authUserId)
+    .limit(1);
+
+  if (error) throw error;
+
+  const row = (data?.[0] as any) || null;
+  if (!row?.id) {
+    const e: any = new Error("not-a-member");
+    e.code = "NOT_MEMBER";
+    throw e;
+  }
+}
+
+// -----------------------------
+//  Request guards (manual-only + secret + cooldown)
+// -----------------------------
+function isManualTrigger(req: Request) {
+  if (!REQUIRE_MANUAL_HEADER) return true;
+  const v = String(req.headers.get(MANUAL_HEADER_NAME) || "").trim();
+  return v === MANUAL_HEADER_VALUE;
+}
+
+function isSecretOk(req: Request) {
+  // in dev non obbligatorio (ma puoi abilitarlo comunque)
+  if (process.env.NODE_ENV !== "production") {
+    const configured = String(process.env[SECRET_ENV_NAME] || "").trim();
+    if (!configured) return true; // no secret configured in dev
+    const got = String(req.headers.get(SECRET_HEADER_NAME) || "").trim();
+    return got && configured && got === configured;
+  }
+
+  // in prod: obbligatorio se env è presente, altrimenti fail-closed
+  const configured = String(process.env[SECRET_ENV_NAME] || "").trim();
+  if (!configured) return false;
+  const got = String(req.headers.get(SECRET_HEADER_NAME) || "").trim();
+  return got && got === configured;
+}
+
+function applyCooldownOrThrow(key: string) {
+  const now = Date.now();
+  const cooldownMs = process.env.NODE_ENV === "production" ? COOLDOWN_MS_PROD : COOLDOWN_MS_DEV;
+
+  const prev = lastRunByKey.get(key) || 0;
+  if (prev && now - prev < cooldownMs) {
+    const e: any = new Error("cooldown");
+    e.code = "COOLDOWN";
+    e.retryAfterMs = cooldownMs - (now - prev);
+    throw e;
+  }
+
+  lastRunByKey.set(key, now);
+}
+
+function safeOriginOk(req: Request) {
+  // Best-effort: blocca chiamate cross-site evidenti.
+  // In assenza di NEXT_PUBLIC_SITE_URL, non blocchiamo per non rompere setup locali.
+  const origin = String(req.headers.get("origin") || "").trim();
+  const referer = String(req.headers.get("referer") || "").trim();
+
+  const site =
+    String(process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || "").trim();
+
+  if (!site) return true;
+
+  // in browser, Origin è la check più pulita
+  if (origin) return origin.startsWith(site);
+
+  // fallback: referer
+  if (referer) return referer.startsWith(site);
+
+  return true;
+}
+
+// -----------------------------
 //  DB helper
 // -----------------------------
 function getDbClientOrThrow() {
@@ -186,26 +367,13 @@ function sleep(ms: number) {
 function isRateLimitError(err: any) {
   const msg = String(err?.message || err || "").toLowerCase();
   const status = Number(err?.status || err?.statusCode || err?.response?.status);
-  return (
-    status === 429 ||
-    msg.includes("429") ||
-    msg.includes("rate limit") ||
-    msg.includes("rate_limit")
-  );
+  return status === 429 || msg.includes("429") || msg.includes("rate limit") || msg.includes("rate_limit");
 }
 
 function isTransientError(err: any) {
   const status = Number(err?.status || err?.statusCode || err?.response?.status);
   if (Number.isFinite(status)) {
-    return (
-      status === 408 ||
-      status === 425 ||
-      status === 429 ||
-      status === 500 ||
-      status === 502 ||
-      status === 503 ||
-      status === 504
-    );
+    return status === 408 || status === 425 || status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
   }
   const msg = String(err?.message || err || "").toLowerCase();
   return (
@@ -487,28 +655,17 @@ function buildChapterText(rootDir: string, relPaths: string[]) {
 function looksLikeRateLimitContent(text: string) {
   const t = String(text || "").toLowerCase();
 
-  if (
-    t.includes(" 429") ||
-    t.includes("429 ") ||
-    t.includes("error 429") ||
-    t.includes("http 429") ||
-    t.includes("status 429")
-  )
-    return true;
+  if (t.includes(" 429") || t.includes("429 ") || t.includes("error 429") || t.includes("http 429") || t.includes("status 429")) return true;
   if (t.includes("rate limit") || t.includes("rate_limit")) return true;
   if (t.includes("too many requests")) return true;
 
-  if (t.includes("overloaded") || t.includes("overload") || t.includes("temporarily unavailable"))
-    return true;
-  if (t.includes("try again later") || t.includes("riprova più tardi") || t.includes("riprova tra poco"))
-    return true;
+  if (t.includes("overloaded") || t.includes("overload") || t.includes("temporarily unavailable")) return true;
+  if (t.includes("try again later") || t.includes("riprova più tardi") || t.includes("riprova tra poco")) return true;
 
-  if (t.includes("groq") && (t.includes("error") || t.includes("request") || t.includes("limit")))
-    return true;
+  if (t.includes("groq") && (t.includes("error") || t.includes("request") || t.includes("limit"))) return true;
 
   const head = t.slice(0, 220);
-  if (head.includes("error") && (head.includes("request") || head.includes("limit") || head.includes("429")))
-    return true;
+  if (head.includes("error") && (head.includes("request") || head.includes("limit") || head.includes("429"))) return true;
 
   return false;
 }
@@ -528,11 +685,7 @@ function normalizeForHash(text: string) {
 // -----------------------------
 //  DB helpers: versione attiva per section
 // -----------------------------
-async function getActiveDocRow(
-  sb: any,
-  restaurantId: string,
-  section: string,
-) {
+async function getActiveDocRow(sb: any, restaurantId: string, section: string) {
   const { data, error } = await sb
     .from("ai_docs")
     .select("id, version, content_hash, updated_at")
@@ -546,11 +699,7 @@ async function getActiveDocRow(
   return (data?.[0] as any) || null;
 }
 
-async function deactivateActiveForSection(
-  sb: any,
-  restaurantId: string,
-  section: string,
-) {
+async function deactivateActiveForSection(sb: any, restaurantId: string, section: string) {
   const { error } = await sb
     .from("ai_docs")
     .update({ is_active: false })
@@ -562,14 +711,47 @@ async function deactivateActiveForSection(
 }
 
 // -----------------------------
-//  POST: rigenera documentazione
+//  POST: rigenera documentazione (manual-only, membership-first, fail-closed)
 // -----------------------------
 export async function POST(req: Request) {
   try {
+    // Guard: solo chiamata manuale (bottone)
+    if (!isManualTrigger(req)) {
+      return NextResponse.json(
+        { ok: false, error: "Operazione non avviata. Usa il pulsante dedicato nella sezione Manuale." },
+        { status: 403 },
+      );
+    }
+
+    // Guard: best-effort anti cross-site
+    if (!safeOriginOk(req)) {
+      return NextResponse.json(
+        { ok: false, error: "Operazione non avviata da una schermata autorizzata." },
+        { status: 403 },
+      );
+    }
+
+    // Guard: secret in prod (fail-closed)
+    if (!isSecretOk(req)) {
+      return NextResponse.json(
+        { ok: false, error: "Operazione non autorizzata." },
+        { status: 403 },
+      );
+    }
+
     if (!process.env.GROQ_API_KEY) {
       return NextResponse.json(
         { ok: false, error: "Configurazione mancante: servizio documentazione non disponibile." },
         { status: 200 },
+      );
+    }
+
+    // Auth user (fail-closed)
+    const user = await getAuthedUserOrNull(req);
+    if (!user?.id) {
+      return NextResponse.json(
+        { ok: false, error: "Accesso non autorizzato. Effettua l’accesso e riprova." },
+        { status: 401 },
       );
     }
 
@@ -582,10 +764,7 @@ export async function POST(req: Request) {
       const hint = canUseQueryRestaurantId()
         ? "Seleziona il ristorante oppure usa la modalità di prova."
         : "Seleziona il ristorante.";
-      return NextResponse.json(
-        { ok: false, error: `Ristorante non selezionato. ${hint}` },
-        { status: 400 },
-      );
+      return NextResponse.json({ ok: false, error: `Ristorante non selezionato. ${hint}` }, { status: 400 });
     }
 
     if (!isLikelyUuid(restaurantId)) {
@@ -593,6 +772,32 @@ export async function POST(req: Request) {
     }
 
     const sb = getDbClientOrThrow();
+
+    // Membership-first (fail-closed)
+    try {
+      await assertMemberOrThrow(sb, restaurantId, String(user.id));
+    } catch (e: any) {
+      if (String(e?.code || "") === "NOT_MEMBER") {
+        return NextResponse.json({ ok: false, error: "Accesso non autorizzato per questo ristorante." }, { status: 403 });
+      }
+      throw e;
+    }
+
+    // Cooldown best-effort per stabilità DEV
+    try {
+      applyCooldownOrThrow(`${user.id}:${restaurantId}`);
+    } catch (e: any) {
+      if (String(e?.code || "") === "COOLDOWN") {
+        const retryAfterMs = Number(e?.retryAfterMs || 0);
+        const seconds = Math.max(1, Math.ceil(retryAfterMs / 1000));
+        return NextResponse.json(
+          { ok: false, error: `Operazione già avviata di recente. Riprova tra ${seconds}s.` },
+          { status: 429 },
+        );
+      }
+      throw e;
+    }
+
     const rootDir = process.cwd();
 
     // 1) raccolgo i file
@@ -751,13 +956,6 @@ export async function POST(req: Request) {
         continue;
       }
 
-      // Se non avevamo hash storico (vecchie righe), ma il testo è identico: consideriamo unchanged best-effort
-      // (per evitare doppi dopo migration)
-      if (!prev?.content_hash && prev?.id) {
-        // Non possiamo confrontare il testo senza caricarlo (pesante). Andiamo pragmatici:
-        // se non c'è hash, trattiamo come "updated" per stabilizzare.
-      }
-
       const nextVersion = Number(prev?.version || 1) + (prev ? 1 : 0);
 
       // Deactivate previous active (if any), then insert new
@@ -793,9 +991,6 @@ export async function POST(req: Request) {
       const insRes = await sb.from("ai_docs").insert([row]);
       if (insRes.error) {
         console.error("Errore inserimento ai_docs:", insRes.error);
-        // Se insert fallisce, proviamo a non lasciare “nessuna attiva” (best-effort):
-        // qui non riattiviamo prev perché non abbiamo update inverso affidabile senza transazione.
-        // In pratica però l’errore è raro, e comunque arriva alert immediato.
         throw insRes.error;
       }
 
@@ -828,16 +1023,30 @@ export async function POST(req: Request) {
     );
   } catch (err: any) {
     console.error("DOCS-SYNC ERROR:", err);
-    return NextResponse.json(
-      { ok: false, error: "Operazione non riuscita. Riprova tra poco." },
-      { status: 200 },
-    );
+    return NextResponse.json({ ok: false, error: "Operazione non riuscita. Riprova tra poco." }, { status: 200 });
   }
 }
 
-// GET di test
+// GET di test (non avvia niente, ma resta fail-closed su auth per non diventare “sonda” pubblica)
 export async function GET(req: Request) {
+  // best-effort: solo manual (evita polling involontario)
+  if (!isManualTrigger(req)) {
+    return NextResponse.json(
+      { ok: false, error: "Operazione non avviata. Usa il pulsante dedicato nella sezione Manuale." },
+      { status: 403 },
+    );
+  }
+
+  const user = await getAuthedUserOrNull(req);
+  if (!user?.id) {
+    return NextResponse.json(
+      { ok: false, error: "Accesso non autorizzato. Effettua l’accesso e riprova." },
+      { status: 401 },
+    );
+  }
+
   const ridInfo = getRestaurantIdFromRequest(req);
+
   return NextResponse.json({
     ok: true,
     message: "Servizio documentazione attivo. Usa POST per aggiornare il manuale.",
@@ -845,5 +1054,11 @@ export async function GET(req: Request) {
     restaurantIdSource: ridInfo.source,
     queryRestaurantIdEnabled: canUseQueryRestaurantId(),
     mode: "versioning+active+hash",
+    guardrails: {
+      manual_header: `${MANUAL_HEADER_NAME}: ${MANUAL_HEADER_VALUE}`,
+      secret_header: SECRET_HEADER_NAME,
+      secret_env: SECRET_ENV_NAME,
+      cooldown_ms: process.env.NODE_ENV === "production" ? COOLDOWN_MS_PROD : COOLDOWN_MS_DEV,
+    },
   });
 }
