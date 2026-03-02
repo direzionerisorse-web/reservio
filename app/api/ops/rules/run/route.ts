@@ -171,6 +171,180 @@ async function fetchRestaurantNotifyConfig(
   }
 }
 
+// ─────────────────────────────────────────────────────────────
+// OPS RULES: v1 tenant-first → fallback legacy view (public.ops_rules)
+// - Fail-closed su actions NON allowlistate
+// - DBRaw → normalize → UI-safe shape
+// ─────────────────────────────────────────────────────────────
+
+const OPS_ACTION_ALLOWLIST = new Set<string>([
+  // HACCP v1 seed (nomi attesi)
+  "haccp_opening",
+  "haccp_temps",
+  "haccp_closing",
+  "HACCP_OPENING",
+  "HACCP_TEMPS",
+  "HACCP_CLOSING",
+]);
+
+type NormalizedOpsRule = {
+  id: string;
+  restaurant_id: string | null;
+  action: string;
+  title?: string;
+  severity?: string | null;
+  payload?: any;
+  source: "v1" | "legacy";
+};
+
+function normalizeOpsRuleRow(raw: any, source: "v1" | "legacy"): NormalizedOpsRule | null {
+  const id = safeStr(raw?.id).trim().toLowerCase();
+  if (!id || !isUuid(id)) return null;
+
+  const restaurant_id = (() => {
+    const v = raw?.restaurant_id ?? raw?.restaurantId ?? null;
+    const s = typeof v === "string" ? v.trim() : "";
+    return s && isUuid(s) ? s : null;
+  })();
+
+  const action =
+    safeStr(raw?.action ?? raw?.rule_action ?? raw?.kind ?? raw?.type).trim() ||
+    "";
+
+  // titolo/descrizione optional
+  const title =
+    safeStr(raw?.title ?? raw?.name ?? raw?.label ?? raw?.rule_name).trim() ||
+    undefined;
+
+  const severityRaw = raw?.severity ?? raw?.level ?? raw?.sev ?? null;
+  const severity =
+    typeof severityRaw === "string" ? severityRaw.trim().toLowerCase() : null;
+
+  const payload = raw?.payload ?? raw?.payload_json ?? raw?.params ?? raw?.config ?? null;
+
+  return {
+    id,
+    restaurant_id,
+    action,
+    title,
+    severity,
+    payload,
+    source,
+  };
+}
+
+function actionIsAllowed(action: string): boolean {
+  const a = safeStr(action).trim();
+  if (!a) return false;
+  if (OPS_ACTION_ALLOWLIST.has(a)) return true;
+  // prova anche case-fold
+  if (OPS_ACTION_ALLOWLIST.has(a.toLowerCase())) return true;
+  if (OPS_ACTION_ALLOWLIST.has(a.toUpperCase())) return true;
+  return false;
+}
+
+async function loadRulesTenantFirst(
+  supabase: ReturnType<typeof createServerClient>,
+  restaurantId: string,
+  includeGlobal: boolean,
+  requestedRuleIds: string[],
+  limit: number,
+): Promise<{ rules: NormalizedOpsRule[]; source: "v1" | "legacy" | "none"; debug: any }> {
+  const dbg: any = {
+    v1: { attempted: true, count: 0, error: null as any },
+    legacy: { attempted: false, count: 0, error: null as any },
+  };
+
+  // 1) V1 (tenant-first)
+  try {
+    let q = supabase.from("ops_rules_v1").select("*").eq("restaurant_id", restaurantId);
+
+    if (requestedRuleIds.length > 0) q = q.in("id", requestedRuleIds);
+
+    // includi global solo se richiesto (best-effort: union manuale)
+    const { data: tenantRows, error: tenantErr } = await q.limit(limit);
+
+    if (tenantErr) {
+      dbg.v1.error = String((tenantErr as any)?.message || tenantErr);
+    } else {
+      const normTenant = (tenantRows || [])
+        .map((r: any) => normalizeOpsRuleRow(r, "v1"))
+        .filter(Boolean) as NormalizedOpsRule[];
+
+      let out = normTenant;
+
+      if (includeGlobal && requestedRuleIds.length === 0) {
+        // global rules: restaurant_id IS NULL (se la tabella supporta global)
+        const { data: globalRows, error: globalErr } = await supabase
+          .from("ops_rules_v1")
+          .select("*")
+          .is("restaurant_id", null)
+          .limit(limit);
+
+        if (globalErr) {
+          // non blocchiamo: global è extra
+          // ma segnaliamo nel debug
+          dbg.v1.global_error = String((globalErr as any)?.message || globalErr);
+        } else {
+          const normGlobal = (globalRows || [])
+            .map((r: any) => normalizeOpsRuleRow(r, "v1"))
+            .filter(Boolean) as NormalizedOpsRule[];
+
+          // dedupe by id
+          const map = new Map<string, NormalizedOpsRule>();
+          for (const rr of [...out, ...normGlobal]) map.set(rr.id, rr);
+          out = Array.from(map.values());
+        }
+      }
+
+      dbg.v1.count = out.length;
+
+      if (out.length > 0) {
+        return { rules: out, source: "v1", debug: dbg };
+      }
+    }
+  } catch (e: any) {
+    dbg.v1.error = String(e?.message || e);
+  }
+
+  // 2) Fallback legacy (public.ops_rules = VIEW, non scrivibile)
+  // Fail-closed se non possiamo applicare filtro tenant in modo sicuro.
+  dbg.legacy.attempted = true;
+
+  try {
+    // Best-effort: proviamo a filtrare per restaurant_id. Se la view non ha la colonna,
+    // PostgREST dovrebbe rispondere con errore (es. 42703) e noi falliamo closed.
+    let q2 = supabase.from("ops_rules").select("*").eq("restaurant_id", restaurantId);
+
+    if (requestedRuleIds.length > 0) q2 = q2.in("id", requestedRuleIds);
+
+    const { data: legacyRows, error: legacyErr } = await q2.limit(limit);
+
+    if (legacyErr) {
+      dbg.legacy.error = String((legacyErr as any)?.message || legacyErr);
+      return { rules: [], source: "none", debug: dbg };
+    }
+
+    const normLegacy = (legacyRows || [])
+      .map((r: any) => normalizeOpsRuleRow(r, "legacy"))
+      .filter(Boolean) as NormalizedOpsRule[];
+
+    // hard safety: se per qualche motivo la view ci restituisce regole con restaurant_id diverso,
+    // le scartiamo (extra fail-closed).
+    const filtered = normLegacy.filter((rr) => {
+      if (rr.restaurant_id === null) return includeGlobal;
+      return rr.restaurant_id === restaurantId;
+    });
+
+    dbg.legacy.count = filtered.length;
+
+    return { rules: filtered, source: filtered.length > 0 ? "legacy" : "none", debug: dbg };
+  } catch (e: any) {
+    dbg.legacy.error = String(e?.message || e);
+    return { rules: [], source: "none", debug: dbg };
+  }
+}
+
 export async function GET() {
   return NextResponse.json({ ok: true, route: "/api/ops/rules/run" });
 }
@@ -265,17 +439,99 @@ export async function POST(req: Request) {
       );
     }
 
-    // 4) Chiamiamo la Edge Function ops-rule-runner usando il token dell’utente (non manuale)
-    const functionsUrl = `${supabaseUrl}/functions/v1/ops-rule-runner`;
+    // 4) Payload base
+    const requestedRuleIds = normalizeRuleIds(body.rule_ids);
+    const includeGlobal = safeBool(body.include_global);
+    const limit = clampInt(Number(body.limit ?? 50), 1, 200);
 
+    // 4.1) Carichiamo le regole: ops_rules_v1 tenant-first → fallback ops_rules (VIEW)
+    const loaded = await loadRulesTenantFirst(
+      supabase,
+      restaurantId,
+      includeGlobal,
+      requestedRuleIds,
+      limit,
+    );
+
+    // Se l'utente ha chiesto rule_ids espliciti e non troviamo nulla, meglio dirlo chiaramente.
+    if (requestedRuleIds.length > 0 && loaded.rules.length === 0) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "RULES_NOT_FOUND",
+          details: {
+            restaurant_id: restaurantId,
+            requested_rule_ids: requestedRuleIds,
+            source: loaded.source,
+            debug: loaded.debug,
+          },
+        },
+        { status: 404 },
+      );
+    }
+
+    // Fail-closed: se non abbiamo regole (né v1 né legacy) e non è un dry-run “vuoto”, stop.
+    // (Se vuoi supportare “run senza regole” come no-op, va cambiato in uno step dedicato.)
+    if (loaded.rules.length === 0) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "NO_RULES_AVAILABLE",
+          details: {
+            restaurant_id: restaurantId,
+            source: loaded.source,
+            debug: loaded.debug,
+          },
+        },
+        { status: 409 },
+      );
+    }
+
+    // Fail-closed: azioni non allowlistate → 403 (non chiamiamo il runner)
+    const disallowed = loaded.rules
+      .filter((rr) => !actionIsAllowed(rr.action))
+      .map((rr) => ({
+        id: rr.id,
+        action: rr.action,
+        source: rr.source,
+        title: rr.title ?? null,
+      }));
+
+    if (disallowed.length > 0) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "ACTION_NOT_ALLOWED",
+          details: {
+            restaurant_id: restaurantId,
+            disallowed,
+            allowlist: Array.from(OPS_ACTION_ALLOWLIST.values()),
+            source: loaded.source,
+          },
+        },
+        { status: 403 },
+      );
+    }
+
+    // 4.2) Prepariamo il payload per il runner (v1-aware):
+    // - tenant-first già risolto qui
+    // - passiamo rule_ids “risolti” e anche rules normalizzate (se il runner le supporta)
     const payload = {
       restaurant_id: restaurantId,
       dry_run: safeBool(body.dry_run),
       window_key: safeStr(body.window_key).trim() || undefined,
-      include_global: safeBool(body.include_global),
-      rule_ids: normalizeRuleIds(body.rule_ids),
-      limit: clampInt(Number(body.limit ?? 50), 1, 200),
+      include_global: includeGlobal,
+      // forziamo il runner a lavorare solo sulle regole risolte qui
+      rule_ids: loaded.rules.map((r) => r.id),
+      limit,
+      // extra: v1-aware context (non rompe se ignorato)
+      rules_source: loaded.source,
+      rules: loaded.rules,
+      action_allowlist: Array.from(OPS_ACTION_ALLOWLIST.values()),
     };
+
+    // 5) Chiamiamo la Edge Function ops-rule-runner usando il token dell’utente (non manuale)
+    const functionsUrl = `${supabaseUrl}/functions/v1/ops-rule-runner`;
 
     const r = await fetch(functionsUrl, {
       method: "POST",
@@ -290,7 +546,7 @@ export async function POST(req: Request) {
     const json = safeJsonParse(text);
 
     // ─────────────────────────────────────────────────────────────
-    // 5) AUTO-NOTIFY (warn + critical) sulle decision cards create
+    // 6) AUTO-NOTIFY (warn + critical) sulle decision cards create
     //    - WhatsApp solo se davvero configurato (meno rumore)
     // ─────────────────────────────────────────────────────────────
     const notify: {
@@ -452,6 +708,11 @@ export async function POST(req: Request) {
         status: r.status,
         data: json,
         notify,
+        rules_resolved: {
+          source: loaded.source,
+          count: loaded.rules.length,
+          ids: loaded.rules.map((x) => x.id),
+        },
       },
       { status: r.ok ? 200 : r.status },
     );
