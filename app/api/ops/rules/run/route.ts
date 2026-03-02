@@ -174,7 +174,7 @@ async function fetchRestaurantNotifyConfig(
 // ─────────────────────────────────────────────────────────────
 // OPS RULES: v1 tenant-first → fallback legacy view (public.ops_rules)
 // - Fail-closed su actions NON allowlistate
-// - DBRaw → normalize → UI-safe shape
+// - DBRaw → normalize → payload safe per runner
 // ─────────────────────────────────────────────────────────────
 
 const OPS_ACTION_ALLOWLIST = new Set<string>([
@@ -195,6 +195,16 @@ type NormalizedOpsRule = {
   severity?: string | null;
   payload?: any;
   source: "v1" | "legacy";
+  // campi utili al runner (best-effort)
+  is_active?: boolean;
+  priority?: number | null;
+  rule_type?: string | null;
+  execution_mode?: string | null;
+  confidence?: number | null;
+  section?: string | null;
+  description?: string | null;
+  updated_at?: string | null;
+  config_json?: any;
 };
 
 function normalizeOpsRuleRow(raw: any, source: "v1" | "legacy"): NormalizedOpsRule | null {
@@ -208,10 +218,9 @@ function normalizeOpsRuleRow(raw: any, source: "v1" | "legacy"): NormalizedOpsRu
   })();
 
   const action =
-    safeStr(raw?.action ?? raw?.rule_action ?? raw?.kind ?? raw?.type).trim() ||
+    safeStr(raw?.action ?? raw?.rule_action ?? raw?.action_key ?? raw?.kind ?? raw?.type).trim() ||
     "";
 
-  // titolo/descrizione optional
   const title =
     safeStr(raw?.title ?? raw?.name ?? raw?.label ?? raw?.rule_name).trim() ||
     undefined;
@@ -222,6 +231,31 @@ function normalizeOpsRuleRow(raw: any, source: "v1" | "legacy"): NormalizedOpsRu
 
   const payload = raw?.payload ?? raw?.payload_json ?? raw?.params ?? raw?.config ?? null;
 
+  const is_active =
+    typeof raw?.is_active === "boolean"
+      ? raw.is_active
+      : typeof raw?.active === "boolean"
+        ? raw.active
+        : undefined;
+
+  const priority =
+    raw?.priority === null || raw?.priority === undefined ? null : Number(raw.priority);
+
+  const rule_type = raw?.rule_type ?? raw?.type ?? null;
+  const execution_mode = raw?.execution_mode ?? raw?.mode ?? null;
+  const confidence =
+    raw?.confidence === null || raw?.confidence === undefined
+      ? null
+      : Number.isFinite(Number(raw.confidence))
+        ? Number(raw.confidence)
+        : null;
+
+  const section = raw?.section ?? raw?.area ?? null;
+  const description = raw?.description ?? raw?.desc ?? null;
+  const updated_at = typeof raw?.updated_at === "string" ? raw.updated_at : null;
+
+  const config_json = raw?.config_json ?? raw?.config ?? raw?.payload_json ?? null;
+
   return {
     id,
     restaurant_id,
@@ -230,6 +264,15 @@ function normalizeOpsRuleRow(raw: any, source: "v1" | "legacy"): NormalizedOpsRu
     severity,
     payload,
     source,
+    is_active,
+    priority: Number.isFinite(Number(priority)) ? Number(priority) : priority,
+    rule_type: typeof rule_type === "string" ? rule_type : null,
+    execution_mode: typeof execution_mode === "string" ? execution_mode : null,
+    confidence,
+    section: typeof section === "string" ? section : null,
+    description: typeof description === "string" ? description : null,
+    updated_at,
+    config_json,
   };
 }
 
@@ -237,7 +280,6 @@ function actionIsAllowed(action: string): boolean {
   const a = safeStr(action).trim();
   if (!a) return false;
   if (OPS_ACTION_ALLOWLIST.has(a)) return true;
-  // prova anche case-fold
   if (OPS_ACTION_ALLOWLIST.has(a.toLowerCase())) return true;
   if (OPS_ACTION_ALLOWLIST.has(a.toUpperCase())) return true;
   return false;
@@ -251,7 +293,7 @@ async function loadRulesTenantFirst(
   limit: number,
 ): Promise<{ rules: NormalizedOpsRule[]; source: "v1" | "legacy" | "none"; debug: any }> {
   const dbg: any = {
-    v1: { attempted: true, count: 0, error: null as any },
+    v1: { attempted: true, count: 0, error: null as any, global_error: null as any },
     legacy: { attempted: false, count: 0, error: null as any },
   };
 
@@ -261,7 +303,6 @@ async function loadRulesTenantFirst(
 
     if (requestedRuleIds.length > 0) q = q.in("id", requestedRuleIds);
 
-    // includi global solo se richiesto (best-effort: union manuale)
     const { data: tenantRows, error: tenantErr } = await q.limit(limit);
 
     if (tenantErr) {
@@ -274,7 +315,6 @@ async function loadRulesTenantFirst(
       let out = normTenant;
 
       if (includeGlobal && requestedRuleIds.length === 0) {
-        // global rules: restaurant_id IS NULL (se la tabella supporta global)
         const { data: globalRows, error: globalErr } = await supabase
           .from("ops_rules_v1")
           .select("*")
@@ -282,15 +322,12 @@ async function loadRulesTenantFirst(
           .limit(limit);
 
         if (globalErr) {
-          // non blocchiamo: global è extra
-          // ma segnaliamo nel debug
           dbg.v1.global_error = String((globalErr as any)?.message || globalErr);
         } else {
           const normGlobal = (globalRows || [])
             .map((r: any) => normalizeOpsRuleRow(r, "v1"))
             .filter(Boolean) as NormalizedOpsRule[];
 
-          // dedupe by id
           const map = new Map<string, NormalizedOpsRule>();
           for (const rr of [...out, ...normGlobal]) map.set(rr.id, rr);
           out = Array.from(map.values());
@@ -308,12 +345,10 @@ async function loadRulesTenantFirst(
   }
 
   // 2) Fallback legacy (public.ops_rules = VIEW, non scrivibile)
-  // Fail-closed se non possiamo applicare filtro tenant in modo sicuro.
+  // Fail-closed se non possiamo filtrare tenant in modo sicuro.
   dbg.legacy.attempted = true;
 
   try {
-    // Best-effort: proviamo a filtrare per restaurant_id. Se la view non ha la colonna,
-    // PostgREST dovrebbe rispondere con errore (es. 42703) e noi falliamo closed.
     let q2 = supabase.from("ops_rules").select("*").eq("restaurant_id", restaurantId);
 
     if (requestedRuleIds.length > 0) q2 = q2.in("id", requestedRuleIds);
@@ -329,8 +364,6 @@ async function loadRulesTenantFirst(
       .map((r: any) => normalizeOpsRuleRow(r, "legacy"))
       .filter(Boolean) as NormalizedOpsRule[];
 
-    // hard safety: se per qualche motivo la view ci restituisce regole con restaurant_id diverso,
-    // le scartiamo (extra fail-closed).
     const filtered = normLegacy.filter((rr) => {
       if (rr.restaurant_id === null) return includeGlobal;
       return rr.restaurant_id === restaurantId;
@@ -439,12 +472,11 @@ export async function POST(req: Request) {
       );
     }
 
-    // 4) Payload base
+    // 4) Resolve rules: tenant-first v1 → fallback legacy view
     const requestedRuleIds = normalizeRuleIds(body.rule_ids);
     const includeGlobal = safeBool(body.include_global);
     const limit = clampInt(Number(body.limit ?? 50), 1, 200);
 
-    // 4.1) Carichiamo le regole: ops_rules_v1 tenant-first → fallback ops_rules (VIEW)
     const loaded = await loadRulesTenantFirst(
       supabase,
       restaurantId,
@@ -453,7 +485,6 @@ export async function POST(req: Request) {
       limit,
     );
 
-    // Se l'utente ha chiesto rule_ids espliciti e non troviamo nulla, meglio dirlo chiaramente.
     if (requestedRuleIds.length > 0 && loaded.rules.length === 0) {
       return NextResponse.json(
         {
@@ -470,8 +501,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // Fail-closed: se non abbiamo regole (né v1 né legacy) e non è un dry-run “vuoto”, stop.
-    // (Se vuoi supportare “run senza regole” come no-op, va cambiato in uno step dedicato.)
     if (loaded.rules.length === 0) {
       return NextResponse.json(
         {
@@ -513,25 +542,24 @@ export async function POST(req: Request) {
       );
     }
 
-    // 4.2) Prepariamo il payload per il runner (v1-aware):
-    // - tenant-first già risolto qui
-    // - passiamo rule_ids “risolti” e anche rules normalizzate (se il runner le supporta)
+    // 5) Chiamiamo la Edge Function ops-rule-runner usando il token dell’utente (non manuale)
+    const functionsUrl = `${supabaseUrl}/functions/v1/ops-rule-runner`;
+
     const payload = {
       restaurant_id: restaurantId,
       dry_run: safeBool(body.dry_run),
       window_key: safeStr(body.window_key).trim() || undefined,
       include_global: includeGlobal,
-      // forziamo il runner a lavorare solo sulle regole risolte qui
+
+      // forziamo il runner a lavorare sulle regole risolte qui
       rule_ids: loaded.rules.map((r) => r.id),
       limit,
-      // extra: v1-aware context (non rompe se ignorato)
+
+      // v1-aware extras: il runner li usa se presenti, altrimenti ignora
       rules_source: loaded.source,
       rules: loaded.rules,
       action_allowlist: Array.from(OPS_ACTION_ALLOWLIST.values()),
     };
-
-    // 5) Chiamiamo la Edge Function ops-rule-runner usando il token dell’utente (non manuale)
-    const functionsUrl = `${supabaseUrl}/functions/v1/ops-rule-runner`;
 
     const r = await fetch(functionsUrl, {
       method: "POST",
