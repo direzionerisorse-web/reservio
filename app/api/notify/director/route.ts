@@ -12,7 +12,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 type DirectorSeverity = "info" | "warn" | "danger" | "critical";
-type DirectorKind = "LATE" | "NOSHOW" | "QUEUE_CRITICAL" | "TEST";
+type DirectorKind = "LATE" | "NOSHOW" | "QUEUE_CRITICAL" | "TEST" | "DIRECTOR_CARD";
 
 type LegacyType =
   | "COCKPIT_RED_ALERT"
@@ -565,6 +565,65 @@ async function insertOutboxRow(row: Record<string, any>) {
   }
 }
 
+// ---------- DEDUPE/COOLDOWN (director_notifications_log) ----------
+function parseIsoMs(iso: any): number {
+  const t = Date.parse(String(iso || ""));
+  return Number.isFinite(t) ? t : 0;
+}
+
+function clampInt(n: any, min: number, max: number) {
+  const x = Number(n);
+  if (!Number.isFinite(x)) return min;
+  return Math.max(min, Math.min(max, Math.trunc(x)));
+}
+
+function buildDirectorCardAlertType(sev: string, dedupKey: string) {
+  const s = String(sev || "info").toLowerCase();
+  const k = String(dedupKey || "").trim();
+  return `DIRECTOR_CARD:${s}:${k || "no-dedup"}`;
+}
+
+async function shouldSkipByCooldown(params: {
+  restaurantId: string;
+  alertType: string;
+  cooldownSeconds: number;
+}): Promise<{ skip: boolean; lastTimestamp?: string | null; reason?: string }> {
+  const { restaurantId, alertType, cooldownSeconds } = params;
+
+  // cooldownSeconds <= 0 => no dedupe
+  const cd = clampInt(cooldownSeconds, 0, 7 * 24 * 3600);
+  if (cd <= 0) return { skip: false };
+
+  const sb = supabaseAdmin();
+  if (!sb) return { skip: false, reason: "no_admin_client" };
+
+  try {
+    const q = await sb
+      .from("director_notifications_log")
+      .select("timestamp")
+      .eq("restaurant_id", restaurantId)
+      .eq("alert_type", alertType)
+      .order("timestamp", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (q.error || !q.data) return { skip: false };
+
+    const lastIso = (q.data as any)?.timestamp ? String((q.data as any).timestamp) : null;
+    const lastMs = parseIsoMs(lastIso);
+    const nowMs = Date.now();
+
+    if (lastMs > 0 && nowMs - lastMs < cd * 1000) {
+      return { skip: true, lastTimestamp: lastIso, reason: `cooldown_${cd}s` };
+    }
+
+    return { skip: false, lastTimestamp: lastIso };
+  } catch {
+    // se non riesco a leggere, NON blocco una notifica critica: proseguo
+    return { skip: false, reason: "cooldown_check_failed" };
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as AnyPayload;
@@ -616,6 +675,13 @@ export async function POST(req: NextRequest) {
     let waText = "";
     let tgText = "";
 
+    // DEDUPE/Cooldown
+    let cooldownSeconds = 0;
+    let dedupeKeyForCooldown = "";
+    let skipCooldown = false;
+    let skipReason: string | null = null;
+    let lastNotifyAt: string | null = null;
+
     if (
       body.kind &&
       body.severity &&
@@ -629,10 +695,57 @@ export async function POST(req: NextRequest) {
       const msg = String(body.message || "").trim();
       const stamp = new Date().toLocaleTimeString("it-IT");
 
-      alertTypeForLog = `KIND_${kind}`;
+      // Se è una DIRECTOR_CARD, abilito dedupe/cooldown by default (10 min) usando meta.dedup_key
+      if (kind === "DIRECTOR_CARD") {
+        const meta = (body.meta || {}) as Record<string, any>;
+        dedupeKeyForCooldown = String(meta.dedup_key || meta.dedupKey || "").trim();
+        cooldownSeconds = clampInt(meta.cooldown_seconds ?? meta.cooldownSeconds ?? 600, 0, 7 * 24 * 3600);
 
-      waText = `${sevEmoji(sev)} ${title}\n\n${msg}\n\n⏱️ ${stamp}`;
-      tgText = `${sevEmoji(sev)} <b>${escapeHtml(title)}</b>\n\n${escapeHtml(msg)}\n\n<i>${escapeHtml(stamp)}</i>`;
+        // alert_type deterministico: DIRECTOR_CARD:<sev>:<dedup_key>
+        alertTypeForLog = buildDirectorCardAlertType(sev, dedupeKeyForCooldown);
+
+        const skip = await shouldSkipByCooldown({
+          restaurantId,
+          alertType: alertTypeForLog,
+          cooldownSeconds,
+        });
+
+        skipCooldown = skip.skip;
+        skipReason = skip.skip ? (skip.reason || "cooldown") : null;
+        lastNotifyAt = skip.lastTimestamp || null;
+
+        // Link utili “da direttore”
+        const cardId = String(meta.card_id || meta.cardId || "").trim();
+        const manualUrl = String(meta.manual_url || meta.manualUrl || "").trim();
+        const directorUrl = cardId
+          ? `/admin/director?card=${encodeURIComponent(cardId)}`
+          : `/admin/director`;
+
+        const extraLines = [
+          manualUrl ? `📘 Manuale: ${manualUrl}` : null,
+          `🗂️ Schede Direttore: ${directorUrl}`,
+          dedupeKeyForCooldown ? `🔁 Dedupe: ${dedupeKeyForCooldown}` : null,
+        ].filter(Boolean);
+
+        waText =
+          `${sevEmoji(sev)} ${title}\n\n${msg}` +
+          (extraLines.length ? `\n\n${extraLines.join("\n")}` : "") +
+          `\n\n⏱️ ${stamp}`;
+
+        tgText =
+          `${sevEmoji(sev)} <b>${escapeHtml(title)}</b>\n\n${escapeHtml(msg)}` +
+          (extraLines.length
+            ? `\n\n${extraLines.map((l) => escapeHtml(String(l))).join("\n")}`
+            : "") +
+          `\n\n<i>${escapeHtml(stamp)}</i>`;
+      } else {
+        alertTypeForLog = `KIND_${kind}`;
+
+        waText = `${sevEmoji(sev)} ${title}\n\n${msg}\n\n⏱️ ${stamp}`;
+        tgText = `${sevEmoji(sev)} <b>${escapeHtml(title)}</b>\n\n${escapeHtml(
+          msg,
+        )}\n\n<i>${escapeHtml(stamp)}</i>`;
+      }
     } else if (body.type && body.payload) {
       // LEGACY payload
       const type = body.type as LegacyType;
@@ -650,6 +763,46 @@ export async function POST(req: NextRequest) {
             "Payload non valido (mancano kind/severity/title/message o type/payload)",
         },
         { status: 400 },
+      );
+    }
+
+    // Se cooldown attivo e dedupe hit → NON invio, ma ritorno OK (no spam)
+    if (skipCooldown) {
+      // log (best-effort) anche in caso di skip, così tracciamo
+      try {
+        const sb = supabaseAdmin();
+        if (sb) {
+          await sb.from("director_notifications_log").insert({
+            restaurant_id: restaurantId,
+            alert_type: alertTypeForLog,
+            channels_used: { telegram: wantTelegram, whatsapp: wantWhatsApp },
+            results: [],
+            timestamp: new Date().toISOString(),
+            meta: {
+              skipped: true,
+              skip_reason: skipReason,
+              last_notify_at: lastNotifyAt,
+              cooldown_seconds: cooldownSeconds,
+              dedup_key: dedupeKeyForCooldown || null,
+              hadColumnFallback,
+              raw: body.meta || null,
+            },
+          });
+        }
+      } catch {
+        // ignore
+      }
+
+      return NextResponse.json(
+        {
+          ok: true,
+          skipped: true,
+          reason: skipReason || "cooldown",
+          last_notify_at: lastNotifyAt,
+          cooldown_seconds: cooldownSeconds,
+          alert_type: alertTypeForLog,
+        },
+        { status: 200 },
       );
     }
 
@@ -753,6 +906,12 @@ export async function POST(req: NextRequest) {
           timestamp: new Date().toISOString(),
           meta: {
             hadColumnFallback,
+            cooldown: {
+              enabled: alertTypeForLog.startsWith("DIRECTOR_CARD:"),
+              cooldown_seconds: cooldownSeconds || null,
+              dedup_key: dedupeKeyForCooldown || null,
+              last_notify_at: lastNotifyAt,
+            },
             candidates: sorted.slice(0, 5).map((r) => ({
               id: r.id,
               role: r.role,
