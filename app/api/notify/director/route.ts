@@ -9,6 +9,7 @@
 // - Twilio WhatsApp richiede numero abilitato + template/24h rules a seconda del setup.
 
 import { NextRequest, NextResponse } from "next/server";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 type DirectorSeverity = "info" | "warn" | "danger" | "critical";
@@ -100,6 +101,43 @@ function roleWeight(roleRaw: string | null) {
   return 10;
 }
 
+function clampInt(n: any, min: number, max: number) {
+  const x = Number(n);
+  if (!Number.isFinite(x)) return min;
+  return Math.max(min, Math.min(max, Math.trunc(x)));
+}
+
+function parseIsoMs(iso: any): number {
+  const t = Date.parse(String(iso || ""));
+  return Number.isFinite(t) ? t : 0;
+}
+
+// ---------------------
+// ADMIN CLIENT (ROBUSTO)
+// ---------------------
+function getEnvAny(keys: string[]) {
+  for (const k of keys) {
+    const v = (process.env as any)?.[k];
+    if (typeof v === "string" && v.trim()) return v.trim();
+  }
+  return "";
+}
+
+function getAdminClient(): SupabaseClient | null {
+  const sb = supabaseAdmin();
+  if (sb) return sb as unknown as SupabaseClient;
+
+  // Fallback: crea un vero service-role client anche se supabaseAdmin() è nullo
+  const url = getEnvAny(["SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"]);
+  const serviceKey = getEnvAny(["SUPABASE_SERVICE_ROLE_KEY"]);
+  if (!url || !serviceKey) return null;
+
+  return createClient(url, serviceKey, {
+    auth: { persistSession: false },
+    global: { headers: { "X-Client-Info": "notify-director-route" } },
+  });
+}
+
 // ---------------------
 // PHONE NORMALIZATION
 // ---------------------
@@ -144,9 +182,9 @@ function normalizeTwilioFrom(fromRaw: any) {
 // RESTAURANT CONFIG (optional)
 // ---------------------
 async function fetchRestaurantNotifyConfig(
+  sb: SupabaseClient | null,
   restaurantId: string,
 ): Promise<RestaurantNotifyConfig> {
-  const sb = supabaseAdmin();
   if (!sb) return {};
 
   try {
@@ -223,11 +261,13 @@ async function fetchRestaurantNotifyConfig(
   }
 }
 
-async function fetchDirectorRows(restaurantId: string): Promise<{
+async function fetchDirectorRows(
+  sb: SupabaseClient | null,
+  restaurantId: string,
+): Promise<{
   rows: DirectorContactRow[];
   hadColumnFallback: boolean;
 }> {
-  const sb = supabaseAdmin();
   if (!sb) return { rows: [], hadColumnFallback: false };
 
   const baseSelect =
@@ -551,9 +591,8 @@ async function sendTelegramMessage(
 }
 
 // ---------- optional outbox (best-effort) ----------
-async function insertOutboxRow(row: Record<string, any>) {
+async function insertOutboxRow(sb: SupabaseClient | null, row: Record<string, any>) {
   try {
-    const sb = supabaseAdmin();
     if (!sb) return;
     // tabella opzionale: se non esiste, ignoriamo
     const ins = await sb.from("notify_outbox").insert(row);
@@ -566,17 +605,6 @@ async function insertOutboxRow(row: Record<string, any>) {
 }
 
 // ---------- DEDUPE/COOLDOWN (director_notifications_log) ----------
-function parseIsoMs(iso: any): number {
-  const t = Date.parse(String(iso || ""));
-  return Number.isFinite(t) ? t : 0;
-}
-
-function clampInt(n: any, min: number, max: number) {
-  const x = Number(n);
-  if (!Number.isFinite(x)) return min;
-  return Math.max(min, Math.min(max, Math.trunc(x)));
-}
-
 function buildDirectorCardAlertType(sev: string, dedupKey: string) {
   const s = String(sev || "info").toLowerCase();
   const k = String(dedupKey || "").trim();
@@ -584,18 +612,19 @@ function buildDirectorCardAlertType(sev: string, dedupKey: string) {
 }
 
 async function shouldSkipByCooldown(params: {
+  sb: SupabaseClient | null;
   restaurantId: string;
   alertType: string;
   cooldownSeconds: number;
-}): Promise<{ skip: boolean; lastTimestamp?: string | null; reason?: string }> {
-  const { restaurantId, alertType, cooldownSeconds } = params;
+}): Promise<{ skip: boolean; lastTimestamp?: string | null; reason?: string; error?: string | null }> {
+  const { sb, restaurantId, alertType, cooldownSeconds } = params;
 
-  // cooldownSeconds <= 0 => no dedupe
   const cd = clampInt(cooldownSeconds, 0, 7 * 24 * 3600);
   if (cd <= 0) return { skip: false };
 
-  const sb = supabaseAdmin();
-  if (!sb) return { skip: false, reason: "no_admin_client" };
+  if (!sb) {
+    return { skip: false, reason: "no_admin_client", error: "NO_ADMIN_CLIENT" };
+  }
 
   try {
     const q = await sb
@@ -607,7 +636,10 @@ async function shouldSkipByCooldown(params: {
       .limit(1)
       .maybeSingle();
 
-    if (q.error || !q.data) return { skip: false };
+    if (q.error) {
+      return { skip: false, reason: "cooldown_check_failed", error: String(q.error.message || q.error) };
+    }
+    if (!q.data) return { skip: false };
 
     const lastIso = (q.data as any)?.timestamp ? String((q.data as any).timestamp) : null;
     const lastMs = parseIsoMs(lastIso);
@@ -618,14 +650,15 @@ async function shouldSkipByCooldown(params: {
     }
 
     return { skip: false, lastTimestamp: lastIso };
-  } catch {
-    // se non riesco a leggere, NON blocco una notifica critica: proseguo
-    return { skip: false, reason: "cooldown_check_failed" };
+  } catch (e: any) {
+    return { skip: false, reason: "cooldown_check_failed", error: String(e?.message || e) };
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
+    const sb = getAdminClient();
+
     const body = (await req.json()) as AnyPayload;
     const restaurantId = String(body.restaurantId || "").trim();
     if (!restaurantId) {
@@ -636,7 +669,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Load config (optional, does not fail the route)
-    const cfg = await fetchRestaurantNotifyConfig(restaurantId);
+    const cfg = await fetchRestaurantNotifyConfig(sb, restaurantId);
 
     // channels: request overrides config; if none provided, fallback to config; else default all false.
     const incoming: NotifyChannels | undefined = body.channels
@@ -663,7 +696,7 @@ export async function POST(req: NextRequest) {
     }
 
     // --- contatti (tenant-aware) ---
-    const { rows, hadColumnFallback } = await fetchDirectorRows(restaurantId);
+    const { rows, hadColumnFallback } = await fetchDirectorRows(sb, restaurantId);
     const { bestTelegram, bestWhatsApp, sorted } = pickTargets(rows);
 
     // overrides from config (optional)
@@ -675,12 +708,11 @@ export async function POST(req: NextRequest) {
     let waText = "";
     let tgText = "";
 
-    // DEDUPE/Cooldown
+    // cooldown / dedupe
     let cooldownSeconds = 0;
     let dedupeKeyForCooldown = "";
-    let skipCooldown = false;
-    let skipReason: string | null = null;
     let lastNotifyAt: string | null = null;
+    let cooldownCheckError: string | null = null;
 
     if (
       body.kind &&
@@ -695,26 +727,69 @@ export async function POST(req: NextRequest) {
       const msg = String(body.message || "").trim();
       const stamp = new Date().toLocaleTimeString("it-IT");
 
-      // Se è una DIRECTOR_CARD, abilito dedupe/cooldown by default (10 min) usando meta.dedup_key
       if (kind === "DIRECTOR_CARD") {
         const meta = (body.meta || {}) as Record<string, any>;
         dedupeKeyForCooldown = String(meta.dedup_key || meta.dedupKey || "").trim();
         cooldownSeconds = clampInt(meta.cooldown_seconds ?? meta.cooldownSeconds ?? 600, 0, 7 * 24 * 3600);
 
-        // alert_type deterministico: DIRECTOR_CARD:<sev>:<dedup_key>
         alertTypeForLog = buildDirectorCardAlertType(sev, dedupeKeyForCooldown);
 
-        const skip = await shouldSkipByCooldown({
+        const cd = await shouldSkipByCooldown({
+          sb,
           restaurantId,
           alertType: alertTypeForLog,
           cooldownSeconds,
         });
 
-        skipCooldown = skip.skip;
-        skipReason = skip.skip ? (skip.reason || "cooldown") : null;
-        lastNotifyAt = skip.lastTimestamp || null;
+        if (cd.lastTimestamp) lastNotifyAt = cd.lastTimestamp;
+        if (cd.error) cooldownCheckError = cd.error;
 
-        // Link utili “da direttore”
+        // Se hit cooldown, SKIP e ritorna OK
+        if (cd.skip) {
+          // log dello skip (best-effort)
+          let logError: string | null = null;
+          try {
+            if (sb) {
+              const ins = await sb.from("director_notifications_log").insert({
+                restaurant_id: restaurantId,
+                alert_type: alertTypeForLog,
+                channels_used: { telegram: wantTelegram, whatsapp: wantWhatsApp },
+                results: [],
+                timestamp: new Date().toISOString(),
+                meta: {
+                  skipped: true,
+                  skip_reason: cd.reason || null,
+                  last_notify_at: lastNotifyAt,
+                  cooldown_seconds: cooldownSeconds,
+                  dedup_key: dedupeKeyForCooldown || null,
+                  hadColumnFallback,
+                  cooldown_check_error: cooldownCheckError,
+                  raw: body.meta || null,
+                },
+              });
+              if (ins.error) logError = String(ins.error.message || ins.error);
+            } else {
+              logError = "NO_ADMIN_CLIENT";
+            }
+          } catch (e: any) {
+            logError = String(e?.message || e);
+          }
+
+          return NextResponse.json(
+            {
+              ok: true,
+              skipped: true,
+              reason: cd.reason || "cooldown",
+              last_notify_at: lastNotifyAt,
+              cooldown_seconds: cooldownSeconds,
+              alert_type: alertTypeForLog,
+              log_error: logError,
+              cooldown_check_error: cooldownCheckError,
+            },
+            { status: 200 },
+          );
+        }
+
         const cardId = String(meta.card_id || meta.cardId || "").trim();
         const manualUrl = String(meta.manual_url || meta.manualUrl || "").trim();
         const directorUrl = cardId
@@ -740,7 +815,6 @@ export async function POST(req: NextRequest) {
           `\n\n<i>${escapeHtml(stamp)}</i>`;
       } else {
         alertTypeForLog = `KIND_${kind}`;
-
         waText = `${sevEmoji(sev)} ${title}\n\n${msg}\n\n⏱️ ${stamp}`;
         tgText = `${sevEmoji(sev)} <b>${escapeHtml(title)}</b>\n\n${escapeHtml(
           msg,
@@ -763,46 +837,6 @@ export async function POST(req: NextRequest) {
             "Payload non valido (mancano kind/severity/title/message o type/payload)",
         },
         { status: 400 },
-      );
-    }
-
-    // Se cooldown attivo e dedupe hit → NON invio, ma ritorno OK (no spam)
-    if (skipCooldown) {
-      // log (best-effort) anche in caso di skip, così tracciamo
-      try {
-        const sb = supabaseAdmin();
-        if (sb) {
-          await sb.from("director_notifications_log").insert({
-            restaurant_id: restaurantId,
-            alert_type: alertTypeForLog,
-            channels_used: { telegram: wantTelegram, whatsapp: wantWhatsApp },
-            results: [],
-            timestamp: new Date().toISOString(),
-            meta: {
-              skipped: true,
-              skip_reason: skipReason,
-              last_notify_at: lastNotifyAt,
-              cooldown_seconds: cooldownSeconds,
-              dedup_key: dedupeKeyForCooldown || null,
-              hadColumnFallback,
-              raw: body.meta || null,
-            },
-          });
-        }
-      } catch {
-        // ignore
-      }
-
-      return NextResponse.json(
-        {
-          ok: true,
-          skipped: true,
-          reason: skipReason || "cooldown",
-          last_notify_at: lastNotifyAt,
-          cooldown_seconds: cooldownSeconds,
-          alert_type: alertTypeForLog,
-        },
-        { status: 200 },
       );
     }
 
@@ -832,7 +866,7 @@ export async function POST(req: NextRequest) {
           messageId: waRes.messageId,
         });
 
-        await insertOutboxRow({
+        await insertOutboxRow(sb, {
           restaurant_id: restaurantId,
           channel: "whatsapp",
           to: phone,
@@ -873,7 +907,7 @@ export async function POST(req: NextRequest) {
           messageId: tgRes.messageId,
         });
 
-        await insertOutboxRow({
+        await insertOutboxRow(sb, {
           restaurant_id: restaurantId,
           channel: "telegram",
           to: chatId,
@@ -894,11 +928,11 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Log (non critico)
+    // Log (non critico) ma NON silenzioso: se fallisce lo rimandiamo al caller
+    let logError: string | null = null;
     try {
-      const sb = supabaseAdmin();
       if (sb) {
-        await sb.from("director_notifications_log").insert({
+        const ins = await sb.from("director_notifications_log").insert({
           restaurant_id: restaurantId,
           alert_type: alertTypeForLog,
           channels_used: { telegram: wantTelegram, whatsapp: wantWhatsApp },
@@ -911,6 +945,7 @@ export async function POST(req: NextRequest) {
               cooldown_seconds: cooldownSeconds || null,
               dedup_key: dedupeKeyForCooldown || null,
               last_notify_at: lastNotifyAt,
+              cooldown_check_error: cooldownCheckError,
             },
             candidates: sorted.slice(0, 5).map((r) => ({
               id: r.id,
@@ -931,15 +966,19 @@ export async function POST(req: NextRequest) {
             raw: body.meta || null,
           },
         });
+        if (ins.error) logError = String(ins.error.message || ins.error);
+      } else {
+        logError = "NO_ADMIN_CLIENT";
       }
-    } catch (e) {
-      console.warn("director log insert failed (non-critical):", e);
+    } catch (e: any) {
+      logError = String(e?.message || e);
     }
 
     return NextResponse.json(
       {
         ok: true,
         results,
+        log_error: logError,
         warning:
           results.length === 0
             ? "Nessun invio effettuato (mancano contatti/canali/provider)."
