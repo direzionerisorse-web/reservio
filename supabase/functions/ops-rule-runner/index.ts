@@ -67,6 +67,7 @@ type RestaurantMemberRow = {
   role: string | null;
 };
 
+// Legacy view row (public.ops_rules)
 type OpsRulesRow = {
   id: string; // uuid (view)
   restaurant_id: string | null;
@@ -81,11 +82,16 @@ type OpsRulesRow = {
   config_json: Json | null;
   created_at: string | null;
   updated_at: string | null;
+  // NOTE: legacy non aveva action garantita; la ricaviamo da config_json se serve
 };
 
+// Execution row (v1)
 type OpsRuleExecutionRow = {
   dedupe_key: string | null;
 };
+
+// For v1 rules we intentionally keep it loose (DBRaw → normalize)
+type OpsRulesV1Raw = Record<string, any>;
 
 type Database = {
   public: {
@@ -96,7 +102,14 @@ type Database = {
         Update: Partial<RestaurantMemberRow>;
         Relationships: [];
       };
-      ops_rule_executions: {
+      // V1 tables (canoniche)
+      ops_rules_v1: {
+        Row: OpsRulesV1Raw;
+        Insert: Record<string, any>;
+        Update: Record<string, any>;
+        Relationships: [];
+      };
+      ops_rule_executions_v1: {
         Row: OpsRuleExecutionRow;
         Insert: OpsRuleExecutionInsert;
         Update: Partial<OpsRuleExecutionInsert>;
@@ -133,11 +146,33 @@ type RunRequest = {
   // Se non passa, usiamo un fallback "manual|<iso-minuto>" (ok per test).
   window_key?: string;
 
-  // ops_rules.id (VIEW) è UUID
+  // ids (uuid)
   rule_ids?: string[];
   limit?: number;
 
   include_global?: boolean;
+
+  // v1-aware extras (possono arrivare dalla route Next.js)
+  rules_source?: "v1" | "legacy" | "none" | string;
+  rules?: unknown;
+  action_allowlist?: unknown;
+};
+
+type NormalizedOpsRule = {
+  id: string;
+  restaurant_id: string | null; // null = globale
+  is_active: boolean;
+  priority: number;
+  rule_type: string;
+  execution_mode: string;
+  confidence: number | null;
+  section: string;
+  title: string;
+  description: string;
+  config_json: Json | null;
+  updated_at: string | null;
+  action: string; // fondamentale per allowlist
+  source: "v1" | "legacy";
 };
 
 function jsonResponse(status: number, body: Record<string, unknown>) {
@@ -240,7 +275,7 @@ function pickSeverity(priority: number): CardSeverity {
   return "info";
 }
 
-function buildManualSearch(r: OpsRulesRow): string {
+function buildManualSearch(r: Pick<NormalizedOpsRule, "section" | "rule_type" | "title">): string {
   const section = safeStr(r.section).trim();
   const ruleType = safeStr(r.rule_type).trim();
   const title = safeStr(r.title).trim();
@@ -254,6 +289,285 @@ function buildManualUrl(search: string): string {
   return `/admin/docs?search=${q}`;
 }
 
+// ─────────────────────────────────────────────────────────────
+// ACTION allowlist (fail-closed)
+// ─────────────────────────────────────────────────────────────
+
+const DEFAULT_ACTION_ALLOWLIST = new Set<string>([
+  "haccp_opening",
+  "haccp_temps",
+  "haccp_closing",
+  "HACCP_OPENING",
+  "HACCP_TEMPS",
+  "HACCP_CLOSING",
+]);
+
+function buildActionAllowlist(input: unknown): Set<string> {
+  // Se arriva dal Next route, la usiamo (ma sempre sanitizzata).
+  if (Array.isArray(input)) {
+    const s = new Set<string>();
+    for (const v of input) {
+      const a = safeStr(v).trim();
+      if (!a) continue;
+      // evitiamo allowlist enormi per abuse
+      if (a.length > 120) continue;
+      s.add(a);
+      s.add(a.toLowerCase());
+      s.add(a.toUpperCase());
+    }
+    if (s.size > 0 && s.size <= 200) return s;
+  }
+  return DEFAULT_ACTION_ALLOWLIST;
+}
+
+function actionIsAllowed(action: string, allow: Set<string>) {
+  const a = safeStr(action).trim();
+  if (!a) return false;
+  return allow.has(a) || allow.has(a.toLowerCase()) || allow.has(a.toUpperCase());
+}
+
+// ─────────────────────────────────────────────────────────────
+// DBRaw → normalize rules
+// ─────────────────────────────────────────────────────────────
+
+function normalizeFromV1(raw: any): NormalizedOpsRule | null {
+  const id = safeStr(raw?.id).trim().toLowerCase();
+  if (!id || !isUuid(id)) return null;
+
+  const restaurant_id_raw = raw?.restaurant_id ?? raw?.restaurantId ?? null;
+  const rid = typeof restaurant_id_raw === "string" ? restaurant_id_raw.trim() : "";
+  const restaurant_id = rid && isUuid(rid) ? rid : null;
+
+  const is_active =
+    typeof raw?.is_active === "boolean"
+      ? raw.is_active
+      : typeof raw?.active === "boolean"
+        ? raw.active
+        : true;
+
+  const priority = clampInt(Number(raw?.priority ?? raw?.priority_score ?? raw?.score ?? 0), 0, 9999);
+
+  const rule_type =
+    safeStr(raw?.rule_type ?? raw?.type ?? raw?.kind ?? "playbook").trim() ||
+    "playbook";
+
+  const execution_mode =
+    safeStr(raw?.execution_mode ?? raw?.mode ?? raw?.run_mode ?? "manual").trim() ||
+    "manual";
+
+  const confidenceRaw = raw?.confidence ?? raw?.conf ?? null;
+  const confidence =
+    confidenceRaw === null || confidenceRaw === undefined
+      ? null
+      : Number.isFinite(Number(confidenceRaw))
+        ? Number(confidenceRaw)
+        : null;
+
+  const section = safeStr(raw?.section ?? raw?.area ?? raw?.department ?? "").trim();
+  const title = safeStr(raw?.title ?? raw?.name ?? "Regola operativa").trim() || "Regola operativa";
+  const description = safeStr(raw?.description ?? raw?.desc ?? "").trim();
+
+  const config_json =
+    (raw?.config_json ??
+      raw?.payload_json ??
+      raw?.payload ??
+      raw?.params ??
+      raw?.config ??
+      null) as Json | null;
+
+  const updated_at = (typeof raw?.updated_at === "string" ? raw.updated_at : null) as string | null;
+
+  const action =
+    safeStr(raw?.action ?? raw?.rule_action ?? raw?.action_key ?? raw?.key ?? "").trim();
+
+  return {
+    id,
+    restaurant_id,
+    is_active,
+    priority,
+    rule_type,
+    execution_mode,
+    confidence,
+    section,
+    title,
+    description,
+    config_json: config_json ?? null,
+    updated_at,
+    action,
+    source: "v1",
+  };
+}
+
+function normalizeFromLegacy(raw: OpsRulesRow): NormalizedOpsRule | null {
+  const id = safeStr(raw?.id).trim().toLowerCase();
+  if (!id || !isUuid(id)) return null;
+
+  const rid = safeStr(raw?.restaurant_id ?? "").trim();
+  const restaurant_id = rid && isUuid(rid) ? rid : null;
+
+  const is_active = typeof raw?.is_active === "boolean" ? raw.is_active : true;
+
+  const priority = clampInt(Number(raw?.priority ?? 0), 0, 9999);
+
+  const rule_type = safeStr(raw?.rule_type ?? "playbook").trim() || "playbook";
+  const execution_mode =
+    safeStr(raw?.execution_mode ?? "manual").trim() || "manual";
+
+  const confidenceRaw = (raw as any)?.confidence ?? null;
+  const confidence =
+    confidenceRaw === null || confidenceRaw === undefined
+      ? null
+      : Number.isFinite(Number(confidenceRaw))
+        ? Number(confidenceRaw)
+        : null;
+
+  const section = safeStr(raw?.section ?? "").trim();
+  const title = safeStr(raw?.title ?? "Regola operativa").trim() || "Regola operativa";
+  const description = safeStr(raw?.description ?? "").trim();
+  const config_json = (raw?.config_json ?? null) as Json | null;
+
+  const updated_at = typeof raw?.updated_at === "string" ? raw.updated_at : null;
+
+  // Legacy: action potrebbe stare dentro config_json (best-effort), ma se manca: fail-closed più avanti.
+  const actionFromConfig =
+    config_json && typeof config_json === "object" && !Array.isArray(config_json)
+      ? safeStr((config_json as any)?.action ?? (config_json as any)?.rule_action ?? (config_json as any)?.action_key)
+      : "";
+
+  const action = actionFromConfig.trim();
+
+  return {
+    id,
+    restaurant_id,
+    is_active,
+    priority,
+    rule_type,
+    execution_mode,
+    confidence,
+    section,
+    title,
+    description,
+    config_json,
+    updated_at,
+    action,
+    source: "legacy",
+  };
+}
+
+function sortRulesTenantFirst(restaurantId: string, rules: NormalizedOpsRule[]) {
+  return rules.slice().sort((a, b) => {
+    const aTenant = a.restaurant_id === restaurantId ? 0 : 1;
+    const bTenant = b.restaurant_id === restaurantId ? 0 : 1;
+    if (aTenant !== bTenant) return aTenant - bTenant;
+
+    if (b.priority !== a.priority) return b.priority - a.priority;
+
+    const ad = String(a.updated_at ?? "");
+    const bd = String(b.updated_at ?? "");
+    return bd.localeCompare(ad);
+  });
+}
+
+async function loadRulesTenantFirst(params: {
+  admin: ReturnType<typeof createClient<Database>>;
+  restaurantId: string;
+  includeGlobal: boolean;
+  limit: number;
+  ruleIds: string[];
+}) {
+  const { admin, restaurantId, includeGlobal, limit, ruleIds } = params;
+
+  const debug: any = {
+    v1: { attempted: true, count: 0, error: null as any },
+    legacy: { attempted: false, count: 0, error: null as any },
+  };
+
+  // 1) V1 tenant-first
+  try {
+    let q1 = admin.from("ops_rules_v1").select("*").limit(limit);
+
+    if (ruleIds.length > 0) {
+      q1 = q1.in("id", ruleIds);
+    } else {
+      if (includeGlobal) {
+        q1 = q1.or(`restaurant_id.eq.${restaurantId},restaurant_id.is.null`);
+      } else {
+        q1 = q1.eq("restaurant_id", restaurantId);
+      }
+    }
+
+    const { data: rawV1, error: v1Err } = await q1;
+    if (v1Err) {
+      debug.v1.error = String((v1Err as any)?.message || v1Err);
+    } else {
+      const norm = (rawV1 ?? [])
+        .map((r: any) => normalizeFromV1(r))
+        .filter(Boolean) as NormalizedOpsRule[];
+
+      const activeOnly = norm.filter((r) => r.is_active);
+      debug.v1.count = activeOnly.length;
+
+      if (activeOnly.length > 0) {
+        return { rules: sortRulesTenantFirst(restaurantId, activeOnly), source: "v1" as const, debug };
+      }
+    }
+  } catch (e: any) {
+    debug.v1.error = String(e?.message || e);
+  }
+
+  // 2) Fallback legacy view (ops_rules)
+  debug.legacy.attempted = true;
+
+  try {
+    let q2 = admin
+      .from("ops_rules")
+      .select(
+        "id,restaurant_id,is_active,priority,rule_type,execution_mode,confidence,section,title,description,config_json,created_at,updated_at",
+      )
+      .eq("is_active", true)
+      .order("priority", { ascending: false })
+      .order("updated_at", { ascending: false })
+      .limit(limit);
+
+    if (ruleIds.length > 0) {
+      q2 = q2.in("id", ruleIds);
+    } else {
+      if (includeGlobal) {
+        q2 = q2.or(`restaurant_id.eq.${restaurantId},restaurant_id.is.null`);
+      } else {
+        q2 = q2.eq("restaurant_id", restaurantId);
+      }
+    }
+
+    const { data: rawLegacy, error: legacyErr } = await q2;
+    if (legacyErr) {
+      debug.legacy.error = String((legacyErr as any)?.message || legacyErr);
+      return { rules: [] as NormalizedOpsRule[], source: "none" as const, debug };
+    }
+
+    const norm = (rawLegacy ?? [])
+      .map((r) => normalizeFromLegacy(r))
+      .filter(Boolean) as NormalizedOpsRule[];
+
+    // hard safety: tenant filter post-normalize
+    const safeFiltered = norm.filter((r) => {
+      if (r.restaurant_id === null) return includeGlobal;
+      return r.restaurant_id === restaurantId;
+    });
+
+    debug.legacy.count = safeFiltered.length;
+
+    return {
+      rules: sortRulesTenantFirst(restaurantId, safeFiltered),
+      source: safeFiltered.length > 0 ? ("legacy" as const) : ("none" as const),
+      debug,
+    };
+  } catch (e: any) {
+    debug.legacy.error = String(e?.message || e);
+    return { rules: [] as NormalizedOpsRule[], source: "none" as const, debug };
+  }
+}
+
 async function upsertDirectorCard(params: {
   admin: ReturnType<typeof createClient<Database>>;
   restaurantId: string;
@@ -261,7 +575,7 @@ async function upsertDirectorCard(params: {
   nowIso: string;
   windowKey: string;
   createdBy: string;
-  ruleRow: OpsRulesRow;
+  ruleRow: NormalizedOpsRule;
   resultJson: Record<string, Json>;
 }) {
   const {
@@ -296,7 +610,6 @@ async function upsertDirectorCard(params: {
     "Regola valutata dal Direttore automatico. Nessuna azione reale ancora eseguita (stub).";
 
   // ✅ FIX D2.7: evidence_json DEVE essere array non vuoto (vincolo ops_director_cards_evidence_nonempty)
-  // Prima era un oggetto → falliva: jsonb_typeof(evidence_json) deve essere 'array' e array_length > 0.
   const evidenceJson: Json = [
     {
       kind: "ops_rule_execution",
@@ -311,13 +624,14 @@ async function upsertDirectorCard(params: {
         execution_mode: safeStr(ruleRow.execution_mode),
         confidence: ruleRow.confidence ?? null,
         priority,
+        action: safeStr(ruleRow.action) || null,
+        source: ruleRow.source,
       },
       result: resultJson,
     },
   ];
 
-  // ✅ CTA MINIMO (compatibile con ops_director_cards_cta_minimum)
-  // Le tue card esistenti usano {href,type,label}. Usiamo lo stesso formato.
+  // ✅ CTA MINIMO
   const ctaJson: Json = {
     href: manualUrl,
     type: "link",
@@ -334,6 +648,8 @@ async function upsertDirectorCard(params: {
         section ? `reparto:${section}` : null,
         `tipo:${ruleType}`,
         `window:${windowKey}`,
+        ruleRow.action ? `action:${safeStr(ruleRow.action).toLowerCase()}` : null,
+        `rulesrc:${ruleRow.source}`,
       ].filter(Boolean) as string[],
     ),
   );
@@ -344,10 +660,10 @@ async function upsertDirectorCard(params: {
     dedup_key: dedupKey,
     window_key: windowKey,
     manual: { search: manualSearch, url: manualUrl },
+    action: safeStr(ruleRow.action),
     result: resultJson,
   };
 
-  // ✅ Actions: qui possiamo mettere più bottoni senza violare il vincolo CTA
   const actions: Json = [
     { type: "link", label: "Apri schede Direttore", href: "/admin/director" },
     {
@@ -366,11 +682,10 @@ async function upsertDirectorCard(params: {
   };
 
   const sourceRefs: Json = [
-    { kind: "ops_rules", id: ruleRow.id },
-    { kind: "ops_rule_executions", dedup_key: dedupKey },
+    { kind: ruleRow.source === "v1" ? "ops_rules_v1" : "ops_rules", id: ruleRow.id },
+    { kind: "ops_rule_executions_v1", dedup_key: dedupKey },
   ];
 
-  // ✅ category: usiamo un valore stabile in stile tabella esistente ("ops", "service_queue", ecc.)
   const row: OpsDirectorCardInsert = {
     restaurant_id: restaurantId,
     status: "open",
@@ -457,7 +772,8 @@ Deno.serve(async (req: Request) => {
     }
 
     const dryRun = safeBool(body.dry_run);
-    const windowKey = safeStr(body.window_key).trim() || computeFallbackWindowKey();
+    const windowKey =
+      safeStr(body.window_key).trim() || computeFallbackWindowKey();
     const includeGlobal = safeBool(body.include_global);
 
     const limit = clampInt(Number(body.limit ?? 50), 1, 200);
@@ -468,54 +784,130 @@ Deno.serve(async (req: Request) => {
       auth: { persistSession: false },
     });
 
-    // 3) Load rules: tenant-first (+ optional global fallback)
-    let rulesQuery = admin
-      .from("ops_rules")
-      .select(
-        "id,restaurant_id,is_active,priority,rule_type,execution_mode,confidence,section,title,description,config_json,created_at,updated_at",
-      )
-      .eq("is_active", true)
-      .order("priority", { ascending: false })
-      .order("updated_at", { ascending: false })
-      .limit(limit);
+    // 3) Allowlist (fail-closed)
+    const actionAllowlist = buildActionAllowlist(body.action_allowlist);
 
-    if (ruleIds.length > 0) {
-      rulesQuery = rulesQuery.in("id", ruleIds);
+    // 4) Rules resolution: preferiamo quelle già risolte dalla route Next.js (v1-aware),
+    //    altrimenti: v1 tenant-first → fallback legacy view.
+    let resolvedRules: NormalizedOpsRule[] = [];
+    let rulesSourceUsed: "v1" | "legacy" | "none" = "none";
+    let rulesDebug: any = null;
+
+    if (Array.isArray(body.rules)) {
+      // DBRaw → normalize (accettiamo solo shape minimamente valida)
+      const normFromPayload = (body.rules as any[])
+        .map((r) => {
+          // se arrivano già normalizzate, proviamo a usarle direttamente
+          const id = safeStr(r?.id).trim().toLowerCase();
+          if (!id || !isUuid(id)) return null;
+
+          const rid = safeStr(r?.restaurant_id ?? r?.restaurantId ?? "").trim();
+          const restaurant_id = rid && isUuid(rid) ? rid : null;
+
+          const rr: NormalizedOpsRule = {
+            id,
+            restaurant_id,
+            is_active: typeof r?.is_active === "boolean" ? r.is_active : true,
+            priority: clampInt(Number(r?.priority ?? 0), 0, 9999),
+            rule_type: safeStr(r?.rule_type ?? "playbook").trim() || "playbook",
+            execution_mode: safeStr(r?.execution_mode ?? "manual").trim() || "manual",
+            confidence:
+              r?.confidence === null || r?.confidence === undefined
+                ? null
+                : Number.isFinite(Number(r.confidence))
+                  ? Number(r.confidence)
+                  : null,
+            section: safeStr(r?.section ?? "").trim(),
+            title: safeStr(r?.title ?? "Regola operativa").trim() || "Regola operativa",
+            description: safeStr(r?.description ?? "").trim(),
+            config_json: (r?.config_json ?? r?.payload ?? r?.config ?? null) as Json | null,
+            updated_at: typeof r?.updated_at === "string" ? r.updated_at : null,
+            action: safeStr(r?.action ?? "").trim(),
+            source: safeStr(r?.source).toLowerCase() === "legacy" ? "legacy" : "v1",
+          };
+
+          return rr;
+        })
+        .filter(Boolean) as NormalizedOpsRule[];
+
+      // tenant hard filter (fail-closed)
+      const safeTenant = normFromPayload.filter((r) => {
+        if (!r.is_active) return false;
+        if (ruleIds.length > 0 && !ruleIds.includes(r.id)) return false;
+        if (r.restaurant_id === null) return includeGlobal;
+        return r.restaurant_id === restaurantId;
+      });
+
+      resolvedRules = sortRulesTenantFirst(restaurantId, safeTenant);
+      const hinted = safeStr(body.rules_source).toLowerCase();
+      rulesSourceUsed = hinted === "legacy" ? "legacy" : "v1";
+      rulesDebug = { from_payload: true, hinted_source: body.rules_source ?? null };
     } else {
-      if (includeGlobal) {
-        rulesQuery = rulesQuery.or(`restaurant_id.eq.${restaurantId},restaurant_id.is.null`);
-      } else {
-        rulesQuery = rulesQuery.eq("restaurant_id", restaurantId);
-      }
+      const loaded = await loadRulesTenantFirst({
+        admin,
+        restaurantId,
+        includeGlobal,
+        limit,
+        ruleIds,
+      });
+      resolvedRules = loaded.rules;
+      rulesSourceUsed = loaded.source === "v1" ? "v1" : loaded.source === "legacy" ? "legacy" : "none";
+      rulesDebug = loaded.debug;
     }
 
-    const { data: rules, error: rulesErr } = await rulesQuery;
-    if (rulesErr) {
-      return jsonResponse(500, {
+    if (ruleIds.length > 0 && resolvedRules.length === 0) {
+      return jsonResponse(404, {
         ok: false,
-        error: "LOAD_RULES_FAILED",
-        details: String((rulesErr as any)?.message || rulesErr),
+        error: "RULES_NOT_FOUND",
+        details: {
+          restaurant_id: restaurantId,
+          requested_rule_ids: ruleIds,
+          source: rulesSourceUsed,
+          debug: rulesDebug,
+        },
       });
     }
 
-    const ordered = (rules ?? []).slice().sort((a, b) => {
-      const aTenant = a.restaurant_id === restaurantId ? 0 : 1;
-      const bTenant = b.restaurant_id === restaurantId ? 0 : 1;
-      if (aTenant !== bTenant) return aTenant - bTenant;
+    if (resolvedRules.length === 0) {
+      return jsonResponse(409, {
+        ok: false,
+        error: "NO_RULES_AVAILABLE",
+        details: {
+          restaurant_id: restaurantId,
+          source: rulesSourceUsed,
+          debug: rulesDebug,
+        },
+      });
+    }
 
-      const ap = Number(a.priority ?? 0);
-      const bp = Number(b.priority ?? 0);
-      if (bp !== ap) return bp - ap;
+    // 5) Fail-closed: actions non allowlistate
+    const disallowed = resolvedRules
+      .filter((r) => !actionIsAllowed(r.action, actionAllowlist))
+      .map((r) => ({
+        id: r.id,
+        action: r.action || null,
+        title: r.title || null,
+        source: r.source,
+      }));
 
-      const ad = String(a.updated_at ?? "");
-      const bd = String(b.updated_at ?? "");
-      return bd.localeCompare(ad);
-    });
+    if (disallowed.length > 0) {
+      return jsonResponse(403, {
+        ok: false,
+        error: "ACTION_NOT_ALLOWED",
+        details: {
+          restaurant_id: restaurantId,
+          disallowed,
+          source: rulesSourceUsed,
+        },
+      });
+    }
+
+    const ordered = resolvedRules;
 
     const nowIso = new Date().toISOString();
     const results: Array<Record<string, unknown>> = [];
 
-    // 4) Dedupe/idempotenza: pre-check in 1 chiamata
+    // 6) Dedupe/idempotenza: pre-check in 1 chiamata (v1 executions)
     const candidateKeys: string[] = [];
     const existingKeys = new Set<string>();
 
@@ -527,7 +919,7 @@ Deno.serve(async (req: Request) => {
 
     if (!dryRun && candidateKeys.length > 0) {
       const { data: exRows, error: exErr } = await admin
-        .from("ops_rule_executions")
+        .from("ops_rule_executions_v1")
         .select("dedupe_key")
         .eq("restaurant_id", restaurantId)
         .in("dedupe_key", candidateKeys);
@@ -541,7 +933,7 @@ Deno.serve(async (req: Request) => {
       }
 
       for (const row of exRows ?? []) {
-        const k = safeStr(row.dedupe_key ?? "").trim();
+        const k = safeStr((row as any)?.dedupe_key ?? "").trim();
         if (k) existingKeys.add(k);
       }
     }
@@ -580,6 +972,8 @@ Deno.serve(async (req: Request) => {
           execution_mode: safeStr(r.execution_mode),
           confidence: r.confidence ?? null,
           priority: r.priority ?? null,
+          action: safeStr(r.action),
+          source: r.source,
         },
       };
 
@@ -594,12 +988,13 @@ Deno.serve(async (req: Request) => {
           input_json: {
             window_key: windowKey,
             include_global: includeGlobal,
+            rules_source: rulesSourceUsed,
           },
           result_json: resultJson,
         };
 
         const { error: insErr } = await admin
-          .from("ops_rule_executions")
+          .from("ops_rule_executions_v1")
           .insert(insertPayload);
 
         if (insErr) {
@@ -621,7 +1016,7 @@ Deno.serve(async (req: Request) => {
           continue;
         }
 
-        // 5) Decision Card + Manuale (solo se execution ok)
+        // 7) Decision Card + Manuale (solo se execution ok)
         const createdBy = `auth:${mem.user_id}`;
         const cardRes = await upsertDirectorCard({
           admin,
@@ -668,6 +1063,7 @@ Deno.serve(async (req: Request) => {
       window_key: windowKey,
       dry_run: dryRun,
       include_global: includeGlobal,
+      rules_source_used: rulesSourceUsed,
       rules_loaded: ordered.length,
       summary: {
         ok: countOk,
