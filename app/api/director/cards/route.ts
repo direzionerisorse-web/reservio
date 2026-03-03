@@ -1,0 +1,151 @@
+// app/api/director/cards/route.ts
+import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { createServerClient } from "@supabase/ssr";
+
+const ALLOWED_STATUSES = new Set(["open", "todo", "pending", "done", "closed", "archived"]);
+const DEFAULT_STATUSES = ["open", "todo", "pending"] as const;
+
+function asString(v: unknown): string {
+  return typeof v === "string" ? v : "";
+}
+
+function clampInt(n: number, min: number, max: number): number {
+  if (!Number.isFinite(n)) return min;
+  return Math.max(min, Math.min(max, Math.trunc(n)));
+}
+
+async function getCookieStore() {
+  return await cookies(); // Next 15: cookies() è async nei route handlers
+}
+
+async function pickRestaurantId(req: Request): Promise<string> {
+  const url = new URL(req.url);
+
+  // 1) query param
+  const qp = asString(url.searchParams.get("restaurant_id"));
+  if (qp) return qp;
+
+  // 2) header (fallback)
+  const hdr = asString(req.headers.get("x-restaurant-id"));
+  if (hdr) return hdr;
+
+  // 3) cookies (fallback)
+  const ck = await getCookieStore();
+  const c1 = ck.get("restaurant_id")?.value || "";
+  if (c1) return c1;
+  const c2 = ck.get("wepax_restaurant_id")?.value || "";
+  if (c2) return c2;
+
+  return "";
+}
+
+function createSupabaseServer() {
+  const cookieStorePromise = cookies();
+
+  return createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        get: async (name: string) => {
+          const ck = await cookieStorePromise;
+          return ck.get(name)?.value;
+        },
+        set: async (name: string, value: string, options: any) => {
+          const ck = await cookieStorePromise;
+          ck.set({ name, value, ...options });
+        },
+        remove: async (name: string, options: any) => {
+          const ck = await cookieStorePromise;
+          ck.set({ name, value: "", ...options, maxAge: 0 });
+        },
+      },
+    }
+  );
+}
+
+async function assertMembershipOrThrow(supabase: any, restaurantId: string, authUserId: string) {
+  // membership-first, fail-closed:
+  // supporta sia auth_user_id che user_id (legacy)
+  const { data, error } = await supabase
+    .from("restaurant_members")
+    .select("id, auth_user_id, user_id")
+    .eq("restaurant_id", restaurantId)
+    .or(`auth_user_id.eq.${authUserId},user_id.eq.${authUserId}`)
+    .limit(1);
+
+  if (error) {
+    throw new Error(`membership_query_failed:${String((error as any)?.code || "")}`);
+  }
+  if (!data || data.length === 0) {
+    throw new Error("not_a_member");
+  }
+}
+
+export async function GET(req: Request) {
+  try {
+    const supabase = createSupabaseServer();
+
+    const {
+      data: { user },
+      error: userErr,
+    } = await supabase.auth.getUser();
+
+    if (userErr || !user?.id) {
+      return NextResponse.json({ ok: false, error: "UNAUTHENTICATED" }, { status: 401 });
+    }
+
+    const restaurantId = await pickRestaurantId(req);
+    if (!restaurantId) {
+      return NextResponse.json({ ok: false, error: "MISSING_RESTAURANT_ID" }, { status: 400 });
+    }
+
+    await assertMembershipOrThrow(supabase, restaurantId, user.id);
+
+    const url = new URL(req.url);
+
+    const statusesRaw = asString(url.searchParams.get("statuses"));
+    const statuses = (statusesRaw ? statusesRaw.split(",") : [...DEFAULT_STATUSES])
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .filter((s) => ALLOWED_STATUSES.has(s));
+
+    if (statuses.length === 0) {
+      return NextResponse.json({ ok: false, error: "INVALID_STATUSES" }, { status: 400 });
+    }
+
+    const limit = clampInt(Number(url.searchParams.get("limit") || 50), 1, 200);
+    const offset = clampInt(Number(url.searchParams.get("offset") || 0), 0, 50_000);
+
+    const { data, error } = await supabase
+      .from("ops_director_cards")
+      .select("id, restaurant_id, status, title, summary, payload, created_at, updated_at")
+      .eq("restaurant_id", restaurantId)
+      .in("status", statuses)
+      .order("updated_at", { ascending: false })
+      .range(offset, offset + limit - 1);
+
+    if (error) {
+      return NextResponse.json(
+        { ok: false, error: "DB_READ_FAILED", code: String((error as any)?.code || "") },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      ok: true,
+      restaurant_id: restaurantId,
+      statuses,
+      limit,
+      offset,
+      items: data || [],
+    });
+  } catch (e: any) {
+    const msg = String(e?.message || "");
+    if (msg === "not_a_member") {
+      return NextResponse.json({ ok: false, error: "FORBIDDEN" }, { status: 403 });
+    }
+    return NextResponse.json({ ok: false, error: "INTERNAL_ERROR" }, { status: 500 });
+  }
+}
