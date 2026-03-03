@@ -52,13 +52,48 @@ export type DirectorCardUpsertRow = {
 
 type JsonObject = { [key: string]: Json };
 
+// Card-like minimal contract (compatibile con OpsDirectorCardInsert in ops-rule-runner)
+// Importante: ritorniamo lo stesso T, così chi chiama mantiene il proprio tipo.
+type DirectorCardUpsertLike = {
+  restaurant_id: string;
+  status: string;
+  priority: number;
+  category: string;
+  dedup_key: string;
+  valid_from: string;
+  created_by: string;
+  title: string;
+  summary: string;
+  evidence_json: Json;
+  cta_json: Json;
+  tags: string[];
+  payload_json: Json;
+  severity: string;
+  priority_score: number;
+  fingerprint?: string | null;
+
+  // extra opzionali (presenti spesso nello schema)
+  area_id?: string | null;
+  related_date?: string | null;
+  valid_to?: string | null;
+  updated_at?: string;
+  reason?: string | null;
+  cooldown_until?: string | null;
+  expires_at?: string | null;
+  actions?: Json;
+  context?: Json;
+  source_refs?: Json;
+  last_snapshot_at?: string | null;
+};
+
 function clampInt(
   n: unknown,
   min: number,
   max: number,
   fallback: number,
 ): number {
-  const x = typeof n === "number" && Number.isFinite(n) ? Math.trunc(n) : fallback;
+  const x =
+    typeof n === "number" && Number.isFinite(n) ? Math.trunc(n) : fallback;
   return Math.max(min, Math.min(max, x));
 }
 
@@ -66,6 +101,28 @@ function safeStr(v: unknown, maxLen: number, fallback = ""): string {
   const s = String(v ?? "").trim();
   if (!s) return fallback;
   return s.length > maxLen ? s.slice(0, maxLen) : s;
+}
+
+function normalizeSeverity(sev: unknown): CardSeverity {
+  const s = String(sev ?? "").trim().toLowerCase();
+  if (s === "critical") return "critical";
+  if (s === "warn") return "warn";
+  return "info";
+}
+
+function normalizeStatus(st: unknown): CardStatus {
+  const s = String(st ?? "").trim().toLowerCase();
+  if (
+    s === "open" ||
+    s === "ack" ||
+    s === "todo" ||
+    s === "pending" ||
+    s === "done" ||
+    s === "dismissed"
+  ) {
+    return s;
+  }
+  return "open";
 }
 
 export function defaultPriorityFromSeverity(sev: CardSeverity): number {
@@ -105,23 +162,14 @@ export function buildCtaDefault(input?: Json): Json {
   return { ...base, type, label, href };
 }
 
-export function normalizeDirectorCardUpsert(
-  row: DirectorCardUpsertRow,
-): DirectorCardUpsertRow {
-  const severity: CardSeverity =
-    row.severity === "critical" || row.severity === "warn" || row.severity === "info"
-      ? row.severity
-      : "info";
+// Overload per mantenere DX “pulita”
+export function normalizeDirectorCardUpsert(row: DirectorCardUpsertRow): DirectorCardUpsertRow;
+export function normalizeDirectorCardUpsert<T extends DirectorCardUpsertLike>(row: T): T;
 
-  const status: CardStatus =
-    row.status === "open" ||
-    row.status === "ack" ||
-    row.status === "todo" ||
-    row.status === "pending" ||
-    row.status === "done" ||
-    row.status === "dismissed"
-      ? row.status
-      : "open";
+// Impl generica: ritorna lo stesso tipo T (no cast bugiardi verso tipi esterni)
+export function normalizeDirectorCardUpsert<T extends DirectorCardUpsertLike>(row: T): T {
+  const severity = normalizeSeverity(row.severity);
+  const status = normalizeStatus(row.status);
 
   const title = safeStr(row.title, 160, "Director Card");
   const summary = safeStr(row.summary, 600, "Nessun dettaglio disponibile.");
@@ -151,10 +199,13 @@ export function normalizeDirectorCardUpsert(
   const tags = Array.isArray(row.tags)
     ? row.tags.filter((t) => !!String(t ?? "").trim())
     : [];
-  const tagsSafe = tags.length ? tags.map((t) => safeStr(t, 80)).slice(0, 40) : ["director"];
+  const tagsSafe = tags.length
+    ? tags.map((t) => safeStr(t, 80)).slice(0, 40)
+    : ["director"];
 
   return {
     ...row,
+    // string-likes (compat) ma coerenti col set canonico
     status,
     severity,
     title,
