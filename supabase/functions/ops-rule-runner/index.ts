@@ -4,6 +4,7 @@
 
 import "@supabase/edge-runtime";
 import { createClient } from "@supabase/supabase-js";
+import { normalizeDirectorCardUpsert } from "../_shared/director_cards_v1.ts";
 
 type Json =
   | null
@@ -686,7 +687,8 @@ async function upsertDirectorCard(params: {
     { kind: "ops_rule_executions_v1", dedup_key: dedupKey },
   ];
 
-  const row: OpsDirectorCardInsert = {
+  // H1.3.1: Contract v1 normalize (evidence/cta non-empty, clamp, defaults)
+  const row: OpsDirectorCardInsert = normalizeDirectorCardUpsert({
     restaurant_id: restaurantId,
     status: "open",
     priority,
@@ -707,14 +709,14 @@ async function upsertDirectorCard(params: {
     payload_json: payloadJson,
     severity,
     priority_score: priority,
-    fingerprint: null,
+    fingerprint: `fp:rule:${ruleRow.source}:${ruleRow.id}`,
     cooldown_until: null,
     expires_at: null,
     actions,
     context,
     source_refs: sourceRefs,
     last_snapshot_at: nowIso,
-  };
+  });
 
   const { error } = await admin
     .from("ops_director_cards")
