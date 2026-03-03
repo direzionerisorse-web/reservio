@@ -16,21 +16,18 @@ function clampInt(n: number, min: number, max: number): number {
 }
 
 async function getCookieStore() {
-  return await cookies(); // Next 15: cookies() è async nei route handlers
+  return await cookies();
 }
 
 async function pickRestaurantId(req: Request): Promise<string> {
   const url = new URL(req.url);
 
-  // 1) query param
   const qp = asString(url.searchParams.get("restaurant_id"));
   if (qp) return qp;
 
-  // 2) header (fallback)
   const hdr = asString(req.headers.get("x-restaurant-id"));
   if (hdr) return hdr;
 
-  // 3) cookies (fallback)
   const ck = await getCookieStore();
   const c1 = ck.get("restaurant_id")?.value || "";
   if (c1) return c1;
@@ -66,8 +63,6 @@ function createSupabaseServer() {
 }
 
 async function assertMembershipOrThrow(supabase: any, restaurantId: string, authUserId: string) {
-  // membership-first, fail-closed:
-  // supporta sia auth_user_id che user_id (legacy)
   const { data, error } = await supabase
     .from("restaurant_members")
     .select("id, auth_user_id, user_id")
@@ -75,12 +70,8 @@ async function assertMembershipOrThrow(supabase: any, restaurantId: string, auth
     .or(`auth_user_id.eq.${authUserId},user_id.eq.${authUserId}`)
     .limit(1);
 
-  if (error) {
-    throw new Error(`membership_query_failed:${String((error as any)?.code || "")}`);
-  }
-  if (!data || data.length === 0) {
-    throw new Error("not_a_member");
-  }
+  if (error) throw new Error(`membership_query_failed:${String((error as any)?.code || "")}`);
+  if (!data || data.length === 0) throw new Error("not_a_member");
 }
 
 export async function GET(req: Request) {
@@ -118,9 +109,10 @@ export async function GET(req: Request) {
     const limit = clampInt(Number(url.searchParams.get("limit") || 50), 1, 200);
     const offset = clampInt(Number(url.searchParams.get("offset") || 0), 0, 50_000);
 
+    // ✅ SELECT MINIMALE: evita 42703 se la tabella non ha title/summary/payload ecc.
     const { data, error } = await supabase
       .from("ops_director_cards")
-      .select("id, restaurant_id, status, title, summary, payload, created_at, updated_at")
+      .select("id, restaurant_id, status, created_at, updated_at")
       .eq("restaurant_id", restaurantId)
       .in("status", statuses)
       .order("updated_at", { ascending: false })

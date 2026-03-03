@@ -9,8 +9,13 @@ function asString(v: unknown): string {
   return typeof v === "string" ? v : "";
 }
 
+function isUuid(v: string): boolean {
+  // UUID v1-v5
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
+}
+
 async function getCookieStore() {
-  return await cookies(); // Next 15: cookies() può risultare async nei route handlers
+  return await cookies();
 }
 
 async function pickRestaurantId(req: Request): Promise<string> {
@@ -72,7 +77,6 @@ type PatchBody = {
   status?: unknown;
 };
 
-// Next.js 15 types: ctx.params può essere Promise nei .next/types
 type RouteCtx = { params: Promise<{ id?: string }> };
 
 export async function PATCH(req: Request, ctx: RouteCtx) {
@@ -97,8 +101,14 @@ export async function PATCH(req: Request, ctx: RouteCtx) {
 
     const params = await ctx.params;
     const cardId = asString(params?.id).trim();
+
     if (!cardId) {
       return NextResponse.json({ ok: false, error: "MISSING_CARD_ID" }, { status: 400 });
+    }
+
+    // ✅ evita 22P02 (uuid invalido) e torna 400 pulito
+    if (!isUuid(cardId)) {
+      return NextResponse.json({ ok: false, error: "INVALID_CARD_ID" }, { status: 400 });
     }
 
     let body: PatchBody = {};
