@@ -1,8 +1,8 @@
 // app/api/ai/ask-docs/route.ts
 import { NextResponse } from "next/server";
 import Groq from "groq-sdk";
-import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { supabase } from "@/lib/supabaseClient";
+import { cookies } from "next/headers";
+import { createServerClient } from "@supabase/ssr";
 
 export const runtime = "nodejs";
 
@@ -38,75 +38,39 @@ function getTenantId(req: Request) {
 }
 
 function getDbClientOrThrow() {
-  const sb = supabaseAdmin() || supabase;
-  if (!sb) throw new Error("supabase client unavailable");
+  const cookieStorePromise = cookies();
+
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
+  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+  if (!url || !anon) throw new Error("supabase client unavailable");
+
+  const sb = createServerClient(url, anon, {
+    cookies: {
+      get: async (name: string) => {
+        const ck = await cookieStorePromise;
+        return ck.get(name)?.value;
+      },
+      set: async (name: string, value: string, options: any) => {
+        const ck = await cookieStorePromise;
+        ck.set({ name, value, ...options });
+      },
+      remove: async (name: string, options: any) => {
+        const ck = await cookieStorePromise;
+        ck.set({ name, value: "", ...options, maxAge: 0 });
+      },
+    },
+  });
+
   return sb;
 }
 
 // -----------------------------
 //  Auth + membership (fail-closed)
 // -----------------------------
-function parseJsonSafe(raw: string): any | null {
+async function getAuthedUserOrNull(sb: any) {
   try {
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
-}
-
-function extractAccessTokenFromCookieHeader(cookieHeader: string | null): string | null {
-  if (!cookieHeader) return null;
-
-  // 1) cookie "sb-access-token" (alcuni setup)
-  const direct = getCookieFromHeader(cookieHeader, "sb-access-token");
-  if (direct && direct.trim()) return direct.trim();
-
-  // 2) cookie "sb-*-auth-token" (Supabase auth helpers)
-  // Valore può essere:
-  // - JSON object { access_token, refresh_token, ... }
-  // - JSON array ["access_token","refresh_token",...]
-  const parts = cookieHeader.split(";").map((s) => s.trim());
-  for (const p of parts) {
-    const eq = p.indexOf("=");
-    if (eq <= 0) continue;
-    const k = p.slice(0, eq).trim();
-    let v = p.slice(eq + 1).trim();
-    if (!k) continue;
-
-    const lk = k.toLowerCase();
-    if (!lk.includes("auth-token")) continue;
-    if (!lk.startsWith("sb-") && lk !== "supabase-auth-token") continue;
-
-    try {
-      v = decodeURIComponent(v);
-    } catch {
-      // ignore
-    }
-
-    const obj = parseJsonSafe(v);
-    if (!obj) continue;
-
-    if (Array.isArray(obj) && typeof obj[0] === "string" && obj[0].trim()) {
-      return obj[0].trim();
-    }
-    if (typeof obj === "object" && typeof obj.access_token === "string" && obj.access_token.trim()) {
-      return obj.access_token.trim();
-    }
-  }
-
-  return null;
-}
-
-async function getAuthedUserOrNull(req: Request) {
-  const cookieHeader = req.headers.get("cookie");
-  const token = extractAccessTokenFromCookieHeader(cookieHeader);
-  if (!token) return null;
-
-  const sb = supabaseAdmin() || supabase;
-  if (!sb) return null;
-
-  try {
-    const res = await sb.auth.getUser(token);
+    const res = await sb.auth.getUser();
     const user = (res as any)?.data?.user || null;
     return user;
   } catch {
@@ -179,17 +143,18 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: "Domanda mancante." }, { status: 400 });
     }
 
+    const sb = getDbClientOrThrow();
+
     // Auth required (enterprise, non pubblico)
-    const user = await getAuthedUserOrNull(req);
+    const user = await getAuthedUserOrNull(sb);
     if (!user?.id) {
       return NextResponse.json(
         { ok: false, error: "Accesso non autorizzato. Effettua l’accesso e riprova." },
-        { status: 401 },
+        { status: 401 }
       );
     }
 
     const tenantId = getTenantId(req);
-    const sb = getDbClientOrThrow();
 
     // membership-first (fail-closed): se ho un tenant selezionato, devo essere membro
     if (tenantId) {
@@ -199,7 +164,7 @@ export async function POST(req: Request) {
         if (String(e?.code || "") === "NOT_MEMBER") {
           return NextResponse.json(
             { ok: false, error: "Accesso non autorizzato per questo ristorante." },
-            { status: 403 },
+            { status: 403 }
           );
         }
         throw e;
