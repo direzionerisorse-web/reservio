@@ -8,17 +8,37 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
-function verifyCronAuth(req: NextRequest): boolean {
-  const authHeader = req.headers.get("authorization");
-  return authHeader === `Bearer ${process.env.CRON_SECRET}`;
+function verifyCronAuth(
+  req: NextRequest,
+): { ok: boolean; debug: Record<string, any> } {
+  // headers sono case-insensitive, ma teniamo fallback esplicito
+  const authHeader =
+    req.headers.get("authorization") || req.headers.get("Authorization") || "";
+
+  const expectedRaw = (process.env.CRON_SECRET || "").trim();
+
+  const isBearer = authHeader.toLowerCase().startsWith("bearer ");
+  const token = isBearer ? authHeader.slice(7).trim() : "";
+
+  const ok = expectedRaw.length > 0 && token.length > 0 && token === expectedRaw;
+
+  // Debug SAFE: niente secret, niente token, solo presenza/lunghezze
+  const debug = {
+    vercelEnv: process.env.VERCEL_ENV || null,
+    hasCronSecret: expectedRaw.length > 0,
+    cronSecretLen: expectedRaw.length,
+    hasAuthHeader: authHeader.length > 0,
+    authHeaderLen: authHeader.length,
+    authIsBearer: isBearer,
+    tokenLen: token.length,
+  };
+
+  return { ok, debug };
 }
 
 function getEnvSupabaseUrl(): string {
-  return (
-    process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    process.env.SUPABASE_URL ||
-    ""
-  ).trim();
+  return (process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "")
+    .trim();
 }
 
 function getEnvServiceRoleKey(): string {
@@ -172,8 +192,16 @@ async function runForRestaurant(args: {
 }
 
 export async function GET(req: NextRequest) {
-  if (!verifyCronAuth(req)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = verifyCronAuth(req);
+
+  if (!auth.ok) {
+    const url = new URL(req.url);
+    const debugOn = url.searchParams.get("debug") === "1";
+
+    return NextResponse.json(
+      debugOn ? { error: "Unauthorized", debug: auth.debug } : { error: "Unauthorized" },
+      { status: 401 },
+    );
   }
 
   const supabaseUrl = getEnvSupabaseUrl();
