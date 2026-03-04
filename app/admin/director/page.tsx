@@ -1,0 +1,432 @@
+// app/admin/director/page.tsx
+// Director Cards Viewer (Enterprise 2030) — tenant-first via existing API routes.
+// Server Component: fetches using cookies, fail-closed, no client-side supabase.
+
+import { cookies } from "next/headers";
+import Link from "next/link";
+
+type DirectorCardStatus =
+  | "open"
+  | "ack"
+  | "todo"
+  | "pending"
+  | "done"
+  | "dismissed"
+  | string;
+
+type DirectorCardSeverity = "info" | "warn" | "critical" | string;
+
+type DirectorCard = {
+  id: string;
+  restaurant_id?: string | null;
+  title?: string | null;
+  summary?: string | null;
+  message?: string | null;
+  status?: DirectorCardStatus | null;
+  severity?: DirectorCardSeverity | null;
+  priority?: number | null;
+  priority_score?: number | null;
+  related_date?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+  dedup_key?: string | null;
+  fingerprint?: string | null;
+  evidence?: unknown[] | null;
+  cta?: unknown[] | null;
+};
+
+// Next.js 15.5.x (.next/types) expects searchParams to be Promise<any> | undefined
+type DirectorSearchParams = {
+  card?: string;
+  q?: string;
+  status?: string;
+  severity?: string;
+};
+
+type DirectorPageProps = {
+  searchParams?: Promise<DirectorSearchParams>;
+};
+
+function safeStr(v: unknown): string {
+  return typeof v === "string" ? v : "";
+}
+
+function asArray<T>(v: unknown): T[] {
+  return Array.isArray(v) ? (v as T[]) : [];
+}
+
+function fmtDateTimeIT(iso: string | null | undefined): string {
+  const s = safeStr(iso);
+  if (!s) return "—";
+  const d = new Date(s);
+  if (Number.isNaN(d.getTime())) return s;
+  try {
+    return new Intl.DateTimeFormat("it-IT", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(d);
+  } catch {
+    return d.toISOString();
+  }
+}
+
+function badgeClass(kind: "status" | "severity", value: string): string {
+  const v = value.toLowerCase();
+
+  if (kind === "severity") {
+    if (v === "critical") return "bg-red-500/15 text-red-200 ring-1 ring-red-500/30";
+    if (v === "warn" || v === "warning") return "bg-yellow-500/15 text-yellow-100 ring-1 ring-yellow-500/30";
+    if (v === "info") return "bg-sky-500/15 text-sky-100 ring-1 ring-sky-500/30";
+    return "bg-zinc-500/15 text-zinc-200 ring-1 ring-zinc-500/30";
+  }
+
+  // status
+  if (v === "open") return "bg-emerald-500/15 text-emerald-100 ring-1 ring-emerald-500/30";
+  if (v === "ack") return "bg-blue-500/15 text-blue-100 ring-1 ring-blue-500/30";
+  if (v === "todo") return "bg-violet-500/15 text-violet-100 ring-1 ring-violet-500/30";
+  if (v === "pending") return "bg-yellow-500/15 text-yellow-100 ring-1 ring-yellow-500/30";
+  if (v === "done") return "bg-slate-500/15 text-slate-100 ring-1 ring-slate-500/30";
+  if (v === "dismissed") return "bg-zinc-600/15 text-zinc-200 ring-1 ring-zinc-500/30";
+  return "bg-zinc-500/15 text-zinc-200 ring-1 ring-zinc-500/30";
+}
+
+async function fetchJSON<T>(
+  path: string
+): Promise<{ ok: true; data: T } | { ok: false; status: number; error: string }> {
+  const ck = cookies().toString();
+
+  // Fail-closed: if no cookies, still attempt fetch; API should enforce auth + RLS.
+  try {
+    const res = await fetch(path, {
+      method: "GET",
+      headers: ck ? { cookie: ck } : undefined,
+      cache: "no-store",
+    });
+
+    const status = res.status;
+    const text = await res.text();
+
+    let json: unknown = null;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      json = null;
+    }
+
+    if (!res.ok) {
+      const msg =
+        (json &&
+        typeof json === "object" &&
+        json !== null &&
+        "error" in json &&
+        typeof (json as any).error === "string"
+          ? (json as any).error
+          : `HTTP ${status}`) || `HTTP ${status}`;
+      return { ok: false, status, error: msg };
+    }
+
+    // Common shapes:
+    // { ok: true, data: ... } or { data: ... } or array direct
+    if (json && typeof json === "object" && "data" in (json as any)) {
+      return { ok: true, data: (json as any).data as T };
+    }
+    return { ok: true, data: json as T };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "Unknown error";
+    return { ok: false, status: 0, error: msg };
+  }
+}
+
+function CardRow({ c, selectedId }: { c: DirectorCard; selectedId: string }) {
+  const id = safeStr(c.id);
+  const title = safeStr(c.title) || "Director Card";
+  const summary = safeStr(c.summary) || safeStr(c.message);
+  const status = safeStr(c.status) || "—";
+  const severity = safeStr(c.severity) || "—";
+  const createdAt = fmtDateTimeIT(c.created_at);
+
+  const selected = selectedId && selectedId === id;
+
+  return (
+    <Link
+      href={`/admin/director?card=${encodeURIComponent(id)}`}
+      className={[
+        "block rounded-2xl border px-4 py-3 transition",
+        "border-white/10 bg-white/5 hover:bg-white/7",
+        selected ? "ring-2 ring-white/20" : "",
+      ].join(" ")}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="truncate text-sm font-semibold text-white">{title}</div>
+          <div className="mt-1 line-clamp-2 text-xs text-white/70">{summary || "—"}</div>
+        </div>
+
+        <div className="flex flex-col items-end gap-2">
+          <div className="flex items-center gap-2">
+            <span
+              className={[
+                "rounded-full px-2 py-0.5 text-[11px] font-medium",
+                badgeClass("severity", severity),
+              ].join(" ")}
+            >
+              {severity}
+            </span>
+            <span
+              className={[
+                "rounded-full px-2 py-0.5 text-[11px] font-medium",
+                badgeClass("status", status),
+              ].join(" ")}
+            >
+              {status}
+            </span>
+          </div>
+          <div className="text-[11px] text-white/50">{createdAt}</div>
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+function JsonBlock({ value }: { value: unknown }) {
+  const s = (() => {
+    try {
+      return JSON.stringify(value, null, 2);
+    } catch {
+      return String(value);
+    }
+  })();
+
+  return (
+    <pre className="mt-2 overflow-auto rounded-2xl border border-white/10 bg-black/30 p-3 text-[12px] leading-5 text-white/75">
+      {s}
+    </pre>
+  );
+}
+
+export default async function DirectorPage({ searchParams }: DirectorPageProps) {
+  const sp = searchParams ? await searchParams : undefined;
+
+  const selectedId = safeStr(sp?.card);
+  const q = safeStr(sp?.q).trim();
+  const statusFilter = safeStr(sp?.status).trim();
+  const severityFilter = safeStr(sp?.severity).trim();
+
+  // Use existing API route (tenant-first is enforced by RLS on ops_director_cards).
+  const listRes = await fetchJSON<DirectorCard[]>(`/api/director/cards`);
+  const cards = listRes.ok ? asArray<DirectorCard>(listRes.data) : [];
+
+  // Simple UI-side filtering (no assumptions about API query params).
+  const filtered = cards.filter((c) => {
+    const title = (safeStr(c.title) || "").toLowerCase();
+    const sum = (safeStr(c.summary) || safeStr(c.message) || "").toLowerCase();
+    const st = (safeStr(c.status) || "").toLowerCase();
+    const sev = (safeStr(c.severity) || "").toLowerCase();
+
+    if (statusFilter && st !== statusFilter.toLowerCase()) return false;
+    if (severityFilter && sev !== severityFilter.toLowerCase()) return false;
+    if (q) {
+      const qq = q.toLowerCase();
+      if (!title.includes(qq) && !sum.includes(qq) && !safeStr(c.id).toLowerCase().includes(qq))
+        return false;
+    }
+    return true;
+  });
+
+  const detailRes = selectedId
+    ? await fetchJSON<DirectorCard>(`/api/director/cards/${encodeURIComponent(selectedId)}`)
+    : null;
+  const selected = detailRes && detailRes.ok ? (detailRes.data as DirectorCard) : null;
+
+  return (
+    <div className="min-h-[calc(100vh-0px)] bg-zinc-950 text-white">
+      <div className="mx-auto max-w-7xl px-4 py-6">
+        <div className="flex flex-col gap-2">
+          <div className="text-xl font-semibold tracking-tight">Director</div>
+          <div className="text-sm text-white/60">
+            Cards generate dal motore Ops (tenant-first, RLS, fail-closed).
+          </div>
+        </div>
+
+        {!listRes.ok ? (
+          <div className="mt-4 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-100">
+            <div className="font-semibold">Impossibile caricare le Director Cards</div>
+            <div className="mt-1 text-red-100/80">
+              {listRes.status ? `HTTP ${listRes.status}: ` : ""}
+              {listRes.error}
+            </div>
+          </div>
+        ) : null}
+
+        <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-[420px_1fr]">
+          {/* LEFT: list */}
+          <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="text-sm font-semibold">Cards</div>
+              <div className="text-xs text-white/60">
+                {filtered.length} / {cards.length}
+              </div>
+            </div>
+
+            <form
+              className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3"
+              action="/admin/director"
+              method="get"
+            >
+              <input
+                name="q"
+                defaultValue={q}
+                placeholder="Cerca..."
+                className="col-span-1 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white placeholder:text-white/40 outline-none focus:border-white/20 sm:col-span-3"
+              />
+              <select
+                name="status"
+                defaultValue={statusFilter}
+                className="rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-white/20"
+              >
+                <option value="">Status: tutti</option>
+                <option value="open">open</option>
+                <option value="ack">ack</option>
+                <option value="todo">todo</option>
+                <option value="pending">pending</option>
+                <option value="done">done</option>
+                <option value="dismissed">dismissed</option>
+              </select>
+
+              <select
+                name="severity"
+                defaultValue={severityFilter}
+                className="rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-white/20"
+              >
+                <option value="">Severity: tutte</option>
+                <option value="critical">critical</option>
+                <option value="warn">warn</option>
+                <option value="info">info</option>
+              </select>
+
+              <button
+                type="submit"
+                className="rounded-xl border border-white/10 bg-white/10 px-3 py-2 text-sm font-medium text-white hover:bg-white/15"
+              >
+                Filtra
+              </button>
+            </form>
+
+            <div className="mt-4 flex flex-col gap-2">
+              {filtered.length === 0 ? (
+                <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70">
+                  Nessuna card trovata.
+                </div>
+              ) : (
+                filtered.map((c) => <CardRow key={safeStr(c.id)} c={c} selectedId={selectedId} />)
+              )}
+            </div>
+          </div>
+
+          {/* RIGHT: detail */}
+          <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="text-sm font-semibold">Dettaglio</div>
+              {selectedId ? (
+                <Link href="/admin/director" className="text-xs text-white/60 hover:text-white">
+                  reset
+                </Link>
+              ) : (
+                <span className="text-xs text-white/40">seleziona una card</span>
+              )}
+            </div>
+
+            {selectedId && detailRes && !detailRes.ok ? (
+              <div className="mt-4 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-100">
+                <div className="font-semibold">Impossibile caricare la card</div>
+                <div className="mt-1 text-red-100/80">
+                  {detailRes.status ? `HTTP ${detailRes.status}: ` : ""}
+                  {detailRes.error}
+                </div>
+              </div>
+            ) : null}
+
+            {!selectedId ? (
+              <div className="mt-4 rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70">
+                Seleziona una card dalla lista per vedere dettagli, evidence e CTA.
+              </div>
+            ) : selected ? (
+              <div className="mt-4">
+                <div className="flex flex-col gap-2">
+                  <div className="text-lg font-semibold">{safeStr(selected.title) || "Director Card"}</div>
+                  <div className="text-sm text-white/70">
+                    {safeStr(selected.summary) || safeStr(selected.message) || "—"}
+                  </div>
+
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <span
+                      className={[
+                        "rounded-full px-3 py-1 text-xs font-medium",
+                        badgeClass("severity", safeStr(selected.severity) || "—"),
+                      ].join(" ")}
+                    >
+                      severity: {safeStr(selected.severity) || "—"}
+                    </span>
+                    <span
+                      className={[
+                        "rounded-full px-3 py-1 text-xs font-medium",
+                        badgeClass("status", safeStr(selected.status) || "—"),
+                      ].join(" ")}
+                    >
+                      status: {safeStr(selected.status) || "—"}
+                    </span>
+                    <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/80 ring-1 ring-white/10">
+                      created: {fmtDateTimeIT(selected.created_at)}
+                    </span>
+                    <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/80 ring-1 ring-white/10">
+                      updated: {fmtDateTimeIT(selected.updated_at)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="mt-6">
+                  <div className="text-sm font-semibold">Evidence</div>
+                  <JsonBlock value={selected.evidence ?? []} />
+                </div>
+
+                <div className="mt-6">
+                  <div className="text-sm font-semibold">CTA</div>
+                  <JsonBlock value={selected.cta ?? []} />
+                </div>
+
+                <div className="mt-6">
+                  <div className="text-sm font-semibold">Debug</div>
+                  <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <div className="rounded-2xl border border-white/10 bg-black/20 p-3 text-xs text-white/75">
+                      <div className="text-white/50">Card ID</div>
+                      <div className="mt-1 break-all">{safeStr(selected.id)}</div>
+                    </div>
+                    <div className="rounded-2xl border border-white/10 bg-black/20 p-3 text-xs text-white/75">
+                      <div className="text-white/50">dedup_key</div>
+                      <div className="mt-1 break-all">{safeStr(selected.dedup_key) || "—"}</div>
+                    </div>
+                    <div className="rounded-2xl border border-white/10 bg-black/20 p-3 text-xs text-white/75">
+                      <div className="text-white/50">fingerprint</div>
+                      <div className="mt-1 break-all">{safeStr(selected.fingerprint) || "—"}</div>
+                    </div>
+                    <div className="rounded-2xl border border-white/10 bg-black/20 p-3 text-xs text-white/75">
+                      <div className="text-white/50">related_date</div>
+                      <div className="mt-1 break-all">{safeStr(selected.related_date) || "—"}</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-4 rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70">
+                —
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
