@@ -14,7 +14,11 @@ function verifyCronAuth(req: NextRequest): boolean {
 }
 
 function getEnvSupabaseUrl(): string {
-  return (process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "").trim();
+  return (
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    process.env.SUPABASE_URL ||
+    ""
+  ).trim();
 }
 
 function getEnvServiceRoleKey(): string {
@@ -45,7 +49,14 @@ async function triggerWorker(args: {
   enqueuedJobId: string | null;
   timeoutMs: number;
 }) {
-  const { supabaseUrl, serviceRoleKey, restaurantId, dryRun, enqueuedJobId, timeoutMs } = args;
+  const {
+    supabaseUrl,
+    serviceRoleKey,
+    restaurantId,
+    dryRun,
+    enqueuedJobId,
+    timeoutMs,
+  } = args;
 
   const workerUrl =
     `${supabaseUrl.replace(/\/$/, "")}/functions/v1/ops-memory-worker` +
@@ -53,9 +64,6 @@ async function triggerWorker(args: {
 
   const ac = new AbortController();
   const t = setTimeout(() => ac.abort(), timeoutMs);
-
-  let workerStatus = 0;
-  let workerJson: any = null;
 
   try {
     const r = await fetch(workerUrl, {
@@ -73,15 +81,18 @@ async function triggerWorker(args: {
       signal: ac.signal,
     });
 
-    workerStatus = r.status;
-
+    let workerJson: any = null;
     try {
       workerJson = await r.json();
     } catch {
       workerJson = null;
     }
 
-    return { workerStatus, workerJson };
+    return { workerStatus: r.status, workerJson };
+  } catch (e: any) {
+    // Fail-soft del trigger: lo strato superiore gestisce status=0 come worker_failed
+    console.error("❌ triggerWorker fetch error:", e?.message || e);
+    return { workerStatus: 0, workerJson: null };
   } finally {
     clearTimeout(t);
   }
@@ -94,7 +105,13 @@ async function runForRestaurant(args: {
   dryRun: boolean;
   workerTimeoutMs: number;
 }) {
-  const { supabaseUrl, serviceRoleKey, restaurantId, dryRun, workerTimeoutMs } = args;
+  const {
+    supabaseUrl,
+    serviceRoleKey,
+    restaurantId,
+    dryRun,
+    workerTimeoutMs,
+  } = args;
 
   // 1) Enqueue job
   const supabase = createClient(supabaseUrl, serviceRoleKey, {
@@ -188,7 +205,11 @@ export async function GET(req: NextRequest) {
   try {
     // SINGLE TENANT MODE
     if (restaurantId) {
-      console.log("🧠 Starting memory-daily cron...", { restaurantId, dryRun, mode: "single" });
+      console.log("🧠 Starting memory-daily cron...", {
+        restaurantId,
+        dryRun,
+        mode: "single",
+      });
 
       const r = await runForRestaurant({
         supabaseUrl,
@@ -222,7 +243,9 @@ export async function GET(req: NextRequest) {
       return NextResponse.json(
         {
           ok: true,
-          message: dryRun ? "Memory daily DRY run executed" : "Memory daily executed",
+          message: dryRun
+            ? "Memory daily DRY run executed"
+            : "Memory daily executed",
           restaurantId: r.restaurantId,
           enqueuedJobId: r.enqueuedJobId,
           worker_http_status: r.worker_http_status,
@@ -233,7 +256,12 @@ export async function GET(req: NextRequest) {
     }
 
     // MULTI TENANT MODE (restaurantId missing)
-    console.log("🧠 Starting memory-daily cron...", { dryRun, mode: "multi", limit, offset });
+    console.log("🧠 Starting memory-daily cron...", {
+      dryRun,
+      mode: "multi",
+      limit,
+      offset,
+    });
 
     const supabase = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },
@@ -326,7 +354,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(
       {
         ok: okAll,
-        message: dryRun ? "Memory daily DRY run executed (multi)" : "Memory daily executed (multi)",
+        message: dryRun
+          ? "Memory daily DRY run executed (multi)"
+          : "Memory daily executed (multi)",
         mode: "multi",
         offset,
         limit,

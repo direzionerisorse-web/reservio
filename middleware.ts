@@ -23,61 +23,40 @@ function hasAnyAuthCookie(req: NextRequest) {
 export function middleware(req: NextRequest) {
   const pathname = req.nextUrl.pathname;
 
-  // Static / Next internals
-  if (
-    pathname.startsWith("/_next") ||
-    pathname.startsWith("/favicon") ||
-    pathname.startsWith("/robots") ||
-    pathname.match(/\.(?:svg|png|jpg|jpeg|webp|gif|ico|css|js|map|txt)$/i)
-  ) {
-    return NextResponse.next();
-  }
-
-  // 🔥 Bypass CRON
-  if (pathname.startsWith("/api/cron")) {
-    return NextResponse.next();
-  }
+  // ✅ Questo middleware ora gira SOLO su /admin (vedi matcher sotto).
+  // Qui quindi teniamo solo logica admin.
 
   // Demo bypass
   const isDemo = req.cookies.get("demo-mode")?.value === "true";
-  if (isDemo) {
-    return NextResponse.next();
-  }
+  if (isDemo) return NextResponse.next();
 
-  // Non proteggere le pagine di auth
-  if (
-    pathname === "/login" ||
-    pathname.startsWith("/login/") ||
-    pathname === "/register" ||
-    pathname.startsWith("/reset-password")
-  ) {
+  // Non proteggere le pagine di auth (in caso entrino in /admin per future route)
+  if (pathname === "/login" || pathname.startsWith("/login/")) {
     return NextResponse.next();
   }
 
   // Protezione admin
-  if (pathname.startsWith("/admin")) {
-    const okToken = hasAnyAuthCookie(req);
+  const okToken = hasAnyAuthCookie(req);
 
-    if (!okToken) {
-      const redirect = new URL("/login", req.url);
-      redirect.searchParams.set(
-        "redirect",
-        req.nextUrl.pathname + req.nextUrl.search,
-      );
-      return NextResponse.redirect(redirect);
-    }
+  if (!okToken) {
+    const redirect = new URL("/login", req.url);
+    redirect.searchParams.set(
+      "redirect",
+      req.nextUrl.pathname + req.nextUrl.search,
+    );
+    return NextResponse.redirect(redirect);
+  }
 
-    // Role gate (solo se presente)
-    const role = req.cookies.get("user-role")?.value;
-    if (role && role !== "admin") {
-      return NextResponse.redirect(new URL("/", req.url));
-    }
+  // Role gate (solo se presente)
+  const role = req.cookies.get("user-role")?.value;
+  if (role && role !== "admin") {
+    return NextResponse.redirect(new URL("/", req.url));
   }
 
   return NextResponse.next();
 }
 
 export const config = {
-  // evita di far girare middleware su asset statici inutilmente
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  // 🔥 Limitato a /admin/* così un crash Edge non abbatte tutto il sito.
+  matcher: ["/admin/:path*"],
 };
