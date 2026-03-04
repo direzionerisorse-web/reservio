@@ -28,6 +28,7 @@ import {
   Mic,
   BookOpen,
   Ticket, // ✅ Modern events icon
+  ClipboardList, // ✅ Centro di controllo icon
 } from "lucide-react";
 
 interface MenuItem {
@@ -60,6 +61,12 @@ const menuItems: MenuItem[] = [
     category: "dashboard",
     badge: "LIVE",
     badgeTone: "live",
+  },
+  {
+    label: "Centro di controllo",
+    href: "/admin/director",
+    icon: ClipboardList,
+    category: "dashboard",
   },
 
   // RESERVATIONS
@@ -288,7 +295,9 @@ function isHeavyRoute(href: string) {
     href === "/admin/docs" ||
     href.startsWith("/admin/docs/") ||
     href === "/admin/events" ||
-    href.startsWith("/admin/events/")
+    href.startsWith("/admin/events/") ||
+    href === "/admin/director" ||
+    href.startsWith("/admin/director/")
   );
 }
 
@@ -447,26 +456,21 @@ export default function AdminSidebar() {
           className={`adminNav flex-1 overflow-y-auto overscroll-contain py-4 ${navGapClass}`}
         >
           {Object.entries(groupedItems).map(([category, items]) => {
-            const config =
-              categoryConfig[category as keyof typeof categoryConfig];
+            const config = categoryConfig[category as keyof typeof categoryConfig];
             return (
               <div key={category}>
                 {isOpen ? (
                   <div
                     className={`px-3 py-2 mb-2 rounded-lg ${config.bgColor} border ${config.borderColor}`}
                   >
-                    <p
-                      className={`text-xs font-bold uppercase tracking-wide ${config.textColor}`}
-                    >
+                    <p className={`text-xs font-bold uppercase tracking-wide ${config.textColor}`}>
                       {config.label}
                     </p>
                   </div>
                 ) : (
                   <div className="my-2 flex justify-center">
                     <div
-                      className={`h-px w-10 ${
-                        config.miniDivider || "bg-white/10"
-                      } rounded-full`}
+                      className={`h-px w-10 ${config.miniDivider || "bg-white/10"} rounded-full`}
                     />
                   </div>
                 )}
@@ -475,10 +479,7 @@ export default function AdminSidebar() {
                   {items.map((item) => {
                     const active = isActivePath(pathname, item.href);
                     const Icon = item.icon;
-                    const itemConfig =
-                      categoryConfig[
-                        item.category as keyof typeof categoryConfig
-                      ];
+                    const itemConfig = categoryConfig[item.category as keyof typeof categoryConfig];
 
                     const isTablesRoute =
                       item.href.startsWith("/admin/tables") &&
@@ -494,9 +495,7 @@ export default function AdminSidebar() {
                             isTablesRoute
                               ? "from-cyan-600 to-purple-600"
                               : itemConfig.color
-                          } text-white shadow-lg ${
-                            isTablesRoute ? "shadow-cyan-500/30" : ""
-                          }`
+                          } text-white shadow-lg ${isTablesRoute ? "shadow-cyan-500/30" : ""}`
                         : `text-neutral-400 ${itemConfig.hoverBg} hover:text-neutral-200`;
 
                     const shouldDisablePrefetch = isHeavyRoute(item.href);
@@ -514,17 +513,11 @@ export default function AdminSidebar() {
                         title={!isOpen ? item.label : undefined}
                         className={`${base} ${activeCls}`}
                       >
-                        <Icon
-                          size={20}
-                          className="flex-shrink-0"
-                          strokeWidth={1.5}
-                        />
+                        <Icon size={20} className="flex-shrink-0" strokeWidth={1.5} />
 
                         {isOpen && (
                           <div className="flex items-center gap-2 flex-1 min-w-0">
-                            <span className="text-sm font-medium truncate">
-                              {item.label}
-                            </span>
+                            <span className="text-sm font-medium truncate">{item.label}</span>
 
                             {item.badge && (
                               <span className="ml-auto text-xs px-2 py-0.5 bg-white/15 border border-white/10 rounded-full font-bold whitespace-nowrap flex items-center gap-1.5">
@@ -533,8 +526,8 @@ export default function AdminSidebar() {
                                     isLive
                                       ? "badgeDotLive"
                                       : isToday
-                                        ? "badgeDotToday"
-                                        : "badgeDotToday"
+                                      ? "badgeDotToday"
+                                      : "badgeDotToday"
                                   }`}
                                 />
                                 {item.badge}
@@ -554,12 +547,8 @@ export default function AdminSidebar() {
         <div className="border-t border-neutral-800 p-3 space-y-2 shrink-0">
           {user && isOpen && (
             <div className="px-3 py-2.5 rounded-lg bg-neutral-800/30 border border-neutral-700 hover:bg-neutral-800/50 transition-colors">
-              <p className="text-xs font-semibold text-white truncate">
-                {user.name}
-              </p>
-              <p className="text-xs text-neutral-400 truncate mt-0.5">
-                {user.email}
-              </p>
+              <p className="text-xs font-semibold text-white truncate">{user.name}</p>
+              <p className="text-xs text-neutral-400 truncate mt-0.5">{user.email}</p>
             </div>
           )}
 
