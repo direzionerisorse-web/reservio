@@ -2,7 +2,7 @@
 // Director Cards Viewer (Enterprise 2030) — tenant-first via existing API routes.
 // Server Component: fetches using cookies, fail-closed, no client-side supabase.
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import Link from "next/link";
 
 type DirectorCardStatus =
@@ -93,16 +93,26 @@ function badgeClass(kind: "status" | "severity", value: string): string {
   return "bg-zinc-500/15 text-zinc-200 ring-1 ring-zinc-500/30";
 }
 
+function buildOriginFromHeaders(h: Headers): string {
+  const proto = h.get("x-forwarded-proto") || "http";
+  const host = h.get("x-forwarded-host") || h.get("host");
+  if (host) return `${proto}://${host}`;
+  // dev fallback
+  return "http://localhost:3000";
+}
+
 async function fetchJSON<T>(
+  origin: string,
+  cookieHeader: string,
   path: string
 ): Promise<{ ok: true; data: T } | { ok: false; status: number; error: string }> {
-  const ck = cookies().toString();
+  const url = path.startsWith("http://") || path.startsWith("https://") ? path : `${origin}${path}`;
 
   // Fail-closed: if no cookies, still attempt fetch; API should enforce auth + RLS.
   try {
-    const res = await fetch(path, {
+    const res = await fetch(url, {
       method: "GET",
-      headers: ck ? { cookie: ck } : undefined,
+      headers: cookieHeader ? { cookie: cookieHeader } : undefined,
       cache: "no-store",
     });
 
@@ -210,13 +220,20 @@ function JsonBlock({ value }: { value: unknown }) {
 export default async function DirectorPage({ searchParams }: DirectorPageProps) {
   const sp = searchParams ? await searchParams : undefined;
 
+  // Next 15 dev: dynamic APIs must be awaited
+  const ckStore = await cookies();
+  const cookieHeader = ckStore.toString();
+
+  const h = await headers();
+  const origin = buildOriginFromHeaders(h);
+
   const selectedId = safeStr(sp?.card);
   const q = safeStr(sp?.q).trim();
   const statusFilter = safeStr(sp?.status).trim();
   const severityFilter = safeStr(sp?.severity).trim();
 
   // Use existing API route (tenant-first is enforced by RLS on ops_director_cards).
-  const listRes = await fetchJSON<DirectorCard[]>(`/api/director/cards`);
+  const listRes = await fetchJSON<DirectorCard[]>(origin, cookieHeader, `/api/director/cards`);
   const cards = listRes.ok ? asArray<DirectorCard>(listRes.data) : [];
 
   // Simple UI-side filtering (no assumptions about API query params).
@@ -230,14 +247,22 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
     if (severityFilter && sev !== severityFilter.toLowerCase()) return false;
     if (q) {
       const qq = q.toLowerCase();
-      if (!title.includes(qq) && !sum.includes(qq) && !safeStr(c.id).toLowerCase().includes(qq))
+      if (
+        !title.includes(qq) &&
+        !sum.includes(qq) &&
+        !safeStr(c.id).toLowerCase().includes(qq)
+      )
         return false;
     }
     return true;
   });
 
   const detailRes = selectedId
-    ? await fetchJSON<DirectorCard>(`/api/director/cards/${encodeURIComponent(selectedId)}`)
+    ? await fetchJSON<DirectorCard>(
+        origin,
+        cookieHeader,
+        `/api/director/cards/${encodeURIComponent(selectedId)}`
+      )
     : null;
   const selected = detailRes && detailRes.ok ? (detailRes.data as DirectorCard) : null;
 
@@ -321,7 +346,9 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
                   Nessuna card trovata.
                 </div>
               ) : (
-                filtered.map((c) => <CardRow key={safeStr(c.id)} c={c} selectedId={selectedId} />)
+                filtered.map((c) => (
+                  <CardRow key={safeStr(c.id)} c={c} selectedId={selectedId} />
+                ))
               )}
             </div>
           </div>
@@ -331,7 +358,10 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
             <div className="flex items-center justify-between gap-3">
               <div className="text-sm font-semibold">Dettaglio</div>
               {selectedId ? (
-                <Link href="/admin/director" className="text-xs text-white/60 hover:text-white">
+                <Link
+                  href="/admin/director"
+                  className="text-xs text-white/60 hover:text-white"
+                >
                   reset
                 </Link>
               ) : (
@@ -356,7 +386,9 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
             ) : selected ? (
               <div className="mt-4">
                 <div className="flex flex-col gap-2">
-                  <div className="text-lg font-semibold">{safeStr(selected.title) || "Director Card"}</div>
+                  <div className="text-lg font-semibold">
+                    {safeStr(selected.title) || "Director Card"}
+                  </div>
                   <div className="text-sm text-white/70">
                     {safeStr(selected.summary) || safeStr(selected.message) || "—"}
                   </div>
