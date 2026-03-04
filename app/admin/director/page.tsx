@@ -1,5 +1,5 @@
 // app/admin/director/page.tsx
-// Director Cards Viewer (Enterprise 2030) — tenant-first via existing API routes.
+// Centro di controllo (Enterprise 2030) — tenant-first via existing API routes.
 // Server Component: fetches using cookies, fail-closed, no client-side supabase.
 
 import { cookies, headers } from "next/headers";
@@ -44,6 +44,8 @@ type DirectorSearchParams = {
   q?: string;
   status?: string;
   severity?: string;
+  ok?: string;
+  err?: string;
 };
 
 type DirectorPageProps = {
@@ -76,13 +78,33 @@ function fmtDateTimeIT(iso: string | null | undefined): string {
   }
 }
 
+function labelStatus(raw: string): string {
+  const v = (raw || "").toLowerCase();
+  if (v === "open") return "Nuovo";
+  if (v === "todo") return "Preso in carico";
+  if (v === "pending") return "In attesa";
+  if (v === "done") return "Risolto";
+  if (v === "closed") return "Chiuso";
+  if (v === "archived") return "Archiviato";
+  if (!v || v === "—") return "—";
+  return raw;
+}
+
+function labelPriority(raw: string): string {
+  const v = (raw || "").toLowerCase();
+  if (v === "critical") return "Urgente";
+  if (v === "warn" || v === "warning") return "Attenzione";
+  if (v === "info") return "Info";
+  if (!v || v === "—") return "—";
+  return raw;
+}
+
 function badgeClass(kind: "status" | "severity", value: string): string {
   const v = value.toLowerCase();
 
   if (kind === "severity") {
     if (v === "critical") return "bg-red-500/15 text-red-200 ring-1 ring-red-500/30";
-    if (v === "warn" || v === "warning")
-      return "bg-yellow-500/15 text-yellow-100 ring-1 ring-yellow-500/30";
+    if (v === "warn" || v === "warning") return "bg-yellow-500/15 text-yellow-100 ring-1 ring-yellow-500/30";
     if (v === "info") return "bg-sky-500/15 text-sky-100 ring-1 ring-sky-500/30";
     return "bg-zinc-500/15 text-zinc-200 ring-1 ring-zinc-500/30";
   }
@@ -132,11 +154,7 @@ async function fetchJSON<T>(
 
     if (!res.ok) {
       const msg =
-        (json &&
-        typeof json === "object" &&
-        json !== null &&
-        "error" in json &&
-        typeof (json as any).error === "string"
+        (json && typeof json === "object" && json !== null && "error" in json && typeof (json as any).error === "string"
           ? (json as any).error
           : `HTTP ${status}`) || `HTTP ${status}`;
       return { ok: false, status, error: msg };
@@ -173,7 +191,7 @@ async function patchCardStatus(
 
     if (!res.ok) {
       const text = await res.text();
-      let msg = `Operazione non riuscita (HTTP ${res.status})`;
+      let msg = `Operazione non riuscita (codice ${res.status})`;
       try {
         const j = text ? JSON.parse(text) : null;
         if (j && typeof j === "object" && "error" in (j as any) && typeof (j as any).error === "string") {
@@ -194,10 +212,12 @@ async function patchCardStatus(
 
 function CardRow({ c, selectedId }: { c: DirectorCard; selectedId: string }) {
   const id = safeStr(c.id);
-  const title = safeStr(c.title) || "Segnalazione Director";
+  const title = safeStr(c.title) || "Segnalazione";
   const summary = safeStr(c.summary) || safeStr(c.message);
-  const status = safeStr(c.status) || "—";
-  const severity = safeStr(c.severity) || "—";
+  const statusRaw = safeStr(c.status) || "—";
+  const severityRaw = safeStr(c.severity) || "—";
+  const statusLabel = labelStatus(statusRaw);
+  const severityLabel = labelPriority(severityRaw);
   const createdAt = fmtDateTimeIT(c.created_at);
 
   const selected = selectedId && selectedId === id;
@@ -219,21 +239,11 @@ function CardRow({ c, selectedId }: { c: DirectorCard; selectedId: string }) {
 
         <div className="flex flex-col items-end gap-2">
           <div className="flex items-center gap-2">
-            <span
-              className={[
-                "rounded-full px-2 py-0.5 text-[11px] font-medium",
-                badgeClass("severity", severity),
-              ].join(" ")}
-            >
-              {severity}
+            <span className={["rounded-full px-2 py-0.5 text-[11px] font-medium", badgeClass("severity", severityRaw)].join(" ")}>
+              {severityLabel}
             </span>
-            <span
-              className={[
-                "rounded-full px-2 py-0.5 text-[11px] font-medium",
-                badgeClass("status", status),
-              ].join(" ")}
-            >
-              {status}
+            <span className={["rounded-full px-2 py-0.5 text-[11px] font-medium", badgeClass("status", statusRaw)].join(" ")}>
+              {statusLabel}
             </span>
           </div>
           <div className="text-[11px] text-white/50">{createdAt}</div>
@@ -296,8 +306,8 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
     redirect(`/admin/director?card=${encodeURIComponent(cardId)}&ok=1`);
   }
 
-  const okMsg = safeStr((sp as any)?.ok);
-  const errMsg = safeStr((sp as any)?.err);
+  const okMsg = safeStr(sp?.ok);
+  const errMsg = safeStr(sp?.err);
 
   const listRes = await fetchJSON<DirectorCard[]>(origin, cookieHeader, `/api/director/cards`);
   const cards = listRes.ok ? asArray<DirectorCard>(listRes.data) : [];
@@ -326,7 +336,7 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
     <div className="min-h-[calc(100vh-0px)] bg-zinc-950 text-white">
       <div className="mx-auto max-w-7xl px-4 py-6">
         <div className="flex flex-col gap-2">
-          <div className="text-xl font-semibold tracking-tight">Director</div>
+          <div className="text-xl font-semibold tracking-tight">Centro Direzione</div>
           <div className="text-sm text-white/60">
             Segnalazioni operative generate automaticamente, ordinate e tracciate.
           </div>
@@ -371,18 +381,19 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
                 placeholder="Cerca..."
                 className="col-span-1 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white placeholder:text-white/40 outline-none focus:border-white/20 sm:col-span-3"
               />
+
               <select
                 name="status"
                 defaultValue={statusFilter}
                 className="rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-white/20"
               >
                 <option value="">Stato: tutti</option>
-                <option value="open">open</option>
-                <option value="todo">todo</option>
-                <option value="pending">pending</option>
-                <option value="done">done</option>
-                <option value="closed">closed</option>
-                <option value="archived">archived</option>
+                <option value="open">Nuovo</option>
+                <option value="todo">Preso in carico</option>
+                <option value="pending">In attesa</option>
+                <option value="done">Risolto</option>
+                <option value="closed">Chiuso</option>
+                <option value="archived">Archiviato</option>
               </select>
 
               <select
@@ -391,9 +402,9 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
                 className="rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-white/20"
               >
                 <option value="">Priorità: tutte</option>
-                <option value="critical">critical</option>
-                <option value="warn">warn</option>
-                <option value="info">info</option>
+                <option value="critical">Urgente</option>
+                <option value="warn">Attenzione</option>
+                <option value="info">Info</option>
               </select>
 
               <button
@@ -445,7 +456,7 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
             ) : selected ? (
               <div className="mt-4">
                 <div className="flex flex-col gap-2">
-                  <div className="text-lg font-semibold">{safeStr(selected.title) || "Segnalazione Director"}</div>
+                  <div className="text-lg font-semibold">{safeStr(selected.title) || "Segnalazione"}</div>
                   <div className="text-sm text-white/70">{safeStr(selected.summary) || safeStr(selected.message) || "—"}</div>
 
                   <div className="mt-2 flex flex-wrap gap-2">
@@ -455,7 +466,7 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
                         badgeClass("severity", safeStr(selected.severity) || "—"),
                       ].join(" ")}
                     >
-                      priorità: {safeStr(selected.severity) || "—"}
+                      priorità: {labelPriority(safeStr(selected.severity) || "—")}
                     </span>
                     <span
                       className={[
@@ -463,7 +474,7 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
                         badgeClass("status", safeStr(selected.status) || "—"),
                       ].join(" ")}
                     >
-                      stato: {safeStr(selected.status) || "—"}
+                      stato: {labelStatus(safeStr(selected.status) || "—")}
                     </span>
                     <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/80 ring-1 ring-white/10">
                       creata: {fmtDateTimeIT(selected.created_at)}
@@ -510,7 +521,7 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
                       </form>
                     </div>
                     <div className="mt-2 text-xs text-white/60">
-                      Suggerimento: “Preso in carico” quando lo assegni, “Risolto” quando chiudi, “Archiviato” quando non serve più tenerlo in vista.
+                      “Preso in carico” quando lo assegni, “Risolto” quando hai chiuso, “Archiviato” quando non serve più tenerlo in vista.
                     </div>
                   </div>
                 </div>

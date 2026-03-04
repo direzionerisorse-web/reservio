@@ -55,7 +55,7 @@ const menuItems: MenuItem[] = [
     category: "dashboard",
   },
   {
-    label: "Cockpit Live",
+    label: "Centro di Controllo",
     href: "/admin/cockpit-live",
     icon: LayoutGrid,
     category: "dashboard",
@@ -63,7 +63,7 @@ const menuItems: MenuItem[] = [
     badgeTone: "live",
   },
   {
-    label: "Centro di controllo",
+    label: "Direttore",
     href: "/admin/director",
     icon: ClipboardList,
     category: "dashboard",
