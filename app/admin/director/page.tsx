@@ -4,6 +4,7 @@
 
 import { cookies, headers } from "next/headers";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 type DirectorCardStatus =
   | "open"
@@ -12,6 +13,8 @@ type DirectorCardStatus =
   | "pending"
   | "done"
   | "dismissed"
+  | "closed"
+  | "archived"
   | string;
 
 type DirectorCardSeverity = "info" | "warn" | "critical" | string;
@@ -78,7 +81,8 @@ function badgeClass(kind: "status" | "severity", value: string): string {
 
   if (kind === "severity") {
     if (v === "critical") return "bg-red-500/15 text-red-200 ring-1 ring-red-500/30";
-    if (v === "warn" || v === "warning") return "bg-yellow-500/15 text-yellow-100 ring-1 ring-yellow-500/30";
+    if (v === "warn" || v === "warning")
+      return "bg-yellow-500/15 text-yellow-100 ring-1 ring-yellow-500/30";
     if (v === "info") return "bg-sky-500/15 text-sky-100 ring-1 ring-sky-500/30";
     return "bg-zinc-500/15 text-zinc-200 ring-1 ring-zinc-500/30";
   }
@@ -90,6 +94,8 @@ function badgeClass(kind: "status" | "severity", value: string): string {
   if (v === "pending") return "bg-yellow-500/15 text-yellow-100 ring-1 ring-yellow-500/30";
   if (v === "done") return "bg-slate-500/15 text-slate-100 ring-1 ring-slate-500/30";
   if (v === "dismissed") return "bg-zinc-600/15 text-zinc-200 ring-1 ring-zinc-500/30";
+  if (v === "closed") return "bg-slate-500/15 text-slate-100 ring-1 ring-slate-500/30";
+  if (v === "archived") return "bg-zinc-500/15 text-zinc-200 ring-1 ring-zinc-500/30";
   return "bg-zinc-500/15 text-zinc-200 ring-1 ring-zinc-500/30";
 }
 
@@ -97,7 +103,6 @@ function buildOriginFromHeaders(h: Headers): string {
   const proto = h.get("x-forwarded-proto") || "http";
   const host = h.get("x-forwarded-host") || h.get("host");
   if (host) return `${proto}://${host}`;
-  // dev fallback
   return "http://localhost:3000";
 }
 
@@ -108,7 +113,6 @@ async function fetchJSON<T>(
 ): Promise<{ ok: true; data: T } | { ok: false; status: number; error: string }> {
   const url = path.startsWith("http://") || path.startsWith("https://") ? path : `${origin}${path}`;
 
-  // Fail-closed: if no cookies, still attempt fetch; API should enforce auth + RLS.
   try {
     const res = await fetch(url, {
       method: "GET",
@@ -138,8 +142,6 @@ async function fetchJSON<T>(
       return { ok: false, status, error: msg };
     }
 
-    // Common shapes:
-    // { ok: true, data: ... } or { data: ... } or array direct
     if (json && typeof json === "object" && "data" in (json as any)) {
       return { ok: true, data: (json as any).data as T };
     }
@@ -150,9 +152,49 @@ async function fetchJSON<T>(
   }
 }
 
+async function patchCardStatus(
+  origin: string,
+  cookieHeader: string,
+  cardId: string,
+  status: "todo" | "done" | "archived"
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const url = `${origin}/api/director/cards/${encodeURIComponent(cardId)}`;
+
+  try {
+    const res = await fetch(url, {
+      method: "PATCH",
+      headers: {
+        "content-type": "application/json",
+        ...(cookieHeader ? { cookie: cookieHeader } : {}),
+      },
+      cache: "no-store",
+      body: JSON.stringify({ status }),
+    });
+
+    if (!res.ok) {
+      const text = await res.text();
+      let msg = `Operazione non riuscita (HTTP ${res.status})`;
+      try {
+        const j = text ? JSON.parse(text) : null;
+        if (j && typeof j === "object" && "error" in (j as any) && typeof (j as any).error === "string") {
+          msg = (j as any).error;
+        }
+      } catch {
+        // ignore
+      }
+      return { ok: false, error: msg };
+    }
+
+    return { ok: true };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "Operazione non riuscita";
+    return { ok: false, error: msg };
+  }
+}
+
 function CardRow({ c, selectedId }: { c: DirectorCard; selectedId: string }) {
   const id = safeStr(c.id);
-  const title = safeStr(c.title) || "Director Card";
+  const title = safeStr(c.title) || "Segnalazione Director";
   const summary = safeStr(c.summary) || safeStr(c.message);
   const status = safeStr(c.status) || "—";
   const severity = safeStr(c.severity) || "—";
@@ -220,7 +262,6 @@ function JsonBlock({ value }: { value: unknown }) {
 export default async function DirectorPage({ searchParams }: DirectorPageProps) {
   const sp = searchParams ? await searchParams : undefined;
 
-  // Next 15 dev: dynamic APIs must be awaited
   const ckStore = await cookies();
   const cookieHeader = ckStore.toString();
 
@@ -232,11 +273,35 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
   const statusFilter = safeStr(sp?.status).trim();
   const severityFilter = safeStr(sp?.severity).trim();
 
-  // Use existing API route (tenant-first is enforced by RLS on ops_director_cards).
+  async function actionSetStatus(formData: FormData) {
+    "use server";
+    const cardId = safeStr(formData.get("card_id")).trim();
+    const next = safeStr(formData.get("next_status")).trim() as "todo" | "done" | "archived";
+    if (!cardId || (next !== "todo" && next !== "done" && next !== "archived")) {
+      redirect("/admin/director");
+    }
+
+    const ckS = await cookies();
+    const ckH = ckS.toString();
+    const hh = await headers();
+    const org = buildOriginFromHeaders(hh);
+
+    const r = await patchCardStatus(org, ckH, cardId, next);
+
+    if (!r.ok) {
+      const url = `/admin/director?card=${encodeURIComponent(cardId)}&err=${encodeURIComponent(r.error)}`;
+      redirect(url);
+    }
+
+    redirect(`/admin/director?card=${encodeURIComponent(cardId)}&ok=1`);
+  }
+
+  const okMsg = safeStr((sp as any)?.ok);
+  const errMsg = safeStr((sp as any)?.err);
+
   const listRes = await fetchJSON<DirectorCard[]>(origin, cookieHeader, `/api/director/cards`);
   const cards = listRes.ok ? asArray<DirectorCard>(listRes.data) : [];
 
-  // Simple UI-side filtering (no assumptions about API query params).
   const filtered = cards.filter((c) => {
     const title = (safeStr(c.title) || "").toLowerCase();
     const sum = (safeStr(c.summary) || safeStr(c.message) || "").toLowerCase();
@@ -247,22 +312,13 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
     if (severityFilter && sev !== severityFilter.toLowerCase()) return false;
     if (q) {
       const qq = q.toLowerCase();
-      if (
-        !title.includes(qq) &&
-        !sum.includes(qq) &&
-        !safeStr(c.id).toLowerCase().includes(qq)
-      )
-        return false;
+      if (!title.includes(qq) && !sum.includes(qq) && !safeStr(c.id).toLowerCase().includes(qq)) return false;
     }
     return true;
   });
 
   const detailRes = selectedId
-    ? await fetchJSON<DirectorCard>(
-        origin,
-        cookieHeader,
-        `/api/director/cards/${encodeURIComponent(selectedId)}`
-      )
+    ? await fetchJSON<DirectorCard>(origin, cookieHeader, `/api/director/cards/${encodeURIComponent(selectedId)}`)
     : null;
   const selected = detailRes && detailRes.ok ? (detailRes.data as DirectorCard) : null;
 
@@ -272,15 +328,27 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
         <div className="flex flex-col gap-2">
           <div className="text-xl font-semibold tracking-tight">Director</div>
           <div className="text-sm text-white/60">
-            Cards generate dal motore Ops (tenant-first, RLS, fail-closed).
+            Segnalazioni operative generate automaticamente, ordinate e tracciate.
           </div>
         </div>
 
+        {okMsg ? (
+          <div className="mt-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-100">
+            Aggiornamento salvato.
+          </div>
+        ) : null}
+
+        {errMsg ? (
+          <div className="mt-4 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-100">
+            Operazione non riuscita: <span className="text-red-100/80">{errMsg}</span>
+          </div>
+        ) : null}
+
         {!listRes.ok ? (
           <div className="mt-4 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-100">
-            <div className="font-semibold">Impossibile caricare le Director Cards</div>
+            <div className="font-semibold">Impossibile caricare le segnalazioni</div>
             <div className="mt-1 text-red-100/80">
-              {listRes.status ? `HTTP ${listRes.status}: ` : ""}
+              {listRes.status ? `Codice ${listRes.status}: ` : ""}
               {listRes.error}
             </div>
           </div>
@@ -290,17 +358,13 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
           {/* LEFT: list */}
           <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
             <div className="flex items-center justify-between gap-3">
-              <div className="text-sm font-semibold">Cards</div>
+              <div className="text-sm font-semibold">Elenco</div>
               <div className="text-xs text-white/60">
                 {filtered.length} / {cards.length}
               </div>
             </div>
 
-            <form
-              className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3"
-              action="/admin/director"
-              method="get"
-            >
+            <form className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3" action="/admin/director" method="get">
               <input
                 name="q"
                 defaultValue={q}
@@ -312,13 +376,13 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
                 defaultValue={statusFilter}
                 className="rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-white/20"
               >
-                <option value="">Status: tutti</option>
+                <option value="">Stato: tutti</option>
                 <option value="open">open</option>
-                <option value="ack">ack</option>
                 <option value="todo">todo</option>
                 <option value="pending">pending</option>
                 <option value="done">done</option>
-                <option value="dismissed">dismissed</option>
+                <option value="closed">closed</option>
+                <option value="archived">archived</option>
               </select>
 
               <select
@@ -326,7 +390,7 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
                 defaultValue={severityFilter}
                 className="rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-white/20"
               >
-                <option value="">Severity: tutte</option>
+                <option value="">Priorità: tutte</option>
                 <option value="critical">critical</option>
                 <option value="warn">warn</option>
                 <option value="info">info</option>
@@ -336,19 +400,17 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
                 type="submit"
                 className="rounded-xl border border-white/10 bg-white/10 px-3 py-2 text-sm font-medium text-white hover:bg-white/15"
               >
-                Filtra
+                Applica
               </button>
             </form>
 
             <div className="mt-4 flex flex-col gap-2">
               {filtered.length === 0 ? (
                 <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70">
-                  Nessuna card trovata.
+                  Nessuna segnalazione trovata.
                 </div>
               ) : (
-                filtered.map((c) => (
-                  <CardRow key={safeStr(c.id)} c={c} selectedId={selectedId} />
-                ))
+                filtered.map((c) => <CardRow key={safeStr(c.id)} c={c} selectedId={selectedId} />)
               )}
             </div>
           </div>
@@ -356,24 +418,21 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
           {/* RIGHT: detail */}
           <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
             <div className="flex items-center justify-between gap-3">
-              <div className="text-sm font-semibold">Dettaglio</div>
+              <div className="text-sm font-semibold">Scheda</div>
               {selectedId ? (
-                <Link
-                  href="/admin/director"
-                  className="text-xs text-white/60 hover:text-white"
-                >
-                  reset
+                <Link href="/admin/director" className="text-xs text-white/60 hover:text-white">
+                  azzera selezione
                 </Link>
               ) : (
-                <span className="text-xs text-white/40">seleziona una card</span>
+                <span className="text-xs text-white/40">seleziona una segnalazione</span>
               )}
             </div>
 
             {selectedId && detailRes && !detailRes.ok ? (
               <div className="mt-4 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-100">
-                <div className="font-semibold">Impossibile caricare la card</div>
+                <div className="font-semibold">Impossibile aprire la scheda</div>
                 <div className="mt-1 text-red-100/80">
-                  {detailRes.status ? `HTTP ${detailRes.status}: ` : ""}
+                  {detailRes.status ? `Codice ${detailRes.status}: ` : ""}
                   {detailRes.error}
                 </div>
               </div>
@@ -381,17 +440,13 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
 
             {!selectedId ? (
               <div className="mt-4 rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70">
-                Seleziona una card dalla lista per vedere dettagli, evidence e CTA.
+                Seleziona una segnalazione dall’elenco per vedere i dettagli e gestirla.
               </div>
             ) : selected ? (
               <div className="mt-4">
                 <div className="flex flex-col gap-2">
-                  <div className="text-lg font-semibold">
-                    {safeStr(selected.title) || "Director Card"}
-                  </div>
-                  <div className="text-sm text-white/70">
-                    {safeStr(selected.summary) || safeStr(selected.message) || "—"}
-                  </div>
+                  <div className="text-lg font-semibold">{safeStr(selected.title) || "Segnalazione Director"}</div>
+                  <div className="text-sm text-white/70">{safeStr(selected.summary) || safeStr(selected.message) || "—"}</div>
 
                   <div className="mt-2 flex flex-wrap gap-2">
                     <span
@@ -400,7 +455,7 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
                         badgeClass("severity", safeStr(selected.severity) || "—"),
                       ].join(" ")}
                     >
-                      severity: {safeStr(selected.severity) || "—"}
+                      priorità: {safeStr(selected.severity) || "—"}
                     </span>
                     <span
                       className={[
@@ -408,32 +463,73 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
                         badgeClass("status", safeStr(selected.status) || "—"),
                       ].join(" ")}
                     >
-                      status: {safeStr(selected.status) || "—"}
+                      stato: {safeStr(selected.status) || "—"}
                     </span>
                     <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/80 ring-1 ring-white/10">
-                      created: {fmtDateTimeIT(selected.created_at)}
+                      creata: {fmtDateTimeIT(selected.created_at)}
                     </span>
                     <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/80 ring-1 ring-white/10">
-                      updated: {fmtDateTimeIT(selected.updated_at)}
+                      aggiornata: {fmtDateTimeIT(selected.updated_at)}
                     </span>
+                  </div>
+
+                  <div className="mt-4 rounded-2xl border border-white/10 bg-black/20 p-3">
+                    <div className="text-sm font-semibold">Azioni rapide</div>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <form action={actionSetStatus}>
+                        <input type="hidden" name="card_id" value={safeStr(selected.id)} />
+                        <input type="hidden" name="next_status" value="todo" />
+                        <button
+                          type="submit"
+                          className="rounded-xl border border-white/10 bg-white/10 px-3 py-2 text-sm font-medium text-white hover:bg-white/15"
+                        >
+                          Preso in carico
+                        </button>
+                      </form>
+
+                      <form action={actionSetStatus}>
+                        <input type="hidden" name="card_id" value={safeStr(selected.id)} />
+                        <input type="hidden" name="next_status" value="done" />
+                        <button
+                          type="submit"
+                          className="rounded-xl border border-white/10 bg-white/10 px-3 py-2 text-sm font-medium text-white hover:bg-white/15"
+                        >
+                          Risolto
+                        </button>
+                      </form>
+
+                      <form action={actionSetStatus}>
+                        <input type="hidden" name="card_id" value={safeStr(selected.id)} />
+                        <input type="hidden" name="next_status" value="archived" />
+                        <button
+                          type="submit"
+                          className="rounded-xl border border-white/10 bg-white/10 px-3 py-2 text-sm font-medium text-white hover:bg-white/15"
+                        >
+                          Archiviato
+                        </button>
+                      </form>
+                    </div>
+                    <div className="mt-2 text-xs text-white/60">
+                      Suggerimento: “Preso in carico” quando lo assegni, “Risolto” quando chiudi, “Archiviato” quando non serve più tenerlo in vista.
+                    </div>
                   </div>
                 </div>
 
                 <div className="mt-6">
-                  <div className="text-sm font-semibold">Evidence</div>
+                  <div className="text-sm font-semibold">Dettagli e prove</div>
                   <JsonBlock value={selected.evidence ?? []} />
                 </div>
 
                 <div className="mt-6">
-                  <div className="text-sm font-semibold">CTA</div>
+                  <div className="text-sm font-semibold">Azioni suggerite</div>
                   <JsonBlock value={selected.cta ?? []} />
                 </div>
 
                 <div className="mt-6">
-                  <div className="text-sm font-semibold">Debug</div>
+                  <div className="text-sm font-semibold">Dati interni</div>
                   <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <div className="rounded-2xl border border-white/10 bg-black/20 p-3 text-xs text-white/75">
-                      <div className="text-white/50">Card ID</div>
+                      <div className="text-white/50">ID</div>
                       <div className="mt-1 break-all">{safeStr(selected.id)}</div>
                     </div>
                     <div className="rounded-2xl border border-white/10 bg-black/20 p-3 text-xs text-white/75">
@@ -452,9 +548,7 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
                 </div>
               </div>
             ) : (
-              <div className="mt-4 rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70">
-                —
-              </div>
+              <div className="mt-4 rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70">—</div>
             )}
           </div>
         </div>
