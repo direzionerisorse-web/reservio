@@ -36,12 +36,7 @@ interface MenuItem {
   href: string;
   icon: LucideIcon;
   prefetch?: boolean;
-  category:
-    | "dashboard"
-    | "reservations"
-    | "management"
-    | "analytics"
-    | "settings";
+  category: "dashboard" | "reservations" | "management" | "analytics" | "settings";
   badge?: string;
   badgeTone?: "live" | "today";
 }
@@ -301,10 +296,21 @@ function isHeavyRoute(href: string) {
   );
 }
 
+type DirectorBadgeState =
+  | null
+  | {
+      total: number;
+      newCount: number;
+      urgentCount: number;
+      label: string;
+    };
+
 export default function AdminSidebar() {
   const pathname = usePathname();
   const { user, setUser } = useRestaurantStore();
   const [isOpen, setIsOpen] = useState(true);
+
+  const [directorBadge, setDirectorBadge] = useState<DirectorBadgeState>(null);
 
   useEffect(() => {
     try {
@@ -345,11 +351,71 @@ export default function AdminSidebar() {
     );
   }, []);
 
+  // ✅ Badge “Direttore” leggero: Nuovo + Urgente (fail-closed)
+  useEffect(() => {
+    let alive = true;
+    let timer: any = null;
+    const controller = new AbortController();
+
+    async function loadBadge() {
+      try {
+        const res = await fetch("/api/director/cards?summary=1", {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+          signal: controller.signal,
+          headers: { "x-client": "admin-sidebar" },
+        });
+
+        if (!alive) return;
+
+        if (!res.ok) {
+          // fail-closed: nessun badge
+          setDirectorBadge(null);
+          return;
+        }
+
+        const json: any = await res.json();
+        if (!alive) return;
+
+        const total = Number(json?.counts?.total ?? 0);
+        const newCount = Number(json?.counts?.new ?? 0);
+        const urgentCount = Number(json?.counts?.urgent ?? 0);
+
+        if (!Number.isFinite(total) || total <= 0) {
+          setDirectorBadge(null);
+          return;
+        }
+
+        setDirectorBadge({
+          total: Math.max(0, Math.trunc(total)),
+          newCount: Math.max(0, Math.trunc(newCount)),
+          urgentCount: Math.max(0, Math.trunc(urgentCount)),
+          label: "Da vedere",
+        });
+      } catch {
+        if (!alive) return;
+        setDirectorBadge(null);
+      }
+    }
+
+    loadBadge();
+
+    // refresh soft: 60s, leggero e stabile
+    timer = setInterval(loadBadge, 60_000);
+
+    return () => {
+      alive = false;
+      try {
+        controller.abort();
+      } catch {}
+      if (timer) clearInterval(timer);
+    };
+  }, [pathname]);
+
   const shellWClass = isOpen ? "w-64" : "w-[72px]";
   const navGapClass = isOpen ? "space-y-6 px-2" : "space-y-3 px-1";
-  const navLinkBase = isOpen
-    ? "justify-start px-3"
-    : "justify-center px-0 w-12 mx-auto";
+  const navLinkBase = isOpen ? "justify-start px-3" : "justify-center px-0 w-12 mx-auto";
 
   return (
     <>
@@ -452,9 +518,7 @@ export default function AdminSidebar() {
           </button>
         </div>
 
-        <nav
-          className={`adminNav flex-1 overflow-y-auto overscroll-contain py-4 ${navGapClass}`}
-        >
+        <nav className={`adminNav flex-1 overflow-y-auto overscroll-contain py-4 ${navGapClass}`}>
           {Object.entries(groupedItems).map(([category, items]) => {
             const config = categoryConfig[category as keyof typeof categoryConfig];
             return (
@@ -469,9 +533,7 @@ export default function AdminSidebar() {
                   </div>
                 ) : (
                   <div className="my-2 flex justify-center">
-                    <div
-                      className={`h-px w-10 ${config.miniDivider || "bg-white/10"} rounded-full`}
-                    />
+                    <div className={`h-px w-10 ${config.miniDivider || "bg-white/10"} rounded-full`} />
                   </div>
                 )}
 
@@ -482,8 +544,7 @@ export default function AdminSidebar() {
                     const itemConfig = categoryConfig[item.category as keyof typeof categoryConfig];
 
                     const isTablesRoute =
-                      item.href.startsWith("/admin/tables") &&
-                      pathname.startsWith("/admin/tables");
+                      item.href.startsWith("/admin/tables") && pathname.startsWith("/admin/tables");
                     const isLive = item.badgeTone === "live";
                     const isToday = item.badgeTone === "today";
 
@@ -492,17 +553,16 @@ export default function AdminSidebar() {
                     const activeCls =
                       active || isTablesRoute
                         ? `bg-gradient-to-r ${
-                            isTablesRoute
-                              ? "from-cyan-600 to-purple-600"
-                              : itemConfig.color
+                            isTablesRoute ? "from-cyan-600 to-purple-600" : itemConfig.color
                           } text-white shadow-lg ${isTablesRoute ? "shadow-cyan-500/30" : ""}`
                         : `text-neutral-400 ${itemConfig.hoverBg} hover:text-neutral-200`;
 
                     const shouldDisablePrefetch = isHeavyRoute(item.href);
                     const computedPrefetch =
-                      typeof item.prefetch === "boolean"
-                        ? item.prefetch
-                        : !shouldDisablePrefetch;
+                      typeof item.prefetch === "boolean" ? item.prefetch : !shouldDisablePrefetch;
+
+                    const isDirectorItem = item.href === "/admin/director";
+                    const showDirectorBadge = isDirectorItem && !!directorBadge && directorBadge.total > 0;
 
                     return (
                       <Link
@@ -519,15 +579,20 @@ export default function AdminSidebar() {
                           <div className="flex items-center gap-2 flex-1 min-w-0">
                             <span className="text-sm font-medium truncate">{item.label}</span>
 
-                            {item.badge && (
+                            {/* ✅ Badge dinamico Direttore */}
+                            {showDirectorBadge && (
+                              <span className="ml-auto text-xs px-2 py-0.5 bg-white/15 border border-white/10 rounded-full font-bold whitespace-nowrap flex items-center gap-1.5">
+                                <span className="badgeDot badgeDotToday" />
+                                {directorBadge.label} {directorBadge.total}
+                              </span>
+                            )}
+
+                            {/* Badge statici (LIVE / OGGI / AI) */}
+                            {!showDirectorBadge && item.badge && (
                               <span className="ml-auto text-xs px-2 py-0.5 bg-white/15 border border-white/10 rounded-full font-bold whitespace-nowrap flex items-center gap-1.5">
                                 <span
                                   className={`badgeDot ${
-                                    isLive
-                                      ? "badgeDotLive"
-                                      : isToday
-                                      ? "badgeDotToday"
-                                      : "badgeDotToday"
+                                    isLive ? "badgeDotLive" : isToday ? "badgeDotToday" : "badgeDotToday"
                                   }`}
                                 />
                                 {item.badge}
