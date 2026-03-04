@@ -44,6 +44,7 @@ type DirectorSearchParams = {
   q?: string;
   status?: string;
   severity?: string;
+  view?: string; // ✅ preset vista (es: "watch")
   ok?: string;
   err?: string;
 };
@@ -104,7 +105,8 @@ function badgeClass(kind: "status" | "severity", value: string): string {
 
   if (kind === "severity") {
     if (v === "critical") return "bg-red-500/15 text-red-200 ring-1 ring-red-500/30";
-    if (v === "warn" || v === "warning") return "bg-yellow-500/15 text-yellow-100 ring-1 ring-yellow-500/30";
+    if (v === "warn" || v === "warning")
+      return "bg-yellow-500/15 text-yellow-100 ring-1 ring-yellow-500/30";
     if (v === "info") return "bg-sky-500/15 text-sky-100 ring-1 ring-sky-500/30";
     return "bg-zinc-500/15 text-zinc-200 ring-1 ring-zinc-500/30";
   }
@@ -154,7 +156,11 @@ async function fetchJSON<T>(
 
     if (!res.ok) {
       const msg =
-        (json && typeof json === "object" && json !== null && "error" in json && typeof (json as any).error === "string"
+        (json &&
+        typeof json === "object" &&
+        json !== null &&
+        "error" in json &&
+        typeof (json as any).error === "string"
           ? (json as any).error
           : `HTTP ${status}`) || `HTTP ${status}`;
       return { ok: false, status, error: msg };
@@ -239,10 +245,20 @@ function CardRow({ c, selectedId }: { c: DirectorCard; selectedId: string }) {
 
         <div className="flex flex-col items-end gap-2">
           <div className="flex items-center gap-2">
-            <span className={["rounded-full px-2 py-0.5 text-[11px] font-medium", badgeClass("severity", severityRaw)].join(" ")}>
+            <span
+              className={[
+                "rounded-full px-2 py-0.5 text-[11px] font-medium",
+                badgeClass("severity", severityRaw),
+              ].join(" ")}
+            >
               {severityLabel}
             </span>
-            <span className={["rounded-full px-2 py-0.5 text-[11px] font-medium", badgeClass("status", statusRaw)].join(" ")}>
+            <span
+              className={[
+                "rounded-full px-2 py-0.5 text-[11px] font-medium",
+                badgeClass("status", statusRaw),
+              ].join(" ")}
+            >
               {statusLabel}
             </span>
           </div>
@@ -282,6 +298,7 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
   const q = safeStr(sp?.q).trim();
   const statusFilter = safeStr(sp?.status).trim();
   const severityFilter = safeStr(sp?.severity).trim();
+  const view = safeStr(sp?.view).trim().toLowerCase(); // ✅ preset
 
   async function actionSetStatus(formData: FormData) {
     "use server";
@@ -318,8 +335,19 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
     const st = (safeStr(c.status) || "").toLowerCase();
     const sev = (safeStr(c.severity) || "").toLowerCase();
 
-    if (statusFilter && st !== statusFilter.toLowerCase()) return false;
-    if (severityFilter && sev !== severityFilter.toLowerCase()) return false;
+    // ✅ Vista "Da vedere" (coerente col badge): Nuovo OR Urgente
+    // - Nuovo = status=open
+    // - Urgente = severity=critical
+    if (view === "watch") {
+      const isNew = st === "open";
+      const isUrgent = sev === "critical";
+      if (!isNew && !isUrgent) return false;
+    } else {
+      // ✅ filtri classici (combinati = AND)
+      if (statusFilter && st !== statusFilter.toLowerCase()) return false;
+      if (severityFilter && sev !== severityFilter.toLowerCase()) return false;
+    }
+
     if (q) {
       const qq = q.toLowerCase();
       if (!title.includes(qq) && !sum.includes(qq) && !safeStr(c.id).toLowerCase().includes(qq)) return false;
@@ -331,6 +359,19 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
     ? await fetchJSON<DirectorCard>(origin, cookieHeader, `/api/director/cards/${encodeURIComponent(selectedId)}`)
     : null;
   const selected = detailRes && detailRes.ok ? (detailRes.data as DirectorCard) : null;
+
+  const filtersAreCombined = view !== "watch" && !!statusFilter && !!severityFilter;
+
+  const selectCls =
+    "rounded-xl border border-white/20 bg-zinc-900/70 px-3 py-2 text-sm text-white outline-none " +
+    "focus:border-white/35 focus:bg-zinc-900/90";
+
+  const inputCls =
+    "col-span-1 rounded-xl border border-white/20 bg-zinc-900/60 px-3 py-2 text-sm text-white " +
+    "placeholder:text-white/50 outline-none focus:border-white/35 focus:bg-zinc-900/85 sm:col-span-3";
+
+  const buttonCls =
+    "rounded-xl border border-white/15 bg-white/12 px-3 py-2 text-sm font-medium text-white hover:bg-white/18";
 
   return (
     <div className="min-h-[calc(100vh-0px)] bg-zinc-950 text-white">
@@ -379,13 +420,26 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
                 name="q"
                 defaultValue={q}
                 placeholder="Cerca..."
-                className="col-span-1 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white placeholder:text-white/40 outline-none focus:border-white/20 sm:col-span-3"
+                className={inputCls}
               />
+
+              {/* ✅ Preset "Da vedere" (coerente col badge) */}
+              <select
+                name="view"
+                defaultValue={view}
+                className={selectCls}
+                title="Vista rapida"
+              >
+                <option value="">Vista: normale</option>
+                <option value="watch">Da vedere (Nuovo + Urgente)</option>
+              </select>
 
               <select
                 name="status"
                 defaultValue={statusFilter}
-                className="rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-white/20"
+                className={selectCls}
+                disabled={view === "watch"}
+                title={view === "watch" ? "Disattivato: usa 'Da vedere'" : "Filtra per stato"}
               >
                 <option value="">Stato: tutti</option>
                 <option value="open">Nuovo</option>
@@ -399,7 +453,9 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
               <select
                 name="severity"
                 defaultValue={severityFilter}
-                className="rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-white/20"
+                className={selectCls}
+                disabled={view === "watch"}
+                title={view === "watch" ? "Disattivato: usa 'Da vedere'" : "Filtra per priorità"}
               >
                 <option value="">Priorità: tutte</option>
                 <option value="critical">Urgente</option>
@@ -407,13 +463,19 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
                 <option value="info">Info</option>
               </select>
 
-              <button
-                type="submit"
-                className="rounded-xl border border-white/10 bg-white/10 px-3 py-2 text-sm font-medium text-white hover:bg-white/15"
-              >
+              <button type="submit" className={buttonCls}>
                 Applica
               </button>
             </form>
+
+            {filtersAreCombined ? (
+              <div className="mt-2 rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-xs text-white/70">
+                Nota: stai filtrando <span className="text-white/85">Stato</span> e <span className="text-white/85">Priorità</span>{" "}
+                insieme. In questo caso l’elenco mostra solo chi è <span className="text-white/85">Nuovo E Urgente</span>.
+                Se vuoi vedere tutto quello “da attenzionare”, usa{" "}
+                <span className="text-white/85">Da vedere (Nuovo + Urgente)</span>.
+              </div>
+            ) : null}
 
             <div className="mt-4 flex flex-col gap-2">
               {filtered.length === 0 ? (
@@ -457,7 +519,9 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
               <div className="mt-4">
                 <div className="flex flex-col gap-2">
                   <div className="text-lg font-semibold">{safeStr(selected.title) || "Segnalazione"}</div>
-                  <div className="text-sm text-white/70">{safeStr(selected.summary) || safeStr(selected.message) || "—"}</div>
+                  <div className="text-sm text-white/70">
+                    {safeStr(selected.summary) || safeStr(selected.message) || "—"}
+                  </div>
 
                   <div className="mt-2 flex flex-wrap gap-2">
                     <span
@@ -490,10 +554,7 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
                       <form action={actionSetStatus}>
                         <input type="hidden" name="card_id" value={safeStr(selected.id)} />
                         <input type="hidden" name="next_status" value="todo" />
-                        <button
-                          type="submit"
-                          className="rounded-xl border border-white/10 bg-white/10 px-3 py-2 text-sm font-medium text-white hover:bg-white/15"
-                        >
+                        <button type="submit" className={buttonCls}>
                           Preso in carico
                         </button>
                       </form>
@@ -501,10 +562,7 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
                       <form action={actionSetStatus}>
                         <input type="hidden" name="card_id" value={safeStr(selected.id)} />
                         <input type="hidden" name="next_status" value="done" />
-                        <button
-                          type="submit"
-                          className="rounded-xl border border-white/10 bg-white/10 px-3 py-2 text-sm font-medium text-white hover:bg-white/15"
-                        >
+                        <button type="submit" className={buttonCls}>
                           Risolto
                         </button>
                       </form>
@@ -512,10 +570,7 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
                       <form action={actionSetStatus}>
                         <input type="hidden" name="card_id" value={safeStr(selected.id)} />
                         <input type="hidden" name="next_status" value="archived" />
-                        <button
-                          type="submit"
-                          className="rounded-xl border border-white/10 bg-white/10 px-3 py-2 text-sm font-medium text-white hover:bg-white/15"
-                        >
+                        <button type="submit" className={buttonCls}>
                           Archiviato
                         </button>
                       </form>
