@@ -74,6 +74,51 @@ async function assertMembershipOrThrow(supabase: any, restaurantId: string, auth
   if (!data || data.length === 0) throw new Error("not_a_member");
 }
 
+async function countCardsByStatus(supabase: any, restaurantId: string, statuses: string[]) {
+  const { count, error } = await supabase
+    .from("ops_director_cards")
+    .select("id", { count: "exact", head: true })
+    .eq("restaurant_id", restaurantId)
+    .in("status", statuses);
+
+  if (error) throw error;
+  return Number(count || 0);
+}
+
+async function tryCountUrgent(supabase: any, restaurantId: string, statuses: string[]) {
+  // Fail-closed: se la colonna non esiste (42703) o non è filtrabile, ritorniamo 0 senza rompere la sidebar.
+  // Tentativi: severity = "urgent" oppure priority = "urgent"
+  const attempts: Array<["severity" | "priority", string]> = [
+    ["severity", "urgent"],
+    ["priority", "urgent"],
+  ];
+
+  for (const [col, value] of attempts) {
+    try {
+      const { count, error } = await supabase
+        .from("ops_director_cards")
+        .select("id", { count: "exact", head: true })
+        .eq("restaurant_id", restaurantId)
+        .in("status", statuses)
+        .eq(col, value);
+
+      if (error) throw error;
+      return Number(count || 0);
+    } catch (e: any) {
+      const code = String(e?.code || e?.details?.code || "");
+      const msg = String(e?.message || "");
+      // 42703 = undefined_column (Postgres)
+      if (code === "42703" || msg.includes("42703") || msg.toLowerCase().includes("undefined_column")) {
+        continue;
+      }
+      // altri errori: non blocchiamo la UI
+      continue;
+    }
+  }
+
+  return 0;
+}
+
 export async function GET(req: Request) {
   try {
     const supabase = createSupabaseServer();
@@ -104,6 +149,38 @@ export async function GET(req: Request) {
 
     if (statuses.length === 0) {
       return NextResponse.json({ ok: false, error: "INVALID_STATUSES" }, { status: 400 });
+    }
+
+    // ✅ Modalità leggera per badge Sidebar
+    const wantsSummary =
+      asString(url.searchParams.get("summary")) === "1" ||
+      asString(url.searchParams.get("summary")) === "true" ||
+      asString(url.searchParams.get("mode")) === "summary" ||
+      asString(url.searchParams.get("mode")) === "badge";
+
+    if (wantsSummary) {
+      // “Nuovo” = open (fisso)
+      const newCount = await countCardsByStatus(supabase, restaurantId, ["open"]);
+
+      // “Urgente” = tentiamo severity/priority=urgent; se schema non ce l’ha, 0 e via
+      const urgentCount = await tryCountUrgent(supabase, restaurantId, statuses);
+
+      const daVedere = clampInt(newCount + urgentCount, 0, 1_000_000);
+
+      return NextResponse.json({
+        ok: true,
+        restaurant_id: restaurantId,
+        labels: {
+          new: "Nuovo",
+          urgent: "Urgente",
+          total: "Da vedere",
+        },
+        counts: {
+          new: newCount,
+          urgent: urgentCount,
+          total: daVedere,
+        },
+      });
     }
 
     const limit = clampInt(Number(url.searchParams.get("limit") || 50), 1, 200);
