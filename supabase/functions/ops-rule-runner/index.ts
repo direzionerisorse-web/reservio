@@ -68,7 +68,6 @@ type RestaurantMemberRow = {
   role: string | null;
 };
 
-// Legacy view row (public.ops_rules)
 type OpsRulesRow = {
   id: string; // uuid (view)
   restaurant_id: string | null;
@@ -86,7 +85,6 @@ type OpsRulesRow = {
   // NOTE: legacy non aveva action garantita; la ricaviamo da config_json se serve
 };
 
-// Execution row (v1)
 type OpsRuleExecutionRow = {
   dedupe_key: string | null;
 };
@@ -99,11 +97,10 @@ type Database = {
     Tables: {
       restaurant_members: {
         Row: RestaurantMemberRow;
-        Insert: RestaurantMemberRow; // ok: non lo usiamo, ma evita never
+        Insert: RestaurantMemberRow;
         Update: Partial<RestaurantMemberRow>;
         Relationships: [];
       };
-      // V1 tables (canoniche)
       ops_rules_v1: {
         Row: OpsRulesV1Raw;
         Insert: Record<string, any>;
@@ -143,17 +140,13 @@ type RunRequest = {
   restaurant_id?: string;
   dry_run?: boolean;
 
-  // window_key = finestra idempotenza (es: "2026-03-01T10:00+01:00|15m")
-  // Se non passa, usiamo un fallback "manual|<iso-minuto>" (ok per test).
   window_key?: string;
 
-  // ids (uuid)
   rule_ids?: string[];
   limit?: number;
 
   include_global?: boolean;
 
-  // v1-aware extras (possono arrivare dalla route Next.js)
   rules_source?: "v1" | "legacy" | "none" | string;
   rules?: unknown;
   action_allowlist?: unknown;
@@ -203,7 +196,6 @@ function clampInt(n: number, min: number, max: number) {
 }
 
 function computeFallbackWindowKey(): string {
-  // stabile al minuto, così la dedupe funziona davvero anche nei test manuali
   const iso = new Date().toISOString();
   return `manual|${iso.slice(0, 16)}Z`;
 }
@@ -270,10 +262,37 @@ function buildDedupeKey(restaurantId: string, windowKey: string, ruleId: string)
   return `ruleexec:${restaurantId}:${windowKey}:${ruleId}`;
 }
 
-function pickSeverity(priority: number): CardSeverity {
-  if (priority >= 80) return "critical";
-  if (priority >= 40) return "warn";
+// ─────────────────────────────────────────────────────────────
+// Director scoring (canonical 0..100)
+// ─────────────────────────────────────────────────────────────
+
+function normalizePriorityScore(raw: unknown): number {
+  const r = raw as any;
+
+  const pScore = Number(r?.priority_score);
+  if (Number.isFinite(pScore)) return clampInt(pScore, 0, 100);
+
+  const p = Number(r?.priority);
+  if (Number.isFinite(p)) return clampInt(p, 0, 100);
+
+  const s = Number(r?.score);
+  if (Number.isFinite(s)) return clampInt(s, 0, 100);
+
+  return 50;
+}
+
+function pickSeverityFromScore(score: number): CardSeverity {
+  if (score >= 80) return "critical";
+  if (score >= 40) return "warn";
   return "info";
+}
+
+function normalizeCardSeverityMaybe(raw: unknown, score: number): CardSeverity {
+  const r = raw as any;
+  const sevRaw = r?.severity ?? r?.level ?? r?.sev ?? null;
+  const sev = typeof sevRaw === "string" ? sevRaw.trim().toLowerCase() : null;
+  if (sev === "critical" || sev === "warn" || sev === "info") return sev;
+  return pickSeverityFromScore(score);
 }
 
 function buildManualSearch(r: Pick<NormalizedOpsRule, "section" | "rule_type" | "title">): string {
@@ -304,13 +323,11 @@ const DEFAULT_ACTION_ALLOWLIST = new Set<string>([
 ]);
 
 function buildActionAllowlist(input: unknown): Set<string> {
-  // Se arriva dal Next route, la usiamo (ma sempre sanitizzata).
   if (Array.isArray(input)) {
     const s = new Set<string>();
     for (const v of input) {
       const a = safeStr(v).trim();
       if (!a) continue;
-      // evitiamo allowlist enormi per abuse
       if (a.length > 120) continue;
       s.add(a);
       s.add(a.toLowerCase());
@@ -346,7 +363,13 @@ function normalizeFromV1(raw: any): NormalizedOpsRule | null {
         ? raw.active
         : true;
 
-  const priority = clampInt(Number(raw?.priority ?? raw?.priority_score ?? raw?.score ?? 0), 0, 9999);
+  // NOTE: we keep rule priority loose here (for sorting rules), but Director cards
+  // are normalized later to canonical 0..100 via normalizePriorityScore().
+  const priority = clampInt(
+    Number(raw?.priority ?? raw?.priority_score ?? raw?.score ?? 0),
+    0,
+    9999,
+  );
 
   const rule_type =
     safeStr(raw?.rule_type ?? raw?.type ?? raw?.kind ?? "playbook").trim() ||
@@ -408,6 +431,7 @@ function normalizeFromLegacy(raw: OpsRulesRow): NormalizedOpsRule | null {
 
   const is_active = typeof raw?.is_active === "boolean" ? raw.is_active : true;
 
+  // NOTE: keep loose here; cards normalize later
   const priority = clampInt(Number(raw?.priority ?? 0), 0, 9999);
 
   const rule_type = safeStr(raw?.rule_type ?? "playbook").trim() || "playbook";
@@ -429,10 +453,11 @@ function normalizeFromLegacy(raw: OpsRulesRow): NormalizedOpsRule | null {
 
   const updated_at = typeof raw?.updated_at === "string" ? raw.updated_at : null;
 
-  // Legacy: action potrebbe stare dentro config_json (best-effort), ma se manca: fail-closed più avanti.
   const actionFromConfig =
     config_json && typeof config_json === "object" && !Array.isArray(config_json)
-      ? safeStr((config_json as any)?.action ?? (config_json as any)?.rule_action ?? (config_json as any)?.action_key)
+      ? safeStr((config_json as any)?.action ??
+        (config_json as any)?.rule_action ??
+        (config_json as any)?.action_key)
       : "";
 
   const action = actionFromConfig.trim();
@@ -483,7 +508,6 @@ async function loadRulesTenantFirst(params: {
     legacy: { attempted: false, count: 0, error: null as any },
   };
 
-  // 1) V1 tenant-first
   try {
     let q1 = admin.from("ops_rules_v1").select("*").limit(limit);
 
@@ -516,7 +540,6 @@ async function loadRulesTenantFirst(params: {
     debug.v1.error = String(e?.message || e);
   }
 
-  // 2) Fallback legacy view (ops_rules)
   debug.legacy.attempted = true;
 
   try {
@@ -550,7 +573,6 @@ async function loadRulesTenantFirst(params: {
       .map((r) => normalizeFromLegacy(r))
       .filter(Boolean) as NormalizedOpsRule[];
 
-    // hard safety: tenant filter post-normalize
     const safeFiltered = norm.filter((r) => {
       if (r.restaurant_id === null) return includeGlobal;
       return r.restaurant_id === restaurantId;
@@ -590,8 +612,12 @@ async function upsertDirectorCard(params: {
     resultJson,
   } = params;
 
-  const priority = clampInt(Number(ruleRow.priority ?? 0), 0, 9999);
-  const severity = pickSeverity(priority);
+  // Canonical Director scoring: ALWAYS 0..100
+  const priorityScore = normalizePriorityScore({ priority: ruleRow.priority });
+  const severity = normalizeCardSeverityMaybe(null, priorityScore);
+
+  // Legacy + canonical aligned
+  const priority = priorityScore;
 
   const section = safeStr(ruleRow.section).trim();
   const ruleType = safeStr(ruleRow.rule_type).trim() || "playbook";
@@ -610,7 +636,6 @@ async function upsertDirectorCard(params: {
     safeStr((resultJson as any)?.note) ||
     "Regola valutata dal Direttore automatico. Nessuna azione reale ancora eseguita (stub).";
 
-  // ✅ FIX D2.7: evidence_json DEVE essere array non vuoto (vincolo ops_director_cards_evidence_nonempty)
   const evidenceJson: Json = [
     {
       kind: "ops_rule_execution",
@@ -632,7 +657,6 @@ async function upsertDirectorCard(params: {
     },
   ];
 
-  // ✅ CTA MINIMO
   const ctaJson: Json = {
     href: manualUrl,
     type: "link",
@@ -687,7 +711,6 @@ async function upsertDirectorCard(params: {
     { kind: "ops_rule_executions_v1", dedup_key: dedupKey },
   ];
 
-  // H1.3.1: Contract v1 normalize (evidence/cta non-empty, clamp, defaults)
   const row: OpsDirectorCardInsert = normalizeDirectorCardUpsert({
     restaurant_id: restaurantId,
     status: "open",
@@ -708,7 +731,7 @@ async function upsertDirectorCard(params: {
     tags,
     payload_json: payloadJson,
     severity,
-    priority_score: priority,
+    priority_score: priorityScore,
     fingerprint: `fp:rule:${ruleRow.source}:${ruleRow.id}`,
     cooldown_until: null,
     expires_at: null,
@@ -761,7 +784,6 @@ Deno.serve(async (req: Request) => {
       return jsonResponse(400, { ok: false, error: "MISSING_RESTAURANT_ID" });
     }
 
-    // 1) Membership-first (fail-closed)
     const mem = await requireMembership({
       supabaseUrl,
       anonKey,
@@ -781,25 +803,19 @@ Deno.serve(async (req: Request) => {
     const limit = clampInt(Number(body.limit ?? 50), 1, 200);
     const ruleIds = normalizeRuleIds(body.rule_ids);
 
-    // 2) Admin client (solo dopo membership ok)
     const admin = createClient<Database>(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false },
     });
 
-    // 3) Allowlist (fail-closed)
     const actionAllowlist = buildActionAllowlist(body.action_allowlist);
 
-    // 4) Rules resolution: preferiamo quelle già risolte dalla route Next.js (v1-aware),
-    //    altrimenti: v1 tenant-first → fallback legacy view.
     let resolvedRules: NormalizedOpsRule[] = [];
     let rulesSourceUsed: "v1" | "legacy" | "none" = "none";
     let rulesDebug: any = null;
 
     if (Array.isArray(body.rules)) {
-      // DBRaw → normalize (accettiamo solo shape minimamente valida)
       const normFromPayload = (body.rules as any[])
         .map((r) => {
-          // se arrivano già normalizzate, proviamo a usarle direttamente
           const id = safeStr(r?.id).trim().toLowerCase();
           if (!id || !isUuid(id)) return null;
 
@@ -832,7 +848,6 @@ Deno.serve(async (req: Request) => {
         })
         .filter(Boolean) as NormalizedOpsRule[];
 
-      // tenant hard filter (fail-closed)
       const safeTenant = normFromPayload.filter((r) => {
         if (!r.is_active) return false;
         if (ruleIds.length > 0 && !ruleIds.includes(r.id)) return false;
@@ -882,7 +897,6 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // 5) Fail-closed: actions non allowlistate
     const disallowed = resolvedRules
       .filter((r) => !actionIsAllowed(r.action, actionAllowlist))
       .map((r) => ({
@@ -909,7 +923,6 @@ Deno.serve(async (req: Request) => {
     const nowIso = new Date().toISOString();
     const results: Array<Record<string, unknown>> = [];
 
-    // 6) Dedupe/idempotenza: pre-check in 1 chiamata (v1 executions)
     const candidateKeys: string[] = [];
     const existingKeys = new Set<string>();
 
@@ -1018,7 +1031,6 @@ Deno.serve(async (req: Request) => {
           continue;
         }
 
-        // 7) Decision Card + Manuale (solo se execution ok)
         const createdBy = `auth:${mem.user_id}`;
         const cardRes = await upsertDirectorCard({
           admin,

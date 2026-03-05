@@ -1,0 +1,36 @@
+# .github/workflows/cron-memory-daily.yml
+name: cron-memory-daily
+
+on:
+  schedule:
+    - cron: "0 3 * * *" # 03:00 UTC ogni giorno
+  workflow_dispatch: {}
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Call memory-daily cron endpoint (ALL tenants)
+        env:
+          CRON_APP_URL: ${{ secrets.CRON_APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${CRON_APP_URL:-}" ]; then
+            echo "Missing secret: CRON_APP_URL" >&2
+            exit 1
+          fi
+          if [ -z "${CRON_SECRET:-}" ]; then
+            echo "Missing secret: CRON_SECRET" >&2
+            exit 1
+          fi
+
+          echo "Calling: ${CRON_APP_URL}/api/cron/memory-daily (all tenants)"
+          curl -sS -X GET "${CRON_APP_URL}/api/cron/memory-daily" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "User-Agent: github-actions-cron" \
+            --fail
+          echo ""
+          echo "OK"
