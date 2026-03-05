@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase/server";
+import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
@@ -108,7 +109,7 @@ export async function GET(req: Request) {
     const restaurantId = (url.searchParams.get("restaurantId") || "").trim();
     const limit = (url.searchParams.get("limit") || "10").trim();
     const debug = url.searchParams.get("debug"); // qualsiasi valore => debug attivo
-    const force = url.searchParams.get("force"); // qualsiasi valore => force attivo (bypass cooldown lato edge)
+    const force = url.searchParams.get("force"); // qualsiasi valore => bypass cooldown lato edge
 
     if (!restaurantId) {
       return NextResponse.json(
@@ -117,9 +118,10 @@ export async function GET(req: Request) {
       );
     }
 
-    // 1) Supabase SSR client (cookie session) — build-safe
-    const sb = await supabaseServer();
-    if (!sb) {
+    const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
+    const anon = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "").trim();
+
+    if (!supabaseUrl || !anon) {
       return NextResponse.json(
         {
           ok: false,
@@ -129,54 +131,72 @@ export async function GET(req: Request) {
         { status: 503 },
       );
     }
-    const supabase = sb as unknown as SupabaseClient;
 
-    // ✅ Enterprise-safe: identità autentica dal server Supabase Auth
-    const {
-      data: { user },
-      error: userErr,
-    } = await supabase.auth.getUser();
+    // 1) Token opzionale: se presente, usiamo auth via Bearer (non dipende dai cookie SSR)
+    const bearer = extractBearerToken(req);
 
-    if (userErr || !user?.id) {
-      return NextResponse.json(
-        { ok: false, error: "Not authenticated" },
-        { status: 401 },
-      );
-    }
+    // 2) Supabase client per membership check:
+    //    - se bearer presente => client per-request con Authorization header (RLS OK)
+    //    - altrimenti => supabaseServer() (cookie SSR)
+    let supabase: SupabaseClient;
+    let userId = "";
 
-    // ✅ Token per chiamare Edge Function:
-    // - Preferiamo Bearer dal client (es. cron/strumenti/admin)
-    // - Se manca, recuperiamo la sessione server-side dai cookie (UI enterprise, NO console)
-    let accessToken = extractBearerToken(req);
-
-    if (!accessToken) {
-      try {
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-        accessToken = session?.access_token ?? "";
-      } catch {
-        // ignore, gestito sotto
-      }
-    }
-
-    if (!accessToken) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error: "Missing Authorization Bearer token",
-          hint:
-            "Chiamata non autorizzata. Se stai chiamando dall'UI, assicurati di essere loggato e usa fetch con credentials:'include' (cookie session). In alternativa passa Authorization: Bearer <access_token>.",
+    if (bearer) {
+      supabase = createClient(supabaseUrl, anon, {
+        global: {
+          headers: {
+            Authorization: `Bearer ${bearer}`,
+            apikey: anon,
+          },
         },
-        { status: 401 },
-      );
+      });
+
+      const {
+        data: { user },
+        error: userErr,
+      } = await supabase.auth.getUser(bearer);
+
+      if (userErr || !user?.id) {
+        return NextResponse.json(
+          { ok: false, error: "Not authenticated" },
+          { status: 401 },
+        );
+      }
+      userId = user.id;
+    } else {
+      // Cookie SSR path
+      const sb = await supabaseServer();
+      if (!sb) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error:
+              "Supabase not configured (missing NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY)",
+          },
+          { status: 503 },
+        );
+      }
+      supabase = sb as unknown as SupabaseClient;
+
+      const {
+        data: { user },
+        error: userErr,
+      } = await supabase.auth.getUser();
+
+      if (userErr || !user?.id) {
+        return NextResponse.json(
+          { ok: false, error: "Not authenticated" },
+          { status: 401 },
+        );
+      }
+      userId = user.id;
     }
 
-    // 2) SaaS guard per-tenant (usa user.id autenticato)
+    // 3) SaaS guard per-tenant (membership-first)
     const guard = await isRestaurantMember({
       supabase,
       restaurantId,
-      userId: user.id,
+      userId,
     });
 
     if (!guard.ok) {
@@ -186,21 +206,39 @@ export async function GET(req: Request) {
       );
     }
 
-    // 3) Call Edge Function
+    // 4) Call Edge Function
+    // NB: Authorization per edge = bearer se presente; altrimenti proviamo sessione SSR
+    let accessToken = bearer;
+
+    if (!accessToken) {
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        accessToken = session?.access_token ?? "";
+      } catch {
+        // ignore
+      }
+    }
+
+    if (!accessToken) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Missing Authorization Bearer token",
+          hint:
+            "Chiamata non autorizzata. Passa Authorization: Bearer <access_token> (UI lo fa automaticamente dal Director Lab).",
+        },
+        { status: 401 },
+      );
+    }
+
     const fnUrl =
       `https://xvnfqrknlrwnrelgbuju.functions.supabase.co/ops-director-notifier` +
       `?restaurantId=${encodeURIComponent(restaurantId)}` +
       `&limit=${encodeURIComponent(limit)}` +
       (debug ? "&debug=1" : "") +
       (force ? "&force=1" : "");
-
-    const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    if (!anon) {
-      return NextResponse.json(
-        { ok: false, error: "Missing NEXT_PUBLIC_SUPABASE_ANON_KEY" },
-        { status: 500 },
-      );
-    }
 
     const res = await fetch(fnUrl, {
       method: "GET",
