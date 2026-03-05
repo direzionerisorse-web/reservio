@@ -108,6 +108,7 @@ export async function GET(req: Request) {
     const restaurantId = (url.searchParams.get("restaurantId") || "").trim();
     const limit = (url.searchParams.get("limit") || "10").trim();
     const debug = url.searchParams.get("debug"); // qualsiasi valore => debug attivo
+    const force = url.searchParams.get("force"); // qualsiasi valore => force attivo (bypass cooldown lato edge)
 
     if (!restaurantId) {
       return NextResponse.json(
@@ -144,15 +145,28 @@ export async function GET(req: Request) {
     }
 
     // ✅ Token per chiamare Edge Function:
-    // - niente getSession() => niente warning “insecure user object”
-    // - preferiamo Bearer dal client; se manca, errore esplicito
-    const accessToken = extractBearerToken(req);
+    // - Preferiamo Bearer dal client (es. cron/strumenti/admin)
+    // - Se manca, recuperiamo la sessione server-side dai cookie (UI enterprise, NO console)
+    let accessToken = extractBearerToken(req);
+
+    if (!accessToken) {
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        accessToken = session?.access_token ?? "";
+      } catch {
+        // ignore, gestito sotto
+      }
+    }
+
     if (!accessToken) {
       return NextResponse.json(
         {
           ok: false,
           error: "Missing Authorization Bearer token",
-          hint: "Chiama questa route passando Authorization: Bearer <access_token> (puoi ottenere il token lato client).",
+          hint:
+            "Chiamata non autorizzata. Se stai chiamando dall'UI, assicurati di essere loggato e usa fetch con credentials:'include' (cookie session). In alternativa passa Authorization: Bearer <access_token>.",
         },
         { status: 401 },
       );
@@ -177,7 +191,8 @@ export async function GET(req: Request) {
       `https://xvnfqrknlrwnrelgbuju.functions.supabase.co/ops-director-notifier` +
       `?restaurantId=${encodeURIComponent(restaurantId)}` +
       `&limit=${encodeURIComponent(limit)}` +
-      (debug ? "&debug=1" : "");
+      (debug ? "&debug=1" : "") +
+      (force ? "&force=1" : "");
 
     const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     if (!anon) {
