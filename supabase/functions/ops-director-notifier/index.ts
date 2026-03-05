@@ -326,16 +326,126 @@ function getCtaHrefFromCard(card: CardsRow): string | null {
   }
 }
 
-function buildCardsMessage(cards: CardsRow[], restaurantId: string): string {
+// ======================
+// ✅ CTA assolute (baseUrl)
+// ======================
+
+function sanitizeBaseUrl(maybeUrl: string | null): string | null {
+  const s = (maybeUrl ?? "").trim();
+  if (!s) return null;
+  try {
+    const u = new URL(s);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+    return `${u.protocol}//${u.host}`;
+  } catch {
+    return null;
+  }
+}
+
+function absoluteHref(baseUrl: string | null, href: string): string {
+  const h = (href ?? "").trim();
+  if (!h) return "";
+
+  // already absolute
+  if (/^https?:\/\//i.test(h)) return h;
+
+  // cannot absolutize without base
+  if (!baseUrl) return h;
+
+  // ensure leading /
+  const path = h.startsWith("/") ? h : `/${h}`;
+  return `${baseUrl}${path}`;
+}
+
+function pickBaseUrlFromRequest(req: Request): string | null {
+  // Priority: header x-base-url, then query baseUrl
+  const h = sanitizeBaseUrl(req.headers.get("x-base-url"));
+  if (h) return h;
+
+  try {
+    const u = new URL(req.url);
+    const q = sanitizeBaseUrl(u.searchParams.get("baseUrl"));
+    if (q) return q;
+  } catch {
+    // ignore
+  }
+
+  return null;
+}
+
+// ======================
+// ✅ “Direttore” = azioni immediate
+// ======================
+
+function buildImmediateActions(cards: CardsRow[], topSeverity: CardSeverity): string[] {
+  // Heuristic: usa testo title/summary/category per suggerimenti “da ristorante”.
+  const text = cards
+    .map((c) => `${c.title ?? ""} ${c.summary ?? ""} ${c.category ?? ""}`)
+    .join(" ")
+    .toLowerCase();
+
+  const out: string[] = [];
+
+  // Sempre: primo minuto operativo
+  out.push("Vai subito in cucina/pizzeria e chiedi i tempi reali delle comande in coda.");
+  out.push("Passa ai tavoli coinvolti: aggiorna i clienti e proponi un piccolo ‘tampone’ (pane, acqua, check rapido).");
+  out.push("Controlla il pass: comande bloccate, stampanti/bon, piatti in attesa, eventuali richiami.");
+
+  // Se sembra legato a tavoli/attese
+  if (
+    text.includes("tavol") ||
+    text.includes("attesa") ||
+    text.includes("ritard") ||
+    text.includes("blocc")
+  ) {
+    out.push("Chiedi al responsabile di sala (o al capo rango di turno) perché si è creato il collo di bottiglia e cosa serve adesso.");
+  }
+
+  // Se sembra legato a cucina
+  if (
+    text.includes("cucina") ||
+    text.includes("pizzer") ||
+    text.includes("forno") ||
+    text.includes("comand")
+  ) {
+    out.push("Se il problema è cucina: separa i piatti ‘veloci’ dai ‘lunghi’ e fai uscire subito qualcosa per sbloccare la sala.");
+  }
+
+  // Se critical: azione “coordinamento”
+  if (topSeverity === "critical") {
+    out.push("Coordina 1 persona in sala per ‘gestione attese’: un solo referente che aggiorna tavoli e tiene il punto con cucina.");
+  }
+
+  // Tienila corta: Telegram deve essere immediato
+  return out.slice(0, 6);
+}
+
+function buildCardsMessage(params: {
+  cards: CardsRow[];
+  restaurantId: string;
+  baseUrl: string | null;
+}): string {
+  const { cards, restaurantId, baseUrl } = params;
+
   const lines: string[] = [];
 
   const sev = maxSeverity(cards);
+
+  // Header più “da ristorante” (senza linguaggio dev)
   const header =
     sev === "critical"
-      ? "🚨 Director 2030 • Azione immediata"
-      : "⚠️ Director 2030 • Decision Cards";
+      ? "🚨 Direttore Operativo • Azione immediata"
+      : "⚠️ Direttore Operativo • Attenzione";
   lines.push(header);
-  lines.push(`Tenant: ${restaurantId}`);
+
+  // (tenant id resta utile per debug interno; lo teniamo ma non invasivo)
+  lines.push(`Ristorante: ${restaurantId}`);
+  lines.push("");
+
+  // Suggerimenti operativi immediati
+  lines.push("Cosa fare adesso (60 secondi):");
+  const actions = buildImmediateActions(cards, sev);
+  for (const a of actions) lines.push(`• ${a}`);
   lines.push("");
 
   // Sort: rank_score first (runtime model), then severity, then priority_score/priority, then created_at
@@ -372,6 +482,7 @@ function buildCardsMessage(cards: CardsRow[], restaurantId: string): string {
     return (b.created_at ?? "").localeCompare(a.created_at ?? "");
   });
 
+  lines.push("Dettagli rilevati:");
   for (const c of sorted) {
     const s = pickCardSeverity(c);
     const icon = s === "critical" ? "🚨" : s === "warn" ? "⚠️" : "ℹ️";
@@ -402,13 +513,32 @@ function buildCardsMessage(cards: CardsRow[], restaurantId: string): string {
     }
     if (summary) lines.push(`  - ${summary}`);
 
+    // CTA dalla card (se presente) -> assoluta
     const href = getCtaHrefFromCard(c);
-    if (href) lines.push(`  - CTA: ${href}`);
+    if (href) {
+      const abs = absoluteHref(baseUrl, href);
+      lines.push(`  - Apri dettaglio: ${abs}`);
+    }
 
     lines.push("");
   }
 
-  lines.push("Apri Cockpit Live per azioni e dettagli.");
+  // CTA standard assolute (sempre)
+  const directorUrl = absoluteHref(baseUrl, "/admin/director");
+  const dashboardUrl = absoluteHref(baseUrl, "/admin/admin-dashboard");
+  const docsUrl = absoluteHref(baseUrl, "/admin/docs");
+
+  lines.push("Azioni rapide:");
+  lines.push("");
+  lines.push(`Apri Direttore`);
+  lines.push(directorUrl);
+  lines.push("");
+  lines.push(`Apri Centro di Controllo`);
+  lines.push(dashboardUrl);
+  lines.push("");
+  lines.push(`Apri Documenti Operativi`);
+  lines.push(docsUrl);
+
   return lines.join("\n").trim();
 }
 
@@ -418,8 +548,8 @@ function buildWhatsappPrefillText(
 ): string {
   const sev = maxSeverity(cards);
   const head =
-    sev === "critical" ? "DIRECTOR 2030: CRITICO" : "DIRECTOR 2030: ATTENZIONE";
-  const top = `${head}\nTenant: ${restaurantId}\n`;
+    sev === "critical" ? "DIRECTOR: CRITICO" : "DIRECTOR: ATTENZIONE";
+  const top = `${head}\nRistorante: ${restaurantId}\n`;
 
   const items = [...cards]
     .sort((a, b) => {
@@ -464,10 +594,10 @@ function buildTestMessage(params: {
   note?: string | null;
 }): string {
   const lines: string[] = [];
-  lines.push("✅ WePAX • Director 2030");
-  lines.push("Ping test notifiche");
+  lines.push("✅ WePAX • Direttore Operativo");
+  lines.push("Test notifiche");
   lines.push("");
-  lines.push(`Tenant: ${params.restaurantId}`);
+  lines.push(`Ristorante: ${params.restaurantId}`);
   lines.push(`Cards aperte: ${params.cardsFound}`);
   lines.push(`Ora: ${new Date().toLocaleString("it-IT")}`);
   if (params.note) {
@@ -1072,7 +1202,7 @@ Deno.serve(async (req: Request) => {
             tg.bot_token,
             chatId,
             up.ok
-              ? "✅ WePAX collegato. Notifiche Director 2030 attive su questa chat."
+              ? "✅ WePAX collegato. Notifiche Direttore attive su questa chat."
               : `⚠️ WePAX: collegamento non riuscito. ${
                   up.error ? `(${safeStr(up.error, 180)}) ` : ""
                 }Riprova /start oppure apri l'Admin.`,
@@ -1125,6 +1255,9 @@ Deno.serve(async (req: Request) => {
       asBool(getQueryParam(req.url, "test"), false);
 
     const admin = createAdminClient();
+
+    // ✅ Base URL per CTA assolute (da gateway Next: header x-base-url o query baseUrl)
+    const baseUrl = pickBaseUrlFromRequest(req);
 
     // 1) Config per-tenant
     const cfgRes = await admin
@@ -1223,7 +1356,10 @@ Deno.serve(async (req: Request) => {
         dedup: { dedup_key: null, cooldown_sec: null, skipped: false },
         log: { attempted: false, inserted: false },
         debug: debug
-          ? { note: "No warn/critical open/todo/pending cards." }
+          ? {
+              note: "No warn/critical open/todo/pending cards.",
+              baseUrl: baseUrl ?? null,
+            }
           : null,
       } as Record<string, Json>;
 
@@ -1325,6 +1461,7 @@ Deno.serve(async (req: Request) => {
           telegram_getMe: null,
           telegram_getChat: null,
           note: "Force/test enabled: ping sent even with zero cards (bypasses cooldown).",
+          baseUrl: baseUrl ?? null,
         };
         const me = await telegramGetMe(tg.bot_token);
         dbg.telegram_getMe = me as unknown as Json;
@@ -1540,6 +1677,7 @@ Deno.serve(async (req: Request) => {
             telegram_getMe: null,
             telegram_getChat: null,
             note: "Skipped by cooldown. To bypass cooldown, call with &force=1.",
+            baseUrl: baseUrl ?? null,
           };
           const me = await telegramGetMe(tg.bot_token);
           dbg.telegram_getMe = me as unknown as Json;
@@ -1553,11 +1691,15 @@ Deno.serve(async (req: Request) => {
     } else if (debug) {
       responseBase.debug = {
         note: "Force/test enabled: bypass cooldown/dedup checks.",
+        baseUrl: baseUrl ?? null,
       } as unknown as Json;
     }
 
     // 6) Build message + send Telegram
-    const text = safeStr(buildCardsMessage(cards, restaurantId), 3500);
+    const text = safeStr(
+      buildCardsMessage({ cards, restaurantId, baseUrl }),
+      3500,
+    );
 
     await writeDirectorRuntime(admin, restaurantId, {
       status: "sending",
@@ -1573,6 +1715,7 @@ Deno.serve(async (req: Request) => {
         telegram_getMe: null,
         telegram_getChat: null,
         note: "If getChat fails with 'chat not found', the chat_id is wrong for this bot OR the bot is not in that chat (or missing -100... for supergroups).",
+        baseUrl: baseUrl ?? null,
       };
 
       const me = await telegramGetMe(tg.bot_token);

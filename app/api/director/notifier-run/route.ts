@@ -12,8 +12,6 @@ async function isRestaurantMember(params: {
 }): Promise<{ ok: true; role?: string | null } | { ok: false; error: string }> {
   const { supabase, restaurantId, userId } = params;
 
-  // 1) Proviamo RPC (se esiste): è pulito SaaS
-  // Nota: non sappiamo il nome del parametro, quindi tentiamo due varianti.
   try {
     const a = await supabase.rpc("is_restaurant_member", {
       p_restaurant_id: restaurantId,
@@ -22,7 +20,7 @@ async function isRestaurantMember(params: {
       const allowed = typeof a.data === "boolean" ? a.data : !!a.data;
       return allowed
         ? { ok: true, role: null }
-        : { ok: false, error: "Forbidden (not member of restaurant)" };
+        : { ok: false, error: "Accesso negato (utente non associato al ristorante)" };
     }
 
     const b = await supabase.rpc("is_restaurant_member", {
@@ -32,14 +30,12 @@ async function isRestaurantMember(params: {
       const allowed = typeof b.data === "boolean" ? b.data : !!b.data;
       return allowed
         ? { ok: true, role: null }
-        : { ok: false, error: "Forbidden (not member of restaurant)" };
+        : { ok: false, error: "Accesso negato (utente non associato al ristorante)" };
     }
   } catch {
-    // ignore, fallback sotto
+    // ignore
   }
 
-  // 2) Fallback: tabella membership (molto comune nei tuoi schemi)
-  //    Robust: alcuni schemi usano user_id, altri auth_user_id
   const tryMembership = async (userCol: "user_id" | "auth_user_id") => {
     try {
       const { data, error } = await supabase
@@ -60,32 +56,30 @@ async function isRestaurantMember(params: {
 
   const first = await tryMembership("user_id");
   if (first?.error) {
-    // se la colonna non esiste o altra anomalia, proviamo l’altra
     const second = await tryMembership("auth_user_id");
     if (second?.error) {
       return {
         ok: false,
-        error: `Membership check failed: ${second.error.message}`,
+        error: `Impossibile verificare l’accesso: ${second.error.message}`,
       };
     }
     if (!second?.data) {
-      return { ok: false, error: "Forbidden (not member of restaurant)" };
+      return { ok: false, error: "Accesso negato (utente non associato al ristorante)" };
     }
     const role = (second.data as { role?: string | null }).role ?? null;
     return { ok: true, role };
   }
 
   if (!first?.data) {
-    // non membro via user_id -> proviamo auth_user_id
     const second = await tryMembership("auth_user_id");
     if (second?.error) {
       return {
         ok: false,
-        error: `Membership check failed: ${second.error.message}`,
+        error: `Impossibile verificare l’accesso: ${second.error.message}`,
       };
     }
     if (!second?.data) {
-      return { ok: false, error: "Forbidden (not member of restaurant)" };
+      return { ok: false, error: "Accesso negato (utente non associato al ristorante)" };
     }
     const role = (second.data as { role?: string | null }).role ?? null;
     return { ok: true, role };
@@ -103,17 +97,84 @@ function extractBearerToken(req: Request): string {
   return m ? m[1].trim() : "";
 }
 
+function isObject(x: unknown): x is Record<string, unknown> {
+  return !!x && typeof x === "object" && !Array.isArray(x);
+}
+
+/**
+ * Calcola base URL assoluto (protocol + host) senza dipendere dal dominio finale.
+ * Priorità:
+ * - x-forwarded-proto + x-forwarded-host (Vercel / proxy)
+ * - host + (proto best-effort)
+ * - fallback opzionale: NEXT_PUBLIC_SITE_URL
+ */
+function getRequestBaseUrl(req: Request): string {
+  const h = req.headers;
+
+  const xfProto = (h.get("x-forwarded-proto") || "").split(",")[0]?.trim();
+  const xfHost = (h.get("x-forwarded-host") || "").split(",")[0]?.trim();
+  const host = (h.get("host") || "").split(",")[0]?.trim();
+
+  const fallbackSite = (process.env.NEXT_PUBLIC_SITE_URL || "").trim();
+
+  const proto = xfProto || "https";
+  const finalHost = xfHost || host;
+
+  if (finalHost) return `${proto}://${finalHost}`;
+
+  if (fallbackSite) {
+    try {
+      const u = new URL(fallbackSite);
+      return `${u.protocol}//${u.host}`;
+    } catch {
+      // ignore
+    }
+  }
+
+  return "";
+}
+
+async function fetchEdge(params: {
+  fnUrl: string;
+  anon: string;
+  serviceRole: string;
+  directorSecret: string;
+  baseUrl: string;
+}): Promise<{ status: number; text: string }> {
+  const { fnUrl, anon, serviceRole, directorSecret, baseUrl } = params;
+
+  const res = await fetch(fnUrl, {
+    method: "GET",
+    headers: {
+      // Edge usa createAdminClient() (service role) per DB,
+      // ma la route notifier è protetta da x-director-secret:
+      "x-director-secret": directorSecret,
+
+      // Passiamo base URL al notifier per costruire CTA assolute (Telegram richiede URL assoluti).
+      ...(baseUrl ? { "x-base-url": baseUrl } : {}),
+
+      // Lasciamo comunque Authorization con service role (non fa male, utile in debug/telemetry)
+      Authorization: `Bearer ${serviceRole}`,
+      apikey: anon,
+    },
+    cache: "no-store",
+  });
+
+  const text = await res.text();
+  return { status: res.status, text };
+}
+
 export async function GET(req: Request) {
   try {
     const url = new URL(req.url);
     const restaurantId = (url.searchParams.get("restaurantId") || "").trim();
     const limit = (url.searchParams.get("limit") || "10").trim();
-    const debug = url.searchParams.get("debug"); // qualsiasi valore => debug attivo
-    const force = url.searchParams.get("force"); // qualsiasi valore => bypass cooldown lato edge
+    const debug = url.searchParams.get("debug");
+    const force = url.searchParams.get("force");
 
     if (!restaurantId) {
       return NextResponse.json(
-        { ok: false, error: "Missing restaurantId" },
+        { ok: false, error: "Manca il ristorante (restaurantId)" },
         { status: 400 },
       );
     }
@@ -126,29 +187,21 @@ export async function GET(req: Request) {
         {
           ok: false,
           error:
-            "Supabase not configured (missing NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY)",
+            "Configurazione mancante: collegamento al database non disponibile",
         },
         { status: 503 },
       );
     }
 
-    // 1) Token opzionale: se presente, usiamo auth via Bearer (non dipende dai cookie SSR)
+    // Auth utente: Bearer (preferito) oppure cookie SSR
     const bearer = extractBearerToken(req);
 
-    // 2) Supabase client per membership check:
-    //    - se bearer presente => client per-request con Authorization header (RLS OK)
-    //    - altrimenti => supabaseServer() (cookie SSR)
     let supabase: SupabaseClient;
     let userId = "";
 
     if (bearer) {
       supabase = createClient(supabaseUrl, anon, {
-        global: {
-          headers: {
-            Authorization: `Bearer ${bearer}`,
-            apikey: anon,
-          },
-        },
+        global: { headers: { Authorization: `Bearer ${bearer}`, apikey: anon } },
       });
 
       const {
@@ -158,20 +211,19 @@ export async function GET(req: Request) {
 
       if (userErr || !user?.id) {
         return NextResponse.json(
-          { ok: false, error: "Not authenticated" },
+          { ok: false, error: "Accesso richiesto" },
           { status: 401 },
         );
       }
       userId = user.id;
     } else {
-      // Cookie SSR path
       const sb = await supabaseServer();
       if (!sb) {
         return NextResponse.json(
           {
             ok: false,
             error:
-              "Supabase not configured (missing NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY)",
+              "Configurazione mancante: collegamento al database non disponibile",
           },
           { status: 503 },
         );
@@ -185,14 +237,14 @@ export async function GET(req: Request) {
 
       if (userErr || !user?.id) {
         return NextResponse.json(
-          { ok: false, error: "Not authenticated" },
+          { ok: false, error: "Accesso richiesto" },
           { status: 401 },
         );
       }
       userId = user.id;
     }
 
-    // 3) SaaS guard per-tenant (membership-first)
+    // Membership-first guard
     const guard = await isRestaurantMember({
       supabase,
       restaurantId,
@@ -206,61 +258,94 @@ export async function GET(req: Request) {
       );
     }
 
-    // 4) Call Edge Function
-    // NB: Authorization per edge = bearer se presente; altrimenti proviamo sessione SSR
-    let accessToken = bearer;
-
-    if (!accessToken) {
-      try {
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-        accessToken = session?.access_token ?? "";
-      } catch {
-        // ignore
-      }
-    }
-
-    if (!accessToken) {
+    // Service role (per chiamare Edge in modalità trusted)
+    const serviceRole = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+    if (!serviceRole) {
       return NextResponse.json(
         {
           ok: false,
-          error: "Missing Authorization Bearer token",
+          error: "Configurazione server incompleta (chiave servizio mancante)",
           hint:
-            "Chiamata non autorizzata. Passa Authorization: Bearer <access_token> (UI lo fa automaticamente dal Director Lab).",
+            "Configura SUPABASE_SERVICE_ROLE_KEY lato server (dev/prod). È necessaria per il Director gateway.",
         },
-        { status: 401 },
+        { status: 500 },
       );
     }
 
-    const fnUrl =
+    // Secret per proteggere la Edge Function
+    const directorSecret = (process.env.DIRECTOR_NOTIFIER_SECRET || "").trim();
+    if (!directorSecret) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Configurazione server incompleta (secret notifier mancante)",
+          hint:
+            "Imposta DIRECTOR_NOTIFIER_SECRET in .env.local (server) e come secret sulla Edge ops-director-notifier. È l'header x-director-secret richiesto dall'Edge.",
+        },
+        { status: 500 },
+      );
+    }
+
+    // ✅ Base URL assoluto (per CTA Telegram)
+    const baseUrl = getRequestBaseUrl(req);
+
+    const fnUrlBase =
       `https://xvnfqrknlrwnrelgbuju.functions.supabase.co/ops-director-notifier` +
       `?restaurantId=${encodeURIComponent(restaurantId)}` +
       `&limit=${encodeURIComponent(limit)}` +
       (debug ? "&debug=1" : "") +
       (force ? "&force=1" : "");
 
-    const res = await fetch(fnUrl, {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        apikey: anon,
-      },
-      cache: "no-store",
+    // Per robustezza: passiamo baseUrl anche in querystring (oltre che header)
+    const fnUrl =
+      baseUrl ? `${fnUrlBase}&baseUrl=${encodeURIComponent(baseUrl)}` : fnUrlBase;
+
+    const edge = await fetchEdge({
+      fnUrl,
+      anon,
+      serviceRole,
+      directorSecret,
+      baseUrl,
     });
 
-    const text = await res.text();
     let payload: Json | { raw: string };
-
     try {
-      payload = text ? (JSON.parse(text) as Json) : null;
+      payload = edge.text ? (JSON.parse(edge.text) as Json) : null;
     } catch {
-      payload = { raw: text };
+      payload = { raw: edge.text };
     }
 
-    return NextResponse.json(payload, { status: res.status });
+    if (debug) {
+      const out =
+        isObject(payload)
+          ? {
+              ...payload,
+              _meta: {
+                edge_auth: "service_role",
+                edge_status: edge.status,
+                gateway_has_director_secret: true,
+                gateway_base_url: baseUrl || null,
+              },
+            }
+          : {
+              payload,
+              _meta: {
+                edge_auth: "service_role",
+                edge_status: edge.status,
+                gateway_has_director_secret: true,
+                gateway_base_url: baseUrl || null,
+              },
+            };
+
+      return NextResponse.json(out, { status: edge.status });
+    }
+
+    return NextResponse.json(payload, { status: edge.status });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "unknown error";
-    return NextResponse.json({ ok: false, error: msg }, { status: 500 });
+    return NextResponse.json(
+      { ok: false, error: "Errore interno: riprova tra poco", detail: msg },
+      { status: 500 },
+    );
   }
 }
