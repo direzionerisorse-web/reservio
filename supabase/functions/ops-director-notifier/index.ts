@@ -8,7 +8,10 @@
 // - Reliability: mai 502 (best-effort su fetch/insert)
 // - Dedup + cooldown per-tenant
 // - POLICY: NOTIFICA SOLO warn + critical (info resta solo UI)
-
+import {
+  computeRankScore,
+  extractImpactConfidenceFromCard,
+} from "../_shared/director_severity_model_v1.ts";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
@@ -335,30 +338,63 @@ function buildCardsMessage(cards: CardsRow[], restaurantId: string): string {
   lines.push(`Tenant: ${restaurantId}`);
   lines.push("");
 
-  // Sort: critical first, then warn, then score/priority
+  // Sort: rank_score first (runtime model), then severity, then priority_score/priority, then created_at
   const sorted = [...cards].sort((a, b) => {
     const sa = pickCardSeverity(a);
     const sb = pickCardSeverity(b);
+
+    const ia = extractImpactConfidenceFromCard(a as unknown);
+    const ib = extractImpactConfidenceFromCard(b as unknown);
+
+    const ra = computeRankScore({
+      priorityScore: Number(a.priority_score ?? a.priority ?? 0),
+      severity: sa,
+      impact: ia.impact,
+      confidence: ia.confidence,
+    });
+
+    const rb = computeRankScore({
+      priorityScore: Number(b.priority_score ?? b.priority ?? 0),
+      severity: sb,
+      impact: ib.impact,
+      confidence: ib.confidence,
+    });
+
+    if (rb !== ra) return rb - ra;
+
     const dr = severityRank(sb) - severityRank(sa);
     if (dr !== 0) return dr;
+
     const pa = Number(a.priority_score ?? a.priority ?? 0);
     const pb = Number(b.priority_score ?? b.priority ?? 0);
     if (Number.isFinite(pb) && Number.isFinite(pa) && pb !== pa) return pb - pa;
+
     return (b.created_at ?? "").localeCompare(a.created_at ?? "");
   });
 
   for (const c of sorted) {
     const s = pickCardSeverity(c);
     const icon = s === "critical" ? "🚨" : s === "warn" ? "⚠️" : "ℹ️";
+
+    const ic = extractImpactConfidenceFromCard(c as unknown);
+    const rank = computeRankScore({
+      priorityScore: Number(c.priority_score ?? c.priority ?? 0),
+      severity: s,
+      impact: ic.impact,
+      confidence: ic.confidence,
+    });
+
     const score = Number(c.priority_score ?? c.priority ?? 0);
     const scoreTxt =
-      Number.isFinite(score) && score > 0 ? `P${Math.round(score)}` : "P?";
+      Number.isFinite(score) && score >= 0 ? `P${Math.round(score)}` : "P?";
+    const rankTxt = `R${Math.round(rank)}`;
+
     const title = (c.title ?? "").trim() || "Card";
     const summary = (c.summary ?? "").trim();
     const cat = (c.category ?? "").trim();
     const date = (c.related_date ?? "").trim();
 
-    lines.push(`${icon} [${scoreTxt}] ${title}`);
+    lines.push(`${icon} [${rankTxt} • ${scoreTxt}] ${title}`);
     if (cat || date) {
       lines.push(
         `  - ${[cat || null, date || null].filter(Boolean).join(" · ")}`,
@@ -386,10 +422,30 @@ function buildWhatsappPrefillText(
   const top = `${head}\nTenant: ${restaurantId}\n`;
 
   const items = [...cards]
-    .sort(
-      (a, b) =>
-        severityRank(pickCardSeverity(b)) - severityRank(pickCardSeverity(a)),
-    )
+    .sort((a, b) => {
+      const sa = pickCardSeverity(a);
+      const sb = pickCardSeverity(b);
+
+      const ia = extractImpactConfidenceFromCard(a as unknown);
+      const ib = extractImpactConfidenceFromCard(b as unknown);
+
+      const ra = computeRankScore({
+        priorityScore: Number(a.priority_score ?? a.priority ?? 0),
+        severity: sa,
+        impact: ia.impact,
+        confidence: ia.confidence,
+      });
+
+      const rb = computeRankScore({
+        priorityScore: Number(b.priority_score ?? b.priority ?? 0),
+        severity: sb,
+        impact: ib.impact,
+        confidence: ib.confidence,
+      });
+
+      if (rb !== ra) return rb - ra;
+      return severityRank(sb) - severityRank(sa);
+    })
     .slice(0, 6) // keep short: WhatsApp-friendly
     .map((c) => {
       const s = pickCardSeverity(c);
