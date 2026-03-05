@@ -6,34 +6,39 @@ import { cookies, headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-type DirectorCardStatus =
-  | "open"
-  | "ack"
-  | "todo"
-  | "pending"
-  | "done"
-  | "dismissed"
-  | "closed"
-  | "archived"
-  | string;
-
-type DirectorCardSeverity = "info" | "warn" | "critical" | string;
+type DirectorCardStatus = "open" | "ack" | "done" | "dismissed" | string;
 
 type DirectorCard = {
   id: string;
   restaurant_id?: string | null;
+
   title?: string | null;
   summary?: string | null;
-  message?: string | null;
+  reason?: string | null;
+
   status?: DirectorCardStatus | null;
-  severity?: DirectorCardSeverity | null;
+
+  // Schema STEP A: priority 0..100
   priority?: number | null;
-  priority_score?: number | null;
+  category?: string | null;
+  area_id?: string | null;
   related_date?: string | null;
+
+  dedup_key?: string | null;
+  valid_from?: string | null;
+  valid_to?: string | null;
+
   created_at?: string | null;
   updated_at?: string | null;
-  dedup_key?: string | null;
-  fingerprint?: string | null;
+
+  // Schema STEP A
+  evidence_json?: unknown[] | null;
+  cta_json?: unknown | null;
+  tags?: string[] | null;
+  payload_json?: unknown | null;
+
+  // legacy fallback (se in qualche env esiste ancora)
+  message?: string | null;
   evidence?: unknown[] | null;
   cta?: unknown[] | null;
 };
@@ -43,7 +48,7 @@ type DirectorSearchParams = {
   card?: string;
   q?: string;
   status?: string;
-  severity?: string;
+  prio?: string; // ✅ nuovo filtro priorità (u/w/i)
   view?: string; // ✅ preset vista (es: "watch")
   ok?: string;
   err?: string;
@@ -59,6 +64,17 @@ function safeStr(v: unknown): string {
 
 function asArray<T>(v: unknown): T[] {
   return Array.isArray(v) ? (v as T[]) : [];
+}
+
+function asNumber(v: unknown): number {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function clampInt(n: number, min: number, max: number): number {
+  if (!Number.isFinite(n)) return min;
+  return Math.max(min, Math.min(max, Math.trunc(n)));
 }
 
 function fmtDateTimeIT(iso: string | null | undefined): string {
@@ -82,44 +98,41 @@ function fmtDateTimeIT(iso: string | null | undefined): string {
 function labelStatus(raw: string): string {
   const v = (raw || "").toLowerCase();
   if (v === "open") return "Nuovo";
-  if (v === "todo") return "Preso in carico";
-  if (v === "pending") return "In attesa";
+  if (v === "ack") return "Preso in carico";
   if (v === "done") return "Risolto";
-  if (v === "closed") return "Chiuso";
-  if (v === "archived") return "Archiviato";
+  if (v === "dismissed") return "Archiviato";
   if (!v || v === "—") return "—";
   return raw;
 }
 
-function labelPriority(raw: string): string {
-  const v = (raw || "").toLowerCase();
-  if (v === "critical") return "Urgente";
-  if (v === "warn" || v === "warning") return "Attenzione";
-  if (v === "info") return "Info";
-  if (!v || v === "—") return "—";
-  return raw;
+function labelPrioBucket(bucket: string): string {
+  const v = (bucket || "").toLowerCase();
+  if (v === "u") return "Urgente";
+  if (v === "w") return "Attenzione";
+  if (v === "i") return "Info";
+  if (!v) return "Tutte";
+  return bucket;
 }
 
-function badgeClass(kind: "status" | "severity", value: string): string {
+function prioBucketFromPriority(p: number): "u" | "w" | "i" {
+  // soglie semplici e leggibili
+  if (p >= 80) return "u";
+  if (p >= 50) return "w";
+  return "i";
+}
+
+function prioBadgeClass(bucket: "u" | "w" | "i"): string {
+  if (bucket === "u") return "bg-red-500/18 text-red-100 ring-1 ring-red-500/35";
+  if (bucket === "w") return "bg-yellow-500/18 text-yellow-100 ring-1 ring-yellow-500/35";
+  return "bg-sky-500/18 text-sky-100 ring-1 ring-sky-500/35";
+}
+
+function statusBadgeClass(value: string): string {
   const v = value.toLowerCase();
-
-  if (kind === "severity") {
-    if (v === "critical") return "bg-red-500/15 text-red-200 ring-1 ring-red-500/30";
-    if (v === "warn" || v === "warning")
-      return "bg-yellow-500/15 text-yellow-100 ring-1 ring-yellow-500/30";
-    if (v === "info") return "bg-sky-500/15 text-sky-100 ring-1 ring-sky-500/30";
-    return "bg-zinc-500/15 text-zinc-200 ring-1 ring-zinc-500/30";
-  }
-
-  // status
   if (v === "open") return "bg-emerald-500/15 text-emerald-100 ring-1 ring-emerald-500/30";
-  if (v === "ack") return "bg-blue-500/15 text-blue-100 ring-1 ring-blue-500/30";
-  if (v === "todo") return "bg-violet-500/15 text-violet-100 ring-1 ring-violet-500/30";
-  if (v === "pending") return "bg-yellow-500/15 text-yellow-100 ring-1 ring-yellow-500/30";
+  if (v === "ack") return "bg-violet-500/15 text-violet-100 ring-1 ring-violet-500/30";
   if (v === "done") return "bg-slate-500/15 text-slate-100 ring-1 ring-slate-500/30";
-  if (v === "dismissed") return "bg-zinc-600/15 text-zinc-200 ring-1 ring-zinc-500/30";
-  if (v === "closed") return "bg-slate-500/15 text-slate-100 ring-1 ring-slate-500/30";
-  if (v === "archived") return "bg-zinc-500/15 text-zinc-200 ring-1 ring-zinc-500/30";
+  if (v === "dismissed") return "bg-zinc-500/15 text-zinc-200 ring-1 ring-zinc-500/30";
   return "bg-zinc-500/15 text-zinc-200 ring-1 ring-zinc-500/30";
 }
 
@@ -180,7 +193,7 @@ async function patchCardStatus(
   origin: string,
   cookieHeader: string,
   cardId: string,
-  status: "todo" | "done" | "archived"
+  status: "ack" | "done" | "dismissed"
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const url = `${origin}/api/director/cards/${encodeURIComponent(cardId)}`;
 
@@ -221,10 +234,10 @@ function CardRow({ c, selectedId }: { c: DirectorCard; selectedId: string }) {
   const title = safeStr(c.title) || "Segnalazione";
   const summary = safeStr(c.summary) || safeStr(c.message);
   const statusRaw = safeStr(c.status) || "—";
-  const severityRaw = safeStr(c.severity) || "—";
-  const statusLabel = labelStatus(statusRaw);
-  const severityLabel = labelPriority(severityRaw);
   const createdAt = fmtDateTimeIT(c.created_at);
+
+  const p = clampInt(asNumber(c.priority), 0, 100);
+  const bucket = prioBucketFromPriority(p);
 
   const selected = selectedId && selectedId === id;
 
@@ -248,18 +261,19 @@ function CardRow({ c, selectedId }: { c: DirectorCard; selectedId: string }) {
             <span
               className={[
                 "rounded-full px-2 py-0.5 text-[11px] font-medium",
-                badgeClass("severity", severityRaw),
+                prioBadgeClass(bucket),
               ].join(" ")}
+              title={`priorità: ${p}/100`}
             >
-              {severityLabel}
+              {labelPrioBucket(bucket)}
             </span>
             <span
               className={[
                 "rounded-full px-2 py-0.5 text-[11px] font-medium",
-                badgeClass("status", statusRaw),
+                statusBadgeClass(statusRaw),
               ].join(" ")}
             >
-              {statusLabel}
+              {labelStatus(statusRaw)}
             </span>
           </div>
           <div className="text-[11px] text-white/50">{createdAt}</div>
@@ -297,14 +311,14 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
   const selectedId = safeStr(sp?.card);
   const q = safeStr(sp?.q).trim();
   const statusFilter = safeStr(sp?.status).trim();
-  const severityFilter = safeStr(sp?.severity).trim();
-  const view = safeStr(sp?.view).trim().toLowerCase(); // ✅ preset
+  const prioFilter = safeStr(sp?.prio).trim().toLowerCase(); // u/w/i
+  const view = safeStr(sp?.view).trim().toLowerCase(); // watch
 
   async function actionSetStatus(formData: FormData) {
     "use server";
     const cardId = safeStr(formData.get("card_id")).trim();
-    const next = safeStr(formData.get("next_status")).trim() as "todo" | "done" | "archived";
-    if (!cardId || (next !== "todo" && next !== "done" && next !== "archived")) {
+    const next = safeStr(formData.get("next_status")).trim() as "ack" | "done" | "dismissed";
+    if (!cardId || (next !== "ack" && next !== "done" && next !== "dismissed")) {
       redirect("/admin/director");
     }
 
@@ -326,52 +340,91 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
   const okMsg = safeStr(sp?.ok);
   const errMsg = safeStr(sp?.err);
 
-  const listRes = await fetchJSON<DirectorCard[]>(origin, cookieHeader, `/api/director/cards`);
-  const cards = listRes.ok ? asArray<DirectorCard>(listRes.data) : [];
+  const listRes = await fetchJSON<any>(origin, cookieHeader, `/api/director/cards`);
+  const itemsRaw = listRes.ok ? (listRes.data as any) : null;
+  const cards = listRes.ok
+    ? asArray<DirectorCard>(itemsRaw && typeof itemsRaw === "object" && "items" in itemsRaw ? (itemsRaw as any).items : itemsRaw)
+    : [];
 
-  const filtered = cards.filter((c) => {
-    const title = (safeStr(c.title) || "").toLowerCase();
-    const sum = (safeStr(c.summary) || safeStr(c.message) || "").toLowerCase();
-    const st = (safeStr(c.status) || "").toLowerCase();
-    const sev = (safeStr(c.severity) || "").toLowerCase();
+  // Filtra + ordina “da Direzione”
+  const filtered = cards
+    .filter((c) => {
+      const title = (safeStr(c.title) || "").toLowerCase();
+      const sum = (safeStr(c.summary) || safeStr(c.message) || "").toLowerCase();
+      const st = (safeStr(c.status) || "").toLowerCase();
+      const p = clampInt(asNumber(c.priority), 0, 100);
+      const bucket = prioBucketFromPriority(p);
 
-    // ✅ Vista "Da vedere" (coerente col badge): Nuovo OR Urgente
-    // - Nuovo = status=open
-    // - Urgente = severity=critical
-    if (view === "watch") {
-      const isNew = st === "open";
-      const isUrgent = sev === "critical";
-      if (!isNew && !isUrgent) return false;
-    } else {
-      // ✅ filtri classici (combinati = AND)
-      if (statusFilter && st !== statusFilter.toLowerCase()) return false;
-      if (severityFilter && sev !== severityFilter.toLowerCase()) return false;
-    }
+      // ✅ Vista "Da vedere" (coerente col badge): Nuovo OR Urgente (priority>=80)
+      if (view === "watch") {
+        const isNew = st === "open";
+        const isUrgent = p >= 80;
+        if (!isNew && !isUrgent) return false;
+      } else {
+        if (statusFilter && st !== statusFilter.toLowerCase()) return false;
+        if (prioFilter && bucket !== prioFilter) return false;
+      }
 
-    if (q) {
-      const qq = q.toLowerCase();
-      if (!title.includes(qq) && !sum.includes(qq) && !safeStr(c.id).toLowerCase().includes(qq)) return false;
-    }
-    return true;
-  });
+      if (q) {
+        const qq = q.toLowerCase();
+        if (!title.includes(qq) && !sum.includes(qq) && !safeStr(c.id).toLowerCase().includes(qq)) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      // Ordine Direzione:
+      // 1) Urgente (priority desc)
+      // 2) Nuovo prima di Preso in carico
+      // 3) poi Risolto, poi Archiviato
+      const pa = clampInt(asNumber(a.priority), 0, 100);
+      const pb = clampInt(asNumber(b.priority), 0, 100);
+
+      const sa = (safeStr(a.status) || "").toLowerCase();
+      const sb = (safeStr(b.status) || "").toLowerCase();
+
+      const rankStatus = (s: string) => {
+        if (s === "open") return 0;
+        if (s === "ack") return 1;
+        if (s === "done") return 2;
+        if (s === "dismissed") return 3;
+        return 9;
+      };
+
+      // urgent first by priority
+      if (pa !== pb) return pb - pa;
+
+      const ra = rankStatus(sa);
+      const rb = rankStatus(sb);
+      if (ra !== rb) return ra - rb;
+
+      const ua = safeStr(a.updated_at);
+      const ub = safeStr(b.updated_at);
+      if (ua && ub) return ub.localeCompare(ua);
+      return 0;
+    });
 
   const detailRes = selectedId
     ? await fetchJSON<DirectorCard>(origin, cookieHeader, `/api/director/cards/${encodeURIComponent(selectedId)}`)
     : null;
   const selected = detailRes && detailRes.ok ? (detailRes.data as DirectorCard) : null;
 
-  const filtersAreCombined = view !== "watch" && !!statusFilter && !!severityFilter;
+  const filtersAreCombined = view !== "watch" && !!statusFilter && !!prioFilter;
 
+  // Tendine più leggibili
   const selectCls =
-    "rounded-xl border border-white/20 bg-zinc-900/70 px-3 py-2 text-sm text-white outline-none " +
-    "focus:border-white/35 focus:bg-zinc-900/90";
+    "rounded-xl border border-white/20 bg-zinc-900/75 px-3 py-2 text-sm text-white outline-none " +
+    "focus:border-white/40 focus:bg-zinc-900/95";
 
   const inputCls =
-    "col-span-1 rounded-xl border border-white/20 bg-zinc-900/60 px-3 py-2 text-sm text-white " +
-    "placeholder:text-white/50 outline-none focus:border-white/35 focus:bg-zinc-900/85 sm:col-span-3";
+    "col-span-1 rounded-xl border border-white/20 bg-zinc-900/65 px-3 py-2 text-sm text-white " +
+    "placeholder:text-white/55 outline-none focus:border-white/40 focus:bg-zinc-900/90 sm:col-span-3";
 
   const buttonCls =
     "rounded-xl border border-white/15 bg-white/12 px-3 py-2 text-sm font-medium text-white hover:bg-white/18";
+
+  // Totali utili
+  const totalUrgent = cards.filter((c) => clampInt(asNumber(c.priority), 0, 100) >= 80).length;
+  const totalNew = cards.filter((c) => (safeStr(c.status) || "").toLowerCase() === "open").length;
 
   return (
     <div className="min-h-[calc(100vh-0px)] bg-zinc-950 text-white">
@@ -399,8 +452,8 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
           <div className="mt-4 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-100">
             <div className="font-semibold">Impossibile caricare le segnalazioni</div>
             <div className="mt-1 text-red-100/80">
-              {listRes.status ? `Codice ${listRes.status}: ` : ""}
-              {listRes.error}
+              {("status" in listRes && listRes.status) ? `Codice ${(listRes as any).status}: ` : ""}
+              {("error" in listRes && (listRes as any).error) ? (listRes as any).error : "Errore"}
             </div>
           </div>
         ) : null}
@@ -411,25 +464,17 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
             <div className="flex items-center justify-between gap-3">
               <div className="text-sm font-semibold">Elenco</div>
               <div className="text-xs text-white/60">
-                {filtered.length} / {cards.length}
+                {filtered.length} / {cards.length} •{" "}
+                <span className="text-white/75">Nuove</span>: {totalNew} •{" "}
+                <span className="text-white/75">Urgenti</span>: {totalUrgent}
               </div>
             </div>
 
             <form className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3" action="/admin/director" method="get">
-              <input
-                name="q"
-                defaultValue={q}
-                placeholder="Cerca..."
-                className={inputCls}
-              />
+              <input name="q" defaultValue={q} placeholder="Cerca..." className={inputCls} />
 
               {/* ✅ Preset "Da vedere" (coerente col badge) */}
-              <select
-                name="view"
-                defaultValue={view}
-                className={selectCls}
-                title="Vista rapida"
-              >
+              <select name="view" defaultValue={view} className={selectCls} title="Vista rapida">
                 <option value="">Vista: normale</option>
                 <option value="watch">Da vedere (Nuovo + Urgente)</option>
               </select>
@@ -443,24 +488,22 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
               >
                 <option value="">Stato: tutti</option>
                 <option value="open">Nuovo</option>
-                <option value="todo">Preso in carico</option>
-                <option value="pending">In attesa</option>
+                <option value="ack">Preso in carico</option>
                 <option value="done">Risolto</option>
-                <option value="closed">Chiuso</option>
-                <option value="archived">Archiviato</option>
+                <option value="dismissed">Archiviato</option>
               </select>
 
               <select
-                name="severity"
-                defaultValue={severityFilter}
+                name="prio"
+                defaultValue={prioFilter}
                 className={selectCls}
                 disabled={view === "watch"}
                 title={view === "watch" ? "Disattivato: usa 'Da vedere'" : "Filtra per priorità"}
               >
                 <option value="">Priorità: tutte</option>
-                <option value="critical">Urgente</option>
-                <option value="warn">Attenzione</option>
-                <option value="info">Info</option>
+                <option value="u">Urgente</option>
+                <option value="w">Attenzione</option>
+                <option value="i">Info</option>
               </select>
 
               <button type="submit" className={buttonCls}>
@@ -470,9 +513,10 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
 
             {filtersAreCombined ? (
               <div className="mt-2 rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-xs text-white/70">
-                Nota: stai filtrando <span className="text-white/85">Stato</span> e <span className="text-white/85">Priorità</span>{" "}
-                insieme. In questo caso l’elenco mostra solo chi è <span className="text-white/85">Nuovo E Urgente</span>.
-                Se vuoi vedere tutto quello “da attenzionare”, usa{" "}
+                Nota: stai filtrando <span className="text-white/85">Stato</span> e{" "}
+                <span className="text-white/85">Priorità</span> insieme. Qui l’elenco mostra solo chi rispetta{" "}
+                <span className="text-white/85">entrambi</span>.
+                Se vuoi la lista “da attenzionare” in blocco, usa{" "}
                 <span className="text-white/85">Da vedere (Nuovo + Urgente)</span>.
               </div>
             ) : null}
@@ -505,8 +549,8 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
               <div className="mt-4 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-100">
                 <div className="font-semibold">Impossibile aprire la scheda</div>
                 <div className="mt-1 text-red-100/80">
-                  {detailRes.status ? `Codice ${detailRes.status}: ` : ""}
-                  {detailRes.error}
+                  {(detailRes as any).status ? `Codice ${(detailRes as any).status}: ` : ""}
+                  {(detailRes as any).error}
                 </div>
               </div>
             ) : null}
@@ -523,23 +567,37 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
                     {safeStr(selected.summary) || safeStr(selected.message) || "—"}
                   </div>
 
+                  {safeStr(selected.reason) ? (
+                    <div className="text-sm text-white/60">
+                      <span className="text-white/75">Motivo:</span> {safeStr(selected.reason)}
+                    </div>
+                  ) : null}
+
                   <div className="mt-2 flex flex-wrap gap-2">
+                    {(() => {
+                      const p = clampInt(asNumber(selected.priority), 0, 100);
+                      const bucket = prioBucketFromPriority(p);
+                      return (
+                        <span
+                          className={[
+                            "rounded-full px-3 py-1 text-xs font-medium",
+                            prioBadgeClass(bucket),
+                          ].join(" ")}
+                        >
+                          priorità: {labelPrioBucket(bucket)} ({p}/100)
+                        </span>
+                      );
+                    })()}
+
                     <span
                       className={[
                         "rounded-full px-3 py-1 text-xs font-medium",
-                        badgeClass("severity", safeStr(selected.severity) || "—"),
-                      ].join(" ")}
-                    >
-                      priorità: {labelPriority(safeStr(selected.severity) || "—")}
-                    </span>
-                    <span
-                      className={[
-                        "rounded-full px-3 py-1 text-xs font-medium",
-                        badgeClass("status", safeStr(selected.status) || "—"),
+                        statusBadgeClass(safeStr(selected.status) || "—"),
                       ].join(" ")}
                     >
                       stato: {labelStatus(safeStr(selected.status) || "—")}
                     </span>
+
                     <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/80 ring-1 ring-white/10">
                       creata: {fmtDateTimeIT(selected.created_at)}
                     </span>
@@ -553,7 +611,7 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
                     <div className="mt-3 flex flex-wrap gap-2">
                       <form action={actionSetStatus}>
                         <input type="hidden" name="card_id" value={safeStr(selected.id)} />
-                        <input type="hidden" name="next_status" value="todo" />
+                        <input type="hidden" name="next_status" value="ack" />
                         <button type="submit" className={buttonCls}>
                           Preso in carico
                         </button>
@@ -569,26 +627,26 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
 
                       <form action={actionSetStatus}>
                         <input type="hidden" name="card_id" value={safeStr(selected.id)} />
-                        <input type="hidden" name="next_status" value="archived" />
+                        <input type="hidden" name="next_status" value="dismissed" />
                         <button type="submit" className={buttonCls}>
                           Archiviato
                         </button>
                       </form>
                     </div>
                     <div className="mt-2 text-xs text-white/60">
-                      “Preso in carico” quando lo assegni, “Risolto” quando hai chiuso, “Archiviato” quando non serve più tenerlo in vista.
+                      “Preso in carico” quando lo prendi tu, “Risolto” quando chiudi, “Archiviato” quando non serve più tenerlo in vista.
                     </div>
                   </div>
                 </div>
 
                 <div className="mt-6">
                   <div className="text-sm font-semibold">Dettagli e prove</div>
-                  <JsonBlock value={selected.evidence ?? []} />
+                  <JsonBlock value={selected.evidence_json ?? selected.evidence ?? []} />
                 </div>
 
                 <div className="mt-6">
                   <div className="text-sm font-semibold">Azioni suggerite</div>
-                  <JsonBlock value={selected.cta ?? []} />
+                  <JsonBlock value={selected.cta_json ?? selected.cta ?? []} />
                 </div>
 
                 <div className="mt-6">
@@ -603,12 +661,12 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
                       <div className="mt-1 break-all">{safeStr(selected.dedup_key) || "—"}</div>
                     </div>
                     <div className="rounded-2xl border border-white/10 bg-black/20 p-3 text-xs text-white/75">
-                      <div className="text-white/50">fingerprint</div>
-                      <div className="mt-1 break-all">{safeStr(selected.fingerprint) || "—"}</div>
-                    </div>
-                    <div className="rounded-2xl border border-white/10 bg-black/20 p-3 text-xs text-white/75">
                       <div className="text-white/50">related_date</div>
                       <div className="mt-1 break-all">{safeStr(selected.related_date) || "—"}</div>
+                    </div>
+                    <div className="rounded-2xl border border-white/10 bg-black/20 p-3 text-xs text-white/75">
+                      <div className="text-white/50">priority</div>
+                      <div className="mt-1 break-all">{String(clampInt(asNumber(selected.priority), 0, 100))}</div>
                     </div>
                   </div>
                 </div>
