@@ -82,12 +82,14 @@ type OpsRulesRow = {
   config_json: Json | null;
   created_at: string | null;
   updated_at: string | null;
+  // NOTE: legacy non aveva action garantita; la ricaviamo da config_json se serve
 };
 
 type OpsRuleExecutionRow = {
   dedupe_key: string | null;
 };
 
+// For v1 rules we intentionally keep it loose (DBRaw → normalize)
 type OpsRulesV1Raw = Record<string, any>;
 
 type Database = {
@@ -137,10 +139,14 @@ type Database = {
 type RunRequest = {
   restaurant_id?: string;
   dry_run?: boolean;
+
   window_key?: string;
+
   rule_ids?: string[];
   limit?: number;
+
   include_global?: boolean;
+
   rules_source?: "v1" | "legacy" | "none" | string;
   rules?: unknown;
   action_allowlist?: unknown;
@@ -148,7 +154,7 @@ type RunRequest = {
 
 type NormalizedOpsRule = {
   id: string;
-  restaurant_id: string | null;
+  restaurant_id: string | null; // null = globale
   is_active: boolean;
   priority: number;
   rule_type: string;
@@ -159,7 +165,7 @@ type NormalizedOpsRule = {
   description: string;
   config_json: Json | null;
   updated_at: string | null;
-  action: string;
+  action: string; // fondamentale per allowlist
   source: "v1" | "legacy";
 };
 
@@ -375,6 +381,8 @@ function normalizeFromV1(raw: any): NormalizedOpsRule | null {
         ? raw.active
         : true;
 
+  // NOTE: we keep rule priority loose here (for sorting rules), but Director cards
+  // are normalized later to canonical 0..100 via normalizePriorityScore().
   const priority = clampInt(
     Number(raw?.priority ?? raw?.priority_score ?? raw?.score ?? 0),
     0,
@@ -444,6 +452,8 @@ function normalizeFromLegacy(raw: OpsRulesRow): NormalizedOpsRule | null {
   const restaurant_id = rid && isUuid(rid) ? rid : null;
 
   const is_active = typeof raw?.is_active === "boolean" ? raw.is_active : true;
+
+  // NOTE: keep loose here; cards normalize later
   const priority = clampInt(Number(raw?.priority ?? 0), 0, 9999);
 
   const rule_type = safeStr(raw?.rule_type ?? "playbook").trim() || "playbook";
@@ -631,8 +641,11 @@ async function upsertDirectorCard(params: {
     resultJson,
   } = params;
 
+  // Canonical Director scoring: ALWAYS 0..100
   const priorityScore = normalizePriorityScore({ priority: ruleRow.priority });
   const severity = normalizeCardSeverityMaybe(null, priorityScore);
+
+  // Legacy + canonical aligned
   const priority = priorityScore;
 
   const section = safeStr(ruleRow.section).trim();
@@ -1041,6 +1054,54 @@ Deno.serve(async (req: Request) => {
       };
 
       if (!dryRun) {
+        const skipExecutionInsert =
+          isManualLegacyLabRuleAllowed({
+            action: r.action,
+            source: r.source,
+            windowKey,
+          });
+
+        if (skipExecutionInsert) {
+          const createdBy = `auth:${mem.user_id}`;
+          const cardRes = await upsertDirectorCard({
+            admin,
+            restaurantId,
+            dedupKey: dedupeKey,
+            nowIso,
+            windowKey,
+            createdBy,
+            ruleRow: r,
+            resultJson: {
+              ...resultJson,
+              note:
+                "Manual legacy lab run: execution log skipped to avoid schema mismatch on ops_rule_executions_v1.",
+            },
+          });
+
+          results.push({
+            rule_id: ruleId,
+            dedupe_key: dedupeKey,
+            status: "ok",
+            deduped: false,
+            execution_log_skipped: true,
+            director_card: cardRes.ok
+              ? {
+                  ok: true,
+                  manual_url: cardRes.manual_url,
+                  manual_search: cardRes.manual_search,
+                }
+              : { ok: false, error: cardRes.error, code: cardRes.code },
+          });
+
+          if (cardRes.ok) {
+            countOk++;
+            existingKeys.add(dedupeKey);
+          } else {
+            countErr++;
+          }
+          continue;
+        }
+
         const insertPayload: OpsRuleExecutionInsert = {
           restaurant_id: restaurantId,
           rule_id: ruleId,
