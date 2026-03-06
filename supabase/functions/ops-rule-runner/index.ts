@@ -31,7 +31,7 @@ type OpsDirectorCardInsert = {
   valid_from: string;
   valid_to?: string | null;
   created_by: string;
-  updated_at?: string; // may be NOT NULL in your schema; we set it anyway
+  updated_at?: string;
   title: string;
   summary: string;
   reason?: string | null;
@@ -52,7 +52,7 @@ type OpsDirectorCardInsert = {
 
 type OpsRuleExecutionInsert = {
   restaurant_id: string;
-  rule_id: string; // uuid
+  rule_id: string;
   executed_at: string;
   status: string;
   mode_used: string;
@@ -69,7 +69,7 @@ type RestaurantMemberRow = {
 };
 
 type OpsRulesRow = {
-  id: string; // uuid (view)
+  id: string;
   restaurant_id: string | null;
   is_active: boolean;
   priority: number | null;
@@ -82,14 +82,12 @@ type OpsRulesRow = {
   config_json: Json | null;
   created_at: string | null;
   updated_at: string | null;
-  // NOTE: legacy non aveva action garantita; la ricaviamo da config_json se serve
 };
 
 type OpsRuleExecutionRow = {
   dedupe_key: string | null;
 };
 
-// For v1 rules we intentionally keep it loose (DBRaw → normalize)
 type OpsRulesV1Raw = Record<string, any>;
 
 type Database = {
@@ -139,14 +137,10 @@ type Database = {
 type RunRequest = {
   restaurant_id?: string;
   dry_run?: boolean;
-
   window_key?: string;
-
   rule_ids?: string[];
   limit?: number;
-
   include_global?: boolean;
-
   rules_source?: "v1" | "legacy" | "none" | string;
   rules?: unknown;
   action_allowlist?: unknown;
@@ -154,7 +148,7 @@ type RunRequest = {
 
 type NormalizedOpsRule = {
   id: string;
-  restaurant_id: string | null; // null = globale
+  restaurant_id: string | null;
   is_active: boolean;
   priority: number;
   rule_type: string;
@@ -165,7 +159,7 @@ type NormalizedOpsRule = {
   description: string;
   config_json: Json | null;
   updated_at: string | null;
-  action: string; // fondamentale per allowlist
+  action: string;
   source: "v1" | "legacy";
 };
 
@@ -295,7 +289,9 @@ function normalizeCardSeverityMaybe(raw: unknown, score: number): CardSeverity {
   return pickSeverityFromScore(score);
 }
 
-function buildManualSearch(r: Pick<NormalizedOpsRule, "section" | "rule_type" | "title">): string {
+function buildManualSearch(
+  r: Pick<NormalizedOpsRule, "section" | "rule_type" | "title">,
+): string {
   const section = safeStr(r.section).trim();
   const ruleType = safeStr(r.rule_type).trim();
   const title = safeStr(r.title).trim();
@@ -344,6 +340,22 @@ function actionIsAllowed(action: string, allow: Set<string>) {
   return allow.has(a) || allow.has(a.toLowerCase()) || allow.has(a.toUpperCase());
 }
 
+function isManualLegacyLabRuleAllowed(params: {
+  action: string | null | undefined;
+  source: "v1" | "legacy";
+  windowKey: string;
+}): boolean {
+  const action = safeStr(params.action).trim();
+  const source = params.source;
+  const windowKey = safeStr(params.windowKey).trim();
+
+  return (
+    source === "legacy" &&
+    action === "" &&
+    windowKey.startsWith("manual|card-live-")
+  );
+}
+
 // ─────────────────────────────────────────────────────────────
 // DBRaw → normalize rules
 // ─────────────────────────────────────────────────────────────
@@ -363,8 +375,6 @@ function normalizeFromV1(raw: any): NormalizedOpsRule | null {
         ? raw.active
         : true;
 
-  // NOTE: we keep rule priority loose here (for sorting rules), but Director cards
-  // are normalized later to canonical 0..100 via normalizePriorityScore().
   const priority = clampInt(
     Number(raw?.priority ?? raw?.priority_score ?? raw?.score ?? 0),
     0,
@@ -388,7 +398,9 @@ function normalizeFromV1(raw: any): NormalizedOpsRule | null {
         : null;
 
   const section = safeStr(raw?.section ?? raw?.area ?? raw?.department ?? "").trim();
-  const title = safeStr(raw?.title ?? raw?.name ?? "Regola operativa").trim() || "Regola operativa";
+  const title =
+    safeStr(raw?.title ?? raw?.name ?? "Regola operativa").trim() ||
+    "Regola operativa";
   const description = safeStr(raw?.description ?? raw?.desc ?? "").trim();
 
   const config_json =
@@ -399,7 +411,9 @@ function normalizeFromV1(raw: any): NormalizedOpsRule | null {
       raw?.config ??
       null) as Json | null;
 
-  const updated_at = (typeof raw?.updated_at === "string" ? raw.updated_at : null) as string | null;
+  const updated_at = (typeof raw?.updated_at === "string"
+    ? raw.updated_at
+    : null) as string | null;
 
   const action =
     safeStr(raw?.action ?? raw?.rule_action ?? raw?.action_key ?? raw?.key ?? "").trim();
@@ -430,8 +444,6 @@ function normalizeFromLegacy(raw: OpsRulesRow): NormalizedOpsRule | null {
   const restaurant_id = rid && isUuid(rid) ? rid : null;
 
   const is_active = typeof raw?.is_active === "boolean" ? raw.is_active : true;
-
-  // NOTE: keep loose here; cards normalize later
   const priority = clampInt(Number(raw?.priority ?? 0), 0, 9999);
 
   const rule_type = safeStr(raw?.rule_type ?? "playbook").trim() || "playbook";
@@ -447,7 +459,8 @@ function normalizeFromLegacy(raw: OpsRulesRow): NormalizedOpsRule | null {
         : null;
 
   const section = safeStr(raw?.section ?? "").trim();
-  const title = safeStr(raw?.title ?? "Regola operativa").trim() || "Regola operativa";
+  const title =
+    safeStr(raw?.title ?? "Regola operativa").trim() || "Regola operativa";
   const description = safeStr(raw?.description ?? "").trim();
   const config_json = (raw?.config_json ?? null) as Json | null;
 
@@ -455,9 +468,11 @@ function normalizeFromLegacy(raw: OpsRulesRow): NormalizedOpsRule | null {
 
   const actionFromConfig =
     config_json && typeof config_json === "object" && !Array.isArray(config_json)
-      ? safeStr((config_json as any)?.action ??
-        (config_json as any)?.rule_action ??
-        (config_json as any)?.action_key)
+      ? safeStr(
+          (config_json as any)?.action ??
+            (config_json as any)?.rule_action ??
+            (config_json as any)?.action_key,
+        )
       : "";
 
   const action = actionFromConfig.trim();
@@ -533,7 +548,11 @@ async function loadRulesTenantFirst(params: {
       debug.v1.count = activeOnly.length;
 
       if (activeOnly.length > 0) {
-        return { rules: sortRulesTenantFirst(restaurantId, activeOnly), source: "v1" as const, debug };
+        return {
+          rules: sortRulesTenantFirst(restaurantId, activeOnly),
+          source: "v1" as const,
+          debug,
+        };
       }
     }
   } catch (e: any) {
@@ -612,11 +631,8 @@ async function upsertDirectorCard(params: {
     resultJson,
   } = params;
 
-  // Canonical Director scoring: ALWAYS 0..100
   const priorityScore = normalizePriorityScore({ priority: ruleRow.priority });
   const severity = normalizeCardSeverityMaybe(null, priorityScore);
-
-  // Legacy + canonical aligned
   const priority = priorityScore;
 
   const section = safeStr(ruleRow.section).trim();
@@ -847,9 +863,11 @@ Deno.serve(async (req: Request) => {
                   ? Number(r.confidence)
                   : null,
             section: safeStr(r?.section ?? "").trim(),
-            title: safeStr(r?.title ?? "Regola operativa").trim() || "Regola operativa",
+            title:
+              safeStr(r?.title ?? "Regola operativa").trim() || "Regola operativa",
             description: safeStr(r?.description ?? "").trim(),
-            config_json: (r?.config_json ?? r?.payload ?? r?.config ?? null) as Json | null,
+            config_json:
+              (r?.config_json ?? r?.payload ?? r?.config ?? null) as Json | null,
             updated_at: typeof r?.updated_at === "string" ? r.updated_at : null,
             action: safeStr(r?.action ?? "").trim(),
             source: safeStr(r?.source).toLowerCase() === "legacy" ? "legacy" : "v1",
@@ -879,7 +897,12 @@ Deno.serve(async (req: Request) => {
         ruleIds,
       });
       resolvedRules = loaded.rules;
-      rulesSourceUsed = loaded.source === "v1" ? "v1" : loaded.source === "legacy" ? "legacy" : "none";
+      rulesSourceUsed =
+        loaded.source === "v1"
+          ? "v1"
+          : loaded.source === "legacy"
+            ? "legacy"
+            : "none";
       rulesDebug = loaded.debug;
     }
 
@@ -909,7 +932,21 @@ Deno.serve(async (req: Request) => {
     }
 
     const disallowed = resolvedRules
-      .filter((r) => !actionIsAllowed(r.action, actionAllowlist))
+      .filter((r) => {
+        if (actionIsAllowed(r.action, actionAllowlist)) return false;
+
+        if (
+          isManualLegacyLabRuleAllowed({
+            action: r.action,
+            source: r.source,
+            windowKey,
+          })
+        ) {
+          return false;
+        }
+
+        return true;
+      })
       .map((r) => ({
         id: r.id,
         action: r.action || null,
