@@ -649,10 +649,9 @@ export async function POST(req: NextRequest) {
           ? `/admin/director?card=${encodeURIComponent(cardId)}`
           : `/admin/director`;
 
-        const extraLines = [
+                const extraLines = [
           manualUrl ? `📘 Manuale: ${manualUrl}` : null,
           `🗂️ Schede Direttore: ${directorUrl}`,
-          dedupeKeyForCooldown ? `🔁 Dedupe: ${dedupeKeyForCooldown}` : null,
         ].filter(Boolean);
 
         waText =
