@@ -302,7 +302,17 @@ function buildManualSearch(
   const ruleType = safeStr(r.rule_type).trim();
   const title = safeStr(r.title).trim();
 
-  const base = section || ruleType || title || "operativo";
+  const looksTechnicalTitle =
+    title.includes(":") ||
+    title.includes("|") ||
+    title.toLowerCase().includes("playbook") ||
+    title.toLowerCase().includes("rule") ||
+    title.toLowerCase().includes("test");
+
+  const safeTitle =
+    title && !looksTechnicalTitle ? title : "verifica operativa";
+
+  const base = section || safeTitle || ruleType || "operativo";
   return base.length > 80 ? base.slice(0, 80) : base;
 }
 
