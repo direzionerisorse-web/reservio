@@ -1,4 +1,3 @@
-// components/AdminSidebar.tsx
 "use client";
 
 import Link from "next/link";
@@ -29,6 +28,8 @@ import {
   BookOpen,
   Ticket, // ✅ Modern events icon
   ClipboardList, // ✅ Centro di controllo icon
+  Rocket,
+  MoonStar,
 } from "lucide-react";
 
 interface MenuItem {
@@ -151,6 +152,20 @@ const menuItems: MenuItem[] = [
     label: "Turni & Presenze",
     href: "/admin/staff/schedule",
     icon: Calendar,
+    category: "management",
+    prefetch: false,
+  },
+  {
+    label: "Inizio servizio",
+    href: "/admin/service/start",
+    icon: Rocket,
+    category: "management",
+    prefetch: false,
+  },
+  {
+    label: "Fine servizio",
+    href: "/admin/service/end",
+    icon: MoonStar,
     category: "management",
     prefetch: false,
   },
