@@ -9,6 +9,12 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  Radar,
+  Sparkles,
+  Clock3,
+  Layers3,
+  ClipboardList,
+  Package,
 } from "lucide-react";
 
 type BlockCardProps = {
@@ -99,10 +105,205 @@ function BlockCard({ icon: Icon, title, subtitle, items, tone = "sky" }: BlockCa
   );
 }
 
+function ServiceRadar() {
+  return (
+    <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 shadow-[0_20px_80px_rgba(0,0,0,0.35)]">
+      <div className="flex items-start gap-4">
+        <div className="rounded-2xl bg-cyan-500/15 p-3 text-cyan-300">
+          <Radar className="h-5 w-5" />
+        </div>
+
+        <div className="flex-1">
+          <h2 className="text-lg font-semibold text-white">Service Radar</h2>
+          <p className="text-sm text-white/60">Stato rapido della preparazione del servizio.</p>
+
+          <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+            <div className="rounded-xl border border-white/10 bg-black/20 p-3">
+              <div className="text-xs text-white/50">Preparazione</div>
+              <div className="text-lg font-semibold text-white">65%</div>
+            </div>
+
+            <div className="rounded-xl border border-white/10 bg-black/20 p-3">
+              <div className="text-xs text-white/50">Blocchi completati</div>
+              <div className="text-lg font-semibold text-white">3 / 6</div>
+            </div>
+
+            <div className="rounded-xl border border-white/10 bg-black/20 p-3">
+              <div className="text-xs text-white/50">Criticità</div>
+              <div className="text-lg font-semibold text-amber-300">1</div>
+            </div>
+
+            <div className="rounded-xl border border-white/10 bg-black/20 p-3">
+              <div className="text-xs text-white/50">Stato</div>
+              <div className="text-lg font-semibold text-sky-300">Quasi pronto</div>
+            </div>
+          </div>
+
+          <div className="mt-4 text-sm text-white/70">
+            Suggerimento: verifica assegnazione tavoli e briefing team prima dell&apos;apertura.
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function ServiceTimelineAI() {
+  const steps = [
+    {
+      icon: Clock3,
+      title: "Pre-servizio",
+      text: "Preparazione locale, controlli rapidi, briefing e stato iniziale.",
+      tone: "sky",
+    },
+    {
+      icon: Rocket,
+      title: "Apertura",
+      text: "Locale pronto, tavoli assegnati, HACCP verificato, squadra allineata.",
+      tone: "cyan",
+    },
+    {
+      icon: ClipboardList,
+      title: "Durante il servizio",
+      text: "Cockpit, assistente, director, eventi e criticità lavorano insieme.",
+      tone: "amber",
+    },
+    {
+      icon: Package,
+      title: "Chiusura e domani",
+      text: "Debrief, service orders, riordino reparti e passaggio di consegne.",
+      tone: "violet",
+    },
+  ] as const;
+
+  const toneMap = {
+    sky: "bg-sky-500/15 text-sky-300 border-sky-400/20",
+    cyan: "bg-cyan-500/15 text-cyan-300 border-cyan-400/20",
+    amber: "bg-amber-500/15 text-amber-300 border-amber-400/20",
+    violet: "bg-violet-500/15 text-violet-300 border-violet-400/20",
+  } as const;
+
+  return (
+    <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 shadow-[0_20px_80px_rgba(0,0,0,0.35)]">
+      <div className="flex items-start gap-4">
+        <div className="rounded-2xl bg-violet-500/15 p-3 text-violet-300">
+          <Sparkles className="h-5 w-5" />
+        </div>
+
+        <div className="flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-lg font-semibold text-white">Service Timeline AI</h2>
+            <span className="rounded-full border border-violet-400/20 bg-violet-500/15 px-2.5 py-1 text-[11px] font-medium text-violet-200">
+              Director-ready
+            </span>
+          </div>
+
+          <p className="mt-1 text-sm text-white/60">
+            La linea operativa del servizio: aiuta il direttore a capire dove si trova il locale,
+            cosa manca adesso e cosa lasciare pronto per domani.
+          </p>
+
+          <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-4">
+            {steps.map((step) => {
+              const Icon = step.icon;
+              return (
+                <div
+                  key={step.title}
+                  className="rounded-2xl border border-white/10 bg-black/20 p-4"
+                >
+                  <div
+                    className={`inline-flex rounded-2xl border p-3 ${
+                      toneMap[step.tone]
+                    }`}
+                  >
+                    <Icon className="h-5 w-5" />
+                  </div>
+
+                  <div className="mt-3 text-sm font-semibold text-white">{step.title}</div>
+                  <div className="mt-1 text-sm leading-6 text-white/65">{step.text}</div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="mt-5 rounded-2xl border border-white/10 bg-black/20 p-4">
+            <div className="text-sm font-semibold text-white">Perché è forte davvero</div>
+            <div className="mt-2 text-sm leading-6 text-white/70">
+              L&apos;assistente aiuta chi lavora nella pagina, il Director legge il flusso
+              completo, la memoria tiene traccia dei turni, e il locale non si spezza più in
+              schermate isolate. Tutto diventa una sola corsia operativa.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function UnifiedOrdersHub() {
+  return (
+    <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 shadow-[0_20px_80px_rgba(0,0,0,0.35)]">
+      <div className="flex items-start gap-4">
+        <div className="rounded-2xl bg-emerald-500/15 p-3 text-emerald-300">
+          <Layers3 className="h-5 w-5" />
+        </div>
+
+        <div className="flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-lg font-semibold text-white">Foglio unico ordini reparti</h2>
+            <span className="rounded-full border border-emerald-400/20 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-medium text-emerald-200">
+              Input distribuito, controllo centrale
+            </span>
+          </div>
+
+          <p className="mt-1 text-sm text-white/60">
+            Ogni reparto inserisce il proprio ordine, ma la direzione vede tutto in una sola
+            pagina unica pronta per stampa, condivisione e controllo.
+          </p>
+
+          <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-3">
+            <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+              <div className="text-sm font-semibold text-white">Come entra</div>
+              <div className="mt-2 text-sm leading-6 text-white/70">
+                Bar, Sala, Cucina e Pizzeria compilano il loro blocco rapido senza dover vedere
+                tutto il resto.
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+              <div className="text-sm font-semibold text-white">Come converge</div>
+              <div className="mt-2 text-sm leading-6 text-white/70">
+                Tutti gli inserimenti confluiscono in una pagina centrale unica, filtrabile per
+                reparto, urgenza o tipo ordine.
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+              <div className="text-sm font-semibold text-white">Come esce</div>
+              <div className="mt-2 text-sm leading-6 text-white/70">
+                Stampa A4, WhatsApp, Telegram, vista magazzino e passaggio ordinato per chi fa gli
+                acquisti.
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 rounded-2xl border border-white/10 bg-black/20 p-4 text-sm leading-6 text-white/70">
+            La formula giusta è questa: <span className="font-semibold text-white">input per reparto</span>,
+            <span className="font-semibold text-white"> foglio unico centrale</span>,
+            <span className="font-semibold text-white"> output stampabile e condivisibile</span>.
+            Così non si perdono pezzi, non si creano doppioni e il magazzino lavora con un solo foglio pulito.
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function ServiceStartPage() {
   return (
     <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(56,189,248,0.10),transparent_28%),radial-gradient(circle_at_right,rgba(99,102,241,0.10),transparent_24%),linear-gradient(to_bottom,#0a0f1c,#090d18,#070b14)] text-white">
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
+        {/* HEADER */}
         <section className="overflow-hidden rounded-[32px] border border-white/10 bg-white/[0.04] shadow-[0_30px_120px_rgba(0,0,0,0.35)]">
           <div className="relative p-6 sm:p-8 lg:p-10">
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(56,189,248,0.16),transparent_24%),radial-gradient(circle_at_bottom_right,rgba(99,102,241,0.14),transparent_24%)]" />
@@ -123,53 +324,45 @@ export default function ServiceStartPage() {
                   controlli rapidi, prenotazioni da assegnare, briefing team, HACCP apertura
                   e anomalie da risolvere prima di partire.
                 </p>
-
-                <div className="mt-5 flex flex-wrap gap-2">
-                  <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/75">
-                    B con pelle A
-                  </span>
-                  <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/75">
-                    Direttore-first
-                  </span>
-                  <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/75">
-                    Base pronta per Director 2050
-                  </span>
-                </div>
               </div>
 
               <div className="grid min-w-[260px] grid-cols-1 gap-3 sm:grid-cols-3 lg:w-[360px] lg:grid-cols-1">
                 <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
                   <div className="text-xs uppercase tracking-wide text-white/45">Stato</div>
                   <div className="mt-1 text-lg font-semibold text-white">Bozza premium</div>
-                  <div className="mt-1 text-sm text-white/60">Struttura pronta, logica da collegare</div>
+                  <div className="mt-1 text-sm text-white/60">Struttura pronta</div>
                 </div>
 
                 <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
                   <div className="text-xs uppercase tracking-wide text-white/45">Focus</div>
                   <div className="mt-1 text-lg font-semibold text-white">Prima del servizio</div>
-                  <div className="mt-1 text-sm text-white/60">
-                    Preparazione locale, briefing e assegnazioni
-                  </div>
                 </div>
 
                 <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
                   <div className="text-xs uppercase tracking-wide text-white/45">Link rapido</div>
                   <Link
                     href="/admin/tables/advanced-page"
-                    className="mt-1 inline-flex items-center gap-2 text-lg font-semibold text-sky-300 transition hover:text-sky-200"
+                    className="mt-1 inline-flex items-center gap-2 text-lg font-semibold text-sky-300"
                   >
                     Gestione tavoli
                     <ArrowRight className="h-4 w-4" />
                   </Link>
-                  <div className="mt-1 text-sm text-white/60">
-                    Per assegnazioni e controllo tavoli del giorno
-                  </div>
                 </div>
               </div>
             </div>
           </div>
         </section>
 
+        {/* SERVICE RADAR */}
+        <ServiceRadar />
+
+        {/* SERVICE TIMELINE AI */}
+        <ServiceTimelineAI />
+
+        {/* ORDINI REPARTI: LOGICA UNIFICATA */}
+        <UnifiedOrdersHub />
+
+        {/* CHECKLIST */}
         <section className="grid grid-cols-1 gap-5 xl:grid-cols-2">
           <BlockCard
             icon={UtensilsCrossed}
@@ -192,7 +385,7 @@ export default function ServiceStartPage() {
             items={[
               "Verifica prenotazioni del giorno",
               "Assegnazione tavoli e situazioni critiche",
-              "Eventi, feste, buffet e richieste particolari",
+              "Eventi e richieste particolari",
               "Link rapido a Gestione tavoli",
             ]}
           />
@@ -200,52 +393,52 @@ export default function ServiceStartPage() {
           <BlockCard
             icon={ClipboardCheck}
             title="Attrezzature e reparti"
-            subtitle="Controlli rapidi per evitare sorprese a servizio avviato."
+            subtitle="Controlli rapidi per evitare sorprese."
             tone="amber"
             items={[
               "Attrezzature sala pronte",
               "Bar e cucina operativi",
-              "Materiali per eventi o buffet verificati",
-              "Anomalie tecniche iniziali da segnalare",
+              "Materiali eventi verificati",
+              "Anomalie tecniche da segnalare",
             ]}
           />
 
           <BlockCard
             icon={ShieldCheck}
             title="HACCP apertura"
-            subtitle="La parte sicurezza resta dentro il flusso, non a lato."
+            subtitle="La sicurezza resta nel flusso."
             tone="emerald"
             items={[
               "Checklist apertura",
               "Temperature giornaliere",
               "Eventuali note obbligatorie",
-              "Base pronta per collegamento ai run HACCP esistenti",
+              "Collegamento run HACCP",
             ]}
           />
 
           <BlockCard
             icon={Users2}
             title="Briefing team"
-            subtitle="Da fare poco prima dell’accoglienza clienti, senza orario rigido imposto."
+            subtitle="Poco prima dell'accoglienza."
             tone="violet"
             items={[
               "Briefing effettuato",
-              "Informazioni importanti condivise",
-              "Ruoli e assenze chiariti",
-              "Priorità del servizio comunicate",
+              "Informazioni condivise",
+              "Ruoli chiariti",
+              "Priorità servizio",
             ]}
           />
 
           <BlockCard
             icon={AlertTriangle}
             title="Chiusura apertura"
-            subtitle="Conferma finale del responsabile prima di partire."
+            subtitle="Conferma finale prima di partire."
             tone="rose"
             items={[
-              "Stato finale: pronto / pronto con note / non pronto",
-              "Nota del responsabile",
+              "Stato finale",
+              "Nota responsabile",
               "Conferma inizio servizio",
-              "Base pronta per memoria operativa futura",
+              "Memoria operativa futura",
             ]}
           />
         </section>
