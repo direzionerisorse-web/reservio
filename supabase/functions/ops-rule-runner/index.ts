@@ -626,15 +626,26 @@ async function upsertDirectorCard(params: {
   const manualSearch = buildManualSearch(ruleRow);
   const manualUrl = buildManualUrl(manualSearch);
 
-  const cardTitle = titleRaw || "Regola operativa";
+  const looksTechnicalTitle =
+    titleRaw.includes(":") ||
+    titleRaw.includes("|") ||
+    titleRaw.toLowerCase().includes("playbook") ||
+    titleRaw.toLowerCase().includes("rule") ||
+    titleRaw.toLowerCase().includes("test");
+
+  const cardTitle =
+    titleRaw && !looksTechnicalTitle
+      ? titleRaw
+      : "Verifica operativa completata";
+
   const cardSummary =
-    `Controllo automatico eseguito.` +
-    (section ? ` Reparto: ${section}.` : "") +
-    ` (Finestra: ${windowKey})`;
+    "Controllo operativo eseguito automaticamente." +
+    (section ? ` Area: ${section}.` : "") +
+    " Apri il dettaglio per verificare esito e indicazioni.";
 
   const reason =
     safeStr((resultJson as any)?.note) ||
-    "Regola valutata dal Direttore automatico. Nessuna azione reale ancora eseguita (stub).";
+    "Verifica completata dal Direttore Operativo. Nessuna azione automatica eseguita su processi reali.";
 
   const evidenceJson: Json = [
     {
