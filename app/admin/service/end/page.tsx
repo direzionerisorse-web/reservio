@@ -9,6 +9,11 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  Package,
+  Printer,
+  MessageCircle,
+  Send,
+  ListTodo,
 } from "lucide-react";
 
 type BlockCardProps = {
@@ -99,6 +104,30 @@ function BlockCard({ icon: Icon, title, subtitle, items, tone = "sky" }: BlockCa
   );
 }
 
+function ActionChip(props: {
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+}) {
+  const Icon = props.icon;
+  return (
+    <button
+      type="button"
+      className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-white/80 transition hover:bg-white/10 hover:text-white"
+    >
+      <Icon className="h-4 w-4" />
+      {props.label}
+    </button>
+  );
+}
+
+function TinyPill(props: { label: string }) {
+  return (
+    <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-white/70">
+      {props.label}
+    </span>
+  );
+}
+
 export default function ServiceEndPage() {
   return (
     <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(168,85,247,0.10),transparent_28%),radial-gradient(circle_at_right,rgba(59,130,246,0.10),transparent_24%),linear-gradient(to_bottom,#0a0f1c,#090d18,#070b14)] text-white">
@@ -120,8 +149,8 @@ export default function ServiceEndPage() {
 
                 <p className="mt-3 max-w-2xl text-sm leading-6 text-white/70 sm:text-base">
                   Questa pagina sarà il punto finale del direttore: ultime verifiche in sala,
-                  lavaggio e ripristino, controlli HACCP di chiusura, note per domani e
-                  conferma completa di fine servizio.
+                  lavaggio e ripristino, controlli HACCP di chiusura, note per domani,
+                  ordini di servizio, riordino reparti e conferma completa di fine servizio.
                 </p>
 
                 <div className="mt-5 flex flex-wrap gap-2">
@@ -236,6 +265,175 @@ export default function ServiceEndPage() {
             ]}
           />
 
+          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-amber-500/20 backdrop-blur">
+            <div className="flex items-start gap-4">
+              <div className="rounded-2xl bg-amber-500/15 p-3 text-amber-300">
+                <ListTodo className="h-5 w-5" />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base font-semibold text-white">
+                    Ordini di servizio per il prossimo turno
+                  </h2>
+                  <span className="rounded-full border border-amber-400/20 bg-amber-500/15 px-2.5 py-1 text-[11px] font-medium text-amber-200">
+                    Director-ready
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-white/60">
+                  Azioni operative per domani, stampabili e inviabili manualmente allo staff via
+                  WhatsApp o Telegram.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-4">
+              <div className="rounded-2xl border border-white/6 bg-black/20 p-4">
+                <div className="mb-3 flex flex-wrap items-center gap-2">
+                  <TinyPill label="Bar" />
+                  <TinyPill label="Sala" />
+                  <TinyPill label="Cucina" />
+                  <TinyPill label="Pizzeria" />
+                  <TinyPill label="Priorità" />
+                  <TinyPill label="Staff-aware" />
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  <input
+                    className="w-full rounded-xl border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-white outline-none placeholder:text-neutral-500"
+                    placeholder="Titolo ordine di servizio..."
+                  />
+                  <input
+                    className="w-full rounded-xl border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-white outline-none placeholder:text-neutral-500"
+                    placeholder="Reparto o persona da coinvolgere..."
+                  />
+                </div>
+
+                <textarea
+                  className="mt-3 min-h-[96px] w-full rounded-2xl border border-neutral-700 bg-neutral-900 px-3 py-3 text-sm text-white outline-none placeholder:text-neutral-500"
+                  placeholder="Descrizione operativa, criticità, orario consigliato, raccomandazioni per il turno successivo..."
+                />
+
+                <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+                  <div className="rounded-2xl border border-white/6 bg-white/[0.03] p-3">
+                    <div className="text-xs uppercase tracking-wide text-white/45">
+                      Invio manuale
+                    </div>
+                    <div className="mt-2 text-sm text-white/75">
+                      Selezione futura da Staff con numero telefono / contatto Telegram del reparto
+                      o della persona scelta.
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border border-white/6 bg-white/[0.03] p-3">
+                    <div className="text-xs uppercase tracking-wide text-white/45">
+                      Stampa A4
+                    </div>
+                    <div className="mt-2 text-sm text-white/75">
+                      Versione stampabile pulita per reparto, firma o consegna interna.
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <ActionChip icon={Printer} label="Stampa A4" />
+                  <ActionChip icon={MessageCircle} label="WhatsApp" />
+                  <ActionChip icon={Send} label="Telegram" />
+                </div>
+              </div>
+
+              <BlockCard
+                icon={ClipboardList}
+                title="Cosa conterranno"
+                subtitle="Ordini pensati per essere utili davvero al giorno dopo."
+                tone="amber"
+                items={[
+                  "Assegnazioni per reparto o persona specifica",
+                  "Criticità emerse nel turno appena chiuso",
+                  "Menu, tempi, materiali e orari da ricordare",
+                  "Raccomandazioni pratiche per il prossimo servizio",
+                ]}
+              />
+            </div>
+          </section>
+
+          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-cyan-500/20 backdrop-blur xl:col-span-2">
+            <div className="flex items-start gap-4">
+              <div className="rounded-2xl bg-cyan-500/15 p-3 text-cyan-300">
+                <Package className="h-5 w-5" />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base font-semibold text-white">Riordino reparti</h2>
+                  <span className="rounded-full border border-cyan-400/20 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-medium text-cyan-200">
+                    Foglio unico
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-white/60">
+                  Raccolta centralizzata del riordino per Bar, Sala, Cucina e Pizzeria, così chi
+                  gestisce acquisti o magazzino trova tutto in un solo foglio ordinato.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+              {[
+                {
+                  title: "Bar",
+                  placeholder: "Bevande, bicchieri, garnish, cannucce...",
+                },
+                {
+                  title: "Sala",
+                  placeholder: "Tovaglioli, posate, calici, materiale servizio...",
+                },
+                {
+                  title: "Cucina",
+                  placeholder: "Ingredienti, basi, preparazioni, detergenti...",
+                },
+                {
+                  title: "Pizzeria",
+                  placeholder: "Farine, mozzarella, lievito, cartoni, impasti...",
+                },
+              ].map((dept) => (
+                <div
+                  key={dept.title}
+                  className="rounded-2xl border border-white/6 bg-black/20 p-4"
+                >
+                  <div className="text-sm font-semibold text-white">{dept.title}</div>
+                  <textarea
+                    className="mt-3 min-h-[120px] w-full rounded-2xl border border-neutral-700 bg-neutral-900 px-3 py-3 text-sm text-white outline-none placeholder:text-neutral-500"
+                    placeholder={dept.placeholder}
+                  />
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="rounded-2xl border border-white/6 bg-white/[0.03] p-4">
+                <div className="text-sm font-semibold text-white">Output unico per magazzino</div>
+                <div className="mt-2 text-sm text-white/75">
+                  Il riordino di tutti i reparti confluirà in un unico foglio ordinato,
+                  stampabile e condivisibile, senza biglietti sparsi o note perse tra i tavoli.
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-white/6 bg-white/[0.03] p-4">
+                <div className="text-sm font-semibold text-white">Condivisione manuale</div>
+                <div className="mt-2 text-sm text-white/75">
+                  Invio rapido via WhatsApp o Telegram a magazziniere, responsabile acquisti o
+                  caporeparto scelto, usando i contatti presenti in Staff.
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              <ActionChip icon={Printer} label="Genera foglio A4" />
+              <ActionChip icon={MessageCircle} label="WhatsApp" />
+              <ActionChip icon={Send} label="Telegram" />
+            </div>
+          </section>
+
           <BlockCard
             icon={AlertTriangle}
             title="Chiusura finale"
@@ -248,6 +446,23 @@ export default function ServiceEndPage() {
               "Base pronta per memoria operativa futura",
             ]}
           />
+        </section>
+
+        <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] backdrop-blur">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <div className="text-sm font-semibold text-white">Assistente WePAX + Docs AI</div>
+              <div className="mt-1 text-sm text-white/65">
+                Anche qui l&apos;assistente dovrà poter guidare il direttore, spiegare le
+                procedure, aiutare con service orders, riordini, stampa e passaggio di consegne.
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <ActionChip icon={ClipboardList} label="Apri procedura" />
+              <ActionChip icon={MessageCircle} label="Chiedi all’assistente" />
+            </div>
+          </div>
         </section>
       </div>
     </main>
