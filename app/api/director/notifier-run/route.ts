@@ -20,7 +20,7 @@ async function isRestaurantMember(params: {
       const allowed = typeof a.data === "boolean" ? a.data : !!a.data;
       return allowed
         ? { ok: true, role: null }
-        : { ok: false, error: "Accesso negato (utente non associato al ristorante)" };
+        : { ok: false, error: "Forbidden (not member of restaurant)" };
     }
 
     const b = await supabase.rpc("is_restaurant_member", {
@@ -30,7 +30,7 @@ async function isRestaurantMember(params: {
       const allowed = typeof b.data === "boolean" ? b.data : !!b.data;
       return allowed
         ? { ok: true, role: null }
-        : { ok: false, error: "Accesso negato (utente non associato al ristorante)" };
+        : { ok: false, error: "Forbidden (not member of restaurant)" };
     }
   } catch {
     // ignore
@@ -60,11 +60,11 @@ async function isRestaurantMember(params: {
     if (second?.error) {
       return {
         ok: false,
-        error: `Impossibile verificare l’accesso: ${second.error.message}`,
+        error: `Membership check failed: ${second.error.message}`,
       };
     }
     if (!second?.data) {
-      return { ok: false, error: "Accesso negato (utente non associato al ristorante)" };
+      return { ok: false, error: "Forbidden (not member of restaurant)" };
     }
     const role = (second.data as { role?: string | null }).role ?? null;
     return { ok: true, role };
@@ -75,11 +75,11 @@ async function isRestaurantMember(params: {
     if (second?.error) {
       return {
         ok: false,
-        error: `Impossibile verificare l’accesso: ${second.error.message}`,
+        error: `Membership check failed: ${second.error.message}`,
       };
     }
     if (!second?.data) {
-      return { ok: false, error: "Accesso negato (utente non associato al ristorante)" };
+      return { ok: false, error: "Forbidden (not member of restaurant)" };
     }
     const role = (second.data as { role?: string | null }).role ?? null;
     return { ok: true, role };
@@ -101,37 +101,43 @@ function isObject(x: unknown): x is Record<string, unknown> {
   return !!x && typeof x === "object" && !Array.isArray(x);
 }
 
-/**
- * Calcola base URL assoluto (protocol + host) senza dipendere dal dominio finale.
- * Priorità:
- * - x-forwarded-proto + x-forwarded-host (Vercel / proxy)
- * - host + (proto best-effort)
- * - fallback opzionale: NEXT_PUBLIC_SITE_URL
- */
-function getRequestBaseUrl(req: Request): string {
-  const h = req.headers;
+function safeTrim(s: string | null | undefined): string {
+  return (s ?? "").trim();
+}
 
-  const xfProto = (h.get("x-forwarded-proto") || "").split(",")[0]?.trim();
-  const xfHost = (h.get("x-forwarded-host") || "").split(",")[0]?.trim();
-  const host = (h.get("host") || "").split(",")[0]?.trim();
+function normalizeBaseUrl(raw: string | null): string | null {
+  const s = safeTrim(raw);
+  if (!s) return null;
 
-  const fallbackSite = (process.env.NEXT_PUBLIC_SITE_URL || "").trim();
+  // allow only http/https
+  if (!/^https?:\/\//i.test(s)) return null;
 
-  const proto = xfProto || "https";
-  const finalHost = xfHost || host;
+  // remove trailing slash
+  return s.replace(/\/+$/, "");
+}
 
-  if (finalHost) return `${proto}://${finalHost}`;
+function detectBaseUrl(req: Request): string | null {
+  // Vercel / proxies
+  const xfProto = normalizeBaseUrl(
+    (() => {
+      const p = safeTrim(req.headers.get("x-forwarded-proto"));
+      const h =
+        safeTrim(req.headers.get("x-forwarded-host")) ||
+        safeTrim(req.headers.get("host"));
+      if (!p || !h) return null;
+      return `${p}://${h}`;
+    })(),
+  );
 
-  if (fallbackSite) {
-    try {
-      const u = new URL(fallbackSite);
-      return `${u.protocol}//${u.host}`;
-    } catch {
-      // ignore
-    }
+  if (xfProto) return xfProto;
+
+  // fallback: req.url origin
+  try {
+    const u = new URL(req.url);
+    return normalizeBaseUrl(u.origin);
+  } catch {
+    return null;
   }
-
-  return "";
 }
 
 async function fetchEdge(params: {
@@ -139,7 +145,7 @@ async function fetchEdge(params: {
   anon: string;
   serviceRole: string;
   directorSecret: string;
-  baseUrl: string;
+  baseUrl: string | null;
 }): Promise<{ status: number; text: string }> {
   const { fnUrl, anon, serviceRole, directorSecret, baseUrl } = params;
 
@@ -149,10 +155,8 @@ async function fetchEdge(params: {
       // Edge usa createAdminClient() (service role) per DB,
       // ma la route notifier è protetta da x-director-secret:
       "x-director-secret": directorSecret,
-
-      // Passiamo base URL al notifier per costruire CTA assolute (Telegram richiede URL assoluti).
+      // Base URL per CTA assolute (deep link Telegram)
       ...(baseUrl ? { "x-base-url": baseUrl } : {}),
-
       // Lasciamo comunque Authorization con service role (non fa male, utile in debug/telemetry)
       Authorization: `Bearer ${serviceRole}`,
       apikey: anon,
@@ -174,7 +178,7 @@ export async function GET(req: Request) {
 
     if (!restaurantId) {
       return NextResponse.json(
-        { ok: false, error: "Manca il ristorante (restaurantId)" },
+        { ok: false, error: "Missing restaurantId" },
         { status: 400 },
       );
     }
@@ -187,7 +191,7 @@ export async function GET(req: Request) {
         {
           ok: false,
           error:
-            "Configurazione mancante: collegamento al database non disponibile",
+            "Supabase not configured (missing NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY)",
         },
         { status: 503 },
       );
@@ -211,7 +215,7 @@ export async function GET(req: Request) {
 
       if (userErr || !user?.id) {
         return NextResponse.json(
-          { ok: false, error: "Accesso richiesto" },
+          { ok: false, error: "Not authenticated" },
           { status: 401 },
         );
       }
@@ -223,7 +227,7 @@ export async function GET(req: Request) {
           {
             ok: false,
             error:
-              "Configurazione mancante: collegamento al database non disponibile",
+              "Supabase not configured (missing NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY)",
           },
           { status: 503 },
         );
@@ -253,7 +257,7 @@ export async function GET(req: Request) {
 
     if (!guard.ok) {
       return NextResponse.json(
-        { ok: false, error: guard.error },
+        { ok: false, error: "Accesso negato" },
         { status: 403 },
       );
     }
@@ -264,7 +268,7 @@ export async function GET(req: Request) {
       return NextResponse.json(
         {
           ok: false,
-          error: "Configurazione server incompleta (chiave servizio mancante)",
+          error: "Missing SUPABASE_SERVICE_ROLE_KEY",
           hint:
             "Configura SUPABASE_SERVICE_ROLE_KEY lato server (dev/prod). È necessaria per il Director gateway.",
         },
@@ -272,7 +276,6 @@ export async function GET(req: Request) {
       );
     }
 
-    // Secret per proteggere la Edge Function
     const directorSecret = (process.env.DIRECTOR_NOTIFIER_SECRET || "").trim();
     if (!directorSecret) {
       return NextResponse.json(
@@ -280,25 +283,21 @@ export async function GET(req: Request) {
           ok: false,
           error: "Configurazione server incompleta (secret notifier mancante)",
           hint:
-            "Imposta DIRECTOR_NOTIFIER_SECRET in .env.local (server) e come secret sulla Edge ops-director-notifier. È l'header x-director-secret richiesto dall'Edge.",
+            "Imposta DIRECTOR_NOTIFIER_SECRET su Vercel (Environment Variables) e come secret sulla Edge ops-director-notifier. È l'header x-director-secret richiesto dall'Edge.",
         },
         { status: 500 },
       );
     }
 
-    // ✅ Base URL assoluto (per CTA Telegram)
-    const baseUrl = getRequestBaseUrl(req);
+    const baseUrl = detectBaseUrl(req);
 
-    const fnUrlBase =
+    const fnUrl =
       `https://xvnfqrknlrwnrelgbuju.functions.supabase.co/ops-director-notifier` +
       `?restaurantId=${encodeURIComponent(restaurantId)}` +
       `&limit=${encodeURIComponent(limit)}` +
       (debug ? "&debug=1" : "") +
-      (force ? "&force=1" : "");
-
-    // Per robustezza: passiamo baseUrl anche in querystring (oltre che header)
-    const fnUrl =
-      baseUrl ? `${fnUrlBase}&baseUrl=${encodeURIComponent(baseUrl)}` : fnUrlBase;
+      (force ? "&force=1" : "") +
+      (baseUrl ? `&baseUrl=${encodeURIComponent(baseUrl)}` : "");
 
     const edge = await fetchEdge({
       fnUrl,
@@ -324,7 +323,7 @@ export async function GET(req: Request) {
                 edge_auth: "service_role",
                 edge_status: edge.status,
                 gateway_has_director_secret: true,
-                gateway_base_url: baseUrl || null,
+                gateway_base_url: baseUrl,
               },
             }
           : {
@@ -333,7 +332,7 @@ export async function GET(req: Request) {
                 edge_auth: "service_role",
                 edge_status: edge.status,
                 gateway_has_director_secret: true,
-                gateway_base_url: baseUrl || null,
+                gateway_base_url: baseUrl,
               },
             };
 
@@ -343,9 +342,6 @@ export async function GET(req: Request) {
     return NextResponse.json(payload, { status: edge.status });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "unknown error";
-    return NextResponse.json(
-      { ok: false, error: "Errore interno: riprova tra poco", detail: msg },
-      { status: 500 },
-    );
+    return NextResponse.json({ ok: false, error: msg }, { status: 500 });
   }
 }
