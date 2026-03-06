@@ -101,7 +101,8 @@ function deriveNotifyChannels(cfg: RestaurantNotifyConfig | null) {
   }
 
   // default: Twilio (o provider non specificato)
-  const hasSid = !!(cfg?.twilioAccountSid || "").trim() || envHas("TWILIO_ACCOUNT_SID");
+  const hasSid =
+    !!(cfg?.twilioAccountSid || "").trim() || envHas("TWILIO_ACCOUNT_SID");
   const hasAuth =
     !!(cfg?.twilioAuthToken || "").trim() || envHas("TWILIO_AUTH_TOKEN");
   const hasFrom =
@@ -187,6 +188,22 @@ const OPS_ACTION_ALLOWLIST = new Set<string>([
   "HACCP_CLOSING",
 ]);
 
+function isManualLegacyLabRuleAllowed(params: {
+  action: string;
+  source: "v1" | "legacy";
+  windowKey: string;
+}): boolean {
+  const action = safeStr(params.action).trim();
+  const source = params.source;
+  const windowKey = safeStr(params.windowKey).trim();
+
+  return (
+    source === "legacy" &&
+    action === "" &&
+    windowKey.startsWith("manual|card-live-")
+  );
+}
+
 type NormalizedOpsRule = {
   id: string;
   restaurant_id: string | null;
@@ -207,7 +224,10 @@ type NormalizedOpsRule = {
   config_json?: any;
 };
 
-function normalizeOpsRuleRow(raw: any, source: "v1" | "legacy"): NormalizedOpsRule | null {
+function normalizeOpsRuleRow(
+  raw: any,
+  source: "v1" | "legacy",
+): NormalizedOpsRule | null {
   const id = safeStr(raw?.id).trim().toLowerCase();
   if (!id || !isUuid(id)) return null;
 
@@ -218,8 +238,13 @@ function normalizeOpsRuleRow(raw: any, source: "v1" | "legacy"): NormalizedOpsRu
   })();
 
   const action =
-    safeStr(raw?.action ?? raw?.rule_action ?? raw?.action_key ?? raw?.kind ?? raw?.type).trim() ||
-    "";
+    safeStr(
+      raw?.action ??
+        raw?.rule_action ??
+        raw?.action_key ??
+        raw?.kind ??
+        raw?.type,
+    ).trim() || "";
 
   const title =
     safeStr(raw?.title ?? raw?.name ?? raw?.label ?? raw?.rule_name).trim() ||
@@ -229,7 +254,8 @@ function normalizeOpsRuleRow(raw: any, source: "v1" | "legacy"): NormalizedOpsRu
   const severity =
     typeof severityRaw === "string" ? severityRaw.trim().toLowerCase() : null;
 
-  const payload = raw?.payload ?? raw?.payload_json ?? raw?.params ?? raw?.config ?? null;
+  const payload =
+    raw?.payload ?? raw?.payload_json ?? raw?.params ?? raw?.config ?? null;
 
   const is_active =
     typeof raw?.is_active === "boolean"
@@ -239,7 +265,9 @@ function normalizeOpsRuleRow(raw: any, source: "v1" | "legacy"): NormalizedOpsRu
         : undefined;
 
   const priority =
-    raw?.priority === null || raw?.priority === undefined ? null : Number(raw.priority);
+    raw?.priority === null || raw?.priority === undefined
+      ? null
+      : Number(raw.priority);
 
   const rule_type = raw?.rule_type ?? raw?.type ?? null;
   const execution_mode = raw?.execution_mode ?? raw?.mode ?? null;
@@ -254,7 +282,8 @@ function normalizeOpsRuleRow(raw: any, source: "v1" | "legacy"): NormalizedOpsRu
   const description = raw?.description ?? raw?.desc ?? null;
   const updated_at = typeof raw?.updated_at === "string" ? raw.updated_at : null;
 
-  const config_json = raw?.config_json ?? raw?.config ?? raw?.payload_json ?? null;
+  const config_json =
+    raw?.config_json ?? raw?.config ?? raw?.payload_json ?? null;
 
   return {
     id,
@@ -267,7 +296,8 @@ function normalizeOpsRuleRow(raw: any, source: "v1" | "legacy"): NormalizedOpsRu
     is_active,
     priority: Number.isFinite(Number(priority)) ? Number(priority) : priority,
     rule_type: typeof rule_type === "string" ? rule_type : null,
-    execution_mode: typeof execution_mode === "string" ? execution_mode : null,
+    execution_mode:
+      typeof execution_mode === "string" ? execution_mode : null,
     confidence,
     section: typeof section === "string" ? section : null,
     description: typeof description === "string" ? description : null,
@@ -291,7 +321,11 @@ async function loadRulesTenantFirst(
   includeGlobal: boolean,
   requestedRuleIds: string[],
   limit: number,
-): Promise<{ rules: NormalizedOpsRule[]; source: "v1" | "legacy" | "none"; debug: any }> {
+): Promise<{
+  rules: NormalizedOpsRule[];
+  source: "v1" | "legacy" | "none";
+  debug: any;
+}> {
   const dbg: any = {
     v1: { attempted: true, count: 0, error: null as any, global_error: null as any },
     legacy: { attempted: false, count: 0, error: null as any },
@@ -371,7 +405,11 @@ async function loadRulesTenantFirst(
 
     dbg.legacy.count = filtered.length;
 
-    return { rules: filtered, source: filtered.length > 0 ? "legacy" : "none", debug: dbg };
+    return {
+      rules: filtered,
+      source: filtered.length > 0 ? "legacy" : "none",
+      debug: dbg,
+    };
   } catch (e: any) {
     dbg.legacy.error = String(e?.message || e);
     return { rules: [], source: "none", debug: dbg };
@@ -517,8 +555,24 @@ export async function POST(req: Request) {
     }
 
     // Fail-closed: azioni non allowlistate → 403 (non chiamiamo il runner)
+    const currentWindowKey = safeStr(body.window_key).trim();
+
     const disallowed = loaded.rules
-      .filter((rr) => !actionIsAllowed(rr.action))
+      .filter((rr) => {
+        if (actionIsAllowed(rr.action)) return false;
+
+        if (
+          isManualLegacyLabRuleAllowed({
+            action: rr.action,
+            source: rr.source,
+            windowKey: currentWindowKey,
+          })
+        ) {
+          return false;
+        }
+
+        return true;
+      })
       .map((rr) => ({
         id: rr.id,
         action: rr.action,
@@ -600,7 +654,10 @@ export async function POST(req: Request) {
       // calcolo canali una volta sola (per questa run)
       const cfg = await fetchRestaurantNotifyConfig(supabase, restaurantId);
       const channels = deriveNotifyChannels(cfg);
-      notify.channels = { telegram: !!channels.telegram, whatsapp: !!channels.whatsapp };
+      notify.channels = {
+        telegram: !!channels.telegram,
+        whatsapp: !!channels.whatsapp,
+      };
 
       if (r.ok && dataOk && !dryRun) {
         const results = Array.isArray((json as any)?.results)
@@ -656,7 +713,8 @@ export async function POST(req: Request) {
           }
 
           const cooldownSeconds = cooldownForSeverity(sev);
-          const title = safeStr((cardRow as any)?.title).trim() || "Direttore: avviso";
+          const title =
+            safeStr((cardRow as any)?.title).trim() || "Direttore: avviso";
           const message =
             safeStr((cardRow as any)?.summary).trim() ||
             "Serve un controllo operativo in sala.";
