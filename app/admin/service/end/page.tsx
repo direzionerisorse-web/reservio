@@ -1,5 +1,7 @@
 // app/admin/service/end/page.tsx
+"use client";
 import Link from "next/link";
+import ReorderDispatchPanel from "@/components/service/ReorderDispatchPanel";
 import {
   MoonStar,
   ClipboardList,
@@ -382,6 +384,17 @@ export default function ServiceEndPage() {
                   />
                 </div>
               </div>
+<ReorderDispatchPanel
+  onSendRequestAction={async (payload: {
+    departmentId: string;
+    departmentName: string;
+    staffId: string;
+    staffName: string;
+    phone: string | null;
+  }) => {
+    console.log("TODO reorder dispatch", payload);
+  }}
+/>
 
               <BlockCard
                 icon={ClipboardList}
