@@ -76,6 +76,18 @@ type ServiceOrderModel = {
   version: number;
 };
 
+type SyncedServiceOrderRow = {
+  id: string;
+  restaurant_id: string;
+  service_date: string;
+  title?: string | null;
+};
+
+type DeliveryApiRow = {
+  id?: string | null;
+  dispatch_url?: string | null;
+};
+
 const MARKER = "WEPAX_SERVICE_ORDER_JSON_V1:";
 
 function cls(...parts: Array<string | false | null | undefined>) {
@@ -188,6 +200,12 @@ function fmtDateIT(iso: string) {
   });
 }
 
+function makeRequestId(prefix: string, ...parts: string[]) {
+  const base = [prefix, ...parts.map((p) => safeStr(p, 120) || "-")].join("|");
+  const rand = Math.random().toString(36).slice(2, 10);
+  return `${base}|${Date.now()}|${rand}`;
+}
+
 export default function StaffServiceOrdersPage() {
   const router = useRouter();
   const sp = useSearchParams();
@@ -205,6 +223,8 @@ export default function StaffServiceOrdersPage() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [sendingDeptId, setSendingDeptId] = useState<string | null>(null);
+  const [sendingAll, setSendingAll] = useState(false);
 
   const [restaurantName, setRestaurantName] = useState<string>("");
 
@@ -381,9 +401,7 @@ export default function StaffServiceOrdersPage() {
           }),
         });
 
-        // Se non ok, ignoriamo (no rumore in UI)
         if (!r.ok) {
-          // keep silent
           await r.json().catch(() => null);
         } else {
           await r.json().catch(() => null);
@@ -459,7 +477,142 @@ export default function StaffServiceOrdersPage() {
     return lines.join("\n");
   }
 
-  function sendWhatsAppDept(deptId: string) {
+  function buildDeptShortMessage(deptId: string, dispatchUrl: string) {
+    const dept = departments.find((d) => d.id === deptId);
+    const deptName = (dept?.name || "Reparto").toString();
+    const eventType = (model.event_type || "Servizio").trim() || "Servizio";
+    const eventTime = (model.event_time || "—").trim() || "—";
+    const place = (model.location || "—").trim() || "—";
+
+    const lines: string[] = [];
+    lines.push(`Ordine reparto: ${deptName}`);
+    lines.push(`${eventType} · ${date} · ${eventTime}`);
+    lines.push(`Luogo: ${place}`);
+    lines.push(`Apri e compila qui:`);
+    lines.push(dispatchUrl);
+
+    return lines.join("\n");
+  }
+
+  async function ensureSyncedServiceOrder(): Promise<string | null> {
+    if (!restaurantId) return null;
+
+    const payload: ServiceOrderModel = {
+      ...model,
+      adults: clampInt(model.adults),
+      children: clampInt(model.children),
+      version: model.version || 2,
+      updated_at_iso: new Date().toISOString(),
+    };
+
+    const notes = serializeServiceOrder(payload);
+
+    const up = await supabase
+      .from("service_shifts")
+      .upsert(
+        { restaurant_id: restaurantId, service_date: date, notes } as any,
+        { onConflict: "restaurant_id,service_date" },
+      )
+      .select("*")
+      .maybeSingle();
+
+    if (up.error) throw up.error;
+
+    const r = await fetch("/api/admin/service-orders/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        restaurant_id: restaurantId,
+        service_date: date,
+
+        event_type: payload.event_type,
+        event_time: payload.event_time,
+        location: payload.location,
+
+        adults: payload.adults,
+        children: payload.children,
+
+        contact_name: (payload.contact_name || "").trim(),
+        contact_phone: (payload.contact_phone || "").trim(),
+
+        menu: payload.menu,
+        drinks: payload.drinks,
+
+        dept_tasks: payload.dept_tasks || {},
+
+        recommendations: payload.recommendations,
+        internal_notes: payload.internal_notes,
+      }),
+    });
+
+    const json = await r.json().catch(() => null);
+    if (!r.ok) {
+      throw new Error(
+        safeStr(json?.error, 240) || "Errore sincronizzazione ordine di servizio.",
+      );
+    }
+
+    const row =
+      (json?.order as SyncedServiceOrderRow | null) ||
+      (json?.item as SyncedServiceOrderRow | null) ||
+      (json?.data as SyncedServiceOrderRow | null) ||
+      null;
+
+    const orderId = safeStr(row?.id, 80);
+    return orderId || null;
+  }
+
+  async function createDispatchDelivery(args: {
+    orderId: string;
+    deptId: string;
+    phone: string;
+  }): Promise<string | null> {
+    const requestId = makeRequestId(
+      "dispatch",
+      restaurantId || "",
+      args.orderId,
+      args.deptId,
+      date,
+    );
+
+    const r = await fetch(
+      `/api/admin/service-orders/${encodeURIComponent(args.orderId)}/deliveries`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          phone: args.phone,
+          status: "sent_manual",
+          generate_dispatch_link: true,
+          dispatch_expiry_hours: 72,
+          request_id: requestId,
+          meta: {
+            channel: "whatsapp",
+            source: "staff_service_orders_page",
+            department_id: args.deptId,
+            service_date: date,
+          },
+        }),
+      },
+    );
+
+    const json = await r.json().catch(() => null);
+    if (!r.ok) {
+      throw new Error(
+        safeStr(json?.error, 240) || "Errore creazione link reparto.",
+      );
+    }
+
+    const delivery =
+      (json?.delivery as DeliveryApiRow | null) ||
+      (json?.data as DeliveryApiRow | null) ||
+      null;
+
+    const dispatchUrl = safeStr(delivery?.dispatch_url, 2000);
+    return dispatchUrl || null;
+  }
+
+  async function sendWhatsAppDept(deptId: string) {
     const dept = departments.find((d) => d.id === deptId);
     if (!dept) return;
 
@@ -469,12 +622,32 @@ export default function StaffServiceOrdersPage() {
       return;
     }
 
-    const msg = buildDeptMessage(deptId);
-    const url = waMeUrl(phone, msg);
-    window.open(url, "_blank", "noopener,noreferrer");
+    setSendingDeptId(deptId);
+    try {
+      const orderId = await ensureSyncedServiceOrder();
+      if (!orderId) throw new Error("Ordine di servizio non sincronizzato.");
+
+      const dispatchUrl = await createDispatchDelivery({
+        orderId,
+        deptId,
+        phone,
+      });
+
+      if (!dispatchUrl) throw new Error("Link reparto non disponibile.");
+
+      const shortMsg = buildDeptShortMessage(deptId, dispatchUrl);
+      const url = waMeUrl(phone, shortMsg);
+      window.open(url, "_blank", "noopener,noreferrer");
+    } catch {
+      const msg = buildDeptMessage(deptId);
+      const url = waMeUrl(phone, msg);
+      window.open(url, "_blank", "noopener,noreferrer");
+    } finally {
+      setSendingDeptId(null);
+    }
   }
 
-  function sendWhatsAppAll() {
+  async function sendWhatsAppAll() {
     const list = departments
       .map((d) => ({ id: d.id, phone: findDeptPhone(d) }))
       .filter((x) => !!x.phone);
@@ -484,18 +657,52 @@ export default function StaffServiceOrdersPage() {
       return;
     }
 
-    // Apri “uno alla volta”: sì, è noisy, ma è quello che vuoi (e zero costi)
-    // Piccolo delay per ridurre blocchi popup.
+    setSendingAll(true);
+
+    let orderId: string | null = null;
+    try {
+      orderId = await ensureSyncedServiceOrder();
+    } catch {
+      orderId = null;
+    }
+
     let i = 0;
-    const tick = () => {
+    const tick = async () => {
       const x = list[i];
-      if (!x) return;
-      const url = waMeUrl(x.phone, buildDeptMessage(x.id));
-      window.open(url, "_blank", "noopener,noreferrer");
+      if (!x) {
+        setSendingAll(false);
+        return;
+      }
+
+      try {
+        let url = "";
+        if (orderId) {
+          const dispatchUrl = await createDispatchDelivery({
+            orderId,
+            deptId: x.id,
+            phone: x.phone,
+          });
+          if (dispatchUrl) {
+            url = waMeUrl(x.phone, buildDeptShortMessage(x.id, dispatchUrl));
+          }
+        }
+
+        if (!url) {
+          url = waMeUrl(x.phone, buildDeptMessage(x.id));
+        }
+
+        window.open(url, "_blank", "noopener,noreferrer");
+      } catch {
+        const fallbackUrl = waMeUrl(x.phone, buildDeptMessage(x.id));
+        window.open(fallbackUrl, "_blank", "noopener,noreferrer");
+      }
+
       i += 1;
-      if (i < list.length) setTimeout(tick, 400);
+      if (i < list.length) setTimeout(() => void tick(), 450);
+      else setSendingAll(false);
     };
-    tick();
+
+    void tick();
   }
 
   function sendTelegramDept(deptId: string) {
@@ -668,13 +875,17 @@ export default function StaffServiceOrdersPage() {
               </button>
 
               <button
-                className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
-                onClick={sendWhatsAppAll}
+                className={cls(
+                  "inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10",
+                  sendingAll && "opacity-60 cursor-wait",
+                )}
+                onClick={() => void sendWhatsAppAll()}
+                disabled={sendingAll}
                 type="button"
                 title="Apre WhatsApp (uno alla volta) per ogni reparto configurato"
               >
                 <MessageCircle className="w-4 h-4" />
-                WhatsApp a tutti
+                {sendingAll ? "Invio in corso…" : "WhatsApp a tutti"}
               </button>
             </div>
           </div>
@@ -876,12 +1087,16 @@ export default function StaffServiceOrdersPage() {
                 Telegram a tutti
               </button>
               <button
-                className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
+                className={cls(
+                  "inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10",
+                  sendingAll && "opacity-60 cursor-wait",
+                )}
                 type="button"
-                onClick={sendWhatsAppAll}
+                onClick={() => void sendWhatsAppAll()}
+                disabled={sendingAll}
               >
                 <MessageCircle className="w-4 h-4" />
-                WhatsApp a tutti
+                {sendingAll ? "Invio in corso…" : "WhatsApp a tutti"}
               </button>
             </div>
           </div>
@@ -890,6 +1105,7 @@ export default function StaffServiceOrdersPage() {
             {departments.map((d) => {
               const deptName = (d.name || "Reparto").toString();
               const phone = findDeptPhone(d);
+              const isSendingThisDept = sendingDeptId === d.id;
 
               return (
                 <div key={d.id} className="px-4 py-4">
@@ -916,9 +1132,13 @@ export default function StaffServiceOrdersPage() {
                       </button>
 
                       <button
-                        className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
+                        className={cls(
+                          "inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10",
+                          isSendingThisDept && "opacity-60 cursor-wait",
+                        )}
                         type="button"
-                        onClick={() => sendWhatsAppDept(d.id)}
+                        onClick={() => void sendWhatsAppDept(d.id)}
+                        disabled={isSendingThisDept}
                         title={
                           phone
                             ? "Apri WhatsApp"
@@ -926,7 +1146,7 @@ export default function StaffServiceOrdersPage() {
                         }
                       >
                         <Send className="w-4 h-4" />
-                        WhatsApp
+                        {isSendingThisDept ? "Invio…" : "WhatsApp"}
                       </button>
                     </div>
                   </div>
