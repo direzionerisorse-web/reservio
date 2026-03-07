@@ -17,6 +17,9 @@ import {
   Copy,
   Link2,
   ShieldCheck,
+  Send,
+  Package2,
+  FileText,
 } from "lucide-react";
 import { useRestaurantStore } from "@/lib/store";
 import { supabase } from "@/lib/supabaseClient";
@@ -56,6 +59,12 @@ function safeStr(v: unknown, max = 4000) {
   return s.length > max ? s.slice(0, max) : s;
 }
 
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  if (!v || typeof v !== "object") return false;
+  const proto = Object.getPrototypeOf(v);
+  return proto === Object.prototype || proto === null;
+}
+
 function targetsSummary(targets: unknown): string {
   if (!targets) return "—";
   if (Array.isArray(targets)) return `array(${targets.length})`;
@@ -70,6 +79,7 @@ function targetsSummary(targets: unknown): string {
 
 function deliveryStatusLabel(status?: string | null) {
   const s = String(status || "").trim().toLowerCase();
+  if (s === "submitted") return "Compilato";
   if (s === "opened") return "Aperto";
   if (s === "sent_manual") return "Inviato";
   if (s === "failed") return "Fallito";
@@ -78,11 +88,14 @@ function deliveryStatusLabel(status?: string | null) {
 
 function deliveryStatusClass(status?: string | null) {
   const s = String(status || "").trim().toLowerCase();
+  if (s === "submitted") {
+    return "border-cyan-400/25 bg-cyan-500/10 text-cyan-200";
+  }
   if (s === "opened") {
     return "border-emerald-400/25 bg-emerald-500/10 text-emerald-200";
   }
   if (s === "sent_manual") {
-    return "border-cyan-400/25 bg-cyan-500/10 text-cyan-200";
+    return "border-sky-400/25 bg-sky-500/10 text-sky-200";
   }
   if (s === "failed") {
     return "border-rose-400/25 bg-rose-500/10 text-rose-200";
@@ -191,6 +204,20 @@ type Delivery = {
   dispatch_token_expires_at?: string;
 };
 
+type ReplyItem = {
+  label?: string;
+  qty?: string;
+};
+
+type DeliveryReply = {
+  submitted_at?: string;
+  sender_name?: string;
+  notes?: string;
+  items: ReplyItem[];
+  summary?: string;
+  source?: string;
+};
+
 function normalizeDelivery(raw: DeliveryApiRaw): Delivery | null {
   const id = asNonEmptyString(raw.id);
   const order_id = asNonEmptyString(raw.order_id);
@@ -214,6 +241,35 @@ function normalizeDelivery(raw: DeliveryApiRaw): Delivery | null {
     dispatch_token: asNonEmptyString(raw.dispatch_token),
     dispatch_url: asNonEmptyString(raw.dispatch_url),
     dispatch_token_expires_at: asNonEmptyString(raw.dispatch_token_expires_at),
+  };
+}
+
+function normalizeDeliveryReply(meta: unknown): DeliveryReply | null {
+  if (!isPlainObject(meta)) return null;
+  const reply = meta.reply;
+  if (!isPlainObject(reply)) return null;
+
+  const itemsRaw = Array.isArray(reply.items) ? reply.items : [];
+  const items: ReplyItem[] = [];
+
+  for (const rawItem of itemsRaw) {
+    if (!isPlainObject(rawItem)) continue;
+    const label = asNonEmptyString(rawItem.label);
+    const qty = asNonEmptyString(rawItem.qty);
+    if (!label && !qty) continue;
+    items.push({
+      label,
+      qty,
+    });
+  }
+
+  return {
+    submitted_at: asNonEmptyString(reply.submitted_at),
+    sender_name: asNonEmptyString(reply.sender_name),
+    notes: asNonEmptyString(reply.notes),
+    items,
+    summary: asNonEmptyString(reply.summary),
+    source: asNonEmptyString(reply.source),
   };
 }
 
@@ -525,6 +581,8 @@ export default function AdminServiceOrderDetailPage() {
               <div className="divide-y divide-white/5">
                 {deliveries.map((d) => {
                   const dispatchActive = isFutureIso(d.dispatch_token_expires_at);
+                  const reply = normalizeDeliveryReply(d.meta);
+
                   return (
                     <div key={d.id} className="px-4 py-4">
                       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -575,6 +633,7 @@ export default function AdminServiceOrderDetailPage() {
                                 <div>Inviato: {fmtDateTime(d.sent_at ?? null)}</div>
                                 <div>Aperto: {fmtDateTime(d.opened_at ?? null)}</div>
                                 <div>Scadenza link: {fmtDateTime(d.dispatch_token_expires_at ?? null)}</div>
+                                <div>Ultimo aggiornamento: {fmtDateTime(d.updated_at ?? null)}</div>
                               </div>
                             </div>
                           </div>
@@ -617,6 +676,85 @@ export default function AdminServiceOrderDetailPage() {
                               Nessun link reparto generato per questa consegna.
                             </div>
                           )}
+
+                          {reply ? (
+                            <div className="mt-3 rounded-2xl border border-emerald-400/15 bg-emerald-500/5 p-4">
+                              <div className="flex items-center gap-2 text-sm text-slate-100">
+                                <Send className="w-4 h-4 text-emerald-300" />
+                                <span className="font-semibold">Risposta reparto</span>
+                              </div>
+
+                              <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <div className="rounded-2xl border border-white/10 bg-black/10 p-3">
+                                  <div className="text-[11px] uppercase tracking-[0.18em] text-slate-500">
+                                    Compilazione
+                                  </div>
+                                  <div className="mt-2 text-sm text-slate-100 space-y-2">
+                                    <div>
+                                      <span className="text-slate-400">Da:</span>{" "}
+                                      <span>{reply.sender_name || "—"}</span>
+                                    </div>
+                                    <div>
+                                      <span className="text-slate-400">Inviata:</span>{" "}
+                                      <span>{fmtDateTime(reply.submitted_at ?? null)}</span>
+                                    </div>
+                                    <div>
+                                      <span className="text-slate-400">Origine:</span>{" "}
+                                      <span>{reply.source || "—"}</span>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div className="rounded-2xl border border-white/10 bg-black/10 p-3">
+                                  <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-slate-500">
+                                    <FileText className="w-3.5 h-3.5" />
+                                    Riassunto
+                                  </div>
+                                  <div className="mt-2 text-sm text-slate-100">
+                                    {reply.summary || "—"}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="mt-3 rounded-2xl border border-white/10 bg-black/10 p-3">
+                                <div className="text-[11px] uppercase tracking-[0.18em] text-slate-500">
+                                  Note reparto
+                                </div>
+                                <div className="mt-2 whitespace-pre-wrap text-sm text-slate-100">
+                                  {reply.notes || "—"}
+                                </div>
+                              </div>
+
+                              <div className="mt-3 rounded-2xl border border-white/10 bg-black/10 p-3">
+                                <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-slate-500">
+                                  <Package2 className="w-3.5 h-3.5" />
+                                  Articoli / richieste
+                                </div>
+
+                                {reply.items.length > 0 ? (
+                                  <div className="mt-3 space-y-2">
+                                    {reply.items.map((item, index) => (
+                                      <div
+                                        key={`${index}-${item.label || ""}-${item.qty || ""}`}
+                                        className="flex flex-col gap-1 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 md:flex-row md:items-center md:justify-between"
+                                      >
+                                        <div className="text-sm text-slate-100">
+                                          {item.label || "—"}
+                                        </div>
+                                        <div className="text-xs text-slate-400">
+                                          {item.qty || "Quantità non indicata"}
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <div className="mt-2 text-sm text-slate-400">
+                                    Nessun articolo indicato.
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          ) : null}
                         </div>
                       </div>
                     </div>
