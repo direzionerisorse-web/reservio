@@ -3,7 +3,16 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ClipboardCheck, RefreshCw, CalendarDays, Search } from "lucide-react";
+import {
+  ClipboardCheck,
+  RefreshCw,
+  CalendarDays,
+  Search,
+  Link2,
+  Eye,
+  Send,
+  TriangleAlert,
+} from "lucide-react";
 import { useRestaurantStore } from "@/lib/store";
 import { supabase } from "@/lib/supabaseClient";
 
@@ -31,6 +40,13 @@ function fmtDateTime(dateISO?: string | null) {
   });
 }
 
+function isFutureIso(dateISO?: string | null) {
+  if (!dateISO) return false;
+  const t = new Date(dateISO).getTime();
+  if (Number.isNaN(t)) return false;
+  return t > Date.now();
+}
+
 // -------------------------
 // DBRaw → normalize → UI
 // -------------------------
@@ -56,6 +72,33 @@ type Row = {
   updated_at?: string;
 };
 
+type DeliverySummaryRaw = {
+  id: string | null;
+  order_id: string | null;
+  status: string | null;
+  opened_at: string | null;
+  sent_at: string | null;
+  dispatch_token_expires_at?: string | null;
+};
+
+type DeliverySummary = {
+  id: string;
+  order_id: string;
+  status: string;
+  opened_at?: string;
+  sent_at?: string;
+  dispatch_token_expires_at?: string;
+};
+
+type OrderDeliveryStats = {
+  total: number;
+  opened: number;
+  sent: number;
+  failed: number;
+  activeLinks: number;
+  latestEventAt?: string;
+};
+
 function asNonEmptyString(v: unknown): string | undefined {
   const s = typeof v === "string" ? v.trim() : "";
   return s ? s : undefined;
@@ -79,6 +122,21 @@ function normalizeRow(raw: DBRowRaw): Row | null {
   };
 }
 
+function normalizeDeliverySummary(raw: DeliverySummaryRaw): DeliverySummary | null {
+  const id = asNonEmptyString(raw.id);
+  const order_id = asNonEmptyString(raw.order_id);
+  if (!id || !order_id) return null;
+
+  return {
+    id,
+    order_id,
+    status: asNonEmptyString(raw.status) ?? "draft",
+    opened_at: asNonEmptyString(raw.opened_at),
+    sent_at: asNonEmptyString(raw.sent_at),
+    dispatch_token_expires_at: asNonEmptyString(raw.dispatch_token_expires_at),
+  };
+}
+
 function targetsSummary(targets: unknown): string {
   if (!targets) return "—";
   if (Array.isArray(targets)) return `array(${targets.length})`;
@@ -89,6 +147,74 @@ function targetsSummary(targets: unknown): string {
     return keys.length > 3 ? `${head} +${keys.length - 3}` : head;
   }
   return typeof targets;
+}
+
+function maxIso(a?: string, b?: string) {
+  if (!a) return b;
+  if (!b) return a;
+  return new Date(a).getTime() >= new Date(b).getTime() ? a : b;
+}
+
+function computeDeliveryStats(list: DeliverySummary[]): Record<string, OrderDeliveryStats> {
+  const map: Record<string, OrderDeliveryStats> = {};
+
+  for (const d of list) {
+    if (!map[d.order_id]) {
+      map[d.order_id] = {
+        total: 0,
+        opened: 0,
+        sent: 0,
+        failed: 0,
+        activeLinks: 0,
+        latestEventAt: undefined,
+      };
+    }
+
+    const cur = map[d.order_id];
+    cur.total += 1;
+
+    if (d.opened_at) cur.opened += 1;
+    if (d.sent_at || d.status === "sent_manual") cur.sent += 1;
+    if (d.status === "failed") cur.failed += 1;
+    if (isFutureIso(d.dispatch_token_expires_at)) cur.activeLinks += 1;
+
+    cur.latestEventAt = maxIso(
+      cur.latestEventAt,
+      d.opened_at || d.sent_at || d.dispatch_token_expires_at,
+    );
+  }
+
+  return map;
+}
+
+function DeliveryBadge({
+  label,
+  tone = "default",
+  icon,
+}: {
+  label: string;
+  tone?: "default" | "cyan" | "emerald" | "amber" | "rose";
+  icon?: React.ReactNode;
+}) {
+  const toneClass =
+    tone === "cyan"
+      ? "border-cyan-400/25 bg-cyan-500/10 text-cyan-200"
+      : tone === "emerald"
+        ? "border-emerald-400/25 bg-emerald-500/10 text-emerald-200"
+        : tone === "amber"
+          ? "border-amber-400/25 bg-amber-500/10 text-amber-200"
+          : tone === "rose"
+            ? "border-rose-400/25 bg-rose-500/10 text-rose-200"
+            : "border-white/10 bg-white/5 text-slate-200";
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] ${toneClass}`}
+    >
+      {icon}
+      {label}
+    </span>
+  );
 }
 
 export default function AdminServiceOrdersPage() {
@@ -118,6 +244,9 @@ export default function AdminServiceOrdersPage() {
   const [error, setError] = useState<string | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [search, setSearch] = useState("");
+  const [deliveryStatsByOrder, setDeliveryStatsByOrder] = useState<
+    Record<string, OrderDeliveryStats>
+  >({});
 
   const reload = async () => {
     try {
@@ -126,25 +255,36 @@ export default function AdminServiceOrdersPage() {
 
       if (!rid) {
         setRows([]);
+        setDeliveryStatsByOrder({});
         setLoading(false);
         return;
       }
 
-      const q = supabase
+      const ordersQuery = supabase
         .from("ops_service_orders")
         .select(
-          "id,restaurant_id,service_date,title,message,targets,created_at,updated_at"
+          "id,restaurant_id,service_date,title,message,targets,created_at,updated_at",
         )
         .eq("restaurant_id", rid)
         .order("service_date", { ascending: false })
         .order("created_at", { ascending: false })
         .limit(200);
 
-      const { data, error: err } = await q;
-      if (err) throw err;
+      const deliveriesQuery = supabase
+        .from("ops_service_order_deliveries")
+        .select("id,order_id,status,opened_at,sent_at,dispatch_token_expires_at")
+        .eq("restaurant_id", rid)
+        .order("created_at", { ascending: false })
+        .limit(1000);
 
-      const list: DBRowRaw[] = Array.isArray(data)
-        ? (data as unknown as DBRowRaw[])
+      const [{ data: orderData, error: orderErr }, { data: delData, error: delErr }] =
+        await Promise.all([ordersQuery, deliveriesQuery]);
+
+      if (orderErr) throw orderErr;
+      if (delErr) throw delErr;
+
+      const list: DBRowRaw[] = Array.isArray(orderData)
+        ? (orderData as unknown as DBRowRaw[])
         : [];
 
       const normalized: Row[] = [];
@@ -153,7 +293,18 @@ export default function AdminServiceOrdersPage() {
         if (n) normalized.push(n);
       }
 
+      const delListRaw: DeliverySummaryRaw[] = Array.isArray(delData)
+        ? (delData as unknown as DeliverySummaryRaw[])
+        : [];
+
+      const normalizedDeliveries: DeliverySummary[] = [];
+      for (const raw of delListRaw) {
+        const n = normalizeDeliverySummary(raw);
+        if (n) normalizedDeliveries.push(n);
+      }
+
       setRows(normalized);
+      setDeliveryStatsByOrder(computeDeliveryStats(normalizedDeliveries));
       setLoading(false);
     } catch (e: unknown) {
       setLoading(false);
@@ -192,7 +343,7 @@ export default function AdminServiceOrdersPage() {
               Ordini di Servizio
             </h1>
             <p className="text-xs md:text-sm text-slate-400 mt-1">
-              Lista operativa (read-only). Apri un ordine per vedere i dettagli.
+              Lista operativa. Da qui vedi subito link attivi, aperture e invii.
             </p>
 
             {!rid ? (
@@ -238,16 +389,12 @@ export default function AdminServiceOrdersPage() {
       </section>
 
       <section className="mt-6 rounded-2xl border border-white/10 overflow-hidden">
-        {/* 6 colonne: Data, Titolo/Note, Targets, Creato, Aggiornato, Apri */}
         <div className="grid grid-cols-12 bg-white/[0.03] px-4 py-3 text-[11px] uppercase tracking-[0.2em] text-slate-400">
           <div className="col-span-3">Data</div>
           <div className="col-span-5">Titolo</div>
           <div className="col-span-2 hidden md:block">Targets</div>
-          <div className="col-span-2 hidden lg:block">Creato</div>
           <div className="col-span-2 hidden xl:block">Agg.</div>
-          <div className="col-span-4 md:col-span-2 lg:col-span-2 xl:col-span-0 text-right">
-            Apri
-          </div>
+          <div className="col-span-4 md:col-span-2 xl:col-span-0 text-right">Apri</div>
         </div>
 
         {loading ? (
@@ -260,51 +407,99 @@ export default function AdminServiceOrdersPage() {
           </div>
         ) : (
           <div className="divide-y divide-white/5">
-            {filtered.map((r) => (
-              <div key={r.id} className="grid grid-cols-12 px-4 py-3">
-                <div className="col-span-3 flex items-center gap-2 text-sm text-slate-100">
-                  <CalendarDays className="w-4 h-4 text-slate-400" />
-                  {fmtDateOnly(r.service_date ?? null)}
-                </div>
-
-                <div className="col-span-5">
-                  <div className="text-sm font-semibold text-slate-100">
-                    {r.title || "Ordine di servizio"}
+            {filtered.map((r) => {
+              const stats = deliveryStatsByOrder[r.id];
+              return (
+                <div key={r.id} className="grid grid-cols-12 px-4 py-4">
+                  <div className="col-span-3 flex items-center gap-2 text-sm text-slate-100">
+                    <CalendarDays className="w-4 h-4 text-slate-400" />
+                    {fmtDateOnly(r.service_date ?? null)}
                   </div>
-                  <div className="mt-1 text-xs text-slate-400 line-clamp-2 whitespace-pre-wrap">
-                    {r.message || "—"}
+
+                  <div className="col-span-5 min-w-0">
+                    <div className="text-sm font-semibold text-slate-100">
+                      {r.title || "Ordine di servizio"}
+                    </div>
+
+                    <div className="mt-1 text-xs text-slate-400 line-clamp-2 whitespace-pre-wrap">
+                      {r.message || "—"}
+                    </div>
+
+                    {stats ? (
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <DeliveryBadge
+                          label={`${stats.total} consegne`}
+                          icon={<ClipboardCheck className="w-3.5 h-3.5" />}
+                        />
+
+                        {stats.activeLinks > 0 ? (
+                          <DeliveryBadge
+                            label={`${stats.activeLinks} link attivi`}
+                            tone="cyan"
+                            icon={<Link2 className="w-3.5 h-3.5" />}
+                          />
+                        ) : null}
+
+                        {stats.opened > 0 ? (
+                          <DeliveryBadge
+                            label={`${stats.opened} aperti`}
+                            tone="emerald"
+                            icon={<Eye className="w-3.5 h-3.5" />}
+                          />
+                        ) : null}
+
+                        {stats.sent > 0 ? (
+                          <DeliveryBadge
+                            label={`${stats.sent} inviati`}
+                            tone="amber"
+                            icon={<Send className="w-3.5 h-3.5" />}
+                          />
+                        ) : null}
+
+                        {stats.failed > 0 ? (
+                          <DeliveryBadge
+                            label={`${stats.failed} falliti`}
+                            tone="rose"
+                            icon={<TriangleAlert className="w-3.5 h-3.5" />}
+                          />
+                        ) : null}
+                      </div>
+                    ) : (
+                      <div className="mt-3 text-xs text-slate-500">
+                        Nessuna consegna registrata.
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="col-span-2 hidden md:flex items-center">
+                    <span className="text-xs text-slate-300/90">
+                      {targetsSummary(r.targets)}
+                    </span>
+                  </div>
+
+                  <div className="col-span-2 hidden xl:flex flex-col justify-center">
+                    <span className="text-xs text-slate-400">
+                      {fmtDateTime(r.updated_at ?? null)}
+                    </span>
+                    {stats?.latestEventAt ? (
+                      <span className="mt-1 text-[11px] text-slate-500">
+                        ultimo evento: {fmtDateTime(stats.latestEventAt)}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div className="col-span-4 md:col-span-2 xl:col-span-0 flex items-center justify-end">
+                    <Link
+                      href={`/admin/service-orders/${encodeURIComponent(r.id)}`}
+                      prefetch={false}
+                      className="inline-flex items-center gap-2 rounded-xl px-3 py-2 border border-white/10 bg-white/5 hover:bg-white/10 text-sm text-slate-200"
+                    >
+                      Apri
+                    </Link>
                   </div>
                 </div>
-
-                <div className="col-span-2 hidden md:flex items-center">
-                  <span className="text-xs text-slate-300/90">
-                    {targetsSummary(r.targets)}
-                  </span>
-                </div>
-
-                <div className="col-span-2 hidden lg:flex items-center">
-                  <span className="text-xs text-slate-400">
-                    {fmtDateTime(r.created_at ?? null)}
-                  </span>
-                </div>
-
-                <div className="col-span-2 hidden xl:flex items-center">
-                  <span className="text-xs text-slate-400">
-                    {fmtDateTime(r.updated_at ?? null)}
-                  </span>
-                </div>
-
-                <div className="col-span-4 md:col-span-2 lg:col-span-2 xl:col-span-0 flex items-center justify-end">
-                  <Link
-                    href={`/admin/service-orders/${encodeURIComponent(r.id)}`}
-                    prefetch={false}
-                    className="inline-flex items-center gap-2 rounded-xl px-3 py-2 border border-white/10 bg-white/5 hover:bg-white/10 text-sm text-slate-200"
-                  >
-                    Apri
-                  </Link>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
