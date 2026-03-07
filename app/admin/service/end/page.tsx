@@ -1,3 +1,4 @@
+// app/admin/service/end/page.tsx
 import Link from "next/link";
 import {
   MoonStar,
@@ -110,8 +111,22 @@ function BlockCard({ icon: Icon, title, subtitle, items, tone = "sky" }: BlockCa
 function ActionChip(props: {
   icon: React.ComponentType<{ className?: string }>;
   label: string;
+  href?: string;
 }) {
   const Icon = props.icon;
+
+  if (props.href) {
+    return (
+      <Link
+        href={props.href}
+        className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-white/80 transition hover:bg-white/10 hover:text-white"
+      >
+        <Icon className="h-4 w-4" />
+        {props.label}
+      </Link>
+    );
+  }
+
   return (
     <button
       type="button"
@@ -142,6 +157,7 @@ function getTodayISO() {
 export default function ServiceEndPage() {
   const todayISO = getTodayISO();
   const staffServiceOrdersHref = `/admin/staff/service-orders?date=${encodeURIComponent(todayISO)}`;
+  const staffServiceOrdersPrintHref = `/admin/staff/service-orders/print?date=${encodeURIComponent(todayISO)}`;
 
   return (
     <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(168,85,247,0.10),transparent_28%),radial-gradient(circle_at_right,rgba(59,130,246,0.10),transparent_24%),linear-gradient(to_bottom,#0a0f1c,#090d18,#070b14)] text-white">
@@ -295,8 +311,7 @@ export default function ServiceEndPage() {
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-white/60">
-                  Azioni operative per domani, stampabili e inviabili manualmente allo staff via
-                  WhatsApp o Telegram.
+                  Azioni operative per domani, stampabili e inviabili dal flusso reparti già pronto.
                 </p>
               </div>
             </div>
@@ -331,28 +346,40 @@ export default function ServiceEndPage() {
                 <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
                   <div className="rounded-2xl border border-white/6 bg-white/[0.03] p-3">
                     <div className="text-xs uppercase tracking-wide text-white/45">
-                      Invio manuale
+                      Invio operativo
                     </div>
                     <div className="mt-2 text-sm text-white/75">
-                      Selezione futura da Staff con numero telefono / contatto Telegram del reparto
-                      o della persona scelta.
+                      Apri la pagina reparti del giorno per inviare su WhatsApp o Telegram alla
+                      persona giusta.
                     </div>
                   </div>
 
                   <div className="rounded-2xl border border-white/6 bg-white/[0.03] p-3">
                     <div className="text-xs uppercase tracking-wide text-white/45">
-                      Stampa A4
+                      Stampa
                     </div>
                     <div className="mt-2 text-sm text-white/75">
-                      Versione stampabile pulita per reparto, firma o consegna interna.
+                      Apri la versione pronta per la stampa A4 del giorno selezionato.
                     </div>
                   </div>
                 </div>
 
                 <div className="mt-4 flex flex-wrap gap-2">
-                  <ActionChip icon={Printer} label="Stampa A4" />
-                  <ActionChip icon={MessageCircle} label="WhatsApp" />
-                  <ActionChip icon={Send} label="Telegram" />
+                  <ActionChip
+                    icon={Printer}
+                    label="Stampa A4"
+                    href={staffServiceOrdersPrintHref}
+                  />
+                  <ActionChip
+                    icon={MessageCircle}
+                    label="WhatsApp"
+                    href={staffServiceOrdersHref}
+                  />
+                  <ActionChip
+                    icon={Send}
+                    label="Telegram"
+                    href={staffServiceOrdersHref}
+                  />
                 </div>
               </div>
 
@@ -433,18 +460,30 @@ export default function ServiceEndPage() {
               </div>
 
               <div className="rounded-2xl border border-white/6 bg-white/[0.03] p-4">
-                <div className="text-sm font-semibold text-white">Condivisione manuale</div>
+                <div className="text-sm font-semibold text-white">Condivisione operativa</div>
                 <div className="mt-2 text-sm text-white/75">
-                  Invio rapido via WhatsApp o Telegram a magazziniere, responsabile acquisti o
-                  caporeparto scelto, usando i contatti presenti in Staff.
+                  Usa il flusso reparti già pronto per aprire il giorno corretto e poi inviare su
+                  WhatsApp o Telegram.
                 </div>
               </div>
             </div>
 
             <div className="mt-4 flex flex-wrap gap-2">
-              <ActionChip icon={Printer} label="Genera foglio A4" />
-              <ActionChip icon={MessageCircle} label="WhatsApp" />
-              <ActionChip icon={Send} label="Telegram" />
+              <ActionChip
+                icon={Printer}
+                label="Genera foglio A4"
+                href={staffServiceOrdersPrintHref}
+              />
+              <ActionChip
+                icon={MessageCircle}
+                label="WhatsApp"
+                href={staffServiceOrdersHref}
+              />
+              <ActionChip
+                icon={Send}
+                label="Telegram"
+                href={staffServiceOrdersHref}
+              />
             </div>
           </section>
 
