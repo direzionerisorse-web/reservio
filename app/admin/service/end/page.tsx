@@ -14,6 +14,9 @@ import {
   MessageCircle,
   Send,
   ListTodo,
+  Smartphone,
+  UserRound,
+  MessagesSquare,
 } from "lucide-react";
 
 type BlockCardProps = {
@@ -128,7 +131,18 @@ function TinyPill(props: { label: string }) {
   );
 }
 
+function getTodayISO() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = `${now.getMonth() + 1}`.padStart(2, "0");
+  const day = `${now.getDate()}`.padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 export default function ServiceEndPage() {
+  const todayISO = getTodayISO();
+  const staffServiceOrdersHref = `/admin/staff/service-orders?date=${encodeURIComponent(todayISO)}`;
+
   return (
     <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(168,85,247,0.10),transparent_28%),radial-gradient(circle_at_right,rgba(59,130,246,0.10),transparent_24%),linear-gradient(to_bottom,#0a0f1c,#090d18,#070b14)] text-white">
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
@@ -431,6 +445,100 @@ export default function ServiceEndPage() {
               <ActionChip icon={Printer} label="Genera foglio A4" />
               <ActionChip icon={MessageCircle} label="WhatsApp" />
               <ActionChip icon={Send} label="Telegram" />
+            </div>
+          </section>
+
+          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-violet-500/20 backdrop-blur xl:col-span-2">
+            <div className="flex items-start gap-4">
+              <div className="rounded-2xl bg-violet-500/15 p-3 text-violet-300">
+                <MessagesSquare className="h-5 w-5" />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base font-semibold text-white">Invio link reparti</h2>
+                  <span className="rounded-full border border-violet-400/20 bg-violet-500/15 px-2.5 py-1 text-[11px] font-medium text-violet-200">
+                    F8 attivo
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-white/60">
+                  Da qui il direttore entra nel flusso rapido per scegliere reparto, scegliere la
+                  persona giusta del turno e inviare il link compilabile dal telefono.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-[1.3fr_0.9fr]">
+              <div className="rounded-2xl border border-white/6 bg-black/20 p-4">
+                <div className="mb-3 flex flex-wrap items-center gap-2">
+                  <TinyPill label="Link reparto" />
+                  <TinyPill label="Telefono" />
+                  <TinyPill label="WhatsApp" />
+                  <TinyPill label="Risposta dal reparto" />
+                  <TinyPill label="Centro di controllo" />
+                </div>
+
+                <div className="space-y-2">
+                  {[
+                    "Scegli il reparto da coinvolgere",
+                    "Scegli la persona reale del turno",
+                    "Genera il link compilabile",
+                    "Invia il link su WhatsApp",
+                    "Ricevi il ritorno reparto nel dettaglio ordine",
+                  ].map((item) => (
+                    <div
+                      key={item}
+                      className="flex items-start gap-3 rounded-2xl border border-white/6 bg-white/[0.03] px-3 py-2.5"
+                    >
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-violet-300" />
+                      <span className="text-sm text-white/80">{item}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Link
+                    href={staffServiceOrdersHref}
+                    className="inline-flex items-center gap-2 rounded-2xl border border-violet-400/20 bg-violet-500/10 px-4 py-3 text-sm font-semibold text-violet-100 transition hover:bg-violet-500/15"
+                  >
+                    <Smartphone className="h-4 w-4" />
+                    Apri invio link reparti
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+
+                  <Link
+                    href="/admin/service-orders"
+                    className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-medium text-white/80 transition hover:bg-white/10 hover:text-white"
+                  >
+                    <ClipboardList className="h-4 w-4" />
+                    Vedi ordini di servizio
+                  </Link>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-white/6 bg-white/[0.03] p-4">
+                <div className="flex items-center gap-2 text-sm font-semibold text-white">
+                  <UserRound className="h-4 w-4 text-violet-300" />
+                  Uso rapido consigliato
+                </div>
+
+                <div className="mt-3 space-y-3 text-sm text-white/75">
+                  <div className="rounded-2xl border border-white/6 bg-black/20 p-3">
+                    Apri la lista reparti del giorno.
+                  </div>
+                  <div className="rounded-2xl border border-white/6 bg-black/20 p-3">
+                    Scegli chi riceve davvero il link, senza mandarlo a chi è di riposo.
+                  </div>
+                  <div className="rounded-2xl border border-white/6 bg-black/20 p-3">
+                    Invia e raccogli il ritorno reparto senza dare accesso completo al pannello.
+                  </div>
+                </div>
+
+                <div className="mt-4 rounded-2xl border border-violet-400/15 bg-violet-500/5 p-3 text-sm text-violet-100/90">
+                  Collegamento rapido al flusso già pronto in Staff, così la chiusura resta ordinata
+                  e non duplico logiche inutilmente.
+                </div>
+              </div>
             </div>
           </section>
 
