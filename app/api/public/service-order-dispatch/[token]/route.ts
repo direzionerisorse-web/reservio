@@ -73,6 +73,42 @@ function deliveryAudience(meta: Record<string, unknown>) {
   return null;
 }
 
+type ReplyItem = {
+  label: string;
+  qty?: string;
+};
+
+function normalizeReplyItems(input: unknown): ReplyItem[] {
+  if (!Array.isArray(input)) return [];
+
+  const out: ReplyItem[] = [];
+  for (const raw of input) {
+    if (!isPlainObject(raw)) continue;
+
+    const label =
+      asNonEmptyString(raw.label) ||
+      asNonEmptyString(raw.name) ||
+      asNonEmptyString(raw.item) ||
+      asNonEmptyString(raw.title);
+
+    const qty =
+      asNonEmptyString(raw.qty) ||
+      asNonEmptyString(raw.quantity) ||
+      asNonEmptyString(raw.value);
+
+    if (!label) continue;
+
+    out.push({
+      label: safeStr(label, 120),
+      ...(qty ? { qty: safeStr(qty, 120) } : {}),
+    });
+
+    if (out.length >= 50) break;
+  }
+
+  return out;
+}
+
 function makePublicResponse(params: {
   order: any;
   delivery: any;
@@ -101,6 +137,97 @@ function makePublicResponse(params: {
       audience_label: deliveryAudience(meta),
       meta,
     },
+  };
+}
+
+async function loadDeliveryAndOrder(
+  admin: any,
+  dispatchToken: string,
+): Promise<
+  | {
+      ok: true;
+      delivery: any;
+      order: any;
+    }
+  | {
+      ok: false;
+      response: NextResponse;
+    }
+> {
+  const { data, error: deliveryErr } = await admin
+    .from("ops_service_order_deliveries")
+    .select(
+      "id,order_id,restaurant_id,phone,status,opened_at,sent_at,meta,dispatch_token_expires_at",
+    )
+    .eq("dispatch_token", dispatchToken)
+    .maybeSingle();
+
+  const delivery: any = data ?? null;
+
+  if (deliveryErr) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { ok: false, error: "Errore lettura link reparto." },
+        { status: 500 },
+      ),
+    };
+  }
+
+  if (!delivery || !delivery.order_id || !delivery.restaurant_id) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { ok: false, error: "Link non valido o scaduto." },
+        { status: 404 },
+      ),
+    };
+  }
+
+  const expiresAt = asNonEmptyString(delivery.dispatch_token_expires_at);
+  if (isExpired(expiresAt)) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { ok: false, error: "Link non valido o scaduto." },
+        { status: 410 },
+      ),
+    };
+  }
+
+  const { data: orderData, error: orderErr } = await admin
+    .from("ops_service_orders")
+    .select("id,restaurant_id,service_date,title,message,attachment_name,attachment_mime")
+    .eq("id", String(delivery.order_id))
+    .eq("restaurant_id", String(delivery.restaurant_id))
+    .maybeSingle();
+
+  const order: any = orderData ?? null;
+
+  if (orderErr) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { ok: false, error: "Errore lettura ordine." },
+        { status: 500 },
+      ),
+    };
+  }
+
+  if (!order) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { ok: false, error: "Ordine non disponibile." },
+        { status: 404 },
+      ),
+    };
+  }
+
+  return {
+    ok: true,
+    delivery,
+    order,
   };
 }
 
@@ -134,59 +261,13 @@ export async function GET(
       global: { headers: { "X-Client-Info": "wepax-public-service-order-dispatch" } },
     });
 
-    const { data: delivery, error: deliveryErr } = await admin
-      .from("ops_service_order_deliveries")
-      .select(
-        "id,order_id,restaurant_id,phone,status,opened_at,sent_at,meta,dispatch_token_expires_at",
-      )
-      .eq("dispatch_token", dispatchToken)
-      .maybeSingle();
+    const loaded = await loadDeliveryAndOrder(admin, dispatchToken);
+    if (!loaded.ok) return loaded.response;
 
-    if (deliveryErr) {
-      return NextResponse.json(
-        { ok: false, error: "Errore lettura link reparto." },
-        { status: 500 },
-      );
-    }
+    const { delivery, order } = loaded;
 
-    if (!delivery || !delivery.order_id || !delivery.restaurant_id) {
-      return NextResponse.json(
-        { ok: false, error: "Link non valido o scaduto." },
-        { status: 404 },
-      );
-    }
-
-    const expiresAt = asNonEmptyString((delivery as any).dispatch_token_expires_at);
-    if (isExpired(expiresAt)) {
-      return NextResponse.json(
-        { ok: false, error: "Link non valido o scaduto." },
-        { status: 410 },
-      );
-    }
-
-    const { data: order, error: orderErr } = await admin
-      .from("ops_service_orders")
-      .select("id,restaurant_id,service_date,title,message,attachment_name,attachment_mime")
-      .eq("id", String((delivery as any).order_id))
-      .eq("restaurant_id", String((delivery as any).restaurant_id))
-      .maybeSingle();
-
-    if (orderErr) {
-      return NextResponse.json(
-        { ok: false, error: "Errore lettura ordine." },
-        { status: 500 },
-      );
-    }
-
-    if (!order) {
-      return NextResponse.json(
-        { ok: false, error: "Ordine non disponibile." },
-        { status: 404 },
-      );
-    }
-
-    const currentStatus = safeStr((delivery as any).status, 40) || "draft";
-    const currentOpenedAt = asNonEmptyString((delivery as any).opened_at);
+    const currentStatus = safeStr(delivery?.status, 40) || "draft";
+    const currentOpenedAt = asNonEmptyString(delivery?.opened_at);
 
     if (!currentOpenedAt || currentStatus === "draft") {
       const patch: Record<string, unknown> = {};
@@ -197,7 +278,7 @@ export async function GET(
         await admin
           .from("ops_service_order_deliveries")
           .update(patch)
-          .eq("id", String((delivery as any).id));
+          .eq("id", String(delivery?.id));
       }
 
       const refreshed = {
@@ -209,6 +290,108 @@ export async function GET(
     }
 
     return NextResponse.json(makePublicResponse({ order, delivery }));
+  } catch {
+    return NextResponse.json(
+      { ok: false, error: "Errore imprevisto." },
+      { status: 500 },
+    );
+  }
+}
+
+export async function POST(
+  req: NextRequest,
+  ctx: { params: Promise<{ token: string }> },
+) {
+  try {
+    const { token } = await ctx.params;
+    const dispatchToken = safeStr(token, 200);
+
+    if (!dispatchToken || dispatchToken.length < 16) {
+      return NextResponse.json(
+        { ok: false, error: "Link non valido o scaduto." },
+        { status: 404 },
+      );
+    }
+
+    const url = getSupabaseUrl();
+    const serviceKey = getServiceRoleKey();
+
+    if (!url || !serviceKey) {
+      return NextResponse.json(
+        { ok: false, error: "Configurazione server incompleta." },
+        { status: 500 },
+      );
+    }
+
+    const admin = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { "X-Client-Info": "wepax-public-service-order-dispatch" } },
+    });
+
+    const loaded = await loadDeliveryAndOrder(admin, dispatchToken);
+    if (!loaded.ok) return loaded.response;
+
+    const { delivery, order } = loaded;
+
+    const body = await req.json().catch(() => null);
+    const senderName = safeStr(body?.sender_name, 120);
+    const notes = safeStr(body?.notes, 4000);
+    const summary = safeStr(body?.summary, 500);
+    const items = normalizeReplyItems(body?.items);
+
+    if (!senderName && !notes && !summary && items.length === 0) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Inserisci almeno un nome, una nota o un articolo.",
+        },
+        { status: 400 },
+      );
+    }
+
+    const currentMeta = normalizeMeta(delivery?.meta);
+    const nowIso = new Date().toISOString();
+
+    const nextMeta = {
+      ...currentMeta,
+      reply: {
+        submitted_at: nowIso,
+        sender_name: senderName || null,
+        notes: notes || null,
+        items,
+        summary: summary || null,
+        source: "public_dispatch",
+      },
+    };
+
+    const patch = {
+      status: "submitted",
+      meta: nextMeta,
+    };
+
+    const { error: updateErr } = await admin
+      .from("ops_service_order_deliveries")
+      .update(patch)
+      .eq("id", String(delivery?.id));
+
+    if (updateErr) {
+      return NextResponse.json(
+        { ok: false, error: "Errore salvataggio risposta reparto." },
+        { status: 500 },
+      );
+    }
+
+    const refreshed = {
+      ...delivery,
+      ...patch,
+    };
+
+    const response = makePublicResponse({ order, delivery: refreshed });
+
+    return NextResponse.json({
+      ...response,
+      saved: true,
+    });
   } catch {
     return NextResponse.json(
       { ok: false, error: "Errore imprevisto." },

@@ -13,6 +13,10 @@ import {
   Phone,
   User,
   Clock,
+  ExternalLink,
+  Copy,
+  Link2,
+  ShieldCheck,
 } from "lucide-react";
 import { useRestaurantStore } from "@/lib/store";
 import { supabase } from "@/lib/supabaseClient";
@@ -46,6 +50,12 @@ function asNonEmptyString(v: unknown): string | undefined {
   return s ? s : undefined;
 }
 
+function safeStr(v: unknown, max = 4000) {
+  const s = String(v ?? "").trim();
+  if (!s) return "";
+  return s.length > max ? s.slice(0, max) : s;
+}
+
 function targetsSummary(targets: unknown): string {
   if (!targets) return "—";
   if (Array.isArray(targets)) return `array(${targets.length})`;
@@ -56,6 +66,44 @@ function targetsSummary(targets: unknown): string {
     return keys.length > 3 ? `${head} +${keys.length - 3}` : head;
   }
   return typeof targets;
+}
+
+function deliveryStatusLabel(status?: string | null) {
+  const s = String(status || "").trim().toLowerCase();
+  if (s === "opened") return "Aperto";
+  if (s === "sent_manual") return "Inviato";
+  if (s === "failed") return "Fallito";
+  return "Bozza";
+}
+
+function deliveryStatusClass(status?: string | null) {
+  const s = String(status || "").trim().toLowerCase();
+  if (s === "opened") {
+    return "border-emerald-400/25 bg-emerald-500/10 text-emerald-200";
+  }
+  if (s === "sent_manual") {
+    return "border-cyan-400/25 bg-cyan-500/10 text-cyan-200";
+  }
+  if (s === "failed") {
+    return "border-rose-400/25 bg-rose-500/10 text-rose-200";
+  }
+  return "border-white/10 bg-white/5 text-slate-200";
+}
+
+function isFutureIso(iso?: string | null) {
+  if (!iso) return false;
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return false;
+  return t > Date.now();
+}
+
+async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    alert("Link copiato.");
+  } catch {
+    alert("Copia non riuscita.");
+  }
 }
 
 // -------------------------
@@ -109,18 +157,21 @@ function normalizeOrder(raw: OrderRaw): Order | null {
   };
 }
 
-type DeliveryRaw = {
-  id: string | null;
-  order_id: string | null;
-  restaurant_id: string | null;
-  staff_id: string | null;
-  phone: string | null;
-  status: string | null;
-  opened_at: string | null;
-  sent_at: string | null;
-  created_at: string | null;
-  updated_at: string | null;
-  meta: unknown | null;
+type DeliveryApiRaw = {
+  id?: string | null;
+  order_id?: string | null;
+  restaurant_id?: string | null;
+  staff_id?: string | null;
+  phone?: string | null;
+  status?: string | null;
+  opened_at?: string | null;
+  sent_at?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+  meta?: unknown | null;
+  dispatch_token?: string | null;
+  dispatch_url?: string | null;
+  dispatch_token_expires_at?: string | null;
 };
 
 type Delivery = {
@@ -135,9 +186,12 @@ type Delivery = {
   created_at?: string;
   updated_at?: string;
   meta?: unknown;
+  dispatch_token?: string;
+  dispatch_url?: string;
+  dispatch_token_expires_at?: string;
 };
 
-function normalizeDelivery(raw: DeliveryRaw): Delivery | null {
+function normalizeDelivery(raw: DeliveryApiRaw): Delivery | null {
   const id = asNonEmptyString(raw.id);
   const order_id = asNonEmptyString(raw.order_id);
   const restaurant_id = asNonEmptyString(raw.restaurant_id);
@@ -157,6 +211,9 @@ function normalizeDelivery(raw: DeliveryRaw): Delivery | null {
     created_at: asNonEmptyString(raw.created_at),
     updated_at: asNonEmptyString(raw.updated_at),
     meta: raw.meta ?? undefined,
+    dispatch_token: asNonEmptyString(raw.dispatch_token),
+    dispatch_url: asNonEmptyString(raw.dispatch_url),
+    dispatch_token_expires_at: asNonEmptyString(raw.dispatch_token_expires_at),
   };
 }
 
@@ -224,7 +281,7 @@ export default function AdminServiceOrderDetailPage() {
       const { data, error: err } = await supabase
         .from("ops_service_orders")
         .select(
-          "id,restaurant_id,service_date,title,message,targets,attachment_path,attachment_name,attachment_mime,created_at,updated_at"
+          "id,restaurant_id,service_date,title,message,targets,attachment_path,attachment_name,attachment_mime,created_at,updated_at",
         )
         .eq("restaurant_id", rid)
         .eq("id", id)
@@ -265,20 +322,27 @@ export default function AdminServiceOrderDetailPage() {
         return;
       }
 
-      const { data, error: err } = await supabase
-        .from("ops_service_order_deliveries")
-        .select(
-          "id,order_id,restaurant_id,staff_id,phone,status,opened_at,sent_at,created_at,updated_at,meta"
-        )
-        .eq("restaurant_id", rid)
-        .eq("order_id", orderId)
-        .order("created_at", { ascending: false })
-        .limit(200);
+      const r = await fetch(
+        `/api/admin/service-orders/${encodeURIComponent(orderId)}/deliveries`,
+        {
+          method: "GET",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+          },
+        },
+      );
 
-      if (err) throw err;
+      const json = await r.json().catch(() => null);
 
-      const list: DeliveryRaw[] = Array.isArray(data)
-        ? (data as unknown as DeliveryRaw[])
+      if (!r.ok) {
+        throw new Error(
+          safeStr(json?.error, 240) || "Errore caricamento consegne",
+        );
+      }
+
+      const list: DeliveryApiRaw[] = Array.isArray(json?.deliveries)
+        ? (json.deliveries as DeliveryApiRaw[])
         : [];
 
       const normalized: Delivery[] = [];
@@ -313,7 +377,7 @@ export default function AdminServiceOrderDetailPage() {
   const hasAttachment = Boolean(order?.attachment_path || order?.attachment_name);
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="mx-auto max-w-5xl">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex items-start gap-3">
           <Link
@@ -449,13 +513,6 @@ export default function AdminServiceOrderDetailPage() {
               </div>
             ) : null}
 
-            <div className="grid grid-cols-12 px-4 py-3 text-[11px] uppercase tracking-[0.2em] text-slate-400 border-t border-white/5 bg-black/10">
-              <div className="col-span-4">Telefono</div>
-              <div className="col-span-3">Staff</div>
-              <div className="col-span-2">Status</div>
-              <div className="col-span-3 text-right">Tempi</div>
-            </div>
-
             {deliveriesLoading ? (
               <div className="px-4 py-10 text-center text-slate-400 text-sm">
                 Caricamento consegne…
@@ -466,30 +523,105 @@ export default function AdminServiceOrderDetailPage() {
               </div>
             ) : (
               <div className="divide-y divide-white/5">
-                {deliveries.map((d) => (
-                  <div key={d.id} className="grid grid-cols-12 px-4 py-3">
-                    <div className="col-span-4 flex items-center gap-2 text-sm text-slate-100">
-                      <Phone className="w-4 h-4 text-slate-400" />
-                      {d.phone || "—"}
-                    </div>
+                {deliveries.map((d) => {
+                  const dispatchActive = isFutureIso(d.dispatch_token_expires_at);
+                  return (
+                    <div key={d.id} className="px-4 py-4">
+                      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`text-xs rounded-lg border px-2 py-1 ${deliveryStatusClass(
+                                d.status,
+                              )}`}
+                            >
+                              {deliveryStatusLabel(d.status)}
+                            </span>
 
-                    <div className="col-span-3 flex items-center gap-2 text-sm text-slate-100">
-                      <User className="w-4 h-4 text-slate-400" />
-                      <span className="truncate">{d.staff_id || "—"}</span>
-                    </div>
+                            {d.dispatch_url ? (
+                              <span
+                                className={`text-xs rounded-lg border px-2 py-1 ${
+                                  dispatchActive
+                                    ? "border-emerald-400/25 bg-emerald-500/10 text-emerald-200"
+                                    : "border-amber-400/25 bg-amber-500/10 text-amber-200"
+                                }`}
+                              >
+                                {dispatchActive ? "Link attivo" : "Link scaduto"}
+                              </span>
+                            ) : null}
+                          </div>
 
-                    <div className="col-span-2 flex items-center">
-                      <span className="text-xs text-slate-200 rounded-lg border border-white/10 bg-white/5 px-2 py-1">
-                        {d.status}
-                      </span>
-                    </div>
+                          <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <div className="rounded-2xl border border-white/10 bg-black/10 p-3">
+                              <div className="text-[11px] uppercase tracking-[0.18em] text-slate-500">
+                                Contatto
+                              </div>
+                              <div className="mt-2 flex items-center gap-2 text-sm text-slate-100">
+                                <Phone className="w-4 h-4 text-slate-400" />
+                                <span>{d.phone || "—"}</span>
+                              </div>
+                              <div className="mt-2 flex items-center gap-2 text-sm text-slate-100">
+                                <User className="w-4 h-4 text-slate-400" />
+                                <span className="truncate">{d.staff_id || "—"}</span>
+                              </div>
+                            </div>
 
-                    <div className="col-span-3 text-right text-xs text-slate-400">
-                      <div>aperto: {fmtDateTime(d.opened_at ?? null)}</div>
-                      <div>inviato: {fmtDateTime(d.sent_at ?? null)}</div>
+                            <div className="rounded-2xl border border-white/10 bg-black/10 p-3">
+                              <div className="text-[11px] uppercase tracking-[0.18em] text-slate-500">
+                                Tracciamento
+                              </div>
+                              <div className="mt-2 text-xs text-slate-400 space-y-1">
+                                <div>Creato: {fmtDateTime(d.created_at ?? null)}</div>
+                                <div>Inviato: {fmtDateTime(d.sent_at ?? null)}</div>
+                                <div>Aperto: {fmtDateTime(d.opened_at ?? null)}</div>
+                                <div>Scadenza link: {fmtDateTime(d.dispatch_token_expires_at ?? null)}</div>
+                              </div>
+                            </div>
+                          </div>
+
+                          {d.dispatch_url ? (
+                            <div className="mt-3 rounded-2xl border border-cyan-400/15 bg-cyan-500/5 p-3">
+                              <div className="flex items-center gap-2 text-sm text-slate-100">
+                                <ShieldCheck className="w-4 h-4 text-cyan-300" />
+                                <span className="font-semibold">Link reparto</span>
+                              </div>
+
+                              <div className="mt-2 break-all text-xs text-cyan-100/90">
+                                {d.dispatch_url}
+                              </div>
+
+                              <div className="mt-3 flex flex-wrap gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => void copyText(d.dispatch_url!)}
+                                  className="inline-flex items-center gap-2 rounded-xl px-3 py-2 border border-white/10 bg-white/5 hover:bg-white/10 text-xs text-slate-200"
+                                >
+                                  <Copy className="w-3.5 h-3.5" />
+                                  Copia link
+                                </button>
+
+                                <a
+                                  href={d.dispatch_url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-2 rounded-xl px-3 py-2 border border-white/10 bg-white/5 hover:bg-white/10 text-xs text-slate-200"
+                                >
+                                  <ExternalLink className="w-3.5 h-3.5" />
+                                  Apri pagina reparto
+                                </a>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="mt-3 rounded-2xl border border-white/10 bg-black/10 p-3 text-xs text-slate-400 flex items-center gap-2">
+                              <Link2 className="w-4 h-4 text-slate-500" />
+                              Nessun link reparto generato per questa consegna.
+                            </div>
+                          )}
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </section>
