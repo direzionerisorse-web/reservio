@@ -46,23 +46,19 @@ function parseCookieHeader(cookieHeader: string | null): Record<string, string> 
 }
 
 function extractBearerToken(req: NextRequest): string {
-  // 1) Authorization: Bearer <token>
   const auth = req.headers.get("authorization");
   if (auth && /^Bearer\s+/i.test(auth)) {
     const t = auth.replace(/^Bearer\s+/i, "").trim();
     if (t) return t;
   }
 
-  // 2) Cookie: sb-access-token=<token>
   const cookies = parseCookieHeader(req.headers.get("cookie"));
   const direct = cookies["sb-access-token"];
   if (direct) return decodeURIComponent(direct);
 
-  // 2.5) Cookie: auth-token=<token> (WePAX browser auth cookie)
   const authed = cookies["auth-token"];
   if (authed) return decodeURIComponent(authed);
 
-  // 3) Cookie: sb-<projectref>-auth-token=<urlencoded json>
   const authTokenCookieKey = Object.keys(cookies).find((k) => /^sb-.*-auth-token$/i.test(k));
   if (authTokenCookieKey) {
     const raw = cookies[authTokenCookieKey];
@@ -109,11 +105,6 @@ function clampInt(n: any) {
   return Math.max(0, Math.floor(x));
 }
 
-/**
- * Enterprise 2030 (Dev-only): idempotency telemetry
- * - No request_id in chiaro (solo hash corto)
- * - No impatto in produzione
- */
 function devIdempoHashShort(raw: string) {
   const s = safeStr(raw, 256);
   if (!s) return "";
@@ -138,7 +129,11 @@ function devIdempoBump(params: {
   try {
     const g = globalThis as any;
     if (!g.__WEPAX_IDEMPO__) {
-      g.__WEPAX_IDEMPO__ = { hits: 0, dedupes: 0, byEndpoint: {} as Record<string, { hits: number; dedupes: number }> };
+      g.__WEPAX_IDEMPO__ = {
+        hits: 0,
+        dedupes: 0,
+        byEndpoint: {} as Record<string, { hits: number; dedupes: number }>,
+      };
     }
     g.__WEPAX_IDEMPO__.hits = clampInt(g.__WEPAX_IDEMPO__.hits) + 1;
     if (deduped) g.__WEPAX_IDEMPO__.dedupes = clampInt(g.__WEPAX_IDEMPO__.dedupes) + 1;
@@ -162,7 +157,7 @@ function devIdempoBump(params: {
       },
     });
   } catch {
-    // Non deve mai rompere l'endpoint
+    // never break endpoint
   }
 }
 
@@ -186,6 +181,58 @@ function normalizeStatus(v: unknown): DeliveryStatus {
   return "draft";
 }
 
+function safeBool(v: unknown): boolean {
+  if (typeof v === "boolean") return v;
+  const s = String(v ?? "").trim().toLowerCase();
+  return s === "1" || s === "true" || s === "yes" || s === "y" || s === "on";
+}
+
+function normalizeDispatchExpiryHours(v: unknown): number {
+  const raw = Number.isFinite(v) ? Number(v) : parseInt(String(v ?? "72"), 10);
+  if (!Number.isFinite(raw)) return 72;
+  return Math.max(1, Math.min(24 * 30, Math.floor(raw)));
+}
+
+function makeDispatchToken(): string {
+  return crypto.randomBytes(24).toString("base64url");
+}
+
+function getRequestOrigin(req: NextRequest): string {
+  const envUrl =
+    mustEnv("APP_BASE_URL") ||
+    mustEnv("NEXT_PUBLIC_APP_URL") ||
+    mustEnv("SITE_URL") ||
+    mustEnv("NEXT_PUBLIC_SITE_URL");
+
+  if (envUrl) {
+    return envUrl.replace(/\/+$/, "");
+  }
+
+  const proto =
+    safeStr(req.headers.get("x-forwarded-proto"), 10) ||
+    (process.env.NODE_ENV === "development" ? "http" : "https");
+  const host =
+    safeStr(req.headers.get("x-forwarded-host"), 255) ||
+    safeStr(req.headers.get("host"), 255);
+
+  if (host) return `${proto}://${host}`;
+  return "http://localhost:3000";
+}
+
+function buildDispatchUrl(origin: string, token: string): string {
+  return `${origin.replace(/\/+$/, "")}/d/${encodeURIComponent(token)}`;
+}
+
+function toDeliveryDto(row: any, origin: string) {
+  const dispatchToken = safeStr(row?.dispatch_token, 200) || null;
+  return {
+    ...row,
+    dispatch_token: dispatchToken,
+    dispatch_url: dispatchToken ? buildDispatchUrl(origin, dispatchToken) : null,
+    dispatch_token_expires_at: row?.dispatch_token_expires_at || null,
+  };
+}
+
 export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await ctx.params;
@@ -204,7 +251,6 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
       );
     }
 
-    // Auth (fail-closed)
     const token = extractBearerToken(_req);
     if (!token) {
       return NextResponse.json({ ok: false, error: "Accesso non autorizzato." }, { status: 401 });
@@ -222,13 +268,11 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
       return NextResponse.json({ ok: false, error: "Accesso non autorizzato." }, { status: 401 });
     }
 
-    // Admin client (service role)
     const admin = createClient(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
       global: { headers: { "X-Client-Info": "wepax-admin-service-orders-deliveries" } },
     });
 
-    // Resolve restaurant_id from the order itself (do NOT trust client input)
     const { data: ord, error: ordErr } = await admin
       .from("ops_service_orders")
       .select("id,restaurant_id")
@@ -238,12 +282,12 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
     if (ordErr) {
       return NextResponse.json({ ok: false, error: "Errore lettura ordine." }, { status: 500 });
     }
+
     const restaurantId = String((ord as any)?.restaurant_id || "").trim();
     if (!(ord as any)?.id || !restaurantId || !isValidUuid(restaurantId)) {
       return NextResponse.json({ ok: false, error: "Ordine non trovato." }, { status: 404 });
     }
 
-    // Membership gate
     const { data: mem, error: memErr } = await admin
       .from("restaurant_members")
       .select("user_id,restaurant_id,role")
@@ -258,11 +302,10 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
       );
     }
 
-    // Fetch deliveries
     const { data: rows, error: qErr } = await admin
       .from("ops_service_order_deliveries")
       .select(
-        "id,order_id,restaurant_id,staff_id,phone,status,opened_at,sent_at,created_at,updated_at,meta,request_id,actor_user_id",
+        "id,order_id,restaurant_id,staff_id,phone,status,opened_at,sent_at,created_at,updated_at,meta,request_id,actor_user_id,dispatch_token,dispatch_token_expires_at",
       )
       .eq("restaurant_id", restaurantId)
       .eq("order_id", orderId)
@@ -272,7 +315,11 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
       return NextResponse.json({ ok: false, error: "Errore lettura consegne." }, { status: 500 });
     }
 
-    return NextResponse.json({ ok: true, deliveries: rows ?? [] });
+    const origin = getRequestOrigin(_req);
+    return NextResponse.json({
+      ok: true,
+      deliveries: Array.isArray(rows) ? rows.map((r) => toDeliveryDto(r, origin)) : [],
+    });
   } catch {
     return NextResponse.json({ ok: false, error: "Errore imprevisto." }, { status: 500 });
   }
@@ -312,7 +359,6 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       );
     }
 
-    // Auth (fail-closed)
     const token = extractBearerToken(req);
     if (!token) {
       return NextResponse.json({ ok: false, error: "Accesso non autorizzato." }, { status: 401 });
@@ -330,13 +376,11 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       return NextResponse.json({ ok: false, error: "Accesso non autorizzato." }, { status: 401 });
     }
 
-    // Admin client (service role)
     const admin = createClient(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
       global: { headers: { "X-Client-Info": "wepax-admin-service-orders-deliveries" } },
     });
 
-    // Resolve restaurant_id from the order itself (do NOT trust client input)
     const { data: ord, error: ordErr } = await admin
       .from("ops_service_orders")
       .select("id,restaurant_id")
@@ -353,6 +397,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       });
       return NextResponse.json({ ok: false, error: "Errore lettura ordine." }, { status: 500 });
     }
+
     const restaurantId = String((ord as any)?.restaurant_id || "").trim();
     if (!(ord as any)?.id || !restaurantId || !isValidUuid(restaurantId)) {
       devIdempoBump({
@@ -365,7 +410,6 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       return NextResponse.json({ ok: false, error: "Ordine non trovato." }, { status: 404 });
     }
 
-    // Membership gate
     const { data: mem, error: memErr } = await admin
       .from("restaurant_members")
       .select("user_id,restaurant_id,role")
@@ -387,23 +431,46 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       );
     }
 
-    const now = new Date().toISOString();
-    const opened_at = status === "opened" ? now : null;
-    const sent_at = status === "sent_manual" ? now : null;
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const opened_at = status === "opened" ? nowIso : null;
+    const sent_at = status === "sent_manual" ? nowIso : null;
 
     const requestId = getRequestId(req, body);
     const actorUserId = user.id;
 
-    // Meta: sempre oggetto (jsonb non null)
     const baseMeta = normalizeMeta(body?.meta);
-    const meta = requestId ? { ...baseMeta, request_id: requestId } : baseMeta;
 
-    // Idempotenza (soft): se arriva request_id e la riga esiste già, ritorniamo quella
+    const wantsDispatchLink =
+      safeBool(body?.generate_dispatch_link) ||
+      safeBool(body?.dispatch_link) ||
+      status === "sent_manual";
+
+    const dispatchExpiryHours = normalizeDispatchExpiryHours(body?.dispatch_expiry_hours);
+    const dispatchToken = wantsDispatchLink ? makeDispatchToken() : null;
+    const dispatchTokenExpiresAt = wantsDispatchLink
+      ? new Date(now.getTime() + dispatchExpiryHours * 60 * 60 * 1000).toISOString()
+      : null;
+
+    const meta = {
+      ...baseMeta,
+      ...(requestId ? { request_id: requestId } : {}),
+      ...(wantsDispatchLink
+        ? {
+            dispatch: {
+              enabled: true,
+              created_at: nowIso,
+              expiry_hours: dispatchExpiryHours,
+            },
+          }
+        : {}),
+    };
+
     if (requestId) {
       const { data: existing, error: exErr } = await admin
         .from("ops_service_order_deliveries")
         .select(
-          "id,order_id,restaurant_id,staff_id,phone,status,opened_at,sent_at,created_at,updated_at,meta,request_id,actor_user_id",
+          "id,order_id,restaurant_id,staff_id,phone,status,opened_at,sent_at,created_at,updated_at,meta,request_id,actor_user_id,dispatch_token,dispatch_token_expires_at",
         )
         .eq("restaurant_id", restaurantId)
         .eq("request_id", requestId)
@@ -433,7 +500,13 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
           deduped: true,
           hit_type: "idempotent",
         });
-        return NextResponse.json({ ok: true, delivery: existing, deduped: true });
+
+        const origin = getRequestOrigin(req);
+        return NextResponse.json({
+          ok: true,
+          delivery: toDeliveryDto(existing, origin),
+          deduped: true,
+        });
       }
     }
 
@@ -450,21 +523,22 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
         meta,
         request_id: requestId || null,
         actor_user_id: actorUserId,
-        created_at: now,
-        updated_at: now,
+        dispatch_token: dispatchToken,
+        dispatch_token_expires_at: dispatchTokenExpiresAt,
+        created_at: nowIso,
+        updated_at: nowIso,
       })
       .select(
-        "id,order_id,restaurant_id,staff_id,phone,status,opened_at,sent_at,created_at,updated_at,meta,request_id,actor_user_id",
+        "id,order_id,restaurant_id,staff_id,phone,status,opened_at,sent_at,created_at,updated_at,meta,request_id,actor_user_id,dispatch_token,dispatch_token_expires_at",
       )
       .maybeSingle();
 
     if (insErr) {
-      // Se è idempotency collision (unique), facciamo fallback di lettura pulito
       if (requestId) {
         const { data: existing2, error: exErr2 } = await admin
           .from("ops_service_order_deliveries")
           .select(
-            "id,order_id,restaurant_id,staff_id,phone,status,opened_at,sent_at,created_at,updated_at,meta,request_id,actor_user_id",
+            "id,order_id,restaurant_id,staff_id,phone,status,opened_at,sent_at,created_at,updated_at,meta,request_id,actor_user_id,dispatch_token,dispatch_token_expires_at",
           )
           .eq("restaurant_id", restaurantId)
           .eq("request_id", requestId)
@@ -480,7 +554,13 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
             deduped: true,
             hit_type: "dedupe",
           });
-          return NextResponse.json({ ok: true, delivery: existing2, deduped: true });
+
+          const origin = getRequestOrigin(req);
+          return NextResponse.json({
+            ok: true,
+            delivery: toDeliveryDto(existing2, origin),
+            deduped: true,
+          });
         }
       }
 
@@ -491,6 +571,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
         deduped: false,
         hit_type: "normal",
       });
+
       return NextResponse.json(
         { ok: false, error: insErr.message || "Errore creazione consegna." },
         { status: 500 },
@@ -504,7 +585,13 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       deduped: false,
       hit_type: "normal",
     });
-    return NextResponse.json({ ok: true, delivery: inserted ?? null, deduped: false });
+
+    const origin = getRequestOrigin(req);
+    return NextResponse.json({
+      ok: true,
+      delivery: inserted ? toDeliveryDto(inserted, origin) : null,
+      deduped: false,
+    });
   } catch {
     return NextResponse.json({ ok: false, error: "Errore imprevisto." }, { status: 500 });
   }
