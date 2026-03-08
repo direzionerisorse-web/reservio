@@ -1,11 +1,9 @@
-// app/layout.tsx
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
 import "./globals.css";
 
-import AdminAssistantMount from "@/components/AdminAssistantMount";
-import { RestaurantProvider } from "@/lib/context/RestaurantContext";
+import AppShell from "@/components/AppShell";
 
 export const metadata: Metadata = {
   title: "WePax Restaurant",
@@ -23,11 +21,7 @@ export default function RootLayout({
   return (
     <html lang="it">
       <body className="bg-dark text-white">
-        {/* ✅ WRAPPA TUTTO CON RESTAURANT PROVIDER */}
-        <RestaurantProvider>{children}</RestaurantProvider>
-
-        {/* L'assistente appare SOLO nelle schermate admin */}
-        <AdminAssistantMount />
+        <AppShell>{children}</AppShell>
       </body>
     </html>
   );
