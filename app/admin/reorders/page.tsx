@@ -225,6 +225,7 @@ export default function ReordersPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [selectedDepartmentId, setSelectedDepartmentId] = useState("all");
   const [searchText, setSearchText] = useState("");
+  const [articleText, setArticleText] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
 
@@ -393,6 +394,9 @@ export default function ReordersPage() {
     if (safeStr(searchText)) {
       params.set("q", safeStr(searchText));
     }
+    if (mode === "article" && safeStr(articleText)) {
+      params.set("article", safeStr(articleText));
+    }
     if (dateFrom) {
       params.set("from", dateFrom);
     }
@@ -539,6 +543,7 @@ export default function ReordersPage() {
   function clearFilters() {
     setSelectedDepartmentId("all");
     setSearchText("");
+    setArticleText("");
     setDateFrom("");
     setDateTo("");
   }
@@ -612,10 +617,11 @@ export default function ReordersPage() {
     let count = 0;
     if (selectedDepartmentId !== "all") count += 1;
     if (safeStr(searchText)) count += 1;
+    if (safeStr(articleText)) count += 1;
     if (dateFrom) count += 1;
     if (dateTo) count += 1;
     return count;
-  }, [selectedDepartmentId, searchText, dateFrom, dateTo]);
+  }, [selectedDepartmentId, searchText, articleText, dateFrom, dateTo]);
 
   const manualDraftCount = useMemo(() => {
     return departments.reduce((acc, dept) => {
@@ -758,7 +764,7 @@ export default function ReordersPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_1.1fr_0.7fr_0.7fr]">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_1.1fr_1fr_0.7fr_0.7fr]">
             <label className="block">
               <div className="mb-2 text-xs uppercase tracking-wide text-neutral-500">
                 Reparto
@@ -787,6 +793,20 @@ export default function ReordersPage() {
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
                 placeholder="Reparto, persona, nota, articolo..."
+                className="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white outline-none placeholder:text-neutral-500"
+              />
+            </label>
+
+            <label className="block">
+              <div className="mb-2 flex items-center gap-2 text-xs uppercase tracking-wide text-neutral-500">
+                <Package2 size={14} />
+                Articolo
+              </div>
+              <input
+                type="text"
+                value={articleText}
+                onChange={(e) => setArticleText(e.target.value)}
+                placeholder="Mozzarella, birra, olio..."
                 className="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white outline-none placeholder:text-neutral-500"
               />
             </label>
@@ -825,6 +845,11 @@ export default function ReordersPage() {
             <div>
               Filtri attivi: <span className="font-semibold text-white">{activeFilterCount}</span>
             </div>
+            {safeStr(articleText) && (
+              <div>
+                Articolo: <span className="font-semibold text-white">{safeStr(articleText)}</span>
+              </div>
+            )}
             {(dateFrom || dateTo) && (
               <div>
                 Periodo:{" "}
