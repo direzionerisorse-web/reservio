@@ -16,6 +16,7 @@ import {
   X,
   ShoppingCart,
   FileText,
+  SendHorizonal,
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useRestaurantStore } from "@/lib/store";
@@ -206,6 +207,11 @@ function endOfDayMs(dateValue: string) {
   const d = new Date(`${dateValue}T23:59:59.999`);
   const ms = d.getTime();
   return Number.isNaN(ms) ? null : ms;
+}
+
+function telegramShareUrl(message: string) {
+  const text = encodeURIComponent(message);
+  return `https://t.me/share/url?text=${text}`;
 }
 
 export default function ReordersPage() {
@@ -422,9 +428,96 @@ export default function ReordersPage() {
     return encodeURIComponent(lines.join("\n"));
   }
 
+  function buildTelegramDraftMessage() {
+    const lines: string[] = [];
+
+    lines.push("RIORDINO REPARTI");
+    lines.push("");
+
+    let includedCount = 0;
+
+    departments.forEach((dept) => {
+      const text = safeStr(draft[dept.id]);
+      if (!text) return;
+
+      includedCount += 1;
+      lines.push(dept.name.toUpperCase());
+      lines.push(text);
+      lines.push("");
+    });
+
+    if (includedCount === 0) {
+      lines.push("Nessuna bozza compilata al momento.");
+    }
+
+    return lines.join("\n");
+  }
+
   function openWhatsapp() {
     const msg = buildWhatsappMessage();
     const url = `https://wa.me/?text=${msg}`;
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+
+  function openTelegramDraftShare() {
+    const msg = buildTelegramDraftMessage();
+    const url = telegramShareUrl(msg);
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+
+  function buildTelegramDeliveryMessage(row: DeliveryRow) {
+    const reply = normalizeReply(row.meta);
+    const audience = deliveryAudience(row.meta, row.department_name);
+    const dispatch = isPlainObject(row.meta?.dispatch) ? row.meta.dispatch : null;
+    const dispatchUrl =
+      safeStr(dispatch?.dispatch_url) ||
+      safeStr(dispatch?.url) ||
+      safeStr(dispatch?.public_url);
+
+    const lines: string[] = [];
+
+    lines.push(`Riordino reparto: ${audience}`);
+    lines.push(`Stato: ${statusLabel(row.status)}`);
+
+    const lastUpdate = firstUsefulDate(row, reply);
+    if (lastUpdate) {
+      lines.push(`Ultimo aggiornamento: ${fmtDateTime(lastUpdate)}`);
+    }
+
+    if (reply?.summary) {
+      lines.push("");
+      lines.push("Riassunto");
+      lines.push(reply.summary);
+    }
+
+    if (Array.isArray(reply?.items) && reply.items.length > 0) {
+      lines.push("");
+      lines.push("Articoli richiesti");
+      reply.items.slice(0, 12).forEach((item) => {
+        const label = safeStr(item.label) || "Articolo";
+        const qty = safeStr(item.qty);
+        lines.push(`- ${label}${qty ? ` · ${qty}` : ""}`);
+      });
+    }
+
+    if (reply?.notes) {
+      lines.push("");
+      lines.push("Note reparto");
+      lines.push(reply.notes);
+    }
+
+    if (dispatchUrl) {
+      lines.push("");
+      lines.push("Apri modulo reparto");
+      lines.push(dispatchUrl);
+    }
+
+    return lines.join("\n");
+  }
+
+  function openTelegramHistoryShare(row: DeliveryRow) {
+    const msg = buildTelegramDeliveryMessage(row);
+    const url = telegramShareUrl(msg);
     window.open(url, "_blank", "noopener,noreferrer");
   }
 
@@ -519,6 +612,12 @@ export default function ReordersPage() {
     return count;
   }, [selectedDepartmentId, searchText, dateFrom, dateTo]);
 
+  const manualDraftCount = useMemo(() => {
+    return departments.reduce((acc, dept) => {
+      return safeStr(draft[dept.id]) ? acc + 1 : acc;
+    }, 0);
+  }, [departments, draft]);
+
   if (loading) {
     return <div className="p-8 text-white">Caricamento riordini...</div>;
   }
@@ -556,6 +655,14 @@ export default function ReordersPage() {
           >
             <ShoppingCart size={16} />
             Foglio acquisti
+          </button>
+
+          <button
+            onClick={openTelegramDraftShare}
+            className="flex items-center gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 px-4 py-2 hover:bg-sky-500/20"
+          >
+            <SendHorizonal size={16} />
+            Invia Telegram
           </button>
 
           <button
@@ -700,10 +807,12 @@ export default function ReordersPage() {
 
           <div className="flex flex-wrap items-center gap-3 text-xs text-neutral-400">
             <div>
-              Risultati trovati: <span className="font-semibold text-white">{filteredDeliveries.length}</span>
+              Risultati trovati:{" "}
+              <span className="font-semibold text-white">{filteredDeliveries.length}</span>
             </div>
             <div>
-              Filtri attivi: <span className="font-semibold text-white">{activeFilterCount}</span>
+              Filtri attivi:{" "}
+              <span className="font-semibold text-white">{activeFilterCount}</span>
             </div>
             {(dateFrom || dateTo) && (
               <div>
@@ -756,11 +865,23 @@ export default function ReordersPage() {
                       </div>
                     </div>
 
-                    <div
-                      className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm ${statusClasses(row.status)}`}
-                    >
-                      <CheckCircle2 size={14} />
-                      {statusLabel(row.status)}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openTelegramHistoryShare(row)}
+                        className="inline-flex items-center gap-2 rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-1.5 text-sm text-sky-100 hover:bg-sky-500/20"
+                        title="Apri share Telegram del riordino reparto"
+                      >
+                        <SendHorizonal size={14} />
+                        Telegram
+                      </button>
+
+                      <div
+                        className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm ${statusClasses(row.status)}`}
+                      >
+                        <CheckCircle2 size={14} />
+                        {statusLabel(row.status)}
+                      </div>
                     </div>
                   </div>
 
@@ -874,11 +995,35 @@ export default function ReordersPage() {
       </section>
 
       <section className="space-y-6">
-        <div>
-          <h2 className="text-lg font-semibold text-white">Bozza rapida manuale</h2>
-          <p className="mt-1 text-sm text-neutral-400">
-            Area libera per raccogliere appunti veloci o preparare un invio manuale.
-          </p>
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+          <div>
+            <h2 className="text-lg font-semibold text-white">Bozza rapida manuale</h2>
+            <p className="mt-1 text-sm text-neutral-400">
+              Area libera per raccogliere appunti veloci o preparare un invio manuale.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <div className="inline-flex items-center rounded-full border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-xs text-neutral-300">
+              Reparti compilati: <span className="ml-2 font-semibold text-white">{manualDraftCount}</span>
+            </div>
+            <button
+              type="button"
+              onClick={openTelegramDraftShare}
+              className="inline-flex items-center gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-sm text-sky-100 hover:bg-sky-500/20"
+            >
+              <SendHorizonal size={14} />
+              Telegram bozza
+            </button>
+            <button
+              type="button"
+              onClick={openWhatsapp}
+              className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-3 py-2 text-sm hover:bg-green-500"
+            >
+              <Send size={14} />
+              WhatsApp bozza
+            </button>
+          </div>
         </div>
 
         {departments.length === 0 ? (
