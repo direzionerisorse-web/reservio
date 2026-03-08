@@ -41,6 +41,19 @@ type DeliveryRow = {
   staff_name: string | null;
 };
 
+type PurchaseRow = {
+  key: string;
+  label: string;
+  qtyDisplay: string;
+  numericTotal: number | null;
+  unit: string;
+  rawQtys: string[];
+  departments: string[];
+  departmentCount: number;
+  occurrences: number;
+  lastDate: string | null;
+};
+
 function safeStr(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
@@ -170,6 +183,45 @@ function cls(...parts: Array<string | false | null | undefined>) {
   return parts.filter(Boolean).join(" ");
 }
 
+function normalizeItemKey(label: string) {
+  return label
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function parseQty(value: string): { amount: number | null; unit: string; raw: string } {
+  const raw = safeStr(value);
+  if (!raw) return { amount: null, unit: "", raw: "" };
+
+  const normalized = raw.replace(",", ".");
+  const match = normalized.match(/^(\d+(?:\.\d+)?)(?:\s*(.*))?$/);
+
+  if (!match) {
+    return { amount: null, unit: "", raw };
+  }
+
+  const amount = Number(match[1]);
+  if (!Number.isFinite(amount)) {
+    return { amount: null, unit: "", raw };
+  }
+
+  const unit = safeStr(match[2]).toLowerCase();
+  return { amount, unit, raw };
+}
+
+function formatQtyTotal(amount: number, unit: string) {
+  const rounded =
+    Math.abs(amount - Math.round(amount)) < 0.000001
+      ? String(Math.round(amount))
+      : String(Number(amount.toFixed(2))).replace(".", ",");
+
+  return unit ? `${rounded} ${unit}` : rounded;
+}
+
 export default function ReordersPrintPage() {
   const sp = useSearchParams();
   const { restaurantId } = useRestaurantStore();
@@ -178,6 +230,7 @@ export default function ReordersPrintPage() {
   const searchText = sp.get("q") || "";
   const dateFrom = sp.get("from") || "";
   const dateTo = sp.get("to") || "";
+  const mode = sp.get("mode") === "purchase" ? "purchase" : "history";
 
   const [loading, setLoading] = useState(true);
   const [restaurantName, setRestaurantName] = useState("");
@@ -196,7 +249,6 @@ html, body { background: #ffffff !important; }
   --muted: #475569;
   --line: #e5e7eb;
   --soft: #f8fafc;
-  --chip: #0f172a;
 }
 
 .wrap { font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial; color: var(--ink); }
@@ -222,13 +274,68 @@ html, body { background: #ffffff !important; }
 
 .infoGrid { display:grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .infoBox { border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 8px; }
-
 .bottomGrid { display:grid; grid-template-columns: 1.2fr 1fr; gap: 8px; margin-top: 8px; }
 
 .items { margin-top: 8px; display:flex; flex-direction:column; gap: 6px; }
 .itemRow { border: 1px solid var(--line); border-radius: 10px; padding: 7px 8px; display:flex; justify-content:space-between; gap: 8px; background: var(--soft); }
 .itemName { font-size: 11px; font-weight: 700; }
 .itemQty { font-size: 11px; color: var(--muted); white-space: nowrap; }
+
+.purchaseTable { margin-top: 10px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background:#fff; }
+.purchaseHead, .purchaseRow {
+  display:grid;
+  grid-template-columns: minmax(0,1.35fr) minmax(120px,0.6fr) minmax(0,0.95fr) minmax(110px,0.55fr);
+  gap: 0;
+}
+.purchaseHead {
+  background: var(--soft);
+  border-bottom: 1px solid var(--line);
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.purchaseRow { border-top: 1px solid var(--line); }
+.purchaseRow:first-of-type { border-top: none; }
+.purchaseCell { padding: 9px 10px; font-size: 11px; }
+.purchaseCellStrong { font-weight: 800; }
+.purchaseMuted { color: var(--muted); }
+.purchaseSection {
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background:#fff;
+  overflow:hidden;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.purchaseSectionHead {
+  padding: 9px 10px;
+  background: var(--soft);
+  border-bottom: 1px solid var(--line);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+}
+.purchaseSectionTitle { font-size: 12px; font-weight: 900; }
+.noteBox {
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  padding: 8px;
+}
+.noteList { margin-top: 6px; display:flex; flex-direction:column; gap: 6px; }
+.noteItem {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--soft);
+  padding: 7px 8px;
+}
+.noteMeta { font-size: 10px; color: var(--muted); margin-bottom: 3px; }
+.noteText { font-size: 11px; white-space: pre-wrap; }
 
 .empty { border: 1px dashed var(--line); border-radius: 12px; padding: 14px; color: var(--muted); background:#fff; }
 .footer { margin-top: 10px; font-size: 9.5px; color: var(--muted); display:flex; justify-content:space-between; gap: 10px; }
@@ -411,6 +518,146 @@ html, body { background: #ffffff !important; }
     return found?.name || "Reparto selezionato";
   }, [departments, departmentId]);
 
+  const purchaseRows = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        label: string;
+        numericTotal: number | null;
+        unit: string;
+        rawQtys: string[];
+        departments: Set<string>;
+        occurrences: number;
+        lastDate: string | null;
+      }
+    >();
+
+    filteredDeliveries.forEach((row) => {
+      const reply = normalizeReply(row.meta);
+      const audience = deliveryAudience(row.meta, row.department_name);
+      const referenceDate = firstUsefulDate(row, reply);
+
+      (reply?.items || []).forEach((item) => {
+        const label = safeStr(item.label);
+        if (!label) return;
+
+        const key = normalizeItemKey(label);
+        if (!key) return;
+
+        const qtyRaw = safeStr(item.qty);
+        const parsedQty = parseQty(qtyRaw);
+
+        if (!map.has(key)) {
+          map.set(key, {
+            label,
+            numericTotal: parsedQty.amount,
+            unit: parsedQty.amount !== null ? parsedQty.unit : "",
+            rawQtys: qtyRaw ? [qtyRaw] : [],
+            departments: new Set(audience ? [audience] : []),
+            occurrences: 1,
+            lastDate: referenceDate,
+          });
+          return;
+        }
+
+        const current = map.get(key)!;
+        current.occurrences += 1;
+        if (audience) current.departments.add(audience);
+
+        if (!current.lastDate) {
+          current.lastDate = referenceDate;
+        } else if (referenceDate) {
+          const currentMs = new Date(current.lastDate).getTime();
+          const nextMs = new Date(referenceDate).getTime();
+          if (Number.isFinite(nextMs) && (!Number.isFinite(currentMs) || nextMs > currentMs)) {
+            current.lastDate = referenceDate;
+          }
+        }
+
+        if (qtyRaw) current.rawQtys.push(qtyRaw);
+
+        const currentCanSum = current.numericTotal !== null;
+        const nextCanSum = parsedQty.amount !== null;
+
+        if (currentCanSum && nextCanSum) {
+          const currentUnit = safeStr(current.unit).toLowerCase();
+          const nextUnit = safeStr(parsedQty.unit).toLowerCase();
+          if (currentUnit === nextUnit) {
+            current.numericTotal = (current.numericTotal || 0) + (parsedQty.amount || 0);
+            current.unit = currentUnit;
+          } else {
+            current.numericTotal = null;
+            current.unit = "";
+          }
+        } else {
+          current.numericTotal = null;
+          current.unit = "";
+        }
+      });
+    });
+
+    return Array.from(map.entries())
+      .map(([key, value]): PurchaseRow => {
+        const qtyDisplay =
+          value.numericTotal !== null
+            ? formatQtyTotal(value.numericTotal, value.unit)
+            : Array.from(new Set(value.rawQtys.filter(Boolean))).join(" + ") || "—";
+
+        return {
+          key,
+          label: value.label,
+          qtyDisplay,
+          numericTotal: value.numericTotal,
+          unit: value.unit,
+          rawQtys: Array.from(new Set(value.rawQtys.filter(Boolean))),
+          departments: Array.from(value.departments).sort((a, b) => a.localeCompare(b, "it-IT")),
+          departmentCount: value.departments.size,
+          occurrences: value.occurrences,
+          lastDate: value.lastDate,
+        };
+      })
+      .sort((a, b) => a.label.localeCompare(b.label, "it-IT"));
+  }, [filteredDeliveries]);
+
+  const departmentNotes = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        notes: Array<{ text: string; date: string | null }>;
+      }
+    >();
+
+    filteredDeliveries.forEach((row) => {
+      const reply = normalizeReply(row.meta);
+      const audience = deliveryAudience(row.meta, row.department_name);
+      const key = audience || "Reparto";
+      const noteText = safeStr(reply?.notes);
+      if (!noteText) return;
+
+      if (!map.has(key)) {
+        map.set(key, { notes: [] });
+      }
+
+      map.get(key)!.notes.push({
+        text: noteText,
+        date: firstUsefulDate(row, reply),
+      });
+    });
+
+    return Array.from(map.entries())
+      .map(([department, value]) => ({
+        department,
+        notes: value.notes
+          .sort((a, b) => {
+            const aMs = a.date ? new Date(a.date).getTime() : 0;
+            const bMs = b.date ? new Date(b.date).getTime() : 0;
+            return bMs - aMs;
+          })
+          .slice(0, 2),
+      }))
+      .sort((a, b) => a.department.localeCompare(b.department, "it-IT"));
+  }, [filteredDeliveries]);
+
   const backParams = useMemo(() => {
     const params = new URLSearchParams();
     if (departmentId !== "all") params.set("department", departmentId);
@@ -418,6 +665,25 @@ html, body { background: #ffffff !important; }
     if (dateFrom) params.set("from", dateFrom);
     if (dateTo) params.set("to", dateTo);
     return params.toString();
+  }, [departmentId, searchText, dateFrom, dateTo]);
+
+  const historyHref = useMemo(() => {
+    const params = new URLSearchParams();
+    if (departmentId !== "all") params.set("department", departmentId);
+    if (safeStr(searchText)) params.set("q", safeStr(searchText));
+    if (dateFrom) params.set("from", dateFrom);
+    if (dateTo) params.set("to", dateTo);
+    return `/admin/reorders/print${params.toString() ? `?${params.toString()}` : ""}`;
+  }, [departmentId, searchText, dateFrom, dateTo]);
+
+  const purchaseHref = useMemo(() => {
+    const params = new URLSearchParams();
+    params.set("mode", "purchase");
+    if (departmentId !== "all") params.set("department", departmentId);
+    if (safeStr(searchText)) params.set("q", safeStr(searchText));
+    if (dateFrom) params.set("from", dateFrom);
+    if (dateTo) params.set("to", dateTo);
+    return `/admin/reorders/print?${params.toString()}`;
   }, [departmentId, searchText, dateFrom, dateTo]);
 
   if (!restaurantId) {
@@ -443,6 +709,22 @@ html, body { background: #ffffff !important; }
           >
             ← Indietro
           </Link>
+          <Link
+            className={`rounded-lg border px-3 py-1.5 text-sm ${
+              mode === "history" ? "bg-slate-100 font-semibold" : "hover:bg-slate-50"
+            }`}
+            href={historyHref}
+          >
+            Storico
+          </Link>
+          <Link
+            className={`rounded-lg border px-3 py-1.5 text-sm ${
+              mode === "purchase" ? "bg-slate-100 font-semibold" : "hover:bg-slate-50"
+            }`}
+            href={purchaseHref}
+          >
+            Foglio acquisti
+          </Link>
           <button
             className="rounded-lg border px-3 py-1.5 text-sm hover:bg-slate-50"
             onClick={() => window.print()}
@@ -451,7 +733,7 @@ html, body { background: #ffffff !important; }
             Stampa
           </button>
           <div className="ml-auto text-xs text-slate-500">
-            A4 · Storico riordini
+            A4 · {mode === "purchase" ? "Foglio acquisti consolidato" : "Storico riordini"}
           </div>
         </div>
       </div>
@@ -466,28 +748,53 @@ html, body { background: #ffffff !important; }
           <>
             <div className="topbar">
               <div>
-                <h1 className="h1">Storico riordini reparti</h1>
+                <h1 className="h1">
+                  {mode === "purchase"
+                    ? "Foglio acquisti consolidato"
+                    : "Storico riordini reparti"}
+                </h1>
                 <div className="sub">
-                  {restaurantName || "Ristorante"} · Generato il {new Date().toLocaleString("it-IT")}
+                  {restaurantName || "Ristorante"} · Generato il{" "}
+                  {new Date().toLocaleString("it-IT")}
                 </div>
               </div>
 
               <div className="kpis">
-                <div className="kpi">
-                  <strong>Totali</strong> {stats.total}
-                </div>
-                <div className="kpi">
-                  <strong>Compilati</strong> {stats.submitted}
-                </div>
-                <div className="kpi">
-                  <strong>Aperti</strong> {stats.opened}
-                </div>
-                <div className="kpi">
-                  <strong>Inviati</strong> {stats.sent}
-                </div>
-                <div className="kpi">
-                  <strong>Da verificare</strong> {stats.failed}
-                </div>
+                {mode === "purchase" ? (
+                  <>
+                    <div className="kpi">
+                      <strong>Articoli</strong> {purchaseRows.length}
+                    </div>
+                    <div className="kpi">
+                      <strong>Reparti</strong>{" "}
+                      {new Set(purchaseRows.flatMap((row) => row.departments)).size}
+                    </div>
+                    <div className="kpi">
+                      <strong>Richieste</strong> {filteredDeliveries.length}
+                    </div>
+                    <div className="kpi">
+                      <strong>Note reparti</strong> {departmentNotes.length}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="kpi">
+                      <strong>Totali</strong> {stats.total}
+                    </div>
+                    <div className="kpi">
+                      <strong>Compilati</strong> {stats.submitted}
+                    </div>
+                    <div className="kpi">
+                      <strong>Aperti</strong> {stats.opened}
+                    </div>
+                    <div className="kpi">
+                      <strong>Inviati</strong> {stats.sent}
+                    </div>
+                    <div className="kpi">
+                      <strong>Da verificare</strong> {stats.failed}
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 
@@ -513,7 +820,78 @@ html, body { background: #ffffff !important; }
               </div>
             </div>
 
-            {filteredDeliveries.length === 0 ? (
+            {mode === "purchase" ? (
+              purchaseRows.length === 0 ? (
+                <div className="empty" style={{ marginTop: 10 }}>
+                  Nessun articolo da acquistare con i filtri selezionati.
+                </div>
+              ) : (
+                <>
+                  <div className="purchaseTable">
+                    <div className="purchaseHead">
+                      <div className="purchaseCell">Articolo</div>
+                      <div className="purchaseCell">Quantità totale</div>
+                      <div className="purchaseCell">Reparti</div>
+                      <div className="purchaseCell">Ultima richiesta</div>
+                    </div>
+
+                    {purchaseRows.map((row) => (
+                      <div key={row.key} className="purchaseRow">
+                        <div className="purchaseCell">
+                          <div className="purchaseCellStrong">{row.label}</div>
+                          <div className="purchaseMuted">
+                            {row.occurrences > 1
+                              ? `${row.occurrences} richieste raggruppate`
+                              : "1 richiesta"}
+                          </div>
+                        </div>
+                        <div className="purchaseCell">
+                          <div className="purchaseCellStrong">{row.qtyDisplay}</div>
+                        </div>
+                        <div className="purchaseCell">
+                          <div>{row.departments.join(", ") || "—"}</div>
+                        </div>
+                        <div className="purchaseCell">
+                          <div>{fmtDateTime(row.lastDate)}</div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {departmentNotes.length > 0 ? (
+                    <div className="purchaseSection">
+                      <div className="purchaseSectionHead">
+                        <div className="purchaseSectionTitle">Note utili dei reparti</div>
+                        <div className="small">Ultime note, senza duplicare tutto lo storico</div>
+                      </div>
+
+                      <div style={{ padding: 10 }}>
+                        {departmentNotes.map((entry) => (
+                          <div key={entry.department} className="noteBox">
+                            <div className="purchaseSectionTitle" style={{ fontSize: 11.5 }}>
+                              {entry.department}
+                            </div>
+                            <div className="noteList">
+                              {entry.notes.map((note, index) => (
+                                <div
+                                  key={`${entry.department}-${index}-${note.text.slice(0, 24)}`}
+                                  className="noteItem"
+                                >
+                                  <div className="noteMeta">
+                                    {fmtDateTime(note.date)}
+                                  </div>
+                                  <div className="noteText">{note.text}</div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                </>
+              )
+            ) : filteredDeliveries.length === 0 ? (
               <div className="empty" style={{ marginTop: 10 }}>
                 Nessun riordino trovato con i filtri selezionati.
               </div>
@@ -595,7 +973,9 @@ html, body { background: #ffffff !important; }
             )}
 
             <div className="footer">
-              <div>WePAX · Riordino reparti</div>
+              <div>
+                WePAX · {mode === "purchase" ? "Foglio acquisti consolidato" : "Riordino reparti"}
+              </div>
               <div>{new Date().toLocaleString("it-IT")}</div>
             </div>
           </>
