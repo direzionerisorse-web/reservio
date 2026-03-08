@@ -56,6 +56,7 @@ type DispatchPayload = {
 };
 
 type FormItem = {
+  id: string;
   label: string;
   qty: string;
 };
@@ -138,6 +139,20 @@ function statusClasses(status?: string | null) {
   return "border-white/10 bg-white/5 text-slate-200";
 }
 
+let itemSeq = 0;
+function makeItemId() {
+  itemSeq += 1;
+  return `reorder-item-${Date.now()}-${itemSeq}`;
+}
+
+function makeFormItem(label = "", qty = ""): FormItem {
+  return {
+    id: makeItemId(),
+    label,
+    qty,
+  };
+}
+
 export default function PublicReorderDispatchPage() {
   const params = useParams();
   const token = useMemo(() => {
@@ -157,7 +172,7 @@ export default function PublicReorderDispatchPage() {
   const [senderName, setSenderName] = useState("");
   const [summary, setSummary] = useState("");
   const [notes, setNotes] = useState("");
-  const [items, setItems] = useState<FormItem[]>([{ label: "", qty: "" }]);
+  const [items, setItems] = useState<FormItem[]>([makeFormItem()]);
 
   async function load() {
     try {
@@ -212,11 +227,10 @@ export default function PublicReorderDispatchPage() {
 
     const nextItems =
       Array.isArray(reply.items) && reply.items.length > 0
-        ? reply.items.map((item) => ({
-            label: safeStr(item?.label),
-            qty: safeStr(item?.qty),
-          }))
-        : [{ label: "", qty: "" }];
+        ? reply.items.map((item) =>
+            makeFormItem(safeStr(item?.label), safeStr(item?.qty)),
+          )
+        : [makeFormItem()];
 
     setItems(nextItems);
   }, [reply]);
@@ -231,20 +245,20 @@ export default function PublicReorderDispatchPage() {
   const deliveryStatusClass = statusClasses(data?.delivery?.status);
   const isSubmitted = safeStr(data?.delivery?.status).toLowerCase() === "submitted";
 
-  function updateItem(index: number, patch: Partial<FormItem>) {
+  function updateItem(itemId: string, patch: Partial<FormItem>) {
     setItems((prev) =>
-      prev.map((item, i) => (i === index ? { ...item, ...patch } : item)),
+      prev.map((item) => (item.id === itemId ? { ...item, ...patch } : item)),
     );
   }
 
   function addItem() {
-    setItems((prev) => [...prev, { label: "", qty: "" }]);
+    setItems((prev) => [...prev, makeFormItem()]);
   }
 
-  function removeItem(index: number) {
+  function removeItem(itemId: string) {
     setItems((prev) => {
-      const next = prev.filter((_, i) => i !== index);
-      return next.length > 0 ? next : [{ label: "", qty: "" }];
+      const next = prev.filter((item) => item.id !== itemId);
+      return next.length > 0 ? next : [makeFormItem()];
     });
   }
 
@@ -534,28 +548,28 @@ export default function PublicReorderDispatchPage() {
                   </div>
 
                   <div className="mt-4 space-y-3">
-                    {items.map((item, index) => (
+                    {items.map((item) => (
                       <div
-                        key={`${index}-${item.label}-${item.qty}`}
+                        key={item.id}
                         className="grid grid-cols-1 gap-3 md:grid-cols-[1.4fr_1fr_auto]"
                       >
                         <input
                           type="text"
                           value={item.label}
-                          onChange={(e) => updateItem(index, { label: e.target.value })}
+                          onChange={(e) => updateItem(item.id, { label: e.target.value })}
                           placeholder="Articolo"
                           className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-cyan-400/40"
                         />
                         <input
                           type="text"
                           value={item.qty}
-                          onChange={(e) => updateItem(index, { qty: e.target.value })}
+                          onChange={(e) => updateItem(item.id, { qty: e.target.value })}
                           placeholder="Quantità"
                           className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-cyan-400/40"
                         />
                         <button
                           type="button"
-                          onClick={() => removeItem(index)}
+                          onClick={() => removeItem(item.id)}
                           className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-slate-200 hover:bg-white/10"
                           title="Rimuovi riga"
                         >
