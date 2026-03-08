@@ -20,7 +20,7 @@ function makeDispatchToken(): string {
 }
 
 function buildDispatchUrl(origin: string, token: string): string {
-  return `${origin}/r/${encodeURIComponent(token)}`;
+  return `${origin}/rd/${encodeURIComponent(token)}`;
 }
 
 function json(status: number, body: JsonRecord) {
