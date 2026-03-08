@@ -173,7 +173,6 @@ function getTodayISO() {
   return `${year}-${month}-${day}`;
 }
 
-
 function reorderPlaceholderForDepartment(name: string) {
   const low = name.trim().toLowerCase();
 
@@ -269,6 +268,12 @@ export default function ServiceEndPage() {
     return `Raccolta centralizzata del riordino per ${reorderDepartmentNames.join(", ")}, così chi gestisce acquisti o magazzino trova tutto in un solo foglio ordinato.`;
   }, [loadingReorderDepartments, reorderDepartmentNames]);
 
+  const serviceOrderPills = useMemo(() => {
+    const base = reorderDepartmentNames.slice(0, 4);
+    if (base.length > 0) return [...base, "Priorità", "Persone coinvolte"];
+    return ["Reparti", "Priorità", "Persone coinvolte"];
+  }, [reorderDepartmentNames]);
+
   return (
     <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(168,85,247,0.10),transparent_28%),radial-gradient(circle_at_right,rgba(59,130,246,0.10),transparent_24%),linear-gradient(to_bottom,#0a0f1c,#090d18,#070b14)] text-white">
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
@@ -295,13 +300,13 @@ export default function ServiceEndPage() {
 
                 <div className="mt-5 flex flex-wrap gap-2">
                   <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/75">
-                    B con pelle A
+                    Vista chiusura serale
                   </span>
                   <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/75">
-                    Chiusura direttore-first
+                    Flusso direttore
                   </span>
                   <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/75">
-                    Base pronta per Director 2050
+                    Controlli e passaggio consegne
                   </span>
                 </div>
               </div>
@@ -309,9 +314,9 @@ export default function ServiceEndPage() {
               <div className="grid min-w-[260px] grid-cols-1 gap-3 sm:grid-cols-3 lg:w-[360px] lg:grid-cols-1">
                 <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
                   <div className="text-xs uppercase tracking-wide text-white/45">Stato</div>
-                  <div className="mt-1 text-lg font-semibold text-white">Bozza premium</div>
+                  <div className="mt-1 text-lg font-semibold text-white">Struttura operativa pronta</div>
                   <div className="mt-1 text-sm text-white/60">
-                    Struttura pronta, logica da collegare
+                    Pagina impostata per chiusura, controlli e passaggio al giorno successivo
                   </div>
                 </div>
 
@@ -419,7 +424,7 @@ export default function ServiceEndPage() {
                     Ordini di servizio per il prossimo turno
                   </h2>
                   <span className="rounded-full border border-amber-400/20 bg-amber-500/15 px-2.5 py-1 text-[11px] font-medium text-amber-200">
-                    Director-ready
+                    Flusso pronto
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-white/60">
@@ -431,12 +436,9 @@ export default function ServiceEndPage() {
             <div className="mt-4 grid grid-cols-1 gap-4">
               <div className="rounded-2xl border border-white/6 bg-black/20 p-4">
                 <div className="mb-3 flex flex-wrap items-center gap-2">
-                  <TinyPill label="Bar" />
-                  <TinyPill label="Sala" />
-                  <TinyPill label="Cucina" />
-                  <TinyPill label="Pizzeria" />
-                  <TinyPill label="Priorità" />
-                  <TinyPill label="Staff-aware" />
+                  {serviceOrderPills.map((label) => (
+                    <TinyPill key={label} label={label} />
+                  ))}
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -597,7 +599,7 @@ export default function ServiceEndPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-base font-semibold text-white">Invio link reparti</h2>
                   <span className="rounded-full border border-violet-400/20 bg-violet-500/15 px-2.5 py-1 text-[11px] font-medium text-violet-200">
-                    F8 attivo
+                    Flusso disponibile
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-white/60">
