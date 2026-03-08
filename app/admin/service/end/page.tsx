@@ -1,8 +1,11 @@
 // app/admin/service/end/page.tsx
 "use client";
 
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import ReorderDispatchPanel from "@/components/service/ReorderDispatchPanel";
+import { supabase } from "@/lib/supabaseClient";
+import { useRestaurantStore } from "@/lib/store";
 import {
   MoonStar,
   ClipboardList,
@@ -29,6 +32,11 @@ type BlockCardProps = {
   subtitle: string;
   items: string[];
   tone?: "sky" | "amber" | "emerald" | "violet" | "rose" | "cyan";
+};
+
+type DepartmentRow = {
+  id: string;
+  name: string;
 };
 
 function toneClasses(tone: BlockCardProps["tone"] = "sky") {
@@ -165,10 +173,101 @@ function getTodayISO() {
   return `${year}-${month}-${day}`;
 }
 
+
+function reorderPlaceholderForDepartment(name: string) {
+  const low = name.trim().toLowerCase();
+
+  if (low.includes("bar")) {
+    return "Bevande, bicchieri, garnish, cannucce...";
+  }
+  if (low.includes("sala") || low.includes("ristorante")) {
+    return "Tovaglioli, posate, calici, materiale servizio...";
+  }
+  if (low.includes("cucina")) {
+    return "Ingredienti, basi, preparazioni, detergenti...";
+  }
+  if (low.includes("pizzeria")) {
+    return "Farine, mozzarella, lievito, cartoni, impasti...";
+  }
+  if (low.includes("direzione")) {
+    return "Segna richieste organizzative, acquisti, materiali o urgenze della direzione...";
+  }
+
+  return "Scrivi qui cosa serve per il prossimo approvvigionamento del reparto...";
+}
+
 export default function ServiceEndPage() {
   const todayISO = getTodayISO();
   const staffServiceOrdersHref = `/admin/staff/service-orders?date=${encodeURIComponent(todayISO)}`;
   const staffServiceOrdersPrintHref = `/admin/staff/service-orders/print?date=${encodeURIComponent(todayISO)}`;
+  const reorderPrintHref = "/admin/reorders/print";
+  const reorderCenterHref = "/admin/reorders";
+
+  const { restaurantId } = useRestaurantStore();
+  const [reorderDepartments, setReorderDepartments] = useState<DepartmentRow[]>([]);
+  const [loadingReorderDepartments, setLoadingReorderDepartments] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadDepartments() {
+      if (!restaurantId) {
+        setReorderDepartments([]);
+        setLoadingReorderDepartments(false);
+        return;
+      }
+
+      setLoadingReorderDepartments(true);
+
+      const { data } = await supabase
+        .from("ops_departments")
+        .select("id,name")
+        .eq("restaurant_id", restaurantId)
+        .order("name", { ascending: true });
+
+      if (cancelled) return;
+
+      const nextDepartments: DepartmentRow[] = Array.isArray(data)
+        ? data
+            .filter(
+              (row): row is DepartmentRow =>
+                !!row &&
+                typeof row.id === "string" &&
+                typeof row.name === "string" &&
+                !!row.name.trim(),
+            )
+            .map((row) => ({
+              id: row.id,
+              name: row.name.trim(),
+            }))
+        : [];
+
+      setReorderDepartments(nextDepartments);
+      setLoadingReorderDepartments(false);
+    }
+
+    void loadDepartments();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [restaurantId]);
+
+  const reorderDepartmentNames = useMemo(() => {
+    return reorderDepartments.map((dept) => dept.name);
+  }, [reorderDepartments]);
+
+  const reorderIntroText = useMemo(() => {
+    if (loadingReorderDepartments) {
+      return "Raccolta centralizzata del riordino dei reparti configurati, così chi gestisce acquisti o magazzino trova tutto in un solo foglio ordinato.";
+    }
+
+    if (reorderDepartmentNames.length === 0) {
+      return "Raccolta centralizzata del riordino dei reparti configurati, così chi gestisce acquisti o magazzino trova tutto in un solo foglio ordinato.";
+    }
+
+    return `Raccolta centralizzata del riordino per ${reorderDepartmentNames.join(", ")}, così chi gestisce acquisti o magazzino trova tutto in un solo foglio ordinato.`;
+  }, [loadingReorderDepartments, reorderDepartmentNames]);
 
   return (
     <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(168,85,247,0.10),transparent_28%),radial-gradient(circle_at_right,rgba(59,130,246,0.10),transparent_24%),linear-gradient(to_bottom,#0a0f1c,#090d18,#070b14)] text-white">
@@ -426,50 +525,41 @@ export default function ServiceEndPage() {
                     Foglio unico
                   </span>
                 </div>
-                <p className="mt-1 text-sm text-white/60">
-                  Raccolta centralizzata del riordino per Bar, Sala, Cucina e Pizzeria, così chi
-                  gestisce acquisti o magazzino trova tutto in un solo foglio ordinato.
-                </p>
+                <p className="mt-1 text-sm text-white/60">{reorderIntroText}</p>
               </div>
             </div>
 
             <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-              {[
-                {
-                  title: "Bar",
-                  placeholder: "Bevande, bicchieri, garnish, cannucce...",
-                },
-                {
-                  title: "Sala",
-                  placeholder: "Tovaglioli, posate, calici, materiale servizio...",
-                },
-                {
-                  title: "Cucina",
-                  placeholder: "Ingredienti, basi, preparazioni, detergenti...",
-                },
-                {
-                  title: "Pizzeria",
-                  placeholder: "Farine, mozzarella, lievito, cartoni, impasti...",
-                },
-              ].map((dept) => (
-                <div
-                  key={dept.title}
-                  className="rounded-2xl border border-white/6 bg-black/20 p-4"
-                >
-                  <div className="text-sm font-semibold text-white">{dept.title}</div>
-                  <textarea
-                    className="mt-3 min-h-[120px] w-full rounded-2xl border border-neutral-700 bg-neutral-900 px-3 py-3 text-sm text-white outline-none placeholder:text-neutral-500"
-                    placeholder={dept.placeholder}
-                  />
+              {loadingReorderDepartments ? (
+                <div className="rounded-2xl border border-white/6 bg-black/20 p-4 text-sm text-white/70 md:col-span-2 xl:col-span-4">
+                  Caricamento reparti reali...
                 </div>
-              ))}
+              ) : reorderDepartments.length > 0 ? (
+                reorderDepartments.map((dept) => (
+                  <div
+                    key={dept.id}
+                    className="rounded-2xl border border-white/6 bg-black/20 p-4"
+                  >
+                    <div className="text-sm font-semibold text-white">{dept.name}</div>
+                    <textarea
+                      className="mt-3 min-h-[120px] w-full rounded-2xl border border-neutral-700 bg-neutral-900 px-3 py-3 text-sm text-white outline-none placeholder:text-neutral-500"
+                      placeholder={reorderPlaceholderForDepartment(dept.name)}
+                    />
+                  </div>
+                ))
+              ) : (
+                <div className="rounded-2xl border border-white/6 bg-black/20 p-4 text-sm text-white/70 md:col-span-2 xl:col-span-4">
+                  Nessun reparto configurato. Quando i reparti reali saranno presenti, il foglio
+                  unico li mostrerà qui in automatico.
+                </div>
+              )}
             </div>
 
             <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="rounded-2xl border border-white/6 bg-white/[0.03] p-4">
                 <div className="text-sm font-semibold text-white">Output unico per magazzino</div>
                 <div className="mt-2 text-sm text-white/75">
-                  Il riordino di tutti i reparti confluirà in un unico foglio ordinato,
+                  Il riordino dei reparti reali confluisce in un unico foglio ordinato,
                   stampabile e condivisibile, senza biglietti sparsi o note perse tra i tavoli.
                 </div>
               </div>
@@ -477,8 +567,8 @@ export default function ServiceEndPage() {
               <div className="rounded-2xl border border-white/6 bg-white/[0.03] p-4">
                 <div className="text-sm font-semibold text-white">Condivisione operativa</div>
                 <div className="mt-2 text-sm text-white/75">
-                  Usa il flusso reparti già pronto per aprire il giorno corretto e poi inviare su
-                  WhatsApp o Telegram.
+                  Apri il centro riordini per controllare lo storico, filtrare i reparti reali e
+                  generare la stampa separata dedicata.
                 </div>
               </div>
             </div>
@@ -487,17 +577,12 @@ export default function ServiceEndPage() {
               <ActionChip
                 icon={Printer}
                 label="Genera foglio A4"
-                href={staffServiceOrdersPrintHref}
+                href={reorderPrintHref}
               />
               <ActionChip
                 icon={MessageCircle}
-                label="WhatsApp"
-                href={staffServiceOrdersHref}
-              />
-              <ActionChip
-                icon={Send}
-                label="Telegram"
-                href={staffServiceOrdersHref}
+                label="Apri centro riordini"
+                href={reorderCenterHref}
               />
             </div>
           </section>
