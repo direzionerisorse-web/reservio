@@ -12,6 +12,9 @@ import {
   User,
   CheckCircle2,
   AlertTriangle,
+  Search,
+  CalendarRange,
+  X,
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useRestaurantStore } from "@/lib/store";
@@ -73,6 +76,17 @@ function fmtDateTime(dateISO?: string | null) {
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
+  });
+}
+
+function fmtDateOnly(dateISO?: string | null) {
+  if (!dateISO) return "—";
+  const d = new Date(dateISO);
+  if (Number.isNaN(d.getTime())) return String(dateISO);
+  return d.toLocaleDateString("it-IT", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
   });
 }
 
@@ -161,6 +175,38 @@ function deliveryAudience(
   return fallbackDepartmentName || "Reparto";
 }
 
+function firstUsefulDate(row: DeliveryRow, reply: ReplyMeta | null): string | null {
+  return (
+    reply?.submitted_at ||
+    row.opened_at ||
+    row.sent_at ||
+    row.created_at ||
+    row.updated_at ||
+    null
+  );
+}
+
+function toLocalDateInputValue(date: Date) {
+  const year = date.getFullYear();
+  const month = `${date.getMonth() + 1}`.padStart(2, "0");
+  const day = `${date.getDate()}`.padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function startOfDayMs(dateValue: string) {
+  if (!dateValue) return null;
+  const d = new Date(`${dateValue}T00:00:00`);
+  const ms = d.getTime();
+  return Number.isNaN(ms) ? null : ms;
+}
+
+function endOfDayMs(dateValue: string) {
+  if (!dateValue) return null;
+  const d = new Date(`${dateValue}T23:59:59.999`);
+  const ms = d.getTime();
+  return Number.isNaN(ms) ? null : ms;
+}
+
 export default function ReordersPage() {
   const { restaurantId } = useRestaurantStore();
 
@@ -170,6 +216,9 @@ export default function ReordersPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedDepartmentId, setSelectedDepartmentId] = useState("all");
+  const [searchText, setSearchText] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
 
   useEffect(() => {
     if (!restaurantId) {
@@ -219,6 +268,8 @@ export default function ReordersPage() {
             .map((row) => {
               const meta = isPlainObject(row?.meta) ? row.meta : {};
 
+              const dispatchMeta = isPlainObject(meta.dispatch) ? meta.dispatch : null;
+
               const staffRelation = Array.isArray(row?.staff_people)
                 ? row.staff_people[0]
                 : row?.staff_people;
@@ -241,11 +292,11 @@ export default function ReordersPage() {
                 meta,
                 department_name:
                   safeStr(departmentRelation?.name) ||
-                  safeStr((meta.dispatch as Record<string, unknown> | undefined)?.department_name) ||
+                  safeStr(dispatchMeta?.department_name) ||
                   null,
                 staff_name:
                   safeStr(staffRelation?.full_name) ||
-                  safeStr((meta.dispatch as Record<string, unknown> | undefined)?.recipient_name) ||
+                  safeStr(dispatchMeta?.recipient_name) ||
                   null,
               };
             })
@@ -276,6 +327,7 @@ export default function ReordersPage() {
       ? deliveryData
           .map((row) => {
             const meta = isPlainObject(row?.meta) ? row.meta : {};
+            const dispatchMeta = isPlainObject(meta.dispatch) ? meta.dispatch : null;
 
             const staffRelation = Array.isArray(row?.staff_people)
               ? row.staff_people[0]
@@ -299,11 +351,11 @@ export default function ReordersPage() {
               meta,
               department_name:
                 safeStr(departmentRelation?.name) ||
-                safeStr((meta.dispatch as Record<string, unknown> | undefined)?.department_name) ||
+                safeStr(dispatchMeta?.department_name) ||
                 null,
               staff_name:
                 safeStr(staffRelation?.full_name) ||
-                safeStr((meta.dispatch as Record<string, unknown> | undefined)?.recipient_name) ||
+                safeStr(dispatchMeta?.recipient_name) ||
                 null,
             };
           })
@@ -349,10 +401,70 @@ export default function ReordersPage() {
     window.open(url, "_blank", "noopener,noreferrer");
   }
 
+  function applyQuickRange(days: number) {
+    const now = new Date();
+    const to = toLocalDateInputValue(now);
+    const fromDate = new Date(now);
+    fromDate.setDate(fromDate.getDate() - days + 1);
+    const from = toLocalDateInputValue(fromDate);
+    setDateFrom(from);
+    setDateTo(to);
+  }
+
+  function clearFilters() {
+    setSelectedDepartmentId("all");
+    setSearchText("");
+    setDateFrom("");
+    setDateTo("");
+  }
+
   const filteredDeliveries = useMemo(() => {
-    if (selectedDepartmentId === "all") return deliveries;
-    return deliveries.filter((row) => row.department_id === selectedDepartmentId);
-  }, [deliveries, selectedDepartmentId]);
+    const search = safeStr(searchText).toLowerCase();
+    const fromMs = startOfDayMs(dateFrom);
+    const toMs = endOfDayMs(dateTo);
+
+    return deliveries.filter((row) => {
+      if (selectedDepartmentId !== "all" && row.department_id !== selectedDepartmentId) {
+        return false;
+      }
+
+      const reply = normalizeReply(row.meta);
+      const audience = deliveryAudience(row.meta, row.department_name);
+
+      const referenceDate = firstUsefulDate(row, reply);
+      const referenceMs = referenceDate ? new Date(referenceDate).getTime() : NaN;
+
+      if (fromMs !== null) {
+        if (!Number.isFinite(referenceMs) || referenceMs < fromMs) return false;
+      }
+
+      if (toMs !== null) {
+        if (!Number.isFinite(referenceMs) || referenceMs > toMs) return false;
+      }
+
+      if (!search) return true;
+
+      const haystack = [
+        row.id,
+        row.department_name,
+        row.staff_name,
+        row.phone,
+        row.status,
+        audience,
+        reply?.sender_name,
+        reply?.summary,
+        reply?.notes,
+        ...(Array.isArray(reply?.items)
+          ? reply.items.flatMap((item) => [item.label, item.qty])
+          : []),
+      ]
+        .map((value) => safeStr(value).toLowerCase())
+        .filter(Boolean)
+        .join(" ");
+
+      return haystack.includes(search);
+    });
+  }, [deliveries, selectedDepartmentId, searchText, dateFrom, dateTo]);
 
   const stats = useMemo(() => {
     return filteredDeliveries.reduce(
@@ -371,6 +483,15 @@ export default function ReordersPage() {
     );
   }, [filteredDeliveries]);
 
+  const activeFilterCount = useMemo(() => {
+    let count = 0;
+    if (selectedDepartmentId !== "all") count += 1;
+    if (safeStr(searchText)) count += 1;
+    if (dateFrom) count += 1;
+    if (dateTo) count += 1;
+    return count;
+  }, [selectedDepartmentId, searchText, dateFrom, dateTo]);
+
   if (loading) {
     return <div className="p-8 text-white">Caricamento riordini...</div>;
   }
@@ -381,7 +502,7 @@ export default function ReordersPage() {
         <div>
           <h1 className="text-2xl font-bold">Riordino reparti</h1>
           <p className="mt-1 text-sm text-neutral-400">
-            Centro unico per raccogliere, controllare e stampare i riordini dei reparti.
+            Centro unico per raccogliere, controllare, cercare e stampare i riordini dei reparti.
           </p>
         </div>
 
@@ -440,46 +561,146 @@ export default function ReordersPage() {
       </div>
 
       <section className="rounded-2xl border border-neutral-800 bg-neutral-900 p-4">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <div className="text-sm font-semibold text-white">Filtro reparto</div>
-            <div className="mt-1 text-xs text-neutral-400">
-              Vista rapida dei riordini ricevuti.
+        <div className="flex flex-col gap-5">
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+            <div>
+              <div className="text-sm font-semibold text-white">Filtri e storico</div>
+              <div className="mt-1 text-xs text-neutral-400">
+                Cerca nello storico dei riordini per reparto, data o contenuto.
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => applyQuickRange(1)}
+                className="rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs text-neutral-200 hover:bg-neutral-800"
+              >
+                Oggi
+              </button>
+              <button
+                type="button"
+                onClick={() => applyQuickRange(7)}
+                className="rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs text-neutral-200 hover:bg-neutral-800"
+              >
+                Ultimi 7 giorni
+              </button>
+              <button
+                type="button"
+                onClick={() => applyQuickRange(30)}
+                className="rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs text-neutral-200 hover:bg-neutral-800"
+              >
+                Ultimi 30 giorni
+              </button>
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs text-neutral-200 hover:bg-neutral-800"
+              >
+                <X size={14} />
+                Pulisci filtri
+              </button>
             </div>
           </div>
 
-          <select
-            value={selectedDepartmentId}
-            onChange={(e) => setSelectedDepartmentId(e.target.value)}
-            className="rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white outline-none"
-          >
-            <option value="all">Tutti i reparti</option>
-            {departments.map((dept) => (
-              <option key={dept.id} value={dept.id}>
-                {dept.name}
-              </option>
-            ))}
-          </select>
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_1.1fr_0.7fr_0.7fr]">
+            <label className="block">
+              <div className="mb-2 text-xs uppercase tracking-wide text-neutral-500">
+                Reparto
+              </div>
+              <select
+                value={selectedDepartmentId}
+                onChange={(e) => setSelectedDepartmentId(e.target.value)}
+                className="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white outline-none"
+              >
+                <option value="all">Tutti i reparti</option>
+                {departments.map((dept) => (
+                  <option key={dept.id} value={dept.id}>
+                    {dept.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="block">
+              <div className="mb-2 flex items-center gap-2 text-xs uppercase tracking-wide text-neutral-500">
+                <Search size={14} />
+                Cerca
+              </div>
+              <input
+                type="text"
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                placeholder="Reparto, persona, nota, articolo..."
+                className="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white outline-none placeholder:text-neutral-500"
+              />
+            </label>
+
+            <label className="block">
+              <div className="mb-2 flex items-center gap-2 text-xs uppercase tracking-wide text-neutral-500">
+                <CalendarRange size={14} />
+                Dal
+              </div>
+              <input
+                type="date"
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+                className="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white outline-none"
+              />
+            </label>
+
+            <label className="block">
+              <div className="mb-2 flex items-center gap-2 text-xs uppercase tracking-wide text-neutral-500">
+                <CalendarRange size={14} />
+                Al
+              </div>
+              <input
+                type="date"
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+                className="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white outline-none"
+              />
+            </label>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 text-xs text-neutral-400">
+            <div>
+              Risultati trovati: <span className="font-semibold text-white">{filteredDeliveries.length}</span>
+            </div>
+            <div>
+              Filtri attivi: <span className="font-semibold text-white">{activeFilterCount}</span>
+            </div>
+            {(dateFrom || dateTo) && (
+              <div>
+                Periodo:{" "}
+                <span className="font-semibold text-white">
+                  {dateFrom ? fmtDateOnly(dateFrom) : "inizio libero"} -{" "}
+                  {dateTo ? fmtDateOnly(dateTo) : "fine libera"}
+                </span>
+              </div>
+            )}
+          </div>
         </div>
       </section>
 
       <section className="space-y-4">
         <div>
-          <h2 className="text-lg font-semibold text-white">Riordini ricevuti</h2>
+          <h2 className="text-lg font-semibold text-white">Storico riordini</h2>
           <p className="mt-1 text-sm text-neutral-400">
-            Qui vedi il ritorno reale dei reparti inviato dai link operativi.
+            Qui vedi il ritorno reale dei reparti inviato dai link operativi, con ricerca e filtro periodo.
           </p>
         </div>
 
         {filteredDeliveries.length === 0 ? (
           <div className="rounded-xl border border-neutral-800 bg-neutral-900 p-4 text-sm text-neutral-300">
-            Nessun riordino ricevuto per il filtro selezionato.
+            Nessun riordino trovato con i filtri attuali.
           </div>
         ) : (
           <div className="space-y-4">
             {filteredDeliveries.map((row) => {
               const reply = normalizeReply(row.meta);
               const audience = deliveryAudience(row.meta, row.department_name);
+              const referenceDate = firstUsefulDate(row, reply);
 
               return (
                 <div
@@ -494,6 +715,9 @@ export default function ReordersPage() {
                       </div>
                       <div className="mt-2 text-lg font-semibold text-white">
                         {audience}
+                      </div>
+                      <div className="mt-2 text-xs text-neutral-500">
+                        Riferimento storico: {fmtDateTime(referenceDate)}
                       </div>
                     </div>
 
@@ -601,7 +825,9 @@ export default function ReordersPage() {
                           ))}
                         </div>
                       ) : (
-                        <div className="mt-2 text-sm text-neutral-400">Nessun articolo indicato.</div>
+                        <div className="mt-2 text-sm text-neutral-400">
+                          Nessun articolo indicato.
+                        </div>
                       )}
                     </div>
                   </div>
