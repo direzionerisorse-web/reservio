@@ -43,6 +43,14 @@ type Props = {
   onSendRequestAction?: (payload: ReorderDispatchRequest) => Promise<void> | void;
 };
 
+type DispatchApiResponse = {
+  ok?: boolean;
+  error?: string;
+  delivery?: {
+    dispatch_url?: string | null;
+  };
+};
+
 function asString(value: unknown): string | null {
   return typeof value === "string" ? value : null;
 }
@@ -79,6 +87,29 @@ function normalizeStaff(raw: unknown): StaffUI | null {
   };
 }
 
+function waMeUrl(phoneRaw: string, message: string) {
+  const digits = phoneRaw.replace(/[^\d+]/g, "");
+  const normalized = digits.startsWith("+") ? digits.slice(1) : digits;
+  return `https://wa.me/${encodeURIComponent(normalized)}?text=${encodeURIComponent(message)}`;
+}
+
+function buildWhatsAppMessage(params: {
+  departmentName: string;
+  staffName: string;
+  dispatchUrl: string;
+}) {
+  const { departmentName, staffName, dispatchUrl } = params;
+
+  return [
+    `Ciao ${staffName},`,
+    "",
+    `ti invio il modulo riordino del reparto ${departmentName}.`,
+    "Compilalo dal telefono appena puoi.",
+    "",
+    dispatchUrl,
+  ].join("\n");
+}
+
 export default function ReorderDispatchPanel({ onSendRequestAction }: Props) {
   const { restaurantId } = useRestaurantStore();
 
@@ -87,6 +118,8 @@ export default function ReorderDispatchPanel({ onSendRequestAction }: Props) {
   const [staff, setStaff] = useState<StaffUI[]>([]);
   const [selectedByDept, setSelectedByDept] = useState<SelectionMap>({});
   const [busyDeptId, setBusyDeptId] = useState<string | null>(null);
+  const [errorByDept, setErrorByDept] = useState<Record<string, string>>({});
+  const [successByDept, setSuccessByDept] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (!restaurantId) {
@@ -179,6 +212,43 @@ export default function ReorderDispatchPanel({ onSendRequestAction }: Props) {
       ...prev,
       [departmentId]: staffId,
     }));
+
+    setErrorByDept((prev) => ({
+      ...prev,
+      [departmentId]: "",
+    }));
+
+    setSuccessByDept((prev) => ({
+      ...prev,
+      [departmentId]: "",
+    }));
+  }
+
+  async function createDispatchLink(payload: ReorderDispatchRequest) {
+    const res = await fetch("/api/admin/reorders/dispatch", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({
+        departmentId: payload.departmentId,
+        staffId: payload.staffId,
+        phone: payload.phone,
+        dispatchExpiryHours: 72,
+      }),
+    });
+
+    const json = (await res.json()) as DispatchApiResponse;
+
+    if (!res.ok || !json?.ok) {
+      throw new Error(json?.error || "Impossibile creare il link riordino.");
+    }
+
+    const dispatchUrl = asString(json?.delivery?.dispatch_url)?.trim();
+    if (!dispatchUrl) {
+      throw new Error("Link riordino non disponibile.");
+    }
+
+    return dispatchUrl;
   }
 
   async function handleSend(dept: DepartmentUI) {
@@ -188,27 +258,52 @@ export default function ReorderDispatchPanel({ onSendRequestAction }: Props) {
     const selectedStaff = staff.find((person) => person.id === selectedStaffId);
     if (!selectedStaff) return;
 
-    if (!onSendRequestAction) {
-      console.log("Reorder dispatch request:", {
-        departmentId: dept.id,
-        departmentName: dept.name,
-        staffId: selectedStaff.id,
-        staffName: selectedStaff.full_name,
-        phone: selectedStaff.phone,
-      });
-      return;
-    }
+    const requestPayload: ReorderDispatchRequest = {
+      departmentId: dept.id,
+      departmentName: dept.name,
+      staffId: selectedStaff.id,
+      staffName: selectedStaff.full_name,
+      phone: selectedStaff.phone,
+    };
 
     try {
       setBusyDeptId(dept.id);
+      setErrorByDept((prev) => ({ ...prev, [dept.id]: "" }));
+      setSuccessByDept((prev) => ({ ...prev, [dept.id]: "" }));
 
-      await onSendRequestAction({
-        departmentId: dept.id,
+      if (onSendRequestAction) {
+        await onSendRequestAction(requestPayload);
+        setSuccessByDept((prev) => ({
+          ...prev,
+          [dept.id]: "Modulo inviato.",
+        }));
+        return;
+      }
+
+      if (!selectedStaff.phone) {
+        throw new Error("Numero non disponibile per la persona selezionata.");
+      }
+
+      const dispatchUrl = await createDispatchLink(requestPayload);
+      const message = buildWhatsAppMessage({
         departmentName: dept.name,
-        staffId: selectedStaff.id,
         staffName: selectedStaff.full_name,
-        phone: selectedStaff.phone,
+        dispatchUrl,
       });
+
+      window.open(waMeUrl(selectedStaff.phone, message), "_blank", "noopener,noreferrer");
+
+      setSuccessByDept((prev) => ({
+        ...prev,
+        [dept.id]: "Link riordino creato e WhatsApp aperto.",
+      }));
+    } catch (error) {
+      const msg =
+        error instanceof Error ? error.message : "Errore durante l'invio del modulo.";
+      setErrorByDept((prev) => ({
+        ...prev,
+        [dept.id]: msg,
+      }));
     } finally {
       setBusyDeptId(null);
     }
@@ -247,6 +342,8 @@ export default function ReorderDispatchPanel({ onSendRequestAction }: Props) {
           const selectedStaff =
             people.find((person) => person.id === selectedStaffId) ?? null;
           const hasPhone = !!selectedStaff?.phone;
+          const errorText = errorByDept[dept.id] ?? "";
+          const successText = successByDept[dept.id] ?? "";
 
           return (
             <div
@@ -320,6 +417,18 @@ export default function ReorderDispatchPanel({ onSendRequestAction }: Props) {
                   </div>
                 ) : null}
               </div>
+
+              {errorText ? (
+                <div className="mt-3 rounded-xl border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">
+                  {errorText}
+                </div>
+              ) : null}
+
+              {successText ? (
+                <div className="mt-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-200">
+                  {successText}
+                </div>
+              ) : null}
             </div>
           );
         })}

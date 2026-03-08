@@ -1,5 +1,6 @@
 // app/admin/service/end/page.tsx
 "use client";
+
 import Link from "next/link";
 import ReorderDispatchPanel from "@/components/service/ReorderDispatchPanel";
 import {
@@ -72,7 +73,13 @@ function toneClasses(tone: BlockCardProps["tone"] = "sky") {
   }
 }
 
-function BlockCard({ icon: Icon, title, subtitle, items, tone = "sky" }: BlockCardProps) {
+function BlockCard({
+  icon: Icon,
+  title,
+  subtitle,
+  items,
+  tone = "sky",
+}: BlockCardProps) {
   const c = toneClasses(tone);
 
   return (
@@ -87,7 +94,9 @@ function BlockCard({ icon: Icon, title, subtitle, items, tone = "sky" }: BlockCa
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-base font-semibold text-white">{title}</h2>
-            <span className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${c.badge}`}>
+            <span
+              className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${c.badge}`}
+            >
               In preparazione
             </span>
           </div>
@@ -202,7 +211,9 @@ export default function ServiceEndPage() {
                 <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
                   <div className="text-xs uppercase tracking-wide text-white/45">Stato</div>
                   <div className="mt-1 text-lg font-semibold text-white">Bozza premium</div>
-                  <div className="mt-1 text-sm text-white/60">Struttura pronta, logica da collegare</div>
+                  <div className="mt-1 text-sm text-white/60">
+                    Struttura pronta, logica da collegare
+                  </div>
                 </div>
 
                 <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
@@ -384,17 +395,8 @@ export default function ServiceEndPage() {
                   />
                 </div>
               </div>
-<ReorderDispatchPanel
-  onSendRequestAction={async (payload: {
-    departmentId: string;
-    departmentName: string;
-    staffId: string;
-    staffName: string;
-    phone: string | null;
-  }) => {
-    console.log("TODO reorder dispatch", payload);
-  }}
-/>
+
+              <ReorderDispatchPanel />
 
               <BlockCard
                 icon={ClipboardList}
