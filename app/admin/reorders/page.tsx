@@ -1,7 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Printer, Send } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  Printer,
+  Send,
+  RefreshCw,
+  Package2,
+  Building2,
+  Clock3,
+  Phone,
+  User,
+  CheckCircle2,
+  AlertTriangle,
+} from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useRestaurantStore } from "@/lib/store";
 
@@ -12,54 +23,296 @@ type Department = {
 
 type ReorderDraft = Record<string, string>;
 
+type ReplyItem = {
+  label?: string | null;
+  qty?: string | null;
+};
+
+type ReplyMeta = {
+  submitted_at?: string | null;
+  sender_name?: string | null;
+  notes?: string | null;
+  items?: ReplyItem[] | null;
+  summary?: string | null;
+  source?: string | null;
+};
+
+type DeliveryRow = {
+  id: string;
+  department_id: string | null;
+  staff_id: string | null;
+  phone: string | null;
+  status: string | null;
+  sent_at: string | null;
+  opened_at: string | null;
+  dispatch_token_expires_at: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+  meta: Record<string, unknown> | null;
+  department_name: string | null;
+  staff_name: string | null;
+};
+
+function safeStr(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== "object") return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function fmtDateTime(dateISO?: string | null) {
+  if (!dateISO) return "—";
+  const d = new Date(dateISO);
+  if (Number.isNaN(d.getTime())) return String(dateISO);
+  return d.toLocaleString("it-IT", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function statusLabel(status?: string | null) {
+  const s = safeStr(status).toLowerCase();
+  if (s === "submitted") return "Compilato";
+  if (s === "opened") return "Aperto";
+  if (s === "sent_manual") return "Inviato";
+  if (s === "failed") return "Da verificare";
+  return "Bozza";
+}
+
+function statusClasses(status?: string | null) {
+  const s = safeStr(status).toLowerCase();
+
+  if (s === "submitted") {
+    return "border-emerald-500/20 bg-emerald-500/10 text-emerald-200";
+  }
+  if (s === "opened") {
+    return "border-cyan-500/20 bg-cyan-500/10 text-cyan-200";
+  }
+  if (s === "sent_manual") {
+    return "border-sky-500/20 bg-sky-500/10 text-sky-200";
+  }
+  if (s === "failed") {
+    return "border-rose-500/20 bg-rose-500/10 text-rose-200";
+  }
+
+  return "border-white/10 bg-white/5 text-slate-200";
+}
+
+function normalizeReply(meta: Record<string, unknown> | null | undefined): ReplyMeta | null {
+  if (!meta || !isPlainObject(meta)) return null;
+  const raw = meta.reply;
+  if (!isPlainObject(raw)) return null;
+
+  const itemsRaw = Array.isArray(raw.items) ? raw.items : [];
+  const items: ReplyItem[] = itemsRaw
+    .map((item) => {
+      if (!isPlainObject(item)) return null;
+      const label = safeStr(item.label);
+      const qty = safeStr(item.qty);
+      if (!label && !qty) return null;
+      return {
+        label: label || null,
+        qty: qty || null,
+      };
+    })
+    .filter(Boolean) as ReplyItem[];
+
+  return {
+    submitted_at: safeStr(raw.submitted_at) || null,
+    sender_name: safeStr(raw.sender_name) || null,
+    notes: safeStr(raw.notes) || null,
+    items,
+    summary: safeStr(raw.summary) || null,
+    source: safeStr(raw.source) || null,
+  };
+}
+
+function deliveryAudience(
+  meta: Record<string, unknown> | null | undefined,
+  fallbackDepartmentName?: string | null,
+) {
+  if (!meta || !isPlainObject(meta)) return fallbackDepartmentName || "Reparto";
+
+  const direct =
+    safeStr(meta.department_name) ||
+    safeStr(meta.department) ||
+    safeStr(meta.recipient_name) ||
+    safeStr(meta.recipient_label);
+
+  if (direct) return direct;
+
+  const dispatch = isPlainObject(meta.dispatch) ? meta.dispatch : null;
+  if (dispatch) {
+    const nested =
+      safeStr(dispatch.department_name) ||
+      safeStr(dispatch.recipient_name) ||
+      safeStr(dispatch.label) ||
+      safeStr(dispatch.title);
+
+    if (nested) return nested;
+  }
+
+  return fallbackDepartmentName || "Reparto";
+}
+
 export default function ReordersPage() {
   const { restaurantId } = useRestaurantStore();
 
   const [departments, setDepartments] = useState<Department[]>([]);
   const [draft, setDraft] = useState<ReorderDraft>({});
+  const [deliveries, setDeliveries] = useState<DeliveryRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [selectedDepartmentId, setSelectedDepartmentId] = useState("all");
 
   useEffect(() => {
     if (!restaurantId) {
       setDepartments([]);
+      setDeliveries([]);
       setLoading(false);
       return;
     }
 
     const currentRestaurantId = restaurantId;
 
-    async function loadDepartments() {
+    async function loadAll() {
       setLoading(true);
 
-      const { data, error } = await supabase
+      const { data: departmentData } = await supabase
         .from("ops_departments")
         .select("id,name")
         .eq("restaurant_id", currentRestaurantId)
         .order("name");
 
-      if (!error && Array.isArray(data)) {
-        setDepartments(
-          data
+      const nextDepartments = Array.isArray(departmentData)
+        ? departmentData
             .filter(
               (row): row is Department =>
                 !!row &&
                 typeof row.id === "string" &&
-                typeof row.name === "string"
+                typeof row.name === "string",
             )
             .map((row) => ({
               id: row.id,
               name: row.name,
             }))
-        );
-      } else {
-        setDepartments([]);
-      }
+        : [];
 
+      setDepartments(nextDepartments);
+
+      const { data: deliveryData } = await supabase
+        .from("ops_reorder_deliveries")
+        .select(
+          "id,department_id,staff_id,phone,status,sent_at,opened_at,dispatch_token_expires_at,created_at,updated_at,meta,staff_people(full_name),ops_departments(name)",
+        )
+        .eq("restaurant_id", currentRestaurantId)
+        .order("created_at", { ascending: false });
+
+      const nextDeliveries: DeliveryRow[] = Array.isArray(deliveryData)
+        ? deliveryData
+            .map((row) => {
+              const meta = isPlainObject(row?.meta) ? row.meta : {};
+
+              const staffRelation = Array.isArray(row?.staff_people)
+                ? row.staff_people[0]
+                : row?.staff_people;
+              const departmentRelation = Array.isArray(row?.ops_departments)
+                ? row.ops_departments[0]
+                : row?.ops_departments;
+
+              return {
+                id: safeStr(row?.id),
+                department_id: safeStr(row?.department_id) || null,
+                staff_id: safeStr(row?.staff_id) || null,
+                phone: safeStr(row?.phone) || null,
+                status: safeStr(row?.status) || null,
+                sent_at: safeStr(row?.sent_at) || null,
+                opened_at: safeStr(row?.opened_at) || null,
+                dispatch_token_expires_at:
+                  safeStr(row?.dispatch_token_expires_at) || null,
+                created_at: safeStr(row?.created_at) || null,
+                updated_at: safeStr(row?.updated_at) || null,
+                meta,
+                department_name:
+                  safeStr(departmentRelation?.name) ||
+                  safeStr((meta.dispatch as Record<string, unknown> | undefined)?.department_name) ||
+                  null,
+                staff_name:
+                  safeStr(staffRelation?.full_name) ||
+                  safeStr((meta.dispatch as Record<string, unknown> | undefined)?.recipient_name) ||
+                  null,
+              };
+            })
+            .filter((row) => !!row.id)
+        : [];
+
+      setDeliveries(nextDeliveries);
       setLoading(false);
     }
 
-    void loadDepartments();
+    void loadAll();
   }, [restaurantId]);
+
+  async function refreshDeliveries() {
+    if (!restaurantId) return;
+
+    setRefreshing(true);
+
+    const { data: deliveryData } = await supabase
+      .from("ops_reorder_deliveries")
+      .select(
+        "id,department_id,staff_id,phone,status,sent_at,opened_at,dispatch_token_expires_at,created_at,updated_at,meta,staff_people(full_name),ops_departments(name)",
+      )
+      .eq("restaurant_id", restaurantId)
+      .order("created_at", { ascending: false });
+
+    const nextDeliveries: DeliveryRow[] = Array.isArray(deliveryData)
+      ? deliveryData
+          .map((row) => {
+            const meta = isPlainObject(row?.meta) ? row.meta : {};
+
+            const staffRelation = Array.isArray(row?.staff_people)
+              ? row.staff_people[0]
+              : row?.staff_people;
+            const departmentRelation = Array.isArray(row?.ops_departments)
+              ? row.ops_departments[0]
+              : row?.ops_departments;
+
+            return {
+              id: safeStr(row?.id),
+              department_id: safeStr(row?.department_id) || null,
+              staff_id: safeStr(row?.staff_id) || null,
+              phone: safeStr(row?.phone) || null,
+              status: safeStr(row?.status) || null,
+              sent_at: safeStr(row?.sent_at) || null,
+              opened_at: safeStr(row?.opened_at) || null,
+              dispatch_token_expires_at:
+                safeStr(row?.dispatch_token_expires_at) || null,
+              created_at: safeStr(row?.created_at) || null,
+              updated_at: safeStr(row?.updated_at) || null,
+              meta,
+              department_name:
+                safeStr(departmentRelation?.name) ||
+                safeStr((meta.dispatch as Record<string, unknown> | undefined)?.department_name) ||
+                null,
+              staff_name:
+                safeStr(staffRelation?.full_name) ||
+                safeStr((meta.dispatch as Record<string, unknown> | undefined)?.recipient_name) ||
+                null,
+            };
+          })
+          .filter((row) => !!row.id)
+      : [];
+
+    setDeliveries(nextDeliveries);
+    setRefreshing(false);
+  }
 
   function updateDraft(deptId: string, value: string) {
     setDraft((prev) => ({
@@ -96,61 +349,302 @@ export default function ReordersPage() {
     window.open(url, "_blank", "noopener,noreferrer");
   }
 
+  const filteredDeliveries = useMemo(() => {
+    if (selectedDepartmentId === "all") return deliveries;
+    return deliveries.filter((row) => row.department_id === selectedDepartmentId);
+  }, [deliveries, selectedDepartmentId]);
+
+  const stats = useMemo(() => {
+    return filteredDeliveries.reduce(
+      (acc, row) => {
+        acc.total += 1;
+
+        const status = safeStr(row.status).toLowerCase();
+        if (status === "submitted") acc.submitted += 1;
+        if (status === "opened") acc.opened += 1;
+        if (status === "sent_manual") acc.sent += 1;
+        if (status === "failed") acc.failed += 1;
+
+        return acc;
+      },
+      { total: 0, submitted: 0, opened: 0, sent: 0, failed: 0 },
+    );
+  }, [filteredDeliveries]);
+
   if (loading) {
-    return <div className="p-8 text-white">Caricamento reparti...</div>;
+    return <div className="p-8 text-white">Caricamento riordini...</div>;
   }
 
   return (
     <div className="space-y-8 p-8 text-white">
-      <div>
-        <h1 className="text-2xl font-bold">Riordino reparti</h1>
-        <p className="mt-1 text-sm text-neutral-400">
-          Raccolta centralizzata dei riordini per magazzino e acquisti.
-        </p>
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">Riordino reparti</h1>
+          <p className="mt-1 text-sm text-neutral-400">
+            Centro unico per raccogliere, controllare e stampare i riordini dei reparti.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-3">
+          <button
+            onClick={() => void refreshDeliveries()}
+            className="flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-900 px-4 py-2 text-sm hover:bg-neutral-800"
+          >
+            <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
+            Aggiorna
+          </button>
+
+          <button
+            onClick={handlePrint}
+            className="flex items-center gap-2 rounded-lg bg-neutral-800 px-4 py-2 hover:bg-neutral-700"
+          >
+            <Printer size={16} />
+            Stampa
+          </button>
+
+          <button
+            onClick={openWhatsapp}
+            className="flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 hover:bg-green-500"
+          >
+            <Send size={16} />
+            Invia WhatsApp
+          </button>
+        </div>
       </div>
 
-      {departments.length === 0 ? (
-        <div className="rounded-xl border border-neutral-800 bg-neutral-900 p-4 text-sm text-neutral-300">
-          Nessun reparto configurato. Aggiungi prima i reparti nella sezione staff.
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-5">
+        <div className="rounded-xl border border-neutral-800 bg-neutral-900 p-4">
+          <div className="text-xs uppercase tracking-wide text-neutral-500">Totali</div>
+          <div className="mt-2 text-2xl font-bold text-white">{stats.total}</div>
         </div>
-      ) : (
-        <div className="space-y-6">
-          {departments.map((dept) => (
-            <div
-              key={dept.id}
-              className="rounded-xl border border-neutral-800 bg-neutral-900 p-4"
-            >
-              <div className="mb-2 font-semibold">{dept.name}</div>
 
-              <textarea
-                className="w-full rounded-lg border border-neutral-700 bg-neutral-800 p-3 text-sm outline-none focus:border-neutral-500"
-                rows={4}
-                placeholder="Scrivi qui cosa manca..."
-                value={draft[dept.id] ?? ""}
-                onChange={(e) => updateDraft(dept.id, e.target.value)}
-              />
+        <div className="rounded-xl border border-emerald-900/50 bg-emerald-950/40 p-4">
+          <div className="text-xs uppercase tracking-wide text-emerald-300/70">Compilati</div>
+          <div className="mt-2 text-2xl font-bold text-emerald-200">{stats.submitted}</div>
+        </div>
+
+        <div className="rounded-xl border border-cyan-900/50 bg-cyan-950/40 p-4">
+          <div className="text-xs uppercase tracking-wide text-cyan-300/70">Aperti</div>
+          <div className="mt-2 text-2xl font-bold text-cyan-200">{stats.opened}</div>
+        </div>
+
+        <div className="rounded-xl border border-sky-900/50 bg-sky-950/40 p-4">
+          <div className="text-xs uppercase tracking-wide text-sky-300/70">Inviati</div>
+          <div className="mt-2 text-2xl font-bold text-sky-200">{stats.sent}</div>
+        </div>
+
+        <div className="rounded-xl border border-rose-900/50 bg-rose-950/40 p-4">
+          <div className="text-xs uppercase tracking-wide text-rose-300/70">Da verificare</div>
+          <div className="mt-2 text-2xl font-bold text-rose-200">{stats.failed}</div>
+        </div>
+      </div>
+
+      <section className="rounded-2xl border border-neutral-800 bg-neutral-900 p-4">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <div className="text-sm font-semibold text-white">Filtro reparto</div>
+            <div className="mt-1 text-xs text-neutral-400">
+              Vista rapida dei riordini ricevuti.
             </div>
-          ))}
+          </div>
+
+          <select
+            value={selectedDepartmentId}
+            onChange={(e) => setSelectedDepartmentId(e.target.value)}
+            className="rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white outline-none"
+          >
+            <option value="all">Tutti i reparti</option>
+            {departments.map((dept) => (
+              <option key={dept.id} value={dept.id}>
+                {dept.name}
+              </option>
+            ))}
+          </select>
         </div>
-      )}
+      </section>
 
-      <div className="flex flex-wrap gap-4">
-        <button
-          onClick={handlePrint}
-          className="flex items-center gap-2 rounded-lg bg-neutral-800 px-4 py-2 hover:bg-neutral-700"
-        >
-          <Printer size={16} />
-          Stampa
-        </button>
+      <section className="space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold text-white">Riordini ricevuti</h2>
+          <p className="mt-1 text-sm text-neutral-400">
+            Qui vedi il ritorno reale dei reparti inviato dai link operativi.
+          </p>
+        </div>
 
-        <button
-          onClick={openWhatsapp}
-          className="flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 hover:bg-green-500"
-        >
-          <Send size={16} />
-          Invia WhatsApp
-        </button>
-      </div>
+        {filteredDeliveries.length === 0 ? (
+          <div className="rounded-xl border border-neutral-800 bg-neutral-900 p-4 text-sm text-neutral-300">
+            Nessun riordino ricevuto per il filtro selezionato.
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {filteredDeliveries.map((row) => {
+              const reply = normalizeReply(row.meta);
+              const audience = deliveryAudience(row.meta, row.department_name);
+
+              return (
+                <div
+                  key={row.id}
+                  className="rounded-2xl border border-neutral-800 bg-neutral-900 p-5"
+                >
+                  <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-neutral-500">
+                        <Building2 size={14} />
+                        Reparto
+                      </div>
+                      <div className="mt-2 text-lg font-semibold text-white">
+                        {audience}
+                      </div>
+                    </div>
+
+                    <div
+                      className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm ${statusClasses(row.status)}`}
+                    >
+                      <CheckCircle2 size={14} />
+                      {statusLabel(row.status)}
+                    </div>
+                  </div>
+
+                  <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+                    <div className="rounded-xl border border-neutral-800 bg-black/20 p-4">
+                      <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-neutral-500">
+                        <User size={14} />
+                        Persona
+                      </div>
+                      <div className="mt-2 text-sm font-medium text-white">
+                        {row.staff_name || reply?.sender_name || "—"}
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-neutral-800 bg-black/20 p-4">
+                      <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-neutral-500">
+                        <Phone size={14} />
+                        Contatto
+                      </div>
+                      <div className="mt-2 text-sm font-medium text-white">
+                        {row.phone || "—"}
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-neutral-800 bg-black/20 p-4">
+                      <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-neutral-500">
+                        <Clock3 size={14} />
+                        Inviato
+                      </div>
+                      <div className="mt-2 text-sm font-medium text-white">
+                        {fmtDateTime(row.sent_at)}
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-neutral-800 bg-black/20 p-4">
+                      <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-neutral-500">
+                        <Clock3 size={14} />
+                        Aperto
+                      </div>
+                      <div className="mt-2 text-sm font-medium text-white">
+                        {fmtDateTime(row.opened_at)}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+                    <div className="rounded-xl border border-neutral-800 bg-black/20 p-4">
+                      <div className="text-xs uppercase tracking-wide text-neutral-500">
+                        Ultimo invio reparto
+                      </div>
+                      <div className="mt-2 text-sm font-medium text-white">
+                        {fmtDateTime(reply?.submitted_at ?? null)}
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-neutral-800 bg-black/20 p-4">
+                      <div className="text-xs uppercase tracking-wide text-neutral-500">
+                        Riassunto veloce
+                      </div>
+                      <div className="mt-2 text-sm text-white">
+                        {reply?.summary || "—"}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-[1.2fr_1fr]">
+                    <div className="rounded-xl border border-neutral-800 bg-black/20 p-4">
+                      <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-neutral-500">
+                        <AlertTriangle size={14} />
+                        Note reparto
+                      </div>
+                      <div className="mt-2 whitespace-pre-wrap text-sm leading-6 text-neutral-200">
+                        {reply?.notes || "—"}
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-neutral-800 bg-black/20 p-4">
+                      <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-neutral-500">
+                        <Package2 size={14} />
+                        Articoli richiesti
+                      </div>
+
+                      {Array.isArray(reply?.items) && reply.items.length > 0 ? (
+                        <div className="mt-3 space-y-2">
+                          {reply.items.map((item, index) => (
+                            <div
+                              key={`${row.id}-${index}-${safeStr(item.label)}-${safeStr(item.qty)}`}
+                              className="flex items-start justify-between gap-3 rounded-lg border border-neutral-800 bg-neutral-950/60 px-3 py-2"
+                            >
+                              <div className="min-w-0 text-sm text-white">
+                                {safeStr(item.label) || "Articolo"}
+                              </div>
+                              <div className="shrink-0 text-sm text-neutral-400">
+                                {safeStr(item.qty) || "—"}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="mt-2 text-sm text-neutral-400">Nessun articolo indicato.</div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <section className="space-y-6">
+        <div>
+          <h2 className="text-lg font-semibold text-white">Bozza rapida manuale</h2>
+          <p className="mt-1 text-sm text-neutral-400">
+            Area libera per raccogliere appunti veloci o preparare un invio manuale.
+          </p>
+        </div>
+
+        {departments.length === 0 ? (
+          <div className="rounded-xl border border-neutral-800 bg-neutral-900 p-4 text-sm text-neutral-300">
+            Nessun reparto configurato. Aggiungi prima i reparti nella sezione staff.
+          </div>
+        ) : (
+          <div className="space-y-6">
+            {departments.map((dept) => (
+              <div
+                key={dept.id}
+                className="rounded-xl border border-neutral-800 bg-neutral-900 p-4"
+              >
+                <div className="mb-2 font-semibold">{dept.name}</div>
+
+                <textarea
+                  className="w-full rounded-lg border border-neutral-700 bg-neutral-800 p-3 text-sm outline-none focus:border-neutral-500"
+                  rows={4}
+                  placeholder="Scrivi qui cosa manca..."
+                  value={draft[dept.id] ?? ""}
+                  onChange={(e) => updateDraft(dept.id, e.target.value)}
+                />
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
