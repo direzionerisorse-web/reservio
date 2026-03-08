@@ -17,6 +17,7 @@ import {
   ShoppingCart,
   FileText,
   SendHorizonal,
+  Rows3,
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useRestaurantStore } from "@/lib/store";
@@ -380,11 +381,11 @@ export default function ReordersPage() {
     }));
   }
 
-  function buildPrintHref(mode: "history" | "purchase") {
+  function buildPrintHref(mode: "history" | "purchase" | "article") {
     const params = new URLSearchParams();
 
-    if (mode === "purchase") {
-      params.set("mode", "purchase");
+    if (mode !== "history") {
+      params.set("mode", mode);
     }
     if (selectedDepartmentId !== "all") {
       params.set("department", selectedDepartmentId);
@@ -408,6 +409,10 @@ export default function ReordersPage() {
 
   function openPurchasePrint() {
     window.open(buildPrintHref("purchase"), "_blank", "noopener,noreferrer");
+  }
+
+  function openArticlePrint() {
+    window.open(buildPrintHref("article"), "_blank", "noopener,noreferrer");
   }
 
   function buildWhatsappMessage() {
@@ -658,6 +663,14 @@ export default function ReordersPage() {
           </button>
 
           <button
+            onClick={openArticlePrint}
+            className="flex items-center gap-2 rounded-lg bg-indigo-700 px-4 py-2 hover:bg-indigo-600"
+          >
+            <Rows3 size={16} />
+            Storico articolo
+          </button>
+
+          <button
             onClick={openTelegramDraftShare}
             className="flex items-center gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 px-4 py-2 hover:bg-sky-500/20"
           >
@@ -807,12 +820,10 @@ export default function ReordersPage() {
 
           <div className="flex flex-wrap items-center gap-3 text-xs text-neutral-400">
             <div>
-              Risultati trovati:{" "}
-              <span className="font-semibold text-white">{filteredDeliveries.length}</span>
+              Risultati trovati: <span className="font-semibold text-white">{filteredDeliveries.length}</span>
             </div>
             <div>
-              Filtri attivi:{" "}
-              <span className="font-semibold text-white">{activeFilterCount}</span>
+              Filtri attivi: <span className="font-semibold text-white">{activeFilterCount}</span>
             </div>
             {(dateFrom || dateTo) && (
               <div>
