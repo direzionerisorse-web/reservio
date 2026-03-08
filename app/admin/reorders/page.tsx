@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  Printer,
   Send,
   RefreshCw,
   Package2,
@@ -15,6 +14,8 @@ import {
   Search,
   CalendarRange,
   X,
+  ShoppingCart,
+  FileText,
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useRestaurantStore } from "@/lib/store";
@@ -373,9 +374,12 @@ export default function ReordersPage() {
     }));
   }
 
-  function handlePrint() {
+  function buildPrintHref(mode: "history" | "purchase") {
     const params = new URLSearchParams();
 
+    if (mode === "purchase") {
+      params.set("mode", "purchase");
+    }
     if (selectedDepartmentId !== "all") {
       params.set("department", selectedDepartmentId);
     }
@@ -389,8 +393,15 @@ export default function ReordersPage() {
       params.set("to", dateTo);
     }
 
-    const href = `/admin/reorders/print${params.toString() ? `?${params.toString()}` : ""}`;
-    window.open(href, "_blank", "noopener,noreferrer");
+    return `/admin/reorders/print${params.toString() ? `?${params.toString()}` : ""}`;
+  }
+
+  function openHistoryPrint() {
+    window.open(buildPrintHref("history"), "_blank", "noopener,noreferrer");
+  }
+
+  function openPurchasePrint() {
+    window.open(buildPrintHref("purchase"), "_blank", "noopener,noreferrer");
   }
 
   function buildWhatsappMessage() {
@@ -532,11 +543,19 @@ export default function ReordersPage() {
           </button>
 
           <button
-            onClick={handlePrint}
+            onClick={openHistoryPrint}
             className="flex items-center gap-2 rounded-lg bg-neutral-800 px-4 py-2 hover:bg-neutral-700"
           >
-            <Printer size={16} />
-            Stampa
+            <FileText size={16} />
+            Storico stampa
+          </button>
+
+          <button
+            onClick={openPurchasePrint}
+            className="flex items-center gap-2 rounded-lg bg-cyan-700 px-4 py-2 hover:bg-cyan-600"
+          >
+            <ShoppingCart size={16} />
+            Foglio acquisti
           </button>
 
           <button
