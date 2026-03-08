@@ -249,6 +249,9 @@ html, body { background: #ffffff !important; }
   --muted: #475569;
   --line: #e5e7eb;
   --soft: #f8fafc;
+  --accent-soft: #fff7ed;
+  --accent-line: #fdba74;
+  --accent-ink: #9a3412;
 }
 
 .wrap { font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial; color: var(--ink); }
@@ -301,6 +304,23 @@ html, body { background: #ffffff !important; }
 .purchaseCell { padding: 9px 10px; font-size: 11px; }
 .purchaseCellStrong { font-weight: 800; }
 .purchaseMuted { color: var(--muted); }
+.purchaseBadgeRow { display:flex; flex-wrap:wrap; gap: 6px; margin-top: 6px; }
+.purchaseBadge {
+  display:inline-flex;
+  align-items:center;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-size: 9.5px;
+  font-weight: 800;
+  background: #fff;
+  white-space: nowrap;
+}
+.purchaseBadgeWarn {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
 .purchaseSection {
   margin-top: 12px;
   border: 1px solid var(--line);
@@ -616,8 +636,17 @@ html, body { background: #ffffff !important; }
           lastDate: value.lastDate,
         };
       })
-      .sort((a, b) => a.label.localeCompare(b.label, "it-IT"));
+      .sort((a, b) => {
+        if (b.departmentCount !== a.departmentCount) {
+          return b.departmentCount - a.departmentCount;
+        }
+        return a.label.localeCompare(b.label, "it-IT");
+      });
   }, [filteredDeliveries]);
+
+  const multiDepartmentRowsCount = useMemo(() => {
+    return purchaseRows.filter((row) => row.departmentCount > 1).length;
+  }, [purchaseRows]);
 
   const departmentNotes = useMemo(() => {
     const map = new Map<
@@ -766,6 +795,9 @@ html, body { background: #ffffff !important; }
                       <strong>Articoli</strong> {purchaseRows.length}
                     </div>
                     <div className="kpi">
+                      <strong>Multi reparto</strong> {multiDepartmentRowsCount}
+                    </div>
+                    <div className="kpi">
                       <strong>Reparti</strong>{" "}
                       {new Set(purchaseRows.flatMap((row) => row.departments)).size}
                     </div>
@@ -844,12 +876,27 @@ html, body { background: #ffffff !important; }
                               ? `${row.occurrences} richieste raggruppate`
                               : "1 richiesta"}
                           </div>
+                          {row.departmentCount > 1 ? (
+                            <div className="purchaseBadgeRow">
+                              <div className="purchaseBadge purchaseBadgeWarn">
+                                Multi reparto
+                              </div>
+                              <div className="purchaseBadge">
+                                {row.departmentCount} reparti coinvolti
+                              </div>
+                            </div>
+                          ) : null}
                         </div>
                         <div className="purchaseCell">
                           <div className="purchaseCellStrong">{row.qtyDisplay}</div>
                         </div>
                         <div className="purchaseCell">
                           <div>{row.departments.join(", ") || "—"}</div>
+                          <div className="purchaseMuted" style={{ marginTop: 4 }}>
+                            {row.departmentCount > 1
+                              ? `Richiesto da ${row.departmentCount} reparti`
+                              : "Richiesto da 1 reparto"}
+                          </div>
                         </div>
                         <div className="purchaseCell">
                           <div>{fmtDateTime(row.lastDate)}</div>
