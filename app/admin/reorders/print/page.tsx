@@ -54,6 +54,19 @@ type PurchaseRow = {
   lastDate: string | null;
 };
 
+type ArticleHistoryRow = {
+  key: string;
+  articleLabel: string;
+  qtyDisplay: string;
+  qtyRaw: string;
+  departmentName: string;
+  staffName: string | null;
+  summary: string | null;
+  notes: string | null;
+  referenceDate: string | null;
+  deliveryId: string;
+};
+
 function safeStr(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
@@ -228,9 +241,12 @@ export default function ReordersPrintPage() {
 
   const departmentId = sp.get("department") || "all";
   const searchText = sp.get("q") || "";
+  const articleQuery = sp.get("article") || "";
   const dateFrom = sp.get("from") || "";
   const dateTo = sp.get("to") || "";
-  const mode = sp.get("mode") === "purchase" ? "purchase" : "history";
+  const rawMode = sp.get("mode");
+  const mode =
+    rawMode === "purchase" ? "purchase" : rawMode === "article" ? "article" : "history";
 
   const [loading, setLoading] = useState(true);
   const [restaurantName, setRestaurantName] = useState("");
@@ -356,6 +372,27 @@ html, body { background: #ffffff !important; }
 }
 .noteMeta { font-size: 10px; color: var(--muted); margin-bottom: 3px; }
 .noteText { font-size: 11px; white-space: pre-wrap; }
+
+.articleTable { margin-top: 10px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background:#fff; }
+.articleHead, .articleRow {
+  display:grid;
+  grid-template-columns: minmax(0,1.15fr) minmax(110px,0.55fr) minmax(0,0.8fr) minmax(0,0.7fr) minmax(110px,0.55fr);
+  gap: 0;
+}
+.articleHead {
+  background: var(--soft);
+  border-bottom: 1px solid var(--line);
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.articleRow { border-top: 1px solid var(--line); }
+.articleRow:first-of-type { border-top: none; }
+.articleCell { padding: 9px 10px; font-size: 11px; }
+.articleCellStrong { font-weight: 800; }
+.articleMeta { color: var(--muted); font-size: 10px; margin-top: 4px; white-space: pre-wrap; }
 
 .empty { border: 1px dashed var(--line); border-radius: 12px; padding: 14px; color: var(--muted); background:#fff; }
 .footer { margin-top: 10px; font-size: 9.5px; color: var(--muted); display:flex; justify-content:space-between; gap: 10px; }
@@ -648,6 +685,55 @@ html, body { background: #ffffff !important; }
     return purchaseRows.filter((row) => row.departmentCount > 1).length;
   }, [purchaseRows]);
 
+  const articleRows = useMemo(() => {
+    const articleSearch = normalizeItemKey(articleQuery);
+
+    const rows: ArticleHistoryRow[] = [];
+
+    filteredDeliveries.forEach((row) => {
+      const reply = normalizeReply(row.meta);
+      const audience = deliveryAudience(row.meta, row.department_name);
+      const referenceDate = firstUsefulDate(row, reply);
+
+      (reply?.items || []).forEach((item, index) => {
+        const label = safeStr(item.label);
+        if (!label) return;
+
+        const normalizedLabel = normalizeItemKey(label);
+        if (!normalizedLabel) return;
+
+        if (articleSearch && !normalizedLabel.includes(articleSearch)) {
+          return;
+        }
+
+        const qtyRaw = safeStr(item.qty);
+        rows.push({
+          key: `${row.id}-${index}-${normalizedLabel}-${qtyRaw}`,
+          articleLabel: label,
+          qtyDisplay: qtyRaw || "—",
+          qtyRaw,
+          departmentName: audience || "Reparto",
+          staffName: row.staff_name || reply?.sender_name || null,
+          summary: reply?.summary || null,
+          notes: reply?.notes || null,
+          referenceDate,
+          deliveryId: row.id,
+        });
+      });
+    });
+
+    return rows.sort((a, b) => {
+      const aMs = a.referenceDate ? new Date(a.referenceDate).getTime() : 0;
+      const bMs = b.referenceDate ? new Date(b.referenceDate).getTime() : 0;
+      if (bMs !== aMs) return bMs - aMs;
+      return a.articleLabel.localeCompare(b.articleLabel, "it-IT");
+    });
+  }, [filteredDeliveries, articleQuery]);
+
+  const distinctArticleCount = useMemo(() => {
+    return new Set(articleRows.map((row) => normalizeItemKey(row.articleLabel))).size;
+  }, [articleRows]);
+
   const departmentNotes = useMemo(() => {
     const map = new Map<
       string,
@@ -691,10 +777,11 @@ html, body { background: #ffffff !important; }
     const params = new URLSearchParams();
     if (departmentId !== "all") params.set("department", departmentId);
     if (safeStr(searchText)) params.set("q", safeStr(searchText));
+    if (safeStr(articleQuery)) params.set("article", safeStr(articleQuery));
     if (dateFrom) params.set("from", dateFrom);
     if (dateTo) params.set("to", dateTo);
     return params.toString();
-  }, [departmentId, searchText, dateFrom, dateTo]);
+  }, [departmentId, searchText, articleQuery, dateFrom, dateTo]);
 
   const historyHref = useMemo(() => {
     const params = new URLSearchParams();
@@ -714,6 +801,17 @@ html, body { background: #ffffff !important; }
     if (dateTo) params.set("to", dateTo);
     return `/admin/reorders/print?${params.toString()}`;
   }, [departmentId, searchText, dateFrom, dateTo]);
+
+  const articleHref = useMemo(() => {
+    const params = new URLSearchParams();
+    params.set("mode", "article");
+    if (departmentId !== "all") params.set("department", departmentId);
+    if (safeStr(searchText)) params.set("q", safeStr(searchText));
+    if (safeStr(articleQuery)) params.set("article", safeStr(articleQuery));
+    if (dateFrom) params.set("from", dateFrom);
+    if (dateTo) params.set("to", dateTo);
+    return `/admin/reorders/print?${params.toString()}`;
+  }, [departmentId, searchText, articleQuery, dateFrom, dateTo]);
 
   if (!restaurantId) {
     return (
@@ -754,6 +852,14 @@ html, body { background: #ffffff !important; }
           >
             Foglio acquisti
           </Link>
+          <Link
+            className={`rounded-lg border px-3 py-1.5 text-sm ${
+              mode === "article" ? "bg-slate-100 font-semibold" : "hover:bg-slate-50"
+            }`}
+            href={articleHref}
+          >
+            Storico articolo
+          </Link>
           <button
             className="rounded-lg border px-3 py-1.5 text-sm hover:bg-slate-50"
             onClick={() => window.print()}
@@ -762,7 +868,12 @@ html, body { background: #ffffff !important; }
             Stampa
           </button>
           <div className="ml-auto text-xs text-slate-500">
-            A4 · {mode === "purchase" ? "Foglio acquisti consolidato" : "Storico riordini"}
+            A4 ·{" "}
+            {mode === "purchase"
+              ? "Foglio acquisti consolidato"
+              : mode === "article"
+                ? "Storico per articolo"
+                : "Storico riordini"}
           </div>
         </div>
       </div>
@@ -780,7 +891,9 @@ html, body { background: #ffffff !important; }
                 <h1 className="h1">
                   {mode === "purchase"
                     ? "Foglio acquisti consolidato"
-                    : "Storico riordini reparti"}
+                    : mode === "article"
+                      ? "Storico per articolo"
+                      : "Storico riordini reparti"}
                 </h1>
                 <div className="sub">
                   {restaurantName || "Ristorante"} · Generato il{" "}
@@ -806,6 +919,23 @@ html, body { background: #ffffff !important; }
                     </div>
                     <div className="kpi">
                       <strong>Note reparti</strong> {departmentNotes.length}
+                    </div>
+                  </>
+                ) : mode === "article" ? (
+                  <>
+                    <div className="kpi">
+                      <strong>Righe</strong> {articleRows.length}
+                    </div>
+                    <div className="kpi">
+                      <strong>Articoli distinti</strong> {distinctArticleCount}
+                    </div>
+                    <div className="kpi">
+                      <strong>Reparti</strong>{" "}
+                      {new Set(articleRows.map((row) => row.departmentName)).size}
+                    </div>
+                    <div className="kpi">
+                      <strong>Filtro articolo</strong>{" "}
+                      {safeStr(articleQuery) || "Tutti"}
                     </div>
                   </>
                 ) : (
@@ -842,12 +972,15 @@ html, body { background: #ffffff !important; }
                   <div className="value">{safeStr(searchText) || "Tutto"}</div>
                 </div>
                 <div className="filterBox">
-                  <div className="label">Dal</div>
-                  <div className="value">{dateFrom ? fmtDateOnly(dateFrom) : "Inizio libero"}</div>
+                  <div className="label">Articolo</div>
+                  <div className="value">{safeStr(articleQuery) || "Tutti gli articoli"}</div>
                 </div>
                 <div className="filterBox">
-                  <div className="label">Al</div>
-                  <div className="value">{dateTo ? fmtDateOnly(dateTo) : "Fine libera"}</div>
+                  <div className="label">Periodo</div>
+                  <div className="value">
+                    {dateFrom ? fmtDateOnly(dateFrom) : "Inizio libero"}{"\n"}
+                    {dateTo ? fmtDateOnly(dateTo) : "Fine libera"}
+                  </div>
                 </div>
               </div>
             </div>
@@ -938,6 +1071,47 @@ html, body { background: #ffffff !important; }
                   ) : null}
                 </>
               )
+            ) : mode === "article" ? (
+              articleRows.length === 0 ? (
+                <div className="empty" style={{ marginTop: 10 }}>
+                  Nessun articolo trovato con i filtri selezionati.
+                </div>
+              ) : (
+                <div className="articleTable">
+                  <div className="articleHead">
+                    <div className="articleCell">Articolo</div>
+                    <div className="articleCell">Quantità</div>
+                    <div className="articleCell">Reparto</div>
+                    <div className="articleCell">Persona</div>
+                    <div className="articleCell">Data</div>
+                  </div>
+
+                  {articleRows.map((row) => (
+                    <div key={row.key} className="articleRow">
+                      <div className="articleCell">
+                        <div className="articleCellStrong">{row.articleLabel}</div>
+                        {row.summary ? (
+                          <div className="articleMeta">Riassunto: {row.summary}</div>
+                        ) : row.notes ? (
+                          <div className="articleMeta">Note: {row.notes}</div>
+                        ) : null}
+                      </div>
+                      <div className="articleCell">
+                        <div className="articleCellStrong">{row.qtyDisplay}</div>
+                      </div>
+                      <div className="articleCell">
+                        <div>{row.departmentName}</div>
+                      </div>
+                      <div className="articleCell">
+                        <div>{row.staffName || "—"}</div>
+                      </div>
+                      <div className="articleCell">
+                        <div>{fmtDateTime(row.referenceDate)}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )
             ) : filteredDeliveries.length === 0 ? (
               <div className="empty" style={{ marginTop: 10 }}>
                 Nessun riordino trovato con i filtri selezionati.
@@ -1021,7 +1195,12 @@ html, body { background: #ffffff !important; }
 
             <div className="footer">
               <div>
-                WePAX · {mode === "purchase" ? "Foglio acquisti consolidato" : "Riordino reparti"}
+                WePAX ·{" "}
+                {mode === "purchase"
+                  ? "Foglio acquisti consolidato"
+                  : mode === "article"
+                    ? "Storico per articolo"
+                    : "Riordino reparti"}
               </div>
               <div>{new Date().toLocaleString("it-IT")}</div>
             </div>
