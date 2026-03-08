@@ -374,7 +374,23 @@ export default function ReordersPage() {
   }
 
   function handlePrint() {
-    window.print();
+    const params = new URLSearchParams();
+
+    if (selectedDepartmentId !== "all") {
+      params.set("department", selectedDepartmentId);
+    }
+    if (safeStr(searchText)) {
+      params.set("q", safeStr(searchText));
+    }
+    if (dateFrom) {
+      params.set("from", dateFrom);
+    }
+    if (dateTo) {
+      params.set("to", dateTo);
+    }
+
+    const href = `/admin/reorders/print${params.toString() ? `?${params.toString()}` : ""}`;
+    window.open(href, "_blank", "noopener,noreferrer");
   }
 
   function buildWhatsappMessage() {

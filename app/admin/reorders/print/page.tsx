@@ -1,0 +1,606 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { supabase } from "@/lib/supabaseClient";
+import { useRestaurantStore } from "@/lib/store";
+
+type Department = {
+  id: string;
+  name: string;
+};
+
+type ReplyItem = {
+  label?: string | null;
+  qty?: string | null;
+};
+
+type ReplyMeta = {
+  submitted_at?: string | null;
+  sender_name?: string | null;
+  notes?: string | null;
+  items?: ReplyItem[] | null;
+  summary?: string | null;
+  source?: string | null;
+};
+
+type DeliveryRow = {
+  id: string;
+  department_id: string | null;
+  staff_id: string | null;
+  phone: string | null;
+  status: string | null;
+  sent_at: string | null;
+  opened_at: string | null;
+  dispatch_token_expires_at: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+  meta: Record<string, unknown> | null;
+  department_name: string | null;
+  staff_name: string | null;
+};
+
+function safeStr(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== "object") return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function fmtDateTime(dateISO?: string | null) {
+  if (!dateISO) return "—";
+  const d = new Date(dateISO);
+  if (Number.isNaN(d.getTime())) return String(dateISO);
+  return d.toLocaleString("it-IT", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function fmtDateOnly(dateISO?: string | null) {
+  if (!dateISO) return "—";
+  const d = new Date(dateISO);
+  if (Number.isNaN(d.getTime())) return String(dateISO);
+  return d.toLocaleDateString("it-IT", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+}
+
+function statusLabel(status?: string | null) {
+  const s = safeStr(status).toLowerCase();
+  if (s === "submitted") return "Compilato";
+  if (s === "opened") return "Aperto";
+  if (s === "sent_manual") return "Inviato";
+  if (s === "failed") return "Da verificare";
+  return "Bozza";
+}
+
+function normalizeReply(meta: Record<string, unknown> | null | undefined): ReplyMeta | null {
+  if (!meta || !isPlainObject(meta)) return null;
+  const raw = meta.reply;
+  if (!isPlainObject(raw)) return null;
+
+  const itemsRaw = Array.isArray(raw.items) ? raw.items : [];
+  const items: ReplyItem[] = itemsRaw
+    .map((item) => {
+      if (!isPlainObject(item)) return null;
+      const label = safeStr(item.label);
+      const qty = safeStr(item.qty);
+      if (!label && !qty) return null;
+      return {
+        label: label || null,
+        qty: qty || null,
+      };
+    })
+    .filter(Boolean) as ReplyItem[];
+
+  return {
+    submitted_at: safeStr(raw.submitted_at) || null,
+    sender_name: safeStr(raw.sender_name) || null,
+    notes: safeStr(raw.notes) || null,
+    items,
+    summary: safeStr(raw.summary) || null,
+    source: safeStr(raw.source) || null,
+  };
+}
+
+function deliveryAudience(
+  meta: Record<string, unknown> | null | undefined,
+  fallbackDepartmentName?: string | null,
+) {
+  if (!meta || !isPlainObject(meta)) return fallbackDepartmentName || "Reparto";
+
+  const direct =
+    safeStr(meta.department_name) ||
+    safeStr(meta.department) ||
+    safeStr(meta.recipient_name) ||
+    safeStr(meta.recipient_label);
+
+  if (direct) return direct;
+
+  const dispatch = isPlainObject(meta.dispatch) ? meta.dispatch : null;
+  if (dispatch) {
+    const nested =
+      safeStr(dispatch.department_name) ||
+      safeStr(dispatch.recipient_name) ||
+      safeStr(dispatch.label) ||
+      safeStr(dispatch.title);
+
+    if (nested) return nested;
+  }
+
+  return fallbackDepartmentName || "Reparto";
+}
+
+function firstUsefulDate(row: DeliveryRow, reply: ReplyMeta | null): string | null {
+  return (
+    reply?.submitted_at ||
+    row.opened_at ||
+    row.sent_at ||
+    row.created_at ||
+    row.updated_at ||
+    null
+  );
+}
+
+function startOfDayMs(dateValue: string) {
+  if (!dateValue) return null;
+  const d = new Date(`${dateValue}T00:00:00`);
+  const ms = d.getTime();
+  return Number.isNaN(ms) ? null : ms;
+}
+
+function endOfDayMs(dateValue: string) {
+  if (!dateValue) return null;
+  const d = new Date(`${dateValue}T23:59:59.999`);
+  const ms = d.getTime();
+  return Number.isNaN(ms) ? null : ms;
+}
+
+function cls(...parts: Array<string | false | null | undefined>) {
+  return parts.filter(Boolean).join(" ");
+}
+
+export default function ReordersPrintPage() {
+  const sp = useSearchParams();
+  const { restaurantId } = useRestaurantStore();
+
+  const departmentId = sp.get("department") || "all";
+  const searchText = sp.get("q") || "";
+  const dateFrom = sp.get("from") || "";
+  const dateTo = sp.get("to") || "";
+
+  const [loading, setLoading] = useState(true);
+  const [restaurantName, setRestaurantName] = useState("");
+  const [departments, setDepartments] = useState<Department[]>([]);
+  const [deliveries, setDeliveries] = useState<DeliveryRow[]>([]);
+
+  const printCss = useMemo(() => {
+    return `
+@page { size: A4 portrait; margin: 10mm; }
+html, body { background: #ffffff !important; }
+* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.noprint { display:none !important; }
+
+:root{
+  --ink: #0b1220;
+  --muted: #475569;
+  --line: #e5e7eb;
+  --soft: #f8fafc;
+  --chip: #0f172a;
+}
+
+.wrap { font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial; color: var(--ink); }
+.topbar { display:flex; align-items:flex-start; justify-content:space-between; gap: 10px; }
+.h1 { font-size: 16px; font-weight: 900; letter-spacing: -0.02em; margin:0; }
+.sub { margin-top: 3px; font-size: 11px; color: var(--muted); }
+.kpis { display:flex; gap: 8px; flex-wrap:wrap; margin-top: 10px; }
+.kpi { border: 1px solid var(--line); border-radius: 999px; padding: 6px 10px; font-size: 11px; background: #fff; }
+.kpi strong { font-weight: 900; }
+
+.filters { margin-top: 10px; border: 1px solid var(--line); border-radius: 12px; background:#fff; padding: 10px; }
+.filtersGrid { display:grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.filterBox { border: 1px solid var(--line); border-radius: 10px; background: var(--soft); padding: 8px; }
+.label { font-size: 10px; color: var(--muted); margin-bottom: 4px; }
+.value { font-size: 11.5px; font-weight: 700; white-space: pre-wrap; }
+
+.list { margin-top: 10px; display:flex; flex-direction:column; gap: 10px; }
+.card { border: 1px solid var(--line); border-radius: 12px; overflow:hidden; background: #fff; break-inside: avoid; page-break-inside: avoid; }
+.cardHead { padding: 8px 10px; background: var(--soft); border-bottom: 1px solid var(--line); display:flex; align-items:flex-start; justify-content:space-between; gap: 8px; }
+.cardTitle { font-size: 12px; font-weight: 900; }
+.badge { border: 1px solid var(--line); border-radius: 999px; padding: 4px 8px; font-size: 10px; background:#fff; white-space:nowrap; }
+.cardBody { padding: 10px; }
+
+.infoGrid { display:grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.infoBox { border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 8px; }
+
+.bottomGrid { display:grid; grid-template-columns: 1.2fr 1fr; gap: 8px; margin-top: 8px; }
+
+.items { margin-top: 8px; display:flex; flex-direction:column; gap: 6px; }
+.itemRow { border: 1px solid var(--line); border-radius: 10px; padding: 7px 8px; display:flex; justify-content:space-between; gap: 8px; background: var(--soft); }
+.itemName { font-size: 11px; font-weight: 700; }
+.itemQty { font-size: 11px; color: var(--muted); white-space: nowrap; }
+
+.empty { border: 1px dashed var(--line); border-radius: 12px; padding: 14px; color: var(--muted); background:#fff; }
+.footer { margin-top: 10px; font-size: 9.5px; color: var(--muted); display:flex; justify-content:space-between; gap: 10px; }
+.small { font-size: 9.5px; color: var(--muted); }
+
+@media print{
+  .shrink { transform: scale(var(--print-scale, 0.97)); transform-origin: top left; width: 100%; }
+}
+`;
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function run() {
+      setLoading(true);
+
+      if (!restaurantId) {
+        setLoading(false);
+        return;
+      }
+
+      const [restaurantRes, departmentRes, deliveryRes] = await Promise.all([
+        supabase
+          .from("restaurants")
+          .select("id,name")
+          .eq("id", restaurantId)
+          .maybeSingle(),
+        supabase
+          .from("ops_departments")
+          .select("id,name")
+          .eq("restaurant_id", restaurantId)
+          .order("name", { ascending: true }),
+        supabase
+          .from("ops_reorder_deliveries")
+          .select(
+            "id,department_id,staff_id,phone,status,sent_at,opened_at,dispatch_token_expires_at,created_at,updated_at,meta,staff_people(full_name),ops_departments(name)",
+          )
+          .eq("restaurant_id", restaurantId)
+          .order("created_at", { ascending: false }),
+      ]);
+
+      if (cancelled) return;
+
+      setRestaurantName(safeStr(restaurantRes.data?.name));
+
+      const nextDepartments: Department[] = Array.isArray(departmentRes.data)
+        ? departmentRes.data
+            .filter(
+              (row): row is Department =>
+                !!row &&
+                typeof row.id === "string" &&
+                typeof row.name === "string",
+            )
+            .map((row) => ({
+              id: row.id,
+              name: row.name,
+            }))
+        : [];
+
+      setDepartments(nextDepartments);
+
+      const nextDeliveries: DeliveryRow[] = Array.isArray(deliveryRes.data)
+        ? deliveryRes.data
+            .map((row) => {
+              const meta = isPlainObject(row?.meta) ? row.meta : {};
+              const dispatchMeta = isPlainObject(meta.dispatch) ? meta.dispatch : null;
+
+              const staffRelation = Array.isArray(row?.staff_people)
+                ? row.staff_people[0]
+                : row?.staff_people;
+              const departmentRelation = Array.isArray(row?.ops_departments)
+                ? row.ops_departments[0]
+                : row?.ops_departments;
+
+              return {
+                id: safeStr(row?.id),
+                department_id: safeStr(row?.department_id) || null,
+                staff_id: safeStr(row?.staff_id) || null,
+                phone: safeStr(row?.phone) || null,
+                status: safeStr(row?.status) || null,
+                sent_at: safeStr(row?.sent_at) || null,
+                opened_at: safeStr(row?.opened_at) || null,
+                dispatch_token_expires_at:
+                  safeStr(row?.dispatch_token_expires_at) || null,
+                created_at: safeStr(row?.created_at) || null,
+                updated_at: safeStr(row?.updated_at) || null,
+                meta,
+                department_name:
+                  safeStr(departmentRelation?.name) ||
+                  safeStr(dispatchMeta?.department_name) ||
+                  null,
+                staff_name:
+                  safeStr(staffRelation?.full_name) ||
+                  safeStr(dispatchMeta?.recipient_name) ||
+                  null,
+              };
+            })
+            .filter((row) => !!row.id)
+        : [];
+
+      setDeliveries(nextDeliveries);
+      setLoading(false);
+    }
+
+    void run();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [restaurantId]);
+
+  const filteredDeliveries = useMemo(() => {
+    const search = safeStr(searchText).toLowerCase();
+    const fromMs = startOfDayMs(dateFrom);
+    const toMs = endOfDayMs(dateTo);
+
+    return deliveries.filter((row) => {
+      if (departmentId !== "all" && row.department_id !== departmentId) {
+        return false;
+      }
+
+      const reply = normalizeReply(row.meta);
+      const audience = deliveryAudience(row.meta, row.department_name);
+      const referenceDate = firstUsefulDate(row, reply);
+      const referenceMs = referenceDate ? new Date(referenceDate).getTime() : NaN;
+
+      if (fromMs !== null) {
+        if (!Number.isFinite(referenceMs) || referenceMs < fromMs) return false;
+      }
+
+      if (toMs !== null) {
+        if (!Number.isFinite(referenceMs) || referenceMs > toMs) return false;
+      }
+
+      if (!search) return true;
+
+      const haystack = [
+        row.id,
+        row.department_name,
+        row.staff_name,
+        row.phone,
+        row.status,
+        audience,
+        reply?.sender_name,
+        reply?.summary,
+        reply?.notes,
+        ...(Array.isArray(reply?.items)
+          ? reply.items.flatMap((item) => [item.label, item.qty])
+          : []),
+      ]
+        .map((value) => safeStr(value).toLowerCase())
+        .filter(Boolean)
+        .join(" ");
+
+      return haystack.includes(search);
+    });
+  }, [deliveries, departmentId, searchText, dateFrom, dateTo]);
+
+  const stats = useMemo(() => {
+    return filteredDeliveries.reduce(
+      (acc, row) => {
+        acc.total += 1;
+
+        const status = safeStr(row.status).toLowerCase();
+        if (status === "submitted") acc.submitted += 1;
+        if (status === "opened") acc.opened += 1;
+        if (status === "sent_manual") acc.sent += 1;
+        if (status === "failed") acc.failed += 1;
+
+        return acc;
+      },
+      { total: 0, submitted: 0, opened: 0, sent: 0, failed: 0 },
+    );
+  }, [filteredDeliveries]);
+
+  const activeDepartmentName = useMemo(() => {
+    if (departmentId === "all") return "Tutti i reparti";
+    const found = departments.find((dept) => dept.id === departmentId);
+    return found?.name || "Reparto selezionato";
+  }, [departments, departmentId]);
+
+  const backParams = useMemo(() => {
+    const params = new URLSearchParams();
+    if (departmentId !== "all") params.set("department", departmentId);
+    if (safeStr(searchText)) params.set("q", safeStr(searchText));
+    if (dateFrom) params.set("from", dateFrom);
+    if (dateTo) params.set("to", dateTo);
+    return params.toString();
+  }, [departmentId, searchText, dateFrom, dateTo]);
+
+  if (!restaurantId) {
+    return (
+      <div className="p-4">
+        <div className="text-sm text-red-700">Ristorante non selezionato.</div>
+        <Link className="text-blue-600 underline" href="/admin/reorders">
+          Torna a Riordini
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="bg-white text-slate-900 min-h-screen">
+      <style dangerouslySetInnerHTML={{ __html: printCss }} />
+
+      <div className="noprint border-b bg-white/95 backdrop-blur sticky top-0">
+        <div className="mx-auto max-w-5xl px-4 py-3 flex items-center gap-2">
+          <Link
+            className="rounded-lg border px-3 py-1.5 text-sm hover:bg-slate-50"
+            href={`/admin/reorders${backParams ? `?${backParams}` : ""}`}
+          >
+            ← Indietro
+          </Link>
+          <button
+            className="rounded-lg border px-3 py-1.5 text-sm hover:bg-slate-50"
+            onClick={() => window.print()}
+            type="button"
+          >
+            Stampa
+          </button>
+          <div className="ml-auto text-xs text-slate-500">
+            A4 · Storico riordini
+          </div>
+        </div>
+      </div>
+
+      <div
+        className={cls("wrap shrink mx-auto max-w-5xl px-4 py-5")}
+        style={{ ["--print-scale" as any]: 0.97 }}
+      >
+        {loading ? (
+          <div className="text-sm text-slate-600">Caricamento…</div>
+        ) : (
+          <>
+            <div className="topbar">
+              <div>
+                <h1 className="h1">Storico riordini reparti</h1>
+                <div className="sub">
+                  {restaurantName || "Ristorante"} · Generato il {new Date().toLocaleString("it-IT")}
+                </div>
+              </div>
+
+              <div className="kpis">
+                <div className="kpi">
+                  <strong>Totali</strong> {stats.total}
+                </div>
+                <div className="kpi">
+                  <strong>Compilati</strong> {stats.submitted}
+                </div>
+                <div className="kpi">
+                  <strong>Aperti</strong> {stats.opened}
+                </div>
+                <div className="kpi">
+                  <strong>Inviati</strong> {stats.sent}
+                </div>
+                <div className="kpi">
+                  <strong>Da verificare</strong> {stats.failed}
+                </div>
+              </div>
+            </div>
+
+            <div className="filters">
+              <div className="cardTitle">Filtri stampa</div>
+              <div className="filtersGrid" style={{ marginTop: 8 }}>
+                <div className="filterBox">
+                  <div className="label">Reparto</div>
+                  <div className="value">{activeDepartmentName}</div>
+                </div>
+                <div className="filterBox">
+                  <div className="label">Ricerca</div>
+                  <div className="value">{safeStr(searchText) || "Tutto"}</div>
+                </div>
+                <div className="filterBox">
+                  <div className="label">Dal</div>
+                  <div className="value">{dateFrom ? fmtDateOnly(dateFrom) : "Inizio libero"}</div>
+                </div>
+                <div className="filterBox">
+                  <div className="label">Al</div>
+                  <div className="value">{dateTo ? fmtDateOnly(dateTo) : "Fine libera"}</div>
+                </div>
+              </div>
+            </div>
+
+            {filteredDeliveries.length === 0 ? (
+              <div className="empty" style={{ marginTop: 10 }}>
+                Nessun riordino trovato con i filtri selezionati.
+              </div>
+            ) : (
+              <div className="list">
+                {filteredDeliveries.map((row) => {
+                  const reply = normalizeReply(row.meta);
+                  const audience = deliveryAudience(row.meta, row.department_name);
+                  const referenceDate = firstUsefulDate(row, reply);
+
+                  return (
+                    <div key={row.id} className="card">
+                      <div className="cardHead">
+                        <div>
+                          <div className="cardTitle">{audience}</div>
+                          <div className="small">
+                            Riferimento storico: {fmtDateTime(referenceDate)}
+                          </div>
+                        </div>
+                        <div className="badge">{statusLabel(row.status)}</div>
+                      </div>
+
+                      <div className="cardBody">
+                        <div className="infoGrid">
+                          <div className="infoBox">
+                            <div className="label">Persona</div>
+                            <div className="value">{row.staff_name || reply?.sender_name || "—"}</div>
+                          </div>
+                          <div className="infoBox">
+                            <div className="label">Contatto</div>
+                            <div className="value">{row.phone || "—"}</div>
+                          </div>
+                          <div className="infoBox">
+                            <div className="label">Inviato</div>
+                            <div className="value">{fmtDateTime(row.sent_at)}</div>
+                          </div>
+                          <div className="infoBox">
+                            <div className="label">Aperto</div>
+                            <div className="value">{fmtDateTime(row.opened_at)}</div>
+                          </div>
+                        </div>
+
+                        <div className="bottomGrid">
+                          <div className="infoBox">
+                            <div className="label">Riassunto veloce</div>
+                            <div className="value">{reply?.summary || "—"}</div>
+
+                            <div style={{ height: 8 }} />
+
+                            <div className="label">Note reparto</div>
+                            <div className="value">{reply?.notes || "—"}</div>
+                          </div>
+
+                          <div className="infoBox">
+                            <div className="label">Articoli richiesti</div>
+
+                            {Array.isArray(reply?.items) && reply.items.length > 0 ? (
+                              <div className="items">
+                                {reply.items.map((item, index) => (
+                                  <div
+                                    key={`${row.id}-${index}-${safeStr(item.label)}-${safeStr(item.qty)}`}
+                                    className="itemRow"
+                                  >
+                                    <div className="itemName">{safeStr(item.label) || "Articolo"}</div>
+                                    <div className="itemQty">{safeStr(item.qty) || "—"}</div>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <div className="value">Nessun articolo indicato.</div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="footer">
+              <div>WePAX · Riordino reparti</div>
+              <div>{new Date().toLocaleString("it-IT")}</div>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
