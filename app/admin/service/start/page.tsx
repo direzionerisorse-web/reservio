@@ -1,4 +1,9 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { supabase } from "@/lib/supabaseClient";
+import { useRestaurantStore } from "@/lib/store";
 import {
   Rocket,
   ClipboardCheck,
@@ -23,6 +28,11 @@ type BlockCardProps = {
   subtitle: string;
   items: string[];
   tone?: "sky" | "amber" | "emerald" | "violet" | "rose" | "cyan";
+};
+
+type DepartmentRow = {
+  id: string;
+  name: string;
 };
 
 function toneClasses(tone: BlockCardProps["tone"] = "sky") {
@@ -194,7 +204,7 @@ function ServiceTimelineAI() {
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-lg font-semibold text-white">Service Timeline AI</h2>
             <span className="rounded-full border border-violet-400/20 bg-violet-500/15 px-2.5 py-1 text-[11px] font-medium text-violet-200">
-              Director-ready
+              Flusso pronto
             </span>
           </div>
 
@@ -240,7 +250,24 @@ function ServiceTimelineAI() {
   );
 }
 
-function UnifiedOrdersHub() {
+function UnifiedOrdersHub(props: {
+  departmentNames: string[];
+  departmentsLoading: boolean;
+}) {
+  const visibleNames = props.departmentNames.slice(0, 4);
+
+  const introText = props.departmentsLoading
+    ? "Ogni reparto inserisce il proprio ordine, ma la direzione vede tutto in una sola pagina unica pronta per stampa, condivisione e controllo."
+    : props.departmentNames.length > 0
+      ? `Ogni reparto inserisce il proprio ordine, e la direzione vede in una sola pagina unica i reparti reali configurati: ${props.departmentNames.join(", ")}.`
+      : "Ogni reparto inserisce il proprio ordine, ma la direzione vede tutto in una sola pagina unica pronta per stampa, condivisione e controllo.";
+
+  const entryText = props.departmentsLoading
+    ? "I reparti configurati compilano il loro blocco rapido senza dover vedere tutto il resto."
+    : props.departmentNames.length > 0
+      ? `${props.departmentNames.join(", ")} compilano il loro blocco rapido senza dover vedere tutto il resto.`
+      : "I reparti configurati compilano il loro blocco rapido senza dover vedere tutto il resto.";
+
   return (
     <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 shadow-[0_20px_80px_rgba(0,0,0,0.35)]">
       <div className="flex items-start gap-4">
@@ -256,17 +283,26 @@ function UnifiedOrdersHub() {
             </span>
           </div>
 
-          <p className="mt-1 text-sm text-white/60">
-            Ogni reparto inserisce il proprio ordine, ma la direzione vede tutto in una sola
-            pagina unica pronta per stampa, condivisione e controllo.
-          </p>
+          <p className="mt-1 text-sm text-white/60">{introText}</p>
+
+          {visibleNames.length > 0 ? (
+            <div className="mt-4 flex flex-wrap gap-2">
+              {visibleNames.map((name) => (
+                <span
+                  key={name}
+                  className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/75"
+                >
+                  {name}
+                </span>
+              ))}
+            </div>
+          ) : null}
 
           <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-3">
             <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
               <div className="text-sm font-semibold text-white">Come entra</div>
               <div className="mt-2 text-sm leading-6 text-white/70">
-                Bar, Sala, Cucina e Pizzeria compilano il loro blocco rapido senza dover vedere
-                tutto il resto.
+                {entryText}
               </div>
             </div>
 
@@ -300,10 +336,61 @@ function UnifiedOrdersHub() {
 }
 
 export default function ServiceStartPage() {
+  const { restaurantId } = useRestaurantStore();
+  const [departments, setDepartments] = useState<DepartmentRow[]>([]);
+  const [departmentsLoading, setDepartmentsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadDepartments() {
+      if (!restaurantId) {
+        setDepartments([]);
+        setDepartmentsLoading(false);
+        return;
+      }
+
+      setDepartmentsLoading(true);
+
+      const { data } = await supabase
+        .from("ops_departments")
+        .select("id,name")
+        .eq("restaurant_id", restaurantId)
+        .order("name", { ascending: true });
+
+      if (cancelled) return;
+
+      const nextDepartments: DepartmentRow[] = Array.isArray(data)
+        ? data
+            .filter(
+              (row): row is DepartmentRow =>
+                !!row &&
+                typeof row.id === "string" &&
+                typeof row.name === "string" &&
+                !!row.name.trim(),
+            )
+            .map((row) => ({
+              id: row.id,
+              name: row.name.trim(),
+            }))
+        : [];
+
+      setDepartments(nextDepartments);
+      setDepartmentsLoading(false);
+    }
+
+    void loadDepartments();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [restaurantId]);
+
+  const departmentNames = useMemo(() => departments.map((dept) => dept.name), [departments]);
+
   return (
     <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(56,189,248,0.10),transparent_28%),radial-gradient(circle_at_right,rgba(99,102,241,0.10),transparent_24%),linear-gradient(to_bottom,#0a0f1c,#090d18,#070b14)] text-white">
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
-        {/* HEADER */}
         <section className="overflow-hidden rounded-[32px] border border-white/10 bg-white/[0.04] shadow-[0_30px_120px_rgba(0,0,0,0.35)]">
           <div className="relative p-6 sm:p-8 lg:p-10">
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(56,189,248,0.16),transparent_24%),radial-gradient(circle_at_bottom_right,rgba(99,102,241,0.14),transparent_24%)]" />
@@ -329,8 +416,10 @@ export default function ServiceStartPage() {
               <div className="grid min-w-[260px] grid-cols-1 gap-3 sm:grid-cols-3 lg:w-[360px] lg:grid-cols-1">
                 <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
                   <div className="text-xs uppercase tracking-wide text-white/45">Stato</div>
-                  <div className="mt-1 text-lg font-semibold text-white">Bozza premium</div>
-                  <div className="mt-1 text-sm text-white/60">Struttura pronta</div>
+                  <div className="mt-1 text-lg font-semibold text-white">Struttura operativa pronta</div>
+                  <div className="mt-1 text-sm text-white/60">
+                    Preparazione, controlli e briefing raccolti in un solo punto
+                  </div>
                 </div>
 
                 <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
@@ -353,16 +442,15 @@ export default function ServiceStartPage() {
           </div>
         </section>
 
-        {/* SERVICE RADAR */}
         <ServiceRadar />
 
-        {/* SERVICE TIMELINE AI */}
         <ServiceTimelineAI />
 
-        {/* ORDINI REPARTI: LOGICA UNIFICATA */}
-        <UnifiedOrdersHub />
+        <UnifiedOrdersHub
+          departmentNames={departmentNames}
+          departmentsLoading={departmentsLoading}
+        />
 
-        {/* CHECKLIST */}
         <section className="grid grid-cols-1 gap-5 xl:grid-cols-2">
           <BlockCard
             icon={UtensilsCrossed}
