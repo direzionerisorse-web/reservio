@@ -3,6 +3,7 @@
 // SERVER-ONLY: usa service role, niente supabase client-side.
 
 import { createClient } from "@supabase/supabase-js";
+import { GET as getDirector2030ContextRoute } from "../director2030/context/route";
 
 import {
   AssistantReply,
@@ -55,6 +56,33 @@ type DocsAssistSource = {
 type DocsAssistContextResult = {
   contextText: string;
   sources: DocsAssistSource[];
+};
+
+type DirectorContextSection = {
+  status: "ready" | "partial" | "missing";
+  facts: string[];
+};
+
+type DirectorContextSnapshot = {
+  now: string;
+  service_date: string;
+  horizon_minutes: number;
+  signals: {
+    expected_pax: number;
+    tasks_total: number;
+    departments_count: number;
+    coverage_ratio: number;
+    checkin_ratio: number;
+    peak_window: string | null;
+    peak_in_minutes: number | null;
+    briefing_excerpt: string | null;
+  };
+  sections: {
+    pre_service: DirectorContextSection;
+    live_service: DirectorContextSection;
+    post_service: DirectorContextSection;
+  };
+  facts: string[];
 };
 
 interface GroqChatMessage {
@@ -442,6 +470,261 @@ async function fetchDocsAssistContext(opts: {
   } catch (err) {
     console.warn("fetchDocsAssistContext error (ignored):", err);
     return { contextText: "", sources: [] };
+  }
+}
+
+// ============================================================
+// DIRECTOR CONTEXT SOFT BRIDGE (H1.3.1)
+// ============================================================
+
+function shouldUseDirectorContext(
+  userMessage: string,
+  parsed: ParsedIntent,
+  uiContext?: AssistantUiContext | null,
+) {
+  const m = String(userMessage || "").toLowerCase().trim();
+  const pageKey = String(uiContext?.pageKey || "").toLowerCase().trim();
+  const moduleKey = String(uiContext?.moduleKey || "").toLowerCase().trim();
+  const pathname = String(uiContext?.pathname || "").toLowerCase().trim();
+
+  const tutorialHints = [
+    "come faccio",
+    "come si fa",
+    "come funziona",
+    "spiegami",
+    "spiega",
+    "procedura",
+    "manuale",
+    "guida",
+    "istruzioni",
+    "step",
+    "passaggi",
+    "cosa devo fare",
+    "cosa faccio qui",
+    "aiutami",
+    "priorità",
+    "priorita",
+    "come mi organizzo",
+    "come organizzo",
+    "da dove parto",
+    "cosa controllo",
+    "cosa controllare",
+    "briefing",
+    "debrief",
+    "inizio servizio",
+    "fine servizio",
+    "servizio di oggi",
+    "oggi",
+    "turno di oggi",
+    "situazione operativa",
+    "apertura",
+    "chiusura",
+  ];
+
+  const pageHints = [
+    "service_start",
+    "service_end",
+    "cockpit_live",
+    "reorders",
+    "ops_briefing",
+    "ops_debrief",
+  ];
+
+  const pathHints = [
+    "/service/start",
+    "/service/end",
+    "/cockpit-live",
+    "/reorders",
+    "/ops/briefing",
+    "/ops/debrief",
+  ];
+
+  if (parsed.type === "help") return true;
+  if (tutorialHints.some((x) => m.includes(x))) return true;
+  if (pageHints.includes(pageKey) || pageHints.includes(moduleKey)) return true;
+  if (pathHints.some((x) => pathname.includes(x))) return true;
+
+  return false;
+}
+
+function getDirectorContextDate(_uiContext?: AssistantUiContext | null) {
+  return getLocalISODate();
+}
+
+function directorContextHasUsefulData(snapshot: DirectorContextSnapshot | null | undefined) {
+  if (!snapshot) return false;
+
+  const s = snapshot.signals;
+  const facts = Array.isArray(snapshot.facts) ? snapshot.facts.filter(Boolean) : [];
+
+  const hasSignals =
+    Number(s?.expected_pax || 0) > 0 ||
+    Number(s?.tasks_total || 0) > 0 ||
+    Number(s?.departments_count || 0) > 0 ||
+    Number(s?.coverage_ratio || 0) > 0 ||
+    Number(s?.checkin_ratio || 0) > 0 ||
+    !!s?.peak_window ||
+    !!s?.briefing_excerpt;
+
+  const nonGenericFacts = facts.some(
+    (f) =>
+      !String(f || "")
+        .toLowerCase()
+        .includes("seleziona ristorante e data") &&
+      !String(f || "")
+        .toLowerCase()
+        .includes("contesto operativo non disponibile") &&
+      !String(f || "")
+        .toLowerCase()
+        .includes("nessun dato operativo inserito"),
+  );
+
+  return hasSignals || nonGenericFacts;
+}
+
+function compactDirectorContextForMeta(snapshot?: DirectorContextSnapshot | null) {
+  if (!snapshot) return null;
+
+  return {
+    service_date: snapshot.service_date,
+    horizon_minutes: snapshot.horizon_minutes,
+    signals: {
+      expected_pax: Number(snapshot.signals?.expected_pax || 0),
+      tasks_total: Number(snapshot.signals?.tasks_total || 0),
+      departments_count: Number(snapshot.signals?.departments_count || 0),
+      coverage_ratio: Number(snapshot.signals?.coverage_ratio || 0),
+      checkin_ratio: Number(snapshot.signals?.checkin_ratio || 0),
+      peak_window: snapshot.signals?.peak_window || null,
+      peak_in_minutes: snapshot.signals?.peak_in_minutes ?? null,
+      briefing_excerpt: snapshot.signals?.briefing_excerpt || null,
+    },
+    facts_count: Array.isArray(snapshot.facts) ? snapshot.facts.length : 0,
+    sections: {
+      pre_service: snapshot.sections?.pre_service?.status || "missing",
+      live_service: snapshot.sections?.live_service?.status || "missing",
+      post_service: snapshot.sections?.post_service?.status || "missing",
+    },
+  };
+}
+
+function pctLabel(n: number | null | undefined) {
+  const v = Number(n ?? 0);
+  if (!Number.isFinite(v)) return "0%";
+  return `${Math.round(v * 100)}%`;
+}
+
+function buildDirectorContextText(snapshot?: DirectorContextSnapshot | null) {
+  if (!directorContextHasUsefulData(snapshot)) return "";
+
+  const s = snapshot!.signals;
+  const lines: string[] = [];
+
+  lines.push("CONTESTO_OPERATIVO_DEL_GIORNO");
+  lines.push(`Data servizio: ${snapshot!.service_date}`);
+  lines.push(`Orizzonte: ${snapshot!.horizon_minutes} minuti`);
+
+  const signalLines: string[] = [];
+  if (Number(s.expected_pax || 0) > 0) {
+    signalLines.push(`Pax previsti: ${s.expected_pax}`);
+  }
+  if (Number(s.tasks_total || 0) > 0) {
+    signalLines.push(`Service Orders attivi: ${s.tasks_total}`);
+  }
+  if (Number(s.departments_count || 0) > 0) {
+    signalLines.push(`Reparti coinvolti: ${s.departments_count}`);
+  }
+  if (Number(s.coverage_ratio || 0) > 0) {
+    signalLines.push(`Copertura pianificata: ${pctLabel(s.coverage_ratio)}`);
+  }
+  if (Number(s.checkin_ratio || 0) > 0) {
+    signalLines.push(`Presenze registrate: ${pctLabel(s.checkin_ratio)}`);
+  }
+  if (s.peak_window) {
+    signalLines.push(`Finestra di picco: ${s.peak_window}`);
+  }
+  if (typeof s.peak_in_minutes === "number" && Number.isFinite(s.peak_in_minutes)) {
+    if (s.peak_in_minutes > 0) {
+      signalLines.push(`Picco tra circa ${s.peak_in_minutes} minuti`);
+    } else if (s.peak_in_minutes === 0) {
+      signalLines.push("Picco in corso");
+    } else {
+      signalLines.push(`Picco iniziato da circa ${Math.abs(s.peak_in_minutes)} minuti`);
+    }
+  }
+
+  if (signalLines.length) {
+    lines.push("Segnali chiave:");
+    for (const x of signalLines) lines.push(`- ${x}`);
+  }
+
+  if (s.briefing_excerpt) {
+    lines.push("Estratto briefing:");
+    lines.push(`- ${s.briefing_excerpt}`);
+  }
+
+  const sec = snapshot!.sections;
+  if (sec.pre_service?.facts?.length) {
+    lines.push("Pre-servizio:");
+    for (const f of sec.pre_service.facts.slice(0, 4)) lines.push(`- ${f}`);
+  }
+  if (sec.live_service?.facts?.length) {
+    lines.push("Servizio in corso:");
+    for (const f of sec.live_service.facts.slice(0, 4)) lines.push(`- ${f}`);
+  }
+  if (sec.post_service?.facts?.length) {
+    lines.push("Post-servizio:");
+    for (const f of sec.post_service.facts.slice(0, 4)) lines.push(`- ${f}`);
+  }
+
+  const facts = Array.isArray(snapshot!.facts) ? snapshot!.facts.filter(Boolean).slice(0, 8) : [];
+  if (facts.length) {
+    lines.push("Fatti operativi sintetici:");
+    for (const f of facts) lines.push(`- ${f}`);
+  }
+
+  lines.push(
+    "Usa questi segnali solo come supporto operativo reale del giorno. Non inventare dati mancanti e non citare numeri non presenti sopra.",
+  );
+
+  return lines.join("\n");
+}
+
+async function fetchDirectorContextSoft(opts: {
+  restaurantId?: string | null;
+  serviceDate: string;
+  horizonMinutes?: number;
+}): Promise<DirectorContextSnapshot | null> {
+  const restaurantId = String(opts.restaurantId || "").trim();
+  const serviceDate = String(opts.serviceDate || "").trim();
+  const horizonMinutes = Math.max(15, Math.min(360, Number(opts.horizonMinutes ?? 120) || 120));
+
+  if (!restaurantId || !serviceDate) return null;
+
+  try {
+    const req = new Request(
+      `http://wepax.local/api/director2030/context?date=${encodeURIComponent(serviceDate)}&horizon=${horizonMinutes}`,
+      {
+        method: "GET",
+        headers: {
+          "x-tenant-id": restaurantId,
+        },
+      },
+    );
+
+    const res = await getDirector2030ContextRoute(req);
+
+    if (!res || !("ok" in res) || !res.ok) {
+      return null;
+    }
+
+    const json = (await res.json().catch(() => null)) as DirectorContextSnapshot | null;
+    if (!json || typeof json !== "object") return null;
+    if (!json.signals || !json.sections) return null;
+
+    return json;
+  } catch (err) {
+    console.warn("fetchDirectorContextSoft error (ignored):", err);
+    return null;
   }
 }
 
@@ -1352,6 +1635,7 @@ REGOLE:
 - Considera anche il contesto pagina/modulo quando è disponibile.
 - Se la richiesta arriva da una sezione del manuale, usa quel contesto per rispondere in modo coerente con il modulo aperto.
 - Se hai estratti del manuale operativo, trattali come supporto pratico e non come testo astratto.
+- Se ricevi segnali del giorno dal contesto operativo, usali solo per dare priorità, ordine e consigli pratici. Non inventare dati assenti.
 
 FORMATTO RISPOSTA:
 Devi rispondere SEMPRE con un JSON VALIDO, SENZA testo fuori dal JSON, con struttura:
@@ -1389,7 +1673,7 @@ Se non ti serve aggiornare qualcosa, metti quella proprietà a null.
 }
 
 // ============================================================
-// COSTRUZIONE PROMPT UTENTE + CONTESTO RAG + DOCS
+// COSTRUZIONE PROMPT UTENTE + CONTESTO RAG + DOCS + DIRECTOR
 // ============================================================
 
 function buildUserPromptForGroq(
@@ -1397,6 +1681,7 @@ function buildUserPromptForGroq(
   parsed: ParsedIntent,
   ragContext: string,
   docsContext: string,
+  directorContext: string,
   opts?: {
     restaurantId?: string | null;
     sessionId?: string | null;
@@ -1453,6 +1738,12 @@ function buildUserPromptForGroq(
     sections.push(`CONTESTO_UI:\n(nessun contesto pagina disponibile)\n`);
   }
 
+  if (directorContext && directorContext.trim().length > 0) {
+    sections.push(`CONTESTO_OPERATIVO_GIORNO:\n${directorContext}\n`);
+  } else {
+    sections.push(`CONTESTO_OPERATIVO_GIORNO:\n(nessun segnale operativo del giorno disponibile)\n`);
+  }
+
   if (docsContext && docsContext.trim().length > 0) {
     sections.push(`CONTESTO_MANUALE_OPERATIVO:\n${docsContext}\n`);
   } else {
@@ -1476,6 +1767,8 @@ function buildUserPromptForGroq(
 - Se hai il contesto UI, adatta la risposta al modulo aperto e al punto del flusso in cui si trova l’utente.
 - Se arriva un contesto doc, trattalo come supporto operativo collegato alla domanda, non come testo casuale.
 - Se sono presenti estratti del manuale, privilegia una risposta da tutor operativo: chiara, pratica, passo-passo.
+- Se sono presenti segnali operativi del giorno, usali per ordinare le priorità, evidenziare cosa controllare prima e dare consigli pratici coerenti con il servizio di oggi.
+- Non fingere dati non presenti nei contesti ricevuti.
 `,
   );
 
@@ -1683,8 +1976,10 @@ export async function processUserMessageWithGroqBrain(
   }
 
   const useDocsAssist = shouldUseDocsAssist(userMessage, parsed, uiContext);
+  const useDirectorContext = shouldUseDirectorContext(userMessage, parsed, uiContext);
+  const directorContextDate = useDirectorContext ? getDirectorContextDate(uiContext) : null;
 
-  const [{ contextText, chunks }, docsAssist] = await Promise.all([
+  const [{ contextText, chunks }, docsAssist, directorSnapshot] = await Promise.all([
     fetchRagContext(userMessage, {
       restaurantId,
     }),
@@ -1695,17 +1990,33 @@ export async function processUserMessageWithGroqBrain(
           uiContext,
         })
       : Promise.resolve({ contextText: "", sources: [] as DocsAssistSource[] }),
+    useDirectorContext && restaurantId && directorContextDate
+      ? fetchDirectorContextSoft({
+          restaurantId,
+          serviceDate: directorContextDate,
+          horizonMinutes: 120,
+        })
+      : Promise.resolve(null),
   ]);
 
   const docsContextText = docsAssist.contextText || "";
   const docsSources = docsAssist.sources || [];
+  const directorContextText = buildDirectorContextText(directorSnapshot);
+  const directorContextUsed = directorContextText.trim().length > 0;
 
   const systemPrompt = buildSystemPromptForGroq();
-  const userPrompt = buildUserPromptForGroq(userMessage, parsed, contextText, docsContextText, {
-    restaurantId,
-    sessionId,
-    uiContext,
-  });
+  const userPrompt = buildUserPromptForGroq(
+    userMessage,
+    parsed,
+    contextText,
+    docsContextText,
+    directorContextText,
+    {
+      restaurantId,
+      sessionId,
+      uiContext,
+    },
+  );
 
   let modelContent: string;
   let modelJson: ModelPlannedReply;
@@ -1731,6 +2042,9 @@ export async function processUserMessageWithGroqBrain(
       uiContext: compactUiContextForMeta(uiContext),
       docsAssistUsed: useDocsAssist,
       docsAssistSources: docsSources,
+      directorContextUsed,
+      directorContextDate,
+      directorContext: compactDirectorContextForMeta(directorSnapshot),
     });
 
     notificationManager.addAlert(
@@ -1751,6 +2065,9 @@ export async function processUserMessageWithGroqBrain(
         ui_context: compactUiContextForMeta(uiContext),
         docs_assist_used: useDocsAssist,
         docs_assist_sources: docsSources,
+        director_context_used: directorContextUsed,
+        director_context_date: directorContextDate,
+        director_context: compactDirectorContextForMeta(directorSnapshot),
         latency_ms: Date.now() - t0,
       },
       { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0, error: err },
@@ -1778,7 +2095,13 @@ export async function processUserMessageWithGroqBrain(
     uiContext: compactUiContextForMeta(uiContext),
     docsAssistUsed: useDocsAssist,
     docsAssistSources: docsSources,
+    directorContextUsed,
+    directorContextDate,
   };
+
+  if (directorContextUsed) {
+    meta.directorContext = compactDirectorContextForMeta(directorSnapshot);
+  }
 
   if (modelJson.reservationDraftPatch) {
     const patch = { ...modelJson.reservationDraftPatch };
@@ -1833,6 +2156,9 @@ export async function processUserMessageWithGroqBrain(
       ui_context: compactUiContextForMeta(uiContext),
       docs_assist_used: useDocsAssist,
       docs_assist_sources: docsSources,
+      director_context_used: directorContextUsed,
+      director_context_date: directorContextDate,
+      director_context: compactDirectorContextForMeta(directorSnapshot),
       latency_ms: Date.now() - t0,
     },
     { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
@@ -1842,7 +2168,7 @@ export async function processUserMessageWithGroqBrain(
     reply,
     parsedIntent: parsed,
     usedLLM: true,
-    ragContext: [docsContextText, contextText].filter(Boolean).join("\n\n"),
+    ragContext: [directorContextText, docsContextText, contextText].filter(Boolean).join("\n\n"),
     rawModelResponse: modelJson ?? modelContent,
   };
 }
