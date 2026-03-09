@@ -817,6 +817,7 @@ async function fetchDirectorContextSoft(opts: {
     return null;
   }
 }
+
 // ============================================================
 // EMBEDDINGS (Groq) — HARDENED
 // ============================================================
@@ -1285,6 +1286,19 @@ interface TodayOperationalStatus {
   issues: string[];
 }
 
+type UnifiedTutorContext = {
+  ragContextText: string;
+  ragChunks: RagChunk[];
+  docsContextText: string;
+  docsSources: DocsAssistSource[];
+  directorSnapshot: DirectorContextSnapshot | null;
+  directorContextText: string;
+  directorContextUsed: boolean;
+  directorContextDate: string | null;
+  todayStatus: TodayOperationalStatus | null;
+  todayStatusUsed: boolean;
+};
+
 function getReservationGuests(r: any): number {
   if (typeof r.pax === "number" && !Number.isNaN(r.pax) && r.pax > 0) {
     return r.pax;
@@ -1702,6 +1716,62 @@ function buildTodayStatusReply(
     todayStatus: status,
     uiContext: compactUiContextForMeta(uiContext),
   });
+}
+
+// ============================================================
+// UNIFIED TUTOR CONTEXT (D2050.2.1B)
+// ============================================================
+
+async function fetchUnifiedTutorContext(opts: {
+  userMessage: string;
+  parsed: ParsedIntent;
+  restaurantId?: string | null;
+  uiContext?: AssistantUiContext | null;
+  includeTodayStatus?: boolean;
+}): Promise<UnifiedTutorContext> {
+  const restaurantId = opts.restaurantId ?? null;
+  const uiContext = sanitizeUiContext(opts.uiContext ?? null);
+  const useDocsAssist = shouldUseDocsAssist(opts.userMessage, opts.parsed, uiContext);
+  const useDirectorContext = shouldUseDirectorContext(opts.userMessage, opts.parsed, uiContext);
+  const directorContextDate = useDirectorContext ? getDirectorContextDate(uiContext) : null;
+  const includeTodayStatus = opts.includeTodayStatus === true;
+
+  const [ragResult, docsAssist, directorSnapshot, todayStatus] = await Promise.all([
+    fetchRagContext(opts.userMessage, {
+      restaurantId,
+    }),
+    useDocsAssist
+      ? fetchDocsAssistContext({
+          question: opts.userMessage,
+          restaurantId,
+          uiContext,
+        })
+      : Promise.resolve({ contextText: "", sources: [] as DocsAssistSource[] }),
+    useDirectorContext && restaurantId && directorContextDate
+      ? fetchDirectorContextSoft({
+          restaurantId,
+          serviceDate: directorContextDate,
+          horizonMinutes: 120,
+        })
+      : Promise.resolve(null),
+    includeTodayStatus ? getTodayOperationalStatus(restaurantId) : Promise.resolve(null),
+  ]);
+
+  const directorContextText = buildDirectorContextText(directorSnapshot);
+  const directorContextUsed = directorContextText.trim().length > 0;
+
+  return {
+    ragContextText: ragResult.contextText || "",
+    ragChunks: ragResult.chunks || [],
+    docsContextText: docsAssist.contextText || "",
+    docsSources: docsAssist.sources || [],
+    directorSnapshot,
+    directorContextText,
+    directorContextUsed,
+    directorContextDate,
+    todayStatus,
+    todayStatusUsed: !!todayStatus,
+  };
 }
 
 // ============================================================
@@ -2133,42 +2203,21 @@ export async function processUserMessageWithGroqBrain(
     };
   }
 
-  const useDocsAssist = shouldUseDocsAssist(userMessage, parsed, uiContext);
-  const useDirectorContext = shouldUseDirectorContext(userMessage, parsed, uiContext);
-  const directorContextDate = useDirectorContext ? getDirectorContextDate(uiContext) : null;
-
-  const [{ contextText, chunks }, docsAssist, directorSnapshot] = await Promise.all([
-    fetchRagContext(userMessage, {
-      restaurantId,
-    }),
-    useDocsAssist
-      ? fetchDocsAssistContext({
-          question: userMessage,
-          restaurantId,
-          uiContext,
-        })
-      : Promise.resolve({ contextText: "", sources: [] as DocsAssistSource[] }),
-    useDirectorContext && restaurantId && directorContextDate
-      ? fetchDirectorContextSoft({
-          restaurantId,
-          serviceDate: directorContextDate,
-          horizonMinutes: 120,
-        })
-      : Promise.resolve(null),
-  ]);
-
-  const docsContextText = docsAssist.contextText || "";
-  const docsSources = docsAssist.sources || [];
-  const directorContextText = buildDirectorContextText(directorSnapshot);
-  const directorContextUsed = directorContextText.trim().length > 0;
+  const unified = await fetchUnifiedTutorContext({
+    userMessage,
+    parsed,
+    restaurantId,
+    uiContext,
+    includeTodayStatus: false,
+  });
 
   const systemPrompt = buildSystemPromptForGroq();
   const userPrompt = buildUserPromptForGroq(
     userMessage,
     parsed,
-    contextText,
-    docsContextText,
-    directorContextText,
+    unified.ragContextText,
+    unified.docsContextText,
+    unified.directorContextText,
     {
       restaurantId,
       sessionId,
@@ -2198,11 +2247,11 @@ export async function processUserMessageWithGroqBrain(
     const reply = buildReply(msg, { type: "none" }, {
       intent: parsed,
       uiContext: compactUiContextForMeta(uiContext),
-      docsAssistUsed: useDocsAssist,
-      docsAssistSources: docsSources,
-      directorContextUsed,
-      directorContextDate,
-      directorContext: compactDirectorContextForMeta(directorSnapshot),
+      docsAssistUsed: unified.docsContextText.trim().length > 0,
+      docsAssistSources: unified.docsSources,
+      directorContextUsed: unified.directorContextUsed,
+      directorContextDate: unified.directorContextDate,
+      directorContext: compactDirectorContextForMeta(unified.directorSnapshot),
     });
 
     notificationManager.addAlert(
@@ -2221,11 +2270,11 @@ export async function processUserMessageWithGroqBrain(
         groqError: String(err?.message || err),
         restaurantId,
         ui_context: compactUiContextForMeta(uiContext),
-        docs_assist_used: useDocsAssist,
-        docs_assist_sources: docsSources,
-        director_context_used: directorContextUsed,
-        director_context_date: directorContextDate,
-        director_context: compactDirectorContextForMeta(directorSnapshot),
+        docs_assist_used: unified.docsContextText.trim().length > 0,
+        docs_assist_sources: unified.docsSources,
+        director_context_used: unified.directorContextUsed,
+        director_context_date: unified.directorContextDate,
+        director_context: compactDirectorContextForMeta(unified.directorSnapshot),
         latency_ms: Date.now() - t0,
       },
       { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0, error: err },
@@ -2247,18 +2296,18 @@ export async function processUserMessageWithGroqBrain(
 
   const meta: Record<string, any> = {
     parsedIntent: parsed,
-    ragChunksUsed: chunks.length,
+    ragChunksUsed: unified.ragChunks.length,
     restaurantId,
     sessionId,
     uiContext: compactUiContextForMeta(uiContext),
-    docsAssistUsed: useDocsAssist,
-    docsAssistSources: docsSources,
-    directorContextUsed,
-    directorContextDate,
+    docsAssistUsed: unified.docsContextText.trim().length > 0,
+    docsAssistSources: unified.docsSources,
+    directorContextUsed: unified.directorContextUsed,
+    directorContextDate: unified.directorContextDate,
   };
 
-  if (directorContextUsed) {
-    meta.directorContext = compactDirectorContextForMeta(directorSnapshot);
+  if (unified.directorContextUsed) {
+    meta.directorContext = compactDirectorContextForMeta(unified.directorSnapshot);
   }
 
   if (modelJson.reservationDraftPatch) {
@@ -2307,16 +2356,16 @@ export async function processUserMessageWithGroqBrain(
       source: "groq_brain",
       usedLLM: true,
       parsedIntent: parsed,
-      ragChunksUsed: chunks.length,
+      ragChunksUsed: unified.ragChunks.length,
       modelContent,
       modelJson,
       restaurantId,
       ui_context: compactUiContextForMeta(uiContext),
-      docs_assist_used: useDocsAssist,
-      docs_assist_sources: docsSources,
-      director_context_used: directorContextUsed,
-      director_context_date: directorContextDate,
-      director_context: compactDirectorContextForMeta(directorSnapshot),
+      docs_assist_used: unified.docsContextText.trim().length > 0,
+      docs_assist_sources: unified.docsSources,
+      director_context_used: unified.directorContextUsed,
+      director_context_date: unified.directorContextDate,
+      director_context: compactDirectorContextForMeta(unified.directorSnapshot),
       latency_ms: Date.now() - t0,
     },
     { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
@@ -2326,7 +2375,13 @@ export async function processUserMessageWithGroqBrain(
     reply,
     parsedIntent: parsed,
     usedLLM: true,
-    ragContext: [directorContextText, docsContextText, contextText].filter(Boolean).join("\n\n"),
+    ragContext: [
+      unified.directorContextText,
+      unified.docsContextText,
+      unified.ragContextText,
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
     rawModelResponse: modelJson ?? modelContent,
   };
 }
