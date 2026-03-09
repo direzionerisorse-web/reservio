@@ -1286,6 +1286,14 @@ interface TodayOperationalStatus {
   issues: string[];
 }
 
+type MemoryContextItem = {
+  kind: string | null;
+  title: string;
+  summary: string | null;
+  created_at: string | null;
+  service_date: string | null;
+};
+
 type UnifiedTutorContext = {
   ragContextText: string;
   ragChunks: RagChunk[];
@@ -1297,6 +1305,9 @@ type UnifiedTutorContext = {
   directorContextDate: string | null;
   todayStatus: TodayOperationalStatus | null;
   todayStatusUsed: boolean;
+  memoryContextItems: MemoryContextItem[];
+  memoryContextText: string;
+  memoryContextUsed: boolean;
 };
 
 function getReservationGuests(r: any): number {
@@ -1719,7 +1730,121 @@ function buildTodayStatusReply(
 }
 
 // ============================================================
-// UNIFIED TUTOR CONTEXT (D2050.2.1B)
+// MEMORY CONTEXT HELPERS (D2050.2.1C)
+// ============================================================
+
+function normalizeMemoryKindLabel(kind?: string | null) {
+  const k = String(kind || "").trim().toLowerCase();
+
+  switch (k) {
+    case "shift_opened":
+      return "Shift";
+    case "reorder_dispatched":
+      return "Riordino";
+    case "kpi_reservations":
+      return "KPI Prenotazioni";
+    case "kpi_pos_snapshot":
+      return "KPI POS";
+    case "ops_rule_execution":
+      return "Regola operativa";
+    case "staff_service_order_v2":
+      return "Ordine di servizio";
+    case "event_inquiry_confirmed":
+      return "Evento";
+    default:
+      return k ? k.replace(/[_-]+/g, " ") : "Memoria";
+  }
+}
+
+function buildMemoryContextText(items: MemoryContextItem[]) {
+  const rows = (items || [])
+    .map((x) => ({
+      kind: String(x.kind || "").trim() || null,
+      title: String(x.title || "").trim(),
+      summary: x.summary ? String(x.summary).trim() : null,
+      created_at: x.created_at ? String(x.created_at).trim() : null,
+      service_date: x.service_date ? String(x.service_date).trim() : null,
+    }))
+    .filter((x) => x.title || x.summary);
+
+  if (!rows.length) return "";
+
+  const lines: string[] = ["MEMORY_CONTEXT_DEL_GIORNO"];
+  const seen = new Set<string>();
+
+  for (const row of rows.slice(0, 6)) {
+    const label = normalizeMemoryKindLabel(row.kind);
+    const title = row.title;
+    const summary = row.summary;
+    const merged =
+      title && summary && title.toLowerCase() !== summary.toLowerCase()
+        ? `${title} — ${summary}`
+        : title || summary || "";
+
+    const clean = merged.replace(/\s+/g, " ").trim();
+    if (!clean) continue;
+
+    const dedupeKey = `${label}::${clean}`.toLowerCase();
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+
+    lines.push(`- [${label}] ${clean}`);
+  }
+
+  if (lines.length === 1) return "";
+
+  lines.push("USA_QUESTO_CONTESTO");
+  lines.push("- Usalo solo se aiuta davvero la risposta operativa del momento.");
+  lines.push("- Non trattarlo come prova assoluta se non è coerente con il contesto attuale.");
+  lines.push("- Non inventare sviluppi futuri partendo da memoria parziale.");
+
+  return lines.join("\n");
+}
+
+async function fetchMemoryContextSoft(opts: {
+  restaurantId?: string | null;
+  serviceDate?: string | null;
+}): Promise<MemoryContextItem[]> {
+  const restaurantId = String(opts.restaurantId || "").trim();
+  const serviceDate = String(opts.serviceDate || "").trim();
+
+  if (!restaurantId || !serviceDate) return [];
+
+  try {
+    const sb = sbAdmin();
+
+    const { data, error } = await sb
+      .from("ops_memory_items")
+      .select("kind,title,summary,created_at,service_date")
+      .eq("restaurant_id", restaurantId)
+      .eq("service_date", serviceDate)
+      .neq("kind", "briefing")
+      .neq("kind", "debrief")
+      .order("created_at", { ascending: false })
+      .limit(8);
+
+    if (error) {
+      console.warn("fetchMemoryContextSoft error (ignored):", error.message);
+      return [];
+    }
+
+    return ((data || []) as any[])
+      .map((row) => ({
+        kind: row?.kind ? String(row.kind) : null,
+        title: String(row?.title || "").trim(),
+        summary: row?.summary ? String(row.summary).trim() : null,
+        created_at: row?.created_at ? String(row.created_at) : null,
+        service_date: row?.service_date ? String(row.service_date) : null,
+      }))
+      .filter((row) => row.title || row.summary);
+  } catch (err) {
+    console.warn("fetchMemoryContextSoft error (ignored):", err);
+    return [];
+  }
+}
+
+// ============================================================
+// UNIFIED TUTOR CONTEXT (D2050.2.1B + C)
 // ============================================================
 
 async function fetchUnifiedTutorContext(opts: {
@@ -1735,8 +1860,9 @@ async function fetchUnifiedTutorContext(opts: {
   const useDirectorContext = shouldUseDirectorContext(opts.userMessage, opts.parsed, uiContext);
   const directorContextDate = useDirectorContext ? getDirectorContextDate(uiContext) : null;
   const includeTodayStatus = opts.includeTodayStatus === true;
+  const memoryServiceDate = directorContextDate || getLocalISODate();
 
-  const [ragResult, docsAssist, directorSnapshot, todayStatus] = await Promise.all([
+  const [ragResult, docsAssist, directorSnapshot, todayStatus, memoryItems] = await Promise.all([
     fetchRagContext(opts.userMessage, {
       restaurantId,
     }),
@@ -1755,10 +1881,19 @@ async function fetchUnifiedTutorContext(opts: {
         })
       : Promise.resolve(null),
     includeTodayStatus ? getTodayOperationalStatus(restaurantId) : Promise.resolve(null),
+    restaurantId
+      ? fetchMemoryContextSoft({
+          restaurantId,
+          serviceDate: memoryServiceDate,
+        })
+      : Promise.resolve([] as MemoryContextItem[]),
   ]);
 
   const directorContextText = buildDirectorContextText(directorSnapshot);
   const directorContextUsed = directorContextText.trim().length > 0;
+
+  const memoryContextText = buildMemoryContextText(memoryItems);
+  const memoryContextUsed = memoryContextText.trim().length > 0;
 
   return {
     ragContextText: ragResult.contextText || "",
@@ -1771,6 +1906,9 @@ async function fetchUnifiedTutorContext(opts: {
     directorContextDate,
     todayStatus,
     todayStatusUsed: !!todayStatus,
+    memoryContextItems: memoryItems,
+    memoryContextText,
+    memoryContextUsed,
   };
 }
 
@@ -1885,7 +2023,7 @@ REGOLE SUL CAMPO "answer":
 }
 
 // ============================================================
-// COSTRUZIONE PROMPT UTENTE + CONTESTO RAG + DOCS + DIRECTOR
+// COSTRUZIONE PROMPT UTENTE + CONTESTO RAG + DOCS + DIRECTOR + MEMORY
 // ============================================================
 
 function buildUserPromptForGroq(
@@ -1894,6 +2032,7 @@ function buildUserPromptForGroq(
   ragContext: string,
   docsContext: string,
   directorContext: string,
+  memoryContext: string,
   opts?: {
     restaurantId?: string | null;
     sessionId?: string | null;
@@ -1966,6 +2105,12 @@ function buildUserPromptForGroq(
     sections.push(`CONTESTO_OPERATIVO_GIORNO:\n(nessun segnale operativo del giorno disponibile)\n`);
   }
 
+  if (memoryContext && memoryContext.trim().length > 0) {
+    sections.push(`CONTESTO_MEMORIA_OPERATIVA:\n${memoryContext}\n`);
+  } else {
+    sections.push(`CONTESTO_MEMORIA_OPERATIVA:\n(nessuna memoria operativa rilevante disponibile)\n`);
+  }
+
   if (docsContext && docsContext.trim().length > 0) {
     sections.push(`CONTESTO_MANUALE_OPERATIVO:\n${docsContext}\n`);
   } else {
@@ -1990,10 +2135,12 @@ function buildUserPromptForGroq(
 - Se arriva un contesto doc, trattalo come supporto operativo collegato alla domanda, non come testo casuale.
 - Se sono presenti estratti del manuale, privilegia una risposta da tutor operativo: chiara, pratica, passo-passo.
 - Se sono presenti segnali operativi del giorno, usali per ordinare le priorità, evidenziare cosa controllare prima e dare consigli pratici coerenti con il servizio di oggi.
+- Se è presente memoria operativa, usala solo come supporto di continuità e non come certezza assoluta sul momento attuale.
 - Distingui sempre tra:
   - segnali numerici del turno
   - briefing umano
   - fatti operativi per fase
+  - memoria operativa
   - dettagli extra
 - Se citi il contesto operativo, usa prima ciò che è più utile per la decisione pratica del momento.
 - Non fingere dati non presenti nei contesti ricevuti.
@@ -2218,6 +2365,7 @@ export async function processUserMessageWithGroqBrain(
     unified.ragContextText,
     unified.docsContextText,
     unified.directorContextText,
+    unified.memoryContextText,
     {
       restaurantId,
       sessionId,
@@ -2252,6 +2400,8 @@ export async function processUserMessageWithGroqBrain(
       directorContextUsed: unified.directorContextUsed,
       directorContextDate: unified.directorContextDate,
       directorContext: compactDirectorContextForMeta(unified.directorSnapshot),
+      memoryContextUsed: unified.memoryContextUsed,
+      memoryContextCount: unified.memoryContextItems.length,
     });
 
     notificationManager.addAlert(
@@ -2275,6 +2425,8 @@ export async function processUserMessageWithGroqBrain(
         director_context_used: unified.directorContextUsed,
         director_context_date: unified.directorContextDate,
         director_context: compactDirectorContextForMeta(unified.directorSnapshot),
+        memory_context_used: unified.memoryContextUsed,
+        memory_context_count: unified.memoryContextItems.length,
         latency_ms: Date.now() - t0,
       },
       { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0, error: err },
@@ -2304,10 +2456,22 @@ export async function processUserMessageWithGroqBrain(
     docsAssistSources: unified.docsSources,
     directorContextUsed: unified.directorContextUsed,
     directorContextDate: unified.directorContextDate,
+    memoryContextUsed: unified.memoryContextUsed,
+    memoryContextCount: unified.memoryContextItems.length,
   };
 
   if (unified.directorContextUsed) {
     meta.directorContext = compactDirectorContextForMeta(unified.directorSnapshot);
+  }
+
+  if (unified.memoryContextUsed) {
+    meta.memoryContextKinds = Array.from(
+      new Set(
+        unified.memoryContextItems
+          .map((x) => String(x.kind || "").trim())
+          .filter(Boolean),
+      ),
+    );
   }
 
   if (modelJson.reservationDraftPatch) {
@@ -2366,6 +2530,8 @@ export async function processUserMessageWithGroqBrain(
       director_context_used: unified.directorContextUsed,
       director_context_date: unified.directorContextDate,
       director_context: compactDirectorContextForMeta(unified.directorSnapshot),
+      memory_context_used: unified.memoryContextUsed,
+      memory_context_count: unified.memoryContextItems.length,
       latency_ms: Date.now() - t0,
     },
     { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
@@ -2377,6 +2543,7 @@ export async function processUserMessageWithGroqBrain(
     usedLLM: true,
     ragContext: [
       unified.directorContextText,
+      unified.memoryContextText,
       unified.docsContextText,
       unified.ragContextText,
     ]
