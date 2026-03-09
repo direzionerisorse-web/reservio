@@ -617,7 +617,46 @@ function buildDirectorContextText(snapshot?: DirectorContextSnapshot | null) {
   if (!directorContextHasUsefulData(snapshot)) return "";
 
   const s = snapshot!.signals;
+  const sec = snapshot!.sections;
+
   const lines: string[] = [];
+  const seenFacts = new Set<string>();
+
+  const normalizeFact = (value: unknown) =>
+    String(value || "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase();
+
+  const isGenericFact = (value: unknown) => {
+    const f = normalizeFact(value);
+    if (!f) return true;
+
+    return (
+      f.includes("seleziona ristorante e data") ||
+      f.includes("contesto operativo non disponibile") ||
+      f.includes("nessun dato operativo inserito")
+    );
+  };
+
+  const pushSection = (title: string, items: unknown[], max = 4) => {
+    const cleaned = items
+      .map((x) => String(x || "").trim())
+      .filter((x) => x.length > 0)
+      .filter((x) => !isGenericFact(x))
+      .filter((x) => {
+        const key = normalizeFact(x);
+        if (!key || seenFacts.has(key)) return false;
+        seenFacts.add(key);
+        return true;
+      })
+      .slice(0, max);
+
+    if (!cleaned.length) return;
+
+    lines.push(title);
+    for (const item of cleaned) lines.push(`- ${item}`);
+  };
 
   lines.push("CONTESTO_OPERATIVO_DEL_GIORNO");
   lines.push(`Data servizio: ${snapshot!.service_date}`);
@@ -653,38 +692,43 @@ function buildDirectorContextText(snapshot?: DirectorContextSnapshot | null) {
   }
 
   if (signalLines.length) {
-    lines.push("Segnali chiave:");
+    lines.push("SEGNALI_DEL_GIORNO");
     for (const x of signalLines) lines.push(`- ${x}`);
   }
 
   if (s.briefing_excerpt) {
-    lines.push("Estratto briefing:");
-    lines.push(`- ${s.briefing_excerpt}`);
+    lines.push("BRIEFING");
+    lines.push(`- ${String(s.briefing_excerpt).trim()}`);
   }
 
-  const sec = snapshot!.sections;
-  if (sec.pre_service?.facts?.length) {
-    lines.push("Pre-servizio:");
-    for (const f of sec.pre_service.facts.slice(0, 4)) lines.push(`- ${f}`);
-  }
-  if (sec.live_service?.facts?.length) {
-    lines.push("Servizio in corso:");
-    for (const f of sec.live_service.facts.slice(0, 4)) lines.push(`- ${f}`);
-  }
-  if (sec.post_service?.facts?.length) {
-    lines.push("Post-servizio:");
-    for (const f of sec.post_service.facts.slice(0, 4)) lines.push(`- ${f}`);
+  pushSection("PRIMA_DEL_SERVIZIO", sec.pre_service?.facts ?? [], 4);
+  pushSection("DURANTE_IL_SERVIZIO", sec.live_service?.facts ?? [], 4);
+  pushSection("DOPO_IL_SERVIZIO", sec.post_service?.facts ?? [], 4);
+
+  const extraFacts = Array.isArray(snapshot!.facts)
+    ? snapshot!.facts
+        .map((x) => String(x || "").trim())
+        .filter((x) => x.length > 0)
+        .filter((x) => !isGenericFact(x))
+        .filter((x) => {
+          const key = normalizeFact(x);
+          if (!key || seenFacts.has(key)) return false;
+          seenFacts.add(key);
+          return true;
+        })
+        .slice(0, 6)
+    : [];
+
+  if (extraFacts.length) {
+    lines.push("FATTI_OPERATIVI_EXTRA");
+    for (const f of extraFacts) lines.push(`- ${f}`);
   }
 
-  const facts = Array.isArray(snapshot!.facts) ? snapshot!.facts.filter(Boolean).slice(0, 8) : [];
-  if (facts.length) {
-    lines.push("Fatti operativi sintetici:");
-    for (const f of facts) lines.push(`- ${f}`);
-  }
-
-  lines.push(
-    "Usa questi segnali solo come supporto operativo reale del giorno. Non inventare dati mancanti e non citare numeri non presenti sopra.",
-  );
+  lines.push("USA_QUESTO_CONTESTO");
+  lines.push("- Usalo solo se aiuta davvero la risposta operativa o tutoriale del momento.");
+  lines.push("- Non inventare dati mancanti.");
+  lines.push("- Non trasformare segnali parziali in certezze assolute.");
+  lines.push("- Non citare numeri o stati non presenti sopra.");
 
   return lines.join("\n");
 }
@@ -727,7 +771,6 @@ async function fetchDirectorContextSoft(opts: {
     return null;
   }
 }
-
 // ============================================================
 // EMBEDDINGS (Groq) — HARDENED
 // ============================================================
