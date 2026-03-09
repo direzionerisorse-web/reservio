@@ -2,9 +2,15 @@ import { randomBytes } from "crypto";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/supabase/database.types";
 
 type JsonRecord = Record<string, unknown>;
+type AdminClient = SupabaseClient<Database>;
+type OpsMemoryJobInsert =
+  Database["public"]["Tables"]["ops_memory_jobs"]["Insert"];
+type OpsMemoryItemInsert =
+  Database["public"]["Tables"]["ops_memory_items"]["Insert"];
 
 function asString(value: unknown): string | null {
   return typeof value === "string" ? value : null;
@@ -27,6 +33,144 @@ function json(status: number, body: JsonRecord) {
   return NextResponse.json(body, { status });
 }
 
+function isoDateOnly(value: string): string {
+  return value.slice(0, 10);
+}
+
+function buildMemoryTitle(params: {
+  departmentName: string | null;
+  recipientName: string | null;
+}) {
+  const departmentName = (params.departmentName || "Reparto").trim();
+  const recipientName = (params.recipientName || "").trim();
+
+  if (recipientName) {
+    return `Riordino inviato a ${departmentName} - ${recipientName}`;
+  }
+
+  return `Riordino inviato a ${departmentName}`;
+}
+
+function buildMemoryDetails(params: {
+  departmentName: string | null;
+  recipientName: string | null;
+  phone: string | null;
+  dispatchUrl: string;
+  dispatchTokenExpiresAt: string;
+  deliveryId: string;
+  actorUserId: string;
+  sentAt: string;
+}) {
+  const lines = [
+    `Reparto: ${params.departmentName || "—"}`,
+    `Destinatario: ${params.recipientName || "—"}`,
+    `Telefono: ${params.phone || "—"}`,
+    `Inviato il: ${params.sentAt}`,
+    `Scadenza link: ${params.dispatchTokenExpiresAt}`,
+    `Link: ${params.dispatchUrl}`,
+    `Delivery ID: ${params.deliveryId}`,
+    `Actor user ID: ${params.actorUserId}`,
+  ];
+
+  return lines.join("\n");
+}
+
+async function enqueueMemoryJob(args: {
+  admin: AdminClient;
+  restaurantId: string;
+  sourceRef: string;
+}) {
+  const payload: OpsMemoryJobInsert = {
+    restaurant_id: args.restaurantId,
+    source_type: "reorder.dispatch",
+    source_ref: args.sourceRef,
+    status: "queued",
+  };
+
+  const { data, error } = await args.admin
+    .from("ops_memory_jobs")
+    .insert(payload)
+    .select("id")
+    .single();
+
+  if (error) {
+    throw new Error(`memory_job_enqueue_failed: ${error.message}`);
+  }
+
+  const jobId = asString(data?.id)?.trim();
+  if (!jobId) {
+    throw new Error("memory_job_enqueue_failed: missing_job_id");
+  }
+
+  return jobId;
+}
+
+async function writeReorderDispatchMemory(args: {
+  admin: AdminClient;
+  restaurantId: string;
+  departmentName: string | null;
+  recipientName: string | null;
+  phone: string | null;
+  dispatchUrl: string;
+  dispatchTokenExpiresAt: string;
+  deliveryId: string;
+  actorUserId: string;
+  sentAt: string;
+}) {
+  const {
+    admin,
+    restaurantId,
+    departmentName,
+    recipientName,
+    phone,
+    dispatchUrl,
+    dispatchTokenExpiresAt,
+    deliveryId,
+    actorUserId,
+    sentAt,
+  } = args;
+
+  const serviceDate = isoDateOnly(sentAt);
+
+  const sourceJobId = await enqueueMemoryJob({
+    admin,
+    restaurantId,
+    sourceRef: `ops_reorder_deliveries:${deliveryId}`,
+  });
+
+  const memoryPayload: OpsMemoryItemInsert = {
+    restaurant_id: restaurantId,
+    service_date: serviceDate,
+    category: "operations",
+    kind: "reorder_dispatched",
+    title: buildMemoryTitle({
+      departmentName,
+      recipientName,
+    }),
+    details: buildMemoryDetails({
+      departmentName,
+      recipientName,
+      phone,
+      dispatchUrl,
+      dispatchTokenExpiresAt,
+      deliveryId,
+      actorUserId,
+      sentAt,
+    }),
+    source_job_id: sourceJobId,
+  };
+
+  const { error: memoryError } = await admin
+    .from("ops_memory_items")
+    .insert(memoryPayload);
+
+  if (memoryError) {
+    throw new Error(`memory_item_insert_failed: ${memoryError.message}`);
+  }
+
+  return { sourceJobId };
+}
+
 export async function POST(req: NextRequest) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
@@ -41,7 +185,7 @@ export async function POST(req: NextRequest) {
 
   const cookieStore = await cookies();
 
-  const userClient = createServerClient(supabaseUrl, supabaseAnonKey, {
+  const userClient = createServerClient<Database>(supabaseUrl, supabaseAnonKey, {
     cookies: {
       getAll() {
         return cookieStore.getAll();
@@ -103,7 +247,7 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  const admin = createClient(supabaseUrl, serviceRoleKey, {
+  const admin = createClient<Database>(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { headers: { "X-Client-Info": "wepax-admin-reorders-dispatch" } },
   });
@@ -203,23 +347,28 @@ export async function POST(req: NextRequest) {
 
   const dispatchToken = makeDispatchToken();
   const now = new Date();
+  const sentAt = now.toISOString();
   const dispatchTokenExpiresAt = new Date(
     now.getTime() + dispatchExpiryHours * 60 * 60 * 1000
   ).toISOString();
 
-  const requestId = `reorder_dispatch|${restaurantId}|${departmentId}|${staffId}|${now.toISOString()}`;
+  const requestId = `reorder_dispatch|${restaurantId}|${departmentId}|${staffId}|${sentAt}`;
   const origin = req.nextUrl.origin;
   const dispatchUrl = buildDispatchUrl(origin, dispatchToken);
+
+  const departmentName = asString(departmentRow.name);
+  const recipientName = asString(staffRow.full_name);
+  const resolvedPhone = phone || asString(staffRow.phone);
 
   const payload = {
     restaurant_id: restaurantId,
     department_id: departmentId,
     staff_id: staffId,
-    phone: phone || asString(staffRow.phone),
+    phone: resolvedPhone,
     status: "sent_manual",
     dispatch_token: dispatchToken,
     dispatch_token_expires_at: dispatchTokenExpiresAt,
-    sent_at: now.toISOString(),
+    sent_at: sentAt,
     request_id: requestId,
     actor_user_id: user.id,
     meta: {
@@ -227,8 +376,8 @@ export async function POST(req: NextRequest) {
         type: "reorder",
         url: dispatchUrl,
         expiry_hours: dispatchExpiryHours,
-        department_name: asString(departmentRow.name),
-        recipient_name: asString(staffRow.full_name),
+        department_name: departmentName,
+        recipient_name: recipientName,
       },
     },
   };
@@ -249,11 +398,40 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  let memorySaved = false;
+  let memoryWarning: string | null = null;
+
+  try {
+    await writeReorderDispatchMemory({
+      admin,
+      restaurantId,
+      departmentName,
+      recipientName,
+      phone: resolvedPhone,
+      dispatchUrl,
+      dispatchTokenExpiresAt,
+      deliveryId: inserted.id,
+      actorUserId: user.id,
+      sentAt,
+    });
+    memorySaved = true;
+  } catch (memoryError) {
+    console.error("[reorders/dispatch] memory write failed", memoryError);
+    memoryWarning =
+      memoryError instanceof Error
+        ? memoryError.message
+        : "memory_write_failed";
+  }
+
   return json(200, {
     ok: true,
     delivery: {
       ...inserted,
       dispatch_url: dispatchUrl,
+    },
+    memory: {
+      saved: memorySaved,
+      warning: memoryWarning,
     },
   });
 }
