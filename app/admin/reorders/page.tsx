@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Send,
   RefreshCw,
@@ -18,6 +18,9 @@ import {
   FileText,
   SendHorizonal,
   Rows3,
+  Sparkles,
+  MessageCircle,
+  BookOpen,
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useRestaurantStore } from "@/lib/store";
@@ -228,6 +231,30 @@ export default function ReordersPage() {
   const [articleText, setArticleText] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+
+  const openAssistant = useCallback((prefill: string) => {
+    if (typeof window === "undefined") return;
+    window.dispatchEvent(
+      new CustomEvent("wepax:assistant:open", {
+        detail: { prefill },
+      }),
+    );
+  }, []);
+
+  const askAssistant = useCallback((question: string) => {
+    if (typeof window === "undefined") return;
+    window.dispatchEvent(
+      new CustomEvent("wepax:assistant:ask", {
+        detail: { prompt: question },
+      }),
+    );
+  }, []);
+
+  const openDocs = useCallback((question: string) => {
+    if (typeof window === "undefined") return;
+    const href = `/admin/docs?q=${encodeURIComponent(question)}`;
+    window.location.href = href;
+  }, []);
 
   useEffect(() => {
     if (!restaurantId) {
@@ -550,6 +577,7 @@ export default function ReordersPage() {
 
   const filteredDeliveries = useMemo(() => {
     const search = safeStr(searchText).toLowerCase();
+    const article = safeStr(articleText).toLowerCase();
     const fromMs = startOfDayMs(dateFrom);
     const toMs = endOfDayMs(dateTo);
 
@@ -570,6 +598,18 @@ export default function ReordersPage() {
 
       if (toMs !== null) {
         if (!Number.isFinite(referenceMs) || referenceMs > toMs) return false;
+      }
+
+      const articleHaystack = Array.isArray(reply?.items)
+        ? reply.items
+            .flatMap((item) => [item.label, item.qty])
+            .map((value) => safeStr(value).toLowerCase())
+            .filter(Boolean)
+            .join(" ")
+        : "";
+
+      if (article && !articleHaystack.includes(article)) {
+        return false;
       }
 
       if (!search) return true;
@@ -594,7 +634,7 @@ export default function ReordersPage() {
 
       return haystack.includes(search);
     });
-  }, [deliveries, selectedDepartmentId, searchText, dateFrom, dateTo]);
+  }, [deliveries, selectedDepartmentId, searchText, articleText, dateFrom, dateTo]);
 
   const stats = useMemo(() => {
     return filteredDeliveries.reduce(
@@ -840,10 +880,12 @@ export default function ReordersPage() {
 
           <div className="flex flex-wrap items-center gap-3 text-xs text-neutral-400">
             <div>
-              Risultati trovati: <span className="font-semibold text-white">{filteredDeliveries.length}</span>
+              Risultati trovati:{" "}
+              <span className="font-semibold text-white">{filteredDeliveries.length}</span>
             </div>
             <div>
-              Filtri attivi: <span className="font-semibold text-white">{activeFilterCount}</span>
+              Filtri attivi:{" "}
+              <span className="font-semibold text-white">{activeFilterCount}</span>
             </div>
             {safeStr(articleText) && (
               <div>
@@ -867,7 +909,8 @@ export default function ReordersPage() {
         <div>
           <h2 className="text-lg font-semibold text-white">Storico riordini</h2>
           <p className="mt-1 text-sm text-neutral-400">
-            Qui vedi il ritorno reale dei reparti inviato dai link operativi, con ricerca e filtro periodo.
+            Qui vedi il ritorno reale dei reparti inviato dai link operativi, con ricerca e filtro
+            periodo.
           </p>
         </div>
 
@@ -893,9 +936,7 @@ export default function ReordersPage() {
                         <Building2 size={14} />
                         Reparto
                       </div>
-                      <div className="mt-2 text-lg font-semibold text-white">
-                        {audience}
-                      </div>
+                      <div className="mt-2 text-lg font-semibold text-white">{audience}</div>
                       <div className="mt-2 text-xs text-neutral-500">
                         Riferimento storico: {fmtDateTime(referenceDate)}
                       </div>
@@ -977,9 +1018,7 @@ export default function ReordersPage() {
                       <div className="text-xs uppercase tracking-wide text-neutral-500">
                         Riassunto veloce
                       </div>
-                      <div className="mt-2 text-sm text-white">
-                        {reply?.summary || "—"}
-                      </div>
+                      <div className="mt-2 text-sm text-white">{reply?.summary || "—"}</div>
                     </div>
                   </div>
 
@@ -1041,7 +1080,8 @@ export default function ReordersPage() {
 
           <div className="flex flex-wrap gap-2">
             <div className="inline-flex items-center rounded-full border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-xs text-neutral-300">
-              Reparti compilati: <span className="ml-2 font-semibold text-white">{manualDraftCount}</span>
+              Reparti compilati:{" "}
+              <span className="ml-2 font-semibold text-white">{manualDraftCount}</span>
             </div>
             <button
               type="button"
@@ -1086,6 +1126,75 @@ export default function ReordersPage() {
             ))}
           </div>
         )}
+      </section>
+
+      <section className="rounded-2xl border border-neutral-800 bg-neutral-900 p-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <div className="flex items-center gap-2 text-sm font-semibold text-white">
+              <Sparkles className="h-4 w-4 text-cyan-300" />
+              Assistente WePAX + Docs AI
+            </div>
+            <div className="mt-1 max-w-3xl text-sm text-neutral-400">
+              Da qui puoi farti aiutare a leggere lo storico, capire cosa comprare prima,
+              controllare articoli richiesti da più reparti e aprire la procedura operativa giusta.
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                openDocs(
+                  "Procedura operativa riordino reparti, foglio acquisti, storico e controllo articoli",
+                )
+              }
+              className="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-100 hover:bg-neutral-800"
+            >
+              <BookOpen size={14} />
+              Apri procedura
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                openAssistant(
+                  "Aiutami a leggere il centro riordini: dimmi cosa controllare prima, cosa stampare, come distinguere priorità acquisti e come capire se ci sono richieste ripetute tra reparti.",
+                )
+              }
+              className="inline-flex items-center gap-2 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-sm text-cyan-100 hover:bg-cyan-500/20"
+            >
+              <MessageCircle size={14} />
+              Chiedi all’assistente
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                askAssistant(
+                  "Leggi il centro riordini come un direttore operativo e dimmi quali sono le priorità acquisti da guardare subito.",
+                )
+              }
+              className="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-100 hover:bg-neutral-800"
+            >
+              <ShoppingCart size={14} />
+              Priorità acquisti
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                askAssistant(
+                  "Dimmi come controllare se ci sono articoli chiesti da più reparti e come leggerli velocemente nello storico riordini.",
+                )
+              }
+              className="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-100 hover:bg-neutral-800"
+            >
+              <Package2 size={14} />
+              Articoli ripetuti
+            </button>
+          </div>
+        </div>
       </section>
     </div>
   );

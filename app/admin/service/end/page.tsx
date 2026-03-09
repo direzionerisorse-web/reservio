@@ -1,7 +1,7 @@
 // app/admin/service/end/page.tsx
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import ReorderDispatchPanel from "@/components/service/ReorderDispatchPanel";
 import { supabase } from "@/lib/supabaseClient";
@@ -24,6 +24,8 @@ import {
   Smartphone,
   UserRound,
   MessagesSquare,
+  Sparkles,
+  BookOpen,
 } from "lucide-react";
 
 type BlockCardProps = {
@@ -131,6 +133,7 @@ function ActionChip(props: {
   icon: React.ComponentType<{ className?: string }>;
   label: string;
   href?: string;
+  onClick?: () => void;
 }) {
   const Icon = props.icon;
 
@@ -149,6 +152,7 @@ function ActionChip(props: {
   return (
     <button
       type="button"
+      onClick={props.onClick}
       className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-white/80 transition hover:bg-white/10 hover:text-white"
     >
       <Icon className="h-4 w-4" />
@@ -205,6 +209,30 @@ export default function ServiceEndPage() {
   const { restaurantId } = useRestaurantStore();
   const [reorderDepartments, setReorderDepartments] = useState<DepartmentRow[]>([]);
   const [loadingReorderDepartments, setLoadingReorderDepartments] = useState(true);
+
+  const openAssistant = useCallback((prefill: string) => {
+    if (typeof window === "undefined") return;
+    window.dispatchEvent(
+      new CustomEvent("wepax:assistant:open", {
+        detail: { prefill },
+      }),
+    );
+  }, []);
+
+  const askAssistant = useCallback((question: string) => {
+    if (typeof window === "undefined") return;
+    window.dispatchEvent(
+      new CustomEvent("wepax:assistant:ask", {
+        detail: { prompt: question },
+      }),
+    );
+  }, []);
+
+  const openDocs = useCallback((question: string) => {
+    if (typeof window === "undefined") return;
+    const href = `/admin/docs?q=${encodeURIComponent(question)}`;
+    window.location.href = href;
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -700,16 +728,51 @@ export default function ServiceEndPage() {
         <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] backdrop-blur">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <div className="text-sm font-semibold text-white">Assistente WePAX + Docs AI</div>
-              <div className="mt-1 text-sm text-white/65">
-                Anche qui l&apos;assistente dovrà poter guidare il direttore, spiegare le
-                procedure, aiutare con service orders, riordini, stampa e passaggio di consegne.
+              <div className="flex items-center gap-2 text-sm font-semibold text-white">
+                <Sparkles className="h-4 w-4 text-violet-300" />
+                Assistente WePAX + Docs AI
+              </div>
+              <div className="mt-1 max-w-3xl text-sm text-white/65">
+                Da qui puoi aprire subito l’assistente per chiudere meglio il turno, preparare il
+                passaggio di consegne, controllare i riordini e rileggere le procedure operative.
               </div>
             </div>
 
             <div className="flex flex-wrap gap-2">
-              <ActionChip icon={ClipboardList} label="Apri procedura" />
-              <ActionChip icon={MessageCircle} label="Chiedi all’assistente" />
+              <ActionChip
+                icon={BookOpen}
+                label="Apri procedura"
+                onClick={() =>
+                  openDocs("Procedura operativa di fine servizio, chiusura turno e passaggio consegne")
+                }
+              />
+              <ActionChip
+                icon={MessageCircle}
+                label="Chiedi all’assistente"
+                onClick={() =>
+                  openAssistant(
+                    "Aiutami a chiudere il servizio in modo ordinato: dimmi priorità, controlli finali, passaggio consegne e cosa verificare prima di domani.",
+                  )
+                }
+              />
+              <ActionChip
+                icon={ClipboardList}
+                label="Passaggio consegne"
+                onClick={() =>
+                  askAssistant(
+                    "Preparami un passaggio consegne chiaro per il prossimo turno partendo dalle attività di fine servizio.",
+                  )
+                }
+              />
+              <ActionChip
+                icon={Package}
+                label="Controlla riordini"
+                onClick={() =>
+                  askAssistant(
+                    "Dimmi cosa controllare nei riordini di fine servizio e come leggere subito le priorità per magazzino e acquisti.",
+                  )
+                }
+              />
             </div>
           </div>
         </section>

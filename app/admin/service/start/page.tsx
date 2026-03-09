@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
 import { useRestaurantStore } from "@/lib/store";
@@ -20,6 +20,8 @@ import {
   Layers3,
   ClipboardList,
   Package,
+  MessageCircle,
+  BookOpen,
 } from "lucide-react";
 
 type BlockCardProps = {
@@ -112,6 +114,38 @@ function BlockCard({ icon: Icon, title, subtitle, items, tone = "sky" }: BlockCa
         ))}
       </div>
     </section>
+  );
+}
+
+function ActionChip(props: {
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  href?: string;
+  onClick?: () => void;
+}) {
+  const Icon = props.icon;
+
+  if (props.href) {
+    return (
+      <Link
+        href={props.href}
+        className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-white/80 transition hover:bg-white/10 hover:text-white"
+      >
+        <Icon className="h-4 w-4" />
+        {props.label}
+      </Link>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={props.onClick}
+      className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-white/80 transition hover:bg-white/10 hover:text-white"
+    >
+      <Icon className="h-4 w-4" />
+      {props.label}
+    </button>
   );
 }
 
@@ -221,11 +255,7 @@ function ServiceTimelineAI() {
                   key={step.title}
                   className="rounded-2xl border border-white/10 bg-black/20 p-4"
                 >
-                  <div
-                    className={`inline-flex rounded-2xl border p-3 ${
-                      toneMap[step.tone]
-                    }`}
-                  >
+                  <div className={`inline-flex rounded-2xl border p-3 ${toneMap[step.tone]}`}>
                     <Icon className="h-5 w-5" />
                   </div>
 
@@ -301,9 +331,7 @@ function UnifiedOrdersHub(props: {
           <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-3">
             <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
               <div className="text-sm font-semibold text-white">Come entra</div>
-              <div className="mt-2 text-sm leading-6 text-white/70">
-                {entryText}
-              </div>
+              <div className="mt-2 text-sm leading-6 text-white/70">{entryText}</div>
             </div>
 
             <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
@@ -324,10 +352,12 @@ function UnifiedOrdersHub(props: {
           </div>
 
           <div className="mt-4 rounded-2xl border border-white/10 bg-black/20 p-4 text-sm leading-6 text-white/70">
-            La formula giusta è questa: <span className="font-semibold text-white">input per reparto</span>,
+            La formula giusta è questa:{" "}
+            <span className="font-semibold text-white">input per reparto</span>,
             <span className="font-semibold text-white"> foglio unico centrale</span>,
             <span className="font-semibold text-white"> output stampabile e condivisibile</span>.
-            Così non si perdono pezzi, non si creano doppioni e il magazzino lavora con un solo foglio pulito.
+            Così non si perdono pezzi, non si creano doppioni e il magazzino lavora con un solo
+            foglio pulito.
           </div>
         </div>
       </div>
@@ -339,6 +369,30 @@ export default function ServiceStartPage() {
   const { restaurantId } = useRestaurantStore();
   const [departments, setDepartments] = useState<DepartmentRow[]>([]);
   const [departmentsLoading, setDepartmentsLoading] = useState(true);
+
+  const openAssistant = useCallback((prefill: string) => {
+    if (typeof window === "undefined") return;
+    window.dispatchEvent(
+      new CustomEvent("wepax:assistant:open", {
+        detail: { prefill },
+      }),
+    );
+  }, []);
+
+  const askAssistant = useCallback((question: string) => {
+    if (typeof window === "undefined") return;
+    window.dispatchEvent(
+      new CustomEvent("wepax:assistant:ask", {
+        detail: { prompt: question },
+      }),
+    );
+  }, []);
+
+  const openDocs = useCallback((question: string) => {
+    if (typeof window === "undefined") return;
+    const href = `/admin/docs?q=${encodeURIComponent(question)}`;
+    window.location.href = href;
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -529,6 +583,58 @@ export default function ServiceStartPage() {
               "Memoria operativa futura",
             ]}
           />
+        </section>
+
+        <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] backdrop-blur">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <div className="flex items-center gap-2 text-sm font-semibold text-white">
+                <Sparkles className="h-4 w-4 text-sky-300" />
+                Assistente WePAX + Docs AI
+              </div>
+              <div className="mt-1 max-w-3xl text-sm text-white/65">
+                Da qui puoi aprire subito l’assistente per organizzare l’apertura, controllare le
+                priorità, preparare il briefing e rileggere le procedure operative del servizio.
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <ActionChip
+                icon={BookOpen}
+                label="Apri procedura"
+                onClick={() =>
+                  openDocs("Procedura operativa di apertura servizio, briefing team e controlli iniziali")
+                }
+              />
+              <ActionChip
+                icon={MessageCircle}
+                label="Chiedi all’assistente"
+                onClick={() =>
+                  openAssistant(
+                    "Aiutami a preparare l’inizio servizio: dimmi priorità, controlli rapidi, briefing team, tavoli da verificare e cosa non devo dimenticare prima dell’apertura.",
+                  )
+                }
+              />
+              <ActionChip
+                icon={ClipboardCheck}
+                label="Controlli rapidi"
+                onClick={() =>
+                  askAssistant(
+                    "Fammi una checklist rapida di apertura servizio per sala, tavoli, team, HACCP e anomalie da controllare adesso.",
+                  )
+                }
+              />
+              <ActionChip
+                icon={Users2}
+                label="Briefing team"
+                onClick={() =>
+                  askAssistant(
+                    "Preparami un briefing team chiaro e veloce prima dell’inizio servizio.",
+                  )
+                }
+              />
+            </div>
+          </div>
         </section>
       </div>
     </main>
