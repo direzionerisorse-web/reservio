@@ -1,8 +1,12 @@
-// app/api/director2030/context/route.ts
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
 const SERVICE_ORDER_MARKER = "WEPAX_SERVICE_ORDER_JSON_V1:";
+
+type DirectorContextSection = {
+  status: "ready" | "partial" | "missing";
+  facts: string[];
+};
 
 type DirectorContext = {
   now: string; // ISO
@@ -17,6 +21,11 @@ type DirectorContext = {
     peak_window: string | null; // "HH:MM–HH:MM" or null
     peak_in_minutes: number | null; // minutes until peak start (if computable)
     briefing_excerpt: string | null; // short text
+  };
+  sections: {
+    pre_service: DirectorContextSection;
+    live_service: DirectorContextSection;
+    post_service: DirectorContextSection;
   };
   facts: string[];
 };
@@ -99,6 +108,12 @@ function formatTimeItalian(dateIso: string | null) {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+function deriveSectionStatus(facts: string[]): "ready" | "partial" | "missing" {
+  if (facts.length === 0) return "missing";
+  if (facts.length === 1) return "partial";
+  return "ready";
 }
 
 function safeParseServiceOrder(notes?: string | null): {
@@ -330,6 +345,11 @@ export async function GET(req: Request) {
         peak_in_minutes: null,
         briefing_excerpt: null,
       },
+      sections: {
+        pre_service: { status: "missing", facts: [] },
+        live_service: { status: "missing", facts: [] },
+        post_service: { status: "missing", facts: [] },
+      },
       facts: [
         "Seleziona ristorante e data per caricare il contesto operativo.",
       ],
@@ -422,41 +442,50 @@ export async function GET(req: Request) {
       service_date,
     );
 
-    const facts: string[] = [];
-    if (expectedPax > 0) facts.push(`Pax previsti: ${expectedPax}`);
-    if (order.tasksTotal > 0) {
-      facts.push(`Service Orders: ${order.tasksTotal} task`);
-    }
-    if (assignedCount > 0) {
-      facts.push(`Copertura pianificata: ${assignedCount} assegnazioni`);
-    }
-    if (checkedInUnique > 0) {
-      facts.push(`Presenze registrate: ${checkedInUnique}`);
-    }
-    if (peak_window) facts.push(`Finestra picco: ${peak_window}`);
-    if (briefing_excerpt) facts.push("Briefing operativo disponibile");
-    if (reorderMemory.count > 0) {
-      facts.push(`Moduli riordino inviati oggi: ${reorderMemory.count}`);
-    }
-    if (reorderMemory.latestTitle) {
-      facts.push(`Ultimo riordino inviato: ${reorderMemory.latestTitle}`);
-    }
-
+    const preServiceFacts: string[] = [];
     if (briefingSummary.hasSignal) {
-      facts.push("Briefing pre-servizio disponibile");
+      preServiceFacts.push("Briefing pre-servizio disponibile");
     }
     const briefingTime = formatTimeItalian(briefingSummary.latestAt);
     if (briefingTime) {
-      facts.push(`Ultimo briefing registrato alle ${briefingTime}`);
+      preServiceFacts.push(`Ultimo briefing registrato alle ${briefingTime}`);
+    }
+    if (expectedPax > 0) {
+      preServiceFacts.push(`Pax previsti: ${expectedPax}`);
     }
 
+    const liveServiceFacts: string[] = [];
+    if (order.tasksTotal > 0) {
+      liveServiceFacts.push(`Service Orders: ${order.tasksTotal} task`);
+    }
+    if (assignedCount > 0) {
+      liveServiceFacts.push(`Copertura pianificata: ${assignedCount} assegnazioni`);
+    }
+    if (checkedInUnique > 0) {
+      liveServiceFacts.push(`Presenze registrate: ${checkedInUnique}`);
+    }
+    if (peak_window) {
+      liveServiceFacts.push(`Finestra picco: ${peak_window}`);
+    }
+
+    const postServiceFacts: string[] = [];
     if (debriefSummary.hasSignal) {
-      facts.push("Debrief di fine servizio disponibile");
+      postServiceFacts.push("Debrief di fine servizio disponibile");
     }
     const debriefTime = formatTimeItalian(debriefSummary.latestAt);
     if (debriefTime) {
-      facts.push(`Ultimo debrief registrato alle ${debriefTime}`);
+      postServiceFacts.push(`Ultimo debrief registrato alle ${debriefTime}`);
     }
+    if (reorderMemory.count > 0) {
+      postServiceFacts.push(`Moduli riordino inviati oggi: ${reorderMemory.count}`);
+    }
+    if (reorderMemory.latestTitle) {
+      postServiceFacts.push(`Ultimo riordino inviato: ${reorderMemory.latestTitle}`);
+    }
+
+    const facts: string[] = [];
+    if (briefing_excerpt) facts.push("Briefing operativo disponibile");
+    facts.push(...preServiceFacts, ...liveServiceFacts, ...postServiceFacts);
 
     if (!facts.length) facts.push("Nessun dato operativo inserito per oggi.");
 
@@ -474,6 +503,20 @@ export async function GET(req: Request) {
         peak_in_minutes,
         briefing_excerpt,
       },
+      sections: {
+        pre_service: {
+          status: deriveSectionStatus(preServiceFacts),
+          facts: preServiceFacts,
+        },
+        live_service: {
+          status: deriveSectionStatus(liveServiceFacts),
+          facts: liveServiceFacts,
+        },
+        post_service: {
+          status: deriveSectionStatus(postServiceFacts),
+          facts: postServiceFacts,
+        },
+      },
       facts,
     });
   } catch {
@@ -490,6 +533,11 @@ export async function GET(req: Request) {
         peak_window: null,
         peak_in_minutes: null,
         briefing_excerpt: null,
+      },
+      sections: {
+        pre_service: { status: "missing", facts: [] },
+        live_service: { status: "missing", facts: [] },
+        post_service: { status: "missing", facts: [] },
       },
       facts: [
         "Contesto operativo non disponibile in questo momento. Riprova tra poco.",
