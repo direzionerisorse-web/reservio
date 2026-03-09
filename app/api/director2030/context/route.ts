@@ -21,6 +21,11 @@ type DirectorContext = {
   facts: string[];
 };
 
+type ReorderDispatchMemorySummary = {
+  count: number;
+  latestTitle: string | null;
+};
+
 function isoNow() {
   return new Date().toISOString();
 }
@@ -91,8 +96,9 @@ function safeParseServiceOrder(notes?: string | null): {
   const after = notes.slice(idx + SERVICE_ORDER_MARKER.length).trim();
   const start = after.indexOf("{");
   const end = after.lastIndexOf("}");
-  if (start < 0 || end < 0 || end <= start)
+  if (start < 0 || end < 0 || end <= start) {
     return { tasksTotal: 0, departmentsCount: 0 };
+  }
 
   const jsonStr = after.slice(start, end + 1);
 
@@ -189,6 +195,36 @@ async function tryLatestBriefingExcerpt(
   return null;
 }
 
+async function tryReorderDispatchMemorySummary(
+  supabase: ReturnType<typeof makeSupabase>,
+  restaurant_id: string,
+  service_date: string,
+): Promise<ReorderDispatchMemorySummary> {
+  const { data, error } = await supabase
+    .from("ops_memory_items")
+    .select("title,created_at")
+    .eq("restaurant_id", restaurant_id)
+    .eq("service_date", service_date)
+    .eq("kind", "reorder_dispatched")
+    .order("created_at", { ascending: false })
+    .limit(10);
+
+  if (error) {
+    return { count: 0, latestTitle: null };
+  }
+
+  const rows = Array.isArray(data) ? data : [];
+  const latestTitleRaw =
+    rows.length > 0 && typeof rows[0]?.title === "string"
+      ? rows[0].title.trim()
+      : "";
+
+  return {
+    count: rows.length,
+    latestTitle: latestTitleRaw || null,
+  };
+}
+
 function estimateNeed(expectedPax: number) {
   // MVP semplice e stabile
   return expectedPax <= 120
@@ -249,19 +285,21 @@ export async function GET(req: Request) {
       (shiftRow?.notes ?? "") as string | null,
     );
 
-    // coverage + checkin
-    const [{ data: assigns }, { data: checkins }] = await Promise.all([
-      supabase
-        .from("service_shift_assignments")
-        .select("id,staff_id")
-        .eq("restaurant_id", tenantId)
-        .eq("service_date", service_date),
-      supabase
-        .from("service_shift_checkins")
-        .select("staff_id,created_at")
-        .eq("restaurant_id", tenantId)
-        .eq("service_date", service_date),
-    ]);
+    // coverage + checkin + segnali memoria utili
+    const [{ data: assigns }, { data: checkins }, reorderMemory] =
+      await Promise.all([
+        supabase
+          .from("service_shift_assignments")
+          .select("id,staff_id")
+          .eq("restaurant_id", tenantId)
+          .eq("service_date", service_date),
+        supabase
+          .from("service_shift_checkins")
+          .select("staff_id,created_at")
+          .eq("restaurant_id", tenantId)
+          .eq("service_date", service_date),
+        tryReorderDispatchMemorySummary(supabase, tenantId, service_date),
+      ]);
 
     const assignedCount = assigns?.length ?? 0;
     const checkedInUnique = new Set(
@@ -316,14 +354,23 @@ export async function GET(req: Request) {
 
     const facts: string[] = [];
     if (expectedPax > 0) facts.push(`Pax previsti: ${expectedPax}`);
-    if (order.tasksTotal > 0)
+    if (order.tasksTotal > 0) {
       facts.push(`Service Orders: ${order.tasksTotal} task`);
-    if (assignedCount > 0)
+    }
+    if (assignedCount > 0) {
       facts.push(`Copertura pianificata: ${assignedCount} assegnazioni`);
-    if (checkedInUnique > 0)
+    }
+    if (checkedInUnique > 0) {
       facts.push(`Presenze registrate: ${checkedInUnique}`);
+    }
     if (peak_window) facts.push(`Finestra picco: ${peak_window}`);
     if (briefing_excerpt) facts.push("Briefing operativo disponibile");
+    if (reorderMemory.count > 0) {
+      facts.push(`Moduli riordino inviati oggi: ${reorderMemory.count}`);
+    }
+    if (reorderMemory.latestTitle) {
+      facts.push(`Ultimo riordino inviato: ${reorderMemory.latestTitle}`);
+    }
 
     if (!facts.length) facts.push("Nessun dato operativo inserito per oggi.");
 
