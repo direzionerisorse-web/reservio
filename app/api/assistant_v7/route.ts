@@ -8,6 +8,21 @@ import { createHash } from "crypto";
 const ADMIN_DASH_CANONICAL = "/admin/admin-dashboard";
 const ADMIN_DASH_LEGACY = "/admin-dashboard";
 
+type AssistantUiContext = {
+  pathname: string;
+  pageKey: string;
+  moduleKey: string;
+  source: "widget" | "docs" | "sidebar" | "cockpit" | "unknown";
+  inputMode: "text" | "voice";
+  doc?: {
+    id?: string | number;
+    title?: string | null;
+    section?: string | null;
+    tags?: string[] | null;
+    excerpt?: string | null;
+  };
+};
+
 function canonicalizeAdminDashboardPath(to: string) {
   const t = (to || "").trim();
   if (!t) return t;
@@ -28,7 +43,6 @@ function mapLogicalTargetToPath(target?: string): string | null {
     case "dashboard":
     case "oggi":
     case "home":
-      // ✅ Canonical dashboard
       return ADMIN_DASH_CANONICAL;
 
     case "new_reservation":
@@ -38,7 +52,6 @@ function mapLogicalTargetToPath(target?: string): string | null {
 
     case "calendar":
     case "calendario":
-      // ✅ bugfix: calendario deve andare al calendario, non a /reservations
       return "/admin/calendar";
 
     case "reservations_general":
@@ -76,7 +89,6 @@ function mapLogicalTargetToPath(target?: string): string | null {
       return "/admin/settings";
 
     default: {
-      // ✅ se qualcuno manda già un path, lo lasciamo passare (con canonical dashboard)
       if (t.startsWith("/")) return canonicalizeAdminDashboardPath(t);
       return null;
     }
@@ -121,8 +133,6 @@ function pickSessionId(req: NextRequest, body: any): string {
   const raw = String(fromBody || fromHeader || fromCookie || "").trim();
   if (raw) return raw.slice(0, 180);
 
-  // Node runtime: crypto.randomUUID disponibile.
-  // Fallback ultra-safe: timestamp + random.
   try {
     const uuid = (globalThis as any)?.crypto?.randomUUID?.();
     if (uuid) return String(uuid);
@@ -131,6 +141,55 @@ function pickSessionId(req: NextRequest, body: any): string {
   }
 
   return `sess_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function safeText(v: any, max = 200) {
+  return String(v ?? "").trim().slice(0, Math.max(0, max));
+}
+
+function sanitizeUiContext(input: any): AssistantUiContext | null {
+  const raw = input && typeof input === "object" ? input : null;
+  if (!raw) return null;
+
+  const sourceRaw = String(raw.source || "unknown").trim().toLowerCase();
+  const source: AssistantUiContext["source"] =
+    sourceRaw === "widget" ||
+    sourceRaw === "docs" ||
+    sourceRaw === "sidebar" ||
+    sourceRaw === "cockpit"
+      ? sourceRaw
+      : "unknown";
+
+  const inputModeRaw = String(raw.inputMode || "text").trim().toLowerCase();
+  const inputMode: AssistantUiContext["inputMode"] = inputModeRaw === "voice" ? "voice" : "text";
+
+  const pathname = safeText(raw.pathname, 220);
+  const pageKey = safeText(raw.pageKey, 120) || "unknown";
+  const moduleKey = safeText(raw.moduleKey, 80) || "unknown";
+
+  const docIn = raw.doc && typeof raw.doc === "object" ? raw.doc : null;
+
+  return {
+    pathname,
+    pageKey,
+    moduleKey,
+    source,
+    inputMode,
+    doc: docIn
+      ? {
+          id: docIn.id,
+          title: docIn.title ? safeText(docIn.title, 180) : null,
+          section: docIn.section ? safeText(docIn.section, 220) : null,
+          tags: Array.isArray(docIn.tags)
+            ? docIn.tags
+                .map((x: any) => String(x || "").trim())
+                .filter(Boolean)
+                .slice(0, 12)
+            : null,
+          excerpt: docIn.excerpt ? safeText(docIn.excerpt, 1200) : null,
+        }
+      : undefined,
+  };
 }
 
 // ============================================================================
@@ -158,10 +217,10 @@ function getClientIp(req: NextRequest): string {
 }
 
 type RateLimitBucket = {
-  hits: number[]; // timestamps ms
-  penaltyUntil: number; // ms
-  strikes: number; // grows on violations
-  lastSeenAt: number; // ms
+  hits: number[];
+  penaltyUntil: number;
+  strikes: number;
+  lastSeenAt: number;
 };
 
 type RateLimitStore = Map<string, RateLimitBucket>;
@@ -175,7 +234,6 @@ function getRateLimitStore(): RateLimitStore {
 }
 
 function pruneStore(store: RateLimitStore, now: number) {
-  // keep it tiny: drop buckets idle > 30 min
   const IDLE_DROP_MS = 30 * 60_000;
   if (store.size < 200) return;
   for (const [k, v] of store.entries()) {
@@ -187,15 +245,12 @@ function pruneStore(store: RateLimitStore, now: number) {
 
 function computeLimitProfile(mode: string) {
   const m = String(mode || "chat").toLowerCase();
-  // advisor is cheap (no LLM), but still protect
   if (m === "advisor") {
     return { windowMs: 60_000, maxHits: 30, burstWindowMs: 10_000, maxBurst: 8 };
   }
-  // cockpit decision cards can be heavy (LLM), keep tighter
   if (m === "cockpit_decision_cards") {
     return { windowMs: 60_000, maxHits: 10, burstWindowMs: 10_000, maxBurst: 3 };
   }
-  // default chat
   return { windowMs: 60_000, maxHits: 12, burstWindowMs: 10_000, maxBurst: 4 };
 }
 
@@ -212,8 +267,6 @@ function rateLimitCheck(args: {
   const ua = (args.req.headers.get("user-agent") || "").slice(0, 300);
   const ip = getClientIp(args.req);
 
-  // Key preference: authenticated user id if provided by upstream (best-effort), else ip+ua hashed.
-  // Never store raw identifiers.
   const hinted = String(args.userKeyHint || "").trim();
   const rawKeyMaterial = hinted
     ? `rid=${args.restaurantId}|mode=${args.mode}|user=${hinted}`
@@ -221,16 +274,13 @@ function rateLimitCheck(args: {
 
   const key = safeShortHash(rawKeyMaterial, 20);
 
-  const { windowMs, maxHits, burstWindowMs, maxBurst } = computeLimitProfile(
-    args.mode,
-  );
+  const { windowMs, maxHits, burstWindowMs, maxBurst } = computeLimitProfile(args.mode);
 
   const b: RateLimitBucket =
     store.get(key) || ({ hits: [], penaltyUntil: 0, strikes: 0, lastSeenAt: now } as RateLimitBucket);
 
   b.lastSeenAt = now;
 
-  // if in penalty, block
   if (b.penaltyUntil && b.penaltyUntil > now) {
     const retryAfterMs = Math.max(250, b.penaltyUntil - now);
     store.set(key, b);
@@ -243,25 +293,19 @@ function rateLimitCheck(args: {
     };
   }
 
-  // prune hits outside windows
   b.hits = (b.hits || []).filter((t) => now - t <= windowMs);
 
-  // burst check (last 10s)
   const recent = b.hits.filter((t) => now - t <= burstWindowMs);
   const burstViolation = recent.length >= maxBurst;
-
-  // main window check
   const windowViolation = b.hits.length >= maxHits;
 
   if (burstViolation || windowViolation) {
     b.strikes = Math.min(10, (b.strikes || 0) + 1);
 
-    // progressive backoff (soft)
     const steps = [5_000, 15_000, 60_000, 180_000, 300_000];
     const penalty = steps[Math.min(steps.length - 1, b.strikes - 1)] || 60_000;
 
     b.penaltyUntil = now + penalty;
-
     store.set(key, b);
 
     return {
@@ -273,7 +317,6 @@ function rateLimitCheck(args: {
     };
   }
 
-  // allow and record hit
   b.hits.push(now);
   store.set(key, b);
 
@@ -302,20 +345,20 @@ function rateLimitedResponse(args: { retryAfterSec: number; retryAfterMs: number
 export async function POST(req: NextRequest) {
   const t0 = Date.now();
 
-  // variabili che vogliamo loggare anche in catch
   let restaurantId: string | null = null;
   let sessionId: string | null = null;
   let userMessage = "";
   let mode = "chat";
+  let uiContext: AssistantUiContext | null = null;
 
   try {
     const body: any = await req.json().catch(() => ({}));
 
     userMessage = String(body?.message || "").trim();
-    mode = String(body?.mode || "chat"); // chat | advisor | cockpit_decision_cards
+    mode = String(body?.mode || "chat");
     const options: any = body?.options || {};
+    uiContext = sanitizeUiContext(body?.context);
 
-    // ✅ ENTERPRISE TENANT GUARD (evita prenotazioni "chat" senza restaurant_id)
     restaurantId =
       body?.restaurantId ||
       body?.tenantId ||
@@ -336,16 +379,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // ✅ session_id (enterprise): per tracing + state scope + logging
     sessionId = pickSessionId(req, body);
 
-    // Imposta contesto conversazione (tenant/session) per state scoped (fail-soft)
     setConversationContext({ restaurant_id: restaurantId, session_id: sessionId });
 
-    // Normalizza in tutte le shape possibili (body + options)
     body.restaurantId = restaurantId;
     body.tenantId = restaurantId;
     body.sessionId = sessionId;
+    body.context = uiContext;
     body.options = { ...(options || {}), restaurantId, tenantId: restaurantId, sessionId };
 
     const autoCreateReservations = body.options.autoCreateReservations ?? true;
@@ -354,12 +395,6 @@ export async function POST(req: NextRequest) {
     if (!userMessage && mode !== "cockpit_decision_cards") {
       return NextResponse.json({ ok: false, error: "Messaggio mancante" }, { status: 400 });
     }
-
-    // ======================================================================
-    // G2: SOFT RATE-LIMIT + BACKOFF (tenant-aware)
-    // - Best-effort: se headers/user non ci sono, cade su IP+UA hash
-    // - No PII: niente ip/user in chiaro
-    // ======================================================================
 
     const userKeyHint =
       body?.userId ||
@@ -381,7 +416,6 @@ export async function POST(req: NextRequest) {
     });
 
     if (!rl.allowed) {
-      // optional: best-effort log (no PII)
       void safeLogInteraction(
         userMessage || "(no_message)",
         "RATE_LIMITED",
@@ -390,6 +424,15 @@ export async function POST(req: NextRequest) {
           route: "assistant_v7",
           rate_limited: true,
           rl_reason: rl.reason,
+          ui_context: uiContext
+            ? {
+                pathname: uiContext.pathname,
+                pageKey: uiContext.pageKey,
+                moduleKey: uiContext.moduleKey,
+                source: uiContext.source,
+                inputMode: uiContext.inputMode,
+              }
+            : null,
         },
         {
           restaurant_id: restaurantId,
@@ -401,12 +444,7 @@ export async function POST(req: NextRequest) {
       return rateLimitedResponse({ retryAfterSec: rl.retryAfterSec, retryAfterMs: rl.retryAfterMs });
     }
 
-    // ======================================================================
-    // MODE: cockpit_decision_cards — DALLA COCKPIT LIVE (NUOVA FEATURE)
-    // ======================================================================
-
     if (mode === "cockpit_decision_cards") {
-      // body contiene: restaurantId, config, snapshot, metrics
       const { config, snapshot, metrics } = body;
 
       const analysis = await generateCockpitAnalysisWithGroq({
@@ -416,7 +454,6 @@ export async function POST(req: NextRequest) {
         metrics,
       });
 
-      // best-effort log: anche qui
       void safeLogInteraction(
         "cockpit_decision_cards",
         analysis,
@@ -425,6 +462,15 @@ export async function POST(req: NextRequest) {
           feature: "cockpit_decision_cards",
           has_metrics: !!metrics,
           has_config: !!config,
+          ui_context: uiContext
+            ? {
+                pathname: uiContext.pathname,
+                pageKey: uiContext.pageKey,
+                moduleKey: uiContext.moduleKey,
+                source: uiContext.source,
+                inputMode: uiContext.inputMode,
+              }
+            : null,
         },
         {
           restaurant_id: restaurantId,
@@ -436,7 +482,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           ok: true,
-          analysis, // testo markdown con raccomandazioni
+          analysis,
           mode: "cockpit_decision_cards",
           navigateTo: null,
           meta: { sessionId },
@@ -445,17 +491,25 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // ======================================================================
-    // MODE: advisor “oggi”
-    // ======================================================================
-
     if (detectAdvisorIntent(userMessage)) {
       const markdownSnapshot = await buildAdvisorUltraSnapshot({ restaurantId });
 
       void safeLogInteraction(
         userMessage,
         markdownSnapshot,
-        { mode: "advisor", advisor: true },
+        {
+          mode: "advisor",
+          advisor: true,
+          ui_context: uiContext
+            ? {
+                pathname: uiContext.pathname,
+                pageKey: uiContext.pageKey,
+                moduleKey: uiContext.moduleKey,
+                source: uiContext.source,
+                inputMode: uiContext.inputMode,
+              }
+            : null,
+        },
         {
           restaurant_id: restaurantId,
           session_id: sessionId,
@@ -469,7 +523,19 @@ export async function POST(req: NextRequest) {
           answer: markdownSnapshot,
           action: null,
           navigateTo: null,
-          meta: { advisor: true, sessionId },
+          meta: {
+            advisor: true,
+            sessionId,
+            uiContext: uiContext
+              ? {
+                  pathname: uiContext.pathname,
+                  pageKey: uiContext.pageKey,
+                  moduleKey: uiContext.moduleKey,
+                  source: uiContext.source,
+                  inputMode: uiContext.inputMode,
+                }
+              : null,
+          },
           brain: { usedLLM: false, parsedIntent: "advisor_today" },
           operations: [],
         },
@@ -477,15 +543,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // ======================================================================
-    // MODE: standard chat + LLM
-    // ======================================================================
-
     const result = await runAssistantOperatorV7(userMessage, {
       autoCreateReservations,
       autoSendWhatsApp,
       restaurantId,
-      sessionId, // passthrough (se 4_operations lo ignora, ok)
+      sessionId,
+      uiContext,
     } as any);
 
     const { reply, brain, operations } = result;
@@ -499,10 +562,8 @@ export async function POST(req: NextRequest) {
       navigateTo = mapLogicalTargetToPath(logical);
     }
 
-    // Canonicalizzazione extra (se arriva legacy)
     if (navigateTo) navigateTo = canonicalizeAdminDashboardPath(navigateTo);
 
-    // ✅ Log best-effort (latency + tenant + session)
     void safeLogInteraction(
       userMessage,
       reply.answer,
@@ -513,6 +574,17 @@ export async function POST(req: NextRequest) {
         used_rag: !!brain?.ragContext,
         has_action: !!reply?.action,
         navigate_to: navigateTo,
+        ui_context: uiContext
+          ? {
+              pathname: uiContext.pathname,
+              pageKey: uiContext.pageKey,
+              moduleKey: uiContext.moduleKey,
+              source: uiContext.source,
+              inputMode: uiContext.inputMode,
+              docTitle: uiContext.doc?.title || null,
+              docSection: uiContext.doc?.section || null,
+            }
+          : null,
       },
       {
         restaurant_id: restaurantId,
@@ -527,7 +599,19 @@ export async function POST(req: NextRequest) {
         answer: reply.answer,
         action: reply.action,
         navigateTo,
-        meta: { ...(reply.meta || {}), sessionId },
+        meta: {
+          ...(reply.meta || {}),
+          sessionId,
+          uiContext: uiContext
+            ? {
+                pathname: uiContext.pathname,
+                pageKey: uiContext.pageKey,
+                moduleKey: uiContext.moduleKey,
+                source: uiContext.source,
+                inputMode: uiContext.inputMode,
+              }
+            : null,
+        },
         brain: {
           usedLLM: brain.usedLLM,
           parsedIntent: brain.parsedIntent,
@@ -540,11 +624,23 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     console.error("Assistant v7 route error:", err);
 
-    // ✅ log fail-soft anche su crash route
     void safeLogInteraction(
       userMessage || "(no_message)",
       err?.message || "Errore interno assistente",
-      { mode: mode || "unknown", route: "assistant_v7", crashed: true },
+      {
+        mode: mode || "unknown",
+        route: "assistant_v7",
+        crashed: true,
+        ui_context: uiContext
+          ? {
+              pathname: uiContext.pathname,
+              pageKey: uiContext.pageKey,
+              moduleKey: uiContext.moduleKey,
+              source: uiContext.source,
+              inputMode: uiContext.inputMode,
+            }
+          : null,
+      },
       {
         restaurant_id: restaurantId,
         session_id: sessionId,
@@ -656,7 +752,6 @@ function buildCockpitPrompt(opts: {
     "Ogni decisione deve essere: **AZIONE** + motivo + urgenza.",
   ];
 
-  // snapshot: lasciato per upgrade futuro (2050: includere dettagli tavoli/arrivi)
   void snapshot;
 
   return lines.join("\n");

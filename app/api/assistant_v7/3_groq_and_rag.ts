@@ -30,6 +30,21 @@ export interface GroqBrainResult {
   rawModelResponse?: any;
 }
 
+export type AssistantUiContext = {
+  pathname: string;
+  pageKey: string;
+  moduleKey: string;
+  source: "widget" | "docs" | "sidebar" | "cockpit" | "unknown";
+  inputMode: "text" | "voice";
+  doc?: {
+    id?: string | number;
+    title?: string | null;
+    section?: string | null;
+    tags?: string[] | null;
+    excerpt?: string | null;
+  };
+};
+
 interface GroqChatMessage {
   role: "system" | "user" | "assistant";
   content: string;
@@ -140,6 +155,60 @@ function getLocalISODate(d: Date = new Date()): string {
 }
 
 // ============================================================
+// UI CONTEXT HELPERS
+// ============================================================
+
+function sanitizeUiContext(input?: AssistantUiContext | null): AssistantUiContext | null {
+  const raw = input && typeof input === "object" ? input : null;
+  if (!raw) return null;
+
+  const sourceRaw = String(raw.source || "unknown").trim().toLowerCase();
+  const source: AssistantUiContext["source"] =
+    sourceRaw === "widget" ||
+    sourceRaw === "docs" ||
+    sourceRaw === "sidebar" ||
+    sourceRaw === "cockpit"
+      ? sourceRaw
+      : "unknown";
+
+  const inputModeRaw = String(raw.inputMode || "text").trim().toLowerCase();
+  const inputMode: AssistantUiContext["inputMode"] = inputModeRaw === "voice" ? "voice" : "text";
+
+  return {
+    pathname: String(raw.pathname || "").trim().slice(0, 220),
+    pageKey: String(raw.pageKey || "").trim().slice(0, 120) || "unknown",
+    moduleKey: String(raw.moduleKey || "").trim().slice(0, 80) || "unknown",
+    source,
+    inputMode,
+    doc: raw.doc
+      ? {
+          id: raw.doc.id,
+          title: raw.doc.title ? String(raw.doc.title).trim().slice(0, 180) : null,
+          section: raw.doc.section ? String(raw.doc.section).trim().slice(0, 220) : null,
+          tags: Array.isArray(raw.doc.tags)
+            ? raw.doc.tags.map((x) => String(x || "").trim()).filter(Boolean).slice(0, 12)
+            : null,
+          excerpt: raw.doc.excerpt ? String(raw.doc.excerpt).trim().slice(0, 1200) : null,
+        }
+      : undefined,
+  };
+}
+
+function compactUiContextForMeta(ctx?: AssistantUiContext | null) {
+  if (!ctx) return null;
+  return {
+    pathname: ctx.pathname,
+    pageKey: ctx.pageKey,
+    moduleKey: ctx.moduleKey,
+    source: ctx.source,
+    inputMode: ctx.inputMode,
+    docTitle: ctx.doc?.title || null,
+    docSection: ctx.doc?.section || null,
+    docTags: ctx.doc?.tags || null,
+  };
+}
+
+// ============================================================
 // EMBEDDINGS (Groq) — HARDENED
 // ============================================================
 
@@ -149,7 +218,6 @@ let warnedEmbeddings404 = false;
 async function createGroqEmbedding(input: string): Promise<number[] | null> {
   if (!GROQ_API_KEY) return null;
 
-  // ✅ default OFF unless explicitly enabled
   if (!GROQ_EMBEDDINGS_ENABLED || !DEFAULT_GROQ_EMBEDDINGS_MODEL) {
     if (!warnedEmbeddingsOnce) {
       warnedEmbeddingsOnce = true;
@@ -173,7 +241,6 @@ async function createGroqEmbedding(input: string): Promise<number[] | null> {
       }),
     });
 
-    // ✅ Groq: embeddings spesso non supportati → 404
     if (res.status === 404) {
       if (!warnedEmbeddings404) {
         warnedEmbeddings404 = true;
@@ -229,7 +296,6 @@ function normalizeRagRowsToChunks(data: any): RagChunk[] {
     });
   }
 
-  // filtra vuoti
   return chunks.filter((c) => String(c.content || "").trim().length > 0);
 }
 
@@ -267,11 +333,10 @@ async function tryRagRpcText(opts: {
   const rpcArgsText: any = {
     query_text: opts.query,
     match_count: RAG_MAX_CHUNKS,
-    match_threshold: 0.0, // testuale: soglia gestita internamente (se presente)
+    match_threshold: 0.0,
   };
   if (opts.restaurantId) rpcArgsText.restaurant_id = opts.restaurantId;
 
-  // (1) funzione dedicata
   try {
     const { data, error } = await opts.sb.rpc(RAG_RPC_FUNCTION_TEXT, rpcArgsText);
     if (!error) return normalizeRagRowsToChunks(data);
@@ -280,7 +345,6 @@ async function tryRagRpcText(opts: {
     console.warn("RAG RPC text call failed (ignored):", e);
   }
 
-  // (2) stessa funzione principale con query_text (se supportata)
   try {
     const { data, error } = await opts.sb.rpc(RAG_RPC_FUNCTION, rpcArgsText);
     if (!error) return normalizeRagRowsToChunks(data);
@@ -300,7 +364,6 @@ export async function fetchRagContext(
     const sb = sbAdmin();
     const restaurantId = opts?.restaurantId ?? null;
 
-    // 1) tenta embeddings (solo se abilitati e disponibili)
     const embedding = await createGroqEmbedding(query);
     if (embedding && embedding.length) {
       const chunks = await tryRagRpcEmbedding({ sb, embedding, restaurantId });
@@ -308,7 +371,6 @@ export async function fetchRagContext(
       return { contextText, chunks };
     }
 
-    // 2) fallback text (tenant-aware)
     const chunksText = await tryRagRpcText({ sb, query, restaurantId });
     const contextText = chunksText.length ? buildContextText(chunksText) : "";
     return { contextText, chunks: chunksText };
@@ -354,12 +416,9 @@ async function fetchAreasFromDB(
 function stripCodeFences(s: string): string {
   const t = String(s || "").trim();
   if (!t) return "";
-  // ```json ... ``` or ``` ... ```
   if (t.startsWith("```")) {
     const lines = t.split("\n");
-    // remove first fence line
     lines.shift();
-    // remove last fence if present
     if (lines.length && lines[lines.length - 1].trim().startsWith("```")) {
       lines.pop();
     }
@@ -369,10 +428,8 @@ function stripCodeFences(s: string): string {
 }
 
 function tryExtractFencedJson(text: string): string | null {
-  // matches ```json ... ``` or ``` ... ``` blocks
   const re = /```(?:json)?\s*([\s\S]*?)```/gi;
 
-  // ✅ FIX lint: no-useless-assignment (non inizializzare a null se non serve)
   let m: RegExpExecArray | null;
   let last: string | null = null;
 
@@ -400,20 +457,18 @@ function safeJsonParseLoose(raw: string): any | null {
   const s = stripCodeFences(raw);
   if (!s) return null;
 
-  // 1) direct
   try {
     return JSON.parse(s);
   } catch {
-    // ignore
+    //
   }
 
-  // 2) extracted braces
   const extracted = extractJsonFromText(s);
   if (extracted && extracted !== s) {
     try {
       return JSON.parse(stripCodeFences(extracted));
     } catch {
-      // ignore
+      //
     }
   }
 
@@ -426,7 +481,6 @@ function normalizeModelPlannedReply(
 ): ModelPlannedReply {
   const fallback = String(fallbackText || "").trim();
 
-  // best-effort: allow alternative keys
   const answerMaybe =
     typeof parsed?.answer === "string"
       ? parsed.answer
@@ -495,7 +549,6 @@ function safeParseModelReply(content: string): ModelPlannedReply {
   if (parsed && typeof parsed === "object") {
     const out = normalizeModelPlannedReply(parsed, raw);
 
-    // warning se non era un JSON "pulito" o se mancava answer
     const hadAnswer = typeof (parsed as any).answer === "string";
     const usedFallbackAnswer = !hadAnswer && out.answer === String(raw || "").trim();
     const needsWarn = !hadAnswer || usedFallbackAnswer;
@@ -510,7 +563,6 @@ function safeParseModelReply(content: string): ModelPlannedReply {
     return out;
   }
 
-  // total fail-soft: treat as plain text
   const plain = stripCodeFences(raw).trim();
   const out = normalizeModelPlannedReply(null, plain || raw);
   out.meta = { ...(out.meta || {}), parse_warning: "model_reply_not_json" };
@@ -648,11 +700,10 @@ async function getTodayOperationalStatus(
   const sb = sbAdmin();
 
   const now = new Date();
-  const dateIso = getLocalISODate(now); // ✅ locale
+  const dateIso = getLocalISODate(now);
   const timeLabel = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
   const issues: string[] = [];
 
-  // 1) AREE
   let areasQ = sb.from("restaurant_areas").select("id, name, max_tables");
 
   if (restaurantId) areasQ = areasQ.eq("restaurant_id", restaurantId);
@@ -691,7 +742,6 @@ async function getTodayOperationalStatus(
     0,
   );
 
-  // 2) PRENOTAZIONI OGGI
   let resQ = sb
     .from("reservations")
     .select(
@@ -718,7 +768,6 @@ async function getTodayOperationalStatus(
     );
   });
 
-  // 3) TAVOLI OCCUPATI (table_occupancy)
   let occQ = sb
     .from("table_occupancy")
     .select("id, table_number, area_id, status, guests_count");
@@ -739,8 +788,6 @@ async function getTodayOperationalStatus(
     (o: any) => (o.status || "").toLowerCase() === "occupied",
   );
 
-  // 4) WAITING LIST
-  // NB: se waiting_list non è tenant-aware, questo .eq() va rimosso.
   let waitQ = sb
     .from("waiting_list")
     .select("id, party_size, status")
@@ -773,10 +820,6 @@ async function getTodayOperationalStatus(
     0,
   );
 
-  // ========================================================
-  // AGGREGAZIONE DATI
-  // ========================================================
-
   const areaStatsMap = new Map<string, TodayAreaStats>();
 
   function ensureAreaStats(
@@ -804,7 +847,6 @@ async function getTodayOperationalStatus(
     return created;
   }
 
-  // Prenotazioni → coperti per area + slot
   const slotMap = new Map<string, TodaySlotStats>();
   const specialNotes: TodaySpecialNote[] = [];
 
@@ -815,7 +857,6 @@ async function getTodayOperationalStatus(
     areaStats.totalGuests += guests;
     areaStats.reservationsCount += 1;
 
-    // Slot orari
     const time = (r.time || "").slice(0, 5);
     if (time) {
       const slotExisting = slotMap.get(time) || {
@@ -828,7 +869,6 @@ async function getTodayOperationalStatus(
       slotMap.set(time, slotExisting);
     }
 
-    // Note speciali (keywords su notes + special_requests)
     const noteText = (
       (r.notes || "") +
       " " +
@@ -862,14 +902,12 @@ async function getTodayOperationalStatus(
     }
   }
 
-  // Tavoli occupati → aggiorna per area
   for (const o of occupiedRows) {
     const areaInfo = areaIdMap.get(o.area_id);
     const areaStats = ensureAreaStats(areaInfo?.name || "N/A");
     areaStats.occupiedTables += 1;
   }
 
-  // Calcolo freeTables / loadPercent
   let occupiedTablesTotal = 0;
 
   for (const stats of areaStatsMap.values()) {
@@ -901,7 +939,6 @@ async function getTodayOperationalStatus(
 
   const totalReservations = reservations.length;
 
-  // Criticità dinamiche (solo quando ha senso)
   const globalLoad =
     totalTables > 0 ? Math.round((occupiedTablesTotal / totalTables) * 100) : 0;
 
@@ -941,7 +978,10 @@ async function getTodayOperationalStatus(
   };
 }
 
-function buildTodayStatusReply(status: TodayOperationalStatus): AssistantReply {
+function buildTodayStatusReply(
+  status: TodayOperationalStatus,
+  uiContext?: AssistantUiContext | null,
+): AssistantReply {
   let dateLabel = status.dateIso;
   try {
     const d = new Date(status.dateIso + "T00:00:00");
@@ -952,7 +992,7 @@ function buildTodayStatusReply(status: TodayOperationalStatus): AssistantReply {
       year: "numeric",
     });
   } catch {
-    // fallback
+    //
   }
 
   const globalLoad =
@@ -1049,7 +1089,10 @@ function buildTodayStatusReply(status: TodayOperationalStatus): AssistantReply {
 
   const answer = lines.join("\n");
 
-  return buildReply(answer, { type: "none" }, { todayStatus: status });
+  return buildReply(answer, { type: "none" }, {
+    todayStatus: status,
+    uiContext: compactUiContextForMeta(uiContext),
+  });
 }
 
 // ============================================================
@@ -1069,6 +1112,8 @@ REGOLE:
 - Tono professionale ma naturale.
 - Se non sei sicuro, fai una sola domanda chiarificatrice.
 - Se suggerisci azioni nell’interfaccia, definiscile nel JSON.
+- Considera anche il contesto pagina/modulo quando è disponibile.
+- Se la richiesta arriva da una sezione del manuale, usa quel contesto per rispondere in modo coerente con il modulo aperto.
 
 FORMATTO RISPOSTA:
 Devi rispondere SEMPRE con un JSON VALIDO, SENZA testo fuori dal JSON, con struttura:
@@ -1113,8 +1158,14 @@ function buildUserPromptForGroq(
   userMessage: string,
   parsed: ParsedIntent,
   ragContext: string,
+  opts?: {
+    restaurantId?: string | null;
+    sessionId?: string | null;
+    uiContext?: AssistantUiContext | null;
+  },
 ): string {
-  const flow = getActiveFlow();
+  const flow = getActiveFlow(opts?.restaurantId ?? null, opts?.sessionId ?? null);
+  const uiContext = sanitizeUiContext(opts?.uiContext);
 
   const sections: string[] = [];
 
@@ -1137,6 +1188,32 @@ function buildUserPromptForGroq(
     )}\n`,
   );
 
+  if (uiContext) {
+    sections.push(
+      `CONTESTO_UI:\n${JSON.stringify(
+        {
+          pathname: uiContext.pathname,
+          pageKey: uiContext.pageKey,
+          moduleKey: uiContext.moduleKey,
+          source: uiContext.source,
+          inputMode: uiContext.inputMode,
+          doc: uiContext.doc
+            ? {
+                title: uiContext.doc.title || null,
+                section: uiContext.doc.section || null,
+                tags: uiContext.doc.tags || null,
+                excerpt: uiContext.doc.excerpt || null,
+              }
+            : null,
+        },
+        null,
+        2,
+      )}\n`,
+    );
+  } else {
+    sections.push(`CONTESTO_UI:\n(nessun contesto pagina disponibile)\n`);
+  }
+
   if (ragContext && ragContext.trim().length > 0) {
     sections.push(`CONTESTO_KB_RAG:\n${ragContext}\n`);
   } else {
@@ -1151,6 +1228,8 @@ function buildUserPromptForGroq(
 - Se mancano dati essenziali (data, ora, pax, nome, telefono) fai UNA sola domanda mirata.
 - Se l’utente vuole navigare (tavoli / prenotazioni / calendario / analytics), imposta "action" con type "navigate" e target appropriato.
 - Se il messaggio non è operativo, rispondi comunque ma con action.type = "none".
+- Se hai il contesto UI, adatta la risposta al modulo aperto e al punto del flusso in cui si trova l’utente.
+- Se arriva un contesto doc, trattalo come supporto operativo collegato alla domanda, non come testo casuale.
 `,
   );
 
@@ -1201,7 +1280,11 @@ async function callGroqChat(
 
 export async function processUserMessageWithGroqBrain(
   userMessage: string,
-  opts?: { restaurantId?: string | null },
+  opts?: {
+    restaurantId?: string | null;
+    sessionId?: string | null;
+    uiContext?: AssistantUiContext | null;
+  },
 ): Promise<GroqBrainResult> {
   const t0 = Date.now();
 
@@ -1210,13 +1293,15 @@ export async function processUserMessageWithGroqBrain(
   conversationState.lastUpdated = new Date().toISOString();
 
   const restaurantId = opts?.restaurantId ?? null;
-  const rid = restaurantId || (conversationState as any).restaurant_id || null;
-  const sid = (conversationState as any).session_id || null;
+  const sessionId = opts?.sessionId ?? null;
+  const uiContext = sanitizeUiContext(opts?.uiContext ?? null);
 
-  // 1) INTENT "SITUAZIONE OGGI" / "STATO" → TODAY ENGINE v3 (DB reali)
+  const rid = restaurantId || (conversationState as any).restaurant_id || null;
+  const sid = sessionId || (conversationState as any).session_id || null;
+
   if (parsed.type === "check_status" || parsed.type === "check_today_status") {
     const status = await getTodayOperationalStatus(restaurantId);
-    const reply = buildTodayStatusReply(status);
+    const reply = buildTodayStatusReply(status, uiContext);
 
     await safeLogInteraction(
       userMessage,
@@ -1227,6 +1312,7 @@ export async function processUserMessageWithGroqBrain(
         parsedIntent: parsed,
         todayStatus: status,
         restaurantId,
+        ui_context: compactUiContextForMeta(uiContext),
         latency_ms: Date.now() - t0,
       },
       { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
@@ -1240,30 +1326,38 @@ export async function processUserMessageWithGroqBrain(
     };
   }
 
-  // 2) Risposte cheap (help / smalltalk / ecc.)
   const cheap = answerWithoutLLM(parsed);
   if (cheap) {
+    const cheapWithContext = buildReply(
+      cheap.answer,
+      cheap.action || { type: "none" },
+      {
+        ...(cheap.meta || {}),
+        uiContext: compactUiContextForMeta(uiContext),
+      },
+    );
+
     await safeLogInteraction(
       userMessage,
-      cheap.answer,
+      cheapWithContext.answer,
       {
         source: "groq_brain",
         usedLLM: false,
         parsedIntent: parsed,
         restaurantId,
+        ui_context: compactUiContextForMeta(uiContext),
         latency_ms: Date.now() - t0,
       },
       { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
     );
 
     return {
-      reply: cheap,
+      reply: cheapWithContext,
       parsedIntent: parsed,
       usedLLM: false,
     };
   }
 
-  // 3) Intent aree DB-driven senza LLM
   if (parsed.type === "area_query") {
     const areas = await fetchAreasFromDB(restaurantId);
 
@@ -1271,6 +1365,7 @@ export async function processUserMessageWithGroqBrain(
       const r = buildReply(
         "Non ho trovato aree configurate. Aggiungile nella sezione *Aree Ristorante* di Prenotazioni o Impostazioni.",
         { type: "none" },
+        { uiContext: compactUiContextForMeta(uiContext) },
       );
       return { reply: r, parsedIntent: parsed, usedLLM: false };
     }
@@ -1280,6 +1375,7 @@ export async function processUserMessageWithGroqBrain(
     const r = buildReply(
       `Le aree configurate sono:\n\n${list}\n\nVuoi approfondire una di queste aree o vedere la situazione globale di oggi?`,
       { type: "none" },
+      { uiContext: compactUiContextForMeta(uiContext) },
     );
     return { reply: r, parsedIntent: parsed, usedLLM: false };
   }
@@ -1295,20 +1391,22 @@ export async function processUserMessageWithGroqBrain(
 
     if (!similar) {
       const msg = `L’area "${parsed.targetArea}" non esiste. Vuoi vedere la lista completa delle aree disponibili?`;
-      const r = buildReply(msg, { type: "none" });
+      const r = buildReply(msg, { type: "none" }, { uiContext: compactUiContextForMeta(uiContext) });
       return { reply: r, parsedIntent: parsed, usedLLM: false };
     }
 
     const msg = `📍 **${similar}**\n\nPer numeri aggiornati su coperti, tavoli occupati e pressione oraria ti consiglio di chiedere: **"situazione oggi"**.`;
-    const r = buildReply(msg, { type: "none" });
+    const r = buildReply(msg, { type: "none" }, { uiContext: compactUiContextForMeta(uiContext) });
     return { reply: r, parsedIntent: parsed, usedLLM: false };
   }
 
-  // 4) Se manca la chiave Groq
   if (!GROQ_API_KEY) {
     const msg =
       "Il motore Groq non è ancora configurato (manca la chiave API). Posso comunque aiutarti con funzioni base e comandi rapidi.";
-    const reply = buildReply(msg, { type: "none" }, { intent: parsed });
+    const reply = buildReply(msg, { type: "none" }, {
+      intent: parsed,
+      uiContext: compactUiContextForMeta(uiContext),
+    });
 
     notificationManager.addAlert(
       "warning",
@@ -1325,6 +1423,7 @@ export async function processUserMessageWithGroqBrain(
         parsedIntent: parsed,
         missingGroqKey: true,
         restaurantId,
+        ui_context: compactUiContextForMeta(uiContext),
         latency_ms: Date.now() - t0,
       },
       { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
@@ -1337,13 +1436,16 @@ export async function processUserMessageWithGroqBrain(
     };
   }
 
-  // 5) RAG + Groq (tenant-aware, con fallback testuale se embeddings non ci sono)
   const { contextText, chunks } = await fetchRagContext(userMessage, {
     restaurantId,
   });
 
   const systemPrompt = buildSystemPromptForGroq();
-  const userPrompt = buildUserPromptForGroq(userMessage, parsed, contextText);
+  const userPrompt = buildUserPromptForGroq(userMessage, parsed, contextText, {
+    restaurantId,
+    sessionId,
+    uiContext,
+  });
 
   let modelContent: string;
   let modelJson: ModelPlannedReply;
@@ -1358,14 +1460,16 @@ export async function processUserMessageWithGroqBrain(
     );
 
     modelContent = completion.choices?.[0]?.message?.content || "";
-    // ✅ G1: non torna mai null, fail-soft su testo libero / JSON rotto
     modelJson = safeParseModelReply(modelContent);
   } catch (err: any) {
     console.error("processUserMessageWithGroqBrain error:", err);
 
     const msg =
       "C'è stato un problema nel contattare il server AI. Posso comunque aiutarti con le funzioni base e i comandi rapidi.";
-    const reply = buildReply(msg, { type: "none" }, { intent: parsed });
+    const reply = buildReply(msg, { type: "none" }, {
+      intent: parsed,
+      uiContext: compactUiContextForMeta(uiContext),
+    });
 
     notificationManager.addAlert(
       "warning",
@@ -1382,6 +1486,7 @@ export async function processUserMessageWithGroqBrain(
         parsedIntent: parsed,
         groqError: String(err?.message || err),
         restaurantId,
+        ui_context: compactUiContextForMeta(uiContext),
         latency_ms: Date.now() - t0,
       },
       { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0, error: err },
@@ -1405,29 +1510,35 @@ export async function processUserMessageWithGroqBrain(
     parsedIntent: parsed,
     ragChunksUsed: chunks.length,
     restaurantId,
+    sessionId,
+    uiContext: compactUiContextForMeta(uiContext),
   };
 
   if (modelJson.reservationDraftPatch) {
     const patch = { ...modelJson.reservationDraftPatch };
     delete (patch as any).id;
 
-    const flow = getActiveFlow();
+    const flow = getActiveFlow(restaurantId ?? null, sessionId ?? null);
     if (flow?.data) {
       const merged: ReservationDraft = {
         ...flow.data,
         ...patch,
       };
-      setActiveFlow({ ...flow, data: merged });
+      setActiveFlow({ ...flow, data: merged }, restaurantId ?? null, sessionId ?? null);
       meta.reservationDraftPatched = true;
     } else if (modelJson.flow?.type === "create_reservation") {
-      setActiveFlow({
-        type: "create_reservation",
-        step: modelJson.flow.step ?? 1,
-        data: {
-          ...patch,
-          source: "chat",
+      setActiveFlow(
+        {
+          type: "create_reservation",
+          step: modelJson.flow.step ?? 1,
+          data: {
+            ...patch,
+            source: "chat",
+          },
         },
-      });
+        restaurantId ?? null,
+        sessionId ?? null,
+      );
       meta.flowStarted = "create_reservation";
     }
   }
@@ -1453,6 +1564,7 @@ export async function processUserMessageWithGroqBrain(
       modelContent,
       modelJson,
       restaurantId,
+      ui_context: compactUiContextForMeta(uiContext),
       latency_ms: Date.now() - t0,
     },
     { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },

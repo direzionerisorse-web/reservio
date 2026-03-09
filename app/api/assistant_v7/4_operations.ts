@@ -28,10 +28,27 @@ import {
 // TIPI DI I/O DEL LAYER OPERATIVO
 // ============================================================
 
+export type AssistantUiContext = {
+  pathname: string;
+  pageKey: string;
+  moduleKey: string;
+  source: "widget" | "docs" | "sidebar" | "cockpit" | "unknown";
+  inputMode: "text" | "voice";
+  doc?: {
+    id?: string | number;
+    title?: string | null;
+    section?: string | null;
+    tags?: string[] | null;
+    excerpt?: string | null;
+  };
+};
+
 export interface OperatorExecutionOptions {
   autoCreateReservations?: boolean;
   autoSendWhatsApp?: boolean;
   restaurantId?: string | null;
+  sessionId?: string | null;
+  uiContext?: AssistantUiContext | null;
 }
 
 export interface OperatorOperationsMeta {
@@ -152,7 +169,6 @@ async function createReservationFromDraft(
     return { ok: false, missing };
   }
 
-  // SaaS vera: restaurantId deve esserci
   if (!options.restaurantId) {
     return {
       ok: false,
@@ -164,7 +180,6 @@ async function createReservationFromDraft(
   try {
     const sb = getDbClientOrThrow();
 
-    // ✅ Genera sempre UUID valido (ignora draft.id)
     const reservationId = uuidv4();
 
     const insertPayload: any = {
@@ -229,12 +244,11 @@ async function getTodayOperationalStatus(
   const sb = getDbClientOrThrow();
 
   const nowDate = new Date();
-  const today = getLocalISODate(nowDate); // ✅ locale
-  const nowTime = getLocalHHMM(nowDate); // ✅ locale
+  const today = getLocalISODate(nowDate);
+  const nowTime = getLocalHHMM(nowDate);
 
   const dateItalian = formatItalianDate(today);
 
-  // 1) AREE dal DB reale (filtrate per ristorante se presente)
   let areasQuery = sb.from("restaurant_areas").select("id, name, max_tables");
   if (restaurantId) areasQuery = areasQuery.eq("restaurant_id", restaurantId);
 
@@ -247,7 +261,6 @@ async function getTodayOperationalStatus(
   }
   const areas = areasData || [];
 
-  // 2) PRENOTAZIONI di oggi (filtrate per ristorante se presente)
   let reservationsQuery = sb.from("reservations").select("*").eq("date", today);
 
   if (restaurantId)
@@ -263,7 +276,6 @@ async function getTodayOperationalStatus(
   }
   const reservations = reservationsData || [];
 
-  // 3) STATISTICHE PER AREA
   const areaStatsMap = new Map<string, TodayAreaStats>();
 
   for (const a of areas as any[]) {
@@ -324,14 +336,12 @@ async function getTodayOperationalStatus(
     current.reservationsToday += 1;
   }
 
-  // 3b) Tavoli per area da table_occupancy
   for (const a of areas as any[]) {
     let tablesQuery = sb
       .from("table_occupancy")
       .select("id, status, current_reservation_id")
       .eq("area_id", a.id);
 
-    // se la tabella ha restaurant_id, filtriamo (SaaS)
     if (restaurantId) {
       tablesQuery = tablesQuery.eq("restaurant_id", restaurantId);
     }
@@ -371,7 +381,6 @@ async function getTodayOperationalStatus(
     a.name.localeCompare(b.name),
   );
 
-  // 4) SLOT ORARI GLOBALI raggruppati per time
   const slotMap = new Map<string, TodaySlotStatus>();
 
   for (const r of reservations as any[]) {
@@ -405,7 +414,6 @@ async function getTodayOperationalStatus(
     s.loadPercent = s.capacity > 0 ? Math.round((s.pax / s.capacity) * 100) : 0;
   }
 
-  // 5) NOTE SPECIALI (notes + special_requests)
   const specialNotes: string[] = [];
 
   for (const r of reservations as any[]) {
@@ -422,7 +430,6 @@ async function getTodayOperationalStatus(
     if (rawNotes.includes("disab")) specialNotes.push("♿ Disabile");
   }
 
-  // 6) TOTALI GLOBALI
   const totalPax = (reservations as any[]).reduce((sum: number, r: any) => {
     const pax: number =
       typeof r.pax === "number" && !isNaN(r.pax)
@@ -551,13 +558,16 @@ export async function runAssistantOperatorV7(
 ): Promise<OperatorExecutionResult> {
   const effective: OperatorExecutionOptions = {
     autoCreateReservations: options.autoCreateReservations ?? true,
-    autoSendWhatsApp: options.autoSendWhatsApp ?? false, // ✅ default OFF
+    autoSendWhatsApp: options.autoSendWhatsApp ?? false,
     restaurantId: options.restaurantId ?? null,
+    sessionId: options.sessionId ?? null,
+    uiContext: options.uiContext ?? null,
   };
 
-  // 1) Cervello AI (euristiche + Groq + RAG) — tenant-aware
   const brain = await processUserMessageWithGroqBrain(userMessage, {
     restaurantId: effective.restaurantId ?? null,
+    sessionId: effective.sessionId ?? null,
+    uiContext: effective.uiContext ?? null,
   });
 
   const operations: OperatorOperationsMeta = {
@@ -565,10 +575,6 @@ export async function runAssistantOperatorV7(
   };
 
   const parsed: ParsedIntent = brain.parsedIntent;
-
-  // ========================================================
-  // CASO SPECIALE: "SITUAZIONE OGGI" (check_status)
-  // ========================================================
 
   if (parsed.type === "check_status") {
     try {
@@ -578,7 +584,21 @@ export async function runAssistantOperatorV7(
       const reply = buildReply(
         `Ecco la situazione aggiornata di oggi alle ore ${status.now}:\n\n${md}`,
         { type: "none" },
-        { intent: parsed, todayStatus: status },
+        {
+          intent: parsed,
+          todayStatus: status,
+          uiContext: effective.uiContext
+            ? {
+                pathname: effective.uiContext.pathname,
+                pageKey: effective.uiContext.pageKey,
+                moduleKey: effective.uiContext.moduleKey,
+                source: effective.uiContext.source,
+                inputMode: effective.uiContext.inputMode,
+                docTitle: effective.uiContext.doc?.title || null,
+                docSection: effective.uiContext.doc?.section || null,
+              }
+            : null,
+        },
       );
 
       const brainWithReply: GroqBrainResult = {
@@ -596,7 +616,18 @@ export async function runAssistantOperatorV7(
         String(err?.message || err),
       );
 
-      const reply = buildReply(msg, { type: "none" }, { intent: parsed });
+      const reply = buildReply(msg, { type: "none" }, {
+        intent: parsed,
+        uiContext: effective.uiContext
+          ? {
+              pathname: effective.uiContext.pathname,
+              pageKey: effective.uiContext.pageKey,
+              moduleKey: effective.uiContext.moduleKey,
+              source: effective.uiContext.source,
+              inputMode: effective.uiContext.inputMode,
+            }
+          : null,
+      });
 
       const brainWithReply: GroqBrainResult = {
         ...brain,
@@ -611,10 +642,6 @@ export async function runAssistantOperatorV7(
     }
   }
 
-  // ========================================================
-  // FLUSSO STANDARD: CREAZIONE PRENOTAZIONE AUTOMATICA
-  // ========================================================
-
   let reply: AssistantReply = brain.reply;
 
   if (!effective.autoCreateReservations) {
@@ -628,10 +655,9 @@ export async function runAssistantOperatorV7(
 
   if (!isCreate) return { reply, brain, operations };
 
-  // 3) Otteniamo il draft migliore
   let draft: ReservationDraft | null = null;
 
-  const flow = getActiveFlow();
+  const flow = getActiveFlow(effective.restaurantId ?? null, effective.sessionId ?? null);
   if (flow?.data) draft = { ...flow.data };
   else if (parsed.reservationDraft) draft = { ...parsed.reservationDraft };
 
@@ -640,7 +666,6 @@ export async function runAssistantOperatorV7(
     return { reply, brain, operations };
   }
 
-  // 4) Creazione prenotazione in DB
   const createResult = await createReservationFromDraft(draft, effective);
 
   if (!createResult.ok) {
@@ -678,7 +703,6 @@ export async function runAssistantOperatorV7(
   const reservationId = createResult.id!;
   operations.createdReservationId = reservationId;
 
-  // 5) Post-insert centralizzato (QR + WhatsApp log)
   try {
     if (!effective.restaurantId) throw new Error("restaurantId mancante");
     const sb = getDbClientOrThrow();
@@ -701,7 +725,6 @@ export async function runAssistantOperatorV7(
     );
   }
 
-  // 6) Arricchiamo la risposta dell'assistente
   reply = buildReply(
     reply.answer + `\n\n✅ Prenotazione registrata (ID #${reservationId}).`,
     reply.action,

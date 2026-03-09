@@ -89,10 +89,6 @@ type QuickCommand = {
   preMessage: string;
 };
 
-// ============================================
-// EVENT BRIDGE (Docs/Cockpit → Assistant) — enterprise decoupled
-// ============================================
-
 type AssistantAskEventDetail = {
   prompt: string;
   autoSend?: boolean;
@@ -107,6 +103,25 @@ type AssistantAskEventDetail = {
     excerpt?: string | null; // small excerpt (<= 1800)
   };
 };
+
+type AssistantUiContext = {
+  pathname: string;
+  pageKey: string;
+  moduleKey: string;
+  source: "widget" | "docs" | "sidebar" | "cockpit" | "unknown";
+  inputMode: "text" | "voice";
+  doc?: {
+    id?: string | number;
+    title?: string | null;
+    section?: string | null;
+    tags?: string[] | null;
+    excerpt?: string | null;
+  };
+};
+
+// ============================================
+// EVENT BRIDGE (Docs/Cockpit → Assistant) — enterprise decoupled
+// ============================================
 
 function safeAskDetail(input: any): AssistantAskEventDetail | null {
   const d = input && typeof input === "object" ? input : null;
@@ -226,7 +241,6 @@ function labelForSuggestedNav(target: string) {
 }
 
 function deriveSuggestedTarget(msg: ChatMessage): string | null {
-  // priorità: navigateTo esplicito (server)
   const nav = safeStr(msg.navigateTo, "");
   if (nav) return nav;
 
@@ -237,10 +251,67 @@ function deriveSuggestedTarget(msg: ChatMessage): string | null {
   if (a.type === "open_new_reservation") return "/admin/reservations/manage";
   if (a.type === "open_tables") return "/admin/tables/advanced-page";
   if (a.type === "open_calendar") return "/admin/calendar";
-  // open_analytics non presente qui, ma nel core chat c’era: teniamo mapping “best effort”
   if ((a as any).type === "open_analytics") return "/admin/analytics";
 
   return null;
+}
+
+function deriveModuleKey(pathname: string | null | undefined): string {
+  const p = String(pathname || "").trim().toLowerCase();
+
+  if (!p) return "unknown";
+  if (p === "/admin" || p === ADMIN_DASH_CANONICAL || p === ADMIN_DASH_LEGACY) return "dashboard";
+  if (p.includes("/reorders")) return "reorders";
+  if (p.includes("/service-orders")) return "service_orders";
+  if (p.includes("/ops/briefing")) return "ops_briefing";
+  if (p.includes("/ops/debrief")) return "ops_debrief";
+  if (p.includes("/tables")) return "tables";
+  if (p.includes("/calendar")) return "calendar";
+  if (p.includes("/analytics")) return "analytics";
+  if (p.includes("/realtime")) return "realtime";
+  if (p.includes("/reservations/manage")) return "reservation_form";
+  if (p.includes("/reservations")) return "reservations";
+  if (p.includes("/prenotazioni")) return "prenotazioni";
+  if (p.includes("/docs")) return "docs";
+  if (p.includes("/staff")) return "staff";
+  if (p.includes("/settings")) return "settings";
+  if (p.includes("/checkin")) return "checkin";
+  if (p.includes("/areas")) return "areas";
+
+  return "admin";
+}
+
+function derivePageKey(pathname: string | null | undefined): string {
+  const p = String(pathname || "").trim();
+  if (!p) return "unknown";
+  return p
+    .replace(/^\/+/, "")
+    .replace(/[^\w/-]+/g, "_")
+    .replace(/\//g, "__")
+    .slice(0, 120) || "unknown";
+}
+
+function sanitizeUiContext(ctx: AssistantUiContext): AssistantUiContext {
+  return {
+    pathname: String(ctx.pathname || "").trim().slice(0, 220) || "",
+    pageKey: String(ctx.pageKey || "").trim().slice(0, 120) || "unknown",
+    moduleKey: String(ctx.moduleKey || "").trim().slice(0, 80) || "unknown",
+    source: (["widget", "docs", "sidebar", "cockpit", "unknown"].includes(String(ctx.source))
+      ? ctx.source
+      : "unknown") as AssistantUiContext["source"],
+    inputMode: ctx.inputMode === "voice" ? "voice" : "text",
+    doc: ctx.doc
+      ? {
+          id: ctx.doc.id,
+          title: ctx.doc.title ? String(ctx.doc.title).slice(0, 180) : null,
+          section: ctx.doc.section ? String(ctx.doc.section).slice(0, 220) : null,
+          tags: Array.isArray(ctx.doc.tags)
+            ? ctx.doc.tags.map((x) => String(x || "").trim()).filter(Boolean).slice(0, 12)
+            : null,
+          excerpt: ctx.doc.excerpt ? String(ctx.doc.excerpt).slice(0, 1200) : null,
+        }
+      : undefined,
+  };
 }
 
 const WELCOME_MESSAGE: ChatMessage = {
@@ -318,7 +389,6 @@ export default function AssistantWidget() {
   const pathname = usePathname();
   const router = useRouter();
 
-  // ✅ restaurantId: store + cookie fallback
   const restaurantIdFromStore = useRestaurantStore((s: any) => {
     return (s?.restaurantId || s?.restaurant_id || s?.selectedRestaurantId || s?.selectedRestaurant?.id || null) as
       | string
@@ -329,7 +399,9 @@ export default function AssistantWidget() {
     return restaurantIdFromStore || getCookie("active-restaurant-id") || getCookie("restaurant_id") || null;
   }, [restaurantIdFromStore]);
 
-  // ✅ Persisto tenant id
+  const pendingAskContextRef = useRef<AssistantAskEventDetail | null>(null);
+  const sendInputModeRef = useRef<"text" | "voice">("text");
+
   useEffect(() => {
     const rid = (restaurantId || "").toString().trim();
     if (!rid) return;
@@ -346,7 +418,7 @@ export default function AssistantWidget() {
       localStorage.setItem("restaurant_id", rid);
       localStorage.setItem("active-restaurant-id", rid);
     } catch {
-      // ignore
+      //
     }
   }, [restaurantId]);
 
@@ -361,7 +433,6 @@ export default function AssistantWidget() {
     );
   }, [pathname]);
 
-  // UI state
   const [open, setOpen] = useState(false);
   const [compact, setCompact] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>(() => [{ ...WELCOME_MESSAGE, timestamp: Date.now() }]);
@@ -369,12 +440,10 @@ export default function AssistantWidget() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Voice
   const [hasSpeechInput, setHasSpeechInput] = useState(false);
-  const [voiceEnabled, setVoiceEnabled] = useState(false); // TTS
-  const [autoListen, setAutoListen] = useState(false); // mic always-on
+  const [voiceEnabled, setVoiceEnabled] = useState(false);
+  const [autoListen, setAutoListen] = useState(false);
 
-  // ✅ Feedback per-messaggio
   const [feedbackByMsgId, setFeedbackByMsgId] = useState<Record<string, FeedbackRating>>({});
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -382,9 +451,6 @@ export default function AssistantWidget() {
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  // =========================
-  // SCROLL (Enterprise 2030)
-  // =========================
   const [isAtBottom, setIsAtBottom] = useState(true);
   const [unseenCount, setUnseenCount] = useState(0);
   const lastLenRef = useRef<number>(messages.length);
@@ -451,23 +517,17 @@ export default function AssistantWidget() {
     lastLenRef.current = nextLen;
   }, [messages, isAtBottom, scrollToBottom]);
 
-  // quando apro o cambio layout, segui solo se già in fondo
   useEffect(() => {
     if (!open) return;
     if (!isAtBottom) return;
     scrollToBottom();
   }, [open, compact, isAtBottom, scrollToBottom]);
 
-  // =========================
-  // NAVIGATION (reliable)
-  // =========================
   const navigate = useCallback(
     (to: string, replace?: boolean) => {
       const targetRaw = (to || "").trim();
       if (!targetRaw) return;
 
-      // ⚠️ Important: con AdminAssistantMount che ascolta gli eventi,
-      // evitiamo doppio push. Qui usiamo l’event bridge come fonte unica.
       const target = canonicalizeAdminDashboardPath(targetRaw);
 
       if (typeof window !== "undefined") {
@@ -476,7 +536,6 @@ export default function AssistantWidget() {
         return;
       }
 
-      // fallback ultra-safe
       if (replace) router.replace(target);
       else router.push(target);
     },
@@ -498,9 +557,6 @@ export default function AssistantWidget() {
     [],
   );
 
-  // =========================
-  // VOICE (TTS)
-  // =========================
   const speakIfEnabled = useCallback(
     (text: string) => {
       if (!voiceEnabled || typeof window === "undefined") return;
@@ -551,9 +607,6 @@ export default function AssistantWidget() {
     [restaurantId, pathname, messages.length],
   );
 
-  // =========================
-  // FEEDBACK (thumbs)
-  // =========================
   const sendFeedback = useCallback(
     async (opts: { contextKey: string; rating: FeedbackRating; message?: string; meta?: Record<string, any> }) => {
       if (!restaurantId) return;
@@ -606,15 +659,11 @@ export default function AssistantWidget() {
     [feedbackByMsgId, pathname, restaurantId, sendFeedback],
   );
 
-  // =========================
-  // SEND MESSAGE
-  // =========================
   const sendMessage = useCallback(
     async (rawText: string) => {
       const trimmed = rawText.trim();
       if (!trimmed || loading) return;
 
-      // abort eventuale request precedente (enterprise: niente code zombie)
       try {
         abortControllerRef.current?.abort?.();
       } catch {
@@ -623,7 +672,6 @@ export default function AssistantWidget() {
 
       justSentRef.current = true;
 
-      // quick navigation rules
       const lower = trimmed.toLowerCase();
       for (const rule of navigationRules) {
         if (rule.keys.some((k) => lower.includes(k))) {
@@ -682,6 +730,24 @@ export default function AssistantWidget() {
       const abortController = new AbortController();
       abortControllerRef.current = abortController;
 
+      const askCtx = pendingAskContextRef.current;
+      const uiContext = sanitizeUiContext({
+        pathname: pathname || "",
+        pageKey: derivePageKey(pathname),
+        moduleKey: deriveModuleKey(pathname),
+        source: askCtx?.source || "widget",
+        inputMode: sendInputModeRef.current === "voice" ? "voice" : "text",
+        doc: askCtx?.doc
+          ? {
+              id: askCtx.doc.id,
+              title: askCtx.doc.title ?? null,
+              section: askCtx.doc.section ?? null,
+              tags: askCtx.doc.tags ?? null,
+              excerpt: askCtx.doc.excerpt ?? null,
+            }
+          : undefined,
+      });
+
       try {
         const rid = String(restaurantId);
 
@@ -696,6 +762,7 @@ export default function AssistantWidget() {
             message: trimmed,
             restaurantId: rid,
             tenantId: rid,
+            context: uiContext,
             options: {
               autoCreateReservations: true,
               autoSendWhatsApp: true,
@@ -738,7 +805,6 @@ export default function AssistantWidget() {
         speakIfEnabled(aiContent);
         await logInteraction(trimmed, aiContent);
 
-        // navigazioni server-side (best effort)
         if (data?.navigateTo) navigate(data.navigateTo);
 
         if (data?.action) {
@@ -771,6 +837,8 @@ export default function AssistantWidget() {
 
         await logInteraction(trimmed, errorMsg);
       } finally {
+        pendingAskContextRef.current = null;
+        sendInputModeRef.current = "text";
         setLoading(false);
         abortControllerRef.current = null;
         try {
@@ -780,19 +848,14 @@ export default function AssistantWidget() {
         }
       }
     },
-    [loading, restaurantId, navigationRules, navigate, speakIfEnabled, logInteraction],
+    [loading, restaurantId, navigationRules, navigate, speakIfEnabled, logInteraction, pathname],
   );
 
-  // =========================
-  // VOICE INPUT (SpeechRecognition)
-  // =========================
   const processVoiceTranscript = useCallback(
     (transcriptRaw: string) => {
       const transcript = String(transcriptRaw || "").trim();
       if (!transcript) return;
 
-      // Se il microfono è ON, inviamo sempre (semplicità 2030).
-      // Se c'è la wake-word "wepax", la togliamo.
       const cleaned = transcript.replace(new RegExp(`\\b${WAKE_WORD}\\b`, "ig"), "").trim();
 
       if (!cleaned) {
@@ -809,14 +872,13 @@ export default function AssistantWidget() {
         return;
       }
 
-      // apri sempre il pannello quando arriva la voce
+      sendInputModeRef.current = "voice";
       setOpen(true);
       void sendMessage(cleaned);
     },
     [sendMessage],
   );
 
-  // Setup recognition once per admin route
   useEffect(() => {
     if (!isAdminRoute) return;
     if (typeof window === "undefined") return;
@@ -909,7 +971,6 @@ export default function AssistantWidget() {
     }
   }, [autoListen, hasSpeechInput, processVoiceTranscript]);
 
-  // ✅ Docs/Cockpit → Assistant (Event bridge)
   useEffect(() => {
     if (typeof window === "undefined") return;
 
@@ -917,6 +978,8 @@ export default function AssistantWidget() {
       const ce = ev as CustomEvent;
       const detail = safeAskDetail((ce as any)?.detail);
       if (!detail) return;
+
+      pendingAskContextRef.current = detail;
 
       if (detail.open !== false) setOpen(true);
 
@@ -935,6 +998,7 @@ export default function AssistantWidget() {
 
       if (detail.autoSend) {
         window.setTimeout(() => {
+          sendInputModeRef.current = "text";
           void sendMessage(prefill);
         }, 90);
       }
@@ -970,9 +1034,6 @@ export default function AssistantWidget() {
     };
   }, [sendMessage]);
 
-  // =========================
-  // UI HANDLERS
-  // =========================
   const toggleVoice = () => {
     setVoiceEnabled((prev) => {
       const next = !prev;
@@ -983,6 +1044,7 @@ export default function AssistantWidget() {
 
   const handleSend = async () => {
     if (!input.trim()) return;
+    sendInputModeRef.current = "text";
     await sendMessage(input);
   };
 
@@ -995,6 +1057,8 @@ export default function AssistantWidget() {
 
   const handleClear = () => {
     stopVoice();
+    pendingAskContextRef.current = null;
+    sendInputModeRef.current = "text";
     setMessages([{ ...WELCOME_MESSAGE, timestamp: Date.now() }]);
     setError(null);
     setFeedbackByMsgId({});
@@ -1030,6 +1094,7 @@ export default function AssistantWidget() {
     };
     setMessages((prev) => [...prev, pre]);
     speakIfEnabled(pre.content);
+    sendInputModeRef.current = "text";
     void sendMessage(qc.cmd);
   };
 
@@ -1059,6 +1124,8 @@ export default function AssistantWidget() {
       title: "Chiudi",
       onClick: () => {
         stopVoice();
+        pendingAskContextRef.current = null;
+        sendInputModeRef.current = "text";
         setAutoListen(false);
         try {
           recognitionRef.current?.stop?.();
@@ -1217,7 +1284,6 @@ export default function AssistantWidget() {
                     </div>
                   )}
 
-                  {/* ✅ Badge nuovi messaggi */}
                   {unseenCount > 0 && !isAtBottom && (
                     <button
                       type="button"
@@ -1328,8 +1394,6 @@ interface MessageBubbleProps {
   showFeedback?: boolean;
   feedbackValue?: FeedbackRating;
   onFeedback?: (rating: FeedbackRating) => void;
-
-  // ✅ CTA “Vai ora”
   ctaLabel?: string;
   onCtaClick?: () => void;
 }
@@ -1357,7 +1421,6 @@ function MessageBubble({
       <div className={`${baseClasses} ${isUser ? userClasses : assistantClasses}`}>
         <div>{children}</div>
 
-        {/* ✅ CTA enterprise: semplice fuori, potenza dentro */}
         {!isUser && !!ctaLabel && typeof onCtaClick === "function" && (
           <div className="mt-3 flex justify-end">
             <button
