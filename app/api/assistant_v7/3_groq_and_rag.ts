@@ -486,22 +486,9 @@ function shouldUseDirectorContext(
   const pageKey = String(uiContext?.pageKey || "").toLowerCase().trim();
   const moduleKey = String(uiContext?.moduleKey || "").toLowerCase().trim();
   const pathname = String(uiContext?.pathname || "").toLowerCase().trim();
+  const source = String(uiContext?.source || "").toLowerCase().trim();
 
-  const tutorialHints = [
-    "come faccio",
-    "come si fa",
-    "come funziona",
-    "spiegami",
-    "spiega",
-    "procedura",
-    "manuale",
-    "guida",
-    "istruzioni",
-    "step",
-    "passaggi",
-    "cosa devo fare",
-    "cosa faccio qui",
-    "aiutami",
+  const operationalHints = [
     "priorità",
     "priorita",
     "come mi organizzo",
@@ -514,11 +501,48 @@ function shouldUseDirectorContext(
     "inizio servizio",
     "fine servizio",
     "servizio di oggi",
-    "oggi",
     "turno di oggi",
     "situazione operativa",
     "apertura",
     "chiusura",
+    "pax attesi",
+    "copertura",
+    "check-in",
+    "checkin",
+    "picco",
+    "pressione del servizio",
+    "pressione servizio",
+    "cosa guardo prima",
+    "cosa faccio prima",
+    "cosa faccio adesso",
+    "cosa faccio ora",
+  ];
+
+  const timingHints = [
+    "oggi",
+    "adesso",
+    "ora",
+    "stasera",
+    "tra poco",
+    "subito",
+  ];
+
+  const bookingOnlyHints = [
+    "prenotazione",
+    "prenotazioni",
+    "nuova prenotazione",
+    "modifica prenotazione",
+    "cancella prenotazione",
+    "telefono",
+    "nome cliente",
+    "numero di telefono",
+    "tavolo",
+    "tavoli",
+    "calendario",
+    "coperti",
+    "posti",
+    "4 pax",
+    "2 pax",
   ];
 
   const pageHints = [
@@ -539,10 +563,32 @@ function shouldUseDirectorContext(
     "/ops/debrief",
   ];
 
-  if (parsed.type === "help") return true;
-  if (tutorialHints.some((x) => m.includes(x))) return true;
-  if (pageHints.includes(pageKey) || pageHints.includes(moduleKey)) return true;
-  if (pathHints.some((x) => pathname.includes(x))) return true;
+  const isOperationalPage =
+    pageHints.includes(pageKey) ||
+    pageHints.includes(moduleKey) ||
+    pathHints.some((x) => pathname.includes(x));
+
+  const hasOperationalHint = operationalHints.some((x) => m.includes(x));
+  const hasTimingHint = timingHints.some((x) => m.includes(x));
+  const hasBookingOnlyHint = bookingOnlyHints.some((x) => m.includes(x)) && !hasOperationalHint;
+  const cameFromDocs = source === "docs";
+
+  if (parsed.type === "help") {
+    return isOperationalPage || cameFromDocs || hasOperationalHint;
+  }
+
+  if (parsed.type === "check_status" || parsed.type === "check_today_status") {
+    return true;
+  }
+
+  if (hasOperationalHint) return true;
+
+  if (isOperationalPage && cameFromDocs) return true;
+  if (isOperationalPage && hasTimingHint) return true;
+
+  if (isOperationalPage && !hasBookingOnlyHint && (m.includes("oggi") || m.includes("adesso") || m.includes("ora"))) {
+    return true;
+  }
 
   return false;
 }
@@ -1679,6 +1725,13 @@ REGOLE:
 - Se la richiesta arriva da una sezione del manuale, usa quel contesto per rispondere in modo coerente con il modulo aperto.
 - Se hai estratti del manuale operativo, trattali come supporto pratico e non come testo astratto.
 - Se ricevi segnali del giorno dal contesto operativo, usali solo per dare priorità, ordine e consigli pratici. Non inventare dati assenti.
+- Nel CONTESTO_OPERATIVO_GIORNO interpreta i blocchi così:
+  - SEGNALI_DEL_GIORNO = indicatori quantitativi e parziali, utili per priorità e ordine dei controlli.
+  - BRIEFING = contesto umano del turno, utile per tono operativo e attenzione del momento.
+  - PRIMA_DEL_SERVIZIO / DURANTE_IL_SERVIZIO / DOPO_IL_SERVIZIO = fatti operativi per fase.
+  - FATTI_OPERATIVI_EXTRA = dettagli aggiuntivi utili ma secondari.
+  - USA_QUESTO_CONTESTO = vincoli da rispettare.
+- Non trattare i segnali come ordini assoluti: servono per orientare la risposta, non per inventare decisioni automatiche.
 
 FORMATTO RISPOSTA:
 Devi rispondere SEMPRE con un JSON VALIDO, SENZA testo fuori dal JSON, con struttura:
@@ -1782,6 +1835,16 @@ function buildUserPromptForGroq(
   }
 
   if (directorContext && directorContext.trim().length > 0) {
+    sections.push(
+      `LETTURA_CONTESTO_OPERATIVO:
+- SEGNALI_DEL_GIORNO = indicatori quantitativi e parziali, utili per capire priorità e pressione del turno.
+- BRIEFING = nota umana del giorno, utile per contesto, attenzione e ordine dei controlli.
+- PRIMA_DEL_SERVIZIO / DURANTE_IL_SERVIZIO / DOPO_IL_SERVIZIO = fatti operativi concreti divisi per fase.
+- FATTI_OPERATIVI_EXTRA = dettagli aggiuntivi utili ma non principali.
+- USA_QUESTO_CONTESTO = regole di utilizzo da rispettare.
+- Se il contesto non serve davvero alla domanda, non forzarlo nella risposta.
+`,
+    );
     sections.push(`CONTESTO_OPERATIVO_GIORNO:\n${directorContext}\n`);
   } else {
     sections.push(`CONTESTO_OPERATIVO_GIORNO:\n(nessun segnale operativo del giorno disponibile)\n`);
@@ -1811,6 +1874,12 @@ function buildUserPromptForGroq(
 - Se arriva un contesto doc, trattalo come supporto operativo collegato alla domanda, non come testo casuale.
 - Se sono presenti estratti del manuale, privilegia una risposta da tutor operativo: chiara, pratica, passo-passo.
 - Se sono presenti segnali operativi del giorno, usali per ordinare le priorità, evidenziare cosa controllare prima e dare consigli pratici coerenti con il servizio di oggi.
+- Distingui sempre tra:
+  - segnali numerici del turno
+  - briefing umano
+  - fatti operativi per fase
+  - dettagli extra
+- Se citi il contesto operativo, usa prima ciò che è più utile per la decisione pratica del momento.
 - Non fingere dati non presenti nei contesti ricevuti.
 `,
   );
