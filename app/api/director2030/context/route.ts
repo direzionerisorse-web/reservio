@@ -26,8 +26,8 @@ type ReorderDispatchMemorySummary = {
   latestTitle: string | null;
 };
 
-type DebriefSummary = {
-  hasDebrief: boolean;
+type AudioSignalSummary = {
+  hasSignal: boolean;
   latestAt: string | null;
 };
 
@@ -241,11 +241,11 @@ async function tryReorderDispatchMemorySummary(
   };
 }
 
-async function tryDebriefSummary(
+async function getShiftIdForServiceDate(
   supabase: ReturnType<typeof makeSupabase>,
   restaurant_id: string,
   service_date: string,
-): Promise<DebriefSummary> {
+): Promise<string | null> {
   const { data: shiftRow, error: shiftError } = await supabase
     .from("service_shifts")
     .select("id")
@@ -253,28 +253,44 @@ async function tryDebriefSummary(
     .eq("service_date", service_date)
     .maybeSingle();
 
-  if (shiftError || !shiftRow?.id) {
-    return { hasDebrief: false, latestAt: null };
+  if (shiftError || !shiftRow?.id) return null;
+  return String(shiftRow.id);
+}
+
+async function tryOpsAudioSignalSummary(
+  supabase: ReturnType<typeof makeSupabase>,
+  restaurant_id: string,
+  service_date: string,
+  kind: "briefing" | "debrief",
+): Promise<AudioSignalSummary> {
+  const shiftId = await getShiftIdForServiceDate(
+    supabase,
+    restaurant_id,
+    service_date,
+  );
+
+  if (!shiftId) {
+    return { hasSignal: false, latestAt: null };
   }
 
-  const { data: debriefRow, error: debriefError } = await supabase
+  const { data: row, error } = await supabase
     .from("ops_audio_jobs")
     .select("created_at")
     .eq("restaurant_id", restaurant_id)
-    .eq("shift_id", shiftRow.id)
-    .eq("kind", "debrief")
+    .eq("shift_id", shiftId)
+    .eq("kind", kind)
     .eq("status", "done")
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
 
-  if (debriefError || !debriefRow?.created_at) {
-    return { hasDebrief: false, latestAt: null };
+  if (error || !row?.created_at) {
+    return { hasSignal: false, latestAt: null };
   }
 
   return {
-    hasDebrief: true,
-    latestAt: String(debriefRow.created_at),
+    hasSignal: true,
+    latestAt: String(row.created_at),
   };
 }
 
@@ -339,6 +355,7 @@ export async function GET(req: Request) {
       { data: assigns },
       { data: checkins },
       reorderMemory,
+      briefingSummary,
       debriefSummary,
     ] = await Promise.all([
       supabase
@@ -352,7 +369,8 @@ export async function GET(req: Request) {
         .eq("restaurant_id", tenantId)
         .eq("service_date", service_date),
       tryReorderDispatchMemorySummary(supabase, tenantId, service_date),
-      tryDebriefSummary(supabase, tenantId, service_date),
+      tryOpsAudioSignalSummary(supabase, tenantId, service_date, "briefing"),
+      tryOpsAudioSignalSummary(supabase, tenantId, service_date, "debrief"),
     ]);
 
     const assignedCount = assigns?.length ?? 0;
@@ -423,7 +441,16 @@ export async function GET(req: Request) {
     if (reorderMemory.latestTitle) {
       facts.push(`Ultimo riordino inviato: ${reorderMemory.latestTitle}`);
     }
-    if (debriefSummary.hasDebrief) {
+
+    if (briefingSummary.hasSignal) {
+      facts.push("Briefing pre-servizio disponibile");
+    }
+    const briefingTime = formatTimeItalian(briefingSummary.latestAt);
+    if (briefingTime) {
+      facts.push(`Ultimo briefing registrato alle ${briefingTime}`);
+    }
+
+    if (debriefSummary.hasSignal) {
       facts.push("Debrief di fine servizio disponibile");
     }
     const debriefTime = formatTimeItalian(debriefSummary.latestAt);
