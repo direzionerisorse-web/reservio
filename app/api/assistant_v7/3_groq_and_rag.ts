@@ -2537,6 +2537,15 @@ export async function processUserMessageWithGroqBrain(
     { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
   );
 
+  const contextLayersUsed: string[] = [];
+
+if (unified.directorContextUsed) contextLayersUsed.push("director");
+if (unified.memoryContextUsed) contextLayersUsed.push("memory");
+if (unified.docsContextText.trim().length > 0) contextLayersUsed.push("docs");
+if (unified.ragChunks.length > 0) contextLayersUsed.push("rag");
+
+meta.contextLayersUsed = contextLayersUsed;
+
   return {
     reply,
     parsedIntent: parsed,
