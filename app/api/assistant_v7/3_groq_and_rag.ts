@@ -45,6 +45,18 @@ export type AssistantUiContext = {
   };
 };
 
+type DocsAssistSource = {
+  title: string;
+  section: string;
+  scope: "tenant" | "global";
+  version: number;
+};
+
+type DocsAssistContextResult = {
+  contextText: string;
+  sources: DocsAssistSource[];
+};
+
 interface GroqChatMessage {
   role: "system" | "user" | "assistant";
   content: string;
@@ -206,6 +218,231 @@ function compactUiContextForMeta(ctx?: AssistantUiContext | null) {
     docSection: ctx.doc?.section || null,
     docTags: ctx.doc?.tags || null,
   };
+}
+
+function safeText(v: any, max = 200) {
+  return String(v ?? "").trim().slice(0, Math.max(0, max));
+}
+
+// ============================================================
+// DOCS ASSIST CONTEXT (H1.2)
+// ============================================================
+
+function shouldUseDocsAssist(userMessage: string, parsed: ParsedIntent, uiContext?: AssistantUiContext | null) {
+  const m = String(userMessage || "").toLowerCase().trim();
+  const source = String(uiContext?.source || "").toLowerCase();
+
+  if (source === "docs") return true;
+
+  const hints = [
+    "come faccio",
+    "come si fa",
+    "come funziona",
+    "spiegami",
+    "spiega",
+    "procedura",
+    "manuale",
+    "guida",
+    "istruzioni",
+    "passaggi",
+    "passaggio",
+    "step",
+    "cosa devo fare",
+    "cosa faccio qui",
+    "come uso",
+    "come devo",
+    "aiutami a capire",
+  ];
+
+  if (hints.some((x) => m.includes(x))) return true;
+  if (parsed.type === "help") return true;
+
+  return false;
+}
+
+function buildDocsAssistQueryHints(question: string, context: AssistantUiContext | null): string[] {
+  const parts: string[] = [];
+
+  const q = safeText(question, 500);
+  if (q) parts.push(q);
+
+  const moduleKey = safeText(context?.moduleKey, 80);
+  if (moduleKey) parts.push(moduleKey.replace(/[_-]+/g, " "));
+
+  const pageKey = safeText(context?.pageKey, 120);
+  if (pageKey) parts.push(pageKey.replace(/[_-]+/g, " "));
+
+  const pathname = safeText(context?.pathname, 220);
+  if (pathname) parts.push(pathname.replace(/\//g, " "));
+
+  const docTitle = safeText(context?.doc?.title, 180);
+  if (docTitle) parts.push(docTitle);
+
+  const docSection = safeText(context?.doc?.section, 220);
+  if (docSection) parts.push(docSection);
+
+  if (Array.isArray(context?.doc?.tags)) {
+    for (const tag of context.doc.tags) {
+      const t = safeText(tag, 60);
+      if (t) parts.push(t);
+    }
+  }
+
+  return Array.from(new Set(parts.map((x) => x.trim()).filter(Boolean))).slice(0, 16);
+}
+
+function scoreDocsAssistDoc(q: string, d: any, context?: AssistantUiContext | null) {
+  const query = (q || "").toLowerCase();
+  const title = String(d?.title || "").toLowerCase();
+  const section = String(d?.section || "").toLowerCase();
+  const content = String(d?.content || "").toLowerCase();
+  const tags = Array.isArray(d?.tags) ? d.tags.map((x: any) => String(x || "").toLowerCase()) : [];
+
+  let s = 0;
+  if (title.includes(query)) s += 10;
+  if (section.includes(query)) s += 6;
+
+  const words = query.split(/\s+/).filter(Boolean).slice(0, 12);
+  for (const w of words) {
+    if (w.length < 3) continue;
+    if (title.includes(w)) s += 4;
+    if (section.includes(w)) s += 2;
+    if (tags.some((t: string) => t.includes(w))) s += 3;
+    if (content.includes(w)) s += 1;
+  }
+
+  const moduleKey = String(context?.moduleKey || "").toLowerCase().trim();
+  if (moduleKey) {
+    if (title.includes(moduleKey)) s += 4;
+    if (section.includes(moduleKey)) s += 3;
+    if (tags.some((t: string) => t.includes(moduleKey))) s += 3;
+    if (content.includes(moduleKey)) s += 1;
+  }
+
+  const docTitle = String(context?.doc?.title || "").toLowerCase().trim();
+  if (docTitle) {
+    if (title.includes(docTitle)) s += 8;
+    if (section.includes(docTitle)) s += 2;
+  }
+
+  const docSection = String(context?.doc?.section || "").toLowerCase().trim();
+  if (docSection) {
+    if (section.includes(docSection)) s += 8;
+    if (title.includes(docSection)) s += 2;
+  }
+
+  if (Array.isArray(context?.doc?.tags)) {
+    for (const tagRaw of context.doc.tags) {
+      const tag = String(tagRaw || "").toLowerCase().trim();
+      if (!tag) continue;
+      if (tags.some((t: string) => t.includes(tag))) s += 4;
+      if (title.includes(tag)) s += 2;
+      if (section.includes(tag)) s += 2;
+      if (content.includes(tag)) s += 1;
+    }
+  }
+
+  return s;
+}
+
+function buildDocsAssistContextText(ranked: any[], context: AssistantUiContext | null) {
+  const ctxHead: string[] = [];
+
+  if (context?.moduleKey) ctxHead.push(`Modulo aperto: ${context.moduleKey}`);
+  if (context?.pageKey) ctxHead.push(`Pagina: ${context.pageKey}`);
+  if (context?.pathname) ctxHead.push(`Percorso: ${context.pathname}`);
+  if (context?.source) ctxHead.push(`Origine richiesta: ${context.source}`);
+  if (context?.inputMode) ctxHead.push(`Modalità input: ${context.inputMode}`);
+
+  if (context?.doc?.title) ctxHead.push(`Documento collegato: ${context.doc.title}`);
+  if (context?.doc?.section) ctxHead.push(`Sezione collegata: ${context.doc.section}`);
+  if (Array.isArray(context?.doc?.tags) && context.doc.tags.length) {
+    ctxHead.push(`Tag collegati: ${context.doc.tags.join(", ")}`);
+  }
+  if (context?.doc?.excerpt) {
+    ctxHead.push(`Estratto collegato: ${context.doc.excerpt}`);
+  }
+
+  const docsText = ranked
+    .map((d, i) => {
+      const src = d.restaurant_id ? "TENANT" : "GLOBAL";
+      const head = `Fonte ${i + 1} (${src}) — ${d.title} — ${d.section} — v${d.version ?? 1}`;
+      const bodyTxt = String(d.content || "").slice(0, 2200);
+      return `${head}\n${bodyTxt}`;
+    })
+    .join("\n\n---\n\n");
+
+  if (!ctxHead.length) return docsText;
+
+  return [`CONTESTO PAGINA/MODULO`, ...ctxHead, "", "MANUALE OPERATIVO (estratti)", docsText].join("\n");
+}
+
+async function fetchDocsAssistContext(opts: {
+  question: string;
+  restaurantId?: string | null;
+  uiContext?: AssistantUiContext | null;
+}): Promise<DocsAssistContextResult> {
+  try {
+    const sb = sbAdmin();
+    const restaurantId = opts.restaurantId ?? null;
+    const uiContext = sanitizeUiContext(opts.uiContext ?? null);
+
+    let tenantDocs: any[] = [];
+    if (restaurantId) {
+      const { data, error } = await sb
+        .from("ai_docs")
+        .select("id,title,section,content,tags,restaurant_id,version,is_active,updated_at")
+        .eq("restaurant_id", restaurantId)
+        .eq("is_active", true)
+        .order("updated_at", { ascending: false })
+        .limit(200);
+
+      if (error) {
+        console.warn("fetchDocsAssistContext tenant docs error:", error.message);
+      } else {
+        tenantDocs = (data || []) as any[];
+      }
+    }
+
+    const { data: gData, error: gErr } = await sb
+      .from("ai_docs")
+      .select("id,title,section,content,tags,restaurant_id,version,is_active,updated_at")
+      .is("restaurant_id", null)
+      .eq("is_active", true)
+      .order("updated_at", { ascending: false })
+      .limit(200);
+
+    if (gErr) {
+      console.warn("fetchDocsAssistContext global docs error:", gErr.message);
+    }
+
+    const globalDocs = (gData || []) as any[];
+    const pool = [...tenantDocs, ...globalDocs];
+    if (!pool.length) return { contextText: "", sources: [] };
+
+    const scoringQuery = buildDocsAssistQueryHints(opts.question, uiContext).join(" ").trim() || opts.question;
+
+    const ranked = pool
+      .map((d) => ({ d, s: scoreDocsAssistDoc(scoringQuery, d, uiContext) }))
+      .sort((a, b) => b.s - a.s)
+      .slice(0, 4)
+      .map((x) => x.d);
+
+    if (!ranked.length) return { contextText: "", sources: [] };
+
+    return {
+      contextText: buildDocsAssistContextText(ranked, uiContext),
+      sources: ranked.map((d) => ({
+        title: String(d.title || "").trim() || "Documento",
+        section: String(d.section || "").trim() || "Sezione",
+        scope: d.restaurant_id ? "tenant" : "global",
+        version: Number(d.version ?? 1) || 1,
+      })),
+    };
+  } catch (err) {
+    console.warn("fetchDocsAssistContext error (ignored):", err);
+    return { contextText: "", sources: [] };
+  }
 }
 
 // ============================================================
@@ -1114,6 +1351,7 @@ REGOLE:
 - Se suggerisci azioni nell’interfaccia, definiscile nel JSON.
 - Considera anche il contesto pagina/modulo quando è disponibile.
 - Se la richiesta arriva da una sezione del manuale, usa quel contesto per rispondere in modo coerente con il modulo aperto.
+- Se hai estratti del manuale operativo, trattali come supporto pratico e non come testo astratto.
 
 FORMATTO RISPOSTA:
 Devi rispondere SEMPRE con un JSON VALIDO, SENZA testo fuori dal JSON, con struttura:
@@ -1151,13 +1389,14 @@ Se non ti serve aggiornare qualcosa, metti quella proprietà a null.
 }
 
 // ============================================================
-// COSTRUZIONE PROMPT UTENTE + CONTESTO RAG
+// COSTRUZIONE PROMPT UTENTE + CONTESTO RAG + DOCS
 // ============================================================
 
 function buildUserPromptForGroq(
   userMessage: string,
   parsed: ParsedIntent,
   ragContext: string,
+  docsContext: string,
   opts?: {
     restaurantId?: string | null;
     sessionId?: string | null;
@@ -1214,6 +1453,12 @@ function buildUserPromptForGroq(
     sections.push(`CONTESTO_UI:\n(nessun contesto pagina disponibile)\n`);
   }
 
+  if (docsContext && docsContext.trim().length > 0) {
+    sections.push(`CONTESTO_MANUALE_OPERATIVO:\n${docsContext}\n`);
+  } else {
+    sections.push(`CONTESTO_MANUALE_OPERATIVO:\n(nessun estratto docs rilevante disponibile)\n`);
+  }
+
   if (ragContext && ragContext.trim().length > 0) {
     sections.push(`CONTESTO_KB_RAG:\n${ragContext}\n`);
   } else {
@@ -1230,6 +1475,7 @@ function buildUserPromptForGroq(
 - Se il messaggio non è operativo, rispondi comunque ma con action.type = "none".
 - Se hai il contesto UI, adatta la risposta al modulo aperto e al punto del flusso in cui si trova l’utente.
 - Se arriva un contesto doc, trattalo come supporto operativo collegato alla domanda, non come testo casuale.
+- Se sono presenti estratti del manuale, privilegia una risposta da tutor operativo: chiara, pratica, passo-passo.
 `,
   );
 
@@ -1436,12 +1682,26 @@ export async function processUserMessageWithGroqBrain(
     };
   }
 
-  const { contextText, chunks } = await fetchRagContext(userMessage, {
-    restaurantId,
-  });
+  const useDocsAssist = shouldUseDocsAssist(userMessage, parsed, uiContext);
+
+  const [{ contextText, chunks }, docsAssist] = await Promise.all([
+    fetchRagContext(userMessage, {
+      restaurantId,
+    }),
+    useDocsAssist
+      ? fetchDocsAssistContext({
+          question: userMessage,
+          restaurantId,
+          uiContext,
+        })
+      : Promise.resolve({ contextText: "", sources: [] as DocsAssistSource[] }),
+  ]);
+
+  const docsContextText = docsAssist.contextText || "";
+  const docsSources = docsAssist.sources || [];
 
   const systemPrompt = buildSystemPromptForGroq();
-  const userPrompt = buildUserPromptForGroq(userMessage, parsed, contextText, {
+  const userPrompt = buildUserPromptForGroq(userMessage, parsed, contextText, docsContextText, {
     restaurantId,
     sessionId,
     uiContext,
@@ -1469,6 +1729,8 @@ export async function processUserMessageWithGroqBrain(
     const reply = buildReply(msg, { type: "none" }, {
       intent: parsed,
       uiContext: compactUiContextForMeta(uiContext),
+      docsAssistUsed: useDocsAssist,
+      docsAssistSources: docsSources,
     });
 
     notificationManager.addAlert(
@@ -1487,6 +1749,8 @@ export async function processUserMessageWithGroqBrain(
         groqError: String(err?.message || err),
         restaurantId,
         ui_context: compactUiContextForMeta(uiContext),
+        docs_assist_used: useDocsAssist,
+        docs_assist_sources: docsSources,
         latency_ms: Date.now() - t0,
       },
       { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0, error: err },
@@ -1512,6 +1776,8 @@ export async function processUserMessageWithGroqBrain(
     restaurantId,
     sessionId,
     uiContext: compactUiContextForMeta(uiContext),
+    docsAssistUsed: useDocsAssist,
+    docsAssistSources: docsSources,
   };
 
   if (modelJson.reservationDraftPatch) {
@@ -1565,6 +1831,8 @@ export async function processUserMessageWithGroqBrain(
       modelJson,
       restaurantId,
       ui_context: compactUiContextForMeta(uiContext),
+      docs_assist_used: useDocsAssist,
+      docs_assist_sources: docsSources,
       latency_ms: Date.now() - t0,
     },
     { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
@@ -1574,7 +1842,7 @@ export async function processUserMessageWithGroqBrain(
     reply,
     parsedIntent: parsed,
     usedLLM: true,
-    ragContext: contextText,
+    ragContext: [docsContextText, contextText].filter(Boolean).join("\n\n"),
     rawModelResponse: modelJson ?? modelContent,
   };
 }
