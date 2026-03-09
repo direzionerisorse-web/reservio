@@ -26,6 +26,11 @@ type ReorderDispatchMemorySummary = {
   latestTitle: string | null;
 };
 
+type DebriefSummary = {
+  hasDebrief: boolean;
+  latestAt: string | null;
+};
+
 function isoNow() {
   return new Date().toISOString();
 }
@@ -83,6 +88,17 @@ function fmtWindow(a: string | null, b: string | null) {
   if (!aa && !bb) return null;
   if (aa && bb) return `${aa}–${bb}`;
   return aa || bb || null;
+}
+
+function formatTimeItalian(dateIso: string | null) {
+  if (!dateIso) return null;
+  const d = new Date(dateIso);
+  if (Number.isNaN(d.getTime())) return null;
+
+  return d.toLocaleTimeString("it-IT", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 function safeParseServiceOrder(notes?: string | null): {
@@ -188,7 +204,7 @@ async function tryLatestBriefingExcerpt(
     if (row) {
       const raw = (c.pick(row) || "").toString().trim();
       if (!raw) continue;
-      return raw.length > 220 ? raw.slice(0, 220) + "…" : raw;
+      return raw.length > 220 ? `${raw.slice(0, 220)}…` : raw;
     }
   }
 
@@ -225,8 +241,44 @@ async function tryReorderDispatchMemorySummary(
   };
 }
 
+async function tryDebriefSummary(
+  supabase: ReturnType<typeof makeSupabase>,
+  restaurant_id: string,
+  service_date: string,
+): Promise<DebriefSummary> {
+  const { data: shiftRow, error: shiftError } = await supabase
+    .from("service_shifts")
+    .select("id")
+    .eq("restaurant_id", restaurant_id)
+    .eq("service_date", service_date)
+    .maybeSingle();
+
+  if (shiftError || !shiftRow?.id) {
+    return { hasDebrief: false, latestAt: null };
+  }
+
+  const { data: debriefRow, error: debriefError } = await supabase
+    .from("ops_audio_jobs")
+    .select("created_at")
+    .eq("restaurant_id", restaurant_id)
+    .eq("shift_id", shiftRow.id)
+    .eq("kind", "debrief")
+    .eq("status", "done")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (debriefError || !debriefRow?.created_at) {
+    return { hasDebrief: false, latestAt: null };
+  }
+
+  return {
+    hasDebrief: true,
+    latestAt: String(debriefRow.created_at),
+  };
+}
+
 function estimateNeed(expectedPax: number) {
-  // MVP semplice e stabile
   return expectedPax <= 120
     ? 6
     : expectedPax <= 180
@@ -247,7 +299,6 @@ export async function GET(req: Request) {
   const service_date = getParam(url, "date");
   const horizon = asInt(getParam(url, "horizon"), 120);
 
-  // Risposta sempre “pulita”
   if (!tenantId || !service_date) {
     return safeResponse({
       now: isoNow(),
@@ -272,7 +323,6 @@ export async function GET(req: Request) {
   try {
     const supabase = makeSupabase();
 
-    // shift del giorno
     const { data: shiftRow } = await supabase
       .from("service_shifts")
       .select("expected_pax,notes")
@@ -285,21 +335,25 @@ export async function GET(req: Request) {
       (shiftRow?.notes ?? "") as string | null,
     );
 
-    // coverage + checkin + segnali memoria utili
-    const [{ data: assigns }, { data: checkins }, reorderMemory] =
-      await Promise.all([
-        supabase
-          .from("service_shift_assignments")
-          .select("id,staff_id")
-          .eq("restaurant_id", tenantId)
-          .eq("service_date", service_date),
-        supabase
-          .from("service_shift_checkins")
-          .select("staff_id,created_at")
-          .eq("restaurant_id", tenantId)
-          .eq("service_date", service_date),
-        tryReorderDispatchMemorySummary(supabase, tenantId, service_date),
-      ]);
+    const [
+      { data: assigns },
+      { data: checkins },
+      reorderMemory,
+      debriefSummary,
+    ] = await Promise.all([
+      supabase
+        .from("service_shift_assignments")
+        .select("id,staff_id")
+        .eq("restaurant_id", tenantId)
+        .eq("service_date", service_date),
+      supabase
+        .from("service_shift_checkins")
+        .select("staff_id,created_at")
+        .eq("restaurant_id", tenantId)
+        .eq("service_date", service_date),
+      tryReorderDispatchMemorySummary(supabase, tenantId, service_date),
+      tryDebriefSummary(supabase, tenantId, service_date),
+    ]);
 
     const assignedCount = assigns?.length ?? 0;
     const checkedInUnique = new Set(
@@ -310,7 +364,6 @@ export async function GET(req: Request) {
     const coverageRatio = need > 0 ? clamp01(assignedCount / need) : 1;
     const checkinRatio = need > 0 ? clamp01(checkedInUnique / need) : 1;
 
-    // peak window (se la view esiste)
     let peakStart: string | null = null;
     let peakEnd: string | null = null;
     const sumRes = await supabase
@@ -327,7 +380,6 @@ export async function GET(req: Request) {
 
     const peak_window = fmtWindow(peakStart, peakEnd);
 
-    // Peak in minutes (solo se service_date è oggi e HH:MM ok)
     let peak_in_minutes: number | null = null;
     if (peakStart) {
       const peakM = parseHHMMToMinutes(peakStart);
@@ -370,6 +422,13 @@ export async function GET(req: Request) {
     }
     if (reorderMemory.latestTitle) {
       facts.push(`Ultimo riordino inviato: ${reorderMemory.latestTitle}`);
+    }
+    if (debriefSummary.hasDebrief) {
+      facts.push("Debrief di fine servizio disponibile");
+    }
+    const debriefTime = formatTimeItalian(debriefSummary.latestAt);
+    if (debriefTime) {
+      facts.push(`Ultimo debrief registrato alle ${debriefTime}`);
     }
 
     if (!facts.length) facts.push("Nessun dato operativo inserito per oggi.");
