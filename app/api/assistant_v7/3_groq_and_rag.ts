@@ -1940,25 +1940,6 @@ async function fetchMemoryContextSoft(opts: {
 // RAG GATING HELPERS
 // ============================================================
 
-function isExplicitExplanationRequest(message: string) {
-  const m = String(message || "").toLowerCase().trim();
-  const hints = [
-    "spiegami meglio",
-    "approfondisci",
-    "approfondimento",
-    "fammi capire meglio",
-    "dammi più contesto",
-    "dammi più dettagli",
-    "fammi esempi",
-    "fai esempi",
-    "quali strategie",
-    "strategie",
-    "consigli",
-    "idee per",
-    "differenza tra",
-  ];
-  return hints.some((x) => m.includes(x));
-}
 
 function isOperationalLocalIntent(parsed: ParsedIntent, message: string, ui?: AssistantUiContext | null) {
   const type = String(parsed?.type || "").toLowerCase();
@@ -2046,29 +2027,6 @@ function isProceduralIntent(parsed: ParsedIntent, message: string, ui?: Assistan
   return hints.some((x) => m.includes(x));
 }
 
-function isBroadKnowledgeIntent(parsed: ParsedIntent, message: string) {
-  const type = String(parsed?.type || "").toLowerCase();
-  const m = String(message || "").toLowerCase().trim();
-
-  const hints = [
-    "consigli",
-    "strategie",
-    "come migliorare",
-    "ridurre attese",
-    "idee per",
-    "differenza tra",
-    "spiegami meglio",
-    "approfondisci",
-    "fammi capire meglio",
-  ];
-
-  if (hints.some((x) => m.includes(x))) return true;
-
-  return type === "generic";
-}
-
-
-
 
 // ============================================================
 // UNIFIED TUTOR CONTEXT
@@ -2155,7 +2113,7 @@ async function fetchUnifiedTutorContext(opts: {
     isProcedural,
   });
 
-   const routingDecision = decideKnowledgeRouting({
+     const routingDecision = decideKnowledgeRouting({
     message: opts.userMessage,
     pageKey: uiContext?.pageKey || null,
     moduleKey: uiContext?.moduleKey || null,
@@ -2164,21 +2122,6 @@ async function fetchUnifiedTutorContext(opts: {
     hasMemoryContext: memoryContextUsed,
     hasDocsCandidates: docsUsed,
     todayContextDensity,
-    isExplicitExplanationRequest,
-    isOperationalLocalIntent: (parsed, message, uiContextLike) =>
-      isOperationalLocalIntent(
-        parsed as ParsedIntent,
-        message,
-        (uiContextLike as AssistantUiContext | null) ?? null,
-      ),
-    isProceduralIntent: (parsed, message, uiContextLike) =>
-      isProceduralIntent(
-        parsed as ParsedIntent,
-        message,
-        (uiContextLike as AssistantUiContext | null) ?? null,
-      ),
-    isBroadKnowledgeIntent: (parsed, message) =>
-      isBroadKnowledgeIntent(parsed as ParsedIntent, message),
   });
 
   let ragContextText = "";

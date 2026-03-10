@@ -40,6 +40,144 @@ function clamp01(value: number): number {
   return value;
 }
 
+export function isExplicitExplanationRequest(message: string): boolean {
+  const m = String(message || "").toLowerCase().trim();
+  const hints = [
+    "spiegami meglio",
+    "approfondisci",
+    "approfondimento",
+    "fammi capire meglio",
+    "dammi più contesto",
+    "dammi più dettagli",
+    "fammi esempi",
+    "fai esempi",
+    "quali strategie",
+    "strategie",
+    "consigli",
+    "idee per",
+    "differenza tra",
+  ];
+  return hints.some((x) => m.includes(x));
+}
+
+export function isOperationalLocalIntent(
+  parsed: { type?: string | null } | null | undefined,
+  message: string,
+  ui?: RoutingUiContextLike | null,
+): boolean {
+  const type = String(parsed?.type || "").toLowerCase();
+  const m = String(message || "").toLowerCase().trim();
+  const pageKey = String(ui?.pageKey || "").toLowerCase().trim();
+  const moduleKey = String(ui?.moduleKey || "").toLowerCase().trim();
+  const pathname = String(ui?.pathname || "").toLowerCase().trim();
+
+  const typeHits = [
+    "check_status",
+    "check_today_status",
+    "area_status",
+    "area_query",
+  ];
+
+  if (typeHits.includes(type)) return true;
+
+  const hints = [
+    "come siamo messi oggi",
+    "quanti coperti abbiamo",
+    "ci sono criticità",
+    "che succede in cucina",
+    "ci sono ordini da consegnare",
+    "fammi il punto del turno",
+    "situazione di oggi",
+    "situazione operativa",
+    "servizio di oggi",
+    "turno di oggi",
+    "oggi",
+    "adesso",
+    "ora",
+  ];
+
+  if (hints.some((x) => m.includes(x))) return true;
+
+  const operationalPages = [
+    "cockpit_live",
+    "service_start",
+    "service_end",
+    "reorders",
+    "ops_briefing",
+    "ops_debrief",
+  ];
+
+  if (
+    operationalPages.includes(pageKey) ||
+    operationalPages.includes(moduleKey) ||
+    pathname.includes("/cockpit-live") ||
+    pathname.includes("/service/start") ||
+    pathname.includes("/service/end")
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+export function isProceduralIntent(
+  parsed: { type?: string | null } | null | undefined,
+  message: string,
+  ui?: RoutingUiContextLike | null,
+): boolean {
+  const type = String(parsed?.type || "").toLowerCase();
+  const m = String(message || "").toLowerCase().trim();
+  const source = String(ui?.source || "").toLowerCase().trim();
+
+  if (source === "docs") return true;
+
+  const typeHits = ["help"];
+  if (typeHits.includes(type)) return true;
+
+  const hints = [
+    "come si fa",
+    "come faccio",
+    "procedura",
+    "spiegami",
+    "spiega",
+    "manuale",
+    "istruzioni",
+    "passaggi",
+    "step",
+    "come uso",
+    "haccp",
+    "apertura sala",
+    "chiusura sala",
+    "come gestiamo",
+  ];
+
+  return hints.some((x) => m.includes(x));
+}
+
+export function isBroadKnowledgeIntent(
+  parsed: { type?: string | null } | null | undefined,
+  message: string,
+): boolean {
+  const type = String(parsed?.type || "").toLowerCase();
+  const m = String(message || "").toLowerCase().trim();
+
+  const hints = [
+    "consigli",
+    "strategie",
+    "come migliorare",
+    "ridurre attese",
+    "idee per",
+    "differenza tra",
+    "spiegami meglio",
+    "approfondisci",
+    "fammi capire meglio",
+  ];
+
+  if (hints.some((x) => m.includes(x))) return true;
+
+  return type === "generic";
+}
+
 export function computeTodayContextDensity(
   todayStatus?: RoutingTodayOperationalStatusLike | null,
 ): number {
@@ -81,23 +219,11 @@ export function decideKnowledgeRouting(input: {
   message: string;
   pageKey?: string | null;
   moduleKey?: string | null;
-  parsedIntent?: unknown | null;
+  parsedIntent?: { type?: string | null } | null;
   hasDirectorContext: boolean;
   hasMemoryContext: boolean;
   hasDocsCandidates: boolean;
   todayContextDensity?: number;
-  isExplicitExplanationRequest: (message: string) => boolean;
-  isOperationalLocalIntent: (
-    parsed: unknown,
-    message: string,
-    uiContext: RoutingUiContextLike | null,
-  ) => boolean;
-  isProceduralIntent: (
-    parsed: unknown,
-    message: string,
-    uiContext: RoutingUiContextLike | null,
-  ) => boolean;
-  isBroadKnowledgeIntent: (parsed: unknown, message: string) => boolean;
 }): RagGateDecision {
   const parsed = input.parsedIntent ?? null;
   const message = String(input.message || "");
@@ -109,10 +235,10 @@ export function decideKnowledgeRouting(input: {
     inputMode: "text",
   };
 
-  const isOperationalLocal = input.isOperationalLocalIntent(parsed, message, uiLike);
-  const isProcedural = input.isProceduralIntent(parsed, message, uiLike);
-  const isBroadKnowledge = input.isBroadKnowledgeIntent(parsed, message);
-  const explicitExplanation = input.isExplicitExplanationRequest(message);
+  const isOperationalLocal = isOperationalLocalIntent(parsed, message, uiLike);
+  const isProcedural = isProceduralIntent(parsed, message, uiLike);
+  const isBroadKnowledge = isBroadKnowledgeIntent(parsed, message);
+  const explicitExplanation = isExplicitExplanationRequest(message);
   const todayContextDensity = clamp01(Number(input.todayContextDensity || 0));
 
   if (
