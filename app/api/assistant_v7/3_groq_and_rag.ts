@@ -18,6 +18,8 @@ import {
 } from "./1_core";
 
 import { ParsedIntent, parseUserMessageHeuristics } from "./2_nlp_and_parsing";
+import { buildAssistantRoutingLogMeta } from "./assistant_logging";
+
 
 // ============================================================
 // EXPORT: TIPI PRINCIPALI
@@ -300,6 +302,10 @@ function safeText(v: any, max = 200) {
 function clamp01(n: number) {
   if (!Number.isFinite(n)) return 0;
   return Math.max(0, Math.min(1, n));
+}
+
+function elapsedMs(startedAt: number) {
+  return Math.max(0, Date.now() - startedAt);
 }
 
 // ============================================================
@@ -2652,6 +2658,7 @@ export async function processUserMessageWithGroqBrain(
   },
 ): Promise<GroqBrainResult> {
   const t0 = Date.now();
+  const contextPhaseStartedAt = Date.now();
 
   const parsed: ParsedIntent = parseUserMessageHeuristics(userMessage);
   conversationState.lastUserMessage = userMessage;
@@ -2805,13 +2812,15 @@ export async function processUserMessageWithGroqBrain(
     };
   }
 
-  const unified = await fetchUnifiedTutorContext({
+    const unified = await fetchUnifiedTutorContext({
     userMessage,
     parsed,
     restaurantId,
     uiContext,
     includeTodayStatus: false,
   });
+
+  const contextPhaseLatencyMs = elapsedMs(contextPhaseStartedAt);
 
   const systemPrompt = buildSystemPromptForGroq();
   const selectedProvider: TutorContextMeta["selectedProvider"] = "groq";
@@ -2850,11 +2859,24 @@ export async function processUserMessageWithGroqBrain(
   } catch (err: any) {
     console.error("processUserMessageWithGroqBrain error:", err);
 
-    const contextLayersUsed: TutorContextMeta["contextLayersUsed"] = [];
-    if (unified.directorContextUsed) contextLayersUsed.push("director");
-    if (unified.memoryContextUsed) contextLayersUsed.push("memory");
-    if (unified.docsUsed) contextLayersUsed.push("docs");
-    if (unified.ragUsed) contextLayersUsed.push("rag");
+        const routingLogMeta = buildAssistantRoutingLogMeta({
+      directorContextUsed: unified.directorContextUsed,
+      memoryContextUsed: unified.memoryContextUsed,
+      docsUsed: unified.docsUsed,
+      ragUsed: unified.ragUsed,
+      ragAttempted: unified.ragAttempted,
+      ragSkippedReason: unified.ragSkippedReason,
+      docsAttempted: unified.docsAttempted,
+      routingReason: unified.routingDecision.reason,
+      contextSufficiencyScore: unified.contextSufficiencyScore,
+      selectedProvider,
+      selectedModel,
+      totalLatencyMs: elapsedMs(t0),
+      laneLatencyMs: contextPhaseLatencyMs,
+    });
+
+    const contextLayersUsed: TutorContextMeta["contextLayersUsed"] =
+      routingLogMeta.contextLayersUsed;
 
     const msg =
       "C'è stato un problema nel contattare il server AI. Posso comunque aiutarti con le funzioni base e i comandi rapidi.";
@@ -2868,16 +2890,19 @@ export async function processUserMessageWithGroqBrain(
       directorContext: compactDirectorContextForMeta(unified.directorSnapshot),
       memoryContextUsed: unified.memoryContextUsed,
       memoryContextCount: unified.memoryContextItems.length,
-      contextLayersUsed,
-      ragAttempted: unified.ragAttempted,
-      ragUsed: unified.ragUsed,
-      ragSkippedReason: unified.ragSkippedReason,
-      docsAttempted: unified.docsAttempted,
-      docsUsed: unified.docsUsed,
-      routingReason: unified.routingDecision.reason,
-      contextSufficiencyScore: unified.contextSufficiencyScore,
-      selectedProvider,
-      selectedModel,
+            contextLayersUsed,
+      ragAttempted: routingLogMeta.ragAttempted,
+      ragUsed: routingLogMeta.ragUsed,
+      ragSkippedReason: routingLogMeta.ragSkippedReason,
+      docsAttempted: routingLogMeta.docsAttempted,
+      docsUsed: routingLogMeta.docsUsed,
+      routingReason: routingLogMeta.routingReason,
+      contextSufficiencyScore: routingLogMeta.contextSufficiencyScore,
+      selectedProvider: routingLogMeta.selectedProvider,
+      selectedModel: routingLogMeta.selectedModel,
+      knowledgeLane: routingLogMeta.knowledgeLane,
+      totalLatencyMs: routingLogMeta.totalLatencyMs,
+      laneLatencyMs: routingLogMeta.laneLatencyMs,
     });
 
     notificationManager.addAlert(
@@ -2903,22 +2928,25 @@ export async function processUserMessageWithGroqBrain(
         director_context: compactDirectorContextForMeta(unified.directorSnapshot),
         memory_context_used: unified.memoryContextUsed,
         memory_context_count: unified.memoryContextItems.length,
-        context_layers_used: contextLayersUsed,
-        rag_attempted: unified.ragAttempted,
-        rag_used: unified.ragUsed,
-        rag_skipped_reason: unified.ragSkippedReason,
-        docs_attempted: unified.docsAttempted,
-        docs_used: unified.docsUsed,
-        routing_reason: unified.routingDecision.reason,
-        context_sufficiency_score: unified.contextSufficiencyScore,
-        selected_provider: selectedProvider,
-        selected_model: selectedModel,
-        latency_ms: Date.now() - t0,
+                context_layers_used: routingLogMeta.contextLayersUsed,
+        knowledge_lane: routingLogMeta.knowledgeLane,
+        rag_attempted: routingLogMeta.ragAttempted,
+        rag_used: routingLogMeta.ragUsed,
+        rag_skipped_reason: routingLogMeta.ragSkippedReason,
+        docs_attempted: routingLogMeta.docsAttempted,
+        docs_used: routingLogMeta.docsUsed,
+        routing_reason: routingLogMeta.routingReason,
+        context_sufficiency_score: routingLogMeta.contextSufficiencyScore,
+        selected_provider: routingLogMeta.selectedProvider,
+        selected_model: routingLogMeta.selectedModel,
+        total_latency_ms: routingLogMeta.totalLatencyMs,
+        lane_latency_ms: routingLogMeta.laneLatencyMs,
+        latency_ms: routingLogMeta.totalLatencyMs,
       },
       {
-        restaurant_id: rid,
+                restaurant_id: rid,
         session_id: sid,
-        latency_ms: Date.now() - t0,
+        latency_ms: routingLogMeta.totalLatencyMs,
         error: err,
       },
     );
@@ -2937,11 +2965,24 @@ export async function processUserMessageWithGroqBrain(
     "Non ho ricevuto alcuna risposta dal modello.";
   const finalAction: AssistantAction = normalizeModelAction(modelJson.action);
 
-  const contextLayersUsed: TutorContextMeta["contextLayersUsed"] = [];
-  if (unified.directorContextUsed) contextLayersUsed.push("director");
-  if (unified.memoryContextUsed) contextLayersUsed.push("memory");
-  if (unified.docsUsed) contextLayersUsed.push("docs");
-  if (unified.ragUsed) contextLayersUsed.push("rag");
+    const routingLogMeta = buildAssistantRoutingLogMeta({
+    directorContextUsed: unified.directorContextUsed,
+    memoryContextUsed: unified.memoryContextUsed,
+    docsUsed: unified.docsUsed,
+    ragUsed: unified.ragUsed,
+    ragAttempted: unified.ragAttempted,
+    ragSkippedReason: unified.ragSkippedReason,
+    docsAttempted: unified.docsAttempted,
+    routingReason: unified.routingDecision.reason,
+    contextSufficiencyScore: unified.contextSufficiencyScore,
+    selectedProvider,
+    selectedModel,
+    totalLatencyMs: elapsedMs(t0),
+    laneLatencyMs: contextPhaseLatencyMs,
+  });
+
+  const contextLayersUsed: TutorContextMeta["contextLayersUsed"] =
+    routingLogMeta.contextLayersUsed;
 
   const meta: Record<string, any> = {
     parsedIntent: parsed,
@@ -2955,16 +2996,19 @@ export async function processUserMessageWithGroqBrain(
     directorContextDate: unified.directorContextDate,
     memoryContextUsed: unified.memoryContextUsed,
     memoryContextCount: unified.memoryContextItems.length,
-    contextLayersUsed,
-    ragAttempted: unified.ragAttempted,
-    ragUsed: unified.ragUsed,
-    ragSkippedReason: unified.ragSkippedReason,
-    docsAttempted: unified.docsAttempted,
-    docsUsed: unified.docsUsed,
-    routingReason: unified.routingDecision.reason,
-    contextSufficiencyScore: unified.contextSufficiencyScore,
-    selectedProvider,
-    selectedModel,
+        contextLayersUsed,
+    ragAttempted: routingLogMeta.ragAttempted,
+    ragUsed: routingLogMeta.ragUsed,
+    ragSkippedReason: routingLogMeta.ragSkippedReason,
+    docsAttempted: routingLogMeta.docsAttempted,
+    docsUsed: routingLogMeta.docsUsed,
+    routingReason: routingLogMeta.routingReason,
+    contextSufficiencyScore: routingLogMeta.contextSufficiencyScore,
+    selectedProvider: routingLogMeta.selectedProvider,
+    selectedModel: routingLogMeta.selectedModel,
+    knowledgeLane: routingLogMeta.knowledgeLane,
+    totalLatencyMs: routingLogMeta.totalLatencyMs,
+    laneLatencyMs: routingLogMeta.laneLatencyMs,
   };
 
   if (unified.directorContextUsed) {
@@ -3043,19 +3087,26 @@ export async function processUserMessageWithGroqBrain(
       director_context: compactDirectorContextForMeta(unified.directorSnapshot),
       memory_context_used: unified.memoryContextUsed,
       memory_context_count: unified.memoryContextItems.length,
-      context_layers_used: contextLayersUsed,
-      rag_attempted: unified.ragAttempted,
-      rag_used: unified.ragUsed,
-      rag_skipped_reason: unified.ragSkippedReason,
-      docs_attempted: unified.docsAttempted,
-      docs_used: unified.docsUsed,
-      routing_reason: unified.routingDecision.reason,
-      context_sufficiency_score: unified.contextSufficiencyScore,
-      selected_provider: selectedProvider,
-      selected_model: selectedModel,
-      latency_ms: Date.now() - t0,
+      context_layers_used: routingLogMeta.contextLayersUsed,
+      knowledge_lane: routingLogMeta.knowledgeLane,
+      rag_attempted: routingLogMeta.ragAttempted,
+      rag_used: routingLogMeta.ragUsed,
+      rag_skipped_reason: routingLogMeta.ragSkippedReason,
+      docs_attempted: routingLogMeta.docsAttempted,
+      docs_used: routingLogMeta.docsUsed,
+      routing_reason: routingLogMeta.routingReason,
+      context_sufficiency_score: routingLogMeta.contextSufficiencyScore,
+      selected_provider: routingLogMeta.selectedProvider,
+      selected_model: routingLogMeta.selectedModel,
+      total_latency_ms: routingLogMeta.totalLatencyMs,
+      lane_latency_ms: routingLogMeta.laneLatencyMs,
+      latency_ms: routingLogMeta.totalLatencyMs,
     },
-    { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
+    {
+      restaurant_id: rid,
+      session_id: sid,
+      latency_ms: routingLogMeta.totalLatencyMs,
+    },
   );
 
   return {
