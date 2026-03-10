@@ -19,6 +19,12 @@ import {
 
 import { ParsedIntent, parseUserMessageHeuristics } from "./2_nlp_and_parsing";
 import { buildAssistantRoutingLogMeta } from "./assistant_logging";
+import {
+  RagGateDecision,
+  buildContextSufficiencyScore,
+  computeTodayContextDensity,
+  decideKnowledgeRouting,
+} from "./assistant_routing";
 
 
 // ============================================================
@@ -125,23 +131,6 @@ interface ModelPlannedReply {
   meta?: Record<string, any> | null;
 }
 
-type RagGateReason =
-  | "local_context_sufficient"
-  | "director_sufficient"
-  | "memory_sufficient"
-  | "docs_preferred"
-  | "knowledge_gap"
-  | "explicit_explanation_request"
-  | "fallback_safety";
-
-type RagGateDecision = {
-  useRag: boolean;
-  useDocs: boolean;
-  useDirector: boolean;
-  useMemory: boolean;
-  reason: RagGateReason;
-  confidence: number;
-};
 
 type TutorContextMeta = {
   contextLayersUsed: Array<"director" | "memory" | "docs" | "rag">;
@@ -299,10 +288,6 @@ function safeText(v: any, max = 200) {
     .slice(0, Math.max(0, max));
 }
 
-function clamp01(n: number) {
-  if (!Number.isFinite(n)) return 0;
-  return Math.max(0, Math.min(1, n));
-}
 
 function elapsedMs(startedAt: number) {
   return Math.max(0, Date.now() - startedAt);
@@ -2082,118 +2067,8 @@ function isBroadKnowledgeIntent(parsed: ParsedIntent, message: string) {
   return type === "generic";
 }
 
-function computeTodayContextDensity(todayStatus?: TodayOperationalStatus | null) {
-  if (!todayStatus) return 0;
 
-  let density = 0;
-  if (todayStatus.totalReservations > 0) density += 0.35;
-  if (todayStatus.totalGuests > 0) density += 0.2;
-  if (todayStatus.occupiedTables > 0) density += 0.2;
-  if (todayStatus.waitingCount > 0) density += 0.1;
-  if (todayStatus.areas.length > 0) density += 0.1;
-  if (todayStatus.issues.length > 0) density += 0.05;
 
-  return clamp01(density);
-}
-
-function buildContextSufficiencyScore(input: {
-  hasPageContext: boolean;
-  hasTodayContext: boolean;
-  hasDirectorContext: boolean;
-  hasMemoryContext: boolean;
-  hasDocsCandidates: boolean;
-  isOperationalLocal: boolean;
-  isProcedural: boolean;
-}): number {
-  let score = 0;
-
-  if (input.hasPageContext) score += 0.15;
-  if (input.hasTodayContext) score += 0.2;
-  if (input.hasDirectorContext) score += 0.25;
-  if (input.hasMemoryContext) score += 0.15;
-  if (input.hasDocsCandidates && input.isProcedural) score += 0.2;
-  if (input.isOperationalLocal) score += 0.1;
-
-  return clamp01(score);
-}
-
-function decideKnowledgeRouting(input: {
-  message: string;
-  pageKey?: string | null;
-  moduleKey?: string | null;
-  parsedIntent?: ParsedIntent | null;
-  hasDirectorContext: boolean;
-  hasMemoryContext: boolean;
-  hasDocsCandidates: boolean;
-  todayContextDensity?: number;
-}): RagGateDecision {
-  const parsed = input.parsedIntent ?? null;
-  const message = String(input.message || "");
-  const uiLike: AssistantUiContext | null = {
-    pathname: "",
-    pageKey: String(input.pageKey || ""),
-    moduleKey: String(input.moduleKey || ""),
-    source: "unknown",
-    inputMode: "text",
-  };
-
-  const isOperationalLocal = isOperationalLocalIntent(parsed as ParsedIntent, message, uiLike);
-  const isProcedural = isProceduralIntent(parsed as ParsedIntent, message, uiLike);
-  const isBroadKnowledge = isBroadKnowledgeIntent(parsed as ParsedIntent, message);
-  const explicitExplanation = isExplicitExplanationRequest(message);
-  const todayContextDensity = clamp01(Number(input.todayContextDensity || 0));
-
-  if (
-    isOperationalLocal &&
-    (input.hasDirectorContext || input.hasMemoryContext || todayContextDensity > 0)
-  ) {
-    return {
-      useRag: false,
-      useDocs: false,
-      useDirector: input.hasDirectorContext,
-      useMemory: input.hasMemoryContext,
-      reason: input.hasDirectorContext
-        ? "director_sufficient"
-        : input.hasMemoryContext
-          ? "memory_sufficient"
-          : "local_context_sufficient",
-      confidence: 0.9,
-    };
-  }
-
-  if (isProcedural && input.hasDocsCandidates) {
-    return {
-      useRag: false,
-      useDocs: true,
-      useDirector: false,
-      useMemory: false,
-      reason: "docs_preferred",
-      confidence: 0.9,
-    };
-  }
-
-  if (explicitExplanation || isBroadKnowledge) {
-    return {
-      useRag: true,
-      useDocs: input.hasDocsCandidates,
-      useDirector: input.hasDirectorContext,
-      useMemory: input.hasMemoryContext,
-      reason: explicitExplanation
-        ? "explicit_explanation_request"
-        : "knowledge_gap",
-      confidence: explicitExplanation ? 0.8 : 0.65,
-    };
-  }
-
-  return {
-    useRag: true,
-    useDocs: input.hasDocsCandidates,
-    useDirector: input.hasDirectorContext,
-    useMemory: input.hasMemoryContext,
-    reason: "fallback_safety",
-    confidence: 0.55,
-  };
-}
 
 // ============================================================
 // UNIFIED TUTOR CONTEXT
@@ -2280,7 +2155,7 @@ async function fetchUnifiedTutorContext(opts: {
     isProcedural,
   });
 
-  const routingDecision = decideKnowledgeRouting({
+   const routingDecision = decideKnowledgeRouting({
     message: opts.userMessage,
     pageKey: uiContext?.pageKey || null,
     moduleKey: uiContext?.moduleKey || null,
@@ -2289,6 +2164,21 @@ async function fetchUnifiedTutorContext(opts: {
     hasMemoryContext: memoryContextUsed,
     hasDocsCandidates: docsUsed,
     todayContextDensity,
+    isExplicitExplanationRequest,
+    isOperationalLocalIntent: (parsed, message, uiContextLike) =>
+      isOperationalLocalIntent(
+        parsed as ParsedIntent,
+        message,
+        (uiContextLike as AssistantUiContext | null) ?? null,
+      ),
+    isProceduralIntent: (parsed, message, uiContextLike) =>
+      isProceduralIntent(
+        parsed as ParsedIntent,
+        message,
+        (uiContextLike as AssistantUiContext | null) ?? null,
+      ),
+    isBroadKnowledgeIntent: (parsed, message) =>
+      isBroadKnowledgeIntent(parsed as ParsedIntent, message),
   });
 
   let ragContextText = "";
