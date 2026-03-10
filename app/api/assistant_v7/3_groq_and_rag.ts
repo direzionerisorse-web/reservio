@@ -123,6 +123,37 @@ interface ModelPlannedReply {
   meta?: Record<string, any> | null;
 }
 
+type RagGateReason =
+  | "local_context_sufficient"
+  | "director_sufficient"
+  | "memory_sufficient"
+  | "docs_preferred"
+  | "knowledge_gap"
+  | "explicit_explanation_request"
+  | "fallback_safety";
+
+type RagGateDecision = {
+  useRag: boolean;
+  useDocs: boolean;
+  useDirector: boolean;
+  useMemory: boolean;
+  reason: RagGateReason;
+  confidence: number;
+};
+
+type TutorContextMeta = {
+  contextLayersUsed: Array<"director" | "memory" | "docs" | "rag">;
+  ragAttempted?: boolean;
+  ragUsed?: boolean;
+  ragSkippedReason?: string | null;
+  docsAttempted?: boolean;
+  docsUsed?: boolean;
+  routingReason?: string | null;
+  contextSufficiencyScore?: number | null;
+  selectedProvider?: "groq" | "gemini" | null;
+  selectedModel?: string | null;
+};
+
 // ============================================================
 // CONFIG
 // ============================================================
@@ -137,9 +168,9 @@ const DEFAULT_GROQ_CHAT_MODEL =
   process.env.GROQ_CHAT_MODEL || "llama-3.3-70b-versatile";
 
 /**
- * ✅ Enterprise 2030:
- * - embeddings Groq spesso non disponibili (404).
- * - di default li teniamo OFF, e li abiliti solo se vuoi (env).
+ * Enterprise 2030:
+ * - embeddings Groq spesso non disponibili (404)
+ * - di default li teniamo OFF, e li abiliti solo se vuoi (env)
  *
  * Per abilitarli:
  *   GROQ_EMBEDDINGS_ENABLED=true
@@ -155,8 +186,8 @@ const RAG_RPC_FUNCTION =
   process.env.RAG_RPC_FUNCTION || "match_assistant_knowledge";
 
 /**
- * ✅ fallback “testuale” (se presente nel DB).
- * Se non esiste, fail-soft e RAG = vuoto.
+ * fallback “testuale” (se presente nel DB)
+ * Se non esiste, fail-soft e RAG = vuoto
  */
 const RAG_RPC_FUNCTION_TEXT =
   process.env.RAG_RPC_FUNCTION_TEXT || "match_assistant_knowledge_text";
@@ -198,7 +229,9 @@ function getLocalISODate(d: Date = new Date()): string {
 // UI CONTEXT HELPERS
 // ============================================================
 
-function sanitizeUiContext(input?: AssistantUiContext | null): AssistantUiContext | null {
+function sanitizeUiContext(
+  input?: AssistantUiContext | null,
+): AssistantUiContext | null {
   const raw = input && typeof input === "object" ? input : null;
   if (!raw) return null;
 
@@ -212,7 +245,8 @@ function sanitizeUiContext(input?: AssistantUiContext | null): AssistantUiContex
       : "unknown";
 
   const inputModeRaw = String(raw.inputMode || "text").trim().toLowerCase();
-  const inputMode: AssistantUiContext["inputMode"] = inputModeRaw === "voice" ? "voice" : "text";
+  const inputMode: AssistantUiContext["inputMode"] =
+    inputModeRaw === "voice" ? "voice" : "text";
 
   return {
     pathname: String(raw.pathname || "").trim().slice(0, 220),
@@ -223,12 +257,21 @@ function sanitizeUiContext(input?: AssistantUiContext | null): AssistantUiContex
     doc: raw.doc
       ? {
           id: raw.doc.id,
-          title: raw.doc.title ? String(raw.doc.title).trim().slice(0, 180) : null,
-          section: raw.doc.section ? String(raw.doc.section).trim().slice(0, 220) : null,
-          tags: Array.isArray(raw.doc.tags)
-            ? raw.doc.tags.map((x) => String(x || "").trim()).filter(Boolean).slice(0, 12)
+          title: raw.doc.title
+            ? String(raw.doc.title).trim().slice(0, 180)
             : null,
-          excerpt: raw.doc.excerpt ? String(raw.doc.excerpt).trim().slice(0, 1200) : null,
+          section: raw.doc.section
+            ? String(raw.doc.section).trim().slice(0, 220)
+            : null,
+          tags: Array.isArray(raw.doc.tags)
+            ? raw.doc.tags
+                .map((x) => String(x || "").trim())
+                .filter(Boolean)
+                .slice(0, 12)
+            : null,
+          excerpt: raw.doc.excerpt
+            ? String(raw.doc.excerpt).trim().slice(0, 1200)
+            : null,
         }
       : undefined,
   };
@@ -249,14 +292,25 @@ function compactUiContextForMeta(ctx?: AssistantUiContext | null) {
 }
 
 function safeText(v: any, max = 200) {
-  return String(v ?? "").trim().slice(0, Math.max(0, max));
+  return String(v ?? "")
+    .trim()
+    .slice(0, Math.max(0, max));
+}
+
+function clamp01(n: number) {
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.min(1, n));
 }
 
 // ============================================================
-// DOCS ASSIST CONTEXT (H1.2)
+// DOCS ASSIST CONTEXT
 // ============================================================
 
-function shouldUseDocsAssist(userMessage: string, parsed: ParsedIntent, uiContext?: AssistantUiContext | null) {
+function shouldUseDocsAssist(
+  userMessage: string,
+  parsed: ParsedIntent,
+  uiContext?: AssistantUiContext | null,
+) {
   const m = String(userMessage || "").toLowerCase().trim();
   const source = String(uiContext?.source || "").toLowerCase();
 
@@ -280,6 +334,7 @@ function shouldUseDocsAssist(userMessage: string, parsed: ParsedIntent, uiContex
     "come uso",
     "come devo",
     "aiutami a capire",
+    "haccp",
   ];
 
   if (hints.some((x) => m.includes(x))) return true;
@@ -288,7 +343,10 @@ function shouldUseDocsAssist(userMessage: string, parsed: ParsedIntent, uiContex
   return false;
 }
 
-function buildDocsAssistQueryHints(question: string, context: AssistantUiContext | null): string[] {
+function buildDocsAssistQueryHints(
+  question: string,
+  context: AssistantUiContext | null,
+): string[] {
   const parts: string[] = [];
 
   const q = safeText(question, 500);
@@ -316,7 +374,10 @@ function buildDocsAssistQueryHints(question: string, context: AssistantUiContext
     }
   }
 
-  return Array.from(new Set(parts.map((x) => x.trim()).filter(Boolean))).slice(0, 16);
+  return Array.from(new Set(parts.map((x) => x.trim()).filter(Boolean))).slice(
+    0,
+    16,
+  );
 }
 
 function scoreDocsAssistDoc(q: string, d: any, context?: AssistantUiContext | null) {
@@ -324,7 +385,9 @@ function scoreDocsAssistDoc(q: string, d: any, context?: AssistantUiContext | nu
   const title = String(d?.title || "").toLowerCase();
   const section = String(d?.section || "").toLowerCase();
   const content = String(d?.content || "").toLowerCase();
-  const tags = Array.isArray(d?.tags) ? d.tags.map((x: any) => String(x || "").toLowerCase()) : [];
+  const tags = Array.isArray(d?.tags)
+    ? d.tags.map((x: any) => String(x || "").toLowerCase())
+    : [];
 
   let s = 0;
   if (title.includes(query)) s += 10;
@@ -373,7 +436,10 @@ function scoreDocsAssistDoc(q: string, d: any, context?: AssistantUiContext | nu
   return s;
 }
 
-function buildDocsAssistContextText(ranked: any[], context: AssistantUiContext | null) {
+function buildDocsAssistContextText(
+  ranked: any[],
+  context: AssistantUiContext | null,
+) {
   const ctxHead: string[] = [];
 
   if (context?.moduleKey) ctxHead.push(`Modulo aperto: ${context.moduleKey}`);
@@ -382,8 +448,10 @@ function buildDocsAssistContextText(ranked: any[], context: AssistantUiContext |
   if (context?.source) ctxHead.push(`Origine richiesta: ${context.source}`);
   if (context?.inputMode) ctxHead.push(`Modalità input: ${context.inputMode}`);
 
-  if (context?.doc?.title) ctxHead.push(`Documento collegato: ${context.doc.title}`);
-  if (context?.doc?.section) ctxHead.push(`Sezione collegata: ${context.doc.section}`);
+  if (context?.doc?.title)
+    ctxHead.push(`Documento collegato: ${context.doc.title}`);
+  if (context?.doc?.section)
+    ctxHead.push(`Sezione collegata: ${context.doc.section}`);
   if (Array.isArray(context?.doc?.tags) && context.doc.tags.length) {
     ctxHead.push(`Tag collegati: ${context.doc.tags.join(", ")}`);
   }
@@ -402,7 +470,13 @@ function buildDocsAssistContextText(ranked: any[], context: AssistantUiContext |
 
   if (!ctxHead.length) return docsText;
 
-  return [`CONTESTO PAGINA/MODULO`, ...ctxHead, "", "MANUALE OPERATIVO (estratti)", docsText].join("\n");
+  return [
+    "CONTESTO PAGINA/MODULO",
+    ...ctxHead,
+    "",
+    "MANUALE OPERATIVO (estratti)",
+    docsText,
+  ].join("\n");
 }
 
 async function fetchDocsAssistContext(opts: {
@@ -419,7 +493,9 @@ async function fetchDocsAssistContext(opts: {
     if (restaurantId) {
       const { data, error } = await sb
         .from("ai_docs")
-        .select("id,title,section,content,tags,restaurant_id,version,is_active,updated_at")
+        .select(
+          "id,title,section,content,tags,restaurant_id,version,is_active,updated_at",
+        )
         .eq("restaurant_id", restaurantId)
         .eq("is_active", true)
         .order("updated_at", { ascending: false })
@@ -434,7 +510,9 @@ async function fetchDocsAssistContext(opts: {
 
     const { data: gData, error: gErr } = await sb
       .from("ai_docs")
-      .select("id,title,section,content,tags,restaurant_id,version,is_active,updated_at")
+      .select(
+        "id,title,section,content,tags,restaurant_id,version,is_active,updated_at",
+      )
       .is("restaurant_id", null)
       .eq("is_active", true)
       .order("updated_at", { ascending: false })
@@ -448,7 +526,9 @@ async function fetchDocsAssistContext(opts: {
     const pool = [...tenantDocs, ...globalDocs];
     if (!pool.length) return { contextText: "", sources: [] };
 
-    const scoringQuery = buildDocsAssistQueryHints(opts.question, uiContext).join(" ").trim() || opts.question;
+    const scoringQuery =
+      buildDocsAssistQueryHints(opts.question, uiContext).join(" ").trim() ||
+      opts.question;
 
     const ranked = pool
       .map((d) => ({ d, s: scoreDocsAssistDoc(scoringQuery, d, uiContext) }))
@@ -474,7 +554,7 @@ async function fetchDocsAssistContext(opts: {
 }
 
 // ============================================================
-// DIRECTOR CONTEXT SOFT BRIDGE (H1.3.1)
+// DIRECTOR CONTEXT SOFT BRIDGE
 // ============================================================
 
 function shouldUseDirectorContext(
@@ -518,14 +598,7 @@ function shouldUseDirectorContext(
     "cosa faccio ora",
   ];
 
-  const timingHints = [
-    "oggi",
-    "adesso",
-    "ora",
-    "stasera",
-    "tra poco",
-    "subito",
-  ];
+  const timingHints = ["oggi", "adesso", "ora", "stasera", "tra poco", "subito"];
 
   const bookingOnlyHints = [
     "prenotazione",
@@ -570,7 +643,8 @@ function shouldUseDirectorContext(
 
   const hasOperationalHint = operationalHints.some((x) => m.includes(x));
   const hasTimingHint = timingHints.some((x) => m.includes(x));
-  const hasBookingOnlyHint = bookingOnlyHints.some((x) => m.includes(x)) && !hasOperationalHint;
+  const hasBookingOnlyHint =
+    bookingOnlyHints.some((x) => m.includes(x)) && !hasOperationalHint;
   const cameFromDocs = source === "docs";
 
   if (parsed.type === "help") {
@@ -586,7 +660,11 @@ function shouldUseDirectorContext(
   if (isOperationalPage && cameFromDocs) return true;
   if (isOperationalPage && hasTimingHint) return true;
 
-  if (isOperationalPage && !hasBookingOnlyHint && (m.includes("oggi") || m.includes("adesso") || m.includes("ora"))) {
+  if (
+    isOperationalPage &&
+    !hasBookingOnlyHint &&
+    (m.includes("oggi") || m.includes("adesso") || m.includes("ora"))
+  ) {
     return true;
   }
 
@@ -597,11 +675,15 @@ function getDirectorContextDate(_uiContext?: AssistantUiContext | null) {
   return getLocalISODate();
 }
 
-function directorContextHasUsefulData(snapshot: DirectorContextSnapshot | null | undefined) {
+function directorContextHasUsefulData(
+  snapshot: DirectorContextSnapshot | null | undefined,
+) {
   if (!snapshot) return false;
 
   const s = snapshot.signals;
-  const facts = Array.isArray(snapshot.facts) ? snapshot.facts.filter(Boolean) : [];
+  const facts = Array.isArray(snapshot.facts)
+    ? snapshot.facts.filter(Boolean)
+    : [];
 
   const hasSignals =
     Number(s?.expected_pax || 0) > 0 ||
@@ -628,7 +710,9 @@ function directorContextHasUsefulData(snapshot: DirectorContextSnapshot | null |
   return hasSignals || nonGenericFacts;
 }
 
-function compactDirectorContextForMeta(snapshot?: DirectorContextSnapshot | null) {
+function compactDirectorContextForMeta(
+  snapshot?: DirectorContextSnapshot | null,
+) {
   if (!snapshot) return null;
 
   return {
@@ -733,7 +817,9 @@ function buildDirectorContextText(snapshot?: DirectorContextSnapshot | null) {
     } else if (s.peak_in_minutes === 0) {
       signalLines.push("Picco in corso");
     } else {
-      signalLines.push(`Picco iniziato da circa ${Math.abs(s.peak_in_minutes)} minuti`);
+      signalLines.push(
+        `Picco iniziato da circa ${Math.abs(s.peak_in_minutes)} minuti`,
+      );
     }
   }
 
@@ -771,7 +857,9 @@ function buildDirectorContextText(snapshot?: DirectorContextSnapshot | null) {
   }
 
   lines.push("USA_QUESTO_CONTESTO");
-  lines.push("- Usalo solo se aiuta davvero la risposta operativa o tutoriale del momento.");
+  lines.push(
+    "- Usalo solo se aiuta davvero la risposta operativa o tutoriale del momento.",
+  );
   lines.push("- Non inventare dati mancanti.");
   lines.push("- Non trasformare segnali parziali in certezze assolute.");
   lines.push("- Non citare numeri o stati non presenti sopra.");
@@ -786,7 +874,10 @@ async function fetchDirectorContextSoft(opts: {
 }): Promise<DirectorContextSnapshot | null> {
   const restaurantId = String(opts.restaurantId || "").trim();
   const serviceDate = String(opts.serviceDate || "").trim();
-  const horizonMinutes = Math.max(15, Math.min(360, Number(opts.horizonMinutes ?? 120) || 120));
+  const horizonMinutes = Math.max(
+    15,
+    Math.min(360, Number(opts.horizonMinutes ?? 120) || 120),
+  );
 
   if (!restaurantId || !serviceDate) return null;
 
@@ -930,7 +1021,7 @@ async function tryRagRpcEmbedding(opts: {
 }
 
 /**
- * ✅ Fallback testuale:
+ * Fallback testuale:
  * 1) prova RAG_RPC_FUNCTION_TEXT (se la hai creata)
  * 2) altrimenti prova la stessa RAG_RPC_FUNCTION ma con query_text (se la funzione lo supporta)
  * 3) se fallisce, ritorna vuoto (fail-soft)
@@ -1020,7 +1111,7 @@ async function fetchAreasFromDB(
 }
 
 // ============================================================
-// Estrattore JSON dalla risposta modello — HARDENED (G1)
+// Estrattore JSON dalla risposta modello — HARDENED
 // ============================================================
 
 function stripCodeFences(s: string): string {
@@ -1052,9 +1143,6 @@ function tryExtractFencedJson(text: string): string | null {
 
 function extractJsonFromText(text: string): string | null {
   const t = String(text || "");
-  const fenced = tryExtractFencedJson(t);
-  if (fenced) return fenced;
-
   const firstBrace = t.indexOf("{");
   const lastBrace = t.lastIndexOf("}");
   if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) {
@@ -1071,6 +1159,15 @@ function safeJsonParseLoose(raw: string): any | null {
     return JSON.parse(s);
   } catch {
     //
+  }
+
+  const fenced = tryExtractFencedJson(s);
+  if (fenced) {
+    try {
+      return JSON.parse(stripCodeFences(fenced));
+    } catch {
+      //
+    }
   }
 
   const extracted = extractJsonFromText(s);
@@ -1147,10 +1244,9 @@ function normalizeModelPlannedReply(
 }
 
 /**
- * ✅ G1: Contratto stabile
- * - Non torna mai null.
- * - Se il modello sgarra (testo fuori JSON / JSON rotto), fail-soft:
- *   answer = testo ripulito + meta.parse_warning.
+ * Contratto stabile
+ * - Non torna mai null
+ * - Se il modello sgarra (testo fuori JSON / JSON rotto), fail-soft
  */
 function safeParseModelReply(content: string): ModelPlannedReply {
   const raw = String(content || "");
@@ -1215,7 +1311,7 @@ function normalizeModelAction(
 }
 
 // ============================================================
-// RISPOSTE BASE SENZA LLM (help / smalltalk)
+// RISPOSTE BASE SENZA LLM
 // ============================================================
 
 function answerWithoutLLM(parsed: ParsedIntent): AssistantReply | null {
@@ -1245,7 +1341,7 @@ function answerWithoutLLM(parsed: ParsedIntent): AssistantReply | null {
 }
 
 // ============================================================
-// TODAY ENGINE v3 — Stato operativo reale OGGI (tenant-aware)
+// TODAY ENGINE v3
 // ============================================================
 
 interface TodayAreaStats {
@@ -1308,6 +1404,13 @@ type UnifiedTutorContext = {
   memoryContextItems: MemoryContextItem[];
   memoryContextText: string;
   memoryContextUsed: boolean;
+  routingDecision: RagGateDecision;
+  contextSufficiencyScore: number;
+  ragAttempted: boolean;
+  ragUsed: boolean;
+  ragSkippedReason: string | null;
+  docsAttempted: boolean;
+  docsUsed: boolean;
 };
 
 function getReservationGuests(r: any): number {
@@ -1503,11 +1606,7 @@ async function getTodayOperationalStatus(
       slotMap.set(time, slotExisting);
     }
 
-    const noteText = (
-      (r.notes || "") +
-      " " +
-      (r.special_requests || "")
-    ).toLowerCase();
+    const noteText = ((r.notes || "") + " " + (r.special_requests || "")).toLowerCase();
 
     const keywords = [
       "compleanno",
@@ -1531,7 +1630,8 @@ async function getTodayOperationalStatus(
         time: time || null,
         area: r.area || null,
         pax: guests,
-        snippet: (r.notes || r.special_requests || "").slice(0, 120) || matched,
+        snippet:
+          (r.notes || r.special_requests || "").slice(0, 120) || matched,
       });
     }
   }
@@ -1558,8 +1658,8 @@ async function getTodayOperationalStatus(
     occupiedTablesTotal += stats.occupiedTables;
   }
 
-  const areas: TodayAreaStats[] = Array.from(areaStatsMap.values()).sort(
-    (a, b) => a.name.localeCompare(b.name),
+  const areas: TodayAreaStats[] = Array.from(areaStatsMap.values()).sort((a, b) =>
+    a.name.localeCompare(b.name),
   );
 
   const slots: TodaySlotStats[] = Array.from(slotMap.values()).sort((a, b) =>
@@ -1730,7 +1830,7 @@ function buildTodayStatusReply(
 }
 
 // ============================================================
-// MEMORY CONTEXT HELPERS (D2050.2.1C)
+// MEMORY CONTEXT HELPERS
 // ============================================================
 
 function normalizeMemoryKindLabel(kind?: string | null) {
@@ -1795,7 +1895,9 @@ function buildMemoryContextText(items: MemoryContextItem[]) {
 
   lines.push("USA_QUESTO_CONTESTO");
   lines.push("- Usalo solo se aiuta davvero la risposta operativa del momento.");
-  lines.push("- Non trattarlo come prova assoluta se non è coerente con il contesto attuale.");
+  lines.push(
+    "- Non trattarlo come prova assoluta se non è coerente con il contesto attuale.",
+  );
   lines.push("- Non inventare sviluppi futuri partendo da memoria parziale.");
 
   return lines.join("\n");
@@ -1844,7 +1946,251 @@ async function fetchMemoryContextSoft(opts: {
 }
 
 // ============================================================
-// UNIFIED TUTOR CONTEXT (D2050.2.1B + C)
+// RAG GATING HELPERS
+// ============================================================
+
+function isExplicitExplanationRequest(message: string) {
+  const m = String(message || "").toLowerCase().trim();
+  const hints = [
+    "spiegami meglio",
+    "approfondisci",
+    "approfondimento",
+    "fammi capire meglio",
+    "dammi più contesto",
+    "dammi più dettagli",
+    "fammi esempi",
+    "fai esempi",
+    "quali strategie",
+    "strategie",
+    "consigli",
+    "idee per",
+    "differenza tra",
+  ];
+  return hints.some((x) => m.includes(x));
+}
+
+function isOperationalLocalIntent(parsed: ParsedIntent, message: string, ui?: AssistantUiContext | null) {
+  const type = String(parsed?.type || "").toLowerCase();
+  const m = String(message || "").toLowerCase().trim();
+  const pageKey = String(ui?.pageKey || "").toLowerCase().trim();
+  const moduleKey = String(ui?.moduleKey || "").toLowerCase().trim();
+  const pathname = String(ui?.pathname || "").toLowerCase().trim();
+
+  const typeHits = [
+    "check_status",
+    "check_today_status",
+    "area_status",
+    "area_query",
+  ];
+
+  if (typeHits.includes(type)) return true;
+
+  const hints = [
+    "come siamo messi oggi",
+    "quanti coperti abbiamo",
+    "ci sono criticità",
+    "che succede in cucina",
+    "ci sono ordini da consegnare",
+    "fammi il punto del turno",
+    "situazione di oggi",
+    "situazione operativa",
+    "servizio di oggi",
+    "turno di oggi",
+    "oggi",
+    "adesso",
+    "ora",
+  ];
+
+  if (hints.some((x) => m.includes(x))) return true;
+
+  const operationalPages = [
+    "cockpit_live",
+    "service_start",
+    "service_end",
+    "reorders",
+    "ops_briefing",
+    "ops_debrief",
+  ];
+
+  if (
+    operationalPages.includes(pageKey) ||
+    operationalPages.includes(moduleKey) ||
+    pathname.includes("/cockpit-live") ||
+    pathname.includes("/service/start") ||
+    pathname.includes("/service/end")
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+function isProceduralIntent(parsed: ParsedIntent, message: string, ui?: AssistantUiContext | null) {
+  const type = String(parsed?.type || "").toLowerCase();
+  const m = String(message || "").toLowerCase().trim();
+  const source = String(ui?.source || "").toLowerCase().trim();
+
+  if (source === "docs") return true;
+
+  const typeHits = ["help"];
+  if (typeHits.includes(type)) return true;
+
+  const hints = [
+    "come si fa",
+    "come faccio",
+    "procedura",
+    "spiegami",
+    "spiega",
+    "manuale",
+    "istruzioni",
+    "passaggi",
+    "step",
+    "come uso",
+    "haccp",
+    "apertura sala",
+    "chiusura sala",
+    "come gestiamo",
+  ];
+
+  return hints.some((x) => m.includes(x));
+}
+
+function isBroadKnowledgeIntent(parsed: ParsedIntent, message: string) {
+  const type = String(parsed?.type || "").toLowerCase();
+  const m = String(message || "").toLowerCase().trim();
+
+  const hints = [
+    "consigli",
+    "strategie",
+    "come migliorare",
+    "ridurre attese",
+    "idee per",
+    "differenza tra",
+    "spiegami meglio",
+    "approfondisci",
+    "fammi capire meglio",
+  ];
+
+  if (hints.some((x) => m.includes(x))) return true;
+
+  return type === "generic";
+}
+
+function computeTodayContextDensity(todayStatus?: TodayOperationalStatus | null) {
+  if (!todayStatus) return 0;
+
+  let density = 0;
+  if (todayStatus.totalReservations > 0) density += 0.35;
+  if (todayStatus.totalGuests > 0) density += 0.2;
+  if (todayStatus.occupiedTables > 0) density += 0.2;
+  if (todayStatus.waitingCount > 0) density += 0.1;
+  if (todayStatus.areas.length > 0) density += 0.1;
+  if (todayStatus.issues.length > 0) density += 0.05;
+
+  return clamp01(density);
+}
+
+function buildContextSufficiencyScore(input: {
+  hasPageContext: boolean;
+  hasTodayContext: boolean;
+  hasDirectorContext: boolean;
+  hasMemoryContext: boolean;
+  hasDocsCandidates: boolean;
+  isOperationalLocal: boolean;
+  isProcedural: boolean;
+}): number {
+  let score = 0;
+
+  if (input.hasPageContext) score += 0.15;
+  if (input.hasTodayContext) score += 0.2;
+  if (input.hasDirectorContext) score += 0.25;
+  if (input.hasMemoryContext) score += 0.15;
+  if (input.hasDocsCandidates && input.isProcedural) score += 0.2;
+  if (input.isOperationalLocal) score += 0.1;
+
+  return clamp01(score);
+}
+
+function decideKnowledgeRouting(input: {
+  message: string;
+  pageKey?: string | null;
+  moduleKey?: string | null;
+  parsedIntent?: ParsedIntent | null;
+  hasDirectorContext: boolean;
+  hasMemoryContext: boolean;
+  hasDocsCandidates: boolean;
+  todayContextDensity?: number;
+}): RagGateDecision {
+  const parsed = input.parsedIntent ?? null;
+  const message = String(input.message || "");
+  const uiLike: AssistantUiContext | null = {
+    pathname: "",
+    pageKey: String(input.pageKey || ""),
+    moduleKey: String(input.moduleKey || ""),
+    source: "unknown",
+    inputMode: "text",
+  };
+
+  const isOperationalLocal = isOperationalLocalIntent(parsed as ParsedIntent, message, uiLike);
+  const isProcedural = isProceduralIntent(parsed as ParsedIntent, message, uiLike);
+  const isBroadKnowledge = isBroadKnowledgeIntent(parsed as ParsedIntent, message);
+  const explicitExplanation = isExplicitExplanationRequest(message);
+  const todayContextDensity = clamp01(Number(input.todayContextDensity || 0));
+
+  if (
+    isOperationalLocal &&
+    (input.hasDirectorContext || input.hasMemoryContext || todayContextDensity > 0)
+  ) {
+    return {
+      useRag: false,
+      useDocs: false,
+      useDirector: input.hasDirectorContext,
+      useMemory: input.hasMemoryContext,
+      reason: input.hasDirectorContext
+        ? "director_sufficient"
+        : input.hasMemoryContext
+          ? "memory_sufficient"
+          : "local_context_sufficient",
+      confidence: 0.9,
+    };
+  }
+
+  if (isProcedural && input.hasDocsCandidates) {
+    return {
+      useRag: false,
+      useDocs: true,
+      useDirector: false,
+      useMemory: false,
+      reason: "docs_preferred",
+      confidence: 0.9,
+    };
+  }
+
+  if (explicitExplanation || isBroadKnowledge) {
+    return {
+      useRag: true,
+      useDocs: input.hasDocsCandidates,
+      useDirector: input.hasDirectorContext,
+      useMemory: input.hasMemoryContext,
+      reason: explicitExplanation
+        ? "explicit_explanation_request"
+        : "knowledge_gap",
+      confidence: explicitExplanation ? 0.8 : 0.65,
+    };
+  }
+
+  return {
+    useRag: true,
+    useDocs: input.hasDocsCandidates,
+    useDirector: input.hasDirectorContext,
+    useMemory: input.hasMemoryContext,
+    reason: "fallback_safety",
+    confidence: 0.55,
+  };
+}
+
+// ============================================================
+// UNIFIED TUTOR CONTEXT
 // ============================================================
 
 async function fetchUnifiedTutorContext(opts: {
@@ -1856,38 +2202,44 @@ async function fetchUnifiedTutorContext(opts: {
 }): Promise<UnifiedTutorContext> {
   const restaurantId = opts.restaurantId ?? null;
   const uiContext = sanitizeUiContext(opts.uiContext ?? null);
-  const useDocsAssist = shouldUseDocsAssist(opts.userMessage, opts.parsed, uiContext);
-  const useDirectorContext = shouldUseDirectorContext(opts.userMessage, opts.parsed, uiContext);
-  const directorContextDate = useDirectorContext ? getDirectorContextDate(uiContext) : null;
+  const docsAttempted = shouldUseDocsAssist(opts.userMessage, opts.parsed, uiContext);
+  const useDirectorContextProbe = shouldUseDirectorContext(
+    opts.userMessage,
+    opts.parsed,
+    uiContext,
+  );
+  const directorContextDate = useDirectorContextProbe
+    ? getDirectorContextDate(uiContext)
+    : null;
   const includeTodayStatus = opts.includeTodayStatus === true;
   const memoryServiceDate = directorContextDate || getLocalISODate();
 
-  const [ragResult, docsAssist, directorSnapshot, todayStatus, memoryItems] = await Promise.all([
-    fetchRagContext(opts.userMessage, {
-      restaurantId,
-    }),
-    useDocsAssist
-      ? fetchDocsAssistContext({
-          question: opts.userMessage,
-          restaurantId,
-          uiContext,
-        })
-      : Promise.resolve({ contextText: "", sources: [] as DocsAssistSource[] }),
-    useDirectorContext && restaurantId && directorContextDate
-      ? fetchDirectorContextSoft({
-          restaurantId,
-          serviceDate: directorContextDate,
-          horizonMinutes: 120,
-        })
-      : Promise.resolve(null),
-    includeTodayStatus ? getTodayOperationalStatus(restaurantId) : Promise.resolve(null),
-    restaurantId
-      ? fetchMemoryContextSoft({
-          restaurantId,
-          serviceDate: memoryServiceDate,
-        })
-      : Promise.resolve([] as MemoryContextItem[]),
-  ]);
+  const [docsAssist, directorSnapshot, todayStatus, memoryItems] =
+    await Promise.all([
+      docsAttempted
+        ? fetchDocsAssistContext({
+            question: opts.userMessage,
+            restaurantId,
+            uiContext,
+          })
+        : Promise.resolve({ contextText: "", sources: [] as DocsAssistSource[] }),
+      useDirectorContextProbe && restaurantId && directorContextDate
+        ? fetchDirectorContextSoft({
+            restaurantId,
+            serviceDate: directorContextDate,
+            horizonMinutes: 120,
+          })
+        : Promise.resolve(null),
+      includeTodayStatus
+        ? getTodayOperationalStatus(restaurantId)
+        : Promise.resolve(null),
+      restaurantId
+        ? fetchMemoryContextSoft({
+            restaurantId,
+            serviceDate: memoryServiceDate,
+          })
+        : Promise.resolve([] as MemoryContextItem[]),
+    ]);
 
   const directorContextText = buildDirectorContextText(directorSnapshot);
   const directorContextUsed = directorContextText.trim().length > 0;
@@ -1895,10 +2247,70 @@ async function fetchUnifiedTutorContext(opts: {
   const memoryContextText = buildMemoryContextText(memoryItems);
   const memoryContextUsed = memoryContextText.trim().length > 0;
 
+  const docsContextText = docsAssist.contextText || "";
+  const docsUsed = docsContextText.trim().length > 0;
+
+  const hasPageContext =
+    !!String(uiContext?.pageKey || "").trim() ||
+    !!String(uiContext?.moduleKey || "").trim() ||
+    !!String(uiContext?.pathname || "").trim();
+
+  const todayContextDensity = computeTodayContextDensity(todayStatus);
+
+  const isOperationalLocal = isOperationalLocalIntent(
+    opts.parsed,
+    opts.userMessage,
+    uiContext,
+  );
+  const isProcedural = isProceduralIntent(opts.parsed, opts.userMessage, uiContext);
+
+  const contextSufficiencyScore = buildContextSufficiencyScore({
+    hasPageContext,
+    hasTodayContext: !!todayStatus,
+    hasDirectorContext: directorContextUsed,
+    hasMemoryContext: memoryContextUsed,
+    hasDocsCandidates: docsUsed,
+    isOperationalLocal,
+    isProcedural,
+  });
+
+  const routingDecision = decideKnowledgeRouting({
+    message: opts.userMessage,
+    pageKey: uiContext?.pageKey || null,
+    moduleKey: uiContext?.moduleKey || null,
+    parsedIntent: opts.parsed,
+    hasDirectorContext: directorContextUsed,
+    hasMemoryContext: memoryContextUsed,
+    hasDocsCandidates: docsUsed,
+    todayContextDensity,
+  });
+
+  let ragContextText = "";
+  let ragChunks: RagChunk[] = [];
+  let ragAttempted = false;
+  let ragUsed = false;
+  let ragSkippedReason: string | null = null;
+
+  if (routingDecision.useRag) {
+    ragAttempted = true;
+    const ragResult = await fetchRagContext(opts.userMessage, {
+      restaurantId,
+    });
+    ragContextText = ragResult.contextText || "";
+    ragChunks = ragResult.chunks || [];
+    ragUsed = ragChunks.length > 0 && ragContextText.trim().length > 0;
+
+    if (!ragUsed) {
+      ragSkippedReason = "rag_empty";
+    }
+  } else {
+    ragSkippedReason = routingDecision.reason;
+  }
+
   return {
-    ragContextText: ragResult.contextText || "",
-    ragChunks: ragResult.chunks || [],
-    docsContextText: docsAssist.contextText || "",
+    ragContextText,
+    ragChunks,
+    docsContextText,
     docsSources: docsAssist.sources || [],
     directorSnapshot,
     directorContextText,
@@ -1909,6 +2321,13 @@ async function fetchUnifiedTutorContext(opts: {
     memoryContextItems: memoryItems,
     memoryContextText,
     memoryContextUsed,
+    routingDecision,
+    contextSufficiencyScore,
+    ragAttempted,
+    ragUsed,
+    ragSkippedReason,
+    docsAttempted,
+    docsUsed,
   };
 }
 
@@ -1963,6 +2382,7 @@ USO DEI CONTESTI:
 - Se hai estratti del manuale operativo, trattali come supporto pratico e non come testo astratto.
 - Se ricevi segnali del giorno dal contesto operativo, usali solo per dare priorità, ordine e consigli pratici.
 - Se hai memoria o storico utile, usali solo come supporto contestuale, senza inventare forecast non fondati.
+- Se ricevi contesto RAG, usalo solo per colmare gap reali di conoscenza e non per annacquare una risposta già chiara.
 - Non inventare dati assenti.
 - Non trattare i segnali come ordini assoluti: servono per orientare la risposta, non per inventare decisioni automatiche.
 
@@ -2023,7 +2443,7 @@ REGOLE SUL CAMPO "answer":
 }
 
 // ============================================================
-// COSTRUZIONE PROMPT UTENTE + CONTESTO RAG + DOCS + DIRECTOR + MEMORY
+// COSTRUZIONE PROMPT UTENTE + CONTESTI
 // ============================================================
 
 function buildUserPromptForGroq(
@@ -2037,15 +2457,21 @@ function buildUserPromptForGroq(
     restaurantId?: string | null;
     sessionId?: string | null;
     uiContext?: AssistantUiContext | null;
+    routingDecision?: RagGateDecision | null;
+    contextSufficiencyScore?: number | null;
   },
 ): string {
   const flow = getActiveFlow(opts?.restaurantId ?? null, opts?.sessionId ?? null);
   const uiContext = sanitizeUiContext(opts?.uiContext);
+  const routingDecision = opts?.routingDecision ?? null;
+  const contextSufficiencyScore =
+    typeof opts?.contextSufficiencyScore === "number"
+      ? opts.contextSufficiencyScore
+      : null;
 
   const sections: string[] = [];
 
   sections.push(`MESSAGGIO_UTENTE:\n${userMessage}\n`);
-
   sections.push(`INTENT_EURISTICO:\n${JSON.stringify(parsed, null, 2)}\n`);
 
   sections.push(
@@ -2089,6 +2515,24 @@ function buildUserPromptForGroq(
     sections.push(`CONTESTO_UI:\n(nessun contesto pagina disponibile)\n`);
   }
 
+  if (routingDecision) {
+    sections.push(
+      `ROUTING_CONTESTO:\n${JSON.stringify(
+        {
+          reason: routingDecision.reason,
+          confidence: routingDecision.confidence,
+          useRag: routingDecision.useRag,
+          useDocs: routingDecision.useDocs,
+          useDirector: routingDecision.useDirector,
+          useMemory: routingDecision.useMemory,
+          contextSufficiencyScore,
+        },
+        null,
+        2,
+      )}\n`,
+    );
+  }
+
   if (directorContext && directorContext.trim().length > 0) {
     sections.push(
       `LETTURA_CONTESTO_OPERATIVO:
@@ -2102,19 +2546,25 @@ function buildUserPromptForGroq(
     );
     sections.push(`CONTESTO_OPERATIVO_GIORNO:\n${directorContext}\n`);
   } else {
-    sections.push(`CONTESTO_OPERATIVO_GIORNO:\n(nessun segnale operativo del giorno disponibile)\n`);
+    sections.push(
+      `CONTESTO_OPERATIVO_GIORNO:\n(nessun segnale operativo del giorno disponibile)\n`,
+    );
   }
 
   if (memoryContext && memoryContext.trim().length > 0) {
     sections.push(`CONTESTO_MEMORIA_OPERATIVA:\n${memoryContext}\n`);
   } else {
-    sections.push(`CONTESTO_MEMORIA_OPERATIVA:\n(nessuna memoria operativa rilevante disponibile)\n`);
+    sections.push(
+      `CONTESTO_MEMORIA_OPERATIVA:\n(nessuna memoria operativa rilevante disponibile)\n`,
+    );
   }
 
   if (docsContext && docsContext.trim().length > 0) {
     sections.push(`CONTESTO_MANUALE_OPERATIVO:\n${docsContext}\n`);
   } else {
-    sections.push(`CONTESTO_MANUALE_OPERATIVO:\n(nessun estratto docs rilevante disponibile)\n`);
+    sections.push(
+      `CONTESTO_MANUALE_OPERATIVO:\n(nessun estratto docs rilevante disponibile)\n`,
+    );
   }
 
   if (ragContext && ragContext.trim().length > 0) {
@@ -2136,6 +2586,7 @@ function buildUserPromptForGroq(
 - Se sono presenti estratti del manuale, privilegia una risposta da tutor operativo: chiara, pratica, passo-passo.
 - Se sono presenti segnali operativi del giorno, usali per ordinare le priorità, evidenziare cosa controllare prima e dare consigli pratici coerenti con il servizio di oggi.
 - Se è presente memoria operativa, usala solo come supporto di continuità e non come certezza assoluta sul momento attuale.
+- Se il routing segnala che il contesto locale o documentale è sufficiente, non forzare riferimenti semantici generici.
 - Distingui sempre tra:
   - segnali numerici del turno
   - briefing umano
@@ -2189,7 +2640,7 @@ async function callGroqChat(
 }
 
 // ============================================================
-// ENTRYPOINT: MOTORE COMPLETO (GROQ + RAG + FLOW + AREE + TODAY)
+// ENTRYPOINT: MOTORE COMPLETO
 // ============================================================
 
 export async function processUserMessageWithGroqBrain(
@@ -2305,12 +2756,16 @@ export async function processUserMessageWithGroqBrain(
 
     if (!similar) {
       const msg = `L’area "${parsed.targetArea}" non esiste. Vuoi vedere la lista completa delle aree disponibili?`;
-      const r = buildReply(msg, { type: "none" }, { uiContext: compactUiContextForMeta(uiContext) });
+      const r = buildReply(msg, { type: "none" }, {
+        uiContext: compactUiContextForMeta(uiContext),
+      });
       return { reply: r, parsedIntent: parsed, usedLLM: false };
     }
 
     const msg = `📍 **${similar}**\n\nPer numeri aggiornati su coperti, tavoli occupati e pressione oraria ti consiglio di chiedere: **"situazione oggi"**.`;
-    const r = buildReply(msg, { type: "none" }, { uiContext: compactUiContextForMeta(uiContext) });
+    const r = buildReply(msg, { type: "none" }, {
+      uiContext: compactUiContextForMeta(uiContext),
+    });
     return { reply: r, parsedIntent: parsed, usedLLM: false };
   }
 
@@ -2359,6 +2814,9 @@ export async function processUserMessageWithGroqBrain(
   });
 
   const systemPrompt = buildSystemPromptForGroq();
+  const selectedProvider: TutorContextMeta["selectedProvider"] = "groq";
+  const selectedModel = DEFAULT_GROQ_CHAT_MODEL;
+
   const userPrompt = buildUserPromptForGroq(
     userMessage,
     parsed,
@@ -2370,6 +2828,8 @@ export async function processUserMessageWithGroqBrain(
       restaurantId,
       sessionId,
       uiContext,
+      routingDecision: unified.routingDecision,
+      contextSufficiencyScore: unified.contextSufficiencyScore,
     },
   );
 
@@ -2382,7 +2842,7 @@ export async function processUserMessageWithGroqBrain(
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt },
       ],
-      { temperature: 0.35 },
+      { temperature: 0.35, model: selectedModel },
     );
 
     modelContent = completion.choices?.[0]?.message?.content || "";
@@ -2390,18 +2850,34 @@ export async function processUserMessageWithGroqBrain(
   } catch (err: any) {
     console.error("processUserMessageWithGroqBrain error:", err);
 
+    const contextLayersUsed: TutorContextMeta["contextLayersUsed"] = [];
+    if (unified.directorContextUsed) contextLayersUsed.push("director");
+    if (unified.memoryContextUsed) contextLayersUsed.push("memory");
+    if (unified.docsUsed) contextLayersUsed.push("docs");
+    if (unified.ragUsed) contextLayersUsed.push("rag");
+
     const msg =
       "C'è stato un problema nel contattare il server AI. Posso comunque aiutarti con le funzioni base e i comandi rapidi.";
     const reply = buildReply(msg, { type: "none" }, {
       intent: parsed,
       uiContext: compactUiContextForMeta(uiContext),
-      docsAssistUsed: unified.docsContextText.trim().length > 0,
+      docsAssistUsed: unified.docsUsed,
       docsAssistSources: unified.docsSources,
       directorContextUsed: unified.directorContextUsed,
       directorContextDate: unified.directorContextDate,
       directorContext: compactDirectorContextForMeta(unified.directorSnapshot),
       memoryContextUsed: unified.memoryContextUsed,
       memoryContextCount: unified.memoryContextItems.length,
+      contextLayersUsed,
+      ragAttempted: unified.ragAttempted,
+      ragUsed: unified.ragUsed,
+      ragSkippedReason: unified.ragSkippedReason,
+      docsAttempted: unified.docsAttempted,
+      docsUsed: unified.docsUsed,
+      routingReason: unified.routingDecision.reason,
+      contextSufficiencyScore: unified.contextSufficiencyScore,
+      selectedProvider,
+      selectedModel,
     });
 
     notificationManager.addAlert(
@@ -2420,16 +2896,31 @@ export async function processUserMessageWithGroqBrain(
         groqError: String(err?.message || err),
         restaurantId,
         ui_context: compactUiContextForMeta(uiContext),
-        docs_assist_used: unified.docsContextText.trim().length > 0,
+        docs_assist_used: unified.docsUsed,
         docs_assist_sources: unified.docsSources,
         director_context_used: unified.directorContextUsed,
         director_context_date: unified.directorContextDate,
         director_context: compactDirectorContextForMeta(unified.directorSnapshot),
         memory_context_used: unified.memoryContextUsed,
         memory_context_count: unified.memoryContextItems.length,
+        context_layers_used: contextLayersUsed,
+        rag_attempted: unified.ragAttempted,
+        rag_used: unified.ragUsed,
+        rag_skipped_reason: unified.ragSkippedReason,
+        docs_attempted: unified.docsAttempted,
+        docs_used: unified.docsUsed,
+        routing_reason: unified.routingDecision.reason,
+        context_sufficiency_score: unified.contextSufficiencyScore,
+        selected_provider: selectedProvider,
+        selected_model: selectedModel,
         latency_ms: Date.now() - t0,
       },
-      { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0, error: err },
+      {
+        restaurant_id: rid,
+        session_id: sid,
+        latency_ms: Date.now() - t0,
+        error: err,
+      },
     );
 
     return {
@@ -2446,18 +2937,34 @@ export async function processUserMessageWithGroqBrain(
     "Non ho ricevuto alcuna risposta dal modello.";
   const finalAction: AssistantAction = normalizeModelAction(modelJson.action);
 
+  const contextLayersUsed: TutorContextMeta["contextLayersUsed"] = [];
+  if (unified.directorContextUsed) contextLayersUsed.push("director");
+  if (unified.memoryContextUsed) contextLayersUsed.push("memory");
+  if (unified.docsUsed) contextLayersUsed.push("docs");
+  if (unified.ragUsed) contextLayersUsed.push("rag");
+
   const meta: Record<string, any> = {
     parsedIntent: parsed,
     ragChunksUsed: unified.ragChunks.length,
     restaurantId,
     sessionId,
     uiContext: compactUiContextForMeta(uiContext),
-    docsAssistUsed: unified.docsContextText.trim().length > 0,
+    docsAssistUsed: unified.docsUsed,
     docsAssistSources: unified.docsSources,
     directorContextUsed: unified.directorContextUsed,
     directorContextDate: unified.directorContextDate,
     memoryContextUsed: unified.memoryContextUsed,
     memoryContextCount: unified.memoryContextItems.length,
+    contextLayersUsed,
+    ragAttempted: unified.ragAttempted,
+    ragUsed: unified.ragUsed,
+    ragSkippedReason: unified.ragSkippedReason,
+    docsAttempted: unified.docsAttempted,
+    docsUsed: unified.docsUsed,
+    routingReason: unified.routingDecision.reason,
+    contextSufficiencyScore: unified.contextSufficiencyScore,
+    selectedProvider,
+    selectedModel,
   };
 
   if (unified.directorContextUsed) {
@@ -2484,7 +2991,11 @@ export async function processUserMessageWithGroqBrain(
         ...flow.data,
         ...patch,
       };
-      setActiveFlow({ ...flow, data: merged }, restaurantId ?? null, sessionId ?? null);
+      setActiveFlow(
+        { ...flow, data: merged },
+        restaurantId ?? null,
+        sessionId ?? null,
+      );
       meta.reservationDraftPatched = true;
     } else if (modelJson.flow?.type === "create_reservation") {
       setActiveFlow(
@@ -2525,26 +3036,27 @@ export async function processUserMessageWithGroqBrain(
       modelJson,
       restaurantId,
       ui_context: compactUiContextForMeta(uiContext),
-      docs_assist_used: unified.docsContextText.trim().length > 0,
+      docs_assist_used: unified.docsUsed,
       docs_assist_sources: unified.docsSources,
       director_context_used: unified.directorContextUsed,
       director_context_date: unified.directorContextDate,
       director_context: compactDirectorContextForMeta(unified.directorSnapshot),
       memory_context_used: unified.memoryContextUsed,
       memory_context_count: unified.memoryContextItems.length,
+      context_layers_used: contextLayersUsed,
+      rag_attempted: unified.ragAttempted,
+      rag_used: unified.ragUsed,
+      rag_skipped_reason: unified.ragSkippedReason,
+      docs_attempted: unified.docsAttempted,
+      docs_used: unified.docsUsed,
+      routing_reason: unified.routingDecision.reason,
+      context_sufficiency_score: unified.contextSufficiencyScore,
+      selected_provider: selectedProvider,
+      selected_model: selectedModel,
       latency_ms: Date.now() - t0,
     },
     { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
   );
-
-  const contextLayersUsed: string[] = [];
-
-if (unified.directorContextUsed) contextLayersUsed.push("director");
-if (unified.memoryContextUsed) contextLayersUsed.push("memory");
-if (unified.docsContextText.trim().length > 0) contextLayersUsed.push("docs");
-if (unified.ragChunks.length > 0) contextLayersUsed.push("rag");
-
-meta.contextLayersUsed = contextLayersUsed;
 
   return {
     reply,
