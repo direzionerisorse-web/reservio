@@ -68,7 +68,7 @@ const ROUTES = {
   calendar: "/admin/calendar",
   tables: "/admin/tables/advanced-page",
   analytics: "/admin/analytics",
-  realtime: "/admin/realtime",
+  realtime: "/admin/cockpit-live",
 } as const;
 
 function prefersReducedMotion(): boolean {

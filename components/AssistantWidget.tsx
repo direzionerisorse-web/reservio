@@ -730,7 +730,7 @@ export default function AssistantWidget() {
           to: "/admin/tables/advanced-page",
         },
         { keys: ["vai a clienti", "clienti"], to: "/admin/customers" },
-        {
+                {
           keys: [
             "vai a realtime",
             "real time",
@@ -738,7 +738,7 @@ export default function AssistantWidget() {
             "situazione sala",
             "sala adesso",
           ],
-          to: "/admin/realtime",
+          to: "/admin/cockpit-live",
         },
         { keys: ["analisi", "analytics", "statistiche"], to: "/admin/analytics" },
         { keys: ["dashboard", "vai a dashboard"], to: ADMIN_DASH_CANONICAL },

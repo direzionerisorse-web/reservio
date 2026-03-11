@@ -53,7 +53,7 @@ function normalizeAssistantTargetToAdminPath(raw: string): string {
     return "/admin/reservations/manage";
   if (["calendario", "calendar"].includes(x)) return "/admin/calendar";
   if (["analisi", "analytics", "statistiche"].includes(x)) return "/admin/analytics";
-  if (["realtime", "tempo reale", "live"].includes(x)) return "/admin/realtime";
+  if (["realtime", "tempo reale", "live"].includes(x)) return "/admin/cockpit-live";
 
   // fallback: prova a trattarlo come sotto-path di /admin
   // es: "settings" -> /admin/settings
