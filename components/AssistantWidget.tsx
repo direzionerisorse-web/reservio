@@ -409,7 +409,7 @@ const WELCOME_MESSAGE: ChatMessage = {
     "",
     "Suggerimenti rapidi:",
     "• scrivi “oggi” oppure “come va la serata”",
-    "• premi i pulsanti in alto per andare subito dove serve",
+    "• usa le azioni operative rapide per entrare subito nei flussi chiave",
     "• se attivi il microfono, puoi parlare in modo naturale e vedrai il testo comparire qui sotto",
   ].join("\n"),
   timestamp: 0,
@@ -435,20 +435,38 @@ const QUICK_ACTIONS: QuickAction[] = [
   {
     label: "➕ Nuova prenotazione",
     to: "/admin/reservations/manage",
-    hint: "Apri il form",
-  },
-  { label: "📅 Calendario", to: "/admin/calendar", hint: "Vai al calendario" },
-  {
-    label: "🪑 Tavoli",
-    to: "/admin/tables/advanced-page",
-    hint: "Apri la piantina tavoli",
+    hint: "Apri il form prenotazione",
   },
   {
-    label: "📡 Sala",
-    to: "/admin/realtime",
-    hint: "Monitor sala in tempo reale",
+    label: "▶️ Inizio servizio",
+    to: "/admin/service/start",
+    hint: "Apri la pagina di avvio servizio",
   },
-  { label: "📊 Analisi", to: "/admin/analytics", hint: "Riepiloghi e numeri" },
+  {
+    label: "⏹️ Fine servizio",
+    to: "/admin/service/end",
+    hint: "Apri la chiusura servizio",
+  },
+  {
+    label: "🗒️ Briefing",
+    to: "/admin/ops/briefing",
+    hint: "Apri briefing operativo",
+  },
+  {
+    label: "📌 Debrief",
+    to: "/admin/ops/debrief",
+    hint: "Apri debrief operativo",
+  },
+  {
+    label: "📦 Ordini servizio",
+    to: "/admin/service-orders",
+    hint: "Apri ordini di servizio",
+  },
+  {
+    label: "📡 Cockpit Live",
+    to: "/admin/cockpit-live",
+    hint: "Apri cockpit live",
+  },
 ];
 
 const QUICK_COMMANDS: QuickCommand[] = [
@@ -1526,8 +1544,8 @@ export default function AssistantWidget() {
               <div className="px-5 pt-2 pb-2 border-b border-cyan-400/25 bg-black/60">
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-[12px] text-cyan-200/90">
-                    Azioni rapide
-                  </span>
+  Azioni operative rapide
+</span>
                   <span className="text-[11px] text-cyan-200/60">
                     {!hasSpeechInput
                       ? "Dettatura non supportata"
