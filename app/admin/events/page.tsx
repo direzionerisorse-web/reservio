@@ -1,14 +1,22 @@
-// app/admin/events/page.tsx
 "use client";
 
 import Link from "next/link";
 import { useMemo } from "react";
-import { Ticket, Mail, Calendar, Users2, ArrowRight, Sparkles } from "lucide-react";
+import {
+  Ticket,
+  Mail,
+  Calendar,
+  Users2,
+  ArrowRight,
+  Sparkles,
+  UtensilsCrossed,
+} from "lucide-react";
 import { useRestaurantStore } from "@/lib/store";
 
 function chipCls(tone: "ok" | "soon") {
-  if (tone === "ok")
+  if (tone === "ok") {
     return "bg-emerald-500/15 text-emerald-200 border-emerald-500/30";
+  }
   return "bg-amber-500/15 text-amber-200 border-amber-500/30";
 }
 
@@ -42,7 +50,7 @@ function CardInner({
             {icon}
           </div>
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-base font-semibold text-slate-50 truncate">
                 {title}
               </h2>
@@ -132,8 +140,8 @@ export default function AdminEventsHubPage() {
               Eventi & Preventivi
             </h1>
             <p className="text-xs md:text-sm text-slate-400 mt-1">
-              Tutto in un punto: richieste, conferme e organizzazione eventi. Niente
-              fogli sparsi.
+              Tutto in un punto: richieste, conferme, schede evento, menu e
+              organizzazione operativa.
             </p>
 
             {locked ? (
@@ -158,21 +166,31 @@ export default function AdminEventsHubPage() {
 
         <Card
           title="Schede evento"
-          desc="Crea e gestisci eventi, date e disponibilità."
+          desc="Agenda operativa eventi, dettaglio scheda, stampa e collegamento al servizio."
           href="/admin/events/manage"
           icon={<Calendar className="w-5 h-5 text-slate-100" />}
+          badge="Operativo"
+          badgeTone="ok"
+          disabled={locked}
+        />
+
+        <Card
+          title="Partecipazioni & check-in"
+          desc="Gestione iscrizioni, presenze, accessi agli eventi e controllo giornata."
+          href="/admin/events/bookings"
+          icon={<Users2 className="w-5 h-5 text-slate-100" />}
           badge="In arrivo"
           badgeTone="soon"
           disabled={locked}
         />
 
         <Card
-          title="Partecipazioni & check-in"
-          desc="Gestione iscrizioni, presenze e accessi agli eventi."
-          href="/admin/events/bookings"
-          icon={<Users2 className="w-5 h-5 text-slate-100" />}
-          badge="In arrivo"
-          badgeTone="soon"
+          title="Menu eventi"
+          desc="Libreria menu standard, proposte dedicate e base per menu personalizzati."
+          href="/admin/events/menus"
+          icon={<UtensilsCrossed className="w-5 h-5 text-slate-100" />}
+          badge="V1"
+          badgeTone="ok"
           disabled={locked}
         />
       </section>
@@ -185,28 +203,35 @@ export default function AdminEventsHubPage() {
 
         <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
-            <div className="text-xs font-semibold text-slate-200">Enterprise 2030</div>
+            <div className="text-xs font-semibold text-slate-200">
+              Enterprise 2030
+            </div>
             <ul className="mt-2 space-y-2 text-sm text-slate-300">
               <li>• Ogni richiesta resta tracciata, con stato chiaro.</li>
-              <li>• Contatti rapidi: WhatsApp, Telegram, Email.</li>
-              <li>• Quando confermi, la Direzione riceve una card operativa.</li>
+              <li>• Le schede evento uniscono cliente, servizio e note.</li>
+              <li>• I menu standard accorciano i tempi di risposta al cliente.</li>
             </ul>
           </div>
 
           <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
-            <div className="text-xs font-semibold text-slate-200">Director 2050 (visione)</div>
+            <div className="text-xs font-semibold text-slate-200">
+              Director 2050 (visione)
+            </div>
             <ul className="mt-2 space-y-2 text-sm text-slate-300">
               <li>• Suggerimenti automatici su caparra, menù e tempi di servizio.</li>
-              <li>• Promemoria intelligenti e checklist per sala/cucina.</li>
               <li>• Previsioni carico e staffing per eventi in calendario.</li>
+              <li>• Menu consigliati in base a pax, tipo evento e storico.</li>
             </ul>
           </div>
         </div>
       </section>
 
       <div className="mt-6 text-xs text-slate-500">
-        Suggerimento: parti da <span className="text-slate-300">Richieste preventivo</span> e
-        porta ogni contatto a uno stato finale (Confermato, Annullato o Chiusa).
+        Suggerimento: parti da{" "}
+        <span className="text-slate-300">Richieste preventivo</span>, porta il
+        contatto a una{" "}
+        <span className="text-slate-300">Scheda evento operativa</span> e poi
+        collega un <span className="text-slate-300">menu evento</span>.
       </div>
     </div>
   );
