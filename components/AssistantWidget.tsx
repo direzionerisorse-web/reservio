@@ -35,10 +35,8 @@ type ChatMessage = {
   kind?: "welcome" | "help" | "normal";
   content: string;
   timestamp: number;
-
   action?: AssistantAction;
   navigateTo?: string | null;
-
   meta?: {
     usedLLM?: boolean;
     usedRAG?: boolean;
@@ -119,7 +117,7 @@ type AssistantUiContext = {
 };
 
 // ============================================
-// EVENT BRIDGE (Docs/Cockpit → Assistant)
+// HELPERS
 // ============================================
 
 function safeAskDetail(input: any): AssistantAskEventDetail | null {
@@ -357,6 +355,49 @@ function sanitizeUiContext(ctx: AssistantUiContext): AssistantUiContext {
   };
 }
 
+function pickBestItalianVoice(
+  voices: SpeechSynthesisVoice[],
+): SpeechSynthesisVoice | null {
+  if (!Array.isArray(voices) || !voices.length) return null;
+
+  const italianVoices = voices.filter((v) => {
+    const lang = String(v.lang || "").toLowerCase();
+    const name = String(v.name || "").toLowerCase();
+    return lang.startsWith("it") || name.includes("ital");
+  });
+
+  const pool = italianVoices.length ? italianVoices : voices;
+
+  const scored = pool
+    .map((voice) => {
+      const name = String(voice.name || "").toLowerCase();
+      const lang = String(voice.lang || "").toLowerCase();
+
+      let score = 0;
+      if (lang.startsWith("it")) score += 10;
+      if (voice.default) score += 4;
+      if (name.includes("google")) score += 4;
+      if (name.includes("microsoft")) score += 4;
+      if (name.includes("natural")) score += 6;
+      if (name.includes("online")) score += 3;
+      if (name.includes("premium")) score += 3;
+      if (
+        name.includes("elsa") ||
+        name.includes("cosimo") ||
+        name.includes("isabella") ||
+        name.includes("luca") ||
+        name.includes("federica")
+      ) {
+        score += 2;
+      }
+
+      return { voice, score };
+    })
+    .sort((a, b) => b.score - a.score);
+
+  return scored[0]?.voice || null;
+}
+
 const WELCOME_MESSAGE: ChatMessage = {
   id: "welcome",
   role: "assistant",
@@ -369,7 +410,7 @@ const WELCOME_MESSAGE: ChatMessage = {
     "Suggerimenti rapidi:",
     "• scrivi “oggi” oppure “come va la serata”",
     "• premi i pulsanti in alto per andare subito dove serve",
-    "• se attivi il microfono, puoi parlare come fai con un collega",
+    "• se attivi il microfono, puoi parlare in modo naturale e vedrai il testo comparire qui sotto",
   ].join("\n"),
   timestamp: 0,
 };
@@ -692,20 +733,55 @@ export default function AssistantWidget() {
       if (!voiceEnabled || typeof window === "undefined") return;
       const synth = window.speechSynthesis;
       if (!synth) return;
+
       synth.cancel();
+
       const u = new SpeechSynthesisUtterance(text);
-      u.lang = "it-IT";
-      u.rate = 1;
-      u.pitch = 1;
+      const bestVoice = pickBestItalianVoice(synth.getVoices());
+      if (bestVoice) u.voice = bestVoice;
+      u.lang = bestVoice?.lang || "it-IT";
+      u.rate = 1.0;
+      u.pitch = 1.0;
       synth.speak(u);
     },
     [voiceEnabled],
   );
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const synth = window.speechSynthesis;
+    if (!synth) return;
+
+    const warmVoices = () => {
+      try {
+        synth.getVoices();
+      } catch {
+        //
+      }
+    };
+
+    warmVoices();
+    synth.onvoiceschanged = warmVoices;
+
+    return () => {
+      synth.onvoiceschanged = null;
+    };
+  }, []);
+
   const stopVoice = useCallback(() => {
     if (typeof window === "undefined") return;
     const synth = window.speechSynthesis;
     if (synth) synth.cancel();
+  }, []);
+
+  const focusInput = useCallback(() => {
+    window.setTimeout(() => {
+      try {
+        inputRef.current?.focus?.();
+      } catch {
+        //
+      }
+    }, 0);
   }, []);
 
   const logInteraction = useCallback(
@@ -1020,11 +1096,7 @@ export default function AssistantWidget() {
         sendInputModeRef.current = "text";
         setLoading(false);
         abortControllerRef.current = null;
-        try {
-          inputRef.current?.focus?.();
-        } catch {
-          //
-        }
+        focusInput();
       }
     },
     [
@@ -1035,64 +1107,43 @@ export default function AssistantWidget() {
       speakIfEnabled,
       logInteraction,
       pathname,
+      focusInput,
     ],
   );
 
-  const processVoiceTranscript = useCallback(
-    (transcriptRaw: string) => {
+  const applyVoiceTranscript = useCallback(
+    (transcriptRaw: string, isFinal: boolean) => {
       const transcript = String(transcriptRaw || "").trim();
-      if (!transcript) {
-        setVoiceStatus("error");
-        setError(
-          "Non ho capito bene la frase. Riprova parlando più vicino al microfono.",
-        );
-        return;
-      }
+      if (!transcript) return;
 
       const cleaned = transcript
         .replace(new RegExp(`\\b${WAKE_WORD}\\b`, "ig"), "")
+        .replace(/\s+/g, " ")
         .trim();
 
-      if (!cleaned) {
-        setVoiceStatus("error");
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: generateId(),
-            role: "assistant",
-            kind: "normal",
-            content:
-              'Dimmi pure cosa ti serve. Esempio: "riepilogo di oggi" oppure "vai a tavoli".',
-            timestamp: Date.now(),
-          },
-        ]);
-        return;
+      if (!cleaned) return;
+
+      if (isFinal) {
+        const normalized = cleaned.toLowerCase();
+        const now = Date.now();
+        const isNearDuplicate =
+          lastVoiceTranscriptRef.current === normalized &&
+          now - lastVoiceTranscriptAtRef.current < 1800;
+
+        if (isNearDuplicate) return;
+
+        lastVoiceTranscriptRef.current = normalized;
+        lastVoiceTranscriptAtRef.current = now;
       }
 
-      const normalized = cleaned.toLowerCase();
-      const now = Date.now();
-      const isNearDuplicate =
-        lastVoiceTranscriptRef.current === normalized &&
-        now - lastVoiceTranscriptAtRef.current < 2500;
-
-      if (isNearDuplicate) return;
-
-      lastVoiceTranscriptRef.current = normalized;
-      lastVoiceTranscriptAtRef.current = now;
-
       setError(null);
-      setVoiceStatus("processing");
-      sendInputModeRef.current = "voice";
       setOpen(true);
+      sendInputModeRef.current = "voice";
       setInput(cleaned);
-
-      window.setTimeout(() => {
-        if (!loadingRef.current) {
-          void sendMessage(cleaned);
-        }
-      }, 80);
+      setVoiceStatus(isFinal ? "processing" : "listening");
+      focusInput();
     },
-    [sendMessage],
+    [focusInput],
   );
 
   useEffect(() => {
@@ -1108,15 +1159,19 @@ export default function AssistantWidget() {
 
     const recognition = new SR();
     recognition.lang = "it-IT";
-    recognition.interimResults = false;
+    recognition.interimResults = true;
     recognition.maxAlternatives = 1;
-    recognition.continuous = false;
+    recognition.continuous = true;
+
+    recognition.onstart = () => {
+      setVoiceStatus("listening");
+    };
 
     recognition.onend = () => {
       if (autoListenRef.current && !loadingRef.current) {
-        setVoiceStatus("listening");
         try {
           recognition.start();
+          setVoiceStatus("listening");
         } catch {
           setVoiceStatus("error");
         }
@@ -1148,6 +1203,7 @@ export default function AssistantWidget() {
 
     return () => {
       try {
+        recognition.onstart = null;
         recognition.onend = null;
         recognition.onresult = null;
         recognition.onerror = null;
@@ -1165,7 +1221,6 @@ export default function AssistantWidget() {
     if (autoListen) {
       setAutoListen(false);
       setVoiceStatus("idle");
-      recognition.onresult = null;
       try {
         recognition.stop();
       } catch {
@@ -1179,20 +1234,20 @@ export default function AssistantWidget() {
     setAutoListen(true);
 
     recognition.onresult = (e: SpeechRecognitionEvent) => {
-      const parts: string[] = [];
+      let finalText = "";
+      let interimText = "";
 
       for (let i = 0; i < (e?.results?.length || 0); i += 1) {
-        const txt = e?.results?.[i]?.[0]?.transcript;
-        if (txt) parts.push(String(txt));
+        const part = String(e?.results?.[i]?.[0]?.transcript || "").trim();
+        if (!part) continue;
+
+        if (e?.results?.[i]?.isFinal) finalText += `${part} `;
+        else interimText += `${part} `;
       }
 
-      const transcript = parts.join(" ").trim();
-      if (transcript) processVoiceTranscript(transcript);
-
-      try {
-        inputRef.current?.focus?.();
-      } catch {
-        //
+      const liveText = `${finalText}${interimText}`.trim();
+      if (liveText) {
+        applyVoiceTranscript(liveText, finalText.trim().length > 0);
       }
     };
 
@@ -1204,7 +1259,7 @@ export default function AssistantWidget() {
       setVoiceStatus("error");
       setError("Microfono non avviabile. Controlla i permessi del browser.");
     }
-  }, [autoListen, hasSpeechInput, processVoiceTranscript]);
+  }, [autoListen, hasSpeechInput, applyVoiceTranscript]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -1279,7 +1334,6 @@ export default function AssistantWidget() {
 
   const handleSend = async () => {
     if (!input.trim()) return;
-    sendInputModeRef.current = "text";
     await sendMessage(input);
   };
 
@@ -1303,6 +1357,7 @@ export default function AssistantWidget() {
     } catch {
       //
     }
+    setInput("");
     setMessages([{ ...WELCOME_MESSAGE, timestamp: Date.now() }]);
     setError(null);
     setFeedbackByMsgId({});
@@ -1340,7 +1395,6 @@ export default function AssistantWidget() {
     };
     setMessages((prev) => [...prev, pre]);
     speakIfEnabled(pre.content);
-    sendInputModeRef.current = "text";
     void sendMessage(qc.cmd);
   };
 
@@ -1354,7 +1408,7 @@ export default function AssistantWidget() {
     },
     {
       icon: autoListen ? "🎙️" : "🎤",
-      title: autoListen ? "Microfono ON" : "Microfono OFF",
+      title: autoListen ? "Dettatura ON" : "Dettatura OFF",
       onClick: toggleListen,
       active: autoListen,
     },
@@ -1475,13 +1529,14 @@ export default function AssistantWidget() {
                     Azioni rapide
                   </span>
                   <span className="text-[11px] text-cyan-200/60">
-                    {autoListen
-                      ? "🎙️ Microfono ON"
-                      : hasSpeechInput
-                        ? "🎤 Microfono OFF"
-                        : "Microfono non supportato"}
+                    {!hasSpeechInput
+                      ? "Dettatura non supportata"
+                      : autoListen
+                        ? "🎙️ Dettatura attiva"
+                        : "🎤 Dettatura pronta"}
                   </span>
                 </div>
+
                 <div className="flex flex-wrap gap-2 text-[12px]">
                   {QUICK_ACTIONS.map((act) => (
                     <button
@@ -1601,8 +1656,8 @@ export default function AssistantWidget() {
                       !hasSpeechInput
                         ? "Browser non supporta dettatura"
                         : autoListen
-                          ? "Microfono ON (parla liberamente)"
-                          : "Microfono OFF"
+                          ? "Dettatura attiva"
+                          : "Dettatura pronta"
                     }
                     aria-label="Microfono"
                   >
@@ -1615,7 +1670,7 @@ export default function AssistantWidget() {
                       value={input}
                       onChange={(e) => setInput(e.target.value)}
                       onKeyDown={handleKeyDown}
-                      placeholder='Scrivi qui. Esempio: "riepilogo di oggi"'
+                      placeholder='Scrivi qui oppure detta col microfono. Esempio: "riepilogo di oggi"'
                       rows={4}
                       className="w-full rounded-2xl bg-slate-950/80 border border-cyan-400/60 px-3 py-2.5 text-[15px] leading-relaxed text-cyan-50 placeholder:text-cyan-200/55 outline-none focus:border-cyan-200 focus:ring-1 focus:ring-cyan-300/60 resize-none"
                       aria-label="Input chat"
@@ -1633,32 +1688,18 @@ export default function AssistantWidget() {
                   </button>
                 </div>
 
-                <div className="mt-1.5 flex items-center justify-between gap-3">
-                  <div className="text-[11px] text-cyan-200/80">
-                    Tip:{" "}
-                    {autoListen
-                      ? "parla normalmente, invio automatico."
-                      : "puoi attivare il microfono per parlare."}
-                  </div>
-
-                  <div
-                    className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] border ${
-                      voiceStatus === "listening"
-                        ? "border-emerald-400/60 bg-emerald-500/12 text-emerald-200"
-                        : voiceStatus === "processing"
-                          ? "border-amber-400/60 bg-amber-500/12 text-amber-200"
-                          : voiceStatus === "error"
-                            ? "border-rose-400/60 bg-rose-500/12 text-rose-200"
-                            : "border-cyan-300/30 bg-slate-950/60 text-cyan-200/75"
-                    }`}
-                  >
+                <div className="mt-1.5 flex items-center justify-between gap-3 text-[11px]">
+                  <div className="text-cyan-200/80">
                     {voiceStatus === "listening"
-                      ? "🎙️ Ti ascolto…"
+                      ? "🎙️ Ti ascolto e scrivo nel campo qui sopra."
                       : voiceStatus === "processing"
-                        ? "🧠 Elaboro…"
+                        ? "📝 Testo aggiornato. Premi Invia quando vuoi."
                         : voiceStatus === "error"
-                          ? "⚠️ Voce da controllare"
-                          : "🎤 Voce pronta"}
+                          ? "⚠️ Controlla microfono e permessi del browser."
+                          : "Tip: attiva il microfono e detta il testo in modo naturale."}
+                  </div>
+                  <div className="text-cyan-200/60">
+                    {autoListen ? "Invio manuale" : ""}
                   </div>
                 </div>
               </footer>
@@ -1709,7 +1750,8 @@ function MessageBubble({
   onCtaClick,
 }: MessageBubbleProps) {
   const isUser = role === "user";
-  const baseClasses = "max-w-[84%] whitespace-pre-wrap px-4 py-2.5 rounded-2xl";
+  const baseClasses =
+    "max-w-[84%] whitespace-pre-wrap px-4 py-2.5 rounded-2xl";
   const userClasses =
     "bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 shadow-[0_0_14px_rgba(56,189,248,0.28)]";
   const assistantClasses = isSystem
