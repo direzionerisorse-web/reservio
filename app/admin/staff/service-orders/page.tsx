@@ -225,6 +225,13 @@ export default function StaffServiceOrdersPage() {
   const [saving, setSaving] = useState(false);
   const [sendingDeptId, setSendingDeptId] = useState<string | null>(null);
   const [sendingAll, setSendingAll] = useState(false);
+    const [notice, setNotice] = useState<string | null>(null);
+  const [noticeTone, setNoticeTone] = useState<"success" | "error" | "warn">("success");
+
+  function showNotice(message: string, tone: "success" | "error" | "warn" = "success") {
+    setNotice(message);
+    setNoticeTone(tone);
+  }
 
   const [restaurantName, setRestaurantName] = useState<string>("");
 
@@ -345,34 +352,43 @@ export default function StaffServiceOrdersPage() {
     return { adults: a, children: c, total: a + c };
   }, [model.adults, model.children]);
 
-  async function save() {
+    function buildServiceOrderPayload(): ServiceOrderModel {
+    return {
+      ...model,
+      adults: clampInt(model.adults),
+      children: clampInt(model.children),
+      version: model.version || 2,
+      updated_at_iso: new Date().toISOString(),
+    };
+  }
+
+  async function persistServiceShiftNotes(payload: ServiceOrderModel) {
+    if (!restaurantId) throw new Error("Ristorante non selezionato.");
+
+    const notes = serializeServiceOrder(payload);
+
+    const up = await supabase
+      .from("service_shifts")
+      .upsert(
+        { restaurant_id: restaurantId, service_date: date, notes } as any,
+        { onConflict: "restaurant_id,service_date" },
+      )
+      .select("*")
+      .maybeSingle();
+
+    if (up.error) throw up.error;
+    return up.data ?? null;
+  }
+
+    async function save() {
     if (!restaurantId) return;
     setSaving(true);
 
     try {
-      const payload: ServiceOrderModel = {
-        ...model,
-        adults: clampInt(model.adults),
-        children: clampInt(model.children),
-        version: model.version || 2,
-        updated_at_iso: new Date().toISOString(),
-      };
+      const payload = buildServiceOrderPayload();
 
-      const notes = serializeServiceOrder(payload);
+      await persistServiceShiftNotes(payload);
 
-      const up = await supabase
-        .from("service_shifts")
-        .upsert(
-          { restaurant_id: restaurantId, service_date: date, notes } as any,
-          { onConflict: "restaurant_id,service_date" },
-        )
-        .select("*")
-        .maybeSingle();
-
-      if (up.error) throw up.error;
-
-      // Sync “vista ufficiale” (ops_service_orders) per Hub + Ordini di Servizio
-      // Best-effort: se fallisce non blocchiamo il salvataggio
       try {
         const r = await fetch("/api/admin/service-orders/sync", {
           method: "POST",
@@ -403,14 +419,16 @@ export default function StaffServiceOrdersPage() {
 
         if (!r.ok) {
           await r.json().catch(() => null);
+          showNotice("Salvato, ma la sync vista ufficiale non è riuscita.", "warn");
         } else {
           await r.json().catch(() => null);
+          showNotice("Ordine di servizio salvato.", "success");
         }
       } catch {
-        // ignore
+        showNotice("Salvato, ma la sync vista ufficiale non è riuscita.", "warn");
       }
     } catch (e: any) {
-      alert(e?.message || "Errore salvataggio.");
+      showNotice(e?.message || "Errore salvataggio.", "error");
     } finally {
       setSaving(false);
     }
@@ -494,29 +512,12 @@ export default function StaffServiceOrdersPage() {
     return lines.join("\n");
   }
 
-  async function ensureSyncedServiceOrder(): Promise<string | null> {
+    async function ensureSyncedServiceOrder(): Promise<string | null> {
     if (!restaurantId) return null;
 
-    const payload: ServiceOrderModel = {
-      ...model,
-      adults: clampInt(model.adults),
-      children: clampInt(model.children),
-      version: model.version || 2,
-      updated_at_iso: new Date().toISOString(),
-    };
+    const payload = buildServiceOrderPayload();
 
-    const notes = serializeServiceOrder(payload);
-
-    const up = await supabase
-      .from("service_shifts")
-      .upsert(
-        { restaurant_id: restaurantId, service_date: date, notes } as any,
-        { onConflict: "restaurant_id,service_date" },
-      )
-      .select("*")
-      .maybeSingle();
-
-    if (up.error) throw up.error;
+    await persistServiceShiftNotes(payload);
 
     const r = await fetch("/api/admin/service-orders/sync", {
       method: "POST",
@@ -618,7 +619,7 @@ export default function StaffServiceOrdersPage() {
 
     const phone = findDeptPhone(dept);
     if (!phone) {
-      alert("Numero WhatsApp non configurato per questo reparto.");
+      showNotice("Numero WhatsApp non configurato per questo reparto.", "warn");
       return;
     }
 
@@ -653,7 +654,7 @@ export default function StaffServiceOrdersPage() {
       .filter((x) => !!x.phone);
 
     if (!list.length) {
-      alert("Nessun reparto ha WhatsApp configurato.");
+      showNotice("Nessun reparto ha WhatsApp configurato.", "warn");
       return;
     }
 
@@ -671,6 +672,7 @@ export default function StaffServiceOrdersPage() {
       const x = list[i];
       if (!x) {
         setSendingAll(false);
+        showNotice("Apertura WhatsApp completata per i reparti configurati.", "success");
         return;
       }
 
@@ -711,21 +713,32 @@ export default function StaffServiceOrdersPage() {
     window.open(url, "_blank", "noopener,noreferrer");
   }
 
-  function sendTelegramAll() {
-    // Telegram share non “seleziona chat” in automatico, quindi “a tutti” = apriamo share più volte
+    function sendTelegramAll() {
+    const ids = departments.map((d) => d.id).filter(Boolean);
+    if (!ids.length) {
+      showNotice("Nessun reparto disponibile per Telegram.", "warn");
+      return;
+    }
+
     let i = 0;
-    const ids = departments.map((d) => d.id);
     const tick = () => {
       const id = ids[i];
-      if (!id) return;
+      if (!id) {
+        showNotice("Apertura Telegram completata per i reparti disponibili.", "success");
+        return;
+      }
+
       window.open(
         telegramShareUrl(buildDeptMessage(id)),
         "_blank",
         "noopener,noreferrer",
       );
+
       i += 1;
       if (i < ids.length) setTimeout(tick, 350);
+      else showNotice("Apertura Telegram completata per i reparti disponibili.", "success");
     };
+
     tick();
   }
 
@@ -826,6 +839,27 @@ export default function StaffServiceOrdersPage() {
       </div>
 
       <div className="mx-auto max-w-7xl px-4 py-5 space-y-4">
+                {notice ? (
+          <div
+            className={cls(
+              "rounded-2xl px-4 py-3 text-sm flex items-start justify-between gap-3",
+              noticeTone === "success"
+                ? "border border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
+                : noticeTone === "warn"
+                  ? "border border-amber-500/30 bg-amber-500/10 text-amber-200"
+                  : "border border-rose-500/30 bg-rose-500/10 text-rose-200",
+            )}
+          >
+            <span>{notice}</span>
+            <button
+              type="button"
+              onClick={() => setNotice(null)}
+              className="text-xs opacity-80 hover:opacity-100"
+            >
+              Chiudi
+            </button>
+          </div>
+        ) : null}
         {/* Day + Actions */}
         <div className="rounded-2xl border border-white/10 bg-white/5 backdrop-blur-xl p-4 shadow-[0_0_0_1px_rgba(255,255,255,0.04)]">
           <div className="flex flex-col md:flex-row gap-3 md:items-end">

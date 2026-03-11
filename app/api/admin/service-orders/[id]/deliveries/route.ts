@@ -223,10 +223,28 @@ function buildDispatchUrl(origin: string, token: string): string {
   return `${origin.replace(/\/+$/, "")}/d/${encodeURIComponent(token)}`;
 }
 
+function extractStaffName(row: any): string | null {
+  const direct = safeStr(row?.staff_name, 160);
+  if (direct) return direct;
+
+  const rel = row?.staff_people;
+  if (Array.isArray(rel)) {
+    const first = rel[0];
+    const fullName = safeStr(first?.full_name, 160);
+    return fullName || null;
+  }
+
+  const fullName = safeStr(rel?.full_name, 160);
+  return fullName || null;
+}
+
 function toDeliveryDto(row: any, origin: string) {
   const dispatchToken = safeStr(row?.dispatch_token, 200) || null;
+  const staffName = extractStaffName(row);
+
   return {
     ...row,
+    staff_name: staffName,
     dispatch_token: dispatchToken,
     dispatch_url: dispatchToken ? buildDispatchUrl(origin, dispatchToken) : null,
     dispatch_token_expires_at: row?.dispatch_token_expires_at || null,
@@ -305,8 +323,8 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
     const { data: rows, error: qErr } = await admin
       .from("ops_service_order_deliveries")
       .select(
-        "id,order_id,restaurant_id,staff_id,phone,status,opened_at,sent_at,created_at,updated_at,meta,request_id,actor_user_id,dispatch_token,dispatch_token_expires_at",
-      )
+  "id,order_id,restaurant_id,staff_id,phone,status,opened_at,sent_at,created_at,updated_at,meta,request_id,actor_user_id,dispatch_token,dispatch_token_expires_at,staff_people(full_name)",
+)
       .eq("restaurant_id", restaurantId)
       .eq("order_id", orderId)
       .order("created_at", { ascending: false });
@@ -470,7 +488,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       const { data: existing, error: exErr } = await admin
         .from("ops_service_order_deliveries")
         .select(
-          "id,order_id,restaurant_id,staff_id,phone,status,opened_at,sent_at,created_at,updated_at,meta,request_id,actor_user_id,dispatch_token,dispatch_token_expires_at",
+          "id,order_id,restaurant_id,staff_id,phone,status,opened_at,sent_at,created_at,updated_at,meta,request_id,actor_user_id,dispatch_token,dispatch_token_expires_at,staff_people(full_name)",
         )
         .eq("restaurant_id", restaurantId)
         .eq("request_id", requestId)
@@ -529,7 +547,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
         updated_at: nowIso,
       })
       .select(
-        "id,order_id,restaurant_id,staff_id,phone,status,opened_at,sent_at,created_at,updated_at,meta,request_id,actor_user_id,dispatch_token,dispatch_token_expires_at",
+        "id,order_id,restaurant_id,staff_id,phone,status,opened_at,sent_at,created_at,updated_at,meta,request_id,actor_user_id,dispatch_token,dispatch_token_expires_at,staff_people(full_name)",
       )
       .maybeSingle();
 
@@ -538,7 +556,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
         const { data: existing2, error: exErr2 } = await admin
           .from("ops_service_order_deliveries")
           .select(
-            "id,order_id,restaurant_id,staff_id,phone,status,opened_at,sent_at,created_at,updated_at,meta,request_id,actor_user_id,dispatch_token,dispatch_token_expires_at",
+            "id,order_id,restaurant_id,staff_id,phone,status,opened_at,sent_at,created_at,updated_at,meta,request_id,actor_user_id,dispatch_token,dispatch_token_expires_at,staff_people(full_name)",
           )
           .eq("restaurant_id", restaurantId)
           .eq("request_id", requestId)

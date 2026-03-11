@@ -20,6 +20,8 @@ import {
   Send,
   Package2,
   FileText,
+  MessageCircle,
+  ChevronDown,
 } from "lucide-react";
 import { useRestaurantStore } from "@/lib/store";
 import { supabase } from "@/lib/supabaseClient";
@@ -110,13 +112,10 @@ function isFutureIso(iso?: string | null) {
   return t > Date.now();
 }
 
-async function copyText(text: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-    alert("Link copiato.");
-  } catch {
-    alert("Copia non riuscita.");
-  }
+function waMeUrl(phoneRaw: string, message: string) {
+  const digits = String(phoneRaw || "").replace(/[^\d]/g, "");
+  const text = encodeURIComponent(message);
+  return `https://wa.me/${digits}?text=${text}`;
 }
 
 // -------------------------
@@ -175,6 +174,7 @@ type DeliveryApiRaw = {
   order_id?: string | null;
   restaurant_id?: string | null;
   staff_id?: string | null;
+  staff_name?: string | null;
   phone?: string | null;
   status?: string | null;
   opened_at?: string | null;
@@ -192,6 +192,7 @@ type Delivery = {
   order_id: string;
   restaurant_id: string;
   staff_id?: string;
+  staff_name?: string;
   phone?: string;
   status: string;
   opened_at?: string;
@@ -231,6 +232,7 @@ function normalizeDelivery(raw: DeliveryApiRaw): Delivery | null {
     order_id,
     restaurant_id,
     staff_id: asNonEmptyString(raw.staff_id),
+    staff_name: asNonEmptyString(raw.staff_name),
     phone: asNonEmptyString(raw.phone),
     status,
     opened_at: asNonEmptyString(raw.opened_at),
@@ -311,6 +313,22 @@ export default function AdminServiceOrderDetailPage() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+    const [notice, setNotice] = useState<string | null>(null);
+  const [noticeTone, setNoticeTone] = useState<"success" | "error" | "warn">("success");
+
+  function showNotice(message: string, tone: "success" | "error" | "warn" = "success") {
+    setNotice(message);
+    setNoticeTone(tone);
+  }
+
+  async function handleCopyText(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      showNotice("Link copiato.", "success");
+    } catch {
+      showNotice("Copia non riuscita.", "error");
+    }
+  }
 
   const [order, setOrder] = useState<Order | null>(null);
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
@@ -504,6 +522,27 @@ export default function AdminServiceOrderDetailPage() {
         </div>
       ) : null}
 
+            {notice ? (
+        <div
+          className={`mt-6 rounded-xl px-3 py-2 text-sm flex items-start justify-between gap-3 ${
+            noticeTone === "success"
+              ? "border border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
+              : noticeTone === "warn"
+                ? "border border-amber-500/30 bg-amber-500/10 text-amber-200"
+                : "border border-rose-500/30 bg-rose-500/10 text-rose-200"
+          }`}
+        >
+          <span>{notice}</span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            className="text-xs opacity-80 hover:opacity-100"
+          >
+            Chiudi
+          </button>
+        </div>
+      ) : null}
+
       {loading ? (
         <div className="mt-8 text-center text-slate-400 text-sm">Caricamento…</div>
       ) : order ? (
@@ -540,9 +579,17 @@ export default function AdminServiceOrderDetailPage() {
               <div className="text-xs text-slate-400 uppercase tracking-[0.18em]">
                 Dati collegati (per AI / tracciamento)
               </div>
-              <pre className="mt-2 overflow-auto text-xs text-slate-300">
-                {JSON.stringify(order.targets ?? {}, null, 2)}
-              </pre>
+
+              <details className="mt-3 group">
+                <summary className="flex cursor-pointer list-none items-center gap-2 text-sm text-slate-200">
+                  <ChevronDown className="w-4 h-4 transition group-open:rotate-180" />
+                  <span>Dettaglio tecnico targets</span>
+                </summary>
+
+                <pre className="mt-3 overflow-auto rounded-2xl border border-white/10 bg-slate-950/50 p-3 text-xs text-slate-300">
+                  {JSON.stringify(order.targets ?? {}, null, 2)}
+                </pre>
+              </details>
             </div>
           </section>
 
@@ -620,7 +667,14 @@ export default function AdminServiceOrderDetailPage() {
                               </div>
                               <div className="mt-2 flex items-center gap-2 text-sm text-slate-100">
                                 <User className="w-4 h-4 text-slate-400" />
-                                <span className="truncate">{d.staff_id || "—"}</span>
+                                <div className="min-w-0">
+                                  <div className="truncate">{d.staff_name || d.staff_id || "—"}</div>
+                                  {d.staff_name && d.staff_id ? (
+                                    <div className="text-[11px] text-slate-500 truncate">
+                                      ID: {d.staff_id}
+                                    </div>
+                                  ) : null}
+                                </div>
                               </div>
                             </div>
 
@@ -652,7 +706,7 @@ export default function AdminServiceOrderDetailPage() {
                               <div className="mt-3 flex flex-wrap gap-2">
                                 <button
                                   type="button"
-                                  onClick={() => void copyText(d.dispatch_url!)}
+                                  onClick={() => void handleCopyText(d.dispatch_url!)}
                                   className="inline-flex items-center gap-2 rounded-xl px-3 py-2 border border-white/10 bg-white/5 hover:bg-white/10 text-xs text-slate-200"
                                 >
                                   <Copy className="w-3.5 h-3.5" />
@@ -668,6 +722,21 @@ export default function AdminServiceOrderDetailPage() {
                                   <ExternalLink className="w-3.5 h-3.5" />
                                   Apri pagina reparto
                                 </a>
+
+                                {d.phone ? (
+                                  <a
+                                    href={waMeUrl(
+                                      d.phone,
+                                      `Ciao, ti contatto in merito all'ordine di servizio "${order?.title || "Ordine di servizio"}".`,
+                                    )}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-2 rounded-xl px-3 py-2 border border-emerald-400/20 bg-emerald-500/10 hover:bg-emerald-500/15 text-xs text-emerald-200"
+                                  >
+                                    <MessageCircle className="w-3.5 h-3.5" />
+                                    Apri WhatsApp
+                                  </a>
+                                ) : null}
                               </div>
                             </div>
                           ) : (
