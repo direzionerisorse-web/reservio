@@ -446,15 +446,25 @@ export default function AssistantWidget() {
 
   const [feedbackByMsgId, setFeedbackByMsgId] = useState<Record<string, FeedbackRating>>({});
 
-  const scrollRef = useRef<HTMLDivElement | null>(null);
+   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const autoListenRef = useRef(false);
+  const loadingRef = useRef(false);
 
   const [isAtBottom, setIsAtBottom] = useState(true);
   const [unseenCount, setUnseenCount] = useState(0);
   const lastLenRef = useRef<number>(messages.length);
   const justSentRef = useRef<boolean>(false);
+
+    useEffect(() => {
+    autoListenRef.current = autoListen;
+  }, [autoListen]);
+
+  useEffect(() => {
+    loadingRef.current = loading;
+  }, [loading]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -851,7 +861,7 @@ export default function AssistantWidget() {
     [loading, restaurantId, navigationRules, navigate, speakIfEnabled, logInteraction, pathname],
   );
 
-  const processVoiceTranscript = useCallback(
+   const processVoiceTranscript = useCallback(
     (transcriptRaw: string) => {
       const transcript = String(transcriptRaw || "").trim();
       if (!transcript) return;
@@ -874,12 +884,18 @@ export default function AssistantWidget() {
 
       sendInputModeRef.current = "voice";
       setOpen(true);
-      void sendMessage(cleaned);
+      setInput(cleaned);
+
+      window.setTimeout(() => {
+        if (!loadingRef.current) {
+          void sendMessage(cleaned);
+        }
+      }, 80);
     },
     [sendMessage],
   );
 
-  useEffect(() => {
+    useEffect(() => {
     if (!isAdminRoute) return;
     if (typeof window === "undefined") return;
 
@@ -892,10 +908,10 @@ export default function AssistantWidget() {
     recognition.lang = "it-IT";
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
-    recognition.continuous = true;
+    recognition.continuous = false;
 
     recognition.onend = () => {
-      if (autoListen) {
+      if (autoListenRef.current && !loadingRef.current) {
         try {
           recognition.start();
         } catch {
@@ -931,7 +947,7 @@ export default function AssistantWidget() {
         //
       }
     };
-  }, [autoListen, isAdminRoute]);
+  }, [isAdminRoute]);
 
   const toggleListen = useCallback(() => {
     if (!hasSpeechInput || !recognitionRef.current) return;
@@ -951,10 +967,17 @@ export default function AssistantWidget() {
     setError(null);
     setAutoListen(true);
 
-    recognition.onresult = (e: SpeechRecognitionEvent) => {
-      const lastIdx = (e?.results?.length || 1) - 1;
-      const transcript = e?.results?.[lastIdx]?.[0]?.transcript as string;
+        recognition.onresult = (e: SpeechRecognitionEvent) => {
+      const parts: string[] = [];
+
+      for (let i = 0; i < (e?.results?.length || 0); i += 1) {
+        const txt = e?.results?.[i]?.[0]?.transcript;
+        if (txt) parts.push(String(txt));
+      }
+
+      const transcript = parts.join(" ").trim();
       if (transcript) processVoiceTranscript(transcript);
+
       try {
         inputRef.current?.focus?.();
       } catch {
