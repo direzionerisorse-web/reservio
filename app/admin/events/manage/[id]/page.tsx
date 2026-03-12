@@ -473,6 +473,11 @@ export default function EventManageDetailPage() {
     return `/admin/events/menus/builder?${qp.toString()}`;
   }, [row]);
 
+  const menuPrintHref = useMemo(() => {
+    if (!linkedMenu?.id) return "";
+    return `/admin/events/menus/print/${encodeURIComponent(linkedMenu.id)}`;
+  }, [linkedMenu?.id]);
+
   const linkedMenuItems = useMemo(
     () => normalizeMenuItems(linkedMenu?.items),
     [linkedMenu?.items],
@@ -508,6 +513,16 @@ export default function EventManageDetailPage() {
             <Printer className="h-4 w-4" />
             Stampa
           </button>
+
+          {linkedMenu?.id ? (
+            <Link
+              href={menuPrintHref}
+              className="inline-flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-100 transition hover:bg-emerald-500/15"
+            >
+              <Printer className="h-4 w-4" />
+              Stampa menu
+            </Link>
+          ) : null}
 
           <Link
             href={menuBuilderHref}
@@ -681,13 +696,25 @@ export default function EventManageDetailPage() {
                     </div>
                   </div>
 
-                  <Link
-                    href={menuBuilderHref}
-                    className="inline-flex items-center gap-2 rounded-2xl border border-violet-500/30 bg-violet-500/10 px-4 py-2 text-sm text-violet-100 transition hover:bg-violet-500/15"
-                  >
-                    <Pencil className="h-4 w-4" />
-                    Apri / modifica menu
-                  </Link>
+                  <div className="flex flex-wrap gap-2">
+                    {linkedMenu?.id ? (
+                      <Link
+                        href={menuPrintHref}
+                        className="inline-flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-100 transition hover:bg-emerald-500/15"
+                      >
+                        <Printer className="h-4 w-4" />
+                        Stampa menu
+                      </Link>
+                    ) : null}
+
+                    <Link
+                      href={menuBuilderHref}
+                      className="inline-flex items-center gap-2 rounded-2xl border border-violet-500/30 bg-violet-500/10 px-4 py-2 text-sm text-violet-100 transition hover:bg-violet-500/15"
+                    >
+                      <Pencil className="h-4 w-4" />
+                      Apri / modifica menu
+                    </Link>
+                  </div>
                 </div>
 
                 {String(linkedMenu.notes || "").trim() ? (
