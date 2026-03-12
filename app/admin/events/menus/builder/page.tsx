@@ -233,6 +233,11 @@ export default function EventMenuBuilderPage() {
     !!restaurantId &&
     !!quickFullName.trim();
 
+  const menuPrintHref = useMemo(() => {
+    if (!existingMenuId) return "";
+    return `/admin/events/menus/print/${encodeURIComponent(existingMenuId)}`;
+  }, [existingMenuId]);
+
   useEffect(() => {
     if (!linkedEventSheetId && activeRestaurantId) {
       setRestaurantId(activeRestaurantId);
@@ -516,6 +521,16 @@ export default function EventMenuBuilderPage() {
             <Printer className="h-4 w-4" />
             Stampa bozza
           </button>
+
+          {existingMenuId ? (
+            <Link
+              href={menuPrintHref}
+              className="inline-flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-100 transition hover:bg-emerald-500/15"
+            >
+              <Printer className="h-4 w-4" />
+              Stampa menu
+            </Link>
+          ) : null}
 
           <button
             type="button"
@@ -804,6 +819,16 @@ export default function EventMenuBuilderPage() {
               >
                 <FileText className="h-4 w-4" />
                 Torna alla scheda evento
+              </Link>
+            ) : null}
+
+            {existingMenuId ? (
+              <Link
+                href={menuPrintHref}
+                className="inline-flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-100 transition hover:bg-emerald-500/15"
+              >
+                <Printer className="h-4 w-4" />
+                Stampa menu
               </Link>
             ) : null}
 
