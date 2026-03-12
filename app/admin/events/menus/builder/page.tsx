@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { supabase } from "@/lib/supabaseClient";
 import {
   ArrowLeft,
   FileText,
@@ -12,6 +13,10 @@ import {
   UtensilsCrossed,
   Plus,
   Trash2,
+  Save,
+  Loader2,
+  CheckCircle2,
+  AlertTriangle,
 } from "lucide-react";
 
 type MenuTemplate = {
@@ -19,6 +24,23 @@ type MenuTemplate = {
   name: string;
   notes: string;
   items: string[];
+};
+
+type EventInquiryRow = {
+  id: string;
+  restaurant_id: string;
+};
+
+type EventMenuRow = {
+  id: string;
+  inquiry_id: string;
+  restaurant_id: string;
+  name: string;
+  notes: string | null;
+  items: unknown;
+  template_id: string | null;
+  created_at: string;
+  updated_at: string;
 };
 
 const MENU_TEMPLATES: MenuTemplate[] = [
@@ -76,6 +98,39 @@ function safeValue(v: string | null) {
   return String(v || "").trim();
 }
 
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+
+function normalizeMenuItems(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+
+  const flat: string[] = [];
+  for (const item of value) {
+    if (typeof item === "string") {
+      const trimmed = item.trim();
+      if (trimmed) flat.push(trimmed);
+      continue;
+    }
+
+    if (
+      item &&
+      typeof item === "object" &&
+      "items" in item &&
+      Array.isArray((item as { items?: unknown }).items)
+    ) {
+      for (const nested of (item as { items?: unknown[] }).items || []) {
+        if (typeof nested === "string") {
+          const trimmed = nested.trim();
+          if (trimmed) flat.push(trimmed);
+        }
+      }
+    }
+  }
+
+  return flat;
+}
+
 export default function EventMenuBuilderPage() {
   const sp = useSearchParams();
 
@@ -100,6 +155,13 @@ export default function EventMenuBuilderPage() {
   const [menuName, setMenuName] = useState(initialTitle);
   const [menuNotes, setMenuNotes] = useState(template?.notes || "");
   const [items, setItems] = useState<string[]>(template?.items || [""]);
+  const [restaurantId, setRestaurantId] = useState("");
+  const [existingMenuId, setExistingMenuId] = useState("");
+  const [loadingExisting, setLoadingExisting] = useState(false);
+  const [saveBusy, setSaveBusy] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [saveError, setSaveError] = useState("");
+  const [saveSuccess, setSaveSuccess] = useState("");
 
   function updateItem(index: number, value: string) {
     setItems((prev) => prev.map((x, i) => (i === index ? value : x)));
@@ -117,6 +179,161 @@ export default function EventMenuBuilderPage() {
     () => items.map((x) => x.trim()).filter(Boolean),
     [items],
   );
+
+  const canSave =
+    !!eventSheetId && !!restaurantId && !!menuName.trim() && cleanItems.length > 0;
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadLinkedMenu() {
+      if (!eventSheetId) {
+        setRestaurantId("");
+        setExistingMenuId("");
+        setLoadError("");
+        return;
+      }
+
+      setLoadingExisting(true);
+      setLoadError("");
+      setSaveSuccess("");
+
+      const inquiryRes = await supabase
+        .from("event_inquiries")
+        .select("id, restaurant_id")
+        .eq("id", eventSheetId)
+        .maybeSingle<EventInquiryRow>();
+
+      if (cancelled) return;
+
+      if (inquiryRes.error || !inquiryRes.data?.restaurant_id) {
+        setRestaurantId("");
+        setExistingMenuId("");
+        setLoadError(
+          "Scheda evento non trovata o non accessibile. Salvataggio menu bloccato.",
+        );
+        setLoadingExisting(false);
+        return;
+      }
+
+      setRestaurantId(inquiryRes.data.restaurant_id);
+
+      const menuRes = await supabase
+        .from("event_menus")
+        .select(
+          "id, inquiry_id, restaurant_id, name, notes, items, template_id, created_at, updated_at",
+        )
+        .eq("inquiry_id", eventSheetId)
+        .eq("restaurant_id", inquiryRes.data.restaurant_id)
+        .order("updated_at", { ascending: false })
+        .limit(1);
+
+      if (cancelled) return;
+
+      if (menuRes.error) {
+        setExistingMenuId("");
+        setLoadError("Menu esistente non leggibile. Puoi comunque riprovare.");
+        setLoadingExisting(false);
+        return;
+      }
+
+      const row = (menuRes.data?.[0] as EventMenuRow | undefined) || undefined;
+
+      if (row) {
+        setExistingMenuId(row.id);
+        setMenuName(row.name || initialTitle);
+        setMenuNotes(row.notes || "");
+        setItems(normalizeMenuItems(row.items).length ? normalizeMenuItems(row.items) : [""]);
+      } else {
+        setExistingMenuId("");
+      }
+
+      setLoadingExisting(false);
+    }
+
+    void loadLinkedMenu();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [eventSheetId, initialTitle]);
+
+  async function handleSaveMenu() {
+    if (!eventSheetId) {
+      setSaveError("Scheda evento mancante. Collega il builder a una scheda evento.");
+      setSaveSuccess("");
+      return;
+    }
+
+    if (!restaurantId) {
+      setSaveError("Restaurant non risolto dalla scheda evento. Salvataggio bloccato.");
+      setSaveSuccess("");
+      return;
+    }
+
+    const cleanName = menuName.trim();
+    if (!cleanName) {
+      setSaveError("Inserisci un nome menu prima di salvare.");
+      setSaveSuccess("");
+      return;
+    }
+
+    if (!cleanItems.length) {
+      setSaveError("Inserisci almeno una voce menu prima di salvare.");
+      setSaveSuccess("");
+      return;
+    }
+
+    setSaveBusy(true);
+    setSaveError("");
+    setSaveSuccess("");
+
+    const payload = {
+      restaurant_id: restaurantId,
+      inquiry_id: eventSheetId,
+      name: cleanName,
+      notes: menuNotes.trim() || null,
+      items: cleanItems,
+      template_id: templateId || null,
+    };
+
+    if (existingMenuId) {
+      const { error } = await supabase
+        .from("event_menus")
+        .update(payload)
+        .eq("id", existingMenuId)
+        .eq("restaurant_id", restaurantId)
+        .eq("inquiry_id", eventSheetId);
+
+      if (error) {
+        setSaveBusy(false);
+        setSaveError(error.message || "Salvataggio menu non riuscito.");
+        return;
+      }
+
+      setSaveBusy(false);
+      setSaveSuccess("Menu aggiornato correttamente.");
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from("event_menus")
+      .insert(payload)
+      .select("id")
+      .single<{ id: string }>();
+
+    if (error || !data?.id) {
+      setSaveBusy(false);
+      setSaveError(error?.message || "Creazione menu non riuscita.");
+      return;
+    }
+
+    setExistingMenuId(data.id);
+    setSaveBusy(false);
+    setSaveSuccess("Menu salvato correttamente.");
+  }
+
+  const saveLabel = existingMenuId ? "Aggiorna menu" : "Salva menu";
 
   return (
     <div className="mx-auto max-w-6xl print:max-w-none">
@@ -162,8 +379,54 @@ export default function EventMenuBuilderPage() {
             <Printer className="h-4 w-4" />
             Stampa bozza
           </button>
+
+          <button
+            type="button"
+            onClick={() => void handleSaveMenu()}
+            disabled={!canSave || saveBusy || loadingExisting}
+            className="inline-flex items-center gap-2 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2 text-sm text-cyan-100 transition hover:bg-cyan-500/15 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {saveBusy ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Save className="h-4 w-4" />
+            )}
+            {saveLabel}
+          </button>
         </div>
       </header>
+
+      {(loadingExisting || loadError || saveError || saveSuccess) && (
+        <section className="mb-6 grid gap-3 print:hidden">
+          {loadingExisting ? (
+            <div className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-slate-300">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Caricamento menu collegato in corso…
+            </div>
+          ) : null}
+
+          {loadError ? (
+            <div className="inline-flex items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
+              <AlertTriangle className="h-4 w-4" />
+              {loadError}
+            </div>
+          ) : null}
+
+          {saveError ? (
+            <div className="inline-flex items-center gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-100">
+              <AlertTriangle className="h-4 w-4" />
+              {saveError}
+            </div>
+          ) : null}
+
+          {saveSuccess ? (
+            <div className="inline-flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-100">
+              <CheckCircle2 className="h-4 w-4" />
+              {saveSuccess}
+            </div>
+          ) : null}
+        </section>
+      )}
 
       <section className="grid gap-4 md:grid-cols-3">
         <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 md:col-span-2">
@@ -247,6 +510,19 @@ export default function EventMenuBuilderPage() {
                 Pax
               </div>
               <div className="mt-1 text-slate-200">{guests || "—"}</div>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-black/10 p-3">
+              <div className="text-[11px] uppercase tracking-[0.16em] text-slate-500">
+                Stato persistenza
+              </div>
+              <div className="mt-1 text-slate-200">
+                {!eventSheetId
+                  ? "Bloccata: manca scheda evento"
+                  : existingMenuId
+                    ? "Menu già salvato"
+                    : "Pronto per primo salvataggio"}
+              </div>
             </div>
           </div>
 
@@ -371,8 +647,9 @@ export default function EventMenuBuilderPage() {
         </div>
 
         <p className="text-sm text-slate-300">
-          In E4.5c potremo aggiungere persistenza reale, collegamento DB alla
-          scheda evento e export PDF/DOCX del menu cliente.
+          Dopo questo salvataggio reale possiamo collegare il menu alla scheda
+          evento con lettura diretta e preparare export PDF/DOCX del menu
+          cliente.
         </p>
       </section>
     </div>
