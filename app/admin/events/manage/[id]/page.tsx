@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
+import { supabase } from "@/lib/supabaseClient";
 import {
   ArrowLeft,
   Calendar,
@@ -14,6 +15,8 @@ import {
   ExternalLink,
   MessageSquare,
   UtensilsCrossed,
+  Pencil,
+  CheckCircle2,
 } from "lucide-react";
 
 type InquiryDetail = {
@@ -37,6 +40,18 @@ type InquiryDetail = {
   actor_user_id?: string | null;
   service_order_id?: string | null;
   meta?: Record<string, unknown> | null;
+};
+
+type EventMenuRow = {
+  id: string;
+  inquiry_id: string;
+  restaurant_id: string;
+  name: string;
+  notes: string | null;
+  items: unknown;
+  template_id: string | null;
+  created_at: string;
+  updated_at: string;
 };
 
 type CommunicationItem = {
@@ -294,6 +309,36 @@ function directionChipCls(direction: CommunicationItem["direction"]) {
   return "border-violet-500/30 bg-violet-500/15 text-violet-200";
 }
 
+function normalizeMenuItems(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+
+  const out: string[] = [];
+
+  for (const item of value) {
+    if (typeof item === "string") {
+      const s = item.trim();
+      if (s) out.push(s);
+      continue;
+    }
+
+    if (
+      item &&
+      typeof item === "object" &&
+      "items" in item &&
+      Array.isArray((item as { items?: unknown }).items)
+    ) {
+      for (const nested of (item as { items?: unknown[] }).items || []) {
+        if (typeof nested === "string") {
+          const s = nested.trim();
+          if (s) out.push(s);
+        }
+      }
+    }
+  }
+
+  return out;
+}
+
 function InfoRow({
   label,
   value,
@@ -316,6 +361,9 @@ export default function EventManageDetailPage() {
   const id = useMemo(() => String(params?.id || "").trim(), [params]);
 
   const [row, setRow] = useState<InquiryDetail | null>(null);
+  const [linkedMenu, setLinkedMenu] = useState<EventMenuRow | null>(null);
+  const [menuLoading, setMenuLoading] = useState(false);
+  const [menuError, setMenuError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
 
@@ -367,6 +415,50 @@ export default function EventManageDetailPage() {
     void load();
   }, [id]);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadLinkedMenu() {
+      if (!row?.id || !row.restaurant_id) {
+        setLinkedMenu(null);
+        setMenuError(null);
+        return;
+      }
+
+      setMenuLoading(true);
+      setMenuError(null);
+
+      const { data, error } = await supabase
+        .from("event_menus")
+        .select(
+          "id, inquiry_id, restaurant_id, name, notes, items, template_id, created_at, updated_at",
+        )
+        .eq("inquiry_id", row.id)
+        .eq("restaurant_id", row.restaurant_id)
+        .order("updated_at", { ascending: false })
+        .limit(1);
+
+      if (cancelled) return;
+
+      if (error) {
+        setLinkedMenu(null);
+        setMenuError("Menu collegato non leggibile al momento.");
+        setMenuLoading(false);
+        return;
+      }
+
+      const firstRow = (data?.[0] as EventMenuRow | undefined) || null;
+      setLinkedMenu(firstRow);
+      setMenuLoading(false);
+    }
+
+    void loadLinkedMenu();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [row?.id, row?.restaurant_id]);
+
   const communications = useMemo(() => extractCommunications(row), [row]);
 
   const menuBuilderHref = useMemo(() => {
@@ -380,6 +472,11 @@ export default function EventManageDetailPage() {
     }
     return `/admin/events/menus/builder?${qp.toString()}`;
   }, [row]);
+
+  const linkedMenuItems = useMemo(
+    () => normalizeMenuItems(linkedMenu?.items),
+    [linkedMenu?.items],
+  );
 
   return (
     <div className="mx-auto max-w-5xl print:max-w-none">
@@ -417,7 +514,7 @@ export default function EventManageDetailPage() {
             className="inline-flex items-center gap-2 rounded-2xl border border-violet-500/30 bg-violet-500/10 px-4 py-2 text-sm text-violet-100 transition hover:bg-violet-500/15"
           >
             <UtensilsCrossed className="h-4 w-4" />
-            Crea menu personalizzato
+            {linkedMenu ? "Modifica menu personalizzato" : "Crea menu personalizzato"}
           </Link>
 
           {row?.service_order_id ? (
@@ -548,6 +645,81 @@ export default function EventManageDetailPage() {
                 <InfoRow label="Request ID" value={row.request_id} />
               </div>
             </div>
+          </section>
+
+          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
+            <div className="mb-4 inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-slate-400">
+              <UtensilsCrossed className="h-4 w-4" />
+              Menu evento collegato
+            </div>
+
+            {menuLoading ? (
+              <div className="rounded-2xl border border-white/10 bg-black/10 p-4 text-sm text-slate-400">
+                Caricamento menu collegato…
+              </div>
+            ) : menuError ? (
+              <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm text-amber-100">
+                {menuError}
+              </div>
+            ) : linkedMenu ? (
+              <div className="space-y-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <div className="text-lg font-semibold text-slate-50">
+                        {linkedMenu.name || "Menu evento"}
+                      </div>
+
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[11px] text-emerald-200">
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Menu salvato
+                      </span>
+                    </div>
+
+                    <div className="mt-1 text-xs text-slate-500">
+                      Ultimo aggiornamento: {fmtDateTime(linkedMenu.updated_at)}
+                    </div>
+                  </div>
+
+                  <Link
+                    href={menuBuilderHref}
+                    className="inline-flex items-center gap-2 rounded-2xl border border-violet-500/30 bg-violet-500/10 px-4 py-2 text-sm text-violet-100 transition hover:bg-violet-500/15"
+                  >
+                    <Pencil className="h-4 w-4" />
+                    Apri / modifica menu
+                  </Link>
+                </div>
+
+                {String(linkedMenu.notes || "").trim() ? (
+                  <div className="rounded-2xl border border-white/10 bg-black/10 p-4 text-sm leading-6 text-slate-200 whitespace-pre-wrap">
+                    {linkedMenu.notes}
+                  </div>
+                ) : null}
+
+                <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
+                  <div className="mb-3 text-sm font-semibold text-slate-200">
+                    Voci menu
+                  </div>
+
+                  {linkedMenuItems.length ? (
+                    <ul className="space-y-2 text-sm text-slate-300">
+                      {linkedMenuItems.map((item, idx) => (
+                        <li key={`linked-menu-item:${idx}`}>• {item}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <div className="text-sm text-slate-500">
+                      Nessuna voce disponibile nel menu collegato.
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-dashed border-white/10 bg-black/10 p-4 text-sm text-slate-400">
+                Nessun menu collegato a questa scheda evento. Puoi crearne uno
+                subito dal pulsante in alto.
+              </div>
+            )}
           </section>
 
           <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
