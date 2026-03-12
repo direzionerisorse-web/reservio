@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
+import { useRestaurantStore } from "@/lib/store";
 import {
   ArrowLeft,
   FileText,
@@ -17,6 +18,7 @@ import {
   Loader2,
   CheckCircle2,
   AlertTriangle,
+  UserPlus2,
 } from "lucide-react";
 
 type MenuTemplate = {
@@ -98,7 +100,6 @@ function safeValue(v: string | null) {
   return String(v || "").trim();
 }
 
-
 function normalizeMenuItems(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
 
@@ -128,26 +129,59 @@ function normalizeMenuItems(value: unknown): string[] {
   return flat;
 }
 
+function syncBuilderUrl(params: {
+  templateId: string;
+  mode: string;
+  eventSheetId: string;
+  clientName: string;
+  eventDate: string;
+  guests: string;
+}) {
+  if (typeof window === "undefined") return;
+
+  const qp = new URLSearchParams();
+  if (params.templateId) qp.set("template", params.templateId);
+  if (params.mode) qp.set("mode", params.mode);
+  if (params.eventSheetId) qp.set("eventSheetId", params.eventSheetId);
+  if (params.clientName) qp.set("clientName", params.clientName);
+  if (params.eventDate) qp.set("eventDate", params.eventDate);
+  if (params.guests) qp.set("guests", params.guests);
+
+  const next = `/admin/events/menus/builder?${qp.toString()}`;
+  window.history.replaceState({}, "", next);
+}
+
 export default function EventMenuBuilderPage() {
   const sp = useSearchParams();
 
   const templateId = safeValue(sp.get("template"));
   const mode = safeValue(sp.get("mode")) || "custom";
-  const eventSheetId = safeValue(sp.get("eventSheetId"));
-  const clientName = safeValue(sp.get("clientName"));
-  const eventDate = safeValue(sp.get("eventDate"));
-  const guests = safeValue(sp.get("guests"));
+  const initialEventSheetId = safeValue(sp.get("eventSheetId"));
+  const initialClientName = safeValue(sp.get("clientName"));
+  const initialEventDate = safeValue(sp.get("eventDate"));
+  const initialGuests = safeValue(sp.get("guests"));
+
+  const activeRestaurantId = useRestaurantStore((s: any) => {
+    return (s?.restaurantId || s?.restaurant_id || s?.selectedRestaurantId || "")
+      .toString()
+      .trim();
+  });
 
   const template = useMemo(
     () => MENU_TEMPLATES.find((x) => x.id === templateId) || null,
     [templateId],
   );
 
+  const [linkedEventSheetId, setLinkedEventSheetId] = useState(initialEventSheetId);
+  const [displayClientName, setDisplayClientName] = useState(initialClientName);
+  const [displayEventDate, setDisplayEventDate] = useState(initialEventDate);
+  const [displayGuests, setDisplayGuests] = useState(initialGuests);
+
   const initialTitle = useMemo(() => {
-    if (clientName) return `Menu evento • ${clientName}`;
+    if (displayClientName) return `Menu evento • ${displayClientName}`;
     if (template?.name) return `${template.name} • Personalizzato`;
     return "Nuovo menu evento";
-  }, [clientName, template]);
+  }, [displayClientName, template]);
 
   const [menuName, setMenuName] = useState(initialTitle);
   const [menuNotes, setMenuNotes] = useState(template?.notes || "");
@@ -159,6 +193,17 @@ export default function EventMenuBuilderPage() {
   const [loadError, setLoadError] = useState("");
   const [saveError, setSaveError] = useState("");
   const [saveSuccess, setSaveSuccess] = useState("");
+
+  const [quickFullName, setQuickFullName] = useState(initialClientName);
+  const [quickPhone, setQuickPhone] = useState("");
+  const [quickEmail, setQuickEmail] = useState("");
+  const [quickEventDate, setQuickEventDate] = useState(initialEventDate);
+  const [quickEventTime, setQuickEventTime] = useState("");
+  const [quickGuests, setQuickGuests] = useState(initialGuests);
+  const [quickMessage, setQuickMessage] = useState("");
+  const [quickCreateBusy, setQuickCreateBusy] = useState(false);
+  const [quickCreateError, setQuickCreateError] = useState("");
+  const [quickCreateSuccess, setQuickCreateSuccess] = useState("");
 
   function updateItem(index: number, value: string) {
     setItems((prev) => prev.map((x, i) => (i === index ? value : x)));
@@ -178,14 +223,27 @@ export default function EventMenuBuilderPage() {
   );
 
   const canSave =
-    !!eventSheetId && !!restaurantId && !!menuName.trim() && cleanItems.length > 0;
+    !!linkedEventSheetId &&
+    !!restaurantId &&
+    !!menuName.trim() &&
+    cleanItems.length > 0;
+
+  const canCreateQuickSheet =
+    !linkedEventSheetId &&
+    !!restaurantId &&
+    !!quickFullName.trim();
+
+  useEffect(() => {
+    if (!linkedEventSheetId && activeRestaurantId) {
+      setRestaurantId(activeRestaurantId);
+    }
+  }, [linkedEventSheetId, activeRestaurantId]);
 
   useEffect(() => {
     let cancelled = false;
 
     async function loadLinkedMenu() {
-      if (!eventSheetId) {
-        setRestaurantId("");
+      if (!linkedEventSheetId) {
         setExistingMenuId("");
         setLoadError("");
         return;
@@ -198,7 +256,7 @@ export default function EventMenuBuilderPage() {
       const inquiryRes = await supabase
         .from("event_inquiries")
         .select("id, restaurant_id")
-        .eq("id", eventSheetId)
+        .eq("id", linkedEventSheetId)
         .maybeSingle<EventInquiryRow>();
 
       if (cancelled) return;
@@ -220,7 +278,7 @@ export default function EventMenuBuilderPage() {
         .select(
           "id, inquiry_id, restaurant_id, name, notes, items, template_id, created_at, updated_at",
         )
-        .eq("inquiry_id", eventSheetId)
+        .eq("inquiry_id", linkedEventSheetId)
         .eq("restaurant_id", inquiryRes.data.restaurant_id)
         .order("updated_at", { ascending: false })
         .limit(1);
@@ -240,7 +298,9 @@ export default function EventMenuBuilderPage() {
         setExistingMenuId(row.id);
         setMenuName(row.name || initialTitle);
         setMenuNotes(row.notes || "");
-        setItems(normalizeMenuItems(row.items).length ? normalizeMenuItems(row.items) : [""]);
+        setItems(
+          normalizeMenuItems(row.items).length ? normalizeMenuItems(row.items) : [""],
+        );
       } else {
         setExistingMenuId("");
       }
@@ -253,11 +313,91 @@ export default function EventMenuBuilderPage() {
     return () => {
       cancelled = true;
     };
-  }, [eventSheetId, initialTitle]);
+  }, [linkedEventSheetId, initialTitle]);
+
+  async function handleCreateQuickEventSheet() {
+    if (linkedEventSheetId) {
+      setQuickCreateError("");
+      return;
+    }
+
+    if (!restaurantId) {
+      setQuickCreateError(
+        "Tenant non disponibile. Apri il builder dal ristorante corretto o ricarica la pagina.",
+      );
+      setQuickCreateSuccess("");
+      return;
+    }
+
+    const fullName = quickFullName.trim();
+    if (!fullName) {
+      setQuickCreateError("Inserisci almeno il nome del cliente o referente.");
+      setQuickCreateSuccess("");
+      return;
+    }
+
+    const guestsNum = Number.parseInt(quickGuests.trim(), 10);
+    const guestsTotal =
+      Number.isFinite(guestsNum) && guestsNum > 0 ? guestsNum : null;
+
+    setQuickCreateBusy(true);
+    setQuickCreateError("");
+    setQuickCreateSuccess("");
+
+    const payload = {
+      restaurant_id: restaurantId,
+      full_name: fullName,
+      phone: quickPhone.trim() || null,
+      email: quickEmail.trim() || null,
+      preferred_date: quickEventDate.trim() || null,
+      preferred_time: quickEventTime.trim() || null,
+      guests_total: guestsTotal,
+      message: quickMessage.trim() || null,
+      status: "new",
+      source: "manual_builder",
+    };
+
+    const { data, error } = await supabase
+      .from("event_inquiries")
+      .insert(payload)
+      .select("id, restaurant_id")
+      .single<EventInquiryRow>();
+
+    if (error || !data?.id || !data.restaurant_id) {
+      setQuickCreateBusy(false);
+      setQuickCreateError(
+        error?.message || "Creazione scheda evento non riuscita.",
+      );
+      return;
+    }
+
+    setLinkedEventSheetId(data.id);
+    setRestaurantId(data.restaurant_id);
+    setDisplayClientName(fullName);
+    setDisplayEventDate(quickEventDate.trim());
+    setDisplayGuests(guestsTotal ? String(guestsTotal) : "");
+    setQuickCreateBusy(false);
+    setQuickCreateSuccess("Scheda evento creata e collegata correttamente.");
+
+    if (!menuName.trim() || menuName === "Nuovo menu evento") {
+      setMenuName(`Menu evento • ${fullName}`);
+    }
+
+    syncBuilderUrl({
+      templateId,
+      mode,
+      eventSheetId: data.id,
+      clientName: fullName,
+      eventDate: quickEventDate.trim(),
+      guests: guestsTotal ? String(guestsTotal) : "",
+    });
+  }
 
   async function handleSaveMenu() {
-    if (!eventSheetId) {
-      setSaveError("Scheda evento mancante. Collega il builder a una scheda evento.");
+    if (!linkedEventSheetId) {
+      setSaveError(
+        "Scheda evento mancante. Crea o collega una scheda evento prima di salvare il menu.",
+      );
       setSaveSuccess("");
       return;
     }
@@ -287,7 +427,7 @@ export default function EventMenuBuilderPage() {
 
     const payload = {
       restaurant_id: restaurantId,
-      inquiry_id: eventSheetId,
+      inquiry_id: linkedEventSheetId,
       name: cleanName,
       notes: menuNotes.trim() || null,
       items: cleanItems,
@@ -300,7 +440,7 @@ export default function EventMenuBuilderPage() {
         .update(payload)
         .eq("id", existingMenuId)
         .eq("restaurant_id", restaurantId)
-        .eq("inquiry_id", eventSheetId);
+        .eq("inquiry_id", linkedEventSheetId);
 
       if (error) {
         setSaveBusy(false);
@@ -393,7 +533,12 @@ export default function EventMenuBuilderPage() {
         </div>
       </header>
 
-      {(loadingExisting || loadError || saveError || saveSuccess) && (
+      {(loadingExisting ||
+        loadError ||
+        saveError ||
+        saveSuccess ||
+        quickCreateError ||
+        quickCreateSuccess) && (
         <section className="mb-6 grid gap-3 print:hidden">
           {loadingExisting ? (
             <div className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-slate-300">
@@ -409,10 +554,24 @@ export default function EventMenuBuilderPage() {
             </div>
           ) : null}
 
+          {quickCreateError ? (
+            <div className="inline-flex items-center gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-100">
+              <AlertTriangle className="h-4 w-4" />
+              {quickCreateError}
+            </div>
+          ) : null}
+
           {saveError ? (
             <div className="inline-flex items-center gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-100">
               <AlertTriangle className="h-4 w-4" />
               {saveError}
+            </div>
+          ) : null}
+
+          {quickCreateSuccess ? (
+            <div className="inline-flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-100">
+              <CheckCircle2 className="h-4 w-4" />
+              {quickCreateSuccess}
             </div>
           ) : null}
 
@@ -424,6 +583,114 @@ export default function EventMenuBuilderPage() {
           ) : null}
         </section>
       )}
+
+      {!linkedEventSheetId ? (
+        <section className="mb-6 rounded-3xl border border-amber-500/20 bg-amber-500/10 p-5 print:hidden">
+          <div className="mb-4 inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-amber-200">
+            <UserPlus2 className="h-4 w-4" />
+            Crea scheda evento rapida
+          </div>
+
+          <p className="mb-4 text-sm text-amber-100/90">
+            Questo menu non è ancora collegato a una scheda evento. Per evitare menu
+            orfani, crea prima una scheda evento rapida con i dati minimi del cliente.
+          </p>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <label className="flex flex-col gap-2">
+              <span className="text-sm text-slate-200">Nome cliente / referente</span>
+              <input
+                value={quickFullName}
+                onChange={(e) => setQuickFullName(e.target.value)}
+                className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+                placeholder="Es. Mario Rossi"
+              />
+            </label>
+
+            <label className="flex flex-col gap-2">
+              <span className="text-sm text-slate-200">Telefono</span>
+              <input
+                value={quickPhone}
+                onChange={(e) => setQuickPhone(e.target.value)}
+                className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+                placeholder="Es. 3331234567"
+              />
+            </label>
+
+            <label className="flex flex-col gap-2">
+              <span className="text-sm text-slate-200">Email</span>
+              <input
+                value={quickEmail}
+                onChange={(e) => setQuickEmail(e.target.value)}
+                className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+                placeholder="Es. cliente@email.it"
+              />
+            </label>
+
+            <label className="flex flex-col gap-2">
+              <span className="text-sm text-slate-200">Pax</span>
+              <input
+                value={quickGuests}
+                onChange={(e) => setQuickGuests(e.target.value)}
+                className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+                placeholder="Es. 30"
+                inputMode="numeric"
+              />
+            </label>
+
+            <label className="flex flex-col gap-2">
+              <span className="text-sm text-slate-200">Data evento</span>
+              <input
+                type="date"
+                value={quickEventDate}
+                onChange={(e) => setQuickEventDate(e.target.value)}
+                className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none"
+              />
+            </label>
+
+            <label className="flex flex-col gap-2">
+              <span className="text-sm text-slate-200">Ora preferita</span>
+              <input
+                type="time"
+                value={quickEventTime}
+                onChange={(e) => setQuickEventTime(e.target.value)}
+                className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none"
+              />
+            </label>
+          </div>
+
+          <label className="mt-4 flex flex-col gap-2">
+            <span className="text-sm text-slate-200">Nota iniziale richiesta</span>
+            <textarea
+              value={quickMessage}
+              onChange={(e) => setQuickMessage(e.target.value)}
+              rows={4}
+              className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+              placeholder="Es. Chiamata telefonica, richiesta per compleanno, preferenza tavolo, allergie, budget…"
+            />
+          </label>
+
+          <div className="mt-4 flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => void handleCreateQuickEventSheet()}
+              disabled={!canCreateQuickSheet || quickCreateBusy}
+              className="inline-flex items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/15 px-4 py-2 text-sm text-amber-100 transition hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {quickCreateBusy ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <UserPlus2 className="h-4 w-4" />
+              )}
+              Crea scheda evento rapida
+            </button>
+
+            <div className="inline-flex items-center rounded-2xl border border-white/10 bg-black/10 px-4 py-2 text-sm text-slate-300">
+              Tenant attivo: {restaurantId || "non disponibile"}
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       <section className="grid gap-4 md:grid-cols-3">
         <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 md:col-span-2">
@@ -465,7 +732,7 @@ export default function EventMenuBuilderPage() {
                 Scheda evento collegata
               </div>
               <div className="mt-1 text-sm text-slate-200">
-                {eventSheetId || "Non collegata"}
+                {linkedEventSheetId || "Non collegata"}
               </div>
             </div>
           </div>
@@ -492,21 +759,27 @@ export default function EventMenuBuilderPage() {
               <div className="text-[11px] uppercase tracking-[0.16em] text-slate-500">
                 Cliente
               </div>
-              <div className="mt-1 text-slate-200">{clientName || "—"}</div>
+              <div className="mt-1 text-slate-200">
+                {displayClientName || quickFullName || "—"}
+              </div>
             </div>
 
             <div className="rounded-2xl border border-white/10 bg-black/10 p-3">
               <div className="text-[11px] uppercase tracking-[0.16em] text-slate-500">
                 Data evento
               </div>
-              <div className="mt-1 text-slate-200">{eventDate || "—"}</div>
+              <div className="mt-1 text-slate-200">
+                {displayEventDate || quickEventDate || "—"}
+              </div>
             </div>
 
             <div className="rounded-2xl border border-white/10 bg-black/10 p-3">
               <div className="text-[11px] uppercase tracking-[0.16em] text-slate-500">
                 Pax
               </div>
-              <div className="mt-1 text-slate-200">{guests || "—"}</div>
+              <div className="mt-1 text-slate-200">
+                {displayGuests || quickGuests || "—"}
+              </div>
             </div>
 
             <div className="rounded-2xl border border-white/10 bg-black/10 p-3">
@@ -514,8 +787,8 @@ export default function EventMenuBuilderPage() {
                 Stato persistenza
               </div>
               <div className="mt-1 text-slate-200">
-                {!eventSheetId
-                  ? "Bloccata: manca scheda evento"
+                {!linkedEventSheetId
+                  ? "Prima crea la scheda evento rapida"
                   : existingMenuId
                     ? "Menu già salvato"
                     : "Pronto per primo salvataggio"}
@@ -524,9 +797,9 @@ export default function EventMenuBuilderPage() {
           </div>
 
           <div className="mt-4 flex flex-col gap-2">
-            {eventSheetId ? (
+            {linkedEventSheetId ? (
               <Link
-                href={`/admin/events/manage/${encodeURIComponent(eventSheetId)}`}
+                href={`/admin/events/manage/${encodeURIComponent(linkedEventSheetId)}`}
                 className="inline-flex items-center gap-2 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2 text-sm text-cyan-100 transition hover:bg-cyan-500/15"
               >
                 <FileText className="h-4 w-4" />
@@ -607,9 +880,15 @@ export default function EventMenuBuilderPage() {
           </h2>
 
           <div className="mt-2 text-sm text-slate-400">
-            {clientName ? <>Cliente: {clientName} • </> : null}
-            {eventDate ? <>Data: {eventDate} • </> : null}
-            {guests ? <>Pax: {guests}</> : null}
+            {(displayClientName || quickFullName) ? (
+              <>Cliente: {displayClientName || quickFullName} • </>
+            ) : null}
+            {(displayEventDate || quickEventDate) ? (
+              <>Data: {displayEventDate || quickEventDate} • </>
+            ) : null}
+            {(displayGuests || quickGuests) ? (
+              <>Pax: {displayGuests || quickGuests}</>
+            ) : null}
           </div>
 
           {menuNotes.trim() ? (
@@ -644,9 +923,8 @@ export default function EventMenuBuilderPage() {
         </div>
 
         <p className="text-sm text-slate-300">
-          Dopo questo salvataggio reale possiamo collegare il menu alla scheda
-          evento con lettura diretta e preparare export PDF/DOCX del menu
-          cliente.
+          Dopo questa creazione rapida possiamo completare la base export
+          PDF/DOCX del menu cliente senza rompere il builder attuale.
         </p>
       </section>
     </div>
