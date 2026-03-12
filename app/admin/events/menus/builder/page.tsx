@@ -98,9 +98,6 @@ function safeValue(v: string | null) {
   return String(v || "").trim();
 }
 
-function isStringArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === "string");
-}
 
 function normalizeMenuItems(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
