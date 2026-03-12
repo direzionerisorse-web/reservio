@@ -144,21 +144,25 @@ function MenuCard({ menu }: { menu: MenuTemplate }) {
       </div>
 
       <div className="mt-5 flex flex-wrap gap-2">
-        <button
-          type="button"
+        <Link
+          href={`/admin/events/menus/builder?template=${encodeURIComponent(
+            menu.id,
+          )}`}
           className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-2 text-sm text-slate-100 transition hover:bg-white/[0.08]"
         >
           <FileText className="h-4 w-4" />
           Apri struttura
-        </button>
+        </Link>
 
-        <button
-          type="button"
+        <Link
+          href={`/admin/events/menus/builder?template=${encodeURIComponent(
+            menu.id,
+          )}&mode=custom`}
           className="inline-flex items-center gap-2 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2 text-sm text-cyan-100 transition hover:bg-cyan-500/15"
         >
           <PenSquare className="h-4 w-4" />
           Duplica per personalizzato
-        </button>
+        </Link>
       </div>
     </div>
   );
@@ -200,9 +204,19 @@ export default function EventsMenusPage() {
           </div>
         </div>
 
-        <div className="inline-flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/15 px-3 py-2 text-sm text-emerald-200">
-          <Sparkles className="h-4 w-4" />
-          V1 operativa
+        <div className="flex flex-wrap gap-2">
+          <div className="inline-flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/15 px-3 py-2 text-sm text-emerald-200">
+            <Sparkles className="h-4 w-4" />
+            V1 operativa
+          </div>
+
+          <Link
+            href="/admin/events/menus/builder?mode=custom"
+            className="inline-flex items-center gap-2 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2 text-sm text-cyan-100 transition hover:bg-cyan-500/15"
+          >
+            <PenSquare className="h-4 w-4" />
+            Nuovo menu personalizzato
+          </Link>
         </div>
       </header>
 
@@ -225,8 +239,8 @@ export default function EventsMenusPage() {
               Menu personalizzati
             </div>
             <p className="text-sm text-slate-400">
-              Step successivo: duplicare una base o creare un menu su misura
-              collegato alla scheda evento.
+              Ora puoi partire da un template e comporre una proposta dedicata
+              per uno specifico evento.
             </p>
           </div>
 

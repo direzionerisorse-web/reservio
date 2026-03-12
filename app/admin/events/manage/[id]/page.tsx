@@ -13,6 +13,7 @@ import {
   Users2,
   ExternalLink,
   MessageSquare,
+  UtensilsCrossed,
 } from "lucide-react";
 
 type InquiryDetail = {
@@ -368,6 +369,18 @@ export default function EventManageDetailPage() {
 
   const communications = useMemo(() => extractCommunications(row), [row]);
 
+  const menuBuilderHref = useMemo(() => {
+    const qp = new URLSearchParams();
+    qp.set("mode", "custom");
+    if (row?.id) qp.set("eventSheetId", row.id);
+    if (row?.full_name) qp.set("clientName", row.full_name);
+    if (row?.preferred_date) qp.set("eventDate", row.preferred_date);
+    if (typeof row?.guests_total === "number") {
+      qp.set("guests", String(row.guests_total));
+    }
+    return `/admin/events/menus/builder?${qp.toString()}`;
+  }, [row]);
+
   return (
     <div className="mx-auto max-w-5xl print:max-w-none">
       <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between print:hidden">
@@ -398,6 +411,14 @@ export default function EventManageDetailPage() {
             <Printer className="h-4 w-4" />
             Stampa
           </button>
+
+          <Link
+            href={menuBuilderHref}
+            className="inline-flex items-center gap-2 rounded-2xl border border-violet-500/30 bg-violet-500/10 px-4 py-2 text-sm text-violet-100 transition hover:bg-violet-500/15"
+          >
+            <UtensilsCrossed className="h-4 w-4" />
+            Crea menu personalizzato
+          </Link>
 
           {row?.service_order_id ? (
             <Link
