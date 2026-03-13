@@ -10,6 +10,8 @@ import {
   ArrowRight,
   Sparkles,
   UtensilsCrossed,
+  LifeBuoy,
+  BookOpen,
 } from "lucide-react";
 import { useRestaurantStore } from "@/lib/store";
 
@@ -128,6 +130,42 @@ export default function AdminEventsHubPage() {
   const rid = useMemo(() => String(restaurantId || "").trim(), [restaurantId]);
   const locked = !rid;
 
+  const docsHref = useMemo(() => {
+    const qp = new URLSearchParams();
+    qp.set("q", "eventi preventivi scheda evento menu evento");
+    return `/admin/docs?${qp.toString()}`;
+  }, []);
+
+  const openAssistantForEvents = () => {
+    if (locked || typeof window === "undefined") return;
+
+    const question =
+      "Aiutami a gestire richieste evento, conferme, schede evento e menu in modo operativo.";
+
+    window.dispatchEvent(
+      new CustomEvent("wepax:assistant:open", {
+        detail: {
+          source: "events-hub",
+          pathname: "/admin/events",
+          moduleKey: "events",
+          pageKey: "events-hub",
+        },
+      }),
+    );
+
+    window.dispatchEvent(
+      new CustomEvent("wepax:assistant:ask", {
+        detail: {
+          message: question,
+          source: "events-hub",
+          pathname: "/admin/events",
+          moduleKey: "events",
+          pageKey: "events-hub",
+        },
+      }),
+    );
+  };
+
   return (
     <div className="mx-auto max-w-6xl">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -152,6 +190,52 @@ export default function AdminEventsHubPage() {
           </div>
         </div>
       </header>
+
+      <section className="mt-4 rounded-3xl border border-cyan-500/15 bg-gradient-to-br from-cyan-500/[0.06] via-white/[0.03] to-white/[0.02] p-4">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div>
+            <div className="text-xs uppercase tracking-[0.18em] text-cyan-200">
+              Supporto operativo
+            </div>
+            <p className="mt-1 text-sm text-slate-300">
+              Hai dubbi su come seguire una richiesta, confermare un evento o
+              preparare il menu? Apri supporto o guida rapida.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={openAssistantForEvents}
+              disabled={locked}
+              className={[
+                "inline-flex items-center gap-2 rounded-2xl border px-4 py-2 text-sm transition",
+                locked
+                  ? "cursor-not-allowed border-white/10 bg-white/[0.03] text-slate-500"
+                  : "border-cyan-500/30 bg-cyan-500/10 text-cyan-100 hover:bg-cyan-500/15",
+              ].join(" ")}
+            >
+              <LifeBuoy className="w-4 h-4" />
+              Chiedi supporto
+            </button>
+
+            <Link
+              href={locked ? "#" : docsHref}
+              prefetch={false}
+              aria-disabled={locked}
+              className={[
+                "inline-flex items-center gap-2 rounded-2xl border px-4 py-2 text-sm transition",
+                locked
+                  ? "pointer-events-none cursor-not-allowed border-white/10 bg-white/[0.03] text-slate-500"
+                  : "border-violet-500/30 bg-violet-500/10 text-violet-100 hover:bg-violet-500/15",
+              ].join(" ")}
+            >
+              <BookOpen className="w-4 h-4" />
+              Apri guida eventi
+            </Link>
+          </div>
+        </div>
+      </section>
 
       <section className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
         <Card
