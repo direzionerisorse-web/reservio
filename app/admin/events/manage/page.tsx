@@ -15,6 +15,7 @@ import {
   CheckCircle2,
   Clock3,
   AlertTriangle,
+  Archive,
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 
@@ -29,13 +30,13 @@ type Inquiry = {
   status: string | null;
   message: string | null;
   event_id: string | null;
-  service_order_id?: string | null;
-  created_at?: string | null;
-  updated_at?: string | null;
-  meta?: Record<string, unknown> | null;
+  created_at: string | null;
+  updated_at: string | null;
+  meta: Record<string, unknown> | null;
 };
 
 type TimeFilter = "all" | "today" | "future" | "past";
+type StatusFilter = "all" | "followup" | "confirmed" | "archived";
 
 type CommunicationPreview = {
   label: string;
@@ -56,6 +57,41 @@ function safeRecord(value: unknown): Record<string, unknown> | null {
 
 function safeArray(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
+}
+
+function safeNumber(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string") {
+    const normalized = value.replace(",", ".").trim();
+    if (!normalized) return null;
+    const parsed = Number(normalized);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+function normalizeInquiryRow(value: unknown): Inquiry | null {
+  const row = safeRecord(value);
+  if (!row) return null;
+
+  const id = safeString(row.id);
+  if (!id) return null;
+
+  return {
+    id,
+    full_name: safeString(row.full_name),
+    phone: safeString(row.phone),
+    email: safeString(row.email),
+    guests_total: safeNumber(row.guests_total),
+    preferred_date: safeString(row.preferred_date),
+    preferred_time: safeString(row.preferred_time),
+    status: safeString(row.status),
+    message: safeString(row.message),
+    event_id: safeString(row.event_id),
+    created_at: safeString(row.created_at),
+    updated_at: safeString(row.updated_at),
+    meta: safeRecord(row.meta),
+  };
 }
 
 function pickTimestamp(input: Record<string, unknown>): string | null {
@@ -162,6 +198,111 @@ function extractCommunicationPreview(item: Inquiry): CommunicationPreview | null
   return candidates[0] || null;
 }
 
+function normalizeSearchText(value: unknown): string {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+function getMetaSearchParts(meta: Record<string, unknown> | null): string[] {
+  if (!meta) return [];
+
+  const parts: string[] = [];
+
+  const directKeys = [
+    "notes",
+    "internal_notes",
+    "internalNotes",
+    "customer_notes",
+    "customerNotes",
+    "summary",
+    "tag",
+    "tags",
+    "source",
+    "occasion",
+    "event_type",
+    "eventType",
+    "last_contact_result",
+    "lastContactResult",
+  ];
+
+  for (const key of directKeys) {
+    const value = meta[key];
+
+    if (typeof value === "string") {
+      const s = safeString(value);
+      if (s) parts.push(s);
+      continue;
+    }
+
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        const s = safeString(item);
+        if (s) parts.push(s);
+
+        const rec = safeRecord(item);
+        if (rec) {
+          const body = pickBody(rec);
+          const title = pickTitle(rec);
+          if (title) parts.push(title);
+          if (body) parts.push(body);
+        }
+      }
+      continue;
+    }
+
+    const rec = safeRecord(value);
+    if (rec) {
+      const body = pickBody(rec);
+      const title = pickTitle(rec);
+      if (title) parts.push(title);
+      if (body) parts.push(body);
+    }
+  }
+
+  const comms = getMetaCommunicationCandidates(meta);
+  for (const item of comms) {
+    const rec = safeRecord(item);
+    if (!rec) continue;
+
+    const title = pickTitle(rec);
+    const body = pickBody(rec);
+    const at = pickTimestamp(rec);
+
+    if (title) parts.push(title);
+    if (body) parts.push(body);
+    if (at) parts.push(at);
+  }
+
+  return parts;
+}
+
+function getSearchIndex(item: Inquiry): string {
+  const communicationPreview = extractCommunicationPreview(item);
+  const meta = safeRecord(item.meta);
+
+  return normalizeSearchText(
+    [
+      item.full_name,
+      item.phone,
+      item.email,
+      item.preferred_date,
+      item.preferred_time,
+      item.message,
+      item.status,
+      statusLabel(item.status),
+      communicationPreview?.label,
+      communicationPreview?.text,
+      communicationPreview?.at,
+      item.created_at,
+      item.updated_at,
+      ...getMetaSearchParts(meta),
+    ].join(" "),
+  );
+}
+
 function groupDateKind(date: string | null): Exclude<TimeFilter, "all"> {
   if (!date) return "future";
 
@@ -186,6 +327,14 @@ function statusLabel(status: string | null) {
   return "Da richiamare";
 }
 
+function getStatusBucket(status: string | null): StatusFilter {
+  const s = String(status || "").trim().toLowerCase();
+
+  if (s === "confirmed") return "confirmed";
+  if (s === "closed" || s === "cancelled" || s === "canceled") return "archived";
+  return "followup";
+}
+
 function statusChipCls(status: string | null) {
   const s = String(status || "").trim().toLowerCase();
 
@@ -207,7 +356,7 @@ function statusChipCls(status: string | null) {
 
 function formatDateLabel(date: string | null) {
   const s = String(date || "").trim();
-  if (!s) return "Data da definire";
+  if (!s || s === "9999-12-31") return "Data da definire";
 
   const d = new Date(`${s}T12:00:00`);
   if (Number.isNaN(d.getTime())) return s;
@@ -266,7 +415,27 @@ function sortTime(a: string | null, b: string | null) {
   return aa.localeCompare(bb);
 }
 
-function sortDate(a: string, b: string) {
+
+function getDatePriority(dateKey: string) {
+  if (dateKey === "9999-12-31") return 1;
+
+  const kind = groupDateKind(dateKey);
+  if (kind === "today") return 0;
+  if (kind === "future") return 1;
+  return 2;
+}
+
+function compareDateGroups(a: string, b: string) {
+  const pa = getDatePriority(a);
+  const pb = getDatePriority(b);
+
+  if (pa !== pb) return pa - pb;
+
+  const kindA = groupDateKind(a);
+  if (kindA === "past") {
+    return b.localeCompare(a);
+  }
+
   return a.localeCompare(b);
 }
 
@@ -331,15 +500,13 @@ function InquiryCard({ item }: { item: Inquiry }) {
           </div>
 
           <div className="mt-2 grid gap-2 sm:grid-cols-3">
-            {item.preferred_date ? (
-              <div className="rounded-2xl border border-cyan-500/15 bg-cyan-500/[0.06] px-3 py-2 text-xs text-slate-200">
-                <div className="mb-1 inline-flex items-center gap-1 text-cyan-200/80">
-                  <Calendar className="h-3 w-3" />
-                  Data
-                </div>
-                <div>{item.preferred_date}</div>
+            <div className="rounded-2xl border border-cyan-500/15 bg-cyan-500/[0.06] px-3 py-2 text-xs text-slate-200">
+              <div className="mb-1 inline-flex items-center gap-1 text-cyan-200/80">
+                <Calendar className="h-3 w-3" />
+                Data
               </div>
-            ) : null}
+              <div>{formatDateLabel(item.preferred_date)}</div>
+            </div>
 
             {item.preferred_time ? (
               <div className="rounded-2xl border border-amber-500/15 bg-amber-500/[0.06] px-3 py-2 text-xs text-slate-200">
@@ -453,6 +620,7 @@ export default function EventsManagePage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [timeFilter, setTimeFilter] = useState<TimeFilter>("all");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [search, setSearch] = useState("");
 
   useEffect(() => {
@@ -473,10 +641,11 @@ export default function EventsManagePage() {
         return;
       }
 
-      if (data) {
-        setRows(data as Inquiry[]);
-      }
+      const normalizedRows = safeArray(data)
+        .map((item) => normalizeInquiryRow(item))
+        .filter((item): item is Inquiry => item !== null);
 
+      setRows(normalizedRows);
       setLoading(false);
     }
 
@@ -487,12 +656,20 @@ export default function EventsManagePage() {
     let today = 0;
     let future = 0;
     let past = 0;
+    let followup = 0;
+    let confirmed = 0;
+    let archived = 0;
 
     for (const r of rows) {
       const kind = groupDateKind(r.preferred_date);
       if (kind === "today") today += 1;
       else if (kind === "future") future += 1;
       else past += 1;
+
+      const bucket = getStatusBucket(r.status);
+      if (bucket === "followup") followup += 1;
+      else if (bucket === "confirmed") confirmed += 1;
+      else archived += 1;
     }
 
     return {
@@ -500,38 +677,27 @@ export default function EventsManagePage() {
       today,
       future,
       past,
+      followup,
+      confirmed,
+      archived,
     };
   }, [rows]);
 
   const filteredRows = useMemo(() => {
-    const base =
+    let base =
       timeFilter === "all"
         ? rows
         : rows.filter((r) => groupDateKind(r.preferred_date) === timeFilter);
 
-    const query = search.trim().toLowerCase();
+    if (statusFilter !== "all") {
+      base = base.filter((r) => getStatusBucket(r.status) === statusFilter);
+    }
+
+    const query = normalizeSearchText(search);
     if (!query) return base;
 
-    return base.filter((r) => {
-      const communicationPreview = extractCommunicationPreview(r);
-
-      const haystack = [
-        r.full_name,
-        r.phone,
-        r.email,
-        r.preferred_date,
-        r.preferred_time,
-        r.message,
-        statusLabel(r.status),
-        communicationPreview?.text,
-        communicationPreview?.label,
-      ]
-        .join(" ")
-        .toLowerCase();
-
-      return haystack.includes(query);
-    });
-  }, [rows, timeFilter, search]);
+    return base.filter((r) => getSearchIndex(r).includes(query));
+  }, [rows, timeFilter, statusFilter, search]);
 
   const groupedByDate = useMemo(() => {
     const map = new Map<string, Inquiry[]>();
@@ -543,12 +709,17 @@ export default function EventsManagePage() {
       map.set(key, current);
     }
 
-    const keys = Array.from(map.keys()).sort(sortDate);
+    const keys = Array.from(map.keys()).sort(compareDateGroups);
 
     return keys.map((dateKey) => {
-      const list = [...(map.get(dateKey) || [])].sort((a, b) =>
-        sortTime(a.preferred_time, b.preferred_time),
-      );
+      const list = [...(map.get(dateKey) || [])].sort((a, b) => {
+        const byTime = sortTime(a.preferred_time, b.preferred_time);
+        if (byTime !== 0) return byTime;
+
+        const ta = a.updated_at ? new Date(a.updated_at).getTime() : 0;
+        const tb = b.updated_at ? new Date(b.updated_at).getTime() : 0;
+        return tb - ta;
+      });
 
       return { dateKey, list };
     });
@@ -559,8 +730,12 @@ export default function EventsManagePage() {
   }, [filteredRows]);
 
   const withCommunication = useMemo(() => {
-    return rows.filter((row) => !!extractCommunicationPreview(row)).length;
-  }, [rows]);
+    return filteredRows.filter((row) => !!extractCommunicationPreview(row)).length;
+  }, [filteredRows]);
+
+  const archivedVisible = useMemo(() => {
+    return filteredRows.filter((row) => getStatusBucket(row.status) === "archived").length;
+  }, [filteredRows]);
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -581,7 +756,7 @@ export default function EventsManagePage() {
             </h1>
 
             <p className="mt-1 text-sm text-slate-400">
-              Vista rapida per leggere servizio, cliente, coperti e ultimi contatti.
+              Ricerca rapida per cliente, data, contatti, note e stato del servizio.
             </p>
           </div>
         </div>
@@ -593,9 +768,7 @@ export default function EventsManagePage() {
             Schede visibili
           </div>
           <div className="text-3xl font-black text-slate-50">{filteredRows.length}</div>
-          <p className="mt-2 text-sm text-slate-400">
-            Schede nel filtro attuale.
-          </p>
+          <p className="mt-2 text-sm text-slate-400">Schede nel filtro attuale.</p>
         </div>
 
         <div className="rounded-3xl border border-emerald-500/15 bg-gradient-to-br from-emerald-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
@@ -610,21 +783,21 @@ export default function EventsManagePage() {
 
         <div className="rounded-3xl border border-fuchsia-500/15 bg-gradient-to-br from-fuchsia-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
           <div className="mb-3 text-xs uppercase tracking-[0.18em] text-fuchsia-200">
-            Contatti visibili
+            Ultimi contatti
           </div>
           <div className="text-3xl font-black text-slate-50">{withCommunication}</div>
           <p className="mt-2 text-sm text-slate-400">
-            Schede con almeno un contatto leggibile.
+            Schede visibili con un contatto leggibile.
           </p>
         </div>
 
         <div className="rounded-3xl border border-amber-500/15 bg-gradient-to-br from-amber-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
           <div className="mb-3 text-xs uppercase tracking-[0.18em] text-amber-200">
-            Oggi
+            Archivio visibile
           </div>
-          <div className="text-3xl font-black text-slate-50">{counts.today}</div>
+          <div className="text-3xl font-black text-slate-50">{archivedVisible}</div>
           <p className="mt-2 text-sm text-slate-400">
-            Servizi in programma nella giornata.
+            Schede chiuse o annullate nel filtro attuale.
           </p>
         </div>
       </section>
@@ -633,14 +806,14 @@ export default function EventsManagePage() {
         <div className="grid gap-4 lg:grid-cols-[1.2fr_auto]">
           <label className="flex flex-col gap-2">
             <span className="text-xs uppercase tracking-[0.18em] text-slate-500">
-              Cerca cliente, contatto o nota
+              Cerca cliente, contatto, data, nota o stato
             </span>
             <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-black/10 px-4 py-3">
               <Search className="h-4 w-4 text-slate-500" />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Es. Rossi, compleanno, 40 coperti, telefono…"
+                placeholder="Es. Rossi, 12/04, compleanno, confermato, chiamata…"
                 className="w-full bg-transparent text-sm text-slate-100 outline-none placeholder:text-slate-500"
               />
             </div>
@@ -678,6 +851,38 @@ export default function EventsManagePage() {
             </div>
           </div>
         </div>
+
+        <div className="mt-4 border-t border-white/10 pt-4">
+          <div className="mb-2 text-xs uppercase tracking-[0.18em] text-slate-500">
+            Stato scheda
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <FilterButton
+              active={statusFilter === "all"}
+              label="Tutte"
+              count={counts.all}
+              onClick={() => setStatusFilter("all")}
+            />
+            <FilterButton
+              active={statusFilter === "followup"}
+              label="Da seguire"
+              count={counts.followup}
+              onClick={() => setStatusFilter("followup")}
+            />
+            <FilterButton
+              active={statusFilter === "confirmed"}
+              label="Confermate"
+              count={counts.confirmed}
+              onClick={() => setStatusFilter("confirmed")}
+            />
+            <FilterButton
+              active={statusFilter === "archived"}
+              label="Archivio"
+              count={counts.archived}
+              onClick={() => setStatusFilter("archived")}
+            />
+          </div>
+        </div>
       </section>
 
       {loading ? (
@@ -703,18 +908,19 @@ export default function EventsManagePage() {
         </div>
       ) : (
         <div className="mt-6 rounded-3xl border border-white/10 bg-white/[0.03] p-6 text-sm text-slate-400">
-          Nessuna scheda evento presente per il filtro selezionato.
+          Nessuna scheda evento trovata con i filtri attuali.
         </div>
       )}
 
       <section className="mt-6 rounded-3xl border border-dashed border-fuchsia-500/20 bg-gradient-to-br from-fuchsia-500/[0.05] to-white/[0.02] p-5">
-        <div className="mb-2 text-xs uppercase tracking-[0.18em] text-fuchsia-200">
-          Lettura rapida per il locale
+        <div className="mb-2 flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-fuchsia-200">
+          <Archive className="h-3.5 w-3.5" />
+          Lettura storica più chiara
         </div>
 
         <p className="text-sm text-slate-300">
-          In questa vista puoi leggere subito chi arriva, quanti coperti sono previsti
-          e qual è l’ultimo scambio utile con il cliente, senza rumore tecnico.
+          In questa vista puoi trovare rapidamente cliente, data, stato, coperti e
+          ultimi contatti utili, con uno storico più leggibile e senza rumore tecnico.
         </p>
       </section>
     </div>
