@@ -1,3 +1,4 @@
+//app/admin/events/manage/[id]/page.tsx
 "use client";
 
 import Link from "next/link";
@@ -234,6 +235,140 @@ function getMetaCommunicationCandidates(
   return [];
 }
 
+function normalizeCommunicationChannel(
+  value: string | null | undefined,
+): "phone" | "email" | "whatsapp" | "preventivo" | "sistema" | "manuale" | "altro" | null {
+  const raw = String(value || "").trim().toLowerCase();
+  if (!raw) return null;
+
+  if (
+    raw.includes("phone") ||
+    raw.includes("tel") ||
+    raw.includes("call") ||
+    raw.includes("voice") ||
+    raw.includes("telefon")
+  ) {
+    return "phone";
+  }
+
+  if (
+    raw.includes("mail") ||
+    raw.includes("email") ||
+    raw.includes("e-mail")
+  ) {
+    return "email";
+  }
+
+  if (
+    raw.includes("whatsapp") ||
+    raw.includes("wa") ||
+    raw.includes("chat")
+  ) {
+    return "whatsapp";
+  }
+
+  if (raw.includes("preventivo") || raw.includes("inquiry") || raw.includes("form")) {
+    return "preventivo";
+  }
+
+  if (
+    raw.includes("system") ||
+    raw.includes("sistema") ||
+    raw.includes("auto")
+  ) {
+    return "sistema";
+  }
+
+  if (
+    raw.includes("manual") ||
+    raw.includes("nota") ||
+    raw.includes("staff") ||
+    raw.includes("operatore")
+  ) {
+    return "manuale";
+  }
+
+  return "altro";
+}
+
+function communicationChannelLabel(value: string | null | undefined) {
+  const normalized = normalizeCommunicationChannel(value);
+
+  if (normalized === "phone") return "Telefono";
+  if (normalized === "email") return "Email";
+  if (normalized === "whatsapp") return "WhatsApp";
+  if (normalized === "preventivo") return "Richiesta preventivo";
+  if (normalized === "sistema") return "Sistema";
+  if (normalized === "manuale") return "Inserimento manuale";
+  if (normalized === "altro") return safeString(value) || "Altro";
+  return "Canale non indicato";
+}
+
+function communicationChannelChipCls(value: string | null | undefined) {
+  const normalized = normalizeCommunicationChannel(value);
+
+  if (normalized === "phone") {
+    return "border-emerald-500/30 bg-emerald-500/10 text-emerald-100";
+  }
+  if (normalized === "email") {
+    return "border-sky-500/30 bg-sky-500/10 text-sky-100";
+  }
+  if (normalized === "whatsapp") {
+    return "border-lime-500/30 bg-lime-500/10 text-lime-100";
+  }
+  if (normalized === "preventivo") {
+    return "border-amber-500/30 bg-amber-500/10 text-amber-100";
+  }
+  if (normalized === "sistema") {
+    return "border-slate-500/30 bg-slate-500/10 text-slate-200";
+  }
+  if (normalized === "manuale") {
+    return "border-violet-500/30 bg-violet-500/10 text-violet-100";
+  }
+
+  return "border-white/10 bg-white/[0.04] text-slate-300";
+}
+
+function inferCommunicationTitle(
+  inputTitle: string | null,
+  direction: CommunicationItem["direction"],
+  channel: string | null | undefined,
+) {
+  if (inputTitle) return inputTitle;
+
+  const normalizedChannel = normalizeCommunicationChannel(channel);
+
+  if (direction === "in" && normalizedChannel === "phone") {
+    return "Chiamata ricevuta dal cliente";
+  }
+  if (direction === "out" && normalizedChannel === "phone") {
+    return "Chiamata effettuata al cliente";
+  }
+  if (direction === "in" && normalizedChannel === "email") {
+    return "Email ricevuta dal cliente";
+  }
+  if (direction === "out" && normalizedChannel === "email") {
+    return "Email inviata al cliente";
+  }
+  if (direction === "in" && normalizedChannel === "whatsapp") {
+    return "Messaggio WhatsApp del cliente";
+  }
+  if (direction === "out" && normalizedChannel === "whatsapp") {
+    return "Messaggio WhatsApp inviato";
+  }
+  if (direction === "note") {
+    return "Nota interna";
+  }
+  if (direction === "in") {
+    return "Contatto in ingresso";
+  }
+  if (direction === "out") {
+    return "Contatto in uscita";
+  }
+
+  return "Comunicazione";
+}
+
 function extractCommunications(row: InquiryDetail | null): CommunicationItem[] {
   if (!row) return [];
 
@@ -261,13 +396,17 @@ function extractCommunications(row: InquiryDetail | null): CommunicationItem[] {
     const body = pickBody(item);
     if (!body) continue;
 
+    const direction = pickDirection(item);
+    const channel = pickChannel(item);
+    const title = inferCommunicationTitle(pickTitle(item), direction, channel);
+
     out.push({
       key: `meta:${i}`,
-      title: pickTitle(item) || "Comunicazione",
+      title,
       body,
       at: pickTimestamp(item),
-      channel: pickChannel(item),
-      direction: pickDirection(item),
+      channel,
+      direction,
     });
   }
 
@@ -307,6 +446,16 @@ function directionChipCls(direction: CommunicationItem["direction"]) {
     return "border-sky-500/30 bg-sky-500/15 text-sky-200";
   }
   return "border-violet-500/30 bg-violet-500/15 text-violet-200";
+}
+
+function directionCardCls(direction: CommunicationItem["direction"]) {
+  if (direction === "in") {
+    return "border-emerald-500/20 bg-emerald-500/[0.06]";
+  }
+  if (direction === "out") {
+    return "border-sky-500/20 bg-sky-500/[0.06]";
+  }
+  return "border-violet-500/20 bg-violet-500/[0.06]";
 }
 
 function normalizeMenuItems(value: unknown): string[] {
@@ -488,6 +637,19 @@ export default function EventManageDetailPage() {
   const latestCommunication = useMemo(() => {
     if (!communications.length) return null;
     return communications[communications.length - 1] || null;
+  }, [communications]);
+
+  const communicationStats = useMemo(() => {
+    const incoming = communications.filter((item) => item.direction === "in").length;
+    const outgoing = communications.filter((item) => item.direction === "out").length;
+    const notes = communications.filter((item) => item.direction === "note").length;
+
+    return {
+      total: communications.length,
+      incoming,
+      outgoing,
+      notes,
+    };
   }, [communications]);
 
   const menuBuilderHref = useMemo(() => {
@@ -735,11 +897,13 @@ export default function EventManageDetailPage() {
                       >
                         {directionLabel(latestCommunication.direction)}
                       </span>
-                      {latestCommunication.channel ? (
-                        <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] text-slate-300">
-                          {latestCommunication.channel}
-                        </span>
-                      ) : null}
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-[11px] ${communicationChannelChipCls(
+                          latestCommunication.channel,
+                        )}`}
+                      >
+                        {communicationChannelLabel(latestCommunication.channel)}
+                      </span>
                     </div>
 
                     <div className="mt-2 line-clamp-3 text-sm leading-6 text-slate-200">
@@ -767,7 +931,11 @@ export default function EventManageDetailPage() {
                 <InfoRow label="Referente" value={row.full_name} tone="emerald" />
                 <InfoRow label="Telefono" value={row.phone} tone="emerald" />
                 <InfoRow label="Email" value={row.email} tone="emerald" />
-                <InfoRow label="Canale di arrivo" value={row.source} tone="emerald" />
+                <InfoRow
+                  label="Canale di arrivo"
+                  value={communicationChannelLabel(row.source)}
+                  tone="emerald"
+                />
               </div>
 
               <div className="mt-4 flex flex-wrap gap-3 text-sm">
@@ -917,55 +1085,86 @@ export default function EventManageDetailPage() {
             </div>
 
             {communications.length ? (
-              <div className="space-y-3">
-                {communications.map((item) => (
-                  <div
-                    key={item.key}
-                    className={`rounded-2xl border p-4 ${
-                      latestCommunication?.key === item.key
-                        ? "border-fuchsia-500/20 bg-fuchsia-500/[0.06]"
-                        : "border-white/10 bg-black/10"
-                    }`}
-                  >
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <div className="text-sm font-semibold text-slate-100">
-                            {item.title}
+              <div className="space-y-4">
+                <div className="grid gap-3 sm:grid-cols-4">
+                  <InfoRow
+                    label="Totale voci"
+                    value={communicationStats.total}
+                    tone="violet"
+                  />
+                  <InfoRow
+                    label="Cliente → locale"
+                    value={communicationStats.incoming}
+                    tone="emerald"
+                  />
+                  <InfoRow
+                    label="Locale → cliente"
+                    value={communicationStats.outgoing}
+                    tone="cyan"
+                  />
+                  <InfoRow
+                    label="Note interne"
+                    value={communicationStats.notes}
+                    tone="amber"
+                  />
+                </div>
+
+                <div className="space-y-3">
+                  {communications.map((item) => {
+                    const isLatest = latestCommunication?.key === item.key;
+
+                    return (
+                      <div
+                        key={item.key}
+                        className={`rounded-2xl border p-4 ${
+                          isLatest
+                            ? "border-fuchsia-500/20 bg-fuchsia-500/[0.06]"
+                            : directionCardCls(item.direction)
+                        }`}
+                      >
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <div className="text-sm font-semibold text-slate-100">
+                                {item.title}
+                              </div>
+
+                              <span
+                                className={`rounded-full border px-2 py-0.5 text-[11px] ${directionChipCls(
+                                  item.direction,
+                                )}`}
+                              >
+                                {directionLabel(item.direction)}
+                              </span>
+
+                              <span
+                                className={`rounded-full border px-2 py-0.5 text-[11px] ${communicationChannelChipCls(
+                                  item.channel,
+                                )}`}
+                              >
+                                {communicationChannelLabel(item.channel)}
+                              </span>
+
+                              {isLatest ? (
+                                <span className="rounded-full border border-fuchsia-500/20 bg-fuchsia-500/10 px-2 py-0.5 text-[11px] text-fuchsia-100">
+                                  Ultimo contatto
+                                </span>
+                              ) : null}
+                            </div>
+
+                            <div className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-200">
+                              {item.body}
+                            </div>
                           </div>
 
-                          <span
-                            className={`rounded-full border px-2 py-0.5 text-[11px] ${directionChipCls(
-                              item.direction,
-                            )}`}
-                          >
-                            {directionLabel(item.direction)}
-                          </span>
-
-                          {item.channel ? (
-                            <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] text-slate-300">
-                              {item.channel}
-                            </span>
-                          ) : null}
-
-                          {latestCommunication?.key === item.key ? (
-                            <span className="rounded-full border border-fuchsia-500/20 bg-fuchsia-500/10 px-2 py-0.5 text-[11px] text-fuchsia-100">
-                              Ultimo contatto
-                            </span>
-                          ) : null}
-                        </div>
-
-                        <div className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-200">
-                          {item.body}
+                          <div className="shrink-0 text-xs text-slate-500">
+                            {item.at ? fmtDateTime(item.at) : "Data non disponibile"}
+                          </div>
                         </div>
                       </div>
-
-                      <div className="shrink-0 text-xs text-slate-500">
-                        {item.at ? fmtDateTime(item.at) : "Data non disponibile"}
-                      </div>
-                    </div>
-                  </div>
-                ))}
+                    );
+                  })}
+                </div>
               </div>
             ) : (
               <div className="rounded-2xl border border-dashed border-white/10 bg-black/10 p-4 text-sm text-slate-400">
@@ -984,7 +1183,10 @@ export default function EventManageDetailPage() {
               <InfoRow label="Creata il" value={fmtDateTime(row.created_at)} />
               <InfoRow label="Aggiornata il" value={fmtDateTime(row.updated_at)} />
               <InfoRow label="Stato attuale" value={statusLabel(row.status)} />
-              <InfoRow label="Canale di arrivo" value={row.source} />
+              <InfoRow
+                label="Canale di arrivo"
+                value={communicationChannelLabel(row.source)}
+              />
             </div>
           </section>
 
