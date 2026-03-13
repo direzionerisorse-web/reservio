@@ -342,13 +342,37 @@ function normalizeMenuItems(value: unknown): string[] {
 function InfoRow({
   label,
   value,
+  tone = "default",
 }: {
   label: string;
   value: string | number | null | undefined;
+  tone?: "default" | "cyan" | "emerald" | "violet" | "amber";
 }) {
+  const toneClass =
+    tone === "cyan"
+      ? "border-cyan-500/15 bg-cyan-500/[0.06]"
+      : tone === "emerald"
+        ? "border-emerald-500/15 bg-emerald-500/[0.06]"
+        : tone === "violet"
+          ? "border-violet-500/15 bg-violet-500/[0.06]"
+          : tone === "amber"
+            ? "border-amber-500/15 bg-amber-500/[0.06]"
+            : "border-white/10 bg-black/10";
+
+  const labelClass =
+    tone === "cyan"
+      ? "text-cyan-200/80"
+      : tone === "emerald"
+        ? "text-emerald-200/80"
+        : tone === "violet"
+          ? "text-violet-200/80"
+          : tone === "amber"
+            ? "text-amber-200/80"
+            : "text-slate-500";
+
   return (
-    <div className="flex flex-col gap-1 rounded-2xl border border-white/10 bg-black/10 p-3">
-      <div className="text-[11px] uppercase tracking-[0.16em] text-slate-500">
+    <div className={`flex flex-col gap-1 rounded-2xl border p-3 ${toneClass}`}>
+      <div className={`text-[11px] uppercase tracking-[0.16em] ${labelClass}`}>
         {label}
       </div>
       <div className="text-sm text-slate-100">{value || "—"}</div>
@@ -489,19 +513,32 @@ export default function EventManageDetailPage() {
         <div>
           <Link
             href="/admin/events/manage"
-            className="inline-flex items-center gap-2 text-sm text-slate-400 transition hover:text-slate-200"
+            className="inline-flex items-center gap-2 text-sm text-slate-400 transition hover:text-cyan-200"
           >
             <ArrowLeft className="h-4 w-4" />
             Torna alle schede evento
           </Link>
 
-          <h1 className="mt-3 text-2xl font-black text-slate-50">
-            Scheda Evento
-          </h1>
+          <div className="mt-3 flex items-start gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-cyan-500/20 bg-gradient-to-br from-cyan-500/15 to-emerald-500/10 shadow-[0_10px_30px_rgba(8,145,178,0.12)]">
+              <Calendar className="h-5 w-5 text-cyan-100" />
+            </div>
 
-          <p className="mt-1 text-sm text-slate-400">
-            Dettaglio operativo evento, contatti cliente, note e collegamenti.
-          </p>
+            <div>
+              <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/20 bg-cyan-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-cyan-200">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Scheda evento operativa
+              </div>
+
+              <h1 className="mt-3 text-2xl font-black text-slate-50">
+                Scheda evento
+              </h1>
+
+              <p className="mt-1 text-sm text-slate-400">
+                Cliente, servizio, menu e storico contatti in un’unica vista.
+              </p>
+            </div>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -511,7 +548,7 @@ export default function EventManageDetailPage() {
             className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-2 text-sm text-slate-100 transition hover:bg-white/[0.08]"
           >
             <Printer className="h-4 w-4" />
-            Stampa
+            Stampa scheda
           </button>
 
           {linkedMenu?.id ? (
@@ -529,7 +566,7 @@ export default function EventManageDetailPage() {
             className="inline-flex items-center gap-2 rounded-2xl border border-violet-500/30 bg-violet-500/10 px-4 py-2 text-sm text-violet-100 transition hover:bg-violet-500/15"
           >
             <UtensilsCrossed className="h-4 w-4" />
-            {linkedMenu ? "Modifica menu personalizzato" : "Crea menu personalizzato"}
+            {linkedMenu ? "Modifica menu" : "Crea menu"}
           </Link>
 
           {row?.service_order_id ? (
@@ -540,7 +577,7 @@ export default function EventManageDetailPage() {
               className="inline-flex items-center gap-2 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2 text-sm text-cyan-100 transition hover:bg-cyan-500/15"
             >
               <ExternalLink className="h-4 w-4" />
-              Apri ordine di servizio
+              Apri servizio collegato
             </Link>
           ) : null}
         </div>
@@ -560,8 +597,8 @@ export default function EventManageDetailPage() {
 
       {!loading && !err && row ? (
         <div className="space-y-6">
-          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-6">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <section className="rounded-3xl border border-cyan-500/15 bg-gradient-to-br from-cyan-500/[0.06] via-white/[0.03] to-white/[0.02] p-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <h2 className="text-xl font-bold text-slate-50">
@@ -577,7 +614,7 @@ export default function EventManageDetailPage() {
                   </span>
                 </div>
 
-                <div className="mt-2 flex flex-wrap gap-4 text-sm text-slate-400">
+                <div className="mt-3 flex flex-wrap gap-4 text-sm text-slate-300">
                   {row.preferred_date ? (
                     <span className="inline-flex items-center gap-1">
                       <Calendar className="h-4 w-4" />
@@ -595,29 +632,47 @@ export default function EventManageDetailPage() {
                   {typeof row.guests_total === "number" ? (
                     <span className="inline-flex items-center gap-1">
                       <Users2 className="h-4 w-4" />
-                      {row.guests_total} pax
+                      {row.guests_total} coperti
                     </span>
                   ) : null}
                 </div>
               </div>
 
-              <div className="text-xs text-slate-500">
-                ID scheda: <span className="text-slate-300">{row.id}</span>
+              <div className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-300">
+                Scheda n. <span className="text-slate-100">{row.id}</span>
               </div>
+            </div>
+
+            <div className="mt-5 grid gap-3 sm:grid-cols-3">
+              <InfoRow
+                label="Data evento"
+                value={fmtDate(row.preferred_date)}
+                tone="cyan"
+              />
+              <InfoRow
+                label="Orario"
+                value={row.preferred_time}
+                tone="amber"
+              />
+              <InfoRow
+                label="Coperti previsti"
+                value={row.guests_total}
+                tone="emerald"
+              />
             </div>
           </section>
 
           <section className="grid gap-4 md:grid-cols-2">
-            <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
-              <div className="mb-4 text-xs uppercase tracking-[0.18em] text-slate-400">
-                Cliente & contatti
+            <div className="rounded-3xl border border-emerald-500/15 bg-gradient-to-br from-emerald-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
+              <div className="mb-4 text-xs uppercase tracking-[0.18em] text-emerald-200">
+                Cliente e contatti
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
-                <InfoRow label="Referente" value={row.full_name} />
-                <InfoRow label="Telefono" value={row.phone} />
-                <InfoRow label="Email" value={row.email} />
-                <InfoRow label="Fonte" value={row.source} />
+                <InfoRow label="Referente" value={row.full_name} tone="emerald" />
+                <InfoRow label="Telefono" value={row.phone} tone="emerald" />
+                <InfoRow label="Email" value={row.email} tone="emerald" />
+                <InfoRow label="Canale di arrivo" value={row.source} tone="emerald" />
               </div>
 
               <div className="mt-4 flex flex-wrap gap-3 text-sm">
@@ -627,7 +682,7 @@ export default function EventManageDetailPage() {
                     className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-black/10 px-3 py-2 text-slate-100 transition hover:bg-black/20"
                   >
                     <Phone className="h-4 w-4" />
-                    Chiama
+                    Chiama cliente
                   </a>
                 ) : null}
 
@@ -637,35 +692,34 @@ export default function EventManageDetailPage() {
                     className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-black/10 px-3 py-2 text-slate-100 transition hover:bg-black/20"
                   >
                     <Mail className="h-4 w-4" />
-                    Email
+                    Invia email
                   </a>
                 ) : null}
               </div>
             </div>
 
-            <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
-              <div className="mb-4 text-xs uppercase tracking-[0.18em] text-slate-400">
-                Dati operativi
+            <div className="rounded-3xl border border-violet-500/15 bg-gradient-to-br from-violet-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
+              <div className="mb-4 text-xs uppercase tracking-[0.18em] text-violet-200">
+                Dettagli servizio
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
-                <InfoRow label="Adulti" value={row.adults} />
-                <InfoRow label="Bambini" value={row.children} />
-                <InfoRow label="Totale pax" value={row.guests_total} />
-                <InfoRow label="Evento collegato" value={row.event_id} />
-                <InfoRow
-                  label="Ordine di servizio"
-                  value={row.service_order_id}
-                />
-                <InfoRow label="Request ID" value={row.request_id} />
+                <InfoRow label="Adulti" value={row.adults} tone="violet" />
+                <InfoRow label="Bambini" value={row.children} tone="violet" />
+                <InfoRow label="Totale coperti" value={row.guests_total} tone="violet" />
+                <InfoRow label="Servizio collegato" value={row.service_order_id} tone="violet" />
+              </div>
+
+              <div className="mt-4 rounded-2xl border border-white/10 bg-black/10 p-4 text-sm text-slate-300">
+                Qui trovi i dati essenziali per organizzare servizio, menu e presa in carico cliente.
               </div>
             </div>
           </section>
 
-          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
-            <div className="mb-4 inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-slate-400">
+          <section className="rounded-3xl border border-violet-500/15 bg-gradient-to-br from-violet-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
+            <div className="mb-4 inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-violet-200">
               <UtensilsCrossed className="h-4 w-4" />
-              Menu evento collegato
+              Menu collegato
             </div>
 
             {menuLoading ? (
@@ -687,11 +741,11 @@ export default function EventManageDetailPage() {
 
                       <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[11px] text-emerald-200">
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        Menu salvato
+                        Menu pronto
                       </span>
                     </div>
 
-                    <div className="mt-1 text-xs text-slate-500">
+                    <div className="mt-1 text-xs text-slate-400">
                       Ultimo aggiornamento: {fmtDateTime(linkedMenu.updated_at)}
                     </div>
                   </div>
@@ -712,20 +766,20 @@ export default function EventManageDetailPage() {
                       className="inline-flex items-center gap-2 rounded-2xl border border-violet-500/30 bg-violet-500/10 px-4 py-2 text-sm text-violet-100 transition hover:bg-violet-500/15"
                     >
                       <Pencil className="h-4 w-4" />
-                      Apri / modifica menu
+                      Apri o modifica menu
                     </Link>
                   </div>
                 </div>
 
                 {String(linkedMenu.notes || "").trim() ? (
-                  <div className="rounded-2xl border border-white/10 bg-black/10 p-4 text-sm leading-6 text-slate-200 whitespace-pre-wrap">
+                  <div className="rounded-2xl border border-violet-500/15 bg-black/10 p-4 text-sm leading-6 text-slate-200 whitespace-pre-wrap">
                     {linkedMenu.notes}
                   </div>
                 ) : null}
 
                 <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
                   <div className="mb-3 text-sm font-semibold text-slate-200">
-                    Voci menu
+                    Portate previste
                   </div>
 
                   {linkedMenuItems.length ? (
@@ -736,7 +790,7 @@ export default function EventManageDetailPage() {
                     </ul>
                   ) : (
                     <div className="text-sm text-slate-500">
-                      Nessuna voce disponibile nel menu collegato.
+                      Nessuna portata disponibile nel menu collegato.
                     </div>
                   )}
                 </div>
@@ -749,9 +803,9 @@ export default function EventManageDetailPage() {
             )}
           </section>
 
-          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
-            <div className="mb-4 text-xs uppercase tracking-[0.18em] text-slate-400">
-              Note cliente / richiesta
+          <section className="rounded-3xl border border-cyan-500/15 bg-gradient-to-br from-cyan-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
+            <div className="mb-4 text-xs uppercase tracking-[0.18em] text-cyan-200">
+              Richiesta del cliente
             </div>
 
             <div className="rounded-2xl border border-white/10 bg-black/10 p-4 text-sm leading-6 text-slate-200 whitespace-pre-wrap">
@@ -759,26 +813,10 @@ export default function EventManageDetailPage() {
             </div>
           </section>
 
-          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
-            <div className="mb-4 text-xs uppercase tracking-[0.18em] text-slate-400">
-              Timeline tecnica
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <InfoRow label="Creata il" value={fmtDateTime(row.created_at)} />
-              <InfoRow
-                label="Aggiornata il"
-                value={fmtDateTime(row.updated_at)}
-              />
-              <InfoRow label="Attore" value={row.actor_user_id} />
-              <InfoRow label="Restaurant ID" value={row.restaurant_id} />
-            </div>
-          </section>
-
-          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
-            <div className="mb-4 inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-slate-400">
+          <section className="rounded-3xl border border-fuchsia-500/15 bg-gradient-to-br from-fuchsia-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
+            <div className="mb-4 inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-fuchsia-200">
               <MessageSquare className="h-4 w-4" />
-              Comunicazioni intercorse
+              Storico contatti
             </div>
 
             {communications.length ? (
@@ -824,11 +862,38 @@ export default function EventManageDetailPage() {
               </div>
             ) : (
               <div className="rounded-2xl border border-dashed border-white/10 bg-black/10 p-4 text-sm text-slate-400">
-                Nessuna comunicazione strutturata disponibile. In questa V1 la
-                timeline mostra messaggio iniziale, eventuali note/meta e gli
-                aggiornamenti principali della scheda.
+                Nessuno storico contatti strutturato disponibile. In questa prima
+                versione vedi richiesta iniziale, eventuali note e aggiornamenti principali.
               </div>
             )}
+          </section>
+
+          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
+            <div className="mb-4 text-xs uppercase tracking-[0.18em] text-slate-400">
+              Storico scheda
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <InfoRow label="Creata il" value={fmtDateTime(row.created_at)} />
+              <InfoRow label="Aggiornata il" value={fmtDateTime(row.updated_at)} />
+              <InfoRow label="Stato attuale" value={statusLabel(row.status)} />
+              <InfoRow label="Canale di arrivo" value={row.source} />
+            </div>
+          </section>
+
+          <section className="rounded-3xl border border-dashed border-white/10 bg-white/[0.02] p-5">
+            <div className="mb-4 text-xs uppercase tracking-[0.18em] text-slate-500">
+              Riferimenti interni
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <InfoRow label="ID scheda" value={row.id} />
+              <InfoRow label="Evento collegato" value={row.event_id} />
+              <InfoRow label="Servizio collegato" value={row.service_order_id} />
+              <InfoRow label="Request ID" value={row.request_id} />
+              <InfoRow label="Operatore ultimo aggiornamento" value={row.actor_user_id} />
+              <InfoRow label="Restaurant ID" value={row.restaurant_id} />
+            </div>
           </section>
         </div>
       ) : null}
