@@ -6,6 +6,20 @@ import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { useRestaurantStore } from "@/lib/store";
 import {
+  AlignmentType,
+  BorderStyle,
+  Document,
+  HeadingLevel,
+  ImageRun,
+  Packer,
+  Paragraph,
+  Table,
+  TableCell,
+  TableRow,
+  TextRun,
+  WidthType,
+} from "docx";
+import {
   ArrowLeft,
   FileText,
   PenSquare,
@@ -19,6 +33,7 @@ import {
   CheckCircle2,
   AlertTriangle,
   UserPlus2,
+  FileDown,
 } from "lucide-react";
 
 type MenuTemplate = {
@@ -43,6 +58,11 @@ type EventMenuRow = {
   template_id: string | null;
   created_at: string;
   updated_at: string;
+};
+
+type MenuSection = {
+  title: string;
+  items: string[];
 };
 
 const MENU_TEMPLATES: MenuTemplate[] = [
@@ -151,6 +171,192 @@ function syncBuilderUrl(params: {
   window.history.replaceState({}, "", next);
 }
 
+function formatEventDate(value: string) {
+  const raw = value.trim();
+  if (!raw) return "Da definire";
+
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) return raw;
+
+  return new Intl.DateTimeFormat("it-IT", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  }).format(date);
+}
+
+function sanitizeFileName(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9-_ ]+/g, "")
+    .trim()
+    .replace(/\s+/g, "-")
+    .toLowerCase();
+}
+
+function inferSectionTitle(item: string) {
+  const normalized = item.toLowerCase();
+
+  const explicitSection = item.match(
+    /^([A-Za-zÀ-ÿ0-9 '&/.-]{2,40})\s*:\s+(.+)$/,
+  );
+  if (explicitSection) {
+    const possibleTitle = explicitSection[1]?.trim();
+    if (possibleTitle && possibleTitle.split(/\s+/).length <= 4) {
+      return possibleTitle;
+    }
+  }
+
+  if (
+    normalized.includes("entrée") ||
+    normalized.includes("entree") ||
+    normalized.includes("benvenuto")
+  ) {
+    return "Entrée";
+  }
+
+  if (normalized.includes("antipast")) return "Antipasti";
+  if (normalized.includes("primo") || normalized.includes("risotto") || normalized.includes("pasta")) {
+    return "Primi";
+  }
+  if (
+    normalized.includes("secondo") ||
+    normalized.includes("arrosto") ||
+    normalized.includes("grigli") ||
+    normalized.includes("filetto") ||
+    normalized.includes("maial") ||
+    normalized.includes("manzo") ||
+    normalized.includes("pesce")
+  ) {
+    return "Secondi";
+  }
+  if (
+    normalized.includes("contorno") ||
+    normalized.includes("verdure") ||
+    normalized.includes("patate")
+  ) {
+    return "Contorni";
+  }
+  if (
+    normalized.includes("dessert") ||
+    normalized.includes("dolce") ||
+    normalized.includes("torta") ||
+    normalized.includes("frutta")
+  ) {
+    return "Dessert";
+  }
+  if (
+    normalized.includes("vino") ||
+    normalized.includes("bevande") ||
+    normalized.includes("acqua") ||
+    normalized.includes("caff") ||
+    normalized.includes("drink")
+  ) {
+    return "Bevande";
+  }
+
+  return "Proposta menu";
+}
+
+function normalizeSectionItem(item: string) {
+  const explicitSection = item.match(
+    /^([A-Za-zÀ-ÿ0-9 '&/.-]{2,40})\s*:\s+(.+)$/,
+  );
+
+  if (explicitSection) {
+    const content = explicitSection[2]?.trim();
+    return content || item.trim();
+  }
+
+  return item.trim();
+}
+
+function buildMenuSections(items: string[]): MenuSection[] {
+  const order = [
+    "Entrée",
+    "Antipasti",
+    "Primi",
+    "Secondi",
+    "Contorni",
+    "Dessert",
+    "Bevande",
+    "Proposta menu",
+  ];
+
+  const grouped = new Map<string, string[]>();
+
+  for (const rawItem of items) {
+    const trimmed = rawItem.trim();
+    if (!trimmed) continue;
+
+    const title = inferSectionTitle(trimmed);
+    const normalizedItem = normalizeSectionItem(trimmed);
+    const current = grouped.get(title) || [];
+    current.push(normalizedItem);
+    grouped.set(title, current);
+  }
+
+  const orderedSections: MenuSection[] = [];
+
+  for (const title of order) {
+    const sectionItems = grouped.get(title);
+    if (sectionItems?.length) {
+      orderedSections.push({ title, items: sectionItems });
+      grouped.delete(title);
+    }
+  }
+
+  for (const [title, sectionItems] of grouped.entries()) {
+    if (sectionItems.length) {
+      orderedSections.push({ title, items: sectionItems });
+    }
+  }
+
+  return orderedSections;
+}
+
+async function fetchImageAsBytes(url: string): Promise<{
+  data: Uint8Array;
+  type: "png" | "jpg" | "gif" | "bmp";
+} | null> {
+  const cleanUrl = url.trim();
+  if (!cleanUrl) return null;
+
+  try {
+    const response = await fetch(cleanUrl);
+    if (!response.ok) return null;
+
+    const contentType = response.headers.get("content-type") || "";
+    const buffer = await response.arrayBuffer();
+
+    let type: "png" | "jpg" | "gif" | "bmp" = "png";
+
+    if (contentType.includes("jpeg") || contentType.includes("jpg")) type = "jpg";
+    else if (contentType.includes("gif")) type = "gif";
+    else if (contentType.includes("bmp")) type = "bmp";
+    else type = "png";
+
+    return {
+      data: new Uint8Array(buffer),
+      type,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function triggerBlobDownload(blob: Blob, filename: string) {
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = objectUrl;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+}
+
 export default function EventMenuBuilderPage() {
   const sp = useSearchParams();
 
@@ -163,6 +369,31 @@ export default function EventMenuBuilderPage() {
 
   const activeRestaurantId = useRestaurantStore((s: any) => {
     return (s?.restaurantId || s?.restaurant_id || s?.selectedRestaurantId || "")
+      .toString()
+      .trim();
+  });
+
+  const restaurantDisplayName = useRestaurantStore((s: any) => {
+    return (
+      s?.restaurantName ||
+      s?.restaurant_name ||
+      s?.selectedRestaurantName ||
+      s?.name ||
+      ""
+    )
+      .toString()
+      .trim();
+  });
+
+  const restaurantLogoUrl = useRestaurantStore((s: any) => {
+    return (
+      s?.restaurantLogo ||
+      s?.restaurant_logo ||
+      s?.selectedRestaurantLogo ||
+      s?.logoUrl ||
+      s?.logo_url ||
+      ""
+    )
       .toString()
       .trim();
   });
@@ -190,9 +421,11 @@ export default function EventMenuBuilderPage() {
   const [existingMenuId, setExistingMenuId] = useState("");
   const [loadingExisting, setLoadingExisting] = useState(false);
   const [saveBusy, setSaveBusy] = useState(false);
+  const [docxBusy, setDocxBusy] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [saveError, setSaveError] = useState("");
   const [saveSuccess, setSaveSuccess] = useState("");
+  const [docxError, setDocxError] = useState("");
 
   const [quickFullName, setQuickFullName] = useState(initialClientName);
   const [quickPhone, setQuickPhone] = useState("");
@@ -222,6 +455,8 @@ export default function EventMenuBuilderPage() {
     [items],
   );
 
+  const menuSections = useMemo(() => buildMenuSections(cleanItems), [cleanItems]);
+
   const canSave =
     !!linkedEventSheetId &&
     !!restaurantId &&
@@ -232,6 +467,12 @@ export default function EventMenuBuilderPage() {
     !linkedEventSheetId &&
     !!restaurantId &&
     !!quickFullName.trim();
+
+  const canExportDocx =
+    !!menuName.trim() &&
+    cleanItems.length > 0 &&
+    !loadingExisting &&
+    !docxBusy;
 
   const menuPrintHref = useMemo(() => {
     if (!existingMenuId) return "";
@@ -257,6 +498,7 @@ export default function EventMenuBuilderPage() {
       setLoadingExisting(true);
       setLoadError("");
       setSaveSuccess("");
+      setDocxError("");
 
       const inquiryRes = await supabase
         .from("event_inquiries")
@@ -429,6 +671,7 @@ export default function EventMenuBuilderPage() {
     setSaveBusy(true);
     setSaveError("");
     setSaveSuccess("");
+    setDocxError("");
 
     const payload = {
       restaurant_id: restaurantId,
@@ -473,6 +716,359 @@ export default function EventMenuBuilderPage() {
     setExistingMenuId(data.id);
     setSaveBusy(false);
     setSaveSuccess("Menu salvato correttamente.");
+  }
+
+  async function handleExportDocx() {
+    const cleanName = menuName.trim();
+    if (!cleanName) {
+      setDocxError("Inserisci un nome menu prima di esportare il DOCX.");
+      return;
+    }
+
+    if (!cleanItems.length) {
+      setDocxError("Inserisci almeno una voce menu prima di esportare il DOCX.");
+      return;
+    }
+
+    setDocxBusy(true);
+    setDocxError("");
+    setSaveError("");
+    setSaveSuccess("");
+
+    try {
+      const logoAsset = await fetchImageAsBytes(restaurantLogoUrl);
+
+      const resolvedRestaurantName = restaurantDisplayName || "WePAX Events";
+      const resolvedClientName =
+        displayClientName || quickFullName || "Cliente da definire";
+      const resolvedEventDate = formatEventDate(displayEventDate || quickEventDate);
+      const resolvedGuests = (displayGuests || quickGuests || "").trim() || "Da definire";
+      const resolvedEventSheet =
+        linkedEventSheetId.trim() || "Non ancora collegata";
+      const resolvedNotes = menuNotes.trim();
+
+      const headerTable = new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        borders: {
+          top: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
+          bottom: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
+          left: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
+          right: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
+          insideHorizontal: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
+          insideVertical: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
+        },
+        rows: [
+          new TableRow({
+            children: [
+              new TableCell({
+                width: { size: 18, type: WidthType.PERCENTAGE },
+                borders: {
+                  top: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
+                  bottom: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
+                  left: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
+                  right: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
+                },
+                children: logoAsset
+  ? [
+      new Paragraph({
+        alignment: AlignmentType.LEFT,
+        children: [
+          new ImageRun({
+            type: logoAsset.type,
+            data: logoAsset.data,
+            transformation: { width: 78, height: 78 },
+          }),
+        ],
+      }),
+    ]
+                  : [
+                      new Paragraph({
+                        children: [
+                          new TextRun({
+                            text: "MENU",
+                            bold: true,
+                            size: 24,
+                            color: "0F766E",
+                          }),
+                        ],
+                      }),
+                    ],
+              }),
+              new TableCell({
+                width: { size: 82, type: WidthType.PERCENTAGE },
+                borders: {
+                  top: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
+                  bottom: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
+                  left: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
+                  right: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
+                },
+                children: [
+                  new Paragraph({
+                    alignment: AlignmentType.RIGHT,
+                    children: [
+                      new TextRun({
+                        text: resolvedRestaurantName,
+                        bold: true,
+                        size: 30,
+                        color: "0F172A",
+                      }),
+                    ],
+                  }),
+                  new Paragraph({
+                    alignment: AlignmentType.RIGHT,
+                    spacing: { before: 60 },
+                    children: [
+                      new TextRun({
+                        text: "Proposta menu cliente",
+                        italics: true,
+                        size: 22,
+                        color: "475569",
+                      }),
+                    ],
+                  }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      });
+
+      const infoTable = new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        borders: {
+          top: { style: BorderStyle.SINGLE, size: 6, color: "D5DDE5" },
+          bottom: { style: BorderStyle.SINGLE, size: 6, color: "D5DDE5" },
+          left: { style: BorderStyle.SINGLE, size: 6, color: "D5DDE5" },
+          right: { style: BorderStyle.SINGLE, size: 6, color: "D5DDE5" },
+          insideHorizontal: { style: BorderStyle.SINGLE, size: 6, color: "E5E7EB" },
+          insideVertical: { style: BorderStyle.SINGLE, size: 6, color: "E5E7EB" },
+        },
+        rows: [
+          new TableRow({
+            children: [
+              new TableCell({
+                width: { size: 50, type: WidthType.PERCENTAGE },
+                children: [
+                  new Paragraph({
+                    children: [
+                      new TextRun({
+                        text: "Cliente",
+                        bold: true,
+                        color: "0F766E",
+                      }),
+                    ],
+                  }),
+                  new Paragraph({
+                    spacing: { before: 70 },
+                    children: [new TextRun({ text: resolvedClientName, color: "0F172A" })],
+                  }),
+                ],
+              }),
+              new TableCell({
+                width: { size: 50, type: WidthType.PERCENTAGE },
+                children: [
+                  new Paragraph({
+                    children: [
+                      new TextRun({
+                        text: "Data evento",
+                        bold: true,
+                        color: "0F766E",
+                      }),
+                    ],
+                  }),
+                  new Paragraph({
+                    spacing: { before: 70 },
+                    children: [new TextRun({ text: resolvedEventDate, color: "0F172A" })],
+                  }),
+                ],
+              }),
+            ],
+          }),
+          new TableRow({
+            children: [
+              new TableCell({
+                width: { size: 50, type: WidthType.PERCENTAGE },
+                children: [
+                  new Paragraph({
+                    children: [
+                      new TextRun({
+                        text: "Pax previsti",
+                        bold: true,
+                        color: "0F766E",
+                      }),
+                    ],
+                  }),
+                  new Paragraph({
+                    spacing: { before: 70 },
+                    children: [new TextRun({ text: resolvedGuests, color: "0F172A" })],
+                  }),
+                ],
+              }),
+              new TableCell({
+                width: { size: 50, type: WidthType.PERCENTAGE },
+                children: [
+                  new Paragraph({
+                    children: [
+                      new TextRun({
+                        text: "Scheda evento",
+                        bold: true,
+                        color: "0F766E",
+                      }),
+                    ],
+                  }),
+                  new Paragraph({
+                    spacing: { before: 70 },
+                    children: [new TextRun({ text: resolvedEventSheet, color: "0F172A" })],
+                  }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      });
+
+      const sectionParagraphs: Paragraph[] = [];
+      for (const section of menuSections) {
+        sectionParagraphs.push(
+          new Paragraph({
+            heading: HeadingLevel.HEADING_2,
+            spacing: { before: 300, after: 120 },
+            border: {
+              bottom: {
+                color: "D7E2E8",
+                size: 8,
+                style: BorderStyle.SINGLE,
+              },
+            },
+            children: [
+              new TextRun({
+                text: section.title,
+                bold: true,
+                size: 24,
+                color: "0F766E",
+              }),
+            ],
+          }),
+        );
+
+        for (const sectionItem of section.items) {
+          sectionParagraphs.push(
+            new Paragraph({
+              bullet: { level: 0 },
+              spacing: { before: 40, after: 80 },
+              children: [
+                new TextRun({
+                  text: sectionItem,
+                  size: 24,
+                  color: "1E293B",
+                }),
+              ],
+            }),
+          );
+        }
+      }
+
+      const children = [
+        headerTable,
+        new Paragraph({ spacing: { after: 220 } }),
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { before: 80, after: 100 },
+          children: [
+            new TextRun({
+              text: cleanName,
+              bold: true,
+              size: 34,
+              color: "0F172A",
+            }),
+          ],
+        }),
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { after: 260 },
+          children: [
+            new TextRun({
+              text: "Documento cliente - proposta professionale",
+              italics: true,
+              size: 22,
+              color: "64748B",
+            }),
+          ],
+        }),
+        infoTable,
+        ...(resolvedNotes
+          ? [
+              new Paragraph({
+                heading: HeadingLevel.HEADING_3,
+                spacing: { before: 280, after: 100 },
+                children: [
+                  new TextRun({
+                    text: "Note del menu",
+                    bold: true,
+                    size: 24,
+                    color: "0F766E",
+                  }),
+                ],
+              }),
+              new Paragraph({
+                spacing: { after: 180 },
+                children: [
+                  new TextRun({
+                    text: resolvedNotes,
+                    size: 22,
+                    color: "334155",
+                  }),
+                ],
+              }),
+            ]
+          : []),
+        ...sectionParagraphs,
+        new Paragraph({
+          spacing: { before: 320 },
+          alignment: AlignmentType.CENTER,
+          children: [
+            new TextRun({
+              text: "Documento generato da WePAX - Event Menu Builder",
+              italics: true,
+              size: 18,
+              color: "94A3B8",
+            }),
+          ],
+        }),
+      ];
+
+      const doc = new Document({
+        creator: "WePAX",
+        title: cleanName,
+        description: "Menu cliente professionale esportato dal builder eventi",
+        sections: [
+          {
+            properties: {
+              page: {
+                margin: {
+                  top: 900,
+                  right: 900,
+                  bottom: 900,
+                  left: 900,
+                },
+              },
+            },
+            children,
+          },
+        ],
+      });
+
+      const blob = await Packer.toBlob(doc);
+      const fileBaseName =
+        sanitizeFileName(cleanName) || `menu-evento-${Date.now()}`;
+      triggerBlobDownload(blob, `${fileBaseName}.docx`);
+    } catch (error: any) {
+      setDocxError(
+        error?.message || "Export DOCX non riuscito. Verifica libreria o branding disponibile.",
+      );
+    } finally {
+      setDocxBusy(false);
+    }
   }
 
   const saveLabel = existingMenuId ? "Aggiorna menu" : "Salva menu";
@@ -522,6 +1118,20 @@ export default function EventMenuBuilderPage() {
             Stampa bozza
           </button>
 
+          <button
+            type="button"
+            onClick={() => void handleExportDocx()}
+            disabled={!canExportDocx}
+            className="inline-flex items-center gap-2 rounded-2xl border border-violet-500/30 bg-violet-500/10 px-4 py-2 text-sm text-violet-100 transition hover:bg-violet-500/15 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {docxBusy ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <FileDown className="h-4 w-4" />
+            )}
+            Export DOCX
+          </button>
+
           {existingMenuId ? (
             <Link
               href={menuPrintHref}
@@ -552,6 +1162,7 @@ export default function EventMenuBuilderPage() {
         loadError ||
         saveError ||
         saveSuccess ||
+        docxError ||
         quickCreateError ||
         quickCreateSuccess) && (
         <section className="mb-6 grid gap-3 print:hidden">
@@ -580,6 +1191,13 @@ export default function EventMenuBuilderPage() {
             <div className="inline-flex items-center gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-100">
               <AlertTriangle className="h-4 w-4" />
               {saveError}
+            </div>
+          ) : null}
+
+          {docxError ? (
+            <div className="inline-flex items-center gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-100">
+              <AlertTriangle className="h-4 w-4" />
+              {docxError}
             </div>
           ) : null}
 
@@ -809,6 +1427,20 @@ export default function EventMenuBuilderPage() {
                     : "Pronto per primo salvataggio"}
               </div>
             </div>
+
+            <div className="rounded-2xl border border-white/10 bg-black/10 p-3">
+              <div className="text-[11px] uppercase tracking-[0.16em] text-slate-500">
+                Branding ristorante
+              </div>
+              <div className="mt-1 text-slate-200">
+                {restaurantDisplayName || "Non disponibile in store"}
+              </div>
+              <div className="mt-1 text-xs text-slate-500">
+                {restaurantLogoUrl
+                  ? "Logo disponibile per export DOCX"
+                  : "Logo non trovato in store: export senza logo"}
+              </div>
+            </div>
           </div>
 
           <div className="mt-4 flex flex-col gap-2">
@@ -821,6 +1453,20 @@ export default function EventMenuBuilderPage() {
                 Torna alla scheda evento
               </Link>
             ) : null}
+
+            <button
+              type="button"
+              onClick={() => void handleExportDocx()}
+              disabled={!canExportDocx}
+              className="inline-flex items-center gap-2 rounded-2xl border border-violet-500/30 bg-violet-500/10 px-4 py-2 text-sm text-violet-100 transition hover:bg-violet-500/15 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {docxBusy ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <FileDown className="h-4 w-4" />
+              )}
+              Export DOCX professionale
+            </button>
 
             {existingMenuId ? (
               <Link
@@ -927,12 +1573,25 @@ export default function EventMenuBuilderPage() {
               Composizione
             </div>
 
-            {cleanItems.length ? (
-              <ul className="space-y-2 text-sm text-slate-300">
-                {cleanItems.map((item, idx) => (
-                  <li key={`preview:${idx}`}>• {item}</li>
+            {menuSections.length ? (
+              <div className="space-y-4">
+                {menuSections.map((section, sectionIndex) => (
+                  <div
+                    key={`section:${section.title}:${sectionIndex}`}
+                    className="rounded-2xl border border-white/10 bg-black/20 p-4"
+                  >
+                    <div className="text-sm font-semibold uppercase tracking-[0.14em] text-cyan-200">
+                      {section.title}
+                    </div>
+
+                    <ul className="mt-3 space-y-2 text-sm text-slate-300">
+                      {section.items.map((item, idx) => (
+                        <li key={`preview:${section.title}:${idx}`}>• {item}</li>
+                      ))}
+                    </ul>
+                  </div>
                 ))}
-              </ul>
+              </div>
             ) : (
               <div className="text-sm text-slate-500">
                 Nessuna voce inserita.
@@ -948,8 +1607,8 @@ export default function EventMenuBuilderPage() {
         </div>
 
         <p className="text-sm text-slate-300">
-          Dopo questa creazione rapida possiamo completare la base export
-          PDF/DOCX del menu cliente senza rompere il builder attuale.
+          Builder aggiornato con export DOCX professionale cliente, separazione
+          portate e supporto branding/logo se presenti nello store attivo.
         </p>
       </section>
     </div>
