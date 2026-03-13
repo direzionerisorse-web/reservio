@@ -485,6 +485,11 @@ export default function EventManageDetailPage() {
 
   const communications = useMemo(() => extractCommunications(row), [row]);
 
+  const latestCommunication = useMemo(() => {
+    if (!communications.length) return null;
+    return communications[communications.length - 1] || null;
+  }, [communications]);
+
   const menuBuilderHref = useMemo(() => {
     const qp = new URLSearchParams();
     qp.set("mode", "custom");
@@ -598,10 +603,10 @@ export default function EventManageDetailPage() {
       {!loading && !err && row ? (
         <div className="space-y-6">
           <section className="rounded-3xl border border-cyan-500/15 bg-gradient-to-br from-cyan-500/[0.06] via-white/[0.03] to-white/[0.02] p-6">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-              <div>
+            <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+              <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-xl font-bold text-slate-50">
+                  <h2 className="text-2xl font-bold text-slate-50">
                     {row.full_name || "Cliente evento"}
                   </h2>
 
@@ -636,29 +641,119 @@ export default function EventManageDetailPage() {
                     </span>
                   ) : null}
                 </div>
+
+                <div className="mt-5 grid gap-3 sm:grid-cols-3">
+                  <InfoRow
+                    label="Data evento"
+                    value={fmtDate(row.preferred_date)}
+                    tone="cyan"
+                  />
+                  <InfoRow
+                    label="Orario"
+                    value={row.preferred_time}
+                    tone="amber"
+                  />
+                  <InfoRow
+                    label="Coperti previsti"
+                    value={row.guests_total}
+                    tone="emerald"
+                  />
+                </div>
               </div>
 
-              <div className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-300">
-                Scheda n. <span className="text-slate-100">{row.id}</span>
-              </div>
-            </div>
+              <div className="w-full max-w-md space-y-3">
+                <div className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-300">
+                  Scheda n. <span className="text-slate-100">{row.id}</span>
+                </div>
 
-            <div className="mt-5 grid gap-3 sm:grid-cols-3">
-              <InfoRow
-                label="Data evento"
-                value={fmtDate(row.preferred_date)}
-                tone="cyan"
-              />
-              <InfoRow
-                label="Orario"
-                value={row.preferred_time}
-                tone="amber"
-              />
-              <InfoRow
-                label="Coperti previsti"
-                value={row.guests_total}
-                tone="emerald"
-              />
+                <div
+                  className={`rounded-2xl border p-4 ${
+                    row.service_order_id
+                      ? "border-cyan-500/20 bg-cyan-500/[0.06]"
+                      : "border-dashed border-white/10 bg-black/10"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-[11px] uppercase tracking-[0.16em] text-slate-400">
+                        Presa in carico
+                      </div>
+                      <div className="mt-1 text-sm font-semibold text-slate-100">
+                        {row.service_order_id
+                          ? "Servizio collegato e pronto da aprire"
+                          : "Servizio non ancora collegato"}
+                      </div>
+                    </div>
+
+                    {row.service_order_id ? (
+                      <span className="rounded-full border border-cyan-500/30 bg-cyan-500/15 px-2 py-0.5 text-[11px] text-cyan-100">
+                        Attivo
+                      </span>
+                    ) : (
+                      <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] text-slate-400">
+                        Da completare
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="mt-3 text-xs text-slate-400">
+                    {row.service_order_id
+                      ? `ID servizio: ${row.service_order_id}`
+                      : "Quando l’evento entra nel flusso operativo, qui comparirà il servizio collegato."}
+                  </div>
+
+                  {row.service_order_id ? (
+                    <div className="mt-3">
+                      <Link
+                        href={`/admin/service-orders/${encodeURIComponent(
+                          row.service_order_id,
+                        )}`}
+                        className="inline-flex items-center gap-2 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2 text-sm text-cyan-100 transition hover:bg-cyan-500/15"
+                      >
+                        <ExternalLink className="h-4 w-4" />
+                        Apri servizio collegato
+                      </Link>
+                    </div>
+                  ) : null}
+                </div>
+
+                {latestCommunication ? (
+                  <div className="rounded-2xl border border-fuchsia-500/15 bg-fuchsia-500/[0.06] p-4">
+                    <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.16em] text-fuchsia-200">
+                      <MessageSquare className="h-3.5 w-3.5" />
+                      Ultimo contatto utile
+                    </div>
+
+                    <div className="mt-2 flex items-center gap-2 flex-wrap">
+                      <div className="text-sm font-semibold text-slate-100">
+                        {latestCommunication.title}
+                      </div>
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-[11px] ${directionChipCls(
+                          latestCommunication.direction,
+                        )}`}
+                      >
+                        {directionLabel(latestCommunication.direction)}
+                      </span>
+                      {latestCommunication.channel ? (
+                        <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] text-slate-300">
+                          {latestCommunication.channel}
+                        </span>
+                      ) : null}
+                    </div>
+
+                    <div className="mt-2 line-clamp-3 text-sm leading-6 text-slate-200">
+                      {latestCommunication.body}
+                    </div>
+
+                    <div className="mt-2 text-xs text-slate-400">
+                      {latestCommunication.at
+                        ? fmtDateTime(latestCommunication.at)
+                        : "Data non disponibile"}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
             </div>
           </section>
 
@@ -700,7 +795,7 @@ export default function EventManageDetailPage() {
 
             <div className="rounded-3xl border border-violet-500/15 bg-gradient-to-br from-violet-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
               <div className="mb-4 text-xs uppercase tracking-[0.18em] text-violet-200">
-                Dettagli servizio
+                Dati del servizio
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
@@ -711,7 +806,7 @@ export default function EventManageDetailPage() {
               </div>
 
               <div className="mt-4 rounded-2xl border border-white/10 bg-black/10 p-4 text-sm text-slate-300">
-                Qui trovi i dati essenziali per organizzare servizio, menu e presa in carico cliente.
+                Qui trovi i dati essenziali per organizzare presa in carico, menu e servizio in sala.
               </div>
             </div>
           </section>
@@ -732,42 +827,44 @@ export default function EventManageDetailPage() {
               </div>
             ) : linkedMenu ? (
               <div className="space-y-4">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <div className="text-lg font-semibold text-slate-50">
-                        {linkedMenu.name || "Menu evento"}
+                <div className="rounded-2xl border border-emerald-500/15 bg-emerald-500/[0.06] p-4">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <div className="text-lg font-semibold text-slate-50">
+                          {linkedMenu.name || "Menu evento"}
+                        </div>
+
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[11px] text-emerald-200">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Menu collegato
+                        </span>
                       </div>
 
-                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[11px] text-emerald-200">
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        Menu pronto
-                      </span>
+                      <div className="mt-1 text-xs text-slate-400">
+                        Ultimo aggiornamento: {fmtDateTime(linkedMenu.updated_at)}
+                      </div>
                     </div>
 
-                    <div className="mt-1 text-xs text-slate-400">
-                      Ultimo aggiornamento: {fmtDateTime(linkedMenu.updated_at)}
-                    </div>
-                  </div>
+                    <div className="flex flex-wrap gap-2">
+                      {linkedMenu?.id ? (
+                        <Link
+                          href={menuPrintHref}
+                          className="inline-flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-100 transition hover:bg-emerald-500/15"
+                        >
+                          <Printer className="h-4 w-4" />
+                          Stampa menu
+                        </Link>
+                      ) : null}
 
-                  <div className="flex flex-wrap gap-2">
-                    {linkedMenu?.id ? (
                       <Link
-                        href={menuPrintHref}
-                        className="inline-flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-100 transition hover:bg-emerald-500/15"
+                        href={menuBuilderHref}
+                        className="inline-flex items-center gap-2 rounded-2xl border border-violet-500/30 bg-violet-500/10 px-4 py-2 text-sm text-violet-100 transition hover:bg-violet-500/15"
                       >
-                        <Printer className="h-4 w-4" />
-                        Stampa menu
+                        <Pencil className="h-4 w-4" />
+                        Apri o modifica menu
                       </Link>
-                    ) : null}
-
-                    <Link
-                      href={menuBuilderHref}
-                      className="inline-flex items-center gap-2 rounded-2xl border border-violet-500/30 bg-violet-500/10 px-4 py-2 text-sm text-violet-100 transition hover:bg-violet-500/15"
-                    >
-                      <Pencil className="h-4 w-4" />
-                      Apri o modifica menu
-                    </Link>
+                    </div>
                   </div>
                 </div>
 
@@ -824,7 +921,11 @@ export default function EventManageDetailPage() {
                 {communications.map((item) => (
                   <div
                     key={item.key}
-                    className="rounded-2xl border border-white/10 bg-black/10 p-4"
+                    className={`rounded-2xl border p-4 ${
+                      latestCommunication?.key === item.key
+                        ? "border-fuchsia-500/20 bg-fuchsia-500/[0.06]"
+                        : "border-white/10 bg-black/10"
+                    }`}
                   >
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0">
@@ -844,6 +945,12 @@ export default function EventManageDetailPage() {
                           {item.channel ? (
                             <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] text-slate-300">
                               {item.channel}
+                            </span>
+                          ) : null}
+
+                          {latestCommunication?.key === item.key ? (
+                            <span className="rounded-full border border-fuchsia-500/20 bg-fuchsia-500/10 px-2 py-0.5 text-[11px] text-fuchsia-100">
+                              Ultimo contatto
                             </span>
                           ) : null}
                         </div>
