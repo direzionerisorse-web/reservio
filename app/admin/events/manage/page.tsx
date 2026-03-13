@@ -354,6 +354,57 @@ function statusChipCls(status: string | null) {
   return "border-amber-500/30 bg-amber-500/15 text-amber-200";
 }
 
+const STATUS_PANEL_ICONS = {
+  followup: Clock3,
+  confirmed: CheckCircle2,
+  archived: Archive,
+} as const;
+
+function statusPanelCls(statusFilter: Exclude<StatusFilter, "all">) {
+  if (statusFilter === "followup") {
+    return "border-amber-500/20 bg-gradient-to-br from-amber-500/[0.08] via-white/[0.03] to-white/[0.02]";
+  }
+  if (statusFilter === "confirmed") {
+    return "border-emerald-500/20 bg-gradient-to-br from-emerald-500/[0.08] via-white/[0.03] to-white/[0.02]";
+  }
+  return "border-slate-500/20 bg-gradient-to-br from-slate-500/[0.10] via-white/[0.03] to-white/[0.02]";
+}
+
+
+function statusPanelTitle(statusFilter: Exclude<StatusFilter, "all">) {
+  if (statusFilter === "followup") return "Da seguire";
+  if (statusFilter === "confirmed") return "Confermate";
+  return "Archivio";
+}
+
+function statusPanelText(statusFilter: Exclude<StatusFilter, "all">) {
+  if (statusFilter === "followup") {
+    return "Schede da richiamare o ancora in lavorazione.";
+  }
+  if (statusFilter === "confirmed") {
+    return "Schede già confermate, pronte per la gestione operativa.";
+  }
+  return "Schede chiuse o annullate, utili per rilettura storica.";
+}
+
+function statusPanelAccent(statusFilter: Exclude<StatusFilter, "all">) {
+  if (statusFilter === "followup") return "text-amber-200";
+  if (statusFilter === "confirmed") return "text-emerald-200";
+  return "text-slate-300";
+}
+
+function cardAccentCls(status: string | null) {
+  const bucket = getStatusBucket(status);
+
+  if (bucket === "followup") {
+    return "border-l-4 border-l-amber-400";
+  }
+  if (bucket === "confirmed") {
+    return "border-l-4 border-l-emerald-400";
+  }
+  return "border-l-4 border-l-slate-500";
+}
+
 function formatDateLabel(date: string | null) {
   const s = String(date || "").trim();
   if (!s || s === "9999-12-31") return "Data da definire";
@@ -415,7 +466,6 @@ function sortTime(a: string | null, b: string | null) {
   return aa.localeCompare(bb);
 }
 
-
 function getDatePriority(dateKey: string) {
   if (dateKey === "9999-12-31") return 1;
 
@@ -474,6 +524,53 @@ function FilterButton({
   );
 }
 
+function StatusOverviewButton({
+  bucket,
+  active,
+  count,
+  onClick,
+}: {
+  bucket: Exclude<StatusFilter, "all">;
+  active: boolean;
+  count: number;
+  onClick: () => void;
+}) {
+  const StatusIcon = STATUS_PANEL_ICONS[bucket];
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={[
+        "rounded-3xl border p-4 text-left transition",
+        statusPanelCls(bucket),
+        active ? "ring-2 ring-cyan-400/25" : "hover:bg-white/[0.05]",
+      ].join(" ")}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <div
+            className={[
+              "inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em]",
+              statusPanelAccent(bucket),
+            ].join(" ")}
+          >
+            <StatusIcon className="h-3.5 w-3.5" />
+            {statusPanelTitle(bucket)}
+          </div>
+
+          <div className="mt-3 text-3xl font-black text-slate-50">{count}</div>
+          <p className="mt-2 text-sm text-slate-400">{statusPanelText(bucket)}</p>
+        </div>
+
+        <div className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] text-slate-300">
+          {active ? "Attivo" : "Apri"}
+        </div>
+      </div>
+    </button>
+  );
+}
+
 function InquiryCard({ item }: { item: Inquiry }) {
   const communicationPreview = extractCommunicationPreview(item);
 
@@ -481,12 +578,15 @@ function InquiryCard({ item }: { item: Inquiry }) {
     <Link
       href={`/admin/events/manage/${encodeURIComponent(item.id)}`}
       prefetch={false}
-      className="group block rounded-2xl border border-white/10 bg-white/[0.03] p-4 transition hover:bg-white/[0.05] focus:outline-none focus:ring-2 focus:ring-cyan-400/30"
+      className={[
+        "group block rounded-2xl border border-white/10 bg-white/[0.03] p-4 transition hover:bg-white/[0.05] focus:outline-none focus:ring-2 focus:ring-cyan-400/30",
+        cardAccentCls(item.status),
+      ].join(" ")}
     >
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="text-sm font-semibold text-slate-100">
+            <div className="text-base font-bold text-slate-50">
               {item.full_name || "Cliente"}
             </div>
 
@@ -499,34 +599,32 @@ function InquiryCard({ item }: { item: Inquiry }) {
             </span>
           </div>
 
-          <div className="mt-2 grid gap-2 sm:grid-cols-3">
+          <div className="mt-3 grid gap-2 sm:grid-cols-3">
             <div className="rounded-2xl border border-cyan-500/15 bg-cyan-500/[0.06] px-3 py-2 text-xs text-slate-200">
               <div className="mb-1 inline-flex items-center gap-1 text-cyan-200/80">
                 <Calendar className="h-3 w-3" />
                 Data
               </div>
-              <div>{formatDateLabel(item.preferred_date)}</div>
+              <div className="font-medium">{formatDateLabel(item.preferred_date)}</div>
             </div>
 
-            {item.preferred_time ? (
-              <div className="rounded-2xl border border-amber-500/15 bg-amber-500/[0.06] px-3 py-2 text-xs text-slate-200">
-                <div className="mb-1 inline-flex items-center gap-1 text-amber-200/80">
-                  <Clock3 className="h-3 w-3" />
-                  Orario
-                </div>
-                <div>{item.preferred_time}</div>
+            <div className="rounded-2xl border border-amber-500/15 bg-amber-500/[0.06] px-3 py-2 text-xs text-slate-200">
+              <div className="mb-1 inline-flex items-center gap-1 text-amber-200/80">
+                <Clock3 className="h-3 w-3" />
+                Orario
               </div>
-            ) : null}
+              <div className="font-medium">{item.preferred_time || "Da definire"}</div>
+            </div>
 
-            {typeof item.guests_total === "number" ? (
-              <div className="rounded-2xl border border-emerald-500/15 bg-emerald-500/[0.06] px-3 py-2 text-xs text-slate-200">
-                <div className="mb-1 inline-flex items-center gap-1 text-emerald-200/80">
-                  <Users2 className="h-3 w-3" />
-                  Coperti
-                </div>
-                <div>{item.guests_total}</div>
+            <div className="rounded-2xl border border-emerald-500/15 bg-emerald-500/[0.06] px-3 py-2 text-xs text-slate-200">
+              <div className="mb-1 inline-flex items-center gap-1 text-emerald-200/80">
+                <Users2 className="h-3 w-3" />
+                Coperti
               </div>
-            ) : null}
+              <div className="font-medium">
+                {typeof item.guests_total === "number" ? item.guests_total : "Da definire"}
+              </div>
+            </div>
           </div>
 
           <div className="mt-3 flex flex-wrap gap-3 text-xs text-slate-500">
@@ -555,7 +653,7 @@ function InquiryCard({ item }: { item: Inquiry }) {
                 </span>
               </div>
 
-              <div className="mt-2 line-clamp-2 text-xs leading-5 text-slate-300">
+              <div className="mt-2 line-clamp-2 text-sm leading-5 text-slate-200">
                 {communicationPreview.text}
               </div>
 
@@ -568,7 +666,7 @@ function InquiryCard({ item }: { item: Inquiry }) {
               <div className="mb-2 text-[11px] uppercase tracking-[0.14em] text-slate-500">
                 Richiesta cliente
               </div>
-              <div className="line-clamp-2 text-xs leading-5 text-slate-400">
+              <div className="line-clamp-2 text-sm leading-5 text-slate-300">
                 {item.message}
               </div>
             </div>
@@ -609,6 +707,74 @@ function DateSection({
       <div className="grid gap-3 md:grid-cols-2">
         {list.map((item) => (
           <InquiryCard key={item.id} item={item} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function groupRowsByDate(rows: Inquiry[]) {
+  const map = new Map<string, Inquiry[]>();
+
+  for (const row of rows) {
+    const key = String(row.preferred_date || "9999-12-31").trim() || "9999-12-31";
+    const current = map.get(key) || [];
+    current.push(row);
+    map.set(key, current);
+  }
+
+  const keys = Array.from(map.keys()).sort(compareDateGroups);
+
+  return keys.map((dateKey) => {
+    const list = [...(map.get(dateKey) || [])].sort((a, b) => {
+      const byTime = sortTime(a.preferred_time, b.preferred_time);
+      if (byTime !== 0) return byTime;
+
+      const ta = a.updated_at ? new Date(a.updated_at).getTime() : 0;
+      const tb = b.updated_at ? new Date(b.updated_at).getTime() : 0;
+      return tb - ta;
+    });
+
+    return { dateKey, list };
+  });
+}
+
+function StatusSection({
+  bucket,
+  rows,
+}: {
+  bucket: Exclude<StatusFilter, "all">;
+  rows: Inquiry[];
+}) {
+  if (!rows.length) return null;
+
+  const StatusIcon = STATUS_PANEL_ICONS[bucket];
+  const grouped = groupRowsByDate(rows);
+
+  return (
+    <section className="mt-6 rounded-3xl border border-white/10 bg-white/[0.03] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div
+            className={[
+              "inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em]",
+              statusPanelAccent(bucket),
+            ].join(" ")}
+          >
+            <StatusIcon className="h-3.5 w-3.5" />
+            {statusPanelTitle(bucket)}
+          </div>
+          <p className="mt-2 text-sm text-slate-400">{statusPanelText(bucket)}</p>
+        </div>
+
+        <div className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs text-slate-300">
+          {rows.length} schede
+        </div>
+      </div>
+
+      <div className="mt-1">
+        {grouped.map((group) => (
+          <DateSection key={`${bucket}-${group.dateKey}`} dateKey={group.dateKey} list={group.list} />
         ))}
       </div>
     </section>
@@ -700,29 +866,15 @@ export default function EventsManagePage() {
   }, [rows, timeFilter, statusFilter, search]);
 
   const groupedByDate = useMemo(() => {
-    const map = new Map<string, Inquiry[]>();
+    return groupRowsByDate(filteredRows);
+  }, [filteredRows]);
 
-    for (const row of filteredRows) {
-      const key = String(row.preferred_date || "9999-12-31").trim() || "9999-12-31";
-      const current = map.get(key) || [];
-      current.push(row);
-      map.set(key, current);
-    }
-
-    const keys = Array.from(map.keys()).sort(compareDateGroups);
-
-    return keys.map((dateKey) => {
-      const list = [...(map.get(dateKey) || [])].sort((a, b) => {
-        const byTime = sortTime(a.preferred_time, b.preferred_time);
-        if (byTime !== 0) return byTime;
-
-        const ta = a.updated_at ? new Date(a.updated_at).getTime() : 0;
-        const tb = b.updated_at ? new Date(b.updated_at).getTime() : 0;
-        return tb - ta;
-      });
-
-      return { dateKey, list };
-    });
+  const groupedByStatus = useMemo(() => {
+    return {
+      followup: filteredRows.filter((row) => getStatusBucket(row.status) === "followup"),
+      confirmed: filteredRows.filter((row) => getStatusBucket(row.status) === "confirmed"),
+      archived: filteredRows.filter((row) => getStatusBucket(row.status) === "archived"),
+    };
   }, [filteredRows]);
 
   const totalGuests = useMemo(() => {
@@ -885,6 +1037,29 @@ export default function EventsManagePage() {
         </div>
       </section>
 
+      {!loading && !loadError && statusFilter === "all" ? (
+        <section className="mt-6 grid gap-4 md:grid-cols-3">
+          <StatusOverviewButton
+            bucket="followup"
+            active={false}
+            count={groupedByStatus.followup.length}
+            onClick={() => setStatusFilter("followup")}
+          />
+          <StatusOverviewButton
+            bucket="confirmed"
+            active={false}
+            count={groupedByStatus.confirmed.length}
+            onClick={() => setStatusFilter("confirmed")}
+          />
+          <StatusOverviewButton
+            bucket="archived"
+            active={false}
+            count={groupedByStatus.archived.length}
+            onClick={() => setStatusFilter("archived")}
+          />
+        </section>
+      ) : null}
+
       {loading ? (
         <div className="mt-6 rounded-3xl border border-white/10 bg-white/[0.03] p-6 text-sm text-slate-400">
           Caricamento schede evento…
@@ -896,16 +1071,24 @@ export default function EventsManagePage() {
             {loadError}
           </div>
         </div>
-      ) : groupedByDate.length ? (
-        <div className="mt-2">
-          {groupedByDate.map((group) => (
-            <DateSection
-              key={group.dateKey}
-              dateKey={group.dateKey}
-              list={group.list}
-            />
-          ))}
-        </div>
+      ) : filteredRows.length ? (
+        statusFilter === "all" ? (
+          <div className="mt-2">
+            <StatusSection bucket="followup" rows={groupedByStatus.followup} />
+            <StatusSection bucket="confirmed" rows={groupedByStatus.confirmed} />
+            <StatusSection bucket="archived" rows={groupedByStatus.archived} />
+          </div>
+        ) : (
+          <div className="mt-2">
+            {groupedByDate.map((group) => (
+              <DateSection
+                key={group.dateKey}
+                dateKey={group.dateKey}
+                list={group.list}
+              />
+            ))}
+          </div>
+        )
       ) : (
         <div className="mt-6 rounded-3xl border border-white/10 bg-white/[0.03] p-6 text-sm text-slate-400">
           Nessuna scheda evento trovata con i filtri attuali.
