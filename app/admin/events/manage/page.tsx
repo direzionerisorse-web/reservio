@@ -10,6 +10,11 @@ import {
   ArrowRight,
   ChevronRight,
   LayoutList,
+  Search,
+  MessageSquare,
+  CheckCircle2,
+  Clock3,
+  AlertTriangle,
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 
@@ -25,9 +30,137 @@ type Inquiry = {
   message: string | null;
   event_id: string | null;
   service_order_id?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+  meta?: Record<string, unknown> | null;
 };
 
 type TimeFilter = "all" | "today" | "future" | "past";
+
+type CommunicationPreview = {
+  label: string;
+  text: string;
+  at: string | null;
+};
+
+function safeString(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const s = value.trim();
+  return s ? s : null;
+}
+
+function safeRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+function safeArray(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+function pickTimestamp(input: Record<string, unknown>): string | null {
+  return (
+    safeString(input.at) ||
+    safeString(input.created_at) ||
+    safeString(input.createdAt) ||
+    safeString(input.timestamp) ||
+    safeString(input.sent_at) ||
+    safeString(input.sentAt) ||
+    safeString(input.updated_at) ||
+    null
+  );
+}
+
+function pickBody(input: Record<string, unknown>): string | null {
+  return (
+    safeString(input.body) ||
+    safeString(input.message) ||
+    safeString(input.text) ||
+    safeString(input.note) ||
+    safeString(input.summary) ||
+    safeString(input.content) ||
+    null
+  );
+}
+
+function pickTitle(input: Record<string, unknown>): string | null {
+  return (
+    safeString(input.title) ||
+    safeString(input.label) ||
+    safeString(input.subject) ||
+    safeString(input.type) ||
+    safeString(input.kind) ||
+    null
+  );
+}
+
+function getMetaCommunicationCandidates(
+  meta: Record<string, unknown> | null | undefined,
+): unknown[] {
+  if (!meta) return [];
+
+  const buckets = [
+    meta.communications,
+    meta.communication_history,
+    meta.communicationHistory,
+    meta.messages,
+    meta.timeline,
+    meta.notes,
+    meta.activity,
+    meta.events,
+    meta.log,
+    meta.logs,
+    meta.followups,
+    meta.follow_ups,
+  ];
+
+  for (const bucket of buckets) {
+    const arr = safeArray(bucket);
+    if (arr.length) return arr;
+  }
+
+  return [];
+}
+
+function extractCommunicationPreview(item: Inquiry): CommunicationPreview | null {
+  const initialMessage = safeString(item.message);
+  const meta = safeRecord(item.meta);
+  const metaItems = getMetaCommunicationCandidates(meta);
+
+  const candidates: CommunicationPreview[] = [];
+
+  if (initialMessage) {
+    candidates.push({
+      label: "Richiesta cliente",
+      text: initialMessage,
+      at: safeString(item.created_at) || null,
+    });
+  }
+
+  for (let i = 0; i < metaItems.length; i += 1) {
+    const record = safeRecord(metaItems[i]);
+    if (!record) continue;
+
+    const body = pickBody(record);
+    if (!body) continue;
+
+    candidates.push({
+      label: pickTitle(record) || "Contatto",
+      text: body,
+      at: pickTimestamp(record),
+    });
+  }
+
+  if (!candidates.length) return null;
+
+  candidates.sort((a, b) => {
+    const ta = a.at ? new Date(a.at).getTime() : 0;
+    const tb = b.at ? new Date(b.at).getTime() : 0;
+    return tb - ta;
+  });
+
+  return candidates[0] || null;
+}
 
 function groupDateKind(date: string | null): Exclude<TimeFilter, "all"> {
   if (!date) return "future";
@@ -111,6 +244,22 @@ function formatDateLabel(date: string | null) {
   });
 }
 
+function formatDateTimeLabel(value: string | null | undefined) {
+  const s = String(value || "").trim();
+  if (!s) return "Data non disponibile";
+
+  const d = new Date(s);
+  if (Number.isNaN(d.getTime())) return s;
+
+  return d.toLocaleString("it-IT", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 function sortTime(a: string | null, b: string | null) {
   const aa = String(a || "").trim();
   const bb = String(b || "").trim();
@@ -157,6 +306,8 @@ function FilterButton({
 }
 
 function InquiryCard({ item }: { item: Inquiry }) {
+  const communicationPreview = extractCommunicationPreview(item);
+
   return (
     <Link
       href={`/admin/events/manage/${encodeURIComponent(item.id)}`}
@@ -179,25 +330,39 @@ function InquiryCard({ item }: { item: Inquiry }) {
             </span>
           </div>
 
-          <div className="mt-1 flex flex-wrap gap-3 text-xs text-slate-400">
+          <div className="mt-2 grid gap-2 sm:grid-cols-3">
             {item.preferred_date ? (
-              <span className="inline-flex items-center gap-1">
-                <Calendar className="h-3 w-3" />
-                {item.preferred_date}
-              </span>
+              <div className="rounded-2xl border border-cyan-500/15 bg-cyan-500/[0.06] px-3 py-2 text-xs text-slate-200">
+                <div className="mb-1 inline-flex items-center gap-1 text-cyan-200/80">
+                  <Calendar className="h-3 w-3" />
+                  Data
+                </div>
+                <div>{item.preferred_date}</div>
+              </div>
             ) : null}
 
-            {item.preferred_time ? <span>{item.preferred_time}</span> : null}
+            {item.preferred_time ? (
+              <div className="rounded-2xl border border-amber-500/15 bg-amber-500/[0.06] px-3 py-2 text-xs text-slate-200">
+                <div className="mb-1 inline-flex items-center gap-1 text-amber-200/80">
+                  <Clock3 className="h-3 w-3" />
+                  Orario
+                </div>
+                <div>{item.preferred_time}</div>
+              </div>
+            ) : null}
 
             {typeof item.guests_total === "number" ? (
-              <span className="inline-flex items-center gap-1">
-                <Users2 className="h-3 w-3" />
-                {item.guests_total}
-              </span>
+              <div className="rounded-2xl border border-emerald-500/15 bg-emerald-500/[0.06] px-3 py-2 text-xs text-slate-200">
+                <div className="mb-1 inline-flex items-center gap-1 text-emerald-200/80">
+                  <Users2 className="h-3 w-3" />
+                  Coperti
+                </div>
+                <div>{item.guests_total}</div>
+              </div>
             ) : null}
           </div>
 
-          <div className="mt-2 flex flex-wrap gap-3 text-xs text-slate-500">
+          <div className="mt-3 flex flex-wrap gap-3 text-xs text-slate-500">
             {item.phone ? (
               <span className="inline-flex items-center gap-1">
                 <Phone className="h-3 w-3" />
@@ -213,11 +378,38 @@ function InquiryCard({ item }: { item: Inquiry }) {
             ) : null}
           </div>
 
-          {item.message ? (
-            <div className="mt-2 line-clamp-2 text-xs text-slate-400">
-              {item.message}
+          {communicationPreview ? (
+            <div className="mt-3 rounded-2xl border border-violet-500/15 bg-violet-500/[0.06] p-3">
+              <div className="flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-[0.14em] text-violet-200/80">
+                <MessageSquare className="h-3.5 w-3.5" />
+                Ultimo contatto
+                <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 normal-case tracking-normal text-slate-300">
+                  {communicationPreview.label}
+                </span>
+              </div>
+
+              <div className="mt-2 line-clamp-2 text-xs leading-5 text-slate-300">
+                {communicationPreview.text}
+              </div>
+
+              <div className="mt-2 text-[11px] text-slate-500">
+                {formatDateTimeLabel(communicationPreview.at)}
+              </div>
             </div>
-          ) : null}
+          ) : item.message ? (
+            <div className="mt-3 rounded-2xl border border-white/10 bg-black/10 p-3">
+              <div className="mb-2 text-[11px] uppercase tracking-[0.14em] text-slate-500">
+                Richiesta cliente
+              </div>
+              <div className="line-clamp-2 text-xs leading-5 text-slate-400">
+                {item.message}
+              </div>
+            </div>
+          ) : (
+            <div className="mt-3 rounded-2xl border border-dashed border-white/10 bg-black/10 p-3 text-xs text-slate-500">
+              Nessuna nota o contatto recente visibile.
+            </div>
+          )}
         </div>
 
         <div className="inline-flex shrink-0 items-center gap-1 text-xs text-slate-400 transition group-hover:text-slate-200">
@@ -259,19 +451,29 @@ function DateSection({
 export default function EventsManagePage() {
   const [rows, setRows] = useState<Inquiry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [timeFilter, setTimeFilter] = useState<TimeFilter>("all");
+  const [search, setSearch] = useState("");
 
   useEffect(() => {
     async function load() {
+      setLoadError("");
+
       const { data, error } = await supabase
         .from("event_inquiries")
         .select(
-          "id,full_name,phone,email,guests_total,preferred_date,preferred_time,status,message,event_id",
+          "id,full_name,phone,email,guests_total,preferred_date,preferred_time,status,message,event_id,created_at,updated_at,meta",
         )
         .order("preferred_date", { ascending: true })
         .order("preferred_time", { ascending: true });
 
-      if (!error && data) {
+      if (error) {
+        setLoadError(error.message || "Caricamento schede evento non riuscito.");
+        setLoading(false);
+        return;
+      }
+
+      if (data) {
         setRows(data as Inquiry[]);
       }
 
@@ -302,9 +504,34 @@ export default function EventsManagePage() {
   }, [rows]);
 
   const filteredRows = useMemo(() => {
-    if (timeFilter === "all") return rows;
-    return rows.filter((r) => groupDateKind(r.preferred_date) === timeFilter);
-  }, [rows, timeFilter]);
+    const base =
+      timeFilter === "all"
+        ? rows
+        : rows.filter((r) => groupDateKind(r.preferred_date) === timeFilter);
+
+    const query = search.trim().toLowerCase();
+    if (!query) return base;
+
+    return base.filter((r) => {
+      const communicationPreview = extractCommunicationPreview(r);
+
+      const haystack = [
+        r.full_name,
+        r.phone,
+        r.email,
+        r.preferred_date,
+        r.preferred_time,
+        r.message,
+        statusLabel(r.status),
+        communicationPreview?.text,
+        communicationPreview?.label,
+      ]
+        .join(" ")
+        .toLowerCase();
+
+      return haystack.includes(query);
+    });
+  }, [rows, timeFilter, search]);
 
   const groupedByDate = useMemo(() => {
     const map = new Map<string, Inquiry[]>();
@@ -327,67 +554,143 @@ export default function EventsManagePage() {
     });
   }, [filteredRows]);
 
+  const totalGuests = useMemo(() => {
+    return filteredRows.reduce((sum, row) => sum + (row.guests_total || 0), 0);
+  }, [filteredRows]);
+
+  const withCommunication = useMemo(() => {
+    return rows.filter((row) => !!extractCommunicationPreview(row)).length;
+  }, [rows]);
+
   return (
     <div className="mx-auto max-w-6xl">
       <header className="mb-6">
         <div className="flex items-start gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04]">
-            <LayoutList className="h-5 w-5 text-slate-200" />
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-cyan-500/20 bg-gradient-to-br from-cyan-500/15 to-emerald-500/10 shadow-[0_10px_30px_rgba(8,145,178,0.12)]">
+            <LayoutList className="h-5 w-5 text-cyan-100" />
           </div>
 
           <div>
-            <h1 className="text-2xl font-black text-slate-50">Schede Evento</h1>
+            <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/20 bg-cyan-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-cyan-200">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Schede evento
+            </div>
+
+            <h1 className="mt-3 text-2xl font-black text-slate-50">
+              Agenda schede evento
+            </h1>
 
             <p className="mt-1 text-sm text-slate-400">
-              Agenda operativa eventi: passati, di oggi e futuri, con accesso
-              diretto alla scheda completa.
+              Vista rapida per leggere servizio, cliente, coperti e ultimi contatti.
             </p>
           </div>
         </div>
       </header>
 
-      <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-4">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div>
-            <div className="text-xs uppercase tracking-[0.18em] text-slate-500">
-              Vista temporale
-            </div>
-            <div className="mt-1 text-sm text-slate-300">
-              Seleziona il perimetro operativo da leggere come agenda.
-            </div>
+      <section className="grid gap-4 md:grid-cols-4">
+        <div className="rounded-3xl border border-cyan-500/15 bg-gradient-to-br from-cyan-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
+          <div className="mb-3 text-xs uppercase tracking-[0.18em] text-cyan-200">
+            Schede visibili
           </div>
+          <div className="text-3xl font-black text-slate-50">{filteredRows.length}</div>
+          <p className="mt-2 text-sm text-slate-400">
+            Schede nel filtro attuale.
+          </p>
+        </div>
 
-          <div className="flex flex-wrap gap-2">
-            <FilterButton
-              active={timeFilter === "all"}
-              label="Tutte"
-              count={counts.all}
-              onClick={() => setTimeFilter("all")}
-            />
-            <FilterButton
-              active={timeFilter === "today"}
-              label="Oggi"
-              count={counts.today}
-              onClick={() => setTimeFilter("today")}
-            />
-            <FilterButton
-              active={timeFilter === "future"}
-              label="Future"
-              count={counts.future}
-              onClick={() => setTimeFilter("future")}
-            />
-            <FilterButton
-              active={timeFilter === "past"}
-              label="Passate"
-              count={counts.past}
-              onClick={() => setTimeFilter("past")}
-            />
+        <div className="rounded-3xl border border-emerald-500/15 bg-gradient-to-br from-emerald-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
+          <div className="mb-3 text-xs uppercase tracking-[0.18em] text-emerald-200">
+            Coperti previsti
+          </div>
+          <div className="text-3xl font-black text-slate-50">{totalGuests}</div>
+          <p className="mt-2 text-sm text-slate-400">
+            Totale coperti delle schede visibili.
+          </p>
+        </div>
+
+        <div className="rounded-3xl border border-fuchsia-500/15 bg-gradient-to-br from-fuchsia-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
+          <div className="mb-3 text-xs uppercase tracking-[0.18em] text-fuchsia-200">
+            Contatti visibili
+          </div>
+          <div className="text-3xl font-black text-slate-50">{withCommunication}</div>
+          <p className="mt-2 text-sm text-slate-400">
+            Schede con almeno un contatto leggibile.
+          </p>
+        </div>
+
+        <div className="rounded-3xl border border-amber-500/15 bg-gradient-to-br from-amber-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
+          <div className="mb-3 text-xs uppercase tracking-[0.18em] text-amber-200">
+            Oggi
+          </div>
+          <div className="text-3xl font-black text-slate-50">{counts.today}</div>
+          <p className="mt-2 text-sm text-slate-400">
+            Servizi in programma nella giornata.
+          </p>
+        </div>
+      </section>
+
+      <section className="mt-6 rounded-3xl border border-white/10 bg-white/[0.03] p-4">
+        <div className="grid gap-4 lg:grid-cols-[1.2fr_auto]">
+          <label className="flex flex-col gap-2">
+            <span className="text-xs uppercase tracking-[0.18em] text-slate-500">
+              Cerca cliente, contatto o nota
+            </span>
+            <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-black/10 px-4 py-3">
+              <Search className="h-4 w-4 text-slate-500" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Es. Rossi, compleanno, 40 coperti, telefono…"
+                className="w-full bg-transparent text-sm text-slate-100 outline-none placeholder:text-slate-500"
+              />
+            </div>
+          </label>
+
+          <div className="flex flex-col gap-2">
+            <div className="text-xs uppercase tracking-[0.18em] text-slate-500">
+              Periodo
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <FilterButton
+                active={timeFilter === "all"}
+                label="Tutte"
+                count={counts.all}
+                onClick={() => setTimeFilter("all")}
+              />
+              <FilterButton
+                active={timeFilter === "today"}
+                label="Oggi"
+                count={counts.today}
+                onClick={() => setTimeFilter("today")}
+              />
+              <FilterButton
+                active={timeFilter === "future"}
+                label="In arrivo"
+                count={counts.future}
+                onClick={() => setTimeFilter("future")}
+              />
+              <FilterButton
+                active={timeFilter === "past"}
+                label="Passate"
+                count={counts.past}
+                onClick={() => setTimeFilter("past")}
+              />
+            </div>
           </div>
         </div>
       </section>
 
       {loading ? (
-        <div className="mt-6 text-sm text-slate-400">Caricamento eventi…</div>
+        <div className="mt-6 rounded-3xl border border-white/10 bg-white/[0.03] p-6 text-sm text-slate-400">
+          Caricamento schede evento…
+        </div>
+      ) : loadError ? (
+        <div className="mt-6 rounded-3xl border border-rose-500/20 bg-rose-500/10 p-6 text-sm text-rose-100">
+          <div className="inline-flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4" />
+            {loadError}
+          </div>
+        </div>
       ) : groupedByDate.length ? (
         <div className="mt-2">
           {groupedByDate.map((group) => (
@@ -403,6 +706,17 @@ export default function EventsManagePage() {
           Nessuna scheda evento presente per il filtro selezionato.
         </div>
       )}
+
+      <section className="mt-6 rounded-3xl border border-dashed border-fuchsia-500/20 bg-gradient-to-br from-fuchsia-500/[0.05] to-white/[0.02] p-5">
+        <div className="mb-2 text-xs uppercase tracking-[0.18em] text-fuchsia-200">
+          Lettura rapida per il locale
+        </div>
+
+        <p className="text-sm text-slate-300">
+          In questa vista puoi leggere subito chi arriva, quanti coperti sono previsti
+          e qual è l’ultimo scambio utile con il cliente, senza rumore tecnico.
+        </p>
+      </section>
     </div>
   );
 }
