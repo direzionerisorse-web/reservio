@@ -571,7 +571,9 @@ function servicePanelCls(row: InquiryDetail | null) {
 
 function nextOperationalStep(row: InquiryDetail | null) {
   if (!row) return "Verificare dati scheda.";
-  if (row.service_order_id) return "Aprire il servizio e proseguire con l’organizzazione operativa.";
+  if (row.service_order_id) {
+    return "Aprire il servizio e proseguire con l’organizzazione operativa.";
+  }
   if (String(row.status || "").trim().toLowerCase() === "confirmed") {
     return "Collegare il servizio operativo all’evento.";
   }
@@ -579,6 +581,18 @@ function nextOperationalStep(row: InquiryDetail | null) {
     return "Proseguire contatto cliente e definizione operativa.";
   }
   return "Richiamare il cliente e qualificare la richiesta.";
+}
+
+function bookingsAreaLabel(row: InquiryDetail | null) {
+  if (!row?.event_id) return "Partecipazioni non ancora attive";
+  return "Partecipazioni e check-in evento";
+}
+
+function bookingsAreaText(row: InquiryDetail | null) {
+  if (!row?.event_id) {
+    return "Questo ramo serve quando l’evento ha bisogno di una gestione più dettagliata dei partecipanti. Non è il cuore della presa in carico iniziale della scheda.";
+  }
+  return "Qui puoi consultare il ramo dedicato a partecipazioni, presenze o check-in evento, quando il flusso operativo lo richiede.";
 }
 
 function InfoRow({
@@ -767,6 +781,13 @@ export default function EventManageDetailPage() {
     [linkedMenu?.items],
   );
 
+  const bookingsHref = useMemo(() => {
+    const qp = new URLSearchParams();
+    if (row?.id) qp.set("inquiryId", row.id);
+    if (row?.event_id) qp.set("eventId", row.event_id);
+    return `/admin/events/bookings?${qp.toString()}`;
+  }, [row]);
+
   return (
     <div className="mx-auto max-w-5xl print:max-w-none">
       <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between print:hidden">
@@ -796,7 +817,8 @@ export default function EventManageDetailPage() {
 
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <span
-                  className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${statusChipCls(row?.status)}
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${statusChipCls(
+                    row?.status,
                   )}`}
                 >
                   {statusLabel(row?.status)}
@@ -1104,6 +1126,50 @@ export default function EventManageDetailPage() {
               <div className="mt-4 rounded-2xl border border-white/10 bg-black/10 p-4 text-sm text-slate-300">
                 Qui trovi i dati essenziali per organizzare presa in carico, menu e servizio in sala.
               </div>
+            </div>
+          </section>
+
+          <section className="rounded-3xl border border-amber-500/15 bg-gradient-to-br from-amber-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
+            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <div className="text-xs uppercase tracking-[0.18em] text-amber-200">
+                  Partecipazioni e check-in
+                </div>
+                <div className="mt-2 text-sm font-semibold text-slate-100">
+                  {bookingsAreaLabel(row)}
+                </div>
+                <div className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">
+                  {bookingsAreaText(row)}
+                </div>
+              </div>
+
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <Link
+                  href={bookingsHref}
+                  className="inline-flex items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm text-amber-100 transition hover:bg-amber-500/15"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                  Apri partecipazioni
+                </Link>
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              <InfoRow
+                label="Scheda evento"
+                value="Centro operativo principale"
+                tone="amber"
+              />
+              <InfoRow
+                label="Menu e servizio"
+                value="Flusso già prioritario"
+                tone="amber"
+              />
+              <InfoRow
+                label="Partecipazioni"
+                value={row.event_id ? "Ramo disponibile" : "Ramo secondario"}
+                tone="amber"
+              />
             </div>
           </section>
 
