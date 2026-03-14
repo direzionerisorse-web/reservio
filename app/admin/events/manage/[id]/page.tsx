@@ -605,6 +605,54 @@ function dashboardStateTone(isOk: boolean) {
     : "border-amber-500/20 bg-amber-500/[0.06] text-amber-100";
 }
 
+async function loadInquiryFromApi(id: string): Promise<InquiryDetail> {
+  const res = await fetch(`/api/admin/event-inquiries/${encodeURIComponent(id)}`, {
+    method: "GET",
+    credentials: "include",
+    cache: "no-store",
+  });
+
+  const json = (await res.json().catch(() => null)) as
+    | Record<string, unknown>
+    | null;
+
+  if (!res.ok) {
+    throw new Error(String(json?.error || `HTTP ${res.status}`));
+  }
+
+  const payload =
+    (json?.item as InquiryDetail | undefined) ||
+    (json?.inquiry as InquiryDetail | undefined) ||
+    (json?.data as InquiryDetail | undefined) ||
+    (json as InquiryDetail);
+
+  if (!payload?.id) {
+    throw new Error("Scheda evento non trovata.");
+  }
+
+  return payload;
+}
+
+async function loadInquiryFromSupabase(id: string): Promise<InquiryDetail> {
+  const { data, error } = await supabase
+    .from("event_inquiries")
+    .select(
+      "id, restaurant_id, event_id, full_name, phone, email, adults, children, guests_total, preferred_date, preferred_time, message, status, source, created_at, updated_at, request_id, actor_user_id, service_order_id, meta",
+    )
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(error.message || "Errore lettura scheda evento.");
+  }
+
+  if (!data || typeof data !== "object" || !("id" in data)) {
+    throw new Error("Scheda evento non trovata.");
+  }
+
+  return data as InquiryDetail;
+}
+
 function InfoRow({
   label,
   value,
@@ -658,6 +706,8 @@ export default function EventManageDetailPage() {
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
+
     async function load() {
       if (!id) {
         setErr("ID scheda non valido.");
@@ -668,41 +718,36 @@ export default function EventManageDetailPage() {
       try {
         setErr(null);
 
-        const res = await fetch(
-          `/api/admin/event-inquiries/${encodeURIComponent(id)}`,
-          {
-            credentials: "include",
-            cache: "no-store",
-          },
-        );
+        try {
+          const payload = await loadInquiryFromApi(id);
+          if (!cancelled) setRow(payload);
+        } catch (apiError) {
+          const payload = await loadInquiryFromSupabase(id);
+          if (!cancelled) setRow(payload);
 
-        const json = (await res.json().catch(() => null)) as
-          | Record<string, unknown>
-          | null;
-
-        if (!res.ok) {
-          throw new Error(String(json?.error || `HTTP ${res.status}`));
+          if (process.env.NODE_ENV !== "production") {
+            console.warn(
+              "[events/manage/[id]] fallback lettura diretta event_inquiries dopo errore API:",
+              apiError,
+            );
+          }
         }
-
-        const payload =
-          (json?.item as InquiryDetail | undefined) ||
-          (json?.inquiry as InquiryDetail | undefined) ||
-          (json?.data as InquiryDetail | undefined) ||
-          (json as InquiryDetail);
-
-        if (!payload?.id) {
-          throw new Error("Scheda evento non trovata.");
-        }
-
-        setRow(payload);
       } catch (e) {
-        setErr(e instanceof Error ? e.message : "Errore caricamento scheda.");
+        if (!cancelled) {
+          setErr(
+            e instanceof Error ? e.message : "Errore caricamento scheda.",
+          );
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
 
     void load();
+
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   useEffect(() => {
