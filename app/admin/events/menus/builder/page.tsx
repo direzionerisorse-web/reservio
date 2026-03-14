@@ -805,11 +805,23 @@ export default function EventMenuBuilderPage() {
   const [quickEmail, setQuickEmail] = useState("");
   const [quickEventDate, setQuickEventDate] = useState(initialEventDate);
   const [quickEventTime, setQuickEventTime] = useState("");
-  const [quickGuests, setQuickGuests] = useState(initialGuests);
+  const [quickAdults, setQuickAdults] = useState(initialGuests || "");
+  const [quickChildren, setQuickChildren] = useState("");
   const [quickMessage, setQuickMessage] = useState("");
   const [quickCreateBusy, setQuickCreateBusy] = useState(false);
   const [quickCreateError, setQuickCreateError] = useState("");
   const [quickCreateSuccess, setQuickCreateSuccess] = useState("");
+
+  const quickGuestsTotal = useMemo(() => {
+    const adults = Number.parseInt(quickAdults.trim(), 10);
+    const children = Number.parseInt(quickChildren.trim(), 10);
+
+    const safeAdults = Number.isFinite(adults) && adults > 0 ? adults : 0;
+    const safeChildren = Number.isFinite(children) && children >= 0 ? children : 0;
+
+    const total = safeAdults + safeChildren;
+    return total > 0 ? total : 0;
+  }, [quickAdults, quickChildren]);
 
   function updateItem(index: number, value: string) {
     setItems((prev) => prev.map((x, i) => (i === index ? value : x)));
@@ -839,7 +851,8 @@ export default function EventMenuBuilderPage() {
   const canCreateQuickSheet =
     !linkedEventSheetId &&
     !!restaurantId &&
-    !!quickFullName.trim();
+    !!quickFullName.trim() &&
+    quickGuestsTotal > 0;
 
   const canExportDocx =
     !!menuName.trim() &&
@@ -963,9 +976,21 @@ export default function EventMenuBuilderPage() {
       return;
     }
 
-    const guestsNum = Number.parseInt(quickGuests.trim(), 10);
-    const guestsTotal =
-      Number.isFinite(guestsNum) && guestsNum > 0 ? guestsNum : null;
+    const adultsNum = Number.parseInt(quickAdults.trim(), 10);
+    const childrenNum = Number.parseInt(quickChildren.trim(), 10);
+
+    const adults =
+      Number.isFinite(adultsNum) && adultsNum > 0 ? adultsNum : null;
+    const children =
+      Number.isFinite(childrenNum) && childrenNum >= 0 ? childrenNum : 0;
+
+    if (!adults || adults <= 0) {
+      setQuickCreateError("Inserisci almeno il numero degli adulti.");
+      setQuickCreateSuccess("");
+      return;
+    }
+
+    const guestsTotal = adults + children;
 
     setQuickCreateBusy(true);
     setQuickCreateError("");
@@ -978,7 +1003,8 @@ export default function EventMenuBuilderPage() {
       email: quickEmail.trim() || null,
       preferred_date: quickEventDate.trim() || null,
       preferred_time: quickEventTime.trim() || null,
-      guests_total: guestsTotal,
+      adults,
+      children,
       message: quickMessage.trim() || null,
       status: "new",
       source: "manual_builder",
@@ -1002,7 +1028,7 @@ export default function EventMenuBuilderPage() {
     setRestaurantId(data.restaurant_id);
     setDisplayClientName(fullName);
     setDisplayEventDate(quickEventDate.trim());
-    setDisplayGuests(guestsTotal ? String(guestsTotal) : "");
+    setDisplayGuests(String(guestsTotal));
     setQuickCreateBusy(false);
     setQuickCreateSuccess("Scheda evento creata e collegata correttamente.");
 
@@ -1016,7 +1042,7 @@ export default function EventMenuBuilderPage() {
       eventSheetId: data.id,
       clientName: fullName,
       eventDate: quickEventDate.trim(),
-      guests: guestsTotal ? String(guestsTotal) : "",
+      guests: String(guestsTotal),
     });
   }
 
@@ -1124,7 +1150,9 @@ export default function EventMenuBuilderPage() {
       const resolvedClientName =
         displayClientName || quickFullName || "Cliente da definire";
       const resolvedEventDate = formatEventDate(displayEventDate || quickEventDate);
-      const resolvedGuests = (displayGuests || quickGuests || "").trim() || "Da definire";
+      const resolvedGuests =
+  (displayGuests || (quickGuestsTotal > 0 ? String(quickGuestsTotal) : "")).trim() ||
+  "Da definire";
       const resolvedEventSheet =
         linkedEventSheetId.trim() || "Non ancora collegata";
       const resolvedNotes = menuNotes.trim();
@@ -1476,7 +1504,9 @@ export default function EventMenuBuilderPage() {
       const resolvedClientName =
         displayClientName || quickFullName || "Cliente da definire";
       const resolvedEventDate = formatEventDate(displayEventDate || quickEventDate);
-      const resolvedGuests = (displayGuests || quickGuests || "").trim() || "Da definire";
+      const resolvedGuests =
+  (displayGuests || (quickGuestsTotal > 0 ? String(quickGuestsTotal) : "")).trim() ||
+  "Da definire";
       const resolvedNotes = menuNotes.trim();
 
       const printWindow = window.open("", "_blank", "noopener,noreferrer,width=980,height=1200");
@@ -1739,16 +1769,36 @@ export default function EventMenuBuilderPage() {
               />
             </label>
 
-            <label className="flex flex-col gap-2">
-              <span className="text-sm text-slate-200">Pax</span>
-              <input
-                value={quickGuests}
-                onChange={(e) => setQuickGuests(e.target.value)}
-                className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
-                placeholder="Es. 30"
-                inputMode="numeric"
-              />
-            </label>
+            <div className="grid gap-4 md:grid-cols-3 md:col-span-2">
+              <label className="flex flex-col gap-2">
+                <span className="text-sm text-slate-200">Adulti</span>
+                <input
+                  value={quickAdults}
+                  onChange={(e) => setQuickAdults(e.target.value)}
+                  className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+                  placeholder="Es. 24"
+                  inputMode="numeric"
+                />
+              </label>
+
+              <label className="flex flex-col gap-2">
+                <span className="text-sm text-slate-200">Bambini</span>
+                <input
+                  value={quickChildren}
+                  onChange={(e) => setQuickChildren(e.target.value)}
+                  className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+                  placeholder="Es. 6"
+                  inputMode="numeric"
+                />
+              </label>
+
+              <div className="flex flex-col gap-2">
+                <span className="text-sm text-slate-200">Totale pax</span>
+                <div className="rounded-2xl border border-cyan-500/20 bg-cyan-500/10 px-4 py-3 text-sm font-semibold text-cyan-100">
+                  {quickGuestsTotal > 0 ? quickGuestsTotal : "—"}
+                </div>
+              </div>
+            </div>
 
             <label className="flex flex-col gap-2">
               <span className="text-sm text-slate-200">Data evento</span>
@@ -1890,7 +1940,7 @@ export default function EventMenuBuilderPage() {
                 Pax
               </div>
               <div className="mt-1 text-slate-200">
-                {displayGuests || quickGuests || "—"}
+                {displayGuests || (quickGuestsTotal > 0 ? String(quickGuestsTotal) : "") || "—"}
               </div>
             </div>
 
@@ -2050,8 +2100,8 @@ export default function EventMenuBuilderPage() {
             {(displayEventDate || quickEventDate) ? (
               <>Data: {displayEventDate || quickEventDate} • </>
             ) : null}
-            {(displayGuests || quickGuests) ? (
-              <>Pax: {displayGuests || quickGuests}</>
+            {(displayGuests || quickGuestsTotal > 0) ? (
+              <>Pax: {displayGuests || String(quickGuestsTotal)}</>
             ) : null}
           </div>
 
