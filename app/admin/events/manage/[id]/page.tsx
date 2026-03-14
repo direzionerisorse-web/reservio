@@ -595,6 +595,16 @@ function bookingsAreaText(row: InquiryDetail | null) {
   return "Qui puoi consultare il ramo dedicato a partecipazioni, presenze o check-in evento, quando il flusso operativo lo richiede.";
 }
 
+function dashboardStateLabel(isOk: boolean, okLabel: string, noLabel: string) {
+  return isOk ? okLabel : noLabel;
+}
+
+function dashboardStateTone(isOk: boolean) {
+  return isOk
+    ? "border-emerald-500/20 bg-emerald-500/[0.06] text-emerald-100"
+    : "border-amber-500/20 bg-amber-500/[0.06] text-amber-100";
+}
+
 function InfoRow({
   label,
   value,
@@ -787,6 +797,47 @@ export default function EventManageDetailPage() {
     if (row?.event_id) qp.set("eventId", row.event_id);
     return `/admin/events/bookings?${qp.toString()}`;
   }, [row]);
+
+  const dashboardItems = useMemo(() => {
+    const eventOk = String(row?.status || "").trim().toLowerCase() === "confirmed";
+    const serviceOk = Boolean(row?.service_order_id);
+    const menuOk = Boolean(linkedMenu?.id);
+    const contactOk = Boolean(latestCommunication);
+    const bookingsOk = Boolean(row?.event_id);
+
+    return [
+      {
+        key: "event",
+        label: "Evento",
+        value: dashboardStateLabel(eventOk, "Confermato", "Da confermare"),
+        cls: dashboardStateTone(eventOk),
+      },
+      {
+        key: "service",
+        label: "Servizio",
+        value: dashboardStateLabel(serviceOk, "Collegato", "Da collegare"),
+        cls: dashboardStateTone(serviceOk),
+      },
+      {
+        key: "menu",
+        label: "Menu",
+        value: dashboardStateLabel(menuOk, "Presente", "Da creare"),
+        cls: dashboardStateTone(menuOk),
+      },
+      {
+        key: "contact",
+        label: "Contatto recente",
+        value: dashboardStateLabel(contactOk, "Presente", "Da aggiornare"),
+        cls: dashboardStateTone(contactOk),
+      },
+      {
+        key: "bookings",
+        label: "Partecipazioni",
+        value: dashboardStateLabel(bookingsOk, "Disponibili", "Secondarie"),
+        cls: dashboardStateTone(bookingsOk),
+      },
+    ];
+  }, [latestCommunication, linkedMenu?.id, row]);
 
   return (
     <div className="mx-auto max-w-5xl print:max-w-none">
@@ -1062,6 +1113,26 @@ export default function EventManageDetailPage() {
                   </div>
                 ) : null}
               </div>
+            </div>
+          </section>
+
+          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
+            <div className="mb-4 text-xs uppercase tracking-[0.18em] text-slate-400">
+              Cruscotto evento
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+              {dashboardItems.map((item) => (
+                <div
+                  key={item.key}
+                  className={`rounded-2xl border p-4 ${item.cls}`}
+                >
+                  <div className="text-[11px] uppercase tracking-[0.16em] opacity-80">
+                    {item.label}
+                  </div>
+                  <div className="mt-1 text-sm font-semibold">{item.value}</div>
+                </div>
+              ))}
             </div>
           </section>
 
