@@ -237,7 +237,15 @@ function getMetaCommunicationCandidates(
 
 function normalizeCommunicationChannel(
   value: string | null | undefined,
-): "phone" | "email" | "whatsapp" | "preventivo" | "sistema" | "manuale" | "altro" | null {
+):
+  | "phone"
+  | "email"
+  | "whatsapp"
+  | "preventivo"
+  | "sistema"
+  | "manuale"
+  | "altro"
+  | null {
   const raw = String(value || "").trim().toLowerCase();
   if (!raw) return null;
 
@@ -267,7 +275,11 @@ function normalizeCommunicationChannel(
     return "whatsapp";
   }
 
-  if (raw.includes("preventivo") || raw.includes("inquiry") || raw.includes("form")) {
+  if (
+    raw.includes("preventivo") ||
+    raw.includes("inquiry") ||
+    raw.includes("form")
+  ) {
     return "preventivo";
   }
 
@@ -488,6 +500,87 @@ function normalizeMenuItems(value: unknown): string[] {
   return out;
 }
 
+function eventOperationalLabel(row: InquiryDetail | null) {
+  if (!row) return "Scheda evento";
+  if (row.service_order_id) return "Evento preso in carico";
+  if (String(row.status || "").trim().toLowerCase() === "confirmed") {
+    return "Evento confermato da organizzare";
+  }
+  if (String(row.status || "").trim().toLowerCase() === "contacted") {
+    return "Evento in gestione";
+  }
+  return "Richiesta evento da lavorare";
+}
+
+function eventOperationalChipCls(row: InquiryDetail | null) {
+  if (!row) {
+    return "border-white/10 bg-white/[0.04] text-slate-300";
+  }
+  if (row.service_order_id) {
+    return "border-cyan-500/30 bg-cyan-500/15 text-cyan-100";
+  }
+  if (String(row.status || "").trim().toLowerCase() === "confirmed") {
+    return "border-emerald-500/30 bg-emerald-500/15 text-emerald-200";
+  }
+  if (String(row.status || "").trim().toLowerCase() === "contacted") {
+    return "border-sky-500/30 bg-sky-500/15 text-sky-200";
+  }
+  return "border-amber-500/30 bg-amber-500/15 text-amber-200";
+}
+
+function serviceReadinessLabel(row: InquiryDetail | null) {
+  if (!row) return "Stato servizio non disponibile";
+  if (row.service_order_id) return "Servizio operativo collegato";
+  if (String(row.status || "").trim().toLowerCase() === "confirmed") {
+    return "Evento confermato, servizio da aprire";
+  }
+  if (String(row.status || "").trim().toLowerCase() === "contacted") {
+    return "Evento in lavorazione, presa in carico non ancora completa";
+  }
+  return "Richiesta non ancora presa in carico dal servizio";
+}
+
+function serviceReadinessText(row: InquiryDetail | null) {
+  if (!row) return "Verifica scheda non disponibile.";
+
+  if (row.service_order_id) {
+    return "L’evento è già entrato nel flusso operativo. Da qui puoi aprire subito il servizio collegato e proseguire con organizzazione e operatività.";
+  }
+
+  if (String(row.status || "").trim().toLowerCase() === "confirmed") {
+    return "Il cliente risulta confermato, ma il servizio operativo non è ancora agganciato. Il prossimo passaggio naturale è collegare o aprire il flusso di servizio.";
+  }
+
+  if (String(row.status || "").trim().toLowerCase() === "contacted") {
+    return "La richiesta è in gestione commerciale o organizzativa. Prima della piena operatività manca ancora il collegamento del servizio.";
+  }
+
+  return "La scheda è ancora in fase iniziale. Quando l’evento entrerà davvero nel flusso operativo, qui comparirà il collegamento al servizio.";
+}
+
+function servicePanelCls(row: InquiryDetail | null) {
+  if (!row) return "border-white/10 bg-black/10";
+  if (row.service_order_id) {
+    return "border-cyan-500/20 bg-cyan-500/[0.06]";
+  }
+  if (String(row.status || "").trim().toLowerCase() === "confirmed") {
+    return "border-emerald-500/20 bg-emerald-500/[0.06]";
+  }
+  return "border-dashed border-white/10 bg-black/10";
+}
+
+function nextOperationalStep(row: InquiryDetail | null) {
+  if (!row) return "Verificare dati scheda.";
+  if (row.service_order_id) return "Aprire il servizio e proseguire con l’organizzazione operativa.";
+  if (String(row.status || "").trim().toLowerCase() === "confirmed") {
+    return "Collegare il servizio operativo all’evento.";
+  }
+  if (String(row.status || "").trim().toLowerCase() === "contacted") {
+    return "Proseguire contatto cliente e definizione operativa.";
+  }
+  return "Richiamare il cliente e qualificare la richiesta.";
+}
+
 function InfoRow({
   label,
   value,
@@ -701,7 +794,24 @@ export default function EventManageDetailPage() {
                 Scheda evento
               </h1>
 
-              <p className="mt-1 text-sm text-slate-400">
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <span
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${statusChipCls(row?.status)}
+                  )}`}
+                >
+                  {statusLabel(row?.status)}
+                </span>
+
+                <span
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${eventOperationalChipCls(
+                    row,
+                  )}`}
+                >
+                  {eventOperationalLabel(row)}
+                </span>
+              </div>
+
+              <p className="mt-3 text-sm text-slate-400">
                 Cliente, servizio, menu e storico contatti in un’unica vista.
               </p>
             </div>
@@ -741,10 +851,10 @@ export default function EventManageDetailPage() {
               href={`/admin/service-orders/${encodeURIComponent(
                 row.service_order_id,
               )}`}
-              className="inline-flex items-center gap-2 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2 text-sm text-cyan-100 transition hover:bg-cyan-500/15"
+              className="inline-flex items-center gap-2 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2 text-sm font-medium text-cyan-100 transition hover:bg-cyan-500/15"
             >
               <ExternalLink className="h-4 w-4" />
-              Apri servizio collegato
+              Apri servizio
             </Link>
           ) : null}
         </div>
@@ -771,14 +881,6 @@ export default function EventManageDetailPage() {
                   <h2 className="text-2xl font-bold text-slate-50">
                     {row.full_name || "Cliente evento"}
                   </h2>
-
-                  <span
-                    className={`rounded-full border px-2 py-0.5 text-[11px] ${statusChipCls(
-                      row.status,
-                    )}`}
-                  >
-                    {statusLabel(row.status)}
-                  </span>
                 </div>
 
                 <div className="mt-3 flex flex-wrap gap-4 text-sm text-slate-300">
@@ -821,6 +923,15 @@ export default function EventManageDetailPage() {
                     tone="emerald"
                   />
                 </div>
+
+                <div className="mt-4 rounded-2xl border border-white/10 bg-black/10 p-4">
+                  <div className="text-[11px] uppercase tracking-[0.16em] text-slate-500">
+                    Prossimo passo operativo
+                  </div>
+                  <div className="mt-1 text-sm font-semibold text-slate-100">
+                    {nextOperationalStep(row)}
+                  </div>
+                </div>
               </div>
 
               <div className="w-full max-w-md space-y-3">
@@ -828,55 +939,66 @@ export default function EventManageDetailPage() {
                   Scheda n. <span className="text-slate-100">{row.id}</span>
                 </div>
 
-                <div
-                  className={`rounded-2xl border p-4 ${
-                    row.service_order_id
-                      ? "border-cyan-500/20 bg-cyan-500/[0.06]"
-                      : "border-dashed border-white/10 bg-black/10"
-                  }`}
-                >
+                <div className={`rounded-2xl border p-4 ${servicePanelCls(row)}`}>
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <div className="text-[11px] uppercase tracking-[0.16em] text-slate-400">
-                        Presa in carico
+                        Presa in carico servizio
                       </div>
                       <div className="mt-1 text-sm font-semibold text-slate-100">
-                        {row.service_order_id
-                          ? "Servizio collegato e pronto da aprire"
-                          : "Servizio non ancora collegato"}
+                        {serviceReadinessLabel(row)}
                       </div>
                     </div>
 
                     {row.service_order_id ? (
                       <span className="rounded-full border border-cyan-500/30 bg-cyan-500/15 px-2 py-0.5 text-[11px] text-cyan-100">
-                        Attivo
+                        Collegato
+                      </span>
+                    ) : String(row.status || "").trim().toLowerCase() ===
+                      "confirmed" ? (
+                      <span className="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[11px] text-emerald-200">
+                        Da aprire
                       </span>
                     ) : (
                       <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] text-slate-400">
-                        Da completare
+                        Non collegato
                       </span>
                     )}
                   </div>
 
-                  <div className="mt-3 text-xs text-slate-400">
+                  <div className="mt-3 text-sm leading-6 text-slate-300">
+                    {serviceReadinessText(row)}
+                  </div>
+
+                  <div className="mt-3 rounded-2xl border border-white/10 bg-black/10 px-3 py-3 text-xs text-slate-400">
                     {row.service_order_id
-                      ? `ID servizio: ${row.service_order_id}`
-                      : "Quando l’evento entra nel flusso operativo, qui comparirà il servizio collegato."}
+                      ? `Riferimento servizio operativo: ${row.service_order_id}`
+                      : "Appena l’evento viene agganciato al flusso operativo, qui comparirà il collegamento diretto al servizio."}
                   </div>
 
                   {row.service_order_id ? (
-                    <div className="mt-3">
+                    <div className="mt-3 flex flex-wrap gap-2">
                       <Link
                         href={`/admin/service-orders/${encodeURIComponent(
                           row.service_order_id,
                         )}`}
-                        className="inline-flex items-center gap-2 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2 text-sm text-cyan-100 transition hover:bg-cyan-500/15"
+                        className="inline-flex items-center gap-2 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2 text-sm font-medium text-cyan-100 transition hover:bg-cyan-500/15"
                       >
                         <ExternalLink className="h-4 w-4" />
-                        Apri servizio collegato
+                        Apri servizio
                       </Link>
+
+                      <span className="inline-flex items-center rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-slate-400">
+                        Evento già entrato nel flusso operativo
+                      </span>
                     </div>
-                  ) : null}
+                  ) : (
+                    <div className="mt-3">
+                      <div className="inline-flex items-center rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-slate-400">
+                        Nessun servizio operativo ancora collegato
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {latestCommunication ? (
@@ -970,7 +1092,13 @@ export default function EventManageDetailPage() {
                 <InfoRow label="Adulti" value={row.adults} tone="violet" />
                 <InfoRow label="Bambini" value={row.children} tone="violet" />
                 <InfoRow label="Totale coperti" value={row.guests_total} tone="violet" />
-                <InfoRow label="Servizio collegato" value={row.service_order_id} tone="violet" />
+                <InfoRow
+                  label="Servizio operativo"
+                  value={
+                    row.service_order_id ? "Già collegato" : "Non ancora collegato"
+                  }
+                  tone="violet"
+                />
               </div>
 
               <div className="mt-4 rounded-2xl border border-white/10 bg-black/10 p-4 text-sm text-slate-300">
