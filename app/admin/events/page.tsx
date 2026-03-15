@@ -12,6 +12,8 @@ import {
   UtensilsCrossed,
   LifeBuoy,
   BookOpen,
+  Plus,
+  FileText,
 } from "lucide-react";
 import { useRestaurantStore } from "@/lib/store";
 
@@ -136,6 +138,14 @@ export default function AdminEventsHubPage() {
     return `/admin/docs?${qp.toString()}`;
   }, []);
 
+  const newInquiryHref = useMemo(() => {
+    return "/admin/events/inquiries?create=1";
+  }, []);
+
+  const newSheetHref = useMemo(() => {
+    return "/admin/events/manage?create=1";
+  }, []);
+
   const openAssistantForEvents = () => {
     if (locked || typeof window === "undefined") return;
 
@@ -168,18 +178,19 @@ export default function AdminEventsHubPage() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex items-start gap-4">
           <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-cyan-400 via-sky-500 to-violet-500 shadow-lg shadow-cyan-500/30 flex items-center justify-center">
             <Ticket className="w-6 h-6 text-black" />
           </div>
+
           <div>
             <h1 className="text-2xl md:text-3xl font-black tracking-tight text-slate-50">
               Eventi & Preventivi
             </h1>
             <p className="text-xs md:text-sm text-slate-400 mt-1">
-              Tutto in un punto: richieste, conferme, schede evento, menu e
-              organizzazione operativa.
+              Richieste cliente, schede evento, menu e organizzazione operativa
+              in un unico punto.
             </p>
 
             {locked ? (
@@ -188,6 +199,38 @@ export default function AdminEventsHubPage() {
               </p>
             ) : null}
           </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={locked ? "#" : newInquiryHref}
+            prefetch={false}
+            aria-disabled={locked}
+            className={[
+              "inline-flex items-center gap-2 rounded-2xl border px-4 py-2 text-sm transition",
+              locked
+                ? "pointer-events-none cursor-not-allowed border-white/10 bg-white/[0.03] text-slate-500"
+                : "border-emerald-500/30 bg-emerald-500/10 text-emerald-100 hover:bg-emerald-500/15",
+            ].join(" ")}
+          >
+            <Plus className="w-4 h-4" />
+            Nuovo preventivo
+          </Link>
+
+          <Link
+            href={locked ? "#" : newSheetHref}
+            prefetch={false}
+            aria-disabled={locked}
+            className={[
+              "inline-flex items-center gap-2 rounded-2xl border px-4 py-2 text-sm transition",
+              locked
+                ? "pointer-events-none cursor-not-allowed border-white/10 bg-white/[0.03] text-slate-500"
+                : "border-cyan-500/30 bg-cyan-500/10 text-cyan-100 hover:bg-cyan-500/15",
+            ].join(" ")}
+          >
+            <FileText className="w-4 h-4" />
+            Nuova scheda evento
+          </Link>
         </div>
       </header>
 
@@ -198,8 +241,8 @@ export default function AdminEventsHubPage() {
               Supporto operativo
             </div>
             <p className="mt-1 text-sm text-slate-300">
-              Hai dubbi su come seguire una richiesta, confermare un evento o
-              preparare il menu? Apri supporto o guida rapida.
+              Apri il supporto AI oppure consulta la guida rapida del modulo
+              eventi.
             </p>
           </div>
 
@@ -240,7 +283,7 @@ export default function AdminEventsHubPage() {
       <section className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
         <Card
           title="Richieste preventivo"
-          desc="Gestisci clienti e stati: Da richiamare, In lavorazione, Confermato, Annullato, Chiusa."
+          desc="Ingresso operativo: clienti, contatti, stato richiesta e avvio trattativa."
           href="/admin/events/inquiries"
           icon={<Mail className="w-5 h-5 text-slate-100" />}
           badge="Operativo"
@@ -250,7 +293,7 @@ export default function AdminEventsHubPage() {
 
         <Card
           title="Schede evento"
-          desc="Agenda operativa eventi, dettaglio scheda, stampa e collegamento al servizio."
+          desc="Dettaglio evento, stampa, note operative e collegamento al servizio."
           href="/admin/events/manage"
           icon={<Calendar className="w-5 h-5 text-slate-100" />}
           badge="Operativo"
@@ -259,8 +302,8 @@ export default function AdminEventsHubPage() {
         />
 
         <Card
-          title="Partecipazioni & check-in"
-          desc="Gestione iscrizioni, presenze, accessi agli eventi e controllo giornata."
+          title="Presenze & check-in"
+          desc="Gestione partecipazioni, accessi e controllo operativo della giornata evento."
           href="/admin/events/bookings"
           icon={<Users2 className="w-5 h-5 text-slate-100" />}
           badge="In arrivo"
@@ -270,7 +313,7 @@ export default function AdminEventsHubPage() {
 
         <Card
           title="Menu eventi"
-          desc="Libreria menu standard, proposte dedicate e base per menu personalizzati."
+          desc="Menu standard e proposte dedicate da usare come base per l’evento."
           href="/admin/events/menus"
           icon={<UtensilsCrossed className="w-5 h-5 text-slate-100" />}
           badge="V1"
@@ -282,40 +325,41 @@ export default function AdminEventsHubPage() {
       <section className="mt-8 rounded-3xl border border-white/10 bg-white/[0.03] p-5">
         <div className="flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-slate-400">
           <Sparkles className="w-4 h-4 text-slate-500" />
-          Come si usa (2030) e dove andiamo (2050)
+          Flusso operativo
         </div>
 
         <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
             <div className="text-xs font-semibold text-slate-200">
-              Enterprise 2030
+              Oggi
             </div>
             <ul className="mt-2 space-y-2 text-sm text-slate-300">
-              <li>• Ogni richiesta resta tracciata, con stato chiaro.</li>
-              <li>• Le schede evento uniscono cliente, servizio e note.</li>
-              <li>• I menu standard accorciano i tempi di risposta al cliente.</li>
+              <li>• La richiesta entra nel sistema.</li>
+              <li>• Diventa preventivo o conferma cliente.</li>
+              <li>• Si apre la scheda evento operativa.</li>
+              <li>• Si collega menu e servizio.</li>
             </ul>
           </div>
 
           <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
             <div className="text-xs font-semibold text-slate-200">
-              Director 2050 (visione)
+              Domani
             </div>
             <ul className="mt-2 space-y-2 text-sm text-slate-300">
-              <li>• Suggerimenti automatici su caparra, menù e tempi di servizio.</li>
-              <li>• Previsioni carico e staffing per eventi in calendario.</li>
-              <li>• Menu consigliati in base a pax, tipo evento e storico.</li>
+              <li>• Suggerimenti automatici su menu e caparra.</li>
+              <li>• Previsione carico sala e staffing evento.</li>
+              <li>• Supporto Director su tempi e criticità operative.</li>
             </ul>
           </div>
         </div>
       </section>
 
       <div className="mt-6 text-xs text-slate-500">
-        Suggerimento: parti da{" "}
-        <span className="text-slate-300">Richieste preventivo</span>, porta il
-        contatto a una{" "}
-        <span className="text-slate-300">Scheda evento operativa</span> e poi
-        collega un <span className="text-slate-300">menu evento</span>.
+        Flusso consigliato:{" "}
+        <span className="text-slate-300">Richiesta preventivo</span> →{" "}
+        <span className="text-slate-300">Scheda evento</span> →{" "}
+        <span className="text-slate-300">Menu evento</span> →{" "}
+        <span className="text-slate-300">Servizio operativo</span>
       </div>
     </div>
   );
