@@ -1,3 +1,4 @@
+//app/admin/events/page.tsx
 "use client";
 
 import Link from "next/link";
@@ -5,15 +6,15 @@ import { useMemo } from "react";
 import {
   Ticket,
   Mail,
-  Calendar,
   Users2,
   ArrowRight,
-  Sparkles,
   UtensilsCrossed,
   LifeBuoy,
   BookOpen,
   Plus,
   FileText,
+  CalendarRange,
+  LayoutList,
 } from "lucide-react";
 import { useRestaurantStore } from "@/lib/store";
 
@@ -31,6 +32,7 @@ function CardInner({
   badge,
   badgeTone,
   disabled,
+  featured,
 }: {
   title: string;
   desc: string;
@@ -38,11 +40,15 @@ function CardInner({
   badge?: string;
   badgeTone?: "ok" | "soon";
   disabled?: boolean;
+  featured?: boolean;
 }) {
   return (
     <div
       className={[
-        "group rounded-3xl border border-white/10 bg-white/[0.03] p-5 transition shadow-[0_18px_45px_rgba(0,0,0,0.35)]",
+        "group rounded-3xl border p-5 transition shadow-[0_18px_45px_rgba(0,0,0,0.35)]",
+        featured
+          ? "border-cyan-500/20 bg-gradient-to-br from-cyan-500/[0.07] via-white/[0.03] to-white/[0.02]"
+          : "border-white/10 bg-white/[0.03]",
         disabled
           ? "opacity-55 cursor-not-allowed"
           : "hover:bg-white/[0.05] cursor-pointer",
@@ -50,14 +56,23 @@ function CardInner({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="h-10 w-10 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center">
+          <div
+            className={[
+              "h-10 w-10 rounded-2xl border flex items-center justify-center",
+              featured
+                ? "bg-cyan-500/10 border-cyan-500/20"
+                : "bg-white/5 border-white/10",
+            ].join(" ")}
+          >
             {icon}
           </div>
+
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-base font-semibold text-slate-50 truncate">
                 {title}
               </h2>
+
               {badge ? (
                 <span
                   className={`text-[11px] px-2 py-0.5 rounded-full border ${chipCls(
@@ -68,6 +83,7 @@ function CardInner({
                 </span>
               ) : null}
             </div>
+
             <p className="text-sm text-slate-400 mt-1">{desc}</p>
           </div>
         </div>
@@ -101,6 +117,7 @@ function Card(props: {
   badge?: string;
   badgeTone?: "ok" | "soon";
   disabled?: boolean;
+  featured?: boolean;
 }) {
   const { href, disabled, ...rest } = props;
 
@@ -146,6 +163,14 @@ export default function AdminEventsHubPage() {
     return "/admin/events/manage?create=1";
   }, []);
 
+  const agendaHref = useMemo(() => {
+    return "/admin/events/manage";
+  }, []);
+
+  const calendarHref = useMemo(() => {
+    return "/admin/events/manage?view=calendar";
+  }, []);
+
   const openAssistantForEvents = () => {
     if (locked || typeof window === "undefined") return;
 
@@ -189,8 +214,7 @@ export default function AdminEventsHubPage() {
               Eventi & Preventivi
             </h1>
             <p className="text-xs md:text-sm text-slate-400 mt-1">
-              Richieste cliente, schede evento, menu e organizzazione operativa
-              in un unico punto.
+              Tutto quello che ti serve per seguire richieste, eventi e organizzazione.
             </p>
 
             {locked ? (
@@ -234,15 +258,113 @@ export default function AdminEventsHubPage() {
         </div>
       </header>
 
-      <section className="mt-4 rounded-3xl border border-cyan-500/15 bg-gradient-to-br from-cyan-500/[0.06] via-white/[0.03] to-white/[0.02] p-4">
+      <section className="mt-6 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <Card
+          title="Nuovo preventivo"
+          desc="Apri una nuova richiesta cliente e inizia la lavorazione."
+          href={newInquiryHref}
+          icon={<Plus className="w-5 h-5 text-slate-100" />}
+          badge="Subito"
+          badgeTone="ok"
+          disabled={locked}
+          featured
+        />
+
+        <Card
+          title="Agenda eventi"
+          desc="Vedi l’elenco delle schede evento e cosa devi seguire."
+          href={agendaHref}
+          icon={<LayoutList className="w-5 h-5 text-slate-100" />}
+          badge="Principale"
+          badgeTone="ok"
+          disabled={locked}
+          featured
+        />
+
+        <Card
+          title="Calendario eventi"
+          desc="Vista rapida dei prossimi eventi e delle date da tenere d’occhio."
+          href={calendarHref}
+          icon={<CalendarRange className="w-5 h-5 text-slate-100" />}
+          badge="Da attivare"
+          badgeTone="soon"
+          disabled={locked}
+        />
+
+        <Card
+          title="Richieste cliente"
+          desc="Contatti in ingresso, stato richiesta e primo passaggio operativo."
+          href="/admin/events/inquiries"
+          icon={<Mail className="w-5 h-5 text-slate-100" />}
+          badge="Operativo"
+          badgeTone="ok"
+          disabled={locked}
+        />
+
+        <Card
+          title="Menu eventi"
+          desc="Menu standard e proposte dedicate da usare come base per l’evento."
+          href="/admin/events/menus"
+          icon={<UtensilsCrossed className="w-5 h-5 text-slate-100" />}
+          badge="V1"
+          badgeTone="ok"
+          disabled={locked}
+        />
+
+        <Card
+          title="Presenze / check-in"
+          desc="Gestione partecipazioni, accessi e controllo giornata evento."
+          href="/admin/events/bookings"
+          icon={<Users2 className="w-5 h-5 text-slate-100" />}
+          badge="In arrivo"
+          badgeTone="soon"
+          disabled={locked}
+        />
+      </section>
+
+      <section className="mt-6 rounded-3xl border border-white/10 bg-white/[0.03] p-5">
+        <div className="text-xs uppercase tracking-[0.18em] text-slate-400">
+          Consigli rapidi
+        </div>
+
+        <div className="mt-3 grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
+            <div className="text-sm font-semibold text-slate-100">
+              Se arriva un nuovo cliente
+            </div>
+            <p className="mt-2 text-sm text-slate-400">
+              Parti da <span className="text-slate-200">Nuovo preventivo</span>.
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
+            <div className="text-sm font-semibold text-slate-100">
+              Se vuoi vedere cosa c’è in programma
+            </div>
+            <p className="mt-2 text-sm text-slate-400">
+              Apri <span className="text-slate-200">Agenda eventi</span>.
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
+            <div className="text-sm font-semibold text-slate-100">
+              Se l’evento è già definito
+            </div>
+            <p className="mt-2 text-sm text-slate-400">
+              Vai su <span className="text-slate-200">Menu eventi</span> o sulla scheda.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section className="mt-6 rounded-3xl border border-cyan-500/15 bg-gradient-to-br from-cyan-500/[0.06] via-white/[0.03] to-white/[0.02] p-4">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div>
             <div className="text-xs uppercase tracking-[0.18em] text-cyan-200">
-              Supporto operativo
+              Supporto
             </div>
             <p className="mt-1 text-sm text-slate-300">
-              Apri il supporto AI oppure consulta la guida rapida del modulo
-              eventi.
+              Hai un dubbio operativo? Apri supporto o consulta la guida rapida.
             </p>
           </div>
 
@@ -279,88 +401,6 @@ export default function AdminEventsHubPage() {
           </div>
         </div>
       </section>
-
-      <section className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Card
-          title="Richieste preventivo"
-          desc="Ingresso operativo: clienti, contatti, stato richiesta e avvio trattativa."
-          href="/admin/events/inquiries"
-          icon={<Mail className="w-5 h-5 text-slate-100" />}
-          badge="Operativo"
-          badgeTone="ok"
-          disabled={locked}
-        />
-
-        <Card
-          title="Schede evento"
-          desc="Dettaglio evento, stampa, note operative e collegamento al servizio."
-          href="/admin/events/manage"
-          icon={<Calendar className="w-5 h-5 text-slate-100" />}
-          badge="Operativo"
-          badgeTone="ok"
-          disabled={locked}
-        />
-
-        <Card
-          title="Presenze & check-in"
-          desc="Gestione partecipazioni, accessi e controllo operativo della giornata evento."
-          href="/admin/events/bookings"
-          icon={<Users2 className="w-5 h-5 text-slate-100" />}
-          badge="In arrivo"
-          badgeTone="soon"
-          disabled={locked}
-        />
-
-        <Card
-          title="Menu eventi"
-          desc="Menu standard e proposte dedicate da usare come base per l’evento."
-          href="/admin/events/menus"
-          icon={<UtensilsCrossed className="w-5 h-5 text-slate-100" />}
-          badge="V1"
-          badgeTone="ok"
-          disabled={locked}
-        />
-      </section>
-
-      <section className="mt-8 rounded-3xl border border-white/10 bg-white/[0.03] p-5">
-        <div className="flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-slate-400">
-          <Sparkles className="w-4 h-4 text-slate-500" />
-          Flusso operativo
-        </div>
-
-        <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
-            <div className="text-xs font-semibold text-slate-200">
-              Oggi
-            </div>
-            <ul className="mt-2 space-y-2 text-sm text-slate-300">
-              <li>• La richiesta entra nel sistema.</li>
-              <li>• Diventa preventivo o conferma cliente.</li>
-              <li>• Si apre la scheda evento operativa.</li>
-              <li>• Si collega menu e servizio.</li>
-            </ul>
-          </div>
-
-          <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
-            <div className="text-xs font-semibold text-slate-200">
-              Domani
-            </div>
-            <ul className="mt-2 space-y-2 text-sm text-slate-300">
-              <li>• Suggerimenti automatici su menu e caparra.</li>
-              <li>• Previsione carico sala e staffing evento.</li>
-              <li>• Supporto Director su tempi e criticità operative.</li>
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      <div className="mt-6 text-xs text-slate-500">
-        Flusso consigliato:{" "}
-        <span className="text-slate-300">Richiesta preventivo</span> →{" "}
-        <span className="text-slate-300">Scheda evento</span> →{" "}
-        <span className="text-slate-300">Menu evento</span> →{" "}
-        <span className="text-slate-300">Servizio operativo</span>
-      </div>
     </div>
   );
 }
