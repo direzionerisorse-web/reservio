@@ -384,9 +384,9 @@ function statusPanelText(statusFilter: Exclude<StatusFilter, "all">) {
     return "Schede da richiamare o ancora in lavorazione.";
   }
   if (statusFilter === "confirmed") {
-    return "Schede già confermate, pronte per la gestione operativa.";
+    return "Schede confermate, pronte per il passo operativo successivo.";
   }
-  return "Schede chiuse o annullate, utili per rilettura storica.";
+  return "Schede chiuse o annullate, utili come storico.";
 }
 
 function statusPanelAccent(statusFilter: Exclude<StatusFilter, "all">) {
@@ -674,7 +674,7 @@ function InquiryCard({ item }: { item: Inquiry }) {
             </div>
           ) : (
             <div className="mt-3 rounded-2xl border border-dashed border-white/10 bg-black/10 p-3 text-xs text-slate-500">
-              Nessuna nota o contatto recente visibile.
+              Nessun contatto recente visibile.
             </div>
           )}
         </div>
@@ -776,7 +776,11 @@ function StatusSection({
 
       <div className="mt-1">
         {grouped.map((group) => (
-          <DateSection key={`${bucket}-${group.dateKey}`} dateKey={group.dateKey} list={group.list} />
+          <DateSection
+            key={`${bucket}-${group.dateKey}`}
+            dateKey={group.dateKey}
+            list={group.list}
+          />
         ))}
       </div>
     </section>
@@ -916,11 +920,11 @@ export default function EventsManagePage() {
               </div>
 
               <h1 className="mt-3 text-2xl font-black text-slate-50">
-                Agenda schede evento
+                Agenda eventi
               </h1>
 
               <p className="mt-1 text-sm text-slate-400">
-                Ricerca rapida per cliente, data, contatti, note e stato del servizio.
+                Qui trovi le schede operative da seguire, confermare o rileggere.
               </p>
             </div>
           </div>
@@ -932,7 +936,7 @@ export default function EventsManagePage() {
               className="inline-flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-100 transition hover:bg-emerald-500/15"
             >
               <Plus className="h-4 w-4" />
-              Apri richieste preventivo
+              Apri richieste
             </Link>
 
             <Link
@@ -952,10 +956,11 @@ export default function EventsManagePage() {
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
               <div className="text-xs uppercase tracking-[0.18em] text-cyan-200">
-                Nuova scheda evento
+                Avvio scheda evento
               </div>
               <p className="mt-1 text-sm text-slate-300">
-                La scheda evento nasce da una richiesta cliente. Qui trovi già le schede da seguire o in lavorazione, così puoi aprire subito quella giusta oppure partire dalle richieste preventivo.
+                La scheda operativa nasce da una richiesta cliente. Qui puoi aprire
+                una scheda già in gestione oppure tornare alle richieste per iniziare dal contatto corretto.
               </p>
             </div>
 
@@ -979,7 +984,7 @@ export default function EventsManagePage() {
                 className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2 text-sm text-slate-200 transition hover:bg-white/[0.06]"
               >
                 <Clock3 className="h-4 w-4" />
-                Mostra schede da seguire
+                Mostra da seguire
               </button>
             </div>
           </div>
@@ -992,7 +997,7 @@ export default function EventsManagePage() {
             Schede visibili
           </div>
           <div className="text-3xl font-black text-slate-50">{filteredRows.length}</div>
-          <p className="mt-2 text-sm text-slate-400">Schede nel filtro attuale.</p>
+          <p className="mt-2 text-sm text-slate-400">Schede presenti nel filtro attuale.</p>
         </div>
 
         <div className="rounded-3xl border border-emerald-500/15 bg-gradient-to-br from-emerald-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
@@ -1007,11 +1012,11 @@ export default function EventsManagePage() {
 
         <div className="rounded-3xl border border-fuchsia-500/15 bg-gradient-to-br from-fuchsia-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
           <div className="mb-3 text-xs uppercase tracking-[0.18em] text-fuchsia-200">
-            Ultimi contatti
+            Contatto recente
           </div>
           <div className="text-3xl font-black text-slate-50">{withCommunication}</div>
           <p className="mt-2 text-sm text-slate-400">
-            Schede visibili con un contatto leggibile.
+            Schede con un contatto leggibile.
           </p>
         </div>
 
@@ -1021,7 +1026,7 @@ export default function EventsManagePage() {
           </div>
           <div className="text-3xl font-black text-slate-50">{archivedVisible}</div>
           <p className="mt-2 text-sm text-slate-400">
-            Schede chiuse o annullate nel filtro attuale.
+            Schede chiuse o annullate nei filtri attuali.
           </p>
         </div>
       </section>
@@ -1037,7 +1042,7 @@ export default function EventsManagePage() {
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Es. Rossi, 12/04, compleanno, confermato, chiamata…"
+                placeholder="Es. Rossi, compleanno, confermato, chiamata…"
                 className="w-full bg-transparent text-sm text-slate-100 outline-none placeholder:text-slate-500"
               />
             </div>
@@ -1163,19 +1168,18 @@ export default function EventsManagePage() {
         )
       ) : (
         <div className="mt-6 rounded-3xl border border-white/10 bg-white/[0.03] p-6 text-sm text-slate-400">
-          Nessuna scheda evento trovata con i filtri attuali.
+          Nessuna scheda trovata con i filtri attuali.
         </div>
       )}
 
       <section className="mt-6 rounded-3xl border border-dashed border-fuchsia-500/20 bg-gradient-to-br from-fuchsia-500/[0.05] to-white/[0.02] p-5">
         <div className="mb-2 flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-fuchsia-200">
           <Archive className="h-3.5 w-3.5" />
-          Lettura storica più chiara
+          Vista operativa
         </div>
 
         <p className="text-sm text-slate-300">
-          In questa vista puoi trovare rapidamente cliente, data, stato, coperti e
-          ultimi contatti utili, con uno storico più leggibile e senza rumore tecnico.
+          Qui controlli rapidamente chi va richiamato, cosa è confermato e quali schede restano utili come storico.
         </p>
       </section>
     </div>
