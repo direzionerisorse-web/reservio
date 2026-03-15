@@ -18,7 +18,6 @@ import {
   UtensilsCrossed,
   Pencil,
   CheckCircle2,
-  AlertTriangle,
   ClipboardCheck,
   XCircle,
   Archive,
@@ -609,16 +608,6 @@ function bookingsAreaText(row: InquiryDetail | null) {
   return "Qui puoi consultare il ramo dedicato a partecipazioni, presenze o check-in evento, quando il flusso operativo lo richiede.";
 }
 
-function dashboardStateLabel(isOk: boolean, okLabel: string, noLabel: string) {
-  return isOk ? okLabel : noLabel;
-}
-
-function dashboardStateTone(isOk: boolean) {
-  return isOk
-    ? "border-emerald-500/20 bg-emerald-500/[0.06] text-emerald-100"
-    : "border-amber-500/20 bg-amber-500/[0.06] text-amber-100";
-}
-
 function flowStateKey(
   row: InquiryDetail | null,
 ): "request" | "working" | "event-linked" | "confirmed" | "service-linked" {
@@ -673,6 +662,12 @@ function flowStateChipCls(row: InquiryDetail | null) {
     return "border-sky-500/30 bg-sky-500/15 text-sky-200";
   }
   return "border-amber-500/30 bg-amber-500/15 text-amber-200";
+}
+
+function summaryCardTone(ok: boolean) {
+  return ok
+    ? "border-emerald-500/20 bg-emerald-500/[0.06] text-emerald-100"
+    : "border-amber-500/20 bg-amber-500/[0.06] text-amber-100";
 }
 
 async function loadInquiryFromApi(id: string): Promise<InquiryDetail> {
@@ -1008,85 +1003,43 @@ export default function EventManageDetailPage() {
     return `/admin/events/bookings?${qp.toString()}`;
   }, [row]);
 
-  const dashboardItems = useMemo(() => {
-    const eventOk = String(row?.status || "").trim().toLowerCase() === "confirmed";
-    const serviceOk = Boolean(row?.service_order_id);
-    const menuOk = Boolean(linkedMenu?.id);
-    const contactOk = Boolean(latestCommunication);
-    const bookingsOk = Boolean(row?.event_id);
+  const summaryItems = useMemo(() => {
+    const confirmed = String(row?.status || "").trim().toLowerCase() === "confirmed";
+    const serviceLinked = Boolean(row?.service_order_id);
+    const menuLinked = Boolean(linkedMenu?.id);
+    const contactUpdated = Boolean(latestCommunication);
+    const participantsEnabled = Boolean(row?.event_id);
 
     return [
       {
-        key: "event",
-        label: "Evento",
-        value: dashboardStateLabel(eventOk, "Confermato", "Da confermare"),
-        cls: dashboardStateTone(eventOk),
+        key: "flow",
+        label: "Flusso",
+        value: flowStateLabel(row),
+        ok: serviceLinked || confirmed || Boolean(row?.event_id),
       },
       {
         key: "service",
         label: "Servizio",
-        value: dashboardStateLabel(serviceOk, "Collegato", "Da collegare"),
-        cls: dashboardStateTone(serviceOk),
+        value: serviceLinked ? "Collegato" : confirmed ? "Da aprire" : "Non pronto",
+        ok: serviceLinked,
       },
       {
         key: "menu",
         label: "Menu",
-        value: dashboardStateLabel(menuOk, "Presente", "Da creare"),
-        cls: dashboardStateTone(menuOk),
+        value: menuLinked ? "Presente" : "Da creare",
+        ok: menuLinked,
       },
       {
-        key: "contact",
+        key: "contatto",
         label: "Contatto recente",
-        value: dashboardStateLabel(contactOk, "Presente", "Da aggiornare"),
-        cls: dashboardStateTone(contactOk),
+        value: contactUpdated ? "Presente" : "Da aggiornare",
+        ok: contactUpdated,
       },
       {
-        key: "bookings",
+        key: "partecipazioni",
         label: "Partecipazioni",
-        value: dashboardStateLabel(bookingsOk, "Disponibili", "Secondarie"),
-        cls: dashboardStateTone(bookingsOk),
-      },
-    ];
-  }, [latestCommunication, linkedMenu?.id, row]);
-
-  const consistencyItems = useMemo(() => {
-    const hasConfirmed =
-      String(row?.status || "").trim().toLowerCase() === "confirmed";
-    const hasService = Boolean(row?.service_order_id);
-    const hasEvent = Boolean(row?.event_id);
-    const hasMenu = Boolean(linkedMenu?.id);
-    const hasContact = Boolean(latestCommunication);
-
-    return [
-      {
-        key: "request",
-        label: "Richiesta",
-        value: row?.id ? "Presente" : "Mancante",
-        ok: Boolean(row?.id),
-      },
-      {
-        key: "event-link",
-        label: "Evento collegato",
-        value: hasEvent ? "Presente" : "Non collegato",
-        ok: hasEvent,
-      },
-      {
-        key: "service-link",
-        label: "Servizio collegato",
-        value: hasService ? "Presente" : hasConfirmed ? "Da aprire" : "Non pronto",
-        ok: hasService,
-      },
-      {
-        key: "menu-link",
-        label: "Menu collegato",
-        value: hasMenu ? "Presente" : "Da creare",
-        ok: hasMenu,
-      },
-      {
-        key: "contact-link",
-        label: "Contatto utile",
-        value: hasContact ? "Presente" : "Da aggiornare",
-        ok: hasContact,
+        value: participantsEnabled ? "Disponibili" : "Secondarie",
+        ok: participantsEnabled,
       },
     ];
   }, [latestCommunication, linkedMenu?.id, row]);
@@ -1362,11 +1315,9 @@ export default function EventManageDetailPage() {
           <section className="rounded-3xl border border-cyan-500/15 bg-gradient-to-br from-cyan-500/[0.06] via-white/[0.03] to-white/[0.02] p-6">
             <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
               <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-2xl font-bold text-slate-50">
-                    {row.full_name || "Cliente evento"}
-                  </h2>
-                </div>
+                <h2 className="text-2xl font-bold text-slate-50">
+                  {row.full_name || "Cliente evento"}
+                </h2>
 
                 <div className="mt-3 flex flex-wrap gap-4 text-sm text-slate-300">
                   {row.preferred_date ? (
@@ -1415,6 +1366,9 @@ export default function EventManageDetailPage() {
                   </div>
                   <div className="mt-1 text-sm font-semibold text-slate-100">
                     {nextOperationalStep(row)}
+                  </div>
+                  <div className="mt-2 text-sm leading-6 text-slate-300">
+                    {flowStateText(row)}
                   </div>
                 </div>
               </div>
@@ -1529,14 +1483,12 @@ export default function EventManageDetailPage() {
           </section>
 
           <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
-            <div className="mb-4 flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-slate-400">
-              <AlertTriangle className="h-4 w-4 text-slate-500" />
-              Coerenza flusso
-            </div>
-
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-              <div className="max-w-2xl">
-                <div className="flex flex-wrap items-center gap-2">
+            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <div className="text-xs uppercase tracking-[0.18em] text-slate-400">
+                  Quadro operativo
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
                   <div className="text-sm font-semibold text-slate-100">
                     {flowStateLabel(row)}
                   </div>
@@ -1548,8 +1500,7 @@ export default function EventManageDetailPage() {
                     Stato flusso
                   </span>
                 </div>
-
-                <p className="mt-2 text-sm leading-6 text-slate-300">
+                <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-300">
                   {flowStateText(row)}
                 </p>
               </div>
@@ -1574,14 +1525,10 @@ export default function EventManageDetailPage() {
             </div>
 
             <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-              {consistencyItems.map((item) => (
+              {summaryItems.map((item) => (
                 <div
                   key={item.key}
-                  className={`rounded-2xl border p-4 ${
-                    item.ok
-                      ? "border-emerald-500/20 bg-emerald-500/[0.06] text-emerald-100"
-                      : "border-amber-500/20 bg-amber-500/[0.06] text-amber-100"
-                  }`}
+                  className={`rounded-2xl border p-4 ${summaryCardTone(item.ok)}`}
                 >
                   <div className="text-[11px] uppercase tracking-[0.16em] opacity-80">
                     {item.label}
@@ -1592,27 +1539,7 @@ export default function EventManageDetailPage() {
             </div>
           </section>
 
-          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
-            <div className="mb-4 text-xs uppercase tracking-[0.18em] text-slate-400">
-              Cruscotto evento
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-              {dashboardItems.map((item) => (
-                <div
-                  key={item.key}
-                  className={`rounded-2xl border p-4 ${item.cls}`}
-                >
-                  <div className="text-[11px] uppercase tracking-[0.16em] opacity-80">
-                    {item.label}
-                  </div>
-                  <div className="mt-1 text-sm font-semibold">{item.value}</div>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          <section className="grid gap-4 md:grid-cols-2">
+          <section className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
             <div className="rounded-3xl border border-emerald-500/15 bg-gradient-to-br from-emerald-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
               <div className="mb-4 text-xs uppercase tracking-[0.18em] text-emerald-200">
                 Cliente e contatti
@@ -1650,80 +1577,68 @@ export default function EventManageDetailPage() {
                   </a>
                 ) : null}
               </div>
-            </div>
 
-            <div className="rounded-3xl border border-violet-500/15 bg-gradient-to-br from-violet-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
-              <div className="mb-4 text-xs uppercase tracking-[0.18em] text-violet-200">
-                Dati del servizio
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <InfoRow label="Adulti" value={row.adults} tone="violet" />
-                <InfoRow label="Bambini" value={row.children} tone="violet" />
-                <InfoRow label="Totale coperti" value={row.guests_total} tone="violet" />
-                <InfoRow
-                  label="Servizio operativo"
-                  value={
-                    row.service_order_id ? "Già collegato" : "Non ancora collegato"
-                  }
-                  tone="violet"
-                />
-              </div>
-
-              <div className="mt-4 rounded-2xl border border-white/10 bg-black/10 p-4 text-sm text-slate-300">
-                Qui trovi i dati essenziali per organizzare presa in carico, menu e servizio in sala.
-              </div>
-            </div>
-          </section>
-
-          <section className="rounded-3xl border border-amber-500/15 bg-gradient-to-br from-amber-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
-            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div>
-                <div className="text-xs uppercase tracking-[0.18em] text-amber-200">
-                  Partecipazioni e check-in
-                </div>
-                <div className="mt-2 text-sm font-semibold text-slate-100">
-                  {bookingsAreaLabel(row)}
-                </div>
-                <div className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">
-                  {bookingsAreaText(row)}
-                </div>
-              </div>
-
-              <div className="flex shrink-0 flex-wrap gap-2">
-                {row.event_id ? (
-                  <Link
-                    href={bookingsHref}
-                    className="inline-flex items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm text-amber-100 transition hover:bg-amber-500/15"
-                  >
-                    <ExternalLink className="h-4 w-4" />
-                    Apri partecipazioni
-                  </Link>
-                ) : (
-                  <span className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2 text-sm text-slate-400">
-                    <ExternalLink className="h-4 w-4" />
-                    Attive solo con evento collegato
-                  </span>
-                )}
+              <div className="mt-4 rounded-2xl border border-white/10 bg-black/10 p-4 text-sm leading-6 text-slate-200 whitespace-pre-wrap">
+                {String(row.message || "").trim() || "Nessuna nota disponibile."}
               </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-3">
-              <InfoRow
-                label="Scheda evento"
-                value="Centro operativo principale"
-                tone="amber"
-              />
-              <InfoRow
-                label="Menu e servizio"
-                value="Flusso già prioritario"
-                tone="amber"
-              />
-              <InfoRow
-                label="Partecipazioni"
-                value={row.event_id ? "Ramo disponibile" : "Ramo secondario"}
-                tone="amber"
-              />
+            <div className="space-y-4">
+              <div className="rounded-3xl border border-violet-500/15 bg-gradient-to-br from-violet-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
+                <div className="mb-4 text-xs uppercase tracking-[0.18em] text-violet-200">
+                  Dati del servizio
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <InfoRow label="Adulti" value={row.adults} tone="violet" />
+                  <InfoRow label="Bambini" value={row.children} tone="violet" />
+                  <InfoRow label="Totale coperti" value={row.guests_total} tone="violet" />
+                  <InfoRow
+                    label="Servizio operativo"
+                    value={
+                      row.service_order_id ? "Già collegato" : "Non ancora collegato"
+                    }
+                    tone="violet"
+                  />
+                </div>
+
+                <div className="mt-4 rounded-2xl border border-white/10 bg-black/10 p-4 text-sm text-slate-300">
+                  Qui trovi i dati essenziali per organizzare presa in carico, menu e servizio in sala.
+                </div>
+              </div>
+
+              <div className="rounded-3xl border border-amber-500/15 bg-gradient-to-br from-amber-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div>
+                    <div className="text-xs uppercase tracking-[0.18em] text-amber-200">
+                      Partecipazioni e check-in
+                    </div>
+                    <div className="mt-2 text-sm font-semibold text-slate-100">
+                      {bookingsAreaLabel(row)}
+                    </div>
+                    <div className="mt-2 text-sm leading-6 text-slate-300">
+                      {bookingsAreaText(row)}
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 flex-wrap gap-2">
+                    {row.event_id ? (
+                      <Link
+                        href={bookingsHref}
+                        className="inline-flex items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm text-amber-100 transition hover:bg-amber-500/15"
+                      >
+                        <ExternalLink className="h-4 w-4" />
+                        Apri partecipazioni
+                      </Link>
+                    ) : (
+                      <span className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2 text-sm text-slate-400">
+                        <ExternalLink className="h-4 w-4" />
+                        Attive solo con evento collegato
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
             </div>
           </section>
 
@@ -1785,7 +1700,7 @@ export default function EventManageDetailPage() {
                 </div>
 
                 {String(linkedMenu.notes || "").trim() ? (
-                  <div className="rounded-2xl border border-violet-500/15 bg-black/10 p-4 text-sm leading-6 text-slate-200 whitespace-pre-wrap">
+                  <div className="rounded-2xl border border-violet-500/15 bg-black/10 p-4 whitespace-pre-wrap text-sm leading-6 text-slate-200">
                     {linkedMenu.notes}
                   </div>
                 ) : null}
@@ -1814,16 +1729,6 @@ export default function EventManageDetailPage() {
                 subito dal pulsante in alto.
               </div>
             )}
-          </section>
-
-          <section className="rounded-3xl border border-cyan-500/15 bg-gradient-to-br from-cyan-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
-            <div className="mb-4 text-xs uppercase tracking-[0.18em] text-cyan-200">
-              Richiesta del cliente
-            </div>
-
-            <div className="rounded-2xl border border-white/10 bg-black/10 p-4 text-sm leading-6 text-slate-200 whitespace-pre-wrap">
-              {String(row.message || "").trim() || "Nessuna nota disponibile."}
-            </div>
           </section>
 
           <section className="rounded-3xl border border-fuchsia-500/15 bg-gradient-to-br from-fuchsia-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
@@ -1922,35 +1827,37 @@ export default function EventManageDetailPage() {
             )}
           </section>
 
-          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
-            <div className="mb-4 text-xs uppercase tracking-[0.18em] text-slate-400">
-              Storico scheda
+          <section className="grid gap-4 lg:grid-cols-2">
+            <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
+              <div className="mb-4 text-xs uppercase tracking-[0.18em] text-slate-400">
+                Storico scheda
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <InfoRow label="Creata il" value={fmtDateTime(row.created_at)} />
+                <InfoRow label="Aggiornata il" value={fmtDateTime(row.updated_at)} />
+                <InfoRow label="Stato attuale" value={statusLabel(row.status)} />
+                <InfoRow
+                  label="Canale di arrivo"
+                  value={communicationChannelLabel(row.source)}
+                />
+              </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <InfoRow label="Creata il" value={fmtDateTime(row.created_at)} />
-              <InfoRow label="Aggiornata il" value={fmtDateTime(row.updated_at)} />
-              <InfoRow label="Stato attuale" value={statusLabel(row.status)} />
-              <InfoRow
-                label="Canale di arrivo"
-                value={communicationChannelLabel(row.source)}
-              />
-            </div>
-          </section>
+            <section className="rounded-3xl border border-dashed border-white/10 bg-white/[0.02] p-5">
+              <div className="mb-4 text-xs uppercase tracking-[0.18em] text-slate-500">
+                Riferimenti interni
+              </div>
 
-          <section className="rounded-3xl border border-dashed border-white/10 bg-white/[0.02] p-5">
-            <div className="mb-4 text-xs uppercase tracking-[0.18em] text-slate-500">
-              Riferimenti interni
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <InfoRow label="ID scheda" value={row.id} />
-              <InfoRow label="Evento collegato" value={row.event_id} />
-              <InfoRow label="Servizio collegato" value={row.service_order_id} />
-              <InfoRow label="Request ID" value={row.request_id} />
-              <InfoRow label="Operatore ultimo aggiornamento" value={row.actor_user_id} />
-              <InfoRow label="Restaurant ID" value={row.restaurant_id} />
-            </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <InfoRow label="ID scheda" value={row.id} />
+                <InfoRow label="Evento collegato" value={row.event_id} />
+                <InfoRow label="Servizio collegato" value={row.service_order_id} />
+                <InfoRow label="Request ID" value={row.request_id} />
+                <InfoRow label="Operatore ultimo aggiornamento" value={row.actor_user_id} />
+                <InfoRow label="Restaurant ID" value={row.restaurant_id} />
+              </div>
+            </section>
           </section>
         </div>
       ) : null}

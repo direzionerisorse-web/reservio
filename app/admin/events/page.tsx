@@ -50,32 +50,32 @@ function CardInner({
           ? "border-cyan-500/20 bg-gradient-to-br from-cyan-500/[0.07] via-white/[0.03] to-white/[0.02]"
           : "border-white/10 bg-white/[0.03]",
         disabled
-          ? "opacity-55 cursor-not-allowed"
-          : "hover:bg-white/[0.05] cursor-pointer",
+          ? "cursor-not-allowed opacity-55"
+          : "cursor-pointer hover:bg-white/[0.05]",
       ].join(" ")}
     >
       <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="min-w-0 flex items-center gap-3">
           <div
             className={[
-              "h-10 w-10 rounded-2xl border flex items-center justify-center",
+              "flex h-10 w-10 items-center justify-center rounded-2xl border",
               featured
-                ? "bg-cyan-500/10 border-cyan-500/20"
-                : "bg-white/5 border-white/10",
+                ? "border-cyan-500/20 bg-cyan-500/10"
+                : "border-white/10 bg-white/5",
             ].join(" ")}
           >
             {icon}
           </div>
 
           <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-base font-semibold text-slate-50 truncate">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="truncate text-base font-semibold text-slate-50">
                 {title}
               </h2>
 
               {badge ? (
                 <span
-                  className={`text-[11px] px-2 py-0.5 rounded-full border ${chipCls(
+                  className={`rounded-full border px-2 py-0.5 text-[11px] ${chipCls(
                     badgeTone || "soon",
                   )}`}
                 >
@@ -84,19 +84,19 @@ function CardInner({
               ) : null}
             </div>
 
-            <p className="text-sm text-slate-400 mt-1">{desc}</p>
+            <p className="mt-1 text-sm text-slate-400">{desc}</p>
           </div>
         </div>
 
         <div
           className={[
-            "shrink-0 inline-flex items-center gap-2 text-xs",
+            "inline-flex shrink-0 items-center gap-2 text-xs",
             disabled
               ? "text-slate-500"
               : "text-slate-400 group-hover:text-slate-200",
           ].join(" ")}
         >
-          Apri <ArrowRight className="w-4 h-4" />
+          Apri <ArrowRight className="h-4 w-4" />
         </div>
       </div>
 
@@ -129,7 +129,7 @@ function Card(props: {
     <Link
       href={href}
       prefetch={false}
-      className="block focus:outline-none focus:ring-2 focus:ring-cyan-400/30 rounded-3xl"
+      className="block rounded-3xl focus:outline-none focus:ring-2 focus:ring-cyan-400/30"
       aria-label={props.title}
     >
       <CardInner {...rest} />
@@ -205,16 +205,16 @@ export default function AdminEventsHubPage() {
     <div className="mx-auto max-w-6xl">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex items-start gap-4">
-          <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-cyan-400 via-sky-500 to-violet-500 shadow-lg shadow-cyan-500/30 flex items-center justify-center">
-            <Ticket className="w-6 h-6 text-black" />
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 via-sky-500 to-violet-500 shadow-lg shadow-cyan-500/30">
+            <Ticket className="h-6 w-6 text-black" />
           </div>
 
           <div>
-            <h1 className="text-2xl md:text-3xl font-black tracking-tight text-slate-50">
+            <h1 className="text-2xl font-black tracking-tight text-slate-50 md:text-3xl">
               Eventi & Preventivi
             </h1>
-            <p className="text-xs md:text-sm text-slate-400 mt-1">
-              Tutto quello che ti serve per seguire richieste, eventi e organizzazione.
+            <p className="mt-1 max-w-2xl text-xs text-slate-400 md:text-sm">
+              Punto unico per richieste cliente, schede evento, menu e organizzazione operativa.
             </p>
 
             {locked ? (
@@ -237,7 +237,7 @@ export default function AdminEventsHubPage() {
                 : "border-emerald-500/30 bg-emerald-500/10 text-emerald-100 hover:bg-emerald-500/15",
             ].join(" ")}
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="h-4 w-4" />
             Nuovo preventivo
           </Link>
 
@@ -252,108 +252,155 @@ export default function AdminEventsHubPage() {
                 : "border-cyan-500/30 bg-cyan-500/10 text-cyan-100 hover:bg-cyan-500/15",
             ].join(" ")}
           >
-            <FileText className="w-4 h-4" />
+            <FileText className="h-4 w-4" />
             Nuova scheda evento
           </Link>
         </div>
       </header>
 
-      <section className="mt-6 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-        <Card
-          title="Nuovo preventivo"
-          desc="Apri una nuova richiesta cliente e inizia la lavorazione."
-          href={newInquiryHref}
-          icon={<Plus className="w-5 h-5 text-slate-100" />}
-          badge="Subito"
-          badgeTone="ok"
-          disabled={locked}
-          featured
-        />
+      <section className="mt-6 rounded-3xl border border-cyan-500/15 bg-gradient-to-br from-cyan-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
+        <div className="grid gap-4 lg:grid-cols-[1.25fr_0.75fr]">
+          <div>
+            <div className="text-xs uppercase tracking-[0.18em] text-cyan-200">
+              Da dove vuoi partire
+            </div>
 
-        <Card
-          title="Agenda eventi"
-          desc="Vedi l’elenco delle schede evento e cosa devi seguire."
-          href={agendaHref}
-          icon={<LayoutList className="w-5 h-5 text-slate-100" />}
-          badge="Principale"
-          badgeTone="ok"
-          disabled={locked}
-          featured
-        />
+            <div className="mt-3 grid gap-3 md:grid-cols-2">
+              <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
+                <div className="text-sm font-semibold text-slate-100">
+                  È arrivato un nuovo cliente
+                </div>
+                <p className="mt-2 text-sm text-slate-400">
+                  Parti da <span className="text-slate-200">Nuovo preventivo</span> e
+                  apri subito la lavorazione.
+                </p>
+              </div>
 
-        <Card
-          title="Calendario eventi"
-          desc="Vista rapida dei prossimi eventi e delle date da tenere d’occhio."
-          href={calendarHref}
-          icon={<CalendarRange className="w-5 h-5 text-slate-100" />}
-          badge="Da attivare"
-          badgeTone="soon"
-          disabled={locked}
-        />
+              <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
+                <div className="text-sm font-semibold text-slate-100">
+                  Devi seguire eventi già aperti
+                </div>
+                <p className="mt-2 text-sm text-slate-400">
+                  Entra in <span className="text-slate-200">Agenda eventi</span> per
+                  vedere cosa richiede attenzione.
+                </p>
+              </div>
 
-        <Card
-          title="Richieste cliente"
-          desc="Contatti in ingresso, stato richiesta e primo passaggio operativo."
-          href="/admin/events/inquiries"
-          icon={<Mail className="w-5 h-5 text-slate-100" />}
-          badge="Operativo"
-          badgeTone="ok"
-          disabled={locked}
-        />
+              <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
+                <div className="text-sm font-semibold text-slate-100">
+                  Hai già definito la proposta
+                </div>
+                <p className="mt-2 text-sm text-slate-400">
+                  Vai su <span className="text-slate-200">Menu eventi</span> oppure
+                  apri la scheda evento collegata.
+                </p>
+              </div>
 
-        <Card
-          title="Menu eventi"
-          desc="Menu standard e proposte dedicate da usare come base per l’evento."
-          href="/admin/events/menus"
-          icon={<UtensilsCrossed className="w-5 h-5 text-slate-100" />}
-          badge="V1"
-          badgeTone="ok"
-          disabled={locked}
-        />
+              <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
+                <div className="text-sm font-semibold text-slate-100">
+                  Vuoi un colpo d’occhio per data
+                </div>
+                <p className="mt-2 text-sm text-slate-400">
+                  Usa <span className="text-slate-200">Calendario eventi</span> per
+                  leggere il programma della sala.
+                </p>
+              </div>
+            </div>
+          </div>
 
-        <Card
-          title="Presenze / check-in"
-          desc="Gestione partecipazioni, accessi e controllo giornata evento."
-          href="/admin/events/bookings"
-          icon={<Users2 className="w-5 h-5 text-slate-100" />}
-          badge="In arrivo"
-          badgeTone="soon"
-          disabled={locked}
-        />
+          <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
+            <div className="text-xs uppercase tracking-[0.18em] text-slate-400">
+              Percorso operativo
+            </div>
+
+            <div className="mt-3 space-y-2 text-sm text-slate-300">
+              <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2">
+                1. Richiesta cliente
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2">
+                2. Preventivo
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2">
+                3. Scheda evento
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2">
+                4. Menu evento
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2">
+                5. Parte operativa / servizio
+              </div>
+            </div>
+          </div>
+        </div>
       </section>
 
-      <section className="mt-6 rounded-3xl border border-white/10 bg-white/[0.03] p-5">
-        <div className="text-xs uppercase tracking-[0.18em] text-slate-400">
-          Consigli rapidi
+      <section className="mt-6">
+        <div className="mb-3 text-xs uppercase tracking-[0.18em] text-slate-400">
+          Accessi principali
         </div>
 
-        <div className="mt-3 grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
-            <div className="text-sm font-semibold text-slate-100">
-              Se arriva un nuovo cliente
-            </div>
-            <p className="mt-2 text-sm text-slate-400">
-              Parti da <span className="text-slate-200">Nuovo preventivo</span>.
-            </p>
-          </div>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <Card
+            title="Nuovo preventivo"
+            desc="Apri una nuova richiesta cliente e inizia la lavorazione."
+            href={newInquiryHref}
+            icon={<Plus className="h-5 w-5 text-slate-100" />}
+            badge="Subito"
+            badgeTone="ok"
+            disabled={locked}
+            featured
+          />
 
-          <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
-            <div className="text-sm font-semibold text-slate-100">
-              Se vuoi vedere cosa c’è in programma
-            </div>
-            <p className="mt-2 text-sm text-slate-400">
-              Apri <span className="text-slate-200">Agenda eventi</span>.
-            </p>
-          </div>
+          <Card
+            title="Agenda eventi"
+            desc="Vedi l’elenco delle schede evento e cosa devi seguire."
+            href={agendaHref}
+            icon={<LayoutList className="h-5 w-5 text-slate-100" />}
+            badge="Principale"
+            badgeTone="ok"
+            disabled={locked}
+            featured
+          />
 
-          <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
-            <div className="text-sm font-semibold text-slate-100">
-              Se l’evento è già definito
-            </div>
-            <p className="mt-2 text-sm text-slate-400">
-              Vai su <span className="text-slate-200">Menu eventi</span> o sulla scheda.
-            </p>
-          </div>
+          <Card
+            title="Calendario eventi"
+            desc="Vista rapida dei prossimi eventi e delle date da tenere d’occhio."
+            href={calendarHref}
+            icon={<CalendarRange className="h-5 w-5 text-slate-100" />}
+            badge="Agenda date"
+            badgeTone="ok"
+            disabled={locked}
+          />
+
+          <Card
+            title="Richieste cliente"
+            desc="Contatti in ingresso, stato richiesta e primo passaggio operativo."
+            href="/admin/events/inquiries"
+            icon={<Mail className="h-5 w-5 text-slate-100" />}
+            badge="Operativo"
+            badgeTone="ok"
+            disabled={locked}
+          />
+
+          <Card
+            title="Menu eventi"
+            desc="Menu standard e proposte dedicate da usare come base per l’evento."
+            href="/admin/events/menus"
+            icon={<UtensilsCrossed className="h-5 w-5 text-slate-100" />}
+            badge="V1"
+            badgeTone="ok"
+            disabled={locked}
+          />
+
+          <Card
+            title="Presenze / check-in"
+            desc="Gestione partecipazioni, accessi e controllo giornata evento."
+            href="/admin/events/bookings"
+            icon={<Users2 className="h-5 w-5 text-slate-100" />}
+            badge="Secondario"
+            badgeTone="soon"
+            disabled={locked}
+          />
         </div>
       </section>
 
@@ -380,7 +427,7 @@ export default function AdminEventsHubPage() {
                   : "border-cyan-500/30 bg-cyan-500/10 text-cyan-100 hover:bg-cyan-500/15",
               ].join(" ")}
             >
-              <LifeBuoy className="w-4 h-4" />
+              <LifeBuoy className="h-4 w-4" />
               Chiedi supporto
             </button>
 
@@ -395,7 +442,7 @@ export default function AdminEventsHubPage() {
                   : "border-violet-500/30 bg-violet-500/10 text-violet-100 hover:bg-violet-500/15",
               ].join(" ")}
             >
-              <BookOpen className="w-4 h-4" />
+              <BookOpen className="h-4 w-4" />
               Apri guida eventi
             </Link>
           </div>
