@@ -18,6 +18,7 @@ import {
   UtensilsCrossed,
   Pencil,
   CheckCircle2,
+  AlertTriangle,
 } from "lucide-react";
 
 type InquiryDetail = {
@@ -503,6 +504,7 @@ function normalizeMenuItems(value: unknown): string[] {
 function eventOperationalLabel(row: InquiryDetail | null) {
   if (!row) return "Scheda evento";
   if (row.service_order_id) return "Evento preso in carico";
+  if (row.event_id) return "Evento collegato";
   if (String(row.status || "").trim().toLowerCase() === "confirmed") {
     return "Evento confermato da organizzare";
   }
@@ -518,6 +520,9 @@ function eventOperationalChipCls(row: InquiryDetail | null) {
   }
   if (row.service_order_id) {
     return "border-cyan-500/30 bg-cyan-500/15 text-cyan-100";
+  }
+  if (row.event_id) {
+    return "border-violet-500/30 bg-violet-500/15 text-violet-100";
   }
   if (String(row.status || "").trim().toLowerCase() === "confirmed") {
     return "border-emerald-500/30 bg-emerald-500/15 text-emerald-200";
@@ -555,7 +560,7 @@ function serviceReadinessText(row: InquiryDetail | null) {
     return "La richiesta è in gestione commerciale o organizzativa. Prima della piena operatività manca ancora il collegamento del servizio.";
   }
 
-  return "La scheda è ancora in fase iniziale. Quando l’evento entrerà davvero nel flusso operativo, qui comparirà il collegamento al servizio.";
+  return "La scheda è ancora in fase iniziale. Quando l’evento entrerà davvero nel flusso operativo, qui comparirà il collegamento diretto al servizio.";
 }
 
 function servicePanelCls(row: InquiryDetail | null) {
@@ -576,6 +581,9 @@ function nextOperationalStep(row: InquiryDetail | null) {
   }
   if (String(row.status || "").trim().toLowerCase() === "confirmed") {
     return "Collegare il servizio operativo all’evento.";
+  }
+  if (row.event_id) {
+    return "Verificare menu, partecipazioni e avanzamento operativo dell’evento collegato.";
   }
   if (String(row.status || "").trim().toLowerCase() === "contacted") {
     return "Proseguire contatto cliente e definizione operativa.";
@@ -603,6 +611,62 @@ function dashboardStateTone(isOk: boolean) {
   return isOk
     ? "border-emerald-500/20 bg-emerald-500/[0.06] text-emerald-100"
     : "border-amber-500/20 bg-amber-500/[0.06] text-amber-100";
+}
+
+function flowStateKey(
+  row: InquiryDetail | null,
+): "request" | "working" | "event-linked" | "confirmed" | "service-linked" {
+  if (!row) return "request";
+  if (row.service_order_id) return "service-linked";
+  if (row.event_id) return "event-linked";
+
+  const status = String(row.status || "").trim().toLowerCase();
+  if (status === "confirmed") return "confirmed";
+  if (status === "contacted") return "working";
+  return "request";
+}
+
+function flowStateLabel(row: InquiryDetail | null) {
+  const key = flowStateKey(row);
+  if (key === "service-linked") return "Scheda allineata al servizio";
+  if (key === "confirmed") return "Confermata, manca il servizio";
+  if (key === "event-linked") return "Evento collegato, operatività parziale";
+  if (key === "working") return "In lavorazione";
+  return "Richiesta iniziale";
+}
+
+function flowStateText(row: InquiryDetail | null) {
+  const key = flowStateKey(row);
+  if (key === "service-linked") {
+    return "La richiesta, la scheda e il servizio risultano coerenti. Il flusso operativo è attivo.";
+  }
+  if (key === "confirmed") {
+    return "La conferma esiste, ma non c’è ancora il collegamento al servizio. È il principale punto da chiudere.";
+  }
+  if (key === "event-linked") {
+    return "Esiste un evento collegato, ma il servizio non è ancora agganciato. La scheda è in uno stato intermedio da completare.";
+  }
+  if (key === "working") {
+    return "La richiesta è stata presa in carico ma non è ancora arrivata a conferma piena o servizio.";
+  }
+  return "La scheda rappresenta ancora la richiesta iniziale del cliente. Va qualificata e portata avanti.";
+}
+
+function flowStateChipCls(row: InquiryDetail | null) {
+  const key = flowStateKey(row);
+  if (key === "service-linked") {
+    return "border-cyan-500/30 bg-cyan-500/15 text-cyan-100";
+  }
+  if (key === "confirmed") {
+    return "border-emerald-500/30 bg-emerald-500/15 text-emerald-200";
+  }
+  if (key === "event-linked") {
+    return "border-violet-500/30 bg-violet-500/15 text-violet-100";
+  }
+  if (key === "working") {
+    return "border-sky-500/30 bg-sky-500/15 text-sky-200";
+  }
+  return "border-amber-500/30 bg-amber-500/15 text-amber-200";
 }
 
 async function loadInquiryFromApi(id: string): Promise<InquiryDetail> {
@@ -884,17 +948,69 @@ export default function EventManageDetailPage() {
     ];
   }, [latestCommunication, linkedMenu?.id, row]);
 
+  const consistencyItems = useMemo(() => {
+    const hasConfirmed =
+      String(row?.status || "").trim().toLowerCase() === "confirmed";
+    const hasService = Boolean(row?.service_order_id);
+    const hasEvent = Boolean(row?.event_id);
+    const hasMenu = Boolean(linkedMenu?.id);
+    const hasContact = Boolean(latestCommunication);
+
+    return [
+      {
+        key: "request",
+        label: "Richiesta",
+        value: row?.id ? "Presente" : "Mancante",
+        ok: Boolean(row?.id),
+      },
+      {
+        key: "event-link",
+        label: "Evento collegato",
+        value: hasEvent ? "Presente" : "Non collegato",
+        ok: hasEvent,
+      },
+      {
+        key: "service-link",
+        label: "Servizio collegato",
+        value: hasService ? "Presente" : hasConfirmed ? "Da aprire" : "Non pronto",
+        ok: hasService,
+      },
+      {
+        key: "menu-link",
+        label: "Menu collegato",
+        value: hasMenu ? "Presente" : "Da creare",
+        ok: hasMenu,
+      },
+      {
+        key: "contact-link",
+        label: "Contatto utile",
+        value: hasContact ? "Presente" : "Da aggiornare",
+        ok: hasContact,
+      },
+    ];
+  }, [latestCommunication, linkedMenu?.id, row]);
+
   return (
     <div className="mx-auto max-w-5xl print:max-w-none">
       <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between print:hidden">
         <div>
-          <Link
-            href="/admin/events/manage"
-            className="inline-flex items-center gap-2 text-sm text-slate-400 transition hover:text-cyan-200"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Torna alle schede evento
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/admin/events/manage"
+              className="inline-flex items-center gap-2 text-sm text-slate-400 transition hover:text-cyan-200"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Torna alle schede evento
+            </Link>
+
+            <Link
+              href="/admin/events/inquiries"
+              className="inline-flex items-center gap-2 text-sm text-slate-400 transition hover:text-cyan-200"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Torna alle richieste
+            </Link>
+          </div>
 
           <div className="mt-3 flex items-start gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-cyan-500/20 bg-gradient-to-br from-cyan-500/15 to-emerald-500/10 shadow-[0_10px_30px_rgba(8,145,178,0.12)]">
@@ -926,6 +1042,14 @@ export default function EventManageDetailPage() {
                   )}`}
                 >
                   {eventOperationalLabel(row)}
+                </span>
+
+                <span
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${flowStateChipCls(
+                    row,
+                  )}`}
+                >
+                  {flowStateLabel(row)}
                 </span>
               </div>
 
@@ -1162,6 +1286,70 @@ export default function EventManageDetailPage() {
           </section>
 
           <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
+            <div className="mb-4 flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-slate-400">
+              <AlertTriangle className="h-4 w-4 text-slate-500" />
+              Coerenza flusso
+            </div>
+
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+              <div className="max-w-2xl">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="text-sm font-semibold text-slate-100">
+                    {flowStateLabel(row)}
+                  </div>
+                  <span
+                    className={`rounded-full border px-2 py-0.5 text-[11px] ${flowStateChipCls(
+                      row,
+                    )}`}
+                  >
+                    Stato flusso
+                  </span>
+                </div>
+
+                <p className="mt-2 text-sm leading-6 text-slate-300">
+                  {flowStateText(row)}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <Link
+                  href="/admin/events/inquiries"
+                  className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2 text-sm text-slate-200 transition hover:bg-white/[0.07]"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                  Apri richieste
+                </Link>
+
+                <Link
+                  href="/admin/events/manage"
+                  className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2 text-sm text-slate-200 transition hover:bg-white/[0.07]"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                  Apri lista schede
+                </Link>
+              </div>
+            </div>
+
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+              {consistencyItems.map((item) => (
+                <div
+                  key={item.key}
+                  className={`rounded-2xl border p-4 ${
+                    item.ok
+                      ? "border-emerald-500/20 bg-emerald-500/[0.06] text-emerald-100"
+                      : "border-amber-500/20 bg-amber-500/[0.06] text-amber-100"
+                  }`}
+                >
+                  <div className="text-[11px] uppercase tracking-[0.16em] opacity-80">
+                    {item.label}
+                  </div>
+                  <div className="mt-1 text-sm font-semibold">{item.value}</div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
             <div className="mb-4 text-xs uppercase tracking-[0.18em] text-slate-400">
               Cruscotto evento
             </div>
@@ -1260,13 +1448,20 @@ export default function EventManageDetailPage() {
               </div>
 
               <div className="flex shrink-0 flex-wrap gap-2">
-                <Link
-                  href={bookingsHref}
-                  className="inline-flex items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm text-amber-100 transition hover:bg-amber-500/15"
-                >
-                  <ExternalLink className="h-4 w-4" />
-                  Apri partecipazioni
-                </Link>
+                {row.event_id ? (
+                  <Link
+                    href={bookingsHref}
+                    className="inline-flex items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm text-amber-100 transition hover:bg-amber-500/15"
+                  >
+                    <ExternalLink className="h-4 w-4" />
+                    Apri partecipazioni
+                  </Link>
+                ) : (
+                  <span className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2 text-sm text-slate-400">
+                    <ExternalLink className="h-4 w-4" />
+                    Attive solo con evento collegato
+                  </span>
+                )}
               </div>
             </div>
 
