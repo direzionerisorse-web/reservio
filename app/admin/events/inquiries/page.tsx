@@ -21,6 +21,8 @@ import {
   AtSign,
   X,
   ClipboardCheck,
+  FileText,
+  ArrowRight,
 } from "lucide-react";
 import { useRestaurantStore } from "@/lib/store";
 import { supabase } from "@/lib/supabaseClient";
@@ -73,7 +75,6 @@ function fmtDateOnly(dateISO?: string | null) {
 function fmtTimeHHMM(timeLike?: string | null) {
   const s = String(timeLike || "").trim();
   if (!s) return "—";
-  // DB time often comes like "20:00:00"
   const m = s.match(/^(\d{1,2}):(\d{2})/);
   if (!m) return s;
   const hh = String(m[1]).padStart(2, "0");
@@ -88,7 +89,6 @@ function digitsOnly(s: string) {
 function normalizePhoneForLinks(phoneRaw?: string | null) {
   const raw = String(phoneRaw || "").trim();
   if (!raw) return "";
-  // keep leading +
   const hasPlus = raw.startsWith("+");
   const d = digitsOnly(raw);
   if (!d) return "";
@@ -104,7 +104,6 @@ function whatsappHref(phoneRaw?: string | null, text?: string) {
 }
 
 function telegramHref(text?: string, phoneRaw?: string | null) {
-  // Non assumiamo username Telegram: usiamo share link (sempre valido).
   const p = normalizePhoneForLinks(phoneRaw);
   const prefix = p ? `Telefono: ${p}\n` : "";
   const full = encodeURIComponent(`${prefix}${String(text || "").trim()}`);
@@ -157,6 +156,22 @@ function normalizeEventMini(row: any): EventMini | null {
   };
 }
 
+function getInquirySheetHref(input: { id?: string | null }) {
+  const id = String(input?.id || "").trim();
+  if (!id) return "/admin/events/manage";
+  return `/admin/events/manage/${encodeURIComponent(id)}`;
+}
+
+function hasOperationalSheetLike(input: {
+  status?: string | null;
+  event_id?: string | null;
+}) {
+  const status = asStatusUI(input?.status);
+  const eventId = String(input?.event_id || "").trim();
+  if (eventId) return true;
+  return status !== "new";
+}
+
 async function patchInquiryStatusEnterprise(input: {
   id: string;
   restaurantId: string;
@@ -174,12 +189,12 @@ async function patchInquiryStatusEnterprise(input: {
     },
   );
 
-  let payload: any = null;
-  try {
-    payload = await res.json();
-  } catch {
-    // se la risposta non è JSON, payload resta null
-  }
+  let payload: any;
+try {
+  payload = await res.json();
+} catch {
+  payload = null;
+}
 
   if (!res.ok) {
     const msg =
@@ -221,7 +236,6 @@ export default function AdminEventInquiriesPage() {
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  // events mini-map (per titolo/tipologia quando event_id è valorizzato)
   const [eventsMap, setEventsMap] = useState<Record<string, EventMini>>({});
 
   const selected = useMemo(() => {
@@ -235,7 +249,6 @@ export default function AdminEventInquiriesPage() {
     return eventsMap[eid] ?? null;
   }, [selected, eventsMap]);
 
-  // hardening: se cambio tenant, chiudo drawer
   useEffect(() => {
     setSelectedId(null);
   }, [rid]);
@@ -254,7 +267,6 @@ export default function AdminEventInquiriesPage() {
       }
 
       const usePage = Math.max(1, opts?.pageOverride ?? page);
-
       const backendStatus = status === "all" ? "all" : status;
 
       const res = await listEventInquiries({
@@ -271,7 +283,6 @@ export default function AdminEventInquiriesPage() {
       setItems(nextItems);
       setCount(res.count || 0);
 
-      // Carica mini-events per gli event_id presenti (best-effort)
       const eids = Array.from(
         new Set(
           nextItems
@@ -286,13 +297,13 @@ export default function AdminEventInquiriesPage() {
         return;
       }
 
-      const { data: evData, error: evErr } = await supabase
+      const { data: evData } = await supabase
         .from("events")
         .select("id,title,event_type_code")
         .eq("restaurant_id", rid)
         .in("id", eids);
 
-      if (!evErr && Array.isArray(evData)) {
+      if (Array.isArray(evData)) {
         const map: Record<string, EventMini> = {};
         for (const r of evData) {
           const nm = normalizeEventMini(r);
@@ -308,13 +319,11 @@ export default function AdminEventInquiriesPage() {
     }
   };
 
-  // initial load + filters (status/page/tenant)
   useEffect(() => {
     void reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rid, status, page]);
 
-  // debounce search
   useEffect(() => {
     const t = window.setTimeout(() => {
       setPage(1);
@@ -327,7 +336,6 @@ export default function AdminEventInquiriesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
 
-  // realtime: refetch on change for this restaurant
   useEffect(() => {
     if (!rid) return;
 
@@ -402,7 +410,6 @@ export default function AdminEventInquiriesPage() {
         setItems((old) =>
           old.map((x: any) => {
             if (x.id !== String(updatedRow.id)) return x;
-            // salviamo service_order_id solo se arriva (tipicamente su confirmed)
             const merged: any = { ...x, ...updatedRow };
             if (serviceOrderId) merged.service_order_id = serviceOrderId;
             return merged as any;
@@ -484,7 +491,31 @@ export default function AdminEventInquiriesPage() {
         </div>
       </header>
 
-      {/* Controls */}
+      <section className="mt-6 rounded-2xl border border-cyan-500/20 bg-gradient-to-br from-cyan-500/[0.06] via-white/[0.03] to-white/[0.02] p-4">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div>
+            <div className="text-xs uppercase tracking-[0.18em] text-cyan-200">
+              Flusso operativo
+            </div>
+            <p className="mt-1 text-sm text-slate-300">
+              Da qui puoi aprire direttamente la scheda evento operativa della richiesta,
+              senza creare duplicati. Se la richiesta è nuova, la scheda nasce dal suo dettaglio.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/admin/events/manage"
+              prefetch={false}
+              className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-slate-200 hover:bg-white/[0.06]"
+            >
+              <FileText className="w-4 h-4" />
+              Vai alle schede evento
+            </Link>
+          </div>
+        </div>
+      </section>
+
       <section className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -518,7 +549,6 @@ export default function AdminEventInquiriesPage() {
             </div>
           </div>
 
-          {/* Quick filters */}
           <div className="flex flex-wrap items-center gap-2">
             {(
               [
@@ -563,7 +593,6 @@ export default function AdminEventInquiriesPage() {
         </div>
       </section>
 
-      {/* List */}
       <section className="mt-6 rounded-2xl border border-white/10 overflow-hidden">
         <div className="grid grid-cols-12 bg-white/[0.03] px-4 py-3 text-[11px] uppercase tracking-[0.2em] text-slate-400">
           <div className="col-span-4">Cliente</div>
@@ -595,6 +624,8 @@ export default function AdminEventInquiriesPage() {
               const eid = String(it?.event_id || "").trim();
               const ev = eid ? eventsMap[eid] : null;
               const evLabel = ev?.title || ev?.event_type_code || "—";
+              const sheetHref = getInquirySheetHref(it);
+              const hasSheet = hasOperationalSheetLike(it);
 
               return (
                 <div
@@ -626,6 +657,23 @@ export default function AdminEventInquiriesPage() {
 
                     <div className="mt-1 text-[11px] text-slate-500">
                       Arrivata: {fmtDT(it.created_at)}
+                    </div>
+
+                    <div className="mt-3">
+                      <Link
+                        href={sheetHref}
+                        prefetch={false}
+                        onClick={(e) => e.stopPropagation()}
+                        className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                          hasSheet
+                            ? "border-cyan-500/30 bg-cyan-500/10 text-cyan-100 hover:bg-cyan-500/15"
+                            : "border-emerald-500/30 bg-emerald-500/10 text-emerald-100 hover:bg-emerald-500/15"
+                        }`}
+                        title={hasSheet ? "Apri scheda evento" : "Crea scheda evento"}
+                      >
+                        <FileText className="w-4 h-4" />
+                        {hasSheet ? "Apri scheda evento" : "Crea scheda evento"}
+                      </Link>
                     </div>
                   </div>
 
@@ -674,7 +722,6 @@ export default function AdminEventInquiriesPage() {
           </div>
         )}
 
-        {/* Pagination */}
         <div className="flex items-center justify-between px-4 py-3 bg-white/[0.02] text-xs text-slate-400">
           <div>
             Totale:{" "}
@@ -704,7 +751,6 @@ export default function AdminEventInquiriesPage() {
         </div>
       </section>
 
-      {/* Detail drawer */}
       {selected && (
         <div className="fixed inset-0 z-[80]">
           <div
@@ -771,22 +817,41 @@ export default function AdminEventInquiriesPage() {
               const showServiceOrder =
                 st === "confirmed" && Boolean(serviceOrderId);
 
+              const sheetHref = getInquirySheetHref(it);
+              const hasSheet = hasOperationalSheetLike(it);
+
               return (
                 <>
                   <div className="mt-5 space-y-3 text-sm">
-                    {showServiceOrder ? (
+                    <div className="flex flex-wrap items-center gap-2">
                       <Link
-                        href={`/admin/service-orders/${encodeURIComponent(
-                          serviceOrderId!,
-                        )}`}
+                        href={sheetHref}
                         prefetch={false}
-                        className="inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-3 border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-100"
-                        title="Apri l'ordine di servizio"
+                        className={`inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-3 border ${
+                          hasSheet
+                            ? "border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-100"
+                            : "border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-100"
+                        }`}
+                        title={hasSheet ? "Apri la scheda evento" : "Crea la scheda evento"}
                       >
-                        <ClipboardCheck className="w-5 h-5" />
-                        Apri Ordine di Servizio
+                        <FileText className="w-5 h-5" />
+                        {hasSheet ? "Apri Scheda Evento" : "Crea Scheda Evento"}
                       </Link>
-                    ) : null}
+
+                      {showServiceOrder ? (
+                        <Link
+                          href={`/admin/service-orders/${encodeURIComponent(
+                            serviceOrderId!,
+                          )}`}
+                          prefetch={false}
+                          className="inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-3 border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-100"
+                          title="Apri l'ordine di servizio"
+                        >
+                          <ClipboardCheck className="w-5 h-5" />
+                          Apri Ordine di Servizio
+                        </Link>
+                      ) : null}
+                    </div>
 
                     <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
                       <div className="text-xs text-slate-400 uppercase tracking-[0.18em]">
@@ -964,6 +1029,16 @@ export default function AdminEventInquiriesPage() {
                       >
                         Chiusa
                       </button>
+
+                      <Link
+                        href={sheetHref}
+                        prefetch={false}
+                        className="inline-flex items-center gap-2 rounded-xl px-4 py-2 border border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-100"
+                        title="Apri gestione operativa della richiesta"
+                      >
+                        <ArrowRight className="w-4 h-4" />
+                        Vai alla scheda
+                      </Link>
                     </div>
                   </div>
                 </>
