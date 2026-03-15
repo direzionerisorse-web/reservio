@@ -19,7 +19,13 @@ import {
   Pencil,
   CheckCircle2,
   AlertTriangle,
+  ClipboardCheck,
+  XCircle,
+  Archive,
+  RefreshCw,
 } from "lucide-react";
+
+type InquiryStatusUI = "new" | "contacted" | "confirmed" | "cancelled" | "closed";
 
 type InquiryDetail = {
   id: string;
@@ -720,6 +726,40 @@ async function loadInquiryFromSupabase(id: string): Promise<InquiryDetail> {
   };
 }
 
+async function patchInquiryStatusEnterprise(input: {
+  id: string;
+  restaurantId: string;
+  status: InquiryStatusUI;
+}) {
+  const res = await fetch(
+    `/api/admin/event-inquiries/${encodeURIComponent(input.id)}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        restaurant_id: input.restaurantId,
+        status: input.status,
+      }),
+    },
+  );
+
+  let payload: any;
+  try {
+    payload = await res.json();
+  } catch {
+    payload = null;
+  }
+
+  if (!res.ok) {
+    const msg =
+      (payload && (payload.error || payload.message)) ||
+      `Aggiornamento non riuscito (codice ${res.status})`;
+    throw new Error(String(msg));
+  }
+
+  return payload;
+}
+
 function InfoRow({
   label,
   value,
@@ -761,6 +801,45 @@ function InfoRow({
   );
 }
 
+function ActionButton({
+  label,
+  icon,
+  onClick,
+  disabled,
+  tone = "default",
+}: {
+  label: string;
+  icon: JSX.Element;
+  onClick: () => void;
+  disabled?: boolean;
+  tone?: "default" | "primary" | "success" | "warning" | "danger" | "muted";
+}) {
+  const cls =
+    tone === "primary"
+      ? "border-cyan-500/30 bg-cyan-500/10 text-cyan-100 hover:bg-cyan-500/20"
+      : tone === "success"
+        ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-100 hover:bg-emerald-500/20"
+        : tone === "warning"
+          ? "border-amber-500/30 bg-amber-500/10 text-amber-100 hover:bg-amber-500/20"
+          : tone === "danger"
+            ? "border-rose-500/30 bg-rose-500/10 text-rose-100 hover:bg-rose-500/20"
+            : tone === "muted"
+              ? "border-slate-500/30 bg-slate-500/10 text-slate-200 hover:bg-slate-500/20"
+              : "border-white/10 bg-white/[0.04] text-slate-200 hover:bg-white/[0.08]";
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={`inline-flex items-center gap-2 rounded-2xl border px-4 py-2 text-sm transition disabled:cursor-not-allowed disabled:opacity-50 ${cls}`}
+    >
+      {icon}
+      {label}
+    </button>
+  );
+}
+
 export default function EventManageDetailPage() {
   const params = useParams<{ id: string }>();
   const id = useMemo(() => String(params?.id || "").trim(), [params]);
@@ -771,6 +850,25 @@ export default function EventManageDetailPage() {
   const [menuError, setMenuError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
+  const [actionBusy, setActionBusy] = useState<InquiryStatusUI | null>(null);
+
+  const reloadDetail = async () => {
+    if (!id) return;
+
+    setErr(null);
+
+    try {
+      try {
+        const payload = await loadInquiryFromApi(id);
+        setRow(payload);
+      } catch {
+        const payload = await loadInquiryFromSupabase(id);
+        setRow(payload);
+      }
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Errore caricamento scheda.");
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -993,6 +1091,53 @@ export default function EventManageDetailPage() {
     ];
   }, [latestCommunication, linkedMenu?.id, row]);
 
+  const currentStatus = useMemo(() => {
+    const s = String(row?.status || "").trim().toLowerCase();
+    if (s === "contacted") return "contacted";
+    if (s === "confirmed") return "confirmed";
+    if (s === "cancelled" || s === "canceled") return "cancelled";
+    if (s === "closed") return "closed";
+    return "new";
+  }, [row?.status]);
+
+  const setInquiryStatus = async (next: InquiryStatusUI) => {
+    if (!row?.id || !row.restaurant_id) {
+      setErr("Dati scheda non sufficienti per aggiornare lo stato.");
+      return;
+    }
+
+    try {
+      setActionBusy(next);
+      setErr(null);
+
+      const payload = await patchInquiryStatusEnterprise({
+        id: row.id,
+        restaurantId: row.restaurant_id,
+        status: next,
+      });
+
+      const updatedRow = (payload?.inquiry ?? payload?.data ?? null) as InquiryDetail | null;
+      const serviceOrderId = payload?.service_order_id
+        ? String(payload.service_order_id)
+        : null;
+
+      if (updatedRow) {
+        setRow((prev) => ({
+          ...(prev || {}),
+          ...updatedRow,
+          service_order_id:
+            serviceOrderId || updatedRow.service_order_id || prev?.service_order_id || null,
+        }));
+      } else {
+        await reloadDetail();
+      }
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Errore aggiornamento stato.");
+    } finally {
+      setActionBusy(null);
+    }
+  };
+
   return (
     <div className="mx-auto max-w-5xl print:max-w-none">
       <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between print:hidden">
@@ -1057,7 +1202,7 @@ export default function EventManageDetailPage() {
               </div>
 
               <p className="mt-3 text-sm text-slate-400">
-                Cliente, servizio, menu e storico contatti in un’unica vista.
+                Qui devi poter decidere e agire subito, senza girare in tondo.
               </p>
             </div>
           </div>
@@ -1119,6 +1264,101 @@ export default function EventManageDetailPage() {
 
       {!loading && !err && row ? (
         <div className="space-y-6">
+          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 print:hidden">
+            <div className="mb-4 flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-slate-400">
+              <ClipboardCheck className="h-4 w-4 text-slate-500" />
+              Azioni rapide
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <ActionButton
+                label="Prendi in carico"
+                icon={<ClipboardCheck className="h-4 w-4" />}
+                onClick={() => void setInquiryStatus("contacted")}
+                disabled={actionBusy !== null || currentStatus === "contacted"}
+                tone="primary"
+              />
+
+              <ActionButton
+                label="Conferma"
+                icon={<CheckCircle2 className="h-4 w-4" />}
+                onClick={() => void setInquiryStatus("confirmed")}
+                disabled={actionBusy !== null || currentStatus === "confirmed"}
+                tone="success"
+              />
+
+              <ActionButton
+                label="Non accettata"
+                icon={<XCircle className="h-4 w-4" />}
+                onClick={() => void setInquiryStatus("cancelled")}
+                disabled={actionBusy !== null || currentStatus === "cancelled"}
+                tone="danger"
+              />
+
+              <ActionButton
+                label="Chiudi"
+                icon={<Archive className="h-4 w-4" />}
+                onClick={() => void setInquiryStatus("closed")}
+                disabled={actionBusy !== null || currentStatus === "closed"}
+                tone="muted"
+              />
+
+              <ActionButton
+                label="Riporta da richiamare"
+                icon={<RefreshCw className="h-4 w-4" />}
+                onClick={() => void setInquiryStatus("new")}
+                disabled={actionBusy !== null || currentStatus === "new"}
+                tone="warning"
+              />
+
+              <Link
+                href={menuBuilderHref}
+                className="inline-flex items-center gap-2 rounded-2xl border border-violet-500/30 bg-violet-500/10 px-4 py-2 text-sm text-violet-100 transition hover:bg-violet-500/15"
+              >
+                <UtensilsCrossed className="h-4 w-4" />
+                {linkedMenu ? "Apri menu" : "Crea menu"}
+              </Link>
+
+              {row.event_id ? (
+                <Link
+                  href={bookingsHref}
+                  className="inline-flex items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm text-amber-100 transition hover:bg-amber-500/15"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                  Apri partecipazioni
+                </Link>
+              ) : (
+                <span className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2 text-sm text-slate-400">
+                  <ExternalLink className="h-4 w-4" />
+                  Partecipazioni attive solo con evento collegato
+                </span>
+              )}
+
+              {row.service_order_id ? (
+                <Link
+                  href={`/admin/service-orders/${encodeURIComponent(
+                    row.service_order_id,
+                  )}`}
+                  className="inline-flex items-center gap-2 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2 text-sm text-cyan-100 transition hover:bg-cyan-500/15"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                  Apri servizio
+                </Link>
+              ) : (
+                <span className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2 text-sm text-slate-400">
+                  <ExternalLink className="h-4 w-4" />
+                  Servizio disponibile dopo collegamento operativo
+                </span>
+              )}
+            </div>
+
+            {actionBusy ? (
+              <div className="mt-3 text-xs text-slate-400">
+                Aggiornamento stato in corso…
+              </div>
+            ) : null}
+          </section>
+
           <section className="rounded-3xl border border-cyan-500/15 bg-gradient-to-br from-cyan-500/[0.06] via-white/[0.03] to-white/[0.02] p-6">
             <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
               <div className="min-w-0">
