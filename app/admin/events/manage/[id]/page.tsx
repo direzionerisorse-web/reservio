@@ -701,7 +701,7 @@ async function loadInquiryFromSupabase(id: string): Promise<InquiryDetail> {
   const { data, error } = await supabase
     .from("event_inquiries")
     .select(
-      "id, restaurant_id, event_id, full_name, phone, email, adults, children, guests_total, preferred_date, preferred_time, message, status, source, created_at, updated_at, request_id, actor_user_id, service_order_id, meta",
+      "id, restaurant_id, event_id, full_name, phone, email, adults, children, guests_total, preferred_date, preferred_time, message, status, source, created_at, updated_at, request_id, actor_user_id, meta",
     )
     .eq("id", id)
     .maybeSingle();
@@ -714,7 +714,10 @@ async function loadInquiryFromSupabase(id: string): Promise<InquiryDetail> {
     throw new Error("Scheda evento non trovata.");
   }
 
-  return data as InquiryDetail;
+  return {
+    ...(data as InquiryDetail),
+    service_order_id: null,
+  };
 }
 
 function InfoRow({
