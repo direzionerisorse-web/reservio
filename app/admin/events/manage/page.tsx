@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   Calendar,
   Users2,
@@ -16,6 +17,8 @@ import {
   Clock3,
   AlertTriangle,
   Archive,
+  Plus,
+  FileText,
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 
@@ -369,7 +372,6 @@ function statusPanelCls(statusFilter: Exclude<StatusFilter, "all">) {
   }
   return "border-slate-500/20 bg-gradient-to-br from-slate-500/[0.10] via-white/[0.03] to-white/[0.02]";
 }
-
 
 function statusPanelTitle(statusFilter: Exclude<StatusFilter, "all">) {
   if (statusFilter === "followup") return "Da seguire";
@@ -782,12 +784,21 @@ function StatusSection({
 }
 
 export default function EventsManagePage() {
+  const searchParams = useSearchParams();
+  const createMode = searchParams.get("create") === "1";
+
   const [rows, setRows] = useState<Inquiry[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [timeFilter, setTimeFilter] = useState<TimeFilter>("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    if (!createMode) return;
+    setStatusFilter("followup");
+    setTimeFilter("future");
+  }, [createMode]);
 
   useEffect(() => {
     async function load() {
@@ -892,27 +903,88 @@ export default function EventsManagePage() {
   return (
     <div className="mx-auto max-w-6xl">
       <header className="mb-6">
-        <div className="flex items-start gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-cyan-500/20 bg-gradient-to-br from-cyan-500/15 to-emerald-500/10 shadow-[0_10px_30px_rgba(8,145,178,0.12)]">
-            <LayoutList className="h-5 w-5 text-cyan-100" />
-          </div>
-
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/20 bg-cyan-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-cyan-200">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              Schede evento
+        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+          <div className="flex items-start gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-cyan-500/20 bg-gradient-to-br from-cyan-500/15 to-emerald-500/10 shadow-[0_10px_30px_rgba(8,145,178,0.12)]">
+              <LayoutList className="h-5 w-5 text-cyan-100" />
             </div>
 
-            <h1 className="mt-3 text-2xl font-black text-slate-50">
-              Agenda schede evento
-            </h1>
+            <div>
+              <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/20 bg-cyan-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-cyan-200">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Schede evento
+              </div>
 
-            <p className="mt-1 text-sm text-slate-400">
-              Ricerca rapida per cliente, data, contatti, note e stato del servizio.
-            </p>
+              <h1 className="mt-3 text-2xl font-black text-slate-50">
+                Agenda schede evento
+              </h1>
+
+              <p className="mt-1 text-sm text-slate-400">
+                Ricerca rapida per cliente, data, contatti, note e stato del servizio.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/admin/events/inquiries"
+              prefetch={false}
+              className="inline-flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-100 transition hover:bg-emerald-500/15"
+            >
+              <Plus className="h-4 w-4" />
+              Apri richieste preventivo
+            </Link>
+
+            <Link
+              href="/admin/events/manage"
+              prefetch={false}
+              className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2 text-sm text-slate-200 transition hover:bg-white/[0.06]"
+            >
+              <FileText className="h-4 w-4" />
+              Tutte le schede
+            </Link>
           </div>
         </div>
       </header>
+
+      {createMode ? (
+        <section className="mb-6 rounded-3xl border border-cyan-500/20 bg-gradient-to-br from-cyan-500/[0.08] via-white/[0.03] to-white/[0.02] p-4">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div>
+              <div className="text-xs uppercase tracking-[0.18em] text-cyan-200">
+                Nuova scheda evento
+              </div>
+              <p className="mt-1 text-sm text-slate-300">
+                La scheda evento nasce da una richiesta cliente. Qui trovi già le schede da seguire o in lavorazione, così puoi aprire subito quella giusta oppure partire dalle richieste preventivo.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href="/admin/events/inquiries"
+                prefetch={false}
+                className="inline-flex items-center gap-2 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2 text-sm text-cyan-100 transition hover:bg-cyan-500/15"
+              >
+                <ArrowRight className="h-4 w-4" />
+                Vai alle richieste
+              </Link>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setStatusFilter("followup");
+                  setTimeFilter("future");
+                  setSearch("");
+                }}
+                className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2 text-sm text-slate-200 transition hover:bg-white/[0.06]"
+              >
+                <Clock3 className="h-4 w-4" />
+                Mostra schede da seguire
+              </button>
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       <section className="grid gap-4 md:grid-cols-4">
         <div className="rounded-3xl border border-cyan-500/15 bg-gradient-to-br from-cyan-500/[0.06] via-white/[0.03] to-white/[0.02] p-5">
