@@ -27,6 +27,7 @@ import {
   Sparkles,
   BookOpen,
   Radar,
+  Save,
 } from "lucide-react";
 
 type BlockCardProps = {
@@ -42,6 +43,61 @@ type DepartmentRow = {
   id: string;
   name: string;
 };
+
+type ShiftRow = {
+  id: string;
+  restaurant_id: string;
+  service_date: string;
+  label: string | null;
+};
+
+type ClosingStatus = "regolare" | "con_anomalie";
+
+function getTodayISO() {
+  try {
+    const s = new Date().toLocaleDateString("en-CA", {
+      timeZone: "Europe/Rome",
+    });
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  } catch {}
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = `${now.getMonth() + 1}`.padStart(2, "0");
+  const day = `${now.getDate()}`.padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+async function ensureShift(restaurantId: string, serviceDate: string): Promise<ShiftRow> {
+  const payload = {
+    restaurant_id: restaurantId,
+    service_date: serviceDate,
+    label: "Servizio",
+  };
+
+  const { data, error } = await supabase
+    .from("service_shifts")
+    .upsert(payload, { onConflict: "restaurant_id,service_date" })
+    .select("id,restaurant_id,service_date,label")
+    .single();
+
+  if (error) throw error;
+
+  if (
+    !data ||
+    typeof data.id !== "string" ||
+    typeof data.restaurant_id !== "string" ||
+    typeof data.service_date !== "string"
+  ) {
+    throw new Error("Shift del giorno non valido.");
+  }
+
+  return {
+    id: data.id,
+    restaurant_id: data.restaurant_id,
+    service_date: data.service_date,
+    label: typeof data.label === "string" ? data.label : null,
+  };
+}
 
 function toneClasses(tone: BlockCardProps["tone"] = "sky") {
   switch (tone) {
@@ -242,14 +298,6 @@ function ServiceClosureRadar(props: {
   );
 }
 
-function getTodayISO() {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = `${now.getMonth() + 1}`.padStart(2, "0");
-  const day = `${now.getDate()}`.padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
 function reorderPlaceholderForDepartment(name: string) {
   const low = name.trim().toLowerCase();
 
@@ -284,6 +332,14 @@ export default function ServiceEndPage() {
   const [loadingReorderDepartments, setLoadingReorderDepartments] = useState(true);
   const [reorderDepartmentsError, setReorderDepartmentsError] = useState<string | null>(null);
 
+  const [closingStatus, setClosingStatus] = useState<ClosingStatus>("regolare");
+  const [closingNote, setClosingNote] = useState("");
+  const [debriefNote, setDebriefNote] = useState("");
+  const [handoverNote, setHandoverNote] = useState("");
+  const [savingClosing, setSavingClosing] = useState(false);
+  const [closingSaveError, setClosingSaveError] = useState<string | null>(null);
+  const [closingSaveSuccess, setClosingSaveSuccess] = useState<string | null>(null);
+
   const openAssistant = useCallback((prefill: string) => {
     if (typeof window === "undefined") return;
     window.dispatchEvent(
@@ -307,6 +363,70 @@ export default function ServiceEndPage() {
     const href = `/admin/docs?q=${encodeURIComponent(question)}`;
     window.location.href = href;
   }, []);
+
+  const handleConfirmEnd = useCallback(async () => {
+    if (!restaurantId) {
+      setClosingSaveError("Seleziona un ristorante prima di confermare la fine servizio.");
+      setClosingSaveSuccess(null);
+      return;
+    }
+
+    setSavingClosing(true);
+    setClosingSaveError(null);
+    setClosingSaveSuccess(null);
+
+    try {
+      const shift = await ensureShift(restaurantId, todayISO);
+
+      const cleanClosingNote = closingNote.trim();
+      const cleanDebriefNote = debriefNote.trim();
+      const cleanHandoverNote = handoverNote.trim();
+
+      const closingSummary =
+        closingStatus === "con_anomalie"
+          ? "Fine servizio registrata con anomalie."
+          : "Fine servizio registrata regolarmente.";
+
+      const detailsParts = [
+        `Stato chiusura: ${closingStatus === "con_anomalie" ? "con anomalie" : "regolare"}.`,
+        cleanClosingNote ? `Nota responsabile: ${cleanClosingNote}` : "",
+        cleanDebriefNote ? `Debrief: ${cleanDebriefNote}` : "",
+        cleanHandoverNote ? `Passaggio consegne: ${cleanHandoverNote}` : "",
+      ].filter(Boolean);
+
+      const { error } = await supabase.from("ops_memory_items").insert({
+        restaurant_id: restaurantId,
+        shift_id: shift.id,
+        service_date: todayISO,
+        kind: "debrief",
+        category: "operations",
+        scope: "service_end",
+        source: "service_end_page",
+        title: "Chiusura servizio",
+        summary:
+          cleanDebriefNote.length > 0
+            ? cleanDebriefNote.length > 160
+              ? `${cleanDebriefNote.slice(0, 157)}...`
+              : cleanDebriefNote
+            : closingSummary,
+        details: detailsParts.join("\n") || closingSummary,
+        entity_type: "service_shift",
+        entity_id: shift.id,
+        entity_label: todayISO,
+      });
+
+      if (error) throw error;
+
+      setClosingSaveSuccess("Fine servizio salvata correttamente.");
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : "Impossibile salvare la fine servizio.";
+      setClosingSaveError(message);
+      setClosingSaveSuccess(null);
+    } finally {
+      setSavingClosing(false);
+    }
+  }, [closingNote, closingStatus, debriefNote, handoverNote, restaurantId, todayISO]);
 
   useEffect(() => {
     let cancelled = false;
@@ -839,6 +959,109 @@ export default function ServiceEndPage() {
               "Base pronta per memoria operativa futura",
             ]}
           />
+        </section>
+
+        <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-violet-500/20 backdrop-blur">
+          <div className="flex flex-col gap-4">
+            <div className="flex items-start gap-4">
+              <div className="rounded-2xl bg-violet-500/15 p-3 text-violet-300">
+                <Save className="h-5 w-5" />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base font-semibold text-white">Conferma reale fine servizio</h2>
+                  <span className="rounded-full border border-violet-400/20 bg-violet-500/15 px-2.5 py-1 text-[11px] font-medium text-violet-200">
+                    Persistenza attiva
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-white/60">
+                  Qui salvi davvero la chiusura del turno. La conferma crea un debrief operativo
+                  sullo shift del giorno e può includere anche il passaggio consegne.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+              <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+                <label className="text-sm font-semibold text-white">Stato chiusura</label>
+                <select
+                  value={closingStatus}
+                  onChange={(e) => setClosingStatus(e.target.value as ClosingStatus)}
+                  className="mt-3 w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none"
+                >
+                  <option value="regolare">Regolare</option>
+                  <option value="con_anomalie">Con anomalie</option>
+                </select>
+
+                <div className="mt-3 text-xs leading-5 text-white/50">
+                  Questo valore entra nella memoria operativa della chiusura turno.
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-black/20 p-4 xl:col-span-2">
+                <label className="text-sm font-semibold text-white">Nota responsabile</label>
+                <textarea
+                  value={closingNote}
+                  onChange={(e) => setClosingNote(e.target.value)}
+                  placeholder="Scrivi qui eventuali anomalie, attenzioni o conferme utili di fine servizio..."
+                  className="mt-3 min-h-[110px] w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35"
+                />
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+                <label className="text-sm font-semibold text-white">Debrief turno</label>
+                <textarea
+                  value={debriefNote}
+                  onChange={(e) => setDebriefNote(e.target.value)}
+                  placeholder="Cosa è andato bene, cosa è andato male, cosa va ricordato domani..."
+                  className="mt-3 min-h-[150px] w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35"
+                />
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-black/20 p-4 xl:col-span-2">
+                <label className="text-sm font-semibold text-white">Passaggio consegne</label>
+                <textarea
+                  value={handoverNote}
+                  onChange={(e) => setHandoverNote(e.target.value)}
+                  placeholder="Lascia qui le consegne operative per il prossimo turno: priorità, materiali, tavoli, anomalie, reparti..."
+                  className="mt-3 min-h-[150px] w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35"
+                />
+
+                <div className="mt-3 text-xs leading-5 text-white/50">
+                  In questa V1 il passaggio consegne viene salvato dentro il debrief di chiusura.
+                </div>
+              </div>
+            </div>
+
+            {closingSaveError ? (
+              <div className="rounded-2xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100">
+                {closingSaveError}
+              </div>
+            ) : null}
+
+            {closingSaveSuccess ? (
+              <div className="rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-4 text-sm text-emerald-100">
+                {closingSaveSuccess}
+              </div>
+            ) : null}
+
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => void handleConfirmEnd()}
+                disabled={savingClosing || !restaurantId}
+                className="inline-flex items-center gap-2 rounded-2xl bg-violet-500 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-violet-400 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <Save className="h-4 w-4" />
+                {savingClosing ? "Salvataggio in corso..." : "Conferma fine servizio"}
+              </button>
+
+              <div className="text-xs text-white/50">
+                Salva su shift del giorno {todayISO} usando la memoria operativa WePAX.
+              </div>
+            </div>
+          </div>
         </section>
 
         <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] backdrop-blur">

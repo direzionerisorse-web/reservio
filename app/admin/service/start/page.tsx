@@ -23,6 +23,7 @@ import {
   Package,
   MessageCircle,
   BookOpen,
+  Save,
 } from "lucide-react";
 
 type BlockCardProps = {
@@ -38,6 +39,61 @@ type DepartmentRow = {
   id: string;
   name: string;
 };
+
+type ShiftRow = {
+  id: string;
+  restaurant_id: string;
+  service_date: string;
+  label: string | null;
+};
+
+type OpeningStatus = "regolare" | "con_anomalie";
+
+function getRomeISODate() {
+  try {
+    const s = new Date().toLocaleDateString("en-CA", {
+      timeZone: "Europe/Rome",
+    });
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  } catch {}
+  const d = new Date();
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+async function ensureShift(restaurantId: string, serviceDate: string): Promise<ShiftRow> {
+  const payload = {
+    restaurant_id: restaurantId,
+    service_date: serviceDate,
+    label: "Servizio",
+  };
+
+  const { data, error } = await supabase
+    .from("service_shifts")
+    .upsert(payload, { onConflict: "restaurant_id,service_date" })
+    .select("id,restaurant_id,service_date,label")
+    .single();
+
+  if (error) throw error;
+
+  if (
+    !data ||
+    typeof data.id !== "string" ||
+    typeof data.restaurant_id !== "string" ||
+    typeof data.service_date !== "string"
+  ) {
+    throw new Error("Shift del giorno non valido.");
+  }
+
+  return {
+    id: data.id,
+    restaurant_id: data.restaurant_id,
+    service_date: data.service_date,
+    label: typeof data.label === "string" ? data.label : null,
+  };
+}
 
 function toneClasses(tone: BlockCardProps["tone"] = "sky") {
   switch (tone) {
@@ -407,6 +463,15 @@ export default function ServiceStartPage() {
   const [departmentsLoading, setDepartmentsLoading] = useState(true);
   const [departmentsError, setDepartmentsError] = useState<string | null>(null);
 
+  const [openingStatus, setOpeningStatus] = useState<OpeningStatus>("regolare");
+  const [openingNote, setOpeningNote] = useState("");
+  const [briefingNote, setBriefingNote] = useState("");
+  const [savingOpening, setSavingOpening] = useState(false);
+  const [openingSaveError, setOpeningSaveError] = useState<string | null>(null);
+  const [openingSaveSuccess, setOpeningSaveSuccess] = useState<string | null>(null);
+
+  const serviceDate = useMemo(() => getRomeISODate(), []);
+
   const openAssistant = useCallback((prefill: string) => {
     if (typeof window === "undefined") return;
     window.dispatchEvent(
@@ -430,6 +495,89 @@ export default function ServiceStartPage() {
     const href = `/admin/docs?q=${encodeURIComponent(question)}`;
     window.location.href = href;
   }, []);
+
+  const handleConfirmStart = useCallback(async () => {
+    if (!restaurantId) {
+      setOpeningSaveError("Seleziona un ristorante prima di confermare l'inizio servizio.");
+      setOpeningSaveSuccess(null);
+      return;
+    }
+
+    setSavingOpening(true);
+    setOpeningSaveError(null);
+    setOpeningSaveSuccess(null);
+
+    try {
+      const shift = await ensureShift(restaurantId, serviceDate);
+
+      const cleanOpeningNote = openingNote.trim();
+      const cleanBriefingNote = briefingNote.trim();
+
+      const openingSummary =
+        openingStatus === "con_anomalie"
+          ? "Inizio servizio confermato con anomalie."
+          : "Inizio servizio confermato regolarmente.";
+
+      const openingDetails = [
+        `Stato apertura: ${openingStatus === "con_anomalie" ? "con anomalie" : "regolare"}.`,
+        cleanOpeningNote ? `Nota responsabile: ${cleanOpeningNote}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n");
+
+      const memoryRows = [
+        {
+          restaurant_id: restaurantId,
+          shift_id: shift.id,
+          service_date: serviceDate,
+          kind: "shift_opened",
+          category: "operations",
+          scope: "service_start",
+          source: "service_start_page",
+          title: "Inizio servizio confermato",
+          summary: openingSummary,
+          details: openingDetails || openingSummary,
+          entity_type: "service_shift",
+          entity_id: shift.id,
+          entity_label: serviceDate,
+        },
+      ];
+
+      if (cleanBriefingNote) {
+        memoryRows.push({
+          restaurant_id: restaurantId,
+          shift_id: shift.id,
+          service_date: serviceDate,
+          kind: "briefing",
+          category: "operations",
+          scope: "service_start",
+          source: "service_start_page",
+          title: "Briefing apertura",
+          summary:
+            cleanBriefingNote.length > 160
+              ? `${cleanBriefingNote.slice(0, 157)}...`
+              : cleanBriefingNote,
+          details: cleanBriefingNote,
+          entity_type: "service_shift",
+          entity_id: shift.id,
+          entity_label: serviceDate,
+        });
+      }
+
+      const { error } = await supabase.from("ops_memory_items").insert(memoryRows);
+
+      if (error) throw error;
+
+      setOpeningSaveSuccess("Inizio servizio salvato correttamente.");
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : "Impossibile salvare l'inizio servizio.";
+      setOpeningSaveError(message);
+      setOpeningSaveSuccess(null);
+    } finally {
+      setSavingOpening(false);
+    }
+  }, [briefingNote, openingNote, openingStatus, restaurantId, serviceDate]);
 
   useEffect(() => {
     let cancelled = false;
@@ -644,6 +792,100 @@ export default function ServiceStartPage() {
             ]}
             badgeLabel="Da rendere attivo"
           />
+        </section>
+
+        <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-sky-500/20 backdrop-blur">
+          <div className="flex flex-col gap-4">
+            <div className="flex items-start gap-4">
+              <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300">
+                <Save className="h-5 w-5" />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base font-semibold text-white">Conferma reale inizio servizio</h2>
+                  <span className="rounded-full border border-sky-400/20 bg-sky-500/15 px-2.5 py-1 text-[11px] font-medium text-sky-200">
+                    Persistenza attiva
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-white/60">
+                  Qui salvi davvero l&apos;apertura del turno. La conferma crea memoria operativa
+                  sullo shift del giorno e può includere anche un briefing testuale rapido.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+              <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+                <label className="text-sm font-semibold text-white">Stato apertura</label>
+                <select
+                  value={openingStatus}
+                  onChange={(e) => setOpeningStatus(e.target.value as OpeningStatus)}
+                  className="mt-3 w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none"
+                >
+                  <option value="regolare">Regolare</option>
+                  <option value="con_anomalie">Con anomalie</option>
+                </select>
+
+                <div className="mt-3 text-xs leading-5 text-white/50">
+                  Questo valore viene salvato nella memoria operativa del turno.
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-black/20 p-4 xl:col-span-2">
+                <label className="text-sm font-semibold text-white">Nota responsabile</label>
+                <textarea
+                  value={openingNote}
+                  onChange={(e) => setOpeningNote(e.target.value)}
+                  placeholder="Scrivi qui eventuali anomalie, attenzioni o conferme utili prima dell'apertura..."
+                  className="mt-3 min-h-[110px] w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35"
+                />
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-black/20 p-4 xl:col-span-3">
+                <label className="text-sm font-semibold text-white">Briefing rapido turno</label>
+                <textarea
+                  value={briefingNote}
+                  onChange={(e) => setBriefingNote(e.target.value)}
+                  placeholder="Priorità, tavoli da attenzionare, team, eventi, reparto da tenere d'occhio, consegne rapide..."
+                  className="mt-3 min-h-[140px] w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35"
+                />
+
+                <div className="mt-3 text-xs leading-5 text-white/50">
+                  Se compili questo campo, viene salvato come briefing testuale sullo shift del
+                  giorno.
+                </div>
+              </div>
+            </div>
+
+            {openingSaveError ? (
+              <div className="rounded-2xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100">
+                {openingSaveError}
+              </div>
+            ) : null}
+
+            {openingSaveSuccess ? (
+              <div className="rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-4 text-sm text-emerald-100">
+                {openingSaveSuccess}
+              </div>
+            ) : null}
+
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => void handleConfirmStart()}
+                disabled={savingOpening || !restaurantId}
+                className="inline-flex items-center gap-2 rounded-2xl bg-sky-500 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <Save className="h-4 w-4" />
+                {savingOpening ? "Salvataggio in corso..." : "Conferma inizio servizio"}
+              </button>
+
+              <div className="text-xs text-white/50">
+                Salva su shift del giorno {serviceDate} usando la memoria operativa WePAX.
+              </div>
+            </div>
+          </div>
         </section>
 
         <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] backdrop-blur">
