@@ -35,6 +35,24 @@ function canonicalizeAdminDashboardPath(to: string) {
   return t;
 }
 
+function canonicalizeAssistantPath(to: string) {
+  const t = canonicalizeAdminDashboardPath((to || "").trim());
+  if (!t) return t;
+
+  const lower = t.toLowerCase();
+
+  if (
+    lower === "/admin/piantina_tavoli" ||
+    lower === "/admin/floor-plan" ||
+    lower === "/admin/floorplan" ||
+    lower === "/admin/tables"
+  ) {
+    return "/admin/tables/advanced-page";
+  }
+
+  return t;
+}
+
 function mapLogicalTargetToPath(target?: string): string | null {
   if (!target) return null;
   const t = target.toLowerCase().trim();
@@ -89,7 +107,7 @@ function mapLogicalTargetToPath(target?: string): string | null {
       return "/admin/settings";
 
     default: {
-      if (t.startsWith("/")) return canonicalizeAdminDashboardPath(t);
+      if (t.startsWith("/")) return canonicalizeAssistantPath(t);
       return null;
     }
   }
@@ -553,16 +571,39 @@ export async function POST(req: NextRequest) {
 
     const { reply, brain, operations } = result;
 
+    let safeAction = reply.action;
     let navigateTo: string | null = null;
+
     if (reply.action?.type === "navigate") {
-      navigateTo = mapLogicalTargetToPath(reply.action.target);
-    }
-    if (reply.action?.type?.startsWith("open_")) {
-      const logical = reply.action.type.replace("open_", "");
-      navigateTo = mapLogicalTargetToPath(logical);
+      const mapped =
+        mapLogicalTargetToPath(reply.action.target) ||
+        canonicalizeAssistantPath(String(reply.action.target || ""));
+      if (mapped) {
+        safeAction = {
+          ...reply.action,
+          target: mapped,
+        };
+        navigateTo = mapped;
+      }
     }
 
-    if (navigateTo) navigateTo = canonicalizeAdminDashboardPath(navigateTo);
+    if (reply.action?.type?.startsWith("open_")) {
+      const logical = reply.action.type.replace("open_", "");
+      const mapped = mapLogicalTargetToPath(logical);
+      if (mapped) {
+        safeAction = { type: "navigate", target: mapped };
+        navigateTo = mapped;
+      }
+    }
+
+    if (!navigateTo && reply.action?.type === "navigate") {
+      const fallbackTarget = canonicalizeAssistantPath(String(reply.action.target || ""));
+      if (fallbackTarget) {
+        navigateTo = fallbackTarget;
+      }
+    }
+
+    if (navigateTo) navigateTo = canonicalizeAssistantPath(navigateTo);
 
     void safeLogInteraction(
       userMessage,
@@ -572,7 +613,7 @@ export async function POST(req: NextRequest) {
         parsed_intent: brain?.parsedIntent || null,
         used_llm: !!brain?.usedLLM,
         used_rag: !!brain?.ragContext,
-        has_action: !!reply?.action,
+        has_action: !!safeAction,
         navigate_to: navigateTo,
         ui_context: uiContext
           ? {
@@ -597,7 +638,7 @@ export async function POST(req: NextRequest) {
       {
         ok: true,
         answer: reply.answer,
-        action: reply.action,
+        action: safeAction,
         navigateTo,
         meta: {
           ...(reply.meta || {}),
