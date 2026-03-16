@@ -418,7 +418,12 @@ export async function POST(req: NextRequest) {
           deduped: true,
           hit_type: "idempotent",
         });
-        return NextResponse.json({ ok: true, order_id: byReqId, idempotent: true });
+        return NextResponse.json({
+          ok: true,
+          order_id: byReqId,
+          order: { id: byReqId },
+          idempotent: true,
+        });
       }
     }
 
@@ -533,7 +538,11 @@ export async function POST(req: NextRequest) {
         deduped: false,
         hit_type: "normal",
       });
-      return NextResponse.json({ ok: true, order_id: updatedId });
+      return NextResponse.json({
+        ok: true,
+        order_id: updatedId,
+        order: { id: updatedId },
+      });
     }
 
     // Insert se non esiste
@@ -583,7 +592,12 @@ export async function POST(req: NextRequest) {
               deduped: true,
               hit_type: "dedupe",
             });
-            return NextResponse.json({ ok: true, order_id: againId, idempotent: true });
+            return NextResponse.json({
+              ok: true,
+              order_id: againId,
+              order: { id: againId },
+              idempotent: true,
+            });
           }
         }
       }
@@ -610,7 +624,11 @@ export async function POST(req: NextRequest) {
       deduped: false,
       hit_type: "normal",
     });
-    return NextResponse.json({ ok: true, order_id: insertedId });
+    return NextResponse.json({
+      ok: true,
+      order_id: insertedId,
+      order: insertedId ? { id: insertedId } : null,
+    });
   } catch {
     return NextResponse.json({ ok: false, error: "Errore imprevisto." }, { status: 500 });
   }
