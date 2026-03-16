@@ -118,6 +118,14 @@ function waMeUrl(phoneRaw: string, message: string) {
   return `https://wa.me/${digits}?text=${text}`;
 }
 
+function getErrMessage(e: unknown, fallback: string) {
+  if (typeof e === "object" && e && "message" in e) {
+    const message = (e as { message?: unknown }).message;
+    if (typeof message === "string" && message.trim()) return message;
+  }
+  return fallback;
+}
+
 // -------------------------
 // DBRaw → normalize → UI
 // -------------------------
@@ -275,11 +283,6 @@ function normalizeDeliveryReply(meta: unknown): DeliveryReply | null {
   };
 }
 
-function getErrMessage(e: unknown, fallback: string) {
-  if (typeof e === "object" && e && "message" in e) return String((e as any).message);
-  return fallback;
-}
-
 export default function AdminServiceOrderDetailPage() {
   const params = useParams();
   const id = useMemo(() => {
@@ -313,7 +316,7 @@ export default function AdminServiceOrderDetailPage() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-    const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [noticeTone, setNoticeTone] = useState<"success" | "error" | "warn">("success");
 
   function showNotice(message: string, tone: "success" | "error" | "warn" = "success") {
@@ -323,6 +326,9 @@ export default function AdminServiceOrderDetailPage() {
 
   async function handleCopyText(text: string) {
     try {
+      if (!navigator?.clipboard?.writeText) {
+        throw new Error("Clipboard API non disponibile");
+      }
       await navigator.clipboard.writeText(text);
       showNotice("Link copiato.", "success");
     } catch {
@@ -396,23 +402,18 @@ export default function AdminServiceOrderDetailPage() {
         return;
       }
 
-      const r = await fetch(
-        `/api/admin/service-orders/${encodeURIComponent(orderId)}/deliveries`,
-        {
-          method: "GET",
-          credentials: "include",
-          headers: {
-            "Content-Type": "application/json",
-          },
+      const r = await fetch(`/api/admin/service-orders/${encodeURIComponent(orderId)}/deliveries`, {
+        method: "GET",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
         },
-      );
+      });
 
       const json = await r.json().catch(() => null);
 
       if (!r.ok) {
-        throw new Error(
-          safeStr(json?.error, 240) || "Errore caricamento consegne",
-        );
+        throw new Error(safeStr(json?.error, 240) || "Errore caricamento consegne");
       }
 
       const list: DeliveryApiRaw[] = Array.isArray(json?.deliveries)
@@ -432,6 +433,13 @@ export default function AdminServiceOrderDetailPage() {
       setDeliveriesError(getErrMessage(e, "Errore caricamento consegne"));
     }
   };
+
+  async function handleRefreshAll() {
+    await reload();
+    if (id) {
+      await reloadDeliveries(id);
+    }
+  }
 
   useEffect(() => {
     void reload();
@@ -457,35 +465,33 @@ export default function AdminServiceOrderDetailPage() {
           <Link
             href="/admin/service-orders"
             prefetch={false}
-            className="inline-flex items-center gap-2 rounded-xl px-3 py-2 border border-white/10 bg-white/5 hover:bg-white/10 text-sm text-slate-200"
+            className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-200 hover:bg-white/10"
             title="Torna agli Ordini di Servizio"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="h-4 w-4" />
             Indietro
           </Link>
 
           <div className="min-w-0">
-            <div className="text-xs text-slate-400 uppercase tracking-[0.2em]">
+            <div className="text-xs uppercase tracking-[0.2em] text-slate-400">
               Ordine di servizio
             </div>
-            <h1 className="text-2xl md:text-3xl font-black tracking-tight text-slate-50 mt-1 truncate">
+            <h1 className="mt-1 truncate text-2xl font-black tracking-tight text-slate-50 md:text-3xl">
               {order?.title || "Ordine di servizio"}
             </h1>
-            <div className="mt-1 text-xs text-slate-400 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
               <span className="inline-flex items-center gap-2">
-                <CalendarDays className="w-4 h-4" />
+                <CalendarDays className="h-4 w-4" />
                 Data:{" "}
-                <span className="text-slate-200 font-semibold">
+                <span className="font-semibold text-slate-200">
                   {fmtDateOnly(order?.service_date ?? null)}
                 </span>
               </span>
 
-              <span className="hidden sm:inline-flex items-center gap-2">
-                <Clock className="w-4 h-4" />
+              <span className="hidden items-center gap-2 sm:inline-flex">
+                <Clock className="h-4 w-4" />
                 Agg.:{" "}
-                <span className="text-slate-200">
-                  {fmtDateTime(order?.updated_at ?? null)}
-                </span>
+                <span className="text-slate-200">{fmtDateTime(order?.updated_at ?? null)}</span>
               </span>
 
               {order?.targets ? (
@@ -500,11 +506,11 @@ export default function AdminServiceOrderDetailPage() {
 
         <button
           type="button"
-          onClick={() => void reload()}
-          className="inline-flex items-center gap-2 rounded-xl px-3 py-2 border border-white/10 bg-white/5 hover:bg-white/10 text-sm text-slate-200"
+          onClick={() => void handleRefreshAll()}
+          className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-200 hover:bg-white/10"
         >
           <RefreshCw
-            className={`w-4 h-4 ${loading ? "animate-spin motion-reduce:animate-none" : ""}`}
+            className={`h-4 w-4 ${loading ? "animate-spin motion-reduce:animate-none" : ""}`}
           />
           Aggiorna
         </button>
@@ -522,9 +528,9 @@ export default function AdminServiceOrderDetailPage() {
         </div>
       ) : null}
 
-            {notice ? (
+      {notice ? (
         <div
-          className={`mt-6 rounded-xl px-3 py-2 text-sm flex items-start justify-between gap-3 ${
+          className={`mt-6 flex items-start justify-between gap-3 rounded-xl px-3 py-2 text-sm ${
             noticeTone === "success"
               ? "border border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
               : noticeTone === "warn"
@@ -544,12 +550,12 @@ export default function AdminServiceOrderDetailPage() {
       ) : null}
 
       {loading ? (
-        <div className="mt-8 text-center text-slate-400 text-sm">Caricamento…</div>
+        <div className="mt-8 text-center text-sm text-slate-400">Caricamento…</div>
       ) : order ? (
         <>
           <section className="mt-6 rounded-3xl border border-white/10 bg-white/[0.03] p-5">
             <div className="flex items-center gap-2 text-slate-200">
-              <ClipboardCheck className="w-5 h-5" />
+              <ClipboardCheck className="h-5 w-5" />
               <span className="font-semibold">Note operative</span>
             </div>
 
@@ -560,7 +566,7 @@ export default function AdminServiceOrderDetailPage() {
             {hasAttachment ? (
               <div className="mt-6 rounded-2xl border border-white/10 bg-black/10 p-4">
                 <div className="flex items-center gap-2 text-slate-200">
-                  <Paperclip className="w-4 h-4" />
+                  <Paperclip className="h-4 w-4" />
                   <span className="text-sm font-semibold">Allegato</span>
                 </div>
                 <div className="mt-2 text-xs text-slate-400">
@@ -570,19 +576,20 @@ export default function AdminServiceOrderDetailPage() {
                   ) : null}
                 </div>
                 <div className="mt-2 text-xs text-slate-500">
-                  (Read-only: download/link verrà aggiunto in F2.C quando definiamo storage e permessi)
+                  (Read-only: download/link verrà aggiunto in F2.C quando definiamo storage e
+                  permessi)
                 </div>
               </div>
             ) : null}
 
             <div className="mt-6 rounded-2xl border border-white/10 bg-black/10 p-4">
-              <div className="text-xs text-slate-400 uppercase tracking-[0.18em]">
+              <div className="text-xs uppercase tracking-[0.18em] text-slate-400">
                 Dati collegati (per AI / tracciamento)
               </div>
 
-              <details className="mt-3 group">
+              <details className="group mt-3">
                 <summary className="flex cursor-pointer list-none items-center gap-2 text-sm text-slate-200">
-                  <ChevronDown className="w-4 h-4 transition group-open:rotate-180" />
+                  <ChevronDown className="h-4 w-4 transition group-open:rotate-180" />
                   <span>Dettaglio tecnico targets</span>
                 </summary>
 
@@ -593,16 +600,16 @@ export default function AdminServiceOrderDetailPage() {
             </div>
           </section>
 
-          <section className="mt-6 rounded-3xl border border-white/10 overflow-hidden">
+          <section className="mt-6 overflow-hidden rounded-3xl border border-white/10">
             <div className="flex items-center justify-between gap-3 bg-white/[0.03] px-4 py-3">
               <div className="text-sm font-semibold text-slate-100">Consegne</div>
               <button
                 type="button"
                 onClick={() => void reloadDeliveries(order.id)}
-                className="inline-flex items-center gap-2 rounded-xl px-3 py-2 border border-white/10 bg-white/5 hover:bg-white/10 text-sm text-slate-200"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-200 hover:bg-white/10"
               >
                 <RefreshCw
-                  className={`w-4 h-4 ${
+                  className={`h-4 w-4 ${
                     deliveriesLoading ? "animate-spin motion-reduce:animate-none" : ""
                   }`}
                 />
@@ -617,11 +624,11 @@ export default function AdminServiceOrderDetailPage() {
             ) : null}
 
             {deliveriesLoading ? (
-              <div className="px-4 py-10 text-center text-slate-400 text-sm">
+              <div className="px-4 py-10 text-center text-sm text-slate-400">
                 Caricamento consegne…
               </div>
             ) : deliveries.length === 0 ? (
-              <div className="px-4 py-10 text-center text-slate-400 text-sm">
+              <div className="px-4 py-10 text-center text-sm text-slate-400">
                 Nessuna consegna registrata.
               </div>
             ) : (
@@ -636,7 +643,7 @@ export default function AdminServiceOrderDetailPage() {
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span
-                              className={`text-xs rounded-lg border px-2 py-1 ${deliveryStatusClass(
+                              className={`rounded-lg border px-2 py-1 text-xs ${deliveryStatusClass(
                                 d.status,
                               )}`}
                             >
@@ -645,7 +652,7 @@ export default function AdminServiceOrderDetailPage() {
 
                             {d.dispatch_url ? (
                               <span
-                                className={`text-xs rounded-lg border px-2 py-1 ${
+                                className={`rounded-lg border px-2 py-1 text-xs ${
                                   dispatchActive
                                     ? "border-emerald-400/25 bg-emerald-500/10 text-emerald-200"
                                     : "border-amber-400/25 bg-amber-500/10 text-amber-200"
@@ -656,21 +663,21 @@ export default function AdminServiceOrderDetailPage() {
                             ) : null}
                           </div>
 
-                          <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
+                          <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
                             <div className="rounded-2xl border border-white/10 bg-black/10 p-3">
                               <div className="text-[11px] uppercase tracking-[0.18em] text-slate-500">
                                 Contatto
                               </div>
                               <div className="mt-2 flex items-center gap-2 text-sm text-slate-100">
-                                <Phone className="w-4 h-4 text-slate-400" />
+                                <Phone className="h-4 w-4 text-slate-400" />
                                 <span>{d.phone || "—"}</span>
                               </div>
                               <div className="mt-2 flex items-center gap-2 text-sm text-slate-100">
-                                <User className="w-4 h-4 text-slate-400" />
+                                <User className="h-4 w-4 text-slate-400" />
                                 <div className="min-w-0">
                                   <div className="truncate">{d.staff_name || d.staff_id || "—"}</div>
                                   {d.staff_name && d.staff_id ? (
-                                    <div className="text-[11px] text-slate-500 truncate">
+                                    <div className="truncate text-[11px] text-slate-500">
                                       ID: {d.staff_id}
                                     </div>
                                   ) : null}
@@ -682,11 +689,13 @@ export default function AdminServiceOrderDetailPage() {
                               <div className="text-[11px] uppercase tracking-[0.18em] text-slate-500">
                                 Tracciamento
                               </div>
-                              <div className="mt-2 text-xs text-slate-400 space-y-1">
+                              <div className="mt-2 space-y-1 text-xs text-slate-400">
                                 <div>Creato: {fmtDateTime(d.created_at ?? null)}</div>
                                 <div>Inviato: {fmtDateTime(d.sent_at ?? null)}</div>
                                 <div>Aperto: {fmtDateTime(d.opened_at ?? null)}</div>
-                                <div>Scadenza link: {fmtDateTime(d.dispatch_token_expires_at ?? null)}</div>
+                                <div>
+                                  Scadenza link: {fmtDateTime(d.dispatch_token_expires_at ?? null)}
+                                </div>
                                 <div>Ultimo aggiornamento: {fmtDateTime(d.updated_at ?? null)}</div>
                               </div>
                             </div>
@@ -695,7 +704,7 @@ export default function AdminServiceOrderDetailPage() {
                           {d.dispatch_url ? (
                             <div className="mt-3 rounded-2xl border border-cyan-400/15 bg-cyan-500/5 p-3">
                               <div className="flex items-center gap-2 text-sm text-slate-100">
-                                <ShieldCheck className="w-4 h-4 text-cyan-300" />
+                                <ShieldCheck className="h-4 w-4 text-cyan-300" />
                                 <span className="font-semibold">Link reparto</span>
                               </div>
 
@@ -706,10 +715,10 @@ export default function AdminServiceOrderDetailPage() {
                               <div className="mt-3 flex flex-wrap gap-2">
                                 <button
                                   type="button"
-                                  onClick={() => void handleCopyText(d.dispatch_url!)}
-                                  className="inline-flex items-center gap-2 rounded-xl px-3 py-2 border border-white/10 bg-white/5 hover:bg-white/10 text-xs text-slate-200"
+                                  onClick={() => void handleCopyText(d.dispatch_url ?? "")}
+                                  className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-slate-200 hover:bg-white/10"
                                 >
-                                  <Copy className="w-3.5 h-3.5" />
+                                  <Copy className="h-3.5 w-3.5" />
                                   Copia link
                                 </button>
 
@@ -717,9 +726,9 @@ export default function AdminServiceOrderDetailPage() {
                                   href={d.dispatch_url}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="inline-flex items-center gap-2 rounded-xl px-3 py-2 border border-white/10 bg-white/5 hover:bg-white/10 text-xs text-slate-200"
+                                  className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-slate-200 hover:bg-white/10"
                                 >
-                                  <ExternalLink className="w-3.5 h-3.5" />
+                                  <ExternalLink className="h-3.5 w-3.5" />
                                   Apri pagina reparto
                                 </a>
 
@@ -731,17 +740,17 @@ export default function AdminServiceOrderDetailPage() {
                                     )}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="inline-flex items-center gap-2 rounded-xl px-3 py-2 border border-emerald-400/20 bg-emerald-500/10 hover:bg-emerald-500/15 text-xs text-emerald-200"
+                                    className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/20 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200 hover:bg-emerald-500/15"
                                   >
-                                    <MessageCircle className="w-3.5 h-3.5" />
+                                    <MessageCircle className="h-3.5 w-3.5" />
                                     Apri WhatsApp
                                   </a>
                                 ) : null}
                               </div>
                             </div>
                           ) : (
-                            <div className="mt-3 rounded-2xl border border-white/10 bg-black/10 p-3 text-xs text-slate-400 flex items-center gap-2">
-                              <Link2 className="w-4 h-4 text-slate-500" />
+                            <div className="mt-3 flex items-center gap-2 rounded-2xl border border-white/10 bg-black/10 p-3 text-xs text-slate-400">
+                              <Link2 className="h-4 w-4 text-slate-500" />
                               Nessun link reparto generato per questa consegna.
                             </div>
                           )}
@@ -749,16 +758,16 @@ export default function AdminServiceOrderDetailPage() {
                           {reply ? (
                             <div className="mt-3 rounded-2xl border border-emerald-400/15 bg-emerald-500/5 p-4">
                               <div className="flex items-center gap-2 text-sm text-slate-100">
-                                <Send className="w-4 h-4 text-emerald-300" />
+                                <Send className="h-4 w-4 text-emerald-300" />
                                 <span className="font-semibold">Risposta reparto</span>
                               </div>
 
-                              <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
+                              <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
                                 <div className="rounded-2xl border border-white/10 bg-black/10 p-3">
                                   <div className="text-[11px] uppercase tracking-[0.18em] text-slate-500">
                                     Compilazione
                                   </div>
-                                  <div className="mt-2 text-sm text-slate-100 space-y-2">
+                                  <div className="mt-2 space-y-2 text-sm text-slate-100">
                                     <div>
                                       <span className="text-slate-400">Da:</span>{" "}
                                       <span>{reply.sender_name || "—"}</span>
@@ -776,7 +785,7 @@ export default function AdminServiceOrderDetailPage() {
 
                                 <div className="rounded-2xl border border-white/10 bg-black/10 p-3">
                                   <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-slate-500">
-                                    <FileText className="w-3.5 h-3.5" />
+                                    <FileText className="h-3.5 w-3.5" />
                                     Riassunto
                                   </div>
                                   <div className="mt-2 text-sm text-slate-100">
@@ -796,7 +805,7 @@ export default function AdminServiceOrderDetailPage() {
 
                               <div className="mt-3 rounded-2xl border border-white/10 bg-black/10 p-3">
                                 <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-slate-500">
-                                  <Package2 className="w-3.5 h-3.5" />
+                                  <Package2 className="h-3.5 w-3.5" />
                                   Articoli / richieste
                                 </div>
 
