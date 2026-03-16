@@ -47,6 +47,16 @@ function isFutureIso(dateISO?: string | null) {
   return t > Date.now();
 }
 
+function getErrorMessage(error: unknown): string {
+  if (typeof error === "object" && error && "message" in error) {
+    const maybeMessage = (error as { message?: unknown }).message;
+    if (typeof maybeMessage === "string" && maybeMessage.trim()) {
+      return maybeMessage;
+    }
+  }
+  return "Errore caricamento ordini di servizio";
+}
+
 // -------------------------
 // DBRaw → normalize → UI
 // -------------------------
@@ -308,11 +318,7 @@ export default function AdminServiceOrdersPage() {
       setLoading(false);
     } catch (e: unknown) {
       setLoading(false);
-      const msg =
-        typeof e === "object" && e && "message" in e
-          ? String((e as any).message)
-          : "Errore caricamento ordini di servizio";
-      setError(msg);
+      setError(getErrorMessage(e));
     }
   };
 
@@ -335,14 +341,14 @@ export default function AdminServiceOrdersPage() {
     <div className="mx-auto max-w-6xl">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex items-start gap-4">
-          <div className="h-11 w-11 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center">
-            <ClipboardCheck className="w-6 h-6 text-slate-100" />
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/5">
+            <ClipboardCheck className="h-6 w-6 text-slate-100" />
           </div>
           <div>
-            <h1 className="text-2xl md:text-3xl font-black tracking-tight text-slate-50">
+            <h1 className="text-2xl font-black tracking-tight text-slate-50 md:text-3xl">
               Ordini di Servizio
             </h1>
-            <p className="text-xs md:text-sm text-slate-400 mt-1">
+            <p className="mt-1 text-xs text-slate-400 md:text-sm">
               Lista operativa. Da qui vedi subito link attivi, aperture e invii.
             </p>
 
@@ -358,10 +364,10 @@ export default function AdminServiceOrdersPage() {
           <button
             type="button"
             onClick={() => void reload()}
-            className="inline-flex items-center gap-2 rounded-xl px-3 py-2 border border-white/10 bg-white/5 hover:bg-white/10 text-sm text-slate-200"
+            className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-200 hover:bg-white/10"
           >
             <RefreshCw
-              className={`w-4 h-4 ${
+              className={`h-4 w-4 ${
                 loading ? "animate-spin motion-reduce:animate-none" : ""
               }`}
             />
@@ -371,13 +377,13 @@ export default function AdminServiceOrdersPage() {
       </header>
 
       <section className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-        <div className="flex items-center gap-3 rounded-xl bg-slate-900/60 border border-slate-700/60 px-3 py-2 focus-within:border-cyan-400/70">
-          <Search className="w-4 h-4 text-slate-400" />
+        <div className="flex items-center gap-3 rounded-xl border border-slate-700/60 bg-slate-900/60 px-3 py-2 focus-within:border-cyan-400/70">
+          <Search className="h-4 w-4 text-slate-400" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cerca per titolo o note…"
-            className="w-full bg-transparent outline-none text-sm placeholder:text-slate-500 text-slate-100"
+            className="w-full bg-transparent text-sm text-slate-100 outline-none placeholder:text-slate-500"
           />
         </div>
 
@@ -388,21 +394,21 @@ export default function AdminServiceOrdersPage() {
         ) : null}
       </section>
 
-      <section className="mt-6 rounded-2xl border border-white/10 overflow-hidden">
+      <section className="mt-6 overflow-hidden rounded-2xl border border-white/10">
         <div className="grid grid-cols-12 bg-white/[0.03] px-4 py-3 text-[11px] uppercase tracking-[0.2em] text-slate-400">
-          <div className="col-span-3">Data</div>
-          <div className="col-span-5">Titolo</div>
+          <div className="col-span-3 xl:col-span-2">Data</div>
+          <div className="col-span-5 xl:col-span-4">Titolo</div>
           <div className="col-span-2 hidden md:block">Targets</div>
           <div className="col-span-2 hidden xl:block">Agg.</div>
-          <div className="col-span-4 md:col-span-2 xl:col-span-0 text-right">Apri</div>
+          <div className="col-span-4 text-right md:col-span-2 xl:col-span-2">Apri</div>
         </div>
 
         {loading ? (
-          <div className="px-4 py-10 text-center text-slate-400 text-sm">
+          <div className="px-4 py-10 text-center text-sm text-slate-400">
             Caricamento…
           </div>
         ) : filtered.length === 0 ? (
-          <div className="px-4 py-10 text-center text-slate-400 text-sm">
+          <div className="px-4 py-10 text-center text-sm text-slate-400">
             Nessun ordine di servizio.
           </div>
         ) : (
@@ -411,17 +417,17 @@ export default function AdminServiceOrdersPage() {
               const stats = deliveryStatsByOrder[r.id];
               return (
                 <div key={r.id} className="grid grid-cols-12 px-4 py-4">
-                  <div className="col-span-3 flex items-center gap-2 text-sm text-slate-100">
-                    <CalendarDays className="w-4 h-4 text-slate-400" />
+                  <div className="col-span-3 flex items-center gap-2 text-sm text-slate-100 xl:col-span-2">
+                    <CalendarDays className="h-4 w-4 text-slate-400" />
                     {fmtDateOnly(r.service_date ?? null)}
                   </div>
 
-                  <div className="col-span-5 min-w-0">
+                  <div className="col-span-5 min-w-0 xl:col-span-4">
                     <div className="text-sm font-semibold text-slate-100">
                       {r.title || "Ordine di servizio"}
                     </div>
 
-                    <div className="mt-1 text-xs text-slate-400 line-clamp-2 whitespace-pre-wrap">
+                    <div className="mt-1 line-clamp-2 whitespace-pre-wrap text-xs text-slate-400">
                       {r.message || "—"}
                     </div>
 
@@ -429,14 +435,14 @@ export default function AdminServiceOrdersPage() {
                       <div className="mt-3 flex flex-wrap gap-2">
                         <DeliveryBadge
                           label={`${stats.total} consegne`}
-                          icon={<ClipboardCheck className="w-3.5 h-3.5" />}
+                          icon={<ClipboardCheck className="h-3.5 w-3.5" />}
                         />
 
                         {stats.activeLinks > 0 ? (
                           <DeliveryBadge
                             label={`${stats.activeLinks} link attivi`}
                             tone="cyan"
-                            icon={<Link2 className="w-3.5 h-3.5" />}
+                            icon={<Link2 className="h-3.5 w-3.5" />}
                           />
                         ) : null}
 
@@ -444,7 +450,7 @@ export default function AdminServiceOrdersPage() {
                           <DeliveryBadge
                             label={`${stats.opened} aperti`}
                             tone="emerald"
-                            icon={<Eye className="w-3.5 h-3.5" />}
+                            icon={<Eye className="h-3.5 w-3.5" />}
                           />
                         ) : null}
 
@@ -452,7 +458,7 @@ export default function AdminServiceOrdersPage() {
                           <DeliveryBadge
                             label={`${stats.sent} inviati`}
                             tone="amber"
-                            icon={<Send className="w-3.5 h-3.5" />}
+                            icon={<Send className="h-3.5 w-3.5" />}
                           />
                         ) : null}
 
@@ -460,7 +466,7 @@ export default function AdminServiceOrdersPage() {
                           <DeliveryBadge
                             label={`${stats.failed} falliti`}
                             tone="rose"
-                            icon={<TriangleAlert className="w-3.5 h-3.5" />}
+                            icon={<TriangleAlert className="h-3.5 w-3.5" />}
                           />
                         ) : null}
                       </div>
@@ -471,13 +477,13 @@ export default function AdminServiceOrdersPage() {
                     )}
                   </div>
 
-                  <div className="col-span-2 hidden md:flex items-center">
+                  <div className="col-span-2 hidden items-center md:flex">
                     <span className="text-xs text-slate-300/90">
                       {targetsSummary(r.targets)}
                     </span>
                   </div>
 
-                  <div className="col-span-2 hidden xl:flex flex-col justify-center">
+                  <div className="col-span-2 hidden flex-col justify-center xl:flex">
                     <span className="text-xs text-slate-400">
                       {fmtDateTime(r.updated_at ?? null)}
                     </span>
@@ -488,11 +494,11 @@ export default function AdminServiceOrdersPage() {
                     ) : null}
                   </div>
 
-                  <div className="col-span-4 md:col-span-2 xl:col-span-0 flex items-center justify-end">
+                  <div className="col-span-4 flex items-center justify-end md:col-span-2 xl:col-span-2">
                     <Link
                       href={`/admin/service-orders/${encodeURIComponent(r.id)}`}
                       prefetch={false}
-                      className="inline-flex items-center gap-2 rounded-xl px-3 py-2 border border-white/10 bg-white/5 hover:bg-white/10 text-sm text-slate-200"
+                      className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-200 hover:bg-white/10"
                     >
                       Apri
                     </Link>
