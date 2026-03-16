@@ -137,6 +137,31 @@ function Card(props: {
   );
 }
 
+function tryClickAssistantTrigger(): boolean {
+  if (typeof document === "undefined") return false;
+
+  const selectors = [
+    '[data-wepax-assistant-trigger="true"]',
+    '[data-assistant-trigger="true"]',
+    '[data-testid="assistant-trigger"]',
+    '[aria-label="Apri assistente"]',
+    '[aria-label="Assistant"]',
+    '[aria-label="Apri Assistant"]',
+    '[title="Apri assistente"]',
+    '[title="Assistant"]',
+  ];
+
+  for (const selector of selectors) {
+    const node = document.querySelector(selector);
+    if (node instanceof HTMLElement) {
+      node.click();
+      return true;
+    }
+  }
+
+  return false;
+}
+
 export default function AdminEventsHubPage() {
   const restaurantId = useRestaurantStore((s: any) => {
     return (s?.restaurantId ||
@@ -149,10 +174,11 @@ export default function AdminEventsHubPage() {
   const rid = useMemo(() => String(restaurantId || "").trim(), [restaurantId]);
   const locked = !rid;
 
-  const docsHref = useMemo(() => {
+  const supportFallbackHref = useMemo(() => {
     const qp = new URLSearchParams();
-    qp.set("q", "eventi preventivi scheda evento menu evento");
-    return `/admin/docs?${qp.toString()}`;
+    qp.set("view", "list");
+    qp.set("status", "followup");
+    return `/admin/events/manage?${qp.toString()}`;
   }, []);
 
   const newInquiryHref = useMemo(() => {
@@ -177,6 +203,8 @@ export default function AdminEventsHubPage() {
     const question =
       "Aiutami a gestire richieste evento, conferme, schede evento e menu in modo operativo.";
 
+    const clicked = tryClickAssistantTrigger();
+
     window.dispatchEvent(
       new CustomEvent("wepax:assistant:open", {
         detail: {
@@ -199,6 +227,37 @@ export default function AdminEventsHubPage() {
         },
       }),
     );
+
+    window.dispatchEvent(
+      new CustomEvent("assistant:open", {
+        detail: {
+          source: "events-hub",
+          pathname: "/admin/events",
+          moduleKey: "events",
+          pageKey: "events-hub",
+        },
+      }),
+    );
+
+    window.dispatchEvent(
+      new CustomEvent("assistant:ask", {
+        detail: {
+          message: question,
+          source: "events-hub",
+          pathname: "/admin/events",
+          moduleKey: "events",
+          pageKey: "events-hub",
+        },
+      }),
+    );
+
+    if (!clicked) {
+      window.setTimeout(() => {
+        if (typeof window !== "undefined") {
+          window.location.href = supportFallbackHref;
+        }
+      }, 250);
+    }
   };
 
   return (
@@ -411,7 +470,7 @@ export default function AdminEventsHubPage() {
               Supporto
             </div>
             <p className="mt-1 text-sm text-slate-300">
-              Hai un dubbio operativo? Apri supporto o consulta la guida rapida.
+              Hai un dubbio operativo? Apri supporto oppure entra direttamente nell’agenda eventi.
             </p>
           </div>
 
@@ -432,7 +491,7 @@ export default function AdminEventsHubPage() {
             </button>
 
             <Link
-              href={locked ? "#" : docsHref}
+              href={locked ? "#" : agendaHref}
               prefetch={false}
               aria-disabled={locked}
               className={[
@@ -443,7 +502,7 @@ export default function AdminEventsHubPage() {
               ].join(" ")}
             >
               <BookOpen className="h-4 w-4" />
-              Apri guida eventi
+              Apri agenda eventi
             </Link>
           </div>
         </div>
