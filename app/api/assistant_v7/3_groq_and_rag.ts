@@ -43,7 +43,6 @@ import {
   elapsedMs,
 } from "./assistant_ui_context";
 
-
 // ============================================================
 // EXPORT: TIPI PRINCIPALI
 // ============================================================
@@ -70,7 +69,6 @@ export type AssistantUiContext = {
     excerpt?: string | null;
   };
 };
-
 
 type DirectorContextSection = {
   status: "ready" | "partial" | "missing";
@@ -119,7 +117,6 @@ interface GroqChatCompletionResponse {
   }>;
   usage?: Record<string, any>;
 }
-
 
 type TutorContextMeta = {
   contextLayersUsed: Array<"director" | "memory" | "docs" | "rag">;
@@ -204,7 +201,6 @@ function getLocalISODate(d: Date = new Date()): string {
   const local = new Date(d.getTime() - tzOffsetMs);
   return local.toISOString().slice(0, 10);
 }
-
 
 // ============================================================
 // DIRECTOR CONTEXT SOFT BRIDGE
@@ -770,13 +766,15 @@ async function fetchAreasFromDB(
 function answerWithoutLLM(parsed: ParsedIntent): AssistantReply | null {
   if (parsed.type === "help") {
     const answer = [
-      "Posso aiutarti con prenotazioni, tavoli, calendario e stato del locale.",
+      "Posso aiutarti con prenotazioni, tavoli, calendario, service orders, eventi e flussi operativi del servizio.",
       "",
       "Esempi:",
-      '• "oggi" → mostra le prenotazioni di oggi',
+      '• "oggi" → fotografia operativa della giornata',
       '• "domani 20:30 ristorante 4 pax a nome Luca 333..." → crea una prenotazione',
       '• "/tavoli" → apri la piantina tavoli',
-      '• "stato" → riepilogo rapido delle aree',
+      '• "inizio servizio" → apri il flusso di apertura',
+      '• "passaggio consegne" → vai al punto giusto per chiudere bene il turno',
+      '• "ordini di servizio reparti" → apri il flusso staff per invii e link',
     ].join("\n");
 
     return buildReply(answer, { type: "none" }, { intent: parsed });
@@ -784,13 +782,205 @@ function answerWithoutLLM(parsed: ParsedIntent): AssistantReply | null {
 
   if (parsed.type === "smalltalk") {
     return buildReply(
-      "Ciao. Dimmi cosa ti serve: nuova prenotazione, situazione di oggi, tavoli, calendario…",
+      "Ciao. Dimmi cosa ti serve: nuova prenotazione, situazione di oggi, tavoli, ordini di servizio, inizio servizio o fine servizio.",
       { type: "none" },
       { intent: parsed },
     );
   }
 
   return null;
+}
+
+// ============================================================
+// FALLBACK OPERATIVI DETERMINISTICI
+// ============================================================
+
+type OperationalFallbackConfig = {
+  target: string;
+  answer: string;
+  flowType:
+    | "service_start"
+    | "service_end"
+    | "handover"
+    | "briefing"
+    | "debrief"
+    | "service_orders"
+    | "staff_service_orders"
+    | "events"
+    | "service_start_checklist"
+    | "service_end_checklist";
+};
+
+function normalizePathForCompare(v?: string | null) {
+  return String(v || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\/+$/, "");
+}
+
+function isSameUiPath(uiContext: AssistantUiContext | null | undefined, target: string) {
+  const current = normalizePathForCompare(uiContext?.pathname);
+  const wanted = normalizePathForCompare(target);
+  if (!current || !wanted) return false;
+  return current === wanted;
+}
+
+function resolveOperationalFallback(
+  parsed: ParsedIntent,
+  uiContext?: AssistantUiContext | null,
+): OperationalFallbackConfig | null {
+  const type = String(parsed.type || "").trim().toLowerCase();
+  const targetSection = String(parsed.targetSection || "").trim().toLowerCase();
+  const flowType = String(parsed.flowType || "").trim().toLowerCase();
+  const pageKey = String(uiContext?.pageKey || "").trim().toLowerCase();
+  const moduleKey = String(uiContext?.moduleKey || "").trim().toLowerCase();
+  const pathname = String(uiContext?.pathname || "").trim().toLowerCase();
+
+  const onServiceEndPage =
+    pageKey === "service_end" ||
+    moduleKey === "service_end" ||
+    pathname.includes("/admin/service/end");
+
+  const onServiceStartPage =
+    pageKey === "service_start" ||
+    moduleKey === "service_start" ||
+    pathname.includes("/admin/service/start");
+
+  const effective =
+    type === "open_section" && targetSection
+      ? targetSection
+      : type === "service_checklist" && flowType
+        ? flowType
+        : type;
+
+  switch (effective) {
+    case "service_start":
+      return {
+        target: "/admin/service/start",
+        flowType: "service_start",
+        answer:
+          "Ti porto su **Inizio servizio**. Lì trovi la checklist di apertura, controlli sala, HACCP e preparazione operativa prima dell'accoglienza.",
+      };
+
+    case "service_end":
+      return {
+        target: "/admin/service/end",
+        flowType: "service_end",
+        answer:
+          "Ti porto su **Fine servizio**. È il punto giusto per chiudere il turno, controllare gli ultimi passaggi e lasciare il locale pulito per domani.",
+      };
+
+    case "handover":
+      return {
+        target: "/admin/service/end",
+        flowType: "handover",
+        answer:
+          "Ti porto su **Fine servizio**, che è il punto giusto per preparare un passaggio consegne ordinato, chiudere bene il turno e lasciare note pulite per domani.",
+      };
+
+    case "ops_briefing":
+    case "briefing":
+      return {
+        target: "/admin/ops/briefing",
+        flowType: "briefing",
+        answer:
+          "Ti apro il **Briefing operativo**. Da lì puoi allineare squadra, priorità, criticità e focus del turno in modo rapido e chiaro.",
+      };
+
+    case "ops_debrief":
+    case "debrief":
+      return {
+        target: "/admin/ops/debrief",
+        flowType: "debrief",
+        answer:
+          "Ti apro il **Debrief operativo**. È il punto giusto per fissare criticità, note utili, cosa migliorare e base per il turno successivo.",
+      };
+
+    case "service_orders":
+      return {
+        target: "/admin/service-orders",
+        flowType: "service_orders",
+        answer:
+          "Ti apro **Ordini di servizio**. Da lì controlli la lista ufficiale, aperture link, invii e dettaglio per reparto.",
+      };
+
+    case "staff_service_orders":
+      return {
+        target: "/admin/staff/service-orders",
+        flowType: "staff_service_orders",
+        answer:
+          "Ti porto sugli **Ordini di servizio reparti**. Da lì prepari il giorno, invii WhatsApp o Telegram, generi i link e stampi il foglio operativo.",
+      };
+
+    case "events":
+      return {
+        target: "/admin/events",
+        flowType: "events",
+        answer:
+          "Ti apro **Eventi & Preventivi**. Da lì gestisci richieste cliente, schede evento, menu collegati e flusso operativo.",
+      };
+
+    case "service_start_checklist":
+      return {
+        target: "/admin/service/start",
+        flowType: "service_start_checklist",
+        answer:
+          "Ti porto sulla checklist di **Inizio servizio**. È il punto giusto per controlli apertura, sala, tavoli, team e HACCP prima dell'accoglienza.",
+      };
+
+    case "service_end_checklist":
+      return {
+        target: "/admin/service/end",
+        flowType: "service_end_checklist",
+        answer:
+          "Ti porto sulla checklist di **Fine servizio**. Da lì chiudi il turno, prepari il passaggio consegne e controlli le priorità per domani.",
+      };
+  }
+
+  if (type === "service_checklist") {
+    if (onServiceEndPage) {
+      return {
+        target: "/admin/service/end",
+        flowType: "service_end_checklist",
+        answer:
+          "Ti porto sulla checklist di **Fine servizio**. Da lì puoi chiudere il turno con ordine, controllare il passaggio consegne e lasciare una base pulita per domani.",
+      };
+    }
+
+    if (onServiceStartPage) {
+      return {
+        target: "/admin/service/start",
+        flowType: "service_start_checklist",
+        answer:
+          "Ti porto sulla checklist di **Inizio servizio**. Da lì controlli apertura, sala, team, HACCP e preparazione operativa prima del servizio.",
+      };
+    }
+  }
+
+  return null;
+}
+
+function buildOperationalFallbackReply(
+  parsed: ParsedIntent,
+  uiContext?: AssistantUiContext | null,
+): AssistantReply | null {
+  const cfg = resolveOperationalFallback(parsed, uiContext);
+  if (!cfg) return null;
+
+  const action: AssistantAction = isSameUiPath(uiContext, cfg.target)
+    ? ({ type: "none" } as AssistantAction)
+    : ({ type: "navigate", target: cfg.target } as AssistantAction);
+
+  return buildReply(cfg.answer, action, {
+    intent: parsed,
+    operationalIntent: true,
+    operationalTarget: cfg.target,
+    flowSuggested: {
+      type: cfg.flowType,
+      step: 1,
+    },
+    uiContext: compactUiContextForMeta(uiContext),
+  });
 }
 
 // ============================================================
@@ -1402,8 +1592,11 @@ async function fetchMemoryContextSoft(opts: {
 // RAG GATING HELPERS
 // ============================================================
 
-
-function isOperationalLocalIntent(parsed: ParsedIntent, message: string, ui?: AssistantUiContext | null) {
+function isOperationalLocalIntent(
+  parsed: ParsedIntent,
+  message: string,
+  ui?: AssistantUiContext | null,
+) {
   const type = String(parsed?.type || "").toLowerCase();
   const m = String(message || "").toLowerCase().trim();
   const pageKey = String(ui?.pageKey || "").toLowerCase().trim();
@@ -1415,6 +1608,15 @@ function isOperationalLocalIntent(parsed: ParsedIntent, message: string, ui?: As
     "check_today_status",
     "area_status",
     "area_query",
+    "service_start",
+    "service_end",
+    "handover",
+    "briefing",
+    "debrief",
+    "service_checklist",
+    "service_orders",
+    "staff_service_orders",
+    "events",
   ];
 
   if (typeHits.includes(type)) return true;
@@ -1430,6 +1632,11 @@ function isOperationalLocalIntent(parsed: ParsedIntent, message: string, ui?: As
     "situazione operativa",
     "servizio di oggi",
     "turno di oggi",
+    "passaggio consegne",
+    "inizio servizio",
+    "fine servizio",
+    "ordini di servizio",
+    "eventi",
     "oggi",
     "adesso",
     "ora",
@@ -1444,6 +1651,9 @@ function isOperationalLocalIntent(parsed: ParsedIntent, message: string, ui?: As
     "reorders",
     "ops_briefing",
     "ops_debrief",
+    "service_orders",
+    "staff_service_orders",
+    "events",
   ];
 
   if (
@@ -1451,7 +1661,9 @@ function isOperationalLocalIntent(parsed: ParsedIntent, message: string, ui?: As
     operationalPages.includes(moduleKey) ||
     pathname.includes("/cockpit-live") ||
     pathname.includes("/service/start") ||
-    pathname.includes("/service/end")
+    pathname.includes("/service/end") ||
+    pathname.includes("/service-orders") ||
+    pathname.includes("/events")
   ) {
     return true;
   }
@@ -1459,14 +1671,26 @@ function isOperationalLocalIntent(parsed: ParsedIntent, message: string, ui?: As
   return false;
 }
 
-function isProceduralIntent(parsed: ParsedIntent, message: string, ui?: AssistantUiContext | null) {
+function isProceduralIntent(
+  parsed: ParsedIntent,
+  message: string,
+  ui?: AssistantUiContext | null,
+) {
   const type = String(parsed?.type || "").toLowerCase();
   const m = String(message || "").toLowerCase().trim();
   const source = String(ui?.source || "").toLowerCase().trim();
 
   if (source === "docs") return true;
 
-  const typeHits = ["help"];
+  const typeHits = [
+    "help",
+    "service_start",
+    "service_end",
+    "handover",
+    "briefing",
+    "debrief",
+    "service_checklist",
+  ];
   if (typeHits.includes(type)) return true;
 
   const hints = [
@@ -1484,11 +1708,15 @@ function isProceduralIntent(parsed: ParsedIntent, message: string, ui?: Assistan
     "apertura sala",
     "chiusura sala",
     "come gestiamo",
+    "passaggio consegne",
+    "inizio servizio",
+    "fine servizio",
+    "briefing",
+    "debrief",
   ];
 
   return hints.some((x) => m.includes(x));
 }
-
 
 // ============================================================
 // UNIFIED TUTOR CONTEXT
@@ -1575,7 +1803,7 @@ async function fetchUnifiedTutorContext(opts: {
     isProcedural,
   });
 
-     const routingDecision = decideKnowledgeRouting({
+  const routingDecision = decideKnowledgeRouting({
     message: opts.userMessage,
     pageKey: uiContext?.pageKey || null,
     moduleKey: uiContext?.moduleKey || null,
@@ -1724,7 +1952,7 @@ Devi rispondere SEMPRE con un JSON VALIDO, SENZA testo fuori dal JSON, con strut
     "notes": "..."
   },
   "flow": {
-    "type": "create_reservation | modify_reservation | cancel_reservation | assign_table | generic",
+    "type": "create_reservation | modify_reservation | cancel_reservation | assign_table | service_start | service_end | handover | briefing | debrief | service_orders | staff_service_orders | events | generic",
     "step": 1
   },
   "meta": {
@@ -1740,6 +1968,21 @@ REGOLE SUL CAMPO "answer":
   Situazione, Priorità, Azione consigliata, Suggerimento pratico.
 - Adatta il livello di dettaglio al contesto: staff = più semplice e diretto; direzione = più sintetico, ordinato e orientato alle priorità.
 - Se non ti serve aggiornare qualcosa, metti quella proprietà a null.
+
+REGOLE SU ACTION E TARGET:
+- Per aprire un modulo operativo usa preferibilmente "action.type": "navigate".
+- Per i flussi operativi usa questi target canonici:
+  - "/admin/service/start"
+  - "/admin/service/end"
+  - "/admin/ops/briefing"
+  - "/admin/ops/debrief"
+  - "/admin/service-orders"
+  - "/admin/staff/service-orders"
+  - "/admin/events"
+  - "/admin/tables/advanced-page"
+  - "/admin/calendar"
+  - "/admin/reservations/manage"
+- Se l’utente chiede inizio servizio, fine servizio, passaggio consegne, briefing, debrief, ordini di servizio, ordini reparti o eventi, privilegia una risposta operativa e, se utile, un navigate coerente.
 `.trim();
 }
 
@@ -1880,7 +2123,9 @@ function buildUserPromptForGroq(
     `ISTRUZIONI_OPERATIVE:
 - Se il messaggio descrive una prenotazione, compila "reservationDraftPatch" con i dati mancanti.
 - Se mancano dati essenziali (data, ora, pax, nome, telefono) fai UNA sola domanda mirata.
-- Se l’utente vuole navigare (tavoli / prenotazioni / calendario / analytics), imposta "action" con type "navigate" e target appropriato.
+- Se l’utente vuole navigare verso un modulo, usa "action.type": "navigate" e target canonico appropriato.
+- Se l’utente chiede tavoli / prenotazioni / calendario / analytics usa i target canonici del sistema.
+- Se l’utente chiede inizio servizio / fine servizio / passaggio consegne / briefing / debrief / ordini di servizio / ordini reparti / eventi, privilegia risposta operativa + navigate coerente quando utile.
 - Se il messaggio non è operativo, rispondi comunque ma con action.type = "none".
 - Se hai il contesto UI, adatta la risposta al modulo aperto e al punto del flusso in cui si trova l’utente.
 - Se arriva un contesto doc, trattalo come supporto operativo collegato alla domanda, non come testo casuale.
@@ -2025,6 +2270,31 @@ export async function processUserMessageWithGroqBrain(
     };
   }
 
+  const operationalFallback = buildOperationalFallbackReply(parsed, uiContext);
+  if (operationalFallback) {
+    await safeLogInteraction(
+      userMessage,
+      operationalFallback.answer,
+      {
+        source: "groq_brain",
+        usedLLM: false,
+        parsedIntent: parsed,
+        operational_fallback: true,
+        restaurantId,
+        ui_context: compactUiContextForMeta(uiContext),
+        latency_ms: Date.now() - t0,
+      },
+      { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
+    );
+
+    return {
+      reply: operationalFallback,
+      parsedIntent: parsed,
+      usedLLM: false,
+      rawModelResponse: null,
+    };
+  }
+
   if (parsed.type === "area_query") {
     const areas = await fetchAreasFromDB(restaurantId);
 
@@ -2107,7 +2377,7 @@ export async function processUserMessageWithGroqBrain(
     };
   }
 
-    const unified = await fetchUnifiedTutorContext({
+  const unified = await fetchUnifiedTutorContext({
     userMessage,
     parsed,
     restaurantId,
@@ -2154,7 +2424,7 @@ export async function processUserMessageWithGroqBrain(
   } catch (err: any) {
     console.error("processUserMessageWithGroqBrain error:", err);
 
-        const routingLogMeta = buildAssistantRoutingLogMeta({
+    const routingLogMeta = buildAssistantRoutingLogMeta({
       directorContextUsed: unified.directorContextUsed,
       memoryContextUsed: unified.memoryContextUsed,
       docsUsed: unified.docsUsed,
@@ -2185,7 +2455,7 @@ export async function processUserMessageWithGroqBrain(
       directorContext: compactDirectorContextForMeta(unified.directorSnapshot),
       memoryContextUsed: unified.memoryContextUsed,
       memoryContextCount: unified.memoryContextItems.length,
-            contextLayersUsed,
+      contextLayersUsed,
       ragAttempted: routingLogMeta.ragAttempted,
       ragUsed: routingLogMeta.ragUsed,
       ragSkippedReason: routingLogMeta.ragSkippedReason,
@@ -2223,7 +2493,7 @@ export async function processUserMessageWithGroqBrain(
         director_context: compactDirectorContextForMeta(unified.directorSnapshot),
         memory_context_used: unified.memoryContextUsed,
         memory_context_count: unified.memoryContextItems.length,
-                context_layers_used: routingLogMeta.contextLayersUsed,
+        context_layers_used: routingLogMeta.contextLayersUsed,
         knowledge_lane: routingLogMeta.knowledgeLane,
         rag_attempted: routingLogMeta.ragAttempted,
         rag_used: routingLogMeta.ragUsed,
@@ -2239,7 +2509,7 @@ export async function processUserMessageWithGroqBrain(
         latency_ms: routingLogMeta.totalLatencyMs,
       },
       {
-                restaurant_id: rid,
+        restaurant_id: rid,
         session_id: sid,
         latency_ms: routingLogMeta.totalLatencyMs,
         error: err,
@@ -2260,7 +2530,7 @@ export async function processUserMessageWithGroqBrain(
     "Non ho ricevuto alcuna risposta dal modello.";
   const finalAction: AssistantAction = normalizeModelAction(modelJson.action);
 
-    const routingLogMeta = buildAssistantRoutingLogMeta({
+  const routingLogMeta = buildAssistantRoutingLogMeta({
     directorContextUsed: unified.directorContextUsed,
     memoryContextUsed: unified.memoryContextUsed,
     docsUsed: unified.docsUsed,
@@ -2291,7 +2561,7 @@ export async function processUserMessageWithGroqBrain(
     directorContextDate: unified.directorContextDate,
     memoryContextUsed: unified.memoryContextUsed,
     memoryContextCount: unified.memoryContextItems.length,
-        contextLayersUsed,
+    contextLayersUsed,
     ragAttempted: routingLogMeta.ragAttempted,
     ragUsed: routingLogMeta.ragUsed,
     ragSkippedReason: routingLogMeta.ragSkippedReason,
