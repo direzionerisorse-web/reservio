@@ -13,6 +13,15 @@ export type ParsedIntent = {
     | "check_today_status"
     | "area_query"
     | "area_status"
+    | "service_start"
+    | "service_end"
+    | "handover"
+    | "briefing"
+    | "debrief"
+    | "service_checklist"
+    | "staff_service_orders"
+    | "service_orders"
+    | "events"
     | "unknown";
   flowType?: string;
   confidence: number;
@@ -40,6 +49,15 @@ const SECTION_KEYWORDS: Record<string, string> = {
   "service orders": "service_orders",
   ordini: "service_orders",
   "ordine di servizio": "service_orders",
+  eventi: "events",
+  evento: "events",
+  preventivi: "events",
+  briefing: "ops_briefing",
+  debrief: "ops_debrief",
+  "inizio servizio": "service_start",
+  "fine servizio": "service_end",
+  "chiusura servizio": "service_end",
+  "passaggio consegne": "handover",
 };
 
 const AREA_KEYWORDS: Record<string, string> = {
@@ -116,6 +134,86 @@ export function detectSectionShortcut(rawMessage: string): ParsedIntent | null {
         debug: ["slash:analytics"],
       };
     }
+
+    if (["inizio-servizio", "inizio_servizio", "start-service", "service-start"].includes(cmd)) {
+      return {
+        type: "service_start",
+        targetSection: "service_start",
+        flowType: "service_start",
+        confidence: 1,
+        debug: ["slash:service_start"],
+      };
+    }
+
+    if (["fine-servizio", "fine_servizio", "end-service", "service-end"].includes(cmd)) {
+      return {
+        type: "service_end",
+        targetSection: "service_end",
+        flowType: "service_end",
+        confidence: 1,
+        debug: ["slash:service_end"],
+      };
+    }
+
+    if (["passaggio-consegne", "passaggio_consegne", "handover"].includes(cmd)) {
+      return {
+        type: "handover",
+        targetSection: "handover",
+        flowType: "handover",
+        confidence: 1,
+        debug: ["slash:handover"],
+      };
+    }
+
+    if (["briefing"].includes(cmd)) {
+      return {
+        type: "briefing",
+        targetSection: "ops_briefing",
+        flowType: "briefing",
+        confidence: 1,
+        debug: ["slash:briefing"],
+      };
+    }
+
+    if (["debrief"].includes(cmd)) {
+      return {
+        type: "debrief",
+        targetSection: "ops_debrief",
+        flowType: "debrief",
+        confidence: 1,
+        debug: ["slash:debrief"],
+      };
+    }
+
+    if (["service-orders", "service_orders", "ordini-servizio", "ordini_servizio"].includes(cmd)) {
+      return {
+        type: "service_orders",
+        targetSection: "service_orders",
+        flowType: "service_orders",
+        confidence: 1,
+        debug: ["slash:service_orders"],
+      };
+    }
+
+    if (["staff-service-orders", "staff_service_orders", "ordini-reparti", "ordini_reparti"].includes(cmd)) {
+      return {
+        type: "staff_service_orders",
+        targetSection: "staff_service_orders",
+        flowType: "staff_service_orders",
+        confidence: 1,
+        debug: ["slash:staff_service_orders"],
+      };
+    }
+
+    if (["eventi", "events", "preventivi"].includes(cmd)) {
+      return {
+        type: "events",
+        targetSection: "events",
+        flowType: "events",
+        confidence: 1,
+        debug: ["slash:events"],
+      };
+    }
   }
 
   for (const [key, section] of Object.entries(SECTION_KEYWORDS)) {
@@ -128,7 +226,21 @@ export function detectSectionShortcut(rawMessage: string): ParsedIntent | null {
             ? "assign_table"
             : section === "reservations"
               ? "create_reservation"
-              : "generic",
+              : section === "service_orders"
+                ? "service_orders"
+                : section === "events"
+                  ? "events"
+                  : section === "service_start"
+                    ? "service_start"
+                    : section === "service_end"
+                      ? "service_end"
+                      : section === "handover"
+                        ? "handover"
+                        : section === "ops_briefing"
+                          ? "briefing"
+                          : section === "ops_debrief"
+                            ? "debrief"
+                            : "generic",
         confidence: 0.85,
         debug: [`keyword:${key}`],
       };
@@ -212,6 +324,148 @@ function detectTodayStatusIntent(raw: string): ParsedIntent | null {
 }
 
 // ============================================================
+// SERVICE / HANDOVER / CHECKLIST / EVENTS / SERVICE ORDERS
+// ============================================================
+
+function detectOperationalFlows(raw: string): ParsedIntent | null {
+  const msg = normalizeText(raw);
+
+  const hasChecklist = /checklist|lista controlli|lista di controllo/.test(msg);
+  const hasStart =
+    /inizio servizio|apertura servizio|apri inizio servizio|start service|prima del servizio|prima dell'accoglienza|pre servizio/.test(msg);
+  const hasEnd =
+    /fine servizio|chiusura servizio|chiudi turno|chiusura turno|dopo il servizio|fine turno|chiusura finale/.test(msg);
+  const hasHandover =
+    /passaggio consegne|consegne per domani|preparami un passaggio consegne|handover|cambio turno|passaggio turno/.test(msg);
+  const hasBriefing =
+    /\bbriefing\b|brief operativo|brief del servizio|brief di servizio/.test(msg);
+  const hasDebrief =
+    /\bdebrief\b|debrief operativo|riepilogo fine servizio|consuntivo servizio/.test(msg);
+
+  if (hasHandover) {
+    return {
+      type: "handover",
+      targetSection: "handover",
+      flowType: "handover",
+      confidence: 0.98,
+      debug: ["handover"],
+    };
+  }
+
+  if (hasStart && hasChecklist) {
+    return {
+      type: "service_checklist",
+      targetSection: "service_start",
+      flowType: "service_start_checklist",
+      confidence: 0.98,
+      debug: ["service_start_checklist"],
+    };
+  }
+
+  if (hasEnd && hasChecklist) {
+    return {
+      type: "service_checklist",
+      targetSection: "service_end",
+      flowType: "service_end_checklist",
+      confidence: 0.98,
+      debug: ["service_end_checklist"],
+    };
+  }
+
+  if (hasStart) {
+    return {
+      type: "service_start",
+      targetSection: "service_start",
+      flowType: "service_start",
+      confidence: 0.96,
+      debug: ["service_start"],
+    };
+  }
+
+  if (hasEnd) {
+    return {
+      type: "service_end",
+      targetSection: "service_end",
+      flowType: "service_end",
+      confidence: 0.96,
+      debug: ["service_end"],
+    };
+  }
+
+  if (hasBriefing) {
+    return {
+      type: "briefing",
+      targetSection: "ops_briefing",
+      flowType: "briefing",
+      confidence: 0.96,
+      debug: ["briefing"],
+    };
+  }
+
+  if (hasDebrief) {
+    return {
+      type: "debrief",
+      targetSection: "ops_debrief",
+      flowType: "debrief",
+      confidence: 0.96,
+      debug: ["debrief"],
+    };
+  }
+
+  if (
+    /ordini di servizio|ordine di servizio|service orders|service order|ordini servizio|ordini reparti|invio link reparti|link reparti|reparti del giorno/.test(
+      msg,
+    )
+  ) {
+    const isStaff =
+      /reparti|link reparti|invio link|whatsapp|telegram|persona del turno|staff service orders|reparti del giorno/.test(
+        msg,
+      );
+
+    return {
+      type: isStaff ? "staff_service_orders" : "service_orders",
+      targetSection: isStaff ? "staff_service_orders" : "service_orders",
+      flowType: isStaff ? "staff_service_orders" : "service_orders",
+      confidence: 0.95,
+      debug: [isStaff ? "staff_service_orders" : "service_orders"],
+    };
+  }
+
+  if (
+    /eventi|evento|preventivo|preventivi|scheda evento|richiesta evento|menu evento|event inquiry|events/.test(
+      msg,
+    )
+  ) {
+    return {
+      type: "events",
+      targetSection: "events",
+      flowType: "events",
+      confidence: 0.94,
+      debug: ["events"],
+    };
+  }
+
+  if (
+    hasChecklist &&
+    /servizio|turno|apertura|chiusura|sala|haccp|riordini|reparti/.test(msg)
+  ) {
+    return {
+      type: "service_checklist",
+      targetSection: hasEnd ? "service_end" : hasStart ? "service_start" : "service_checklist",
+      flowType: hasEnd
+        ? "service_end_checklist"
+        : hasStart
+          ? "service_start_checklist"
+          : "service_checklist",
+      confidence: 0.9,
+      debug: ["service_checklist_generic"],
+    };
+  }
+
+  return null;
+}
+
+// ============================================================
 // AREA QUERY / AREA STATUS
 // ============================================================
 
@@ -281,7 +535,6 @@ function extractDate(msg: string, debug: string[]) {
     }
   }
 
-  // keyword fallback
   if (msg.includes("oggi")) {
     const d = normalizeDateInput("oggi");
     if (d) debug.push(`date_kw:oggi→${d}`);
@@ -419,6 +672,9 @@ export function parseUserMessageHeuristics(message: string): ParsedIntent {
 
   const sec = detectSectionShortcut(message);
   if (sec) return sec;
+
+  const operational = detectOperationalFlows(message);
+  if (operational) return operational;
 
   const todayStatus = detectTodayStatusIntent(message);
   if (todayStatus) return todayStatus;
