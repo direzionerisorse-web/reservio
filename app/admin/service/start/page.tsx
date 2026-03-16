@@ -1,6 +1,7 @@
+//app/admin/service/start/page.tsx
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
 import { useRestaurantStore } from "@/lib/store";
@@ -25,11 +26,12 @@ import {
 } from "lucide-react";
 
 type BlockCardProps = {
-  icon: React.ComponentType<{ className?: string }>;
+  icon: ComponentType<{ className?: string }>;
   title: string;
   subtitle: string;
   items: string[];
   tone?: "sky" | "amber" | "emerald" | "violet" | "rose" | "cyan";
+  badgeLabel?: string;
 };
 
 type DepartmentRow = {
@@ -79,7 +81,14 @@ function toneClasses(tone: BlockCardProps["tone"] = "sky") {
   }
 }
 
-function BlockCard({ icon: Icon, title, subtitle, items, tone = "sky" }: BlockCardProps) {
+function BlockCard({
+  icon: Icon,
+  title,
+  subtitle,
+  items,
+  tone = "sky",
+  badgeLabel = "Blocco operativo",
+}: BlockCardProps) {
   const c = toneClasses(tone);
 
   return (
@@ -95,7 +104,7 @@ function BlockCard({ icon: Icon, title, subtitle, items, tone = "sky" }: BlockCa
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-base font-semibold text-white">{title}</h2>
             <span className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${c.badge}`}>
-              In preparazione
+              {badgeLabel}
             </span>
           </div>
           <p className="mt-1 text-sm text-white/60">{subtitle}</p>
@@ -118,7 +127,7 @@ function BlockCard({ icon: Icon, title, subtitle, items, tone = "sky" }: BlockCa
 }
 
 function ActionChip(props: {
-  icon: React.ComponentType<{ className?: string }>;
+  icon: ComponentType<{ className?: string }>;
   label: string;
   href?: string;
   onClick?: () => void;
@@ -149,7 +158,29 @@ function ActionChip(props: {
   );
 }
 
-function ServiceRadar() {
+function ServiceRadar(props: {
+  departmentCount: number;
+  departmentsLoading: boolean;
+  departmentsError: string | null;
+}) {
+  const departmentStatus = props.departmentsLoading
+    ? "Caricamento"
+    : props.departmentCount > 0
+      ? `${props.departmentCount} reparti`
+      : "Nessun reparto";
+
+  const radarState = props.departmentsError
+    ? "Verifica dati"
+    : props.departmentsLoading
+      ? "In aggiornamento"
+      : "Struttura pronta";
+
+  const suggestion = props.departmentsError
+    ? "Controlla il caricamento dei reparti prima di usare questa pagina come base operativa."
+    : props.departmentCount > 0
+      ? "Verifica assegnazione tavoli, briefing team e reparti configurati prima dell'apertura."
+      : "Configura almeno un reparto operativo per collegare bene riordini, briefing e flusso ordini.";
+
   return (
     <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 shadow-[0_20px_80px_rgba(0,0,0,0.35)]">
       <div className="flex items-start gap-4">
@@ -159,32 +190,37 @@ function ServiceRadar() {
 
         <div className="flex-1">
           <h2 className="text-lg font-semibold text-white">Service Radar</h2>
-          <p className="text-sm text-white/60">Stato rapido della preparazione del servizio.</p>
+          <p className="text-sm text-white/60">Stato rapido e reale della pagina di apertura.</p>
 
           <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
             <div className="rounded-xl border border-white/10 bg-black/20 p-3">
-              <div className="text-xs text-white/50">Preparazione</div>
-              <div className="text-lg font-semibold text-white">65%</div>
+              <div className="text-xs text-white/50">Pagina</div>
+              <div className="text-lg font-semibold text-white">Pronta</div>
             </div>
 
             <div className="rounded-xl border border-white/10 bg-black/20 p-3">
-              <div className="text-xs text-white/50">Blocchi completati</div>
-              <div className="text-lg font-semibold text-white">3 / 6</div>
+              <div className="text-xs text-white/50">Reparti</div>
+              <div className="text-lg font-semibold text-white">{departmentStatus}</div>
             </div>
 
             <div className="rounded-xl border border-white/10 bg-black/20 p-3">
-              <div className="text-xs text-white/50">Criticità</div>
-              <div className="text-lg font-semibold text-amber-300">1</div>
+              <div className="text-xs text-white/50">Assistant</div>
+              <div className="text-lg font-semibold text-emerald-300">Disponibile</div>
             </div>
 
             <div className="rounded-xl border border-white/10 bg-black/20 p-3">
               <div className="text-xs text-white/50">Stato</div>
-              <div className="text-lg font-semibold text-sky-300">Quasi pronto</div>
+              <div className="text-lg font-semibold text-sky-300">{radarState}</div>
             </div>
           </div>
 
-          <div className="mt-4 text-sm text-white/70">
-            Suggerimento: verifica assegnazione tavoli e briefing team prima dell&apos;apertura.
+          <div className="mt-4 rounded-2xl border border-white/10 bg-black/20 p-4 text-sm leading-6 text-white/70">
+            {suggestion}
+          </div>
+
+          <div className="mt-3 text-xs text-white/45">
+            Nota pratica: qui non mostriamo numeri finti. I dati reali arriveranno collegando
+            checklist, HACCP, tavoli, briefing e ordini di servizio.
           </div>
         </div>
       </div>
@@ -369,6 +405,7 @@ export default function ServiceStartPage() {
   const { restaurantId } = useRestaurantStore();
   const [departments, setDepartments] = useState<DepartmentRow[]>([]);
   const [departmentsLoading, setDepartmentsLoading] = useState(true);
+  const [departmentsError, setDepartmentsError] = useState<string | null>(null);
 
   const openAssistant = useCallback((prefill: string) => {
     if (typeof window === "undefined") return;
@@ -400,19 +437,28 @@ export default function ServiceStartPage() {
     async function loadDepartments() {
       if (!restaurantId) {
         setDepartments([]);
+        setDepartmentsError(null);
         setDepartmentsLoading(false);
         return;
       }
 
       setDepartmentsLoading(true);
+      setDepartmentsError(null);
 
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("ops_departments")
         .select("id,name")
         .eq("restaurant_id", restaurantId)
         .order("name", { ascending: true });
 
       if (cancelled) return;
+
+      if (error) {
+        setDepartments([]);
+        setDepartmentsError("Impossibile leggere i reparti operativi.");
+        setDepartmentsLoading(false);
+        return;
+      }
 
       const nextDepartments: DepartmentRow[] = Array.isArray(data)
         ? data
@@ -496,7 +542,20 @@ export default function ServiceStartPage() {
           </div>
         </section>
 
-        <ServiceRadar />
+        {departmentsError ? (
+          <section className="rounded-3xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100 shadow-[0_20px_70px_rgba(0,0,0,0.25)]">
+            <div className="font-semibold">Attenzione dati operativi</div>
+            <div className="mt-1 text-rose-100/85">
+              {departmentsError} La pagina resta visibile, ma il flusso reparti va verificato.
+            </div>
+          </section>
+        ) : null}
+
+        <ServiceRadar
+          departmentCount={departmentNames.length}
+          departmentsLoading={departmentsLoading}
+          departmentsError={departmentsError}
+        />
 
         <ServiceTimelineAI />
 
@@ -556,6 +615,7 @@ export default function ServiceStartPage() {
               "Eventuali note obbligatorie",
               "Collegamento run HACCP",
             ]}
+            badgeLabel="Da collegare"
           />
 
           <BlockCard
@@ -582,6 +642,7 @@ export default function ServiceStartPage() {
               "Conferma inizio servizio",
               "Memoria operativa futura",
             ]}
+            badgeLabel="Da rendere attivo"
           />
         </section>
 

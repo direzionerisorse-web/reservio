@@ -1,7 +1,7 @@
 // app/admin/service/end/page.tsx
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 import Link from "next/link";
 import ReorderDispatchPanel from "@/components/service/ReorderDispatchPanel";
 import { supabase } from "@/lib/supabaseClient";
@@ -26,14 +26,16 @@ import {
   MessagesSquare,
   Sparkles,
   BookOpen,
+  Radar,
 } from "lucide-react";
 
 type BlockCardProps = {
-  icon: React.ComponentType<{ className?: string }>;
+  icon: ComponentType<{ className?: string }>;
   title: string;
   subtitle: string;
   items: string[];
   tone?: "sky" | "amber" | "emerald" | "violet" | "rose" | "cyan";
+  badgeLabel?: string;
 };
 
 type DepartmentRow = {
@@ -89,6 +91,7 @@ function BlockCard({
   subtitle,
   items,
   tone = "sky",
+  badgeLabel = "Blocco operativo",
 }: BlockCardProps) {
   const c = toneClasses(tone);
 
@@ -107,7 +110,7 @@ function BlockCard({
             <span
               className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${c.badge}`}
             >
-              In preparazione
+              {badgeLabel}
             </span>
           </div>
           <p className="mt-1 text-sm text-white/60">{subtitle}</p>
@@ -130,7 +133,7 @@ function BlockCard({
 }
 
 function ActionChip(props: {
-  icon: React.ComponentType<{ className?: string }>;
+  icon: ComponentType<{ className?: string }>;
   label: string;
   href?: string;
   onClick?: () => void;
@@ -166,6 +169,76 @@ function TinyPill(props: { label: string }) {
     <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-white/70">
       {props.label}
     </span>
+  );
+}
+
+function ServiceClosureRadar(props: {
+  departmentCount: number;
+  departmentsLoading: boolean;
+  departmentsError: string | null;
+}) {
+  const departmentStatus = props.departmentsLoading
+    ? "Caricamento"
+    : props.departmentCount > 0
+      ? `${props.departmentCount} reparti`
+      : "Nessun reparto";
+
+  const radarState = props.departmentsError
+    ? "Verifica dati"
+    : props.departmentsLoading
+      ? "In aggiornamento"
+      : "Struttura pronta";
+
+  const suggestion = props.departmentsError
+    ? "Controlla il caricamento dei reparti prima di usare fine servizio come base operativa del turno."
+    : props.departmentCount > 0
+      ? "Chiudi il turno con ordine: service orders, riordini, consegne e reparti reali allineati."
+      : "Configura almeno un reparto operativo per collegare davvero riordini, consegne e chiusura del turno.";
+
+  return (
+    <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 shadow-[0_20px_80px_rgba(0,0,0,0.35)]">
+      <div className="flex items-start gap-4">
+        <div className="rounded-2xl bg-violet-500/15 p-3 text-violet-300">
+          <Radar className="h-5 w-5" />
+        </div>
+
+        <div className="flex-1">
+          <h2 className="text-lg font-semibold text-white">Closure Radar</h2>
+          <p className="text-sm text-white/60">Stato rapido e reale della pagina di fine servizio.</p>
+
+          <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+            <div className="rounded-xl border border-white/10 bg-black/20 p-3">
+              <div className="text-xs text-white/50">Pagina</div>
+              <div className="text-lg font-semibold text-white">Pronta</div>
+            </div>
+
+            <div className="rounded-xl border border-white/10 bg-black/20 p-3">
+              <div className="text-xs text-white/50">Reparti</div>
+              <div className="text-lg font-semibold text-white">{departmentStatus}</div>
+            </div>
+
+            <div className="rounded-xl border border-white/10 bg-black/20 p-3">
+              <div className="text-xs text-white/50">Flussi veri</div>
+              <div className="text-lg font-semibold text-emerald-300">Parziali</div>
+            </div>
+
+            <div className="rounded-xl border border-white/10 bg-black/20 p-3">
+              <div className="text-xs text-white/50">Stato</div>
+              <div className="text-lg font-semibold text-violet-300">{radarState}</div>
+            </div>
+          </div>
+
+          <div className="mt-4 rounded-2xl border border-white/10 bg-black/20 p-4 text-sm leading-6 text-white/70">
+            {suggestion}
+          </div>
+
+          <div className="mt-3 text-xs text-white/45">
+            Nota pratica: qui evidenziamo solo ciò che è davvero collegato o chiaramente da
+            completare. Niente fumo scenico travestito da dato reale.
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -209,6 +282,7 @@ export default function ServiceEndPage() {
   const { restaurantId } = useRestaurantStore();
   const [reorderDepartments, setReorderDepartments] = useState<DepartmentRow[]>([]);
   const [loadingReorderDepartments, setLoadingReorderDepartments] = useState(true);
+  const [reorderDepartmentsError, setReorderDepartmentsError] = useState<string | null>(null);
 
   const openAssistant = useCallback((prefill: string) => {
     if (typeof window === "undefined") return;
@@ -240,19 +314,28 @@ export default function ServiceEndPage() {
     async function loadDepartments() {
       if (!restaurantId) {
         setReorderDepartments([]);
+        setReorderDepartmentsError(null);
         setLoadingReorderDepartments(false);
         return;
       }
 
       setLoadingReorderDepartments(true);
+      setReorderDepartmentsError(null);
 
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("ops_departments")
         .select("id,name")
         .eq("restaurant_id", restaurantId)
         .order("name", { ascending: true });
 
       if (cancelled) return;
+
+      if (error) {
+        setReorderDepartments([]);
+        setReorderDepartmentsError("Impossibile leggere i reparti operativi.");
+        setLoadingReorderDepartments(false);
+        return;
+      }
 
       const nextDepartments: DepartmentRow[] = Array.isArray(data)
         ? data
@@ -374,6 +457,21 @@ export default function ServiceEndPage() {
           </div>
         </section>
 
+        {reorderDepartmentsError ? (
+          <section className="rounded-3xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100 shadow-[0_20px_70px_rgba(0,0,0,0.25)]">
+            <div className="font-semibold">Attenzione dati operativi</div>
+            <div className="mt-1 text-rose-100/85">
+              {reorderDepartmentsError} La pagina resta visibile, ma il flusso reparti va verificato.
+            </div>
+          </section>
+        ) : null}
+
+        <ServiceClosureRadar
+          departmentCount={reorderDepartmentNames.length}
+          departmentsLoading={loadingReorderDepartments}
+          departmentsError={reorderDepartmentsError}
+        />
+
         <section className="grid grid-cols-1 gap-5 xl:grid-cols-2">
           <BlockCard
             icon={UtensilsCrossed}
@@ -419,6 +517,7 @@ export default function ServiceEndPage() {
             title="HACCP chiusura"
             subtitle="Sicurezza e chiusura entrano nello stesso flusso operativo."
             tone="emerald"
+            badgeLabel="Da collegare"
             items={[
               "Checklist chiusura",
               "Registrazioni obbligatorie",
@@ -432,6 +531,7 @@ export default function ServiceEndPage() {
             title="Debrief rapido"
             subtitle="Qui il direttore lascia il filo per il turno successivo."
             tone="violet"
+            badgeLabel="Da rendere attivo"
             items={[
               "Problemi emersi durante il servizio",
               "Clienti o situazioni da ricordare",
@@ -452,7 +552,7 @@ export default function ServiceEndPage() {
                     Ordini di servizio per il prossimo turno
                   </h2>
                   <span className="rounded-full border border-amber-400/20 bg-amber-500/15 px-2.5 py-1 text-[11px] font-medium text-amber-200">
-                    Flusso pronto
+                    Flusso parziale
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-white/60">
@@ -469,19 +569,28 @@ export default function ServiceEndPage() {
                   ))}
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div className="rounded-2xl border border-amber-400/15 bg-amber-500/5 p-4 text-sm leading-6 text-amber-100/90">
+                  Questa area descrive bene il flusso, ma i campi qui sotto non salvano ancora
+                  nulla in modo diretto. Per operare davvero usa i collegamenti reali già attivi
+                  verso lista staff, stampa e invio reparti.
+                </div>
+
+                <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
                   <input
-                    className="w-full rounded-xl border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-white outline-none placeholder:text-neutral-500"
+                    readOnly
+                    className="w-full rounded-xl border border-neutral-700 bg-neutral-900/70 px-3 py-2 text-sm text-white/70 outline-none placeholder:text-neutral-500"
                     placeholder="Titolo ordine di servizio..."
                   />
                   <input
-                    className="w-full rounded-xl border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-white outline-none placeholder:text-neutral-500"
+                    readOnly
+                    className="w-full rounded-xl border border-neutral-700 bg-neutral-900/70 px-3 py-2 text-sm text-white/70 outline-none placeholder:text-neutral-500"
                     placeholder="Reparto o persona da coinvolgere..."
                   />
                 </div>
 
                 <textarea
-                  className="mt-3 min-h-[96px] w-full rounded-2xl border border-neutral-700 bg-neutral-900 px-3 py-3 text-sm text-white outline-none placeholder:text-neutral-500"
+                  readOnly
+                  className="mt-3 min-h-[96px] w-full rounded-2xl border border-neutral-700 bg-neutral-900/70 px-3 py-3 text-sm text-white/70 outline-none placeholder:text-neutral-500"
                   placeholder="Descrizione operativa, criticità, orario consigliato, raccomandazioni per il turno successivo..."
                 />
 
@@ -497,9 +606,7 @@ export default function ServiceEndPage() {
                   </div>
 
                   <div className="rounded-2xl border border-white/6 bg-white/[0.03] p-3">
-                    <div className="text-xs uppercase tracking-wide text-white/45">
-                      Stampa
-                    </div>
+                    <div className="text-xs uppercase tracking-wide text-white/45">Stampa</div>
                     <div className="mt-2 text-sm text-white/75">
                       Apri la versione pronta per la stampa A4 del giorno selezionato.
                     </div>
@@ -532,6 +639,7 @@ export default function ServiceEndPage() {
                 title="Cosa conterranno"
                 subtitle="Ordini pensati per essere utili davvero al giorno dopo."
                 tone="amber"
+                badgeLabel="Schema operativo"
                 items={[
                   "Assegnazioni per reparto o persona specifica",
                   "Criticità emerse nel turno appena chiuso",
@@ -552,11 +660,17 @@ export default function ServiceEndPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-base font-semibold text-white">Riordino reparti</h2>
                   <span className="rounded-full border border-cyan-400/20 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-medium text-cyan-200">
-                    Foglio unico
+                    Ponte operativo
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-white/60">{reorderIntroText}</p>
               </div>
+            </div>
+
+            <div className="mt-5 rounded-2xl border border-cyan-400/15 bg-cyan-500/5 p-4 text-sm leading-6 text-cyan-100/90">
+              I reparti mostrati qui sono reali, ma le textarea sotto hanno ancora funzione di
+              supporto visivo. Il flusso davvero operativo resta il centro riordini e il pannello
+              dispatch già collegato.
             </div>
 
             <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -572,7 +686,8 @@ export default function ServiceEndPage() {
                   >
                     <div className="text-sm font-semibold text-white">{dept.name}</div>
                     <textarea
-                      className="mt-3 min-h-[120px] w-full rounded-2xl border border-neutral-700 bg-neutral-900 px-3 py-3 text-sm text-white outline-none placeholder:text-neutral-500"
+                      readOnly
+                      className="mt-3 min-h-[120px] w-full rounded-2xl border border-neutral-700 bg-neutral-900/70 px-3 py-3 text-sm text-white/70 outline-none placeholder:text-neutral-500"
                       placeholder={reorderPlaceholderForDepartment(dept.name)}
                     />
                   </div>
@@ -716,6 +831,7 @@ export default function ServiceEndPage() {
             title="Chiusura finale"
             subtitle="Conferma ufficiale prima di archiviare la giornata."
             tone="rose"
+            badgeLabel="Da rendere attiva"
             items={[
               "Stato finale: chiuso / chiuso con anomalie",
               "Nota conclusiva del responsabile",
