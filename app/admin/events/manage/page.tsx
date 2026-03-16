@@ -677,7 +677,9 @@ function InquiryCard({ item }: { item: Inquiry }) {
                 Coperti
               </div>
               <div className="font-medium">
-                {typeof item.guests_total === "number" ? item.guests_total : "Da definire"}
+                {typeof item.guests_total === "number"
+                  ? item.guests_total
+                  : "Da definire"}
               </div>
             </div>
           </div>
@@ -1104,9 +1106,15 @@ export default function EventsManagePage() {
 
   const groupedByStatus = useMemo(() => {
     return {
-      followup: filteredRows.filter((row) => getStatusBucket(row.status) === "followup"),
-      confirmed: filteredRows.filter((row) => getStatusBucket(row.status) === "confirmed"),
-      archived: filteredRows.filter((row) => getStatusBucket(row.status) === "archived"),
+      followup: filteredRows.filter(
+        (row) => getStatusBucket(row.status) === "followup",
+      ),
+      confirmed: filteredRows.filter(
+        (row) => getStatusBucket(row.status) === "confirmed",
+      ),
+      archived: filteredRows.filter(
+        (row) => getStatusBucket(row.status) === "archived",
+      ),
     };
   }, [filteredRows]);
 
