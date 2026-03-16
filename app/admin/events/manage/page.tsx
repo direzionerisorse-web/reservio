@@ -629,6 +629,7 @@ function InquiryCard({ item }: { item: Inquiry }) {
   const communicationPreview = extractCommunicationPreview(item);
   const menuHref = getMenuBuilderHref(item);
   const bookingsHref = getBookingsHref(item);
+  const hasBookings = Boolean(item.event_id);
 
   return (
     <div
@@ -749,14 +750,21 @@ function InquiryCard({ item }: { item: Inquiry }) {
               Menu
             </Link>
 
-            <Link
-              href={bookingsHref}
-              prefetch={false}
-              className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.08]"
-            >
-              <ExternalLink className="h-4 w-4" />
-              Check-in
-            </Link>
+            {hasBookings ? (
+              <Link
+                href={bookingsHref}
+                prefetch={false}
+                className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.08]"
+              >
+                <ExternalLink className="h-4 w-4" />
+                Check-in
+              </Link>
+            ) : (
+              <span className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-semibold text-slate-500">
+                <ExternalLink className="h-4 w-4" />
+                Check-in dopo collegamento evento
+              </span>
+            )}
           </div>
         </div>
 
@@ -775,6 +783,8 @@ function InquiryCard({ item }: { item: Inquiry }) {
 function CalendarCard({ item }: { item: Inquiry }) {
   const communicationPreview = extractCommunicationPreview(item);
   const menuHref = getMenuBuilderHref(item);
+  const bookingsHref = getBookingsHref(item);
+  const hasBookings = Boolean(item.event_id);
 
   return (
     <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
@@ -805,7 +815,7 @@ function CalendarCard({ item }: { item: Inquiry }) {
           </div>
 
           {communicationPreview ? (
-            <div className="mt-3 text-xs text-slate-400 line-clamp-2">
+            <div className="mt-3 line-clamp-2 text-xs text-slate-400">
               Ultimo contatto: {communicationPreview.text}
             </div>
           ) : null}
@@ -838,6 +848,22 @@ function CalendarCard({ item }: { item: Inquiry }) {
           <UtensilsCrossed className="h-4 w-4" />
           Menu
         </Link>
+
+        {hasBookings ? (
+          <Link
+            href={bookingsHref}
+            prefetch={false}
+            className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.08]"
+          >
+            <ExternalLink className="h-4 w-4" />
+            Check-in
+          </Link>
+        ) : (
+          <span className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-semibold text-slate-500">
+            <ExternalLink className="h-4 w-4" />
+            Check-in dopo collegamento evento
+          </span>
+        )}
       </div>
     </div>
   );
@@ -1127,12 +1153,12 @@ export default function EventsManagePage() {
 
           <div className="flex flex-wrap gap-2">
             <Link
-              href="/admin/events/inquiries"
+              href="/admin/events/inquiries?create=1"
               prefetch={false}
               className="inline-flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-100 transition hover:bg-emerald-500/15"
             >
               <Plus className="h-4 w-4" />
-              Apri richieste
+              Nuovo preventivo
             </Link>
 
             <ViewToggleButton
