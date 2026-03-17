@@ -24,6 +24,7 @@ import {
   MessageCircle,
   BookOpen,
   Save,
+  Thermometer,
 } from "lucide-react";
 
 type BlockCardProps = {
@@ -48,6 +49,52 @@ type ShiftRow = {
 };
 
 type OpeningStatus = "regolare" | "con_anomalie";
+type ChecklistRunStatus = "open" | "completed" | "cancelled";
+type HaccpChecklistProgress = "missing" | "open" | "completed";
+
+type HaccpChecklistRow = {
+  id: string;
+  restaurant_id: string | null;
+  code: string;
+  title: string;
+  is_active: boolean;
+};
+
+type HaccpChecklistItemRow = {
+  id: string;
+  checklist_id: string;
+  item_order: number;
+  label: string;
+  requires_note: boolean;
+  is_critical: boolean;
+};
+
+type HaccpChecklistRunRow = {
+  id: string;
+  restaurant_id: string;
+  checklist_id: string;
+  run_date: string;
+  status: ChecklistRunStatus;
+  completed_at: string | null;
+  completed_by: string | null;
+};
+
+type HaccpChecklistRunItemRow = {
+  id: string;
+  restaurant_id: string;
+  run_id: string;
+  item_id: string;
+  ok: boolean | null;
+  note: string | null;
+};
+
+type HaccpOpeningBridgeState = {
+  assetCount: number;
+  loggedAssetCount: number;
+  openingChecklistStatus: HaccpChecklistProgress;
+  loading: boolean;
+  error: string | null;
+};
 
 function getRomeISODate() {
   try {
@@ -60,6 +107,16 @@ function getRomeISODate() {
   const yyyy = d.getFullYear();
   const mm = String(d.getMonth() + 1).padStart(2, "0");
   const dd = String(d.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function addDaysISO(dateISO: string, days: number) {
+  const [year, month, day] = dateISO.split("-").map(Number);
+  const dt = new Date(Date.UTC(year, (month ?? 1) - 1, day ?? 1));
+  dt.setUTCDate(dt.getUTCDate() + days);
+  const yyyy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(dt.getUTCDate()).padStart(2, "0");
   return `${yyyy}-${mm}-${dd}`;
 }
 
@@ -133,6 +190,30 @@ function toneClasses(tone: BlockCardProps["tone"] = "sky") {
         ring: "ring-sky-500/20",
         iconWrap: "bg-sky-500/15 text-sky-300",
         badge: "bg-sky-500/15 text-sky-200 border-sky-400/20",
+      };
+  }
+}
+
+function checklistStatusUi(status: HaccpChecklistProgress) {
+  switch (status) {
+    case "completed":
+      return {
+        label: "Checklist reale",
+        value: "Completata",
+        tone: "border-emerald-400/20 bg-emerald-500/15 text-emerald-200",
+      };
+    case "open":
+      return {
+        label: "Checklist reale",
+        value: "In corso",
+        tone: "border-amber-400/20 bg-amber-500/15 text-amber-200",
+      };
+    case "missing":
+    default:
+      return {
+        label: "Checklist reale",
+        value: "Non iniziata",
+        tone: "border-white/10 bg-white/5 text-white/70",
       };
   }
 }
@@ -218,6 +299,11 @@ function ServiceRadar(props: {
   departmentCount: number;
   departmentsLoading: boolean;
   departmentsError: string | null;
+  haccpLoading: boolean;
+  haccpError: string | null;
+  haccpAssetCount: number;
+  haccpLoggedAssetCount: number;
+  haccpOpeningChecklistStatus: HaccpChecklistProgress;
 }) {
   const departmentStatus = props.departmentsLoading
     ? "Caricamento"
@@ -225,17 +311,33 @@ function ServiceRadar(props: {
       ? `${props.departmentCount} reparti`
       : "Nessun reparto";
 
-  const radarState = props.departmentsError
-    ? "Verifica dati"
-    : props.departmentsLoading
-      ? "In aggiornamento"
-      : "Struttura pronta";
+  const haccpStatus = props.haccpLoading
+    ? "In aggiornamento"
+    : props.haccpError
+      ? "Verifica dati"
+      : props.haccpOpeningChecklistStatus === "completed" &&
+          (props.haccpAssetCount === 0 || props.haccpLoggedAssetCount > 0)
+        ? "Controlli vivi"
+        : "Da completare";
+
+  const radarState =
+    props.departmentsError || props.haccpError
+      ? "Verifica dati"
+      : props.departmentsLoading || props.haccpLoading
+        ? "In aggiornamento"
+        : "Struttura pronta";
 
   const suggestion = props.departmentsError
     ? "Controlla il caricamento dei reparti prima di usare questa pagina come base operativa."
-    : props.departmentCount > 0
-      ? "Verifica assegnazione tavoli, briefing team e reparti configurati prima dell'apertura."
-      : "Configura almeno un reparto operativo per collegare bene riordini, briefing e flusso ordini.";
+    : props.haccpError
+      ? "Il ponte HACCP è presente ma i dati del giorno non sono leggibili: verifica modulo HACCP e checklist."
+      : props.haccpOpeningChecklistStatus !== "completed"
+        ? "Completa la checklist HACCP apertura prima di partire, così Director e servizio leggono uno stato vero."
+        : props.haccpAssetCount > 0 && props.haccpLoggedAssetCount === 0
+          ? "Gli asset HACCP sono presenti ma manca ancora la registrazione temperature del giorno."
+          : props.departmentCount > 0
+            ? "Verifica assegnazione tavoli, briefing team, HACCP del giorno e reparti configurati prima dell'apertura."
+            : "Configura almeno un reparto operativo per collegare bene riordini, briefing e flusso ordini.";
 
   return (
     <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 shadow-[0_20px_80px_rgba(0,0,0,0.35)]">
@@ -248,7 +350,7 @@ function ServiceRadar(props: {
           <h2 className="text-lg font-semibold text-white">Service Radar</h2>
           <p className="text-sm text-white/60">Stato rapido e reale della pagina di apertura.</p>
 
-          <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+          <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-5">
             <div className="rounded-xl border border-white/10 bg-black/20 p-3">
               <div className="text-xs text-white/50">Pagina</div>
               <div className="text-lg font-semibold text-white">Pronta</div>
@@ -265,6 +367,11 @@ function ServiceRadar(props: {
             </div>
 
             <div className="rounded-xl border border-white/10 bg-black/20 p-3">
+              <div className="text-xs text-white/50">HACCP</div>
+              <div className="text-lg font-semibold text-emerald-300">{haccpStatus}</div>
+            </div>
+
+            <div className="rounded-xl border border-white/10 bg-black/20 p-3">
               <div className="text-xs text-white/50">Stato</div>
               <div className="text-lg font-semibold text-sky-300">{radarState}</div>
             </div>
@@ -275,8 +382,8 @@ function ServiceRadar(props: {
           </div>
 
           <div className="mt-3 text-xs text-white/45">
-            Nota pratica: qui non mostriamo numeri finti. I dati reali arriveranno collegando
-            checklist, HACCP, tavoli, briefing e ordini di servizio.
+            Nota pratica: qui non mostriamo numeri finti. Ora il ponte HACCP legge davvero
+            checklist apertura e temperature registrate del giorno.
           </div>
         </div>
       </div>
@@ -470,7 +577,19 @@ export default function ServiceStartPage() {
   const [openingSaveError, setOpeningSaveError] = useState<string | null>(null);
   const [openingSaveSuccess, setOpeningSaveSuccess] = useState<string | null>(null);
 
+  const [haccpOpeningBridge, setHaccpOpeningBridge] = useState<HaccpOpeningBridgeState>({
+    assetCount: 0,
+    loggedAssetCount: 0,
+    openingChecklistStatus: "missing",
+    loading: true,
+    error: null,
+  });
+
   const serviceDate = useMemo(() => getRomeISODate(), []);
+  const haccpHubHref = useMemo(
+    () => `/admin/haccp?date=${encodeURIComponent(serviceDate)}`,
+    [serviceDate],
+  );
 
   const openAssistant = useCallback((prefill: string) => {
     if (typeof window === "undefined") return;
@@ -634,7 +753,265 @@ export default function ServiceStartPage() {
     };
   }, [restaurantId]);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadHaccpOpeningBridge() {
+      if (!restaurantId) {
+        setHaccpOpeningBridge({
+          assetCount: 0,
+          loggedAssetCount: 0,
+          openingChecklistStatus: "missing",
+          loading: false,
+          error: null,
+        });
+        return;
+      }
+
+      setHaccpOpeningBridge((prev) => ({
+        ...prev,
+        loading: true,
+        error: null,
+      }));
+
+      try {
+        const startIso = `${serviceDate}T00:00:00`;
+        const endIso = `${addDaysISO(serviceDate, 1)}T00:00:00`;
+
+        const { data: assetData, error: assetError } = await supabase
+          .from("haccp_assets")
+          .select("id")
+          .eq("restaurant_id", restaurantId)
+          .eq("is_active", true);
+
+        if (assetError) throw assetError;
+
+        const assetIds = Array.isArray(assetData)
+          ? assetData
+              .filter((row): row is { id: string } => !!row && typeof row.id === "string")
+              .map((row) => row.id)
+          : [];
+
+        const { data: tempData, error: tempError } = await supabase
+          .from("haccp_temperature_logs")
+          .select("asset_id")
+          .eq("restaurant_id", restaurantId)
+          .gte("measured_at", startIso)
+          .lt("measured_at", endIso);
+
+        if (tempError) throw tempError;
+
+        const loggedAssetIds = new Set(
+          Array.isArray(tempData)
+            ? tempData
+                .filter(
+                  (row): row is { asset_id: string } =>
+                    !!row && typeof row.asset_id === "string",
+                )
+                .map((row) => row.asset_id)
+            : [],
+        );
+
+        const { data: checklistData, error: checklistError } = await supabase
+          .from("haccp_checklists")
+          .select("id,restaurant_id,code,title,is_active")
+          .eq("code", "opening")
+          .eq("is_active", true)
+          .or(`restaurant_id.eq.${restaurantId},restaurant_id.is.null`)
+          .order("restaurant_id", { ascending: false })
+          .limit(1);
+
+        if (checklistError) throw checklistError;
+
+        const checklistRaw = Array.isArray(checklistData) ? checklistData[0] : null;
+
+        let openingChecklistStatus: HaccpChecklistProgress = "missing";
+
+        if (
+          checklistRaw &&
+          typeof checklistRaw.id === "string" &&
+          typeof checklistRaw.code === "string" &&
+          typeof checklistRaw.title === "string"
+        ) {
+          const checklist: HaccpChecklistRow = {
+            id: checklistRaw.id,
+            restaurant_id:
+              typeof checklistRaw.restaurant_id === "string" ? checklistRaw.restaurant_id : null,
+            code: checklistRaw.code,
+            title: checklistRaw.title,
+            is_active: !!checklistRaw.is_active,
+          };
+
+          const { data: runData, error: runError } = await supabase
+            .from("haccp_checklist_runs")
+            .select("id,restaurant_id,checklist_id,run_date,status,completed_at,completed_by")
+            .eq("restaurant_id", restaurantId)
+            .eq("checklist_id", checklist.id)
+            .eq("run_date", serviceDate)
+            .maybeSingle();
+
+          if (runError) throw runError;
+
+          if (
+            runData &&
+            typeof runData.id === "string" &&
+            typeof runData.restaurant_id === "string" &&
+            typeof runData.checklist_id === "string" &&
+            typeof runData.run_date === "string" &&
+            typeof runData.status === "string"
+          ) {
+            const run: HaccpChecklistRunRow = {
+              id: runData.id,
+              restaurant_id: runData.restaurant_id,
+              checklist_id: runData.checklist_id,
+              run_date: runData.run_date,
+              status: runData.status as ChecklistRunStatus,
+              completed_at:
+                typeof runData.completed_at === "string" ? runData.completed_at : null,
+              completed_by:
+                typeof runData.completed_by === "string" ? runData.completed_by : null,
+            };
+
+            if (run.status === "completed") {
+              openingChecklistStatus = "completed";
+            } else {
+              const { data: itemsData, error: itemsError } = await supabase
+                .from("haccp_checklist_items")
+                .select("id,checklist_id,item_order,label,requires_note,is_critical")
+                .eq("checklist_id", checklist.id)
+                .order("item_order", { ascending: true });
+
+              if (itemsError) throw itemsError;
+
+              const items: HaccpChecklistItemRow[] = Array.isArray(itemsData)
+                ? itemsData
+                    .filter(
+                      (row): row is HaccpChecklistItemRow =>
+                        !!row &&
+                        typeof row.id === "string" &&
+                        typeof row.checklist_id === "string" &&
+                        typeof row.item_order === "number" &&
+                        typeof row.label === "string",
+                    )
+                    .map((row) => ({
+                      id: row.id,
+                      checklist_id: row.checklist_id,
+                      item_order: row.item_order,
+                      label: row.label,
+                      requires_note: !!row.requires_note,
+                      is_critical: !!row.is_critical,
+                    }))
+                : [];
+
+              const { data: runItemsData, error: runItemsError } = await supabase
+                .from("haccp_checklist_run_items")
+                .select("id,restaurant_id,run_id,item_id,ok,note")
+                .eq("run_id", run.id);
+
+              if (runItemsError) throw runItemsError;
+
+              const runItemsByItemId = Array.isArray(runItemsData)
+                ? runItemsData.reduce<Record<string, HaccpChecklistRunItemRow>>((acc, row) => {
+                    if (
+                      row &&
+                      typeof row.id === "string" &&
+                      typeof row.restaurant_id === "string" &&
+                      typeof row.run_id === "string" &&
+                      typeof row.item_id === "string"
+                    ) {
+                      acc[row.item_id] = {
+                        id: row.id,
+                        restaurant_id: row.restaurant_id,
+                        run_id: row.run_id,
+                        item_id: row.item_id,
+                        ok: typeof row.ok === "boolean" ? row.ok : null,
+                        note: typeof row.note === "string" ? row.note : null,
+                      };
+                    }
+                    return acc;
+                  }, {})
+                : {};
+
+              const answeredCount = items.filter(
+                (item) => typeof runItemsByItemId[item.id]?.ok === "boolean",
+              ).length;
+
+              openingChecklistStatus = answeredCount > 0 ? "open" : "missing";
+            }
+          }
+        }
+
+        if (cancelled) return;
+
+        setHaccpOpeningBridge({
+          assetCount: assetIds.length,
+          loggedAssetCount: loggedAssetIds.size,
+          openingChecklistStatus,
+          loading: false,
+          error: null,
+        });
+      } catch (error: unknown) {
+        if (cancelled) return;
+
+        const message =
+          error instanceof Error ? error.message : "Impossibile leggere lo stato HACCP del giorno.";
+
+        setHaccpOpeningBridge({
+          assetCount: 0,
+          loggedAssetCount: 0,
+          openingChecklistStatus: "missing",
+          loading: false,
+          error: message,
+        });
+      }
+    }
+
+    void loadHaccpOpeningBridge();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [restaurantId, serviceDate]);
+
   const departmentNames = useMemo(() => departments.map((dept) => dept.name), [departments]);
+
+  const haccpOpeningUi = useMemo(
+    () => checklistStatusUi(haccpOpeningBridge.openingChecklistStatus),
+    [haccpOpeningBridge.openingChecklistStatus],
+  );
+
+  const haccpItems = useMemo(() => {
+    if (haccpOpeningBridge.loading) {
+      return [
+        "Lettura in corso dello stato HACCP del giorno",
+        "Checklist apertura e temperature stanno arrivando dal modulo reale",
+        "Apri il centro HACCP per operare direttamente sui controlli",
+      ];
+    }
+
+    if (haccpOpeningBridge.error) {
+      return [
+        "Bridge HACCP presente ma dati del giorno non leggibili",
+        "Verifica checklist apertura e temperature nel modulo HACCP",
+        "Controlla che seed e run del giorno siano accessibili",
+      ];
+    }
+
+    return [
+      `Checklist apertura: ${haccpOpeningUi.value}`,
+      haccpOpeningBridge.assetCount > 0
+        ? `Temperature registrate oggi: ${haccpOpeningBridge.loggedAssetCount}/${haccpOpeningBridge.assetCount} asset`
+        : "Nessun asset HACCP attivo configurato",
+      "Apri il centro HACCP per checklist, temperature e note correttive",
+      "Lo stato mostrato qui è letto da dati reali del turno",
+    ];
+  }, [
+    haccpOpeningBridge.assetCount,
+    haccpOpeningBridge.error,
+    haccpOpeningBridge.loading,
+    haccpOpeningBridge.loggedAssetCount,
+    haccpOpeningUi.value,
+  ]);
 
   return (
     <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(56,189,248,0.10),transparent_28%),radial-gradient(circle_at_right,rgba(99,102,241,0.10),transparent_24%),linear-gradient(to_bottom,#0a0f1c,#090d18,#070b14)] text-white">
@@ -703,6 +1080,11 @@ export default function ServiceStartPage() {
           departmentCount={departmentNames.length}
           departmentsLoading={departmentsLoading}
           departmentsError={departmentsError}
+          haccpLoading={haccpOpeningBridge.loading}
+          haccpError={haccpOpeningBridge.error}
+          haccpAssetCount={haccpOpeningBridge.assetCount}
+          haccpLoggedAssetCount={haccpOpeningBridge.loggedAssetCount}
+          haccpOpeningChecklistStatus={haccpOpeningBridge.openingChecklistStatus}
         />
 
         <ServiceTimelineAI />
@@ -752,19 +1134,67 @@ export default function ServiceStartPage() {
             ]}
           />
 
-          <BlockCard
-            icon={ShieldCheck}
-            title="HACCP apertura"
-            subtitle="La sicurezza resta nel flusso."
-            tone="emerald"
-            items={[
-              "Checklist apertura",
-              "Temperature giornaliere",
-              "Eventuali note obbligatorie",
-              "Collegamento run HACCP",
-            ]}
-            badgeLabel="Da collegare"
-          />
+          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-emerald-500/20 backdrop-blur">
+            <div className="flex items-start gap-4">
+              <div className="rounded-2xl bg-emerald-500/15 p-3 text-emerald-300">
+                <ShieldCheck className="h-5 w-5" />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base font-semibold text-white">HACCP apertura</h2>
+                  <span
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${haccpOpeningUi.tone}`}
+                  >
+                    {haccpOpeningUi.label}
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-white/60">
+                  La sicurezza resta nel flusso, ma adesso legge davvero checklist apertura e
+                  temperature del giorno.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 space-y-2">
+              {haccpItems.map((item) => (
+                <div
+                  key={item}
+                  className="flex items-start gap-3 rounded-2xl border border-white/6 bg-black/20 px-3 py-2.5"
+                >
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-white/45" />
+                  <span className="text-sm text-white/80">{item}</span>
+                </div>
+              ))}
+            </div>
+
+            {haccpOpeningBridge.error ? (
+              <div className="mt-4 rounded-2xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100">
+                {haccpOpeningBridge.error}
+              </div>
+            ) : null}
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Link
+                href={haccpHubHref}
+                className="inline-flex items-center gap-2 rounded-2xl border border-emerald-400/20 bg-emerald-500/10 px-4 py-3 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-500/15"
+              >
+                <Thermometer className="h-4 w-4" />
+                Apri centro HACCP
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+
+              <ActionChip
+                icon={BookOpen}
+                label="Procedura HACCP"
+                onClick={() =>
+                  openDocs(
+                    "Procedura HACCP di apertura servizio: checklist apertura, temperature giornaliere e controlli iniziali.",
+                  )
+                }
+              />
+            </div>
+          </section>
 
           <BlockCard
             icon={Users2}
@@ -790,7 +1220,7 @@ export default function ServiceStartPage() {
               "Conferma inizio servizio",
               "Memoria operativa futura",
             ]}
-            badgeLabel="Da rendere attivo"
+            badgeLabel="Persistenza attiva sotto"
           />
         </section>
 
