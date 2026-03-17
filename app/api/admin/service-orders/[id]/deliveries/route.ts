@@ -3,6 +3,59 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import crypto from "crypto";
 
+type JsonObject = Record<string, unknown>;
+
+type OrderRow = {
+  id?: unknown;
+  restaurant_id?: unknown;
+};
+
+type MembershipRow = {
+  user_id?: unknown;
+  restaurant_id?: unknown;
+  role?: unknown;
+};
+
+type StaffPeopleRow = {
+  full_name?: unknown;
+};
+
+type DeliveryRow = {
+  id?: unknown;
+  order_id?: unknown;
+  restaurant_id?: unknown;
+  staff_id?: unknown;
+  phone?: unknown;
+  status?: unknown;
+  opened_at?: unknown;
+  sent_at?: unknown;
+  created_at?: unknown;
+  updated_at?: unknown;
+  meta?: unknown;
+  request_id?: unknown;
+  actor_user_id?: unknown;
+  dispatch_token?: unknown;
+  dispatch_token_expires_at?: unknown;
+  staff_name?: unknown;
+  staff_people?: StaffPeopleRow | StaffPeopleRow[] | null;
+};
+
+type PostgrestLikeError = {
+  code?: unknown;
+  message?: unknown;
+};
+
+type DeliveryPostBody = {
+  phone?: unknown;
+  staff_id?: unknown;
+  status?: unknown;
+  meta?: unknown;
+  request_id?: unknown;
+  generate_dispatch_link?: unknown;
+  dispatch_link?: unknown;
+  dispatch_expiry_hours?: unknown;
+};
+
 function mustEnv(name: string) {
   const v = process.env[name];
   return v && String(v).trim() ? String(v).trim() : null;
@@ -45,6 +98,14 @@ function parseCookieHeader(cookieHeader: string | null): Record<string, string> 
   return out;
 }
 
+function safeDecodeURIComponent(value: string) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 function extractBearerToken(req: NextRequest): string {
   const auth = req.headers.get("authorization");
   if (auth && /^Bearer\s+/i.test(auth)) {
@@ -54,22 +115,25 @@ function extractBearerToken(req: NextRequest): string {
 
   const cookies = parseCookieHeader(req.headers.get("cookie"));
   const direct = cookies["sb-access-token"];
-  if (direct) return decodeURIComponent(direct);
+  if (direct) return safeDecodeURIComponent(direct);
 
   const authed = cookies["auth-token"];
-  if (authed) return decodeURIComponent(authed);
+  if (authed) return safeDecodeURIComponent(authed);
 
   const authTokenCookieKey = Object.keys(cookies).find((k) => /^sb-.*-auth-token$/i.test(k));
   if (authTokenCookieKey) {
     const raw = cookies[authTokenCookieKey];
     try {
-      const decoded = decodeURIComponent(raw);
-      const obj = JSON.parse(decoded);
+      const decoded = safeDecodeURIComponent(raw);
+      const obj = JSON.parse(decoded) as JsonObject;
       const t =
-        obj?.access_token ||
-        obj?.currentSession?.access_token ||
-        obj?.session?.access_token ||
-        "";
+        (typeof obj.access_token === "string" ? obj.access_token : "") ||
+        (typeof (obj.currentSession as JsonObject | undefined)?.access_token === "string"
+          ? String((obj.currentSession as JsonObject).access_token)
+          : "") ||
+        (typeof (obj.session as JsonObject | undefined)?.access_token === "string"
+          ? String((obj.session as JsonObject).access_token)
+          : "");
       if (t && typeof t === "string") return t.trim();
     } catch {
       // ignore
@@ -89,18 +153,21 @@ function isValidUuid(v: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
 }
 
-function isPlainObject(v: unknown): v is Record<string, any> {
+function isPlainObject(v: unknown): v is Record<string, unknown> {
   if (!v || typeof v !== "object") return false;
   const proto = Object.getPrototypeOf(v);
   return proto === Object.prototype || proto === null;
 }
 
-function normalizeMeta(v: unknown): Record<string, any> {
+function normalizeMeta(v: unknown): Record<string, unknown> {
   return isPlainObject(v) ? v : {};
 }
 
-function clampInt(n: any) {
-  const x = Number.isFinite(n) ? Number(n) : parseInt(String(n || "0"), 10);
+function clampInt(n: unknown) {
+  const x =
+    typeof n === "number" && Number.isFinite(n)
+      ? n
+      : parseInt(String(n || "0"), 10);
   if (!Number.isFinite(x)) return 0;
   return Math.max(0, Math.floor(x));
 }
@@ -127,14 +194,24 @@ function devIdempoBump(params: {
   const hit_type = params.hit_type || (deduped ? "idempotent" : "normal");
 
   try {
-    const g = globalThis as any;
+    type IdempoCounters = {
+      hits: number;
+      dedupes: number;
+      byEndpoint: Record<string, { hits: number; dedupes: number }>;
+    };
+
+    const g = globalThis as typeof globalThis & {
+      __WEPAX_IDEMPO__?: IdempoCounters;
+    };
+
     if (!g.__WEPAX_IDEMPO__) {
       g.__WEPAX_IDEMPO__ = {
         hits: 0,
         dedupes: 0,
-        byEndpoint: {} as Record<string, { hits: number; dedupes: number }>,
+        byEndpoint: {},
       };
     }
+
     g.__WEPAX_IDEMPO__.hits = clampInt(g.__WEPAX_IDEMPO__.hits) + 1;
     if (deduped) g.__WEPAX_IDEMPO__.dedupes = clampInt(g.__WEPAX_IDEMPO__.dedupes) + 1;
 
@@ -161,7 +238,7 @@ function devIdempoBump(params: {
   }
 }
 
-function getRequestId(req: NextRequest, body: any): string {
+function getRequestId(req: NextRequest, body: DeliveryPostBody | null): string {
   const h =
     req.headers.get("x-request-id") ||
     req.headers.get("x-idempotency-key") ||
@@ -175,6 +252,7 @@ function getRequestId(req: NextRequest, body: any): string {
 }
 
 type DeliveryStatus = "draft" | "opened" | "sent_manual" | "failed";
+
 function normalizeStatus(v: unknown): DeliveryStatus {
   const s = String(v ?? "").trim();
   if (s === "opened" || s === "sent_manual" || s === "failed") return s;
@@ -188,7 +266,10 @@ function safeBool(v: unknown): boolean {
 }
 
 function normalizeDispatchExpiryHours(v: unknown): number {
-  const raw = Number.isFinite(v) ? Number(v) : parseInt(String(v ?? "72"), 10);
+  const raw =
+    typeof v === "number" && Number.isFinite(v)
+      ? v
+      : parseInt(String(v ?? "72"), 10);
   if (!Number.isFinite(raw)) return 72;
   return Math.max(1, Math.min(24 * 30, Math.floor(raw)));
 }
@@ -223,7 +304,7 @@ function buildDispatchUrl(origin: string, token: string): string {
   return `${origin.replace(/\/+$/, "")}/d/${encodeURIComponent(token)}`;
 }
 
-function extractStaffName(row: any): string | null {
+function extractStaffName(row: DeliveryRow | null | undefined): string | null {
   const direct = safeStr(row?.staff_name, 160);
   if (direct) return direct;
 
@@ -234,11 +315,11 @@ function extractStaffName(row: any): string | null {
     return fullName || null;
   }
 
-  const fullName = safeStr(rel?.full_name, 160);
+  const fullName = safeStr((rel as StaffPeopleRow | null | undefined)?.full_name, 160);
   return fullName || null;
 }
 
-function toDeliveryDto(row: any, origin: string) {
+function toDeliveryDto(row: DeliveryRow, origin: string) {
   const dispatchToken = safeStr(row?.dispatch_token, 200) || null;
   const staffName = extractStaffName(row);
 
@@ -251,7 +332,28 @@ function toDeliveryDto(row: any, origin: string) {
   };
 }
 
-export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+function getPostgrestMessage(error: unknown, fallback: string) {
+  const message = (error as PostgrestLikeError | null)?.message;
+  return typeof message === "string" && message.trim() ? message : fallback;
+}
+
+function getOrderRestaurantId(row: unknown): string {
+  return row && typeof (row as OrderRow).restaurant_id === "string"
+    ? String((row as OrderRow).restaurant_id).trim()
+    : "";
+}
+
+function getOrderId(row: unknown): string {
+  return row && typeof (row as OrderRow).id === "string"
+    ? String((row as OrderRow).id).trim()
+    : "";
+}
+
+function hasMembership(row: unknown): boolean {
+  return !!(row && typeof (row as MembershipRow).user_id === "string" && String((row as MembershipRow).user_id).trim());
+}
+
+export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await ctx.params;
     const orderId = String(id || "").trim();
@@ -269,7 +371,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
       );
     }
 
-    const token = extractBearerToken(_req);
+    const token = extractBearerToken(req);
     if (!token) {
       return NextResponse.json({ ok: false, error: "Accesso non autorizzato." }, { status: 401 });
     }
@@ -301,8 +403,9 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
       return NextResponse.json({ ok: false, error: "Errore lettura ordine." }, { status: 500 });
     }
 
-    const restaurantId = String((ord as any)?.restaurant_id || "").trim();
-    if (!(ord as any)?.id || !restaurantId || !isValidUuid(restaurantId)) {
+    const restaurantId = getOrderRestaurantId(ord);
+    const foundOrderId = getOrderId(ord);
+    if (!foundOrderId || !restaurantId || !isValidUuid(restaurantId)) {
       return NextResponse.json({ ok: false, error: "Ordine non trovato." }, { status: 404 });
     }
 
@@ -313,7 +416,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
       .eq("user_id", user.id)
       .maybeSingle();
 
-    if (memErr || !(mem as any)?.user_id) {
+    if (memErr || !hasMembership(mem)) {
       return NextResponse.json(
         { ok: false, error: "Permesso negato per questo ristorante." },
         { status: 403 },
@@ -323,8 +426,8 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
     const { data: rows, error: qErr } = await admin
       .from("ops_service_order_deliveries")
       .select(
-  "id,order_id,restaurant_id,staff_id,phone,status,opened_at,sent_at,created_at,updated_at,meta,request_id,actor_user_id,dispatch_token,dispatch_token_expires_at,staff_people(full_name)",
-)
+        "id,order_id,restaurant_id,staff_id,phone,status,opened_at,sent_at,created_at,updated_at,meta,request_id,actor_user_id,dispatch_token,dispatch_token_expires_at,staff_people(full_name)",
+      )
       .eq("restaurant_id", restaurantId)
       .eq("order_id", orderId)
       .order("created_at", { ascending: false });
@@ -333,10 +436,12 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
       return NextResponse.json({ ok: false, error: "Errore lettura consegne." }, { status: 500 });
     }
 
-    const origin = getRequestOrigin(_req);
+    const origin = getRequestOrigin(req);
     return NextResponse.json({
       ok: true,
-      deliveries: Array.isArray(rows) ? rows.map((r) => toDeliveryDto(r, origin)) : [],
+      deliveries: Array.isArray(rows)
+        ? rows.map((r) => toDeliveryDto((r ?? {}) as DeliveryRow, origin))
+        : [],
     });
   } catch {
     return NextResponse.json({ ok: false, error: "Errore imprevisto." }, { status: 500 });
@@ -351,7 +456,8 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       return NextResponse.json({ ok: false, error: "Ordine non valido." }, { status: 400 });
     }
 
-    const body = await req.json().catch(() => null);
+    const bodyRaw = (await req.json().catch(() => null)) as unknown;
+    const body = bodyRaw && typeof bodyRaw === "object" ? (bodyRaw as DeliveryPostBody) : null;
 
     const phone = safeStr(body?.phone, 40);
     const staffId = String(body?.staff_id || "").trim();
@@ -416,8 +522,9 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       return NextResponse.json({ ok: false, error: "Errore lettura ordine." }, { status: 500 });
     }
 
-    const restaurantId = String((ord as any)?.restaurant_id || "").trim();
-    if (!(ord as any)?.id || !restaurantId || !isValidUuid(restaurantId)) {
+    const restaurantId = getOrderRestaurantId(ord);
+    const foundOrderId = getOrderId(ord);
+    if (!foundOrderId || !restaurantId || !isValidUuid(restaurantId)) {
       devIdempoBump({
         endpoint: "admin/service-orders/deliveries",
         restaurant_id: restaurantId || "unknown",
@@ -435,7 +542,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       .eq("user_id", user.id)
       .maybeSingle();
 
-    if (memErr || !(mem as any)?.user_id) {
+    if (memErr || !hasMembership(mem)) {
       devIdempoBump({
         endpoint: "admin/service-orders/deliveries",
         restaurant_id: restaurantId,
@@ -470,7 +577,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       ? new Date(now.getTime() + dispatchExpiryHours * 60 * 60 * 1000).toISOString()
       : null;
 
-    const meta = {
+    const meta: Record<string, unknown> = {
       ...baseMeta,
       ...(requestId ? { request_id: requestId } : {}),
       ...(wantsDispatchLink
@@ -510,7 +617,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
         );
       }
 
-      if (existing && typeof (existing as any)?.id === "string") {
+      if (existing && typeof (existing as DeliveryRow).id === "string") {
         devIdempoBump({
           endpoint: "admin/service-orders/deliveries",
           restaurant_id: restaurantId,
@@ -522,7 +629,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
         const origin = getRequestOrigin(req);
         return NextResponse.json({
           ok: true,
-          delivery: toDeliveryDto(existing, origin),
+          delivery: toDeliveryDto(existing as DeliveryRow, origin),
           deduped: true,
         });
       }
@@ -564,7 +671,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
           .limit(1)
           .maybeSingle();
 
-        if (!exErr2 && existing2 && typeof (existing2 as any)?.id === "string") {
+        if (!exErr2 && existing2 && typeof (existing2 as DeliveryRow).id === "string") {
           devIdempoBump({
             endpoint: "admin/service-orders/deliveries",
             restaurant_id: restaurantId,
@@ -576,7 +683,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
           const origin = getRequestOrigin(req);
           return NextResponse.json({
             ok: true,
-            delivery: toDeliveryDto(existing2, origin),
+            delivery: toDeliveryDto(existing2 as DeliveryRow, origin),
             deduped: true,
           });
         }
@@ -591,7 +698,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       });
 
       return NextResponse.json(
-        { ok: false, error: insErr.message || "Errore creazione consegna." },
+        { ok: false, error: getPostgrestMessage(insErr, "Errore creazione consegna.") },
         { status: 500 },
       );
     }
@@ -607,7 +714,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     const origin = getRequestOrigin(req);
     return NextResponse.json({
       ok: true,
-      delivery: inserted ? toDeliveryDto(inserted, origin) : null,
+      delivery: inserted ? toDeliveryDto(inserted as DeliveryRow, origin) : null,
       deduped: false,
     });
   } catch {
