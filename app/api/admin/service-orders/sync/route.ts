@@ -3,6 +3,23 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import crypto from "crypto";
 
+type JsonObject = Record<string, unknown>;
+
+type InsertedIdRow = {
+  id?: unknown;
+};
+
+type MembershipRow = {
+  user_id?: unknown;
+  restaurant_id?: unknown;
+  role?: unknown;
+};
+
+type PostgrestLikeError = {
+  code?: unknown;
+  message?: unknown;
+};
+
 function mustEnv(name: string) {
   const v = process.env[name];
   return v && String(v).trim() ? String(v).trim() : null;
@@ -45,31 +62,39 @@ function parseCookieHeader(cookieHeader: string | null): Record<string, string> 
   return out;
 }
 
+function safeDecodeURIComponent(value: string) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 function extractBearerToken(req: NextRequest): string {
-  // 1) Authorization: Bearer <token>
   const auth = req.headers.get("authorization");
   if (auth && /^Bearer\s+/i.test(auth)) {
     const t = auth.replace(/^Bearer\s+/i, "").trim();
     if (t) return t;
   }
 
-  // 2) Cookie: sb-access-token=<token>
   const cookies = parseCookieHeader(req.headers.get("cookie"));
   const direct = cookies["sb-access-token"];
-  if (direct) return decodeURIComponent(direct);
+  if (direct) return safeDecodeURIComponent(direct);
 
-  // 3) Cookie: sb-<projectref>-auth-token=<urlencoded json>
   const authTokenCookieKey = Object.keys(cookies).find((k) => /^sb-.*-auth-token$/i.test(k));
   if (authTokenCookieKey) {
     const raw = cookies[authTokenCookieKey];
     try {
-      const decoded = decodeURIComponent(raw);
-      const obj = JSON.parse(decoded);
+      const decoded = safeDecodeURIComponent(raw);
+      const obj = JSON.parse(decoded) as JsonObject;
       const t =
-        obj?.access_token ||
-        obj?.currentSession?.access_token ||
-        obj?.session?.access_token ||
-        "";
+        (typeof obj.access_token === "string" ? obj.access_token : "") ||
+        (typeof (obj.currentSession as JsonObject | undefined)?.access_token === "string"
+          ? String((obj.currentSession as JsonObject).access_token)
+          : "") ||
+        (typeof (obj.session as JsonObject | undefined)?.access_token === "string"
+          ? String((obj.session as JsonObject).access_token)
+          : "");
       if (t && typeof t === "string") return t.trim();
     } catch {
       // ignore
@@ -93,8 +118,11 @@ function isISODate(v: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(v);
 }
 
-function clampInt(n: any) {
-  const x = Number.isFinite(n) ? Number(n) : parseInt(String(n || "0"), 10);
+function clampInt(n: unknown) {
+  const x =
+    typeof n === "number" && Number.isFinite(n)
+      ? n
+      : parseInt(String(n || "0"), 10);
   if (!Number.isFinite(x)) return 0;
   return Math.max(0, Math.floor(x));
 }
@@ -102,37 +130,27 @@ function clampInt(n: any) {
 function normalizeRequestId(raw: unknown) {
   const s = safeStr(raw, 160);
   if (!s) return "";
-  // Evita spazi/robe strane, ma non essere troppo aggressivo
   return s.replace(/\s+/g, " ").trim();
 }
 
-function getRequestId(req: NextRequest, body: any): string {
-  // 1) Header standard / idempotency
+function getRequestId(req: NextRequest, body: SyncPayload | null): string {
   const h1 = req.headers.get("x-request-id");
   const h2 = req.headers.get("x-idempotency-key");
   const h3 = req.headers.get("idempotency-key");
   const fromHeader = normalizeRequestId(h1 || h2 || h3);
 
-  // 2) Body (se client lo manda)
   const fromBody = normalizeRequestId(body?.request_id);
 
   const picked = fromHeader || fromBody;
   if (picked) return picked;
 
-  // 3) Fallback (server-generated)
   try {
     return crypto.randomUUID();
   } catch {
-    // ultra fallback
     return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
   }
 }
 
-/**
- * Enterprise 2030 (Dev-only): idempotency telemetry
- * - No request_id in chiaro (solo hash corto)
- * - No impatto in produzione
- */
 function devIdempoHashShort(raw: string) {
   const s = safeStr(raw, 256);
   if (!s) return "";
@@ -155,10 +173,24 @@ function devIdempoBump(params: {
   const hit_type = params.hit_type || (deduped ? "idempotent" : "normal");
 
   try {
-    const g = globalThis as any;
+    type IdempoCounters = {
+      hits: number;
+      dedupes: number;
+      byEndpoint: Record<string, { hits: number; dedupes: number }>;
+    };
+
+    const g = globalThis as typeof globalThis & {
+      __WEPAX_IDEMPO__?: IdempoCounters;
+    };
+
     if (!g.__WEPAX_IDEMPO__) {
-      g.__WEPAX_IDEMPO__ = { hits: 0, dedupes: 0, byEndpoint: {} as Record<string, { hits: number; dedupes: number }> };
+      g.__WEPAX_IDEMPO__ = {
+        hits: 0,
+        dedupes: 0,
+        byEndpoint: {},
+      };
     }
+
     g.__WEPAX_IDEMPO__.hits = clampInt(g.__WEPAX_IDEMPO__.hits) + 1;
     if (deduped) g.__WEPAX_IDEMPO__.dedupes = clampInt(g.__WEPAX_IDEMPO__.dedupes) + 1;
 
@@ -167,7 +199,6 @@ function devIdempoBump(params: {
     if (deduped) cur.dedupes = clampInt(cur.dedupes) + 1;
     g.__WEPAX_IDEMPO__.byEndpoint[endpoint] = cur;
 
-    // Log minimale: niente PII, niente request_id in chiaro
     console.debug("[idempo]", {
       endpoint,
       restaurant_id,
@@ -182,38 +213,24 @@ function devIdempoBump(params: {
       },
     });
   } catch {
-    // Non deve mai rompere l'endpoint
+    // must never break endpoint
   }
 }
 
 type SyncPayload = {
   restaurant_id: string;
   service_date: string;
-
-  // idempotenza (opzionale)
   request_id?: string;
-
-  // “evento”
   event_type?: string;
   event_time?: string;
   location?: string;
-
-  // pax
   adults?: number;
   children?: number;
-
-  // referente
   contact_name?: string;
   contact_phone?: string;
-
-  // contenuti
   menu?: string;
   drinks?: string;
-
-  // per reparto
   dept_tasks?: Record<string, string>;
-
-  // interno
   recommendations?: string;
   internal_notes?: string;
 };
@@ -287,7 +304,6 @@ function buildOrderMessage(p: SyncPayload) {
     lines.push("");
   }
 
-  // Reparti: testo “pulito” (solo se c’è qualcosa)
   const tasks = p.dept_tasks && typeof p.dept_tasks === "object" ? p.dept_tasks : null;
   if (tasks) {
     const entries = Object.entries(tasks).filter(([, v]) => safeStr(v, 2000));
@@ -321,15 +337,29 @@ function buildOrderMessage(p: SyncPayload) {
   return lines.join("\n").trim();
 }
 
+function getPostgrestCode(error: unknown) {
+  const code = (error as PostgrestLikeError | null)?.code;
+  return typeof code === "string" ? code : "";
+}
+
+function getPostgrestMessage(error: unknown, fallback: string) {
+  const message = (error as PostgrestLikeError | null)?.message;
+  return typeof message === "string" && message.trim() ? message : fallback;
+}
+
 export async function POST(req: NextRequest) {
   try {
-    const body = (await req.json().catch(() => null)) as SyncPayload | null;
+    const bodyRaw = (await req.json().catch(() => null)) as unknown;
+    const body = bodyRaw && typeof bodyRaw === "object" ? (bodyRaw as SyncPayload) : null;
 
     const restaurantId = String(body?.restaurant_id || "").trim();
     const serviceDate = String(body?.service_date || "").trim();
 
     if (!restaurantId || !isValidUuid(restaurantId)) {
-      return NextResponse.json({ ok: false, error: "Ristorante mancante o non valido." }, { status: 400 });
+      return NextResponse.json(
+        { ok: false, error: "Ristorante mancante o non valido." },
+        { status: 400 },
+      );
     }
     if (!serviceDate || !isISODate(serviceDate)) {
       return NextResponse.json({ ok: false, error: "Data non valida." }, { status: 400 });
@@ -339,10 +369,12 @@ export async function POST(req: NextRequest) {
     const anonKey = getAnonKey();
     const serviceKey = getServiceRoleKey();
     if (!url || !anonKey || !serviceKey) {
-      return NextResponse.json({ ok: false, error: "Configurazione server incompleta." }, { status: 500 });
+      return NextResponse.json(
+        { ok: false, error: "Configurazione server incompleta." },
+        { status: 500 },
+      );
     }
 
-    // Auth (fail-closed)
     const token = extractBearerToken(req);
     if (!token) {
       return NextResponse.json({ ok: false, error: "Accesso non autorizzato." }, { status: 401 });
@@ -359,7 +391,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "Accesso non autorizzato." }, { status: 401 });
     }
 
-    // Admin client (service role) + membership gate
     const admin = createClient(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
       global: { headers: { "X-Client-Info": "wepax-admin-service-orders-sync" } },
@@ -373,17 +404,19 @@ export async function POST(req: NextRequest) {
       .maybeSingle();
 
     const memUserId =
-      mem && typeof (mem as { user_id?: unknown }).user_id === "string"
-        ? String((mem as { user_id: string }).user_id)
+      mem && typeof (mem as MembershipRow).user_id === "string"
+        ? String((mem as MembershipRow).user_id)
         : "";
 
     if (memErr || !memUserId) {
-      return NextResponse.json({ ok: false, error: "Permesso negato per questo ristorante." }, { status: 403 });
+      return NextResponse.json(
+        { ok: false, error: "Permesso negato per questo ristorante." },
+        { status: 403 },
+      );
     }
 
     const requestId = getRequestId(req, body);
 
-    // ====== IDEMPOTENZA HARD: se già creato con questo request_id, ritorna quello ======
     if (requestId) {
       const { data: byReq, error: byReqErr } = await admin
         .from("ops_service_orders")
@@ -402,12 +435,15 @@ export async function POST(req: NextRequest) {
           deduped: false,
           hit_type: "normal",
         });
-        return NextResponse.json({ ok: false, error: "Errore verifica idempotenza ordine." }, { status: 500 });
+        return NextResponse.json(
+          { ok: false, error: "Errore verifica idempotenza ordine." },
+          { status: 500 },
+        );
       }
 
       const byReqId =
-        byReq && typeof (byReq as { id?: unknown }).id === "string"
-          ? String((byReq as { id: string }).id)
+        byReq && typeof (byReq as InsertedIdRow).id === "string"
+          ? String((byReq as InsertedIdRow).id)
           : "";
 
       if (byReqId) {
@@ -471,7 +507,6 @@ export async function POST(req: NextRequest) {
       source: "staff_service_orders",
     };
 
-    // Dedup soft: stesso giorno + stessa “kind”
     const { data: existing, error: exErr } = await admin
       .from("ops_service_orders")
       .select("id,created_at")
@@ -490,16 +525,17 @@ export async function POST(req: NextRequest) {
         deduped: false,
         hit_type: "normal",
       });
-      // Non failiamo “a caso”: diamo errore chiaro
-      return NextResponse.json({ ok: false, error: "Errore ricerca ordine esistente." }, { status: 500 });
+      return NextResponse.json(
+        { ok: false, error: "Errore ricerca ordine esistente." },
+        { status: 500 },
+      );
     }
 
     const existingId =
-      existing && typeof (existing as { id?: unknown }).id === "string"
-        ? String((existing as { id: string }).id)
+      existing && typeof (existing as InsertedIdRow).id === "string"
+        ? String((existing as InsertedIdRow).id)
         : "";
 
-    // Update se esiste
     if (existingId) {
       const { data: updated, error: upErr } = await admin
         .from("ops_service_orders")
@@ -507,6 +543,7 @@ export async function POST(req: NextRequest) {
           title,
           message,
           targets,
+          request_id: requestId || null,
           actor_user_id: user.id,
           updated_at: now,
         })
@@ -523,12 +560,15 @@ export async function POST(req: NextRequest) {
           deduped: false,
           hit_type: "normal",
         });
-        return NextResponse.json({ ok: false, error: upErr.message || "Errore aggiornamento ordine." }, { status: 500 });
+        return NextResponse.json(
+          { ok: false, error: getPostgrestMessage(upErr, "Errore aggiornamento ordine.") },
+          { status: 500 },
+        );
       }
 
       const updatedId =
-        updated && typeof (updated as { id?: unknown }).id === "string"
-          ? String((updated as { id: string }).id)
+        updated && typeof (updated as InsertedIdRow).id === "string"
+          ? String((updated as InsertedIdRow).id)
           : existingId;
 
       devIdempoBump({
@@ -545,7 +585,6 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Insert se non esiste
     const { data: inserted, error: insErr } = await admin
       .from("ops_service_orders")
       .insert({
@@ -565,10 +604,9 @@ export async function POST(req: NextRequest) {
       .maybeSingle();
 
     if (insErr) {
-      const code = String((insErr as any)?.code || "");
-      const msg = String((insErr as any)?.message || "");
+      const code = getPostgrestCode(insErr);
+      const msg = getPostgrestMessage(insErr, "");
 
-      // Race: due richieste uguali con stesso request_id
       if (requestId && (code === "23505" || /duplicate key/i.test(msg))) {
         const { data: again, error: againErr } = await admin
           .from("ops_service_orders")
@@ -581,8 +619,8 @@ export async function POST(req: NextRequest) {
 
         if (!againErr) {
           const againId =
-            again && typeof (again as { id?: unknown }).id === "string"
-              ? String((again as { id: string }).id)
+            again && typeof (again as InsertedIdRow).id === "string"
+              ? String((again as InsertedIdRow).id)
               : null;
           if (againId) {
             devIdempoBump({
@@ -609,12 +647,15 @@ export async function POST(req: NextRequest) {
         deduped: false,
         hit_type: "normal",
       });
-      return NextResponse.json({ ok: false, error: (insErr as any).message || "Errore creazione ordine." }, { status: 500 });
+      return NextResponse.json(
+        { ok: false, error: getPostgrestMessage(insErr, "Errore creazione ordine.") },
+        { status: 500 },
+      );
     }
 
     const insertedId =
-      inserted && typeof (inserted as { id?: unknown }).id === "string"
-        ? String((inserted as { id: string }).id)
+      inserted && typeof (inserted as InsertedIdRow).id === "string"
+        ? String((inserted as InsertedIdRow).id)
         : null;
 
     devIdempoBump({
@@ -624,6 +665,7 @@ export async function POST(req: NextRequest) {
       deduped: false,
       hit_type: "normal",
     });
+
     return NextResponse.json({
       ok: true,
       order_id: insertedId,
