@@ -102,6 +102,8 @@ type HaccpClosingBridgeState = {
   error: string | null;
 };
 
+type HaccpReadinessTone = "ok" | "warn" | "critical" | "neutral";
+
 function getTodayISO() {
   try {
     const s = new Date().toLocaleDateString("en-CA", {
@@ -204,23 +206,54 @@ function checklistStatusUi(status: HaccpChecklistProgress) {
   switch (status) {
     case "completed":
       return {
-        label: "Checklist reale",
+        label: "Checklist del giorno",
         value: "Completata",
         tone: "border-emerald-400/20 bg-emerald-500/15 text-emerald-200",
       };
     case "open":
       return {
-        label: "Checklist reale",
+        label: "Checklist del giorno",
         value: "In corso",
         tone: "border-amber-400/20 bg-amber-500/15 text-amber-200",
       };
     case "missing":
     default:
       return {
-        label: "Checklist reale",
-        value: "Non iniziata",
+        label: "Checklist del giorno",
+        value: "Non avviata",
         tone: "border-white/10 bg-white/5 text-white/70",
       };
+  }
+}
+
+function getHaccpReadinessTone(state: HaccpClosingBridgeState): HaccpReadinessTone {
+  if (state.loading || state.error) return "neutral";
+  if (state.outOfRangeAssetCount > 0) return "critical";
+  if (state.closingChecklistStatus !== "completed") return "warn";
+  if (state.missingAssetCount > 0) return "warn";
+  return "ok";
+}
+
+function getHaccpReadinessLabel(state: HaccpClosingBridgeState) {
+  if (state.loading) return "In lettura";
+  if (state.error) return "Verifica dati";
+  if (state.outOfRangeAssetCount > 0) return "Blocco da verificare";
+  if (state.closingChecklistStatus !== "completed") return "Da completare";
+  if (state.missingAssetCount > 0) return "Controlli mancanti";
+  return "Pronto";
+}
+
+function getHaccpReadinessClasses(tone: HaccpReadinessTone) {
+  switch (tone) {
+    case "ok":
+      return "border-emerald-400/20 bg-emerald-500/15 text-emerald-200";
+    case "warn":
+      return "border-amber-400/20 bg-amber-500/15 text-amber-200";
+    case "critical":
+      return "border-rose-400/20 bg-rose-500/15 text-rose-200";
+    case "neutral":
+    default:
+      return "border-white/10 bg-white/5 text-white/70";
   }
 }
 
@@ -337,26 +370,30 @@ function ServiceClosureRadar(props: {
       : props.haccpClosingChecklistStatus === "completed" &&
           props.haccpMissingAssetCount === 0 &&
           props.haccpOutOfRangeAssetCount === 0
-        ? "Controlli vivi"
-        : "Da completare";
+        ? "Pronto"
+        : props.haccpOutOfRangeAssetCount > 0
+          ? "Blocco da verificare"
+          : props.haccpClosingChecklistStatus !== "completed"
+            ? "Checklist da chiudere"
+            : "Controlli mancanti";
 
   const radarState =
     props.departmentsError || props.haccpError
       ? "Verifica dati"
       : props.departmentsLoading || props.haccpLoading
         ? "In aggiornamento"
-        : "Struttura pronta";
+        : "Pronta";
 
   const suggestion = props.departmentsError
     ? "Controlla il caricamento dei reparti prima di usare fine servizio come base operativa del turno."
     : props.haccpError
-      ? "Il ponte HACCP chiusura è presente ma i dati del giorno non sono leggibili: verifica modulo HACCP e checklist."
-      : props.haccpClosingChecklistStatus !== "completed"
-        ? "Completa la checklist HACCP di chiusura prima di archiviare il turno, così Director e memoria leggono una base vera."
-        : props.haccpOutOfRangeAssetCount > 0
-          ? "C’è almeno un asset fuori range a fine turno: verifica azione correttiva, stabilità e nota di chiusura."
+      ? "Il collegamento HACCP di chiusura è presente ma i dati del giorno non sono leggibili. Apri il centro HACCP e verifica situazione e checklist."
+      : props.haccpOutOfRangeAssetCount > 0
+        ? "Hai almeno un asset fuori range a fine turno. Prima di archiviare la giornata verifica stabilità, causa e nota correttiva."
+        : props.haccpClosingChecklistStatus !== "completed"
+          ? "La checklist chiusura non è ancora chiusa. Completa i controlli prima di considerare il turno davvero pulito."
           : props.haccpAssetCount > 0 && props.haccpMissingAssetCount > 0
-            ? "Mancano ancora temperature del giorno su alcuni asset: chiudi i buchi prima di considerare il turno davvero pulito."
+            ? "Mancano ancora alcune temperature del giorno. Chiudi i buchi prima di passare tutto al turno successivo."
             : props.departmentCount > 0
               ? "Chiudi il turno con ordine: service orders, riordini, HACCP chiusura e reparti reali allineati."
               : "Configura almeno un reparto operativo per collegare davvero riordini, consegne e chiusura del turno.";
@@ -369,8 +406,8 @@ function ServiceClosureRadar(props: {
         </div>
 
         <div className="flex-1">
-          <h2 className="text-lg font-semibold text-white">Closure Radar</h2>
-          <p className="text-sm text-white/60">Stato rapido e reale della pagina di fine servizio.</p>
+          <h2 className="text-lg font-semibold text-white">Radar chiusura</h2>
+          <p className="text-sm text-white/60">Lettura rapida di ciò che è chiuso bene e di ciò che va sistemato prima di archiviare il turno.</p>
 
           <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-5">
             <div className="rounded-xl border border-white/10 bg-black/20 p-3">
@@ -384,8 +421,8 @@ function ServiceClosureRadar(props: {
             </div>
 
             <div className="rounded-xl border border-white/10 bg-black/20 p-3">
-              <div className="text-xs text-white/50">Flussi veri</div>
-              <div className="text-lg font-semibold text-emerald-300">Parziali</div>
+              <div className="text-xs text-white/50">Flussi</div>
+              <div className="text-lg font-semibold text-emerald-300">Disponibili</div>
             </div>
 
             <div className="rounded-xl border border-white/10 bg-black/20 p-3">
@@ -404,9 +441,7 @@ function ServiceClosureRadar(props: {
           </div>
 
           <div className="mt-3 text-xs text-white/45">
-            Nota pratica: qui evidenziamo solo ciò che è davvero collegato o chiaramente da
-            completare. Ora il ponte HACCP legge davvero checklist chiusura, copertura temperature
-            del giorno e situazioni fuori range.
+            Qui leggi solo stato vero del turno: checklist chiusura, copertura temperature e situazioni fuori range.
           </div>
         </div>
       </div>
@@ -1053,6 +1088,16 @@ export default function ServiceEndPage() {
     [haccpClosingBridge.closingChecklistStatus],
   );
 
+  const haccpReadinessTone = useMemo(
+    () => getHaccpReadinessTone(haccpClosingBridge),
+    [haccpClosingBridge],
+  );
+
+  const haccpReadinessLabel = useMemo(
+    () => getHaccpReadinessLabel(haccpClosingBridge),
+    [haccpClosingBridge],
+  );
+
   const haccpClosingItems = useMemo(() => {
     if (haccpClosingBridge.loading) {
       return [
@@ -1064,9 +1109,9 @@ export default function ServiceEndPage() {
 
     if (haccpClosingBridge.error) {
       return [
-        "Bridge HACCP chiusura presente ma dati del giorno non leggibili",
-        "Verifica checklist chiusura nel modulo HACCP",
-        "Controlla che seed e run del giorno siano accessibili",
+        "Stato HACCP di chiusura non leggibile in questo momento",
+        "Verifica checklist chiusura e temperature nel centro HACCP",
+        "Controlla che run del giorno e dati base siano accessibili",
       ];
     }
 
@@ -1077,24 +1122,32 @@ export default function ServiceEndPage() {
         : "Nessun asset HACCP attivo configurato",
     ];
 
+    if (haccpClosingBridge.outOfRangeAssetCount > 0) {
+      items.push(`Asset fuori range da verificare subito: ${haccpClosingBridge.outOfRangeAssetCount}`);
+    }
+
     if (haccpClosingBridge.assetCount > 0 && haccpClosingBridge.missingAssetCount > 0) {
       items.push(`Asset senza temperatura del giorno: ${haccpClosingBridge.missingAssetCount}`);
     }
 
-    if (haccpClosingBridge.outOfRangeAssetCount > 0) {
-      items.push(`Asset fuori range: ${haccpClosingBridge.outOfRangeAssetCount}`);
-    }
-
     if (haccpClosingBridge.correctiveActionCount > 0) {
-      items.push(`Azioni correttive registrate: ${haccpClosingBridge.correctiveActionCount}`);
+      items.push(`Azioni correttive già registrate: ${haccpClosingBridge.correctiveActionCount}`);
     }
 
-    items.push("Apri il centro HACCP per completare controlli, note e chiusura sicura");
-    items.push("Lo stato mostrato qui è letto da dati veri del turno");
+    if (
+      haccpClosingBridge.closingChecklistStatus === "completed" &&
+      haccpClosingBridge.missingAssetCount === 0 &&
+      haccpClosingBridge.outOfRangeAssetCount === 0
+    ) {
+      items.push("La chiusura HACCP risulta pronta per archiviare il turno");
+    } else {
+      items.push("Chiudi i punti aperti nel centro HACCP prima di considerare il turno davvero pulito");
+    }
 
     return items;
   }, [
     haccpClosingBridge.assetCount,
+    haccpClosingBridge.closingChecklistStatus,
     haccpClosingBridge.correctiveActionCount,
     haccpClosingBridge.error,
     haccpClosingBridge.loading,
@@ -1123,7 +1176,7 @@ export default function ServiceEndPage() {
                 </h1>
 
                 <p className="mt-3 max-w-2xl text-sm leading-6 text-white/70 sm:text-base">
-                  Questa pagina sarà il punto finale del direttore: ultime verifiche in sala,
+                  Questa pagina è il punto finale del direttore: ultime verifiche in sala,
                   lavaggio e ripristino, controlli HACCP di chiusura, note per domani,
                   ordini di servizio, riordino reparti e conferma completa di fine servizio.
                 </p>
@@ -1144,7 +1197,7 @@ export default function ServiceEndPage() {
               <div className="grid min-w-[260px] grid-cols-1 gap-3 sm:grid-cols-3 lg:w-[360px] lg:grid-cols-1">
                 <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
                   <div className="text-xs uppercase tracking-wide text-white/45">Stato</div>
-                  <div className="mt-1 text-lg font-semibold text-white">Struttura operativa pronta</div>
+                  <div className="mt-1 text-lg font-semibold text-white">Struttura pronta</div>
                   <div className="mt-1 text-sm text-white/60">
                     Pagina impostata per chiusura, controlli e passaggio al giorno successivo
                   </div>
@@ -1253,10 +1306,14 @@ export default function ServiceEndPage() {
                   >
                     {haccpClosingUi.label}
                   </span>
+                  <span
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${getHaccpReadinessClasses(haccpReadinessTone)}`}
+                  >
+                    {haccpReadinessLabel}
+                  </span>
                 </div>
                 <p className="mt-1 text-sm text-white/60">
-                  Sicurezza e chiusura entrano nello stesso flusso operativo, ma adesso leggono
-                  davvero checklist chiusura, copertura temperature del giorno e segnali fuori range.
+                  Qui leggi subito se la giornata può essere chiusa davvero oppure se ci sono ancora controlli da sistemare.
                 </p>
               </div>
             </div>

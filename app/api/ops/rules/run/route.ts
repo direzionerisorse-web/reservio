@@ -12,6 +12,25 @@ type RunBody = {
   limit?: number;
 };
 
+type SafeJson =
+  | null
+  | boolean
+  | number
+  | string
+  | SafeJson[]
+  | { [key: string]: SafeJson };
+
+type SafeJsonObject = { [key: string]: SafeJson };
+
+type RunnerResultItem = {
+  status?: string;
+  dedupe_key?: string;
+  director_card?: {
+    ok?: boolean;
+    manual_url?: string;
+  } | null;
+};
+
 function safeStr(x: unknown) {
   return typeof x === "string" ? x : "";
 }
@@ -44,12 +63,17 @@ function normalizeRuleIds(input: unknown): string[] {
   return Array.from(new Set(out));
 }
 
-function safeJsonParse(text: string): any {
+function safeJsonParse(text: string): SafeJson {
   try {
-    return JSON.parse(text);
+    return JSON.parse(text) as SafeJson;
   } catch {
     return { raw: text };
   }
+}
+
+function asObject(value: SafeJson): SafeJsonObject | null {
+  if (!value || Array.isArray(value) || typeof value !== "object") return null;
+  return value as SafeJsonObject;
 }
 
 function isWarnOrCritical(sev: unknown): sev is "warn" | "critical" {
@@ -75,18 +99,13 @@ type RestaurantNotifyConfig = {
 };
 
 function envHas(name: string) {
-  const v = (process.env as any)?.[name];
+  const v = (process.env as Record<string, string | undefined>)?.[name];
   return typeof v === "string" && v.trim().length > 0;
 }
 
 function deriveNotifyChannels(cfg: RestaurantNotifyConfig | null) {
-  // Telegram: per direttore la teniamo sempre ON (se manca bot token, la route notify risponderà con errore ma non rompe)
   const telegram = true;
 
-  // WhatsApp: ON solo se:
-  // - config ristorante lo abilita
-  // - provider non è disabled
-  // - e provider ha davvero le “chiavi” (Twilio o webhook)
   const wantsWhatsApp = !!cfg?.notifyChannels?.whatsapp;
 
   if (!wantsWhatsApp) return { telegram, whatsapp: false };
@@ -96,11 +115,9 @@ function deriveNotifyChannels(cfg: RestaurantNotifyConfig | null) {
   if (provider === "disabled") return { telegram, whatsapp: false };
 
   if (provider === "webhook") {
-    // webhook server-side disponibile?
     return { telegram, whatsapp: envHas("WHATSAPP_WEBHOOK_URL") };
   }
 
-  // default: Twilio (o provider non specificato)
   const hasSid =
     !!(cfg?.twilioAccountSid || "").trim() || envHas("TWILIO_ACCOUNT_SID");
   const hasAuth =
@@ -116,7 +133,6 @@ async function fetchRestaurantNotifyConfig(
   restaurantId: string,
 ): Promise<RestaurantNotifyConfig | null> {
   try {
-    // select("*") per compat schema
     const q = await supabase
       .from("restaurant_ai_config")
       .select("*")
@@ -125,13 +141,22 @@ async function fetchRestaurantNotifyConfig(
 
     if (q.error || !q.data) return null;
 
-    const row: any = q.data;
+    const row = q.data as Record<string, unknown>;
 
     const ch = (row.notify_channels ||
       row.notifyChannels ||
       row.channels ||
       row.notify ||
-      null) as any;
+      null) as
+      | {
+          telegram?: boolean;
+          tg?: boolean;
+          Telegram?: boolean;
+          whatsapp?: boolean;
+          wa?: boolean;
+          WhatsApp?: boolean;
+        }
+      | null;
 
     const notifyChannels: NotifyChannels | undefined = ch
       ? {
@@ -179,13 +204,18 @@ async function fetchRestaurantNotifyConfig(
 // ─────────────────────────────────────────────────────────────
 
 const OPS_ACTION_ALLOWLIST = new Set<string>([
-  // HACCP v1 seed (nomi attesi)
   "haccp_opening",
   "haccp_temps",
   "haccp_closing",
+  "haccp_alert",
+  "haccp_followup",
+  "haccp_override",
   "HACCP_OPENING",
   "HACCP_TEMPS",
   "HACCP_CLOSING",
+  "HACCP_ALERT",
+  "HACCP_FOLLOWUP",
+  "HACCP_OVERRIDE",
 ]);
 
 function isManualLegacyLabRuleAllowed(params: {
@@ -210,9 +240,8 @@ type NormalizedOpsRule = {
   action: string;
   title?: string;
   severity?: string | null;
-  payload?: any;
+  payload?: unknown;
   source: "v1" | "legacy";
-  // campi utili al runner (best-effort)
   is_active?: boolean;
   priority?: number | null;
   rule_type?: string | null;
@@ -221,11 +250,11 @@ type NormalizedOpsRule = {
   section?: string | null;
   description?: string | null;
   updated_at?: string | null;
-  config_json?: any;
+  config_json?: unknown;
 };
 
 function normalizeOpsRuleRow(
-  raw: any,
+  raw: Record<string, unknown> | null | undefined,
   source: "v1" | "legacy",
 ): NormalizedOpsRule | null {
   const id = safeStr(raw?.id).trim().toLowerCase();
@@ -280,7 +309,8 @@ function normalizeOpsRuleRow(
 
   const section = raw?.section ?? raw?.area ?? null;
   const description = raw?.description ?? raw?.desc ?? null;
-  const updated_at = typeof raw?.updated_at === "string" ? raw.updated_at : null;
+  const updated_at =
+    typeof raw?.updated_at === "string" ? raw.updated_at : null;
 
   const config_json =
     raw?.config_json ?? raw?.config ?? raw?.payload_json ?? null;
@@ -315,6 +345,89 @@ function actionIsAllowed(action: string): boolean {
   return false;
 }
 
+function isRuleActive(rule: NormalizedOpsRule) {
+  if (typeof rule.is_active === "boolean") return rule.is_active;
+  return true;
+}
+
+function tsOrZero(iso: string | null | undefined) {
+  if (!iso) return 0;
+  const t = Date.parse(iso);
+  return Number.isFinite(t) ? t : 0;
+}
+
+function finalizeRules(
+  rules: NormalizedOpsRule[],
+  restaurantId: string,
+  requestedRuleIds: string[],
+  limit: number,
+) {
+  const deduped = new Map<string, NormalizedOpsRule>();
+
+  for (const rule of rules) {
+    if (!rule?.id) continue;
+
+    if (rule.restaurant_id !== null && rule.restaurant_id !== restaurantId) {
+      continue;
+    }
+
+    if (!isRuleActive(rule)) continue;
+
+    const existing = deduped.get(rule.id);
+
+    if (!existing) {
+      deduped.set(rule.id, rule);
+      continue;
+    }
+
+    if (existing.restaurant_id === null && rule.restaurant_id === restaurantId) {
+      deduped.set(rule.id, rule);
+      continue;
+    }
+
+    if (existing.restaurant_id === rule.restaurant_id) {
+      const existingPriority =
+        typeof existing.priority === "number" ? existing.priority : -Infinity;
+      const nextPriority =
+        typeof rule.priority === "number" ? rule.priority : -Infinity;
+
+      if (nextPriority > existingPriority) {
+        deduped.set(rule.id, rule);
+        continue;
+      }
+
+      if (nextPriority === existingPriority) {
+        const existingTs = tsOrZero(existing.updated_at);
+        const nextTs = tsOrZero(rule.updated_at);
+        if (nextTs > existingTs) {
+          deduped.set(rule.id, rule);
+        }
+      }
+    }
+  }
+
+  let out = Array.from(deduped.values());
+
+  if (requestedRuleIds.length > 0) {
+    const wanted = new Set(requestedRuleIds);
+    out = out.filter((rule) => wanted.has(rule.id));
+  }
+
+  out.sort((a, b) => {
+    const prA = typeof a.priority === "number" ? a.priority : -Infinity;
+    const prB = typeof b.priority === "number" ? b.priority : -Infinity;
+    if (prA !== prB) return prB - prA;
+
+    const cfA = typeof a.confidence === "number" ? a.confidence : -Infinity;
+    const cfB = typeof b.confidence === "number" ? b.confidence : -Infinity;
+    if (cfA !== cfB) return cfB - cfA;
+
+    return tsOrZero(b.updated_at) - tsOrZero(a.updated_at);
+  });
+
+  return out.slice(0, limit);
+}
+
 async function loadRulesTenantFirst(
   supabase: ReturnType<typeof createServerClient>,
   restaurantId: string,
@@ -324,94 +437,148 @@ async function loadRulesTenantFirst(
 ): Promise<{
   rules: NormalizedOpsRule[];
   source: "v1" | "legacy" | "none";
-  debug: any;
+  debug: Record<string, unknown>;
 }> {
-  const dbg: any = {
-    v1: { attempted: true, count: 0, error: null as any, global_error: null as any },
-    legacy: { attempted: false, count: 0, error: null as any },
+  const dbg: {
+    v1: {
+      attempted: boolean;
+      count: number;
+      error: string | null;
+      global_error: string | null;
+    };
+    legacy: {
+      attempted: boolean;
+      count: number;
+      error: string | null;
+      global_error: string | null;
+    };
+  } = {
+    v1: { attempted: true, count: 0, error: null, global_error: null },
+    legacy: { attempted: false, count: 0, error: null, global_error: null },
   };
 
-  // 1) V1 (tenant-first)
   try {
-    let q = supabase.from("ops_rules_v1").select("*").eq("restaurant_id", restaurantId);
+    let tenantQuery = supabase
+      .from("ops_rules_v1")
+      .select("*")
+      .eq("restaurant_id", restaurantId);
 
-    if (requestedRuleIds.length > 0) q = q.in("id", requestedRuleIds);
+    if (requestedRuleIds.length > 0) tenantQuery = tenantQuery.in("id", requestedRuleIds);
 
-    const { data: tenantRows, error: tenantErr } = await q.limit(limit);
+    const { data: tenantRows, error: tenantErr } = await tenantQuery.limit(limit);
 
     if (tenantErr) {
-      dbg.v1.error = String((tenantErr as any)?.message || tenantErr);
+      dbg.v1.error = String((tenantErr as { message?: string })?.message || tenantErr);
     } else {
       const normTenant = (tenantRows || [])
-        .map((r: any) => normalizeOpsRuleRow(r, "v1"))
+        .map((row: Record<string, unknown>) => normalizeOpsRuleRow(row, "v1"))
         .filter(Boolean) as NormalizedOpsRule[];
 
-      let out = normTenant;
+      let merged = [...normTenant];
 
-      if (includeGlobal && requestedRuleIds.length === 0) {
-        const { data: globalRows, error: globalErr } = await supabase
+      if (includeGlobal) {
+        let globalQuery = supabase
           .from("ops_rules_v1")
           .select("*")
-          .is("restaurant_id", null)
-          .limit(limit);
+          .is("restaurant_id", null);
+
+        if (requestedRuleIds.length > 0) globalQuery = globalQuery.in("id", requestedRuleIds);
+
+        const { data: globalRows, error: globalErr } = await globalQuery.limit(limit);
 
         if (globalErr) {
-          dbg.v1.global_error = String((globalErr as any)?.message || globalErr);
+          dbg.v1.global_error = String((globalErr as { message?: string })?.message || globalErr);
         } else {
           const normGlobal = (globalRows || [])
-            .map((r: any) => normalizeOpsRuleRow(r, "v1"))
+            .map((row: Record<string, unknown>) => normalizeOpsRuleRow(row, "v1"))
             .filter(Boolean) as NormalizedOpsRule[];
 
-          const map = new Map<string, NormalizedOpsRule>();
-          for (const rr of [...out, ...normGlobal]) map.set(rr.id, rr);
-          out = Array.from(map.values());
+          merged = [...merged, ...normGlobal];
         }
       }
 
-      dbg.v1.count = out.length;
+      const finalized = finalizeRules(
+        merged,
+        restaurantId,
+        requestedRuleIds,
+        limit,
+      );
 
-      if (out.length > 0) {
-        return { rules: out, source: "v1", debug: dbg };
+      dbg.v1.count = finalized.length;
+
+      if (finalized.length > 0) {
+        return { rules: finalized, source: "v1", debug: dbg };
       }
     }
-  } catch (e: any) {
-    dbg.v1.error = String(e?.message || e);
+  } catch (e: unknown) {
+    dbg.v1.error = String((e as { message?: string })?.message || e);
   }
 
-  // 2) Fallback legacy (public.ops_rules = VIEW, non scrivibile)
-  // Fail-closed se non possiamo filtrare tenant in modo sicuro.
   dbg.legacy.attempted = true;
 
   try {
-    let q2 = supabase.from("ops_rules").select("*").eq("restaurant_id", restaurantId);
+    let tenantLegacyQuery = supabase
+      .from("ops_rules")
+      .select("*")
+      .eq("restaurant_id", restaurantId);
 
-    if (requestedRuleIds.length > 0) q2 = q2.in("id", requestedRuleIds);
+    if (requestedRuleIds.length > 0) {
+      tenantLegacyQuery = tenantLegacyQuery.in("id", requestedRuleIds);
+    }
 
-    const { data: legacyRows, error: legacyErr } = await q2.limit(limit);
+    const { data: legacyRows, error: legacyErr } = await tenantLegacyQuery.limit(limit);
 
     if (legacyErr) {
-      dbg.legacy.error = String((legacyErr as any)?.message || legacyErr);
+      dbg.legacy.error = String((legacyErr as { message?: string })?.message || legacyErr);
       return { rules: [], source: "none", debug: dbg };
     }
 
-    const normLegacy = (legacyRows || [])
-      .map((r: any) => normalizeOpsRuleRow(r, "legacy"))
+    let mergedLegacy = (legacyRows || [])
+      .map((row: Record<string, unknown>) => normalizeOpsRuleRow(row, "legacy"))
       .filter(Boolean) as NormalizedOpsRule[];
 
-    const filtered = normLegacy.filter((rr) => {
-      if (rr.restaurant_id === null) return includeGlobal;
-      return rr.restaurant_id === restaurantId;
-    });
+    if (includeGlobal) {
+      let globalLegacyQuery = supabase
+        .from("ops_rules")
+        .select("*")
+        .is("restaurant_id", null);
 
-    dbg.legacy.count = filtered.length;
+      if (requestedRuleIds.length > 0) {
+        globalLegacyQuery = globalLegacyQuery.in("id", requestedRuleIds);
+      }
+
+      const { data: legacyGlobalRows, error: legacyGlobalErr } =
+        await globalLegacyQuery.limit(limit);
+
+      if (legacyGlobalErr) {
+        dbg.legacy.global_error = String(
+          (legacyGlobalErr as { message?: string })?.message || legacyGlobalErr,
+        );
+      } else {
+        const normLegacyGlobal = (legacyGlobalRows || [])
+          .map((row: Record<string, unknown>) => normalizeOpsRuleRow(row, "legacy"))
+          .filter(Boolean) as NormalizedOpsRule[];
+
+        mergedLegacy = [...mergedLegacy, ...normLegacyGlobal];
+      }
+    }
+
+    const finalized = finalizeRules(
+      mergedLegacy,
+      restaurantId,
+      requestedRuleIds,
+      limit,
+    );
+
+    dbg.legacy.count = finalized.length;
 
     return {
-      rules: filtered,
-      source: filtered.length > 0 ? "legacy" : "none",
+      rules: finalized,
+      source: finalized.length > 0 ? "legacy" : "none",
       debug: dbg,
     };
-  } catch (e: any) {
-    dbg.legacy.error = String(e?.message || e);
+  } catch (e: unknown) {
+    dbg.legacy.error = String((e as { message?: string })?.message || e);
     return { rules: [], source: "none", debug: dbg };
   }
 }
@@ -445,7 +612,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // Supabase server client via cookies (sessione automatica, niente token manuali)
     const cookieStore = await cookies();
     const supabase = createServerClient(supabaseUrl, anonKey, {
       cookies: {
@@ -453,14 +619,13 @@ export async function POST(req: Request) {
           return cookieStore.getAll();
         },
         setAll(cookiesToSet) {
-          for (const _ of cookiesToSet) {
-            /* no-op */
+          for (const _cookie of cookiesToSet) {
+            // no-op
           }
         },
       },
     });
 
-    // 1) Auth: utente loggato
     const { data: userRes, error: userErr } = await supabase.auth.getUser();
     if (userErr || !userRes?.user?.id) {
       return NextResponse.json(
@@ -469,7 +634,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // 2) Body + guard
     let body: RunBody = {};
     try {
       body = (await req.json()) as RunBody;
@@ -485,7 +649,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // membership-first (fail-closed)
     const { data: memRows, error: memErr } = await supabase
       .from("restaurant_members")
       .select("id,restaurant_id,auth_user_id,role")
@@ -500,7 +663,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // 3) Prendiamo il token della sessione (server-side, automatico)
     const { data: sess } = await supabase.auth.getSession();
     const accessToken = sess?.session?.access_token;
     if (!accessToken) {
@@ -510,7 +672,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // 4) Resolve rules: tenant-first v1 → fallback legacy view
     const requestedRuleIds = normalizeRuleIds(body.rule_ids);
     const includeGlobal = safeBool(body.include_global);
     const limit = clampInt(Number(body.limit ?? 50), 1, 200);
@@ -554,7 +715,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // Fail-closed: azioni non allowlistate → 403 (non chiamiamo il runner)
     const currentWindowKey = safeStr(body.window_key).trim();
 
     const disallowed = loaded.rules
@@ -596,7 +756,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // 5) Chiamiamo la Edge Function ops-rule-runner usando il token dell’utente (non manuale)
     const functionsUrl = `${supabaseUrl}/functions/v1/ops-rule-runner`;
 
     const payload = {
@@ -604,12 +763,8 @@ export async function POST(req: Request) {
       dry_run: safeBool(body.dry_run),
       window_key: safeStr(body.window_key).trim() || undefined,
       include_global: includeGlobal,
-
-      // forziamo il runner a lavorare sulle regole risolte qui
-      rule_ids: loaded.rules.map((r) => r.id),
+      rule_ids: loaded.rules.map((rule) => rule.id),
       limit,
-
-      // v1-aware extras: il runner li usa se presenti, altrimenti ignora
       rules_source: loaded.source,
       rules: loaded.rules,
       action_allowlist: Array.from(OPS_ACTION_ALLOWLIST.values()),
@@ -625,18 +780,15 @@ export async function POST(req: Request) {
     });
 
     const text = await r.text();
-    const json = safeJsonParse(text);
+    const jsonRaw = safeJsonParse(text);
+    const json = asObject(jsonRaw);
 
-    // ─────────────────────────────────────────────────────────────
-    // 6) AUTO-NOTIFY (warn + critical) sulle decision cards create
-    //    - WhatsApp solo se davvero configurato (meno rumore)
-    // ─────────────────────────────────────────────────────────────
     const notify: {
       attempted: number;
       sent: number;
       skipped_or_not_applicable: number;
       errors: number;
-      items: Array<Record<string, any>>;
+      items: Array<Record<string, unknown>>;
       channels: { telegram: boolean; whatsapp: boolean };
     } = {
       attempted: 0,
@@ -648,10 +800,9 @@ export async function POST(req: Request) {
     };
 
     try {
-      const dataOk = !!(json && (json as any).ok === true);
+      const runnerOk = json?.ok === true;
       const dryRun = !!payload.dry_run;
 
-      // calcolo canali una volta sola (per questa run)
       const cfg = await fetchRestaurantNotifyConfig(supabase, restaurantId);
       const channels = deriveNotifyChannels(cfg);
       notify.channels = {
@@ -659,11 +810,12 @@ export async function POST(req: Request) {
         whatsapp: !!channels.whatsapp,
       };
 
-      if (r.ok && dataOk && !dryRun) {
-        const results = Array.isArray((json as any)?.results)
-          ? ((json as any).results as any[])
-          : [];
+      const resultsRaw = json?.results;
+      const results: RunnerResultItem[] = Array.isArray(resultsRaw)
+        ? resultsRaw as RunnerResultItem[]
+        : [];
 
+      if (r.ok && runnerOk && !dryRun) {
         const origin = new URL(req.url).origin;
 
         for (const item of results) {
@@ -693,12 +845,16 @@ export async function POST(req: Request) {
               dedupe_key: dedupeKey,
               ok: false,
               step: "load_card",
-              error: String((cardErr as any)?.message || cardErr || "CARD_NOT_FOUND"),
+              error: String(
+                (cardErr as { message?: string })?.message ||
+                  cardErr ||
+                  "CARD_NOT_FOUND",
+              ),
             });
             continue;
           }
 
-          const sev = (cardRow as any)?.severity;
+          const sev = cardRow?.severity;
           if (!isWarnOrCritical(sev)) {
             notify.skipped_or_not_applicable++;
             notify.items.push({
@@ -714,12 +870,12 @@ export async function POST(req: Request) {
 
           const cooldownSeconds = cooldownForSeverity(sev);
           const title =
-            safeStr((cardRow as any)?.title).trim() || "Direttore: avviso";
+            safeStr(cardRow?.title).trim() || "Direttore: avviso";
           const message =
-            safeStr((cardRow as any)?.summary).trim() ||
+            safeStr(cardRow?.summary).trim() ||
             "Serve un controllo operativo in sala.";
 
-          const cta = (cardRow as any)?.cta_json as any;
+          const cta = asObject((cardRow?.cta_json ?? null) as SafeJson);
           const manualUrl =
             safeStr(cta?.href).trim() ||
             safeStr(item?.director_card?.manual_url).trim() ||
@@ -738,7 +894,7 @@ export async function POST(req: Request) {
             meta: {
               dedup_key: dedupeKey,
               cooldown_seconds: cooldownSeconds,
-              card_id: String((cardRow as any)?.id ?? ""),
+              card_id: String(cardRow?.id ?? ""),
               manual_url: manualUrl || null,
               source: "ops-rule-runner",
             },
@@ -751,9 +907,10 @@ export async function POST(req: Request) {
           });
 
           const nText = await nr.text().catch(() => "");
-          const nJson = safeJsonParse(nText);
+          const nJsonRaw = safeJsonParse(nText);
+          const nJson = asObject(nJsonRaw);
+          const nOk = nJson?.ok === true;
 
-          const nOk = !!(nJson && (nJson as any).ok === true);
           if (nr.ok && nOk) {
             notify.sent++;
             notify.items.push({
@@ -763,7 +920,7 @@ export async function POST(req: Request) {
               severity: sev,
               status: nr.status,
               channels: notify.channels,
-              response: nJson,
+              response: nJsonRaw,
             });
           } else {
             notify.errors++;
@@ -774,17 +931,17 @@ export async function POST(req: Request) {
               severity: sev,
               status: nr.status,
               channels: notify.channels,
-              response: nJson,
+              response: nJsonRaw,
             });
           }
         }
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       notify.errors++;
       notify.items.push({
         ok: false,
         step: "notify_unhandled",
-        error: String(e?.message || e),
+        error: String((e as { message?: string })?.message || e),
       });
     }
 
@@ -792,7 +949,7 @@ export async function POST(req: Request) {
       {
         ok: r.ok,
         status: r.status,
-        data: json,
+        data: jsonRaw,
         notify,
         rules_resolved: {
           source: loaded.source,
@@ -802,9 +959,13 @@ export async function POST(req: Request) {
       },
       { status: r.ok ? 200 : r.status },
     );
-  } catch (e: any) {
+  } catch (e: unknown) {
     return NextResponse.json(
-      { ok: false, error: "UNHANDLED", details: String(e?.message || e) },
+      {
+        ok: false,
+        error: "UNHANDLED",
+        details: String((e as { message?: string })?.message || e),
+      },
       { status: 500 },
     );
   }

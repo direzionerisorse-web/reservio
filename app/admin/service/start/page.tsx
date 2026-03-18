@@ -1,3 +1,4 @@
+//app/admin/service/start/page.tsx
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
@@ -97,6 +98,8 @@ type HaccpOpeningBridgeState = {
   loading: boolean;
   error: string | null;
 };
+
+type HaccpReadinessTone = "ok" | "warn" | "critical" | "neutral";
 
 function getRomeISODate() {
   try {
@@ -200,23 +203,54 @@ function checklistStatusUi(status: HaccpChecklistProgress) {
   switch (status) {
     case "completed":
       return {
-        label: "Checklist reale",
+        label: "Checklist del giorno",
         value: "Completata",
         tone: "border-emerald-400/20 bg-emerald-500/15 text-emerald-200",
       };
     case "open":
       return {
-        label: "Checklist reale",
+        label: "Checklist del giorno",
         value: "In corso",
         tone: "border-amber-400/20 bg-amber-500/15 text-amber-200",
       };
     case "missing":
     default:
       return {
-        label: "Checklist reale",
-        value: "Non iniziata",
+        label: "Checklist del giorno",
+        value: "Non avviata",
         tone: "border-white/10 bg-white/5 text-white/70",
       };
+  }
+}
+
+function getHaccpReadinessTone(state: HaccpOpeningBridgeState): HaccpReadinessTone {
+  if (state.loading || state.error) return "neutral";
+  if (state.outOfRangeAssetCount > 0) return "critical";
+  if (state.openingChecklistStatus !== "completed") return "warn";
+  if (state.missingAssetCount > 0) return "warn";
+  return "ok";
+}
+
+function getHaccpReadinessLabel(state: HaccpOpeningBridgeState) {
+  if (state.loading) return "In lettura";
+  if (state.error) return "Verifica dati";
+  if (state.outOfRangeAssetCount > 0) return "Blocco da verificare";
+  if (state.openingChecklistStatus !== "completed") return "Da completare";
+  if (state.missingAssetCount > 0) return "Controlli mancanti";
+  return "Pronto";
+}
+
+function getHaccpReadinessClasses(tone: HaccpReadinessTone) {
+  switch (tone) {
+    case "ok":
+      return "border-emerald-400/20 bg-emerald-500/15 text-emerald-200";
+    case "warn":
+      return "border-amber-400/20 bg-amber-500/15 text-amber-200";
+    case "critical":
+      return "border-rose-400/20 bg-rose-500/15 text-rose-200";
+    case "neutral":
+    default:
+      return "border-white/10 bg-white/5 text-white/70";
   }
 }
 
@@ -323,28 +357,32 @@ function ServiceRadar(props: {
       : props.haccpOpeningChecklistStatus === "completed" &&
           props.haccpMissingAssetCount === 0 &&
           props.haccpOutOfRangeAssetCount === 0
-        ? "Controlli vivi"
-        : "Da completare";
+        ? "Pronto"
+        : props.haccpOutOfRangeAssetCount > 0
+          ? "Blocco da verificare"
+          : props.haccpOpeningChecklistStatus !== "completed"
+            ? "Checklist da chiudere"
+            : "Controlli mancanti";
 
   const radarState =
     props.departmentsError || props.haccpError
       ? "Verifica dati"
       : props.departmentsLoading || props.haccpLoading
         ? "In aggiornamento"
-        : "Struttura pronta";
+        : "Pronta";
 
   const suggestion = props.departmentsError
     ? "Controlla il caricamento dei reparti prima di usare questa pagina come base operativa."
     : props.haccpError
-      ? "Il ponte HACCP è presente ma i dati del giorno non sono leggibili: verifica modulo HACCP e checklist."
-      : props.haccpOpeningChecklistStatus !== "completed"
-        ? "Completa la checklist HACCP apertura prima di partire, così Director e servizio leggono uno stato vero."
-        : props.haccpOutOfRangeAssetCount > 0
-          ? "C’è almeno un asset fuori range: verifica subito nota correttiva, causa e stabilità prima dell’apertura."
+      ? "Il collegamento HACCP è presente ma i dati del giorno non sono leggibili. Apri il centro HACCP e verifica situazione e checklist."
+      : props.haccpOutOfRangeAssetCount > 0
+        ? "Hai almeno un asset fuori range. Prima di partire verifica causa, stabilità e nota correttiva."
+        : props.haccpOpeningChecklistStatus !== "completed"
+          ? "La checklist apertura non è ancora chiusa. Completa i controlli prima di considerare il locale davvero pronto."
           : props.haccpAssetCount > 0 && props.haccpMissingAssetCount > 0
-            ? "Ci sono asset HACCP senza temperatura registrata oggi: chiudi i buchi prima di partire."
+            ? "Mancano ancora alcune temperature del giorno. Chiudi i buchi prima dell’apertura."
             : props.departmentCount > 0
-              ? "Verifica assegnazione tavoli, briefing team, HACCP del giorno e reparti configurati prima dell'apertura."
+              ? "Fai ultimo controllo su tavoli, briefing squadra, HACCP del giorno e reparti configurati prima di partire."
               : "Configura almeno un reparto operativo per collegare bene riordini, briefing e flusso ordini.";
 
   return (
@@ -355,8 +393,8 @@ function ServiceRadar(props: {
         </div>
 
         <div className="flex-1">
-          <h2 className="text-lg font-semibold text-white">Service Radar</h2>
-          <p className="text-sm text-white/60">Stato rapido e reale della pagina di apertura.</p>
+          <h2 className="text-lg font-semibold text-white">Radar apertura</h2>
+          <p className="text-sm text-white/60">Lettura rapida di ciò che è pronto e di ciò che va chiuso prima del servizio.</p>
 
           <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-5">
             <div className="rounded-xl border border-white/10 bg-black/20 p-3">
@@ -370,7 +408,7 @@ function ServiceRadar(props: {
             </div>
 
             <div className="rounded-xl border border-white/10 bg-black/20 p-3">
-              <div className="text-xs text-white/50">Assistant</div>
+              <div className="text-xs text-white/50">Assistente</div>
               <div className="text-lg font-semibold text-emerald-300">Disponibile</div>
             </div>
 
@@ -390,8 +428,7 @@ function ServiceRadar(props: {
           </div>
 
           <div className="mt-3 text-xs text-white/45">
-            Nota pratica: qui non mostriamo numeri finti. Ora il ponte HACCP legge davvero
-            checklist apertura, copertura temperature del giorno e situazioni fuori range.
+            Qui leggi solo stato vero del turno: checklist apertura, copertura temperature e situazioni fuori range.
           </div>
         </div>
       </div>
@@ -443,15 +480,14 @@ function ServiceTimelineAI() {
 
         <div className="flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-semibold text-white">Service Timeline AI</h2>
+            <h2 className="text-lg font-semibold text-white">Timeline operativa</h2>
             <span className="rounded-full border border-violet-400/20 bg-violet-500/15 px-2.5 py-1 text-[11px] font-medium text-violet-200">
               Flusso pronto
             </span>
           </div>
 
           <p className="mt-1 text-sm text-white/60">
-            La linea operativa del servizio: aiuta il direttore a capire dove si trova il locale,
-            cosa manca adesso e cosa lasciare pronto per domani.
+            Una lettura semplice del servizio: dove sei, cosa devi chiudere adesso e cosa devi lasciare pronto dopo.
           </p>
 
           <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-4">
@@ -474,11 +510,10 @@ function ServiceTimelineAI() {
           </div>
 
           <div className="mt-5 rounded-2xl border border-white/10 bg-black/20 p-4">
-            <div className="text-sm font-semibold text-white">Perché è forte davvero</div>
+            <div className="text-sm font-semibold text-white">Perché è utile davvero</div>
             <div className="mt-2 text-sm leading-6 text-white/70">
-              L&apos;assistente aiuta chi lavora nella pagina, il Director legge il flusso
-              completo, la memoria tiene traccia dei turni, e il locale non si spezza più in
-              schermate isolate. Tutto diventa una sola corsia operativa.
+              L&apos;assistente aiuta chi lavora nella pagina, il Director legge il flusso completo,
+              la memoria tiene traccia dei turni e il locale smette di sembrare una somma di schermate scollegate.
             </div>
           </div>
         </div>
@@ -544,16 +579,14 @@ function UnifiedOrdersHub(props: {
             <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
               <div className="text-sm font-semibold text-white">Come converge</div>
               <div className="mt-2 text-sm leading-6 text-white/70">
-                Tutti gli inserimenti confluiscono in una pagina centrale unica, filtrabile per
-                reparto, urgenza o tipo ordine.
+                Tutti gli inserimenti confluiscono in una pagina centrale unica, filtrabile per reparto, urgenza o tipo ordine.
               </div>
             </div>
 
             <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
               <div className="text-sm font-semibold text-white">Come esce</div>
               <div className="mt-2 text-sm leading-6 text-white/70">
-                Stampa A4, WhatsApp, Telegram, vista magazzino e passaggio ordinato per chi fa gli
-                acquisti.
+                Stampa A4, WhatsApp, Telegram, vista magazzino e passaggio ordinato per chi fa gli acquisti.
               </div>
             </div>
           </div>
@@ -563,8 +596,7 @@ function UnifiedOrdersHub(props: {
             <span className="font-semibold text-white">input per reparto</span>,
             <span className="font-semibold text-white"> foglio unico centrale</span>,
             <span className="font-semibold text-white"> output stampabile e condivisibile</span>.
-            Così non si perdono pezzi, non si creano doppioni e il magazzino lavora con un solo
-            foglio pulito.
+            Così non si perdono pezzi, non si creano doppioni e il magazzino lavora con un solo foglio pulito.
           </div>
         </div>
       </div>
@@ -1145,20 +1177,30 @@ export default function ServiceStartPage() {
     [haccpOpeningBridge.openingChecklistStatus],
   );
 
+  const haccpReadinessTone = useMemo(
+    () => getHaccpReadinessTone(haccpOpeningBridge),
+    [haccpOpeningBridge],
+  );
+
+  const haccpReadinessLabel = useMemo(
+    () => getHaccpReadinessLabel(haccpOpeningBridge),
+    [haccpOpeningBridge],
+  );
+
   const haccpItems = useMemo(() => {
     if (haccpOpeningBridge.loading) {
       return [
         "Lettura in corso dello stato HACCP del giorno",
         "Checklist apertura e temperature stanno arrivando dal modulo reale",
-        "Apri il centro HACCP per operare direttamente sui controlli",
+        "Apri il centro HACCP per lavorare direttamente sui controlli",
       ];
     }
 
     if (haccpOpeningBridge.error) {
       return [
-        "Bridge HACCP presente ma dati del giorno non leggibili",
-        "Verifica checklist apertura e temperature nel modulo HACCP",
-        "Controlla che seed e run del giorno siano accessibili",
+        "Stato HACCP del giorno non leggibile in questo momento",
+        "Verifica checklist apertura e temperature nel centro HACCP",
+        "Controlla che run del giorno e dati base siano accessibili",
       ];
     }
 
@@ -1169,20 +1211,27 @@ export default function ServiceStartPage() {
         : "Nessun asset HACCP attivo configurato",
     ];
 
+    if (haccpOpeningBridge.outOfRangeAssetCount > 0) {
+      items.push(`Asset fuori range da verificare subito: ${haccpOpeningBridge.outOfRangeAssetCount}`);
+    }
+
     if (haccpOpeningBridge.assetCount > 0 && haccpOpeningBridge.missingAssetCount > 0) {
       items.push(`Asset senza temperatura del giorno: ${haccpOpeningBridge.missingAssetCount}`);
     }
 
-    if (haccpOpeningBridge.outOfRangeAssetCount > 0) {
-      items.push(`Asset fuori range: ${haccpOpeningBridge.outOfRangeAssetCount}`);
-    }
-
     if (haccpOpeningBridge.correctiveActionCount > 0) {
-      items.push(`Azioni correttive registrate: ${haccpOpeningBridge.correctiveActionCount}`);
+      items.push(`Azioni correttive già registrate: ${haccpOpeningBridge.correctiveActionCount}`);
     }
 
-    items.push("Apri il centro HACCP per checklist, temperature e note correttive");
-    items.push("Lo stato mostrato qui è letto da dati reali del turno");
+    if (
+      haccpOpeningBridge.openingChecklistStatus === "completed" &&
+      haccpOpeningBridge.missingAssetCount === 0 &&
+      haccpOpeningBridge.outOfRangeAssetCount === 0
+    ) {
+      items.push("L’apertura HACCP risulta pronta per il servizio");
+    } else {
+      items.push("Chiudi i punti aperti nel centro HACCP prima di considerare il turno pronto");
+    }
 
     return items;
   }, [
@@ -1192,6 +1241,7 @@ export default function ServiceStartPage() {
     haccpOpeningBridge.loading,
     haccpOpeningBridge.loggedAssetCount,
     haccpOpeningBridge.missingAssetCount,
+    haccpOpeningBridge.openingChecklistStatus,
     haccpOpeningBridge.outOfRangeAssetCount,
     haccpOpeningUi.value,
   ]);
@@ -1215,16 +1265,16 @@ export default function ServiceStartPage() {
                 </h1>
 
                 <p className="mt-3 max-w-2xl text-sm leading-6 text-white/70 sm:text-base">
-                  Questa pagina sarà il punto operativo del direttore prima del servizio:
-                  controlli rapidi, prenotazioni da assegnare, briefing team, HACCP apertura
-                  e anomalie da risolvere prima di partire.
+                  Questa pagina è il punto operativo del direttore prima del servizio:
+                  controlli rapidi, prenotazioni da assegnare, briefing squadra, HACCP apertura
+                  e anomalie da chiudere prima di partire.
                 </p>
               </div>
 
               <div className="grid min-w-[260px] grid-cols-1 gap-3 sm:grid-cols-3 lg:w-[360px] lg:grid-cols-1">
                 <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
                   <div className="text-xs uppercase tracking-wide text-white/45">Stato</div>
-                  <div className="mt-1 text-lg font-semibold text-white">Struttura operativa pronta</div>
+                  <div className="mt-1 text-lg font-semibold text-white">Struttura pronta</div>
                   <div className="mt-1 text-sm text-white/60">
                     Preparazione, controlli e briefing raccolti in un solo punto
                   </div>
@@ -1334,10 +1384,14 @@ export default function ServiceStartPage() {
                   >
                     {haccpOpeningUi.label}
                   </span>
+                  <span
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${getHaccpReadinessClasses(haccpReadinessTone)}`}
+                  >
+                    {haccpReadinessLabel}
+                  </span>
                 </div>
                 <p className="mt-1 text-sm text-white/60">
-                  La sicurezza resta nel flusso, ma adesso legge davvero checklist apertura,
-                  copertura temperature del giorno e segnali fuori range.
+                  Qui leggi subito se il locale può partire davvero oppure se ci sono ancora controlli da chiudere.
                 </p>
               </div>
             </div>
@@ -1397,14 +1451,14 @@ export default function ServiceStartPage() {
 
           <BlockCard
             icon={AlertTriangle}
-            title="Chiusura apertura"
-            subtitle="Conferma finale prima di partire."
+            title="Conferma apertura"
+            subtitle="Ultimo passaggio prima di partire."
             tone="rose"
             items={[
-              "Stato finale",
-              "Nota responsabile",
-              "Conferma inizio servizio",
-              "Memoria operativa futura",
+              "Stato finale del turno",
+              "Nota del responsabile",
+              "Conferma apertura servizio",
+              "Traccia utile per Director e memoria",
             ]}
             badgeLabel="Persistenza attiva sotto"
           />
@@ -1426,7 +1480,7 @@ export default function ServiceStartPage() {
                 </div>
                 <p className="mt-1 text-sm text-white/60">
                   Qui salvi davvero l&apos;apertura del turno. La conferma crea memoria operativa
-                  sullo shift del giorno e può includere anche un briefing testuale rapido.
+                  sullo shift del giorno e può includere anche un briefing rapido.
                 </p>
               </div>
             </div>
@@ -1468,8 +1522,7 @@ export default function ServiceStartPage() {
                 />
 
                 <div className="mt-3 text-xs leading-5 text-white/50">
-                  Se compili questo campo, viene salvato come briefing testuale sullo shift del
-                  giorno.
+                  Se compili questo campo, viene salvato come briefing testuale sullo shift del giorno.
                 </div>
               </div>
             </div>
