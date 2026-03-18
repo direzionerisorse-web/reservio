@@ -139,6 +139,11 @@ function toNumberOrNull(value: string) {
   return Number.isFinite(n) ? n : null;
 }
 
+function measuredAtForSelectedDate(dateISO: string) {
+  const [year, month, day] = dateISO.split("-").map(Number);
+  return new Date(Date.UTC(year, (month ?? 1) - 1, day ?? 1, 12, 0, 0)).toISOString();
+}
+
 function assetTypeLabel(value: AssetType) {
   switch (value) {
     case "fridge":
@@ -260,8 +265,14 @@ export default function AdminHaccpPage() {
   const startIso = useMemo(() => `${selectedDate}T00:00:00`, [selectedDate]);
   const endIso = useMemo(() => `${addDaysISO(selectedDate, 1)}T00:00:00`, [selectedDate]);
 
-  const serviceStartHref = `/admin/service/start`;
-  const serviceEndHref = `/admin/service/end`;
+  const serviceStartHref = useMemo(
+    () => `/admin/service/start?date=${encodeURIComponent(selectedDate)}`,
+    [selectedDate],
+  );
+  const serviceEndHref = useMemo(
+    () => `/admin/service/end?date=${encodeURIComponent(selectedDate)}`,
+    [selectedDate],
+  );
 
   useEffect(() => {
     if (isValidISODate(queryDate) && queryDate !== selectedDate) {
@@ -621,6 +632,19 @@ export default function AdminHaccpPage() {
       return;
     }
 
+    const minTemp = toNumberOrNull(assetDraft.minTempC);
+    const maxTemp = toNumberOrNull(assetDraft.maxTempC);
+
+    if (
+      typeof minTemp === "number" &&
+      typeof maxTemp === "number" &&
+      minTemp > maxTemp
+    ) {
+      setAssetSaveError("La temperatura minima non può essere maggiore della massima.");
+      setAssetSaveSuccess(null);
+      return;
+    }
+
     setSavingAsset(true);
     setAssetSaveError(null);
     setAssetSaveSuccess(null);
@@ -632,8 +656,8 @@ export default function AdminHaccpPage() {
         label: cleanLabel,
         location: assetDraft.location.trim() || null,
         serial_number: assetDraft.serialNumber.trim() || null,
-        min_temp_c: toNumberOrNull(assetDraft.minTempC),
-        max_temp_c: toNumberOrNull(assetDraft.maxTempC),
+        min_temp_c: minTemp,
+        max_temp_c: maxTemp,
         is_active: true,
       };
 
@@ -695,7 +719,7 @@ export default function AdminHaccpPage() {
         const { error } = await supabase.from("haccp_temperature_logs").insert({
           restaurant_id: restaurantId,
           asset_id: asset.id,
-          measured_at: new Date().toISOString(),
+          measured_at: measuredAtForSelectedDate(selectedDate),
           temperature_c: tempValue,
           method: "manual",
           notes: draft.notes.trim() || null,
@@ -713,7 +737,9 @@ export default function AdminHaccpPage() {
             correctiveAction: "",
           },
         }));
-        setTemperatureSaveSuccess(`Temperatura salvata per ${asset.label}.`);
+        setTemperatureSaveSuccess(
+          `Temperatura salvata per ${asset.label} nel giorno ${selectedDate}.`,
+        );
         await loadPage();
       } catch (error: unknown) {
         const message =
@@ -724,7 +750,7 @@ export default function AdminHaccpPage() {
         setSavingTemperatureForAssetId(null);
       }
     },
-    [loadPage, restaurantId, temperatureDrafts],
+    [loadPage, restaurantId, selectedDate, temperatureDrafts],
   );
 
   const refreshChecklistStatus = useCallback(
@@ -901,9 +927,9 @@ export default function AdminHaccpPage() {
                 </h1>
 
                 <p className="mt-3 max-w-2xl text-sm leading-6 text-white/70 sm:text-base">
-                  Qui accendi il primo nucleo operativo HACCP: anagrafica asset, temperature del
-                  giorno, checklist apertura e checklist chiusura. Nessun modulo finto, solo base
-                  vera sopra le tabelle già esistenti.
+                  Qui governi il nucleo operativo HACCP già reale: anagrafica asset, temperature del
+                  giorno, checklist apertura e checklist chiusura. Il ponte con inizio/fine servizio
+                  è già attivo e legge stato vero del turno selezionato.
                 </p>
 
                 <div className="mt-5 flex flex-wrap gap-2">
@@ -1188,8 +1214,9 @@ export default function AdminHaccpPage() {
               </div>
 
               <div className="rounded-2xl border border-emerald-400/15 bg-emerald-500/5 p-4 text-sm leading-6 text-emerald-100/90">
-                Questa V1 accende solo ciò che è già reale: asset, temperature e checklist. Pulizie,
-                conservazione e link reparto completo entrano nello step successivo.
+                Questa pagina oggi governa il blocco HACCP già vivo: asset, temperature e checklist.
+                Il prossimo step reale non è rifare questa V1, ma portare il ciclo verso link reparto,
+                follow-up espliciti e stato invio/apertura/compilazione.
               </div>
             </div>
           </section>
@@ -1209,8 +1236,8 @@ export default function AdminHaccpPage() {
                 </span>
               </div>
               <p className="mt-1 text-sm text-white/60">
-                Inserisci il controllo del giorno per ogni asset attivo. Per la V1 mostriamo e
-                usiamo l’ultima registrazione del giorno.
+                Inserisci il controllo del giorno per ogni asset attivo. La registrazione viene ora
+                salvata sul giorno selezionato, non solo sull’istante corrente.
               </p>
             </div>
           </div>
@@ -1403,7 +1430,7 @@ export default function AdminHaccpPage() {
                                   <Save className="h-4 w-4" />
                                   {savingTemperatureForAssetId === asset.id
                                     ? "Salvataggio..."
-                                    : "Salva temperatura"}
+                                    : `Salva temperatura del ${selectedDate}`}
                                 </button>
 
                                 {!latest ? (
@@ -1613,8 +1640,9 @@ export default function AdminHaccpPage() {
                 Bridge operativo con inizio / fine servizio
               </div>
               <div className="mt-1 max-w-3xl text-sm text-white/65">
-                Dopo questa V1, i box HACCP di inizio e fine servizio leggeranno dati veri: checklist
-                apertura, checklist chiusura e temperature registrate del giorno.
+                I box HACCP di inizio e fine servizio leggono già dati veri del giorno selezionato:
+                checklist apertura, checklist chiusura, temperature registrate, fuori range e azioni
+                correttive.
               </div>
             </div>
 
