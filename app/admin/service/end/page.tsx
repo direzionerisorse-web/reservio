@@ -596,6 +596,85 @@ export default function ServiceEndPage() {
         });
       }
 
+      const hasHaccpIssue =
+        haccpClosingBridge.closingChecklistStatus !== "completed" ||
+        haccpClosingBridge.missingAssetCount > 0 ||
+        haccpClosingBridge.outOfRangeAssetCount > 0;
+
+      if (hasHaccpIssue) {
+        const haccpAlertDetails = [
+          `Checklist chiusura: ${haccpClosingBridge.closingChecklistStatus}.`,
+          `Asset con temperatura registrata: ${haccpClosingBridge.loggedAssetCount}/${haccpClosingBridge.assetCount}.`,
+          haccpClosingBridge.missingAssetCount > 0
+            ? `Asset senza temperatura del giorno: ${haccpClosingBridge.missingAssetCount}.`
+            : "",
+          haccpClosingBridge.outOfRangeAssetCount > 0
+            ? `Asset fuori range: ${haccpClosingBridge.outOfRangeAssetCount}.`
+            : "",
+          haccpClosingBridge.correctiveActionCount > 0
+            ? `Azioni correttive registrate: ${haccpClosingBridge.correctiveActionCount}.`
+            : "",
+          cleanClosingNote ? `Nota responsabile: ${cleanClosingNote}` : "",
+        ]
+          .filter(Boolean)
+          .join("\n");
+
+        memoryRows.push({
+          restaurant_id: restaurantId,
+          shift_id: shift.id,
+          service_date: todayISO,
+          kind: "haccp_alert",
+          category: "haccp",
+          scope: "service_end",
+          source: "service_end_page",
+          title: "Criticità HACCP rilevata in chiusura",
+          summary:
+            haccpClosingBridge.outOfRangeAssetCount > 0
+              ? "Chiusura con asset HACCP fuori range."
+              : haccpClosingBridge.missingAssetCount > 0
+                ? "Chiusura con controlli temperatura HACCP incompleti."
+                : "Chiusura con checklist HACCP non completata.",
+          details: haccpAlertDetails,
+          entity_type: "service_shift",
+          entity_id: shift.id,
+          entity_label: todayISO,
+        });
+
+        memoryRows.push({
+          restaurant_id: restaurantId,
+          shift_id: shift.id,
+          service_date: todayISO,
+          kind: "haccp_followup",
+          category: "haccp",
+          scope: "service_end",
+          source: "service_end_page",
+          title: "Follow-up HACCP aperto per il turno successivo",
+          summary:
+            "Verificare a inizio turno checklist chiusura, copertura temperature e eventuali fuori range rimasti aperti.",
+          details: [
+            "Aprire il centro HACCP e chiudere i punti rimasti incompleti.",
+            haccpClosingBridge.closingChecklistStatus !== "completed"
+              ? "Checklist chiusura da verificare o completare."
+              : "",
+            haccpClosingBridge.missingAssetCount > 0
+              ? `Recuperare temperature mancanti su ${haccpClosingBridge.missingAssetCount} asset.`
+              : "",
+            haccpClosingBridge.outOfRangeAssetCount > 0
+              ? `Verificare stabilità e causa su ${haccpClosingBridge.outOfRangeAssetCount} asset fuori range.`
+              : "",
+            haccpClosingBridge.correctiveActionCount > 0
+              ? `Controllare coerenza delle ${haccpClosingBridge.correctiveActionCount} azioni correttive registrate.`
+              : "",
+            cleanHandoverNote ? `Passaggio consegne collegato: ${cleanHandoverNote}` : "",
+          ]
+            .filter(Boolean)
+            .join("\n"),
+          entity_type: "service_shift",
+          entity_id: shift.id,
+          entity_label: todayISO,
+        });
+      }
+
       const { error } = await supabase.from("ops_memory_items").insert(memoryRows);
 
       if (error) throw error;
@@ -609,7 +688,20 @@ export default function ServiceEndPage() {
     } finally {
       setSavingClosing(false);
     }
-  }, [closingNote, closingStatus, debriefNote, handoverNote, restaurantId, todayISO]);
+  }, [
+    closingNote,
+    closingStatus,
+    debriefNote,
+    handoverNote,
+    haccpClosingBridge.assetCount,
+    haccpClosingBridge.closingChecklistStatus,
+    haccpClosingBridge.correctiveActionCount,
+    haccpClosingBridge.loggedAssetCount,
+    haccpClosingBridge.missingAssetCount,
+    haccpClosingBridge.outOfRangeAssetCount,
+    restaurantId,
+    todayISO,
+  ]);
 
   useEffect(() => {
     let cancelled = false;
