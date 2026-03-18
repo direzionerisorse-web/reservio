@@ -214,6 +214,26 @@ export function detectSectionShortcut(rawMessage: string): ParsedIntent | null {
         debug: ["slash:events"],
       };
     }
+
+    if (["haccp-apertura", "haccp_apertura", "opening-haccp"].includes(cmd)) {
+      return {
+        type: "service_checklist",
+        targetSection: "service_start",
+        flowType: "service_start_checklist",
+        confidence: 1,
+        debug: ["slash:haccp_opening"],
+      };
+    }
+
+    if (["haccp-chiusura", "haccp_chiusura", "closing-haccp"].includes(cmd)) {
+      return {
+        type: "service_checklist",
+        targetSection: "service_end",
+        flowType: "service_end_checklist",
+        confidence: 1,
+        debug: ["slash:haccp_closing"],
+      };
+    }
   }
 
   for (const [key, section] of Object.entries(SECTION_KEYWORDS)) {
@@ -342,6 +362,25 @@ function detectOperationalFlows(raw: string): ParsedIntent | null {
   const hasDebrief =
     /\bdebrief\b|debrief operativo|riepilogo fine servizio|consuntivo servizio/.test(msg);
 
+  const hasHaccp =
+    /\bhaccp\b|temperatura|temperature|fuori range|azione correttiva|azioni correttive|frigo|frigorifero|abbattitore|tracciabilit[aà]|sicurezza alimentare/.test(
+      msg,
+    );
+
+  const hasOpeningHaccp =
+    /haccp apertura|apertura haccp|checklist apertura|temperature apertura|controlli apertura|controlli iniziali/.test(
+      msg,
+    ) ||
+    (hasHaccp && hasStart) ||
+    (hasHaccp && /apertura|opening|prima del servizio|pre servizio/.test(msg));
+
+  const hasClosingHaccp =
+    /haccp chiusura|chiusura haccp|checklist chiusura|temperature chiusura|controlli finali|controlli chiusura/.test(
+      msg,
+    ) ||
+    (hasHaccp && hasEnd) ||
+    (hasHaccp && /chiusura|closing|fine turno|fine servizio|dopo il servizio/.test(msg));
+
   if (hasHandover) {
     return {
       type: "handover",
@@ -349,6 +388,30 @@ function detectOperationalFlows(raw: string): ParsedIntent | null {
       flowType: "handover",
       confidence: 0.98,
       debug: ["handover"],
+    };
+  }
+
+  if (hasOpeningHaccp) {
+    return {
+      type: "service_checklist",
+      targetSection: "service_start",
+      flowType: "service_start_checklist",
+      confidence: hasChecklist ? 0.99 : 0.96,
+      debug: [
+        hasChecklist ? "haccp_opening_checklist" : "haccp_opening",
+      ],
+    };
+  }
+
+  if (hasClosingHaccp) {
+    return {
+      type: "service_checklist",
+      targetSection: "service_end",
+      flowType: "service_end_checklist",
+      confidence: hasChecklist ? 0.99 : 0.96,
+      debug: [
+        hasChecklist ? "haccp_closing_checklist" : "haccp_closing",
+      ],
     };
   }
 
