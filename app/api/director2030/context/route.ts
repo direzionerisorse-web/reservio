@@ -9,6 +9,19 @@ type DirectorContextSection = {
   facts: string[];
 };
 
+type HaccpDirectorSeverity = "none" | "attention" | "grave" | "critical";
+
+type HaccpDirectorSignal = {
+  severity: HaccpDirectorSeverity;
+  label: string | null;
+  summary: string | null;
+  immediate_action: string | null;
+  needs_manager: boolean;
+  alerts_count: number;
+  overrides_count: number;
+  followups_count: number;
+};
+
 type DirectorContext = {
   now: string; // ISO
   service_date: string; // YYYY-MM-DD
@@ -22,6 +35,7 @@ type DirectorContext = {
     peak_window: string | null; // "HH:MM–HH:MM" or null
     peak_in_minutes: number | null; // minutes until peak start (if computable)
     briefing_excerpt: string | null; // short text
+    haccp: HaccpDirectorSignal;
   };
   sections: {
     pre_service: DirectorContextSection;
@@ -46,6 +60,7 @@ type HaccpMemorySummary = {
   overridesCount: number;
   followupsCount: number;
   latestAlertTitle: string | null;
+  latestOverrideTitle: string | null;
   latestFollowupTitle: string | null;
 };
 
@@ -148,20 +163,24 @@ function safeParseServiceOrder(notes?: string | null): {
     let tasksTotal = 0;
 
     if (obj && typeof obj === "object") {
-      const depts = (obj.departments ?? obj.depts ?? obj.by_department) as any;
+      const depts = (obj.departments ?? obj.depts ?? obj.by_department) as
+        | Record<string, unknown>
+        | Array<unknown>
+        | undefined;
 
       if (depts && typeof depts === "object" && !Array.isArray(depts)) {
         const keys = Object.keys(depts);
         departmentsCount = keys.length;
         for (const k of keys) {
-          const node = depts[k];
+          const node = (depts as Record<string, any>)[k];
           const tasks = node?.tasks ?? node?.items ?? node?.orders;
           if (Array.isArray(tasks)) tasksTotal += tasks.length;
         }
       } else if (Array.isArray(depts)) {
         departmentsCount = depts.length;
         for (const d of depts) {
-          const tasks = d?.tasks ?? d?.items ?? d?.orders;
+          const row = d as any;
+          const tasks = row?.tasks ?? row?.items ?? row?.orders;
           if (Array.isArray(tasks)) tasksTotal += tasks.length;
         }
       } else if (Array.isArray((obj as any).tasks)) {
@@ -174,6 +193,109 @@ function safeParseServiceOrder(notes?: string | null): {
   } catch {
     return { tasksTotal: 0, departmentsCount: 0 };
   }
+}
+
+function deriveHaccpDirectorSignal(
+  haccpMemory: HaccpMemorySummary,
+): HaccpDirectorSignal {
+  const alerts = haccpMemory.alertsCount;
+  const overrides = haccpMemory.overridesCount;
+  const followups = haccpMemory.followupsCount;
+
+  if (alerts <= 0 && overrides <= 0 && followups <= 0) {
+    return {
+      severity: "none",
+      label: null,
+      summary: null,
+      immediate_action: null,
+      needs_manager: false,
+      alerts_count: alerts,
+      overrides_count: overrides,
+      followups_count: followups,
+    };
+  }
+
+  if (alerts > 0 && overrides <= 0 && followups <= 0) {
+    return {
+      severity: "critical",
+      label: "Criticità HACCP aperta",
+      summary: `Presenti ${alerts} alert HACCP aperti senza follow-up né presa in carico responsabile.`,
+      immediate_action:
+        "Verificare subito reparto e attrezzatura coinvolta, registrare azione correttiva o presa in carico formale del responsabile.",
+      needs_manager: true,
+      alerts_count: alerts,
+      overrides_count: overrides,
+      followups_count: followups,
+    };
+  }
+
+  if (alerts > 0 && overrides > 0) {
+    return {
+      severity: "grave",
+      label: "Criticità HACCP presa in carico",
+      summary: `Presenti ${alerts} alert HACCP con ${overrides} presa in carico responsabile già registrata.`,
+      immediate_action:
+        "Verificare che motivo override, nota obbligatoria e chiusura operativa siano coerenti e completi.",
+      needs_manager: true,
+      alerts_count: alerts,
+      overrides_count: overrides,
+      followups_count: followups,
+    };
+  }
+
+  if (alerts > 0 && followups > 0) {
+    return {
+      severity: "grave",
+      label: "Anomalia HACCP da seguire",
+      summary: `Presenti ${alerts} alert HACCP con ${followups} follow-up aperti da chiudere.`,
+      immediate_action:
+        "Controllare che i follow-up aperti abbiano responsabile, nota chiara e chiusura operativa nel turno.",
+      needs_manager: true,
+      alerts_count: alerts,
+      overrides_count: overrides,
+      followups_count: followups,
+    };
+  }
+
+  if (followups > 0 && overrides > 0) {
+    return {
+      severity: "attention",
+      label: "Follow-up HACCP preso in carico",
+      summary: `Presenti ${followups} follow-up HACCP con ${overrides} presa in carico responsabile registrata.`,
+      immediate_action:
+        "Verificare che il follow-up venga chiuso davvero e non resti sospeso tra i turni.",
+      needs_manager: true,
+      alerts_count: alerts,
+      overrides_count: overrides,
+      followups_count: followups,
+    };
+  }
+
+  if (followups > 0) {
+    return {
+      severity: "attention",
+      label: "Follow-up HACCP aperto",
+      summary: `Presenti ${followups} follow-up HACCP da riprendere nel turno.`,
+      immediate_action:
+        "Verificare stato presa in carico e completare la chiusura operativa del follow-up.",
+      needs_manager: false,
+      alerts_count: alerts,
+      overrides_count: overrides,
+      followups_count: followups,
+    };
+  }
+
+  return {
+    severity: "attention",
+    label: "Intervento HACCP tracciato",
+    summary: `Registrati ${overrides} override HACCP nel turno senza alert attivi visibili.`,
+    immediate_action:
+      "Verificare motivo, autore e nota obbligatoria dell’intervento responsabile e controllare se resta qualcosa da chiudere.",
+    needs_manager: true,
+    alerts_count: alerts,
+    overrides_count: overrides,
+    followups_count: followups,
+  };
 }
 
 async function tryLatestBriefingExcerpt(
@@ -220,7 +342,7 @@ async function tryLatestBriefingExcerpt(
       .limit(1);
 
     if (error) {
-      if ((error as any).code === "42P01") continue;
+      if ((error as { code?: string }).code === "42P01") continue;
       return null;
     }
 
@@ -285,18 +407,32 @@ async function tryHaccpMemorySummary(
       overridesCount: 0,
       followupsCount: 0,
       latestAlertTitle: null,
+      latestOverrideTitle: null,
       latestFollowupTitle: null,
     };
   }
 
   const rows = Array.isArray(data) ? data : [];
 
-  const alerts = rows.filter((row) => String(row?.kind || "").trim() === "haccp_alert");
-  const overrides = rows.filter((row) => String(row?.kind || "").trim() === "haccp_override");
-  const followups = rows.filter((row) => String(row?.kind || "").trim() === "haccp_followup");
+  const alerts = rows.filter(
+    (row) => String(row?.kind || "").trim() === "haccp_alert",
+  );
+  const overrides = rows.filter(
+    (row) => String(row?.kind || "").trim() === "haccp_override",
+  );
+  const followups = rows.filter(
+    (row) => String(row?.kind || "").trim() === "haccp_followup",
+  );
 
   const latestAlertTitleRaw =
-    alerts.length > 0 && typeof alerts[0]?.title === "string" ? alerts[0].title.trim() : "";
+    alerts.length > 0 && typeof alerts[0]?.title === "string"
+      ? alerts[0].title.trim()
+      : "";
+
+  const latestOverrideTitleRaw =
+    overrides.length > 0 && typeof overrides[0]?.title === "string"
+      ? overrides[0].title.trim()
+      : "";
 
   const latestFollowupTitleRaw =
     followups.length > 0 && typeof followups[0]?.title === "string"
@@ -308,6 +444,7 @@ async function tryHaccpMemorySummary(
     overridesCount: overrides.length,
     followupsCount: followups.length,
     latestAlertTitle: latestAlertTitleRaw || null,
+    latestOverrideTitle: latestOverrideTitleRaw || null,
     latestFollowupTitle: latestFollowupTitleRaw || null,
   };
 }
@@ -400,6 +537,16 @@ export async function GET(req: Request) {
         peak_window: null,
         peak_in_minutes: null,
         briefing_excerpt: null,
+        haccp: {
+          severity: "none",
+          label: null,
+          summary: null,
+          immediate_action: null,
+          needs_manager: false,
+          alerts_count: 0,
+          overrides_count: 0,
+          followups_count: 0,
+        },
       },
       sections: {
         pre_service: { status: "missing", facts: [] },
@@ -470,8 +617,8 @@ export async function GET(req: Request) {
       .maybeSingle();
 
     if (!sumRes.error && sumRes.data) {
-      peakStart = (sumRes.data as any)?.peak_start ?? null;
-      peakEnd = (sumRes.data as any)?.peak_end ?? null;
+      peakStart = (sumRes.data as { peak_start?: string | null })?.peak_start ?? null;
+      peakEnd = (sumRes.data as { peak_end?: string | null })?.peak_end ?? null;
     }
 
     const peak_window = fmtWindow(peakStart, peakEnd);
@@ -500,6 +647,8 @@ export async function GET(req: Request) {
       service_date,
     );
 
+    const haccpSignal = deriveHaccpDirectorSignal(haccpMemory);
+
     const preServiceFacts: string[] = [];
     if (briefingSummary.hasSignal) {
       preServiceFacts.push("Briefing pre-servizio disponibile");
@@ -511,11 +660,11 @@ export async function GET(req: Request) {
     if (expectedPax > 0) {
       preServiceFacts.push(`Pax previsti: ${expectedPax}`);
     }
-    if (haccpMemory.alertsCount > 0) {
-      preServiceFacts.push(`Alert HACCP del giorno: ${haccpMemory.alertsCount}`);
+    if (haccpSignal.label) {
+      preServiceFacts.push(`Stato HACCP: ${haccpSignal.label}`);
     }
-    if (haccpMemory.followupsCount > 0) {
-      preServiceFacts.push(`Follow-up HACCP aperti: ${haccpMemory.followupsCount}`);
+    if (haccpSignal.summary) {
+      preServiceFacts.push(haccpSignal.summary);
     }
 
     const liveServiceFacts: string[] = [];
@@ -523,7 +672,9 @@ export async function GET(req: Request) {
       liveServiceFacts.push(`Service Orders: ${order.tasksTotal} task`);
     }
     if (assignedCount > 0) {
-      liveServiceFacts.push(`Copertura pianificata: ${assignedCount} assegnazioni`);
+      liveServiceFacts.push(
+        `Copertura pianificata: ${assignedCount} assegnazioni`,
+      );
     }
     if (checkedInUnique > 0) {
       liveServiceFacts.push(`Presenze registrate: ${checkedInUnique}`);
@@ -532,7 +683,17 @@ export async function GET(req: Request) {
       liveServiceFacts.push(`Finestra picco: ${peak_window}`);
     }
     if (haccpMemory.overridesCount > 0) {
-      liveServiceFacts.push(`Override HACCP registrati: ${haccpMemory.overridesCount}`);
+      liveServiceFacts.push(
+        `Override HACCP registrati: ${haccpMemory.overridesCount}`,
+      );
+    }
+    if (haccpSignal.immediate_action) {
+      liveServiceFacts.push(`Azione suggerita: ${haccpSignal.immediate_action}`);
+    }
+    if (haccpSignal.needs_manager) {
+      liveServiceFacts.push(
+        "Serve verifica responsabile o direzione sulle criticità HACCP del turno",
+      );
     }
 
     const postServiceFacts: string[] = [];
@@ -544,20 +705,49 @@ export async function GET(req: Request) {
       postServiceFacts.push(`Ultimo debrief registrato alle ${debriefTime}`);
     }
     if (reorderMemory.count > 0) {
-      postServiceFacts.push(`Moduli riordino inviati oggi: ${reorderMemory.count}`);
+      postServiceFacts.push(
+        `Moduli riordino inviati oggi: ${reorderMemory.count}`,
+      );
     }
     if (reorderMemory.latestTitle) {
-      postServiceFacts.push(`Ultimo riordino inviato: ${reorderMemory.latestTitle}`);
+      postServiceFacts.push(
+        `Ultimo riordino inviato: ${reorderMemory.latestTitle}`,
+      );
     }
     if (haccpMemory.latestAlertTitle) {
-      postServiceFacts.push(`Ultimo alert HACCP: ${haccpMemory.latestAlertTitle}`);
+      postServiceFacts.push(
+        `Ultimo alert HACCP: ${haccpMemory.latestAlertTitle}`,
+      );
+    }
+    if (haccpMemory.latestOverrideTitle) {
+      postServiceFacts.push(
+        `Ultima presa in carico HACCP: ${haccpMemory.latestOverrideTitle}`,
+      );
     }
     if (haccpMemory.latestFollowupTitle) {
-      postServiceFacts.push(`Ultimo follow-up HACCP: ${haccpMemory.latestFollowupTitle}`);
+      postServiceFacts.push(
+        `Ultimo follow-up HACCP: ${haccpMemory.latestFollowupTitle}`,
+      );
     }
 
     const facts: string[] = [];
     if (briefing_excerpt) facts.push("Briefing operativo disponibile");
+    if (haccpSignal.label) {
+      facts.push(`Priorità HACCP: ${haccpSignal.label}`);
+    }
+    if (haccpSignal.summary) {
+      facts.push(haccpSignal.summary);
+    }
+    if (haccpSignal.immediate_action) {
+      facts.push(`Da fare ora: ${haccpSignal.immediate_action}`);
+    }
+    if (haccpMemory.latestAlertTitle) {
+      facts.push(`Segnale HACCP più recente: ${haccpMemory.latestAlertTitle}`);
+    } else if (haccpMemory.latestOverrideTitle) {
+      facts.push(`Presa in carico più recente: ${haccpMemory.latestOverrideTitle}`);
+    } else if (haccpMemory.latestFollowupTitle) {
+      facts.push(`Follow-up HACCP più recente: ${haccpMemory.latestFollowupTitle}`);
+    }
     facts.push(...preServiceFacts, ...liveServiceFacts, ...postServiceFacts);
 
     if (!facts.length) facts.push("Nessun dato operativo inserito per oggi.");
@@ -575,6 +765,7 @@ export async function GET(req: Request) {
         peak_window,
         peak_in_minutes,
         briefing_excerpt,
+        haccp: haccpSignal,
       },
       sections: {
         pre_service: {
@@ -606,6 +797,16 @@ export async function GET(req: Request) {
         peak_window: null,
         peak_in_minutes: null,
         briefing_excerpt: null,
+        haccp: {
+          severity: "none",
+          label: null,
+          summary: null,
+          immediate_action: null,
+          needs_manager: false,
+          alerts_count: 0,
+          overrides_count: 0,
+          followups_count: 0,
+        },
       },
       sections: {
         pre_service: { status: "missing", facts: [] },
