@@ -488,6 +488,8 @@ export default function ServiceEndPage() {
   const [closingNote, setClosingNote] = useState("");
   const [debriefNote, setDebriefNote] = useState("");
   const [handoverNote, setHandoverNote] = useState("");
+  const [haccpOverrideEnabled, setHaccpOverrideEnabled] = useState(false);
+  const [haccpOverrideNote, setHaccpOverrideNote] = useState("");
   const [savingClosing, setSavingClosing] = useState(false);
   const [closingSaveError, setClosingSaveError] = useState<string | null>(null);
   const [closingSaveSuccess, setClosingSaveSuccess] = useState<string | null>(null);
@@ -527,6 +529,21 @@ export default function ServiceEndPage() {
     window.location.href = href;
   }, []);
 
+  const hasClosingHaccpIssue = useMemo(() => {
+    if (haccpClosingBridge.loading || !!haccpClosingBridge.error) return false;
+    return (
+      haccpClosingBridge.closingChecklistStatus !== "completed" ||
+      haccpClosingBridge.missingAssetCount > 0 ||
+      haccpClosingBridge.outOfRangeAssetCount > 0
+    );
+  }, [
+    haccpClosingBridge.closingChecklistStatus,
+    haccpClosingBridge.error,
+    haccpClosingBridge.loading,
+    haccpClosingBridge.missingAssetCount,
+    haccpClosingBridge.outOfRangeAssetCount,
+  ]);
+
   const handleConfirmEnd = useCallback(async () => {
     if (!restaurantId) {
       setClosingSaveError("Seleziona un ristorante prima di confermare la fine servizio.");
@@ -544,6 +561,18 @@ export default function ServiceEndPage() {
       const cleanClosingNote = closingNote.trim();
       const cleanDebriefNote = debriefNote.trim();
       const cleanHandoverNote = handoverNote.trim();
+      const cleanOverrideNote = haccpOverrideNote.trim();
+
+      const hasHaccpIssue =
+        haccpClosingBridge.closingChecklistStatus !== "completed" ||
+        haccpClosingBridge.missingAssetCount > 0 ||
+        haccpClosingBridge.outOfRangeAssetCount > 0;
+
+      if (hasHaccpIssue && haccpOverrideEnabled && !cleanOverrideNote) {
+        throw new Error(
+          "Scrivi una nota obbligatoria prima di procedere con presa in carico responsabile HACCP.",
+        );
+      }
 
       const closingSummary =
         closingStatus === "con_anomalie"
@@ -555,6 +584,12 @@ export default function ServiceEndPage() {
         cleanClosingNote ? `Nota responsabile: ${cleanClosingNote}` : "",
         cleanDebriefNote ? `Debrief: ${cleanDebriefNote}` : "",
         cleanHandoverNote ? `Passaggio consegne: ${cleanHandoverNote}` : "",
+        hasHaccpIssue && haccpOverrideEnabled
+          ? "Presa in carico responsabile HACCP: sì."
+          : "",
+        hasHaccpIssue && haccpOverrideEnabled && cleanOverrideNote
+          ? `Motivo override HACCP: ${cleanOverrideNote}`
+          : "",
       ].filter(Boolean);
 
       const memoryRows: Array<{
@@ -631,11 +666,6 @@ export default function ServiceEndPage() {
         });
       }
 
-      const hasHaccpIssue =
-        haccpClosingBridge.closingChecklistStatus !== "completed" ||
-        haccpClosingBridge.missingAssetCount > 0 ||
-        haccpClosingBridge.outOfRangeAssetCount > 0;
-
       if (hasHaccpIssue) {
         const haccpAlertDetails = [
           `Checklist chiusura: ${haccpClosingBridge.closingChecklistStatus}.`,
@@ -650,6 +680,10 @@ export default function ServiceEndPage() {
             ? `Azioni correttive registrate: ${haccpClosingBridge.correctiveActionCount}.`
             : "",
           cleanClosingNote ? `Nota responsabile: ${cleanClosingNote}` : "",
+          haccpOverrideEnabled ? "Presa in carico responsabile attivata." : "",
+          haccpOverrideEnabled && cleanOverrideNote
+            ? `Motivo override HACCP: ${cleanOverrideNote}`
+            : "",
         ]
           .filter(Boolean)
           .join("\n");
@@ -701,6 +735,9 @@ export default function ServiceEndPage() {
               ? `Controllare coerenza delle ${haccpClosingBridge.correctiveActionCount} azioni correttive registrate.`
               : "",
             cleanHandoverNote ? `Passaggio consegne collegato: ${cleanHandoverNote}` : "",
+            haccpOverrideEnabled
+              ? "Presa in carico responsabile già registrata in chiusura."
+              : "",
           ]
             .filter(Boolean)
             .join("\n"),
@@ -708,6 +745,43 @@ export default function ServiceEndPage() {
           entity_id: shift.id,
           entity_label: todayISO,
         });
+
+        if (haccpOverrideEnabled) {
+          memoryRows.push({
+            restaurant_id: restaurantId,
+            shift_id: shift.id,
+            service_date: todayISO,
+            kind: "haccp_override",
+            category: "haccp",
+            scope: "service_end",
+            source: "service_end_page",
+            title: "Presa in carico responsabile HACCP in chiusura",
+            summary:
+              "La chiusura turno è stata confermata con criticità HACCP ancora aperte e presa in carico formale del responsabile.",
+            details: [
+              "Override HACCP registrato in chiusura turno.",
+              `Checklist chiusura: ${haccpClosingBridge.closingChecklistStatus}.`,
+              `Asset con temperatura registrata: ${haccpClosingBridge.loggedAssetCount}/${haccpClosingBridge.assetCount}.`,
+              haccpClosingBridge.missingAssetCount > 0
+                ? `Asset senza temperatura del giorno: ${haccpClosingBridge.missingAssetCount}.`
+                : "",
+              haccpClosingBridge.outOfRangeAssetCount > 0
+                ? `Asset fuori range: ${haccpClosingBridge.outOfRangeAssetCount}.`
+                : "",
+              haccpClosingBridge.correctiveActionCount > 0
+                ? `Azioni correttive registrate: ${haccpClosingBridge.correctiveActionCount}.`
+                : "",
+              cleanOverrideNote ? `Motivo override: ${cleanOverrideNote}` : "",
+              cleanClosingNote ? `Nota responsabile collegata: ${cleanClosingNote}` : "",
+              cleanHandoverNote ? `Passaggio consegne collegato: ${cleanHandoverNote}` : "",
+            ]
+              .filter(Boolean)
+              .join("\n"),
+            entity_type: "service_shift",
+            entity_id: shift.id,
+            entity_label: todayISO,
+          });
+        }
       }
 
       const { error } = await supabase.from("ops_memory_items").insert(memoryRows);
@@ -734,6 +808,8 @@ export default function ServiceEndPage() {
     haccpClosingBridge.loggedAssetCount,
     haccpClosingBridge.missingAssetCount,
     haccpClosingBridge.outOfRangeAssetCount,
+    haccpOverrideEnabled,
+    haccpOverrideNote,
     restaurantId,
     todayISO,
   ]);
@@ -1745,6 +1821,57 @@ export default function ServiceEndPage() {
                   solo dentro il debrief.
                 </div>
               </div>
+
+              {hasClosingHaccpIssue ? (
+                <div className="rounded-2xl border border-amber-400/20 bg-amber-500/10 p-4 xl:col-span-3">
+                  <div className="flex items-start gap-3">
+                    <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-semibold text-amber-100">
+                        Criticità HACCP ancora aperte in chiusura
+                      </div>
+                      <div className="mt-1 text-sm leading-6 text-amber-100/85">
+                        Puoi comunque chiudere il turno solo se il responsabile prende in carico la situazione.
+                        In quel caso viene salvato anche un evento memoria <span className="font-semibold">haccp_override</span>.
+                      </div>
+
+                      <label className="mt-4 flex items-start gap-3 rounded-2xl border border-white/10 bg-black/20 p-3">
+                        <input
+                          type="checkbox"
+                          checked={haccpOverrideEnabled}
+                          onChange={(e) => setHaccpOverrideEnabled(e.target.checked)}
+                          className="mt-1 h-4 w-4 rounded border-white/20 bg-slate-950 text-violet-500"
+                        />
+                        <div>
+                          <div className="text-sm font-semibold text-white">
+                            Procedi comunque con presa in carico responsabile
+                          </div>
+                          <div className="mt-1 text-xs leading-5 text-white/60">
+                            Usa questo solo se la criticità è stata capita, presa in carico e tracciata.
+                          </div>
+                        </div>
+                      </label>
+
+                      {haccpOverrideEnabled ? (
+                        <div className="mt-4">
+                          <label className="text-sm font-semibold text-white">
+                            Motivo override HACCP
+                          </label>
+                          <textarea
+                            value={haccpOverrideNote}
+                            onChange={(e) => setHaccpOverrideNote(e.target.value)}
+                            placeholder="Scrivi perché stai chiudendo il turno nonostante la criticità HACCP, chi la prende in carico e cosa va fatto dopo..."
+                            className="mt-3 min-h-[120px] w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35"
+                          />
+                          <div className="mt-2 text-xs leading-5 text-white/55">
+                            Questa nota è obbligatoria e serve per Director, memoria operativa e follow-up del turno successivo.
+                          </div>
+                        </div>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+              ) : null}
             </div>
 
             {closingSaveError ? (
