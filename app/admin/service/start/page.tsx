@@ -655,7 +655,21 @@ export default function ServiceStartPage() {
         .filter(Boolean)
         .join("\n");
 
-      const memoryRows = [
+      const memoryRows: Array<{
+        restaurant_id: string;
+        shift_id: string;
+        service_date: string;
+        kind: string;
+        category: string;
+        scope: string;
+        source: string;
+        title: string;
+        summary: string;
+        details: string;
+        entity_type: string;
+        entity_id: string;
+        entity_label: string;
+      }> = [
         {
           restaurant_id: restaurantId,
           shift_id: shift.id,
@@ -694,6 +708,86 @@ export default function ServiceStartPage() {
         });
       }
 
+      const hasHaccpIssue =
+        haccpOpeningBridge.openingChecklistStatus !== "completed" ||
+        haccpOpeningBridge.missingAssetCount > 0 ||
+        haccpOpeningBridge.outOfRangeAssetCount > 0;
+
+      if (hasHaccpIssue) {
+        const haccpAlertDetails = [
+          `Checklist apertura: ${haccpOpeningBridge.openingChecklistStatus}.`,
+          `Asset con temperatura registrata: ${haccpOpeningBridge.loggedAssetCount}/${haccpOpeningBridge.assetCount}.`,
+          haccpOpeningBridge.missingAssetCount > 0
+            ? `Asset senza temperatura del giorno: ${haccpOpeningBridge.missingAssetCount}.`
+            : "",
+          haccpOpeningBridge.outOfRangeAssetCount > 0
+            ? `Asset fuori range: ${haccpOpeningBridge.outOfRangeAssetCount}.`
+            : "",
+          haccpOpeningBridge.correctiveActionCount > 0
+            ? `Azioni correttive registrate: ${haccpOpeningBridge.correctiveActionCount}.`
+            : "",
+          cleanOpeningNote ? `Nota responsabile: ${cleanOpeningNote}` : "",
+          cleanBriefingNote ? `Briefing collegato: ${cleanBriefingNote}` : "",
+        ]
+          .filter(Boolean)
+          .join("\n");
+
+        memoryRows.push({
+          restaurant_id: restaurantId,
+          shift_id: shift.id,
+          service_date: serviceDate,
+          kind: "haccp_alert",
+          category: "haccp",
+          scope: "service_start",
+          source: "service_start_page",
+          title: "Criticità HACCP rilevata in apertura",
+          summary:
+            haccpOpeningBridge.outOfRangeAssetCount > 0
+              ? "Apertura con asset HACCP fuori range."
+              : haccpOpeningBridge.missingAssetCount > 0
+                ? "Apertura con controlli temperatura HACCP incompleti."
+                : "Apertura con checklist HACCP non completata.",
+          details: haccpAlertDetails,
+          entity_type: "service_shift",
+          entity_id: shift.id,
+          entity_label: serviceDate,
+        });
+
+        memoryRows.push({
+          restaurant_id: restaurantId,
+          shift_id: shift.id,
+          service_date: serviceDate,
+          kind: "haccp_followup",
+          category: "haccp",
+          scope: "service_start",
+          source: "service_start_page",
+          title: "Follow-up HACCP aperto per il servizio corrente",
+          summary:
+            "Verificare subito checklist apertura, copertura temperature e eventuali fuori range prima di considerare il turno davvero pronto.",
+          details: [
+            "Aprire il centro HACCP e chiudere i punti rimasti incompleti prima del servizio.",
+            haccpOpeningBridge.openingChecklistStatus !== "completed"
+              ? "Checklist apertura da verificare o completare."
+              : "",
+            haccpOpeningBridge.missingAssetCount > 0
+              ? `Recuperare temperature mancanti su ${haccpOpeningBridge.missingAssetCount} asset.`
+              : "",
+            haccpOpeningBridge.outOfRangeAssetCount > 0
+              ? `Verificare stabilità e causa su ${haccpOpeningBridge.outOfRangeAssetCount} asset fuori range.`
+              : "",
+            haccpOpeningBridge.correctiveActionCount > 0
+              ? `Controllare coerenza delle ${haccpOpeningBridge.correctiveActionCount} azioni correttive registrate.`
+              : "",
+            cleanOpeningNote ? `Nota responsabile collegata: ${cleanOpeningNote}` : "",
+          ]
+            .filter(Boolean)
+            .join("\n"),
+          entity_type: "service_shift",
+          entity_id: shift.id,
+          entity_label: serviceDate,
+        });
+      }
+
       const { error } = await supabase.from("ops_memory_items").insert(memoryRows);
 
       if (error) throw error;
@@ -707,7 +801,19 @@ export default function ServiceStartPage() {
     } finally {
       setSavingOpening(false);
     }
-  }, [briefingNote, openingNote, openingStatus, restaurantId, serviceDate]);
+  }, [
+    briefingNote,
+    haccpOpeningBridge.assetCount,
+    haccpOpeningBridge.correctiveActionCount,
+    haccpOpeningBridge.loggedAssetCount,
+    haccpOpeningBridge.missingAssetCount,
+    haccpOpeningBridge.openingChecklistStatus,
+    haccpOpeningBridge.outOfRangeAssetCount,
+    openingNote,
+    openingStatus,
+    restaurantId,
+    serviceDate,
+  ]);
 
   useEffect(() => {
     let cancelled = false;
