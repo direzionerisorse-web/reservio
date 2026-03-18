@@ -3,7 +3,17 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 
-const ALLOWED_STATUSES = new Set(["open", "todo", "pending", "done", "closed", "archived"]);
+const ALLOWED_STATUSES = new Set([
+  "open",
+  "ack",
+  "done",
+  "dismissed",
+  // legacy / compat
+  "todo",
+  "pending",
+  "closed",
+  "archived",
+]);
 
 function asString(v: unknown): string {
   return typeof v === "string" ? v : "";
@@ -79,6 +89,87 @@ type PatchBody = {
 
 type RouteCtx = { params: Promise<{ id?: string }> };
 
+const CARD_SELECT = [
+  "id",
+  "restaurant_id",
+  "title",
+  "summary",
+  "reason",
+  "status",
+  "priority",
+  "category",
+  "area_id",
+  "related_date",
+  "dedup_key",
+  "valid_from",
+  "valid_to",
+  "created_at",
+  "updated_at",
+  "evidence_json",
+  "cta_json",
+  "tags",
+  "payload_json",
+].join(", ");
+
+export async function GET(req: Request, ctx: RouteCtx) {
+  try {
+    const supabase = createSupabaseServer();
+
+    const {
+      data: { user },
+      error: userErr,
+    } = await supabase.auth.getUser();
+
+    if (userErr || !user?.id) {
+      return NextResponse.json({ ok: false, error: "UNAUTHENTICATED" }, { status: 401 });
+    }
+
+    const restaurantId = await pickRestaurantId(req);
+    if (!restaurantId) {
+      return NextResponse.json({ ok: false, error: "MISSING_RESTAURANT_ID" }, { status: 400 });
+    }
+
+    await assertMembershipOrThrow(supabase, restaurantId, user.id);
+
+    const params = await ctx.params;
+    const cardId = asString(params?.id).trim();
+
+    if (!cardId) {
+      return NextResponse.json({ ok: false, error: "MISSING_CARD_ID" }, { status: 400 });
+    }
+
+    if (!isUuid(cardId)) {
+      return NextResponse.json({ ok: false, error: "INVALID_CARD_ID" }, { status: 400 });
+    }
+
+    const { data, error } = await supabase
+      .from("ops_director_cards")
+      .select(CARD_SELECT)
+      .eq("restaurant_id", restaurantId)
+      .eq("id", cardId)
+      .maybeSingle();
+
+    if (error) {
+      return NextResponse.json(
+        { ok: false, error: "DB_READ_FAILED", code: String((error as any)?.code || "") },
+        { status: 500 }
+      );
+    }
+
+    if (!data) {
+      return NextResponse.json({ ok: false, error: "NOT_FOUND" }, { status: 404 });
+    }
+
+    return NextResponse.json({ ok: true, data });
+  } catch (e: any) {
+    const msg = String(e?.message || "");
+    if (msg === "not_a_member") {
+      return NextResponse.json({ ok: false, error: "FORBIDDEN" }, { status: 403 });
+    }
+    return NextResponse.json({ ok: false, error: "INTERNAL_ERROR" }, { status: 500 });
+  }
+}
+
 export async function PATCH(req: Request, ctx: RouteCtx) {
   try {
     const supabase = createSupabaseServer();
@@ -106,7 +197,6 @@ export async function PATCH(req: Request, ctx: RouteCtx) {
       return NextResponse.json({ ok: false, error: "MISSING_CARD_ID" }, { status: 400 });
     }
 
-    // ✅ evita 22P02 (uuid invalido) e torna 400 pulito
     if (!isUuid(cardId)) {
       return NextResponse.json({ ok: false, error: "INVALID_CARD_ID" }, { status: 400 });
     }
