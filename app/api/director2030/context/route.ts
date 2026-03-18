@@ -1,3 +1,4 @@
+//app/api/director2030/context/route.ts
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
@@ -38,6 +39,14 @@ type ReorderDispatchMemorySummary = {
 type AudioSignalSummary = {
   hasSignal: boolean;
   latestAt: string | null;
+};
+
+type HaccpMemorySummary = {
+  alertsCount: number;
+  overridesCount: number;
+  followupsCount: number;
+  latestAlertTitle: string | null;
+  latestFollowupTitle: string | null;
 };
 
 function isoNow() {
@@ -256,6 +265,53 @@ async function tryReorderDispatchMemorySummary(
   };
 }
 
+async function tryHaccpMemorySummary(
+  supabase: ReturnType<typeof makeSupabase>,
+  restaurant_id: string,
+  service_date: string,
+): Promise<HaccpMemorySummary> {
+  const { data, error } = await supabase
+    .from("ops_memory_items")
+    .select("kind,title,created_at")
+    .eq("restaurant_id", restaurant_id)
+    .eq("service_date", service_date)
+    .in("kind", ["haccp_alert", "haccp_override", "haccp_followup"])
+    .order("created_at", { ascending: false })
+    .limit(30);
+
+  if (error) {
+    return {
+      alertsCount: 0,
+      overridesCount: 0,
+      followupsCount: 0,
+      latestAlertTitle: null,
+      latestFollowupTitle: null,
+    };
+  }
+
+  const rows = Array.isArray(data) ? data : [];
+
+  const alerts = rows.filter((row) => String(row?.kind || "").trim() === "haccp_alert");
+  const overrides = rows.filter((row) => String(row?.kind || "").trim() === "haccp_override");
+  const followups = rows.filter((row) => String(row?.kind || "").trim() === "haccp_followup");
+
+  const latestAlertTitleRaw =
+    alerts.length > 0 && typeof alerts[0]?.title === "string" ? alerts[0].title.trim() : "";
+
+  const latestFollowupTitleRaw =
+    followups.length > 0 && typeof followups[0]?.title === "string"
+      ? followups[0].title.trim()
+      : "";
+
+  return {
+    alertsCount: alerts.length,
+    overridesCount: overrides.length,
+    followupsCount: followups.length,
+    latestAlertTitle: latestAlertTitleRaw || null,
+    latestFollowupTitle: latestFollowupTitleRaw || null,
+  };
+}
+
 async function getShiftIdForServiceDate(
   supabase: ReturnType<typeof makeSupabase>,
   restaurant_id: string,
@@ -375,6 +431,7 @@ export async function GET(req: Request) {
       { data: assigns },
       { data: checkins },
       reorderMemory,
+      haccpMemory,
       briefingSummary,
       debriefSummary,
     ] = await Promise.all([
@@ -389,6 +446,7 @@ export async function GET(req: Request) {
         .eq("restaurant_id", tenantId)
         .eq("service_date", service_date),
       tryReorderDispatchMemorySummary(supabase, tenantId, service_date),
+      tryHaccpMemorySummary(supabase, tenantId, service_date),
       tryOpsAudioSignalSummary(supabase, tenantId, service_date, "briefing"),
       tryOpsAudioSignalSummary(supabase, tenantId, service_date, "debrief"),
     ]);
@@ -453,6 +511,12 @@ export async function GET(req: Request) {
     if (expectedPax > 0) {
       preServiceFacts.push(`Pax previsti: ${expectedPax}`);
     }
+    if (haccpMemory.alertsCount > 0) {
+      preServiceFacts.push(`Alert HACCP del giorno: ${haccpMemory.alertsCount}`);
+    }
+    if (haccpMemory.followupsCount > 0) {
+      preServiceFacts.push(`Follow-up HACCP aperti: ${haccpMemory.followupsCount}`);
+    }
 
     const liveServiceFacts: string[] = [];
     if (order.tasksTotal > 0) {
@@ -466,6 +530,9 @@ export async function GET(req: Request) {
     }
     if (peak_window) {
       liveServiceFacts.push(`Finestra picco: ${peak_window}`);
+    }
+    if (haccpMemory.overridesCount > 0) {
+      liveServiceFacts.push(`Override HACCP registrati: ${haccpMemory.overridesCount}`);
     }
 
     const postServiceFacts: string[] = [];
@@ -481,6 +548,12 @@ export async function GET(req: Request) {
     }
     if (reorderMemory.latestTitle) {
       postServiceFacts.push(`Ultimo riordino inviato: ${reorderMemory.latestTitle}`);
+    }
+    if (haccpMemory.latestAlertTitle) {
+      postServiceFacts.push(`Ultimo alert HACCP: ${haccpMemory.latestAlertTitle}`);
+    }
+    if (haccpMemory.latestFollowupTitle) {
+      postServiceFacts.push(`Ultimo follow-up HACCP: ${haccpMemory.latestFollowupTitle}`);
     }
 
     const facts: string[] = [];

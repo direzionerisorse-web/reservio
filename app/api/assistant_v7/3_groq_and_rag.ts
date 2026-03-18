@@ -1481,7 +1481,23 @@ function normalizeMemoryKindLabel(kind?: string | null) {
 
   switch (k) {
     case "shift_opened":
-      return "Shift";
+      return "Inizio servizio";
+    case "shift_closed":
+      return "Fine servizio";
+    case "handover_note":
+      return "Passaggio consegne";
+    case "briefing":
+      return "Briefing";
+    case "debrief":
+      return "Debrief";
+
+    case "haccp_alert":
+      return "Alert HACCP";
+    case "haccp_override":
+      return "Override HACCP";
+    case "haccp_followup":
+      return "Follow-up HACCP";
+
     case "reorder_dispatched":
       return "Riordino";
     case "kpi_reservations":
