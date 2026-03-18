@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { useRestaurantStore } from "@/lib/store";
 import {
@@ -117,6 +118,10 @@ function getRomeISODate() {
   return `${yyyy}-${mm}-${dd}`;
 }
 
+function isValidISODate(value: string | null | undefined): value is string {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
 function addDaysISO(dateISO: string, days: number) {
   const [year, month, day] = dateISO.split("-").map(Number);
   const dt = new Date(Date.UTC(year, (month ?? 1) - 1, day ?? 1));
@@ -203,8 +208,12 @@ function pillClasses(tone: "slate" | "amber" | "emerald" | "rose" | "sky") {
 
 export default function AdminHaccpPage() {
   const { restaurantId } = useRestaurantStore();
+  const searchParams = useSearchParams();
 
-  const [selectedDate, setSelectedDate] = useState<string>(() => getRomeISODate());
+  const queryDate = searchParams.get("date");
+  const initialSelectedDate = isValidISODate(queryDate) ? queryDate : getRomeISODate();
+
+  const [selectedDate, setSelectedDate] = useState<string>(initialSelectedDate);
 
   const [assets, setAssets] = useState<HaccpAssetRow[]>([]);
   const [latestLogsMap, setLatestLogsMap] = useState<Record<string, HaccpTemperatureLogRow>>({});
@@ -237,6 +246,7 @@ export default function AdminHaccpPage() {
   const [assetSaveSuccess, setAssetSaveSuccess] = useState<string | null>(null);
 
   const [temperatureDrafts, setTemperatureDrafts] = useState<Record<string, TemperatureDraft>>({});
+  const [checklistNoteDrafts, setChecklistNoteDrafts] = useState<Record<string, string>>({});
   const [savingTemperatureForAssetId, setSavingTemperatureForAssetId] = useState<string | null>(
     null,
   );
@@ -252,6 +262,12 @@ export default function AdminHaccpPage() {
 
   const serviceStartHref = `/admin/service/start`;
   const serviceEndHref = `/admin/service/end`;
+
+  useEffect(() => {
+    if (isValidISODate(queryDate) && queryDate !== selectedDate) {
+      setSelectedDate(queryDate);
+    }
+  }, [queryDate, selectedDate]);
 
   const ensureChecklistRun = useCallback(
     async (checklistId: string): Promise<HaccpChecklistRunRow> => {
@@ -365,7 +381,8 @@ export default function AdminHaccpPage() {
 
       const checklist: HaccpChecklistRow = {
         id: rawChecklist.id,
-        restaurant_id: typeof rawChecklist.restaurant_id === "string" ? rawChecklist.restaurant_id : null,
+        restaurant_id:
+          typeof rawChecklist.restaurant_id === "string" ? rawChecklist.restaurant_id : null,
         code: rawChecklist.code,
         title: rawChecklist.title,
         is_active: !!rawChecklist.is_active,
@@ -845,6 +862,26 @@ export default function AdminHaccpPage() {
     }, {});
   }, [assets]);
 
+  const loggedAssetCount = useMemo(() => Object.keys(latestLogsMap).length, [latestLogsMap]);
+
+  const outOfRangeAssetCount = useMemo(() => {
+    return assets.filter((asset) => {
+      const latest = latestLogsMap[asset.id];
+      if (!latest) return false;
+      if (typeof asset.min_temp_c === "number" && latest.temperature_c < asset.min_temp_c) {
+        return true;
+      }
+      if (typeof asset.max_temp_c === "number" && latest.temperature_c > asset.max_temp_c) {
+        return true;
+      }
+      return false;
+    }).length;
+  }, [assets, latestLogsMap]);
+
+  const missingTemperatureCount = useMemo(() => {
+    return Math.max(assets.length - loggedAssetCount, 0);
+  }, [assets.length, loggedAssetCount]);
+
   return (
     <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(16,185,129,0.10),transparent_28%),radial-gradient(circle_at_right,rgba(56,189,248,0.10),transparent_24%),linear-gradient(to_bottom,#0a0f1c,#090d18,#070b14)] text-white">
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
@@ -1115,9 +1152,17 @@ export default function AdminHaccpPage() {
 
               <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
                 <div className="text-xs text-white/50">Temperature registrate oggi</div>
-                <div className="mt-1 text-lg font-semibold text-white">
-                  {Object.keys(latestLogsMap).length}
-                </div>
+                <div className="mt-1 text-lg font-semibold text-white">{loggedAssetCount}</div>
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+                <div className="text-xs text-white/50">Asset senza temperatura oggi</div>
+                <div className="mt-1 text-lg font-semibold text-white">{missingTemperatureCount}</div>
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+                <div className="text-xs text-white/50">Asset fuori range</div>
+                <div className="mt-1 text-lg font-semibold text-white">{outOfRangeAssetCount}</div>
               </div>
 
               <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
@@ -1460,13 +1505,7 @@ export default function AdminHaccpPage() {
                       const currentNote = typeof runItem?.note === "string" ? runItem.note : "";
 
                       const localDraftKey = `${section.code}:${item.id}`;
-                      const localDraft =
-                        temperatureDrafts[localDraftKey] ??
-                        ({
-                          temperature: "",
-                          notes: currentNote,
-                          correctiveAction: "",
-                        } satisfies TemperatureDraft);
+                      const localDraft = checklistNoteDrafts[localDraftKey] ?? currentNote;
 
                       return (
                         <div
@@ -1512,7 +1551,7 @@ export default function AdminHaccpPage() {
                                         section.code,
                                         item,
                                         true,
-                                        localDraft.notes,
+                                        localDraft,
                                       )
                                     }
                                     disabled={checklistBusyKey === `${section.code}:${item.id}`}
@@ -1528,7 +1567,7 @@ export default function AdminHaccpPage() {
                                         section.code,
                                         item,
                                         false,
-                                        localDraft.notes,
+                                        localDraft,
                                       )
                                     }
                                     disabled={checklistBusyKey === `${section.code}:${item.id}`}
@@ -1539,15 +1578,11 @@ export default function AdminHaccpPage() {
                                 </div>
 
                                 <textarea
-                                  value={localDraft.notes}
+                                  value={localDraft}
                                   onChange={(e) =>
-                                    setTemperatureDrafts((prev) => ({
+                                    setChecklistNoteDrafts((prev) => ({
                                       ...prev,
-                                      [localDraftKey]: {
-                                        temperature: "",
-                                        notes: e.target.value,
-                                        correctiveAction: "",
-                                      },
+                                      [localDraftKey]: e.target.value,
                                     }))
                                   }
                                   placeholder={

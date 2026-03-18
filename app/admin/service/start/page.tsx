@@ -1,4 +1,3 @@
-//app/admin/service/start/page.tsx
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
@@ -91,6 +90,9 @@ type HaccpChecklistRunItemRow = {
 type HaccpOpeningBridgeState = {
   assetCount: number;
   loggedAssetCount: number;
+  missingAssetCount: number;
+  outOfRangeAssetCount: number;
+  correctiveActionCount: number;
   openingChecklistStatus: HaccpChecklistProgress;
   loading: boolean;
   error: string | null;
@@ -303,6 +305,9 @@ function ServiceRadar(props: {
   haccpError: string | null;
   haccpAssetCount: number;
   haccpLoggedAssetCount: number;
+  haccpMissingAssetCount: number;
+  haccpOutOfRangeAssetCount: number;
+  haccpCorrectiveActionCount: number;
   haccpOpeningChecklistStatus: HaccpChecklistProgress;
 }) {
   const departmentStatus = props.departmentsLoading
@@ -316,7 +321,8 @@ function ServiceRadar(props: {
     : props.haccpError
       ? "Verifica dati"
       : props.haccpOpeningChecklistStatus === "completed" &&
-          (props.haccpAssetCount === 0 || props.haccpLoggedAssetCount > 0)
+          props.haccpMissingAssetCount === 0 &&
+          props.haccpOutOfRangeAssetCount === 0
         ? "Controlli vivi"
         : "Da completare";
 
@@ -333,11 +339,13 @@ function ServiceRadar(props: {
       ? "Il ponte HACCP è presente ma i dati del giorno non sono leggibili: verifica modulo HACCP e checklist."
       : props.haccpOpeningChecklistStatus !== "completed"
         ? "Completa la checklist HACCP apertura prima di partire, così Director e servizio leggono uno stato vero."
-        : props.haccpAssetCount > 0 && props.haccpLoggedAssetCount === 0
-          ? "Gli asset HACCP sono presenti ma manca ancora la registrazione temperature del giorno."
-          : props.departmentCount > 0
-            ? "Verifica assegnazione tavoli, briefing team, HACCP del giorno e reparti configurati prima dell'apertura."
-            : "Configura almeno un reparto operativo per collegare bene riordini, briefing e flusso ordini.";
+        : props.haccpOutOfRangeAssetCount > 0
+          ? "C’è almeno un asset fuori range: verifica subito nota correttiva, causa e stabilità prima dell’apertura."
+          : props.haccpAssetCount > 0 && props.haccpMissingAssetCount > 0
+            ? "Ci sono asset HACCP senza temperatura registrata oggi: chiudi i buchi prima di partire."
+            : props.departmentCount > 0
+              ? "Verifica assegnazione tavoli, briefing team, HACCP del giorno e reparti configurati prima dell'apertura."
+              : "Configura almeno un reparto operativo per collegare bene riordini, briefing e flusso ordini.";
 
   return (
     <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 shadow-[0_20px_80px_rgba(0,0,0,0.35)]">
@@ -383,7 +391,7 @@ function ServiceRadar(props: {
 
           <div className="mt-3 text-xs text-white/45">
             Nota pratica: qui non mostriamo numeri finti. Ora il ponte HACCP legge davvero
-            checklist apertura e temperature registrate del giorno.
+            checklist apertura, copertura temperature del giorno e situazioni fuori range.
           </div>
         </div>
       </div>
@@ -580,6 +588,9 @@ export default function ServiceStartPage() {
   const [haccpOpeningBridge, setHaccpOpeningBridge] = useState<HaccpOpeningBridgeState>({
     assetCount: 0,
     loggedAssetCount: 0,
+    missingAssetCount: 0,
+    outOfRangeAssetCount: 0,
+    correctiveActionCount: 0,
     openingChecklistStatus: "missing",
     loading: true,
     error: null,
@@ -761,6 +772,9 @@ export default function ServiceStartPage() {
         setHaccpOpeningBridge({
           assetCount: 0,
           loggedAssetCount: 0,
+          missingAssetCount: 0,
+          outOfRangeAssetCount: 0,
+          correctiveActionCount: 0,
           openingChecklistStatus: "missing",
           loading: false,
           error: null,
@@ -780,37 +794,76 @@ export default function ServiceStartPage() {
 
         const { data: assetData, error: assetError } = await supabase
           .from("haccp_assets")
-          .select("id")
+          .select("id,min_temp_c,max_temp_c")
           .eq("restaurant_id", restaurantId)
           .eq("is_active", true);
 
         if (assetError) throw assetError;
 
-        const assetIds = Array.isArray(assetData)
+        const assets = Array.isArray(assetData)
           ? assetData
-              .filter((row): row is { id: string } => !!row && typeof row.id === "string")
-              .map((row) => row.id)
+              .filter(
+                (
+                  row,
+                ): row is { id: string; min_temp_c: number | null; max_temp_c: number | null } =>
+                  !!row && typeof row.id === "string",
+              )
+              .map((row) => ({
+                id: row.id,
+                min_temp_c: typeof row.min_temp_c === "number" ? row.min_temp_c : null,
+                max_temp_c: typeof row.max_temp_c === "number" ? row.max_temp_c : null,
+              }))
           : [];
 
         const { data: tempData, error: tempError } = await supabase
           .from("haccp_temperature_logs")
-          .select("asset_id")
+          .select("asset_id,temperature_c,corrective_action,measured_at")
           .eq("restaurant_id", restaurantId)
           .gte("measured_at", startIso)
-          .lt("measured_at", endIso);
+          .lt("measured_at", endIso)
+          .order("measured_at", { ascending: false });
 
         if (tempError) throw tempError;
 
-        const loggedAssetIds = new Set(
-          Array.isArray(tempData)
-            ? tempData
-                .filter(
-                  (row): row is { asset_id: string } =>
-                    !!row && typeof row.asset_id === "string",
-                )
-                .map((row) => row.asset_id)
-            : [],
-        );
+        const latestLogByAsset = Array.isArray(tempData)
+          ? tempData.reduce<Record<string, { temperature_c: number; corrective_action: string | null }>>(
+              (acc, row) => {
+                if (
+                  row &&
+                  typeof row.asset_id === "string" &&
+                  typeof row.temperature_c === "number" &&
+                  !acc[row.asset_id]
+                ) {
+                  acc[row.asset_id] = {
+                    temperature_c: row.temperature_c,
+                    corrective_action:
+                      typeof row.corrective_action === "string" ? row.corrective_action : null,
+                  };
+                }
+                return acc;
+              },
+              {},
+            )
+          : {};
+
+        const loggedAssetIds = Object.keys(latestLogByAsset);
+        const missingAssetCount = Math.max(assets.length - loggedAssetIds.length, 0);
+
+        const outOfRangeAssetCount = assets.filter((asset) => {
+          const latest = latestLogByAsset[asset.id];
+          if (!latest) return false;
+          if (typeof asset.min_temp_c === "number" && latest.temperature_c < asset.min_temp_c) {
+            return true;
+          }
+          if (typeof asset.max_temp_c === "number" && latest.temperature_c > asset.max_temp_c) {
+            return true;
+          }
+          return false;
+        }).length;
+
+        const correctiveActionCount = Object.values(latestLogByAsset).filter(
+          (row) => !!row.corrective_action?.trim(),
+        ).length;
 
         const { data: checklistData, error: checklistError } = await supabase
           .from("haccp_checklists")
@@ -944,8 +997,11 @@ export default function ServiceStartPage() {
         if (cancelled) return;
 
         setHaccpOpeningBridge({
-          assetCount: assetIds.length,
-          loggedAssetCount: loggedAssetIds.size,
+          assetCount: assets.length,
+          loggedAssetCount: loggedAssetIds.length,
+          missingAssetCount,
+          outOfRangeAssetCount,
+          correctiveActionCount,
           openingChecklistStatus,
           loading: false,
           error: null,
@@ -959,6 +1015,9 @@ export default function ServiceStartPage() {
         setHaccpOpeningBridge({
           assetCount: 0,
           loggedAssetCount: 0,
+          missingAssetCount: 0,
+          outOfRangeAssetCount: 0,
+          correctiveActionCount: 0,
           openingChecklistStatus: "missing",
           loading: false,
           error: message,
@@ -997,19 +1056,37 @@ export default function ServiceStartPage() {
       ];
     }
 
-    return [
+    const items = [
       `Checklist apertura: ${haccpOpeningUi.value}`,
       haccpOpeningBridge.assetCount > 0
         ? `Temperature registrate oggi: ${haccpOpeningBridge.loggedAssetCount}/${haccpOpeningBridge.assetCount} asset`
         : "Nessun asset HACCP attivo configurato",
-      "Apri il centro HACCP per checklist, temperature e note correttive",
-      "Lo stato mostrato qui è letto da dati reali del turno",
     ];
+
+    if (haccpOpeningBridge.assetCount > 0 && haccpOpeningBridge.missingAssetCount > 0) {
+      items.push(`Asset senza temperatura del giorno: ${haccpOpeningBridge.missingAssetCount}`);
+    }
+
+    if (haccpOpeningBridge.outOfRangeAssetCount > 0) {
+      items.push(`Asset fuori range: ${haccpOpeningBridge.outOfRangeAssetCount}`);
+    }
+
+    if (haccpOpeningBridge.correctiveActionCount > 0) {
+      items.push(`Azioni correttive registrate: ${haccpOpeningBridge.correctiveActionCount}`);
+    }
+
+    items.push("Apri il centro HACCP per checklist, temperature e note correttive");
+    items.push("Lo stato mostrato qui è letto da dati reali del turno");
+
+    return items;
   }, [
     haccpOpeningBridge.assetCount,
+    haccpOpeningBridge.correctiveActionCount,
     haccpOpeningBridge.error,
     haccpOpeningBridge.loading,
     haccpOpeningBridge.loggedAssetCount,
+    haccpOpeningBridge.missingAssetCount,
+    haccpOpeningBridge.outOfRangeAssetCount,
     haccpOpeningUi.value,
   ]);
 
@@ -1084,6 +1161,9 @@ export default function ServiceStartPage() {
           haccpError={haccpOpeningBridge.error}
           haccpAssetCount={haccpOpeningBridge.assetCount}
           haccpLoggedAssetCount={haccpOpeningBridge.loggedAssetCount}
+          haccpMissingAssetCount={haccpOpeningBridge.missingAssetCount}
+          haccpOutOfRangeAssetCount={haccpOpeningBridge.outOfRangeAssetCount}
+          haccpCorrectiveActionCount={haccpOpeningBridge.correctiveActionCount}
           haccpOpeningChecklistStatus={haccpOpeningBridge.openingChecklistStatus}
         />
 
@@ -1150,8 +1230,8 @@ export default function ServiceStartPage() {
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-white/60">
-                  La sicurezza resta nel flusso, ma adesso legge davvero checklist apertura e
-                  temperature del giorno.
+                  La sicurezza resta nel flusso, ma adesso legge davvero checklist apertura,
+                  copertura temperature del giorno e segnali fuori range.
                 </p>
               </div>
             </div>

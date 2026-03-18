@@ -1,4 +1,3 @@
-// app/admin/service/end/page.tsx
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
@@ -94,6 +93,11 @@ type HaccpChecklistRunItemRow = {
 
 type HaccpClosingBridgeState = {
   closingChecklistStatus: HaccpChecklistProgress;
+  assetCount: number;
+  loggedAssetCount: number;
+  missingAssetCount: number;
+  outOfRangeAssetCount: number;
+  correctiveActionCount: number;
   loading: boolean;
   error: string | null;
 };
@@ -110,6 +114,16 @@ function getTodayISO() {
   const month = `${now.getMonth() + 1}`.padStart(2, "0");
   const day = `${now.getDate()}`.padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+function addDaysISO(dateISO: string, days: number) {
+  const [year, month, day] = dateISO.split("-").map(Number);
+  const dt = new Date(Date.UTC(year, (month ?? 1) - 1, day ?? 1));
+  dt.setUTCDate(dt.getUTCDate() + days);
+  const yyyy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(dt.getUTCDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
 }
 
 async function ensureShift(restaurantId: string, serviceDate: string): Promise<ShiftRow> {
@@ -304,6 +318,11 @@ function ServiceClosureRadar(props: {
   haccpLoading: boolean;
   haccpError: string | null;
   haccpClosingChecklistStatus: HaccpChecklistProgress;
+  haccpAssetCount: number;
+  haccpLoggedAssetCount: number;
+  haccpMissingAssetCount: number;
+  haccpOutOfRangeAssetCount: number;
+  haccpCorrectiveActionCount: number;
 }) {
   const departmentStatus = props.departmentsLoading
     ? "Caricamento"
@@ -315,7 +334,9 @@ function ServiceClosureRadar(props: {
     ? "In aggiornamento"
     : props.haccpError
       ? "Verifica dati"
-      : props.haccpClosingChecklistStatus === "completed"
+      : props.haccpClosingChecklistStatus === "completed" &&
+          props.haccpMissingAssetCount === 0 &&
+          props.haccpOutOfRangeAssetCount === 0
         ? "Controlli vivi"
         : "Da completare";
 
@@ -332,9 +353,13 @@ function ServiceClosureRadar(props: {
       ? "Il ponte HACCP chiusura è presente ma i dati del giorno non sono leggibili: verifica modulo HACCP e checklist."
       : props.haccpClosingChecklistStatus !== "completed"
         ? "Completa la checklist HACCP di chiusura prima di archiviare il turno, così Director e memoria leggono una base vera."
-        : props.departmentCount > 0
-          ? "Chiudi il turno con ordine: service orders, riordini, HACCP chiusura e reparti reali allineati."
-          : "Configura almeno un reparto operativo per collegare davvero riordini, consegne e chiusura del turno.";
+        : props.haccpOutOfRangeAssetCount > 0
+          ? "C’è almeno un asset fuori range a fine turno: verifica azione correttiva, stabilità e nota di chiusura."
+          : props.haccpAssetCount > 0 && props.haccpMissingAssetCount > 0
+            ? "Mancano ancora temperature del giorno su alcuni asset: chiudi i buchi prima di considerare il turno davvero pulito."
+            : props.departmentCount > 0
+              ? "Chiudi il turno con ordine: service orders, riordini, HACCP chiusura e reparti reali allineati."
+              : "Configura almeno un reparto operativo per collegare davvero riordini, consegne e chiusura del turno.";
 
   return (
     <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 shadow-[0_20px_80px_rgba(0,0,0,0.35)]">
@@ -380,7 +405,8 @@ function ServiceClosureRadar(props: {
 
           <div className="mt-3 text-xs text-white/45">
             Nota pratica: qui evidenziamo solo ciò che è davvero collegato o chiaramente da
-            completare. Ora il ponte HACCP legge davvero la checklist chiusura del giorno.
+            completare. Ora il ponte HACCP legge davvero checklist chiusura, copertura temperature
+            del giorno e situazioni fuori range.
           </div>
         </div>
       </div>
@@ -433,6 +459,11 @@ export default function ServiceEndPage() {
 
   const [haccpClosingBridge, setHaccpClosingBridge] = useState<HaccpClosingBridgeState>({
     closingChecklistStatus: "missing",
+    assetCount: 0,
+    loggedAssetCount: 0,
+    missingAssetCount: 0,
+    outOfRangeAssetCount: 0,
+    correctiveActionCount: 0,
     loading: true,
     error: null,
   });
@@ -491,26 +522,81 @@ export default function ServiceEndPage() {
         cleanHandoverNote ? `Passaggio consegne: ${cleanHandoverNote}` : "",
       ].filter(Boolean);
 
-      const { error } = await supabase.from("ops_memory_items").insert({
-        restaurant_id: restaurantId,
-        shift_id: shift.id,
-        service_date: todayISO,
-        kind: "debrief",
-        category: "operations",
-        scope: "service_end",
-        source: "service_end_page",
-        title: "Chiusura servizio",
-        summary:
-          cleanDebriefNote.length > 0
-            ? cleanDebriefNote.length > 160
+      const memoryRows: Array<{
+        restaurant_id: string;
+        shift_id: string;
+        service_date: string;
+        kind: string;
+        category: string;
+        scope: string;
+        source: string;
+        title: string;
+        summary: string;
+        details: string;
+        entity_type: string;
+        entity_id: string;
+        entity_label: string;
+      }> = [
+        {
+          restaurant_id: restaurantId,
+          shift_id: shift.id,
+          service_date: todayISO,
+          kind: "shift_closed",
+          category: "operations",
+          scope: "service_end",
+          source: "service_end_page",
+          title: "Fine servizio confermata",
+          summary: closingSummary,
+          details: detailsParts.join("\n") || closingSummary,
+          entity_type: "service_shift",
+          entity_id: shift.id,
+          entity_label: todayISO,
+        },
+      ];
+
+      if (cleanDebriefNote) {
+        memoryRows.push({
+          restaurant_id: restaurantId,
+          shift_id: shift.id,
+          service_date: todayISO,
+          kind: "debrief",
+          category: "operations",
+          scope: "service_end",
+          source: "service_end_page",
+          title: "Debrief fine servizio",
+          summary:
+            cleanDebriefNote.length > 160
               ? `${cleanDebriefNote.slice(0, 157)}...`
-              : cleanDebriefNote
-            : closingSummary,
-        details: detailsParts.join("\n") || closingSummary,
-        entity_type: "service_shift",
-        entity_id: shift.id,
-        entity_label: todayISO,
-      });
+              : cleanDebriefNote,
+          details: cleanDebriefNote,
+          entity_type: "service_shift",
+          entity_id: shift.id,
+          entity_label: todayISO,
+        });
+      }
+
+      if (cleanHandoverNote) {
+        memoryRows.push({
+          restaurant_id: restaurantId,
+          shift_id: shift.id,
+          service_date: todayISO,
+          kind: "handover_note",
+          category: "operations",
+          scope: "service_end",
+          source: "service_end_page",
+          title: "Passaggio consegne",
+          summary:
+            cleanHandoverNote.length > 160
+              ? `${cleanHandoverNote.slice(0, 157)}...`
+              : cleanHandoverNote,
+          details: cleanHandoverNote,
+          entity_type: "service_shift",
+          entity_id: shift.id,
+          entity_label: todayISO,
+        });
+      }
+
+      const { error } = await supabase.from("ops_memory_items").insert(memoryRows);
 
       if (error) throw error;
 
@@ -587,6 +673,11 @@ export default function ServiceEndPage() {
       if (!restaurantId) {
         setHaccpClosingBridge({
           closingChecklistStatus: "missing",
+          assetCount: 0,
+          loggedAssetCount: 0,
+          missingAssetCount: 0,
+          outOfRangeAssetCount: 0,
+          correctiveActionCount: 0,
           loading: false,
           error: null,
         });
@@ -600,6 +691,82 @@ export default function ServiceEndPage() {
       }));
 
       try {
+        const startIso = `${todayISO}T00:00:00`;
+        const endIso = `${addDaysISO(todayISO, 1)}T00:00:00`;
+
+        const { data: assetData, error: assetError } = await supabase
+          .from("haccp_assets")
+          .select("id,min_temp_c,max_temp_c")
+          .eq("restaurant_id", restaurantId)
+          .eq("is_active", true);
+
+        if (assetError) throw assetError;
+
+        const assets = Array.isArray(assetData)
+          ? assetData
+              .filter(
+                (
+                  row,
+                ): row is { id: string; min_temp_c: number | null; max_temp_c: number | null } =>
+                  !!row && typeof row.id === "string",
+              )
+              .map((row) => ({
+                id: row.id,
+                min_temp_c: typeof row.min_temp_c === "number" ? row.min_temp_c : null,
+                max_temp_c: typeof row.max_temp_c === "number" ? row.max_temp_c : null,
+              }))
+          : [];
+
+        const { data: tempData, error: tempError } = await supabase
+          .from("haccp_temperature_logs")
+          .select("asset_id,temperature_c,corrective_action,measured_at")
+          .eq("restaurant_id", restaurantId)
+          .gte("measured_at", startIso)
+          .lt("measured_at", endIso)
+          .order("measured_at", { ascending: false });
+
+        if (tempError) throw tempError;
+
+        const latestLogByAsset = Array.isArray(tempData)
+          ? tempData.reduce<Record<string, { temperature_c: number; corrective_action: string | null }>>(
+              (acc, row) => {
+                if (
+                  row &&
+                  typeof row.asset_id === "string" &&
+                  typeof row.temperature_c === "number" &&
+                  !acc[row.asset_id]
+                ) {
+                  acc[row.asset_id] = {
+                    temperature_c: row.temperature_c,
+                    corrective_action:
+                      typeof row.corrective_action === "string" ? row.corrective_action : null,
+                  };
+                }
+                return acc;
+              },
+              {},
+            )
+          : {};
+
+        const loggedAssetIds = Object.keys(latestLogByAsset);
+        const missingAssetCount = Math.max(assets.length - loggedAssetIds.length, 0);
+
+        const outOfRangeAssetCount = assets.filter((asset) => {
+          const latest = latestLogByAsset[asset.id];
+          if (!latest) return false;
+          if (typeof asset.min_temp_c === "number" && latest.temperature_c < asset.min_temp_c) {
+            return true;
+          }
+          if (typeof asset.max_temp_c === "number" && latest.temperature_c > asset.max_temp_c) {
+            return true;
+          }
+          return false;
+        }).length;
+
+        const correctiveActionCount = Object.values(latestLogByAsset).filter(
+          (row) => !!row.corrective_action?.trim(),
+        ).length;
+
         const { data: checklistData, error: checklistError } = await supabase
           .from("haccp_checklists")
           .select("id,restaurant_id,code,title,is_active")
@@ -733,6 +900,11 @@ export default function ServiceEndPage() {
 
         setHaccpClosingBridge({
           closingChecklistStatus,
+          assetCount: assets.length,
+          loggedAssetCount: loggedAssetIds.length,
+          missingAssetCount,
+          outOfRangeAssetCount,
+          correctiveActionCount,
           loading: false,
           error: null,
         });
@@ -744,6 +916,11 @@ export default function ServiceEndPage() {
 
         setHaccpClosingBridge({
           closingChecklistStatus: "missing",
+          assetCount: 0,
+          loggedAssetCount: 0,
+          missingAssetCount: 0,
+          outOfRangeAssetCount: 0,
+          correctiveActionCount: 0,
           loading: false,
           error: message,
         });
@@ -801,13 +978,39 @@ export default function ServiceEndPage() {
       ];
     }
 
-    return [
+    const items = [
       `Checklist chiusura: ${haccpClosingUi.value}`,
-      "Le registrazioni finali ora possono essere lette dal modulo HACCP reale",
-      "Apri il centro HACCP per completare controlli, note e chiusura sicura",
-      "Lo stato mostrato qui è letto da dati veri del turno",
+      haccpClosingBridge.assetCount > 0
+        ? `Temperature registrate oggi: ${haccpClosingBridge.loggedAssetCount}/${haccpClosingBridge.assetCount} asset`
+        : "Nessun asset HACCP attivo configurato",
     ];
-  }, [haccpClosingBridge.error, haccpClosingBridge.loading, haccpClosingUi.value]);
+
+    if (haccpClosingBridge.assetCount > 0 && haccpClosingBridge.missingAssetCount > 0) {
+      items.push(`Asset senza temperatura del giorno: ${haccpClosingBridge.missingAssetCount}`);
+    }
+
+    if (haccpClosingBridge.outOfRangeAssetCount > 0) {
+      items.push(`Asset fuori range: ${haccpClosingBridge.outOfRangeAssetCount}`);
+    }
+
+    if (haccpClosingBridge.correctiveActionCount > 0) {
+      items.push(`Azioni correttive registrate: ${haccpClosingBridge.correctiveActionCount}`);
+    }
+
+    items.push("Apri il centro HACCP per completare controlli, note e chiusura sicura");
+    items.push("Lo stato mostrato qui è letto da dati veri del turno");
+
+    return items;
+  }, [
+    haccpClosingBridge.assetCount,
+    haccpClosingBridge.correctiveActionCount,
+    haccpClosingBridge.error,
+    haccpClosingBridge.loading,
+    haccpClosingBridge.loggedAssetCount,
+    haccpClosingBridge.missingAssetCount,
+    haccpClosingBridge.outOfRangeAssetCount,
+    haccpClosingUi.value,
+  ]);
 
   return (
     <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(168,85,247,0.10),transparent_28%),radial-gradient(circle_at_right,rgba(59,130,246,0.10),transparent_24%),linear-gradient(to_bottom,#0a0f1c,#090d18,#070b14)] text-white">
@@ -897,6 +1100,11 @@ export default function ServiceEndPage() {
           haccpLoading={haccpClosingBridge.loading}
           haccpError={haccpClosingBridge.error}
           haccpClosingChecklistStatus={haccpClosingBridge.closingChecklistStatus}
+          haccpAssetCount={haccpClosingBridge.assetCount}
+          haccpLoggedAssetCount={haccpClosingBridge.loggedAssetCount}
+          haccpMissingAssetCount={haccpClosingBridge.missingAssetCount}
+          haccpOutOfRangeAssetCount={haccpClosingBridge.outOfRangeAssetCount}
+          haccpCorrectiveActionCount={haccpClosingBridge.correctiveActionCount}
         />
 
         <section className="grid grid-cols-1 gap-5 xl:grid-cols-2">
@@ -956,7 +1164,7 @@ export default function ServiceEndPage() {
                 </div>
                 <p className="mt-1 text-sm text-white/60">
                   Sicurezza e chiusura entrano nello stesso flusso operativo, ma adesso leggono
-                  davvero la checklist HACCP di fine servizio.
+                  davvero checklist chiusura, copertura temperature del giorno e segnali fuori range.
                 </p>
               </div>
             </div>
@@ -1331,8 +1539,8 @@ export default function ServiceEndPage() {
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-white/60">
-                  Qui salvi davvero la chiusura del turno. La conferma crea un debrief operativo
-                  sullo shift del giorno e può includere anche il passaggio consegne.
+                  Qui salvi davvero la chiusura del turno. La conferma crea memoria operativa viva
+                  sullo shift del giorno, con debrief e passaggio consegne separati.
                 </p>
               </div>
             </div>
@@ -1384,7 +1592,8 @@ export default function ServiceEndPage() {
                 />
 
                 <div className="mt-3 text-xs leading-5 text-white/50">
-                  In questa V1 il passaggio consegne viene salvato dentro il debrief di chiusura.
+                  In questa patch il passaggio consegne viene salvato come memoria separata, non più
+                  solo dentro il debrief.
                 </div>
               </div>
             </div>
