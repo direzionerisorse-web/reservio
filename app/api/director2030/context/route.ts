@@ -215,27 +215,16 @@ function deriveHaccpDirectorSignal(
     };
   }
 
-  if (alerts > 0 && overrides <= 0 && followups <= 0) {
-    return {
-      severity: "critical",
-      label: "Criticità HACCP aperta",
-      summary: `Presenti ${alerts} alert HACCP aperti senza follow-up né presa in carico responsabile.`,
-      immediate_action:
-        "Verificare subito reparto e attrezzatura coinvolta, registrare azione correttiva o presa in carico formale del responsabile.",
-      needs_manager: true,
-      alerts_count: alerts,
-      overrides_count: overrides,
-      followups_count: followups,
-    };
-  }
-
   if (alerts > 0 && overrides > 0) {
     return {
       severity: "grave",
       label: "Criticità HACCP presa in carico",
-      summary: `Presenti ${alerts} alert HACCP con ${overrides} presa in carico responsabile già registrata.`,
+      summary:
+        followups > 0
+          ? `Presenti ${alerts} alert HACCP con ${followups} follow-up aperti e ${overrides} presa in carico responsabile già registrata.`
+          : `Presenti ${alerts} alert HACCP con ${overrides} presa in carico responsabile già registrata.`,
       immediate_action:
-        "Verificare che motivo override, nota obbligatoria e chiusura operativa siano coerenti e completi.",
+        "Verificare che motivo override, nota obbligatoria, follow-up e chiusura operativa siano coerenti e completi.",
       needs_manager: true,
       alerts_count: alerts,
       overrides_count: overrides,
@@ -250,6 +239,20 @@ function deriveHaccpDirectorSignal(
       summary: `Presenti ${alerts} alert HACCP con ${followups} follow-up aperti da chiudere.`,
       immediate_action:
         "Controllare che i follow-up aperti abbiano responsabile, nota chiara e chiusura operativa nel turno.",
+      needs_manager: true,
+      alerts_count: alerts,
+      overrides_count: overrides,
+      followups_count: followups,
+    };
+  }
+
+  if (alerts > 0) {
+    return {
+      severity: "critical",
+      label: "Criticità HACCP aperta",
+      summary: `Presenti ${alerts} alert HACCP aperti senza follow-up né presa in carico responsabile.`,
+      immediate_action:
+        "Verificare subito reparto e attrezzatura coinvolta, registrare azione correttiva o presa in carico formale del responsabile.",
       needs_manager: true,
       alerts_count: alerts,
       overrides_count: overrides,
