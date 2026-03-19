@@ -1,0 +1,605 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { useParams } from "next/navigation";
+import Link from "next/link";
+import {
+  Clock3,
+  CheckCircle2,
+  Phone,
+  AlertTriangle,
+  RefreshCw,
+  Send,
+  User,
+  ShieldCheck,
+  Building2,
+  ClipboardCheck,
+  FileWarning,
+} from "lucide-react";
+
+type ReplyMeta = {
+  submitted_at?: string | null;
+  sender_name?: string | null;
+  notes?: string | null;
+  summary?: string | null;
+  outcome?: string | null;
+  followup_requested?: boolean | null;
+  followup_note?: string | null;
+  override_requested?: boolean | null;
+  source?: string | null;
+};
+
+type DispatchPayload = {
+  ok: true;
+  haccp: {
+    id?: string | null;
+    title?: string | null;
+    message?: string | null;
+    department_name?: string | null;
+    recipient_name?: string | null;
+    expiry_hours?: number | null;
+    service_date?: string | null;
+    haccp_scope?: string | null;
+    haccp_scope_label?: string | null;
+    checklist_code?: string | null;
+    checklist_run_id?: string | null;
+    asset_id?: string | null;
+    notes_for_department?: string | null;
+    followup_requested?: boolean | null;
+    override_requested?: boolean | null;
+  };
+  delivery: {
+    id?: string | null;
+    status?: string | null;
+    phone?: string | null;
+    opened_at?: string | null;
+    sent_at?: string | null;
+    submitted_at?: string | null;
+    dispatch_token_expires_at?: string | null;
+    audience_label?: string | null;
+    meta?: Record<string, unknown> | null;
+  };
+  saved?: boolean;
+};
+
+function safeStr(v: unknown) {
+  return typeof v === "string" ? v.trim() : "";
+}
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  if (!v || typeof v !== "object") return false;
+  const proto = Object.getPrototypeOf(v);
+  return proto === Object.prototype || proto === null;
+}
+
+function normalizeReply(meta: Record<string, unknown> | null | undefined): ReplyMeta | null {
+  if (!meta || !isPlainObject(meta)) return null;
+  const raw = meta.reply;
+  if (!isPlainObject(raw)) return null;
+
+  return {
+    submitted_at: safeStr(raw.submitted_at) || null,
+    sender_name: safeStr(raw.sender_name) || null,
+    notes: safeStr(raw.notes) || null,
+    summary: safeStr(raw.summary) || null,
+    outcome: safeStr(raw.outcome) || null,
+    followup_requested:
+      typeof raw.followup_requested === "boolean" ? raw.followup_requested : null,
+    followup_note: safeStr(raw.followup_note) || null,
+    override_requested:
+      typeof raw.override_requested === "boolean" ? raw.override_requested : null,
+    source: safeStr(raw.source) || null,
+  };
+}
+
+function fmtDateTime(dateISO?: string | null) {
+  if (!dateISO) return "—";
+  const d = new Date(dateISO);
+  if (Number.isNaN(d.getTime())) return String(dateISO);
+  return d.toLocaleString("it-IT", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function statusLabel(status?: string | null) {
+  const s = safeStr(status).toLowerCase();
+  if (s === "submitted") return "Compilato";
+  if (s === "opened") return "Aperto";
+  if (s === "sent_manual") return "Inviato";
+  if (s === "failed") return "Da verificare";
+  return "Bozza";
+}
+
+function statusClasses(status?: string | null) {
+  const s = safeStr(status).toLowerCase();
+  if (s === "submitted") {
+    return "border-cyan-400/20 bg-cyan-500/10 text-cyan-100";
+  }
+  if (s === "opened") {
+    return "border-emerald-400/20 bg-emerald-500/10 text-emerald-100";
+  }
+  if (s === "sent_manual") {
+    return "border-sky-400/20 bg-sky-500/10 text-sky-100";
+  }
+  if (s === "failed") {
+    return "border-rose-400/20 bg-rose-500/10 text-rose-100";
+  }
+  return "border-white/10 bg-white/5 text-slate-200";
+}
+
+function outcomeLabel(outcome?: string | null) {
+  const s = safeStr(outcome).toLowerCase();
+  if (s === "ok") return "Controllo regolare";
+  if (s === "issue") return "Anomalia rilevata";
+  if (s === "partial") return "Controllo parziale";
+  return "Seleziona esito";
+}
+
+export default function PublicHaccpDispatchPage() {
+  const params = useParams();
+  const token = useMemo(() => {
+    const v = (params as { token?: unknown } | null)?.token;
+    if (typeof v === "string") return v.trim();
+    if (Array.isArray(v)) return String(v[0] ?? "").trim();
+    return "";
+  }, [params]);
+
+  const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitOk, setSubmitOk] = useState<string | null>(null);
+  const [data, setData] = useState<DispatchPayload | null>(null);
+
+  const [senderName, setSenderName] = useState("");
+  const [summary, setSummary] = useState("");
+  const [notes, setNotes] = useState("");
+  const [outcome, setOutcome] = useState<"ok" | "issue" | "partial" | "">("");
+  const [followupRequested, setFollowupRequested] = useState(false);
+  const [followupNote, setFollowupNote] = useState("");
+  const [overrideRequested, setOverrideRequested] = useState(false);
+
+  async function load() {
+    try {
+      setLoading(true);
+      setError(null);
+
+      if (!token) {
+        setLoading(false);
+        setError("Link non valido o scaduto.");
+        return;
+      }
+
+      const res = await fetch(`/api/public/haccp-dispatch/${encodeURIComponent(token)}`, {
+        method: "GET",
+        cache: "no-store",
+      });
+
+      const json = await res.json().catch(() => null);
+
+      if (!res.ok || !json?.ok) {
+        setLoading(false);
+        setError(safeStr(json?.error) || "Questo link non è disponibile o non è più valido.");
+        return;
+      }
+
+      setData(json as DispatchPayload);
+      setLoading(false);
+    } catch {
+      setLoading(false);
+      setError("Impossibile aprire il link in questo momento.");
+    }
+  }
+
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
+
+  const reply = useMemo(() => normalizeReply(data?.delivery?.meta), [data]);
+
+  useEffect(() => {
+    if (!reply) return;
+
+    setSenderName(reply.sender_name || "");
+    setSummary(reply.summary || "");
+    setNotes(reply.notes || "");
+    setOutcome(
+      reply.outcome === "ok" || reply.outcome === "issue" || reply.outcome === "partial"
+        ? reply.outcome
+        : "",
+    );
+    setFollowupRequested(!!reply.followup_requested);
+    setFollowupNote(reply.followup_note || "");
+    setOverrideRequested(!!reply.override_requested);
+  }, [reply]);
+
+  const haccpTitle = safeStr(data?.haccp?.title) || "Controllo HACCP reparto";
+  const haccpMessage =
+    safeStr(data?.haccp?.message) ||
+    "Compila qui sotto l’esito del controllo HACCP richiesto per il reparto.";
+  const audience = safeStr(data?.delivery?.audience_label) || "Reparto";
+  const recipientName = safeStr(data?.haccp?.recipient_name);
+  const deliveryStatus = statusLabel(data?.delivery?.status);
+  const deliveryStatusClass = statusClasses(data?.delivery?.status);
+  const isSubmitted = safeStr(data?.delivery?.status).toLowerCase() === "submitted";
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+
+    if (!token) {
+      setSubmitError("Link non valido o scaduto.");
+      return;
+    }
+
+    setSending(true);
+    setSubmitError(null);
+    setSubmitOk(null);
+
+    try {
+      const res = await fetch(`/api/public/haccp-dispatch/${encodeURIComponent(token)}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        cache: "no-store",
+        body: JSON.stringify({
+          sender_name: senderName,
+          summary,
+          notes,
+          outcome: outcome || null,
+          followup_requested: followupRequested,
+          followup_note: followupNote,
+          override_requested: overrideRequested,
+        }),
+      });
+
+      const json = await res.json().catch(() => null);
+
+      if (!res.ok || !json?.ok) {
+        setSending(false);
+        setSubmitError(
+          safeStr(json?.error) || "Non sono riuscito a salvare la risposta HACCP.",
+        );
+        return;
+      }
+
+      setData(json as DispatchPayload);
+      setSubmitOk("Risposta HACCP inviata correttamente al centro di controllo.");
+      setSending(false);
+    } catch {
+      setSending(false);
+      setSubmitError("Impossibile inviare la risposta in questo momento.");
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-950 to-slate-900 text-slate-50">
+      <div className="mx-auto max-w-3xl px-4 py-6 md:py-10">
+        <div className="mb-6 flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/5 shadow-[0_0_30px_rgba(16,185,129,0.10)]">
+              <ShieldCheck className="h-5 w-5 text-slate-100" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs uppercase tracking-[0.22em] text-slate-400">
+                WePAX HACCP
+              </div>
+              <div className="truncate text-lg font-black tracking-tight text-slate-50">
+                {audience}
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-200 hover:bg-white/10"
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+            Aggiorna
+          </button>
+        </div>
+
+        {loading ? (
+          <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-8 text-center text-sm text-slate-300">
+            Caricamento controllo HACCP…
+          </div>
+        ) : error ? (
+          <div className="rounded-3xl border border-rose-500/30 bg-rose-500/10 p-6">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="mt-0.5 h-5 w-5 text-rose-300" />
+              <div>
+                <div className="font-semibold text-rose-100">Link non disponibile</div>
+                <div className="mt-1 text-sm text-rose-200/90">{error}</div>
+              </div>
+            </div>
+          </div>
+        ) : data ? (
+          <div className="space-y-5">
+            <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-5 md:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="text-xs uppercase tracking-[0.22em] text-slate-400">
+                    Richiesta reparto
+                  </div>
+                  <h1 className="mt-1 text-2xl font-black tracking-tight text-slate-50">
+                    {haccpTitle}
+                  </h1>
+                </div>
+
+                <div className={`rounded-2xl border px-3 py-2 text-sm ${deliveryStatusClass}`}>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="h-4 w-4" />
+                    {deliveryStatus}
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
+                  <div className="flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-slate-400">
+                    <Building2 className="h-4 w-4" />
+                    Reparto
+                  </div>
+                  <div className="mt-2 text-base font-semibold text-slate-100">{audience}</div>
+                </div>
+
+                <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
+                  <div className="flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-slate-400">
+                    <Clock3 className="h-4 w-4" />
+                    Prima apertura
+                  </div>
+                  <div className="mt-2 text-base font-semibold text-slate-100">
+                    {fmtDateTime(data.delivery.opened_at)}
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
+                  <div className="text-xs uppercase tracking-[0.18em] text-slate-400">
+                    Incaricato
+                  </div>
+                  <div className="mt-2 text-base font-semibold text-slate-100">
+                    {recipientName || "—"}
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
+                  <div className="flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-slate-400">
+                    <Phone className="h-4 w-4" />
+                    Contatto
+                  </div>
+                  <div className="mt-2 text-base font-semibold text-slate-100">
+                    {safeStr(data.delivery.phone) || "—"}
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
+                  <div className="flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-slate-400">
+                    <ClipboardCheck className="h-4 w-4" />
+                    Data lavoro
+                  </div>
+                  <div className="mt-2 text-base font-semibold text-slate-100">
+                    {safeStr(data.haccp.service_date) || "—"}
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
+                  <div className="flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-slate-400">
+                    <FileWarning className="h-4 w-4" />
+                    Tipo controllo
+                  </div>
+                  <div className="mt-2 text-base font-semibold text-slate-100">
+                    {safeStr(data.haccp.haccp_scope_label) || "Controllo HACCP"}
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-white/10 bg-black/10 p-4 md:col-span-2">
+                  <div className="flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-slate-400">
+                    <Clock3 className="h-4 w-4" />
+                    Scadenza link
+                  </div>
+                  <div className="mt-2 text-base font-semibold text-slate-100">
+                    {fmtDateTime(data.delivery.dispatch_token_expires_at)}
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-5 md:p-6">
+              <div className="text-xs uppercase tracking-[0.22em] text-slate-400">
+                Cosa compilare
+              </div>
+              <div className="mt-3 whitespace-pre-wrap text-[15px] leading-7 text-slate-100">
+                {haccpMessage}
+              </div>
+            </section>
+
+            <section className="rounded-3xl border border-emerald-400/20 bg-emerald-500/10 p-5 md:p-6">
+              <div className="text-sm font-semibold text-emerald-100">Apertura registrata</div>
+              <div className="mt-1 text-sm text-emerald-50/90">
+                Questo link è collegato al centro di controllo. Inserisci qui l’esito reale del
+                controllo HACCP del reparto.
+              </div>
+            </section>
+
+            <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-5 md:p-6">
+              <div className="flex items-center gap-2 text-slate-100">
+                <Send className="h-4 w-4" />
+                <div className="text-sm font-semibold">
+                  {isSubmitted ? "Risposta HACCP inviata" : "Compila il controllo HACCP"}
+                </div>
+              </div>
+
+              {submitError ? (
+                <div className="mt-4 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+                  {submitError}
+                </div>
+              ) : null}
+
+              {submitOk ? (
+                <div className="mt-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
+                  {submitOk}
+                </div>
+              ) : null}
+
+              {reply?.submitted_at ? (
+                <div className="mt-4 rounded-2xl border border-cyan-400/15 bg-cyan-500/5 px-4 py-3 text-sm text-cyan-100">
+                  Ultimo invio registrato: {fmtDateTime(reply.submitted_at)}
+                </div>
+              ) : null}
+
+              <form className="mt-5 space-y-5" onSubmit={handleSubmit}>
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <label className="block">
+                    <div className="mb-2 flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-slate-400">
+                      <User className="h-4 w-4" />
+                      Chi sta compilando
+                    </div>
+                    <input
+                      type="text"
+                      value={senderName}
+                      onChange={(e) => setSenderName(e.target.value)}
+                      placeholder="Es. Marco cucina"
+                      className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-emerald-400/40"
+                    />
+                  </label>
+
+                  <label className="block">
+                    <div className="mb-2 text-xs uppercase tracking-[0.18em] text-slate-400">
+                      Riassunto veloce
+                    </div>
+                    <input
+                      type="text"
+                      value={summary}
+                      onChange={(e) => setSummary(e.target.value)}
+                      placeholder="Es. Controllo completato reparto cucina"
+                      className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-emerald-400/40"
+                    />
+                  </label>
+                </div>
+
+                <label className="block">
+                  <div className="mb-2 text-xs uppercase tracking-[0.18em] text-slate-400">
+                    Esito controllo
+                  </div>
+                  <select
+                    value={outcome}
+                    onChange={(e) =>
+                      setOutcome(
+                        e.target.value === "ok" ||
+                          e.target.value === "issue" ||
+                          e.target.value === "partial"
+                          ? e.target.value
+                          : "",
+                      )
+                    }
+                    className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-100 outline-none focus:border-emerald-400/40"
+                  >
+                    <option value="">{outcomeLabel("")}</option>
+                    <option value="ok">{outcomeLabel("ok")}</option>
+                    <option value="issue">{outcomeLabel("issue")}</option>
+                    <option value="partial">{outcomeLabel("partial")}</option>
+                  </select>
+                </label>
+
+                <label className="block">
+                  <div className="mb-2 text-xs uppercase tracking-[0.18em] text-slate-400">
+                    Note reparto
+                  </div>
+                  <textarea
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Scrivi qui esito reale, anomalie viste, azioni fatte o punti da riprendere."
+                    rows={5}
+                    className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-emerald-400/40"
+                  />
+                </label>
+
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <label className="flex items-start gap-3 rounded-2xl border border-white/10 bg-black/10 p-4">
+                    <input
+                      type="checkbox"
+                      checked={followupRequested}
+                      onChange={(e) => setFollowupRequested(e.target.checked)}
+                      className="mt-1 h-4 w-4 rounded border-white/20 bg-slate-950 text-emerald-400"
+                    />
+                    <div>
+                      <div className="text-sm font-semibold text-slate-100">
+                        Serve follow-up
+                      </div>
+                      <div className="mt-1 text-xs text-slate-400">
+                        Attiva se il punto va ripreso nel turno o richiede controllo successivo.
+                      </div>
+                    </div>
+                  </label>
+
+                  <label className="flex items-start gap-3 rounded-2xl border border-white/10 bg-black/10 p-4">
+                    <input
+                      type="checkbox"
+                      checked={overrideRequested}
+                      onChange={(e) => setOverrideRequested(e.target.checked)}
+                      className="mt-1 h-4 w-4 rounded border-white/20 bg-slate-950 text-emerald-400"
+                    />
+                    <div>
+                      <div className="text-sm font-semibold text-slate-100">
+                        Serve presa in carico responsabile
+                      </div>
+                      <div className="mt-1 text-xs text-slate-400">
+                        Attiva se la situazione richiede intervento o conferma del responsabile.
+                      </div>
+                    </div>
+                  </label>
+                </div>
+
+                <label className="block">
+                  <div className="mb-2 text-xs uppercase tracking-[0.18em] text-slate-400">
+                    Nota follow-up
+                  </div>
+                  <textarea
+                    value={followupNote}
+                    onChange={(e) => setFollowupNote(e.target.value)}
+                    placeholder="Se serve, scrivi qui cosa va ripreso, chi deve verificarlo o cosa manca per chiudere il punto."
+                    rows={3}
+                    className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-emerald-400/40"
+                  />
+                </label>
+
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="text-xs text-slate-500">
+                    Il centro di controllo riceverà subito questa risposta HACCP.
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={sending}
+                    className="inline-flex items-center justify-center gap-2 rounded-2xl border border-emerald-400/20 bg-emerald-500/10 px-5 py-3 text-sm font-semibold text-emerald-100 hover:bg-emerald-500/15 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <Send className={`h-4 w-4 ${sending ? "animate-pulse" : ""}`} />
+                    {sending
+                      ? "Invio in corso..."
+                      : isSubmitted
+                        ? "Aggiorna risposta HACCP"
+                        : "Invia risposta HACCP"}
+                  </button>
+                </div>
+              </form>
+            </section>
+
+            <div className="pt-1 text-center text-xs text-slate-500">Link operativo WePAX HACCP</div>
+          </div>
+        ) : null}
+
+        <div className="mt-8 text-center">
+          <Link href="/" className="text-xs text-slate-500 hover:text-slate-300">
+            Chiudi
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
