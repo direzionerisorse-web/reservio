@@ -139,6 +139,13 @@ function outcomeLabel(outcome?: string | null) {
   return "Seleziona esito";
 }
 
+function isExpiredDate(dateISO?: string | null) {
+  if (!dateISO) return false;
+  const d = new Date(dateISO);
+  if (Number.isNaN(d.getTime())) return false;
+  return d.getTime() < Date.now();
+}
+
 export default function PublicHaccpDispatchPage() {
   const params = useParams();
   const token = useMemo(() => {
@@ -222,17 +229,41 @@ export default function PublicHaccpDispatchPage() {
   const haccpMessage =
     safeStr(data?.haccp?.message) ||
     "Compila qui sotto l’esito del controllo HACCP richiesto per il reparto.";
-  const audience = safeStr(data?.delivery?.audience_label) || "Reparto";
+
+  const audience =
+    safeStr(data?.delivery?.audience_label) ||
+    safeStr(data?.haccp?.department_name) ||
+    "Reparto";
+
   const recipientName = safeStr(data?.haccp?.recipient_name);
   const deliveryStatus = statusLabel(data?.delivery?.status);
   const deliveryStatusClass = statusClasses(data?.delivery?.status);
   const isSubmitted = safeStr(data?.delivery?.status).toLowerCase() === "submitted";
+  const expiresAt = safeStr(data?.delivery?.dispatch_token_expires_at) || null;
+  const isExpired = isExpiredDate(expiresAt);
+
+  const notesForDepartment = safeStr(data?.haccp?.notes_for_department);
+  const originalFollowupRequested = !!data?.haccp?.followup_requested;
+  const originalOverrideRequested = !!data?.haccp?.override_requested;
+
+  const submitDisabled =
+    sending || isExpired || !token || (!summary.trim() && !notes.trim() && !outcome);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
     if (!token) {
       setSubmitError("Link non valido o scaduto.");
+      return;
+    }
+
+    if (isExpired) {
+      setSubmitError("Questo link è scaduto. Chiedi al centro di controllo un nuovo invio.");
+      return;
+    }
+
+    if (!summary.trim() && !notes.trim() && !outcome) {
+      setSubmitError("Inserisci almeno un esito, una nota o un riassunto del controllo.");
       return;
     }
 
@@ -417,6 +448,17 @@ export default function PublicHaccpDispatchPage() {
               <div className="mt-3 whitespace-pre-wrap text-[15px] leading-7 text-slate-100">
                 {haccpMessage}
               </div>
+
+              {notesForDepartment ? (
+                <div className="mt-4 rounded-2xl border border-amber-400/20 bg-amber-500/10 p-4">
+                  <div className="text-sm font-semibold text-amber-100">
+                    Nota operativa del centro di controllo
+                  </div>
+                  <div className="mt-2 whitespace-pre-wrap text-sm leading-6 text-amber-50/90">
+                    {notesForDepartment}
+                  </div>
+                </div>
+              ) : null}
             </section>
 
             <section className="rounded-3xl border border-emerald-400/20 bg-emerald-500/10 p-5 md:p-6">
@@ -425,7 +467,38 @@ export default function PublicHaccpDispatchPage() {
                 Questo link è collegato al centro di controllo. Inserisci qui l’esito reale del
                 controllo HACCP del reparto.
               </div>
+
+              {(originalFollowupRequested || originalOverrideRequested) && (
+                <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+                  {originalFollowupRequested ? (
+                    <div className="rounded-2xl border border-white/10 bg-black/10 p-4 text-sm text-emerald-50/90">
+                      Follow-up richiesto dal centro di controllo.
+                    </div>
+                  ) : null}
+
+                  {originalOverrideRequested ? (
+                    <div className="rounded-2xl border border-white/10 bg-black/10 p-4 text-sm text-emerald-50/90">
+                      È richiesta anche eventuale presa in carico responsabile.
+                    </div>
+                  ) : null}
+                </div>
+              )}
             </section>
+
+            {isExpired ? (
+              <section className="rounded-3xl border border-rose-500/30 bg-rose-500/10 p-5 md:p-6">
+                <div className="flex items-start gap-3">
+                  <AlertTriangle className="mt-0.5 h-5 w-5 text-rose-300" />
+                  <div>
+                    <div className="text-sm font-semibold text-rose-100">Link scaduto</div>
+                    <div className="mt-1 text-sm text-rose-200/90">
+                      Questo invio non è più compilabile. Chiedi al centro di controllo un nuovo link
+                      HACCP reparto.
+                    </div>
+                  </div>
+                </div>
+              </section>
+            ) : null}
 
             <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-5 md:p-6">
               <div className="flex items-center gap-2 text-slate-100">
@@ -465,7 +538,8 @@ export default function PublicHaccpDispatchPage() {
                       value={senderName}
                       onChange={(e) => setSenderName(e.target.value)}
                       placeholder="Es. Marco cucina"
-                      className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-emerald-400/40"
+                      disabled={isExpired}
+                      className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-emerald-400/40 disabled:cursor-not-allowed disabled:opacity-60"
                     />
                   </label>
 
@@ -478,7 +552,8 @@ export default function PublicHaccpDispatchPage() {
                       value={summary}
                       onChange={(e) => setSummary(e.target.value)}
                       placeholder="Es. Controllo completato reparto cucina"
-                      className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-emerald-400/40"
+                      disabled={isExpired}
+                      className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-emerald-400/40 disabled:cursor-not-allowed disabled:opacity-60"
                     />
                   </label>
                 </div>
@@ -498,7 +573,8 @@ export default function PublicHaccpDispatchPage() {
                           : "",
                       )
                     }
-                    className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-100 outline-none focus:border-emerald-400/40"
+                    disabled={isExpired}
+                    className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-100 outline-none focus:border-emerald-400/40 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <option value="">{outcomeLabel("")}</option>
                     <option value="ok">{outcomeLabel("ok")}</option>
@@ -516,7 +592,8 @@ export default function PublicHaccpDispatchPage() {
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="Scrivi qui esito reale, anomalie viste, azioni fatte o punti da riprendere."
                     rows={5}
-                    className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-emerald-400/40"
+                    disabled={isExpired}
+                    className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-emerald-400/40 disabled:cursor-not-allowed disabled:opacity-60"
                   />
                 </label>
 
@@ -526,7 +603,8 @@ export default function PublicHaccpDispatchPage() {
                       type="checkbox"
                       checked={followupRequested}
                       onChange={(e) => setFollowupRequested(e.target.checked)}
-                      className="mt-1 h-4 w-4 rounded border-white/20 bg-slate-950 text-emerald-400"
+                      disabled={isExpired}
+                      className="mt-1 h-4 w-4 rounded border-white/20 bg-slate-950 text-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
                     />
                     <div>
                       <div className="text-sm font-semibold text-slate-100">
@@ -543,7 +621,8 @@ export default function PublicHaccpDispatchPage() {
                       type="checkbox"
                       checked={overrideRequested}
                       onChange={(e) => setOverrideRequested(e.target.checked)}
-                      className="mt-1 h-4 w-4 rounded border-white/20 bg-slate-950 text-emerald-400"
+                      disabled={isExpired}
+                      className="mt-1 h-4 w-4 rounded border-white/20 bg-slate-950 text-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
                     />
                     <div>
                       <div className="text-sm font-semibold text-slate-100">
@@ -565,7 +644,8 @@ export default function PublicHaccpDispatchPage() {
                     onChange={(e) => setFollowupNote(e.target.value)}
                     placeholder="Se serve, scrivi qui cosa va ripreso, chi deve verificarlo o cosa manca per chiudere il punto."
                     rows={3}
-                    className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-emerald-400/40"
+                    disabled={isExpired}
+                    className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-emerald-400/40 disabled:cursor-not-allowed disabled:opacity-60"
                   />
                 </label>
 
@@ -576,7 +656,7 @@ export default function PublicHaccpDispatchPage() {
 
                   <button
                     type="submit"
-                    disabled={sending}
+                    disabled={submitDisabled}
                     className="inline-flex items-center justify-center gap-2 rounded-2xl border border-emerald-400/20 bg-emerald-500/10 px-5 py-3 text-sm font-semibold text-emerald-100 hover:bg-emerald-500/15 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <Send className={`h-4 w-4 ${sending ? "animate-pulse" : ""}`} />
