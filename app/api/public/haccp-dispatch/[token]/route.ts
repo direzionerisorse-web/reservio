@@ -1,5 +1,9 @@
+//app/api/public/haccp-dispatch/[token]/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, SupabaseClient } from "@supabase/supabase-js";
+
+type AdminClient = SupabaseClient;
+type JsonRecord = Record<string, unknown>;
 
 function mustEnv(name: string) {
   const v = process.env[name];
@@ -127,7 +131,7 @@ function normalizeOutcome(v: unknown): "ok" | "issue" | "partial" | null {
 }
 
 async function enqueueMemoryJob(args: {
-  admin: any;
+  admin: AdminClient;
   restaurantId: string;
   sourceRef: string;
 }) {
@@ -238,7 +242,7 @@ function buildDispatchSubmittedDetails(params: {
 }
 
 async function writeDispatchOpenedMemory(args: {
-  admin: any;
+  admin: AdminClient;
   restaurantId: string;
   deliveryId: string;
   departmentName: string | null;
@@ -281,7 +285,7 @@ async function writeDispatchOpenedMemory(args: {
 }
 
 async function writeDispatchSubmittedMemory(args: {
-  admin: any;
+  admin: AdminClient;
   restaurantId: string;
   deliveryId: string;
   departmentName: string | null;
@@ -388,12 +392,12 @@ function makePublicResponse(params: {
 }
 
 async function loadDelivery(
-  admin: any,
+  admin: AdminClient,
   dispatchToken: string,
 ): Promise<
   | {
       ok: true;
-      delivery: Record<string, unknown>;
+      delivery: JsonRecord;
       departmentName: string | null;
     }
   | {
@@ -465,6 +469,16 @@ async function loadDelivery(
       response: NextResponse.json(
         { ok: false, error: "Reparto non disponibile." },
         { status: 404 },
+      ),
+    };
+  }
+
+  if (departmentData.is_active === false) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { ok: false, error: "Il reparto non è attivo." },
+        { status: 410 },
       ),
     };
   }
