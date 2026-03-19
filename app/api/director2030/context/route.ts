@@ -1,4 +1,3 @@
-//app/api/director2030/context/route.ts
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
@@ -20,6 +19,8 @@ type HaccpDirectorSignal = {
   alerts_count: number;
   overrides_count: number;
   followups_count: number;
+  dispatch_opened_count: number;
+  dispatch_submitted_count: number;
 };
 
 type DirectorContext = {
@@ -59,9 +60,13 @@ type HaccpMemorySummary = {
   alertsCount: number;
   overridesCount: number;
   followupsCount: number;
+  dispatchOpenedCount: number;
+  dispatchSubmittedCount: number;
   latestAlertTitle: string | null;
   latestOverrideTitle: string | null;
   latestFollowupTitle: string | null;
+  latestDispatchOpenedTitle: string | null;
+  latestDispatchSubmittedTitle: string | null;
 };
 
 function isoNow() {
@@ -201,17 +206,34 @@ function deriveHaccpDirectorSignal(
   const alerts = haccpMemory.alertsCount;
   const overrides = haccpMemory.overridesCount;
   const followups = haccpMemory.followupsCount;
+  const dispatchOpened = haccpMemory.dispatchOpenedCount;
+  const dispatchSubmitted = haccpMemory.dispatchSubmittedCount;
 
   if (alerts <= 0 && overrides <= 0 && followups <= 0) {
     return {
       severity: "none",
-      label: null,
-      summary: null,
-      immediate_action: null,
+      label:
+        dispatchSubmitted > 0
+          ? "Flusso HACCP reparto attivo"
+          : dispatchOpened > 0
+            ? "Link HACCP reparto aperto"
+            : null,
+      summary:
+        dispatchSubmitted > 0
+          ? `Registrate ${dispatchSubmitted} risposte reparto HACCP nel turno.`
+          : dispatchOpened > 0
+            ? `Registrate ${dispatchOpened} aperture link HACCP reparto nel turno.`
+            : null,
+      immediate_action:
+        dispatchOpened > dispatchSubmitted
+          ? "Verificare che i reparti che hanno aperto il link completino davvero la compilazione."
+          : null,
       needs_manager: false,
       alerts_count: alerts,
       overrides_count: overrides,
       followups_count: followups,
+      dispatch_opened_count: dispatchOpened,
+      dispatch_submitted_count: dispatchSubmitted,
     };
   }
 
@@ -229,6 +251,8 @@ function deriveHaccpDirectorSignal(
       alerts_count: alerts,
       overrides_count: overrides,
       followups_count: followups,
+      dispatch_opened_count: dispatchOpened,
+      dispatch_submitted_count: dispatchSubmitted,
     };
   }
 
@@ -243,6 +267,8 @@ function deriveHaccpDirectorSignal(
       alerts_count: alerts,
       overrides_count: overrides,
       followups_count: followups,
+      dispatch_opened_count: dispatchOpened,
+      dispatch_submitted_count: dispatchSubmitted,
     };
   }
 
@@ -257,6 +283,8 @@ function deriveHaccpDirectorSignal(
       alerts_count: alerts,
       overrides_count: overrides,
       followups_count: followups,
+      dispatch_opened_count: dispatchOpened,
+      dispatch_submitted_count: dispatchSubmitted,
     };
   }
 
@@ -271,6 +299,8 @@ function deriveHaccpDirectorSignal(
       alerts_count: alerts,
       overrides_count: overrides,
       followups_count: followups,
+      dispatch_opened_count: dispatchOpened,
+      dispatch_submitted_count: dispatchSubmitted,
     };
   }
 
@@ -285,6 +315,8 @@ function deriveHaccpDirectorSignal(
       alerts_count: alerts,
       overrides_count: overrides,
       followups_count: followups,
+      dispatch_opened_count: dispatchOpened,
+      dispatch_submitted_count: dispatchSubmitted,
     };
   }
 
@@ -298,6 +330,8 @@ function deriveHaccpDirectorSignal(
     alerts_count: alerts,
     overrides_count: overrides,
     followups_count: followups,
+    dispatch_opened_count: dispatchOpened,
+    dispatch_submitted_count: dispatchSubmitted,
   };
 }
 
@@ -400,18 +434,28 @@ async function tryHaccpMemorySummary(
     .select("kind,title,created_at")
     .eq("restaurant_id", restaurant_id)
     .eq("service_date", service_date)
-    .in("kind", ["haccp_alert", "haccp_override", "haccp_followup"])
+    .in("kind", [
+      "haccp_alert",
+      "haccp_override",
+      "haccp_followup",
+      "haccp_dispatch_opened",
+      "haccp_dispatch_submitted",
+    ])
     .order("created_at", { ascending: false })
-    .limit(30);
+    .limit(50);
 
   if (error) {
     return {
       alertsCount: 0,
       overridesCount: 0,
       followupsCount: 0,
+      dispatchOpenedCount: 0,
+      dispatchSubmittedCount: 0,
       latestAlertTitle: null,
       latestOverrideTitle: null,
       latestFollowupTitle: null,
+      latestDispatchOpenedTitle: null,
+      latestDispatchSubmittedTitle: null,
     };
   }
 
@@ -425,6 +469,12 @@ async function tryHaccpMemorySummary(
   );
   const followups = rows.filter(
     (row) => String(row?.kind || "").trim() === "haccp_followup",
+  );
+  const dispatchOpened = rows.filter(
+    (row) => String(row?.kind || "").trim() === "haccp_dispatch_opened",
+  );
+  const dispatchSubmitted = rows.filter(
+    (row) => String(row?.kind || "").trim() === "haccp_dispatch_submitted",
   );
 
   const latestAlertTitleRaw =
@@ -442,13 +492,27 @@ async function tryHaccpMemorySummary(
       ? followups[0].title.trim()
       : "";
 
+  const latestDispatchOpenedTitleRaw =
+    dispatchOpened.length > 0 && typeof dispatchOpened[0]?.title === "string"
+      ? dispatchOpened[0].title.trim()
+      : "";
+
+  const latestDispatchSubmittedTitleRaw =
+    dispatchSubmitted.length > 0 && typeof dispatchSubmitted[0]?.title === "string"
+      ? dispatchSubmitted[0].title.trim()
+      : "";
+
   return {
     alertsCount: alerts.length,
     overridesCount: overrides.length,
     followupsCount: followups.length,
+    dispatchOpenedCount: dispatchOpened.length,
+    dispatchSubmittedCount: dispatchSubmitted.length,
     latestAlertTitle: latestAlertTitleRaw || null,
     latestOverrideTitle: latestOverrideTitleRaw || null,
     latestFollowupTitle: latestFollowupTitleRaw || null,
+    latestDispatchOpenedTitle: latestDispatchOpenedTitleRaw || null,
+    latestDispatchSubmittedTitle: latestDispatchSubmittedTitleRaw || null,
   };
 }
 
@@ -549,6 +613,8 @@ export async function GET(req: Request) {
           alerts_count: 0,
           overrides_count: 0,
           followups_count: 0,
+          dispatch_opened_count: 0,
+          dispatch_submitted_count: 0,
         },
       },
       sections: {
@@ -669,6 +735,15 @@ export async function GET(req: Request) {
     if (haccpSignal.summary) {
       preServiceFacts.push(haccpSignal.summary);
     }
+    if (haccpMemory.dispatchSubmittedCount > 0) {
+      preServiceFacts.push(
+        `Risposte reparto HACCP già compilate: ${haccpMemory.dispatchSubmittedCount}`,
+      );
+    } else if (haccpMemory.dispatchOpenedCount > 0) {
+      preServiceFacts.push(
+        `Link reparto HACCP già aperti: ${haccpMemory.dispatchOpenedCount}`,
+      );
+    }
 
     const liveServiceFacts: string[] = [];
     if (order.tasksTotal > 0) {
@@ -688,6 +763,16 @@ export async function GET(req: Request) {
     if (haccpMemory.overridesCount > 0) {
       liveServiceFacts.push(
         `Override HACCP registrati: ${haccpMemory.overridesCount}`,
+      );
+    }
+    if (haccpMemory.dispatchOpenedCount > 0) {
+      liveServiceFacts.push(
+        `Aperture link reparto HACCP: ${haccpMemory.dispatchOpenedCount}`,
+      );
+    }
+    if (haccpMemory.dispatchSubmittedCount > 0) {
+      liveServiceFacts.push(
+        `Compilazioni reparto HACCP: ${haccpMemory.dispatchSubmittedCount}`,
       );
     }
     if (haccpSignal.immediate_action) {
@@ -732,6 +817,16 @@ export async function GET(req: Request) {
         `Ultimo follow-up HACCP: ${haccpMemory.latestFollowupTitle}`,
       );
     }
+    if (haccpMemory.latestDispatchOpenedTitle) {
+      postServiceFacts.push(
+        `Ultima apertura link HACCP reparto: ${haccpMemory.latestDispatchOpenedTitle}`,
+      );
+    }
+    if (haccpMemory.latestDispatchSubmittedTitle) {
+      postServiceFacts.push(
+        `Ultima risposta reparto HACCP: ${haccpMemory.latestDispatchSubmittedTitle}`,
+      );
+    }
 
     const facts: string[] = [];
     if (briefing_excerpt) facts.push("Briefing operativo disponibile");
@@ -740,6 +835,15 @@ export async function GET(req: Request) {
     }
     if (haccpSignal.summary) {
       facts.push(haccpSignal.summary);
+    }
+    if (haccpMemory.dispatchSubmittedCount > 0) {
+      facts.push(
+        `Risposte reparto HACCP registrate oggi: ${haccpMemory.dispatchSubmittedCount}`,
+      );
+    } else if (haccpMemory.dispatchOpenedCount > 0) {
+      facts.push(
+        `Link reparto HACCP aperti oggi: ${haccpMemory.dispatchOpenedCount}`,
+      );
     }
     if (haccpSignal.immediate_action) {
       facts.push(`Da fare ora: ${haccpSignal.immediate_action}`);
@@ -750,6 +854,10 @@ export async function GET(req: Request) {
       facts.push(`Presa in carico più recente: ${haccpMemory.latestOverrideTitle}`);
     } else if (haccpMemory.latestFollowupTitle) {
       facts.push(`Follow-up HACCP più recente: ${haccpMemory.latestFollowupTitle}`);
+    } else if (haccpMemory.latestDispatchSubmittedTitle) {
+      facts.push(`Ultima risposta reparto HACCP: ${haccpMemory.latestDispatchSubmittedTitle}`);
+    } else if (haccpMemory.latestDispatchOpenedTitle) {
+      facts.push(`Ultima apertura link HACCP reparto: ${haccpMemory.latestDispatchOpenedTitle}`);
     }
     facts.push(...preServiceFacts, ...liveServiceFacts, ...postServiceFacts);
 
@@ -809,6 +917,8 @@ export async function GET(req: Request) {
           alerts_count: 0,
           overrides_count: 0,
           followups_count: 0,
+          dispatch_opened_count: 0,
+          dispatch_submitted_count: 0,
         },
       },
       sections: {
