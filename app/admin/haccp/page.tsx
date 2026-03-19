@@ -16,11 +16,17 @@ import {
   CheckCircle2,
   Plus,
   CalendarDays,
+  Send,
+  Link2,
+  User,
+  Building2,
+  Clock3,
 } from "lucide-react";
 
 type AssetType = "fridge" | "freezer" | "blast_chiller" | "hot_holding" | "other";
 type ChecklistCode = "opening" | "closing";
 type ChecklistRunStatus = "open" | "completed" | "cancelled";
+type HaccpDispatchScope = "opening_checklist" | "closing_checklist" | "temperature_check" | "generic";
 
 type HaccpAssetRow = {
   id: string;
@@ -102,6 +108,64 @@ type TemperatureDraft = {
   temperature: string;
   notes: string;
   correctiveAction: string;
+};
+
+type OpsDepartmentRow = {
+  id: string;
+  restaurant_id: string;
+  name: string;
+  is_active: boolean;
+};
+
+type StaffPersonRow = {
+  id: string;
+  restaurant_id: string;
+  department_id: string | null;
+  full_name: string | null;
+  phone: string | null;
+};
+
+type HaccpDeliveryRow = {
+  id: string;
+  restaurant_id: string;
+  department_id: string;
+  staff_id: string | null;
+  phone: string | null;
+  status: string;
+  opened_at: string | null;
+  sent_at: string | null;
+  submitted_at: string | null;
+  dispatch_token_expires_at: string | null;
+  meta: Record<string, unknown>;
+  created_at: string | null;
+  updated_at: string | null;
+};
+
+type HaccpDispatchDraft = {
+  departmentId: string;
+  staffId: string;
+  phone: string;
+  scope: HaccpDispatchScope;
+  notesForDepartment: string;
+  followupRequested: boolean;
+  overrideRequested: boolean;
+};
+
+type DispatchApiSuccess = {
+  ok: true;
+  delivery?: {
+    id?: string | null;
+    dispatch_url?: string | null;
+    dispatch_token_expires_at?: string | null;
+    status?: string | null;
+    phone?: string | null;
+    sent_at?: string | null;
+    meta?: Record<string, unknown> | null;
+  } | null;
+  memory?: {
+    saved?: boolean;
+    warning?: string | null;
+  } | null;
 };
 
 function getRomeISODate() {
@@ -211,6 +275,67 @@ function pillClasses(tone: "slate" | "amber" | "emerald" | "rose" | "sky") {
   }
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== "object") return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function asTrimmedString(value: unknown) {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function normalizeDispatchScopeLabel(scope: HaccpDispatchScope) {
+  switch (scope) {
+    case "opening_checklist":
+      return "Checklist apertura";
+    case "closing_checklist":
+      return "Checklist chiusura";
+    case "temperature_check":
+      return "Controllo temperature";
+    case "generic":
+    default:
+      return "Controllo HACCP";
+  }
+}
+
+function haccpDeliveryStatusLabel(status: string | null | undefined) {
+  const s = String(status || "").trim().toLowerCase();
+  if (s === "submitted") return "Compilato";
+  if (s === "opened") return "Aperto";
+  if (s === "sent_manual") return "Inviato";
+  if (s === "failed") return "Da verificare";
+  return "Bozza";
+}
+
+function fmtDateTime(dateISO?: string | null) {
+  if (!dateISO) return "—";
+  const d = new Date(dateISO);
+  if (Number.isNaN(d.getTime())) return String(dateISO);
+  return d.toLocaleString("it-IT", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function getDispatchServiceDate(meta: Record<string, unknown>) {
+  const dispatch = isPlainObject(meta.dispatch) ? meta.dispatch : null;
+  return asTrimmedString(dispatch?.service_date);
+}
+
+function getDispatchScopeLabel(meta: Record<string, unknown>) {
+  const dispatch = isPlainObject(meta.dispatch) ? meta.dispatch : null;
+  return asTrimmedString(dispatch?.haccp_scope_label) || asTrimmedString(dispatch?.title);
+}
+
+function getDispatchUrl(meta: Record<string, unknown>) {
+  const dispatch = isPlainObject(meta.dispatch) ? meta.dispatch : null;
+  return asTrimmedString(dispatch?.url);
+}
+
 export default function AdminHaccpPage() {
   const { restaurantId } = useRestaurantStore();
   const searchParams = useSearchParams();
@@ -234,6 +359,10 @@ export default function AdminHaccpPage() {
     run: null,
     runItemsByItemId: {},
   });
+
+  const [departments, setDepartments] = useState<OpsDepartmentRow[]>([]);
+  const [staffPeople, setStaffPeople] = useState<StaffPersonRow[]>([]);
+  const [recentDispatches, setRecentDispatches] = useState<HaccpDeliveryRow[]>([]);
 
   const [loadingPage, setLoadingPage] = useState(true);
   const [pageError, setPageError] = useState<string | null>(null);
@@ -261,6 +390,22 @@ export default function AdminHaccpPage() {
   const [checklistBusyKey, setChecklistBusyKey] = useState<string | null>(null);
   const [checklistError, setChecklistError] = useState<string | null>(null);
   const [checklistSuccess, setChecklistSuccess] = useState<string | null>(null);
+
+  const [dispatchDraft, setDispatchDraft] = useState<HaccpDispatchDraft>({
+    departmentId: "",
+    staffId: "",
+    phone: "",
+    scope: "generic",
+    notesForDepartment: "",
+    followupRequested: false,
+    overrideRequested: false,
+  });
+  const [dispatchBusy, setDispatchBusy] = useState(false);
+  const [dispatchError, setDispatchError] = useState<string | null>(null);
+  const [dispatchSuccess, setDispatchSuccess] = useState<string | null>(null);
+  const [lastDispatchResult, setLastDispatchResult] = useState<DispatchApiSuccess["delivery"] | null>(
+    null,
+  );
 
   const startIso = useMemo(() => `${selectedDate}T00:00:00`, [selectedDate]);
   const endIso = useMemo(() => `${addDaysISO(selectedDate, 1)}T00:00:00`, [selectedDate]);
@@ -515,6 +660,9 @@ export default function AdminHaccpPage() {
         run: null,
         runItemsByItemId: {},
       });
+      setDepartments([]);
+      setStaffPeople([]);
+      setRecentDispatches([]);
       setLoadingPage(false);
       setPageError(null);
       return;
@@ -596,6 +744,96 @@ export default function AdminHaccpPage() {
             }))
         : [];
 
+      const { data: departmentsData, error: departmentsError } = await supabase
+        .from("ops_departments")
+        .select("id,restaurant_id,name,is_active")
+        .eq("restaurant_id", restaurantId)
+        .eq("is_active", true)
+        .order("name", { ascending: true });
+
+      if (departmentsError) throw departmentsError;
+
+      const nextDepartments: OpsDepartmentRow[] = Array.isArray(departmentsData)
+        ? departmentsData
+            .filter(
+              (row): row is OpsDepartmentRow =>
+                !!row &&
+                typeof row.id === "string" &&
+                typeof row.restaurant_id === "string" &&
+                typeof row.name === "string",
+            )
+            .map((row) => ({
+              id: row.id,
+              restaurant_id: row.restaurant_id,
+              name: row.name,
+              is_active: !!row.is_active,
+            }))
+        : [];
+
+      const { data: staffData, error: staffError } = await supabase
+        .from("staff_people")
+        .select("id,restaurant_id,department_id,full_name,phone")
+        .eq("restaurant_id", restaurantId)
+        .order("full_name", { ascending: true });
+
+      if (staffError) throw staffError;
+
+     const nextStaffPeople: StaffPersonRow[] = Array.isArray(staffData)
+  ? staffData
+      .filter((row) => !!row && typeof row.id === "string" && typeof row.restaurant_id === "string")
+      .map((row) => ({
+        id: row.id,
+        restaurant_id: row.restaurant_id,
+        department_id: typeof row.department_id === "string" ? row.department_id : null,
+        full_name: typeof row.full_name === "string" ? row.full_name : null,
+        phone: typeof row.phone === "string" ? row.phone : null,
+      }))
+  : [];
+
+      const deliveriesData =
+        await (supabase as any)
+          .from("ops_haccp_deliveries")
+          .select(
+            "id,restaurant_id,department_id,staff_id,phone,status,opened_at,sent_at,submitted_at,dispatch_token_expires_at,meta,created_at,updated_at",
+          )
+          .eq("restaurant_id", restaurantId)
+          .order("created_at", { ascending: false })
+          .limit(40);
+
+      if (deliveriesData.error) throw deliveriesData.error;
+
+      const nextDispatches: HaccpDeliveryRow[] = Array.isArray(deliveriesData.data)
+  ? deliveriesData.data
+      .filter(
+        (row: any) =>
+          !!row &&
+          typeof row.id === "string" &&
+          typeof row.restaurant_id === "string" &&
+          typeof row.department_id === "string" &&
+          typeof row.status === "string" &&
+          isPlainObject(row.meta),
+      )
+      .map((row: any) => ({
+        id: row.id,
+        restaurant_id: row.restaurant_id,
+        department_id: row.department_id,
+        staff_id: typeof row.staff_id === "string" ? row.staff_id : null,
+        phone: typeof row.phone === "string" ? row.phone : null,
+        status: row.status,
+        opened_at: typeof row.opened_at === "string" ? row.opened_at : null,
+        sent_at: typeof row.sent_at === "string" ? row.sent_at : null,
+        submitted_at: typeof row.submitted_at === "string" ? row.submitted_at : null,
+        dispatch_token_expires_at:
+          typeof row.dispatch_token_expires_at === "string"
+            ? row.dispatch_token_expires_at
+            : null,
+        meta: isPlainObject(row.meta) ? row.meta : {},
+        created_at: typeof row.created_at === "string" ? row.created_at : null,
+        updated_at: typeof row.updated_at === "string" ? row.updated_at : null,
+      }))
+      .filter((row: HaccpDeliveryRow) => getDispatchServiceDate(row.meta) === selectedDate)
+  : [];
+
       const [opening, closing] = await Promise.all([
         loadChecklistBundle("opening"),
         loadChecklistBundle("closing"),
@@ -605,6 +843,9 @@ export default function AdminHaccpPage() {
       setLatestLogsMap(latestLogsByAsset(logs));
       setOpeningBundle(opening);
       setClosingBundle(closing);
+      setDepartments(nextDepartments);
+      setStaffPeople(nextStaffPeople);
+      setRecentDispatches(nextDispatches);
     } catch (error: unknown) {
       const message =
         error instanceof Error ? error.message : "Impossibile caricare il modulo HACCP.";
@@ -612,7 +853,7 @@ export default function AdminHaccpPage() {
     } finally {
       setLoadingPage(false);
     }
-  }, [endIso, loadChecklistBundle, restaurantId, startIso]);
+  }, [endIso, loadChecklistBundle, restaurantId, selectedDate, startIso]);
 
   useEffect(() => {
     void loadPage();
@@ -635,11 +876,7 @@ export default function AdminHaccpPage() {
     const minTemp = toNumberOrNull(assetDraft.minTempC);
     const maxTemp = toNumberOrNull(assetDraft.maxTempC);
 
-    if (
-      typeof minTemp === "number" &&
-      typeof maxTemp === "number" &&
-      minTemp > maxTemp
-    ) {
+    if (typeof minTemp === "number" && typeof maxTemp === "number" && minTemp > maxTemp) {
       setAssetSaveError("La temperatura minima non può essere maggiore della massima.");
       setAssetSaveSuccess(null);
       return;
@@ -753,55 +990,47 @@ export default function AdminHaccpPage() {
     [loadPage, restaurantId, selectedDate, temperatureDrafts],
   );
 
-  const refreshChecklistStatus = useCallback(
-    async (bundle: ChecklistBundle) => {
-      if (!bundle.checklist || !bundle.run) return;
+  const refreshChecklistStatus = useCallback(async (bundle: ChecklistBundle) => {
+    if (!bundle.checklist || !bundle.run) return;
 
-      const { data: runItemsData, error: runItemsError } = await supabase
-        .from("haccp_checklist_run_items")
-        .select("item_id,ok")
-        .eq("run_id", bundle.run.id);
+    const { data: runItemsData, error: runItemsError } = await supabase
+      .from("haccp_checklist_run_items")
+      .select("item_id,ok")
+      .eq("run_id", bundle.run.id);
 
-      if (runItemsError) throw runItemsError;
+    if (runItemsError) throw runItemsError;
 
-      const answeredIds = new Set(
-        Array.isArray(runItemsData)
-          ? runItemsData
-              .filter((row) => row && typeof row.item_id === "string" && typeof row.ok === "boolean")
-              .map((row) => row.item_id as string)
-          : [],
-      );
+    const answeredIds = new Set(
+      Array.isArray(runItemsData)
+        ? runItemsData
+            .filter((row) => row && typeof row.item_id === "string" && typeof row.ok === "boolean")
+            .map((row) => row.item_id as string)
+        : [],
+    );
 
-      const allCompleted =
-        bundle.items.length > 0 && bundle.items.every((item) => answeredIds.has(item.id));
+    const allCompleted =
+      bundle.items.length > 0 && bundle.items.every((item) => answeredIds.has(item.id));
 
-      const authUser = await supabase.auth.getUser();
-      const userId =
-        authUser.data?.user && typeof authUser.data.user.id === "string"
-          ? authUser.data.user.id
-          : null;
+    const authUser = await supabase.auth.getUser();
+    const userId =
+      authUser.data?.user && typeof authUser.data.user.id === "string"
+        ? authUser.data.user.id
+        : null;
 
-      const { error: updateError } = await supabase
-        .from("haccp_checklist_runs")
-        .update({
-          status: allCompleted ? "completed" : "open",
-          completed_at: allCompleted ? new Date().toISOString() : null,
-          completed_by: allCompleted ? userId : null,
-        })
-        .eq("id", bundle.run.id);
+    const { error: updateError } = await supabase
+      .from("haccp_checklist_runs")
+      .update({
+        status: allCompleted ? "completed" : "open",
+        completed_at: allCompleted ? new Date().toISOString() : null,
+        completed_by: allCompleted ? userId : null,
+      })
+      .eq("id", bundle.run.id);
 
-      if (updateError) throw updateError;
-    },
-    [],
-  );
+    if (updateError) throw updateError;
+  }, []);
 
   const handleChecklistItemUpdate = useCallback(
-    async (
-      code: ChecklistCode,
-      item: HaccpChecklistItemRow,
-      okValue: boolean,
-      noteValue: string,
-    ) => {
+    async (code: ChecklistCode, item: HaccpChecklistItemRow, okValue: boolean, noteValue: string) => {
       if (!restaurantId) {
         setChecklistError("Seleziona un ristorante prima di operare su HACCP.");
         setChecklistSuccess(null);
@@ -851,9 +1080,7 @@ export default function AdminHaccpPage() {
         });
 
         setChecklistSuccess(
-          code === "opening"
-            ? "Checklist apertura aggiornata."
-            : "Checklist chiusura aggiornata.",
+          code === "opening" ? "Checklist apertura aggiornata." : "Checklist chiusura aggiornata.",
         );
         await loadPage();
       } catch (error: unknown) {
@@ -875,6 +1102,98 @@ export default function AdminHaccpPage() {
       restaurantId,
     ],
   );
+
+  const handleCreateDispatch = useCallback(async () => {
+    if (!restaurantId) {
+      setDispatchError("Seleziona un ristorante prima di creare un invio reparto.");
+      setDispatchSuccess(null);
+      return;
+    }
+
+    if (!dispatchDraft.departmentId) {
+      setDispatchError("Seleziona il reparto destinatario.");
+      setDispatchSuccess(null);
+      return;
+    }
+
+    if (!dispatchDraft.staffId) {
+      setDispatchError("Seleziona la persona incaricata.");
+      setDispatchSuccess(null);
+      return;
+    }
+
+    setDispatchBusy(true);
+    setDispatchError(null);
+    setDispatchSuccess(null);
+
+    try {
+      const selectedStaff = staffPeople.find((staff) => staff.id === dispatchDraft.staffId) ?? null;
+      const scopeLabel = normalizeDispatchScopeLabel(dispatchDraft.scope);
+
+      const response = await fetch("/api/admin/haccp/dispatch", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          departmentId: dispatchDraft.departmentId,
+          staffId: dispatchDraft.staffId,
+          phone: dispatchDraft.phone.trim() || selectedStaff?.phone || null,
+          dispatchExpiryHours: 72,
+          serviceDate: selectedDate,
+          haccpScope: dispatchDraft.scope,
+          haccpScopeLabel: scopeLabel,
+          notesForDepartment: dispatchDraft.notesForDepartment.trim() || null,
+          followupRequested: dispatchDraft.followupRequested,
+          overrideRequested: dispatchDraft.overrideRequested,
+          checklistCode:
+            dispatchDraft.scope === "opening_checklist"
+              ? "opening"
+              : dispatchDraft.scope === "closing_checklist"
+                ? "closing"
+                : null,
+          checklistRunId:
+            dispatchDraft.scope === "opening_checklist"
+              ? openingBundle.run?.id ?? null
+              : dispatchDraft.scope === "closing_checklist"
+                ? closingBundle.run?.id ?? null
+                : null,
+        }),
+      });
+
+      const json = (await response.json().catch(() => null)) as
+        | (DispatchApiSuccess & { error?: string; details?: string })
+        | null;
+
+      if (!response.ok || !json?.ok) {
+        setDispatchError(
+          asTrimmedString(json?.error) ||
+            asTrimmedString(json?.details) ||
+            "Impossibile creare il link HACCP reparto.",
+        );
+        setDispatchSuccess(null);
+        return;
+      }
+
+      setLastDispatchResult(json.delivery ?? null);
+      setDispatchSuccess("Link HACCP reparto creato correttamente.");
+      setDispatchDraft((prev) => ({
+        ...prev,
+        phone: "",
+        notesForDepartment: "",
+      }));
+      await loadPage();
+    } catch (error: unknown) {
+      setDispatchError(
+        error instanceof Error
+          ? error.message
+          : "Impossibile creare il link HACCP reparto.",
+      );
+      setDispatchSuccess(null);
+    } finally {
+      setDispatchBusy(false);
+    }
+  }, [dispatchDraft, loadPage, openingBundle.run?.id, closingBundle.run?.id, restaurantId, selectedDate, staffPeople]);
 
   const openingStatus = deriveChecklistUiStatus(openingBundle);
   const closingStatus = deriveChecklistUiStatus(closingBundle);
@@ -907,6 +1226,43 @@ export default function AdminHaccpPage() {
   const missingTemperatureCount = useMemo(() => {
     return Math.max(assets.length - loggedAssetCount, 0);
   }, [assets.length, loggedAssetCount]);
+
+  const filteredStaffPeople = useMemo(() => {
+    if (!dispatchDraft.departmentId) return [];
+    return staffPeople.filter((staff) => staff.department_id === dispatchDraft.departmentId);
+  }, [dispatchDraft.departmentId, staffPeople]);
+
+  useEffect(() => {
+    if (!dispatchDraft.departmentId) return;
+    if (!filteredStaffPeople.some((staff) => staff.id === dispatchDraft.staffId)) {
+      setDispatchDraft((prev) => ({
+        ...prev,
+        staffId: "",
+        phone: "",
+      }));
+    }
+  }, [dispatchDraft.departmentId, dispatchDraft.staffId, filteredStaffPeople]);
+
+  const selectedDispatchScopeLabel = useMemo(
+    () => normalizeDispatchScopeLabel(dispatchDraft.scope),
+    [dispatchDraft.scope],
+  );
+
+  const departmentNameById = useMemo(() => {
+    return departments.reduce<Record<string, string>>((acc, row) => {
+      acc[row.id] = row.name;
+      return acc;
+    }, {});
+  }, [departments]);
+
+  const staffNameById = useMemo(() => {
+  return staffPeople.reduce<Record<string, string>>((acc, row: StaffPersonRow) => {
+    acc[row.id] = row.full_name?.trim() || "Incaricato";
+    return acc;
+  }, {});
+}, [staffPeople]);
+
+  const latestDispatch = recentDispatches[0] ?? null;
 
   return (
     <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(16,185,129,0.10),transparent_28%),radial-gradient(circle_at_right,rgba(56,189,248,0.10),transparent_24%),linear-gradient(to_bottom,#0a0f1c,#090d18,#070b14)] text-white">
@@ -989,7 +1345,7 @@ export default function AdminHaccpPage() {
                     {loadingPage ? "Caricamento..." : "Modulo operativo attivo"}
                   </div>
                   <div className="mt-1 text-sm text-white/60">
-                    Assets, temperature e checklist giornaliere del turno selezionato.
+                    Assets, temperature, checklist e invii reparto del turno selezionato.
                   </div>
                 </div>
               </div>
@@ -1014,7 +1370,9 @@ export default function AdminHaccpPage() {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-base font-semibold text-white">Asset HACCP per reparto</h2>
-                  <span className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("emerald")}`}>
+                  <span
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("emerald")}`}
+                  >
                     Backbone operativo
                   </span>
                 </div>
@@ -1160,12 +1518,14 @@ export default function AdminHaccpPage() {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-base font-semibold text-white">Stato rapido del giorno</h2>
-                  <span className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("sky")}`}>
+                  <span
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("sky")}`}
+                  >
                     Lettura veloce
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-white/60">
-                  Colpo d’occhio immediato su asset attivi e checklist del giorno selezionato.
+                  Colpo d’occhio immediato su asset attivi, checklist del giorno e invii reparto.
                 </p>
               </div>
             </div>
@@ -1213,11 +1573,325 @@ export default function AdminHaccpPage() {
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-emerald-400/15 bg-emerald-500/5 p-4 text-sm leading-6 text-emerald-100/90">
-                Questa pagina oggi governa il blocco HACCP già vivo: asset, temperature e checklist.
-                Il prossimo step reale non è rifare questa V1, ma portare il ciclo verso link reparto,
-                follow-up espliciti e stato invio/apertura/compilazione.
+              <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+                <div className="text-xs text-white/50">Invii reparto oggi</div>
+                <div className="mt-1 text-lg font-semibold text-white">{recentDispatches.length}</div>
               </div>
+
+              <div className="rounded-2xl border border-emerald-400/15 bg-emerald-500/5 p-4 text-sm leading-6 text-emerald-100/90">
+                Questa pagina oggi governa il blocco HACCP già vivo e ora aggancia anche il ramo
+                reparto-first: invio link, apertura e compilazione del reparto sul giorno selezionato.
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <section className="grid grid-cols-1 gap-5 xl:grid-cols-[1.1fr_0.9fr]">
+          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-emerald-500/20 backdrop-blur">
+            <div className="flex items-start gap-4">
+              <div className="rounded-2xl bg-emerald-500/15 p-3 text-emerald-300">
+                <Send className="h-5 w-5" />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base font-semibold text-white">Invio controllo reparto</h2>
+                  <span
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("emerald")}`}
+                  >
+                    Reparto-first
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-white/60">
+                  Crea un link HACCP operativo per il reparto selezionato, sul giorno di lavoro
+                  attuale.
+                </p>
+              </div>
+            </div>
+
+            {dispatchError ? (
+              <div className="mt-4 rounded-2xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100">
+                {dispatchError}
+              </div>
+            ) : null}
+
+            {dispatchSuccess ? (
+              <div className="mt-4 rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-4 text-sm text-emerald-100">
+                {dispatchSuccess}
+              </div>
+            ) : null}
+
+            <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+                <label className="text-sm font-semibold text-white">Reparto destinatario</label>
+                <select
+                  value={dispatchDraft.departmentId}
+                  onChange={(e) =>
+                    setDispatchDraft((prev) => ({
+                      ...prev,
+                      departmentId: e.target.value,
+                    }))
+                  }
+                  className="mt-3 w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none"
+                >
+                  <option value="">Seleziona reparto</option>
+                  {departments.map((department) => (
+                    <option key={department.id} value={department.id}>
+                      {department.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+                <label className="text-sm font-semibold text-white">Persona incaricata</label>
+                <select
+                  value={dispatchDraft.staffId}
+                  onChange={(e) => {
+                    const nextStaffId = e.target.value;
+                    const nextStaff = filteredStaffPeople.find((row) => row.id === nextStaffId) ?? null;
+                    setDispatchDraft((prev) => ({
+                      ...prev,
+                      staffId: nextStaffId,
+                      phone: nextStaff?.phone ?? "",
+                    }));
+                  }}
+                  className="mt-3 w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none"
+                >
+                  <option value="">Seleziona persona</option>
+                  {filteredStaffPeople.map((staff) => (
+                    <option key={staff.id} value={staff.id}>
+                      {staff.full_name?.trim() || "Persona reparto"}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+                <label className="text-sm font-semibold text-white">Tipo controllo</label>
+                <select
+                  value={dispatchDraft.scope}
+                  onChange={(e) =>
+                    setDispatchDraft((prev) => ({
+                      ...prev,
+                      scope: e.target.value as HaccpDispatchScope,
+                    }))
+                  }
+                  className="mt-3 w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none"
+                >
+                  <option value="generic">Controllo HACCP</option>
+                  <option value="opening_checklist">Checklist apertura</option>
+                  <option value="closing_checklist">Checklist chiusura</option>
+                  <option value="temperature_check">Controllo temperature</option>
+                </select>
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+                <label className="text-sm font-semibold text-white">Telefono (facoltativo)</label>
+                <input
+                  value={dispatchDraft.phone}
+                  onChange={(e) =>
+                    setDispatchDraft((prev) => ({
+                      ...prev,
+                      phone: e.target.value,
+                    }))
+                  }
+                  placeholder="Usa il numero della persona o inseriscine uno"
+                  className="mt-3 w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35"
+                />
+              </div>
+            </div>
+
+            <div className="mt-4 rounded-2xl border border-white/10 bg-black/20 p-4">
+              <label className="text-sm font-semibold text-white">Messaggio operativo per il reparto</label>
+              <textarea
+                value={dispatchDraft.notesForDepartment}
+                onChange={(e) =>
+                  setDispatchDraft((prev) => ({
+                    ...prev,
+                    notesForDepartment: e.target.value,
+                  }))
+                }
+                placeholder="Es. Compilare prima dell'inizio servizio e segnalare subito eventuali anomalie."
+                className="mt-3 min-h-[110px] w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35"
+              />
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+              <label className="flex items-start gap-3 rounded-2xl border border-white/10 bg-black/20 p-4">
+                <input
+                  type="checkbox"
+                  checked={dispatchDraft.followupRequested}
+                  onChange={(e) =>
+                    setDispatchDraft((prev) => ({
+                      ...prev,
+                      followupRequested: e.target.checked,
+                    }))
+                  }
+                  className="mt-1 h-4 w-4 rounded border-white/20 bg-slate-950 text-emerald-400"
+                />
+                <div>
+                  <div className="text-sm font-semibold text-white">Follow-up atteso</div>
+                  <div className="mt-1 text-xs text-white/55">
+                    Usa questa opzione se il controllo può richiedere una ripresa o verifica successiva.
+                  </div>
+                </div>
+              </label>
+
+              <label className="flex items-start gap-3 rounded-2xl border border-white/10 bg-black/20 p-4">
+                <input
+                  type="checkbox"
+                  checked={dispatchDraft.overrideRequested}
+                  onChange={(e) =>
+                    setDispatchDraft((prev) => ({
+                      ...prev,
+                      overrideRequested: e.target.checked,
+                    }))
+                  }
+                  className="mt-1 h-4 w-4 rounded border-white/20 bg-slate-950 text-emerald-400"
+                />
+                <div>
+                  <div className="text-sm font-semibold text-white">Presa in carico responsabile</div>
+                  <div className="mt-1 text-xs text-white/55">
+                    Attiva se vuoi forzare una risposta più esplicita su eventuale escalation responsabile.
+                  </div>
+                </div>
+              </label>
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="text-xs text-white/50">
+                Scope selezionato: <span className="font-medium text-white/80">{selectedDispatchScopeLabel}</span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => void handleCreateDispatch()}
+                disabled={dispatchBusy || !restaurantId}
+                className="inline-flex items-center gap-2 rounded-2xl bg-emerald-500 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <Send className="h-4 w-4" />
+                {dispatchBusy ? "Creazione link..." : "Crea link reparto HACCP"}
+              </button>
+            </div>
+
+            {lastDispatchResult?.dispatch_url ? (
+              <div className="mt-5 rounded-2xl border border-cyan-400/20 bg-cyan-500/10 p-4">
+                <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-cyan-100">
+                  <Link2 className="h-4 w-4" />
+                  Ultimo link creato in questa sessione
+                </div>
+                <div className="mt-2 break-all text-sm text-cyan-50/90">
+                  {lastDispatchResult.dispatch_url}
+                </div>
+                <div className="mt-2 text-xs text-cyan-50/75">
+                  Scadenza: {fmtDateTime(lastDispatchResult.dispatch_token_expires_at ?? null)}
+                </div>
+              </div>
+            ) : null}
+          </section>
+
+          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-sky-500/20 backdrop-blur">
+            <div className="flex items-start gap-4">
+              <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300">
+                <Clock3 className="h-5 w-5" />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base font-semibold text-white">Ultimi invii reparto del giorno</h2>
+                  <span
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("sky")}`}
+                  >
+                    Stato invio
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-white/60">
+                  Lettura rapida di invio, apertura e compilazione sui link HACCP del giorno selezionato.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 space-y-3">
+              {recentDispatches.length === 0 ? (
+                <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70">
+                  Nessun link reparto HACCP trovato per il giorno selezionato.
+                </div>
+              ) : (
+                recentDispatches.map((delivery) => {
+                  const scopeLabel = getDispatchScopeLabel(delivery.meta) || "Controllo HACCP";
+                  const dispatchUrl = getDispatchUrl(delivery.meta);
+                  const departmentName = departmentNameById[delivery.department_id] || "Reparto";
+                  const staffName =
+                    (delivery.staff_id ? staffNameById[delivery.staff_id] : null) || "Incaricato";
+                  const statusLabel = haccpDeliveryStatusLabel(delivery.status);
+
+                  return (
+                    <div
+                      key={delivery.id}
+                      className="rounded-2xl border border-white/10 bg-black/20 p-4"
+                    >
+                      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <div className="text-sm font-semibold text-white">{scopeLabel}</div>
+                            <span
+                              className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${
+                                delivery.status === "submitted"
+                                  ? pillClasses("emerald")
+                                  : delivery.status === "opened"
+                                    ? pillClasses("sky")
+                                    : pillClasses("slate")
+                              }`}
+                            >
+                              {statusLabel}
+                            </span>
+                          </div>
+
+                          <div className="mt-2 flex flex-wrap gap-3 text-xs text-white/55">
+                            <span className="inline-flex items-center gap-1">
+                              <Building2 className="h-3.5 w-3.5" />
+                              {departmentName}
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                              <User className="h-3.5 w-3.5" />
+                              {staffName}
+                            </span>
+                          </div>
+
+                          <div className="mt-3 grid grid-cols-1 gap-2 text-xs text-white/60 sm:grid-cols-2">
+                            <div>Inviato: {fmtDateTime(delivery.sent_at)}</div>
+                            <div>Prima apertura: {fmtDateTime(delivery.opened_at)}</div>
+                            <div>Compilato: {fmtDateTime(delivery.submitted_at)}</div>
+                            <div>Scadenza: {fmtDateTime(delivery.dispatch_token_expires_at)}</div>
+                          </div>
+                        </div>
+
+                        {dispatchUrl ? (
+                          <a
+                            href={dispatchUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-medium text-white/80 transition hover:bg-white/10 hover:text-white"
+                          >
+                            <Link2 className="h-4 w-4" />
+                            Apri link reparto
+                          </a>
+                        ) : null}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+
+              {latestDispatch ? (
+                <div className="rounded-2xl border border-emerald-400/15 bg-emerald-500/5 p-4 text-sm text-emerald-100/90">
+                  Ultimo stato vivo del giorno:{" "}
+                  <span className="font-semibold">{haccpDeliveryStatusLabel(latestDispatch.status)}</span>
+                  {" · "}
+                  {departmentNameById[latestDispatch.department_id] || "Reparto"}
+                </div>
+              ) : null}
             </div>
           </section>
         </section>
@@ -1231,7 +1905,9 @@ export default function AdminHaccpPage() {
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base font-semibold text-white">Temperature giornaliere</h2>
-                <span className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("sky")}`}>
+                <span
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("sky")}`}
+                >
                   Registro del giorno
                 </span>
               </div>
@@ -1266,17 +1942,14 @@ export default function AdminHaccpPage() {
               </div>
             ) : (
               Object.entries(groupedAssets).map(([groupName, groupAssets]) => (
-                <section
-                  key={groupName}
-                  className="rounded-3xl border border-white/10 bg-black/20 p-4"
-                >
+                <section key={groupName} className="rounded-3xl border border-white/10 bg-black/20 p-4">
                   <div className="mb-4 flex items-center gap-2">
-                    <span className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("slate")}`}>
+                    <span
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("slate")}`}
+                    >
                       {groupName}
                     </span>
-                    <span className="text-xs text-white/50">
-                      {groupAssets.length} asset
-                    </span>
+                    <span className="text-xs text-white/50">{groupAssets.length} asset</span>
                   </div>
 
                   <div className="space-y-4">
@@ -1303,10 +1976,7 @@ export default function AdminHaccpPage() {
                           : "Registrata";
 
                       return (
-                        <div
-                          key={asset.id}
-                          className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"
-                        >
+                        <div key={asset.id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
                           <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
@@ -1328,12 +1998,8 @@ export default function AdminHaccpPage() {
                               </div>
 
                               <div className="mt-2 flex flex-wrap gap-2 text-xs text-white/50">
-                                {typeof asset.min_temp_c === "number" ? (
-                                  <span>Min: {asset.min_temp_c}°C</span>
-                                ) : null}
-                                {typeof asset.max_temp_c === "number" ? (
-                                  <span>Max: {asset.max_temp_c}°C</span>
-                                ) : null}
+                                {typeof asset.min_temp_c === "number" ? <span>Min: {asset.min_temp_c}°C</span> : null}
+                                {typeof asset.max_temp_c === "number" ? <span>Max: {asset.max_temp_c}°C</span> : null}
                                 {asset.serial_number ? <span>SN: {asset.serial_number}</span> : null}
                               </div>
 
@@ -1492,9 +2158,7 @@ export default function AdminHaccpPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="text-base font-semibold text-white">{section.title}</h2>
                       <span
-                        className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses(
-                          uiStatus.tone,
-                        )}`}
+                        className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses(uiStatus.tone)}`}
                       >
                         {uiStatus.label}
                       </span>
@@ -1518,8 +2182,7 @@ export default function AdminHaccpPage() {
                 <div className="mt-5 space-y-3">
                   {!section.bundle.checklist ? (
                     <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70">
-                      Checklist non trovata per questo ristorante. Verifica seed o configurazione
-                      HACCP.
+                      Checklist non trovata per questo ristorante. Verifica seed o configurazione HACCP.
                     </div>
                   ) : section.bundle.items.length === 0 ? (
                     <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70">
@@ -1535,10 +2198,7 @@ export default function AdminHaccpPage() {
                       const localDraft = checklistNoteDrafts[localDraftKey] ?? currentNote;
 
                       return (
-                        <div
-                          key={item.id}
-                          className="rounded-2xl border border-white/10 bg-black/20 p-4"
-                        >
+                        <div key={item.id} className="rounded-2xl border border-white/10 bg-black/20 p-4">
                           <div className="flex flex-wrap items-start gap-3">
                             <div className="mt-0.5">
                               {currentOk === true ? (
@@ -1574,12 +2234,7 @@ export default function AdminHaccpPage() {
                                   <button
                                     type="button"
                                     onClick={() =>
-                                      void handleChecklistItemUpdate(
-                                        section.code,
-                                        item,
-                                        true,
-                                        localDraft,
-                                      )
+                                      void handleChecklistItemUpdate(section.code, item, true, localDraft)
                                     }
                                     disabled={checklistBusyKey === `${section.code}:${item.id}`}
                                     className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/20 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-100 transition hover:bg-emerald-500/15 disabled:cursor-not-allowed disabled:opacity-60"
@@ -1590,12 +2245,7 @@ export default function AdminHaccpPage() {
                                   <button
                                     type="button"
                                     onClick={() =>
-                                      void handleChecklistItemUpdate(
-                                        section.code,
-                                        item,
-                                        false,
-                                        localDraft,
-                                      )
+                                      void handleChecklistItemUpdate(section.code, item, false, localDraft)
                                     }
                                     disabled={checklistBusyKey === `${section.code}:${item.id}`}
                                     className="inline-flex items-center gap-2 rounded-xl border border-rose-400/20 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-100 transition hover:bg-rose-500/15 disabled:cursor-not-allowed disabled:opacity-60"
