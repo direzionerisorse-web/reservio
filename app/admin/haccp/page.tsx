@@ -336,6 +336,76 @@ function getDispatchUrl(meta: Record<string, unknown>) {
   return asTrimmedString(dispatch?.url);
 }
 
+function normalizeDepartmentRows(value: unknown): OpsDepartmentRow[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(
+      (row): row is OpsDepartmentRow =>
+        !!row &&
+        typeof row === "object" &&
+        typeof (row as OpsDepartmentRow).id === "string" &&
+        typeof (row as OpsDepartmentRow).restaurant_id === "string" &&
+        typeof (row as OpsDepartmentRow).name === "string",
+    )
+    .map((row) => ({
+      id: row.id,
+      restaurant_id: row.restaurant_id,
+      name: row.name.trim(),
+      is_active: !!row.is_active,
+    }))
+    .filter((row) => row.name);
+}
+
+function normalizeStaffPeople(value: unknown): StaffPersonRow[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(
+      (row): row is StaffPersonRow =>
+        !!row &&
+        typeof row === "object" &&
+        typeof (row as StaffPersonRow).id === "string" &&
+        typeof (row as StaffPersonRow).restaurant_id === "string",
+    )
+    .map((row) => ({
+      id: row.id,
+      restaurant_id: row.restaurant_id,
+      department_id: typeof row.department_id === "string" ? row.department_id : null,
+      full_name: typeof row.full_name === "string" ? row.full_name : null,
+      phone: typeof row.phone === "string" ? row.phone : null,
+    }));
+}
+
+function normalizeDeliveryRows(value: unknown, selectedDate: string): HaccpDeliveryRow[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(
+      (row): row is Record<string, unknown> =>
+        !!row &&
+        typeof row === "object" &&
+        typeof (row as { id?: unknown }).id === "string" &&
+        typeof (row as { restaurant_id?: unknown }).restaurant_id === "string" &&
+        typeof (row as { department_id?: unknown }).department_id === "string" &&
+        typeof (row as { status?: unknown }).status === "string",
+    )
+    .map((row) => ({
+      id: row.id as string,
+      restaurant_id: row.restaurant_id as string,
+      department_id: row.department_id as string,
+      staff_id: typeof row.staff_id === "string" ? row.staff_id : null,
+      phone: typeof row.phone === "string" ? row.phone : null,
+      status: row.status as string,
+      opened_at: typeof row.opened_at === "string" ? row.opened_at : null,
+      sent_at: typeof row.sent_at === "string" ? row.sent_at : null,
+      submitted_at: typeof row.submitted_at === "string" ? row.submitted_at : null,
+      dispatch_token_expires_at:
+        typeof row.dispatch_token_expires_at === "string" ? row.dispatch_token_expires_at : null,
+      meta: isPlainObject(row.meta) ? row.meta : {},
+      created_at: typeof row.created_at === "string" ? row.created_at : null,
+      updated_at: typeof row.updated_at === "string" ? row.updated_at : null,
+    }))
+    .filter((row) => getDispatchServiceDate(row.meta) === selectedDate);
+}
+
 export default function AdminHaccpPage() {
   const { restaurantId } = useRestaurantStore();
   const searchParams = useSearchParams();
@@ -753,22 +823,7 @@ export default function AdminHaccpPage() {
 
       if (departmentsError) throw departmentsError;
 
-      const nextDepartments: OpsDepartmentRow[] = Array.isArray(departmentsData)
-        ? departmentsData
-            .filter(
-              (row): row is OpsDepartmentRow =>
-                !!row &&
-                typeof row.id === "string" &&
-                typeof row.restaurant_id === "string" &&
-                typeof row.name === "string",
-            )
-            .map((row) => ({
-              id: row.id,
-              restaurant_id: row.restaurant_id,
-              name: row.name,
-              is_active: !!row.is_active,
-            }))
-        : [];
+      const nextDepartments = normalizeDepartmentRows(departmentsData);
 
       const { data: staffData, error: staffError } = await supabase
         .from("staff_people")
@@ -778,20 +833,29 @@ export default function AdminHaccpPage() {
 
       if (staffError) throw staffError;
 
-     const nextStaffPeople: StaffPersonRow[] = Array.isArray(staffData)
-  ? staffData
-      .filter((row) => !!row && typeof row.id === "string" && typeof row.restaurant_id === "string")
-      .map((row) => ({
-        id: row.id,
-        restaurant_id: row.restaurant_id,
-        department_id: typeof row.department_id === "string" ? row.department_id : null,
-        full_name: typeof row.full_name === "string" ? row.full_name : null,
-        phone: typeof row.phone === "string" ? row.phone : null,
-      }))
-  : [];
+      const nextStaffPeople = normalizeStaffPeople(staffData);
 
-      const deliveriesData =
-        await (supabase as any)
+      let nextDispatches: HaccpDeliveryRow[] = [];
+      try {
+        const deliveriesResponse = await (
+          supabase as unknown as {
+            from: (table: string) => {
+              select: (columns: string) => {
+                eq: (column: string, value: string) => {
+                  order: (
+                    column: string,
+                    options: { ascending: boolean },
+                  ) => {
+                    limit: (count: number) => Promise<{
+                      data: unknown;
+                      error: { message?: string } | null;
+                    }>;
+                  };
+                };
+              };
+            };
+          }
+        )
           .from("ops_haccp_deliveries")
           .select(
             "id,restaurant_id,department_id,staff_id,phone,status,opened_at,sent_at,submitted_at,dispatch_token_expires_at,meta,created_at,updated_at",
@@ -800,39 +864,14 @@ export default function AdminHaccpPage() {
           .order("created_at", { ascending: false })
           .limit(40);
 
-      if (deliveriesData.error) throw deliveriesData.error;
+        if (deliveriesResponse.error) {
+          throw new Error(deliveriesResponse.error.message || "Errore caricamento invii HACCP.");
+        }
 
-      const nextDispatches: HaccpDeliveryRow[] = Array.isArray(deliveriesData.data)
-  ? deliveriesData.data
-      .filter(
-        (row: any) =>
-          !!row &&
-          typeof row.id === "string" &&
-          typeof row.restaurant_id === "string" &&
-          typeof row.department_id === "string" &&
-          typeof row.status === "string" &&
-          isPlainObject(row.meta),
-      )
-      .map((row: any) => ({
-        id: row.id,
-        restaurant_id: row.restaurant_id,
-        department_id: row.department_id,
-        staff_id: typeof row.staff_id === "string" ? row.staff_id : null,
-        phone: typeof row.phone === "string" ? row.phone : null,
-        status: row.status,
-        opened_at: typeof row.opened_at === "string" ? row.opened_at : null,
-        sent_at: typeof row.sent_at === "string" ? row.sent_at : null,
-        submitted_at: typeof row.submitted_at === "string" ? row.submitted_at : null,
-        dispatch_token_expires_at:
-          typeof row.dispatch_token_expires_at === "string"
-            ? row.dispatch_token_expires_at
-            : null,
-        meta: isPlainObject(row.meta) ? row.meta : {},
-        created_at: typeof row.created_at === "string" ? row.created_at : null,
-        updated_at: typeof row.updated_at === "string" ? row.updated_at : null,
-      }))
-      .filter((row: HaccpDeliveryRow) => getDispatchServiceDate(row.meta) === selectedDate)
-  : [];
+        nextDispatches = normalizeDeliveryRows(deliveriesResponse.data, selectedDate);
+      } catch {
+        nextDispatches = [];
+      }
 
       const [opening, closing] = await Promise.all([
         loadChecklistBundle("opening"),
@@ -1193,7 +1232,15 @@ export default function AdminHaccpPage() {
     } finally {
       setDispatchBusy(false);
     }
-  }, [dispatchDraft, loadPage, openingBundle.run?.id, closingBundle.run?.id, restaurantId, selectedDate, staffPeople]);
+  }, [
+    dispatchDraft,
+    loadPage,
+    openingBundle.run?.id,
+    closingBundle.run?.id,
+    restaurantId,
+    selectedDate,
+    staffPeople,
+  ]);
 
   const openingStatus = deriveChecklistUiStatus(openingBundle);
   const closingStatus = deriveChecklistUiStatus(closingBundle);
@@ -1233,12 +1280,22 @@ export default function AdminHaccpPage() {
   }, [dispatchDraft.departmentId, staffPeople]);
 
   useEffect(() => {
-    if (!dispatchDraft.departmentId) return;
-    if (!filteredStaffPeople.some((staff) => staff.id === dispatchDraft.staffId)) {
+    if (departments.length === 1 && !dispatchDraft.departmentId) {
       setDispatchDraft((prev) => ({
         ...prev,
-        staffId: "",
-        phone: "",
+        departmentId: departments[0]?.id ?? "",
+      }));
+    }
+  }, [departments, dispatchDraft.departmentId]);
+
+  useEffect(() => {
+    if (!dispatchDraft.departmentId) return;
+    if (!filteredStaffPeople.some((staff) => staff.id === dispatchDraft.staffId)) {
+      const onlyStaff = filteredStaffPeople.length === 1 ? filteredStaffPeople[0] : null;
+      setDispatchDraft((prev) => ({
+        ...prev,
+        staffId: onlyStaff?.id ?? "",
+        phone: onlyStaff?.phone ?? "",
       }));
     }
   }, [dispatchDraft.departmentId, dispatchDraft.staffId, filteredStaffPeople]);
@@ -1255,12 +1312,20 @@ export default function AdminHaccpPage() {
     }, {});
   }, [departments]);
 
+  const departmentIdByName = useMemo(() => {
+    return departments.reduce<Record<string, string>>((acc, row) => {
+      const key = row.name.trim().toLowerCase();
+      if (key) acc[key] = row.id;
+      return acc;
+    }, {});
+  }, [departments]);
+
   const staffNameById = useMemo(() => {
-  return staffPeople.reduce<Record<string, string>>((acc, row: StaffPersonRow) => {
-    acc[row.id] = row.full_name?.trim() || "Incaricato";
-    return acc;
-  }, {});
-}, [staffPeople]);
+    return staffPeople.reduce<Record<string, string>>((acc, row: StaffPersonRow) => {
+      acc[row.id] = row.full_name?.trim() || "Incaricato";
+      return acc;
+    }, {});
+  }, [staffPeople]);
 
   const latestDispatch = recentDispatches[0] ?? null;
 
@@ -1314,7 +1379,9 @@ export default function AdminHaccpPage() {
                         id="haccp-date"
                         type="date"
                         value={selectedDate}
-                        onChange={(e) => setSelectedDate(e.target.value)}
+                        onChange={(e) =>
+                          setSelectedDate(isValidISODate(e.target.value) ? e.target.value : getRomeISODate())
+                        }
                         className="w-full bg-transparent text-sm text-white outline-none"
                       />
                     </div>
@@ -1400,18 +1467,33 @@ export default function AdminHaccpPage() {
               </div>
 
               <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-                <label className="text-sm font-semibold text-white">Reparto / posizione</label>
-                <input
-                  value={assetDraft.location}
-                  onChange={(e) =>
+                <label className="text-sm font-semibold text-white">Reparto operativo</label>
+                <select
+                  value={
+                    assetDraft.location && departmentIdByName[assetDraft.location.trim().toLowerCase()]
+                      ? departmentIdByName[assetDraft.location.trim().toLowerCase()]
+                      : ""
+                  }
+                  onChange={(e) => {
+                    const nextDepartment =
+                      departments.find((row) => row.id === e.target.value) ?? null;
                     setAssetDraft((prev) => ({
                       ...prev,
-                      location: e.target.value,
-                    }))
-                  }
-                  placeholder="Es. Cucina, Pizzeria, Bar, Magazzino"
-                  className="mt-3 w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35"
-                />
+                      location: nextDepartment?.name ?? "",
+                    }));
+                  }}
+                  className="mt-3 w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none"
+                >
+                  <option value="">Senza reparto</option>
+                  {departments.map((department) => (
+                    <option key={department.id} value={department.id}>
+                      {department.name}
+                    </option>
+                  ))}
+                </select>
+                <div className="mt-2 text-xs text-white/45">
+                  Reparti caricati automaticamente da configurazione operativa.
+                </div>
               </div>
 
               <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
@@ -1641,6 +1723,9 @@ export default function AdminHaccpPage() {
                     </option>
                   ))}
                 </select>
+                <div className="mt-2 text-xs text-white/45">
+                  Reparti letti automaticamente dalla configurazione operativa.
+                </div>
               </div>
 
               <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
@@ -1658,13 +1743,18 @@ export default function AdminHaccpPage() {
                   }}
                   className="mt-3 w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none"
                 >
-                  <option value="">Seleziona persona</option>
+                  <option value="">
+                    {dispatchDraft.departmentId ? "Seleziona persona" : "Prima scegli il reparto"}
+                  </option>
                   {filteredStaffPeople.map((staff) => (
                     <option key={staff.id} value={staff.id}>
                       {staff.full_name?.trim() || "Persona reparto"}
                     </option>
                   ))}
                 </select>
+                <div className="mt-2 text-xs text-white/45">
+                  Il personale viene filtrato in automatico sul reparto scelto.
+                </div>
               </div>
 
               <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
