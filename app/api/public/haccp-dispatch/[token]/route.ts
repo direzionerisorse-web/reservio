@@ -54,6 +54,10 @@ function isExpired(iso: string | null) {
   return ms < Date.now();
 }
 
+function isoDateOnly(value: string) {
+  return value.slice(0, 10);
+}
+
 function deliveryAudience(meta: Record<string, unknown>, departmentName?: string | null) {
   const candidateKeys = [
     "department_name",
@@ -120,6 +124,218 @@ function normalizeOutcome(v: unknown): "ok" | "issue" | "partial" | null {
   if (s === "issue") return "issue";
   if (s === "partial") return "partial";
   return null;
+}
+
+async function enqueueMemoryJob(args: {
+  admin: any;
+  restaurantId: string;
+  sourceRef: string;
+}) {
+  const payload = {
+    restaurant_id: args.restaurantId,
+    source_type: "haccp.dispatch",
+    source_ref: args.sourceRef,
+    status: "queued",
+  };
+
+  const { data, error } = await args.admin
+    .from("ops_memory_jobs")
+    .insert(payload)
+    .select("id")
+    .single();
+
+  if (error) {
+    throw new Error(`memory_job_enqueue_failed: ${error.message}`);
+  }
+
+  const jobId = asNonEmptyString(data?.id);
+  if (!jobId) {
+    throw new Error("memory_job_enqueue_failed: missing_job_id");
+  }
+
+  return jobId;
+}
+
+function buildDispatchOpenedTitle(params: {
+  departmentName: string | null;
+  scopeLabel: string | null;
+}) {
+  const departmentName = (params.departmentName || "Reparto").trim();
+  const scopeLabel = (params.scopeLabel || "Controllo HACCP").trim();
+  return `${scopeLabel} aperto da ${departmentName}`;
+}
+
+function buildDispatchSubmittedTitle(params: {
+  departmentName: string | null;
+  senderName: string | null;
+  scopeLabel: string | null;
+}) {
+  const departmentName = (params.departmentName || "Reparto").trim();
+  const senderName = (params.senderName || "").trim();
+  const scopeLabel = (params.scopeLabel || "Controllo HACCP").trim();
+
+  if (senderName) {
+    return `${scopeLabel} compilato da ${departmentName} - ${senderName}`;
+  }
+
+  return `${scopeLabel} compilato da ${departmentName}`;
+}
+
+function buildDispatchOpenedDetails(params: {
+  departmentName: string | null;
+  deliveryId: string;
+  openedAt: string;
+  serviceDate: string | null;
+  scope: string | null;
+  scopeLabel: string | null;
+  dispatchUrl: string | null;
+}) {
+  const lines = [
+    `Reparto: ${params.departmentName || "—"}`,
+    `Data lavoro: ${params.serviceDate || "—"}`,
+    `Tipo controllo: ${params.scopeLabel || params.scope || "Controllo HACCP"}`,
+    `Aperto il: ${params.openedAt}`,
+    `Link: ${params.dispatchUrl || "—"}`,
+    `Delivery ID: ${params.deliveryId}`,
+  ];
+
+  return lines.join("\n");
+}
+
+function buildDispatchSubmittedDetails(params: {
+  departmentName: string | null;
+  deliveryId: string;
+  submittedAt: string;
+  serviceDate: string | null;
+  scope: string | null;
+  scopeLabel: string | null;
+  senderName: string | null;
+  summary: string | null;
+  notes: string | null;
+  outcome: string | null;
+  followupRequested: boolean;
+  followupNote: string | null;
+  overrideRequested: boolean;
+  dispatchUrl: string | null;
+}) {
+  const lines = [
+    `Reparto: ${params.departmentName || "—"}`,
+    `Data lavoro: ${params.serviceDate || "—"}`,
+    `Tipo controllo: ${params.scopeLabel || params.scope || "Controllo HACCP"}`,
+    `Compilato il: ${params.submittedAt}`,
+    `Compilatore: ${params.senderName || "—"}`,
+    `Esito: ${params.outcome || "—"}`,
+    `Riassunto: ${params.summary || "—"}`,
+    `Note: ${params.notes || "—"}`,
+    `Follow-up richiesto: ${params.followupRequested ? "Sì" : "No"}`,
+    `Nota follow-up: ${params.followupNote || "—"}`,
+    `Override richiesto: ${params.overrideRequested ? "Sì" : "No"}`,
+    `Link: ${params.dispatchUrl || "—"}`,
+    `Delivery ID: ${params.deliveryId}`,
+  ];
+
+  return lines.join("\n");
+}
+
+async function writeDispatchOpenedMemory(args: {
+  admin: any;
+  restaurantId: string;
+  deliveryId: string;
+  departmentName: string | null;
+  serviceDate: string | null;
+  scope: string | null;
+  scopeLabel: string | null;
+  openedAt: string;
+  dispatchUrl: string | null;
+}) {
+  const sourceJobId = await enqueueMemoryJob({
+    admin: args.admin,
+    restaurantId: args.restaurantId,
+    sourceRef: `ops_haccp_deliveries:${args.deliveryId}:opened`,
+  });
+
+  const { error } = await args.admin.from("ops_memory_items").insert({
+    restaurant_id: args.restaurantId,
+    service_date: args.serviceDate || isoDateOnly(args.openedAt),
+    category: "operations",
+    kind: "haccp_dispatch_opened",
+    title: buildDispatchOpenedTitle({
+      departmentName: args.departmentName,
+      scopeLabel: args.scopeLabel,
+    }),
+    details: buildDispatchOpenedDetails({
+      departmentName: args.departmentName,
+      deliveryId: args.deliveryId,
+      openedAt: args.openedAt,
+      serviceDate: args.serviceDate,
+      scope: args.scope,
+      scopeLabel: args.scopeLabel,
+      dispatchUrl: args.dispatchUrl,
+    }),
+    source_job_id: sourceJobId,
+  });
+
+  if (error) {
+    throw new Error(`memory_item_insert_failed: ${error.message}`);
+  }
+}
+
+async function writeDispatchSubmittedMemory(args: {
+  admin: any;
+  restaurantId: string;
+  deliveryId: string;
+  departmentName: string | null;
+  serviceDate: string | null;
+  scope: string | null;
+  scopeLabel: string | null;
+  submittedAt: string;
+  senderName: string | null;
+  summary: string | null;
+  notes: string | null;
+  outcome: string | null;
+  followupRequested: boolean;
+  followupNote: string | null;
+  overrideRequested: boolean;
+  dispatchUrl: string | null;
+}) {
+  const sourceJobId = await enqueueMemoryJob({
+    admin: args.admin,
+    restaurantId: args.restaurantId,
+    sourceRef: `ops_haccp_deliveries:${args.deliveryId}:submitted`,
+  });
+
+  const { error } = await args.admin.from("ops_memory_items").insert({
+    restaurant_id: args.restaurantId,
+    service_date: args.serviceDate || isoDateOnly(args.submittedAt),
+    category: "operations",
+    kind: "haccp_dispatch_submitted",
+    title: buildDispatchSubmittedTitle({
+      departmentName: args.departmentName,
+      senderName: args.senderName,
+      scopeLabel: args.scopeLabel,
+    }),
+    details: buildDispatchSubmittedDetails({
+      departmentName: args.departmentName,
+      deliveryId: args.deliveryId,
+      submittedAt: args.submittedAt,
+      serviceDate: args.serviceDate,
+      scope: args.scope,
+      scopeLabel: args.scopeLabel,
+      senderName: args.senderName,
+      summary: args.summary,
+      notes: args.notes,
+      outcome: args.outcome,
+      followupRequested: args.followupRequested,
+      followupNote: args.followupNote,
+      overrideRequested: args.overrideRequested,
+      dispatchUrl: args.dispatchUrl,
+    }),
+    source_job_id: sourceJobId,
+  });
+
+  if (error) {
+    throw new Error(`memory_item_insert_failed: ${error.message}`);
+  }
 }
 
 function makePublicResponse(params: {
@@ -315,6 +531,30 @@ export async function GET(
             { status: 500 },
           );
         }
+
+        try {
+          const meta = normalizeMeta(delivery.meta);
+          const dispatch = normalizeMeta(meta.dispatch);
+          const haccp = normalizeMeta(meta.haccp);
+
+          await writeDispatchOpenedMemory({
+            admin,
+            restaurantId: String(delivery.restaurant_id),
+            deliveryId: String(delivery.id),
+            departmentName,
+            serviceDate:
+              asNonEmptyString(dispatch.service_date) || asNonEmptyString(haccp.service_date),
+            scope: asNonEmptyString(dispatch.haccp_scope) || asNonEmptyString(haccp.kind),
+            scopeLabel:
+              asNonEmptyString(dispatch.haccp_scope_label) ||
+              asNonEmptyString(haccp.scope_label) ||
+              haccpTitle(meta),
+            openedAt: asNonEmptyString(patch.opened_at) || new Date().toISOString(),
+            dispatchUrl: asNonEmptyString(dispatch.url),
+          });
+        } catch (memoryError) {
+          console.error("[haccp-dispatch/get] memory write failed", memoryError);
+        }
       }
 
       const refreshed = {
@@ -436,6 +676,36 @@ export async function POST(
         { ok: false, error: "Errore salvataggio risposta reparto HACCP." },
         { status: 500 },
       );
+    }
+
+    try {
+      const dispatch = normalizeMeta(currentMeta.dispatch);
+      const haccp = normalizeMeta(currentMeta.haccp);
+
+      await writeDispatchSubmittedMemory({
+        admin,
+        restaurantId: String(delivery.restaurant_id),
+        deliveryId: String(delivery.id),
+        departmentName,
+        serviceDate:
+          asNonEmptyString(dispatch.service_date) || asNonEmptyString(haccp.service_date),
+        scope: asNonEmptyString(dispatch.haccp_scope) || asNonEmptyString(haccp.kind),
+        scopeLabel:
+          asNonEmptyString(dispatch.haccp_scope_label) ||
+          asNonEmptyString(haccp.scope_label) ||
+          haccpTitle(currentMeta),
+        submittedAt: nowIso,
+        senderName: senderName || null,
+        summary: summary || null,
+        notes: notes || null,
+        outcome: outcome || null,
+        followupRequested,
+        followupNote: followupNote || null,
+        overrideRequested,
+        dispatchUrl: asNonEmptyString(dispatch.url),
+      });
+    } catch (memoryError) {
+      console.error("[haccp-dispatch/post] memory write failed", memoryError);
     }
 
     const refreshed = {
