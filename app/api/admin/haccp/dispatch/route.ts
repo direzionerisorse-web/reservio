@@ -3,12 +3,31 @@ import { randomBytes } from "crypto";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, SupabaseClient } from "@supabase/supabase-js";
 
 type JsonRecord = Record<string, unknown>;
-type AdminClient = any;
+type AdminClient = SupabaseClient;
 type OpsMemoryJobInsert = Record<string, unknown>;
 type OpsMemoryItemInsert = Record<string, unknown>;
+type HaccpDispatchScope = "opening_checklist" | "closing_checklist" | "temperature_check" | "generic";
+type ChecklistCode = "opening" | "closing";
+
+type DispatchPostBody = {
+  departmentId?: unknown;
+  staffId?: unknown;
+  phone?: unknown;
+  dispatchExpiryHours?: unknown;
+  serviceDate?: unknown;
+  selectedDate?: unknown;
+  haccpScope?: unknown;
+  haccpScopeLabel?: unknown;
+  notesForDepartment?: unknown;
+  followupRequested?: unknown;
+  overrideRequested?: unknown;
+  checklistCode?: unknown;
+  checklistRunId?: unknown;
+  assetId?: unknown;
+};
 
 function asString(value: unknown): string | null {
   return typeof value === "string" ? value : null;
@@ -39,12 +58,48 @@ function normalizeExpiryHours(value: unknown): number {
   return 72;
 }
 
+function normalizeScope(value: unknown): HaccpDispatchScope {
+  const raw = safeStr(value, 80);
+  if (
+    raw === "opening_checklist" ||
+    raw === "closing_checklist" ||
+    raw === "temperature_check" ||
+    raw === "generic"
+  ) {
+    return raw;
+  }
+  return "generic";
+}
+
+function normalizeChecklistCode(value: unknown): ChecklistCode | null {
+  const raw = safeStr(value, 80);
+  if (raw === "opening" || raw === "closing") return raw;
+  return null;
+}
+
+function normalizeScopeLabel(scope: HaccpDispatchScope, label: unknown): string {
+  const raw = safeStr(label, 120);
+  if (raw) return raw;
+
+  switch (scope) {
+    case "opening_checklist":
+      return "Checklist apertura";
+    case "closing_checklist":
+      return "Checklist chiusura";
+    case "temperature_check":
+      return "Controllo temperature";
+    case "generic":
+    default:
+      return "Controllo HACCP";
+  }
+}
+
 function makeDispatchToken(): string {
   return `${randomBytes(12).toString("hex")}${randomBytes(12).toString("hex")}`;
 }
 
 function buildDispatchUrl(origin: string, token: string): string {
-  return `${origin}/hd/${encodeURIComponent(token)}`;
+  return `${origin}/h/${encodeURIComponent(token)}`;
 }
 
 function json(status: number, body: JsonRecord) {
@@ -221,23 +276,6 @@ async function writeHaccpDispatchMemory(args: {
   return { sourceJobId };
 }
 
-type DispatchPostBody = {
-  departmentId?: unknown;
-  staffId?: unknown;
-  phone?: unknown;
-  dispatchExpiryHours?: unknown;
-  serviceDate?: unknown;
-  selectedDate?: unknown;
-  haccpScope?: unknown;
-  haccpScopeLabel?: unknown;
-  notesForDepartment?: unknown;
-  followupRequested?: unknown;
-  overrideRequested?: unknown;
-  checklistCode?: unknown;
-  checklistRunId?: unknown;
-  assetId?: unknown;
-};
-
 export async function POST(req: NextRequest) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
@@ -302,12 +340,12 @@ export async function POST(req: NextRequest) {
     safeStr(typedBody.serviceDate, 20) || safeStr(typedBody.selectedDate, 20);
   const serviceDate = isValidIsoDate(serviceDateRaw) ? serviceDateRaw : "";
 
-  const haccpScope = safeStr(typedBody.haccpScope, 80) || "generic";
-  const haccpScopeLabel = safeStr(typedBody.haccpScopeLabel, 120) || "Controllo HACCP";
+  const haccpScope = normalizeScope(typedBody.haccpScope);
+  const haccpScopeLabel = normalizeScopeLabel(haccpScope, typedBody.haccpScopeLabel);
   const notesForDepartment = safeStr(typedBody.notesForDepartment, 1000) || null;
   const followupRequested = safeBool(typedBody.followupRequested);
   const overrideRequested = safeBool(typedBody.overrideRequested);
-  const checklistCode = safeStr(typedBody.checklistCode, 80) || null;
+  const checklistCode = normalizeChecklistCode(typedBody.checklistCode);
   const checklistRunId = safeStr(typedBody.checklistRunId, 120) || null;
   const assetId = safeStr(typedBody.assetId, 120) || null;
 
@@ -329,6 +367,27 @@ export async function POST(req: NextRequest) {
     return json(400, {
       ok: false,
       error: "serviceDate obbligatoria nel formato YYYY-MM-DD.",
+    });
+  }
+
+  if (haccpScope === "opening_checklist" && checklistCode !== "opening") {
+    return json(400, {
+      ok: false,
+      error: "Per checklist apertura serve checklistCode=opening.",
+    });
+  }
+
+  if (haccpScope === "closing_checklist" && checklistCode !== "closing") {
+    return json(400, {
+      ok: false,
+      error: "Per checklist chiusura serve checklistCode=closing.",
+    });
+  }
+
+  if ((haccpScope === "opening_checklist" || haccpScope === "closing_checklist") && !checklistRunId) {
+    return json(400, {
+      ok: false,
+      error: "checklistRunId obbligatorio per questo tipo di controllo.",
     });
   }
 
@@ -428,6 +487,110 @@ export async function POST(req: NextRequest) {
       ok: false,
       error: "La persona selezionata non appartiene al reparto scelto.",
     });
+  }
+
+  if (checklistRunId) {
+    const { data: checklistRunRow, error: checklistRunError } = await admin
+      .from("haccp_checklist_runs")
+      .select("id,restaurant_id,checklist_id,run_date")
+      .eq("id", checklistRunId)
+      .maybeSingle();
+
+    if (checklistRunError) {
+      return json(500, {
+        ok: false,
+        error: "Errore nel caricamento run checklist HACCP.",
+        details: checklistRunError.message,
+      });
+    }
+
+    if (!checklistRunRow) {
+      return json(404, {
+        ok: false,
+        error: "Run checklist HACCP non trovato.",
+      });
+    }
+
+    if (asString(checklistRunRow.restaurant_id) !== restaurantId) {
+      return json(400, {
+        ok: false,
+        error: "Il run checklist non appartiene a questo ristorante.",
+      });
+    }
+
+    if (asString(checklistRunRow.run_date) !== serviceDate) {
+      return json(400, {
+        ok: false,
+        error: "Il run checklist non appartiene alla data selezionata.",
+      });
+    }
+
+    if (checklistCode) {
+      const { data: checklistRow, error: checklistError } = await admin
+        .from("haccp_checklists")
+        .select("id,code")
+        .eq("id", checklistRunRow.checklist_id)
+        .maybeSingle();
+
+      if (checklistError) {
+        return json(500, {
+          ok: false,
+          error: "Errore nel caricamento checklist HACCP.",
+          details: checklistError.message,
+        });
+      }
+
+      if (!checklistRow) {
+        return json(404, {
+          ok: false,
+          error: "Checklist HACCP non trovata.",
+        });
+      }
+
+      if (asString(checklistRow.code) !== checklistCode) {
+        return json(400, {
+          ok: false,
+          error: "Il run checklist non corrisponde al tipo di controllo selezionato.",
+        });
+      }
+    }
+  }
+
+  if (assetId) {
+    const { data: assetRow, error: assetError } = await admin
+      .from("haccp_assets")
+      .select("id,restaurant_id,is_active")
+      .eq("id", assetId)
+      .maybeSingle();
+
+    if (assetError) {
+      return json(500, {
+        ok: false,
+        error: "Errore nel caricamento asset HACCP.",
+        details: assetError.message,
+      });
+    }
+
+    if (!assetRow) {
+      return json(404, {
+        ok: false,
+        error: "Asset HACCP non trovato.",
+      });
+    }
+
+    if (asString(assetRow.restaurant_id) !== restaurantId) {
+      return json(400, {
+        ok: false,
+        error: "L'asset selezionato non appartiene a questo ristorante.",
+      });
+    }
+
+    if (assetRow.is_active === false) {
+      return json(400, {
+        ok: false,
+        error: "L'asset selezionato non è attivo.",
+      });
+    }
   }
 
   const dispatchToken = makeDispatchToken();
