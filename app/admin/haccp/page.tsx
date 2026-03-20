@@ -27,6 +27,7 @@ import HaccpRecentDispatchesCard from "./_components/HaccpRecentDispatchesCard";
 import HaccpDailyStatusCard from "./_components/HaccpDailyStatusCard";
 import HaccpTemperatureDepartmentGroup from "./_components/HaccpTemperatureDepartmentGroup";
 import HaccpTemperatureSectionHeader from "./_components/HaccpTemperatureSectionHeader";
+import HaccpTemperatureGroupSummary from "./_components/HaccpTemperatureGroupSummary";
 
 type AssetType = "fridge" | "freezer" | "blast_chiller" | "hot_holding" | "other";
 type ChecklistCode = "opening" | "closing";
@@ -1601,32 +1602,13 @@ export default function AdminHaccpPage() {
             ) : (
               temperatureGroups.map((group) => (
                 <div key={group.groupName} className="space-y-3">
-                  <div className="flex flex-wrap items-center gap-2 px-1">
-                    <span
-                      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("slate")}`}
-                    >
-                      {group.groupName}
-                    </span>
-                    <span
-                      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("emerald")}`}
-                    >
-                      Registrati {group.loggedCount}/{group.groupAssets.length}
-                    </span>
-                    <span
-                      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses(
-                        group.missingCount > 0 ? "amber" : "slate",
-                      )}`}
-                    >
-                      Mancanti {group.missingCount}
-                    </span>
-                    <span
-                      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses(
-                        group.outOfRangeCount > 0 ? "rose" : "slate",
-                      )}`}
-                    >
-                      Fuori range {group.outOfRangeCount}
-                    </span>
-                  </div>
+                  <HaccpTemperatureGroupSummary
+                    groupName={group.groupName}
+                    loggedCount={group.loggedCount}
+                    totalCount={group.groupAssets.length}
+                    missingCount={group.missingCount}
+                    outOfRangeCount={group.outOfRangeCount}
+                  />
 
                   <HaccpTemperatureDepartmentGroup
                     groupName={group.groupName}
