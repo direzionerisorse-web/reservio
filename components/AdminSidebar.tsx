@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -12,7 +13,6 @@ import {
   CheckCircle2,
   Clock,
   Users,
-  Gift,
   TrendingUp,
   Mail,
   Users2,
@@ -51,6 +51,13 @@ const menuItems: MenuItem[] = [
     category: "dashboard",
   },
   {
+    label: "Inizio servizio",
+    href: "/admin/service/start",
+    icon: Rocket,
+    category: "dashboard",
+    prefetch: false,
+  },
+  {
     label: "Centro di Controllo",
     href: "/admin/cockpit-live",
     icon: LayoutGrid,
@@ -63,6 +70,13 @@ const menuItems: MenuItem[] = [
     href: "/admin/director",
     icon: ClipboardList,
     category: "dashboard",
+  },
+  {
+    label: "Fine servizio",
+    href: "/admin/service/end",
+    icon: MoonStar,
+    category: "dashboard",
+    prefetch: false,
   },
 
   // RESERVATIONS
@@ -128,13 +142,6 @@ const menuItems: MenuItem[] = [
     category: "management",
   },
   {
-    label: "Loyalty",
-    href: "/admin/loyalty",
-    icon: Gift,
-    category: "management",
-  },
-
-  {
     label: "Staff Hub",
     href: "/admin/staff/hub",
     icon: Users2,
@@ -155,21 +162,6 @@ const menuItems: MenuItem[] = [
     category: "management",
     prefetch: false,
   },
-  {
-    label: "Inizio servizio",
-    href: "/admin/service/start",
-    icon: Rocket,
-    category: "management",
-    prefetch: false,
-  },
-  {
-    label: "Fine servizio",
-    href: "/admin/service/end",
-    icon: MoonStar,
-    category: "management",
-    prefetch: false,
-  },
-
   {
     label: "Audio AI",
     href: "/admin/ops-audio",
