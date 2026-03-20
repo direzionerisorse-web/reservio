@@ -7,7 +7,6 @@ import { supabase } from "@/lib/supabaseClient";
 import { useRestaurantStore } from "@/lib/store";
 import {
   ShieldCheck,
-  Thermometer,
   Refrigerator,
   ClipboardCheck,
   ArrowRight,
@@ -27,6 +26,7 @@ import HaccpDispatchCard, {
 import HaccpRecentDispatchesCard from "./_components/HaccpRecentDispatchesCard";
 import HaccpDailyStatusCard from "./_components/HaccpDailyStatusCard";
 import HaccpTemperatureDepartmentGroup from "./_components/HaccpTemperatureDepartmentGroup";
+import HaccpTemperatureSectionHeader from "./_components/HaccpTemperatureSectionHeader";
 
 type AssetType = "fridge" | "freezer" | "blast_chiller" | "hot_holding" | "other";
 type ChecklistCode = "opening" | "closing";
@@ -1567,60 +1567,14 @@ export default function AdminHaccpPage() {
         </section>
 
         <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-sky-500/20 backdrop-blur">
-          <div className="flex flex-col gap-4 border-b border-white/10 pb-5">
-            <div className="flex items-start gap-4">
-              <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300">
-                <Thermometer className="h-5 w-5" />
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base font-semibold text-white">Temperature giornaliere</h2>
-                  <span
-                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("sky")}`}
-                  >
-                    Registro del giorno
-                  </span>
-                </div>
-                <p className="mt-1 text-sm text-white/60">
-                  Inserisci il controllo del giorno per ogni asset attivo. La registrazione viene ora
-                  salvata sul giorno selezionato, non solo sull’istante corrente.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              <span
-                className={`rounded-full border px-3 py-1.5 text-xs font-medium ${pillClasses("sky")}`}
-              >
-                Giorno selezionato: {selectedDate}
-              </span>
-              <span
-                className={`rounded-full border px-3 py-1.5 text-xs font-medium ${pillClasses("emerald")}`}
-              >
-                Registrati: {loggedAssetCount}/{assets.length}
-              </span>
-              <span
-                className={`rounded-full border px-3 py-1.5 text-xs font-medium ${pillClasses(
-                  missingTemperatureCount > 0 ? "amber" : "slate",
-                )}`}
-              >
-                Mancanti: {missingTemperatureCount}
-              </span>
-              <span
-                className={`rounded-full border px-3 py-1.5 text-xs font-medium ${pillClasses(
-                  outOfRangeAssetCount > 0 ? "rose" : "slate",
-                )}`}
-              >
-                Fuori range: {outOfRangeAssetCount}
-              </span>
-              <span
-                className={`rounded-full border px-3 py-1.5 text-xs font-medium ${pillClasses("slate")}`}
-              >
-                Reparti attivi: {temperatureGroups.length}
-              </span>
-            </div>
-          </div>
+          <HaccpTemperatureSectionHeader
+            selectedDate={selectedDate}
+            assetCount={assets.length}
+            loggedAssetCount={loggedAssetCount}
+            missingTemperatureCount={missingTemperatureCount}
+            outOfRangeAssetCount={outOfRangeAssetCount}
+            departmentCount={temperatureGroups.length}
+          />
 
           {temperatureSaveError ? (
             <div className="mt-4 rounded-2xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100">
