@@ -120,6 +120,14 @@ type HaccpDeliveryRow = {
   updated_at: string | null;
 };
 
+type TemperatureGroupView = {
+  groupName: string;
+  groupAssets: HaccpAssetRow[];
+  loggedCount: number;
+  missingCount: number;
+  outOfRangeCount: number;
+};
+
 function getRomeISODate() {
   try {
     const s = new Date().toLocaleDateString("en-CA", {
@@ -308,6 +316,20 @@ function normalizeDeliveryRows(value: unknown, selectedDate: string): HaccpDeliv
       updated_at: typeof row.updated_at === "string" ? row.updated_at : null,
     }))
     .filter((row) => getDispatchServiceDate(row.meta) === selectedDate);
+}
+
+function isAssetTemperatureOutOfRange(
+  asset: HaccpAssetRow,
+  latest: HaccpTemperatureLogRow | undefined,
+) {
+  if (!latest) return false;
+  if (typeof asset.min_temp_c === "number" && latest.temperature_c < asset.min_temp_c) {
+    return true;
+  }
+  if (typeof asset.max_temp_c === "number" && latest.temperature_c > asset.max_temp_c) {
+    return true;
+  }
+  return false;
 }
 
 export default function AdminHaccpPage() {
@@ -1163,14 +1185,7 @@ export default function AdminHaccpPage() {
   const outOfRangeAssetCount = useMemo(() => {
     return assets.filter((asset) => {
       const latest = latestLogsMap[asset.id];
-      if (!latest) return false;
-      if (typeof asset.min_temp_c === "number" && latest.temperature_c < asset.min_temp_c) {
-        return true;
-      }
-      if (typeof asset.max_temp_c === "number" && latest.temperature_c > asset.max_temp_c) {
-        return true;
-      }
-      return false;
+      return isAssetTemperatureOutOfRange(asset, latest);
     }).length;
   }, [assets, latestLogsMap]);
 
@@ -1230,6 +1245,29 @@ export default function AdminHaccpPage() {
       return acc;
     }, {});
   }, [departments]);
+
+  const temperatureGroups = useMemo<TemperatureGroupView[]>(() => {
+    return Object.entries(groupedAssets)
+      .map(([groupName, groupAssets]) => {
+        const loggedCount = groupAssets.filter((asset) => !!latestLogsMap[asset.id]).length;
+        const outOfRangeCount = groupAssets.filter((asset) =>
+          isAssetTemperatureOutOfRange(asset, latestLogsMap[asset.id]),
+        ).length;
+
+        return {
+          groupName,
+          groupAssets,
+          loggedCount,
+          missingCount: Math.max(groupAssets.length - loggedCount, 0),
+          outOfRangeCount,
+        };
+      })
+      .sort((a, b) => {
+        if (a.groupName === "Senza reparto") return 1;
+        if (b.groupName === "Senza reparto") return -1;
+        return a.groupName.localeCompare(b.groupName, "it", { sensitivity: "base" });
+      });
+  }, [groupedAssets, latestLogsMap]);
 
   return (
     <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(16,185,129,0.10),transparent_28%),radial-gradient(circle_at_right,rgba(56,189,248,0.10),transparent_24%),linear-gradient(to_bottom,#0a0f1c,#090d18,#070b14)] text-white">
@@ -1529,24 +1567,58 @@ export default function AdminHaccpPage() {
         </section>
 
         <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-sky-500/20 backdrop-blur">
-          <div className="flex items-start gap-4">
-            <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300">
-              <Thermometer className="h-5 w-5" />
+          <div className="flex flex-col gap-4 border-b border-white/10 pb-5">
+            <div className="flex items-start gap-4">
+              <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300">
+                <Thermometer className="h-5 w-5" />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base font-semibold text-white">Temperature giornaliere</h2>
+                  <span
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("sky")}`}
+                  >
+                    Registro del giorno
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-white/60">
+                  Inserisci il controllo del giorno per ogni asset attivo. La registrazione viene ora
+                  salvata sul giorno selezionato, non solo sull’istante corrente.
+                </p>
+              </div>
             </div>
 
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-semibold text-white">Temperature giornaliere</h2>
-                <span
-                  className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("sky")}`}
-                >
-                  Registro del giorno
-                </span>
-              </div>
-              <p className="mt-1 text-sm text-white/60">
-                Inserisci il controllo del giorno per ogni asset attivo. La registrazione viene ora
-                salvata sul giorno selezionato, non solo sull’istante corrente.
-              </p>
+            <div className="flex flex-wrap gap-2">
+              <span
+                className={`rounded-full border px-3 py-1.5 text-xs font-medium ${pillClasses("sky")}`}
+              >
+                Giorno selezionato: {selectedDate}
+              </span>
+              <span
+                className={`rounded-full border px-3 py-1.5 text-xs font-medium ${pillClasses("emerald")}`}
+              >
+                Registrati: {loggedAssetCount}/{assets.length}
+              </span>
+              <span
+                className={`rounded-full border px-3 py-1.5 text-xs font-medium ${pillClasses(
+                  missingTemperatureCount > 0 ? "amber" : "slate",
+                )}`}
+              >
+                Mancanti: {missingTemperatureCount}
+              </span>
+              <span
+                className={`rounded-full border px-3 py-1.5 text-xs font-medium ${pillClasses(
+                  outOfRangeAssetCount > 0 ? "rose" : "slate",
+                )}`}
+              >
+                Fuori range: {outOfRangeAssetCount}
+              </span>
+              <span
+                className={`rounded-full border px-3 py-1.5 text-xs font-medium ${pillClasses("slate")}`}
+              >
+                Reparti attivi: {temperatureGroups.length}
+              </span>
             </div>
           </div>
 
@@ -1565,31 +1637,59 @@ export default function AdminHaccpPage() {
           <div className="mt-5 space-y-5">
             {loadingPage ? (
               <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70">
-                Caricamento assets e temperature...
+                Caricamento assets e temperature del giorno...
               </div>
             ) : assets.length === 0 ? (
               <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70">
-                Nessun asset HACCP attivo. Crea almeno un frigo/freezer o altra attrezzatura dal
+                Nessun asset HACCP attivo. Crea almeno un frigo, freezer o altra attrezzatura dal
                 blocco qui sopra.
               </div>
             ) : (
-              Object.entries(groupedAssets).map(([groupName, groupAssets]) => (
-                <HaccpTemperatureDepartmentGroup
-                  key={groupName}
-                  groupName={groupName}
-                  groupAssets={groupAssets}
-                  latestLogsMap={latestLogsMap}
-                  temperatureDrafts={temperatureDrafts}
-                  selectedDate={selectedDate}
-                  savingTemperatureForAssetId={savingTemperatureForAssetId}
-                  onTemperatureDraftChangeAction={(assetId, nextDraft) =>
-                    setTemperatureDrafts((prev) => ({
-                      ...prev,
-                      [assetId]: nextDraft,
-                    }))
-                  }
-                  onSaveTemperatureAction={(asset) => void handleSaveTemperature(asset)}
-                />
+              temperatureGroups.map((group) => (
+                <div key={group.groupName} className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-2 px-1">
+                    <span
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("slate")}`}
+                    >
+                      {group.groupName}
+                    </span>
+                    <span
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("emerald")}`}
+                    >
+                      Registrati {group.loggedCount}/{group.groupAssets.length}
+                    </span>
+                    <span
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses(
+                        group.missingCount > 0 ? "amber" : "slate",
+                      )}`}
+                    >
+                      Mancanti {group.missingCount}
+                    </span>
+                    <span
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses(
+                        group.outOfRangeCount > 0 ? "rose" : "slate",
+                      )}`}
+                    >
+                      Fuori range {group.outOfRangeCount}
+                    </span>
+                  </div>
+
+                  <HaccpTemperatureDepartmentGroup
+                    groupName={group.groupName}
+                    groupAssets={group.groupAssets}
+                    latestLogsMap={latestLogsMap}
+                    temperatureDrafts={temperatureDrafts}
+                    selectedDate={selectedDate}
+                    savingTemperatureForAssetId={savingTemperatureForAssetId}
+                    onTemperatureDraftChangeAction={(assetId, nextDraft) =>
+                      setTemperatureDrafts((prev) => ({
+                        ...prev,
+                        [assetId]: nextDraft,
+                      }))
+                    }
+                    onSaveTemperatureAction={(asset) => void handleSaveTemperature(asset)}
+                  />
+                </div>
               ))
             )}
           </div>
