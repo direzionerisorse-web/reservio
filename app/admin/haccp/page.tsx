@@ -26,7 +26,7 @@ import HaccpDispatchCard, {
 } from "./_components/HaccpDispatchCard";
 import HaccpRecentDispatchesCard from "./_components/HaccpRecentDispatchesCard";
 import HaccpDailyStatusCard from "./_components/HaccpDailyStatusCard";
-import HaccpTemperatureAssetCard from "./_components/HaccpTemperatureAssetCard";
+import HaccpTemperatureDepartmentGroup from "./_components/HaccpTemperatureDepartmentGroup";
 
 type AssetType = "fridge" | "freezer" | "blast_chiller" | "hot_holding" | "other";
 type ChecklistCode = "opening" | "closing";
@@ -1574,66 +1574,22 @@ export default function AdminHaccpPage() {
               </div>
             ) : (
               Object.entries(groupedAssets).map(([groupName, groupAssets]) => (
-                <section key={groupName} className="rounded-3xl border border-white/10 bg-black/20 p-4">
-                  <div className="mb-4 flex items-center gap-2">
-                    <span
-                      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("slate")}`}
-                    >
-                      {groupName}
-                    </span>
-                    <span className="text-xs text-white/50">{groupAssets.length} asset</span>
-                  </div>
-
-                  <div className="space-y-4">
-                    {groupAssets.map((asset) => {
-                      const latest = latestLogsMap[asset.id] ?? null;
-                      const draft = temperatureDrafts[asset.id] ?? {
-                        temperature: "",
-                        notes: "",
-                        correctiveAction: "",
-                      };
-
-                      const outOfRange =
-                        !!latest &&
-                        ((typeof asset.min_temp_c === "number" &&
-                          latest.temperature_c < asset.min_temp_c) ||
-                          (typeof asset.max_temp_c === "number" &&
-                            latest.temperature_c > asset.max_temp_c));
-
-                      const statusTone: "slate" | "rose" | "emerald" = !latest
-                        ? "slate"
-                        : outOfRange
-                          ? "rose"
-                          : "emerald";
-
-                      const statusLabel = !latest
-                        ? "Non registrata"
-                        : outOfRange
-                          ? "Fuori range"
-                          : "Registrata";
-
-                      return (
-                        <HaccpTemperatureAssetCard
-                          key={asset.id}
-                          asset={asset}
-                          latest={latest}
-                          draft={draft}
-                          statusTone={statusTone}
-                          statusLabel={statusLabel}
-                          selectedDate={selectedDate}
-                          saving={savingTemperatureForAssetId === asset.id}
-                          onDraftChangeAction={(nextDraft) =>
-                            setTemperatureDrafts((prev) => ({
-                              ...prev,
-                              [asset.id]: nextDraft,
-                            }))
-                          }
-                          onSaveAction={() => void handleSaveTemperature(asset)}
-                        />
-                      );
-                    })}
-                  </div>
-                </section>
+                <HaccpTemperatureDepartmentGroup
+                  key={groupName}
+                  groupName={groupName}
+                  groupAssets={groupAssets}
+                  latestLogsMap={latestLogsMap}
+                  temperatureDrafts={temperatureDrafts}
+                  selectedDate={selectedDate}
+                  savingTemperatureForAssetId={savingTemperatureForAssetId}
+                  onTemperatureDraftChangeAction={(assetId, nextDraft) =>
+                    setTemperatureDrafts((prev) => ({
+                      ...prev,
+                      [assetId]: nextDraft,
+                    }))
+                  }
+                  onSaveTemperatureAction={(asset) => void handleSaveTemperature(asset)}
+                />
               ))
             )}
           </div>
