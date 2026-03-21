@@ -8,7 +8,6 @@ import { useRestaurantStore } from "@/lib/store";
 import {
   ShieldCheck,
   Refrigerator,
-  ClipboardCheck,
   AlertTriangle,
   CheckCircle2,
   Plus,
@@ -33,6 +32,7 @@ import HaccpTemperatureSectionHeader from "./_components/HaccpTemperatureSection
 import HaccpTemperatureGroupSummary from "./_components/HaccpTemperatureGroupSummary";
 import HaccpServiceBridgeCard from "./_components/HaccpServiceBridgeCard";
 import HaccpStructuredDispatchResponsesCard from "./_components/HaccpStructuredDispatchResponsesCard";
+import HaccpChecklistSectionCard from "./_components/HaccpChecklistSectionCard";
 
 type AssetType = "fridge" | "freezer" | "blast_chiller" | "hot_holding" | "other";
 type ChecklistCode = "opening" | "closing";
@@ -1704,176 +1704,47 @@ export default function AdminHaccpPage() {
         </section>
 
         <section className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-          {[
-            {
-              id: "step-opening",
-              code: "opening" as ChecklistCode,
-              title: "Step 3 • Checklist apertura",
-              subtitle:
-                "Controlli iniziali prima del servizio: apertura, ordine e prontezza operativa.",
-              bundle: openingBundle,
-              tone: "emerald" as const,
-            },
-            {
-              id: "step-closing",
-              code: "closing" as ChecklistCode,
-              title: "Step 4 • Checklist chiusura",
-              subtitle:
-                "Controlli finali del turno: chiusura, sicurezza e base pulita per domani.",
-              bundle: closingBundle,
-              tone: "violet" as const,
-            },
-          ].map((section) => {
-            const uiStatus = deriveChecklistUiStatus(section.bundle);
+          <HaccpChecklistSectionCard
+            id="step-opening"
+            code="opening"
+            title="Step 3 • Checklist apertura"
+            subtitle="Controlli iniziali prima del servizio: apertura, ordine e prontezza operativa."
+            tone="emerald"
+            bundle={openingBundle}
+            uiStatus={openingStatus}
+            checklistError={checklistError}
+            checklistSuccess={checklistSuccess}
+            checklistBusyKey={checklistBusyKey}
+            checklistNoteDrafts={checklistNoteDrafts}
+            onChecklistNoteDraftChangeAction={(key, value) =>
+              setChecklistNoteDrafts((prev) => ({
+                ...prev,
+                [key]: value,
+              }))
+            }
+            onChecklistItemUpdateAction={handleChecklistItemUpdate}
+          />
 
-            return (
-              <section
-                id={section.id}
-                key={section.code}
-                className="scroll-mt-24 rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-white/10 backdrop-blur print:border-slate-200 print:bg-white print:shadow-none"
-              >
-                <div className="flex items-start gap-4">
-                  <div
-                    className={`rounded-2xl p-3 ${
-                      section.tone === "emerald"
-                        ? "bg-emerald-500/15 text-emerald-300 print:bg-slate-100 print:text-slate-700"
-                        : "bg-violet-500/15 text-violet-300 print:bg-slate-100 print:text-slate-700"
-                    }`}
-                  >
-                    <ClipboardCheck className="h-5 w-5" />
-                  </div>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-base font-semibold text-white print:text-slate-950">
-                        {section.title}
-                      </h2>
-                      <span
-                        className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses(uiStatus.tone)}`}
-                      >
-                        {uiStatus.label}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-sm text-white/60 print:text-slate-600">{section.subtitle}</p>
-                  </div>
-                </div>
-
-                {checklistError ? (
-                  <div className="mt-4 rounded-2xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100 print:border-slate-300 print:bg-white print:text-slate-800">
-                    {checklistError}
-                  </div>
-                ) : null}
-
-                {checklistSuccess ? (
-                  <div className="mt-4 rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-4 text-sm text-emerald-100 print:border-slate-300 print:bg-white print:text-slate-800">
-                    {checklistSuccess}
-                  </div>
-                ) : null}
-
-                <div className="mt-5 space-y-3">
-                  {!section.bundle.checklist ? (
-                    <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70 print:border-slate-200 print:bg-white print:text-slate-700">
-                      Checklist non trovata per questo ristorante. Verifica seed o configurazione HACCP.
-                    </div>
-                  ) : section.bundle.items.length === 0 ? (
-                    <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70 print:border-slate-200 print:bg-white print:text-slate-700">
-                      Nessun item presente nella checklist {section.bundle.checklist.title}.
-                    </div>
-                  ) : (
-                    section.bundle.items.map((item) => {
-                      const runItem = section.bundle.runItemsByItemId[item.id];
-                      const currentOk = typeof runItem?.ok === "boolean" ? runItem.ok : null;
-                      const currentNote = typeof runItem?.note === "string" ? runItem.note : "";
-
-                      const localDraftKey = `${section.code}:${item.id}`;
-                      const localDraft = checklistNoteDrafts[localDraftKey] ?? currentNote;
-
-                      return (
-                        <div
-                          key={item.id}
-                          className="rounded-2xl border border-white/10 bg-black/20 p-4 print:border-slate-200 print:bg-white"
-                        >
-                          <div className="flex flex-wrap items-start gap-3">
-                            <div className="mt-0.5">
-                              {currentOk === true ? (
-                                <CheckCircle2 className="h-5 w-5 text-emerald-300 print:text-emerald-700" />
-                              ) : currentOk === false ? (
-                                <AlertTriangle className="h-5 w-5 text-rose-300 print:text-rose-700" />
-                              ) : (
-                                <ClipboardCheck className="h-5 w-5 text-white/45 print:text-slate-400" />
-                              )}
-                            </div>
-
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <div className="text-sm font-medium text-white print:text-slate-950">{item.label}</div>
-                                {item.is_critical ? (
-                                  <span
-                                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("rose")}`}
-                                  >
-                                    Critico
-                                  </span>
-                                ) : null}
-                                {item.requires_note ? (
-                                  <span
-                                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("amber")}`}
-                                  >
-                                    Nota richiesta
-                                  </span>
-                                ) : null}
-                              </div>
-
-                              <div className="mt-3 grid grid-cols-1 gap-3">
-                                <div className="flex flex-wrap gap-2 print:hidden">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      void handleChecklistItemUpdate(section.code, item, true, localDraft)
-                                    }
-                                    disabled={checklistBusyKey === `${section.code}:${item.id}`}
-                                    className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/20 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-100 transition hover:bg-emerald-500/15 disabled:cursor-not-allowed disabled:opacity-60"
-                                  >
-                                    Segna OK
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      void handleChecklistItemUpdate(section.code, item, false, localDraft)
-                                    }
-                                    disabled={checklistBusyKey === `${section.code}:${item.id}`}
-                                    className="inline-flex items-center gap-2 rounded-xl border border-rose-400/20 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-100 transition hover:bg-rose-500/15 disabled:cursor-not-allowed disabled:opacity-60"
-                                  >
-                                    Segna KO
-                                  </button>
-                                </div>
-
-                                <textarea
-                                  value={localDraft}
-                                  onChange={(e) =>
-                                    setChecklistNoteDrafts((prev) => ({
-                                      ...prev,
-                                      [localDraftKey]: e.target.value,
-                                    }))
-                                  }
-                                  placeholder={
-                                    item.requires_note
-                                      ? "Nota obbligatoria per questo controllo..."
-                                      : "Nota facoltativa..."
-                                  }
-                                  className="min-h-[92px] w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35 print:border-slate-300 print:bg-white print:text-slate-900"
-                                />
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              </section>
-            );
-          })}
+          <HaccpChecklistSectionCard
+            id="step-closing"
+            code="closing"
+            title="Step 4 • Checklist chiusura"
+            subtitle="Controlli finali del turno: chiusura, sicurezza e base pulita per domani."
+            tone="violet"
+            bundle={closingBundle}
+            uiStatus={closingStatus}
+            checklistError={checklistError}
+            checklistSuccess={checklistSuccess}
+            checklistBusyKey={checklistBusyKey}
+            checklistNoteDrafts={checklistNoteDrafts}
+            onChecklistNoteDraftChangeAction={(key, value) =>
+              setChecklistNoteDrafts((prev) => ({
+                ...prev,
+                [key]: value,
+              }))
+            }
+            onChecklistItemUpdateAction={handleChecklistItemUpdate}
+          />
         </section>
 
         <section id="step-dispatch" className="scroll-mt-24 grid grid-cols-1 gap-5 xl:grid-cols-[1.1fr_0.9fr]">
@@ -2031,7 +1902,7 @@ export default function AdminHaccpPage() {
           <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-white/10 backdrop-blur print:border-slate-200 print:bg-white print:shadow-none">
             <div className="mb-5 flex items-start gap-4">
               <div className="rounded-2xl bg-white/10 p-3 text-white/80 print:bg-slate-100 print:text-slate-700">
-                <ClipboardCheck className="h-5 w-5" />
+                <ShieldCheck className="h-5 w-5 opacity-0" />
               </div>
 
               <div className="min-w-0 flex-1">
