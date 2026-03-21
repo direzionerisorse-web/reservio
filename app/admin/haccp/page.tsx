@@ -13,6 +13,10 @@ import {
   CheckCircle2,
   Plus,
   CalendarDays,
+  Printer,
+  Send,
+  ListChecks,
+  CheckSquare,
 } from "lucide-react";
 import HaccpDispatchCard, {
   type DispatchApiSuccess,
@@ -128,6 +132,15 @@ type TemperatureGroupView = {
   missingCount: number;
   outOfRangeCount: number;
 };
+
+type WizardStepKey =
+  | "day-status"
+  | "temperatures"
+  | "opening"
+  | "closing"
+  | "dispatch"
+  | "responses"
+  | "final-check";
 
 function getRomeISODate() {
   try {
@@ -331,6 +344,27 @@ function isAssetTemperatureOutOfRange(
     return true;
   }
   return false;
+}
+
+function getStepTone(stepKey: WizardStepKey) {
+  switch (stepKey) {
+    case "day-status":
+      return "emerald";
+    case "temperatures":
+      return "sky";
+    case "opening":
+      return "emerald";
+    case "closing":
+      return "amber";
+    case "dispatch":
+      return "sky";
+    case "responses":
+      return "sky";
+    case "final-check":
+      return "emerald";
+    default:
+      return "slate";
+  }
 }
 
 export default function AdminHaccpPage() {
@@ -1169,6 +1203,12 @@ export default function AdminHaccpPage() {
     staffPeople,
   ]);
 
+  const handlePrintDaySummary = useCallback(() => {
+    if (typeof window !== "undefined") {
+      window.print();
+    }
+  }, []);
+
   const openingStatus = deriveChecklistUiStatus(openingBundle);
   const closingStatus = deriveChecklistUiStatus(closingBundle);
 
@@ -1270,44 +1310,165 @@ export default function AdminHaccpPage() {
       });
   }, [groupedAssets, latestLogsMap]);
 
+  const finalCheckItems = useMemo(() => {
+    return [
+      {
+        label: "Temperature del giorno registrate",
+        done: assets.length > 0 && loggedAssetCount === assets.length,
+      },
+      {
+        label: "Temperature fuori range gestite",
+        done: outOfRangeAssetCount === 0,
+      },
+      {
+        label: "Checklist apertura completata",
+        done: openingStatus.label === "Completata",
+      },
+      {
+        label: "Checklist chiusura completata",
+        done: closingStatus.label === "Completata",
+      },
+      {
+        label: "Invii reparto tracciati",
+        done: recentDispatches.length > 0,
+      },
+      {
+        label: "Reparti che hanno già risposto",
+        done: recentDispatches.some((row) => row.status === "submitted"),
+      },
+    ];
+  }, [
+    assets.length,
+    closingStatus.label,
+    loggedAssetCount,
+    openingStatus.label,
+    outOfRangeAssetCount,
+    recentDispatches,
+  ]);
+
+  const completedFinalChecks = useMemo(
+    () => finalCheckItems.filter((item) => item.done).length,
+    [finalCheckItems],
+  );
+
+  const wizardSteps = useMemo<
+    Array<{
+      key: WizardStepKey;
+      title: string;
+      subtitle: string;
+      href: string;
+      completed: boolean;
+      metric: string;
+    }>
+  >(
+    () => [
+      {
+        key: "day-status",
+        title: "1. Stato del giorno",
+        subtitle: "Quadro generale del turno e ponte rapido con inizio/fine servizio.",
+        href: "#step-day-status",
+        completed: !loadingPage,
+        metric: `${Math.max(assets.length, 0)} asset`,
+      },
+      {
+        key: "temperatures",
+        title: "2. Temperature",
+        subtitle: "Registrazioni del giorno, mancanti e fuori range.",
+        href: "#step-temperatures",
+        completed: assets.length > 0 && loggedAssetCount === assets.length && outOfRangeAssetCount === 0,
+        metric: `${loggedAssetCount}/${assets.length || 0} registrate`,
+      },
+      {
+        key: "opening",
+        title: "3. Checklist apertura",
+        subtitle: "Controlli iniziali prima del servizio.",
+        href: "#step-opening",
+        completed: openingStatus.label === "Completata",
+        metric: openingStatus.label,
+      },
+      {
+        key: "closing",
+        title: "4. Checklist chiusura",
+        subtitle: "Controlli finali del turno e base pulita per domani.",
+        href: "#step-closing",
+        completed: closingStatus.label === "Completata",
+        metric: closingStatus.label,
+      },
+      {
+        key: "dispatch",
+        title: "5. Invio ai reparti",
+        subtitle: "Lancio link tokenizzato senza aprire l’intero programma.",
+        href: "#step-dispatch",
+        completed: recentDispatches.length > 0,
+        metric: `${recentDispatches.length} invii`,
+      },
+      {
+        key: "responses",
+        title: "6. Risposte dei reparti",
+        subtitle: "Chi ha aperto, chi ha compilato e cosa è già arrivato.",
+        href: "#step-responses",
+        completed: recentDispatches.some((row) => row.status === "submitted"),
+        metric: `${recentDispatches.filter((row) => row.status === "submitted").length} compilati`,
+      },
+      {
+        key: "final-check",
+        title: "7. Riepilogo finale e stampa",
+        subtitle: "Check veloce del manager, chiusura e stampa del giorno.",
+        href: "#step-final-check",
+        completed: completedFinalChecks === finalCheckItems.length && finalCheckItems.length > 0,
+        metric: `${completedFinalChecks}/${finalCheckItems.length} check`,
+      },
+    ],
+    [
+      assets.length,
+      closingStatus.label,
+      completedFinalChecks,
+      finalCheckItems.length,
+      loadingPage,
+      loggedAssetCount,
+      openingStatus.label,
+      outOfRangeAssetCount,
+      recentDispatches,
+    ],
+  );
+
   return (
-    <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(16,185,129,0.10),transparent_28%),radial-gradient(circle_at_right,rgba(56,189,248,0.10),transparent_24%),linear-gradient(to_bottom,#0a0f1c,#090d18,#070b14)] text-white">
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
-        <section className="overflow-hidden rounded-[32px] border border-white/10 bg-white/[0.04] shadow-[0_30px_120px_rgba(0,0,0,0.35)]">
+    <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(16,185,129,0.10),transparent_28%),radial-gradient(circle_at_right,rgba(56,189,248,0.10),transparent_24%),linear-gradient(to_bottom,#0a0f1c,#090d18,#070b14)] text-white print:bg-white print:text-slate-950">
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8 print:max-w-none print:px-0 print:py-0">
+        <section className="overflow-hidden rounded-[32px] border border-white/10 bg-white/[0.04] shadow-[0_30px_120px_rgba(0,0,0,0.35)] print:rounded-none print:border-slate-200 print:bg-white print:shadow-none">
           <div className="relative p-6 sm:p-8 lg:p-10">
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.16),transparent_24%),radial-gradient(circle_at_bottom_right,rgba(56,189,248,0.14),transparent_24%)]" />
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.16),transparent_24%),radial-gradient(circle_at_bottom_right,rgba(56,189,248,0.14),transparent_24%)] print:hidden" />
 
             <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
               <div className="max-w-3xl">
-                <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-200">
+                <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-200 print:border-slate-300 print:bg-slate-100 print:text-slate-700">
                   <ShieldCheck className="h-4 w-4" />
-                  HACCP V1
+                  HACCP V1 • percorso manager
                 </div>
 
-                <h1 className="mt-4 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                  Controlli HACCP vivi, reparto per reparto
+                <h1 className="mt-4 text-3xl font-semibold tracking-tight text-white sm:text-4xl print:text-slate-950">
+                  Pagina unica HACCP del giorno
                 </h1>
 
-                <p className="mt-3 max-w-2xl text-sm leading-6 text-white/70 sm:text-base">
-                  Qui governi il nucleo operativo HACCP già reale: anagrafica asset, temperature del
-                  giorno, checklist apertura e checklist chiusura. Il ponte con inizio/fine servizio
-                  è già attivo e legge stato vero del turno selezionato.
+                <p className="mt-3 max-w-2xl text-sm leading-6 text-white/70 sm:text-base print:text-slate-600">
+                  Qui il manager non ricompila tutto da zero. Controlla il quadro del giorno,
+                  verifica cosa è già arrivato dai reparti, chiude le anomalie residue e stampa il riepilogo.
                 </p>
 
                 <div className="mt-5 flex flex-wrap gap-2">
-                  <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/75">
+                  <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/75 print:border-slate-300 print:bg-slate-100 print:text-slate-700">
                     Reparto-first
                   </span>
-                  <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/75">
-                    Registro del giorno
+                  <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/75 print:border-slate-300 print:bg-slate-100 print:text-slate-700">
+                    Pagina unica del giorno
                   </span>
-                  <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/75">
-                    Base Director-ready
+                  <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/75 print:border-slate-300 print:bg-slate-100 print:text-slate-700">
+                    Check finale veloce
                   </span>
                 </div>
               </div>
 
-              <div className="grid min-w-[260px] grid-cols-1 gap-3 sm:grid-cols-3 lg:w-[420px] lg:grid-cols-1">
+              <div className="grid min-w-[260px] grid-cols-1 gap-3 sm:grid-cols-3 lg:w-[420px] lg:grid-cols-1 print:hidden">
                 <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
                   <div className="text-xs uppercase tracking-wide text-white/45">Data lavoro</div>
                   <div className="mt-3">
@@ -1348,12 +1509,16 @@ export default function AdminHaccpPage() {
                 </div>
 
                 <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-                  <div className="text-xs uppercase tracking-wide text-white/45">Stato</div>
-                  <div className="mt-1 text-lg font-semibold text-white">
-                    {loadingPage ? "Caricamento..." : "Modulo operativo attivo"}
-                  </div>
-                  <div className="mt-1 text-sm text-white/60">
-                    Assets, temperature, checklist e invii reparto del turno selezionato.
+                  <div className="text-xs uppercase tracking-wide text-white/45">Chiusura rapida</div>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={handlePrintDaySummary}
+                      className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/20 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-100 transition hover:bg-emerald-500/15"
+                    >
+                      <Printer className="h-4 w-4" />
+                      Stampa giorno
+                    </button>
                   </div>
                 </div>
               </div>
@@ -1362,172 +1527,79 @@ export default function AdminHaccpPage() {
         </section>
 
         {pageError ? (
-          <section className="rounded-3xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100 shadow-[0_20px_70px_rgba(0,0,0,0.25)]">
+          <section className="rounded-3xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100 shadow-[0_20px_70px_rgba(0,0,0,0.25)] print:border-slate-300 print:bg-white print:text-slate-800 print:shadow-none">
             <div className="font-semibold">Errore modulo HACCP</div>
-            <div className="mt-1 text-rose-100/85">{pageError}</div>
+            <div className="mt-1 text-rose-100/85 print:text-slate-700">{pageError}</div>
           </section>
         ) : null}
 
-        <section className="grid grid-cols-1 gap-5 xl:grid-cols-[1.15fr_0.85fr]">
-          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-emerald-500/20 backdrop-blur">
+        <section className="grid grid-cols-1 gap-3 rounded-3xl border border-white/10 bg-white/[0.03] p-4 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-white/10 backdrop-blur print:hidden md:grid-cols-2 xl:grid-cols-4">
+          {wizardSteps.map((step) => {
+            const tone = getStepTone(step.key);
+            return (
+              <a
+                key={step.key}
+                href={step.href}
+                className="rounded-2xl border border-white/10 bg-black/20 p-4 transition hover:bg-white/[0.06]"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <span className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses(tone)}`}>
+                    {step.completed ? "Pronto" : "Da completare"}
+                  </span>
+                  <span className="text-[11px] text-white/45">{step.metric}</span>
+                </div>
+                <div className="mt-3 text-sm font-semibold text-white">{step.title}</div>
+                <div className="mt-1 text-xs leading-5 text-white/55">{step.subtitle}</div>
+              </a>
+            );
+          })}
+        </section>
+
+        <section id="step-day-status" className="grid scroll-mt-24 grid-cols-1 gap-5 xl:grid-cols-[1.05fr_0.95fr]">
+          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-emerald-500/20 backdrop-blur print:border-slate-200 print:bg-white print:shadow-none">
             <div className="flex items-start gap-4">
-              <div className="rounded-2xl bg-emerald-500/15 p-3 text-emerald-300">
-                <Refrigerator className="h-5 w-5" />
+              <div className="rounded-2xl bg-emerald-500/15 p-3 text-emerald-300 print:bg-slate-100 print:text-slate-700">
+                <ListChecks className="h-5 w-5" />
               </div>
 
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base font-semibold text-white">Asset HACCP per reparto</h2>
+                  <h2 className="text-base font-semibold text-white print:text-slate-950">
+                    Step 1 • Stato del giorno
+                  </h2>
                   <span
                     className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("emerald")}`}
                   >
-                    Backbone operativo
+                    Quadro iniziale
                   </span>
                 </div>
-                <p className="mt-1 text-sm text-white/60">
-                  Crea e mantieni le attrezzature reali del locale: reparto, etichetta, tipo e range
-                  operativo.
+                <p className="mt-1 text-sm text-white/60 print:text-slate-600">
+                  Da qui il manager capisce in pochi secondi se la giornata è pulita, incompleta o con criticità.
                 </p>
               </div>
             </div>
 
-            <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-              <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-                <label className="text-sm font-semibold text-white">Etichetta asset</label>
-                <input
-                  value={assetDraft.label}
-                  onChange={(e) =>
-                    setAssetDraft((prev) => ({
-                      ...prev,
-                      label: e.target.value,
-                    }))
-                  }
-                  placeholder="Es. FR-01 • Frigo cucina carne"
-                  className="mt-3 w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35"
-                />
-              </div>
-
-              <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-                <label className="text-sm font-semibold text-white">Reparto operativo</label>
-                <select
-                  value={
-                    assetDraft.location && departmentIdByName[assetDraft.location.trim().toLowerCase()]
-                      ? departmentIdByName[assetDraft.location.trim().toLowerCase()]
-                      : ""
-                  }
-                  onChange={(e) => {
-                    const nextDepartment =
-                      departments.find((row) => row.id === e.target.value) ?? null;
-                    setAssetDraft((prev) => ({
-                      ...prev,
-                      location: nextDepartment?.name ?? "",
-                    }));
-                  }}
-                  className="mt-3 w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none"
-                >
-                  <option value="">Senza reparto</option>
-                  {departments.map((department) => (
-                    <option key={department.id} value={department.id}>
-                      {department.name}
-                    </option>
-                  ))}
-                </select>
-                <div className="mt-2 text-xs text-white/45">
-                  Reparti caricati automaticamente da configurazione operativa.
+            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="rounded-2xl border border-white/10 bg-black/20 p-4 print:border-slate-200 print:bg-white">
+                <div className="text-xs uppercase tracking-wide text-white/45 print:text-slate-500">
+                  Data selezionata
+                </div>
+                <div className="mt-2 text-lg font-semibold text-white print:text-slate-950">{selectedDate}</div>
+                <div className="mt-1 text-sm text-white/55 print:text-slate-600">
+                  Registro HACCP unico del giorno da validare e chiudere.
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-                <label className="text-sm font-semibold text-white">Tipo asset</label>
-                <select
-                  value={assetDraft.assetType}
-                  onChange={(e) =>
-                    setAssetDraft((prev) => ({
-                      ...prev,
-                      assetType: e.target.value as AssetType,
-                    }))
-                  }
-                  className="mt-3 w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none"
-                >
-                  <option value="fridge">Frigo</option>
-                  <option value="freezer">Freezer</option>
-                  <option value="blast_chiller">Abbattitore</option>
-                  <option value="hot_holding">Mantenimento caldo</option>
-                  <option value="other">Altro</option>
-                </select>
-              </div>
-
-              <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-                <label className="text-sm font-semibold text-white">Temperatura minima</label>
-                <input
-                  value={assetDraft.minTempC}
-                  onChange={(e) =>
-                    setAssetDraft((prev) => ({
-                      ...prev,
-                      minTempC: e.target.value,
-                    }))
-                  }
-                  placeholder="Es. 0"
-                  className="mt-3 w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35"
-                />
-              </div>
-
-              <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-                <label className="text-sm font-semibold text-white">Temperatura massima</label>
-                <input
-                  value={assetDraft.maxTempC}
-                  onChange={(e) =>
-                    setAssetDraft((prev) => ({
-                      ...prev,
-                      maxTempC: e.target.value,
-                    }))
-                  }
-                  placeholder="Es. 4"
-                  className="mt-3 w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35"
-                />
-              </div>
-
-              <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-                <label className="text-sm font-semibold text-white">Seriale (facoltativo)</label>
-                <input
-                  value={assetDraft.serialNumber}
-                  onChange={(e) =>
-                    setAssetDraft((prev) => ({
-                      ...prev,
-                      serialNumber: e.target.value,
-                    }))
-                  }
-                  placeholder="Numero seriale o codice interno"
-                  className="mt-3 w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35"
-                />
-              </div>
-            </div>
-
-            {assetSaveError ? (
-              <div className="mt-4 rounded-2xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100">
-                {assetSaveError}
-              </div>
-            ) : null}
-
-            {assetSaveSuccess ? (
-              <div className="mt-4 rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-4 text-sm text-emerald-100">
-                {assetSaveSuccess}
-              </div>
-            ) : null}
-
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => void handleCreateAsset()}
-                disabled={savingAsset || !restaurantId}
-                className="inline-flex items-center gap-2 rounded-2xl bg-emerald-500 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <Plus className="h-4 w-4" />
-                {savingAsset ? "Salvataggio in corso..." : "Aggiungi asset HACCP"}
-              </button>
-
-              <div className="text-xs text-white/50">
-                Un asset reale per reparto rende leggibile il registro temperature del mese.
+              <div className="rounded-2xl border border-white/10 bg-black/20 p-4 print:border-slate-200 print:bg-white">
+                <div className="text-xs uppercase tracking-wide text-white/45 print:text-slate-500">
+                  Stato generale
+                </div>
+                <div className="mt-2 text-lg font-semibold text-white print:text-slate-950">
+                  {loadingPage ? "Caricamento..." : "Flusso operativo attivo"}
+                </div>
+                <div className="mt-1 text-sm text-white/55 print:text-slate-600">
+                  Temperature, checklist, invii reparto e chiusura finale nello stesso quadro.
+                </div>
               </div>
             </div>
           </section>
@@ -1543,31 +1615,29 @@ export default function AdminHaccpPage() {
           />
         </section>
 
-        <section className="grid grid-cols-1 gap-5 xl:grid-cols-[1.1fr_0.9fr]">
-          <HaccpDispatchCard
-            restaurantId={restaurantId}
-            departments={departments}
-            filteredStaffPeople={filteredStaffPeople}
-            dispatchDraft={dispatchDraft}
-            dispatchBusy={dispatchBusy}
-            dispatchError={dispatchError}
-            dispatchSuccess={dispatchSuccess}
-            selectedDispatchScopeLabel={selectedDispatchScopeLabel}
-            lastDispatchResult={lastDispatchResult}
-            openingRunId={openingBundle.run?.id ?? null}
-            closingRunId={closingBundle.run?.id ?? null}
-            onDispatchDraftChangeAction={(updater) => setDispatchDraft(updater)}
-            onCreateDispatchAction={handleCreateDispatch}
-          />
+        <section id="step-temperatures" className="scroll-mt-24 rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-sky-500/20 backdrop-blur print:border-slate-200 print:bg-white print:shadow-none">
+          <div className="mb-5 flex items-start gap-4">
+            <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300 print:bg-slate-100 print:text-slate-700">
+              <Refrigerator className="h-5 w-5" />
+            </div>
 
-          <HaccpRecentDispatchesCard
-            recentDispatches={recentDispatches}
-            departmentNameById={departmentNameById}
-            staffNameById={staffNameById}
-          />
-        </section>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-semibold text-white print:text-slate-950">
+                  Step 2 • Temperature del giorno
+                </h2>
+                <span
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("sky")}`}
+                >
+                  Controllo centrale
+                </span>
+              </div>
+              <p className="mt-1 text-sm text-white/60 print:text-slate-600">
+                Qui il manager vede subito quali reparti hanno registrato, cosa manca e dove c’è fuori range.
+              </p>
+            </div>
+          </div>
 
-        <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-sky-500/20 backdrop-blur">
           <HaccpTemperatureSectionHeader
             selectedDate={selectedDate}
             assetCount={assets.length}
@@ -1578,26 +1648,25 @@ export default function AdminHaccpPage() {
           />
 
           {temperatureSaveError ? (
-            <div className="mt-4 rounded-2xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100">
+            <div className="mt-4 rounded-2xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100 print:border-slate-300 print:bg-white print:text-slate-800">
               {temperatureSaveError}
             </div>
           ) : null}
 
           {temperatureSaveSuccess ? (
-            <div className="mt-4 rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-4 text-sm text-emerald-100">
+            <div className="mt-4 rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-4 text-sm text-emerald-100 print:border-slate-300 print:bg-white print:text-slate-800">
               {temperatureSaveSuccess}
             </div>
           ) : null}
 
           <div className="mt-5 space-y-5">
             {loadingPage ? (
-              <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70">
+              <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70 print:border-slate-200 print:bg-white print:text-slate-700">
                 Caricamento assets e temperature del giorno...
               </div>
             ) : assets.length === 0 ? (
-              <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70">
-                Nessun asset HACCP attivo. Crea almeno un frigo, freezer o altra attrezzatura dal
-                blocco qui sopra.
+              <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70 print:border-slate-200 print:bg-white print:text-slate-700">
+                Nessun asset HACCP attivo. Crea almeno un frigo, freezer o altra attrezzatura dal blocco strumenti qui sotto.
               </div>
             ) : (
               temperatureGroups.map((group) => (
@@ -1634,16 +1703,18 @@ export default function AdminHaccpPage() {
         <section className="grid grid-cols-1 gap-5 xl:grid-cols-2">
           {[
             {
+              id: "step-opening",
               code: "opening" as ChecklistCode,
-              title: "Checklist apertura",
+              title: "Step 3 • Checklist apertura",
               subtitle:
                 "Controlli iniziali prima del servizio: apertura, ordine e prontezza operativa.",
               bundle: openingBundle,
               tone: "emerald" as const,
             },
             {
+              id: "step-closing",
               code: "closing" as ChecklistCode,
-              title: "Checklist chiusura",
+              title: "Step 4 • Checklist chiusura",
               subtitle:
                 "Controlli finali del turno: chiusura, sicurezza e base pulita per domani.",
               bundle: closingBundle,
@@ -1654,15 +1725,16 @@ export default function AdminHaccpPage() {
 
             return (
               <section
+                id={section.id}
                 key={section.code}
-                className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-white/10 backdrop-blur"
+                className="scroll-mt-24 rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-white/10 backdrop-blur print:border-slate-200 print:bg-white print:shadow-none"
               >
                 <div className="flex items-start gap-4">
                   <div
                     className={`rounded-2xl p-3 ${
                       section.tone === "emerald"
-                        ? "bg-emerald-500/15 text-emerald-300"
-                        : "bg-violet-500/15 text-violet-300"
+                        ? "bg-emerald-500/15 text-emerald-300 print:bg-slate-100 print:text-slate-700"
+                        : "bg-violet-500/15 text-violet-300 print:bg-slate-100 print:text-slate-700"
                     }`}
                   >
                     <ClipboardCheck className="h-5 w-5" />
@@ -1670,36 +1742,38 @@ export default function AdminHaccpPage() {
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-base font-semibold text-white">{section.title}</h2>
+                      <h2 className="text-base font-semibold text-white print:text-slate-950">
+                        {section.title}
+                      </h2>
                       <span
                         className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses(uiStatus.tone)}`}
                       >
                         {uiStatus.label}
                       </span>
                     </div>
-                    <p className="mt-1 text-sm text-white/60">{section.subtitle}</p>
+                    <p className="mt-1 text-sm text-white/60 print:text-slate-600">{section.subtitle}</p>
                   </div>
                 </div>
 
                 {checklistError ? (
-                  <div className="mt-4 rounded-2xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100">
+                  <div className="mt-4 rounded-2xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100 print:border-slate-300 print:bg-white print:text-slate-800">
                     {checklistError}
                   </div>
                 ) : null}
 
                 {checklistSuccess ? (
-                  <div className="mt-4 rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-4 text-sm text-emerald-100">
+                  <div className="mt-4 rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-4 text-sm text-emerald-100 print:border-slate-300 print:bg-white print:text-slate-800">
                     {checklistSuccess}
                   </div>
                 ) : null}
 
                 <div className="mt-5 space-y-3">
                   {!section.bundle.checklist ? (
-                    <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70">
+                    <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70 print:border-slate-200 print:bg-white print:text-slate-700">
                       Checklist non trovata per questo ristorante. Verifica seed o configurazione HACCP.
                     </div>
                   ) : section.bundle.items.length === 0 ? (
-                    <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70">
+                    <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70 print:border-slate-200 print:bg-white print:text-slate-700">
                       Nessun item presente nella checklist {section.bundle.checklist.title}.
                     </div>
                   ) : (
@@ -1712,21 +1786,24 @@ export default function AdminHaccpPage() {
                       const localDraft = checklistNoteDrafts[localDraftKey] ?? currentNote;
 
                       return (
-                        <div key={item.id} className="rounded-2xl border border-white/10 bg-black/20 p-4">
+                        <div
+                          key={item.id}
+                          className="rounded-2xl border border-white/10 bg-black/20 p-4 print:border-slate-200 print:bg-white"
+                        >
                           <div className="flex flex-wrap items-start gap-3">
                             <div className="mt-0.5">
                               {currentOk === true ? (
-                                <CheckCircle2 className="h-5 w-5 text-emerald-300" />
+                                <CheckCircle2 className="h-5 w-5 text-emerald-300 print:text-emerald-700" />
                               ) : currentOk === false ? (
-                                <AlertTriangle className="h-5 w-5 text-rose-300" />
+                                <AlertTriangle className="h-5 w-5 text-rose-300 print:text-rose-700" />
                               ) : (
-                                <ClipboardCheck className="h-5 w-5 text-white/45" />
+                                <ClipboardCheck className="h-5 w-5 text-white/45 print:text-slate-400" />
                               )}
                             </div>
 
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-2">
-                                <div className="text-sm font-medium text-white">{item.label}</div>
+                                <div className="text-sm font-medium text-white print:text-slate-950">{item.label}</div>
                                 {item.is_critical ? (
                                   <span
                                     className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("rose")}`}
@@ -1744,7 +1821,7 @@ export default function AdminHaccpPage() {
                               </div>
 
                               <div className="mt-3 grid grid-cols-1 gap-3">
-                                <div className="flex flex-wrap gap-2">
+                                <div className="flex flex-wrap gap-2 print:hidden">
                                   <button
                                     type="button"
                                     onClick={() =>
@@ -1781,7 +1858,7 @@ export default function AdminHaccpPage() {
                                       ? "Nota obbligatoria per questo controllo..."
                                       : "Nota facoltativa..."
                                   }
-                                  className="min-h-[92px] w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35"
+                                  className="min-h-[92px] w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35 print:border-slate-300 print:bg-white print:text-slate-900"
                                 />
                               </div>
                             </div>
@@ -1796,10 +1873,342 @@ export default function AdminHaccpPage() {
           })}
         </section>
 
-        <HaccpServiceBridgeCard
-          serviceStartHref={serviceStartHref}
-          serviceEndHref={serviceEndHref}
-        />
+        <section id="step-dispatch" className="scroll-mt-24 grid grid-cols-1 gap-5 xl:grid-cols-[1.1fr_0.9fr]">
+          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-sky-500/20 backdrop-blur print:border-slate-200 print:bg-white print:shadow-none">
+            <div className="mb-5 flex items-start gap-4">
+              <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300 print:bg-slate-100 print:text-slate-700">
+                <Send className="h-5 w-5" />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base font-semibold text-white print:text-slate-950">
+                    Step 5 • Invio controlli ai reparti
+                  </h2>
+                  <span
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("sky")}`}
+                  >
+                    Pagina pubblica dedicata
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-white/60 print:text-slate-600">
+                  Da qui il manager lancia il link tokenizzato al reparto. Il reparto apre una pagina essenziale, non l’intero programma.
+                </p>
+              </div>
+            </div>
+
+            <HaccpDispatchCard
+              restaurantId={restaurantId}
+              departments={departments}
+              filteredStaffPeople={filteredStaffPeople}
+              dispatchDraft={dispatchDraft}
+              dispatchBusy={dispatchBusy}
+              dispatchError={dispatchError}
+              dispatchSuccess={dispatchSuccess}
+              selectedDispatchScopeLabel={selectedDispatchScopeLabel}
+              lastDispatchResult={lastDispatchResult}
+              openingRunId={openingBundle.run?.id ?? null}
+              closingRunId={closingBundle.run?.id ?? null}
+              onDispatchDraftChangeAction={(updater) => setDispatchDraft(updater)}
+              onCreateDispatchAction={handleCreateDispatch}
+            />
+          </section>
+
+          <section id="step-responses" className="scroll-mt-24 rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-sky-500/20 backdrop-blur print:border-slate-200 print:bg-white print:shadow-none">
+            <div className="mb-5 flex items-start gap-4">
+              <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300 print:bg-slate-100 print:text-slate-700">
+                <CheckSquare className="h-5 w-5" />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base font-semibold text-white print:text-slate-950">
+                    Step 6 • Risposte dei reparti
+                  </h2>
+                  <span
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("sky")}`}
+                  >
+                    Tracciabilità viva
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-white/60 print:text-slate-600">
+                  Qui vedi chi ha aperto, chi ha compilato e cosa è già arrivato nel quadro unico del giorno.
+                </p>
+              </div>
+            </div>
+
+            <HaccpRecentDispatchesCard
+              recentDispatches={recentDispatches}
+              departmentNameById={departmentNameById}
+              staffNameById={staffNameById}
+            />
+          </section>
+        </section>
+
+        <section id="step-final-check" className="scroll-mt-24 grid grid-cols-1 gap-5 xl:grid-cols-[1fr_0.92fr]">
+          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-emerald-500/20 backdrop-blur print:border-slate-200 print:bg-white print:shadow-none">
+            <div className="flex items-start gap-4">
+              <div className="rounded-2xl bg-emerald-500/15 p-3 text-emerald-300 print:bg-slate-100 print:text-slate-700">
+                <ShieldCheck className="h-5 w-5" />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base font-semibold text-white print:text-slate-950">
+                    Step 7 • Riepilogo finale manager
+                  </h2>
+                  <span
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses(completedFinalChecks === finalCheckItems.length ? "emerald" : "amber")}`}
+                  >
+                    {completedFinalChecks}/{finalCheckItems.length} check
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-white/60 print:text-slate-600">
+                  Il manager trova il lavoro già convogliato qui e fa solo il controllo finale rapido prima di chiudere e stampare.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 grid grid-cols-1 gap-3">
+              {finalCheckItems.map((item) => (
+                <div
+                  key={item.label}
+                  className="flex items-center justify-between gap-4 rounded-2xl border border-white/10 bg-black/20 p-4 print:border-slate-200 print:bg-white"
+                >
+                  <div className="flex items-center gap-3">
+                    {item.done ? (
+                      <CheckCircle2 className="h-5 w-5 text-emerald-300 print:text-emerald-700" />
+                    ) : (
+                      <AlertTriangle className="h-5 w-5 text-amber-300 print:text-amber-700" />
+                    )}
+                    <div className="text-sm font-medium text-white print:text-slate-950">{item.label}</div>
+                  </div>
+
+                  <span
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses(item.done ? "emerald" : "amber")}`}
+                  >
+                    {item.done ? "OK" : "Da verificare"}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center gap-3 print:hidden">
+              <button
+                type="button"
+                onClick={handlePrintDaySummary}
+                className="inline-flex items-center gap-2 rounded-2xl bg-emerald-500 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400"
+              >
+                <Printer className="h-4 w-4" />
+                Stampa riepilogo del giorno
+              </button>
+
+              <Link
+                href={serviceEndHref}
+                className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-semibold text-white/85 transition hover:bg-white/10 hover:text-white"
+              >
+                Vai a Fine servizio
+              </Link>
+
+              <Link
+                href={serviceStartHref}
+                className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-semibold text-white/85 transition hover:bg-white/10 hover:text-white"
+              >
+                Vai a Inizio servizio
+              </Link>
+            </div>
+          </section>
+
+          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-white/10 backdrop-blur print:border-slate-200 print:bg-white print:shadow-none">
+            <div className="mb-5 flex items-start gap-4">
+              <div className="rounded-2xl bg-white/10 p-3 text-white/80 print:bg-slate-100 print:text-slate-700">
+                <ClipboardCheck className="h-5 w-5" />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base font-semibold text-white print:text-slate-950">
+                    Chiusura operativa e stampa
+                  </h2>
+                  <span
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("slate")}`}
+                  >
+                    Fase finale
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-white/60 print:text-slate-600">
+                  Ultimo ponte con inizio/fine servizio e chiusura ordinata del lavoro HACCP del giorno.
+                </p>
+              </div>
+            </div>
+
+            <HaccpServiceBridgeCard serviceStartHref={serviceStartHref} serviceEndHref={serviceEndHref} />
+          </section>
+        </section>
+
+        <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-emerald-500/10 backdrop-blur print:border-slate-200 print:bg-white print:shadow-none">
+          <div className="flex items-start gap-4">
+            <div className="rounded-2xl bg-emerald-500/15 p-3 text-emerald-300 print:bg-slate-100 print:text-slate-700">
+              <Plus className="h-5 w-5" />
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-semibold text-white print:text-slate-950">
+                  Strumenti di supporto • Asset HACCP per reparto
+                </h2>
+                <span
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("emerald")}`}
+                >
+                  Supporto configurazione
+                </span>
+              </div>
+              <p className="mt-1 text-sm text-white/60 print:text-slate-600">
+                Questo blocco resta disponibile per mantenere pulita l’anagrafica delle attrezzature, senza stare in mezzo al percorso operativo del giorno.
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <div className="rounded-2xl border border-white/10 bg-black/20 p-4 print:border-slate-200 print:bg-white">
+              <label className="text-sm font-semibold text-white print:text-slate-950">Etichetta asset</label>
+              <input
+                value={assetDraft.label}
+                onChange={(e) =>
+                  setAssetDraft((prev) => ({
+                    ...prev,
+                    label: e.target.value,
+                  }))
+                }
+                placeholder="Es. FR-01 • Frigo cucina carne"
+                className="mt-3 w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35 print:border-slate-300 print:bg-white print:text-slate-900"
+              />
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-black/20 p-4 print:border-slate-200 print:bg-white">
+              <label className="text-sm font-semibold text-white print:text-slate-950">Reparto operativo</label>
+              <select
+                value={
+                  assetDraft.location && departmentIdByName[assetDraft.location.trim().toLowerCase()]
+                    ? departmentIdByName[assetDraft.location.trim().toLowerCase()]
+                    : ""
+                }
+                onChange={(e) => {
+                  const nextDepartment =
+                    departments.find((row) => row.id === e.target.value) ?? null;
+                  setAssetDraft((prev) => ({
+                    ...prev,
+                    location: nextDepartment?.name ?? "",
+                  }));
+                }}
+                className="mt-3 w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none print:border-slate-300 print:bg-white print:text-slate-900"
+              >
+                <option value="">Senza reparto</option>
+                {departments.map((department) => (
+                  <option key={department.id} value={department.id}>
+                    {department.name}
+                  </option>
+                ))}
+              </select>
+              <div className="mt-2 text-xs text-white/45 print:text-slate-500">
+                Reparti caricati automaticamente da configurazione operativa.
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-black/20 p-4 print:border-slate-200 print:bg-white">
+              <label className="text-sm font-semibold text-white print:text-slate-950">Tipo asset</label>
+              <select
+                value={assetDraft.assetType}
+                onChange={(e) =>
+                  setAssetDraft((prev) => ({
+                    ...prev,
+                    assetType: e.target.value as AssetType,
+                  }))
+                }
+                className="mt-3 w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none print:border-slate-300 print:bg-white print:text-slate-900"
+              >
+                <option value="fridge">Frigo</option>
+                <option value="freezer">Freezer</option>
+                <option value="blast_chiller">Abbattitore</option>
+                <option value="hot_holding">Mantenimento caldo</option>
+                <option value="other">Altro</option>
+              </select>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-black/20 p-4 print:border-slate-200 print:bg-white">
+              <label className="text-sm font-semibold text-white print:text-slate-950">Temperatura minima</label>
+              <input
+                value={assetDraft.minTempC}
+                onChange={(e) =>
+                  setAssetDraft((prev) => ({
+                    ...prev,
+                    minTempC: e.target.value,
+                  }))
+                }
+                placeholder="Es. 0"
+                className="mt-3 w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35 print:border-slate-300 print:bg-white print:text-slate-900"
+              />
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-black/20 p-4 print:border-slate-200 print:bg-white">
+              <label className="text-sm font-semibold text-white print:text-slate-950">Temperatura massima</label>
+              <input
+                value={assetDraft.maxTempC}
+                onChange={(e) =>
+                  setAssetDraft((prev) => ({
+                    ...prev,
+                    maxTempC: e.target.value,
+                  }))
+                }
+                placeholder="Es. 4"
+                className="mt-3 w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35 print:border-slate-300 print:bg-white print:text-slate-900"
+              />
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-black/20 p-4 print:border-slate-200 print:bg-white">
+              <label className="text-sm font-semibold text-white print:text-slate-950">Seriale (facoltativo)</label>
+              <input
+                value={assetDraft.serialNumber}
+                onChange={(e) =>
+                  setAssetDraft((prev) => ({
+                    ...prev,
+                    serialNumber: e.target.value,
+                  }))
+                }
+                placeholder="Numero seriale o codice interno"
+                className="mt-3 w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35 print:border-slate-300 print:bg-white print:text-slate-900"
+              />
+            </div>
+          </div>
+
+          {assetSaveError ? (
+            <div className="mt-4 rounded-2xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100 print:border-slate-300 print:bg-white print:text-slate-800">
+              {assetSaveError}
+            </div>
+          ) : null}
+
+          {assetSaveSuccess ? (
+            <div className="mt-4 rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-4 text-sm text-emerald-100 print:border-slate-300 print:bg-white print:text-slate-800">
+              {assetSaveSuccess}
+            </div>
+          ) : null}
+
+          <div className="mt-4 flex flex-wrap items-center gap-3 print:hidden">
+            <button
+              type="button"
+              onClick={() => void handleCreateAsset()}
+              disabled={savingAsset || !restaurantId}
+              className="inline-flex items-center gap-2 rounded-2xl bg-emerald-500 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <Plus className="h-4 w-4" />
+              {savingAsset ? "Salvataggio in corso..." : "Aggiungi asset HACCP"}
+            </button>
+
+            <div className="text-xs text-white/50">
+              Un asset reale per reparto rende leggibile il registro temperature del mese.
+            </div>
+          </div>
+        </section>
       </div>
     </main>
   );
