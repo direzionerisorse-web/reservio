@@ -1,4 +1,4 @@
- "use client";
+"use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -32,6 +32,7 @@ import HaccpTemperatureDepartmentGroup from "./_components/HaccpTemperatureDepar
 import HaccpTemperatureSectionHeader from "./_components/HaccpTemperatureSectionHeader";
 import HaccpTemperatureGroupSummary from "./_components/HaccpTemperatureGroupSummary";
 import HaccpServiceBridgeCard from "./_components/HaccpServiceBridgeCard";
+import HaccpStructuredDispatchResponsesCard from "./_components/HaccpStructuredDispatchResponsesCard";
 
 type AssetType = "fridge" | "freezer" | "blast_chiller" | "hot_holding" | "other";
 type ChecklistCode = "opening" | "closing";
@@ -367,133 +368,6 @@ function getStepTone(stepKey: WizardStepKey) {
     default:
       return "slate";
   }
-}
-
-type DispatchStructuredSection = {
-  title: string;
-  values: string[];
-};
-
-type DispatchStructuredResponse = {
-  summary: string | null;
-  sections: DispatchStructuredSection[];
-};
-
-function collectStructuredStrings(value: unknown): string[] {
-  if (typeof value === "string") {
-    const clean = value.trim();
-    return clean ? [clean] : [];
-  }
-
-  if (typeof value === "number" || typeof value === "boolean") {
-    return [String(value)];
-  }
-
-  if (Array.isArray(value)) {
-    return value.flatMap((entry) => collectStructuredStrings(entry));
-  }
-
-  if (isPlainObject(value)) {
-    return Object.values(value).flatMap((entry) => collectStructuredStrings(entry));
-  }
-
-  return [];
-}
-
-function extractResponseBucket(meta: Record<string, unknown>) {
-  const directCandidates = [
-    meta.response,
-    meta.responses,
-    meta.submission,
-    meta.submitted_payload,
-    meta.payload,
-    meta.answers,
-    meta.form,
-    meta.report,
-  ];
-
-  for (const candidate of directCandidates) {
-    if (isPlainObject(candidate)) return candidate;
-  }
-
-  const dispatch = isPlainObject(meta.dispatch) ? meta.dispatch : null;
-  const nestedCandidates = [
-    dispatch?.response,
-    dispatch?.responses,
-    dispatch?.submission,
-    dispatch?.submitted_payload,
-    dispatch?.payload,
-    dispatch?.answers,
-    dispatch?.form,
-    dispatch?.report,
-  ];
-
-  for (const candidate of nestedCandidates) {
-    if (isPlainObject(candidate)) return candidate;
-  }
-
-  return null;
-}
-
-function buildDispatchStructuredResponse(meta: Record<string, unknown>): DispatchStructuredResponse | null {
-  const bucket = extractResponseBucket(meta);
-  if (!bucket) return null;
-
-  const titleMap: Array<[string, string]> = [
-    ["temperatures", "Temperature reparto"],
-    ["temperature_checks", "Temperature reparto"],
-    ["temperature", "Temperature reparto"],
-    ["cleaning", "Pulizie e sanificazioni"],
-    ["sanifications", "Pulizie e sanificazioni"],
-    ["sanitization", "Pulizie e sanificazioni"],
-    ["contaminations", "Contaminazioni"],
-    ["contamination", "Contaminazioni"],
-    ["labelling", "Etichettatura"],
-    ["labeling", "Etichettatura"],
-    ["labels", "Etichettatura"],
-    ["storage", "Conservazione"],
-    ["preservation", "Conservazione"],
-    ["corrective_actions", "Note correttive"],
-    ["corrective_action", "Note correttive"],
-    ["notes", "Note reparto"],
-    ["summary", "Riepilogo reparto"],
-    ["final_summary", "Riepilogo reparto"],
-    ["final_outcome", "Esito finale reparto"],
-    ["outcome", "Esito finale reparto"],
-  ];
-
-  const sections: DispatchStructuredSection[] = [];
-  for (const [key, title] of titleMap) {
-    const values = collectStructuredStrings(bucket[key]);
-    if (values.length > 0) {
-      sections.push({ title, values: Array.from(new Set(values)) });
-    }
-  }
-
-  const fallbackEntries = Object.entries(bucket).filter(
-    ([key]) => !titleMap.some(([mappedKey]) => mappedKey === key),
-  );
-
-  for (const [key, value] of fallbackEntries) {
-    const values = collectStructuredStrings(value);
-    if (values.length > 0) {
-      sections.push({
-        title: key.replaceAll("_", " ").replace(/\b\w/g, (char) => char.toUpperCase()),
-        values: Array.from(new Set(values)),
-      });
-    }
-  }
-
-  const summary =
-    asTrimmedString(bucket.summary) ??
-    asTrimmedString(bucket.final_summary) ??
-    asTrimmedString(bucket.outcome) ??
-    asTrimmedString(bucket.final_outcome) ??
-    null;
-
-  if (!summary && sections.length === 0) return null;
-
-  return { summary, sections };
 }
 
 export default function AdminHaccpPage() {
@@ -1439,23 +1313,6 @@ export default function AdminHaccpPage() {
       });
   }, [groupedAssets, latestLogsMap]);
 
-  const structuredDispatchResponses = useMemo(() => {
-    return recentDispatches
-      .filter((row) => row.status === "submitted")
-      .map((row) => ({
-        row,
-        response: buildDispatchStructuredResponse(row.meta),
-      }))
-      .filter(
-        (
-          entry,
-        ): entry is {
-          row: HaccpDeliveryRow;
-          response: DispatchStructuredResponse;
-        } => entry.response !== null,
-      );
-  }, [recentDispatches]);
-
   const finalCheckItems = useMemo(() => {
     return [
       {
@@ -2083,63 +1940,11 @@ export default function AdminHaccpPage() {
               </div>
             </div>
 
-            {structuredDispatchResponses.length > 0 ? (
-              <div className="mb-5 space-y-4">
-                {structuredDispatchResponses.map(({ row, response }) => (
-                  <section
-                    key={row.id}
-                    className="rounded-2xl border border-white/10 bg-black/20 p-4 print:border-slate-200 print:bg-white"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <div className="text-sm font-semibold text-white print:text-slate-950">
-                          {departmentNameById[row.department_id] ?? "Reparto"}
-                        </div>
-                        <div className="mt-1 text-xs text-white/50 print:text-slate-500">
-                          {staffNameById[row.staff_id ?? ""] ?? "Incaricato"} • inviato{" "}
-                          {row.submitted_at ? new Date(row.submitted_at).toLocaleString("it-IT") : "ora non disponibile"}
-                        </div>
-                      </div>
-
-                      <span
-                        className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("emerald")}`}
-                      >
-                        Compilato
-                      </span>
-                    </div>
-
-                    {response.summary ? (
-                      <div className="mt-3 rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-3 text-sm text-emerald-100 print:border-slate-300 print:bg-slate-50 print:text-slate-800">
-                        {response.summary}
-                      </div>
-                    ) : null}
-
-                    <div className="mt-4 grid grid-cols-1 gap-3">
-                      {response.sections.map((section) => (
-                        <div
-                          key={`${row.id}:${section.title}`}
-                          className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 print:border-slate-200 print:bg-white"
-                        >
-                          <div className="text-xs font-semibold uppercase tracking-wide text-white/45 print:text-slate-500">
-                            {section.title}
-                          </div>
-                          <ul className="mt-2 space-y-1">
-                            {section.values.map((value, index) => (
-                              <li
-                                key={`${row.id}:${section.title}:${index}`}
-                                className="text-sm leading-6 text-white/80 print:text-slate-700"
-                              >
-                                • {value}
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      ))}
-                    </div>
-                  </section>
-                ))}
-              </div>
-            ) : null}
+            <HaccpStructuredDispatchResponsesCard
+              recentDispatches={recentDispatches}
+              departmentNameById={departmentNameById}
+              staffNameById={staffNameById}
+            />
 
             <HaccpRecentDispatchesCard
               recentDispatches={recentDispatches}
