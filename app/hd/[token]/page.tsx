@@ -1,4 +1,3 @@
-// app/hd/[token]/page.tsx
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -24,6 +23,33 @@ import {
   LucideIcon,
 } from "lucide-react";
 
+type SectionStatusValue = "ok" | "issue" | "partial" | "";
+
+type StructuredSectionKey =
+  | "temperature"
+  | "cleaning"
+  | "contamination"
+  | "labeling"
+  | "storage";
+
+type StructuredSectionState = {
+  status: SectionStatusValue;
+  note: string;
+};
+
+type StructuredSectionsState = Record<
+  StructuredSectionKey,
+  StructuredSectionState
+>;
+
+type StructuredSectionDefinition = {
+  key: StructuredSectionKey;
+  title: string;
+  shortTitle: string;
+  description: string;
+  icon: LucideIcon;
+};
+
 type ReplyMeta = {
   submitted_at?: string | null;
   sender_name?: string | null;
@@ -34,6 +60,7 @@ type ReplyMeta = {
   followup_note?: string | null;
   override_requested?: boolean | null;
   source?: string | null;
+  structured_sections?: StructuredSectionsState | null;
 };
 
 type DispatchPayload = {
@@ -67,33 +94,6 @@ type DispatchPayload = {
     meta?: Record<string, unknown> | null;
   };
   saved?: boolean;
-};
-
-type SectionStatusValue = "ok" | "issue" | "partial" | "";
-
-type StructuredSectionKey =
-  | "temperature"
-  | "cleaning"
-  | "contamination"
-  | "labeling"
-  | "storage";
-
-type StructuredSectionState = {
-  status: SectionStatusValue;
-  note: string;
-};
-
-type StructuredSectionsState = Record<
-  StructuredSectionKey,
-  StructuredSectionState
->;
-
-type StructuredSectionDefinition = {
-  key: StructuredSectionKey;
-  title: string;
-  shortTitle: string;
-  description: string;
-  icon: LucideIcon;
 };
 
 const STRUCTURED_REPLY_START = "[WEPAX_HACCP_REPLY_V1]";
@@ -152,6 +152,78 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
   return proto === Object.prototype || proto === null;
 }
 
+function normalizeSectionStatus(value: unknown): SectionStatusValue {
+  if (value === "ok" || value === "issue" || value === "partial") {
+    return value;
+  }
+  return "";
+}
+
+function createEmptyStructuredSections(): StructuredSectionsState {
+  return {
+    temperature: { status: "", note: "" },
+    cleaning: { status: "", note: "" },
+    contamination: { status: "", note: "" },
+    labeling: { status: "", note: "" },
+    storage: { status: "", note: "" },
+  };
+}
+
+function normalizeStructuredSections(
+  value: unknown,
+): StructuredSectionsState | null {
+  if (!isPlainObject(value)) return null;
+
+  const base = createEmptyStructuredSections();
+
+  for (const def of STRUCTURED_SECTION_DEFS) {
+    const rawSection = value[def.key];
+    if (!isPlainObject(rawSection)) continue;
+
+    base[def.key] = {
+      status: normalizeSectionStatus(rawSection.status),
+      note: safeStr(rawSection.note),
+    };
+  }
+
+  return base;
+}
+
+function parseStructuredReplyNotes(
+  rawNotes?: string | null,
+): {
+  sections: StructuredSectionsState;
+  finalNote: string;
+} | null {
+  const text = safeStr(rawNotes);
+  if (!text) return null;
+
+  const startIndex = text.indexOf(STRUCTURED_REPLY_START);
+  const endIndex = text.indexOf(STRUCTURED_REPLY_END);
+
+  if (startIndex === -1 || endIndex === -1 || endIndex <= startIndex) {
+    return null;
+  }
+
+  const jsonText = text
+    .slice(startIndex + STRUCTURED_REPLY_START.length, endIndex)
+    .trim();
+
+  if (!jsonText) return null;
+
+  try {
+    const parsed = JSON.parse(jsonText) as unknown;
+    if (!isPlainObject(parsed)) return null;
+
+    return {
+      sections: normalizeStructuredSections(parsed) ?? createEmptyStructuredSections(),
+      finalNote: safeStr(parsed.final_note),
+    };
+  } catch {
+    return null;
+  }
+}
+
 function normalizeReply(
   meta: Record<string, unknown> | null | undefined,
 ): ReplyMeta | null {
@@ -176,6 +248,7 @@ function normalizeReply(
         ? raw.override_requested
         : null,
     source: safeStr(raw.source) || null,
+    structured_sections: normalizeStructuredSections(raw.structured_sections),
   };
 }
 
@@ -254,87 +327,6 @@ function sectionStatusClasses(status: SectionStatusValue) {
   }
 
   return "border-white/10 bg-white/5 text-slate-300";
-}
-
-function normalizeSectionStatus(value: unknown): SectionStatusValue {
-  if (value === "ok" || value === "issue" || value === "partial") {
-    return value;
-  }
-  return "";
-}
-
-function createEmptyStructuredSections(): StructuredSectionsState {
-  return {
-    temperature: { status: "", note: "" },
-    cleaning: { status: "", note: "" },
-    contamination: { status: "", note: "" },
-    labeling: { status: "", note: "" },
-    storage: { status: "", note: "" },
-  };
-}
-
-function parseStructuredReplyNotes(
-  rawNotes?: string | null,
-): {
-  sections: StructuredSectionsState;
-  finalNote: string;
-} | null {
-  const text = safeStr(rawNotes);
-  if (!text) return null;
-
-  const startIndex = text.indexOf(STRUCTURED_REPLY_START);
-  const endIndex = text.indexOf(STRUCTURED_REPLY_END);
-
-  if (startIndex === -1 || endIndex === -1 || endIndex <= startIndex) {
-    return null;
-  }
-
-  const jsonText = text
-    .slice(startIndex + STRUCTURED_REPLY_START.length, endIndex)
-    .trim();
-
-  if (!jsonText) return null;
-
-  try {
-    const parsed = JSON.parse(jsonText) as unknown;
-    if (!isPlainObject(parsed)) return null;
-
-    const sections = createEmptyStructuredSections();
-
-    for (const def of STRUCTURED_SECTION_DEFS) {
-      const rawSection = parsed[def.key];
-      if (!isPlainObject(rawSection)) continue;
-
-      sections[def.key] = {
-        status: normalizeSectionStatus(rawSection.status),
-        note: safeStr(rawSection.note),
-      };
-    }
-
-    return {
-      sections,
-      finalNote: safeStr(parsed.final_note),
-    };
-  } catch {
-    return null;
-  }
-}
-
-function serializeStructuredReplyNotes(
-  sections: StructuredSectionsState,
-  finalNote: string,
-) {
-  const payload = {
-    version: "v1",
-    final_note: finalNote.trim(),
-    temperature: sections.temperature,
-    cleaning: sections.cleaning,
-    contamination: sections.contamination,
-    labeling: sections.labeling,
-    storage: sections.storage,
-  };
-
-  return `${STRUCTURED_REPLY_START} ${JSON.stringify(payload, null, 2)} ${STRUCTURED_REPLY_END}`;
 }
 
 function deriveSuggestedOutcome(
@@ -474,6 +466,12 @@ export default function PublicHaccpDispatchPage() {
     setFollowupNote(reply.followup_note || "");
     setOverrideRequested(!!reply.override_requested);
 
+    if (reply.structured_sections) {
+      setStructuredSections(reply.structured_sections);
+      setNotes(reply.notes || "");
+      return;
+    }
+
     const parsedStructured = parseStructuredReplyNotes(reply.notes);
 
     if (parsedStructured) {
@@ -587,11 +585,6 @@ export default function PublicHaccpDispatchPage() {
 
       const computedOutcome = outcome || suggestedOutcome || null;
 
-      const serializedNotes = serializeStructuredReplyNotes(
-        structuredSections,
-        notes,
-      );
-
       const res = await fetch(
         `/api/public/haccp-dispatch/${encodeURIComponent(token)}`,
         {
@@ -603,11 +596,12 @@ export default function PublicHaccpDispatchPage() {
           body: JSON.stringify({
             sender_name: senderName,
             summary: computedSummary,
-            notes: serializedNotes,
+            notes: notes.trim(),
             outcome: computedOutcome,
             followup_requested: followupRequested,
             followup_note: followupNote,
             override_requested: overrideRequested,
+            structured_sections: structuredSections,
           }),
         },
       );

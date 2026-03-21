@@ -1,9 +1,29 @@
-//app/api/public/haccp-dispatch/[token]/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 
 type AdminClient = SupabaseClient;
 type JsonRecord = Record<string, unknown>;
+type SectionStatusValue = "ok" | "issue" | "partial" | "";
+
+type StructuredSectionKey =
+  | "temperature"
+  | "cleaning"
+  | "contamination"
+  | "labeling"
+  | "storage";
+
+type StructuredSectionState = {
+  status: SectionStatusValue;
+  note: string;
+};
+
+type StructuredSectionsState = Record<
+  StructuredSectionKey,
+  StructuredSectionState
+>;
+
+const STRUCTURED_REPLY_START = "[WEPAX_HACCP_REPLY_V1]";
+const STRUCTURED_REPLY_END = "[/WEPAX_HACCP_REPLY_V1]";
 
 function mustEnv(name: string) {
   const v = process.env[name];
@@ -62,6 +82,85 @@ function isoDateOnly(value: string) {
   return value.slice(0, 10);
 }
 
+function normalizeSectionStatus(value: unknown): SectionStatusValue {
+  if (value === "ok" || value === "issue" || value === "partial") {
+    return value;
+  }
+  return "";
+}
+
+function createEmptyStructuredSections(): StructuredSectionsState {
+  return {
+    temperature: { status: "", note: "" },
+    cleaning: { status: "", note: "" },
+    contamination: { status: "", note: "" },
+    labeling: { status: "", note: "" },
+    storage: { status: "", note: "" },
+  };
+}
+
+function normalizeStructuredSectionsInput(
+  value: unknown,
+): StructuredSectionsState | null {
+  if (!isPlainObject(value)) return null;
+
+  const next = createEmptyStructuredSections();
+
+  for (const key of Object.keys(next) as StructuredSectionKey[]) {
+    const raw = value[key];
+    if (!isPlainObject(raw)) continue;
+
+    next[key] = {
+      status: normalizeSectionStatus(raw.status),
+      note: safeStr(raw.note, 2000),
+    };
+  }
+
+  return next;
+}
+
+function hasStructuredSectionsInput(sections: StructuredSectionsState) {
+  return (Object.keys(sections) as StructuredSectionKey[]).some((key) => {
+    return !!sections[key].status || !!sections[key].note.trim();
+  });
+}
+
+function parseStructuredReplyNotes(
+  rawNotes?: string | null,
+): {
+  sections: StructuredSectionsState;
+  finalNote: string;
+} | null {
+  const text = safeStr(rawNotes, 12000);
+  if (!text) return null;
+
+  const startIndex = text.indexOf(STRUCTURED_REPLY_START);
+  const endIndex = text.indexOf(STRUCTURED_REPLY_END);
+
+  if (startIndex === -1 || endIndex === -1 || endIndex <= startIndex) {
+    return null;
+  }
+
+  const jsonText = text
+    .slice(startIndex + STRUCTURED_REPLY_START.length, endIndex)
+    .trim();
+
+  if (!jsonText) return null;
+
+  try {
+    const parsed = JSON.parse(jsonText) as unknown;
+    if (!isPlainObject(parsed)) return null;
+
+    return {
+      sections:
+        normalizeStructuredSectionsInput(parsed) ?? createEmptyStructuredSections(),
+      finalNote: safeStr(parsed.final_note, 4000),
+    };
+  } catch {
+    return null;
+  }
+}
+
 function deliveryAudience(meta: Record<string, unknown>, departmentName?: string | null) {
   const candidateKeys = [
     "department_name",
@@ -96,6 +195,7 @@ type HaccpReplyPayload = {
   followup_requested?: unknown;
   followup_note?: unknown;
   override_requested?: unknown;
+  structured_sections?: unknown;
 };
 
 function haccpTitle(meta: Record<string, unknown>) {
@@ -630,21 +730,36 @@ export async function POST(
       bodyRaw && isPlainObject(bodyRaw) ? (bodyRaw as HaccpReplyPayload) : null;
 
     const senderName = safeStr(body?.sender_name, 120);
-    const notes = safeStr(body?.notes, 4000);
+    const rawNotes = safeStr(body?.notes, 12000);
     const summary = safeStr(body?.summary, 500);
     const outcome = normalizeOutcome(body?.outcome);
     const followupRequested = safeBool(body?.followup_requested);
     const followupNote = safeStr(body?.followup_note, 1000);
     const overrideRequested = safeBool(body?.override_requested);
 
+    const directStructuredSections = normalizeStructuredSectionsInput(
+      body?.structured_sections,
+    );
+
+    const legacyStructuredReply = parseStructuredReplyNotes(rawNotes);
+
+    const structuredSections =
+      directStructuredSections ||
+      legacyStructuredReply?.sections ||
+      createEmptyStructuredSections();
+
+    const finalNotes =
+      legacyStructuredReply?.finalNote || rawNotes || "";
+
     if (
       !senderName &&
-      !notes &&
+      !finalNotes &&
       !summary &&
       !outcome &&
       !followupRequested &&
       !followupNote &&
-      !overrideRequested
+      !overrideRequested &&
+      !hasStructuredSectionsInput(structuredSections)
     ) {
       return NextResponse.json(
         {
@@ -664,12 +779,13 @@ export async function POST(
       reply: {
         submitted_at: nowIso,
         sender_name: senderName || null,
-        notes: notes || null,
+        notes: finalNotes || null,
         summary: summary || null,
         outcome: outcome || null,
         followup_requested: followupRequested,
         followup_note: followupNote || null,
         override_requested: overrideRequested,
+        structured_sections: structuredSections,
         source: "haccp_public_dispatch",
       },
     };
@@ -711,7 +827,7 @@ export async function POST(
         submittedAt: nowIso,
         senderName: senderName || null,
         summary: summary || null,
-        notes: notes || null,
+        notes: finalNotes || null,
         outcome: outcome || null,
         followupRequested,
         followupNote: followupNote || null,
