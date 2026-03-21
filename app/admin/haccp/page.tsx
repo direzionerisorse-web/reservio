@@ -33,6 +33,11 @@ import HaccpTemperatureGroupSummary from "./_components/HaccpTemperatureGroupSum
 import HaccpServiceBridgeCard from "./_components/HaccpServiceBridgeCard";
 import HaccpStructuredDispatchResponsesCard from "./_components/HaccpStructuredDispatchResponsesCard";
 import HaccpChecklistSectionCard from "./_components/HaccpChecklistSectionCard";
+import HaccpDepartmentManagerSummaryGrid from "./_components/HaccpDepartmentManagerSummaryGrid";
+import {
+  buildDepartmentDailyManagerSummaries,
+  buildHaccpManagerOverview,
+} from "./_lib/haccpManagerDailySummary";
 
 type AssetType = "fridge" | "freezer" | "blast_chiller" | "hot_holding" | "other";
 type ChecklistCode = "opening" | "closing";
@@ -133,6 +138,7 @@ type TemperatureGroupView = {
   missingCount: number;
   outOfRangeCount: number;
 };
+
 
 type WizardStepKey =
   | "day-status"
@@ -369,6 +375,7 @@ function getStepTone(stepKey: WizardStepKey) {
       return "slate";
   }
 }
+
 
 export default function AdminHaccpPage() {
   const { restaurantId } = useRestaurantStore();
@@ -1313,6 +1320,19 @@ export default function AdminHaccpPage() {
       });
   }, [groupedAssets, latestLogsMap]);
 
+  const departmentDailyManagerSummaries = useMemo(() => {
+  return buildDepartmentDailyManagerSummaries({
+    departments,
+    recentDispatches,
+    temperatureGroups,
+    staffNameById,
+  });
+}, [departments, recentDispatches, temperatureGroups, staffNameById]);
+
+  const managerOverview = useMemo(() => {
+    return buildHaccpManagerOverview(departmentDailyManagerSummaries);
+  }, [departmentDailyManagerSummaries]);
+
   const finalCheckItems = useMemo(() => {
     return [
       {
@@ -1336,17 +1356,30 @@ export default function AdminHaccpPage() {
         done: recentDispatches.length > 0,
       },
       {
-        label: "Reparti che hanno già risposto",
-        done: recentDispatches.some((row) => row.status === "submitted"),
+        label: "Reparti con quadro finale leggibile",
+        done:
+          managerOverview.totalCount > 0 &&
+          managerOverview.criticalCount === 0 &&
+          managerOverview.missingCount === 0,
+      },
+      {
+        label: "Reparti già pronti per validazione manager",
+        done:
+          managerOverview.totalCount > 0 &&
+          managerOverview.readyCount === managerOverview.totalCount,
       },
     ];
   }, [
     assets.length,
     closingStatus.label,
     loggedAssetCount,
+    managerOverview.criticalCount,
+    managerOverview.missingCount,
+    managerOverview.readyCount,
+    managerOverview.totalCount,
     openingStatus.label,
     outOfRangeAssetCount,
-    recentDispatches,
+    recentDispatches.length,
   ]);
 
   const completedFinalChecks = useMemo(
@@ -1410,8 +1443,11 @@ export default function AdminHaccpPage() {
         title: "6. Risposte dei reparti",
         subtitle: "Chi ha aperto, chi ha compilato e cosa è già arrivato.",
         href: "#step-responses",
-        completed: recentDispatches.some((row) => row.status === "submitted"),
-        metric: `${recentDispatches.filter((row) => row.status === "submitted").length} compilati`,
+        completed:
+          managerOverview.totalCount > 0 &&
+          managerOverview.criticalCount === 0 &&
+          managerOverview.missingCount === 0,
+        metric: `${managerOverview.readyCount}/${managerOverview.totalCount || 0} validabili`,
       },
       {
         key: "final-check",
@@ -1429,9 +1465,13 @@ export default function AdminHaccpPage() {
       finalCheckItems.length,
       loadingPage,
       loggedAssetCount,
+      managerOverview.criticalCount,
+      managerOverview.missingCount,
+      managerOverview.readyCount,
+      managerOverview.totalCount,
       openingStatus.label,
       outOfRangeAssetCount,
-      recentDispatches,
+      recentDispatches.length,
     ],
   );
 
@@ -1811,17 +1851,25 @@ export default function AdminHaccpPage() {
               </div>
             </div>
 
-            <HaccpStructuredDispatchResponsesCard
-              recentDispatches={recentDispatches}
-              departmentNameById={departmentNameById}
-              staffNameById={staffNameById}
-            />
+            <HaccpDepartmentManagerSummaryGrid
+  summaries={departmentDailyManagerSummaries}
+/>
 
-            <HaccpRecentDispatchesCard
-              recentDispatches={recentDispatches}
-              departmentNameById={departmentNameById}
-              staffNameById={staffNameById}
-            />
+            <div className="mt-5">
+              <HaccpStructuredDispatchResponsesCard
+                recentDispatches={recentDispatches}
+                departmentNameById={departmentNameById}
+                staffNameById={staffNameById}
+              />
+            </div>
+
+            <div className="mt-5">
+              <HaccpRecentDispatchesCard
+                recentDispatches={recentDispatches}
+                departmentNameById={departmentNameById}
+                staffNameById={staffNameById}
+              />
+            </div>
           </section>
         </section>
 
@@ -1849,6 +1897,65 @@ export default function AdminHaccpPage() {
               </div>
             </div>
 
+            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-4 print:border-slate-200 print:bg-white">
+                <div className="text-xs uppercase tracking-wide text-emerald-200 print:text-slate-500">
+                  Reparti pronti
+                </div>
+                <div className="mt-2 text-2xl font-semibold text-white print:text-slate-950">
+                  {managerOverview.okCount}
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-amber-400/20 bg-amber-500/10 p-4 print:border-slate-200 print:bg-white">
+                <div className="text-xs uppercase tracking-wide text-amber-200 print:text-slate-500">
+                  Reparti parziali
+                </div>
+                <div className="mt-2 text-2xl font-semibold text-white print:text-slate-950">
+                  {managerOverview.partialCount}
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-rose-400/20 bg-rose-500/10 p-4 print:border-slate-200 print:bg-white">
+                <div className="text-xs uppercase tracking-wide text-rose-200 print:text-slate-500">
+                  Criticità aperte
+                </div>
+                <div className="mt-2 text-2xl font-semibold text-white print:text-slate-950">
+                  {managerOverview.criticalCount}
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-white/5 p-4 print:border-slate-200 print:bg-white">
+                <div className="text-xs uppercase tracking-wide text-white/45 print:text-slate-500">
+                  Nessun dato
+                </div>
+                <div className="mt-2 text-2xl font-semibold text-white print:text-slate-950">
+                  {managerOverview.missingCount}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 rounded-2xl border border-white/10 bg-black/20 p-4 print:border-slate-200 print:bg-white">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="text-sm font-semibold text-white print:text-slate-950">
+                    Esito manager del giorno
+                  </div>
+                  <div className="mt-1 text-sm text-white/60 print:text-slate-600">
+                    {managerOverview.canCloseDay
+                      ? "Il quadro del giorno è leggibile e può passare alla validazione finale."
+                      : "Ci sono ancora reparti mancanti o con criticità da verificare prima della chiusura."}
+                  </div>
+                </div>
+
+                <span
+                  className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${pillClasses(managerOverview.canCloseDay ? "emerald" : "amber")}`}
+                >
+                  {managerOverview.canCloseDay ? "Chiusura possibile" : "Chiusura da verificare"}
+                </span>
+              </div>
+            </div>
+
             <div className="mt-5 grid grid-cols-1 gap-3">
               {finalCheckItems.map((item) => (
                 <div
@@ -1872,6 +1979,30 @@ export default function AdminHaccpPage() {
                 </div>
               ))}
             </div>
+
+            {departmentDailyManagerSummaries.some(
+              (item) => item.managerStatus === "critical" || item.managerStatus === "missing",
+            ) ? (
+              <div className="mt-5 rounded-2xl border border-amber-400/20 bg-amber-500/10 p-4 text-sm text-amber-100 print:border-slate-300 print:bg-white print:text-slate-800">
+                <div className="font-semibold">Reparti da guardare prima della stampa finale</div>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {departmentDailyManagerSummaries
+                    .filter(
+                      (item) => item.managerStatus === "critical" || item.managerStatus === "missing",
+                    )
+                    .map((item) => (
+                      <span
+                        key={item.departmentId}
+                        className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses(
+                          item.managerStatus === "critical" ? "rose" : "slate",
+                        )}`}
+                      >
+                        {item.departmentName}
+                      </span>
+                    ))}
+                </div>
+              </div>
+            ) : null}
 
             <div className="mt-5 flex flex-wrap items-center gap-3 print:hidden">
               <button
