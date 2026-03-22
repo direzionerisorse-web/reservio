@@ -37,6 +37,10 @@ import {
   buildDepartmentDailyManagerSummaries,
   buildHaccpManagerOverview,
 } from "./_lib/haccpManagerDailySummary";
+import {
+  buildHaccpFinalCheckItems,
+  buildHaccpWizardSteps,
+} from "./_lib/haccpManagerPageDerivations";
 
 type AssetType = "fridge" | "freezer" | "blast_chiller" | "hot_holding" | "other";
 type ChecklistCode = "opening" | "closing";
@@ -138,15 +142,6 @@ type TemperatureGroupView = {
   outOfRangeCount: number;
 };
 
-
-type WizardStepKey =
-  | "day-status"
-  | "temperatures"
-  | "opening"
-  | "closing"
-  | "dispatch"
-  | "responses"
-  | "final-check";
 
 function getRomeISODate() {
   try {
@@ -354,7 +349,7 @@ function isAssetTemperatureOutOfRange(
   return false;
 }
 
-function getStepTone(stepKey: WizardStepKey) {
+function getStepTone(stepKey: string) {
   switch (stepKey) {
     case "day-status":
       return "emerald";
@@ -374,7 +369,6 @@ function getStepTone(stepKey: WizardStepKey) {
       return "slate";
   }
 }
-
 
 export default function AdminHaccpPage() {
   const { restaurantId } = useRestaurantStore();
@@ -1333,50 +1327,21 @@ export default function AdminHaccpPage() {
   }, [departmentDailyManagerSummaries]);
 
   const finalCheckItems = useMemo(() => {
-    return [
-      {
-        label: "Temperature del giorno registrate",
-        done: assets.length > 0 && loggedAssetCount === assets.length,
-      },
-      {
-        label: "Temperature fuori range gestite",
-        done: outOfRangeAssetCount === 0,
-      },
-      {
-        label: "Checklist apertura completata",
-        done: openingStatus.label === "Completata",
-      },
-      {
-        label: "Checklist chiusura completata",
-        done: closingStatus.label === "Completata",
-      },
-      {
-        label: "Invii reparto tracciati",
-        done: recentDispatches.length > 0,
-      },
-      {
-        label: "Reparti con quadro finale leggibile",
-        done:
-          managerOverview.totalCount > 0 &&
-          managerOverview.criticalCount === 0 &&
-          managerOverview.missingCount === 0,
-      },
-      {
-        label: "Reparti già pronti per validazione manager",
-        done:
-          managerOverview.totalCount > 0 &&
-          managerOverview.readyCount === managerOverview.totalCount,
-      },
-    ];
+    return buildHaccpFinalCheckItems({
+      assetCount: assets.length,
+      loggedAssetCount,
+      outOfRangeAssetCount,
+      openingStatus,
+      closingStatus,
+      recentDispatchCount: recentDispatches.length,
+      managerOverview,
+    });
   }, [
     assets.length,
-    closingStatus.label,
+    closingStatus,
     loggedAssetCount,
-    managerOverview.criticalCount,
-    managerOverview.missingCount,
-    managerOverview.readyCount,
-    managerOverview.totalCount,
-    openingStatus.label,
+    managerOverview,
+    openingStatus,
     outOfRangeAssetCount,
     recentDispatches.length,
   ]);
@@ -1386,89 +1351,29 @@ export default function AdminHaccpPage() {
     [finalCheckItems],
   );
 
-  const wizardSteps = useMemo<
-    Array<{
-      key: WizardStepKey;
-      title: string;
-      subtitle: string;
-      href: string;
-      completed: boolean;
-      metric: string;
-    }>
-  >(
-    () => [
-      {
-        key: "day-status",
-        title: "1. Stato del giorno",
-        subtitle: "Quadro generale del turno e ponte rapido con inizio/fine servizio.",
-        href: "#step-day-status",
-        completed: !loadingPage,
-        metric: `${Math.max(assets.length, 0)} asset`,
-      },
-      {
-        key: "temperatures",
-        title: "2. Temperature",
-        subtitle: "Registrazioni del giorno, mancanti e fuori range.",
-        href: "#step-temperatures",
-        completed: assets.length > 0 && loggedAssetCount === assets.length && outOfRangeAssetCount === 0,
-        metric: `${loggedAssetCount}/${assets.length || 0} registrate`,
-      },
-      {
-        key: "opening",
-        title: "3. Checklist apertura",
-        subtitle: "Controlli iniziali prima del servizio.",
-        href: "#step-opening",
-        completed: openingStatus.label === "Completata",
-        metric: openingStatus.label,
-      },
-      {
-        key: "closing",
-        title: "4. Checklist chiusura",
-        subtitle: "Controlli finali del turno e base pulita per domani.",
-        href: "#step-closing",
-        completed: closingStatus.label === "Completata",
-        metric: closingStatus.label,
-      },
-      {
-        key: "dispatch",
-        title: "5. Invio ai reparti",
-        subtitle: "Lancio link tokenizzato senza aprire l’intero programma.",
-        href: "#step-dispatch",
-        completed: recentDispatches.length > 0,
-        metric: `${recentDispatches.length} invii`,
-      },
-      {
-        key: "responses",
-        title: "6. Risposte dei reparti",
-        subtitle: "Chi ha aperto, chi ha compilato e cosa è già arrivato.",
-        href: "#step-responses",
-        completed:
-          managerOverview.totalCount > 0 &&
-          managerOverview.criticalCount === 0 &&
-          managerOverview.missingCount === 0,
-        metric: `${managerOverview.readyCount}/${managerOverview.totalCount || 0} validabili`,
-      },
-      {
-        key: "final-check",
-        title: "7. Riepilogo finale e stampa",
-        subtitle: "Check veloce del manager, chiusura e stampa del giorno.",
-        href: "#step-final-check",
-        completed: completedFinalChecks === finalCheckItems.length && finalCheckItems.length > 0,
-        metric: `${completedFinalChecks}/${finalCheckItems.length} check`,
-      },
-    ],
+  const wizardSteps = useMemo(
+    () =>
+      buildHaccpWizardSteps({
+        loadingPage,
+        assetCount: assets.length,
+        loggedAssetCount,
+        outOfRangeAssetCount,
+        openingStatus,
+        closingStatus,
+        recentDispatchCount: recentDispatches.length,
+        managerOverview,
+        completedFinalChecks,
+        finalCheckCount: finalCheckItems.length,
+      }),
     [
       assets.length,
-      closingStatus.label,
+      closingStatus,
       completedFinalChecks,
       finalCheckItems.length,
       loadingPage,
       loggedAssetCount,
-      managerOverview.criticalCount,
-      managerOverview.missingCount,
-      managerOverview.readyCount,
-      managerOverview.totalCount,
-      openingStatus.label,
+      managerOverview,
+      openingStatus,
       outOfRangeAssetCount,
       recentDispatches.length,
     ],
