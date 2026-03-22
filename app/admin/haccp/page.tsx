@@ -28,6 +28,15 @@ import HaccpDayStatusIntroCard from "./_components/HaccpDayStatusIntroCard";
 import HaccpAssetSupportToolsCard from "./_components/HaccpAssetSupportToolsCard";
 import HaccpWizardStepsNav from "./_components/HaccpWizardStepsNav";
 import {
+  addDaysISO,
+  getRomeISODate,
+  isAssetTemperatureOutOfRange,
+  isValidISODate,
+  latestLogsByAsset,
+  measuredAtForSelectedDate,
+  toNumberOrNull,
+} from "./_lib/haccpTemperatureUtils";
+import {
   buildDepartmentDailyManagerSummaries,
   buildHaccpManagerOverview,
 } from "./_lib/haccpManagerDailySummary";
@@ -135,57 +144,6 @@ type TemperatureGroupView = {
   missingCount: number;
   outOfRangeCount: number;
 };
-
-function getRomeISODate() {
-  try {
-    const s = new Date().toLocaleDateString("en-CA", {
-      timeZone: "Europe/Rome",
-    });
-    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-  } catch {}
-  const d = new Date();
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd}`;
-}
-
-function isValidISODate(value: string | null | undefined): value is string {
-  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
-}
-
-function addDaysISO(dateISO: string, days: number) {
-  const [year, month, day] = dateISO.split("-").map(Number);
-  const dt = new Date(Date.UTC(year, (month ?? 1) - 1, day ?? 1));
-  dt.setUTCDate(dt.getUTCDate() + days);
-  const yyyy = dt.getUTCFullYear();
-  const mm = String(dt.getUTCMonth() + 1).padStart(2, "0");
-  const dd = String(dt.getUTCDate()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd}`;
-}
-
-function toNumberOrNull(value: string) {
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  const n = Number(trimmed.replace(",", "."));
-  return Number.isFinite(n) ? n : null;
-}
-
-function measuredAtForSelectedDate(dateISO: string) {
-  const [year, month, day] = dateISO.split("-").map(Number);
-  return new Date(Date.UTC(year, (month ?? 1) - 1, day ?? 1, 12, 0, 0)).toISOString();
-}
-
-function latestLogsByAsset(logs: HaccpTemperatureLogRow[]) {
-  const map: Record<string, HaccpTemperatureLogRow> = {};
-  for (const row of logs) {
-    const current = map[row.asset_id];
-    if (!current || row.measured_at > current.measured_at) {
-      map[row.asset_id] = row;
-    }
-  }
-  return map;
-}
 
 function deriveChecklistUiStatus(bundle: ChecklistBundle): {
   label: "Non iniziata" | "In corso" | "Completata";
@@ -326,20 +284,6 @@ function normalizeDeliveryRows(value: unknown, selectedDate: string): HaccpDeliv
       updated_at: typeof row.updated_at === "string" ? row.updated_at : null,
     }))
     .filter((row) => getDispatchServiceDate(row.meta) === selectedDate);
-}
-
-function isAssetTemperatureOutOfRange(
-  asset: HaccpAssetRow,
-  latest: HaccpTemperatureLogRow | undefined,
-) {
-  if (!latest) return false;
-  if (typeof asset.min_temp_c === "number" && latest.temperature_c < asset.min_temp_c) {
-    return true;
-  }
-  if (typeof asset.max_temp_c === "number" && latest.temperature_c > asset.max_temp_c) {
-    return true;
-  }
-  return false;
 }
 
 export default function AdminHaccpPage() {
