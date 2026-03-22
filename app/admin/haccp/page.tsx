@@ -4,12 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { useRestaurantStore } from "@/lib/store";
-import {
-  ShieldCheck,
-  Refrigerator,
-  Send,
-  CheckSquare,
-} from "lucide-react";
+import { ShieldCheck, Refrigerator, Send, CheckSquare } from "lucide-react";
 import HaccpDispatchCard, {
   type DispatchApiSuccess,
   type HaccpDispatchDraft,
@@ -31,6 +26,7 @@ import HaccpManagerFinalOverviewCard from "./_components/HaccpManagerFinalOvervi
 import HaccpManagerHeroHeader from "./_components/HaccpManagerHeroHeader";
 import HaccpDayStatusIntroCard from "./_components/HaccpDayStatusIntroCard";
 import HaccpAssetSupportToolsCard from "./_components/HaccpAssetSupportToolsCard";
+import HaccpWizardStepsNav from "./_components/HaccpWizardStepsNav";
 import {
   buildDepartmentDailyManagerSummaries,
   buildHaccpManagerOverview,
@@ -344,27 +340,6 @@ function isAssetTemperatureOutOfRange(
     return true;
   }
   return false;
-}
-
-function getStepTone(stepKey: string) {
-  switch (stepKey) {
-    case "day-status":
-      return "emerald";
-    case "temperatures":
-      return "sky";
-    case "opening":
-      return "emerald";
-    case "closing":
-      return "amber";
-    case "dispatch":
-      return "sky";
-    case "responses":
-      return "sky";
-    case "final-check":
-      return "emerald";
-    default:
-      return "slate";
-  }
 }
 
 export default function AdminHaccpPage() {
@@ -1396,33 +1371,13 @@ export default function AdminHaccpPage() {
           </section>
         ) : null}
 
-        <section className="grid grid-cols-1 gap-3 rounded-3xl border border-white/10 bg-white/[0.03] p-4 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-white/10 backdrop-blur print:hidden md:grid-cols-2 xl:grid-cols-4">
-          {wizardSteps.map((step) => {
-            const tone = getStepTone(step.key);
-            return (
-              <a
-                key={step.key}
-                href={step.href}
-                className="rounded-2xl border border-white/10 bg-black/20 p-4 transition hover:bg-white/[0.06]"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <span className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses(tone)}`}>
-                    {step.completed ? "Pronto" : "Da completare"}
-                  </span>
-                  <span className="text-[11px] text-white/45">{step.metric}</span>
-                </div>
-                <div className="mt-3 text-sm font-semibold text-white">{step.title}</div>
-                <div className="mt-1 text-xs leading-5 text-white/55">{step.subtitle}</div>
-              </a>
-            );
-          })}
-        </section>
+        <HaccpWizardStepsNav wizardSteps={wizardSteps} />
 
-        <section id="step-day-status" className="grid scroll-mt-24 grid-cols-1 gap-5 xl:grid-cols-[1.05fr_0.95fr]">
-          <HaccpDayStatusIntroCard
-            selectedDate={selectedDate}
-            loadingPage={loadingPage}
-          />
+        <section
+          id="step-day-status"
+          className="grid scroll-mt-24 grid-cols-1 gap-5 xl:grid-cols-[1.05fr_0.95fr]"
+        >
+          <HaccpDayStatusIntroCard selectedDate={selectedDate} loadingPage={loadingPage} />
 
           <HaccpDailyStatusCard
             assetCount={assets.length}
@@ -1435,7 +1390,10 @@ export default function AdminHaccpPage() {
           />
         </section>
 
-        <section id="step-temperatures" className="scroll-mt-24 rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-sky-500/20 backdrop-blur print:border-slate-200 print:bg-white print:shadow-none">
+        <section
+          id="step-temperatures"
+          className="scroll-mt-24 rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-sky-500/20 backdrop-blur print:border-slate-200 print:bg-white print:shadow-none"
+        >
           <div className="mb-5 flex items-start gap-4">
             <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300 print:bg-slate-100 print:text-slate-700">
               <Refrigerator className="h-5 w-5" />
@@ -1453,7 +1411,8 @@ export default function AdminHaccpPage() {
                 </span>
               </div>
               <p className="mt-1 text-sm text-white/60 print:text-slate-600">
-                Qui il manager vede subito quali reparti hanno registrato, cosa manca e dove c’è fuori range.
+                Qui il manager vede subito quali reparti hanno registrato, cosa manca e dove c’è
+                fuori range.
               </p>
             </div>
           </div>
@@ -1486,7 +1445,8 @@ export default function AdminHaccpPage() {
               </div>
             ) : assets.length === 0 ? (
               <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70 print:border-slate-200 print:bg-white print:text-slate-700">
-                Nessun asset HACCP attivo. Crea almeno un frigo, freezer o altra attrezzatura dal blocco strumenti qui sotto.
+                Nessun asset HACCP attivo. Crea almeno un frigo, freezer o altra attrezzatura dal
+                blocco strumenti qui sotto.
               </div>
             ) : (
               temperatureGroups.map((group) => (
@@ -1564,7 +1524,10 @@ export default function AdminHaccpPage() {
           />
         </section>
 
-        <section id="step-dispatch" className="scroll-mt-24 grid grid-cols-1 gap-5 xl:grid-cols-[1.1fr_0.9fr]">
+        <section
+          id="step-dispatch"
+          className="scroll-mt-24 grid grid-cols-1 gap-5 xl:grid-cols-[1.1fr_0.9fr]"
+        >
           <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-sky-500/20 backdrop-blur print:border-slate-200 print:bg-white print:shadow-none">
             <div className="mb-5 flex items-start gap-4">
               <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300 print:bg-slate-100 print:text-slate-700">
@@ -1583,7 +1546,8 @@ export default function AdminHaccpPage() {
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-white/60 print:text-slate-600">
-                  Da qui il manager lancia il link tokenizzato al reparto. Il reparto apre una pagina essenziale, non l’intero programma.
+                  Da qui il manager lancia il link tokenizzato al reparto. Il reparto apre una
+                  pagina essenziale, non l’intero programma.
                 </p>
               </div>
             </div>
@@ -1605,7 +1569,10 @@ export default function AdminHaccpPage() {
             />
           </section>
 
-          <section id="step-responses" className="scroll-mt-24 rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-sky-500/20 backdrop-blur print:border-slate-200 print:bg-white print:shadow-none">
+          <section
+            id="step-responses"
+            className="scroll-mt-24 rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-sky-500/20 backdrop-blur print:border-slate-200 print:bg-white print:shadow-none"
+          >
             <div className="mb-5 flex items-start gap-4">
               <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300 print:bg-slate-100 print:text-slate-700">
                 <CheckSquare className="h-5 w-5" />
@@ -1623,7 +1590,8 @@ export default function AdminHaccpPage() {
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-white/60 print:text-slate-600">
-                  Qui vedi chi ha aperto, chi ha compilato e cosa è già arrivato nel quadro unico del giorno.
+                  Qui vedi chi ha aperto, chi ha compilato e cosa è già arrivato nel quadro unico
+                  del giorno.
                 </p>
               </div>
             </div>
@@ -1648,7 +1616,10 @@ export default function AdminHaccpPage() {
           </section>
         </section>
 
-        <section id="step-final-check" className="scroll-mt-24 grid grid-cols-1 gap-5 xl:grid-cols-[1fr_0.92fr]">
+        <section
+          id="step-final-check"
+          className="scroll-mt-24 grid grid-cols-1 gap-5 xl:grid-cols-[1fr_0.92fr]"
+        >
           <HaccpManagerFinalOverviewCard
             managerOverview={managerOverview}
             departmentDailyManagerSummaries={departmentDailyManagerSummaries}
@@ -1676,12 +1647,16 @@ export default function AdminHaccpPage() {
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-white/60 print:text-slate-600">
-                  Ultimo ponte con inizio/fine servizio e chiusura ordinata del lavoro HACCP del giorno.
+                  Ultimo ponte con inizio/fine servizio e chiusura ordinata del lavoro HACCP del
+                  giorno.
                 </p>
               </div>
             </div>
 
-            <HaccpServiceBridgeCard serviceStartHref={serviceStartHref} serviceEndHref={serviceEndHref} />
+            <HaccpServiceBridgeCard
+              serviceStartHref={serviceStartHref}
+              serviceEndHref={serviceEndHref}
+            />
           </section>
         </section>
 
