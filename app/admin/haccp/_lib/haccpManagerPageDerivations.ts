@@ -23,6 +23,28 @@ export type HaccpWizardStepKey =
   | "responses"
   | "final-check";
 
+export type HaccpWizardStepResponsibility = "auto" | "manager";
+
+export type HaccpWizardStepReasonCode =
+  | "loading-page"
+  | "no-assets"
+  | "missing-temperatures"
+  | "out-of-range-temperatures"
+  | "opening-not-started"
+  | "opening-in-progress"
+  | "closing-not-started"
+  | "closing-in-progress"
+  | "no-dispatches"
+  | "departments-not-ready"
+  | "departments-critical"
+  | "departments-missing"
+  | "final-checks-incomplete";
+
+export type HaccpWizardStepIncompleteReason = {
+  code: HaccpWizardStepReasonCode;
+  label: string;
+};
+
 export type HaccpWizardStep = {
   key: HaccpWizardStepKey;
   title: string;
@@ -30,7 +52,49 @@ export type HaccpWizardStep = {
   href: string;
   completed: boolean;
   metric: string;
+  responsibility: HaccpWizardStepResponsibility;
+  incompleteSummary: string | null;
+  incompleteReasons: HaccpWizardStepIncompleteReason[];
+  focusTargetId: string | null;
 };
+
+function getChecklistIncompleteReason(
+  step: "opening" | "closing",
+  status: HaccpChecklistUiStatusLike,
+): HaccpWizardStepIncompleteReason[] {
+  if (status.label === "Completata") return [];
+
+  if (status.label === "In corso") {
+    return [
+      {
+        code: step === "opening" ? "opening-in-progress" : "closing-in-progress",
+        label:
+          step === "opening"
+            ? "Checklist apertura ancora in corso."
+            : "Checklist chiusura ancora in corso.",
+      },
+    ];
+  }
+
+  return [
+    {
+      code: step === "opening" ? "opening-not-started" : "closing-not-started",
+      label:
+        step === "opening"
+          ? "Checklist apertura non ancora iniziata."
+          : "Checklist chiusura non ancora iniziata.",
+    },
+  ];
+}
+
+function buildStepIncompleteSummary(
+  reasons: HaccpWizardStepIncompleteReason[],
+  fallback: string,
+): string | null {
+  if (reasons.length === 0) return null;
+  if (reasons.length === 1) return reasons[0]?.label ?? fallback;
+  return fallback;
+}
 
 export function buildHaccpFinalCheckItems(params: {
   assetCount: number;
@@ -113,6 +177,79 @@ export function buildHaccpWizardSteps(params: {
     finalCheckCount,
   } = params;
 
+  const dayStatusReasons: HaccpWizardStepIncompleteReason[] = loadingPage
+    ? [
+        {
+          code: "loading-page",
+          label: "Il quadro del giorno è ancora in caricamento.",
+        },
+      ]
+    : [];
+
+  const temperaturesReasons: HaccpWizardStepIncompleteReason[] = [];
+  if (assetCount === 0) {
+    temperaturesReasons.push({
+      code: "no-assets",
+      label: "Nessun asset HACCP attivo da controllare.",
+    });
+  }
+  if (assetCount > 0 && loggedAssetCount < assetCount) {
+    temperaturesReasons.push({
+      code: "missing-temperatures",
+      label: "Mancano alcune temperature del giorno.",
+    });
+  }
+  if (outOfRangeAssetCount > 0) {
+    temperaturesReasons.push({
+      code: "out-of-range-temperatures",
+      label: "Sono presenti temperature fuori range.",
+    });
+  }
+
+  const openingReasons = getChecklistIncompleteReason("opening", openingStatus);
+  const closingReasons = getChecklistIncompleteReason("closing", closingStatus);
+
+  const dispatchReasons: HaccpWizardStepIncompleteReason[] =
+    recentDispatchCount > 0
+      ? []
+      : [
+          {
+            code: "no-dispatches",
+            label: "Non risultano ancora invii reparto per oggi.",
+          },
+        ];
+
+  const responsesReasons: HaccpWizardStepIncompleteReason[] = [];
+  if (managerOverview.totalCount === 0) {
+    responsesReasons.push({
+      code: "departments-not-ready",
+      label: "Il quadro reparti non è ancora disponibile.",
+    });
+  } else {
+    if (managerOverview.criticalCount > 0) {
+      responsesReasons.push({
+        code: "departments-critical",
+        label: "Ci sono reparti con criticità aperte.",
+      });
+    }
+    if (managerOverview.missingCount > 0) {
+      responsesReasons.push({
+        code: "departments-missing",
+        label: "Mancano ancora dati o risposte da alcuni reparti.",
+      });
+    }
+  }
+
+  const finalCheckReasons: HaccpWizardStepIncompleteReason[] =
+    completedFinalChecks === finalCheckCount && finalCheckCount > 0
+      ? []
+      : [
+          {
+            code: "final-checks-incomplete",
+            label: "Il riepilogo finale non è ancora completo.",
+          },
+        ];
+
   return [
     {
       key: "day-status",
@@ -121,6 +258,13 @@ export function buildHaccpWizardSteps(params: {
       href: "#step-day-status",
       completed: !loadingPage,
       metric: `${Math.max(assetCount, 0)} asset`,
+      responsibility: "auto",
+      incompleteSummary: buildStepIncompleteSummary(
+        dayStatusReasons,
+        "Il quadro iniziale del giorno non è ancora pronto.",
+      ),
+      incompleteReasons: dayStatusReasons,
+      focusTargetId: "step-day-status",
     },
     {
       key: "temperatures",
@@ -129,6 +273,13 @@ export function buildHaccpWizardSteps(params: {
       href: "#step-temperatures",
       completed: assetCount > 0 && loggedAssetCount === assetCount && outOfRangeAssetCount === 0,
       metric: `${loggedAssetCount}/${assetCount || 0} registrate`,
+      responsibility: "manager",
+      incompleteSummary: buildStepIncompleteSummary(
+        temperaturesReasons,
+        "Le temperature del giorno richiedono ancora attenzione.",
+      ),
+      incompleteReasons: temperaturesReasons,
+      focusTargetId: "step-temperatures",
     },
     {
       key: "opening",
@@ -137,6 +288,13 @@ export function buildHaccpWizardSteps(params: {
       href: "#step-opening",
       completed: openingStatus.label === "Completata",
       metric: openingStatus.label,
+      responsibility: "manager",
+      incompleteSummary: buildStepIncompleteSummary(
+        openingReasons,
+        "La checklist apertura richiede ancora completamento.",
+      ),
+      incompleteReasons: openingReasons,
+      focusTargetId: "step-opening",
     },
     {
       key: "closing",
@@ -145,6 +303,13 @@ export function buildHaccpWizardSteps(params: {
       href: "#step-closing",
       completed: closingStatus.label === "Completata",
       metric: closingStatus.label,
+      responsibility: "manager",
+      incompleteSummary: buildStepIncompleteSummary(
+        closingReasons,
+        "La checklist chiusura richiede ancora completamento.",
+      ),
+      incompleteReasons: closingReasons,
+      focusTargetId: "step-closing",
     },
     {
       key: "dispatch",
@@ -153,6 +318,13 @@ export function buildHaccpWizardSteps(params: {
       href: "#step-dispatch",
       completed: recentDispatchCount > 0,
       metric: `${recentDispatchCount} invii`,
+      responsibility: "manager",
+      incompleteSummary: buildStepIncompleteSummary(
+        dispatchReasons,
+        "L’invio ai reparti non è ancora stato completato.",
+      ),
+      incompleteReasons: dispatchReasons,
+      focusTargetId: "step-dispatch",
     },
     {
       key: "responses",
@@ -164,6 +336,13 @@ export function buildHaccpWizardSteps(params: {
         managerOverview.criticalCount === 0 &&
         managerOverview.missingCount === 0,
       metric: `${managerOverview.readyCount}/${managerOverview.totalCount || 0} validabili`,
+      responsibility: "auto",
+      incompleteSummary: buildStepIncompleteSummary(
+        responsesReasons,
+        "Il quadro delle risposte reparto non è ancora completo.",
+      ),
+      incompleteReasons: responsesReasons,
+      focusTargetId: "step-responses",
     },
     {
       key: "final-check",
@@ -172,6 +351,13 @@ export function buildHaccpWizardSteps(params: {
       href: "#step-final-check",
       completed: completedFinalChecks === finalCheckCount && finalCheckCount > 0,
       metric: `${completedFinalChecks}/${finalCheckCount} check`,
+      responsibility: "manager",
+      incompleteSummary: buildStepIncompleteSummary(
+        finalCheckReasons,
+        "Il riepilogo finale richiede ancora una verifica.",
+      ),
+      incompleteReasons: finalCheckReasons,
+      focusTargetId: "step-final-check",
     },
   ];
 }
