@@ -178,6 +178,48 @@ function pillClasses(tone: "slate" | "amber" | "emerald" | "rose" | "sky" | "vio
   }
 }
 
+function getSectionClasses(isActive: boolean, tone: "slate" | "emerald" | "sky" | "violet") {
+  const base =
+    "scroll-mt-24 rounded-3xl border bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] backdrop-blur print:border-slate-200 print:bg-white print:shadow-none transition";
+
+  if (!isActive) {
+    return `${base} border-white/10 ring-1 ring-white/10`;
+  }
+
+  switch (tone) {
+    case "emerald":
+      return `${base} border-emerald-400/25 ring-1 ring-emerald-400/20`;
+    case "sky":
+      return `${base} border-sky-400/25 ring-1 ring-sky-400/20`;
+    case "violet":
+      return `${base} border-violet-400/25 ring-1 ring-violet-400/20`;
+    case "slate":
+    default:
+      return `${base} border-white/15 ring-1 ring-white/15`;
+  }
+}
+
+function parseStepKeyFromHref(href: string) {
+  switch (href) {
+    case "#step-day-status":
+      return "day-status";
+    case "#step-temperatures":
+      return "temperatures";
+    case "#step-opening":
+      return "opening";
+    case "#step-closing":
+      return "closing";
+    case "#step-dispatch":
+      return "dispatch";
+    case "#step-responses":
+      return "responses";
+    case "#step-final-check":
+      return "final-check";
+    default:
+      return "day-status";
+  }
+}
+
 export default function AdminHaccpPage() {
   const { restaurantId } = useRestaurantStore();
   const searchParams = useSearchParams();
@@ -186,6 +228,7 @@ export default function AdminHaccpPage() {
   const initialSelectedDate = isValidISODate(queryDate) ? queryDate : getRomeISODate();
 
   const [selectedDate, setSelectedDate] = useState<string>(initialSelectedDate);
+  const [activeStepKey, setActiveStepKey] = useState<string>("day-status");
 
   const [assets, setAssets] = useState<HaccpAssetRow[]>([]);
   const [latestLogsMap, setLatestLogsMap] = useState<Record<string, HaccpTemperatureLogRow>>({});
@@ -266,6 +309,32 @@ export default function AdminHaccpPage() {
       setSelectedDate(queryDate);
     }
   }, [queryDate, selectedDate]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const hash = window.location.hash;
+    if (!hash) return;
+    setActiveStepKey(parseStepKeyFromHref(hash));
+  }, []);
+
+  const handleStepChange = useCallback((stepKey: string, href: string) => {
+    setActiveStepKey(stepKey);
+
+    if (typeof window === "undefined") return;
+
+    if (window.location.hash !== href) {
+      window.history.replaceState(null, "", href);
+    }
+
+    const targetId = href.replace(/^#/, "");
+    const element = document.getElementById(targetId);
+    if (element) {
+      element.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }
+  }, []);
 
   const ensureChecklistRun = useCallback(
     async (checklistId: string): Promise<HaccpChecklistRunRow> => {
@@ -1207,28 +1276,36 @@ export default function AdminHaccpPage() {
           </section>
         ) : null}
 
-        <HaccpWizardStepsNav wizardSteps={wizardSteps} />
+        <HaccpWizardStepsNav
+          wizardSteps={wizardSteps}
+          activeStepKey={activeStepKey}
+          onStepChangeAction={handleStepChange}
+        />
 
         <section
           id="step-day-status"
           className="grid scroll-mt-24 grid-cols-1 gap-5 xl:grid-cols-[1.05fr_0.95fr]"
         >
-          <HaccpDayStatusIntroCard selectedDate={selectedDate} loadingPage={loadingPage} />
+          <div className={getSectionClasses(activeStepKey === "day-status", "emerald")}>
+            <HaccpDayStatusIntroCard selectedDate={selectedDate} loadingPage={loadingPage} />
+          </div>
 
-          <HaccpDailyStatusCard
-            assetCount={assets.length}
-            loggedAssetCount={loggedAssetCount}
-            missingTemperatureCount={missingTemperatureCount}
-            outOfRangeAssetCount={outOfRangeAssetCount}
-            openingStatus={openingStatus}
-            closingStatus={closingStatus}
-            recentDispatchCount={recentDispatches.length}
-          />
+          <div className={getSectionClasses(activeStepKey === "day-status", "emerald")}>
+            <HaccpDailyStatusCard
+              assetCount={assets.length}
+              loggedAssetCount={loggedAssetCount}
+              missingTemperatureCount={missingTemperatureCount}
+              outOfRangeAssetCount={outOfRangeAssetCount}
+              openingStatus={openingStatus}
+              closingStatus={closingStatus}
+              recentDispatchCount={recentDispatches.length}
+            />
+          </div>
         </section>
 
         <section
           id="step-temperatures"
-          className="scroll-mt-24 rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-sky-500/20 backdrop-blur print:border-slate-200 print:bg-white print:shadow-none"
+          className={getSectionClasses(activeStepKey === "temperatures", "sky")}
         >
           <div className="mb-5 flex items-start gap-4">
             <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300 print:bg-slate-100 print:text-slate-700">
@@ -1317,54 +1394,58 @@ export default function AdminHaccpPage() {
         </section>
 
         <section className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-          <HaccpChecklistSectionCard
-            id="step-opening"
-            code="opening"
-            title="Step 3 • Checklist apertura"
-            subtitle="Controlli iniziali prima del servizio: apertura, ordine e prontezza operativa."
-            tone="emerald"
-            bundle={openingBundle}
-            uiStatus={openingStatus}
-            checklistError={checklistError}
-            checklistSuccess={checklistSuccess}
-            checklistBusyKey={checklistBusyKey}
-            checklistNoteDrafts={checklistNoteDrafts}
-            onChecklistNoteDraftChangeAction={(key, value) =>
-              setChecklistNoteDrafts((prev) => ({
-                ...prev,
-                [key]: value,
-              }))
-            }
-            onChecklistItemUpdateAction={handleChecklistItemUpdate}
-          />
+          <div className={getSectionClasses(activeStepKey === "opening", "emerald")}>
+            <HaccpChecklistSectionCard
+              id="step-opening"
+              code="opening"
+              title="Step 3 • Checklist apertura"
+              subtitle="Controlli iniziali prima del servizio: apertura, ordine e prontezza operativa."
+              tone="emerald"
+              bundle={openingBundle}
+              uiStatus={openingStatus}
+              checklistError={checklistError}
+              checklistSuccess={checklistSuccess}
+              checklistBusyKey={checklistBusyKey}
+              checklistNoteDrafts={checklistNoteDrafts}
+              onChecklistNoteDraftChangeAction={(key, value) =>
+                setChecklistNoteDrafts((prev) => ({
+                  ...prev,
+                  [key]: value,
+                }))
+              }
+              onChecklistItemUpdateAction={handleChecklistItemUpdate}
+            />
+          </div>
 
-          <HaccpChecklistSectionCard
-            id="step-closing"
-            code="closing"
-            title="Step 4 • Checklist chiusura"
-            subtitle="Controlli finali del turno: chiusura, sicurezza e base pulita per domani."
-            tone="violet"
-            bundle={closingBundle}
-            uiStatus={closingStatus}
-            checklistError={checklistError}
-            checklistSuccess={checklistSuccess}
-            checklistBusyKey={checklistBusyKey}
-            checklistNoteDrafts={checklistNoteDrafts}
-            onChecklistNoteDraftChangeAction={(key, value) =>
-              setChecklistNoteDrafts((prev) => ({
-                ...prev,
-                [key]: value,
-              }))
-            }
-            onChecklistItemUpdateAction={handleChecklistItemUpdate}
-          />
+          <div className={getSectionClasses(activeStepKey === "closing", "violet")}>
+            <HaccpChecklistSectionCard
+              id="step-closing"
+              code="closing"
+              title="Step 4 • Checklist chiusura"
+              subtitle="Controlli finali del turno: chiusura, sicurezza e base pulita per domani."
+              tone="violet"
+              bundle={closingBundle}
+              uiStatus={closingStatus}
+              checklistError={checklistError}
+              checklistSuccess={checklistSuccess}
+              checklistBusyKey={checklistBusyKey}
+              checklistNoteDrafts={checklistNoteDrafts}
+              onChecklistNoteDraftChangeAction={(key, value) =>
+                setChecklistNoteDrafts((prev) => ({
+                  ...prev,
+                  [key]: value,
+                }))
+              }
+              onChecklistItemUpdateAction={handleChecklistItemUpdate}
+            />
+          </div>
         </section>
 
-        <section
-          id="step-dispatch"
-          className="scroll-mt-24 grid grid-cols-1 gap-5 xl:grid-cols-[1.1fr_0.9fr]"
-        >
-          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-sky-500/20 backdrop-blur print:border-slate-200 print:bg-white print:shadow-none">
+        <section className="grid grid-cols-1 gap-5 xl:grid-cols-[1.1fr_0.9fr]">
+          <div
+            id="step-dispatch"
+            className={getSectionClasses(activeStepKey === "dispatch", "sky")}
+          >
             <div className="mb-5 flex items-start gap-4">
               <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300 print:bg-slate-100 print:text-slate-700">
                 <Send className="h-5 w-5" />
@@ -1403,11 +1484,11 @@ export default function AdminHaccpPage() {
               onDispatchDraftChangeAction={(updater) => setDispatchDraft(updater)}
               onCreateDispatchAction={handleCreateDispatch}
             />
-          </section>
+          </div>
 
-          <section
+          <div
             id="step-responses"
-            className="scroll-mt-24 rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-sky-500/20 backdrop-blur print:border-slate-200 print:bg-white print:shadow-none"
+            className={getSectionClasses(activeStepKey === "responses", "sky")}
           >
             <div className="mb-5 flex items-start gap-4">
               <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300 print:bg-slate-100 print:text-slate-700">
@@ -1449,23 +1530,25 @@ export default function AdminHaccpPage() {
                 staffNameById={staffNameById}
               />
             </div>
-          </section>
+          </div>
         </section>
 
         <section
           id="step-final-check"
-          className="scroll-mt-24 grid grid-cols-1 gap-5 xl:grid-cols-[1fr_0.92fr]"
+          className="grid scroll-mt-24 grid-cols-1 gap-5 xl:grid-cols-[1fr_0.92fr]"
         >
-          <HaccpManagerFinalOverviewCard
-            managerOverview={managerOverview}
-            departmentDailyManagerSummaries={departmentDailyManagerSummaries}
-            finalCheckItems={finalCheckItems}
-            completedFinalChecks={completedFinalChecks}
-            serviceStartHref={serviceStartHref}
-            serviceEndHref={serviceEndHref}
-          />
+          <div className={getSectionClasses(activeStepKey === "final-check", "emerald")}>
+            <HaccpManagerFinalOverviewCard
+              managerOverview={managerOverview}
+              departmentDailyManagerSummaries={departmentDailyManagerSummaries}
+              finalCheckItems={finalCheckItems}
+              completedFinalChecks={completedFinalChecks}
+              serviceStartHref={serviceStartHref}
+              serviceEndHref={serviceEndHref}
+            />
+          </div>
 
-          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-white/10 backdrop-blur print:border-slate-200 print:bg-white print:shadow-none">
+          <div className={getSectionClasses(activeStepKey === "final-check", "slate")}>
             <div className="mb-5 flex items-start gap-4">
               <div className="rounded-2xl bg-white/10 p-3 text-white/80 print:bg-slate-100 print:text-slate-700">
                 <ShieldCheck className="h-5 w-5 opacity-0" />
@@ -1493,7 +1576,7 @@ export default function AdminHaccpPage() {
               serviceStartHref={serviceStartHref}
               serviceEndHref={serviceEndHref}
             />
-          </section>
+          </div>
         </section>
 
         <HaccpAssetSupportToolsCard
