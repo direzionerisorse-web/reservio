@@ -5,11 +5,13 @@ type HaccpDayStatusIntroCardProps = {
   loadingPage: boolean;
 };
 
-function pillClasses(tone: "emerald") {
+function pillClasses(tone: "emerald" | "slate") {
   switch (tone) {
     case "emerald":
-    default:
       return "border-emerald-400/20 bg-emerald-500/15 text-emerald-200";
+    case "slate":
+    default:
+      return "border-white/10 bg-white/5 text-white/70";
   }
 }
 
@@ -36,36 +38,36 @@ export default function HaccpDayStatusIntroCard({
             </span>
           </div>
           <p className="mt-1 text-sm text-white/60 print:text-slate-600">
-            Da qui il manager capisce in pochi secondi se la giornata è pulita,
-            incompleta o con criticità.
+            Primo colpo d’occhio per capire se la giornata è pulita, incompleta o da seguire subito.
           </p>
         </div>
       </div>
 
-      <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="rounded-2xl border border-white/10 bg-black/20 p-4 print:border-slate-200 print:bg-white">
-          <div className="text-xs uppercase tracking-wide text-white/45 print:text-slate-500">
+      <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+        <div className="rounded-2xl border border-white/10 bg-black/20 px-4 py-3 print:border-slate-200 print:bg-white">
+          <div className="text-[11px] uppercase tracking-wide text-white/45 print:text-slate-500">
             Data selezionata
           </div>
-          <div className="mt-2 text-lg font-semibold text-white print:text-slate-950">
+          <div className="mt-1 text-sm font-semibold text-white print:text-slate-950">
             {selectedDate}
-          </div>
-          <div className="mt-1 text-sm text-white/55 print:text-slate-600">
-            Registro HACCP unico del giorno da validare e chiudere.
           </div>
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-black/20 p-4 print:border-slate-200 print:bg-white">
-          <div className="text-xs uppercase tracking-wide text-white/45 print:text-slate-500">
-            Stato generale
+        <div className="rounded-2xl border border-white/10 bg-black/20 px-4 py-3 print:border-slate-200 print:bg-white">
+          <div className="text-[11px] uppercase tracking-wide text-white/45 print:text-slate-500">
+            Stato pagina
           </div>
-          <div className="mt-2 text-lg font-semibold text-white print:text-slate-950">
-            {loadingPage ? "Caricamento..." : "Flusso operativo attivo"}
+          <div className="mt-1 text-sm font-semibold text-white print:text-slate-950">
+            {loadingPage ? "Caricamento in corso" : "Flusso operativo attivo"}
           </div>
-          <div className="mt-1 text-sm text-white/55 print:text-slate-600">
-            Temperature, checklist, invii reparto e chiusura finale nello stesso
-            quadro.
-          </div>
+        </div>
+
+        <div
+          className={`rounded-2xl border px-4 py-3 text-sm ${loadingPage ? pillClasses("slate") : pillClasses("emerald")}`}
+        >
+          {loadingPage
+            ? "Stiamo leggendo temperature, checklist e invii reparto."
+            : "Quadro del giorno pronto per lettura e validazione manager."}
         </div>
       </div>
     </section>

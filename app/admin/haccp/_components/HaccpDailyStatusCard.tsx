@@ -33,6 +33,30 @@ function pillClasses(tone: "slate" | "amber" | "emerald" | "rose" | "sky") {
   }
 }
 
+function getPriorityTone({
+  missingTemperatureCount,
+  outOfRangeAssetCount,
+}: {
+  missingTemperatureCount: number;
+  outOfRangeAssetCount: number;
+}): "emerald" | "amber" | "rose" {
+  if (outOfRangeAssetCount > 0) return "rose";
+  if (missingTemperatureCount > 0) return "amber";
+  return "emerald";
+}
+
+function getPriorityLabel({
+  missingTemperatureCount,
+  outOfRangeAssetCount,
+}: {
+  missingTemperatureCount: number;
+  outOfRangeAssetCount: number;
+}) {
+  if (outOfRangeAssetCount > 0) return "Attenzione alta";
+  if (missingTemperatureCount > 0) return "Da completare";
+  return "Quadro pulito";
+}
+
 export default function HaccpDailyStatusCard({
   assetCount,
   loggedAssetCount,
@@ -42,51 +66,83 @@ export default function HaccpDailyStatusCard({
   closingStatus,
   recentDispatchCount,
 }: HaccpDailyStatusCardProps) {
+  const priorityTone = getPriorityTone({
+    missingTemperatureCount,
+    outOfRangeAssetCount,
+  });
+
+  const summaryItems = [
+    {
+      label: "Asset attivi",
+      value: assetCount,
+    },
+    {
+      label: "Temperature registrate",
+      value: loggedAssetCount,
+    },
+    {
+      label: "Mancanti",
+      value: missingTemperatureCount,
+    },
+    {
+      label: "Fuori range",
+      value: outOfRangeAssetCount,
+    },
+  ];
+
   return (
-    <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-sky-500/20 backdrop-blur">
+    <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-sky-500/20 backdrop-blur print:border-slate-200 print:bg-white print:shadow-none">
       <div className="flex items-start gap-4">
-        <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300">
+        <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300 print:bg-slate-100 print:text-slate-700">
           <ClipboardCheck className="h-5 w-5" />
         </div>
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold text-white">Stato rapido del giorno</h2>
+            <h2 className="text-base font-semibold text-white print:text-slate-950">
+              Stato rapido del giorno
+            </h2>
             <span
               className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("sky")}`}
             >
               Lettura veloce
             </span>
+            <span
+              className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses(priorityTone)}`}
+            >
+              {getPriorityLabel({
+                missingTemperatureCount,
+                outOfRangeAssetCount,
+              })}
+            </span>
           </div>
-          <p className="mt-1 text-sm text-white/60">
-            Colpo d’occhio immediato su asset attivi, checklist del giorno e invii reparto.
+          <p className="mt-1 text-sm text-white/60 print:text-slate-600">
+            Qui il manager capisce subito dove intervenire e cosa può lasciare sullo sfondo.
           </p>
         </div>
       </div>
 
-      <div className="mt-5 grid grid-cols-1 gap-3">
-        <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-          <div className="text-xs text-white/50">Asset attivi</div>
-          <div className="mt-1 text-lg font-semibold text-white">{assetCount}</div>
-        </div>
+      <div className="mt-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {summaryItems.map((item) => (
+          <div
+            key={item.label}
+            className="rounded-2xl border border-white/10 bg-black/20 p-4 print:border-slate-200 print:bg-white"
+          >
+            <div className="text-[11px] uppercase tracking-wide text-white/45 print:text-slate-500">
+              {item.label}
+            </div>
+            <div className="mt-1 text-lg font-semibold text-white print:text-slate-950">
+              {item.value}
+            </div>
+          </div>
+        ))}
+      </div>
 
-        <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-          <div className="text-xs text-white/50">Temperature registrate oggi</div>
-          <div className="mt-1 text-lg font-semibold text-white">{loggedAssetCount}</div>
-        </div>
-
-        <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-          <div className="text-xs text-white/50">Asset senza temperatura oggi</div>
-          <div className="mt-1 text-lg font-semibold text-white">{missingTemperatureCount}</div>
-        </div>
-
-        <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-          <div className="text-xs text-white/50">Asset fuori range</div>
-          <div className="mt-1 text-lg font-semibold text-white">{outOfRangeAssetCount}</div>
-        </div>
-
-        <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-          <div className="text-xs text-white/50">Checklist apertura</div>
+      <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
+        <div className="rounded-2xl border border-white/10 bg-black/20 p-4 print:border-slate-200 print:bg-white">
+          <div className="text-[11px] uppercase tracking-wide text-white/45 print:text-slate-500">
+            Checklist apertura
+          </div>
           <div className="mt-2">
             <span
               className={`rounded-full border px-2.5 py-1 text-xs font-medium ${pillClasses(openingStatus.tone)}`}
@@ -96,8 +152,10 @@ export default function HaccpDailyStatusCard({
           </div>
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-          <div className="text-xs text-white/50">Checklist chiusura</div>
+        <div className="rounded-2xl border border-white/10 bg-black/20 p-4 print:border-slate-200 print:bg-white">
+          <div className="text-[11px] uppercase tracking-wide text-white/45 print:text-slate-500">
+            Checklist chiusura
+          </div>
           <div className="mt-2">
             <span
               className={`rounded-full border px-2.5 py-1 text-xs font-medium ${pillClasses(closingStatus.tone)}`}
@@ -107,14 +165,13 @@ export default function HaccpDailyStatusCard({
           </div>
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-          <div className="text-xs text-white/50">Invii reparto oggi</div>
-          <div className="mt-1 text-lg font-semibold text-white">{recentDispatchCount}</div>
-        </div>
-
-        <div className="rounded-2xl border border-emerald-400/15 bg-emerald-500/5 p-4 text-sm leading-6 text-emerald-100/90">
-          Questa pagina oggi governa il blocco HACCP già vivo e ora aggancia anche il ramo
-          reparto-first: invio link, apertura e compilazione del reparto sul giorno selezionato.
+        <div className="rounded-2xl border border-white/10 bg-black/20 p-4 print:border-slate-200 print:bg-white">
+          <div className="text-[11px] uppercase tracking-wide text-white/45 print:text-slate-500">
+            Invii reparto oggi
+          </div>
+          <div className="mt-1 text-lg font-semibold text-white print:text-slate-950">
+            {recentDispatchCount}
+          </div>
         </div>
       </div>
     </section>

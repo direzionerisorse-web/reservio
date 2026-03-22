@@ -1256,6 +1256,14 @@ export default function AdminHaccpPage() {
     ],
   );
 
+  const submittedDispatchCount = useMemo(
+    () => recentDispatches.filter((row) => row.status === "submitted").length,
+    [recentDispatches],
+  );
+
+  const hasStructuredResponses = submittedDispatchCount > 0;
+  const hasRecentDispatches = recentDispatches.length > 0;
+
   return (
     <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(16,185,129,0.10),transparent_28%),radial-gradient(circle_at_right,rgba(56,189,248,0.10),transparent_24%),linear-gradient(to_bottom,#0a0f1c,#090d18,#070b14)] text-white print:bg-white print:text-slate-950">
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8 print:max-w-none print:px-0 print:py-0">
@@ -1284,7 +1292,7 @@ export default function AdminHaccpPage() {
 
         <section
           id="step-day-status"
-          className="grid scroll-mt-24 grid-cols-1 gap-5 xl:grid-cols-[1.05fr_0.95fr]"
+          className="grid scroll-mt-24 grid-cols-1 gap-5 xl:grid-cols-[1fr_1fr]"
         >
           <div className={getSectionClasses(activeStepKey === "day-status", "emerald")}>
             <HaccpDayStatusIntroCard selectedDate={selectedDate} loadingPage={loadingPage} />
@@ -1307,7 +1315,7 @@ export default function AdminHaccpPage() {
           id="step-temperatures"
           className={getSectionClasses(activeStepKey === "temperatures", "sky")}
         >
-          <div className="mb-5 flex items-start gap-4">
+          <div className="mb-4 flex items-start gap-4">
             <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300 print:bg-slate-100 print:text-slate-700">
               <Refrigerator className="h-5 w-5" />
             </div>
@@ -1324,8 +1332,7 @@ export default function AdminHaccpPage() {
                 </span>
               </div>
               <p className="mt-1 text-sm text-white/60 print:text-slate-600">
-                Qui il manager vede subito quali reparti hanno registrato, cosa manca e dove c’è
-                fuori range.
+                Vedi subito chi ha registrato, cosa manca e dove serve attenzione.
               </p>
             </div>
           </div>
@@ -1399,7 +1406,7 @@ export default function AdminHaccpPage() {
               id="step-opening"
               code="opening"
               title="Step 3 • Checklist apertura"
-              subtitle="Controlli iniziali prima del servizio: apertura, ordine e prontezza operativa."
+              subtitle="Controlli iniziali prima del servizio."
               tone="emerald"
               bundle={openingBundle}
               uiStatus={openingStatus}
@@ -1422,7 +1429,7 @@ export default function AdminHaccpPage() {
               id="step-closing"
               code="closing"
               title="Step 4 • Checklist chiusura"
-              subtitle="Controlli finali del turno: chiusura, sicurezza e base pulita per domani."
+              subtitle="Controlli finali del turno e base pulita per domani."
               tone="violet"
               bundle={closingBundle}
               uiStatus={closingStatus}
@@ -1441,12 +1448,12 @@ export default function AdminHaccpPage() {
           </div>
         </section>
 
-        <section className="grid grid-cols-1 gap-5 xl:grid-cols-[1.1fr_0.9fr]">
+        <section className="grid grid-cols-1 gap-5 xl:grid-cols-[1.02fr_0.98fr]">
           <div
             id="step-dispatch"
             className={getSectionClasses(activeStepKey === "dispatch", "sky")}
           >
-            <div className="mb-5 flex items-start gap-4">
+            <div className="mb-4 flex items-start gap-4">
               <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300 print:bg-slate-100 print:text-slate-700">
                 <Send className="h-5 w-5" />
               </div>
@@ -1459,12 +1466,11 @@ export default function AdminHaccpPage() {
                   <span
                     className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("sky")}`}
                   >
-                    Pagina pubblica dedicata
+                    Link reparto
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-white/60 print:text-slate-600">
-                  Da qui il manager lancia il link tokenizzato al reparto. Il reparto apre una
-                  pagina essenziale, non l’intero programma.
+                  Il reparto riceve una pagina essenziale, non il gestionale completo.
                 </p>
               </div>
             </div>
@@ -1490,7 +1496,7 @@ export default function AdminHaccpPage() {
             id="step-responses"
             className={getSectionClasses(activeStepKey === "responses", "sky")}
           >
-            <div className="mb-5 flex items-start gap-4">
+            <div className="mb-4 flex items-start gap-4">
               <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300 print:bg-slate-100 print:text-slate-700">
                 <CheckSquare className="h-5 w-5" />
               </div>
@@ -1503,33 +1509,47 @@ export default function AdminHaccpPage() {
                   <span
                     className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("sky")}`}
                   >
-                    Tracciabilità viva
+                    Tracciabilità
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-white/60 print:text-slate-600">
-                  Qui vedi chi ha aperto, chi ha compilato e cosa è già arrivato nel quadro unico
-                  del giorno.
+                  Qui controlli chi ha risposto e cosa è già confluito nel quadro del giorno.
                 </p>
               </div>
             </div>
 
             <HaccpDepartmentManagerSummaryGrid summaries={departmentDailyManagerSummaries} />
 
-            <div className="mt-5">
-              <HaccpStructuredDispatchResponsesCard
-                recentDispatches={recentDispatches}
-                departmentNameById={departmentNameById}
-                staffNameById={staffNameById}
-              />
-            </div>
+            {hasStructuredResponses ? (
+              <div className="mt-5">
+                <HaccpStructuredDispatchResponsesCard
+                  recentDispatches={recentDispatches}
+                  departmentNameById={departmentNameById}
+                  staffNameById={staffNameById}
+                />
+              </div>
+            ) : null}
 
-            <div className="mt-5">
-              <HaccpRecentDispatchesCard
-                recentDispatches={recentDispatches}
-                departmentNameById={departmentNameById}
-                staffNameById={staffNameById}
-              />
-            </div>
+            {hasRecentDispatches ? (
+              <details className="mt-5 rounded-2xl border border-white/10 bg-black/20 p-4 print:border-slate-200 print:bg-white">
+                <summary className="cursor-pointer list-none text-sm font-medium text-white marker:hidden print:text-slate-900">
+                  <div className="flex items-center justify-between gap-3">
+                    <span>Storico invii del giorno</span>
+                    <span className="text-xs text-white/45 print:text-slate-500">
+                      {recentDispatches.length} movimenti
+                    </span>
+                  </div>
+                </summary>
+
+                <div className="mt-4">
+                  <HaccpRecentDispatchesCard
+                    recentDispatches={recentDispatches}
+                    departmentNameById={departmentNameById}
+                    staffNameById={staffNameById}
+                  />
+                </div>
+              </details>
+            ) : null}
           </div>
         </section>
 
@@ -1566,8 +1586,7 @@ export default function AdminHaccpPage() {
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-white/60 print:text-slate-600">
-                  Ultimo ponte con inizio/fine servizio e chiusura ordinata del lavoro HACCP del
-                  giorno.
+                  Ultimo ponte con inizio e fine servizio.
                 </p>
               </div>
             </div>
