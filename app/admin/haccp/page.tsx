@@ -55,6 +55,14 @@ import {
 type AssetType = "fridge" | "freezer" | "blast_chiller" | "hot_holding" | "other";
 type ChecklistCode = "opening" | "closing";
 type ChecklistRunStatus = "open" | "completed" | "cancelled";
+type HaccpStepKey =
+  | "day-status"
+  | "temperatures"
+  | "opening"
+  | "closing"
+  | "dispatch"
+  | "responses"
+  | "final-check";
 
 type HaccpAssetRow = {
   id: string;
@@ -136,6 +144,28 @@ type TemperatureGroupView = {
   outOfRangeCount: number;
 };
 
+const HACCP_STEP_ORDER: HaccpStepKey[] = [
+  "day-status",
+  "temperatures",
+  "opening",
+  "closing",
+  "dispatch",
+  "responses",
+  "final-check",
+];
+
+function isHaccpStepKey(value: string | null): value is HaccpStepKey {
+  return (
+    value === "day-status" ||
+    value === "temperatures" ||
+    value === "opening" ||
+    value === "closing" ||
+    value === "dispatch" ||
+    value === "responses" ||
+    value === "final-check"
+  );
+}
+
 function deriveChecklistUiStatus(bundle: ChecklistBundle): {
   label: "Non iniziata" | "In corso" | "Completata";
   tone: "slate" | "amber" | "emerald";
@@ -178,13 +208,9 @@ function pillClasses(tone: "slate" | "amber" | "emerald" | "rose" | "sky" | "vio
   }
 }
 
-function getSectionClasses(isActive: boolean, tone: "slate" | "emerald" | "sky" | "violet") {
+function getSectionClasses(tone: "slate" | "emerald" | "sky" | "violet") {
   const base =
-    "scroll-mt-24 rounded-3xl border bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] backdrop-blur print:border-slate-200 print:bg-white print:shadow-none transition";
-
-  if (!isActive) {
-    return `${base} border-white/10 ring-1 ring-white/10`;
-  }
+    "rounded-3xl border bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] backdrop-blur print:border-slate-200 print:bg-white print:shadow-none transition";
 
   switch (tone) {
     case "emerald":
@@ -199,24 +225,62 @@ function getSectionClasses(isActive: boolean, tone: "slate" | "emerald" | "sky" 
   }
 }
 
-function parseStepKeyFromHref(href: string) {
-  switch (href) {
-    case "#step-day-status":
-      return "day-status";
-    case "#step-temperatures":
-      return "temperatures";
-    case "#step-opening":
-      return "opening";
-    case "#step-closing":
-      return "closing";
-    case "#step-dispatch":
-      return "dispatch";
-    case "#step-responses":
-      return "responses";
-    case "#step-final-check":
-      return "final-check";
+function getStepTitle(stepKey: HaccpStepKey) {
+  switch (stepKey) {
+    case "day-status":
+      return "Step 1 • Stato del giorno";
+    case "temperatures":
+      return "Step 2 • Temperature del giorno";
+    case "opening":
+      return "Step 3 • Checklist apertura";
+    case "closing":
+      return "Step 4 • Checklist chiusura";
+    case "dispatch":
+      return "Step 5 • Invio controlli ai reparti";
+    case "responses":
+      return "Step 6 • Risposte dei reparti";
+    case "final-check":
+      return "Step 7 • Riepilogo finale";
     default:
-      return "day-status";
+      return "Step HACCP";
+  }
+}
+
+function getStepSubtitle(stepKey: HaccpStepKey) {
+  switch (stepKey) {
+    case "day-status":
+      return "Colpo d’occhio iniziale per capire cosa è già a posto e cosa richiede attenzione.";
+    case "temperatures":
+      return "Controllo centrale del giorno con registrazioni, mancanti e fuori range.";
+    case "opening":
+      return "Controlli iniziali prima del servizio.";
+    case "closing":
+      return "Controlli finali del turno e base pulita per domani.";
+    case "dispatch":
+      return "Invio del link operativo ai reparti senza aprire il gestionale completo.";
+    case "responses":
+      return "Quadro reparto-first con risposte, compilazioni e storico del giorno.";
+    case "final-check":
+      return "Riepilogo finale manager, ponte con inizio/fine servizio e chiusura operativa.";
+    default:
+      return "";
+  }
+}
+
+function getStepTone(stepKey: HaccpStepKey): "slate" | "emerald" | "sky" | "violet" {
+  switch (stepKey) {
+    case "day-status":
+    case "opening":
+    case "final-check":
+      return "emerald";
+    case "temperatures":
+    case "dispatch":
+    case "responses":
+      return "sky";
+    case "closing":
+      return "violet";
+    default:
+      return "slate";
   }
 }
 
@@ -225,10 +289,12 @@ export default function AdminHaccpPage() {
   const searchParams = useSearchParams();
 
   const queryDate = searchParams.get("date");
+  const queryStep = searchParams.get("step");
   const initialSelectedDate = isValidISODate(queryDate) ? queryDate : getRomeISODate();
+  const initialStep: HaccpStepKey = isHaccpStepKey(queryStep) ? queryStep : "day-status";
 
   const [selectedDate, setSelectedDate] = useState<string>(initialSelectedDate);
-  const [activeStepKey, setActiveStepKey] = useState<string>("day-status");
+  const [activeStepKey, setActiveStepKey] = useState<HaccpStepKey>(initialStep);
 
   const [assets, setAssets] = useState<HaccpAssetRow[]>([]);
   const [latestLogsMap, setLatestLogsMap] = useState<Record<string, HaccpTemperatureLogRow>>({});
@@ -311,30 +377,48 @@ export default function AdminHaccpPage() {
   }, [queryDate, selectedDate]);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const hash = window.location.hash;
-    if (!hash) return;
-    setActiveStepKey(parseStepKeyFromHref(hash));
-  }, []);
-
-  const handleStepChange = useCallback((stepKey: string, href: string) => {
-    setActiveStepKey(stepKey);
-
-    if (typeof window === "undefined") return;
-
-    if (window.location.hash !== href) {
-      window.history.replaceState(null, "", href);
+    if (isHaccpStepKey(queryStep) && queryStep !== activeStepKey) {
+      setActiveStepKey(queryStep);
+      return;
     }
 
-    const targetId = href.replace(/^#/, "");
-    const element = document.getElementById(targetId);
-    if (element) {
-      element.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
+    if (!isHaccpStepKey(queryStep) && activeStepKey !== "day-status") {
+      setActiveStepKey("day-status");
     }
-  }, []);
+  }, [activeStepKey, queryStep]);
+
+  const handleStepChange = useCallback(
+    (stepKey: HaccpStepKey) => {
+      setActiveStepKey(stepKey);
+
+      if (typeof window === "undefined") return;
+
+      const params = new URLSearchParams(window.location.search);
+      params.set("step", stepKey);
+
+      if (isValidISODate(selectedDate)) {
+        params.set("date", selectedDate);
+      }
+
+      const nextQuery = params.toString();
+      const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ""}`;
+      window.history.replaceState(null, "", nextUrl);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    },
+    [selectedDate],
+  );
+
+  const handleGoToPreviousStep = useCallback(() => {
+    const currentIndex = HACCP_STEP_ORDER.indexOf(activeStepKey);
+    if (currentIndex <= 0) return;
+    handleStepChange(HACCP_STEP_ORDER[currentIndex - 1] ?? "day-status");
+  }, [activeStepKey, handleStepChange]);
+
+  const handleGoToNextStep = useCallback(() => {
+    const currentIndex = HACCP_STEP_ORDER.indexOf(activeStepKey);
+    if (currentIndex < 0 || currentIndex >= HACCP_STEP_ORDER.length - 1) return;
+    handleStepChange(HACCP_STEP_ORDER[currentIndex + 1] ?? "final-check");
+  }, [activeStepKey, handleStepChange]);
 
   const ensureChecklistRun = useCallback(
     async (checklistId: string): Promise<HaccpChecklistRunRow> => {
@@ -1264,144 +1348,139 @@ export default function AdminHaccpPage() {
   const hasStructuredResponses = submittedDispatchCount > 0;
   const hasRecentDispatches = recentDispatches.length > 0;
 
-  return (
-    <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(16,185,129,0.10),transparent_28%),radial-gradient(circle_at_right,rgba(56,189,248,0.10),transparent_24%),linear-gradient(to_bottom,#0a0f1c,#090d18,#070b14)] text-white print:bg-white print:text-slate-950">
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8 print:max-w-none print:px-0 print:py-0">
-        <HaccpManagerHeroHeader
-          selectedDate={selectedDate}
-          onSelectedDateChangeAction={setSelectedDate}
-          getRomeISODateAction={getRomeISODate}
-          isValidISODateAction={isValidISODate}
-          serviceStartHref={serviceStartHref}
-          serviceEndHref={serviceEndHref}
-          onPrintDaySummaryAction={handlePrintDaySummary}
-        />
+  const currentStepIndex = HACCP_STEP_ORDER.indexOf(activeStepKey);
+  const canGoPrevious = currentStepIndex > 0;
+  const canGoNext = currentStepIndex >= 0 && currentStepIndex < HACCP_STEP_ORDER.length - 1;
 
-        {pageError ? (
-          <section className="rounded-3xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100 shadow-[0_20px_70px_rgba(0,0,0,0.25)] print:border-slate-300 print:bg-white print:text-slate-800 print:shadow-none">
-            <div className="font-semibold">Errore modulo HACCP</div>
-            <div className="mt-1 text-rose-100/85 print:text-slate-700">{pageError}</div>
+  const renderActiveStep = () => {
+    switch (activeStepKey) {
+      case "day-status":
+        return (
+          <section className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_1fr]">
+            <div className={getSectionClasses("emerald")}>
+              <HaccpDayStatusIntroCard selectedDate={selectedDate} loadingPage={loadingPage} />
+            </div>
+
+            <div className={getSectionClasses("emerald")}>
+              <HaccpDailyStatusCard
+                assetCount={assets.length}
+                loggedAssetCount={loggedAssetCount}
+                missingTemperatureCount={missingTemperatureCount}
+                outOfRangeAssetCount={outOfRangeAssetCount}
+                openingStatus={openingStatus}
+                closingStatus={closingStatus}
+                recentDispatchCount={recentDispatches.length}
+              />
+            </div>
           </section>
-        ) : null}
+        );
 
-        <HaccpWizardStepsNav
-          wizardSteps={wizardSteps}
-          activeStepKey={activeStepKey}
-          onStepChangeAction={handleStepChange}
-        />
+      case "temperatures":
+        return (
+          <section className={getSectionClasses("sky")}>
+            <div className="mb-4 flex items-start gap-4">
+              <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300 print:bg-slate-100 print:text-slate-700">
+                <Refrigerator className="h-5 w-5" />
+              </div>
 
-        <section
-          id="step-day-status"
-          className="grid scroll-mt-24 grid-cols-1 gap-5 xl:grid-cols-[1fr_1fr]"
-        >
-          <div className={getSectionClasses(activeStepKey === "day-status", "emerald")}>
-            <HaccpDayStatusIntroCard selectedDate={selectedDate} loadingPage={loadingPage} />
-          </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base font-semibold text-white print:text-slate-950">
+                    Step 2 • Temperature del giorno
+                  </h2>
+                  <span
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("sky")}`}
+                  >
+                    Controllo centrale
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-white/60 print:text-slate-600">
+                  Vedi subito chi ha registrato, cosa manca e dove serve attenzione.
+                </p>
+              </div>
+            </div>
 
-          <div className={getSectionClasses(activeStepKey === "day-status", "emerald")}>
-            <HaccpDailyStatusCard
+            <HaccpTemperatureSectionHeader
+              selectedDate={selectedDate}
               assetCount={assets.length}
               loggedAssetCount={loggedAssetCount}
               missingTemperatureCount={missingTemperatureCount}
               outOfRangeAssetCount={outOfRangeAssetCount}
-              openingStatus={openingStatus}
-              closingStatus={closingStatus}
-              recentDispatchCount={recentDispatches.length}
+              departmentCount={temperatureGroups.length}
             />
-          </div>
-        </section>
 
-        <section
-          id="step-temperatures"
-          className={getSectionClasses(activeStepKey === "temperatures", "sky")}
-        >
-          <div className="mb-4 flex items-start gap-4">
-            <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300 print:bg-slate-100 print:text-slate-700">
-              <Refrigerator className="h-5 w-5" />
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-semibold text-white print:text-slate-950">
-                  Step 2 • Temperature del giorno
-                </h2>
-                <span
-                  className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("sky")}`}
-                >
-                  Controllo centrale
-                </span>
+            {temperatureSaveError ? (
+              <div className="mt-4 rounded-2xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100 print:border-slate-300 print:bg-white print:text-slate-800">
+                {temperatureSaveError}
               </div>
-              <p className="mt-1 text-sm text-white/60 print:text-slate-600">
-                Vedi subito chi ha registrato, cosa manca e dove serve attenzione.
-              </p>
-            </div>
-          </div>
+            ) : null}
 
-          <HaccpTemperatureSectionHeader
-            selectedDate={selectedDate}
-            assetCount={assets.length}
-            loggedAssetCount={loggedAssetCount}
-            missingTemperatureCount={missingTemperatureCount}
-            outOfRangeAssetCount={outOfRangeAssetCount}
-            departmentCount={temperatureGroups.length}
-          />
-
-          {temperatureSaveError ? (
-            <div className="mt-4 rounded-2xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100 print:border-slate-300 print:bg-white print:text-slate-800">
-              {temperatureSaveError}
-            </div>
-          ) : null}
-
-          {temperatureSaveSuccess ? (
-            <div className="mt-4 rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-4 text-sm text-emerald-100 print:border-slate-300 print:bg-white print:text-slate-800">
-              {temperatureSaveSuccess}
-            </div>
-          ) : null}
-
-          <div className="mt-5 space-y-5">
-            {loadingPage ? (
-              <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70 print:border-slate-200 print:bg-white print:text-slate-700">
-                Caricamento assets e temperature del giorno...
+            {temperatureSaveSuccess ? (
+              <div className="mt-4 rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-4 text-sm text-emerald-100 print:border-slate-300 print:bg-white print:text-slate-800">
+                {temperatureSaveSuccess}
               </div>
-            ) : assets.length === 0 ? (
-              <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70 print:border-slate-200 print:bg-white print:text-slate-700">
-                Nessun asset HACCP attivo. Crea almeno un frigo, freezer o altra attrezzatura dal
-                blocco strumenti qui sotto.
-              </div>
-            ) : (
-              temperatureGroups.map((group) => (
-                <div key={group.groupName} className="space-y-3">
-                  <HaccpTemperatureGroupSummary
-                    groupName={group.groupName}
-                    loggedCount={group.loggedCount}
-                    totalCount={group.groupAssets.length}
-                    missingCount={group.missingCount}
-                    outOfRangeCount={group.outOfRangeCount}
-                  />
+            ) : null}
 
-                  <HaccpTemperatureDepartmentGroup
-                    groupName={group.groupName}
-                    groupAssets={group.groupAssets}
-                    latestLogsMap={latestLogsMap}
-                    temperatureDrafts={temperatureDrafts}
-                    selectedDate={selectedDate}
-                    savingTemperatureForAssetId={savingTemperatureForAssetId}
-                    onTemperatureDraftChangeAction={(assetId, nextDraft) =>
-                      setTemperatureDrafts((prev) => ({
-                        ...prev,
-                        [assetId]: nextDraft,
-                      }))
-                    }
-                    onSaveTemperatureAction={(asset) => void handleSaveTemperature(asset)}
-                  />
+            <div className="mt-5 space-y-5">
+              {loadingPage ? (
+                <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70 print:border-slate-200 print:bg-white print:text-slate-700">
+                  Caricamento assets e temperature del giorno...
                 </div>
-              ))
-            )}
-          </div>
-        </section>
+              ) : assets.length === 0 ? (
+                <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70 print:border-slate-200 print:bg-white print:text-slate-700">
+                  Nessun asset HACCP attivo. Crea almeno un frigo, freezer o altra attrezzatura dal
+                  blocco strumenti qui sotto.
+                </div>
+              ) : (
+                temperatureGroups.map((group) => (
+                  <div key={group.groupName} className="space-y-3">
+                    <HaccpTemperatureGroupSummary
+                      groupName={group.groupName}
+                      loggedCount={group.loggedCount}
+                      totalCount={group.groupAssets.length}
+                      missingCount={group.missingCount}
+                      outOfRangeCount={group.outOfRangeCount}
+                    />
 
-        <section className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-          <div className={getSectionClasses(activeStepKey === "opening", "emerald")}>
+                    <HaccpTemperatureDepartmentGroup
+                      groupName={group.groupName}
+                      groupAssets={group.groupAssets}
+                      latestLogsMap={latestLogsMap}
+                      temperatureDrafts={temperatureDrafts}
+                      selectedDate={selectedDate}
+                      savingTemperatureForAssetId={savingTemperatureForAssetId}
+                      onTemperatureDraftChangeAction={(assetId, nextDraft) =>
+                        setTemperatureDrafts((prev) => ({
+                          ...prev,
+                          [assetId]: nextDraft,
+                        }))
+                      }
+                      onSaveTemperatureAction={(asset) => void handleSaveTemperature(asset)}
+                    />
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="mt-5">
+              <HaccpAssetSupportToolsCard
+                assetDraft={assetDraft}
+                departments={departments}
+                departmentIdByName={departmentIdByName}
+                assetSaveError={assetSaveError}
+                assetSaveSuccess={assetSaveSuccess}
+                savingAsset={savingAsset}
+                restaurantId={restaurantId}
+                onAssetDraftChangeAction={(updater) => setAssetDraft(updater)}
+                onCreateAssetAction={() => void handleCreateAsset()}
+              />
+            </div>
+          </section>
+        );
+
+      case "opening":
+        return (
+          <section className={getSectionClasses("emerald")}>
             <HaccpChecklistSectionCard
               id="step-opening"
               code="opening"
@@ -1422,9 +1501,12 @@ export default function AdminHaccpPage() {
               }
               onChecklistItemUpdateAction={handleChecklistItemUpdate}
             />
-          </div>
+          </section>
+        );
 
-          <div className={getSectionClasses(activeStepKey === "closing", "violet")}>
+      case "closing":
+        return (
+          <section className={getSectionClasses("violet")}>
             <HaccpChecklistSectionCard
               id="step-closing"
               code="closing"
@@ -1445,14 +1527,12 @@ export default function AdminHaccpPage() {
               }
               onChecklistItemUpdateAction={handleChecklistItemUpdate}
             />
-          </div>
-        </section>
+          </section>
+        );
 
-        <section className="grid grid-cols-1 gap-5 xl:grid-cols-[1.02fr_0.98fr]">
-          <div
-            id="step-dispatch"
-            className={getSectionClasses(activeStepKey === "dispatch", "sky")}
-          >
+      case "dispatch":
+        return (
+          <section className={getSectionClasses("sky")}>
             <div className="mb-4 flex items-start gap-4">
               <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300 print:bg-slate-100 print:text-slate-700">
                 <Send className="h-5 w-5" />
@@ -1490,12 +1570,12 @@ export default function AdminHaccpPage() {
               onDispatchDraftChangeAction={(updater) => setDispatchDraft(updater)}
               onCreateDispatchAction={handleCreateDispatch}
             />
-          </div>
+          </section>
+        );
 
-          <div
-            id="step-responses"
-            className={getSectionClasses(activeStepKey === "responses", "sky")}
-          >
+      case "responses":
+        return (
+          <section className={getSectionClasses("sky")}>
             <div className="mb-4 flex items-start gap-4">
               <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300 print:bg-slate-100 print:text-slate-700">
                 <CheckSquare className="h-5 w-5" />
@@ -1550,65 +1630,128 @@ export default function AdminHaccpPage() {
                 </div>
               </details>
             ) : null}
-          </div>
-        </section>
+          </section>
+        );
 
-        <section
-          id="step-final-check"
-          className="grid scroll-mt-24 grid-cols-1 gap-5 xl:grid-cols-[1fr_0.92fr]"
-        >
-          <div className={getSectionClasses(activeStepKey === "final-check", "emerald")}>
-            <HaccpManagerFinalOverviewCard
-              managerOverview={managerOverview}
-              departmentDailyManagerSummaries={departmentDailyManagerSummaries}
-              finalCheckItems={finalCheckItems}
-              completedFinalChecks={completedFinalChecks}
-              serviceStartHref={serviceStartHref}
-              serviceEndHref={serviceEndHref}
-            />
-          </div>
-
-          <div className={getSectionClasses(activeStepKey === "final-check", "slate")}>
-            <div className="mb-5 flex items-start gap-4">
-              <div className="rounded-2xl bg-white/10 p-3 text-white/80 print:bg-slate-100 print:text-slate-700">
-                <ShieldCheck className="h-5 w-5 opacity-0" />
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base font-semibold text-white print:text-slate-950">
-                    Chiusura operativa e stampa
-                  </h2>
-                  <span
-                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("slate")}`}
-                  >
-                    Fase finale
-                  </span>
-                </div>
-                <p className="mt-1 text-sm text-white/60 print:text-slate-600">
-                  Ultimo ponte con inizio e fine servizio.
-                </p>
-              </div>
+      case "final-check":
+        return (
+          <section className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_0.92fr]">
+            <div className={getSectionClasses("emerald")}>
+              <HaccpManagerFinalOverviewCard
+                managerOverview={managerOverview}
+                departmentDailyManagerSummaries={departmentDailyManagerSummaries}
+                finalCheckItems={finalCheckItems}
+                completedFinalChecks={completedFinalChecks}
+                serviceStartHref={serviceStartHref}
+                serviceEndHref={serviceEndHref}
+              />
             </div>
 
-            <HaccpServiceBridgeCard
-              serviceStartHref={serviceStartHref}
-              serviceEndHref={serviceEndHref}
-            />
-          </div>
-        </section>
+            <div className={getSectionClasses("slate")}>
+              <div className="mb-5 flex items-start gap-4">
+                <div className="rounded-2xl bg-white/10 p-3 text-white/80 print:bg-slate-100 print:text-slate-700">
+                  <ShieldCheck className="h-5 w-5 opacity-0" />
+                </div>
 
-        <HaccpAssetSupportToolsCard
-          assetDraft={assetDraft}
-          departments={departments}
-          departmentIdByName={departmentIdByName}
-          assetSaveError={assetSaveError}
-          assetSaveSuccess={assetSaveSuccess}
-          savingAsset={savingAsset}
-          restaurantId={restaurantId}
-          onAssetDraftChangeAction={(updater) => setAssetDraft(updater)}
-          onCreateAssetAction={() => void handleCreateAsset()}
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-base font-semibold text-white print:text-slate-950">
+                      Chiusura operativa e stampa
+                    </h2>
+                    <span
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("slate")}`}
+                    >
+                      Fase finale
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm text-white/60 print:text-slate-600">
+                    Ultimo ponte con inizio e fine servizio.
+                  </p>
+                </div>
+              </div>
+
+              <HaccpServiceBridgeCard
+                serviceStartHref={serviceStartHref}
+                serviceEndHref={serviceEndHref}
+              />
+            </div>
+          </section>
+        );
+
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(16,185,129,0.10),transparent_28%),radial-gradient(circle_at_right,rgba(56,189,248,0.10),transparent_24%),linear-gradient(to_bottom,#0a0f1c,#090d18,#070b14)] text-white print:bg-white print:text-slate-950">
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8 print:max-w-none print:px-0 print:py-0">
+        <HaccpManagerHeroHeader
+          selectedDate={selectedDate}
+          onSelectedDateChangeAction={setSelectedDate}
+          getRomeISODateAction={getRomeISODate}
+          isValidISODateAction={isValidISODate}
+          serviceStartHref={serviceStartHref}
+          serviceEndHref={serviceEndHref}
+          onPrintDaySummaryAction={handlePrintDaySummary}
         />
+
+        {pageError ? (
+          <section className="rounded-3xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100 shadow-[0_20px_70px_rgba(0,0,0,0.25)] print:border-slate-300 print:bg-white print:text-slate-800 print:shadow-none">
+            <div className="font-semibold">Errore modulo HACCP</div>
+            <div className="mt-1 text-rose-100/85 print:text-slate-700">{pageError}</div>
+          </section>
+        ) : null}
+
+        <HaccpWizardStepsNav
+          wizardSteps={wizardSteps}
+          activeStepKey={activeStepKey}
+          onStepChangeAction={handleStepChange}
+        />
+
+        <section className={getSectionClasses(getStepTone(activeStepKey))}>
+          <div className="flex flex-col gap-4 border-b border-white/10 pb-4 print:border-slate-200 md:flex-row md:items-end md:justify-between">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-lg font-semibold text-white print:text-slate-950">
+                  {getStepTitle(activeStepKey)}
+                </h1>
+                <span
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses(
+                    getStepTone(activeStepKey) === "violet" ? "violet" : getStepTone(activeStepKey),
+                  )}`}
+                >
+                  Step attivo
+                </span>
+              </div>
+              <p className="mt-1 text-sm text-white/60 print:text-slate-600">
+                {getStepSubtitle(activeStepKey)}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleGoToPreviousStep}
+                disabled={!canGoPrevious}
+                className="rounded-2xl border border-white/10 bg-black/20 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-50 print:hidden"
+              >
+                Step precedente
+              </button>
+
+              <button
+                type="button"
+                onClick={handleGoToNextStep}
+                disabled={!canGoNext}
+                className="rounded-2xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50 print:hidden"
+              >
+                Step successivo
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-5">{renderActiveStep()}</div>
+        </section>
       </div>
     </main>
   );

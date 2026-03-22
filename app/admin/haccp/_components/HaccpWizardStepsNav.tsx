@@ -10,7 +10,16 @@ type HaccpWizardStepItem = {
 type HaccpWizardStepsNavProps = {
   wizardSteps: HaccpWizardStepItem[];
   activeStepKey: string;
-  onStepChangeAction: (stepKey: string, href: string) => void;
+  onStepChangeAction: (
+    stepKey:
+      | "day-status"
+      | "temperatures"
+      | "opening"
+      | "closing"
+      | "dispatch"
+      | "responses"
+      | "final-check",
+  ) => void;
 };
 
 function pillClasses(tone: "slate" | "amber" | "emerald" | "sky") {
@@ -76,10 +85,10 @@ export default function HaccpWizardStepsNav({
       <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-4 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-white/10 backdrop-blur">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="text-sm font-semibold text-white">Percorso HACCP del giorno</div>
-          <div className="text-xs text-white/45">Apri subito il punto operativo giusto.</div>
+          <div className="text-xs text-white/45">Mostra un solo step alla volta.</div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-7">
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-7">
           {wizardSteps.map((step) => {
             const tone = getStepTone(step.key);
             const isActive = step.key === activeStepKey;
@@ -88,7 +97,18 @@ export default function HaccpWizardStepsNav({
               <button
                 key={step.key}
                 type="button"
-                onClick={() => onStepChangeAction(step.key, step.href)}
+                onClick={() =>
+                  onStepChangeAction(
+                    step.key as
+                      | "day-status"
+                      | "temperatures"
+                      | "opening"
+                      | "closing"
+                      | "dispatch"
+                      | "responses"
+                      | "final-check",
+                  )
+                }
                 aria-pressed={isActive}
                 className={`rounded-2xl border p-3 text-left transition ${getStepButtonClasses(
                   isActive,
@@ -101,24 +121,13 @@ export default function HaccpWizardStepsNav({
                       tone,
                     )}`}
                   >
-                    {isActive ? "Attivo" : step.completed ? "Pronto" : "Da fare"}
+                    {isActive ? "Aperto" : step.completed ? "Pronto" : "Da fare"}
                   </span>
 
                   <span className="text-[10px] text-white/45">{step.metric}</span>
                 </div>
 
-                <div className="mt-3 flex items-center gap-2">
-                  <div
-                    className={`h-2.5 w-2.5 rounded-full ${
-                      isActive
-                        ? "bg-cyan-300 shadow-[0_0_14px_rgba(103,232,249,0.55)]"
-                        : step.completed
-                          ? "bg-emerald-300"
-                          : "bg-white/20"
-                    }`}
-                  />
-                  <div className="text-sm font-semibold text-white">{step.title}</div>
-                </div>
+                <div className="mt-3 text-sm font-semibold text-white">{step.title}</div>
 
                 <div className="mt-1 line-clamp-2 text-[11px] leading-5 text-white/55">
                   {step.subtitle}
