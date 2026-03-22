@@ -1,30 +1,8 @@
-type HaccpWizardStepItem = {
-  key: string;
-  href: string;
-  title: string;
-  subtitle: string;
-  metric: string;
-  completed: boolean;
-};
+"use client";
 
-type HaccpWizardStepsNavProps = {
-  wizardSteps: HaccpWizardStepItem[];
-  activeStepKey: string;
-  onStepChangeAction: (
-    stepKey:
-      | "day-status"
-      | "temperatures"
-      | "opening"
-      | "closing"
-      | "dispatch"
-      | "responses"
-      | "final-check",
-  ) => void;
-};
+import { useMemo, useState } from "react";
 
-type StepTone = "slate" | "amber" | "emerald" | "sky";
-type StepResponsibilityTone = "sky" | "emerald";
-type HaccpStepKey =
+type HaccpWizardStepKey =
   | "day-status"
   | "temperatures"
   | "opening"
@@ -32,6 +10,48 @@ type HaccpStepKey =
   | "dispatch"
   | "responses"
   | "final-check";
+
+type HaccpWizardStepResponsibility = "auto" | "manager";
+
+type HaccpWizardStepIncompleteReason = {
+  code:
+    | "loading-page"
+    | "no-assets"
+    | "missing-temperatures"
+    | "out-of-range-temperatures"
+    | "opening-not-started"
+    | "opening-in-progress"
+    | "closing-not-started"
+    | "closing-in-progress"
+    | "no-dispatches"
+    | "departments-not-ready"
+    | "departments-critical"
+    | "departments-missing"
+    | "final-checks-incomplete";
+  label: string;
+};
+
+type HaccpWizardStepItem = {
+  key: HaccpWizardStepKey;
+  href: string;
+  title: string;
+  subtitle: string;
+  metric: string;
+  completed: boolean;
+  responsibility?: HaccpWizardStepResponsibility;
+  incompleteSummary?: string | null;
+  incompleteReasons?: HaccpWizardStepIncompleteReason[];
+  focusTargetId?: string | null;
+};
+
+type HaccpWizardStepsNavProps = {
+  wizardSteps: HaccpWizardStepItem[];
+  activeStepKey: string;
+  onStepChangeAction: (stepKey: HaccpWizardStepKey) => void;
+};
+
+type StepTone = "slate" | "amber" | "emerald" | "sky";
+type StepResponsibilityTone = "sky" | "emerald";
 
 function pillClasses(tone: "slate" | "amber" | "emerald" | "sky") {
   switch (tone) {
@@ -90,9 +110,17 @@ function getStepNumberLabel(stepKey: string) {
 }
 
 function getStepResponsibility(
-  stepKey: string,
+  step: HaccpWizardStepItem,
 ): { label: "Autocompilato" | "A cura del manager"; tone: StepResponsibilityTone } {
-  switch (stepKey) {
+  if (step.responsibility === "auto") {
+    return { label: "Autocompilato", tone: "sky" };
+  }
+
+  if (step.responsibility === "manager") {
+    return { label: "A cura del manager", tone: "emerald" };
+  }
+
+  switch (step.key) {
     case "day-status":
     case "responses":
       return { label: "Autocompilato", tone: "sky" };
@@ -106,24 +134,24 @@ function getStepResponsibility(
   }
 }
 
-function getIncompleteStepMessage(stepKey: string, title: string) {
+function getFallbackIncompleteStepMessage(stepKey: string, title: string) {
   switch (stepKey) {
     case "day-status":
-      return `La fase "${title}" non è ancora completa.\n\nControlla il quadro iniziale del giorno e verifica se ci sono elementi ancora da leggere o validare.`;
+      return `La fase "${title}" non è ancora completa. Controlla il quadro iniziale del giorno e verifica se ci sono elementi ancora da leggere o validare.`;
     case "temperatures":
-      return `La fase "${title}" non è ancora completa.\n\nCi sono temperature del giorno da registrare oppure valori da controllare.`;
+      return `La fase "${title}" non è ancora completa. Ci sono temperature del giorno da registrare oppure valori da controllare.`;
     case "opening":
-      return `La fase "${title}" non è ancora completa.\n\nCompleta i controlli iniziali prima del servizio.`;
+      return `La fase "${title}" non è ancora completa. Completa i controlli iniziali prima del servizio.`;
     case "closing":
-      return `La fase "${title}" non è ancora completa.\n\nManca ancora parte della chiusura operativa del turno.`;
+      return `La fase "${title}" non è ancora completa. Manca ancora parte della chiusura operativa del turno.`;
     case "dispatch":
-      return `La fase "${title}" non è ancora completa.\n\nVerifica gli invii ai reparti o crea il link operativo mancante.`;
+      return `La fase "${title}" non è ancora completa. Verifica gli invii ai reparti o crea il link operativo mancante.`;
     case "responses":
-      return `La fase "${title}" non è ancora completa.\n\nControlla le risposte dei reparti e cosa non è ancora rientrato nel quadro del giorno.`;
+      return `La fase "${title}" non è ancora completa. Controlla le risposte dei reparti e cosa non è ancora rientrato nel quadro del giorno.`;
     case "final-check":
-      return `La fase "${title}" non è ancora completa.\n\nChiudi i punti residui prima della stampa finale.`;
+      return `La fase "${title}" non è ancora completa. Chiudi i punti residui prima della stampa finale.`;
     default:
-      return `La fase "${title}" non è ancora completa.\n\nApri lo step e completa i punti mancanti.`;
+      return `La fase "${title}" non è ancora completa. Apri lo step e completa i punti mancanti.`;
   }
 }
 
@@ -186,20 +214,39 @@ export default function HaccpWizardStepsNav({
   activeStepKey,
   onStepChangeAction,
 }: HaccpWizardStepsNavProps) {
+  const [pendingStep, setPendingStep] = useState<HaccpWizardStepItem | null>(null);
+
   const activeIndex = wizardSteps.findIndex((step) => step.key === activeStepKey);
   const progressPercent =
     wizardSteps.length > 0 && activeIndex >= 0
       ? Math.max(8, Math.round(((activeIndex + 1) / wizardSteps.length) * 100))
       : 8;
 
-  const handleStepClick = (step: HaccpWizardStepItem) => {
-    const stepKey = step.key as HaccpStepKey;
+  const pendingStepMessage = useMemo(() => {
+    if (!pendingStep) return null;
+    return (
+      pendingStep.incompleteSummary ||
+      getFallbackIncompleteStepMessage(pendingStep.key, pendingStep.title)
+    );
+  }, [pendingStep]);
 
-    if (!step.completed && typeof window !== "undefined") {
-      window.alert(getIncompleteStepMessage(step.key, step.title));
+  const handleStepClick = (step: HaccpWizardStepItem) => {
+    if (!step.completed) {
+      setPendingStep(step);
+      return;
     }
 
-    onStepChangeAction(stepKey);
+    onStepChangeAction(step.key);
+  };
+
+  const handleOpenPendingStep = () => {
+    if (!pendingStep) return;
+    onStepChangeAction(pendingStep.key);
+    setPendingStep(null);
+  };
+
+  const handleClosePendingStep = () => {
+    setPendingStep(null);
   };
 
   return (
@@ -246,7 +293,7 @@ export default function HaccpWizardStepsNav({
           {wizardSteps.map((step) => {
             const tone = getStepTone(step.key);
             const isActive = step.key === activeStepKey;
-            const responsibility = getStepResponsibility(step.key);
+            const responsibility = getStepResponsibility(step);
             const isIncomplete = !step.completed;
 
             return (
@@ -358,6 +405,71 @@ export default function HaccpWizardStepsNav({
           })}
         </div>
       </div>
+
+      {pendingStep ? (
+        <div className="fixed inset-0 z-[140] flex items-center justify-center bg-slate-950/72 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg overflow-hidden rounded-[28px] border border-white/10 bg-[linear-gradient(180deg,rgba(15,23,42,0.98),rgba(8,15,28,0.98))] shadow-[0_30px_120px_rgba(0,0,0,0.45)] ring-1 ring-white/10">
+            <div className="border-b border-white/8 px-5 py-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full border border-amber-400/20 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-200">
+                  Fase da completare
+                </span>
+
+                <span
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses(
+                    getStepResponsibility(pendingStep).tone,
+                  )}`}
+                >
+                  {getStepResponsibility(pendingStep).label}
+                </span>
+              </div>
+
+              <h3 className="mt-3 text-lg font-semibold text-white">{pendingStep.title}</h3>
+
+              <p className="mt-2 text-sm leading-6 text-white/65">{pendingStepMessage}</p>
+            </div>
+
+            <div className="px-5 py-4">
+              {pendingStep.incompleteReasons && pendingStep.incompleteReasons.length > 0 ? (
+                <div className="rounded-[22px] border border-white/8 bg-black/20 p-4">
+                  <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
+                    Punti da verificare
+                  </div>
+
+                  <div className="mt-3 space-y-2">
+                    {pendingStep.incompleteReasons.map((reason) => (
+                      <div
+                        key={reason.code}
+                        className="rounded-2xl border border-white/8 bg-white/[0.03] px-3 py-2.5 text-sm text-white/78"
+                      >
+                        {reason.label}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={handleClosePendingStep}
+                  className="inline-flex items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm font-medium text-white/80 transition hover:bg-white/[0.08] hover:text-white"
+                >
+                  Resta qui
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleOpenPendingStep}
+                  className="inline-flex items-center justify-center rounded-2xl bg-amber-400 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-amber-300"
+                >
+                  Apri fase e completa
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }
