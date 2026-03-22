@@ -348,6 +348,15 @@ function getResponsibilityBadge(step: HaccpWizardStep | undefined): {
   return { label: "A cura del manager", tone: "emerald" };
 }
 
+function slugifyForDom(value: string) {
+  return value
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
 export default function AdminHaccpPage() {
   const { restaurantId } = useRestaurantStore();
   const searchParams = useSearchParams();
@@ -1057,7 +1066,12 @@ export default function AdminHaccpPage() {
   }, []);
 
   const handleChecklistItemUpdate = useCallback(
-    async (code: ChecklistCode, item: HaccpChecklistItemRow, okValue: boolean, noteValue: string) => {
+    async (
+      code: ChecklistCode,
+      item: HaccpChecklistItemRow,
+      okValue: boolean,
+      noteValue: string,
+    ) => {
       if (!restaurantId) {
         setChecklistError("Seleziona un ristorante prima di operare su HACCP.");
         setChecklistSuccess(null);
@@ -1154,7 +1168,8 @@ export default function AdminHaccpPage() {
     setDispatchSuccess(null);
 
     try {
-      const selectedStaff = staffPeople.find((staff) => staff.id === dispatchDraft.staffId) ?? null;
+      const selectedStaff =
+        staffPeople.find((staff) => staff.id === dispatchDraft.staffId) ?? null;
       const scopeLabel = normalizeDispatchScopeLabel(dispatchDraft.scope);
 
       const response = await fetch("/api/admin/haccp/dispatch", {
@@ -1430,22 +1445,106 @@ export default function AdminHaccpPage() {
     Math.round((currentStepNumber / totalSteps) * 100),
   );
 
+  const firstTemperatureAttentionGroupId = useMemo(() => {
+    const firstGroup = temperatureGroups.find(
+      (group) => group.missingCount > 0 || group.outOfRangeCount > 0,
+    );
+    if (!firstGroup) return null;
+    return `step-temperatures-group-${slugifyForDom(firstGroup.groupName)}`;
+  }, [temperatureGroups]);
+
+  const currentIncompleteTarget = useMemo(() => {
+    if (!activeWizardStep || activeWizardStep.completed) {
+      return {
+        id: null as string | null,
+        label: "Punto completato",
+      };
+    }
+
+    switch (activeStepKey) {
+      case "temperatures":
+        if (assets.length === 0) {
+          return {
+            id: "step-temperatures-tools",
+            label: "Vai agli strumenti HACCP",
+          };
+        }
+
+        if (firstTemperatureAttentionGroupId) {
+          return {
+            id: firstTemperatureAttentionGroupId,
+            label: "Vai al primo reparto da controllare",
+          };
+        }
+
+        return {
+          id: "step-temperatures",
+          label: "Vai al blocco temperature",
+        };
+
+      case "responses":
+        return {
+          id: "step-responses-summary",
+          label: "Vai al riepilogo reparti",
+        };
+
+      case "final-check":
+        return {
+          id: "step-final-check-main",
+          label: "Vai al riepilogo finale",
+        };
+
+      case "dispatch":
+        return {
+          id: "step-dispatch",
+          label: "Vai all’invio reparti",
+        };
+
+      case "opening":
+        return {
+          id: "step-opening",
+          label: "Vai alla checklist apertura",
+        };
+
+      case "closing":
+        return {
+          id: "step-closing",
+          label: "Vai alla checklist chiusura",
+        };
+
+      case "day-status":
+      default:
+        return {
+          id: activeWizardStep.focusTargetId || `step-${activeStepKey}`,
+          label: "Vai al blocco da completare",
+        };
+    }
+  }, [
+    activeStepKey,
+    activeWizardStep,
+    assets.length,
+    firstTemperatureAttentionGroupId,
+  ]);
+
   const scrollToCurrentIncompleteTarget = useCallback(() => {
     if (typeof window === "undefined") return;
 
-    const targetId = activeWizardStep?.focusTargetId || `step-${activeStepKey}`;
-    const target = document.getElementById(targetId);
+    const targetId = currentIncompleteTarget.id;
+    if (!targetId) return;
 
+    const target = document.getElementById(targetId);
     if (target) {
       target.scrollIntoView({ behavior: "smooth", block: "start" });
     }
-  }, [activeStepKey, activeWizardStep]);
+  }, [currentIncompleteTarget.id]);
 
   useEffect(() => {
     if (!activeWizardStep || activeWizardStep.completed) return;
 
     const timeout = window.setTimeout(() => {
-      const targetId = activeWizardStep.focusTargetId || `step-${activeStepKey}`;
+      const targetId = currentIncompleteTarget.id;
+      if (!targetId) return;
+
       const target = document.getElementById(targetId);
       if (target) {
         target.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1453,7 +1552,7 @@ export default function AdminHaccpPage() {
     }, 220);
 
     return () => window.clearTimeout(timeout);
-  }, [activeStepKey, activeWizardStep]);
+  }, [activeWizardStep, currentIncompleteTarget.id]);
 
   const renderActiveStep = () => {
     switch (activeStepKey) {
@@ -1536,7 +1635,11 @@ export default function AdminHaccpPage() {
                 </div>
               ) : (
                 temperatureGroups.map((group) => (
-                  <div key={group.groupName} className="space-y-3">
+                  <div
+                    key={group.groupName}
+                    id={`step-temperatures-group-${slugifyForDom(group.groupName)}`}
+                    className="space-y-3"
+                  >
                     <HaccpTemperatureGroupSummary
                       groupName={group.groupName}
                       loggedCount={group.loggedCount}
@@ -1701,7 +1804,9 @@ export default function AdminHaccpPage() {
               </div>
             </div>
 
-            <HaccpDepartmentManagerSummaryGrid summaries={departmentDailyManagerSummaries} />
+            <div id="step-responses-summary">
+              <HaccpDepartmentManagerSummaryGrid summaries={departmentDailyManagerSummaries} />
+            </div>
 
             {hasStructuredResponses ? (
               <div className="mt-4">
@@ -1738,8 +1843,11 @@ export default function AdminHaccpPage() {
 
       case "final-check":
         return (
-          <section id="step-final-check" className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_0.92fr]">
-            <div className={getSectionClasses("emerald")}>
+          <section
+            id="step-final-check"
+            className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_0.92fr]"
+          >
+            <div id="step-final-check-main" className={getSectionClasses("emerald")}>
               <HaccpManagerFinalOverviewCard
                 managerOverview={managerOverview}
                 departmentDailyManagerSummaries={departmentDailyManagerSummaries}
@@ -2007,7 +2115,7 @@ export default function AdminHaccpPage() {
                       onClick={scrollToCurrentIncompleteTarget}
                       className="rounded-2xl bg-amber-400 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-amber-300 print:hidden"
                     >
-                      Vai al punto da completare
+                      {currentIncompleteTarget.label}
                     </button>
 
                     <button
