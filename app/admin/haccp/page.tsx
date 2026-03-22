@@ -193,15 +193,15 @@ function deriveChecklistUiStatus(bundle: ChecklistBundle): {
 function pillClasses(tone: "slate" | "amber" | "emerald" | "rose" | "sky" | "violet") {
   switch (tone) {
     case "amber":
-      return "border-amber-400/20 bg-amber-500/15 text-amber-200";
+      return "border-amber-400/25 bg-amber-500/15 text-amber-200";
     case "emerald":
-      return "border-emerald-400/20 bg-emerald-500/15 text-emerald-200";
+      return "border-emerald-400/25 bg-emerald-500/15 text-emerald-200";
     case "rose":
-      return "border-rose-400/20 bg-rose-500/15 text-rose-200";
+      return "border-rose-400/25 bg-rose-500/15 text-rose-200";
     case "sky":
-      return "border-sky-400/20 bg-sky-500/15 text-sky-200";
+      return "border-sky-400/25 bg-sky-500/15 text-sky-200";
     case "violet":
-      return "border-violet-400/20 bg-violet-500/15 text-violet-200";
+      return "border-violet-400/25 bg-violet-500/15 text-violet-200";
     case "slate":
     default:
       return "border-white/10 bg-white/5 text-white/70";
@@ -210,39 +210,70 @@ function pillClasses(tone: "slate" | "amber" | "emerald" | "rose" | "sky" | "vio
 
 function getSectionClasses(tone: "slate" | "emerald" | "sky" | "violet") {
   const base =
-    "rounded-3xl border bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] backdrop-blur print:border-slate-200 print:bg-white print:shadow-none transition";
+    "rounded-[26px] border bg-white/[0.035] p-4 shadow-[0_22px_80px_rgba(0,0,0,0.28)] backdrop-blur-xl print:border-slate-200 print:bg-white print:shadow-none transition";
 
   switch (tone) {
     case "emerald":
-      return `${base} border-emerald-400/25 ring-1 ring-emerald-400/20`;
+      return `${base} border-emerald-400/20 ring-1 ring-emerald-400/15`;
     case "sky":
-      return `${base} border-sky-400/25 ring-1 ring-sky-400/20`;
+      return `${base} border-sky-400/20 ring-1 ring-sky-400/15`;
     case "violet":
-      return `${base} border-violet-400/25 ring-1 ring-violet-400/20`;
+      return `${base} border-violet-400/20 ring-1 ring-violet-400/15`;
     case "slate":
     default:
-      return `${base} border-white/15 ring-1 ring-white/15`;
+      return `${base} border-white/12 ring-1 ring-white/10`;
+  }
+}
+
+function getActiveStepShellClasses(tone: "slate" | "emerald" | "sky" | "violet") {
+  const base =
+    "relative overflow-hidden rounded-[30px] border bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.03))] p-4 shadow-[0_26px_90px_rgba(0,0,0,0.34)] backdrop-blur-xl print:border-slate-200 print:bg-white print:shadow-none";
+
+  switch (tone) {
+    case "emerald":
+      return `${base} border-emerald-400/30 ring-1 ring-emerald-300/30 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-24 before:bg-[radial-gradient(circle_at_top,rgba(16,185,129,0.26),transparent_72%)] before:content-['']`;
+    case "sky":
+      return `${base} border-sky-400/30 ring-1 ring-sky-300/30 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-24 before:bg-[radial-gradient(circle_at_top,rgba(56,189,248,0.25),transparent_72%)] before:content-['']`;
+    case "violet":
+      return `${base} border-violet-400/30 ring-1 ring-violet-300/30 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-24 before:bg-[radial-gradient(circle_at_top,rgba(167,139,250,0.25),transparent_72%)] before:content-['']`;
+    case "slate":
+    default:
+      return `${base} border-white/15 ring-1 ring-white/12 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-24 before:bg-[radial-gradient(circle_at_top,rgba(255,255,255,0.08),transparent_72%)] before:content-['']`;
+  }
+}
+
+function getStepProgressBarClasses(tone: "slate" | "emerald" | "sky" | "violet") {
+  switch (tone) {
+    case "emerald":
+      return "bg-[linear-gradient(90deg,rgba(16,185,129,0.55),rgba(52,211,153,0.95))] shadow-[0_0_18px_rgba(16,185,129,0.45)]";
+    case "sky":
+      return "bg-[linear-gradient(90deg,rgba(14,165,233,0.55),rgba(56,189,248,0.95))] shadow-[0_0_18px_rgba(56,189,248,0.42)]";
+    case "violet":
+      return "bg-[linear-gradient(90deg,rgba(139,92,246,0.55),rgba(167,139,250,0.95))] shadow-[0_0_18px_rgba(139,92,246,0.40)]";
+    case "slate":
+    default:
+      return "bg-[linear-gradient(90deg,rgba(148,163,184,0.55),rgba(226,232,240,0.92))] shadow-[0_0_14px_rgba(226,232,240,0.22)]";
   }
 }
 
 function getStepTitle(stepKey: HaccpStepKey) {
   switch (stepKey) {
     case "day-status":
-      return "Step 1 • Stato del giorno";
+      return "Fase 1 • Stato del giorno";
     case "temperatures":
-      return "Step 2 • Temperature del giorno";
+      return "Fase 2 • Temperature del giorno";
     case "opening":
-      return "Step 3 • Checklist apertura";
+      return "Fase 3 • Checklist apertura";
     case "closing":
-      return "Step 4 • Checklist chiusura";
+      return "Fase 4 • Checklist chiusura";
     case "dispatch":
-      return "Step 5 • Invio controlli ai reparti";
+      return "Fase 5 • Invio controlli ai reparti";
     case "responses":
-      return "Step 6 • Risposte dei reparti";
+      return "Fase 6 • Risposte dei reparti";
     case "final-check":
-      return "Step 7 • Riepilogo finale";
+      return "Fase 7 • Riepilogo finale";
     default:
-      return "Step HACCP";
+      return "Fase HACCP";
   }
 }
 
@@ -261,7 +292,7 @@ function getStepSubtitle(stepKey: HaccpStepKey) {
     case "responses":
       return "Quadro reparto-first con risposte, compilazioni e storico del giorno.";
     case "final-check":
-      return "Riepilogo finale manager, ponte con inizio/fine servizio e chiusura operativa.";
+      return "Riepilogo finale manager, ponte con inizio e fine servizio e chiusura operativa.";
     default:
       return "";
   }
@@ -281,6 +312,27 @@ function getStepTone(stepKey: HaccpStepKey): "slate" | "emerald" | "sky" | "viol
       return "violet";
     default:
       return "slate";
+  }
+}
+
+function getStepShortLabel(stepKey: HaccpStepKey) {
+  switch (stepKey) {
+    case "day-status":
+      return "Stato del giorno";
+    case "temperatures":
+      return "Temperature";
+    case "opening":
+      return "Apertura";
+    case "closing":
+      return "Chiusura";
+    case "dispatch":
+      return "Invio reparti";
+    case "responses":
+      return "Risposte";
+    case "final-check":
+      return "Riepilogo";
+    default:
+      return "Percorso HACCP";
   }
 }
 
@@ -354,9 +406,8 @@ export default function AdminHaccpPage() {
   const [dispatchBusy, setDispatchBusy] = useState(false);
   const [dispatchError, setDispatchError] = useState<string | null>(null);
   const [dispatchSuccess, setDispatchSuccess] = useState<string | null>(null);
-  const [lastDispatchResult, setLastDispatchResult] = useState<DispatchApiSuccess["delivery"] | null>(
-    null,
-  );
+  const [lastDispatchResult, setLastDispatchResult] =
+    useState<DispatchApiSuccess["delivery"] | null>(null);
 
   const startIso = useMemo(() => `${selectedDate}T00:00:00`, [selectedDate]);
   const endIso = useMemo(() => `${addDaysISO(selectedDate, 1)}T00:00:00`, [selectedDate]);
@@ -1351,12 +1402,19 @@ export default function AdminHaccpPage() {
   const currentStepIndex = HACCP_STEP_ORDER.indexOf(activeStepKey);
   const canGoPrevious = currentStepIndex > 0;
   const canGoNext = currentStepIndex >= 0 && currentStepIndex < HACCP_STEP_ORDER.length - 1;
+  const activeStepTone = getStepTone(activeStepKey);
+  const currentStepNumber = currentStepIndex >= 0 ? currentStepIndex + 1 : 1;
+  const totalSteps = HACCP_STEP_ORDER.length;
+  const currentStepProgressPercent = Math.max(
+    10,
+    Math.round((currentStepNumber / totalSteps) * 100),
+  );
 
   const renderActiveStep = () => {
     switch (activeStepKey) {
       case "day-status":
         return (
-          <section className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_1fr]">
+          <section className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_1fr]">
             <div className={getSectionClasses("emerald")}>
               <HaccpDayStatusIntroCard selectedDate={selectedDate} loadingPage={loadingPage} />
             </div>
@@ -1378,7 +1436,7 @@ export default function AdminHaccpPage() {
       case "temperatures":
         return (
           <section className={getSectionClasses("sky")}>
-            <div className="mb-4 flex items-start gap-4">
+            <div className="mb-3 flex items-start gap-4">
               <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300 print:bg-slate-100 print:text-slate-700">
                 <Refrigerator className="h-5 w-5" />
               </div>
@@ -1386,7 +1444,7 @@ export default function AdminHaccpPage() {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-base font-semibold text-white print:text-slate-950">
-                    Step 2 • Temperature del giorno
+                    Fase 2 • Temperature del giorno
                   </h2>
                   <span
                     className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("sky")}`}
@@ -1421,7 +1479,7 @@ export default function AdminHaccpPage() {
               </div>
             ) : null}
 
-            <div className="mt-5 space-y-5">
+            <div className="mt-4 space-y-4">
               {loadingPage ? (
                 <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70 print:border-slate-200 print:bg-white print:text-slate-700">
                   Caricamento assets e temperature del giorno...
@@ -1462,7 +1520,7 @@ export default function AdminHaccpPage() {
               )}
             </div>
 
-            <div className="mt-5">
+            <div className="mt-4">
               <HaccpAssetSupportToolsCard
                 assetDraft={assetDraft}
                 departments={departments}
@@ -1484,7 +1542,7 @@ export default function AdminHaccpPage() {
             <HaccpChecklistSectionCard
               id="step-opening"
               code="opening"
-              title="Step 3 • Checklist apertura"
+              title="Fase 3 • Checklist apertura"
               subtitle="Controlli iniziali prima del servizio."
               tone="emerald"
               bundle={openingBundle}
@@ -1510,7 +1568,7 @@ export default function AdminHaccpPage() {
             <HaccpChecklistSectionCard
               id="step-closing"
               code="closing"
-              title="Step 4 • Checklist chiusura"
+              title="Fase 4 • Checklist chiusura"
               subtitle="Controlli finali del turno e base pulita per domani."
               tone="violet"
               bundle={closingBundle}
@@ -1533,7 +1591,7 @@ export default function AdminHaccpPage() {
       case "dispatch":
         return (
           <section className={getSectionClasses("sky")}>
-            <div className="mb-4 flex items-start gap-4">
+            <div className="mb-3 flex items-start gap-4">
               <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300 print:bg-slate-100 print:text-slate-700">
                 <Send className="h-5 w-5" />
               </div>
@@ -1541,7 +1599,7 @@ export default function AdminHaccpPage() {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-base font-semibold text-white print:text-slate-950">
-                    Step 5 • Invio controlli ai reparti
+                    Fase 5 • Invio controlli ai reparti
                   </h2>
                   <span
                     className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("sky")}`}
@@ -1576,7 +1634,7 @@ export default function AdminHaccpPage() {
       case "responses":
         return (
           <section className={getSectionClasses("sky")}>
-            <div className="mb-4 flex items-start gap-4">
+            <div className="mb-3 flex items-start gap-4">
               <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300 print:bg-slate-100 print:text-slate-700">
                 <CheckSquare className="h-5 w-5" />
               </div>
@@ -1584,7 +1642,7 @@ export default function AdminHaccpPage() {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-base font-semibold text-white print:text-slate-950">
-                    Step 6 • Risposte dei reparti
+                    Fase 6 • Risposte dei reparti
                   </h2>
                   <span
                     className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("sky")}`}
@@ -1601,7 +1659,7 @@ export default function AdminHaccpPage() {
             <HaccpDepartmentManagerSummaryGrid summaries={departmentDailyManagerSummaries} />
 
             {hasStructuredResponses ? (
-              <div className="mt-5">
+              <div className="mt-4">
                 <HaccpStructuredDispatchResponsesCard
                   recentDispatches={recentDispatches}
                   departmentNameById={departmentNameById}
@@ -1611,7 +1669,7 @@ export default function AdminHaccpPage() {
             ) : null}
 
             {hasRecentDispatches ? (
-              <details className="mt-5 rounded-2xl border border-white/10 bg-black/20 p-4 print:border-slate-200 print:bg-white">
+              <details className="mt-4 rounded-2xl border border-white/10 bg-black/20 p-4 print:border-slate-200 print:bg-white">
                 <summary className="cursor-pointer list-none text-sm font-medium text-white marker:hidden print:text-slate-900">
                   <div className="flex items-center justify-between gap-3">
                     <span>Storico invii del giorno</span>
@@ -1635,7 +1693,7 @@ export default function AdminHaccpPage() {
 
       case "final-check":
         return (
-          <section className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_0.92fr]">
+          <section className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_0.92fr]">
             <div className={getSectionClasses("emerald")}>
               <HaccpManagerFinalOverviewCard
                 managerOverview={managerOverview}
@@ -1648,9 +1706,9 @@ export default function AdminHaccpPage() {
             </div>
 
             <div className={getSectionClasses("slate")}>
-              <div className="mb-5 flex items-start gap-4">
+              <div className="mb-4 flex items-start gap-4">
                 <div className="rounded-2xl bg-white/10 p-3 text-white/80 print:bg-slate-100 print:text-slate-700">
-                  <ShieldCheck className="h-5 w-5 opacity-0" />
+                  <ShieldCheck className="h-5 w-5" />
                 </div>
 
                 <div className="min-w-0 flex-1">
@@ -1684,8 +1742,8 @@ export default function AdminHaccpPage() {
   };
 
   return (
-    <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(16,185,129,0.10),transparent_28%),radial-gradient(circle_at_right,rgba(56,189,248,0.10),transparent_24%),linear-gradient(to_bottom,#0a0f1c,#090d18,#070b14)] text-white print:bg-white print:text-slate-950">
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8 print:max-w-none print:px-0 print:py-0">
+    <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(16,185,129,0.12),transparent_26%),radial-gradient(circle_at_right,rgba(56,189,248,0.12),transparent_22%),linear-gradient(to_bottom,#09101c,#08111b,#060c15)] text-white print:bg-white print:text-slate-950">
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-5 sm:px-6 lg:px-8 print:max-w-none print:px-0 print:py-0">
         <HaccpManagerHeroHeader
           selectedDate={selectedDate}
           onSelectedDateChangeAction={setSelectedDate}
@@ -1697,60 +1755,162 @@ export default function AdminHaccpPage() {
         />
 
         {pageError ? (
-          <section className="rounded-3xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100 shadow-[0_20px_70px_rgba(0,0,0,0.25)] print:border-slate-300 print:bg-white print:text-slate-800 print:shadow-none">
+          <section className="rounded-[26px] border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100 shadow-[0_22px_80px_rgba(0,0,0,0.28)] print:border-slate-300 print:bg-white print:text-slate-800 print:shadow-none">
             <div className="font-semibold">Errore modulo HACCP</div>
             <div className="mt-1 text-rose-100/85 print:text-slate-700">{pageError}</div>
           </section>
         ) : null}
 
-        <HaccpWizardStepsNav
-          wizardSteps={wizardSteps}
-          activeStepKey={activeStepKey}
-          onStepChangeAction={handleStepChange}
-        />
-
-        <section className={getSectionClasses(getStepTone(activeStepKey))}>
-          <div className="flex flex-col gap-4 border-b border-white/10 pb-4 print:border-slate-200 md:flex-row md:items-end md:justify-between">
+        <section className="rounded-[28px] border border-white/10 bg-white/[0.03] p-3 shadow-[0_18px_60px_rgba(0,0,0,0.25)] backdrop-blur-xl print:border-slate-200 print:bg-white print:shadow-none">
+          <div className="mb-3 flex flex-col gap-3 border-b border-white/8 px-1 pb-3 print:border-slate-200 lg:flex-row lg:items-end lg:justify-between">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-lg font-semibold text-white print:text-slate-950">
-                  {getStepTitle(activeStepKey)}
-                </h1>
-                <span
-                  className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses(
-                    getStepTone(activeStepKey) === "violet" ? "violet" : getStepTone(activeStepKey),
-                  )}`}
-                >
-                  Step attivo
+                <span className="rounded-full border border-emerald-400/20 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-200">
+                  Percorso HACCP del giorno
+                </span>
+                <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-white/70 print:border-slate-300 print:bg-white print:text-slate-600">
+                  Una fase alla volta
                 </span>
               </div>
-              <p className="mt-1 text-sm text-white/60 print:text-slate-600">
-                {getStepSubtitle(activeStepKey)}
+              <h2 className="mt-2 text-base font-semibold text-white print:text-slate-950">
+                Percorso guidato manager-first
+              </h2>
+              <p className="mt-1 text-sm text-white/58 print:text-slate-600">
+                Il percorso rimane completo, ma la lettura è concentrata solo sulla fase che conta
+                adesso.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={handleGoToPreviousStep}
-                disabled={!canGoPrevious}
-                className="rounded-2xl border border-white/10 bg-black/20 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-50 print:hidden"
-              >
-                Step precedente
-              </button>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2.5 print:border-slate-200 print:bg-white">
+                <div className="text-[10px] uppercase tracking-[0.16em] text-white/40 print:text-slate-500">
+                  Fase attiva
+                </div>
+                <div className="mt-1 text-sm font-semibold text-white print:text-slate-900">
+                  {currentStepNumber}/{totalSteps}
+                </div>
+              </div>
 
-              <button
-                type="button"
-                onClick={handleGoToNextStep}
-                disabled={!canGoNext}
-                className="rounded-2xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50 print:hidden"
-              >
-                Step successivo
-              </button>
+              <div className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2.5 print:border-slate-200 print:bg-white">
+                <div className="text-[10px] uppercase tracking-[0.16em] text-white/40 print:text-slate-500">
+                  Registrazioni
+                </div>
+                <div className="mt-1 text-sm font-semibold text-white print:text-slate-900">
+                  {loggedAssetCount}
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2.5 print:border-slate-200 print:bg-white">
+                <div className="text-[10px] uppercase tracking-[0.16em] text-white/40 print:text-slate-500">
+                  Mancanti
+                </div>
+                <div className="mt-1 text-sm font-semibold text-white print:text-slate-900">
+                  {missingTemperatureCount}
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2.5 print:border-slate-200 print:bg-white">
+                <div className="text-[10px] uppercase tracking-[0.16em] text-white/40 print:text-slate-500">
+                  Fuori range
+                </div>
+                <div className="mt-1 text-sm font-semibold text-white print:text-slate-900">
+                  {outOfRangeAssetCount}
+                </div>
+              </div>
             </div>
           </div>
 
-          <div className="mt-5">{renderActiveStep()}</div>
+          <HaccpWizardStepsNav
+            wizardSteps={wizardSteps}
+            activeStepKey={activeStepKey}
+            onStepChangeAction={handleStepChange}
+          />
+        </section>
+
+        <section className={getActiveStepShellClasses(activeStepTone)}>
+          <div className="relative z-10">
+            <div className="flex flex-col gap-4 border-b border-white/10 pb-4 print:border-slate-200 lg:flex-row lg:items-end lg:justify-between">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] ${pillClasses(
+                      activeStepTone === "violet" ? "violet" : activeStepTone,
+                    )}`}
+                  >
+                    Fase attiva
+                  </span>
+
+                  <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-white/72 print:border-slate-300 print:bg-white print:text-slate-600">
+                    {currentStepNumber} di {totalSteps}
+                  </span>
+                </div>
+
+                <h1 className="mt-3 text-xl font-semibold leading-tight text-white print:text-slate-950 sm:text-2xl">
+                  {getStepTitle(activeStepKey)}
+                </h1>
+
+                <p className="mt-2 max-w-3xl text-sm leading-6 text-white/62 print:text-slate-600">
+                  {getStepSubtitle(activeStepKey)}
+                </p>
+
+                <div className="mt-4 max-w-xl">
+                  <div className="mb-2 flex items-center justify-between gap-3 text-[11px] font-medium uppercase tracking-[0.14em] text-white/45 print:text-slate-500">
+                    <span>Percorso del giorno</span>
+                    <span>{currentStepProgressPercent}%</span>
+                  </div>
+                  <div className="h-2.5 overflow-hidden rounded-full border border-white/10 bg-black/20 print:border-slate-200 print:bg-slate-100">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${getStepProgressBarClasses(activeStepTone)}`}
+                      style={{ width: `${currentStepProgressPercent}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:w-auto">
+                <button
+                  type="button"
+                  onClick={handleGoToPreviousStep}
+                  disabled={!canGoPrevious}
+                  className="rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm font-medium text-white transition hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-50 print:hidden"
+                >
+                  Fase precedente
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleGoToNextStep}
+                  disabled={!canGoNext}
+                  className="rounded-2xl bg-emerald-500 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50 print:hidden"
+                >
+                  Fase successiva
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-4 rounded-[24px] border border-white/8 bg-black/10 p-3 print:border-slate-200 print:bg-transparent">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/8 bg-white/[0.025] px-3 py-2.5 print:border-slate-200 print:bg-white">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <span
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses(
+                      activeStepTone === "violet" ? "violet" : activeStepTone,
+                    )}`}
+                  >
+                    {getStepShortLabel(activeStepKey)}
+                  </span>
+                  <span className="text-xs text-white/48 print:text-slate-500">
+                    Focus operativo del momento
+                  </span>
+                </div>
+
+                <div className="text-xs text-white/48 print:text-slate-500">
+                  Data lavoro {selectedDate}
+                </div>
+              </div>
+
+              {renderActiveStep()}
+            </div>
+          </div>
         </section>
       </div>
     </main>
