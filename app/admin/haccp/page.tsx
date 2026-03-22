@@ -9,7 +9,6 @@ import {
   Refrigerator,
   Plus,
   Send,
-  ListChecks,
   CheckSquare,
 } from "lucide-react";
 import HaccpDispatchCard, {
@@ -31,6 +30,7 @@ import HaccpChecklistSectionCard from "./_components/HaccpChecklistSectionCard";
 import HaccpDepartmentManagerSummaryGrid from "./_components/HaccpDepartmentManagerSummaryGrid";
 import HaccpManagerFinalOverviewCard from "./_components/HaccpManagerFinalOverviewCard";
 import HaccpManagerHeroHeader from "./_components/HaccpManagerHeroHeader";
+import HaccpDayStatusIntroCard from "./_components/HaccpDayStatusIntroCard";
 import {
   buildDepartmentDailyManagerSummaries,
   buildHaccpManagerOverview,
@@ -140,7 +140,6 @@ type TemperatureGroupView = {
   outOfRangeCount: number;
 };
 
-
 function getRomeISODate() {
   try {
     const s = new Date().toLocaleDateString("en-CA", {
@@ -178,7 +177,9 @@ function toNumberOrNull(value: string) {
 
 function measuredAtForSelectedDate(dateISO: string) {
   const [year, month, day] = dateISO.split("-").map(Number);
-  return new Date(Date.UTC(year, (month ?? 1) - 1, day ?? 1, 12, 0, 0)).toISOString();
+  return new Date(
+    Date.UTC(year, (month ?? 1) - 1, day ?? 1, 12, 0, 0),
+  ).toISOString();
 }
 
 function latestLogsByAsset(logs: HaccpTemperatureLogRow[]) {
@@ -216,7 +217,9 @@ function deriveChecklistUiStatus(bundle: ChecklistBundle): {
   return { label: "In corso", tone: "amber" };
 }
 
-function pillClasses(tone: "slate" | "amber" | "emerald" | "rose" | "sky" | "violet") {
+function pillClasses(
+  tone: "slate" | "amber" | "emerald" | "rose" | "sky" | "violet",
+) {
   switch (tone) {
     case "amber":
       return "border-amber-400/20 bg-amber-500/15 text-amber-200";
@@ -302,7 +305,10 @@ function normalizeStaffPeople(value: unknown): StaffPersonRow[] {
     }));
 }
 
-function normalizeDeliveryRows(value: unknown, selectedDate: string): HaccpDeliveryRow[] {
+function normalizeDeliveryRows(
+  value: unknown,
+  selectedDate: string,
+): HaccpDeliveryRow[] {
   if (!Array.isArray(value)) return [];
   return value
     .filter(
@@ -325,7 +331,9 @@ function normalizeDeliveryRows(value: unknown, selectedDate: string): HaccpDeliv
       sent_at: typeof row.sent_at === "string" ? row.sent_at : null,
       submitted_at: typeof row.submitted_at === "string" ? row.submitted_at : null,
       dispatch_token_expires_at:
-        typeof row.dispatch_token_expires_at === "string" ? row.dispatch_token_expires_at : null,
+        typeof row.dispatch_token_expires_at === "string"
+          ? row.dispatch_token_expires_at
+          : null,
       meta: isPlainObject(row.meta) ? row.meta : {},
       created_at: typeof row.created_at === "string" ? row.created_at : null,
       updated_at: typeof row.updated_at === "string" ? row.updated_at : null,
@@ -373,12 +381,16 @@ export default function AdminHaccpPage() {
   const searchParams = useSearchParams();
 
   const queryDate = searchParams.get("date");
-  const initialSelectedDate = isValidISODate(queryDate) ? queryDate : getRomeISODate();
+  const initialSelectedDate = isValidISODate(queryDate)
+    ? queryDate
+    : getRomeISODate();
 
   const [selectedDate, setSelectedDate] = useState<string>(initialSelectedDate);
 
   const [assets, setAssets] = useState<HaccpAssetRow[]>([]);
-  const [latestLogsMap, setLatestLogsMap] = useState<Record<string, HaccpTemperatureLogRow>>({});
+  const [latestLogsMap, setLatestLogsMap] = useState<
+    Record<string, HaccpTemperatureLogRow>
+  >({});
   const [openingBundle, setOpeningBundle] = useState<ChecklistBundle>({
     checklist: null,
     items: [],
@@ -411,13 +423,21 @@ export default function AdminHaccpPage() {
   const [assetSaveError, setAssetSaveError] = useState<string | null>(null);
   const [assetSaveSuccess, setAssetSaveSuccess] = useState<string | null>(null);
 
-  const [temperatureDrafts, setTemperatureDrafts] = useState<Record<string, TemperatureDraft>>({});
-  const [checklistNoteDrafts, setChecklistNoteDrafts] = useState<Record<string, string>>({});
-  const [savingTemperatureForAssetId, setSavingTemperatureForAssetId] = useState<string | null>(
+  const [temperatureDrafts, setTemperatureDrafts] = useState<
+    Record<string, TemperatureDraft>
+  >({});
+  const [checklistNoteDrafts, setChecklistNoteDrafts] = useState<
+    Record<string, string>
+  >({});
+  const [savingTemperatureForAssetId, setSavingTemperatureForAssetId] = useState<
+    string | null
+  >(null);
+  const [temperatureSaveError, setTemperatureSaveError] = useState<string | null>(
     null,
   );
-  const [temperatureSaveError, setTemperatureSaveError] = useState<string | null>(null);
-  const [temperatureSaveSuccess, setTemperatureSaveSuccess] = useState<string | null>(null);
+  const [temperatureSaveSuccess, setTemperatureSaveSuccess] = useState<
+    string | null
+  >(null);
 
   const [checklistBusyKey, setChecklistBusyKey] = useState<string | null>(null);
   const [checklistError, setChecklistError] = useState<string | null>(null);
@@ -435,9 +455,9 @@ export default function AdminHaccpPage() {
   const [dispatchBusy, setDispatchBusy] = useState(false);
   const [dispatchError, setDispatchError] = useState<string | null>(null);
   const [dispatchSuccess, setDispatchSuccess] = useState<string | null>(null);
-  const [lastDispatchResult, setLastDispatchResult] = useState<DispatchApiSuccess["delivery"] | null>(
-    null,
-  );
+  const [lastDispatchResult, setLastDispatchResult] = useState<
+    DispatchApiSuccess["delivery"] | null
+  >(null);
 
   const startIso = useMemo(() => `${selectedDate}T00:00:00`, [selectedDate]);
   const endIso = useMemo(() => `${addDaysISO(selectedDate, 1)}T00:00:00`, [selectedDate]);
@@ -487,8 +507,10 @@ export default function AdminHaccpPage() {
           checklist_id: existing.checklist_id,
           run_date: existing.run_date,
           status: existing.status as ChecklistRunStatus,
-          completed_at: typeof existing.completed_at === "string" ? existing.completed_at : null,
-          completed_by: typeof existing.completed_by === "string" ? existing.completed_by : null,
+          completed_at:
+            typeof existing.completed_at === "string" ? existing.completed_at : null,
+          completed_by:
+            typeof existing.completed_by === "string" ? existing.completed_by : null,
         };
       }
 
@@ -522,8 +544,10 @@ export default function AdminHaccpPage() {
         checklist_id: inserted.checklist_id,
         run_date: inserted.run_date,
         status: inserted.status as ChecklistRunStatus,
-        completed_at: typeof inserted.completed_at === "string" ? inserted.completed_at : null,
-        completed_by: typeof inserted.completed_by === "string" ? inserted.completed_by : null,
+        completed_at:
+          typeof inserted.completed_at === "string" ? inserted.completed_at : null,
+        completed_by:
+          typeof inserted.completed_by === "string" ? inserted.completed_by : null,
       };
     },
     [restaurantId, selectedDate],
@@ -570,7 +594,9 @@ export default function AdminHaccpPage() {
       const checklist: HaccpChecklistRow = {
         id: rawChecklist.id,
         restaurant_id:
-          typeof rawChecklist.restaurant_id === "string" ? rawChecklist.restaurant_id : null,
+          typeof rawChecklist.restaurant_id === "string"
+            ? rawChecklist.restaurant_id
+            : null,
         code: rawChecklist.code,
         title: rawChecklist.title,
         is_active: !!rawChecklist.is_active,
@@ -629,8 +655,10 @@ export default function AdminHaccpPage() {
           checklist_id: runData.checklist_id,
           run_date: runData.run_date,
           status: runData.status as ChecklistRunStatus,
-          completed_at: typeof runData.completed_at === "string" ? runData.completed_at : null,
-          completed_by: typeof runData.completed_by === "string" ? runData.completed_by : null,
+          completed_at:
+            typeof runData.completed_at === "string" ? runData.completed_at : null,
+          completed_by:
+            typeof runData.completed_by === "string" ? runData.completed_by : null,
         };
       }
 
@@ -644,25 +672,28 @@ export default function AdminHaccpPage() {
         if (runItemsError) throw runItemsError;
 
         runItemsByItemId = Array.isArray(runItemsData)
-          ? runItemsData.reduce<Record<string, HaccpChecklistRunItemRow>>((acc, row) => {
-              if (
-                row &&
-                typeof row.id === "string" &&
-                typeof row.restaurant_id === "string" &&
-                typeof row.run_id === "string" &&
-                typeof row.item_id === "string"
-              ) {
-                acc[row.item_id] = {
-                  id: row.id,
-                  restaurant_id: row.restaurant_id,
-                  run_id: row.run_id,
-                  item_id: row.item_id,
-                  ok: typeof row.ok === "boolean" ? row.ok : null,
-                  note: typeof row.note === "string" ? row.note : null,
-                };
-              }
-              return acc;
-            }, {})
+          ? runItemsData.reduce<Record<string, HaccpChecklistRunItemRow>>(
+              (acc, row) => {
+                if (
+                  row &&
+                  typeof row.id === "string" &&
+                  typeof row.restaurant_id === "string" &&
+                  typeof row.run_id === "string" &&
+                  typeof row.item_id === "string"
+                ) {
+                  acc[row.item_id] = {
+                    id: row.id,
+                    restaurant_id: row.restaurant_id,
+                    run_id: row.run_id,
+                    item_id: row.item_id,
+                    ok: typeof row.ok === "boolean" ? row.ok : null,
+                    note: typeof row.note === "string" ? row.note : null,
+                  };
+                }
+                return acc;
+              },
+              {},
+            )
           : {};
       }
 
@@ -732,7 +763,8 @@ export default function AdminHaccpPage() {
               asset_type: row.asset_type as AssetType,
               label: row.label,
               location: typeof row.location === "string" ? row.location : null,
-              serial_number: typeof row.serial_number === "string" ? row.serial_number : null,
+              serial_number:
+                typeof row.serial_number === "string" ? row.serial_number : null,
               min_temp_c: typeof row.min_temp_c === "number" ? row.min_temp_c : null,
               max_temp_c: typeof row.max_temp_c === "number" ? row.max_temp_c : null,
               is_active: !!row.is_active,
@@ -771,8 +803,11 @@ export default function AdminHaccpPage() {
               method: typeof row.method === "string" ? row.method : null,
               notes: typeof row.notes === "string" ? row.notes : null,
               corrective_action:
-                typeof row.corrective_action === "string" ? row.corrective_action : null,
-              recorded_by: typeof row.recorded_by === "string" ? row.recorded_by : null,
+                typeof row.corrective_action === "string"
+                  ? row.corrective_action
+                  : null,
+              recorded_by:
+                typeof row.recorded_by === "string" ? row.recorded_by : null,
             }))
         : [];
 
@@ -827,10 +862,15 @@ export default function AdminHaccpPage() {
           .limit(40);
 
         if (deliveriesResponse.error) {
-          throw new Error(deliveriesResponse.error.message || "Errore caricamento invii HACCP.");
+          throw new Error(
+            deliveriesResponse.error.message || "Errore caricamento invii HACCP.",
+          );
         }
 
-        nextDispatches = normalizeDeliveryRows(deliveriesResponse.data, selectedDate);
+        nextDispatches = normalizeDeliveryRows(
+          deliveriesResponse.data,
+          selectedDate,
+        );
       } catch {
         nextDispatches = [];
       }
@@ -849,7 +889,9 @@ export default function AdminHaccpPage() {
       setRecentDispatches(nextDispatches);
     } catch (error: unknown) {
       const message =
-        error instanceof Error ? error.message : "Impossibile caricare il modulo HACCP.";
+        error instanceof Error
+          ? error.message
+          : "Impossibile caricare il modulo HACCP.";
       setPageError(message);
     } finally {
       setLoadingPage(false);
@@ -878,7 +920,9 @@ export default function AdminHaccpPage() {
     const maxTemp = toNumberOrNull(assetDraft.maxTempC);
 
     if (typeof minTemp === "number" && typeof maxTemp === "number" && minTemp > maxTemp) {
-      setAssetSaveError("La temperatura minima non può essere maggiore della massima.");
+      setAssetSaveError(
+        "La temperatura minima non può essere maggiore della massima.",
+      );
       setAssetSaveSuccess(null);
       return;
     }
@@ -914,7 +958,9 @@ export default function AdminHaccpPage() {
       await loadPage();
     } catch (error: unknown) {
       const message =
-        error instanceof Error ? error.message : "Impossibile creare l’asset HACCP.";
+        error instanceof Error
+          ? error.message
+          : "Impossibile creare l’asset HACCP.";
       setAssetSaveError(message);
       setAssetSaveSuccess(null);
     } finally {
@@ -925,7 +971,9 @@ export default function AdminHaccpPage() {
   const handleSaveTemperature = useCallback(
     async (asset: HaccpAssetRow) => {
       if (!restaurantId) {
-        setTemperatureSaveError("Seleziona un ristorante prima di salvare una temperatura.");
+        setTemperatureSaveError(
+          "Seleziona un ristorante prima di salvare una temperatura.",
+        );
         setTemperatureSaveSuccess(null);
         return;
       }
@@ -938,7 +986,9 @@ export default function AdminHaccpPage() {
 
       const tempValue = toNumberOrNull(draft.temperature);
       if (tempValue === null) {
-        setTemperatureSaveError(`Inserisci una temperatura valida per ${asset.label}.`);
+        setTemperatureSaveError(
+          `Inserisci una temperatura valida per ${asset.label}.`,
+        );
         setTemperatureSaveSuccess(null);
         return;
       }
@@ -981,7 +1031,9 @@ export default function AdminHaccpPage() {
         await loadPage();
       } catch (error: unknown) {
         const message =
-          error instanceof Error ? error.message : "Impossibile salvare la temperatura.";
+          error instanceof Error
+            ? error.message
+            : "Impossibile salvare la temperatura.";
         setTemperatureSaveError(message);
         setTemperatureSaveSuccess(null);
       } finally {
@@ -1004,13 +1056,19 @@ export default function AdminHaccpPage() {
     const answeredIds = new Set(
       Array.isArray(runItemsData)
         ? runItemsData
-            .filter((row) => row && typeof row.item_id === "string" && typeof row.ok === "boolean")
+            .filter(
+              (row) =>
+                row &&
+                typeof row.item_id === "string" &&
+                typeof row.ok === "boolean",
+            )
             .map((row) => row.item_id as string)
         : [],
     );
 
     const allCompleted =
-      bundle.items.length > 0 && bundle.items.every((item) => answeredIds.has(item.id));
+      bundle.items.length > 0 &&
+      bundle.items.every((item) => answeredIds.has(item.id));
 
     const authUser = await supabase.auth.getUser();
     const userId =
@@ -1031,7 +1089,12 @@ export default function AdminHaccpPage() {
   }, []);
 
   const handleChecklistItemUpdate = useCallback(
-    async (code: ChecklistCode, item: HaccpChecklistItemRow, okValue: boolean, noteValue: string) => {
+    async (
+      code: ChecklistCode,
+      item: HaccpChecklistItemRow,
+      okValue: boolean,
+      noteValue: string,
+    ) => {
       if (!restaurantId) {
         setChecklistError("Seleziona un ristorante prima di operare su HACCP.");
         setChecklistSuccess(null);
@@ -1081,12 +1144,16 @@ export default function AdminHaccpPage() {
         });
 
         setChecklistSuccess(
-          code === "opening" ? "Checklist apertura aggiornata." : "Checklist chiusura aggiornata.",
+          code === "opening"
+            ? "Checklist apertura aggiornata."
+            : "Checklist chiusura aggiornata.",
         );
         await loadPage();
       } catch (error: unknown) {
         const message =
-          error instanceof Error ? error.message : "Impossibile aggiornare la checklist.";
+          error instanceof Error
+            ? error.message
+            : "Impossibile aggiornare la checklist.";
         setChecklistError(message);
         setChecklistSuccess(null);
       } finally {
@@ -1128,7 +1195,8 @@ export default function AdminHaccpPage() {
     setDispatchSuccess(null);
 
     try {
-      const selectedStaff = staffPeople.find((staff) => staff.id === dispatchDraft.staffId) ?? null;
+      const selectedStaff =
+        staffPeople.find((staff) => staff.id === dispatchDraft.staffId) ?? null;
       const scopeLabel = normalizeDispatchScopeLabel(dispatchDraft.scope);
 
       const response = await fetch("/api/admin/haccp/dispatch", {
@@ -1195,10 +1263,10 @@ export default function AdminHaccpPage() {
       setDispatchBusy(false);
     }
   }, [
+    closingBundle.run?.id,
     dispatchDraft,
     loadPage,
     openingBundle.run?.id,
-    closingBundle.run?.id,
     restaurantId,
     selectedDate,
     staffPeople,
@@ -1289,36 +1357,36 @@ export default function AdminHaccpPage() {
   }, [departments]);
 
   const temperatureGroups = useMemo<TemperatureGroupView[]>(() => {
-    return Object.entries(groupedAssets)
-      .map(([groupName, groupAssets]) => {
-        const loggedCount = groupAssets.filter((asset) => !!latestLogsMap[asset.id]).length;
-        const outOfRangeCount = groupAssets.filter((asset) =>
-          isAssetTemperatureOutOfRange(asset, latestLogsMap[asset.id]),
-        ).length;
+  return Object.entries(groupedAssets)
+    .map(([groupName, groupAssets]) => {
+      const loggedCount = groupAssets.filter((asset) => !!latestLogsMap[asset.id]).length;
+      const outOfRangeCount = groupAssets.filter((asset) =>
+        isAssetTemperatureOutOfRange(asset, latestLogsMap[asset.id]),
+      ).length;
 
-        return {
-          groupName,
-          groupAssets,
-          loggedCount,
-          missingCount: Math.max(groupAssets.length - loggedCount, 0),
-          outOfRangeCount,
-        };
-      })
-      .sort((a, b) => {
-        if (a.groupName === "Senza reparto") return 1;
-        if (b.groupName === "Senza reparto") return -1;
-        return a.groupName.localeCompare(b.groupName, "it", { sensitivity: "base" });
-      });
-  }, [groupedAssets, latestLogsMap]);
+      return {
+        groupName,
+        groupAssets,
+        loggedCount,
+        missingCount: Math.max(groupAssets.length - loggedCount, 0),
+        outOfRangeCount,
+      };
+    })
+    .sort((a, b) => {
+      if (a.groupName === "Senza reparto") return 1;
+      if (b.groupName === "Senza reparto") return -1;
+      return a.groupName.localeCompare(b.groupName, "it", { sensitivity: "base" });
+    });
+}, [groupedAssets, latestLogsMap]);
 
   const departmentDailyManagerSummaries = useMemo(() => {
-  return buildDepartmentDailyManagerSummaries({
-    departments,
-    recentDispatches,
-    temperatureGroups,
-    staffNameById,
-  });
-}, [departments, recentDispatches, temperatureGroups, staffNameById]);
+    return buildDepartmentDailyManagerSummaries({
+      departments,
+      recentDispatches,
+      temperatureGroups,
+      staffNameById,
+    });
+  }, [departments, recentDispatches, temperatureGroups, staffNameById]);
 
   const managerOverview = useMemo(() => {
     return buildHaccpManagerOverview(departmentDailyManagerSummaries);
@@ -1380,20 +1448,22 @@ export default function AdminHaccpPage() {
   return (
     <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(16,185,129,0.10),transparent_28%),radial-gradient(circle_at_right,rgba(56,189,248,0.10),transparent_24%),linear-gradient(to_bottom,#0a0f1c,#090d18,#070b14)] text-white print:bg-white print:text-slate-950">
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8 print:max-w-none print:px-0 print:py-0">
-       <HaccpManagerHeroHeader
-  selectedDate={selectedDate}
-  onSelectedDateChangeAction={setSelectedDate}
-  getRomeISODateAction={getRomeISODate}
-  isValidISODateAction={isValidISODate}
-  serviceStartHref={serviceStartHref}
-  serviceEndHref={serviceEndHref}
-  onPrintDaySummaryAction={handlePrintDaySummary}
-/>
+        <HaccpManagerHeroHeader
+          selectedDate={selectedDate}
+          onSelectedDateChangeAction={setSelectedDate}
+          getRomeISODateAction={getRomeISODate}
+          isValidISODateAction={isValidISODate}
+          serviceStartHref={serviceStartHref}
+          serviceEndHref={serviceEndHref}
+          onPrintDaySummaryAction={handlePrintDaySummary}
+        />
 
         {pageError ? (
           <section className="rounded-3xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100 shadow-[0_20px_70px_rgba(0,0,0,0.25)] print:border-slate-300 print:bg-white print:text-slate-800 print:shadow-none">
             <div className="font-semibold">Errore modulo HACCP</div>
-            <div className="mt-1 text-rose-100/85 print:text-slate-700">{pageError}</div>
+            <div className="mt-1 text-rose-100/85 print:text-slate-700">
+              {pageError}
+            </div>
           </section>
         ) : null}
 
@@ -1407,66 +1477,32 @@ export default function AdminHaccpPage() {
                 className="rounded-2xl border border-white/10 bg-black/20 p-4 transition hover:bg-white/[0.06]"
               >
                 <div className="flex items-center justify-between gap-3">
-                  <span className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses(tone)}`}>
+                  <span
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses(tone)}`}
+                  >
                     {step.completed ? "Pronto" : "Da completare"}
                   </span>
                   <span className="text-[11px] text-white/45">{step.metric}</span>
                 </div>
-                <div className="mt-3 text-sm font-semibold text-white">{step.title}</div>
-                <div className="mt-1 text-xs leading-5 text-white/55">{step.subtitle}</div>
+                <div className="mt-3 text-sm font-semibold text-white">
+                  {step.title}
+                </div>
+                <div className="mt-1 text-xs leading-5 text-white/55">
+                  {step.subtitle}
+                </div>
               </a>
             );
           })}
         </section>
 
-        <section id="step-day-status" className="grid scroll-mt-24 grid-cols-1 gap-5 xl:grid-cols-[1.05fr_0.95fr]">
-          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-emerald-500/20 backdrop-blur print:border-slate-200 print:bg-white print:shadow-none">
-            <div className="flex items-start gap-4">
-              <div className="rounded-2xl bg-emerald-500/15 p-3 text-emerald-300 print:bg-slate-100 print:text-slate-700">
-                <ListChecks className="h-5 w-5" />
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base font-semibold text-white print:text-slate-950">
-                    Step 1 • Stato del giorno
-                  </h2>
-                  <span
-                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses("emerald")}`}
-                  >
-                    Quadro iniziale
-                  </span>
-                </div>
-                <p className="mt-1 text-sm text-white/60 print:text-slate-600">
-                  Da qui il manager capisce in pochi secondi se la giornata è pulita, incompleta o con criticità.
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="rounded-2xl border border-white/10 bg-black/20 p-4 print:border-slate-200 print:bg-white">
-                <div className="text-xs uppercase tracking-wide text-white/45 print:text-slate-500">
-                  Data selezionata
-                </div>
-                <div className="mt-2 text-lg font-semibold text-white print:text-slate-950">{selectedDate}</div>
-                <div className="mt-1 text-sm text-white/55 print:text-slate-600">
-                  Registro HACCP unico del giorno da validare e chiudere.
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-white/10 bg-black/20 p-4 print:border-slate-200 print:bg-white">
-                <div className="text-xs uppercase tracking-wide text-white/45 print:text-slate-500">
-                  Stato generale
-                </div>
-                <div className="mt-2 text-lg font-semibold text-white print:text-slate-950">
-                  {loadingPage ? "Caricamento..." : "Flusso operativo attivo"}
-                </div>
-                <div className="mt-1 text-sm text-white/55 print:text-slate-600">
-                  Temperature, checklist, invii reparto e chiusura finale nello stesso quadro.
-                </div>
-              </div>
-            </div>
-          </section>
+        <section
+          id="step-day-status"
+          className="grid scroll-mt-24 grid-cols-1 gap-5 xl:grid-cols-[1.05fr_0.95fr]"
+        >
+          <HaccpDayStatusIntroCard
+            selectedDate={selectedDate}
+            loadingPage={loadingPage}
+          />
 
           <HaccpDailyStatusCard
             assetCount={assets.length}
@@ -1479,7 +1515,10 @@ export default function AdminHaccpPage() {
           />
         </section>
 
-        <section id="step-temperatures" className="scroll-mt-24 rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-sky-500/20 backdrop-blur print:border-slate-200 print:bg-white print:shadow-none">
+        <section
+          id="step-temperatures"
+          className="scroll-mt-24 rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-sky-500/20 backdrop-blur print:border-slate-200 print:bg-white print:shadow-none"
+        >
           <div className="mb-5 flex items-start gap-4">
             <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300 print:bg-slate-100 print:text-slate-700">
               <Refrigerator className="h-5 w-5" />
@@ -1497,7 +1536,8 @@ export default function AdminHaccpPage() {
                 </span>
               </div>
               <p className="mt-1 text-sm text-white/60 print:text-slate-600">
-                Qui il manager vede subito quali reparti hanno registrato, cosa manca e dove c’è fuori range.
+                Qui il manager vede subito quali reparti hanno registrato, cosa
+                manca e dove c’è fuori range.
               </p>
             </div>
           </div>
@@ -1530,7 +1570,8 @@ export default function AdminHaccpPage() {
               </div>
             ) : assets.length === 0 ? (
               <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70 print:border-slate-200 print:bg-white print:text-slate-700">
-                Nessun asset HACCP attivo. Crea almeno un frigo, freezer o altra attrezzatura dal blocco strumenti qui sotto.
+                Nessun asset HACCP attivo. Crea almeno un frigo, freezer o altra
+                attrezzatura dal blocco strumenti qui sotto.
               </div>
             ) : (
               temperatureGroups.map((group) => (
@@ -1556,7 +1597,9 @@ export default function AdminHaccpPage() {
                         [assetId]: nextDraft,
                       }))
                     }
-                    onSaveTemperatureAction={(asset) => void handleSaveTemperature(asset)}
+                    onSaveTemperatureAction={(asset) =>
+                      void handleSaveTemperature(asset)
+                    }
                   />
                 </div>
               ))
@@ -1608,7 +1651,10 @@ export default function AdminHaccpPage() {
           />
         </section>
 
-        <section id="step-dispatch" className="scroll-mt-24 grid grid-cols-1 gap-5 xl:grid-cols-[1.1fr_0.9fr]">
+        <section
+          id="step-dispatch"
+          className="scroll-mt-24 grid grid-cols-1 gap-5 xl:grid-cols-[1.1fr_0.9fr]"
+        >
           <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-sky-500/20 backdrop-blur print:border-slate-200 print:bg-white print:shadow-none">
             <div className="mb-5 flex items-start gap-4">
               <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300 print:bg-slate-100 print:text-slate-700">
@@ -1627,7 +1673,8 @@ export default function AdminHaccpPage() {
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-white/60 print:text-slate-600">
-                  Da qui il manager lancia il link tokenizzato al reparto. Il reparto apre una pagina essenziale, non l’intero programma.
+                  Da qui il manager lancia il link tokenizzato al reparto. Il
+                  reparto apre una pagina essenziale, non l’intero programma.
                 </p>
               </div>
             </div>
@@ -1649,7 +1696,10 @@ export default function AdminHaccpPage() {
             />
           </section>
 
-          <section id="step-responses" className="scroll-mt-24 rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-sky-500/20 backdrop-blur print:border-slate-200 print:bg-white print:shadow-none">
+          <section
+            id="step-responses"
+            className="scroll-mt-24 rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-sky-500/20 backdrop-blur print:border-slate-200 print:bg-white print:shadow-none"
+          >
             <div className="mb-5 flex items-start gap-4">
               <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300 print:bg-slate-100 print:text-slate-700">
                 <CheckSquare className="h-5 w-5" />
@@ -1667,14 +1717,15 @@ export default function AdminHaccpPage() {
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-white/60 print:text-slate-600">
-                  Qui vedi chi ha aperto, chi ha compilato e cosa è già arrivato nel quadro unico del giorno.
+                  Qui vedi chi ha aperto, chi ha compilato e cosa è già arrivato
+                  nel quadro unico del giorno.
                 </p>
               </div>
             </div>
 
             <HaccpDepartmentManagerSummaryGrid
-  summaries={departmentDailyManagerSummaries}
-/>
+              summaries={departmentDailyManagerSummaries}
+            />
 
             <div className="mt-5">
               <HaccpStructuredDispatchResponsesCard
@@ -1694,15 +1745,18 @@ export default function AdminHaccpPage() {
           </section>
         </section>
 
-        <section id="step-final-check" className="scroll-mt-24 grid grid-cols-1 gap-5 xl:grid-cols-[1fr_0.92fr]">
+        <section
+          id="step-final-check"
+          className="scroll-mt-24 grid grid-cols-1 gap-5 xl:grid-cols-[1fr_0.92fr]"
+        >
           <HaccpManagerFinalOverviewCard
-  managerOverview={managerOverview}
-  departmentDailyManagerSummaries={departmentDailyManagerSummaries}
-  finalCheckItems={finalCheckItems}
-  completedFinalChecks={completedFinalChecks}
-  serviceStartHref={serviceStartHref}
-  serviceEndHref={serviceEndHref}
-/>
+            managerOverview={managerOverview}
+            departmentDailyManagerSummaries={departmentDailyManagerSummaries}
+            finalCheckItems={finalCheckItems}
+            completedFinalChecks={completedFinalChecks}
+            serviceStartHref={serviceStartHref}
+            serviceEndHref={serviceEndHref}
+          />
 
           <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-white/10 backdrop-blur print:border-slate-200 print:bg-white print:shadow-none">
             <div className="mb-5 flex items-start gap-4">
@@ -1722,12 +1776,16 @@ export default function AdminHaccpPage() {
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-white/60 print:text-slate-600">
-                  Ultimo ponte con inizio/fine servizio e chiusura ordinata del lavoro HACCP del giorno.
+                  Ultimo ponte con inizio/fine servizio e chiusura ordinata del
+                  lavoro HACCP del giorno.
                 </p>
               </div>
             </div>
 
-            <HaccpServiceBridgeCard serviceStartHref={serviceStartHref} serviceEndHref={serviceEndHref} />
+            <HaccpServiceBridgeCard
+              serviceStartHref={serviceStartHref}
+              serviceEndHref={serviceEndHref}
+            />
           </section>
         </section>
 
@@ -1749,14 +1807,18 @@ export default function AdminHaccpPage() {
                 </span>
               </div>
               <p className="mt-1 text-sm text-white/60 print:text-slate-600">
-                Questo blocco resta disponibile per mantenere pulita l’anagrafica delle attrezzature, senza stare in mezzo al percorso operativo del giorno.
+                Questo blocco resta disponibile per mantenere pulita l’anagrafica
+                delle attrezzature, senza stare in mezzo al percorso operativo del
+                giorno.
               </p>
             </div>
           </div>
 
           <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             <div className="rounded-2xl border border-white/10 bg-black/20 p-4 print:border-slate-200 print:bg-white">
-              <label className="text-sm font-semibold text-white print:text-slate-950">Etichetta asset</label>
+              <label className="text-sm font-semibold text-white print:text-slate-950">
+                Etichetta asset
+              </label>
               <input
                 value={assetDraft.label}
                 onChange={(e) =>
@@ -1771,10 +1833,13 @@ export default function AdminHaccpPage() {
             </div>
 
             <div className="rounded-2xl border border-white/10 bg-black/20 p-4 print:border-slate-200 print:bg-white">
-              <label className="text-sm font-semibold text-white print:text-slate-950">Reparto operativo</label>
+              <label className="text-sm font-semibold text-white print:text-slate-950">
+                Reparto operativo
+              </label>
               <select
                 value={
-                  assetDraft.location && departmentIdByName[assetDraft.location.trim().toLowerCase()]
+                  assetDraft.location &&
+                  departmentIdByName[assetDraft.location.trim().toLowerCase()]
                     ? departmentIdByName[assetDraft.location.trim().toLowerCase()]
                     : ""
                 }
@@ -1801,7 +1866,9 @@ export default function AdminHaccpPage() {
             </div>
 
             <div className="rounded-2xl border border-white/10 bg-black/20 p-4 print:border-slate-200 print:bg-white">
-              <label className="text-sm font-semibold text-white print:text-slate-950">Tipo asset</label>
+              <label className="text-sm font-semibold text-white print:text-slate-950">
+                Tipo asset
+              </label>
               <select
                 value={assetDraft.assetType}
                 onChange={(e) =>
@@ -1821,7 +1888,9 @@ export default function AdminHaccpPage() {
             </div>
 
             <div className="rounded-2xl border border-white/10 bg-black/20 p-4 print:border-slate-200 print:bg-white">
-              <label className="text-sm font-semibold text-white print:text-slate-950">Temperatura minima</label>
+              <label className="text-sm font-semibold text-white print:text-slate-950">
+                Temperatura minima
+              </label>
               <input
                 value={assetDraft.minTempC}
                 onChange={(e) =>
@@ -1836,7 +1905,9 @@ export default function AdminHaccpPage() {
             </div>
 
             <div className="rounded-2xl border border-white/10 bg-black/20 p-4 print:border-slate-200 print:bg-white">
-              <label className="text-sm font-semibold text-white print:text-slate-950">Temperatura massima</label>
+              <label className="text-sm font-semibold text-white print:text-slate-950">
+                Temperatura massima
+              </label>
               <input
                 value={assetDraft.maxTempC}
                 onChange={(e) =>
@@ -1851,7 +1922,9 @@ export default function AdminHaccpPage() {
             </div>
 
             <div className="rounded-2xl border border-white/10 bg-black/20 p-4 print:border-slate-200 print:bg-white">
-              <label className="text-sm font-semibold text-white print:text-slate-950">Seriale (facoltativo)</label>
+              <label className="text-sm font-semibold text-white print:text-slate-950">
+                Seriale (facoltativo)
+              </label>
               <input
                 value={assetDraft.serialNumber}
                 onChange={(e) =>
