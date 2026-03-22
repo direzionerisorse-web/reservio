@@ -23,90 +23,135 @@ export default function HaccpManagerHeroHeader({
   onPrintDaySummaryAction,
 }: Props) {
   return (
-    <section className="overflow-hidden rounded-[32px] border border-white/10 bg-white/[0.04] shadow-[0_30px_120px_rgba(0,0,0,0.35)] print:rounded-none print:border-slate-200 print:bg-white print:shadow-none">
-      <div className="relative p-6 sm:p-8 lg:p-10">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.16),transparent_24%),radial-gradient(circle_at_bottom_right,rgba(56,189,248,0.14),transparent_24%)] print:hidden" />
+    <section className="overflow-hidden rounded-[34px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.03))] shadow-[0_30px_120px_rgba(0,0,0,0.35)] ring-1 ring-white/10 print:rounded-none print:border-slate-200 print:bg-white print:shadow-none print:ring-0">
+      <div className="relative p-5 sm:p-7 lg:p-8">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.18),transparent_24%),radial-gradient(circle_at_top_right,rgba(56,189,248,0.14),transparent_22%),linear-gradient(180deg,rgba(255,255,255,0.02),transparent)] print:hidden" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-[radial-gradient(circle_at_top,rgba(255,255,255,0.08),transparent_72%)] print:hidden" />
 
-        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-200 print:border-slate-300 print:bg-slate-100 print:text-slate-700">
-              <ShieldCheck className="h-4 w-4" />
-              HACCP V1 • percorso manager
+        <div className="relative grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.45fr)_360px] xl:items-stretch">
+          <div className="min-w-0 rounded-[28px] border border-white/8 bg-black/10 p-5 backdrop-blur-sm print:border-slate-200 print:bg-white sm:p-6">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-200 print:border-slate-300 print:bg-slate-100 print:text-slate-700">
+                <ShieldCheck className="h-4 w-4" />
+                HACCP • percorso manager
+              </span>
+
+              <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-white/70 print:border-slate-300 print:bg-white print:text-slate-600">
+                Pagina del giorno
+              </span>
             </div>
 
             <h1 className="mt-4 text-3xl font-semibold tracking-tight text-white sm:text-4xl print:text-slate-950">
               Pagina unica HACCP del giorno
             </h1>
 
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-white/70 sm:text-base print:text-slate-600">
-              Qui il manager non ricompila tutto da zero. Controlla il quadro del giorno,
-              verifica cosa è già arrivato dai reparti, chiude le anomalie residue e stampa il riepilogo.
+            <p className="mt-3 max-w-3xl text-sm leading-6 text-white/68 sm:text-[15px] print:text-slate-600">
+              Il manager non riparte da zero. Controlla il quadro del giorno, vede subito cosa è
+              già arrivato dai reparti, chiude le anomalie residue e porta a termine il riepilogo
+              operativo.
             </p>
 
-            <div className="mt-5 flex flex-wrap gap-2">
-              <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/75 print:border-slate-300 print:bg-slate-100 print:text-slate-700">
-                Reparto-first
-              </span>
-              <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/75 print:border-slate-300 print:bg-slate-100 print:text-slate-700">
-                Pagina unica del giorno
-              </span>
-              <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/75 print:border-slate-300 print:bg-slate-100 print:text-slate-700">
-                Check finale veloce
-              </span>
-            </div>
-          </div>
+            <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 print:border-slate-300 print:bg-slate-50">
+                <div className="text-[10px] uppercase tracking-[0.16em] text-white/40 print:text-slate-500">
+                  Metodo
+                </div>
+                <div className="mt-1 text-sm font-semibold text-white print:text-slate-900">
+                  Reparto-first
+                </div>
+              </div>
 
-          <div className="grid min-w-[260px] grid-cols-1 gap-3 sm:grid-cols-3 lg:w-[420px] lg:grid-cols-1 print:hidden">
-            <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-              <div className="text-xs uppercase tracking-wide text-white/45">Data lavoro</div>
-              <div className="mt-3">
-                <label className="sr-only" htmlFor="haccp-date">
-                  Data HACCP
-                </label>
-                <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-slate-950 px-3 py-2">
-                  <CalendarDays className="h-4 w-4 text-emerald-300" />
-                  <input
-                    id="haccp-date"
-                    type="date"
-                    value={selectedDate}
-                    onChange={(e) =>
-                      onSelectedDateChangeAction(
-                        isValidISODateAction(e.target.value)
-                          ? e.target.value
-                          : getRomeISODateAction(),
-                      )
-                    }
-                    className="w-full bg-transparent text-sm text-white outline-none"
-                  />
+              <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 print:border-slate-300 print:bg-slate-50">
+                <div className="text-[10px] uppercase tracking-[0.16em] text-white/40 print:text-slate-500">
+                  Vista
+                </div>
+                <div className="mt-1 text-sm font-semibold text-white print:text-slate-900">
+                  Quadro unico del giorno
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 print:border-slate-300 print:bg-slate-50">
+                <div className="text-[10px] uppercase tracking-[0.16em] text-white/40 print:text-slate-500">
+                  Obiettivo
+                </div>
+                <div className="mt-1 text-sm font-semibold text-white print:text-slate-900">
+                  Chiusura rapida e pulita
                 </div>
               </div>
             </div>
+          </div>
 
-            <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-              <div className="text-xs uppercase tracking-wide text-white/45">Bridge rapido</div>
-              <div className="mt-2 flex flex-wrap gap-2">
+          <div className="grid grid-cols-1 gap-3 print:hidden">
+            <div className="rounded-[26px] border border-white/10 bg-black/20 p-4 shadow-[0_18px_50px_rgba(0,0,0,0.22)]">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
+                    Data lavoro
+                  </div>
+                  <div className="mt-1 text-sm font-semibold text-white">Giornata HACCP</div>
+                </div>
+
+                <span className="rounded-full border border-emerald-400/20 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-medium text-emerald-200">
+                  Attiva
+                </span>
+              </div>
+
+              <label className="sr-only" htmlFor="haccp-date">
+                Data HACCP
+              </label>
+
+              <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-slate-950/90 px-3 py-2.5">
+                <CalendarDays className="h-4 w-4 text-emerald-300" />
+                <input
+                  id="haccp-date"
+                  type="date"
+                  value={selectedDate}
+                  onChange={(e) =>
+                    onSelectedDateChangeAction(
+                      isValidISODateAction(e.target.value) ? e.target.value : getRomeISODateAction(),
+                    )
+                  }
+                  className="w-full bg-transparent text-sm font-medium text-white outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="rounded-[26px] border border-white/10 bg-black/20 p-4 shadow-[0_18px_50px_rgba(0,0,0,0.22)]">
+              <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
+                Bridge operativo
+              </div>
+              <div className="mt-1 text-sm font-semibold text-white">
+                Passaggio rapido con il servizio
+              </div>
+
+              <div className="mt-3 grid grid-cols-2 gap-2">
                 <Link
                   href={serviceStartHref}
-                  className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-white/80 transition hover:bg-white/10 hover:text-white"
+                  className="inline-flex items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05] px-3 py-2.5 text-xs font-medium text-white/82 transition hover:border-white/15 hover:bg-white/[0.09] hover:text-white"
                 >
                   Inizio servizio
                 </Link>
+
                 <Link
                   href={serviceEndHref}
-                  className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-white/80 transition hover:bg-white/10 hover:text-white"
+                  className="inline-flex items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05] px-3 py-2.5 text-xs font-medium text-white/82 transition hover:border-white/15 hover:bg-white/[0.09] hover:text-white"
                 >
                   Fine servizio
                 </Link>
               </div>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-              <div className="text-xs uppercase tracking-wide text-white/45">Chiusura rapida</div>
-              <div className="mt-2 flex flex-wrap gap-2">
+            <div className="rounded-[26px] border border-white/10 bg-black/20 p-4 shadow-[0_18px_50px_rgba(0,0,0,0.22)]">
+              <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
+                Chiusura del giorno
+              </div>
+              <div className="mt-1 text-sm font-semibold text-white">Riepilogo e stampa</div>
+
+              <div className="mt-3">
                 <button
                   type="button"
                   onClick={onPrintDaySummaryAction}
-                  className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/20 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-100 transition hover:bg-emerald-500/15"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-emerald-400/20 bg-emerald-500/12 px-3 py-2.5 text-xs font-semibold text-emerald-100 transition hover:bg-emerald-500/18"
                 >
                   <Printer className="h-4 w-4" />
                   Stampa giorno
