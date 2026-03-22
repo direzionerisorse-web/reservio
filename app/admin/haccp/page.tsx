@@ -50,6 +50,7 @@ import {
 import {
   buildHaccpFinalCheckItems,
   buildHaccpWizardSteps,
+  type HaccpWizardStep,
 } from "./_lib/haccpManagerPageDerivations";
 
 type AssetType = "fridge" | "freezer" | "blast_chiller" | "hot_holding" | "other";
@@ -334,6 +335,17 @@ function getStepShortLabel(stepKey: HaccpStepKey) {
     default:
       return "Percorso HACCP";
   }
+}
+
+function getResponsibilityBadge(step: HaccpWizardStep | undefined): {
+  label: "Autocompilato" | "A cura del manager";
+  tone: "sky" | "emerald";
+} {
+  if (step?.responsibility === "auto") {
+    return { label: "Autocompilato", tone: "sky" };
+  }
+
+  return { label: "A cura del manager", tone: "emerald" };
 }
 
 export default function AdminHaccpPage() {
@@ -1200,9 +1212,7 @@ export default function AdminHaccpPage() {
       await loadPage();
     } catch (error: unknown) {
       setDispatchError(
-        error instanceof Error
-          ? error.message
-          : "Impossibile creare il link HACCP reparto.",
+        error instanceof Error ? error.message : "Impossibile creare il link HACCP reparto.",
       );
       setDispatchSuccess(null);
     } finally {
@@ -1391,6 +1401,16 @@ export default function AdminHaccpPage() {
     ],
   );
 
+  const activeWizardStep = useMemo(
+    () => wizardSteps.find((step) => step.key === activeStepKey),
+    [activeStepKey, wizardSteps],
+  );
+
+  const responsibilityBadge = useMemo(
+    () => getResponsibilityBadge(activeWizardStep),
+    [activeWizardStep],
+  );
+
   const submittedDispatchCount = useMemo(
     () => recentDispatches.filter((row) => row.status === "submitted").length,
     [recentDispatches],
@@ -1410,11 +1430,36 @@ export default function AdminHaccpPage() {
     Math.round((currentStepNumber / totalSteps) * 100),
   );
 
+  const scrollToCurrentIncompleteTarget = useCallback(() => {
+    if (typeof window === "undefined") return;
+
+    const targetId = activeWizardStep?.focusTargetId || `step-${activeStepKey}`;
+    const target = document.getElementById(targetId);
+
+    if (target) {
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [activeStepKey, activeWizardStep]);
+
+  useEffect(() => {
+    if (!activeWizardStep || activeWizardStep.completed) return;
+
+    const timeout = window.setTimeout(() => {
+      const targetId = activeWizardStep.focusTargetId || `step-${activeStepKey}`;
+      const target = document.getElementById(targetId);
+      if (target) {
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }, 220);
+
+    return () => window.clearTimeout(timeout);
+  }, [activeStepKey, activeWizardStep]);
+
   const renderActiveStep = () => {
     switch (activeStepKey) {
       case "day-status":
         return (
-          <section className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_1fr]">
+          <section id="step-day-status" className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_1fr]">
             <div className={getSectionClasses("emerald")}>
               <HaccpDayStatusIntroCard selectedDate={selectedDate} loadingPage={loadingPage} />
             </div>
@@ -1435,7 +1480,7 @@ export default function AdminHaccpPage() {
 
       case "temperatures":
         return (
-          <section className={getSectionClasses("sky")}>
+          <section id="step-temperatures" className={getSectionClasses("sky")}>
             <div className="mb-3 flex items-start gap-4">
               <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300 print:bg-slate-100 print:text-slate-700">
                 <Refrigerator className="h-5 w-5" />
@@ -1520,7 +1565,7 @@ export default function AdminHaccpPage() {
               )}
             </div>
 
-            <div className="mt-4">
+            <div id="step-temperatures-tools" className="mt-4">
               <HaccpAssetSupportToolsCard
                 assetDraft={assetDraft}
                 departments={departments}
@@ -1590,7 +1635,7 @@ export default function AdminHaccpPage() {
 
       case "dispatch":
         return (
-          <section className={getSectionClasses("sky")}>
+          <section id="step-dispatch" className={getSectionClasses("sky")}>
             <div className="mb-3 flex items-start gap-4">
               <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300 print:bg-slate-100 print:text-slate-700">
                 <Send className="h-5 w-5" />
@@ -1633,7 +1678,7 @@ export default function AdminHaccpPage() {
 
       case "responses":
         return (
-          <section className={getSectionClasses("sky")}>
+          <section id="step-responses" className={getSectionClasses("sky")}>
             <div className="mb-3 flex items-start gap-4">
               <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300 print:bg-slate-100 print:text-slate-700">
                 <CheckSquare className="h-5 w-5" />
@@ -1693,7 +1738,7 @@ export default function AdminHaccpPage() {
 
       case "final-check":
         return (
-          <section className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_0.92fr]">
+          <section id="step-final-check" className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_0.92fr]">
             <div className={getSectionClasses("emerald")}>
               <HaccpManagerFinalOverviewCard
                 managerOverview={managerOverview}
@@ -1840,9 +1885,35 @@ export default function AdminHaccpPage() {
                     Fase attiva
                   </span>
 
+                  <span
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses(
+                      responsibilityBadge.tone,
+                    )}`}
+                  >
+                    {responsibilityBadge.label}
+                  </span>
+
                   <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-white/72 print:border-slate-300 print:bg-white print:text-slate-600">
                     {currentStepNumber} di {totalSteps}
                   </span>
+
+                  {activeWizardStep && !activeWizardStep.completed ? (
+                    <span
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses(
+                        "amber",
+                      )}`}
+                    >
+                      Da completare
+                    </span>
+                  ) : (
+                    <span
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses(
+                        "slate",
+                      )}`}
+                    >
+                      Allineata
+                    </span>
+                  )}
                 </div>
 
                 <h1 className="mt-3 text-xl font-semibold leading-tight text-white print:text-slate-950 sm:text-2xl">
@@ -1888,6 +1959,70 @@ export default function AdminHaccpPage() {
               </div>
             </div>
 
+            {activeWizardStep && !activeWizardStep.completed ? (
+              <div className="mt-4 rounded-[24px] border border-amber-400/18 bg-[linear-gradient(180deg,rgba(251,191,36,0.10),rgba(251,191,36,0.04))] p-4 shadow-[0_16px_44px_rgba(0,0,0,0.20)] print:border-slate-300 print:bg-white print:shadow-none">
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] ${pillClasses(
+                          "amber",
+                        )}`}
+                      >
+                        Fase non completata
+                      </span>
+
+                      <span
+                        className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses(
+                          responsibilityBadge.tone,
+                        )}`}
+                      >
+                        {responsibilityBadge.label}
+                      </span>
+                    </div>
+
+                    <div className="mt-3 text-sm font-semibold text-white print:text-slate-950">
+                      {activeWizardStep.incompleteSummary ||
+                        "Questa fase richiede ancora una verifica operativa."}
+                    </div>
+
+                    {activeWizardStep.incompleteReasons &&
+                    activeWizardStep.incompleteReasons.length > 0 ? (
+                      <div className="mt-3 space-y-2">
+                        {activeWizardStep.incompleteReasons.map((reason) => (
+                          <div
+                            key={reason.code}
+                            className="rounded-2xl border border-white/8 bg-black/20 px-3 py-2.5 text-sm text-white/78 print:border-slate-200 print:bg-slate-50 print:text-slate-700"
+                          >
+                            {reason.label}
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+
+                  <div className="flex flex-col gap-2 sm:flex-row lg:flex-col">
+                    <button
+                      type="button"
+                      onClick={scrollToCurrentIncompleteTarget}
+                      className="rounded-2xl bg-amber-400 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-amber-300 print:hidden"
+                    >
+                      Vai al punto da completare
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleGoToNextStep}
+                      disabled={!canGoNext}
+                      className="rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm font-medium text-white transition hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-50 print:hidden"
+                    >
+                      Vai oltre comunque
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
             <div className="mt-4 rounded-[24px] border border-white/8 bg-black/10 p-3 print:border-slate-200 print:bg-transparent">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/8 bg-white/[0.025] px-3 py-2.5 print:border-slate-200 print:bg-white">
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -1898,6 +2033,15 @@ export default function AdminHaccpPage() {
                   >
                     {getStepShortLabel(activeStepKey)}
                   </span>
+
+                  <span
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${pillClasses(
+                      responsibilityBadge.tone,
+                    )}`}
+                  >
+                    {responsibilityBadge.label}
+                  </span>
+
                   <span className="text-xs text-white/48 print:text-slate-500">
                     Focus operativo del momento
                   </span>
