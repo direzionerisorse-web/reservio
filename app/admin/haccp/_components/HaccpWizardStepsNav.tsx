@@ -22,6 +22,17 @@ type HaccpWizardStepsNavProps = {
   ) => void;
 };
 
+type StepTone = "slate" | "amber" | "emerald" | "sky";
+type StepResponsibilityTone = "sky" | "emerald";
+type HaccpStepKey =
+  | "day-status"
+  | "temperatures"
+  | "opening"
+  | "closing"
+  | "dispatch"
+  | "responses"
+  | "final-check";
+
 function pillClasses(tone: "slate" | "amber" | "emerald" | "sky") {
   switch (tone) {
     case "amber":
@@ -36,7 +47,7 @@ function pillClasses(tone: "slate" | "amber" | "emerald" | "sky") {
   }
 }
 
-function getStepTone(stepKey: string): "slate" | "amber" | "emerald" | "sky" {
+function getStepTone(stepKey: string): StepTone {
   switch (stepKey) {
     case "day-status":
       return "emerald";
@@ -78,7 +89,49 @@ function getStepNumberLabel(stepKey: string) {
   }
 }
 
-function getStepButtonClasses(isActive: boolean, tone: "slate" | "amber" | "emerald" | "sky") {
+function getStepResponsibility(
+  stepKey: string,
+): { label: "Autocompilato" | "A cura del manager"; tone: StepResponsibilityTone } {
+  switch (stepKey) {
+    case "day-status":
+    case "responses":
+      return { label: "Autocompilato", tone: "sky" };
+    case "temperatures":
+    case "opening":
+    case "closing":
+    case "dispatch":
+    case "final-check":
+    default:
+      return { label: "A cura del manager", tone: "emerald" };
+  }
+}
+
+function getIncompleteStepMessage(stepKey: string, title: string) {
+  switch (stepKey) {
+    case "day-status":
+      return `La fase "${title}" non è ancora completa.\n\nControlla il quadro iniziale del giorno e verifica se ci sono elementi ancora da leggere o validare.`;
+    case "temperatures":
+      return `La fase "${title}" non è ancora completa.\n\nCi sono temperature del giorno da registrare oppure valori da controllare.`;
+    case "opening":
+      return `La fase "${title}" non è ancora completa.\n\nCompleta i controlli iniziali prima del servizio.`;
+    case "closing":
+      return `La fase "${title}" non è ancora completa.\n\nManca ancora parte della chiusura operativa del turno.`;
+    case "dispatch":
+      return `La fase "${title}" non è ancora completa.\n\nVerifica gli invii ai reparti o crea il link operativo mancante.`;
+    case "responses":
+      return `La fase "${title}" non è ancora completa.\n\nControlla le risposte dei reparti e cosa non è ancora rientrato nel quadro del giorno.`;
+    case "final-check":
+      return `La fase "${title}" non è ancora completa.\n\nChiudi i punti residui prima della stampa finale.`;
+    default:
+      return `La fase "${title}" non è ancora completa.\n\nApri lo step e completa i punti mancanti.`;
+  }
+}
+
+function getStepButtonClasses(isActive: boolean, tone: StepTone, completed: boolean) {
+  if (!isActive && !completed) {
+    return "border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.03),rgba(255,255,255,0.02))] hover:border-amber-300/20 hover:bg-white/[0.05] hover:shadow-[0_12px_36px_rgba(0,0,0,0.22)]";
+  }
+
   if (!isActive) {
     return "border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.03),rgba(255,255,255,0.02))] hover:border-white/15 hover:bg-white/[0.05] hover:shadow-[0_12px_36px_rgba(0,0,0,0.22)]";
   }
@@ -96,7 +149,7 @@ function getStepButtonClasses(isActive: boolean, tone: "slate" | "amber" | "emer
   }
 }
 
-function getStepGlowClasses(isActive: boolean, tone: "slate" | "amber" | "emerald" | "sky") {
+function getStepGlowClasses(isActive: boolean, tone: StepTone) {
   if (!isActive) {
     return "bg-transparent";
   }
@@ -114,7 +167,7 @@ function getStepGlowClasses(isActive: boolean, tone: "slate" | "amber" | "emeral
   }
 }
 
-function getStepAccentBarClasses(tone: "slate" | "amber" | "emerald" | "sky") {
+function getStepAccentBarClasses(tone: StepTone) {
   switch (tone) {
     case "amber":
       return "bg-[linear-gradient(90deg,rgba(251,191,36,0.95),rgba(245,158,11,0.75))]";
@@ -139,6 +192,16 @@ export default function HaccpWizardStepsNav({
       ? Math.max(8, Math.round(((activeIndex + 1) / wizardSteps.length) * 100))
       : 8;
 
+  const handleStepClick = (step: HaccpWizardStepItem) => {
+    const stepKey = step.key as HaccpStepKey;
+
+    if (!step.completed && typeof window !== "undefined") {
+      window.alert(getIncompleteStepMessage(step.key, step.title));
+    }
+
+    onStepChangeAction(stepKey);
+  };
+
   return (
     <section className="print:hidden">
       <div className="rounded-[28px] border border-white/10 bg-white/[0.03] p-3 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-white/10 backdrop-blur-xl">
@@ -153,12 +216,10 @@ export default function HaccpWizardStepsNav({
               </span>
             </div>
 
-            <div className="mt-2 text-sm font-semibold text-white">
-              Quadro guidato del giorno
-            </div>
+            <div className="mt-2 text-sm font-semibold text-white">Quadro guidato del giorno</div>
 
             <div className="mt-1 text-xs text-white/45">
-              Il manager vede il percorso completo, ma lavora su una fase ben evidenziata.
+              Distingui subito cosa arriva già pronto e cosa richiede un’azione del manager.
             </div>
           </div>
 
@@ -185,27 +246,19 @@ export default function HaccpWizardStepsNav({
           {wizardSteps.map((step) => {
             const tone = getStepTone(step.key);
             const isActive = step.key === activeStepKey;
+            const responsibility = getStepResponsibility(step.key);
+            const isIncomplete = !step.completed;
 
             return (
               <button
                 key={step.key}
                 type="button"
-                onClick={() =>
-                  onStepChangeAction(
-                    step.key as
-                      | "day-status"
-                      | "temperatures"
-                      | "opening"
-                      | "closing"
-                      | "dispatch"
-                      | "responses"
-                      | "final-check",
-                  )
-                }
+                onClick={() => handleStepClick(step)}
                 aria-pressed={isActive}
                 className={`group relative overflow-hidden rounded-[22px] border p-3 text-left transition duration-200 ${getStepButtonClasses(
                   isActive,
                   tone,
+                  step.completed,
                 )}`}
               >
                 <div
@@ -214,6 +267,12 @@ export default function HaccpWizardStepsNav({
                     tone,
                   )}`}
                 />
+
+                {isIncomplete && !isActive ? (
+                  <div className="pointer-events-none absolute right-2 top-2 rounded-full border border-amber-400/20 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-200">
+                    Da completare
+                  </div>
+                ) : null}
 
                 <div className="relative z-10">
                   <div className="mb-3 flex items-start justify-between gap-3">
@@ -234,6 +293,34 @@ export default function HaccpWizardStepsNav({
                     <span className="text-[10px] text-white/45">{step.metric}</span>
                   </div>
 
+                  <div className="mb-2 flex flex-wrap items-center gap-2">
+                    <span
+                      className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${pillClasses(
+                        responsibility.tone,
+                      )}`}
+                    >
+                      {responsibility.label}
+                    </span>
+
+                    {isIncomplete ? (
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${pillClasses(
+                          "amber",
+                        )}`}
+                      >
+                        Richiede verifica
+                      </span>
+                    ) : (
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${pillClasses(
+                          "slate",
+                        )}`}
+                      >
+                        Allineata
+                      </span>
+                    )}
+                  </div>
+
                   <div className="min-h-[42px] text-sm font-semibold leading-5 text-white">
                     {step.title}
                   </div>
@@ -250,7 +337,7 @@ export default function HaccpWizardStepsNav({
                             ? `w-full ${getStepAccentBarClasses(tone)}`
                             : step.completed
                               ? "w-full bg-white/35"
-                              : "w-1/3 bg-white/12"
+                              : "w-1/3 bg-amber-300/45"
                         }`}
                       />
                     </div>
@@ -258,6 +345,10 @@ export default function HaccpWizardStepsNav({
                     {isActive ? (
                       <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-white/72">
                         Aperta
+                      </span>
+                    ) : isIncomplete ? (
+                      <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-amber-200/90">
+                        Check
                       </span>
                     ) : null}
                   </div>
