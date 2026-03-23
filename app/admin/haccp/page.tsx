@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
@@ -143,6 +144,10 @@ type TemperatureGroupView = {
   loggedCount: number;
   missingCount: number;
   outOfRangeCount: number;
+};
+
+type HaccpDepartmentRow = OpsDepartmentRow & {
+  haccp_enabled?: boolean;
 };
 
 const HACCP_STEP_ORDER: HaccpStepKey[] = [
@@ -365,6 +370,10 @@ function normalizeDepartmentNameKey(value: string | null | undefined) {
     .replace(/[\u0300-\u036f]/g, "");
 }
 
+function asBoolean(value: unknown): boolean | null {
+  return typeof value === "boolean" ? value : null;
+}
+
 export default function AdminHaccpPage() {
   const { restaurantId } = useRestaurantStore();
   const searchParams = useSearchParams();
@@ -392,7 +401,7 @@ export default function AdminHaccpPage() {
     runItemsByItemId: {},
   });
 
-  const [departments, setDepartments] = useState<OpsDepartmentRow[]>([]);
+  const [departments, setDepartments] = useState<HaccpDepartmentRow[]>([]);
   const [staffPeople, setStaffPeople] = useState<StaffPersonRow[]>([]);
   const [recentDispatches, setRecentDispatches] = useState<HaccpDeliveryRow[]>([]);
 
@@ -819,16 +828,56 @@ export default function AdminHaccpPage() {
             }))
         : [];
 
-      const { data: departmentsData, error: departmentsError } = await supabase
+      const departmentsResponse = await (
+        supabase as unknown as {
+          from: (table: string) => {
+            select: (columns: string) => {
+              eq: (column: string, value: string | boolean) => {
+                eq: (column2: string, value2: string | boolean) => {
+                  order: (
+                    column3: string,
+                    options: { ascending: boolean },
+                  ) => Promise<{
+                    data: unknown;
+                    error: { message?: string } | null;
+                  }>;
+                };
+              };
+            };
+          };
+        }
+      )
         .from("ops_departments")
-        .select("id,restaurant_id,name,is_active")
+        .select("id,restaurant_id,name,is_active,haccp_enabled")
         .eq("restaurant_id", restaurantId)
         .eq("is_active", true)
         .order("name", { ascending: true });
 
-      if (departmentsError) throw departmentsError;
+      if (departmentsResponse.error) {
+        throw new Error(
+          departmentsResponse.error.message || "Errore caricamento reparti HACCP.",
+        );
+      }
 
-      const nextDepartments = normalizeDepartmentRows(departmentsData);
+      const nextDepartmentsBase = normalizeDepartmentRows(departmentsResponse.data);
+
+      const departmentHaccpEnabledById = Array.isArray(departmentsResponse.data)
+        ? departmentsResponse.data.reduce<Record<string, boolean>>((acc, row) => {
+            if (row && typeof row === "object" && !Array.isArray(row)) {
+              const record = row as Record<string, unknown>;
+              const id = typeof record.id === "string" ? record.id : null;
+              if (id) {
+                acc[id] = asBoolean(record.haccp_enabled) ?? true;
+              }
+            }
+            return acc;
+          }, {})
+        : {};
+
+      const nextDepartments: HaccpDepartmentRow[] = nextDepartmentsBase.map((row) => ({
+        ...row,
+        haccp_enabled: departmentHaccpEnabledById[row.id] ?? true,
+      }));
 
       const { data: staffData, error: staffError } = await supabase
         .from("staff_people")
@@ -1269,18 +1318,19 @@ export default function AdminHaccpPage() {
     }, {});
   }, [assets]);
 
-  const loggedAssetCount = useMemo(() => Object.keys(latestLogsMap).length, [latestLogsMap]);
+  const haccpEnabledDepartments = useMemo(() => {
+    return departments.filter((department) => department.haccp_enabled !== false);
+  }, [departments]);
 
-  const outOfRangeAssetCount = useMemo(() => {
-    return assets.filter((asset) => {
-      const latest = latestLogsMap[asset.id];
-      return isAssetTemperatureOutOfRange(asset, latest);
-    }).length;
-  }, [assets, latestLogsMap]);
+  const haccpEnabledDepartmentIds = useMemo(() => {
+    return new Set(haccpEnabledDepartments.map((department) => department.id));
+  }, [haccpEnabledDepartments]);
 
-  const missingTemperatureCount = useMemo(() => {
-    return Math.max(assets.length - loggedAssetCount, 0);
-  }, [assets.length, loggedAssetCount]);
+  const haccpEnabledDepartmentNames = useMemo(() => {
+    return new Set(
+      haccpEnabledDepartments.map((department) => normalizeDepartmentNameKey(department.name)),
+    );
+  }, [haccpEnabledDepartments]);
 
   const filteredStaffPeople = useMemo(() => {
     if (!dispatchDraft.departmentId) return [];
@@ -1288,13 +1338,13 @@ export default function AdminHaccpPage() {
   }, [dispatchDraft.departmentId, staffPeople]);
 
   useEffect(() => {
-    if (departments.length === 1 && !dispatchDraft.departmentId) {
+    if (haccpEnabledDepartments.length === 1 && !dispatchDraft.departmentId) {
       setDispatchDraft((prev) => ({
         ...prev,
-        departmentId: departments[0]?.id ?? "",
+        departmentId: haccpEnabledDepartments[0]?.id ?? "",
       }));
     }
-  }, [departments, dispatchDraft.departmentId]);
+  }, [haccpEnabledDepartments, dispatchDraft.departmentId]);
 
   useEffect(() => {
     if (!dispatchDraft.departmentId) return;
@@ -1335,8 +1385,29 @@ export default function AdminHaccpPage() {
     }, {});
   }, [departments]);
 
+  const haccpEnabledDepartmentIdByName = useMemo(() => {
+    return haccpEnabledDepartments.reduce<Record<string, string>>((acc, row) => {
+      const key = normalizeDepartmentNameKey(row.name);
+      if (key) acc[key] = row.id;
+      return acc;
+    }, {});
+  }, [haccpEnabledDepartments]);
+
   const temperatureGroups = useMemo<TemperatureGroupView[]>(() => {
     return Object.entries(groupedAssets)
+      .filter(([groupName]) => {
+        const normalizedGroupName = normalizeDepartmentNameKey(groupName);
+        if (!normalizedGroupName || normalizedGroupName === normalizeDepartmentNameKey("Senza reparto")) {
+          return true;
+        }
+
+        const matchedDepartmentId = departmentIdByName[normalizedGroupName];
+        if (!matchedDepartmentId) {
+          return true;
+        }
+
+        return haccpEnabledDepartmentNames.has(normalizedGroupName);
+      })
       .map(([groupName, groupAssets]) => {
         const loggedCount = groupAssets.filter((asset) => !!latestLogsMap[asset.id]).length;
         const outOfRangeCount = groupAssets.filter((asset) =>
@@ -1356,30 +1427,55 @@ export default function AdminHaccpPage() {
         if (b.groupName === "Senza reparto") return -1;
         return a.groupName.localeCompare(b.groupName, "it", { sensitivity: "base" });
       });
-  }, [groupedAssets, latestLogsMap]);
+  }, [departmentIdByName, groupedAssets, haccpEnabledDepartmentNames, latestLogsMap]);
+
+  const haccpVisibleAssets = useMemo(() => {
+    return temperatureGroups.flatMap((group) => group.groupAssets);
+  }, [temperatureGroups]);
+
+  const haccpVisibleAssetCount = haccpVisibleAssets.length;
+
+  const loggedAssetCount = useMemo(() => {
+    return haccpVisibleAssets.filter((asset) => !!latestLogsMap[asset.id]).length;
+  }, [haccpVisibleAssets, latestLogsMap]);
+
+  const outOfRangeAssetCount = useMemo(() => {
+    return haccpVisibleAssets.filter((asset) => {
+      const latest = latestLogsMap[asset.id];
+      return isAssetTemperatureOutOfRange(asset, latest);
+    }).length;
+  }, [haccpVisibleAssets, latestLogsMap]);
+
+  const missingTemperatureCount = useMemo(() => {
+    return Math.max(haccpVisibleAssetCount - loggedAssetCount, 0);
+  }, [haccpVisibleAssetCount, loggedAssetCount]);
 
   const haccpRelevantDepartmentIds = useMemo(() => {
     const ids = new Set<string>();
 
     temperatureGroups.forEach((group) => {
-      const matchedDepartmentId = departmentIdByName[normalizeDepartmentNameKey(group.groupName)];
+      const matchedDepartmentId = haccpEnabledDepartmentIdByName[normalizeDepartmentNameKey(group.groupName)];
       if (matchedDepartmentId) {
         ids.add(matchedDepartmentId);
       }
     });
 
     recentDispatches.forEach((dispatch) => {
-      if (typeof dispatch.department_id === "string" && dispatch.department_id.trim()) {
+      if (
+        typeof dispatch.department_id === "string" &&
+        dispatch.department_id.trim() &&
+        haccpEnabledDepartmentIds.has(dispatch.department_id)
+      ) {
         ids.add(dispatch.department_id);
       }
     });
 
     return ids;
-  }, [departmentIdByName, recentDispatches, temperatureGroups]);
+  }, [haccpEnabledDepartmentIdByName, haccpEnabledDepartmentIds, recentDispatches, temperatureGroups]);
 
   const haccpRelevantDepartments = useMemo(() => {
-    return departments.filter((department) => haccpRelevantDepartmentIds.has(department.id));
-  }, [departments, haccpRelevantDepartmentIds]);
+    return haccpEnabledDepartments.filter((department) => haccpRelevantDepartmentIds.has(department.id));
+  }, [haccpEnabledDepartments, haccpRelevantDepartmentIds]);
 
   const departmentDailyManagerSummaries = useMemo(() => {
     return buildDepartmentDailyManagerSummaries({
@@ -1396,7 +1492,7 @@ export default function AdminHaccpPage() {
 
   const finalCheckItems = useMemo(() => {
     return buildHaccpFinalCheckItems({
-      assetCount: assets.length,
+      assetCount: haccpVisibleAssetCount,
       loggedAssetCount,
       outOfRangeAssetCount,
       openingStatus,
@@ -1405,8 +1501,8 @@ export default function AdminHaccpPage() {
       managerOverview,
     });
   }, [
-    assets.length,
     closingStatus,
+    haccpVisibleAssetCount,
     loggedAssetCount,
     managerOverview,
     openingStatus,
@@ -1423,7 +1519,7 @@ export default function AdminHaccpPage() {
     () =>
       buildHaccpWizardSteps({
         loadingPage,
-        assetCount: assets.length,
+        assetCount: haccpVisibleAssetCount,
         loggedAssetCount,
         outOfRangeAssetCount,
         openingStatus,
@@ -1434,10 +1530,10 @@ export default function AdminHaccpPage() {
         finalCheckCount: finalCheckItems.length,
       }),
     [
-      assets.length,
       closingStatus,
       completedFinalChecks,
       finalCheckItems.length,
+      haccpVisibleAssetCount,
       loadingPage,
       loggedAssetCount,
       managerOverview,
@@ -1494,7 +1590,7 @@ export default function AdminHaccpPage() {
 
     switch (activeStepKey) {
       case "temperatures":
-        if (assets.length === 0) {
+        if (haccpVisibleAssetCount === 0) {
           return {
             id: "step-temperatures-tools",
             label: "Vai agli strumenti HACCP",
@@ -1553,8 +1649,8 @@ export default function AdminHaccpPage() {
   }, [
     activeStepKey,
     activeWizardStep,
-    assets.length,
     firstTemperatureAttentionGroupId,
+    haccpVisibleAssetCount,
   ]);
 
   const scrollToCurrentIncompleteTarget = useCallback(() => {
@@ -1596,7 +1692,7 @@ export default function AdminHaccpPage() {
 
             <div className={getSectionClasses("emerald")}>
               <HaccpDailyStatusCard
-                assetCount={assets.length}
+                assetCount={haccpVisibleAssetCount}
                 loggedAssetCount={loggedAssetCount}
                 missingTemperatureCount={missingTemperatureCount}
                 outOfRangeAssetCount={outOfRangeAssetCount}
@@ -1633,9 +1729,29 @@ export default function AdminHaccpPage() {
               </div>
             </div>
 
+            <div className="mb-4 rounded-2xl border border-sky-400/20 bg-sky-500/10 p-4 print:border-slate-300 print:bg-white">
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-sky-100 print:text-slate-900">
+                    Alcuni reparti non devono comparire nei controlli HACCP?
+                  </div>
+                  <div className="mt-1 text-sm text-sky-50/80 print:text-slate-700">
+                    Escludili dalla configurazione reparti. Esempi tipici: Direzione, Chiosco, aree senza frigo o senza controllo temperatura.
+                  </div>
+                </div>
+
+                <Link
+                  href="/admin/staff/config"
+                  className="inline-flex items-center justify-center rounded-2xl border border-sky-300/25 bg-white/[0.06] px-4 py-3 text-sm font-semibold text-sky-100 transition hover:bg-white/[0.10] print:hidden"
+                >
+                  Apri Config Staff / Reparti
+                </Link>
+              </div>
+            </div>
+
             <HaccpTemperatureSectionHeader
               selectedDate={selectedDate}
-              assetCount={assets.length}
+              assetCount={haccpVisibleAssetCount}
               loggedAssetCount={loggedAssetCount}
               missingTemperatureCount={missingTemperatureCount}
               outOfRangeAssetCount={outOfRangeAssetCount}
@@ -1659,10 +1775,9 @@ export default function AdminHaccpPage() {
                 <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70 print:border-slate-200 print:bg-white print:text-slate-700">
                   Caricamento assets e temperature del giorno...
                 </div>
-              ) : assets.length === 0 ? (
+              ) : haccpVisibleAssetCount === 0 ? (
                 <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70 print:border-slate-200 print:bg-white print:text-slate-700">
-                  Nessun asset HACCP attivo. Crea almeno un frigo, freezer o altra attrezzatura dal
-                  blocco strumenti qui sotto.
+                  Nessun asset HACCP attivo nei reparti inclusi nei controlli. Crea almeno un frigo, freezer o altra attrezzatura dal blocco strumenti qui sotto.
                 </div>
               ) : (
                 temperatureGroups.map((group) => (
@@ -1702,8 +1817,8 @@ export default function AdminHaccpPage() {
             <div id="step-temperatures-tools" className="mt-4">
               <HaccpAssetSupportToolsCard
                 assetDraft={assetDraft}
-                departments={departments}
-                departmentIdByName={departmentIdByName}
+                departments={haccpEnabledDepartments}
+                departmentIdByName={haccpEnabledDepartmentIdByName}
                 assetSaveError={assetSaveError}
                 assetSaveSuccess={assetSaveSuccess}
                 savingAsset={savingAsset}
@@ -1794,7 +1909,7 @@ export default function AdminHaccpPage() {
 
             <HaccpDispatchCard
               restaurantId={restaurantId}
-              departments={departments}
+              departments={haccpEnabledDepartments}
               filteredStaffPeople={filteredStaffPeople}
               dispatchDraft={dispatchDraft}
               dispatchBusy={dispatchBusy}
