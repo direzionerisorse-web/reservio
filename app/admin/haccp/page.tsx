@@ -357,6 +357,14 @@ function slugifyForDom(value: string) {
     .replace(/^-+|-+$/g, "");
 }
 
+function normalizeDepartmentNameKey(value: string | null | undefined) {
+  return (value || "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
 export default function AdminHaccpPage() {
   const { restaurantId } = useRestaurantStore();
   const searchParams = useSearchParams();
@@ -1321,7 +1329,7 @@ export default function AdminHaccpPage() {
 
   const departmentIdByName = useMemo(() => {
     return departments.reduce<Record<string, string>>((acc, row) => {
-      const key = row.name.trim().toLowerCase();
+      const key = normalizeDepartmentNameKey(row.name);
       if (key) acc[key] = row.id;
       return acc;
     }, {});
@@ -1350,14 +1358,37 @@ export default function AdminHaccpPage() {
       });
   }, [groupedAssets, latestLogsMap]);
 
+  const haccpRelevantDepartmentIds = useMemo(() => {
+    const ids = new Set<string>();
+
+    temperatureGroups.forEach((group) => {
+      const matchedDepartmentId = departmentIdByName[normalizeDepartmentNameKey(group.groupName)];
+      if (matchedDepartmentId) {
+        ids.add(matchedDepartmentId);
+      }
+    });
+
+    recentDispatches.forEach((dispatch) => {
+      if (typeof dispatch.department_id === "string" && dispatch.department_id.trim()) {
+        ids.add(dispatch.department_id);
+      }
+    });
+
+    return ids;
+  }, [departmentIdByName, recentDispatches, temperatureGroups]);
+
+  const haccpRelevantDepartments = useMemo(() => {
+    return departments.filter((department) => haccpRelevantDepartmentIds.has(department.id));
+  }, [departments, haccpRelevantDepartmentIds]);
+
   const departmentDailyManagerSummaries = useMemo(() => {
     return buildDepartmentDailyManagerSummaries({
-      departments,
+      departments: haccpRelevantDepartments,
       recentDispatches,
       temperatureGroups,
       staffNameById,
     });
-  }, [departments, recentDispatches, temperatureGroups, staffNameById]);
+  }, [haccpRelevantDepartments, recentDispatches, temperatureGroups, staffNameById]);
 
   const managerOverview = useMemo(() => {
     return buildHaccpManagerOverview(departmentDailyManagerSummaries);
