@@ -313,7 +313,7 @@ export default function HaccpWizardStepsNav({
                 type="button"
                 onClick={() => handleStepClick(step)}
                 aria-pressed={isActive}
-                className={`group relative overflow-hidden rounded-[20px] border p-3 text-left transition duration-200 ${getStepButtonClasses(
+                className={`group relative overflow-hidden rounded-[20px] border p-3.5 text-left transition duration-200 ${getStepButtonClasses(
                   isActive,
                   tone,
                   step.completed,
@@ -329,22 +329,22 @@ export default function HaccpWizardStepsNav({
                 <div className="relative z-10">
                   <div className="mb-3 flex items-start justify-between gap-3">
                     <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-white/35">
+                      <span className="text-[10px] font-medium uppercase tracking-[0.16em] text-white/30">
                         Fase {getStepNumberLabel(step.key)}
                       </span>
 
                       {isIncomplete ? (
                         <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/20 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-200">
-                          <span className="h-1.5 w-1.5 rounded-full bg-amber-300 animate-pulse" />
+                          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-300" />
                           Attenzione
                         </span>
                       ) : null}
                     </div>
 
-                    <span className="text-[10px] text-white/45">{step.metric}</span>
+                    <span className="text-[10px] text-white/38">{step.metric}</span>
                   </div>
 
-                  <div className="mb-2 flex flex-wrap items-center gap-2">
+                  <div className="mb-3 flex flex-wrap items-center gap-2">
                     <span
                       className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${pillClasses(
                         responsibility.tone,
@@ -362,15 +362,15 @@ export default function HaccpWizardStepsNav({
                     </span>
                   </div>
 
-                  <div className="min-h-[42px] text-sm font-semibold leading-5 text-white">
+                  <div className="min-h-[52px] text-[22px] font-semibold leading-[1.15] tracking-[-0.01em] text-white">
                     {step.title}
                   </div>
 
-                  <div className="mt-1 min-h-[38px] line-clamp-2 text-[11px] leading-5 text-white/55">
+                  <div className="mt-3 min-h-[72px] text-[13px] leading-6 text-white/78">
                     {step.subtitle}
                   </div>
 
-                  <div className="mt-3 flex items-center gap-2">
+                  <div className="mt-4 flex items-center gap-2">
                     <div className="h-1.5 flex-1 overflow-hidden rounded-full border border-white/8 bg-black/20">
                       <div
                         className={`h-full rounded-full transition-all duration-300 ${
