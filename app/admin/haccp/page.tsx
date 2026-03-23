@@ -211,7 +211,7 @@ function pillClasses(tone: "slate" | "amber" | "emerald" | "rose" | "sky" | "vio
 
 function getSectionClasses(tone: "slate" | "emerald" | "sky" | "violet") {
   const base =
-    "rounded-[26px] border bg-white/[0.035] p-4 shadow-[0_22px_80px_rgba(0,0,0,0.28)] backdrop-blur-xl print:border-slate-200 print:bg-white print:shadow-none transition";
+    "rounded-[24px] border bg-white/[0.035] p-4 shadow-[0_20px_70px_rgba(0,0,0,0.24)] backdrop-blur-xl print:border-slate-200 print:bg-white print:shadow-none transition";
 
   switch (tone) {
     case "emerald":
@@ -228,18 +228,18 @@ function getSectionClasses(tone: "slate" | "emerald" | "sky" | "violet") {
 
 function getActiveStepShellClasses(tone: "slate" | "emerald" | "sky" | "violet") {
   const base =
-    "relative overflow-hidden rounded-[30px] border bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.03))] p-4 shadow-[0_26px_90px_rgba(0,0,0,0.34)] backdrop-blur-xl print:border-slate-200 print:bg-white print:shadow-none";
+    "relative overflow-hidden rounded-[28px] border bg-[linear-gradient(180deg,rgba(255,255,255,0.045),rgba(255,255,255,0.025))] p-4 shadow-[0_24px_80px_rgba(0,0,0,0.30)] backdrop-blur-xl print:border-slate-200 print:bg-white print:shadow-none";
 
   switch (tone) {
     case "emerald":
-      return `${base} border-emerald-400/30 ring-1 ring-emerald-300/30 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-24 before:bg-[radial-gradient(circle_at_top,rgba(16,185,129,0.26),transparent_72%)] before:content-['']`;
+      return `${base} border-emerald-400/26 ring-1 ring-emerald-300/22 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-20 before:bg-[radial-gradient(circle_at_top,rgba(16,185,129,0.22),transparent_72%)] before:content-['']`;
     case "sky":
-      return `${base} border-sky-400/30 ring-1 ring-sky-300/30 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-24 before:bg-[radial-gradient(circle_at_top,rgba(56,189,248,0.25),transparent_72%)] before:content-['']`;
+      return `${base} border-sky-400/26 ring-1 ring-sky-300/22 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-20 before:bg-[radial-gradient(circle_at_top,rgba(56,189,248,0.20),transparent_72%)] before:content-['']`;
     case "violet":
-      return `${base} border-violet-400/30 ring-1 ring-violet-300/30 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-24 before:bg-[radial-gradient(circle_at_top,rgba(167,139,250,0.25),transparent_72%)] before:content-['']`;
+      return `${base} border-violet-400/26 ring-1 ring-violet-300/22 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-20 before:bg-[radial-gradient(circle_at_top,rgba(167,139,250,0.20),transparent_72%)] before:content-['']`;
     case "slate":
     default:
-      return `${base} border-white/15 ring-1 ring-white/12 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-24 before:bg-[radial-gradient(circle_at_top,rgba(255,255,255,0.08),transparent_72%)] before:content-['']`;
+      return `${base} border-white/14 ring-1 ring-white/10 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-20 before:bg-[radial-gradient(circle_at_top,rgba(255,255,255,0.07),transparent_72%)] before:content-['']`;
   }
 }
 
@@ -1896,7 +1896,7 @@ export default function AdminHaccpPage() {
 
   return (
     <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(16,185,129,0.12),transparent_26%),radial-gradient(circle_at_right,rgba(56,189,248,0.12),transparent_22%),linear-gradient(to_bottom,#09101c,#08111b,#060c15)] text-white print:bg-white print:text-slate-950">
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-5 sm:px-6 lg:px-8 print:max-w-none print:px-0 print:py-0">
+      <div className="mx-auto flex w-full max-w-[1700px] flex-col gap-4 px-4 py-5 sm:px-6 lg:px-8 print:max-w-none print:px-0 print:py-0">
         <HaccpManagerHeroHeader
           selectedDate={selectedDate}
           onSelectedDateChangeAction={setSelectedDate}
@@ -1908,67 +1908,47 @@ export default function AdminHaccpPage() {
         />
 
         {pageError ? (
-          <section className="rounded-[26px] border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100 shadow-[0_22px_80px_rgba(0,0,0,0.28)] print:border-slate-300 print:bg-white print:text-slate-800 print:shadow-none">
+          <section className="rounded-[24px] border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100 shadow-[0_20px_70px_rgba(0,0,0,0.24)] print:border-slate-300 print:bg-white print:text-slate-800 print:shadow-none">
             <div className="font-semibold">Errore modulo HACCP</div>
             <div className="mt-1 text-rose-100/85 print:text-slate-700">{pageError}</div>
           </section>
         ) : null}
 
-        <section className="rounded-[28px] border border-white/10 bg-white/[0.03] p-3 shadow-[0_18px_60px_rgba(0,0,0,0.25)] backdrop-blur-xl print:border-slate-200 print:bg-white print:shadow-none">
-          <div className="mb-3 flex flex-col gap-3 border-b border-white/8 px-1 pb-3 print:border-slate-200 lg:flex-row lg:items-end lg:justify-between">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full border border-emerald-400/20 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-200">
-                  Percorso HACCP del giorno
-                </span>
-                <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-white/70 print:border-slate-300 print:bg-white print:text-slate-600">
-                  Una fase alla volta
-                </span>
+        <section className="rounded-[26px] border border-white/10 bg-white/[0.03] p-3 shadow-[0_16px_50px_rgba(0,0,0,0.22)] backdrop-blur-xl print:border-slate-200 print:bg-white print:shadow-none">
+          <div className="mb-3 grid grid-cols-2 gap-2 border-b border-white/8 pb-3 print:border-slate-200 sm:grid-cols-4">
+            <div className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2.5 print:border-slate-200 print:bg-white">
+              <div className="text-[10px] uppercase tracking-[0.16em] text-white/40 print:text-slate-500">
+                Fase attiva
               </div>
-              <h2 className="mt-2 text-base font-semibold text-white print:text-slate-950">
-                Percorso guidato manager-first
-              </h2>
-              <p className="mt-1 text-sm text-white/58 print:text-slate-600">
-                Il percorso rimane completo, ma la lettura è concentrata solo sulla fase che conta
-                adesso.
-              </p>
+              <div className="mt-1 text-sm font-semibold text-white print:text-slate-900">
+                {currentStepNumber}/{totalSteps}
+              </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <div className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2.5 print:border-slate-200 print:bg-white">
-                <div className="text-[10px] uppercase tracking-[0.16em] text-white/40 print:text-slate-500">
-                  Fase attiva
-                </div>
-                <div className="mt-1 text-sm font-semibold text-white print:text-slate-900">
-                  {currentStepNumber}/{totalSteps}
-                </div>
+            <div className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2.5 print:border-slate-200 print:bg-white">
+              <div className="text-[10px] uppercase tracking-[0.16em] text-white/40 print:text-slate-500">
+                Registrazioni
               </div>
-
-              <div className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2.5 print:border-slate-200 print:bg-white">
-                <div className="text-[10px] uppercase tracking-[0.16em] text-white/40 print:text-slate-500">
-                  Registrazioni
-                </div>
-                <div className="mt-1 text-sm font-semibold text-white print:text-slate-900">
-                  {loggedAssetCount}
-                </div>
+              <div className="mt-1 text-sm font-semibold text-white print:text-slate-900">
+                {loggedAssetCount}
               </div>
+            </div>
 
-              <div className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2.5 print:border-slate-200 print:bg-white">
-                <div className="text-[10px] uppercase tracking-[0.16em] text-white/40 print:text-slate-500">
-                  Mancanti
-                </div>
-                <div className="mt-1 text-sm font-semibold text-white print:text-slate-900">
-                  {missingTemperatureCount}
-                </div>
+            <div className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2.5 print:border-slate-200 print:bg-white">
+              <div className="text-[10px] uppercase tracking-[0.16em] text-white/40 print:text-slate-500">
+                Mancanti
               </div>
+              <div className="mt-1 text-sm font-semibold text-white print:text-slate-900">
+                {missingTemperatureCount}
+              </div>
+            </div>
 
-              <div className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2.5 print:border-slate-200 print:bg-white">
-                <div className="text-[10px] uppercase tracking-[0.16em] text-white/40 print:text-slate-500">
-                  Fuori range
-                </div>
-                <div className="mt-1 text-sm font-semibold text-white print:text-slate-900">
-                  {outOfRangeAssetCount}
-                </div>
+            <div className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2.5 print:border-slate-200 print:bg-white">
+              <div className="text-[10px] uppercase tracking-[0.16em] text-white/40 print:text-slate-500">
+                Fuori range
+              </div>
+              <div className="mt-1 text-sm font-semibold text-white print:text-slate-900">
+                {outOfRangeAssetCount}
               </div>
             </div>
           </div>
@@ -2068,7 +2048,7 @@ export default function AdminHaccpPage() {
             </div>
 
             {activeWizardStep && !activeWizardStep.completed ? (
-              <div className="mt-4 rounded-[24px] border border-amber-400/18 bg-[linear-gradient(180deg,rgba(251,191,36,0.10),rgba(251,191,36,0.04))] p-4 shadow-[0_16px_44px_rgba(0,0,0,0.20)] print:border-slate-300 print:bg-white print:shadow-none">
+              <div className="mt-4 rounded-[22px] border border-amber-400/18 bg-[linear-gradient(180deg,rgba(251,191,36,0.10),rgba(251,191,36,0.04))] p-4 shadow-[0_14px_36px_rgba(0,0,0,0.18)] print:border-slate-300 print:bg-white print:shadow-none">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -2097,12 +2077,15 @@ export default function AdminHaccpPage() {
                     {activeWizardStep.incompleteReasons &&
                     activeWizardStep.incompleteReasons.length > 0 ? (
                       <div className="mt-3 space-y-2">
-                        {activeWizardStep.incompleteReasons.map((reason) => (
+                        {activeWizardStep.incompleteReasons.map((reason, index) => (
                           <div
                             key={reason.code}
-                            className="rounded-2xl border border-white/8 bg-black/20 px-3 py-2.5 text-sm text-white/78 print:border-slate-200 print:bg-slate-50 print:text-slate-700"
+                            className="flex items-start gap-3 rounded-2xl border border-white/8 bg-black/20 px-3 py-2.5 text-sm text-white/78 print:border-slate-200 print:bg-slate-50 print:text-slate-700"
                           >
-                            {reason.label}
+                            <div className="mt-0.5 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full border border-amber-400/20 bg-amber-500/10 text-[10px] font-semibold text-amber-200">
+                              {index + 1}
+                            </div>
+                            <div>{reason.label}</div>
                           </div>
                         ))}
                       </div>
@@ -2124,14 +2107,14 @@ export default function AdminHaccpPage() {
                       disabled={!canGoNext}
                       className="rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm font-medium text-white transition hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-50 print:hidden"
                     >
-                      Vai oltre comunque
+                      Me lo segnali, ma continuo
                     </button>
                   </div>
                 </div>
               </div>
             ) : null}
 
-            <div className="mt-4 rounded-[24px] border border-white/8 bg-black/10 p-3 print:border-slate-200 print:bg-transparent">
+            <div className="mt-4 rounded-[22px] border border-white/8 bg-black/10 p-3 print:border-slate-200 print:bg-transparent">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/8 bg-white/[0.025] px-3 py-2.5 print:border-slate-200 print:bg-white">
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <span

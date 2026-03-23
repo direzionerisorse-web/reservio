@@ -23,13 +23,12 @@ export default function HaccpManagerHeroHeader({
   onPrintDaySummaryAction,
 }: Props) {
   return (
-    <section className="overflow-hidden rounded-[30px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.045),rgba(255,255,255,0.025))] shadow-[0_24px_90px_rgba(0,0,0,0.28)] ring-1 ring-white/10 print:rounded-none print:border-slate-200 print:bg-white print:shadow-none print:ring-0">
-      <div className="relative p-4 sm:p-5 lg:p-6">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.16),transparent_24%),radial-gradient(circle_at_top_right,rgba(56,189,248,0.12),transparent_22%),linear-gradient(180deg,rgba(255,255,255,0.02),transparent)] print:hidden" />
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-[radial-gradient(circle_at_top,rgba(255,255,255,0.06),transparent_72%)] print:hidden" />
+    <section className="overflow-hidden rounded-[28px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.04),rgba(255,255,255,0.02))] shadow-[0_20px_70px_rgba(0,0,0,0.24)] ring-1 ring-white/10 print:rounded-none print:border-slate-200 print:bg-white print:shadow-none print:ring-0">
+      <div className="relative p-4 sm:p-5">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.14),transparent_24%),radial-gradient(circle_at_top_right,rgba(56,189,248,0.10),transparent_22%),linear-gradient(180deg,rgba(255,255,255,0.02),transparent)] print:hidden" />
 
-        <div className="relative grid grid-cols-1 gap-4 2xl:grid-cols-[minmax(0,1fr)_340px] 2xl:items-start">
-          <div className="min-w-0 rounded-[24px] border border-white/8 bg-black/10 p-4 backdrop-blur-sm print:border-slate-200 print:bg-white sm:p-5">
+        <div className="relative grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start">
+          <div className="min-w-0 rounded-[22px] border border-white/8 bg-black/10 p-4 backdrop-blur-sm print:border-slate-200 print:bg-white">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-200 print:border-slate-300 print:bg-slate-100 print:text-slate-700">
                 <ShieldCheck className="h-4 w-4" />
@@ -41,7 +40,7 @@ export default function HaccpManagerHeroHeader({
               </span>
             </div>
 
-            <h1 className="mt-3 text-2xl font-semibold tracking-tight text-white sm:text-3xl print:text-slate-950">
+            <h1 className="mt-3 text-[32px] font-semibold tracking-tight text-white leading-tight print:text-slate-950">
               Pagina unica HACCP del giorno
             </h1>
 
@@ -50,38 +49,21 @@ export default function HaccpManagerHeroHeader({
               reparti, chiude le anomalie residue e completa il riepilogo operativo.
             </p>
 
-            <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 print:border-slate-300 print:bg-slate-50">
-                <div className="text-[10px] uppercase tracking-[0.16em] text-white/40 print:text-slate-500">
-                  Metodo
-                </div>
-                <div className="mt-1 text-sm font-semibold text-white print:text-slate-900">
-                  Reparto-first
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 print:border-slate-300 print:bg-slate-50">
-                <div className="text-[10px] uppercase tracking-[0.16em] text-white/40 print:text-slate-500">
-                  Vista
-                </div>
-                <div className="mt-1 text-sm font-semibold text-white print:text-slate-900">
-                  Quadro unico del giorno
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 print:border-slate-300 print:bg-slate-50">
-                <div className="text-[10px] uppercase tracking-[0.16em] text-white/40 print:text-slate-500">
-                  Obiettivo
-                </div>
-                <div className="mt-1 text-sm font-semibold text-white print:text-slate-900">
-                  Chiusura rapida e pulita
-                </div>
-              </div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-white/80 print:border-slate-300 print:bg-slate-50 print:text-slate-700">
+                Reparto-first
+              </span>
+              <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-white/80 print:border-slate-300 print:bg-slate-50 print:text-slate-700">
+                Quadro unico del giorno
+              </span>
+              <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-white/80 print:border-slate-300 print:bg-slate-50 print:text-slate-700">
+                Chiusura rapida e pulita
+              </span>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 print:hidden md:grid-cols-3 2xl:grid-cols-1">
-            <div className="rounded-[22px] border border-white/10 bg-black/20 p-4 shadow-[0_16px_44px_rgba(0,0,0,0.18)]">
+          <div className="grid grid-cols-1 gap-3 print:hidden">
+            <div className="rounded-[22px] border border-white/10 bg-black/20 p-4 shadow-[0_14px_38px_rgba(0,0,0,0.16)]">
               <div className="mb-2 flex items-center justify-between gap-3">
                 <div>
                   <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
@@ -117,7 +99,7 @@ export default function HaccpManagerHeroHeader({
               </div>
             </div>
 
-            <div className="rounded-[22px] border border-white/10 bg-black/20 p-4 shadow-[0_16px_44px_rgba(0,0,0,0.18)]">
+            <div className="rounded-[22px] border border-white/10 bg-black/20 p-4 shadow-[0_14px_38px_rgba(0,0,0,0.16)]">
               <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
                 Bridge operativo
               </div>
@@ -142,7 +124,7 @@ export default function HaccpManagerHeroHeader({
               </div>
             </div>
 
-            <div className="rounded-[22px] border border-white/10 bg-black/20 p-4 shadow-[0_16px_44px_rgba(0,0,0,0.18)]">
+            <div className="rounded-[22px] border border-white/10 bg-black/20 p-4 shadow-[0_14px_38px_rgba(0,0,0,0.16)]">
               <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
                 Chiusura del giorno
               </div>

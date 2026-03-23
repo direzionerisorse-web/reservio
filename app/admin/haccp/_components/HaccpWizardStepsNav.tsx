@@ -209,6 +209,11 @@ function getStepAccentBarClasses(tone: StepTone) {
   }
 }
 
+function getStateLabel(step: HaccpWizardStepItem, isActive: boolean) {
+  if (isActive) return "In corso";
+  return step.completed ? "Pronta" : "Aperta ma incompleta";
+}
+
 export default function HaccpWizardStepsNav({
   wizardSteps,
   activeStepKey,
@@ -249,9 +254,15 @@ export default function HaccpWizardStepsNav({
     setPendingStep(null);
   };
 
+  const handleContinueAnyway = () => {
+    if (!pendingStep) return;
+    onStepChangeAction(pendingStep.key);
+    setPendingStep(null);
+  };
+
   return (
     <section className="print:hidden">
-      <div className="rounded-[28px] border border-white/10 bg-white/[0.03] p-3 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-white/10 backdrop-blur-xl">
+      <div className="rounded-[26px] border border-white/10 bg-white/[0.03] p-3 shadow-[0_18px_60px_rgba(0,0,0,0.22)] ring-1 ring-white/10 backdrop-blur-xl">
         <div className="mb-3 flex flex-col gap-3 border-b border-white/8 pb-3 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -266,7 +277,7 @@ export default function HaccpWizardStepsNav({
             <div className="mt-2 text-sm font-semibold text-white">Quadro guidato del giorno</div>
 
             <div className="mt-1 text-xs text-white/45">
-              Distingui subito cosa arriva già pronto e cosa richiede un’azione del manager.
+              Vedi subito cosa arriva pronto e dove serve davvero l’intervento del manager.
             </div>
           </div>
 
@@ -302,7 +313,7 @@ export default function HaccpWizardStepsNav({
                 type="button"
                 onClick={() => handleStepClick(step)}
                 aria-pressed={isActive}
-                className={`group relative overflow-hidden rounded-[22px] border p-3 text-left transition duration-200 ${getStepButtonClasses(
+                className={`group relative overflow-hidden rounded-[20px] border p-3 text-left transition duration-200 ${getStepButtonClasses(
                   isActive,
                   tone,
                   step.completed,
@@ -315,26 +326,19 @@ export default function HaccpWizardStepsNav({
                   )}`}
                 />
 
-                {isIncomplete && !isActive ? (
-                  <div className="pointer-events-none absolute right-2 top-2 rounded-full border border-amber-400/20 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-200">
-                    Da completare
-                  </div>
-                ) : null}
-
                 <div className="relative z-10">
                   <div className="mb-3 flex items-start justify-between gap-3">
                     <div className="flex items-center gap-2">
-                      <span
-                        className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${pillClasses(
-                          tone,
-                        )}`}
-                      >
-                        {isActive ? "In corso" : step.completed ? "Pronta" : "Da fare"}
-                      </span>
-
                       <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-white/35">
                         Fase {getStepNumberLabel(step.key)}
                       </span>
+
+                      {isIncomplete ? (
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/20 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-200">
+                          <span className="h-1.5 w-1.5 rounded-full bg-amber-300 animate-pulse" />
+                          Attenzione
+                        </span>
+                      ) : null}
                     </div>
 
                     <span className="text-[10px] text-white/45">{step.metric}</span>
@@ -349,30 +353,20 @@ export default function HaccpWizardStepsNav({
                       {responsibility.label}
                     </span>
 
-                    {isIncomplete ? (
-                      <span
-                        className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${pillClasses(
-                          "amber",
-                        )}`}
-                      >
-                        Richiede verifica
-                      </span>
-                    ) : (
-                      <span
-                        className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${pillClasses(
-                          "slate",
-                        )}`}
-                      >
-                        Allineata
-                      </span>
-                    )}
+                    <span
+                      className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${pillClasses(
+                        isActive ? tone : step.completed ? "slate" : "amber",
+                      )}`}
+                    >
+                      {getStateLabel(step, isActive)}
+                    </span>
                   </div>
 
                   <div className="min-h-[42px] text-sm font-semibold leading-5 text-white">
                     {step.title}
                   </div>
 
-                  <div className="mt-1 min-h-[40px] line-clamp-2 text-[11px] leading-5 text-white/55">
+                  <div className="mt-1 min-h-[38px] line-clamp-2 text-[11px] leading-5 text-white/55">
                     {step.subtitle}
                   </div>
 
@@ -388,16 +382,6 @@ export default function HaccpWizardStepsNav({
                         }`}
                       />
                     </div>
-
-                    {isActive ? (
-                      <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-white/72">
-                        Aperta
-                      </span>
-                    ) : isIncomplete ? (
-                      <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-amber-200/90">
-                        Check
-                      </span>
-                    ) : null}
                   </div>
                 </div>
               </button>
@@ -412,7 +396,7 @@ export default function HaccpWizardStepsNav({
             <div className="border-b border-white/8 px-5 py-4">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-full border border-amber-400/20 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-200">
-                  Fase da completare
+                  Fase incompleta
                 </span>
 
                 <span
@@ -433,16 +417,19 @@ export default function HaccpWizardStepsNav({
               {pendingStep.incompleteReasons && pendingStep.incompleteReasons.length > 0 ? (
                 <div className="rounded-[22px] border border-white/8 bg-black/20 p-4">
                   <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
-                    Punti da verificare
+                    Priorità da seguire
                   </div>
 
                   <div className="mt-3 space-y-2">
-                    {pendingStep.incompleteReasons.map((reason) => (
+                    {pendingStep.incompleteReasons.map((reason, index) => (
                       <div
                         key={reason.code}
-                        className="rounded-2xl border border-white/8 bg-white/[0.03] px-3 py-2.5 text-sm text-white/78"
+                        className="flex items-start gap-3 rounded-2xl border border-white/8 bg-white/[0.03] px-3 py-2.5 text-sm text-white/78"
                       >
-                        {reason.label}
+                        <div className="mt-0.5 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full border border-amber-400/20 bg-amber-500/10 text-[10px] font-semibold text-amber-200">
+                          {index + 1}
+                        </div>
+                        <div>{reason.label}</div>
                       </div>
                     ))}
                   </div>
@@ -455,7 +442,15 @@ export default function HaccpWizardStepsNav({
                   onClick={handleClosePendingStep}
                   className="inline-flex items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm font-medium text-white/80 transition hover:bg-white/[0.08] hover:text-white"
                 >
-                  Resta qui
+                  Chiudi
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleContinueAnyway}
+                  className="inline-flex items-center justify-center rounded-2xl border border-amber-400/20 bg-black/20 px-4 py-3 text-sm font-medium text-amber-100 transition hover:bg-white/[0.06]"
+                >
+                  Entra comunque e me lo segni
                 </button>
 
                 <button
@@ -463,7 +458,7 @@ export default function HaccpWizardStepsNav({
                   onClick={handleOpenPendingStep}
                   className="inline-flex items-center justify-center rounded-2xl bg-amber-400 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-amber-300"
                 >
-                  Apri fase e completa
+                  Apri fase
                 </button>
               </div>
             </div>
