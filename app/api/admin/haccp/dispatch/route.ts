@@ -1,4 +1,3 @@
-//app/api/admin/haccp/dispatch/route.ts
 import { randomBytes } from "crypto";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
@@ -31,6 +30,10 @@ type DispatchPostBody = {
 
 function asString(value: unknown): string | null {
   return typeof value === "string" ? value : null;
+}
+
+function asBoolean(value: unknown): boolean | null {
+  return typeof value === "boolean" ? value : null;
 }
 
 function safeStr(value: unknown, max = 500): string {
@@ -396,21 +399,56 @@ export async function POST(req: NextRequest) {
     global: { headers: { "X-Client-Info": "wepax-admin-haccp-dispatch" } },
   });
 
-  const { data: departmentRow, error: departmentError } = await admin
+  const departmentsResponse = await (
+    admin as unknown as {
+      from: (table: string) => {
+        select: (columns: string) => {
+          eq: (column: string, value: string) => {
+            maybeSingle: () => Promise<{
+              data: unknown;
+              error: { message?: string } | null;
+            }>;
+          };
+        };
+      };
+    }
+  )
     .from("ops_departments")
-    .select("id,restaurant_id,name,is_active")
+    .select("id,restaurant_id,name,is_active,haccp_enabled")
     .eq("id", departmentId)
     .maybeSingle();
 
-  if (departmentError) {
+  if (departmentsResponse.error) {
     return json(500, {
       ok: false,
       error: "Errore nel caricamento reparto.",
-      details: departmentError.message,
+      details: departmentsResponse.error.message,
     });
   }
 
-  if (!departmentRow) {
+  const departmentRecord =
+    departmentsResponse.data &&
+    typeof departmentsResponse.data === "object" &&
+    !Array.isArray(departmentsResponse.data)
+      ? (departmentsResponse.data as Record<string, unknown>)
+      : null;
+
+  if (!departmentRecord) {
+    return json(404, {
+      ok: false,
+      error: "Reparto non trovato.",
+    });
+  }
+
+  const departmentRow = {
+    id: asString(departmentRecord.id),
+    restaurant_id: asString(departmentRecord.restaurant_id),
+    name: asString(departmentRecord.name),
+    is_active: asBoolean(departmentRecord.is_active),
+    haccp_enabled: asBoolean(departmentRecord.haccp_enabled) ?? true,
+  };
+
+  if (!departmentRow.id) {
     return json(404, {
       ok: false,
       error: "Reparto non trovato.",
@@ -421,6 +459,13 @@ export async function POST(req: NextRequest) {
     return json(400, {
       ok: false,
       error: "Il reparto selezionato non è attivo.",
+    });
+  }
+
+  if (departmentRow.haccp_enabled === false) {
+    return json(400, {
+      ok: false,
+      error: "Il reparto selezionato è escluso dai controlli HACCP.",
     });
   }
 
