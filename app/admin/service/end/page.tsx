@@ -1,7 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ComponentType,
+} from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import ReorderDispatchPanel from "@/components/service/ReorderDispatchPanel";
 import { supabase } from "@/lib/supabaseClient";
 import { useRestaurantStore } from "@/lib/store";
@@ -28,6 +35,8 @@ import {
   Radar,
   Save,
   Thermometer,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 
 type BlockCardProps = {
@@ -103,6 +112,21 @@ type HaccpClosingBridgeState = {
 };
 
 type HaccpReadinessTone = "ok" | "warn" | "critical" | "neutral";
+
+type EndStepKey =
+  | "overview"
+  | "closure"
+  | "haccp"
+  | "operations"
+  | "confirmation"
+  | "assistant";
+
+type WizardStepDef<K extends string> = {
+  key: K;
+  label: string;
+  title: string;
+  subtitle: string;
+};
 
 function getTodayISO() {
   try {
@@ -344,6 +368,112 @@ function TinyPill(props: { label: string }) {
   );
 }
 
+function WizardStepsNav<K extends string>(props: {
+  steps: Array<WizardStepDef<K>>;
+  activeStepKey: K;
+  onChange: (key: K) => void;
+}) {
+  return (
+    <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-4 shadow-[0_20px_70px_rgba(0,0,0,0.25)] backdrop-blur">
+      <div className="flex flex-col gap-3">
+        <div>
+          <div className="text-sm font-semibold text-white">Percorso operativo</div>
+          <div className="mt-1 text-sm text-white/60">
+            Un passo alla volta. Qui vedi solo ciò che conta davvero in chiusura.
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-2 lg:grid-cols-6">
+          {props.steps.map((step, index) => {
+            const isActive = step.key === props.activeStepKey;
+            return (
+              <button
+                key={step.key}
+                type="button"
+                onClick={() => props.onChange(step.key)}
+                className={`rounded-2xl border px-4 py-3 text-left transition ${
+                  isActive
+                    ? "border-violet-400/25 bg-violet-500/12 text-white shadow-[0_12px_30px_rgba(168,85,247,0.15)]"
+                    : "border-white/10 bg-black/20 text-white/70 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/45">
+                  Step {index + 1}
+                </div>
+                <div className="mt-1 text-sm font-semibold">{step.label}</div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function WizardStepIntro(props: {
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+}) {
+  return (
+    <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] backdrop-blur">
+      <div className="text-[11px] font-semibold uppercase tracking-[0.22em] text-violet-200/80">
+        {props.eyebrow}
+      </div>
+      <h2 className="mt-2 text-2xl font-semibold text-white">{props.title}</h2>
+      <p className="mt-2 max-w-3xl text-sm leading-6 text-white/65">{props.subtitle}</p>
+    </section>
+  );
+}
+
+function WizardStepFooter<K extends string>(props: {
+  steps: Array<WizardStepDef<K>>;
+  activeStepKey: K;
+  onChange: (key: K) => void;
+}) {
+  const currentIndex = props.steps.findIndex((step) => step.key === props.activeStepKey);
+  const previousStep = currentIndex > 0 ? props.steps[currentIndex - 1] : null;
+  const nextStep =
+    currentIndex >= 0 && currentIndex < props.steps.length - 1
+      ? props.steps[currentIndex + 1]
+      : null;
+
+  return (
+    <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-4 shadow-[0_20px_70px_rgba(0,0,0,0.25)] backdrop-blur">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="text-sm text-white/60">
+          Passo attivo:{" "}
+          <span className="font-semibold text-white">
+            {props.steps[currentIndex]?.label ?? "Percorso"}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => previousStep && props.onChange(previousStep.key)}
+            disabled={!previousStep}
+            className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-medium text-white/80 transition hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <ChevronLeft className="h-4 w-4" />
+            Step precedente
+          </button>
+
+          <button
+            type="button"
+            onClick={() => nextStep && props.onChange(nextStep.key)}
+            disabled={!nextStep}
+            className="inline-flex items-center gap-2 rounded-2xl bg-violet-500 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-violet-400 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Step successivo
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function ServiceClosureRadar(props: {
   departmentCount: number;
   departmentsLoading: boolean;
@@ -407,7 +537,9 @@ function ServiceClosureRadar(props: {
 
         <div className="flex-1">
           <h2 className="text-lg font-semibold text-white">Radar chiusura</h2>
-          <p className="text-sm text-white/60">Lettura rapida di ciò che è chiuso bene e di ciò che va sistemato prima di archiviare il turno.</p>
+          <p className="text-sm text-white/60">
+            Lettura rapida di ciò che è chiuso bene e di ciò che va sistemato prima di archiviare il turno.
+          </p>
 
           <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-5">
             <div className="rounded-xl border border-white/10 bg-black/20 p-3">
@@ -472,6 +604,9 @@ function reorderPlaceholderForDepartment(name: string) {
 }
 
 export default function ServiceEndPage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
   const todayISO = getTodayISO();
   const staffServiceOrdersHref = `/admin/staff/service-orders?date=${encodeURIComponent(todayISO)}`;
   const staffServiceOrdersPrintHref = `/admin/staff/service-orders/print?date=${encodeURIComponent(todayISO)}`;
@@ -504,6 +639,86 @@ export default function ServiceEndPage() {
     loading: true,
     error: null,
   });
+
+  const endSteps = useMemo<Array<WizardStepDef<EndStepKey>>>(
+    () => [
+      {
+        key: "overview",
+        label: "Panoramica",
+        title: "Leggi la chiusura prima di archiviare il turno",
+        subtitle:
+          "Qui il direttore vede lo stato generale della chiusura, i reparti vivi e il quadro rapido di ciò che è ancora aperto.",
+      },
+      {
+        key: "closure",
+        label: "Chiusura locale",
+        title: "Chiudi sala, ripristino e controlli base",
+        subtitle:
+          "In questo passaggio ordini la chiusura pratica del locale: sala, lavaggi, superfici e controlli rapidi di fine turno.",
+      },
+      {
+        key: "haccp",
+        label: "HACCP",
+        title: "Verifica se la giornata è davvero chiudibile",
+        subtitle:
+          "Qui leggi checklist chiusura, temperature e anomalie residue prima di considerare il turno pulito.",
+      },
+      {
+        key: "operations",
+        label: "Ordini e riordini",
+        title: "Prepara quello che deve vivere domani",
+        subtitle:
+          "In questo punto raccogli service orders, riordini reparto e invio link operativi senza duplicare flussi già vivi.",
+      },
+      {
+        key: "confirmation",
+        label: "Conferma",
+        title: "Conferma ufficiale di fine servizio",
+        subtitle:
+          "Qui salvi davvero chiusura turno, debrief, passaggio consegne e l’eventuale presa in carico responsabile HACCP.",
+      },
+      {
+        key: "assistant",
+        label: "Assistente",
+        title: "Supporto rapido di chiusura",
+        subtitle:
+          "Ultimo passaggio utile per rileggere la procedura, scrivere un buon handover e farti aiutare sulle priorità del giorno dopo.",
+      },
+    ],
+    [],
+  );
+
+  const stepFromQuery = searchParams.get("step");
+  const activeStepKey = useMemo<EndStepKey>(() => {
+    return endSteps.some((step) => step.key === stepFromQuery)
+      ? (stepFromQuery as EndStepKey)
+      : "overview";
+  }, [endSteps, stepFromQuery]);
+
+  const activeStep = useMemo(
+    () => endSteps.find((step) => step.key === activeStepKey) ?? endSteps[0],
+    [activeStepKey, endSteps],
+  );
+
+  const setActiveStep = useCallback(
+    (stepKey: EndStepKey) => {
+      const params = new URLSearchParams(searchParams.toString());
+      params.set("step", stepKey);
+      router.replace(`/admin/service/end?${params.toString()}`, { scroll: false });
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    },
+    [router, searchParams],
+  );
+
+  useEffect(() => {
+    if (!stepFromQuery || !endSteps.some((step) => step.key === stepFromQuery)) {
+      const params = new URLSearchParams(searchParams.toString());
+      params.set("step", "overview");
+      router.replace(`/admin/service/end?${params.toString()}`, { scroll: false });
+    }
+  }, [endSteps, router, searchParams, stepFromQuery]);
 
   const openAssistant = useCallback((prefill: string) => {
     if (typeof window === "undefined") return;
@@ -1233,6 +1448,677 @@ export default function ServiceEndPage() {
     haccpClosingUi.value,
   ]);
 
+  const renderStepContent = () => {
+    switch (activeStepKey) {
+      case "overview":
+        return (
+          <ServiceClosureRadar
+            departmentCount={reorderDepartmentNames.length}
+            departmentsLoading={loadingReorderDepartments}
+            departmentsError={reorderDepartmentsError}
+            haccpLoading={haccpClosingBridge.loading}
+            haccpError={haccpClosingBridge.error}
+            haccpClosingChecklistStatus={haccpClosingBridge.closingChecklistStatus}
+            haccpAssetCount={haccpClosingBridge.assetCount}
+            haccpLoggedAssetCount={haccpClosingBridge.loggedAssetCount}
+            haccpMissingAssetCount={haccpClosingBridge.missingAssetCount}
+            haccpOutOfRangeAssetCount={haccpClosingBridge.outOfRangeAssetCount}
+            haccpCorrectiveActionCount={haccpClosingBridge.correctiveActionCount}
+          />
+        );
+
+      case "closure":
+        return (
+          <section className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+            <BlockCard
+              icon={UtensilsCrossed}
+              title="Sala in chiusura"
+              subtitle="Le ultime verifiche quando i tavoli attivi stanno finendo."
+              tone="sky"
+              items={[
+                "Ultimi tavoli gestiti senza lasciare situazioni sospese",
+                "Riordino sala e controllo aree clienti",
+                "Bagni e spazi esterni verificati",
+                "Base pronta per chiusura ordinata del locale",
+              ]}
+            />
+
+            <BlockCard
+              icon={GlassWater}
+              title="Lavaggio e ripristino"
+              subtitle="Una parte concreta del lavoro che non va lasciata nel buio."
+              tone="cyan"
+              items={[
+                "Lavaggio bicchieri bar",
+                "Lavaggio bicchieri sala",
+                "Lavaggio posate",
+                "Materiale pronto per il servizio successivo",
+              ]}
+            />
+
+            <BlockCard
+              icon={ClipboardList}
+              title="Cucina, bar e attrezzature"
+              subtitle="Controlli rapidi per chiudere bene senza trascinarsi problemi al giorno dopo."
+              tone="amber"
+              items={[
+                "Superfici pulite",
+                "Attrezzature in sicurezza",
+                "Conservazione prodotti verificata",
+                "Rifiuti e anomalie tecniche gestiti",
+              ]}
+            />
+
+            <BlockCard
+              icon={Users2}
+              title="Debrief rapido"
+              subtitle="Qui il direttore lascia il filo per il turno successivo."
+              tone="violet"
+              badgeLabel="Persistenza attiva sotto"
+              items={[
+                "Problemi emersi durante il servizio",
+                "Clienti o situazioni da ricordare",
+                "Note per domani",
+                "Priorità del turno successivo",
+              ]}
+            />
+          </section>
+        );
+
+      case "haccp":
+        return (
+          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-emerald-500/20 backdrop-blur">
+            <div className="flex items-start gap-4">
+              <div className="rounded-2xl bg-emerald-500/15 p-3 text-emerald-300">
+                <ShieldCheck className="h-5 w-5" />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base font-semibold text-white">HACCP chiusura</h2>
+                  <span
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${haccpClosingUi.tone}`}
+                  >
+                    {haccpClosingUi.label}
+                  </span>
+                  <span
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${getHaccpReadinessClasses(haccpReadinessTone)}`}
+                  >
+                    {haccpReadinessLabel}
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-white/60">
+                  Qui leggi subito se la giornata può essere chiusa davvero oppure se ci sono ancora controlli da sistemare.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 space-y-2">
+              {haccpClosingItems.map((item) => (
+                <div
+                  key={item}
+                  className="flex items-start gap-3 rounded-2xl border border-white/6 bg-black/20 px-3 py-2.5"
+                >
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-white/45" />
+                  <span className="text-sm text-white/80">{item}</span>
+                </div>
+              ))}
+            </div>
+
+            {haccpClosingBridge.error ? (
+              <div className="mt-4 rounded-2xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100">
+                {haccpClosingBridge.error}
+              </div>
+            ) : null}
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Link
+                href={haccpHubHref}
+                className="inline-flex items-center gap-2 rounded-2xl border border-emerald-400/20 bg-emerald-500/10 px-4 py-3 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-500/15"
+              >
+                <Thermometer className="h-4 w-4" />
+                Apri centro HACCP
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+
+              <ActionChip
+                icon={BookOpen}
+                label="Procedura HACCP"
+                onClick={() =>
+                  openDocs(
+                    "Procedura operativa di fine servizio, checklist HACCP chiusura e controlli finali del turno.",
+                  )
+                }
+              />
+            </div>
+          </section>
+        );
+
+      case "operations":
+        return (
+          <div className="space-y-5">
+            <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-amber-500/20 backdrop-blur">
+              <div className="flex items-start gap-4">
+                <div className="rounded-2xl bg-amber-500/15 p-3 text-amber-300">
+                  <ListTodo className="h-5 w-5" />
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-base font-semibold text-white">
+                      Ordini di servizio per il prossimo turno
+                    </h2>
+                    <span className="rounded-full border border-amber-400/20 bg-amber-500/15 px-2.5 py-1 text-[11px] font-medium text-amber-200">
+                      Flusso parziale
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm text-white/60">
+                    Azioni operative per domani, stampabili e inviabili dal flusso reparti già pronto.
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4 grid grid-cols-1 gap-4">
+                <div className="rounded-2xl border border-white/6 bg-black/20 p-4">
+                  <div className="mb-3 flex flex-wrap items-center gap-2">
+                    {serviceOrderPills.map((label) => (
+                      <TinyPill key={label} label={label} />
+                    ))}
+                  </div>
+
+                  <div className="rounded-2xl border border-amber-400/15 bg-amber-500/5 p-4 text-sm leading-6 text-amber-100/90">
+                    Questa area descrive bene il flusso, ma i campi qui sotto non salvano ancora
+                    nulla in modo diretto. Per operare davvero usa i collegamenti reali già attivi
+                    verso lista staff, stampa e invio reparti.
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+                    <input
+                      readOnly
+                      className="w-full rounded-xl border border-neutral-700 bg-neutral-900/70 px-3 py-2 text-sm text-white/70 outline-none placeholder:text-neutral-500"
+                      placeholder="Titolo ordine di servizio..."
+                    />
+                    <input
+                      readOnly
+                      className="w-full rounded-xl border border-neutral-700 bg-neutral-900/70 px-3 py-2 text-sm text-white/70 outline-none placeholder:text-neutral-500"
+                      placeholder="Reparto o persona da coinvolgere..."
+                    />
+                  </div>
+
+                  <textarea
+                    readOnly
+                    className="mt-3 min-h-[96px] w-full rounded-2xl border border-neutral-700 bg-neutral-900/70 px-3 py-3 text-sm text-white/70 outline-none placeholder:text-neutral-500"
+                    placeholder="Descrizione operativa, criticità, orario consigliato, raccomandazioni per il turno successivo..."
+                  />
+
+                  <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+                    <div className="rounded-2xl border border-white/6 bg-white/[0.03] p-3">
+                      <div className="text-xs uppercase tracking-wide text-white/45">
+                        Invio operativo
+                      </div>
+                      <div className="mt-2 text-sm text-white/75">
+                        Apri la pagina reparti del giorno per inviare su WhatsApp o Telegram alla
+                        persona giusta.
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-white/6 bg-white/[0.03] p-3">
+                      <div className="text-xs uppercase tracking-wide text-white/45">Stampa</div>
+                      <div className="mt-2 text-sm text-white/75">
+                        Apri la versione pronta per la stampa A4 del giorno selezionato.
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <ActionChip
+                      icon={Printer}
+                      label="Stampa A4"
+                      href={staffServiceOrdersPrintHref}
+                    />
+                    <ActionChip
+                      icon={MessageCircle}
+                      label="WhatsApp"
+                      href={staffServiceOrdersHref}
+                    />
+                    <ActionChip
+                      icon={Send}
+                      label="Telegram"
+                      href={staffServiceOrdersHref}
+                    />
+                  </div>
+                </div>
+
+                <ReorderDispatchPanel />
+
+                <BlockCard
+                  icon={ClipboardList}
+                  title="Cosa conterranno"
+                  subtitle="Ordini pensati per essere utili davvero al giorno dopo."
+                  tone="amber"
+                  badgeLabel="Schema operativo"
+                  items={[
+                    "Assegnazioni per reparto o persona specifica",
+                    "Criticità emerse nel turno appena chiuso",
+                    "Menu, tempi, materiali e orari da ricordare",
+                    "Raccomandazioni pratiche per il prossimo servizio",
+                  ]}
+                />
+              </div>
+            </section>
+
+            <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-cyan-500/20 backdrop-blur">
+              <div className="flex items-start gap-4">
+                <div className="rounded-2xl bg-cyan-500/15 p-3 text-cyan-300">
+                  <Package className="h-5 w-5" />
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-base font-semibold text-white">Riordino reparti</h2>
+                    <span className="rounded-full border border-cyan-400/20 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-medium text-cyan-200">
+                      Ponte operativo
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm text-white/60">{reorderIntroText}</p>
+                </div>
+              </div>
+
+              <div className="mt-5 rounded-2xl border border-cyan-400/15 bg-cyan-500/5 p-4 text-sm leading-6 text-cyan-100/90">
+                I reparti mostrati qui sono reali, ma le textarea sotto hanno ancora funzione di
+                supporto visivo. Il flusso davvero operativo resta il centro riordini e il pannello
+                dispatch già collegato.
+              </div>
+
+              <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+                {loadingReorderDepartments ? (
+                  <div className="rounded-2xl border border-white/6 bg-black/20 p-4 text-sm text-white/70 md:col-span-2 xl:col-span-4">
+                    Caricamento reparti reali...
+                  </div>
+                ) : reorderDepartments.length > 0 ? (
+                  reorderDepartments.map((dept) => (
+                    <div
+                      key={dept.id}
+                      className="rounded-2xl border border-white/6 bg-black/20 p-4"
+                    >
+                      <div className="text-sm font-semibold text-white">{dept.name}</div>
+                      <textarea
+                        readOnly
+                        className="mt-3 min-h-[120px] w-full rounded-2xl border border-neutral-700 bg-neutral-900/70 px-3 py-3 text-sm text-white/70 outline-none placeholder:text-neutral-500"
+                        placeholder={reorderPlaceholderForDepartment(dept.name)}
+                      />
+                    </div>
+                  ))
+                ) : (
+                  <div className="rounded-2xl border border-white/6 bg-black/20 p-4 text-sm text-white/70 md:col-span-2 xl:col-span-4">
+                    Nessun reparto configurato. Quando i reparti reali saranno presenti, il foglio
+                    unico li mostrerà qui in automatico.
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="rounded-2xl border border-white/6 bg-white/[0.03] p-4">
+                  <div className="text-sm font-semibold text-white">Output unico per magazzino</div>
+                  <div className="mt-2 text-sm text-white/75">
+                    Il riordino dei reparti reali confluisce in un unico foglio ordinato,
+                    stampabile e condivisibile, senza biglietti sparsi o note perse tra i tavoli.
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-white/6 bg-white/[0.03] p-4">
+                  <div className="text-sm font-semibold text-white">Condivisione operativa</div>
+                  <div className="mt-2 text-sm text-white/75">
+                    Apri il centro riordini per controllare lo storico, filtrare i reparti reali e
+                    generare la stampa separata dedicata.
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-4 flex flex-wrap gap-2">
+                <ActionChip
+                  icon={Printer}
+                  label="Genera foglio A4"
+                  href={reorderPrintHref}
+                />
+                <ActionChip
+                  icon={MessageCircle}
+                  label="Apri centro riordini"
+                  href={reorderCenterHref}
+                />
+              </div>
+            </section>
+
+            <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-violet-500/20 backdrop-blur">
+              <div className="flex items-start gap-4">
+                <div className="rounded-2xl bg-violet-500/15 p-3 text-violet-300">
+                  <MessagesSquare className="h-5 w-5" />
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-base font-semibold text-white">Invio link reparti</h2>
+                    <span className="rounded-full border border-violet-400/20 bg-violet-500/15 px-2.5 py-1 text-[11px] font-medium text-violet-200">
+                      Flusso disponibile
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm text-white/60">
+                    Da qui il direttore entra nel flusso rapido per scegliere reparto, scegliere la
+                    persona giusta del turno e inviare il link compilabile dal telefono.
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-[1.3fr_0.9fr]">
+                <div className="rounded-2xl border border-white/6 bg-black/20 p-4">
+                  <div className="mb-3 flex flex-wrap items-center gap-2">
+                    <TinyPill label="Link reparto" />
+                    <TinyPill label="Telefono" />
+                    <TinyPill label="WhatsApp" />
+                    <TinyPill label="Risposta dal reparto" />
+                    <TinyPill label="Centro di controllo" />
+                  </div>
+
+                  <div className="space-y-2">
+                    {[
+                      "Scegli il reparto da coinvolgere",
+                      "Scegli la persona reale del turno",
+                      "Genera il link compilabile",
+                      "Invia il link su WhatsApp",
+                      "Ricevi il ritorno reparto nel dettaglio ordine",
+                    ].map((item) => (
+                      <div
+                        key={item}
+                        className="flex items-start gap-3 rounded-2xl border border-white/6 bg-white/[0.03] px-3 py-2.5"
+                      >
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-violet-300" />
+                        <span className="text-sm text-white/80">{item}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <Link
+                      href={staffServiceOrdersHref}
+                      className="inline-flex items-center gap-2 rounded-2xl border border-violet-400/20 bg-violet-500/10 px-4 py-3 text-sm font-semibold text-violet-100 transition hover:bg-violet-500/15"
+                    >
+                      <Smartphone className="h-4 w-4" />
+                      Apri invio link reparti
+                      <ArrowRight className="h-4 w-4" />
+                    </Link>
+
+                    <Link
+                      href="/admin/service-orders"
+                      className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-medium text-white/80 transition hover:bg-white/10 hover:text-white"
+                    >
+                      <ClipboardList className="h-4 w-4" />
+                      Vedi ordini di servizio
+                    </Link>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-white/6 bg-white/[0.03] p-4">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-white">
+                    <UserRound className="h-4 w-4 text-violet-300" />
+                    Uso rapido consigliato
+                  </div>
+
+                  <div className="mt-3 space-y-3 text-sm text-white/75">
+                    <div className="rounded-2xl border border-white/6 bg-black/20 p-3">
+                      Apri la lista reparti del giorno.
+                    </div>
+                    <div className="rounded-2xl border border-white/6 bg-black/20 p-3">
+                      Scegli chi riceve davvero il link, senza mandarlo a chi è di riposo.
+                    </div>
+                    <div className="rounded-2xl border border-white/6 bg-black/20 p-3">
+                      Invia e raccogli il ritorno reparto senza dare accesso completo al pannello.
+                    </div>
+                  </div>
+
+                  <div className="mt-4 rounded-2xl border border-violet-400/15 bg-violet-500/5 p-3 text-sm text-violet-100/90">
+                    Collegamento rapido al flusso già pronto in Staff, così la chiusura resta ordinata
+                    e non duplico logiche inutilmente.
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        );
+
+      case "confirmation":
+        return (
+          <div className="space-y-5">
+            <BlockCard
+              icon={AlertTriangle}
+              title="Chiusura finale"
+              subtitle="Conferma ufficiale prima di archiviare la giornata."
+              tone="rose"
+              badgeLabel="Persistenza attiva sotto"
+              items={[
+                "Stato finale: chiuso / chiuso con anomalie",
+                "Nota conclusiva del responsabile",
+                "Conferma fine servizio",
+                "Base pronta per memoria operativa futura",
+              ]}
+            />
+
+            <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-violet-500/20 backdrop-blur">
+              <div className="flex flex-col gap-4">
+                <div className="flex items-start gap-4">
+                  <div className="rounded-2xl bg-violet-500/15 p-3 text-violet-300">
+                    <Save className="h-5 w-5" />
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-base font-semibold text-white">Conferma reale fine servizio</h2>
+                      <span className="rounded-full border border-violet-400/20 bg-violet-500/15 px-2.5 py-1 text-[11px] font-medium text-violet-200">
+                        Persistenza attiva
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm text-white/60">
+                      Qui salvi davvero la chiusura del turno. La conferma crea memoria operativa viva
+                      sullo shift del giorno, con debrief e passaggio consegne separati.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+                  <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+                    <label className="text-sm font-semibold text-white">Stato chiusura</label>
+                    <select
+                      value={closingStatus}
+                      onChange={(e) => setClosingStatus(e.target.value as ClosingStatus)}
+                      className="mt-3 w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none"
+                    >
+                      <option value="regolare">Regolare</option>
+                      <option value="con_anomalie">Con anomalie</option>
+                    </select>
+
+                    <div className="mt-3 text-xs leading-5 text-white/50">
+                      Questo valore entra nella memoria operativa della chiusura turno.
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border border-white/10 bg-black/20 p-4 xl:col-span-2">
+                    <label className="text-sm font-semibold text-white">Nota responsabile</label>
+                    <textarea
+                      value={closingNote}
+                      onChange={(e) => setClosingNote(e.target.value)}
+                      placeholder="Scrivi qui eventuali anomalie, attenzioni o conferme utili di fine servizio..."
+                      className="mt-3 min-h-[110px] w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35"
+                    />
+                  </div>
+
+                  <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+                    <label className="text-sm font-semibold text-white">Debrief turno</label>
+                    <textarea
+                      value={debriefNote}
+                      onChange={(e) => setDebriefNote(e.target.value)}
+                      placeholder="Cosa è andato bene, cosa è andato male, cosa va ricordato domani..."
+                      className="mt-3 min-h-[150px] w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35"
+                    />
+                  </div>
+
+                  <div className="rounded-2xl border border-white/10 bg-black/20 p-4 xl:col-span-2">
+                    <label className="text-sm font-semibold text-white">Passaggio consegne</label>
+                    <textarea
+                      value={handoverNote}
+                      onChange={(e) => setHandoverNote(e.target.value)}
+                      placeholder="Lascia qui le consegne operative per il prossimo turno: priorità, materiali, tavoli, anomalie, reparti..."
+                      className="mt-3 min-h-[150px] w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35"
+                    />
+
+                    <div className="mt-3 text-xs leading-5 text-white/50">
+                      In questa patch il passaggio consegne viene salvato come memoria separata, non più
+                      solo dentro il debrief.
+                    </div>
+                  </div>
+
+                  {hasClosingHaccpIssue ? (
+                    <div className="rounded-2xl border border-amber-400/20 bg-amber-500/10 p-4 xl:col-span-3">
+                      <div className="flex items-start gap-3">
+                        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-sm font-semibold text-amber-100">
+                            Criticità HACCP ancora aperte in chiusura
+                          </div>
+                          <div className="mt-1 text-sm leading-6 text-amber-100/85">
+                            Puoi comunque chiudere il turno solo se il responsabile prende in carico la situazione.
+                            In quel caso viene salvato anche un evento memoria <span className="font-semibold">haccp_override</span>.
+                          </div>
+
+                          <label className="mt-4 flex items-start gap-3 rounded-2xl border border-white/10 bg-black/20 p-3">
+                            <input
+                              type="checkbox"
+                              checked={haccpOverrideEnabled}
+                              onChange={(e) => setHaccpOverrideEnabled(e.target.checked)}
+                              className="mt-1 h-4 w-4 rounded border-white/20 bg-slate-950 text-violet-500"
+                            />
+                            <div>
+                              <div className="text-sm font-semibold text-white">
+                                Procedi comunque con presa in carico responsabile
+                              </div>
+                              <div className="mt-1 text-xs leading-5 text-white/60">
+                                Usa questo solo se la criticità è stata capita, presa in carico e tracciata.
+                              </div>
+                            </div>
+                          </label>
+
+                          {haccpOverrideEnabled ? (
+                            <div className="mt-4">
+                              <label className="text-sm font-semibold text-white">
+                                Motivo override HACCP
+                              </label>
+                              <textarea
+                                value={haccpOverrideNote}
+                                onChange={(e) => setHaccpOverrideNote(e.target.value)}
+                                placeholder="Scrivi perché stai chiudendo il turno nonostante la criticità HACCP, chi la prende in carico e cosa va fatto dopo..."
+                                className="mt-3 min-h-[120px] w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35"
+                              />
+                              <div className="mt-2 text-xs leading-5 text-white/55">
+                                Questa nota è obbligatoria e serve per Director, memoria operativa e follow-up del turno successivo.
+                              </div>
+                            </div>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+
+                {closingSaveError ? (
+                  <div className="rounded-2xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100">
+                    {closingSaveError}
+                  </div>
+                ) : null}
+
+                {closingSaveSuccess ? (
+                  <div className="rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-4 text-sm text-emerald-100">
+                    {closingSaveSuccess}
+                  </div>
+                ) : null}
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => void handleConfirmEnd()}
+                    disabled={savingClosing || !restaurantId}
+                    className="inline-flex items-center gap-2 rounded-2xl bg-violet-500 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-violet-400 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <Save className="h-4 w-4" />
+                    {savingClosing ? "Salvataggio in corso..." : "Conferma fine servizio"}
+                  </button>
+
+                  <div className="text-xs text-white/50">
+                    Salva su shift del giorno {todayISO} usando la memoria operativa WePAX.
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        );
+
+      case "assistant":
+        return (
+          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] backdrop-blur">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <div className="flex items-center gap-2 text-sm font-semibold text-white">
+                  <Sparkles className="h-4 w-4 text-violet-300" />
+                  Assistente WePAX + Docs AI
+                </div>
+                <div className="mt-1 max-w-3xl text-sm text-white/65">
+                  Da qui puoi aprire subito l’assistente per chiudere meglio il turno, preparare il
+                  passaggio di consegne, controllare i riordini e rileggere le procedure operative.
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <ActionChip
+                  icon={BookOpen}
+                  label="Apri procedura"
+                  onClick={() =>
+                    openDocs("Procedura operativa di fine servizio, chiusura turno e passaggio consegne")
+                  }
+                />
+                <ActionChip
+                  icon={MessageCircle}
+                  label="Chiedi all’assistente"
+                  onClick={() =>
+                    openAssistant(
+                      "Aiutami a chiudere il servizio in modo ordinato: dimmi priorità, controlli finali, passaggio consegne e cosa verificare prima di domani.",
+                    )
+                  }
+                />
+                <ActionChip
+                  icon={ClipboardList}
+                  label="Passaggio consegne"
+                  onClick={() =>
+                    askAssistant(
+                      "Preparami un passaggio consegne chiaro per il prossimo turno partendo dalle attività di fine servizio.",
+                    )
+                  }
+                />
+                <ActionChip
+                  icon={Package}
+                  label="Controlla riordini"
+                  onClick={() =>
+                    askAssistant(
+                      "Dimmi cosa controllare nei riordini di fine servizio e come leggere subito le priorità per magazzino e acquisti.",
+                    )
+                  }
+                />
+              </div>
+            </div>
+          </section>
+        );
+
+      default:
+        return null;
+    }
+  };
+
   return (
     <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(168,85,247,0.10),transparent_28%),radial-gradient(circle_at_right,rgba(59,130,246,0.10),transparent_24%),linear-gradient(to_bottom,#0a0f1c,#090d18,#070b14)] text-white">
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
@@ -1314,647 +2200,25 @@ export default function ServiceEndPage() {
           </section>
         ) : null}
 
-        <ServiceClosureRadar
-          departmentCount={reorderDepartmentNames.length}
-          departmentsLoading={loadingReorderDepartments}
-          departmentsError={reorderDepartmentsError}
-          haccpLoading={haccpClosingBridge.loading}
-          haccpError={haccpClosingBridge.error}
-          haccpClosingChecklistStatus={haccpClosingBridge.closingChecklistStatus}
-          haccpAssetCount={haccpClosingBridge.assetCount}
-          haccpLoggedAssetCount={haccpClosingBridge.loggedAssetCount}
-          haccpMissingAssetCount={haccpClosingBridge.missingAssetCount}
-          haccpOutOfRangeAssetCount={haccpClosingBridge.outOfRangeAssetCount}
-          haccpCorrectiveActionCount={haccpClosingBridge.correctiveActionCount}
+        <WizardStepsNav
+          steps={endSteps}
+          activeStepKey={activeStepKey}
+          onChange={setActiveStep}
         />
 
-        <section className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-          <BlockCard
-            icon={UtensilsCrossed}
-            title="Sala in chiusura"
-            subtitle="Le ultime verifiche quando i tavoli attivi stanno finendo."
-            tone="sky"
-            items={[
-              "Ultimi tavoli gestiti senza lasciare situazioni sospese",
-              "Riordino sala e controllo aree clienti",
-              "Bagni e spazi esterni verificati",
-              "Base pronta per chiusura ordinata del locale",
-            ]}
-          />
+        <WizardStepIntro
+          eyebrow={`Step attivo · ${activeStep.label}`}
+          title={activeStep.title}
+          subtitle={activeStep.subtitle}
+        />
 
-          <BlockCard
-            icon={GlassWater}
-            title="Lavaggio e ripristino"
-            subtitle="Una parte concreta del lavoro che non va lasciata nel buio."
-            tone="cyan"
-            items={[
-              "Lavaggio bicchieri bar",
-              "Lavaggio bicchieri sala",
-              "Lavaggio posate",
-              "Materiale pronto per il servizio successivo",
-            ]}
-          />
+        {renderStepContent()}
 
-          <BlockCard
-            icon={ClipboardList}
-            title="Cucina, bar e attrezzature"
-            subtitle="Controlli rapidi per chiudere bene senza trascinarsi problemi al giorno dopo."
-            tone="amber"
-            items={[
-              "Superfici pulite",
-              "Attrezzature in sicurezza",
-              "Conservazione prodotti verificata",
-              "Rifiuti e anomalie tecniche gestiti",
-            ]}
-          />
-
-          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-emerald-500/20 backdrop-blur">
-            <div className="flex items-start gap-4">
-              <div className="rounded-2xl bg-emerald-500/15 p-3 text-emerald-300">
-                <ShieldCheck className="h-5 w-5" />
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base font-semibold text-white">HACCP chiusura</h2>
-                  <span
-                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${haccpClosingUi.tone}`}
-                  >
-                    {haccpClosingUi.label}
-                  </span>
-                  <span
-                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${getHaccpReadinessClasses(haccpReadinessTone)}`}
-                  >
-                    {haccpReadinessLabel}
-                  </span>
-                </div>
-                <p className="mt-1 text-sm text-white/60">
-                  Qui leggi subito se la giornata può essere chiusa davvero oppure se ci sono ancora controlli da sistemare.
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-4 space-y-2">
-              {haccpClosingItems.map((item) => (
-                <div
-                  key={item}
-                  className="flex items-start gap-3 rounded-2xl border border-white/6 bg-black/20 px-3 py-2.5"
-                >
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-white/45" />
-                  <span className="text-sm text-white/80">{item}</span>
-                </div>
-              ))}
-            </div>
-
-            {haccpClosingBridge.error ? (
-              <div className="mt-4 rounded-2xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100">
-                {haccpClosingBridge.error}
-              </div>
-            ) : null}
-
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Link
-                href={haccpHubHref}
-                className="inline-flex items-center gap-2 rounded-2xl border border-emerald-400/20 bg-emerald-500/10 px-4 py-3 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-500/15"
-              >
-                <Thermometer className="h-4 w-4" />
-                Apri centro HACCP
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-
-              <ActionChip
-                icon={BookOpen}
-                label="Procedura HACCP"
-                onClick={() =>
-                  openDocs(
-                    "Procedura operativa di fine servizio, checklist HACCP chiusura e controlli finali del turno.",
-                  )
-                }
-              />
-            </div>
-          </section>
-
-          <BlockCard
-            icon={Users2}
-            title="Debrief rapido"
-            subtitle="Qui il direttore lascia il filo per il turno successivo."
-            tone="violet"
-            badgeLabel="Persistenza attiva sotto"
-            items={[
-              "Problemi emersi durante il servizio",
-              "Clienti o situazioni da ricordare",
-              "Note per domani",
-              "Priorità del turno successivo",
-            ]}
-          />
-
-          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-amber-500/20 backdrop-blur">
-            <div className="flex items-start gap-4">
-              <div className="rounded-2xl bg-amber-500/15 p-3 text-amber-300">
-                <ListTodo className="h-5 w-5" />
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base font-semibold text-white">
-                    Ordini di servizio per il prossimo turno
-                  </h2>
-                  <span className="rounded-full border border-amber-400/20 bg-amber-500/15 px-2.5 py-1 text-[11px] font-medium text-amber-200">
-                    Flusso parziale
-                  </span>
-                </div>
-                <p className="mt-1 text-sm text-white/60">
-                  Azioni operative per domani, stampabili e inviabili dal flusso reparti già pronto.
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-4 grid grid-cols-1 gap-4">
-              <div className="rounded-2xl border border-white/6 bg-black/20 p-4">
-                <div className="mb-3 flex flex-wrap items-center gap-2">
-                  {serviceOrderPills.map((label) => (
-                    <TinyPill key={label} label={label} />
-                  ))}
-                </div>
-
-                <div className="rounded-2xl border border-amber-400/15 bg-amber-500/5 p-4 text-sm leading-6 text-amber-100/90">
-                  Questa area descrive bene il flusso, ma i campi qui sotto non salvano ancora
-                  nulla in modo diretto. Per operare davvero usa i collegamenti reali già attivi
-                  verso lista staff, stampa e invio reparti.
-                </div>
-
-                <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-                  <input
-                    readOnly
-                    className="w-full rounded-xl border border-neutral-700 bg-neutral-900/70 px-3 py-2 text-sm text-white/70 outline-none placeholder:text-neutral-500"
-                    placeholder="Titolo ordine di servizio..."
-                  />
-                  <input
-                    readOnly
-                    className="w-full rounded-xl border border-neutral-700 bg-neutral-900/70 px-3 py-2 text-sm text-white/70 outline-none placeholder:text-neutral-500"
-                    placeholder="Reparto o persona da coinvolgere..."
-                  />
-                </div>
-
-                <textarea
-                  readOnly
-                  className="mt-3 min-h-[96px] w-full rounded-2xl border border-neutral-700 bg-neutral-900/70 px-3 py-3 text-sm text-white/70 outline-none placeholder:text-neutral-500"
-                  placeholder="Descrizione operativa, criticità, orario consigliato, raccomandazioni per il turno successivo..."
-                />
-
-                <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-                  <div className="rounded-2xl border border-white/6 bg-white/[0.03] p-3">
-                    <div className="text-xs uppercase tracking-wide text-white/45">
-                      Invio operativo
-                    </div>
-                    <div className="mt-2 text-sm text-white/75">
-                      Apri la pagina reparti del giorno per inviare su WhatsApp o Telegram alla
-                      persona giusta.
-                    </div>
-                  </div>
-
-                  <div className="rounded-2xl border border-white/6 bg-white/[0.03] p-3">
-                    <div className="text-xs uppercase tracking-wide text-white/45">Stampa</div>
-                    <div className="mt-2 text-sm text-white/75">
-                      Apri la versione pronta per la stampa A4 del giorno selezionato.
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <ActionChip
-                    icon={Printer}
-                    label="Stampa A4"
-                    href={staffServiceOrdersPrintHref}
-                  />
-                  <ActionChip
-                    icon={MessageCircle}
-                    label="WhatsApp"
-                    href={staffServiceOrdersHref}
-                  />
-                  <ActionChip
-                    icon={Send}
-                    label="Telegram"
-                    href={staffServiceOrdersHref}
-                  />
-                </div>
-              </div>
-
-              <ReorderDispatchPanel />
-
-              <BlockCard
-                icon={ClipboardList}
-                title="Cosa conterranno"
-                subtitle="Ordini pensati per essere utili davvero al giorno dopo."
-                tone="amber"
-                badgeLabel="Schema operativo"
-                items={[
-                  "Assegnazioni per reparto o persona specifica",
-                  "Criticità emerse nel turno appena chiuso",
-                  "Menu, tempi, materiali e orari da ricordare",
-                  "Raccomandazioni pratiche per il prossimo servizio",
-                ]}
-              />
-            </div>
-          </section>
-
-          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-cyan-500/20 backdrop-blur xl:col-span-2">
-            <div className="flex items-start gap-4">
-              <div className="rounded-2xl bg-cyan-500/15 p-3 text-cyan-300">
-                <Package className="h-5 w-5" />
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base font-semibold text-white">Riordino reparti</h2>
-                  <span className="rounded-full border border-cyan-400/20 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-medium text-cyan-200">
-                    Ponte operativo
-                  </span>
-                </div>
-                <p className="mt-1 text-sm text-white/60">{reorderIntroText}</p>
-              </div>
-            </div>
-
-            <div className="mt-5 rounded-2xl border border-cyan-400/15 bg-cyan-500/5 p-4 text-sm leading-6 text-cyan-100/90">
-              I reparti mostrati qui sono reali, ma le textarea sotto hanno ancora funzione di
-              supporto visivo. Il flusso davvero operativo resta il centro riordini e il pannello
-              dispatch già collegato.
-            </div>
-
-            <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-              {loadingReorderDepartments ? (
-                <div className="rounded-2xl border border-white/6 bg-black/20 p-4 text-sm text-white/70 md:col-span-2 xl:col-span-4">
-                  Caricamento reparti reali...
-                </div>
-              ) : reorderDepartments.length > 0 ? (
-                reorderDepartments.map((dept) => (
-                  <div
-                    key={dept.id}
-                    className="rounded-2xl border border-white/6 bg-black/20 p-4"
-                  >
-                    <div className="text-sm font-semibold text-white">{dept.name}</div>
-                    <textarea
-                      readOnly
-                      className="mt-3 min-h-[120px] w-full rounded-2xl border border-neutral-700 bg-neutral-900/70 px-3 py-3 text-sm text-white/70 outline-none placeholder:text-neutral-500"
-                      placeholder={reorderPlaceholderForDepartment(dept.name)}
-                    />
-                  </div>
-                ))
-              ) : (
-                <div className="rounded-2xl border border-white/6 bg-black/20 p-4 text-sm text-white/70 md:col-span-2 xl:col-span-4">
-                  Nessun reparto configurato. Quando i reparti reali saranno presenti, il foglio
-                  unico li mostrerà qui in automatico.
-                </div>
-              )}
-            </div>
-
-            <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="rounded-2xl border border-white/6 bg-white/[0.03] p-4">
-                <div className="text-sm font-semibold text-white">Output unico per magazzino</div>
-                <div className="mt-2 text-sm text-white/75">
-                  Il riordino dei reparti reali confluisce in un unico foglio ordinato,
-                  stampabile e condivisibile, senza biglietti sparsi o note perse tra i tavoli.
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-white/6 bg-white/[0.03] p-4">
-                <div className="text-sm font-semibold text-white">Condivisione operativa</div>
-                <div className="mt-2 text-sm text-white/75">
-                  Apri il centro riordini per controllare lo storico, filtrare i reparti reali e
-                  generare la stampa separata dedicata.
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-4 flex flex-wrap gap-2">
-              <ActionChip
-                icon={Printer}
-                label="Genera foglio A4"
-                href={reorderPrintHref}
-              />
-              <ActionChip
-                icon={MessageCircle}
-                label="Apri centro riordini"
-                href={reorderCenterHref}
-              />
-            </div>
-          </section>
-
-          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-violet-500/20 backdrop-blur xl:col-span-2">
-            <div className="flex items-start gap-4">
-              <div className="rounded-2xl bg-violet-500/15 p-3 text-violet-300">
-                <MessagesSquare className="h-5 w-5" />
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base font-semibold text-white">Invio link reparti</h2>
-                  <span className="rounded-full border border-violet-400/20 bg-violet-500/15 px-2.5 py-1 text-[11px] font-medium text-violet-200">
-                    Flusso disponibile
-                  </span>
-                </div>
-                <p className="mt-1 text-sm text-white/60">
-                  Da qui il direttore entra nel flusso rapido per scegliere reparto, scegliere la
-                  persona giusta del turno e inviare il link compilabile dal telefono.
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-[1.3fr_0.9fr]">
-              <div className="rounded-2xl border border-white/6 bg-black/20 p-4">
-                <div className="mb-3 flex flex-wrap items-center gap-2">
-                  <TinyPill label="Link reparto" />
-                  <TinyPill label="Telefono" />
-                  <TinyPill label="WhatsApp" />
-                  <TinyPill label="Risposta dal reparto" />
-                  <TinyPill label="Centro di controllo" />
-                </div>
-
-                <div className="space-y-2">
-                  {[
-                    "Scegli il reparto da coinvolgere",
-                    "Scegli la persona reale del turno",
-                    "Genera il link compilabile",
-                    "Invia il link su WhatsApp",
-                    "Ricevi il ritorno reparto nel dettaglio ordine",
-                  ].map((item) => (
-                    <div
-                      key={item}
-                      className="flex items-start gap-3 rounded-2xl border border-white/6 bg-white/[0.03] px-3 py-2.5"
-                    >
-                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-violet-300" />
-                      <span className="text-sm text-white/80">{item}</span>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <Link
-                    href={staffServiceOrdersHref}
-                    className="inline-flex items-center gap-2 rounded-2xl border border-violet-400/20 bg-violet-500/10 px-4 py-3 text-sm font-semibold text-violet-100 transition hover:bg-violet-500/15"
-                  >
-                    <Smartphone className="h-4 w-4" />
-                    Apri invio link reparti
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-
-                  <Link
-                    href="/admin/service-orders"
-                    className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-medium text-white/80 transition hover:bg-white/10 hover:text-white"
-                  >
-                    <ClipboardList className="h-4 w-4" />
-                    Vedi ordini di servizio
-                  </Link>
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-white/6 bg-white/[0.03] p-4">
-                <div className="flex items-center gap-2 text-sm font-semibold text-white">
-                  <UserRound className="h-4 w-4 text-violet-300" />
-                  Uso rapido consigliato
-                </div>
-
-                <div className="mt-3 space-y-3 text-sm text-white/75">
-                  <div className="rounded-2xl border border-white/6 bg-black/20 p-3">
-                    Apri la lista reparti del giorno.
-                  </div>
-                  <div className="rounded-2xl border border-white/6 bg-black/20 p-3">
-                    Scegli chi riceve davvero il link, senza mandarlo a chi è di riposo.
-                  </div>
-                  <div className="rounded-2xl border border-white/6 bg-black/20 p-3">
-                    Invia e raccogli il ritorno reparto senza dare accesso completo al pannello.
-                  </div>
-                </div>
-
-                <div className="mt-4 rounded-2xl border border-violet-400/15 bg-violet-500/5 p-3 text-sm text-violet-100/90">
-                  Collegamento rapido al flusso già pronto in Staff, così la chiusura resta ordinata
-                  e non duplico logiche inutilmente.
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <BlockCard
-            icon={AlertTriangle}
-            title="Chiusura finale"
-            subtitle="Conferma ufficiale prima di archiviare la giornata."
-            tone="rose"
-            badgeLabel="Persistenza attiva sotto"
-            items={[
-              "Stato finale: chiuso / chiuso con anomalie",
-              "Nota conclusiva del responsabile",
-              "Conferma fine servizio",
-              "Base pronta per memoria operativa futura",
-            ]}
-          />
-        </section>
-
-        <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-violet-500/20 backdrop-blur">
-          <div className="flex flex-col gap-4">
-            <div className="flex items-start gap-4">
-              <div className="rounded-2xl bg-violet-500/15 p-3 text-violet-300">
-                <Save className="h-5 w-5" />
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base font-semibold text-white">Conferma reale fine servizio</h2>
-                  <span className="rounded-full border border-violet-400/20 bg-violet-500/15 px-2.5 py-1 text-[11px] font-medium text-violet-200">
-                    Persistenza attiva
-                  </span>
-                </div>
-                <p className="mt-1 text-sm text-white/60">
-                  Qui salvi davvero la chiusura del turno. La conferma crea memoria operativa viva
-                  sullo shift del giorno, con debrief e passaggio consegne separati.
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-              <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-                <label className="text-sm font-semibold text-white">Stato chiusura</label>
-                <select
-                  value={closingStatus}
-                  onChange={(e) => setClosingStatus(e.target.value as ClosingStatus)}
-                  className="mt-3 w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none"
-                >
-                  <option value="regolare">Regolare</option>
-                  <option value="con_anomalie">Con anomalie</option>
-                </select>
-
-                <div className="mt-3 text-xs leading-5 text-white/50">
-                  Questo valore entra nella memoria operativa della chiusura turno.
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-white/10 bg-black/20 p-4 xl:col-span-2">
-                <label className="text-sm font-semibold text-white">Nota responsabile</label>
-                <textarea
-                  value={closingNote}
-                  onChange={(e) => setClosingNote(e.target.value)}
-                  placeholder="Scrivi qui eventuali anomalie, attenzioni o conferme utili di fine servizio..."
-                  className="mt-3 min-h-[110px] w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35"
-                />
-              </div>
-
-              <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-                <label className="text-sm font-semibold text-white">Debrief turno</label>
-                <textarea
-                  value={debriefNote}
-                  onChange={(e) => setDebriefNote(e.target.value)}
-                  placeholder="Cosa è andato bene, cosa è andato male, cosa va ricordato domani..."
-                  className="mt-3 min-h-[150px] w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35"
-                />
-              </div>
-
-              <div className="rounded-2xl border border-white/10 bg-black/20 p-4 xl:col-span-2">
-                <label className="text-sm font-semibold text-white">Passaggio consegne</label>
-                <textarea
-                  value={handoverNote}
-                  onChange={(e) => setHandoverNote(e.target.value)}
-                  placeholder="Lascia qui le consegne operative per il prossimo turno: priorità, materiali, tavoli, anomalie, reparti..."
-                  className="mt-3 min-h-[150px] w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35"
-                />
-
-                <div className="mt-3 text-xs leading-5 text-white/50">
-                  In questa patch il passaggio consegne viene salvato come memoria separata, non più
-                  solo dentro il debrief.
-                </div>
-              </div>
-
-              {hasClosingHaccpIssue ? (
-                <div className="rounded-2xl border border-amber-400/20 bg-amber-500/10 p-4 xl:col-span-3">
-                  <div className="flex items-start gap-3">
-                    <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-sm font-semibold text-amber-100">
-                        Criticità HACCP ancora aperte in chiusura
-                      </div>
-                      <div className="mt-1 text-sm leading-6 text-amber-100/85">
-                        Puoi comunque chiudere il turno solo se il responsabile prende in carico la situazione.
-                        In quel caso viene salvato anche un evento memoria <span className="font-semibold">haccp_override</span>.
-                      </div>
-
-                      <label className="mt-4 flex items-start gap-3 rounded-2xl border border-white/10 bg-black/20 p-3">
-                        <input
-                          type="checkbox"
-                          checked={haccpOverrideEnabled}
-                          onChange={(e) => setHaccpOverrideEnabled(e.target.checked)}
-                          className="mt-1 h-4 w-4 rounded border-white/20 bg-slate-950 text-violet-500"
-                        />
-                        <div>
-                          <div className="text-sm font-semibold text-white">
-                            Procedi comunque con presa in carico responsabile
-                          </div>
-                          <div className="mt-1 text-xs leading-5 text-white/60">
-                            Usa questo solo se la criticità è stata capita, presa in carico e tracciata.
-                          </div>
-                        </div>
-                      </label>
-
-                      {haccpOverrideEnabled ? (
-                        <div className="mt-4">
-                          <label className="text-sm font-semibold text-white">
-                            Motivo override HACCP
-                          </label>
-                          <textarea
-                            value={haccpOverrideNote}
-                            onChange={(e) => setHaccpOverrideNote(e.target.value)}
-                            placeholder="Scrivi perché stai chiudendo il turno nonostante la criticità HACCP, chi la prende in carico e cosa va fatto dopo..."
-                            className="mt-3 min-h-[120px] w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35"
-                          />
-                          <div className="mt-2 text-xs leading-5 text-white/55">
-                            Questa nota è obbligatoria e serve per Director, memoria operativa e follow-up del turno successivo.
-                          </div>
-                        </div>
-                      ) : null}
-                    </div>
-                  </div>
-                </div>
-              ) : null}
-            </div>
-
-            {closingSaveError ? (
-              <div className="rounded-2xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100">
-                {closingSaveError}
-              </div>
-            ) : null}
-
-            {closingSaveSuccess ? (
-              <div className="rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-4 text-sm text-emerald-100">
-                {closingSaveSuccess}
-              </div>
-            ) : null}
-
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => void handleConfirmEnd()}
-                disabled={savingClosing || !restaurantId}
-                className="inline-flex items-center gap-2 rounded-2xl bg-violet-500 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-violet-400 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <Save className="h-4 w-4" />
-                {savingClosing ? "Salvataggio in corso..." : "Conferma fine servizio"}
-              </button>
-
-              <div className="text-xs text-white/50">
-                Salva su shift del giorno {todayISO} usando la memoria operativa WePAX.
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] backdrop-blur">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <div className="flex items-center gap-2 text-sm font-semibold text-white">
-                <Sparkles className="h-4 w-4 text-violet-300" />
-                Assistente WePAX + Docs AI
-              </div>
-              <div className="mt-1 max-w-3xl text-sm text-white/65">
-                Da qui puoi aprire subito l’assistente per chiudere meglio il turno, preparare il
-                passaggio di consegne, controllare i riordini e rileggere le procedure operative.
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              <ActionChip
-                icon={BookOpen}
-                label="Apri procedura"
-                onClick={() =>
-                  openDocs("Procedura operativa di fine servizio, chiusura turno e passaggio consegne")
-                }
-              />
-              <ActionChip
-                icon={MessageCircle}
-                label="Chiedi all’assistente"
-                onClick={() =>
-                  openAssistant(
-                    "Aiutami a chiudere il servizio in modo ordinato: dimmi priorità, controlli finali, passaggio consegne e cosa verificare prima di domani.",
-                  )
-                }
-              />
-              <ActionChip
-                icon={ClipboardList}
-                label="Passaggio consegne"
-                onClick={() =>
-                  askAssistant(
-                    "Preparami un passaggio consegne chiaro per il prossimo turno partendo dalle attività di fine servizio.",
-                  )
-                }
-              />
-              <ActionChip
-                icon={Package}
-                label="Controlla riordini"
-                onClick={() =>
-                  askAssistant(
-                    "Dimmi cosa controllare nei riordini di fine servizio e come leggere subito le priorità per magazzino e acquisti.",
-                  )
-                }
-              />
-            </div>
-          </div>
-        </section>
+        <WizardStepFooter
+          steps={endSteps}
+          activeStepKey={activeStepKey}
+          onChange={setActiveStep}
+        />
       </div>
     </main>
   );
