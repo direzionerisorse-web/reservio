@@ -13,7 +13,6 @@ import { supabase } from "@/lib/supabaseClient";
 import { useRestaurantStore } from "@/lib/store";
 import {
   Rocket,
-  ClipboardCheck,
   Users2,
   UtensilsCrossed,
   ShieldCheck,
@@ -23,26 +22,17 @@ import {
   CheckCircle2,
   Radar,
   Sparkles,
-  Clock3,
-  Layers3,
-  ClipboardList,
-  Package,
-  MessageCircle,
-  BookOpen,
   Save,
-  Thermometer,
   ChevronLeft,
   ChevronRight,
+  Briefcase,
+  Package,
+  Store,
+  Wallet,
+  BookOpen,
+  MessageCircle,
+  CheckSquare,
 } from "lucide-react";
-
-type BlockCardProps = {
-  icon: ComponentType<{ className?: string }>;
-  title: string;
-  subtitle: string;
-  items: string[];
-  tone?: "sky" | "amber" | "emerald" | "violet" | "rose" | "cyan";
-  badgeLabel?: string;
-};
 
 type DepartmentRow = {
   id: string;
@@ -111,10 +101,21 @@ type HaccpReadinessTone = "ok" | "warn" | "critical" | "neutral";
 
 type StartStepKey =
   | "overview"
-  | "preparation"
+  | "staff"
+  | "departments"
+  | "dining"
+  | "tools"
+  | "briefing"
   | "haccp"
-  | "confirmation"
-  | "assistant";
+  | "confirmation";
+
+type DirectorCheckKey =
+  | "staff"
+  | "departments"
+  | "dining"
+  | "tools"
+  | "briefing"
+  | "haccp";
 
 type WizardStepDef<K extends string> = {
   key: K;
@@ -147,7 +148,10 @@ function addDaysISO(dateISO: string, days: number) {
   return `${yyyy}-${mm}-${dd}`;
 }
 
-async function ensureShift(restaurantId: string, serviceDate: string): Promise<ShiftRow> {
+async function ensureShift(
+  restaurantId: string,
+  serviceDate: string,
+): Promise<ShiftRow> {
   const payload = {
     restaurant_id: restaurantId,
     service_date: serviceDate,
@@ -179,48 +183,6 @@ async function ensureShift(restaurantId: string, serviceDate: string): Promise<S
   };
 }
 
-function toneClasses(tone: BlockCardProps["tone"] = "sky") {
-  switch (tone) {
-    case "amber":
-      return {
-        ring: "ring-amber-500/20",
-        iconWrap: "bg-amber-500/15 text-amber-300",
-        badge: "bg-amber-500/15 text-amber-200 border-amber-400/20",
-      };
-    case "emerald":
-      return {
-        ring: "ring-emerald-500/20",
-        iconWrap: "bg-emerald-500/15 text-emerald-300",
-        badge: "bg-emerald-500/15 text-emerald-200 border-emerald-400/20",
-      };
-    case "violet":
-      return {
-        ring: "ring-violet-500/20",
-        iconWrap: "bg-violet-500/15 text-violet-300",
-        badge: "bg-violet-500/15 text-violet-200 border-violet-400/20",
-      };
-    case "rose":
-      return {
-        ring: "ring-rose-500/20",
-        iconWrap: "bg-rose-500/15 text-rose-300",
-        badge: "bg-rose-500/15 text-rose-200 border-rose-400/20",
-      };
-    case "cyan":
-      return {
-        ring: "ring-cyan-500/20",
-        iconWrap: "bg-cyan-500/15 text-cyan-300",
-        badge: "bg-cyan-500/15 text-cyan-200 border-cyan-400/20",
-      };
-    case "sky":
-    default:
-      return {
-        ring: "ring-sky-500/20",
-        iconWrap: "bg-sky-500/15 text-sky-300",
-        badge: "bg-sky-500/15 text-sky-200 border-sky-400/20",
-      };
-  }
-}
-
 function checklistStatusUi(status: HaccpChecklistProgress) {
   switch (status) {
     case "completed":
@@ -245,7 +207,9 @@ function checklistStatusUi(status: HaccpChecklistProgress) {
   }
 }
 
-function getHaccpReadinessTone(state: HaccpOpeningBridgeState): HaccpReadinessTone {
+function getHaccpReadinessTone(
+  state: HaccpOpeningBridgeState,
+): HaccpReadinessTone {
   if (state.loading || state.error) return "neutral";
   if (state.outOfRangeAssetCount > 0) return "critical";
   if (state.openingChecklistStatus !== "completed") return "warn";
@@ -262,64 +226,7 @@ function getHaccpReadinessLabel(state: HaccpOpeningBridgeState) {
   return "Pronto";
 }
 
-function getHaccpReadinessClasses(tone: HaccpReadinessTone) {
-  switch (tone) {
-    case "ok":
-      return "border-emerald-400/20 bg-emerald-500/15 text-emerald-200";
-    case "warn":
-      return "border-amber-400/20 bg-amber-500/15 text-amber-200";
-    case "critical":
-      return "border-rose-400/20 bg-rose-500/15 text-rose-200";
-    case "neutral":
-    default:
-      return "border-white/10 bg-white/5 text-white/70";
-  }
-}
 
-function BlockCard({
-  icon: Icon,
-  title,
-  subtitle,
-  items,
-  tone = "sky",
-  badgeLabel = "Blocco operativo",
-}: BlockCardProps) {
-  const c = toneClasses(tone);
-
-  return (
-    <section
-      className={`rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ${c.ring} backdrop-blur`}
-    >
-      <div className="flex items-start gap-4">
-        <div className={`rounded-2xl p-3 ${c.iconWrap}`}>
-          <Icon className="h-5 w-5" />
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold text-white">{title}</h2>
-            <span className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${c.badge}`}>
-              {badgeLabel}
-            </span>
-          </div>
-          <p className="mt-1 text-sm text-white/60">{subtitle}</p>
-        </div>
-      </div>
-
-      <div className="mt-4 space-y-2">
-        {items.map((item) => (
-          <div
-            key={item}
-            className="flex items-start gap-3 rounded-2xl border border-white/6 bg-black/20 px-3 py-2.5"
-          >
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-white/45" />
-            <span className="text-sm text-white/80">{item}</span>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
 
 function ActionChip(props: {
   icon: ComponentType<{ className?: string }>;
@@ -362,13 +269,16 @@ function WizardStepsNav<K extends string>(props: {
     <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-4 shadow-[0_20px_70px_rgba(0,0,0,0.25)] backdrop-blur">
       <div className="flex flex-col gap-3">
         <div>
-          <div className="text-sm font-semibold text-white">Percorso operativo</div>
+          <div className="text-sm font-semibold text-white">
+            Giro direttivo di apertura
+          </div>
           <div className="mt-1 text-sm text-white/60">
-            Un passo alla volta. Qui vedi solo ciò che conta adesso.
+            Un passo alla volta. Qui apri i moduli veri, chiudi i punti critici
+            e poi confermi il turno.
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-2 lg:grid-cols-5">
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-4">
           {props.steps.map((step, index) => {
             const isActive = step.key === props.activeStepKey;
             return (
@@ -406,7 +316,9 @@ function WizardStepIntro(props: {
         {props.eyebrow}
       </div>
       <h2 className="mt-2 text-2xl font-semibold text-white">{props.title}</h2>
-      <p className="mt-2 max-w-3xl text-sm leading-6 text-white/65">{props.subtitle}</p>
+      <p className="mt-2 max-w-3xl text-sm leading-6 text-white/65">
+        {props.subtitle}
+      </p>
     </section>
   );
 }
@@ -416,7 +328,9 @@ function WizardStepFooter<K extends string>(props: {
   activeStepKey: K;
   onChange: (key: K) => void;
 }) {
-  const currentIndex = props.steps.findIndex((step) => step.key === props.activeStepKey);
+  const currentIndex = props.steps.findIndex(
+    (step) => step.key === props.activeStepKey,
+  );
   const previousStep = currentIndex > 0 ? props.steps[currentIndex - 1] : null;
   const nextStep =
     currentIndex >= 0 && currentIndex < props.steps.length - 1
@@ -459,59 +373,170 @@ function WizardStepFooter<K extends string>(props: {
   );
 }
 
-function ServiceRadar(props: {
+function StepPanel(props: {
+  icon: ComponentType<{ className?: string }>;
+  title: string;
+  description: string;
+  statusLabel?: string;
+  statusTone?: "neutral" | "ok" | "warn" | "critical";
+  bullets: string[];
+  primaryActionLabel?: string;
+  primaryHref?: string;
+  secondaryActionLabel?: string;
+  secondaryHref?: string;
+  children?: React.ReactNode;
+}) {
+  const Icon = props.icon;
+
+  const statusClasses =
+    props.statusTone === "ok"
+      ? "border-emerald-400/20 bg-emerald-500/15 text-emerald-200"
+      : props.statusTone === "warn"
+        ? "border-amber-400/20 bg-amber-500/15 text-amber-200"
+        : props.statusTone === "critical"
+          ? "border-rose-400/20 bg-rose-500/15 text-rose-200"
+          : "border-white/10 bg-white/5 text-white/70";
+
+  return (
+    <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] backdrop-blur">
+      <div className="flex items-start gap-4">
+        <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300">
+          <Icon className="h-5 w-5" />
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-base font-semibold text-white">{props.title}</h3>
+            {props.statusLabel ? (
+              <span
+                className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${statusClasses}`}
+              >
+                {props.statusLabel}
+              </span>
+            ) : null}
+          </div>
+          <p className="mt-1 text-sm leading-6 text-white/65">
+            {props.description}
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-4 space-y-2">
+        {props.bullets.map((item) => (
+          <div
+            key={item}
+            className="flex items-start gap-3 rounded-2xl border border-white/6 bg-black/20 px-3 py-2.5"
+          >
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-white/45" />
+            <span className="text-sm text-white/80">{item}</span>
+          </div>
+        ))}
+      </div>
+
+      {(props.primaryHref || props.secondaryHref) && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {props.primaryHref && props.primaryActionLabel ? (
+            <Link
+              href={props.primaryHref}
+              className="inline-flex items-center gap-2 rounded-2xl bg-sky-500 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-sky-400"
+            >
+              {props.primaryActionLabel}
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          ) : null}
+
+          {props.secondaryHref && props.secondaryActionLabel ? (
+            <Link
+              href={props.secondaryHref}
+              className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-medium text-white/80 transition hover:bg-white/10 hover:text-white"
+            >
+              {props.secondaryActionLabel}
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          ) : null}
+        </div>
+      )}
+
+      {props.children ? <div className="mt-4">{props.children}</div> : null}
+    </section>
+  );
+}
+
+function StepChecklistToggle(props: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+  hint: string;
+}) {
+  return (
+    <label className="flex items-start gap-3 rounded-2xl border border-white/10 bg-black/20 p-4">
+      <input
+        type="checkbox"
+        checked={props.checked}
+        onChange={(e) => props.onChange(e.target.checked)}
+        className="mt-1 h-4 w-4 rounded border-white/20 bg-slate-950 text-sky-500"
+      />
+      <div>
+        <div className="text-sm font-semibold text-white">{props.label}</div>
+        <div className="mt-1 text-xs leading-5 text-white/60">{props.hint}</div>
+      </div>
+    </label>
+  );
+}
+
+function OverviewCard(props: {
+  title: string;
+  value: string;
+  hint: string;
+  tone?: "neutral" | "ok" | "warn" | "critical";
+}) {
+  const toneClasses =
+    props.tone === "ok"
+      ? "border-emerald-400/20 bg-emerald-500/10"
+      : props.tone === "warn"
+        ? "border-amber-400/20 bg-amber-500/10"
+        : props.tone === "critical"
+          ? "border-rose-400/20 bg-rose-500/10"
+          : "border-white/10 bg-black/20";
+
+  return (
+    <div className={`rounded-2xl border p-4 ${toneClasses}`}>
+      <div className="text-xs uppercase tracking-wide text-white/45">
+        {props.title}
+      </div>
+      <div className="mt-1 text-lg font-semibold text-white">{props.value}</div>
+      <div className="mt-1 text-sm text-white/60">{props.hint}</div>
+    </div>
+  );
+}
+
+function ServiceOpeningRadar(props: {
   departmentCount: number;
   departmentsLoading: boolean;
   departmentsError: string | null;
-  haccpLoading: boolean;
-  haccpError: string | null;
-  haccpAssetCount: number;
-  haccpLoggedAssetCount: number;
-  haccpMissingAssetCount: number;
-  haccpOutOfRangeAssetCount: number;
-  haccpCorrectiveActionCount: number;
-  haccpOpeningChecklistStatus: HaccpChecklistProgress;
+  haccpState: HaccpOpeningBridgeState;
 }) {
-  const departmentStatus = props.departmentsLoading
+  const haccpTone = getHaccpReadinessTone(props.haccpState);
+
+  const haccpValue = props.haccpState.loading
+    ? "In lettura"
+    : props.haccpState.error
+      ? "Verifica dati"
+      : getHaccpReadinessLabel(props.haccpState);
+
+  const repartiValue = props.departmentsLoading
     ? "Caricamento"
     : props.departmentCount > 0
       ? `${props.departmentCount} reparti`
-      : "Nessun reparto";
+      : "Da configurare";
 
-  const haccpStatus = props.haccpLoading
-    ? "In aggiornamento"
-    : props.haccpError
-      ? "Verifica dati"
-      : props.haccpOpeningChecklistStatus === "completed" &&
-          props.haccpMissingAssetCount === 0 &&
-          props.haccpOutOfRangeAssetCount === 0
-        ? "Pronto"
-        : props.haccpOutOfRangeAssetCount > 0
-          ? "Blocco da verificare"
-          : props.haccpOpeningChecklistStatus !== "completed"
-            ? "Checklist da chiudere"
-            : "Controlli mancanti";
-
-  const radarState =
-    props.departmentsError || props.haccpError
-      ? "Verifica dati"
-      : props.departmentsLoading || props.haccpLoading
-        ? "In aggiornamento"
-        : "Pronta";
-
-  const suggestion = props.departmentsError
-    ? "Controlla il caricamento dei reparti prima di usare questa pagina come base operativa."
-    : props.haccpError
-      ? "Il collegamento HACCP è presente ma i dati del giorno non sono leggibili. Apri il centro HACCP e verifica situazione e checklist."
-      : props.haccpOutOfRangeAssetCount > 0
-        ? "Hai almeno un asset fuori range. Prima di partire verifica causa, stabilità e nota correttiva."
-        : props.haccpOpeningChecklistStatus !== "completed"
-          ? "La checklist apertura non è ancora chiusa. Completa i controlli prima di considerare il locale davvero pronto."
-          : props.haccpAssetCount > 0 && props.haccpMissingAssetCount > 0
-            ? "Mancano ancora alcune temperature del giorno. Chiudi i buchi prima dell’apertura."
-            : props.departmentCount > 0
-              ? "Fai ultimo controllo su tavoli, briefing squadra, HACCP del giorno e reparti configurati prima di partire."
-              : "Configura almeno un reparto operativo per collegare bene riordini, briefing e flusso ordini.";
+  const repartiTone = props.departmentsError
+    ? "critical"
+    : props.departmentsLoading
+      ? "neutral"
+      : props.departmentCount > 0
+        ? "ok"
+        : "warn";
 
   return (
     <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 shadow-[0_20px_80px_rgba(0,0,0,0.35)]">
@@ -520,213 +545,64 @@ function ServiceRadar(props: {
           <Radar className="h-5 w-5" />
         </div>
 
-        <div className="flex-1">
-          <h2 className="text-lg font-semibold text-white">Radar apertura</h2>
-          <p className="text-sm text-white/60">
-            Lettura rapida di ciò che è pronto e di ciò che va chiuso prima del servizio.
-          </p>
-
-          <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-5">
-            <div className="rounded-xl border border-white/10 bg-black/20 p-3">
-              <div className="text-xs text-white/50">Pagina</div>
-              <div className="text-lg font-semibold text-white">Pronta</div>
-            </div>
-
-            <div className="rounded-xl border border-white/10 bg-black/20 p-3">
-              <div className="text-xs text-white/50">Reparti</div>
-              <div className="text-lg font-semibold text-white">{departmentStatus}</div>
-            </div>
-
-            <div className="rounded-xl border border-white/10 bg-black/20 p-3">
-              <div className="text-xs text-white/50">Assistente</div>
-              <div className="text-lg font-semibold text-emerald-300">Disponibile</div>
-            </div>
-
-            <div className="rounded-xl border border-white/10 bg-black/20 p-3">
-              <div className="text-xs text-white/50">HACCP</div>
-              <div className="text-lg font-semibold text-emerald-300">{haccpStatus}</div>
-            </div>
-
-            <div className="rounded-xl border border-white/10 bg-black/20 p-3">
-              <div className="text-xs text-white/50">Stato</div>
-              <div className="text-lg font-semibold text-sky-300">{radarState}</div>
-            </div>
-          </div>
-
-          <div className="mt-4 rounded-2xl border border-white/10 bg-black/20 p-4 text-sm leading-6 text-white/70">
-            {suggestion}
-          </div>
-
-          <div className="mt-3 text-xs text-white/45">
-            Qui leggi solo stato vero del turno: checklist apertura, copertura temperature e situazioni fuori range.
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function ServiceTimelineAI() {
-  const steps = [
-    {
-      icon: Clock3,
-      title: "Pre-servizio",
-      text: "Preparazione locale, controlli rapidi, briefing e stato iniziale.",
-      tone: "sky",
-    },
-    {
-      icon: Rocket,
-      title: "Apertura",
-      text: "Locale pronto, tavoli assegnati, HACCP verificato, squadra allineata.",
-      tone: "cyan",
-    },
-    {
-      icon: ClipboardList,
-      title: "Durante il servizio",
-      text: "Cockpit, assistente, director, eventi e criticità lavorano insieme.",
-      tone: "amber",
-    },
-    {
-      icon: Package,
-      title: "Chiusura e domani",
-      text: "Debrief, service orders, riordino reparti e passaggio di consegne.",
-      tone: "violet",
-    },
-  ] as const;
-
-  const toneMap = {
-    sky: "bg-sky-500/15 text-sky-300 border-sky-400/20",
-    cyan: "bg-cyan-500/15 text-cyan-300 border-cyan-400/20",
-    amber: "bg-amber-500/15 text-amber-300 border-amber-400/20",
-    violet: "bg-violet-500/15 text-violet-300 border-violet-400/20",
-  } as const;
-
-  return (
-    <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 shadow-[0_20px_80px_rgba(0,0,0,0.35)]">
-      <div className="flex items-start gap-4">
-        <div className="rounded-2xl bg-violet-500/15 p-3 text-violet-300">
-          <Sparkles className="h-5 w-5" />
-        </div>
-
-        <div className="flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-semibold text-white">Timeline operativa</h2>
-            <span className="rounded-full border border-violet-400/20 bg-violet-500/15 px-2.5 py-1 text-[11px] font-medium text-violet-200">
-              Flusso pronto
-            </span>
-          </div>
-
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg font-semibold text-white">
+            Quadro rapido del pre-servizio
+          </h2>
           <p className="mt-1 text-sm text-white/60">
-            Una lettura semplice del servizio: dove sei, cosa devi chiudere adesso e cosa devi lasciare pronto dopo.
+            Qui non devi lavorare tutto. Devi capire dove andare adesso, cosa
+            manca e cosa va chiuso prima di aprire.
           </p>
 
-          <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-4">
-            {steps.map((step) => {
-              const Icon = step.icon;
-              return (
-                <div
-                  key={step.title}
-                  className="rounded-2xl border border-white/10 bg-black/20 p-4"
-                >
-                  <div className={`inline-flex rounded-2xl border p-3 ${toneMap[step.tone]}`}>
-                    <Icon className="h-5 w-5" />
-                  </div>
-
-                  <div className="mt-3 text-sm font-semibold text-white">{step.title}</div>
-                  <div className="mt-1 text-sm leading-6 text-white/65">{step.text}</div>
-                </div>
-              );
-            })}
+          <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <OverviewCard
+              title="Percorso"
+              value="Giro direttivo"
+              hint="Squadra, reparti, sala, strumenti, briefing e conferma finale."
+            />
+            <OverviewCard
+              title="Reparti"
+              value={repartiValue}
+              hint="Base operativa per riordini, criticità e coordinamento."
+              tone={repartiTone}
+            />
+            <OverviewCard
+              title="HACCP"
+              value={haccpValue}
+              hint="Controllo presente, ma non più al centro del pre-servizio."
+              tone={
+                haccpTone === "ok"
+                  ? "ok"
+                  : haccpTone === "warn"
+                    ? "warn"
+                    : haccpTone === "critical"
+                      ? "critical"
+                      : "neutral"
+              }
+            />
+            <OverviewCard
+              title="Esito atteso"
+              value="Locale pronto"
+              hint="Ogni step deve portarti a una decisione chiara, non a una schermata piena."
+              tone="ok"
+            />
           </div>
 
-          <div className="mt-5 rounded-2xl border border-white/10 bg-black/20 p-4">
-            <div className="text-sm font-semibold text-white">Perché è utile davvero</div>
-            <div className="mt-2 text-sm leading-6 text-white/70">
-              L&apos;assistente aiuta chi lavora nella pagina, il Director legge il flusso completo,
-              la memoria tiene traccia dei turni e il locale smette di sembrare una somma di schermate scollegate.
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function UnifiedOrdersHub(props: {
-  departmentNames: string[];
-  departmentsLoading: boolean;
-}) {
-  const visibleNames = props.departmentNames.slice(0, 4);
-
-  const introText = props.departmentsLoading
-    ? "Ogni reparto inserisce il proprio ordine, ma la direzione vede tutto in una sola pagina unica pronta per stampa, condivisione e controllo."
-    : props.departmentNames.length > 0
-      ? `Ogni reparto inserisce il proprio ordine, e la direzione vede in una sola pagina unica i reparti reali configurati: ${props.departmentNames.join(", ")}.`
-      : "Ogni reparto inserisce il proprio ordine, ma la direzione vede tutto in una sola pagina unica pronta per stampa, condivisione e controllo.";
-
-  const entryText = props.departmentsLoading
-    ? "I reparti configurati compilano il loro blocco rapido senza dover vedere tutto il resto."
-    : props.departmentNames.length > 0
-      ? `${props.departmentNames.join(", ")} compilano il loro blocco rapido senza dover vedere tutto il resto.`
-      : "I reparti configurati compilano il loro blocco rapido senza dover vedere tutto il resto.";
-
-  return (
-    <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 shadow-[0_20px_80px_rgba(0,0,0,0.35)]">
-      <div className="flex items-start gap-4">
-        <div className="rounded-2xl bg-emerald-500/15 p-3 text-emerald-300">
-          <Layers3 className="h-5 w-5" />
-        </div>
-
-        <div className="flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-semibold text-white">Foglio unico ordini reparti</h2>
-            <span className="rounded-full border border-emerald-400/20 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-medium text-emerald-200">
-              Input distribuito, controllo centrale
+          <div className="mt-5 rounded-2xl border border-white/10 bg-black/20 p-4 text-sm leading-6 text-white/70">
+            Il percorso corretto è questo: controlli la{" "}
+            <span className="font-semibold text-white">squadra</span>, fai il
+            giro{" "}
+            <span className="font-semibold text-white">reparti e merci</span>,
+            verifichi{" "}
+            <span className="font-semibold text-white">
+              sala, prenotazioni ed eventi
             </span>
-          </div>
-
-          <p className="mt-1 text-sm text-white/60">{introText}</p>
-
-          {visibleNames.length > 0 ? (
-            <div className="mt-4 flex flex-wrap gap-2">
-              {visibleNames.map((name) => (
-                <span
-                  key={name}
-                  className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/75"
-                >
-                  {name}
-                </span>
-              ))}
-            </div>
-          ) : null}
-
-          <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-3">
-            <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-              <div className="text-sm font-semibold text-white">Come entra</div>
-              <div className="mt-2 text-sm leading-6 text-white/70">{entryText}</div>
-            </div>
-
-            <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-              <div className="text-sm font-semibold text-white">Come converge</div>
-              <div className="mt-2 text-sm leading-6 text-white/70">
-                Tutti gli inserimenti confluiscono in una pagina centrale unica, filtrabile per reparto, urgenza o tipo ordine.
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-              <div className="text-sm font-semibold text-white">Come esce</div>
-              <div className="mt-2 text-sm leading-6 text-white/70">
-                Stampa A4, WhatsApp, Telegram, vista magazzino e passaggio ordinato per chi fa gli acquisti.
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-4 rounded-2xl border border-white/10 bg-black/20 p-4 text-sm leading-6 text-white/70">
-            La formula giusta è questa:{" "}
-            <span className="font-semibold text-white">input per reparto</span>,
-            <span className="font-semibold text-white"> foglio unico centrale</span>,
-            <span className="font-semibold text-white"> output stampabile e condivisibile</span>.
-            Così non si perdono pezzi, non si creano doppioni e il magazzino lavora con un solo foglio pulito.
+            , controlli gli{" "}
+            <span className="font-semibold text-white">strumenti di servizio</span>
+            , fai il{" "}
+            <span className="font-semibold text-white">briefing</span>, poi
+            chiudi con{" "}
+            <span className="font-semibold text-white">conferma apertura</span>.
           </div>
         </div>
       </div>
@@ -743,25 +619,40 @@ export default function ServiceStartPage() {
   const [departmentsLoading, setDepartmentsLoading] = useState(true);
   const [departmentsError, setDepartmentsError] = useState<string | null>(null);
 
-  const [openingStatus, setOpeningStatus] = useState<OpeningStatus>("regolare");
+  const [openingStatus, setOpeningStatus] =
+    useState<OpeningStatus>("regolare");
   const [openingNote, setOpeningNote] = useState("");
   const [briefingNote, setBriefingNote] = useState("");
   const [haccpOverrideEnabled, setHaccpOverrideEnabled] = useState(false);
   const [haccpOverrideNote, setHaccpOverrideNote] = useState("");
   const [savingOpening, setSavingOpening] = useState(false);
   const [openingSaveError, setOpeningSaveError] = useState<string | null>(null);
-  const [openingSaveSuccess, setOpeningSaveSuccess] = useState<string | null>(null);
+  const [openingSaveSuccess, setOpeningSaveSuccess] = useState<string | null>(
+    null,
+  );
 
-  const [haccpOpeningBridge, setHaccpOpeningBridge] = useState<HaccpOpeningBridgeState>({
-    assetCount: 0,
-    loggedAssetCount: 0,
-    missingAssetCount: 0,
-    outOfRangeAssetCount: 0,
-    correctiveActionCount: 0,
-    openingChecklistStatus: "missing",
-    loading: true,
-    error: null,
+  const [directorChecks, setDirectorChecks] = useState<
+    Record<DirectorCheckKey, boolean>
+  >({
+    staff: false,
+    departments: false,
+    dining: false,
+    tools: false,
+    briefing: false,
+    haccp: false,
   });
+
+  const [haccpOpeningBridge, setHaccpOpeningBridge] =
+    useState<HaccpOpeningBridgeState>({
+      assetCount: 0,
+      loggedAssetCount: 0,
+      missingAssetCount: 0,
+      outOfRangeAssetCount: 0,
+      correctiveActionCount: 0,
+      openingChecklistStatus: "missing",
+      loading: true,
+      error: null,
+    });
 
   const serviceDate = useMemo(() => getRomeISODate(), []);
   const haccpHubHref = useMemo(
@@ -773,38 +664,59 @@ export default function ServiceStartPage() {
     () => [
       {
         key: "overview",
-        label: "Panoramica",
-        title: "Leggi il turno prima di partire",
+        label: "Quadro turno",
+        title: "Leggi la giornata prima di far partire il locale",
         subtitle:
-          "Qui il direttore vede in pochi secondi lo stato generale dell’apertura, i reparti configurati e il filo operativo della giornata.",
+          "Qui il direttore vede il quadro iniziale e decide l'ordine dei controlli. Non è il posto dove fare tutto, è il punto da cui parte il giro operativo.",
       },
       {
-        key: "preparation",
-        label: "Preparazione",
-        title: "Chiudi la preparazione del locale",
+        key: "staff",
+        label: "Squadra",
+        title: "Verifica squadra e presenze",
         subtitle:
-          "In questo passaggio controlli sala, prenotazioni, attrezzature e briefing rapido prima dell’accoglienza clienti.",
+          "Prima di tutto controlla se il servizio ha davvero le persone giuste al posto giusto: presenze, ruoli scoperti, ritardi e criticità staff.",
+      },
+      {
+        key: "departments",
+        label: "Reparti e merci",
+        title: "Fai il giro reparti e controlla cosa manca",
+        subtitle:
+          "Qui verifichi se i reparti sono pronti, se ci sono rotture stock, mancanze operative o attrezzature da sistemare prima di aprire.",
+      },
+      {
+        key: "dining",
+        label: "Sala, prenotazioni, eventi",
+        title: "Allinea sala, tavoli, prenotazioni ed eventi",
+        subtitle:
+          "In questo passaggio controlli mise en place, assetto aree, prenotazioni del giorno, assegnazioni e allestimenti legati agli eventi.",
+      },
+      {
+        key: "tools",
+        label: "Strumenti",
+        title: "Verifica cassa, POS, palmari e materiali di servizio",
+        subtitle:
+          "Qui controlli gli strumenti che fanno girare il servizio: cassa, cambio, POS, rotoli carta, palmari, stampanti e ciò che serve davvero in apertura.",
+      },
+      {
+        key: "briefing",
+        label: "Briefing",
+        title: "Chiudi il giro e prepara il briefing del team",
+        subtitle:
+          "Dopo il giro direttivo, qui riassumi cosa manca, cosa si vende, cosa si segnala e cosa tutti devono sapere prima di partire.",
       },
       {
         key: "haccp",
         label: "HACCP",
-        title: "Verifica se il locale può partire davvero",
+        title: "Controllo HACCP finale prima dell'apertura",
         subtitle:
-          "Qui leggi checklist apertura, temperature del giorno e criticità da sistemare prima di considerare il turno pronto.",
+          "HACCP resta collegato al turno e va verificato, ma qui è un controllo specialistico finale, non il centro del pre-servizio.",
       },
       {
         key: "confirmation",
         label: "Conferma",
-        title: "Conferma ufficiale di inizio servizio",
+        title: "Conferma ufficialmente l'inizio servizio",
         subtitle:
-          "In questo punto salvi davvero lo stato del turno, il briefing e l’eventuale presa in carico responsabile.",
-      },
-      {
-        key: "assistant",
-        label: "Assistente",
-        title: "Supporto rapido prima dell’apertura",
-        subtitle:
-          "Ultimo passaggio utile per rileggere procedure, preparare il briefing e farti guidare sui controlli rapidi.",
+          "Ultimo passaggio: rileggi il riepilogo, annota ciò che serve davvero e salva l'apertura del turno con memoria operativa reale.",
       },
     ],
     [],
@@ -826,7 +738,9 @@ export default function ServiceStartPage() {
     (stepKey: StartStepKey) => {
       const params = new URLSearchParams(searchParams.toString());
       params.set("step", stepKey);
-      router.replace(`/admin/service/start?${params.toString()}`, { scroll: false });
+      router.replace(`/admin/service/start?${params.toString()}`, {
+        scroll: false,
+      });
       if (typeof window !== "undefined") {
         window.scrollTo({ top: 0, behavior: "smooth" });
       }
@@ -838,7 +752,9 @@ export default function ServiceStartPage() {
     if (!stepFromQuery || !startSteps.some((step) => step.key === stepFromQuery)) {
       const params = new URLSearchParams(searchParams.toString());
       params.set("step", "overview");
-      router.replace(`/admin/service/start?${params.toString()}`, { scroll: false });
+      router.replace(`/admin/service/start?${params.toString()}`, {
+        scroll: false,
+      });
     }
   }, [router, searchParams, startSteps, stepFromQuery]);
 
@@ -851,20 +767,21 @@ export default function ServiceStartPage() {
     );
   }, []);
 
-  const askAssistant = useCallback((question: string) => {
-    if (typeof window === "undefined") return;
-    window.dispatchEvent(
-      new CustomEvent("wepax:assistant:ask", {
-        detail: { prompt: question },
-      }),
-    );
-  }, []);
-
   const openDocs = useCallback((question: string) => {
     if (typeof window === "undefined") return;
     const href = `/admin/docs?q=${encodeURIComponent(question)}`;
     window.location.href = href;
   }, []);
+
+  const setDirectorCheck = useCallback(
+    (key: DirectorCheckKey, next: boolean) => {
+      setDirectorChecks((prev) => ({
+        ...prev,
+        [key]: next,
+      }));
+    },
+    [],
+  );
 
   const hasOpeningHaccpIssue = useMemo(() => {
     if (haccpOpeningBridge.loading || !!haccpOpeningBridge.error) return false;
@@ -881,9 +798,31 @@ export default function ServiceStartPage() {
     haccpOpeningBridge.outOfRangeAssetCount,
   ]);
 
+  useEffect(() => {
+    if (!haccpOpeningBridge.loading && !haccpOpeningBridge.error) {
+      const isReady =
+        haccpOpeningBridge.openingChecklistStatus === "completed" &&
+        haccpOpeningBridge.missingAssetCount === 0 &&
+        haccpOpeningBridge.outOfRangeAssetCount === 0;
+
+      setDirectorChecks((prev) => ({
+        ...prev,
+        haccp: isReady ? true : prev.haccp,
+      }));
+    }
+  }, [
+    haccpOpeningBridge.error,
+    haccpOpeningBridge.loading,
+    haccpOpeningBridge.missingAssetCount,
+    haccpOpeningBridge.openingChecklistStatus,
+    haccpOpeningBridge.outOfRangeAssetCount,
+  ]);
+
   const handleConfirmStart = useCallback(async () => {
     if (!restaurantId) {
-      setOpeningSaveError("Seleziona un ristorante prima di confermare l'inizio servizio.");
+      setOpeningSaveError(
+        "Seleziona un ristorante prima di confermare l'inizio servizio.",
+      );
       setOpeningSaveSuccess(null);
       return;
     }
@@ -910,6 +849,15 @@ export default function ServiceStartPage() {
         );
       }
 
+      const completionLines = [
+        `Squadra verificata: ${directorChecks.staff ? "sì" : "no"}.`,
+        `Reparti e merci verificati: ${directorChecks.departments ? "sì" : "no"}.`,
+        `Sala, prenotazioni ed eventi verificati: ${directorChecks.dining ? "sì" : "no"}.`,
+        `Strumenti di servizio verificati: ${directorChecks.tools ? "sì" : "no"}.`,
+        `Briefing chiuso o pronto: ${directorChecks.briefing ? "sì" : "no"}.`,
+        `Controllo HACCP preso in carico: ${directorChecks.haccp ? "sì" : "no"}.`,
+      ].join("\n");
+
       const openingSummary =
         openingStatus === "con_anomalie"
           ? "Inizio servizio confermato con anomalie."
@@ -917,6 +865,7 @@ export default function ServiceStartPage() {
 
       const openingDetails = [
         `Stato apertura: ${openingStatus === "con_anomalie" ? "con anomalie" : "regolare"}.`,
+        completionLines,
         cleanOpeningNote ? `Nota responsabile: ${cleanOpeningNote}` : "",
         hasHaccpIssue && haccpOverrideEnabled
           ? "Presa in carico responsabile HACCP: sì."
@@ -1107,7 +1056,9 @@ export default function ServiceStartPage() {
       setOpeningSaveSuccess("Inizio servizio salvato correttamente.");
     } catch (error: unknown) {
       const message =
-        error instanceof Error ? error.message : "Impossibile salvare l'inizio servizio.";
+        error instanceof Error
+          ? error.message
+          : "Impossibile salvare l'inizio servizio.";
       setOpeningSaveError(message);
       setOpeningSaveSuccess(null);
     } finally {
@@ -1115,6 +1066,12 @@ export default function ServiceStartPage() {
     }
   }, [
     briefingNote,
+    directorChecks.briefing,
+    directorChecks.departments,
+    directorChecks.dining,
+    directorChecks.haccp,
+    directorChecks.staff,
+    directorChecks.tools,
     haccpOpeningBridge.assetCount,
     haccpOpeningBridge.correctiveActionCount,
     haccpOpeningBridge.loggedAssetCount,
@@ -1225,13 +1182,18 @@ export default function ServiceStartPage() {
               .filter(
                 (
                   row,
-                ): row is { id: string; min_temp_c: number | null; max_temp_c: number | null } =>
-                  !!row && typeof row.id === "string",
+                ): row is {
+                  id: string;
+                  min_temp_c: number | null;
+                  max_temp_c: number | null;
+                } => !!row && typeof row.id === "string",
               )
               .map((row) => ({
                 id: row.id,
-                min_temp_c: typeof row.min_temp_c === "number" ? row.min_temp_c : null,
-                max_temp_c: typeof row.max_temp_c === "number" ? row.max_temp_c : null,
+                min_temp_c:
+                  typeof row.min_temp_c === "number" ? row.min_temp_c : null,
+                max_temp_c:
+                  typeof row.max_temp_c === "number" ? row.max_temp_c : null,
               }))
           : [];
 
@@ -1246,24 +1208,28 @@ export default function ServiceStartPage() {
         if (tempError) throw tempError;
 
         const latestLogByAsset = Array.isArray(tempData)
-          ? tempData.reduce<Record<string, { temperature_c: number; corrective_action: string | null }>>(
-              (acc, row) => {
-                if (
-                  row &&
-                  typeof row.asset_id === "string" &&
-                  typeof row.temperature_c === "number" &&
-                  !acc[row.asset_id]
-                ) {
-                  acc[row.asset_id] = {
-                    temperature_c: row.temperature_c,
-                    corrective_action:
-                      typeof row.corrective_action === "string" ? row.corrective_action : null,
-                  };
-                }
-                return acc;
-              },
-              {},
-            )
+          ? tempData.reduce<
+              Record<
+                string,
+                { temperature_c: number; corrective_action: string | null }
+              >
+            >((acc, row) => {
+              if (
+                row &&
+                typeof row.asset_id === "string" &&
+                typeof row.temperature_c === "number" &&
+                !acc[row.asset_id]
+              ) {
+                acc[row.asset_id] = {
+                  temperature_c: row.temperature_c,
+                  corrective_action:
+                    typeof row.corrective_action === "string"
+                      ? row.corrective_action
+                      : null,
+                };
+              }
+              return acc;
+            }, {})
           : {};
 
         const loggedAssetIds = Object.keys(latestLogByAsset);
@@ -1272,10 +1238,16 @@ export default function ServiceStartPage() {
         const outOfRangeAssetCount = assets.filter((asset) => {
           const latest = latestLogByAsset[asset.id];
           if (!latest) return false;
-          if (typeof asset.min_temp_c === "number" && latest.temperature_c < asset.min_temp_c) {
+          if (
+            typeof asset.min_temp_c === "number" &&
+            latest.temperature_c < asset.min_temp_c
+          ) {
             return true;
           }
-          if (typeof asset.max_temp_c === "number" && latest.temperature_c > asset.max_temp_c) {
+          if (
+            typeof asset.max_temp_c === "number" &&
+            latest.temperature_c > asset.max_temp_c
+          ) {
             return true;
           }
           return false;
@@ -1296,7 +1268,9 @@ export default function ServiceStartPage() {
 
         if (checklistError) throw checklistError;
 
-        const checklistRaw = Array.isArray(checklistData) ? checklistData[0] : null;
+        const checklistRaw = Array.isArray(checklistData)
+          ? checklistData[0]
+          : null;
 
         let openingChecklistStatus: HaccpChecklistProgress = "missing";
 
@@ -1309,7 +1283,9 @@ export default function ServiceStartPage() {
           const checklist: HaccpChecklistRow = {
             id: checklistRaw.id,
             restaurant_id:
-              typeof checklistRaw.restaurant_id === "string" ? checklistRaw.restaurant_id : null,
+              typeof checklistRaw.restaurant_id === "string"
+                ? checklistRaw.restaurant_id
+                : null,
             code: checklistRaw.code,
             title: checklistRaw.title,
             is_active: !!checklistRaw.is_active,
@@ -1317,7 +1293,9 @@ export default function ServiceStartPage() {
 
           const { data: runData, error: runError } = await supabase
             .from("haccp_checklist_runs")
-            .select("id,restaurant_id,checklist_id,run_date,status,completed_at,completed_by")
+            .select(
+              "id,restaurant_id,checklist_id,run_date,status,completed_at,completed_by",
+            )
             .eq("restaurant_id", restaurantId)
             .eq("checklist_id", checklist.id)
             .eq("run_date", serviceDate)
@@ -1340,9 +1318,13 @@ export default function ServiceStartPage() {
               run_date: runData.run_date,
               status: runData.status as ChecklistRunStatus,
               completed_at:
-                typeof runData.completed_at === "string" ? runData.completed_at : null,
+                typeof runData.completed_at === "string"
+                  ? runData.completed_at
+                  : null,
               completed_by:
-                typeof runData.completed_by === "string" ? runData.completed_by : null,
+                typeof runData.completed_by === "string"
+                  ? runData.completed_by
+                  : null,
             };
 
             if (run.status === "completed") {
@@ -1350,7 +1332,9 @@ export default function ServiceStartPage() {
             } else {
               const { data: itemsData, error: itemsError } = await supabase
                 .from("haccp_checklist_items")
-                .select("id,checklist_id,item_order,label,requires_note,is_critical")
+                .select(
+                  "id,checklist_id,item_order,label,requires_note,is_critical",
+                )
                 .eq("checklist_id", checklist.id)
                 .order("item_order", { ascending: true });
 
@@ -1384,25 +1368,28 @@ export default function ServiceStartPage() {
               if (runItemsError) throw runItemsError;
 
               const runItemsByItemId = Array.isArray(runItemsData)
-                ? runItemsData.reduce<Record<string, HaccpChecklistRunItemRow>>((acc, row) => {
-                    if (
-                      row &&
-                      typeof row.id === "string" &&
-                      typeof row.restaurant_id === "string" &&
-                      typeof row.run_id === "string" &&
-                      typeof row.item_id === "string"
-                    ) {
-                      acc[row.item_id] = {
-                        id: row.id,
-                        restaurant_id: row.restaurant_id,
-                        run_id: row.run_id,
-                        item_id: row.item_id,
-                        ok: typeof row.ok === "boolean" ? row.ok : null,
-                        note: typeof row.note === "string" ? row.note : null,
-                      };
-                    }
-                    return acc;
-                  }, {})
+                ? runItemsData.reduce<Record<string, HaccpChecklistRunItemRow>>(
+                    (acc, row) => {
+                      if (
+                        row &&
+                        typeof row.id === "string" &&
+                        typeof row.restaurant_id === "string" &&
+                        typeof row.run_id === "string" &&
+                        typeof row.item_id === "string"
+                      ) {
+                        acc[row.item_id] = {
+                          id: row.id,
+                          restaurant_id: row.restaurant_id,
+                          run_id: row.run_id,
+                          item_id: row.item_id,
+                          ok: typeof row.ok === "boolean" ? row.ok : null,
+                          note: typeof row.note === "string" ? row.note : null,
+                        };
+                      }
+                      return acc;
+                    },
+                    {},
+                  )
                 : {};
 
               const answeredCount = items.filter(
@@ -1430,7 +1417,9 @@ export default function ServiceStartPage() {
         if (cancelled) return;
 
         const message =
-          error instanceof Error ? error.message : "Impossibile leggere lo stato HACCP del giorno.";
+          error instanceof Error
+            ? error.message
+            : "Impossibile leggere lo stato HACCP del giorno.";
 
         setHaccpOpeningBridge({
           assetCount: 0,
@@ -1452,7 +1441,10 @@ export default function ServiceStartPage() {
     };
   }, [restaurantId, serviceDate]);
 
-  const departmentNames = useMemo(() => departments.map((dept) => dept.name), [departments]);
+  const departmentNames = useMemo(
+    () => departments.map((dept) => dept.name),
+    [departments],
+  );
 
   const haccpOpeningUi = useMemo(
     () => checklistStatusUi(haccpOpeningBridge.openingChecklistStatus),
@@ -1469,235 +1461,478 @@ export default function ServiceStartPage() {
     [haccpOpeningBridge],
   );
 
-  const haccpItems = useMemo(() => {
-    if (haccpOpeningBridge.loading) {
-      return [
-        "Lettura in corso dello stato HACCP del giorno",
-        "Checklist apertura e temperature stanno arrivando dal modulo reale",
-        "Apri il centro HACCP per lavorare direttamente sui controlli",
-      ];
-    }
-
-    if (haccpOpeningBridge.error) {
-      return [
-        "Stato HACCP del giorno non leggibile in questo momento",
-        "Verifica checklist apertura e temperature nel centro HACCP",
-        "Controlla che run del giorno e dati base siano accessibili",
-      ];
-    }
-
-    const items = [
-      `Checklist apertura: ${haccpOpeningUi.value}`,
-      haccpOpeningBridge.assetCount > 0
-        ? `Temperature registrate oggi: ${haccpOpeningBridge.loggedAssetCount}/${haccpOpeningBridge.assetCount} asset`
-        : "Nessun asset HACCP attivo configurato",
-    ];
-
-    if (haccpOpeningBridge.outOfRangeAssetCount > 0) {
-      items.push(`Asset fuori range da verificare subito: ${haccpOpeningBridge.outOfRangeAssetCount}`);
-    }
-
-    if (haccpOpeningBridge.assetCount > 0 && haccpOpeningBridge.missingAssetCount > 0) {
-      items.push(`Asset senza temperatura del giorno: ${haccpOpeningBridge.missingAssetCount}`);
-    }
-
-    if (haccpOpeningBridge.correctiveActionCount > 0) {
-      items.push(`Azioni correttive già registrate: ${haccpOpeningBridge.correctiveActionCount}`);
-    }
-
-    if (
-      haccpOpeningBridge.openingChecklistStatus === "completed" &&
-      haccpOpeningBridge.missingAssetCount === 0 &&
-      haccpOpeningBridge.outOfRangeAssetCount === 0
-    ) {
-      items.push("L’apertura HACCP risulta pronta per il servizio");
-    } else {
-      items.push("Chiudi i punti aperti nel centro HACCP prima di considerare il turno pronto");
-    }
-
-    return items;
-  }, [
-    haccpOpeningBridge.assetCount,
-    haccpOpeningBridge.correctiveActionCount,
-    haccpOpeningBridge.error,
-    haccpOpeningBridge.loading,
-    haccpOpeningBridge.loggedAssetCount,
-    haccpOpeningBridge.missingAssetCount,
-    haccpOpeningBridge.openingChecklistStatus,
-    haccpOpeningBridge.outOfRangeAssetCount,
-    haccpOpeningUi.value,
-  ]);
+  const completionItems = useMemo(
+    () => [
+      {
+        key: "staff" as const,
+        label: "Squadra e presenze",
+        done: directorChecks.staff,
+      },
+      {
+        key: "departments" as const,
+        label: "Reparti, merci e criticità operative",
+        done: directorChecks.departments,
+      },
+      {
+        key: "dining" as const,
+        label: "Sala, prenotazioni ed eventi",
+        done: directorChecks.dining,
+      },
+      {
+        key: "tools" as const,
+        label: "Strumenti di servizio",
+        done: directorChecks.tools,
+      },
+      {
+        key: "briefing" as const,
+        label: "Briefing del team",
+        done: directorChecks.briefing,
+      },
+      {
+        key: "haccp" as const,
+        label: "Controllo HACCP finale",
+        done: directorChecks.haccp,
+      },
+    ],
+    [directorChecks],
+  );
 
   const renderStepContent = () => {
     switch (activeStepKey) {
       case "overview":
         return (
           <div className="space-y-6">
-            <ServiceRadar
+            <ServiceOpeningRadar
               departmentCount={departmentNames.length}
               departmentsLoading={departmentsLoading}
               departmentsError={departmentsError}
-              haccpLoading={haccpOpeningBridge.loading}
-              haccpError={haccpOpeningBridge.error}
-              haccpAssetCount={haccpOpeningBridge.assetCount}
-              haccpLoggedAssetCount={haccpOpeningBridge.loggedAssetCount}
-              haccpMissingAssetCount={haccpOpeningBridge.missingAssetCount}
-              haccpOutOfRangeAssetCount={haccpOpeningBridge.outOfRangeAssetCount}
-              haccpCorrectiveActionCount={haccpOpeningBridge.correctiveActionCount}
-              haccpOpeningChecklistStatus={haccpOpeningBridge.openingChecklistStatus}
+              haccpState={haccpOpeningBridge}
             />
 
-            <ServiceTimelineAI />
+            <section className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+              <StepPanel
+                icon={Users2}
+                title="Squadra e presenze"
+                description="Il primo giro è sulle persone. Verifica chi c'è davvero, chi manca, chi è in ritardo e quali ruoli possono creare buche in servizio."
+                bullets={[
+                  "Controlla le presenze reali del turno",
+                  "Verifica ruoli scoperti, ritardi o assenze",
+                  "Individua subito criticità staff da comunicare",
+                ]}
+                primaryActionLabel="Apri staff"
+                primaryHref="/admin/staff"
+              />
 
-            <UnifiedOrdersHub
-              departmentNames={departmentNames}
-              departmentsLoading={departmentsLoading}
-            />
+              <StepPanel
+                icon={Package}
+                title="Reparti e merci"
+                description="Prima del briefing devi capire cosa manca davvero: rotture stock, reparti non pronti, materiali assenti o problemi da rimettere in riga."
+                bullets={[
+                  "Fai il giro reparti e verifica cosa manca",
+                  "Controlla riordini, richieste e criticità aperte",
+                  "Segnala subito ciò che impatta servizio e menu",
+                ]}
+                primaryActionLabel="Apri riordini reparti"
+                primaryHref="/admin/reorders"
+                secondaryActionLabel="Apri service orders"
+                secondaryHref="/admin/service-orders"
+              />
+
+              <StepPanel
+                icon={Store}
+                title="Sala, tavoli, prenotazioni, eventi"
+                description="Qui il direttore guarda l'assetto fisico e commerciale del servizio: mise en place, assegnazioni per area, tavoli, eventi e richieste particolari."
+                bullets={[
+                  "Verifica prenotazioni del giorno e carico sala",
+                  "Controlla tavoli, aree ed eventuali eventi",
+                  "Allinea preparazione sala e allestimenti necessari",
+                ]}
+                primaryActionLabel="Apri prenotazioni di oggi"
+                primaryHref="/admin/reservations/oggi"
+                secondaryActionLabel="Apri gestione tavoli"
+                secondaryHref="/admin/tables/advanced-page"
+              />
+
+              <StepPanel
+                icon={Wallet}
+                title="Strumenti di servizio"
+                description="Ultimo controllo materiale prima del briefing: cassa, cambio, POS, palmari, carta stampanti, batterie e strumenti che bloccano il servizio se mancano."
+                bullets={[
+                  "Controlla cassa, cambio cash e POS",
+                  "Verifica palmari, stampanti e rotoli carta",
+                  "Assicurati che i materiali di servizio siano pronti",
+                ]}
+                primaryActionLabel="Apri service orders"
+                primaryHref="/admin/service-orders"
+              />
+            </section>
+
+            <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] backdrop-blur">
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                <div>
+                  <div className="flex items-center gap-2 text-sm font-semibold text-white">
+                    <Sparkles className="h-4 w-4 text-sky-300" />
+                    Assistente e Docs
+                  </div>
+                  <div className="mt-1 max-w-3xl text-sm text-white/65">
+                    Se vuoi una rilettura veloce prima del giro, puoi farti
+                    preparare un percorso di apertura o il briefing del team.
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <ActionChip
+                    icon={BookOpen}
+                    label="Apri procedura"
+                    onClick={() =>
+                      openDocs(
+                        "Procedura operativa di apertura servizio, controllo squadra, reparti, sala ed eventi.",
+                      )
+                    }
+                  />
+                  <ActionChip
+                    icon={MessageCircle}
+                    label="Chiedi all’assistente"
+                    onClick={() =>
+                      openAssistant(
+                        "Aiutami a fare il giro direttivo di apertura: squadra, merci, reparti, sala, eventi, strumenti e briefing finale.",
+                      )
+                    }
+                  />
+                </div>
+              </div>
+            </section>
           </div>
         );
 
-      case "preparation":
+      case "staff":
         return (
-          <section className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-            <BlockCard
-              icon={UtensilsCrossed}
-              title="Preparazione locale"
-              subtitle="Tutto quello che serve prima di accogliere i clienti."
-              tone="sky"
-              items={[
-                "Sala pronta e tavoli in ordine",
-                "Bagni, ingresso e accoglienza controllati",
-                "Luci, musica e clima verificati",
-                "Materiali operativi pronti per il servizio",
-              ]}
-            />
-
-            <BlockCard
-              icon={CalendarClock}
-              title="Prenotazioni e assegnazioni"
-              subtitle="Controllo giornaliero prima della partenza."
-              tone="cyan"
-              items={[
-                "Verifica prenotazioni del giorno",
-                "Assegnazione tavoli e situazioni critiche",
-                "Eventi e richieste particolari",
-                "Link rapido a Gestione tavoli",
-              ]}
-            />
-
-            <BlockCard
-              icon={ClipboardCheck}
-              title="Attrezzature e reparti"
-              subtitle="Controlli rapidi per evitare sorprese."
-              tone="amber"
-              items={[
-                "Attrezzature sala pronte",
-                "Bar e cucina operativi",
-                "Materiali eventi verificati",
-                "Anomalie tecniche da segnalare",
-              ]}
-            />
-
-            <BlockCard
+          <div className="space-y-5">
+            <StepPanel
               icon={Users2}
-              title="Briefing team"
-              subtitle="Poco prima dell'accoglienza."
-              tone="violet"
-              items={[
-                "Briefing effettuato",
-                "Informazioni condivise",
-                "Ruoli chiariti",
-                "Priorità servizio",
+              title="Verifica squadra e presenze"
+              description="Il direttore parte da qui: senza persone giuste al posto giusto, tutto il resto si piega. Questo step serve per vedere chi c'è, chi manca e cosa va ridistribuito subito."
+              statusLabel={directorChecks.staff ? "Controllato" : "Da verificare"}
+              statusTone={directorChecks.staff ? "ok" : "warn"}
+              bullets={[
+                "Controlla le presenze reali del turno",
+                "Verifica eventuali assenze, ritardi o ruoli scoperti",
+                "Capisci se serve ribilanciare reparti o comunicare criticità",
               ]}
-            />
-          </section>
-        );
-
-      case "haccp":
-        return (
-          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-emerald-500/20 backdrop-blur">
-            <div className="flex items-start gap-4">
-              <div className="rounded-2xl bg-emerald-500/15 p-3 text-emerald-300">
-                <ShieldCheck className="h-5 w-5" />
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base font-semibold text-white">HACCP apertura</h2>
-                  <span
-                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${haccpOpeningUi.tone}`}
-                  >
-                    {haccpOpeningUi.label}
-                  </span>
-                  <span
-                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${getHaccpReadinessClasses(haccpReadinessTone)}`}
-                  >
-                    {haccpReadinessLabel}
-                  </span>
-                </div>
-                <p className="mt-1 text-sm text-white/60">
-                  Qui leggi subito se il locale può partire davvero oppure se ci sono ancora controlli da chiudere.
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-4 space-y-2">
-              {haccpItems.map((item) => (
-                <div
-                  key={item}
-                  className="flex items-start gap-3 rounded-2xl border border-white/6 bg-black/20 px-3 py-2.5"
-                >
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-white/45" />
-                  <span className="text-sm text-white/80">{item}</span>
-                </div>
-              ))}
-            </div>
-
-            {haccpOpeningBridge.error ? (
-              <div className="mt-4 rounded-2xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100">
-                {haccpOpeningBridge.error}
-              </div>
-            ) : null}
-
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Link
-                href={haccpHubHref}
-                className="inline-flex items-center gap-2 rounded-2xl border border-emerald-400/20 bg-emerald-500/10 px-4 py-3 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-500/15"
-              >
-                <Thermometer className="h-4 w-4" />
-                Apri centro HACCP
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-
-              <ActionChip
-                icon={BookOpen}
-                label="Procedura HACCP"
-                onClick={() =>
-                  openDocs(
-                    "Procedura HACCP di apertura servizio: checklist apertura, temperature giornaliere e controlli iniziali.",
-                  )
-                }
+              primaryActionLabel="Apri staff"
+              primaryHref="/admin/staff"
+            >
+              <StepChecklistToggle
+                checked={directorChecks.staff}
+                onChange={(next) => setDirectorCheck("staff", next)}
+                label="Segna squadra verificata"
+                hint="Usa questa spunta quando hai controllato presenze e criticità staff e sai già cosa dire nel briefing."
               />
-            </div>
-          </section>
+            </StepPanel>
+          </div>
         );
+
+      case "departments":
+        return (
+          <div className="space-y-5">
+            <StepPanel
+              icon={Package}
+              title="Giro reparti, merci e mancanze"
+              description="Questo è uno dei passaggi più veri del pre-servizio. Qui devi scoprire cosa manca, cosa si sta rompendo, cosa non è pronto e quali reparti vanno sostenuti subito."
+              statusLabel={
+                directorChecks.departments ? "Controllato" : "Da verificare"
+              }
+              statusTone={directorChecks.departments ? "ok" : "warn"}
+              bullets={[
+                departmentsLoading
+                  ? "Reparti operativi in caricamento"
+                  : departmentNames.length > 0
+                    ? `Reparti configurati: ${departmentNames.join(", ")}`
+                    : "Nessun reparto operativo configurato",
+                "Controlla rotture stock, mancanze e richieste urgenti",
+                "Verifica attrezzature, materiali e situazioni che impattano il servizio",
+              ]}
+              primaryActionLabel="Apri riordini reparti"
+              primaryHref="/admin/reorders"
+              secondaryActionLabel="Apri service orders"
+              secondaryHref="/admin/service-orders"
+            >
+              <StepChecklistToggle
+                checked={directorChecks.departments}
+                onChange={(next) => setDirectorCheck("departments", next)}
+                label="Segna giro reparti completato"
+                hint="Usa questa spunta quando hai capito cosa manca davvero e cosa va comunicato al team prima dell'apertura."
+              />
+            </StepPanel>
+          </div>
+        );
+
+      case "dining":
+        return (
+          <div className="space-y-5">
+            <StepPanel
+              icon={UtensilsCrossed}
+              title="Sala, prenotazioni, tavoli ed eventi"
+              description="Qui controlli la parte visibile del servizio: assetto sala, mise en place, distribuzione prenotazioni, aree, tavoli ed eventuali preparazioni legate a eventi o richieste particolari."
+              statusLabel={directorChecks.dining ? "Controllato" : "Da verificare"}
+              statusTone={directorChecks.dining ? "ok" : "warn"}
+              bullets={[
+                "Verifica prenotazioni del giorno e carico previsto",
+                "Controlla tavoli, aree e assegnazioni per sala",
+                "Allinea eventi, setup e richieste particolari prima dell'accoglienza",
+              ]}
+              primaryActionLabel="Apri prenotazioni di oggi"
+              primaryHref="/admin/reservations/oggi"
+              secondaryActionLabel="Apri eventi"
+              secondaryHref="/admin/events/manage"
+            >
+              <div className="flex flex-wrap gap-2">
+                <ActionChip
+                  icon={CalendarClock}
+                  label="Apri gestione tavoli"
+                  href="/admin/tables/advanced-page"
+                />
+              </div>
+
+              <div className="mt-4">
+                <StepChecklistToggle
+                  checked={directorChecks.dining}
+                  onChange={(next) => setDirectorCheck("dining", next)}
+                  label="Segna sala e prenotazioni verificate"
+                  hint="Usa questa spunta quando assetto sala, tavoli, prenotazioni ed eventi del giorno sono stati davvero controllati."
+                />
+              </div>
+            </StepPanel>
+          </div>
+        );
+
+      case "tools":
+        return (
+          <div className="space-y-5">
+            <StepPanel
+              icon={Wallet}
+              title="Strumenti che fanno partire davvero il servizio"
+              description="Questo step serve per togliere le classiche sabbie nelle ruote del locale: cassa senza cambio, POS in affanno, palmari scarichi, stampanti senza carta, materiali mancanti."
+              statusLabel={directorChecks.tools ? "Controllato" : "Da verificare"}
+              statusTone={directorChecks.tools ? "ok" : "warn"}
+              bullets={[
+                "Controlla cassa, cambio cash e POS",
+                "Verifica palmari, batterie, stampanti e rotoli carta",
+                "Assicurati che gli strumenti di servizio siano pronti davvero",
+              ]}
+              primaryActionLabel="Apri service orders"
+              primaryHref="/admin/service-orders"
+            >
+              <StepChecklistToggle
+                checked={directorChecks.tools}
+                onChange={(next) => setDirectorCheck("tools", next)}
+                label="Segna strumenti verificati"
+                hint="Usa questa spunta quando cassa, POS, palmari e materiali di servizio non rischiano di fermarti a locale aperto."
+              />
+            </StepPanel>
+          </div>
+        );
+
+      case "briefing":
+        return (
+          <div className="space-y-5">
+            <StepPanel
+              icon={Briefcase}
+              title="Briefing prima dell'apertura"
+              description="Il briefing arriva qui, non all'inizio. Prima fai il giro, poi dici al team cosa c'è da sapere: chi manca, cosa manca, cosa si vende, quali tavoli attenzionare e quali eventi richiedono disciplina."
+              statusLabel={
+                directorChecks.briefing ? "Pronto o chiuso" : "Da preparare"
+              }
+              statusTone={directorChecks.briefing ? "ok" : "warn"}
+              bullets={[
+                "Riporta criticità staff, merci mancanti e piatti da sospendere",
+                "Condividi tavoli, aree ed eventi da attenzionare",
+                "Chiudi le priorità operative prima dell'accoglienza clienti",
+              ]}
+              primaryActionLabel="Apri briefing"
+              primaryHref="/admin/ops/briefing"
+            >
+              <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+                <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+                  <label className="text-sm font-semibold text-white">
+                    Appunti briefing da portare nel turno
+                  </label>
+                  <textarea
+                    value={briefingNote}
+                    onChange={(e) => setBriefingNote(e.target.value)}
+                    placeholder="Scrivi qui le cose davvero utili da dire: mancanze, attenzioni, tavoli, eventi, personale, menu, priorità..."
+                    className="mt-3 min-h-[140px] w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35"
+                  />
+                  <div className="mt-2 text-xs leading-5 text-white/50">
+                    Questo testo, se lasciato compilato, viene salvato anche come
+                    briefing dello shift nel momento della conferma finale.
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-4">
+                  <StepChecklistToggle
+                    checked={directorChecks.briefing}
+                    onChange={(next) => setDirectorCheck("briefing", next)}
+                    label="Segna briefing pronto o già fatto"
+                    hint="Usa questa spunta quando sai già cosa comunicare al team oppure hai già chiuso il briefing operativo."
+                  />
+
+                  <div className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm leading-6 text-white/70">
+                    Un briefing buono deve dire tre cose:{" "}
+                    <span className="font-semibold text-white">
+                      cosa manca
+                    </span>
+                    ,{" "}
+                    <span className="font-semibold text-white">
+                      cosa va attenzionato
+                    </span>{" "}
+                    e{" "}
+                    <span className="font-semibold text-white">
+                      come affrontiamo il servizio di oggi
+                    </span>
+                    .
+                  </div>
+                </div>
+              </div>
+            </StepPanel>
+          </div>
+        );
+
+      case "haccp": {
+        const haccpBullets = haccpOpeningBridge.loading
+          ? [
+              "Lettura in corso dello stato HACCP del giorno",
+              "Checklist apertura e temperature stanno arrivando dal modulo reale",
+              "Apri il centro HACCP per lavorare direttamente sui controlli",
+            ]
+          : haccpOpeningBridge.error
+            ? [
+                "Stato HACCP del giorno non leggibile in questo momento",
+                "Verifica checklist apertura e temperature nel centro HACCP",
+                "Controlla che run del giorno e dati base siano accessibili",
+              ]
+            : [
+                `Checklist apertura: ${haccpOpeningUi.value}`,
+                haccpOpeningBridge.assetCount > 0
+                  ? `Temperature registrate oggi: ${haccpOpeningBridge.loggedAssetCount}/${haccpOpeningBridge.assetCount} asset`
+                  : "Nessun asset HACCP attivo configurato",
+                haccpOpeningBridge.outOfRangeAssetCount > 0
+                  ? `Asset fuori range da verificare subito: ${haccpOpeningBridge.outOfRangeAssetCount}`
+                  : "Nessun asset fuori range rilevato",
+                haccpOpeningBridge.assetCount > 0 &&
+                haccpOpeningBridge.missingAssetCount > 0
+                  ? `Asset senza temperatura del giorno: ${haccpOpeningBridge.missingAssetCount}`
+                  : "Nessuna temperatura del giorno mancante",
+              ];
+
+        return (
+          <div className="space-y-5">
+            <StepPanel
+              icon={ShieldCheck}
+              title="Controllo HACCP finale"
+              description="Qui fai l'ultimo controllo specialistico prima di aprire. HACCP resta importante, ma nel percorso del direttore arriva dopo squadra, reparti, sala e briefing."
+              statusLabel={haccpReadinessLabel}
+              statusTone={
+                haccpReadinessTone === "ok"
+                  ? "ok"
+                  : haccpReadinessTone === "warn"
+                    ? "warn"
+                    : haccpReadinessTone === "critical"
+                      ? "critical"
+                      : "neutral"
+              }
+              bullets={haccpBullets}
+              primaryActionLabel="Apri centro HACCP"
+              primaryHref={haccpHubHref}
+            >
+              <div className="flex flex-wrap gap-2">
+                <ActionChip
+                  icon={BookOpen}
+                  label="Procedura HACCP"
+                  onClick={() =>
+                    openDocs(
+                      "Procedura HACCP di apertura servizio: checklist apertura, temperature giornaliere e controlli iniziali.",
+                    )
+                  }
+                />
+              </div>
+
+              {haccpOpeningBridge.error ? (
+                <div className="mt-4 rounded-2xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100">
+                  {haccpOpeningBridge.error}
+                </div>
+              ) : null}
+
+              <div className="mt-4">
+                <StepChecklistToggle
+                  checked={directorChecks.haccp}
+                  onChange={(next) => setDirectorCheck("haccp", next)}
+                  label="Segna controllo HACCP preso in carico"
+                  hint="Usa questa spunta quando hai verificato il quadro HACCP e sai se il turno è pronto oppure richiede presa in carico responsabile."
+                />
+              </div>
+            </StepPanel>
+          </div>
+        );
+      }
 
       case "confirmation":
         return (
           <div className="space-y-5">
-            <BlockCard
-              icon={AlertTriangle}
-              title="Conferma apertura"
-              subtitle="Ultimo passaggio prima di partire."
-              tone="rose"
-              items={[
-                "Stato finale del turno",
-                "Nota del responsabile",
-                "Conferma apertura servizio",
-                "Traccia utile per Director e memoria",
-              ]}
-              badgeLabel="Persistenza attiva sotto"
-            />
+            <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-sky-500/20 backdrop-blur">
+              <div className="flex items-start gap-4">
+                <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300">
+                  <CheckSquare className="h-5 w-5" />
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-base font-semibold text-white">
+                      Riepilogo finale prima dell'apertura
+                    </h2>
+                    <span className="rounded-full border border-sky-400/20 bg-sky-500/15 px-2.5 py-1 text-[11px] font-medium text-sky-200">
+                      Controllo finale
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm text-white/60">
+                    Qui rileggi il giro del direttore. La conferma finale deve
+                    arrivare solo dopo aver capito cosa è pronto, cosa manca e
+                    cosa stai prendendo in carico davvero.
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4 grid grid-cols-1 gap-3 xl:grid-cols-2">
+                {completionItems.map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => setActiveStep(item.key)}
+                    className={`rounded-2xl border px-4 py-4 text-left transition ${
+                      item.done
+                        ? "border-emerald-400/20 bg-emerald-500/10"
+                        : "border-amber-400/20 bg-amber-500/10 hover:bg-amber-500/15"
+                    }`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <CheckCircle2
+                        className={`mt-0.5 h-5 w-5 shrink-0 ${
+                          item.done ? "text-emerald-300" : "text-amber-300"
+                        }`}
+                      />
+                      <div>
+                        <div className="text-sm font-semibold text-white">
+                          {item.label}
+                        </div>
+                        <div className="mt-1 text-xs text-white/60">
+                          {item.done ? "Controllato" : "Da rivedere"}
+                        </div>
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
 
             <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-sky-500/20 backdrop-blur">
               <div className="flex flex-col gap-4">
@@ -1708,24 +1943,31 @@ export default function ServiceStartPage() {
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-base font-semibold text-white">Conferma reale inizio servizio</h2>
+                      <h2 className="text-base font-semibold text-white">
+                        Conferma reale inizio servizio
+                      </h2>
                       <span className="rounded-full border border-sky-400/20 bg-sky-500/15 px-2.5 py-1 text-[11px] font-medium text-sky-200">
                         Persistenza attiva
                       </span>
                     </div>
                     <p className="mt-1 text-sm text-white/60">
-                      Qui salvi davvero l&apos;apertura del turno. La conferma crea memoria operativa
-                      sullo shift del giorno e può includere anche un briefing rapido.
+                      Qui salvi davvero l'apertura del turno. La conferma crea
+                      memoria operativa sullo shift del giorno e include anche il
+                      riepilogo delle verifiche fatte.
                     </p>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
                   <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-                    <label className="text-sm font-semibold text-white">Stato apertura</label>
+                    <label className="text-sm font-semibold text-white">
+                      Stato apertura
+                    </label>
                     <select
                       value={openingStatus}
-                      onChange={(e) => setOpeningStatus(e.target.value as OpeningStatus)}
+                      onChange={(e) =>
+                        setOpeningStatus(e.target.value as OpeningStatus)
+                      }
                       className="mt-3 w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none"
                     >
                       <option value="regolare">Regolare</option>
@@ -1733,32 +1975,21 @@ export default function ServiceStartPage() {
                     </select>
 
                     <div className="mt-3 text-xs leading-5 text-white/50">
-                      Questo valore viene salvato nella memoria operativa del turno.
+                      Questo valore viene salvato nella memoria operativa del
+                      turno.
                     </div>
                   </div>
 
                   <div className="rounded-2xl border border-white/10 bg-black/20 p-4 xl:col-span-2">
-                    <label className="text-sm font-semibold text-white">Nota responsabile</label>
+                    <label className="text-sm font-semibold text-white">
+                      Nota responsabile
+                    </label>
                     <textarea
                       value={openingNote}
                       onChange={(e) => setOpeningNote(e.target.value)}
-                      placeholder="Scrivi qui eventuali anomalie, attenzioni o conferme utili prima dell'apertura..."
+                      placeholder="Scrivi qui anomalie vere, mancanze, attenzioni da tenere in apertura o decisioni prese dal direttore..."
                       className="mt-3 min-h-[110px] w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35"
                     />
-                  </div>
-
-                  <div className="rounded-2xl border border-white/10 bg-black/20 p-4 xl:col-span-3">
-                    <label className="text-sm font-semibold text-white">Briefing rapido turno</label>
-                    <textarea
-                      value={briefingNote}
-                      onChange={(e) => setBriefingNote(e.target.value)}
-                      placeholder="Priorità, tavoli da attenzionare, team, eventi, reparto da tenere d'occhio, consegne rapide..."
-                      className="mt-3 min-h-[140px] w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35"
-                    />
-
-                    <div className="mt-3 text-xs leading-5 text-white/50">
-                      Se compili questo campo, viene salvato come briefing testuale sullo shift del giorno.
-                    </div>
                   </div>
 
                   {hasOpeningHaccpIssue ? (
@@ -1770,15 +2001,19 @@ export default function ServiceStartPage() {
                             Criticità HACCP ancora aperte in apertura
                           </div>
                           <div className="mt-1 text-sm leading-6 text-amber-100/85">
-                            Puoi comunque confermare l'avvio solo se il responsabile prende in carico la situazione.
-                            In quel caso viene salvato anche un evento memoria <span className="font-semibold">haccp_override</span>.
+                            Puoi comunque confermare l'avvio solo se il
+                            responsabile prende in carico la situazione. In quel
+                            caso viene salvato anche un evento memoria{" "}
+                            <span className="font-semibold">haccp_override</span>.
                           </div>
 
                           <label className="mt-4 flex items-start gap-3 rounded-2xl border border-white/10 bg-black/20 p-3">
                             <input
                               type="checkbox"
                               checked={haccpOverrideEnabled}
-                              onChange={(e) => setHaccpOverrideEnabled(e.target.checked)}
+                              onChange={(e) =>
+                                setHaccpOverrideEnabled(e.target.checked)
+                              }
                               className="mt-1 h-4 w-4 rounded border-white/20 bg-slate-950 text-sky-500"
                             />
                             <div>
@@ -1786,7 +2021,8 @@ export default function ServiceStartPage() {
                                 Procedi comunque con presa in carico responsabile
                               </div>
                               <div className="mt-1 text-xs leading-5 text-white/60">
-                                Usa questo solo se la criticità è stata capita, presa in carico e tracciata.
+                                Usa questo solo se la criticità è stata capita,
+                                presa in carico e tracciata.
                               </div>
                             </div>
                           </label>
@@ -1798,12 +2034,16 @@ export default function ServiceStartPage() {
                               </label>
                               <textarea
                                 value={haccpOverrideNote}
-                                onChange={(e) => setHaccpOverrideNote(e.target.value)}
+                                onChange={(e) =>
+                                  setHaccpOverrideNote(e.target.value)
+                                }
                                 placeholder="Scrivi perché stai aprendo il turno nonostante la criticità HACCP, chi la prende in carico e cosa va fatto subito..."
                                 className="mt-3 min-h-[120px] w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35"
                               />
                               <div className="mt-2 text-xs leading-5 text-white/55">
-                                Questa nota è obbligatoria e serve per Director, memoria operativa e follow-up immediato del turno.
+                                Questa nota è obbligatoria e serve per Director,
+                                memoria operativa e follow-up immediato del
+                                turno.
                               </div>
                             </div>
                           ) : null}
@@ -1833,71 +2073,19 @@ export default function ServiceStartPage() {
                     className="inline-flex items-center gap-2 rounded-2xl bg-sky-500 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <Save className="h-4 w-4" />
-                    {savingOpening ? "Salvataggio in corso..." : "Conferma inizio servizio"}
+                    {savingOpening
+                      ? "Salvataggio in corso..."
+                      : "Conferma inizio servizio"}
                   </button>
 
                   <div className="text-xs text-white/50">
-                    Salva su shift del giorno {serviceDate} usando la memoria operativa WePAX.
+                    Salva su shift del giorno {serviceDate} usando la memoria
+                    operativa WePAX.
                   </div>
                 </div>
               </div>
             </section>
           </div>
-        );
-
-      case "assistant":
-        return (
-          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] backdrop-blur">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <div className="flex items-center gap-2 text-sm font-semibold text-white">
-                  <Sparkles className="h-4 w-4 text-sky-300" />
-                  Assistente WePAX + Docs AI
-                </div>
-                <div className="mt-1 max-w-3xl text-sm text-white/65">
-                  Da qui puoi aprire subito l’assistente per organizzare l’apertura, controllare le
-                  priorità, preparare il briefing e rileggere le procedure operative del servizio.
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                <ActionChip
-                  icon={BookOpen}
-                  label="Apri procedura"
-                  onClick={() =>
-                    openDocs("Procedura operativa di apertura servizio, briefing team e controlli iniziali")
-                  }
-                />
-                <ActionChip
-                  icon={MessageCircle}
-                  label="Chiedi all’assistente"
-                  onClick={() =>
-                    openAssistant(
-                      "Aiutami a preparare l’inizio servizio: dimmi priorità, controlli rapidi, briefing team, tavoli da verificare e cosa non devo dimenticare prima dell’apertura.",
-                    )
-                  }
-                />
-                <ActionChip
-                  icon={ClipboardCheck}
-                  label="Controlli rapidi"
-                  onClick={() =>
-                    askAssistant(
-                      "Fammi una checklist rapida di apertura servizio per sala, tavoli, team, HACCP e anomalie da controllare adesso.",
-                    )
-                  }
-                />
-                <ActionChip
-                  icon={Users2}
-                  label="Briefing team"
-                  onClick={() =>
-                    askAssistant(
-                      "Preparami un briefing team chiaro e veloce prima dell’inizio servizio.",
-                    )
-                  }
-                />
-              </div>
-            </div>
-          </section>
         );
 
       default:
@@ -1920,32 +2108,45 @@ export default function ServiceStartPage() {
                 </div>
 
                 <h1 className="mt-4 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                  Preparazione completa prima dell&apos;accoglienza clienti
+                  Giro direttivo prima dell&apos;accoglienza clienti
                 </h1>
 
                 <p className="mt-3 max-w-2xl text-sm leading-6 text-white/70 sm:text-base">
-                  Questa pagina è il punto operativo del direttore prima del servizio:
-                  controlli rapidi, prenotazioni da assegnare, briefing squadra, HACCP apertura
-                  e anomalie da chiudere prima di partire.
+                  Questa pagina non deve contenere tutto. Deve guidare il
+                  direttore nel percorso corretto: squadra, reparti, sala,
+                  strumenti, briefing, HACCP finale e conferma di apertura.
                 </p>
               </div>
 
               <div className="grid min-w-[260px] grid-cols-1 gap-3 sm:grid-cols-3 lg:w-[360px] lg:grid-cols-1">
                 <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-                  <div className="text-xs uppercase tracking-wide text-white/45">Stato</div>
-                  <div className="mt-1 text-lg font-semibold text-white">Struttura pronta</div>
+                  <div className="text-xs uppercase tracking-wide text-white/45">
+                    Focus
+                  </div>
+                  <div className="mt-1 text-lg font-semibold text-white">
+                    Prima del servizio
+                  </div>
                   <div className="mt-1 text-sm text-white/60">
-                    Preparazione, controlli e briefing raccolti in un solo punto
+                    Ordine, decisioni rapide e controlli reali.
                   </div>
                 </div>
 
                 <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-                  <div className="text-xs uppercase tracking-wide text-white/45">Focus</div>
-                  <div className="mt-1 text-lg font-semibold text-white">Prima del servizio</div>
+                  <div className="text-xs uppercase tracking-wide text-white/45">
+                    Metodo
+                  </div>
+                  <div className="mt-1 text-lg font-semibold text-white">
+                    Una pagina per step
+                  </div>
+                  <div className="mt-1 text-sm text-white/60">
+                    Apri il modulo giusto, chiudi il controllo, torna qui.
+                  </div>
                 </div>
 
                 <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-                  <div className="text-xs uppercase tracking-wide text-white/45">Link rapido</div>
+                  <div className="text-xs uppercase tracking-wide text-white/45">
+                    Link rapido
+                  </div>
                   <Link
                     href="/admin/tables/advanced-page"
                     className="mt-1 inline-flex items-center gap-2 text-lg font-semibold text-sky-300"
@@ -1963,7 +2164,8 @@ export default function ServiceStartPage() {
           <section className="rounded-3xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100 shadow-[0_20px_70px_rgba(0,0,0,0.25)]">
             <div className="font-semibold">Attenzione dati operativi</div>
             <div className="mt-1 text-rose-100/85">
-              {departmentsError} La pagina resta visibile, ma il flusso reparti va verificato.
+              {departmentsError} La pagina resta visibile, ma il flusso reparti
+              va verificato.
             </div>
           </section>
         ) : null}
