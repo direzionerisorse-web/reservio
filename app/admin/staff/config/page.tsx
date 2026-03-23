@@ -1,4 +1,3 @@
-// app/admin/staff/config/page.tsx
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -26,6 +25,7 @@ type DepartmentRow = {
   color: string | null;
   sort_order: number;
   is_active: boolean;
+  haccp_enabled: boolean;
 };
 
 type RoleRow = {
@@ -124,6 +124,7 @@ function normalizeDepartment(raw: unknown): DepartmentRow | null {
     color: color && color.trim() ? color.trim() : null,
     sort_order: Number(sort_order) || 100,
     is_active: asBoolean(raw.is_active) ?? true,
+    haccp_enabled: asBoolean(raw.haccp_enabled) ?? true,
   };
 }
 
@@ -297,7 +298,6 @@ export default function StaffConfigPage() {
       sb.from("ops_role_area_rules").select("*").eq("restaurant_id", rid),
     ]);
 
-    // Meta ristorante (fail-closed)
     if (metaRes?.data) {
       const meta = normalizeRestaurantMeta(metaRes.data);
       setRestaurantName(meta.name);
@@ -345,7 +345,6 @@ export default function StaffConfigPage() {
     setAreas(asUI);
     setRules(rulesUI);
 
-    // activeDeptId guard (usa la lista normalizzata)
     if (!activeDeptId) {
       const first = ds[0]?.id || "";
       setActiveDeptId(first);
@@ -408,6 +407,7 @@ export default function StaffConfigPage() {
           color: (payload.color || "").trim() || null,
           sort_order: sortOrder,
           is_active: payload.is_active ?? true,
+          haccp_enabled: payload.haccp_enabled ?? true,
         },
         { onConflict: "id" },
       )
@@ -630,7 +630,6 @@ export default function StaffConfigPage() {
         )}
 
         <div className="mt-5 grid grid-cols-1 lg:grid-cols-3 gap-4">
-          {/* Departments */}
           <section className="rounded-3xl border border-white/10 bg-white/5 overflow-hidden">
             <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between">
               <div className="font-semibold text-slate-50">Reparti</div>
@@ -676,7 +675,7 @@ export default function StaffConfigPage() {
                         )}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
                             <ColorDot color={d.color} />
                             <div className="font-semibold text-slate-50">
                               {d.name}
@@ -686,6 +685,17 @@ export default function StaffConfigPage() {
                                 (off)
                               </span>
                             ) : null}
+                            <span
+                              className={clsx(
+                                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold",
+                                d.haccp_enabled
+                                  ? "border-emerald-400/20 bg-emerald-500/10 text-emerald-200"
+                                  : "border-slate-400/20 bg-white/5 text-slate-300/80",
+                              )}
+                            >
+                              <ShieldCheck className="w-3.5 h-3.5" />
+                              {d.haccp_enabled ? "HACCP attivo" : "Escluso HACCP"}
+                            </span>
                           </div>
                           <div className="flex items-center gap-1">
                             <button
@@ -720,7 +730,6 @@ export default function StaffConfigPage() {
             </div>
           </section>
 
-          {/* Roles */}
           <section className="rounded-3xl border border-white/10 bg-white/5 overflow-hidden lg:col-span-2">
             <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between">
               <div className="font-semibold text-slate-50">Figure / Ruoli</div>
@@ -781,11 +790,24 @@ export default function StaffConfigPage() {
                               </span>
                             </div>
 
-                            <div className="mt-2 inline-flex items-center gap-2">
+                            <div className="mt-2 flex flex-wrap items-center gap-2">
                               <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-slate-200">
                                 <ShieldCheck className="w-3.5 h-3.5" />
                                 {ruleLabel}
                               </span>
+                              {dept ? (
+                                <span
+                                  className={clsx(
+                                    "inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-semibold",
+                                    dept.haccp_enabled
+                                      ? "border-emerald-400/20 bg-emerald-500/10 text-emerald-200"
+                                      : "border-slate-400/20 bg-white/5 text-slate-300/80",
+                                  )}
+                                >
+                                  <ShieldCheck className="w-3.5 h-3.5" />
+                                  {dept.haccp_enabled ? "Reparto HACCP" : "Fuori HACCP"}
+                                </span>
+                              ) : null}
                             </div>
                           </div>
 
@@ -845,7 +867,6 @@ export default function StaffConfigPage() {
           </section>
         </div>
 
-        {/* Department modal */}
         {deptModal.open && (
           <DepartmentModal
             edit={deptModal.edit ?? null}
@@ -854,7 +875,6 @@ export default function StaffConfigPage() {
           />
         )}
 
-        {/* Role modal */}
         {roleModal.open && (
           <RoleModal
             edit={roleModal.edit ?? null}
@@ -865,7 +885,6 @@ export default function StaffConfigPage() {
           />
         )}
 
-        {/* Rule modal */}
         {ruleModal.open && ruleModal.role && (
           <RoleRuleModal
             role={ruleModal.role}
@@ -901,6 +920,7 @@ function DepartmentModal({
   const [color, setColor] = useState(edit?.color ?? "");
   const [sortOrder, setSortOrder] = useState<number>(edit?.sort_order ?? 100);
   const [isActive, setIsActive] = useState<boolean>(edit?.is_active ?? true);
+  const [haccpEnabled, setHaccpEnabled] = useState<boolean>(edit?.haccp_enabled ?? true);
 
   return (
     <ModalShell title={edit ? "Modifica reparto" : "Nuovo reparto"} onClose={onClose}>
@@ -989,6 +1009,41 @@ function DepartmentModal({
             Attivo
           </label>
         </div>
+
+        <div className="md:col-span-2 rounded-2xl border border-white/10 bg-white/5 p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
+                <ShieldCheck className="w-4 h-4 text-emerald-300" />
+                Incluso nei controlli HACCP
+              </div>
+              <div className="mt-1 text-xs text-slate-300/75">
+                Se disattivi, questo reparto non viene conteggiato nei controlli temperatura,
+                nel riepilogo HACCP del giorno e non dovrebbe ricevere invii HACCP operativi.
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setHaccpEnabled((v) => !v)}
+              className={clsx(
+                "relative inline-flex h-7 w-12 items-center rounded-full border transition-all shrink-0",
+                haccpEnabled
+                  ? "bg-emerald-500/25 border-emerald-500/30"
+                  : "bg-white/10 border-white/15",
+              )}
+              aria-pressed={haccpEnabled}
+              title={haccpEnabled ? "HACCP attivo per questo reparto" : "Reparto escluso da HACCP"}
+            >
+              <span
+                className={clsx(
+                  "inline-block h-5 w-5 transform rounded-full bg-white transition-all",
+                  haccpEnabled ? "translate-x-6" : "translate-x-1",
+                )}
+              />
+            </button>
+          </div>
+        </div>
       </div>
 
       <div className="mt-4 flex justify-end gap-2">
@@ -1008,6 +1063,7 @@ function DepartmentModal({
               color: (color || "").trim() || null,
               sort_order: sortOrder,
               is_active: isActive,
+              haccp_enabled: haccpEnabled,
             });
             if (ok) onClose();
           }}
