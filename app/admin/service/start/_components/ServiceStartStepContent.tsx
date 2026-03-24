@@ -64,6 +64,20 @@ type ServiceStartStepContentProps = {
   onConfirmStartAction: () => void;
 };
 
+function buildReturnHref(
+  targetPath: string,
+  step: StartStepKey,
+  label: string,
+): string {
+  const params = new URLSearchParams({
+    returnTo: `/admin/service/start?step=${step}`,
+    returnStep: step,
+    returnLabel: label,
+  });
+
+  return `${targetPath}?${params.toString()}`;
+}
+
 function StepFocusStrip(props: {
   kicker: string;
   title: string;
@@ -117,6 +131,60 @@ function CommandNote(props: {
 export default function ServiceStartStepContent(
   props: ServiceStartStepContentProps,
 ) {
+  const staffScheduleHref = buildReturnHref(
+    "/admin/staff/schedule",
+    "staff",
+    "Squadra",
+  );
+
+  const reordersHref = buildReturnHref(
+    "/admin/reorders",
+    "departments",
+    "Reparti",
+  );
+
+  const serviceOrdersHref = buildReturnHref(
+    "/admin/service-orders",
+    "departments",
+    "Reparti",
+  );
+
+  const toolsServiceOrdersHref = buildReturnHref(
+    "/admin/service-orders",
+    "tools",
+    "Strumenti",
+  );
+
+  const reservationsTodayHref = buildReturnHref(
+    "/admin/reservations/oggi",
+    "dining",
+    "Sala",
+  );
+
+  const eventsManageHref = buildReturnHref(
+    "/admin/events/manage",
+    "dining",
+    "Sala",
+  );
+
+  const tablesAdvancedHref = buildReturnHref(
+    "/admin/tables/advanced-page",
+    "dining",
+    "Sala",
+  );
+
+  const briefingHref = buildReturnHref(
+    "/admin/ops/briefing",
+    "briefing",
+    "Briefing",
+  );
+
+  const haccpReturnHref = buildReturnHref(
+    props.haccpHubHref,
+    "haccp",
+    "HACCP",
+  );
+
   switch (props.activeStepKey) {
     case "overview":
       return (
@@ -195,8 +263,8 @@ export default function ServiceStartStepContent(
               "Verifica assenze, ritardi e ruoli scoperti",
               "Capisci se serve ribilanciare reparti o funzioni",
             ]}
-            primaryActionLabel="Apri staff"
-            primaryHref="/admin/staff"
+            primaryActionLabel="Apri planning staff"
+            primaryHref={staffScheduleHref}
           >
             <StepChecklistToggle
               checked={props.directorChecks.staff}
@@ -238,9 +306,9 @@ export default function ServiceStartStepContent(
               "Verifica attrezzature, materiali e criticità che impattano il servizio",
             ]}
             primaryActionLabel="Apri riordini reparti"
-            primaryHref="/admin/reorders"
-            secondaryActionLabel="Apri service orders"
-            secondaryHref="/admin/service-orders"
+            primaryHref={reordersHref}
+            secondaryActionLabel="Apri Ordine di Servizio"
+            secondaryHref={serviceOrdersHref}
           >
             <StepChecklistToggle
               checked={props.directorChecks.departments}
@@ -260,14 +328,14 @@ export default function ServiceStartStepContent(
           <StepFocusStrip
             kicker="Verifica operativa"
             title="Controlla sala, tavoli ed eventi"
-            summary="Qui leggi la superficie visibile del servizio: carico sala, assetto tavoli e richieste particolari."
+            summary="Qui leggi la superficie visibile del servizio: carico sala, assetto tavoli, assegnazioni e richieste particolari."
             tone={props.directorChecks.dining ? "ok" : "warn"}
           />
 
           <StepPanel
             icon={UtensilsCrossed}
             title="Sala, prenotazioni, tavoli ed eventi"
-            description="Controlla assetto sala, distribuzione carico e punti sensibili prima dell’accoglienza."
+            description="Controlla assetto sala, distribuzione carico, eventi e assegnazione tavoli alle prenotazioni prima dell’accoglienza."
             statusLabel={
               props.directorChecks.dining ? "Controllato" : "Da verificare"
             }
@@ -275,18 +343,19 @@ export default function ServiceStartStepContent(
             bullets={[
               "Verifica prenotazioni del giorno e carico previsto",
               "Controlla tavoli, aree e assegnazioni operative",
+              "Verifica assegnazione tavoli alle prenotazioni del giorno",
               "Allinea setup, eventi e richieste particolari",
             ]}
             primaryActionLabel="Apri prenotazioni di oggi"
-            primaryHref="/admin/reservations/oggi"
+            primaryHref={reservationsTodayHref}
             secondaryActionLabel="Apri eventi"
-            secondaryHref="/admin/events/manage"
+            secondaryHref={eventsManageHref}
           >
             <div className="flex flex-wrap gap-2">
               <ActionChip
                 icon={CalendarClock}
                 label="Apri gestione tavoli"
-                href="/admin/tables/advanced-page"
+                href={tablesAdvancedHref}
               />
             </div>
 
@@ -297,7 +366,7 @@ export default function ServiceStartStepContent(
                   props.setDirectorCheckAction("dining", next)
                 }
                 label="Segna sala e prenotazioni verificate"
-                hint="Usa questa spunta quando assetto sala, tavoli, prenotazioni ed eventi del giorno sono stati davvero controllati."
+                hint="Usa questa spunta quando assetto sala, tavoli, assegnazioni, prenotazioni ed eventi del giorno sono stati davvero controllati."
               />
             </div>
           </StepPanel>
@@ -327,8 +396,8 @@ export default function ServiceStartStepContent(
               "Verifica palmari, batterie, stampanti e rotoli carta",
               "Assicurati che gli strumenti di servizio siano pronti davvero",
             ]}
-            primaryActionLabel="Apri service orders"
-            primaryHref="/admin/service-orders"
+            primaryActionLabel="Apri Ordine di Servizio"
+            primaryHref={toolsServiceOrdersHref}
           >
             <StepChecklistToggle
               checked={props.directorChecks.tools}
@@ -366,7 +435,7 @@ export default function ServiceStartStepContent(
               "Chiudi le priorità operative prima dell’accoglienza clienti",
             ]}
             primaryActionLabel="Apri briefing"
-            primaryHref="/admin/ops/briefing"
+            primaryHref={briefingHref}
           >
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
               <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
@@ -473,7 +542,7 @@ export default function ServiceStartStepContent(
             }
             bullets={haccpBullets}
             primaryActionLabel="Apri centro HACCP"
-            primaryHref={props.haccpHubHref}
+            primaryHref={haccpReturnHref}
           >
             <div className="flex flex-wrap gap-2">
               <ActionChip
