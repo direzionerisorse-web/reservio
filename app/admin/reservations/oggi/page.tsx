@@ -1,8 +1,10 @@
+// app/admin/reservations/oggi/page.tsx
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
-import { Printer, Eye, Edit2, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Printer, Eye, Edit2, Trash2, ArrowLeft } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useRestaurantStore } from "@/lib/store";
 import ReservationModal from "@/components/ReservationModal";
@@ -207,8 +209,13 @@ function sumTablesCapacity(tables: any): number {
 
 export default function PrenotazioniOggiPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const store = useRestaurantStore();
   const restaurantId = useMemo(() => getRestaurantIdFromStore(store), [store]);
+
+  const returnTo = searchParams.get("returnTo");
+  const returnLabel = searchParams.get("returnLabel") || "Sala";
+  const returnStep = searchParams.get("returnStep");
 
   const today = useMemo(() => getLocalISODate(), []);
 
@@ -443,6 +450,34 @@ export default function PrenotazioniOggiPage() {
 
       {/* HEADER */}
       <div className="sticky top-0 z-40 p-6 bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 border-b border-cyan-500/20 backdrop-blur-xl no-print">
+        {returnTo ? (
+          <div className="mb-4 rounded-2xl border border-cyan-400/20 bg-cyan-500/10 p-4 shadow-[0_12px_40px_rgba(0,0,0,0.18)]">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-cyan-100/75">
+                  Flusso guidato attivo
+                </div>
+                <div className="mt-1 text-sm font-semibold text-white">
+                  Stai completando Inizio servizio
+                </div>
+                <div className="mt-1 text-sm text-white/70">
+                  Sei entrato qui dallo step{" "}
+                  <span className="font-semibold text-white">{returnLabel}</span>
+                  {returnStep ? " · torna lì appena chiudi il controllo sala." : "."}
+                </div>
+              </div>
+
+              <Link
+                href={returnTo}
+                className="inline-flex items-center gap-2 rounded-2xl bg-cyan-400 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Torna all&apos;apertura
+              </Link>
+            </div>
+          </div>
+        ) : null}
+
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-4xl font-black bg-gradient-to-r from-cyan-400 via-purple-400 to-cyan-400 bg-clip-text text-transparent">
