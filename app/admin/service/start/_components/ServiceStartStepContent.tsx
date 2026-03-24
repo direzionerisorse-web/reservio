@@ -1,9 +1,9 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import {
   BookOpen,
   Briefcase,
-  CalendarClock,
   CheckCircle2,
   CheckSquare,
   Package,
@@ -13,6 +13,9 @@ import {
   UtensilsCrossed,
   Wallet,
   AlertTriangle,
+  X,
+  ExternalLink,
+  Check,
 } from "lucide-react";
 import {
   ActionChip,
@@ -62,6 +65,24 @@ type ServiceStartStepContentProps = {
   restaurantId: string | null | undefined;
   serviceDate: string;
   onConfirmStartAction: () => void;
+};
+
+type WizardWorkspace = {
+  title: string;
+  href: string;
+  stepLabel: string;
+};
+
+type ToolCheckKey =
+  | "cash"
+  | "pos"
+  | "devices"
+  | "printers"
+  | "materials";
+
+type ToolCheckState = {
+  status: "unknown" | "ok" | "ko";
+  note: string;
 };
 
 function buildReturnHref(
@@ -128,9 +149,186 @@ function CommandNote(props: {
   );
 }
 
+function PrimaryActionButton(props: {
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={props.onClick}
+      className="inline-flex items-center gap-2 rounded-2xl bg-cyan-400 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300"
+    >
+      {props.label}
+    </button>
+  );
+}
+
+function SecondaryActionButton(props: {
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={props.onClick}
+      className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-medium text-white/80 transition hover:bg-white/10 hover:text-white"
+    >
+      {props.label}
+    </button>
+  );
+}
+
+function WorkspaceDrawer(props: {
+  workspace: WizardWorkspace | null;
+  onClose: () => void;
+}) {
+  if (!props.workspace) return null;
+
+  return (
+    <section className="rounded-3xl border border-cyan-400/20 bg-slate-950/95 shadow-[0_24px_90px_rgba(0,0,0,0.35)] backdrop-blur">
+      <div className="flex flex-col gap-4 border-b border-white/10 p-4 lg:flex-row lg:items-start lg:justify-between">
+        <div>
+          <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-cyan-100/70">
+            Modulo aperto nel wizard
+          </div>
+          <h3 className="mt-1 text-base font-semibold text-white">
+            {props.workspace.title}
+          </h3>
+          <p className="mt-1 text-sm text-white/60">
+            Stai lavorando nello step{" "}
+            <span className="font-semibold text-white">
+              {props.workspace.stepLabel}
+            </span>
+            . Chiudi qui e torni subito al percorso.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <a
+            href={props.workspace.href}
+            className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-medium text-white/80 transition hover:bg-white/10 hover:text-white"
+          >
+            <ExternalLink className="h-4 w-4" />
+            Apri pagina completa
+          </a>
+
+          <button
+            type="button"
+            onClick={props.onClose}
+            className="inline-flex items-center gap-2 rounded-2xl bg-cyan-400 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300"
+          >
+            <X className="h-4 w-4" />
+            Torna al wizard
+          </button>
+        </div>
+      </div>
+
+      <div className="h-[72vh] min-h-[560px] w-full overflow-hidden rounded-b-3xl bg-slate-950">
+        <iframe
+          title={props.workspace.title}
+          src={props.workspace.href}
+          className="h-full w-full border-0"
+        />
+      </div>
+    </section>
+  );
+}
+
+function ToolDecisionRow(props: {
+  title: string;
+  hint: string;
+  value: ToolCheckState;
+  onSetStatus: (status: ToolCheckState["status"]) => void;
+  onSetNote: (value: string) => void;
+}) {
+  const badgeTone =
+    props.value.status === "ok"
+      ? "border-emerald-400/20 bg-emerald-500/10 text-emerald-200"
+      : props.value.status === "ko"
+        ? "border-rose-400/20 bg-rose-500/10 text-rose-200"
+        : "border-white/10 bg-white/5 text-white/60";
+
+  return (
+    <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="text-sm font-semibold text-white">{props.title}</div>
+            <span
+              className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${badgeTone}`}
+            >
+              {props.value.status === "ok"
+                ? "OK"
+                : props.value.status === "ko"
+                  ? "KO"
+                  : "Da verificare"}
+            </span>
+          </div>
+          <div className="mt-1 text-xs leading-5 text-white/60">
+            {props.hint}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => props.onSetStatus("ok")}
+            className={`inline-flex items-center gap-2 rounded-2xl border px-3 py-2 text-sm transition ${
+              props.value.status === "ok"
+                ? "border-emerald-400/20 bg-emerald-500/15 text-emerald-100"
+                : "border-white/10 bg-white/5 text-white/75 hover:bg-white/10 hover:text-white"
+            }`}
+          >
+            <Check className="h-4 w-4" />
+            OK
+          </button>
+
+          <button
+            type="button"
+            onClick={() => props.onSetStatus("ko")}
+            className={`inline-flex items-center gap-2 rounded-2xl border px-3 py-2 text-sm transition ${
+              props.value.status === "ko"
+                ? "border-rose-400/20 bg-rose-500/15 text-rose-100"
+                : "border-white/10 bg-white/5 text-white/75 hover:bg-white/10 hover:text-white"
+            }`}
+          >
+            <AlertTriangle className="h-4 w-4" />
+            KO
+          </button>
+        </div>
+      </div>
+
+      {props.value.status === "ko" ? (
+        <div className="mt-4">
+          <label className="text-sm font-semibold text-white">
+            Nota operativa
+          </label>
+          <textarea
+            value={props.value.note}
+            onChange={(e) => props.onSetNote(e.target.value)}
+            placeholder="Descrivi il problema, chi lo prende in carico e cosa serve fare subito..."
+            className="mt-3 min-h-[96px] w-full rounded-2xl border border-white/10 bg-slate-950 px-3 py-3 text-sm text-white outline-none placeholder:text-white/35"
+          />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export default function ServiceStartStepContent(
   props: ServiceStartStepContentProps,
 ) {
+  const [workspace, setWorkspace] = useState<WizardWorkspace | null>(null);
+
+  const [toolChecks, setToolChecks] = useState<Record<ToolCheckKey, ToolCheckState>>({
+    cash: { status: "unknown", note: "" },
+    pos: { status: "unknown", note: "" },
+    devices: { status: "unknown", note: "" },
+    printers: { status: "unknown", note: "" },
+    materials: { status: "unknown", note: "" },
+  });
+
   const staffScheduleHref = buildReturnHref(
     "/admin/staff/schedule",
     "staff",
@@ -185,10 +383,59 @@ export default function ServiceStartStepContent(
     "HACCP",
   );
 
-  switch (props.activeStepKey) {
-    case "overview":
-      return (
-        <div className="space-y-5">
+  const toolKoCount = useMemo(
+    () =>
+      Object.values(toolChecks).filter((item) => item.status === "ko").length,
+    [toolChecks],
+  );
+
+  const toolAnsweredCount = useMemo(
+    () =>
+      Object.values(toolChecks).filter((item) => item.status !== "unknown")
+        .length,
+    [toolChecks],
+  );
+
+  const openWorkspace = (title: string, href: string, stepLabel: string) => {
+    setWorkspace({ title, href, stepLabel });
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  const setToolCheckStatus = (
+    key: ToolCheckKey,
+    status: ToolCheckState["status"],
+  ) => {
+    setToolChecks((prev) => ({
+      ...prev,
+      [key]: {
+        ...prev[key],
+        status,
+        note: status === "ko" ? prev[key].note : "",
+      },
+    }));
+  };
+
+  const setToolCheckNote = (key: ToolCheckKey, note: string) => {
+    setToolChecks((prev) => ({
+      ...prev,
+      [key]: {
+        ...prev[key],
+        note,
+      },
+    }));
+  };
+
+  return (
+    <div className="space-y-4">
+      <WorkspaceDrawer
+        workspace={workspace}
+        onClose={() => setWorkspace(null)}
+      />
+
+      {props.activeStepKey === "overview" && (
+        <>
           <StepFocusStrip
             kicker="Quadro iniziale"
             title="Guarda lo stato del locale e parti dal primo controllo"
@@ -237,12 +484,11 @@ export default function ServiceStartStepContent(
               </div>
             </div>
           </section>
-        </div>
-      );
+        </>
+      )}
 
-    case "staff":
-      return (
-        <div className="space-y-4">
+      {props.activeStepKey === "staff" && (
+        <>
           <StepFocusStrip
             kicker="Verifica operativa"
             title="Controlla la squadra"
@@ -263,24 +509,40 @@ export default function ServiceStartStepContent(
               "Verifica assenze, ritardi e ruoli scoperti",
               "Capisci se serve ribilanciare reparti o funzioni",
             ]}
-            primaryActionLabel="Apri planning staff"
-            primaryHref={staffScheduleHref}
           >
-            <StepChecklistToggle
-              checked={props.directorChecks.staff}
-              onChangeAction={(next) =>
-                props.setDirectorCheckAction("staff", next)
-              }
-              label="Segna squadra verificata"
-              hint="Usa questa spunta quando hai controllato presenze e criticità del turno."
-            />
-          </StepPanel>
-        </div>
-      );
+            <div className="mt-4 flex flex-wrap gap-2">
+              <PrimaryActionButton
+                label="Apri planning staff"
+                onClick={() =>
+                  openWorkspace(
+                    "Planning staff",
+                    staffScheduleHref,
+                    "Squadra",
+                  )
+                }
+              />
+              <SecondaryActionButton
+                label="Apri pagina completa"
+                onClick={() => window.open(staffScheduleHref, "_self")}
+              />
+            </div>
 
-    case "departments":
-      return (
-        <div className="space-y-4">
+            <div className="mt-4">
+              <StepChecklistToggle
+                checked={props.directorChecks.staff}
+                onChangeAction={(next) =>
+                  props.setDirectorCheckAction("staff", next)
+                }
+                label="Segna squadra verificata"
+                hint="Usa questa spunta quando hai controllato presenze e criticità del turno."
+              />
+            </div>
+          </StepPanel>
+        </>
+      )}
+
+      {props.activeStepKey === "departments" && (
+        <>
           <StepFocusStrip
             kicker="Verifica operativa"
             title="Fai il giro reparti"
@@ -305,26 +567,50 @@ export default function ServiceStartStepContent(
               "Controlla rotture stock, mancanze e richieste urgenti",
               "Verifica attrezzature, materiali e criticità che impattano il servizio",
             ]}
-            primaryActionLabel="Apri riordini reparti"
-            primaryHref={reordersHref}
-            secondaryActionLabel="Apri Ordine di Servizio"
-            secondaryHref={serviceOrdersHref}
           >
-            <StepChecklistToggle
-              checked={props.directorChecks.departments}
-              onChangeAction={(next) =>
-                props.setDirectorCheckAction("departments", next)
-              }
-              label="Segna giro reparti completato"
-              hint="Usa questa spunta quando hai capito cosa manca davvero e cosa va riportato al team."
-            />
-          </StepPanel>
-        </div>
-      );
+            <div className="mt-4 flex flex-wrap gap-2">
+              <PrimaryActionButton
+                label="Apri riordini reparti"
+                onClick={() =>
+                  openWorkspace(
+                    "Riordini reparti",
+                    reordersHref,
+                    "Reparti",
+                  )
+                }
+              />
+              <SecondaryActionButton
+                label="Apri Ordine di Servizio"
+                onClick={() =>
+                  openWorkspace(
+                    "Ordine di Servizio",
+                    serviceOrdersHref,
+                    "Reparti",
+                  )
+                }
+              />
+              <SecondaryActionButton
+                label="Apri pagina completa"
+                onClick={() => window.open(reordersHref, "_self")}
+              />
+            </div>
 
-    case "dining":
-      return (
-        <div className="space-y-4">
+            <div className="mt-4">
+              <StepChecklistToggle
+                checked={props.directorChecks.departments}
+                onChangeAction={(next) =>
+                  props.setDirectorCheckAction("departments", next)
+                }
+                label="Segna giro reparti completato"
+                hint="Usa questa spunta quando hai capito cosa manca davvero e cosa va riportato al team."
+              />
+            </div>
+          </StepPanel>
+        </>
+      )}
+
+      {props.activeStepKey === "dining" && (
+        <>
           <StepFocusStrip
             kicker="Verifica operativa"
             title="Controlla sala, tavoli ed eventi"
@@ -346,16 +632,37 @@ export default function ServiceStartStepContent(
               "Verifica assegnazione tavoli alle prenotazioni del giorno",
               "Allinea setup, eventi e richieste particolari",
             ]}
-            primaryActionLabel="Apri prenotazioni di oggi"
-            primaryHref={reservationsTodayHref}
-            secondaryActionLabel="Apri eventi"
-            secondaryHref={eventsManageHref}
           >
-            <div className="flex flex-wrap gap-2">
-              <ActionChip
-                icon={CalendarClock}
-                label="Apri gestione tavoli"
-                href={tablesAdvancedHref}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <PrimaryActionButton
+                label="Apri prenotazioni di oggi"
+                onClick={() =>
+                  openWorkspace(
+                    "Prenotazioni di oggi",
+                    reservationsTodayHref,
+                    "Sala",
+                  )
+                }
+              />
+              <PrimaryActionButton
+                label="Assegna tavoli alle prenotazioni"
+                onClick={() =>
+                  openWorkspace(
+                    "Assegnazione tavoli alle prenotazioni",
+                    tablesAdvancedHref,
+                    "Sala",
+                  )
+                }
+              />
+              <SecondaryActionButton
+                label="Apri eventi"
+                onClick={() =>
+                  openWorkspace(
+                    "Eventi",
+                    eventsManageHref,
+                    "Sala",
+                  )
+                }
               />
             </div>
 
@@ -370,50 +677,133 @@ export default function ServiceStartStepContent(
               />
             </div>
           </StepPanel>
-        </div>
-      );
+        </>
+      )}
 
-    case "tools":
-      return (
-        <div className="space-y-4">
+      {props.activeStepKey === "tools" && (
+        <>
           <StepFocusStrip
             kicker="Verifica operativa"
             title="Controlla gli strumenti di servizio"
             summary="Qui togli i blocchi piccoli ma pericolosi: POS, cassa, palmari, carta, batterie e materiali."
-            tone={props.directorChecks.tools ? "ok" : "warn"}
+            tone={
+              props.directorChecks.tools
+                ? "ok"
+                : toolKoCount > 0
+                  ? "critical"
+                  : toolAnsweredCount > 0
+                    ? "warn"
+                    : "warn"
+            }
           />
 
           <StepPanel
             icon={Wallet}
             title="Strumenti di servizio"
-            description="Controlla gli strumenti che devono funzionare senza attrito appena il locale apre."
+            description="Segna ogni controllo come OK oppure KO. Se qualcosa non va, annota subito il problema."
             statusLabel={
-              props.directorChecks.tools ? "Controllato" : "Da verificare"
+              props.directorChecks.tools
+                ? "Controllato"
+                : toolKoCount > 0
+                  ? "KO presenti"
+                  : toolAnsweredCount > 0
+                    ? "In verifica"
+                    : "Da verificare"
             }
-            statusTone={props.directorChecks.tools ? "ok" : "warn"}
-            bullets={[
-              "Controlla cassa, cambio cash e POS",
-              "Verifica palmari, batterie, stampanti e rotoli carta",
-              "Assicurati che gli strumenti di servizio siano pronti davvero",
-            ]}
-            primaryActionLabel="Apri Ordine di Servizio"
-            primaryHref={toolsServiceOrdersHref}
+            statusTone={
+              props.directorChecks.tools
+                ? "ok"
+                : toolKoCount > 0
+                  ? "critical"
+                  : "warn"
+            }
+            bullets={[]}
           >
-            <StepChecklistToggle
-              checked={props.directorChecks.tools}
-              onChangeAction={(next) =>
-                props.setDirectorCheckAction("tools", next)
-              }
-              label="Segna strumenti verificati"
-              hint="Usa questa spunta quando cassa, POS, palmari e materiali di servizio non rischiano di fermarti a locale aperto."
-            />
-          </StepPanel>
-        </div>
-      );
+            <div className="mt-4 space-y-3">
+              <ToolDecisionRow
+                title="Cassa e cambio"
+                hint="Verifica apertura cassa, fondo e disponibilità operativa."
+                value={toolChecks.cash}
+                onSetStatus={(status) => setToolCheckStatus("cash", status)}
+                onSetNote={(value) => setToolCheckNote("cash", value)}
+              />
 
-    case "briefing":
-      return (
-        <div className="space-y-4">
+              <ToolDecisionRow
+                title="POS"
+                hint="Controlla che i terminali siano disponibili e funzionanti."
+                value={toolChecks.pos}
+                onSetStatus={(status) => setToolCheckStatus("pos", status)}
+                onSetNote={(value) => setToolCheckNote("pos", value)}
+              />
+
+              <ToolDecisionRow
+                title="Palmari e dispositivi"
+                hint="Verifica batterie, accesso e disponibilità dei dispositivi."
+                value={toolChecks.devices}
+                onSetStatus={(status) => setToolCheckStatus("devices", status)}
+                onSetNote={(value) => setToolCheckNote("devices", value)}
+              />
+
+              <ToolDecisionRow
+                title="Stampanti"
+                hint="Controlla stampa comande, connessioni e stato operativo."
+                value={toolChecks.printers}
+                onSetStatus={(status) => setToolCheckStatus("printers", status)}
+                onSetNote={(value) => setToolCheckNote("printers", value)}
+              />
+
+              <ToolDecisionRow
+                title="Rotoli carta e materiali"
+                hint="Verifica scorte minime pronte all’apertura."
+                value={toolChecks.materials}
+                onSetStatus={(status) => setToolCheckStatus("materials", status)}
+                onSetNote={(value) => setToolCheckNote("materials", value)}
+              />
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              <SecondaryActionButton
+                label="Apri Ordine di Servizio"
+                onClick={() =>
+                  openWorkspace(
+                    "Ordine di Servizio",
+                    toolsServiceOrdersHref,
+                    "Strumenti",
+                  )
+                }
+              />
+            </div>
+
+            {toolKoCount > 0 ? (
+              <div className="mt-4">
+                <CommandNote title="Anomalie strumenti rilevate" tone="warn">
+                  Sono presenti{" "}
+                  <span className="font-semibold text-white">
+                    {toolKoCount}
+                  </span>{" "}
+                  controlli KO. Questo contenuto va poi fatto convergere nella
+                  memoria operativa del turno e nelle letture Director /
+                  Assistant come parte strutturata dell’apertura.
+                </CommandNote>
+              </div>
+            ) : null}
+
+            <div className="mt-4">
+              <StepChecklistToggle
+                checked={props.directorChecks.tools}
+                onChangeAction={(next) =>
+                  props.setDirectorCheckAction("tools", next)
+                }
+                label="Segna strumenti verificati"
+                hint="Usa questa spunta quando i controlli strumenti sono chiusi oppure le anomalie sono state prese in carico."
+              />
+            </div>
+          </StepPanel>
+        </>
+      )}
+
+      {props.activeStepKey === "briefing" && (
+        <>
           <StepFocusStrip
             kicker="Allineamento finale"
             title="Prepara il briefing"
@@ -434,10 +824,25 @@ export default function ServiceStartStepContent(
               "Condividi tavoli, aree ed eventi da attenzionare",
               "Chiudi le priorità operative prima dell’accoglienza clienti",
             ]}
-            primaryActionLabel="Apri briefing"
-            primaryHref={briefingHref}
           >
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div className="mt-4 flex flex-wrap gap-2">
+              <PrimaryActionButton
+                label="Apri briefing"
+                onClick={() =>
+                  openWorkspace(
+                    "Briefing",
+                    briefingHref,
+                    "Briefing",
+                  )
+                }
+              />
+              <SecondaryActionButton
+                label="Apri pagina completa"
+                onClick={() => window.open(briefingHref, "_self")}
+              />
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
                 <label className="text-sm font-semibold text-white">
                   Appunti briefing del turno
@@ -479,38 +884,11 @@ export default function ServiceStartStepContent(
               </div>
             </div>
           </StepPanel>
-        </div>
-      );
+        </>
+      )}
 
-    case "haccp": {
-      const haccpBullets = props.haccpOpeningBridge.loading
-        ? [
-            "Lettura in corso dello stato HACCP del giorno",
-            "Checklist apertura e temperature in arrivo dal modulo reale",
-            "Apri il centro HACCP per lavorare direttamente sui controlli",
-          ]
-        : props.haccpOpeningBridge.error
-          ? [
-              "Stato HACCP del giorno non leggibile in questo momento",
-              "Verifica checklist apertura e temperature nel centro HACCP",
-              "Controlla che run del giorno e dati base siano accessibili",
-            ]
-          : [
-              `Checklist apertura: ${props.haccpOpeningUiValue}`,
-              props.haccpOpeningBridge.assetCount > 0
-                ? `Temperature registrate oggi: ${props.haccpOpeningBridge.loggedAssetCount}/${props.haccpOpeningBridge.assetCount} asset`
-                : "Nessun asset HACCP attivo configurato",
-              props.haccpOpeningBridge.outOfRangeAssetCount > 0
-                ? `Asset fuori range da verificare subito: ${props.haccpOpeningBridge.outOfRangeAssetCount}`
-                : "Nessun asset fuori range rilevato",
-              props.haccpOpeningBridge.assetCount > 0 &&
-              props.haccpOpeningBridge.missingAssetCount > 0
-                ? `Asset senza temperatura del giorno: ${props.haccpOpeningBridge.missingAssetCount}`
-                : "Nessuna temperatura del giorno mancante",
-            ];
-
-      return (
-        <div className="space-y-4">
+      {props.activeStepKey === "haccp" && (
+        <>
           <StepFocusStrip
             kicker="Controllo specialistico"
             title="Chiudi il quadro HACCP"
@@ -540,11 +918,45 @@ export default function ServiceStartStepContent(
                     ? "critical"
                     : "neutral"
             }
-            bullets={haccpBullets}
-            primaryActionLabel="Apri centro HACCP"
-            primaryHref={haccpReturnHref}
+            bullets={[
+              ...(props.haccpOpeningBridge.loading
+                ? [
+                    "Lettura in corso dello stato HACCP del giorno",
+                    "Checklist apertura e temperature in arrivo dal modulo reale",
+                    "Apri il centro HACCP per lavorare direttamente sui controlli",
+                  ]
+                : props.haccpOpeningBridge.error
+                  ? [
+                      "Stato HACCP del giorno non leggibile in questo momento",
+                      "Verifica checklist apertura e temperature nel centro HACCP",
+                      "Controlla che run del giorno e dati base siano accessibili",
+                    ]
+                  : [
+                      `Checklist apertura: ${props.haccpOpeningUiValue}`,
+                      props.haccpOpeningBridge.assetCount > 0
+                        ? `Temperature registrate oggi: ${props.haccpOpeningBridge.loggedAssetCount}/${props.haccpOpeningBridge.assetCount} asset`
+                        : "Nessun asset HACCP attivo configurato",
+                      props.haccpOpeningBridge.outOfRangeAssetCount > 0
+                        ? `Asset fuori range da verificare subito: ${props.haccpOpeningBridge.outOfRangeAssetCount}`
+                        : "Nessun asset fuori range rilevato",
+                      props.haccpOpeningBridge.assetCount > 0 &&
+                      props.haccpOpeningBridge.missingAssetCount > 0
+                        ? `Asset senza temperatura del giorno: ${props.haccpOpeningBridge.missingAssetCount}`
+                        : "Nessuna temperatura del giorno mancante",
+                    ]),
+            ]}
           >
-            <div className="flex flex-wrap gap-2">
+            <div className="mt-4 flex flex-wrap gap-2">
+              <PrimaryActionButton
+                label="Apri centro HACCP"
+                onClick={() =>
+                  openWorkspace(
+                    "Centro HACCP",
+                    haccpReturnHref,
+                    "HACCP",
+                  )
+                }
+              />
               <ActionChip
                 icon={BookOpen}
                 label="Procedura HACCP"
@@ -573,13 +985,11 @@ export default function ServiceStartStepContent(
               />
             </div>
           </StepPanel>
-        </div>
-      );
-    }
+        </>
+      )}
 
-    case "confirmation":
-      return (
-        <div className="space-y-4">
+      {props.activeStepKey === "confirmation" && (
+        <>
           <StepFocusStrip
             kicker="Conferma ufficiale"
             title="Rileggi il giro e salva l’avvio del turno"
@@ -799,10 +1209,8 @@ export default function ServiceStartStepContent(
               </div>
             </div>
           </section>
-        </div>
-      );
-
-    default:
-      return null;
-  }
+        </>
+      )}
+    </div>
+  );
 }
