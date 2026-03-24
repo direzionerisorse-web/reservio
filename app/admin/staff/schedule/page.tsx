@@ -1,4 +1,3 @@
-// app/admin/staff/schedule/page.tsx
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -13,6 +12,7 @@ import {
   Calendar,
   Printer,
   Zap,
+  ArrowLeft,
 } from "lucide-react";
 
 type Dept = { id: string; name: string };
@@ -335,6 +335,9 @@ export default function StaffSchedulePage() {
   const restaurantId = useRestaurantId();
 
   const isPrint = sp.get("print") === "1";
+  const returnTo = sp.get("returnTo");
+  const returnLabel = sp.get("returnLabel") || "Apertura";
+  const returnStep = sp.get("returnStep");
 
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
@@ -725,6 +728,42 @@ th, td { padding: 6px 8px !important; }
       <div
         className={cx("mx-auto max-w-7xl px-4 py-5", isPrint && "printScale")}
       >
+        {returnTo && !isPrint ? (
+          <section className="mb-4 rounded-2xl border border-cyan-400/20 bg-cyan-500/10 p-4 shadow-[0_12px_40px_rgba(0,0,0,0.18)]">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-cyan-100/75">
+                  Flusso guidato attivo
+                </div>
+                <div className="mt-1 text-sm font-semibold text-white">
+                  Stai completando Inizio servizio
+                </div>
+                <div className="mt-1 text-sm text-white/70">
+                  Sei entrato qui dallo step{" "}
+                  <span className="font-semibold text-white">
+                    {returnLabel}
+                  </span>
+                  {returnStep ? (
+                    <>
+                      {" "}
+                      · torna lì appena chiudi il controllo staff
+                    </>
+                  ) : null}
+                  .
+                </div>
+              </div>
+
+              <Link
+                href={returnTo}
+                className="inline-flex items-center gap-2 rounded-2xl bg-cyan-400 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Torna all&apos;apertura
+              </Link>
+            </div>
+          </section>
+        ) : null}
+
         <div
           className={cx(
             "flex flex-wrap items-center justify-between gap-3",
