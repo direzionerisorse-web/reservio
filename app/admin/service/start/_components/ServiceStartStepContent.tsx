@@ -6,12 +6,9 @@ import {
   CalendarClock,
   CheckCircle2,
   CheckSquare,
-  MessageCircle,
   Package,
   Save,
   ShieldCheck,
-  Sparkles,
-  Store,
   Users2,
   UtensilsCrossed,
   Wallet,
@@ -84,13 +81,13 @@ function StepFocusStrip(props: {
 
   return (
     <section
-      className={`rounded-3xl border p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] backdrop-blur ${toneClasses}`}
+      className={`rounded-3xl border p-4 shadow-[0_16px_50px_rgba(0,0,0,0.22)] backdrop-blur ${toneClasses}`}
     >
-      <div className="text-[11px] font-semibold uppercase tracking-[0.22em] text-white/45">
+      <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/40">
         {props.kicker}
       </div>
-      <h3 className="mt-2 text-lg font-semibold text-white">{props.title}</h3>
-      <p className="mt-2 max-w-3xl text-sm leading-6 text-white/65">
+      <h3 className="mt-2 text-base font-semibold text-white">{props.title}</h3>
+      <p className="mt-1 max-w-3xl text-sm leading-6 text-white/65">
         {props.summary}
       </p>
     </section>
@@ -123,11 +120,11 @@ export default function ServiceStartStepContent(
   switch (props.activeStepKey) {
     case "overview":
       return (
-        <div className="space-y-6">
+        <div className="space-y-5">
           <StepFocusStrip
-            kicker="Command Snapshot"
-            title="Leggi il quadro e scegli da dove partire"
-            summary="Questo non è uno step da compilare. È il punto da cui il direttore legge il servizio, individua i punti sensibili e decide l’ordine operativo del giro."
+            kicker="Quadro iniziale"
+            title="Guarda lo stato del locale e parti dal primo controllo"
+            summary="Qui non devi fare tutto. Devi solo leggere il quadro iniziale e iniziare dal primo passaggio operativo."
           />
 
           <ServiceOpeningRadar
@@ -137,93 +134,35 @@ export default function ServiceStartStepContent(
             haccpState={props.haccpOpeningBridge}
           />
 
-          <section className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-            <StepPanel
-              icon={Users2}
-              title="Squadra e presenze"
-              description="Parti dalle persone. Se qui c’è una crepa, tutto il servizio si trascina dietro il problema."
-              bullets={[
-                "Controlla chi c’è davvero sul turno",
-                "Individua assenze, ritardi e ruoli scoperti",
-                "Capisci subito cosa va ridistribuito o comunicato",
-              ]}
-              primaryActionLabel="Apri staff"
-              primaryHref="/admin/staff"
-            />
-
-            <StepPanel
-              icon={Package}
-              title="Reparti e merci"
-              description="Qui scopri cosa manca davvero prima dell’apertura: stock, assetti, materiali e richieste urgenti."
-              bullets={[
-                "Fai il giro reparti e verifica le mancanze",
-                "Controlla riordini, richieste e punti scoperti",
-                "Segnala subito ciò che impatta servizio e menu",
-              ]}
-              primaryActionLabel="Apri riordini reparti"
-              primaryHref="/admin/reorders"
-              secondaryActionLabel="Apri service orders"
-              secondaryHref="/admin/service-orders"
-            />
-
-            <StepPanel
-              icon={Store}
-              title="Sala, tavoli, prenotazioni, eventi"
-              description="Qui leggi la parte visibile del servizio: carico sala, assetto tavoli, richieste speciali ed eventuali eventi."
-              bullets={[
-                "Verifica prenotazioni del giorno e carico sala",
-                "Controlla tavoli, aree e assetto operativo",
-                "Allinea setup ed esigenze speciali prima dell’accoglienza",
-              ]}
-              primaryActionLabel="Apri prenotazioni di oggi"
-              primaryHref="/admin/reservations/oggi"
-              secondaryActionLabel="Apri gestione tavoli"
-              secondaryHref="/admin/tables/advanced-page"
-            />
-
-            <StepPanel
-              icon={Wallet}
-              title="Strumenti di servizio"
-              description="Ultimo controllo materiale: cassa, POS, palmari, stampanti e tutto ciò che può inceppare il servizio appena parte."
-              bullets={[
-                "Controlla cassa, cambio cash e POS",
-                "Verifica palmari, batterie, stampanti e rotoli",
-                "Assicurati che gli strumenti siano davvero pronti",
-              ]}
-              primaryActionLabel="Apri service orders"
-              primaryHref="/admin/service-orders"
-            />
-          </section>
-
           <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] backdrop-blur">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <div className="flex items-center gap-2 text-sm font-semibold text-white">
-                  <Sparkles className="h-4 w-4 text-sky-300" />
-                  Supporto rapido
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+              <div className="max-w-2xl">
+                <div className="text-sm font-semibold text-white">
+                  Primo passaggio consigliato
                 </div>
-                <div className="mt-1 max-w-3xl text-sm text-white/65">
-                  Se vuoi, puoi farti preparare un giro operativo o una bozza
-                  briefing prima di entrare nei moduli veri.
-                </div>
+                <p className="mt-1 text-sm leading-6 text-white/65">
+                  Parti dalla squadra. Prima controlla chi c&apos;è davvero sul
+                  turno, poi prosegui con reparti, sala, strumenti, briefing e
+                  HACCP finale.
+                </p>
               </div>
 
               <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => props.setActiveStepAction("staff")}
+                  className="inline-flex items-center gap-2 rounded-2xl bg-cyan-400 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300"
+                >
+                  Vai a Squadra
+                  <Users2 className="h-4 w-4" />
+                </button>
+
                 <ActionChip
                   icon={BookOpen}
                   label="Apri procedura"
                   onClickAction={() =>
                     props.openDocsAction(
                       "Procedura operativa di apertura servizio, controllo squadra, reparti, sala ed eventi.",
-                    )
-                  }
-                />
-                <ActionChip
-                  icon={MessageCircle}
-                  label="Chiedi all’assistente"
-                  onClickAction={() =>
-                    props.openAssistantAction(
-                      "Aiutami a fare il giro direttivo di apertura: squadra, merci, reparti, sala, eventi, strumenti e briefing finale.",
                     )
                   }
                 />
@@ -235,19 +174,21 @@ export default function ServiceStartStepContent(
 
     case "staff":
       return (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <StepFocusStrip
             kicker="Verifica operativa"
-            title="Controlla la squadra prima di controllare il resto"
-            summary="Questo step serve a capire se il servizio ha davvero copertura sufficiente. Prima leggi le persone, poi il resto del locale."
+            title="Controlla la squadra"
+            summary="Prima di tutto verifica presenze, ritardi e ruoli scoperti."
             tone={props.directorChecks.staff ? "ok" : "warn"}
           />
 
           <StepPanel
             icon={Users2}
             title="Squadra e presenze"
-            description="Verifica presenze reali, ruoli scoperti e criticità da redistribuire subito."
-            statusLabel={props.directorChecks.staff ? "Controllato" : "Da verificare"}
+            description="Leggi le presenze reali e capisci subito se serve redistribuire persone o segnalare criticità."
+            statusLabel={
+              props.directorChecks.staff ? "Controllato" : "Da verificare"
+            }
             statusTone={props.directorChecks.staff ? "ok" : "warn"}
             bullets={[
               "Controlla le presenze reali del turno",
@@ -263,7 +204,7 @@ export default function ServiceStartStepContent(
                 props.setDirectorCheckAction("staff", next)
               }
               label="Segna squadra verificata"
-              hint="Usa questa spunta quando hai letto presenze e criticità e sai già cosa va comunicato nel briefing."
+              hint="Usa questa spunta quando hai controllato presenze e criticità del turno."
             />
           </StepPanel>
         </div>
@@ -271,18 +212,18 @@ export default function ServiceStartStepContent(
 
     case "departments":
       return (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <StepFocusStrip
             kicker="Verifica operativa"
-            title="Fai il giro reparti e scopri cosa manca davvero"
-            summary="Qui il direttore intercetta mancanze, rotture stock e reparti fragili prima che il problema arrivi in sala."
+            title="Fai il giro reparti"
+            summary="Qui intercetti mancanze, rotture stock e reparti fragili prima che il problema arrivi in sala."
             tone={props.directorChecks.departments ? "ok" : "warn"}
           />
 
           <StepPanel
             icon={Package}
             title="Reparti, merci e mancanze"
-            description="Leggi la tenuta dei reparti e segnala subito ciò che può impattare servizio, menu o tempistiche."
+            description="Controlla la tenuta dei reparti e segnala subito ciò che può impattare servizio, menu o tempistiche."
             statusLabel={
               props.directorChecks.departments ? "Controllato" : "Da verificare"
             }
@@ -315,11 +256,11 @@ export default function ServiceStartStepContent(
 
     case "dining":
       return (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <StepFocusStrip
             kicker="Verifica operativa"
-            title="Allinea sala, tavoli, prenotazioni ed eventi"
-            summary="Questo step controlla la superficie visibile del servizio: carico sala, assetto tavoli, richieste particolari ed eventi."
+            title="Controlla sala, tavoli ed eventi"
+            summary="Qui leggi la superficie visibile del servizio: carico sala, assetto tavoli e richieste particolari."
             tone={props.directorChecks.dining ? "ok" : "warn"}
           />
 
@@ -327,7 +268,9 @@ export default function ServiceStartStepContent(
             icon={UtensilsCrossed}
             title="Sala, prenotazioni, tavoli ed eventi"
             description="Controlla assetto sala, distribuzione carico e punti sensibili prima dell’accoglienza."
-            statusLabel={props.directorChecks.dining ? "Controllato" : "Da verificare"}
+            statusLabel={
+              props.directorChecks.dining ? "Controllato" : "Da verificare"
+            }
             statusTone={props.directorChecks.dining ? "ok" : "warn"}
             bullets={[
               "Verifica prenotazioni del giorno e carico previsto",
@@ -363,11 +306,11 @@ export default function ServiceStartStepContent(
 
     case "tools":
       return (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <StepFocusStrip
             kicker="Verifica operativa"
-            title="Togli le sabbie nelle ruote prima dell’apertura"
-            summary="Questo step intercetta i blocchi piccoli ma pericolosi: POS, cassa, palmari, carta, batterie e materiali di servizio."
+            title="Controlla gli strumenti di servizio"
+            summary="Qui togli i blocchi piccoli ma pericolosi: POS, cassa, palmari, carta, batterie e materiali."
             tone={props.directorChecks.tools ? "ok" : "warn"}
           />
 
@@ -375,7 +318,9 @@ export default function ServiceStartStepContent(
             icon={Wallet}
             title="Strumenti di servizio"
             description="Controlla gli strumenti che devono funzionare senza attrito appena il locale apre."
-            statusLabel={props.directorChecks.tools ? "Controllato" : "Da verificare"}
+            statusLabel={
+              props.directorChecks.tools ? "Controllato" : "Da verificare"
+            }
             statusTone={props.directorChecks.tools ? "ok" : "warn"}
             bullets={[
               "Controlla cassa, cambio cash e POS",
@@ -399,10 +344,10 @@ export default function ServiceStartStepContent(
 
     case "briefing":
       return (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <StepFocusStrip
             kicker="Allineamento finale"
-            title="Chiudi il giro e prepara il briefing"
+            title="Prepara il briefing"
             summary="Il briefing arriva adesso, dopo il giro. Prima raccogli i segnali, poi dai al team una direzione chiara."
             tone={props.directorChecks.briefing ? "ok" : "warn"}
           />
@@ -496,10 +441,10 @@ export default function ServiceStartStepContent(
             ];
 
       return (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <StepFocusStrip
             kicker="Controllo specialistico"
-            title="Chiudi il quadro HACCP prima dell’avvio"
+            title="Chiudi il quadro HACCP"
             summary="HACCP resta fondamentale, ma nel percorso del direttore arriva qui: dopo squadra, reparti, sala e briefing."
             tone={
               props.haccpReadinessTone === "ok"
@@ -565,31 +510,30 @@ export default function ServiceStartStepContent(
 
     case "confirmation":
       return (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <StepFocusStrip
             kicker="Conferma ufficiale"
             title="Rileggi il giro e salva l’avvio del turno"
-            summary="Questa è la chiusura operativa del percorso. Prima rileggi cosa è stato davvero verificato, poi conferma l’inizio servizio."
+            summary="Prima rileggi cosa è stato davvero verificato, poi conferma l’inizio servizio."
             tone="ok"
           />
 
-          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-sky-500/20 backdrop-blur">
+          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-cyan-400/20 backdrop-blur">
             <div className="flex items-start gap-4">
-              <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300">
+              <div className="rounded-2xl bg-cyan-500/15 p-3 text-cyan-300">
                 <CheckSquare className="h-5 w-5" />
               </div>
 
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-base font-semibold text-white">
-                    Quadro finale del giro direttivo
+                    Quadro finale del giro
                   </h2>
-                  <span className="rounded-full border border-sky-400/20 bg-sky-500/15 px-2.5 py-1 text-[11px] font-medium text-sky-200">
+                  <span className="rounded-full border border-cyan-400/20 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-medium text-cyan-100">
                     Review
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-white/60">
-                  Ogni blocco qui sotto riporta a uno step reale del percorso.
                   Se qualcosa non ti convince, rientra nello step giusto e
                   sistemalo prima di confermare.
                 </p>
@@ -628,10 +572,10 @@ export default function ServiceStartStepContent(
             </div>
           </section>
 
-          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-sky-500/20 backdrop-blur">
+          <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] ring-1 ring-cyan-400/20 backdrop-blur">
             <div className="flex flex-col gap-4">
               <div className="flex items-start gap-4">
-                <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300">
+                <div className="rounded-2xl bg-cyan-500/15 p-3 text-cyan-300">
                   <Save className="h-5 w-5" />
                 </div>
 
@@ -640,7 +584,7 @@ export default function ServiceStartStepContent(
                     <h2 className="text-base font-semibold text-white">
                       Conferma reale inizio servizio
                     </h2>
-                    <span className="rounded-full border border-sky-400/20 bg-sky-500/15 px-2.5 py-1 text-[11px] font-medium text-sky-200">
+                    <span className="rounded-full border border-cyan-400/20 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-medium text-cyan-100">
                       Persistenza attiva
                     </span>
                   </div>
@@ -714,7 +658,7 @@ export default function ServiceStartStepContent(
                                 e.target.checked,
                               )
                             }
-                            className="mt-1 h-4 w-4 rounded border-white/20 bg-slate-950 text-sky-500"
+                            className="mt-1 h-4 w-4 rounded border-white/20 bg-slate-950 text-cyan-400"
                           />
                           <div>
                             <div className="text-sm font-semibold text-white">
@@ -771,7 +715,7 @@ export default function ServiceStartStepContent(
                   type="button"
                   onClick={props.onConfirmStartAction}
                   disabled={props.savingOpening || !props.restaurantId}
-                  className="inline-flex items-center gap-2 rounded-2xl bg-sky-500 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-2xl bg-cyan-400 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <Save className="h-4 w-4" />
                   {props.savingOpening

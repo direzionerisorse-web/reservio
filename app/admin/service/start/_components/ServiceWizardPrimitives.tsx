@@ -46,51 +46,9 @@ function getStepRailLabel(label: string) {
   if (normalized.includes("strument")) return "Strumenti";
   if (normalized.includes("briefing")) return "Briefing";
   if (normalized.includes("haccp")) return "HACCP";
-  if (normalized.includes("conferma")) return "Avvio";
+  if (normalized.includes("conferma")) return "Conferma";
 
   return label;
-}
-
-function getStepMicrocopy<K extends string>(
-  stepKey: K,
-  index: number,
-  total: number,
-) {
-  const position = `Step ${index + 1} di ${total}`;
-
-  switch (String(stepKey)) {
-    case "overview":
-      return `${position} · quadro iniziale`;
-    case "staff":
-      return `${position} · persone e copertura`;
-    case "departments":
-      return `${position} · reparti e mancanze`;
-    case "dining":
-      return `${position} · sala ed eventi`;
-    case "tools":
-      return `${position} · strumenti e supporti`;
-    case "briefing":
-      return `${position} · allineamento team`;
-    case "haccp":
-      return `${position} · verifica finale`;
-    case "confirmation":
-      return `${position} · chiusura avvio`;
-    default:
-      return position;
-  }
-}
-
-function getStepState<K extends string>(
-  steps: Array<WizardStepDef<K>>,
-  activeStepKey: K,
-  stepKey: K,
-) {
-  const activeIndex = steps.findIndex((step) => step.key === activeStepKey);
-  const stepIndex = steps.findIndex((step) => step.key === stepKey);
-
-  if (stepIndex === activeIndex) return "current";
-  if (stepIndex >= 0 && activeIndex >= 0 && stepIndex < activeIndex) return "past";
-  return "upcoming";
 }
 
 function getIntroEyebrowTone(eyebrow: string) {
@@ -154,16 +112,18 @@ export function WizardStepsNav<K extends string>(props: {
     (step) => step.key === props.activeStepKey,
   );
   const totalSteps = props.steps.length;
+  const progressPercent =
+    activeIndex >= 0 ? ((activeIndex + 1) / totalSteps) * 100 : 0;
 
   return (
-    <section className="overflow-hidden rounded-[28px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.06),rgba(255,255,255,0.02))] p-4 shadow-[0_20px_70px_rgba(0,0,0,0.28)] backdrop-blur md:p-5">
-      <div className="flex flex-col gap-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+    <section className="rounded-[28px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.025))] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] backdrop-blur">
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl">
             <div className="text-[11px] font-semibold uppercase tracking-[0.22em] text-cyan-100/75">
-              Director Flow Rail
+              Percorso servizio
             </div>
-            <div className="mt-2 text-base font-semibold text-white md:text-lg">
+            <div className="mt-2 text-xl font-semibold text-white">
               {props.title}
             </div>
             <div className="mt-1 text-sm leading-6 text-white/60">
@@ -171,115 +131,45 @@ export function WizardStepsNav<K extends string>(props: {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:min-w-[320px] lg:grid-cols-3">
-            <div className="rounded-2xl border border-white/10 bg-black/20 px-4 py-3">
-              <div className="text-[11px] uppercase tracking-[0.18em] text-white/40">
-                Percorso
-              </div>
-              <div className="mt-1 text-sm font-semibold text-white">
-                Apertura servizio
-              </div>
+          <div className="rounded-2xl border border-white/10 bg-black/20 px-4 py-3">
+            <div className="text-[11px] uppercase tracking-[0.18em] text-white/40">
+              Avanzamento
             </div>
-            <div className="rounded-2xl border border-sky-400/20 bg-sky-500/10 px-4 py-3">
-              <div className="text-[11px] uppercase tracking-[0.18em] text-sky-100/70">
-                Fase attuale
-              </div>
-              <div className="mt-1 text-sm font-semibold text-white">
-                {activeIndex >= 0 ? `Step ${activeIndex + 1} di ${totalSteps}` : "Percorso"}
-              </div>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-black/20 px-4 py-3 col-span-2 sm:col-span-1">
-              <div className="text-[11px] uppercase tracking-[0.18em] text-white/40">
-                Focus
-              </div>
-              <div className="mt-1 text-sm font-semibold text-white">
-                {props.steps[activeIndex]?.label ?? "Giro operativo"}
-              </div>
+            <div className="mt-1 text-sm font-semibold text-white">
+              {activeIndex >= 0
+                ? `Step ${activeIndex + 1} di ${totalSteps}`
+                : "Percorso"}
             </div>
           </div>
         </div>
 
-        <div className="overflow-x-auto pb-1">
-          <div className="flex min-w-max items-stretch gap-0">
-            {props.steps.map((step, index) => {
-              const state = getStepState(
-                props.steps,
-                props.activeStepKey,
-                step.key,
-              );
-              const isCurrent = state === "current";
-              const isPast = state === "past";
+        <div className="h-2 overflow-hidden rounded-full bg-white/10">
+          <div
+            className="h-full rounded-full bg-cyan-400 transition-all duration-300"
+            style={{ width: `${progressPercent}%` }}
+          />
+        </div>
 
+        <div className="overflow-x-auto pb-1">
+          <div className="flex min-w-max gap-2">
+            {props.steps.map((step) => {
+              const isActive = step.key === props.activeStepKey;
               const railLabel = getStepRailLabel(step.label);
-              const microcopy = getStepMicrocopy(step.key, index, totalSteps);
 
               return (
-                <div
+                <button
                   key={step.key}
-                  className="flex min-w-[180px] flex-1 items-center"
+                  type="button"
+                  onClick={() => props.onChangeAction(step.key)}
+                  aria-current={isActive ? "step" : undefined}
+                  className={`rounded-2xl border px-4 py-3 text-sm font-medium transition ${
+                    isActive
+                      ? "border-cyan-400/30 bg-cyan-500/15 text-white shadow-[0_8px_24px_rgba(34,211,238,0.16)]"
+                      : "border-white/10 bg-white/5 text-white/72 hover:bg-white/10 hover:text-white"
+                  }`}
                 >
-                  <button
-                    type="button"
-                    onClick={() => props.onChangeAction(step.key)}
-                    aria-current={isCurrent ? "step" : undefined}
-                    className={`group relative w-full rounded-[24px] border px-4 py-4 text-left transition-all duration-200 ${
-                      isCurrent
-                        ? "border-sky-400/30 bg-[linear-gradient(180deg,rgba(14,165,233,0.18),rgba(59,130,246,0.08))] text-white shadow-[0_16px_40px_rgba(14,165,233,0.18)]"
-                        : isPast
-                          ? "border-emerald-400/18 bg-[linear-gradient(180deg,rgba(16,185,129,0.10),rgba(255,255,255,0.02))] text-white/88 hover:border-emerald-300/25 hover:bg-emerald-500/10"
-                          : "border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.04),rgba(255,255,255,0.02))] text-white/72 hover:border-white/15 hover:bg-white/[0.06] hover:text-white"
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <div
-                          className={`text-[11px] font-semibold uppercase tracking-[0.18em] ${
-                            isCurrent
-                              ? "text-sky-100/80"
-                              : isPast
-                                ? "text-emerald-100/70"
-                                : "text-white/38"
-                          }`}
-                        >
-                          {microcopy}
-                        </div>
-                        <div className="mt-2 text-[15px] font-semibold">
-                          {railLabel}
-                        </div>
-                      </div>
-
-                      <div
-                        className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl border text-xs font-semibold ${
-                          isCurrent
-                            ? "border-sky-300/30 bg-sky-300/15 text-sky-50"
-                            : isPast
-                              ? "border-emerald-300/25 bg-emerald-300/12 text-emerald-50"
-                              : "border-white/10 bg-white/5 text-white/55"
-                        }`}
-                      >
-                        {isPast ? (
-                          <CheckCircle2 className="h-4 w-4" />
-                        ) : (
-                          <span>{String(index + 1).padStart(2, "0")}</span>
-                        )}
-                      </div>
-                    </div>
-                  </button>
-
-                  {index < props.steps.length - 1 ? (
-                    <div className="mx-2 hidden h-[2px] w-10 shrink-0 rounded-full md:block">
-                      <div
-                        className={`h-full w-full rounded-full ${
-                          isPast
-                            ? "bg-gradient-to-r from-emerald-400/60 to-white/10"
-                            : isCurrent
-                              ? "bg-gradient-to-r from-sky-400/70 to-white/10"
-                              : "bg-white/10"
-                        }`}
-                      />
-                    </div>
-                  ) : null}
-                </div>
+                  {railLabel}
+                </button>
               );
             })}
           </div>
@@ -297,41 +187,19 @@ export function WizardStepIntro(props: {
   const eyebrowTone = getIntroEyebrowTone(props.eyebrow);
 
   return (
-    <section className="rounded-[28px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.06),rgba(255,255,255,0.025))] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] backdrop-blur md:p-6">
-      <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-        <div className="min-w-0 flex-1">
-          <div
-            className={`inline-flex rounded-full border px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.22em] ${eyebrowTone}`}
-          >
-            {props.eyebrow}
-          </div>
-          <h2 className="mt-4 max-w-4xl text-2xl font-semibold tracking-tight text-white md:text-[2rem]">
-            {props.title}
-          </h2>
-          <p className="mt-3 max-w-3xl text-sm leading-6 text-white/65 md:text-[15px]">
-            {props.subtitle}
-          </p>
+    <section className="rounded-[28px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.025))] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] backdrop-blur">
+      <div className="min-w-0">
+        <div
+          className={`inline-flex rounded-full border px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.22em] ${eyebrowTone}`}
+        >
+          {props.eyebrow}
         </div>
-
-        <div className="grid min-w-[240px] grid-cols-1 gap-3 sm:grid-cols-2 lg:w-[320px] lg:grid-cols-1">
-          <div className="rounded-2xl border border-white/10 bg-black/20 px-4 py-3">
-            <div className="text-[11px] uppercase tracking-[0.18em] text-white/40">
-              Modalità
-            </div>
-            <div className="mt-1 text-sm font-semibold text-white">
-              Giro direttivo guidato
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-white/10 bg-black/20 px-4 py-3">
-            <div className="text-[11px] uppercase tracking-[0.18em] text-white/40">
-              Obiettivo
-            </div>
-            <div className="mt-1 text-sm font-semibold text-white">
-              Decisione chiara prima dell&apos;avvio
-            </div>
-          </div>
-        </div>
+        <h2 className="mt-4 max-w-4xl text-2xl font-semibold tracking-tight text-white">
+          {props.title}
+        </h2>
+        <p className="mt-2 max-w-3xl text-sm leading-6 text-white/65">
+          {props.subtitle}
+        </p>
       </div>
     </section>
   );
@@ -352,28 +220,13 @@ export function WizardStepFooter<K extends string>(props: {
       : null;
 
   return (
-    <section className="rounded-[28px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.025))] p-4 shadow-[0_20px_70px_rgba(0,0,0,0.25)] backdrop-blur md:p-5">
+    <section className="rounded-[28px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.025))] p-4 shadow-[0_20px_70px_rgba(0,0,0,0.25)] backdrop-blur">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-          <div className="rounded-2xl border border-white/10 bg-black/20 px-4 py-3">
-            <div className="text-[11px] uppercase tracking-[0.18em] text-white/40">
-              Posizione
-            </div>
-            <div className="mt-1 text-sm font-semibold text-white">
-              {currentIndex >= 0
-                ? `Step ${currentIndex + 1} di ${props.steps.length}`
-                : "Percorso attivo"}
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-sky-400/20 bg-sky-500/10 px-4 py-3">
-            <div className="text-[11px] uppercase tracking-[0.18em] text-sky-100/70">
-              Focus attuale
-            </div>
-            <div className="mt-1 text-sm font-semibold text-white">
-              {props.steps[currentIndex]?.label ?? "Giro operativo"}
-            </div>
-          </div>
+        <div className="text-sm text-white/60">
+          Passo attivo:{" "}
+          <span className="font-semibold text-white">
+            {props.steps[currentIndex]?.label ?? "Percorso"}
+          </span>
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -386,16 +239,16 @@ export function WizardStepFooter<K extends string>(props: {
             className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-medium text-white/80 transition hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
           >
             <ChevronLeft className="h-4 w-4" />
-            Step precedente
+            Indietro
           </button>
 
           <button
             type="button"
             onClick={() => nextStep && props.onChangeAction(nextStep.key)}
             disabled={!nextStep}
-            className="inline-flex items-center gap-2 rounded-2xl bg-sky-500 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex items-center gap-2 rounded-2xl bg-cyan-400 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            Step successivo
+            Avanti
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>
@@ -431,7 +284,7 @@ export function StepPanel(props: {
   return (
     <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_70px_rgba(0,0,0,0.25)] backdrop-blur">
       <div className="flex items-start gap-4">
-        <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-300">
+        <div className="rounded-2xl bg-cyan-500/15 p-3 text-cyan-300">
           <Icon className="h-5 w-5" />
         </div>
 
@@ -469,7 +322,7 @@ export function StepPanel(props: {
           {props.primaryHref && props.primaryActionLabel ? (
             <Link
               href={props.primaryHref}
-              className="inline-flex items-center gap-2 rounded-2xl bg-sky-500 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-sky-400"
+              className="inline-flex items-center gap-2 rounded-2xl bg-cyan-400 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300"
             >
               {props.primaryActionLabel}
               <ArrowRight className="h-4 w-4" />
@@ -505,7 +358,7 @@ export function StepChecklistToggle(props: {
         type="checkbox"
         checked={props.checked}
         onChange={(e) => props.onChangeAction(e.target.checked)}
-        className="mt-1 h-4 w-4 rounded border-white/20 bg-slate-950 text-sky-500"
+        className="mt-1 h-4 w-4 rounded border-white/20 bg-slate-950 text-cyan-400"
       />
       <div>
         <div className="text-sm font-semibold text-white">{props.label}</div>
@@ -571,7 +424,7 @@ export function ServiceOpeningRadar(props: {
           : "warn";
 
   return (
-    <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 shadow-[0_20px_80px_rgba(0,0,0,0.35)]">
+    <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-[0_20px_80px_rgba(0,0,0,0.32)]">
       <div className="flex items-start gap-4">
         <div className="rounded-2xl bg-cyan-500/15 p-3 text-cyan-300">
           <Radar className="h-5 w-5" />
@@ -582,26 +435,25 @@ export function ServiceOpeningRadar(props: {
             Quadro rapido del pre-servizio
           </h2>
           <p className="mt-1 text-sm text-white/60">
-            Qui non devi lavorare tutto. Devi capire dove andare adesso, cosa
-            manca e cosa va chiuso prima di aprire.
+            Guarda lo stato del locale e poi passa subito al primo controllo.
           </p>
 
-          <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
             <OverviewCard
               title="Percorso"
               value="Giro direttivo"
-              hint="Squadra, reparti, sala, strumenti, briefing e conferma finale."
+              hint="Un controllo alla volta."
             />
             <OverviewCard
               title="Reparti"
               value={repartiValue}
-              hint="Base operativa per riordini, criticità e coordinamento."
+              hint="Base operativa del servizio."
               tone={repartiTone}
             />
             <OverviewCard
               title="HACCP"
               value={haccpValue}
-              hint="Controllo presente, ma non più al centro del pre-servizio."
+              hint="Stato iniziale del controllo."
               tone={
                 haccpTone === "ok"
                   ? "ok"
@@ -615,26 +467,9 @@ export function ServiceOpeningRadar(props: {
             <OverviewCard
               title="Esito atteso"
               value="Locale pronto"
-              hint="Ogni step deve portarti a una decisione chiara, non a una schermata piena."
+              hint="Apri solo quando il quadro è chiaro."
               tone="ok"
             />
-          </div>
-
-          <div className="mt-5 rounded-2xl border border-white/10 bg-black/20 p-4 text-sm leading-6 text-white/70">
-            Il percorso corretto è questo: controlli la{" "}
-            <span className="font-semibold text-white">squadra</span>, fai il
-            giro <span className="font-semibold text-white">reparti e merci</span>
-            , verifichi{" "}
-            <span className="font-semibold text-white">
-              sala, prenotazioni ed eventi
-            </span>
-            , controlli gli{" "}
-            <span className="font-semibold text-white">
-              strumenti di servizio
-            </span>
-            , fai il <span className="font-semibold text-white">briefing</span>,
-            poi chiudi con{" "}
-            <span className="font-semibold text-white">conferma apertura</span>.
           </div>
         </div>
       </div>
