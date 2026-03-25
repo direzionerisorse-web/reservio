@@ -758,7 +758,7 @@ export default function AdminDocsPage() {
         throw new Error("Ristorante non selezionato.");
       }
 
-      const batchLimit = 8;
+      const batchLimit = 4;
       let done = false;
       let safety = 0;
 
