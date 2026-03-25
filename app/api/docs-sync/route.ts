@@ -778,6 +778,26 @@ async function deactivateActiveForSection(sb: any, restaurantId: string, section
   if (error) throw error;
 }
 
+async function getActiveStructuredSectionKeys(sb: any, restaurantId: string): Promise<Set<string>> {
+  const { data, error } = await sb
+    .from("ai_docs")
+    .select("section, is_active, meta")
+    .eq("restaurant_id", restaurantId)
+    .eq("is_active", true);
+
+  if (error) throw error;
+
+  const out = new Set<string>();
+  for (const row of data || []) {
+    const section = String(row?.section || "").trim();
+    const chapterId = String(row?.meta?.chapter_id || "").trim();
+    if (section.toUpperCase().startsWith("AUTO:") && chapterId) {
+      out.add(section);
+    }
+  }
+  return out;
+}
+
 // -----------------------------
 //  POST: rigenera documentazione (manual-only, membership-first, fail-closed)
 // -----------------------------
@@ -883,29 +903,38 @@ export async function POST(req: Request) {
     const allChapters: OutlineChapter[] = FIXED_OUTLINE.map(ensureChapterDefaults);
 
     const { searchParams } = new URL(req.url);
+    const chapterLimit = safeBatchNumber(searchParams.get("limit"), 4, 1, 6);
+
+    const activeStructuredKeys = await getActiveStructuredSectionKeys(sb, restaurantId);
+
+    const pendingChapters = allChapters.filter((ch) => {
+      const sectionKey = `AUTO:${ch.id}`;
+      return !activeStructuredKeys.has(sectionKey);
+    });
+
     const chapterOffset = safeBatchNumber(
       searchParams.get("offset"),
       0,
       0,
-      Math.max(0, allChapters.length),
+      Math.max(0, pendingChapters.length),
     );
-    const chapterLimit = safeBatchNumber(searchParams.get("limit"), 4, 1, 6);
 
-    const finalChapters: OutlineChapter[] = allChapters.slice(
+    const finalChapters: OutlineChapter[] = pendingChapters.slice(
       chapterOffset,
-      Math.min(allChapters.length, chapterOffset + chapterLimit),
+      Math.min(pendingChapters.length, chapterOffset + chapterLimit),
     );
 
     if (finalChapters.length === 0) {
       return NextResponse.json(
         {
           ok: true,
-          message: "Nessun capitolo da generare in questo batch.",
+          message: "Nessun capitolo mancante da generare in questo batch.",
           restaurantId,
           restaurantIdSource: ridInfo.source,
           files_scanned: filesRel.length,
           chapters_total: 0,
           all_chapters_total: allChapters.length,
+          pending_chapters_total: pendingChapters.length,
           batch_offset: chapterOffset,
           batch_limit: chapterLimit,
           batch_count: 0,
@@ -934,13 +963,14 @@ export async function POST(req: Request) {
 
     for (let i = 0; i < finalChapters.length; i++) {
       const ch = finalChapters[i];
-     
+
       console.log("[docs-sync] chapter:start", {
-  chapter_id: ch.id,
-  chapter_title: ch.title,
-  batch_offset: chapterOffset,
-  batch_limit: chapterLimit,
-});
+        chapter_id: ch.id,
+        chapter_title: ch.title,
+        batch_offset: chapterOffset,
+        batch_limit: chapterLimit,
+        pending_chapters_total: pendingChapters.length,
+      });
 
       const pickedFiles = pickFilesForChapter(filesRel, ch.id);
       const chapterTextFull = buildChapterText(rootDir, pickedFiles);
@@ -956,12 +986,12 @@ export async function POST(req: Request) {
       if (!res.ok) {
         const rateLimited = isRateLimitError((res as any).error);
 
-console.error("[docs-sync] chapter:error", {
-  chapter_id: ch.id,
-  chapter_title: ch.title,
-  error_hint: rateLimited ? "rate-limit" : "temporaneo",
-  source_files_count: pickedFiles.length,
-});
+        console.error("[docs-sync] chapter:error", {
+          chapter_id: ch.id,
+          chapter_title: ch.title,
+          error_hint: rateLimited ? "rate-limit" : "temporaneo",
+          source_files_count: pickedFiles.length,
+        });
 
         generated.push({
           chapter: ch,
@@ -986,6 +1016,14 @@ console.error("[docs-sync] chapter:error", {
         .trim();
 
       if (looksLikeRateLimitContent(cleaned)) {
+        console.error("[docs-sync] chapter:error", {
+          chapter_id: ch.id,
+          chapter_title: ch.title,
+          error_hint: "rate-limit",
+          source_files_count: pickedFiles.length,
+          content_length: cleaned.length,
+        });
+
         generated.push({
           chapter: ch,
           content: "",
@@ -998,6 +1036,14 @@ console.error("[docs-sync] chapter:error", {
       }
 
       if (!cleaned || cleaned.length < 200) {
+        console.error("[docs-sync] chapter:error", {
+          chapter_id: ch.id,
+          chapter_title: ch.title,
+          error_hint: "contenuto-mancante",
+          source_files_count: pickedFiles.length,
+          content_length: cleaned.length,
+        });
+
         generated.push({
           chapter: ch,
           content: "",
@@ -1006,13 +1052,6 @@ console.error("[docs-sync] chapter:error", {
           status: "error",
           error_hint: "contenuto-mancante",
         });
-        console.error("[docs-sync] chapter:error", {
-  chapter_id: ch.id,
-  chapter_title: ch.title,
-  error_hint: "contenuto-mancante",
-  source_files_count: pickedFiles.length,
-  content_length: cleaned.length,
-});
         continue;
       }
 
@@ -1027,29 +1066,33 @@ console.error("[docs-sync] chapter:error", {
 
     const okItems = generated.filter((g) => g.status === "ok");
     if (okItems.length === 0) {
-  return NextResponse.json(
-    {
-      ok: false,
-      error: "In questo momento non è possibile aggiornare il manuale. Riprova tra poco.",
-      restaurantId,
-      restaurantIdSource: ridInfo.source,
-      all_chapters_total: allChapters.length,
-      batch_offset: chapterOffset,
-      batch_limit: chapterLimit,
-      batch_count: finalChapters.length,
-      batch_done: false,
-      next_offset: chapterOffset + finalChapters.length,
-      debug_details: generated.map((g) => ({
-        chapter_id: g.chapter.id,
-        chapter_title: g.chapter.title,
-        status: g.status,
-        error_hint: g.error_hint || null,
-        source_files_count: g.source_files.length,
-        content_length: g.content.length,
-      })),
-    },
-    { status: 200 },
-  );
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "In questo momento non è possibile aggiornare il manuale. Riprova tra poco.",
+          restaurantId,
+          restaurantIdSource: ridInfo.source,
+          all_chapters_total: allChapters.length,
+          pending_chapters_total: pendingChapters.length,
+          batch_offset: chapterOffset,
+          batch_limit: chapterLimit,
+          batch_count: finalChapters.length,
+          batch_done: false,
+          next_offset:
+            chapterOffset + finalChapters.length >= pendingChapters.length
+              ? null
+              : chapterOffset + finalChapters.length,
+          debug_details: generated.map((g) => ({
+            chapter_id: g.chapter.id,
+            chapter_title: g.chapter.title,
+            status: g.status,
+            error_hint: g.error_hint || null,
+            source_files_count: g.source_files.length,
+            content_length: g.content.length,
+          })),
+        },
+        { status: 200 },
+      );
     }
 
     // 4) WRITE STRATEGY ENTERPRISE:
@@ -1109,7 +1152,7 @@ console.error("[docs-sync] chapter:error", {
       const meta = {
         chapter_id: g.chapter.id,
         chapter_title: g.chapter.title,
-        chapter_order: chapterOffset + idx + 1,
+        chapter_order: allChapters.findIndex((ch) => ch.id === g.chapter.id) + 1,
         display_title: g.chapter.title,
         status: "ok",
         error_hint: null,
@@ -1148,7 +1191,7 @@ console.error("[docs-sync] chapter:error", {
     }
 
     const nextOffset =
-      chapterOffset + finalChapters.length >= allChapters.length
+      chapterOffset + finalChapters.length >= pendingChapters.length
         ? null
         : chapterOffset + finalChapters.length;
 
@@ -1161,6 +1204,7 @@ console.error("[docs-sync] chapter:error", {
         files_scanned: filesRel.length,
         chapters_total: finalChapters.length,
         all_chapters_total: allChapters.length,
+        pending_chapters_total: pendingChapters.length,
         batch_offset: chapterOffset,
         batch_limit: chapterLimit,
         batch_count: finalChapters.length,
@@ -1207,7 +1251,7 @@ export async function GET(req: Request) {
     restaurantIdDetected: ridInfo.restaurantId || null,
     restaurantIdSource: ridInfo.source,
     queryRestaurantIdEnabled: canUseQueryRestaurantId(),
-    mode: "versioning+active+hash+batched",
+    mode: "versioning+active+hash+batched+missing-only",
     guardrails: {
       manual_header: `${MANUAL_HEADER_NAME}: ${MANUAL_HEADER_VALUE}`,
       secret_header: SECRET_HEADER_NAME,
