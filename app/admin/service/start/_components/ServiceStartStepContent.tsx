@@ -30,6 +30,9 @@ import type {
   HaccpReadinessTone,
   OpeningStatus,
   StartStepKey,
+  ToolCheckKey,
+  ToolCheckState,
+  ToolChecksRecord,
 } from "./serviceStartTypes";
 
 type ServiceStartStepContentProps = {
@@ -65,24 +68,18 @@ type ServiceStartStepContentProps = {
   restaurantId: string | null | undefined;
   serviceDate: string;
   onConfirmStartAction: () => void;
+  toolChecks: ToolChecksRecord;
+  setToolCheckStatusAction: (
+    key: ToolCheckKey,
+    status: ToolCheckState["status"],
+  ) => void;
+  setToolCheckNoteAction: (key: ToolCheckKey, note: string) => void;
 };
 
 type WizardWorkspace = {
   title: string;
   href: string;
   stepLabel: string;
-};
-
-type ToolCheckKey =
-  | "cash"
-  | "pos"
-  | "devices"
-  | "printers"
-  | "materials";
-
-type ToolCheckState = {
-  status: "unknown" | "ok" | "ko";
-  note: string;
 };
 
 function buildReturnHref(
@@ -321,14 +318,6 @@ export default function ServiceStartStepContent(
 ) {
   const [workspace, setWorkspace] = useState<WizardWorkspace | null>(null);
 
-  const [toolChecks, setToolChecks] = useState<Record<ToolCheckKey, ToolCheckState>>({
-    cash: { status: "unknown", note: "" },
-    pos: { status: "unknown", note: "" },
-    devices: { status: "unknown", note: "" },
-    printers: { status: "unknown", note: "" },
-    materials: { status: "unknown", note: "" },
-  });
-
   const staffScheduleHref = buildReturnHref(
     "/admin/staff/schedule",
     "staff",
@@ -385,15 +374,16 @@ export default function ServiceStartStepContent(
 
   const toolKoCount = useMemo(
     () =>
-      Object.values(toolChecks).filter((item) => item.status === "ko").length,
-    [toolChecks],
+      Object.values(props.toolChecks).filter((item) => item.status === "ko")
+        .length,
+    [props.toolChecks],
   );
 
   const toolAnsweredCount = useMemo(
     () =>
-      Object.values(toolChecks).filter((item) => item.status !== "unknown")
+      Object.values(props.toolChecks).filter((item) => item.status !== "unknown")
         .length,
-    [toolChecks],
+    [props.toolChecks],
   );
 
   const openWorkspace = (title: string, href: string, stepLabel: string) => {
@@ -401,30 +391,6 @@ export default function ServiceStartStepContent(
     if (typeof window !== "undefined") {
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
-  };
-
-  const setToolCheckStatus = (
-    key: ToolCheckKey,
-    status: ToolCheckState["status"],
-  ) => {
-    setToolChecks((prev) => ({
-      ...prev,
-      [key]: {
-        ...prev[key],
-        status,
-        note: status === "ko" ? prev[key].note : "",
-      },
-    }));
-  };
-
-  const setToolCheckNote = (key: ToolCheckKey, note: string) => {
-    setToolChecks((prev) => ({
-      ...prev,
-      [key]: {
-        ...prev[key],
-        note,
-      },
-    }));
   };
 
   return (
@@ -723,41 +689,61 @@ export default function ServiceStartStepContent(
               <ToolDecisionRow
                 title="Cassa e cambio"
                 hint="Verifica apertura cassa, fondo e disponibilità operativa."
-                value={toolChecks.cash}
-                onSetStatus={(status) => setToolCheckStatus("cash", status)}
-                onSetNote={(value) => setToolCheckNote("cash", value)}
+                value={props.toolChecks.cash}
+                onSetStatus={(status) =>
+                  props.setToolCheckStatusAction("cash", status)
+                }
+                onSetNote={(value) =>
+                  props.setToolCheckNoteAction("cash", value)
+                }
               />
 
               <ToolDecisionRow
                 title="POS"
                 hint="Controlla che i terminali siano disponibili e funzionanti."
-                value={toolChecks.pos}
-                onSetStatus={(status) => setToolCheckStatus("pos", status)}
-                onSetNote={(value) => setToolCheckNote("pos", value)}
+                value={props.toolChecks.pos}
+                onSetStatus={(status) =>
+                  props.setToolCheckStatusAction("pos", status)
+                }
+                onSetNote={(value) =>
+                  props.setToolCheckNoteAction("pos", value)
+                }
               />
 
               <ToolDecisionRow
                 title="Palmari e dispositivi"
                 hint="Verifica batterie, accesso e disponibilità dei dispositivi."
-                value={toolChecks.devices}
-                onSetStatus={(status) => setToolCheckStatus("devices", status)}
-                onSetNote={(value) => setToolCheckNote("devices", value)}
+                value={props.toolChecks.devices}
+                onSetStatus={(status) =>
+                  props.setToolCheckStatusAction("devices", status)
+                }
+                onSetNote={(value) =>
+                  props.setToolCheckNoteAction("devices", value)
+                }
               />
 
               <ToolDecisionRow
                 title="Stampanti"
                 hint="Controlla stampa comande, connessioni e stato operativo."
-                value={toolChecks.printers}
-                onSetStatus={(status) => setToolCheckStatus("printers", status)}
-                onSetNote={(value) => setToolCheckNote("printers", value)}
+                value={props.toolChecks.printers}
+                onSetStatus={(status) =>
+                  props.setToolCheckStatusAction("printers", status)
+                }
+                onSetNote={(value) =>
+                  props.setToolCheckNoteAction("printers", value)
+                }
               />
 
               <ToolDecisionRow
                 title="Rotoli carta e materiali"
                 hint="Verifica scorte minime pronte all’apertura."
-                value={toolChecks.materials}
-                onSetStatus={(status) => setToolCheckStatus("materials", status)}
-                onSetNote={(value) => setToolCheckNote("materials", value)}
+                value={props.toolChecks.materials}
+                onSetStatus={(status) =>
+                  props.setToolCheckStatusAction("materials", status)
+                }
+                onSetNote={(value) =>
+                  props.setToolCheckNoteAction("materials", value)
+                }
               />
             </div>
 
@@ -781,9 +767,8 @@ export default function ServiceStartStepContent(
                   <span className="font-semibold text-white">
                     {toolKoCount}
                   </span>{" "}
-                  controlli KO. Questo contenuto va poi fatto convergere nella
-                  memoria operativa del turno e nelle letture Director /
-                  Assistant come parte strutturata dell’apertura.
+                  controlli KO. Queste criticità entrano nel riepilogo reale di
+                  apertura e vengono salvate nella memoria operativa del turno.
                 </CommandNote>
               </div>
             ) : null}

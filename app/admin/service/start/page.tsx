@@ -26,6 +26,9 @@ import type {
   StartStepKey,
   DirectorCheckKey,
   WizardStepDef,
+  ToolCheckKey,
+  ToolCheckState,
+  ToolChecksRecord,
 } from "./_components/serviceStartTypes";
 
 function getRomeISODate() {
@@ -130,6 +133,52 @@ function getHaccpReadinessLabel(state: HaccpOpeningBridgeState) {
   return "Pronto";
 }
 
+function getToolCheckLabel(key: ToolCheckKey) {
+  switch (key) {
+    case "cash":
+      return "Cassa e cambio";
+    case "pos":
+      return "POS";
+    case "devices":
+      return "Palmari e dispositivi";
+    case "printers":
+      return "Stampanti";
+    case "materials":
+      return "Rotoli carta e materiali";
+    default:
+      return key;
+  }
+}
+
+function buildToolChecksSummary(toolChecks: ToolChecksRecord) {
+  const orderedKeys: ToolCheckKey[] = [
+    "cash",
+    "pos",
+    "devices",
+    "printers",
+    "materials",
+  ];
+
+  return orderedKeys
+    .map((key) => {
+      const item = toolChecks[key];
+      const label = getToolCheckLabel(key);
+      const statusLabel =
+        item.status === "ok"
+          ? "OK"
+          : item.status === "ko"
+            ? "KO"
+            : "non verificato";
+
+      const note = item.status === "ko" && item.note.trim()
+        ? ` Nota: ${item.note.trim()}`
+        : "";
+
+      return `${label}: ${statusLabel}.${note}`;
+    })
+    .join("\n");
+}
+
 export default function ServiceStartPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -160,6 +209,14 @@ export default function ServiceStartPage() {
     tools: false,
     briefing: false,
     haccp: false,
+  });
+
+  const [toolChecks, setToolChecks] = useState<ToolChecksRecord>({
+    cash: { status: "unknown", note: "" },
+    pos: { status: "unknown", note: "" },
+    devices: { status: "unknown", note: "" },
+    printers: { status: "unknown", note: "" },
+    materials: { status: "unknown", note: "" },
   });
 
   const [haccpOpeningBridge, setHaccpOpeningBridge] =
@@ -306,6 +363,42 @@ export default function ServiceStartPage() {
     [],
   );
 
+  const setToolCheckStatus = useCallback(
+    (key: ToolCheckKey, status: ToolCheckState["status"]) => {
+      setToolChecks((prev) => ({
+        ...prev,
+        [key]: {
+          ...prev[key],
+          status,
+          note: status === "ko" ? prev[key].note : "",
+        },
+      }));
+    },
+    [],
+  );
+
+  const setToolCheckNote = useCallback((key: ToolCheckKey, note: string) => {
+    setToolChecks((prev) => ({
+      ...prev,
+      [key]: {
+        ...prev[key],
+        note,
+      },
+    }));
+  }, []);
+
+  const toolKoCount = useMemo(
+    () => Object.values(toolChecks).filter((item) => item.status === "ko").length,
+    [toolChecks],
+  );
+
+  const toolAnsweredCount = useMemo(
+    () =>
+      Object.values(toolChecks).filter((item) => item.status !== "unknown")
+        .length,
+    [toolChecks],
+  );
+
   const hasOpeningHaccpIssue = useMemo(() => {
     if (haccpOpeningBridge.loading || !!haccpOpeningBridge.error) return false;
     return (
@@ -372,6 +465,24 @@ export default function ServiceStartPage() {
         );
       }
 
+      const toolChecksSummary = buildToolChecksSummary(toolChecks);
+
+      const toolIssueLines = ([
+        "cash",
+        "pos",
+        "devices",
+        "printers",
+        "materials",
+      ] as ToolCheckKey[])
+        .filter((key) => toolChecks[key].status === "ko")
+        .map((key) => {
+          const item = toolChecks[key];
+          const note = item.note.trim();
+          return note
+            ? `${getToolCheckLabel(key)}: KO. Nota: ${note}`
+            : `${getToolCheckLabel(key)}: KO.`;
+        });
+
       const completionLines = [
         `Squadra verificata: ${directorChecks.staff ? "sì" : "no"}.`,
         `Reparti e merci verificati: ${directorChecks.departments ? "sì" : "no"}.`,
@@ -389,6 +500,10 @@ export default function ServiceStartPage() {
       const openingDetails = [
         `Stato apertura: ${openingStatus === "con_anomalie" ? "con anomalie" : "regolare"}.`,
         completionLines,
+        `Controlli strumenti completati: ${toolAnsweredCount}/5.`,
+        `Controlli strumenti KO: ${toolKoCount}.`,
+        "Quadro strumenti:",
+        toolChecksSummary,
         cleanOpeningNote ? `Nota responsabile: ${cleanOpeningNote}` : "",
         hasHaccpIssue && haccpOverrideEnabled
           ? "Presa in carico responsabile HACCP: sì."
@@ -453,6 +568,35 @@ export default function ServiceStartPage() {
         });
       }
 
+      if (toolIssueLines.length > 0) {
+        memoryRows.push({
+          restaurant_id: restaurantId,
+          shift_id: shift.id,
+          service_date: serviceDate,
+          kind: "service_issue",
+          category: "operations",
+          scope: "service_start_tools",
+          source: "service_start_page",
+          title: "Criticità strumenti di servizio in apertura",
+          summary:
+            toolIssueLines.length === 1
+              ? "Rilevata 1 criticità negli strumenti di servizio in apertura."
+              : `Rilevate ${toolIssueLines.length} criticità negli strumenti di servizio in apertura.`,
+          details: [
+            `Controlli strumenti completati: ${toolAnsweredCount}/5.`,
+            `Criticità strumenti rilevate: ${toolIssueLines.length}.`,
+            ...toolIssueLines,
+            cleanOpeningNote ? `Nota responsabile collegata: ${cleanOpeningNote}` : "",
+            cleanBriefingNote ? `Briefing collegato: ${cleanBriefingNote}` : "",
+          ]
+            .filter(Boolean)
+            .join("\n"),
+          entity_type: "service_shift",
+          entity_id: shift.id,
+          entity_label: serviceDate,
+        });
+      }
+
       if (hasHaccpIssue) {
         const haccpAlertDetails = [
           `Checklist apertura: ${haccpOpeningBridge.openingChecklistStatus}.`,
@@ -465,6 +609,10 @@ export default function ServiceStartPage() {
             : "",
           haccpOpeningBridge.correctiveActionCount > 0
             ? `Azioni correttive registrate: ${haccpOpeningBridge.correctiveActionCount}.`
+            : "",
+          `Controlli strumenti completati: ${toolAnsweredCount}/5.`,
+          toolKoCount > 0
+            ? `Criticità strumenti aperte in parallelo: ${toolKoCount}.`
             : "",
           cleanOpeningNote ? `Nota responsabile: ${cleanOpeningNote}` : "",
           cleanBriefingNote ? `Briefing collegato: ${cleanBriefingNote}` : "",
@@ -522,6 +670,9 @@ export default function ServiceStartPage() {
             haccpOpeningBridge.correctiveActionCount > 0
               ? `Controllare coerenza delle ${haccpOpeningBridge.correctiveActionCount} azioni correttive registrate.`
               : "",
+            toolKoCount > 0
+              ? `Sono presenti anche ${toolKoCount} criticità strumenti da gestire in apertura.`
+              : "",
             cleanOpeningNote
               ? `Nota responsabile collegata: ${cleanOpeningNote}`
               : "",
@@ -560,6 +711,10 @@ export default function ServiceStartPage() {
                 : "",
               haccpOpeningBridge.correctiveActionCount > 0
                 ? `Azioni correttive registrate: ${haccpOpeningBridge.correctiveActionCount}.`
+                : "",
+              `Controlli strumenti completati: ${toolAnsweredCount}/5.`,
+              toolKoCount > 0
+                ? `Criticità strumenti rilevate: ${toolKoCount}.`
                 : "",
               cleanOverrideNote ? `Motivo override: ${cleanOverrideNote}` : "",
               cleanOpeningNote
@@ -613,6 +768,9 @@ export default function ServiceStartPage() {
     openingStatus,
     restaurantId,
     serviceDate,
+    toolAnsweredCount,
+    toolChecks,
+    toolKoCount,
   ]);
 
   useEffect(() => {
@@ -1091,6 +1249,9 @@ export default function ServiceStartPage() {
           restaurantId={restaurantId}
           serviceDate={serviceDate}
           onConfirmStartAction={() => void handleConfirmStart()}
+          toolChecks={toolChecks}
+          setToolCheckStatusAction={setToolCheckStatus}
+          setToolCheckNoteAction={setToolCheckNote}
         />
 
         <WizardStepFooter

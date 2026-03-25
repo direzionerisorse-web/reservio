@@ -93,3 +93,19 @@ export type WizardStepDef<K extends string> = {
 export type StepPanelTone = "neutral" | "ok" | "warn" | "critical";
 
 export type ActionChipIcon = ComponentType<{ className?: string }>;
+
+export type ToolCheckKey =
+  | "cash"
+  | "pos"
+  | "devices"
+  | "printers"
+  | "materials";
+
+export type ToolCheckStatus = "unknown" | "ok" | "ko";
+
+export type ToolCheckState = {
+  status: ToolCheckStatus;
+  note: string;
+};
+
+export type ToolChecksRecord = Record<ToolCheckKey, ToolCheckState>;
