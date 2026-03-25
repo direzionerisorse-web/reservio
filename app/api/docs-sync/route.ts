@@ -567,6 +567,12 @@ function ensureChapterDefaults(ch: OutlineChapter, idx: number): OutlineChapter 
   return { id, title, focus, tags: tags.length ? tags : ["manuale"] };
 }
 
+function safeBatchNumber(v: string | null, def: number, min: number, max: number) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return def;
+  return Math.max(min, Math.min(max, Math.trunc(n)));
+}
+
 function buildChapterPrompt(ch: OutlineChapter, chapterText: string) {
   return `
 Scrivi il capitolo del manuale operativo:
@@ -591,22 +597,74 @@ function pickFilesForChapter(allFilesRel: string[], chapterId: string) {
 
   const matchers: Array<{ id: string; rx: RegExp; fallbackRx?: RegExp }> = [
     { id: "prenotazioni", rx: /(prenot|booking|reservation|guest|pax|calendar|calendario|archivio)/i },
-    { id: "checkin-reception", rx: /(check[\s-]?in|reception|accoglien|arriv|host|front|door)/i, fallbackRx: /(prenot|reservation|guest|pax)/i },
-    { id: "gestione-tavoli", rx: /(gestione[-_ ]?tavol|table(s)?|tavol|occupancy|occupaz|seated|fullyseated|checkout|block|blocked|reserved|arriving)/i, fallbackRx: /(floor|plan|piantina|sala)/i },
-    { id: "assegnazione-tavoli", rx: /(assegn|assign|assignment|n[°o]?\s*tav|table_id|tableid|settable|marktable|unsettable|occupancy|reservation.*table|table.*reservation)/i, fallbackRx: /(tavol|table|occupancy|seated|checkout)/i },
-    { id: "piantina-sala", rx: /(floor[\s-]?plan|piantina|layout|map|canvas|drag|drop|tables?[-_ ]?map|advancedfloorplan|floorplanpage|sala)/i, fallbackRx: /(tavol|table|occupancy)/i },
-    { id: "cockpit-control-center", rx: /(cockpit|control[\s-]?center|live|realtime|timeline|kpi|queue|service|snapshot|rt|channels?)/i, fallbackRx: /(director|ai|analysis)/i },
-    { id: "ordine-di-servizio", rx: /(ordine[-_ ]?di[-_ ]?servizio|service[-_ ]?order|service[-_ ]?queue|queue|tempi|timer|wait|attesa|priorit|pass|bump|course|runner)/i, fallbackRx: /(cockpit|timeline|kpi|service)/i },
+    {
+      id: "checkin-reception",
+      rx: /(check[\s-]?in|reception|accoglien|arriv|host|front|door)/i,
+      fallbackRx: /(prenot|reservation|guest|pax)/i,
+    },
+    {
+      id: "gestione-tavoli",
+      rx: /(gestione[-_ ]?tavol|table(s)?|tavol|occupancy|occupaz|seated|fullyseated|checkout|block|blocked|reserved|arriving)/i,
+      fallbackRx: /(floor|plan|piantina|sala)/i,
+    },
+    {
+      id: "assegnazione-tavoli",
+      rx: /(assegn|assign|assignment|n[°o]?\s*tav|table_id|tableid|settable|marktable|unsettable|occupancy|reservation.*table|table.*reservation)/i,
+      fallbackRx: /(tavol|table|occupancy|seated|checkout)/i,
+    },
+    {
+      id: "piantina-sala",
+      rx: /(floor[\s-]?plan|piantina|layout|map|canvas|drag|drop|tables?[-_ ]?map|advancedfloorplan|floorplanpage|sala)/i,
+      fallbackRx: /(tavol|table|occupancy)/i,
+    },
+    {
+      id: "cockpit-control-center",
+      rx: /(cockpit|control[\s-]?center|live|realtime|timeline|kpi|queue|service|snapshot|rt|channels?)/i,
+      fallbackRx: /(director|ai|analysis)/i,
+    },
+    {
+      id: "ordine-di-servizio",
+      rx: /(ordine[-_ ]?di[-_ ]?servizio|service[-_ ]?order|service[-_ ]?queue|queue|tempi|timer|wait|attesa|priorit|pass|bump|course|runner)/i,
+      fallbackRx: /(cockpit|timeline|kpi|service)/i,
+    },
     { id: "pos", rx: /(pos|receipt|conto|cassa|order|ordine|pagament|payment|checkout|fattur|scontrin)/i },
     { id: "clienti", rx: /(clienti|customers?|rubrica|contacts?|phone|telefono|mail|email|anagrafic|loyalty|fidelity)/i },
-    { id: "staff-hub", rx: /(staff[\s-]?hub|staff|team|persona|users?|ruoli|role|permessi|members)/i, fallbackRx: /(turni|shift|schedule)/i },
-    { id: "turni-presenze", rx: /(turni|shift|schedule|rota|presenz|attendance|timesheet|clock[\s-]?in|clock[\s-]?out)/i, fallbackRx: /(staff|team)/i },
-    { id: "briefing-debrief", rx: /(briefing|debrief|audio|voice|note|memo|report|fine[\s-]?servizio|pre[\s-]?servizio)/i, fallbackRx: /(ops|director|ai|timeline)/i },
-    { id: "ai-director", rx: /(ai|assistant|director|decision|cards?|explain|analysis|ops|memory|knowledge|docs)/i, fallbackRx: /(notify|notific|telegram|whatsapp)/i },
+    {
+      id: "staff-hub",
+      rx: /(staff[\s-]?hub|staff|team|persona|users?|ruoli|role|permessi|members)/i,
+      fallbackRx: /(turni|shift|schedule)/i,
+    },
+    {
+      id: "turni-presenze",
+      rx: /(turni|shift|schedule|rota|presenz|attendance|timesheet|clock[\s-]?in|clock[\s-]?out)/i,
+      fallbackRx: /(staff|team)/i,
+    },
+    {
+      id: "briefing-debrief",
+      rx: /(briefing|debrief|audio|voice|note|memo|report|fine[\s-]?servizio|pre[\s-]?servizio)/i,
+      fallbackRx: /(ops|director|ai|timeline)/i,
+    },
+    {
+      id: "ai-director",
+      rx: /(ai|assistant|director|decision|cards?|explain|analysis|ops|memory|knowledge|docs)/i,
+      fallbackRx: /(notify|notific|telegram|whatsapp)/i,
+    },
     { id: "notifiche", rx: /(telegram|whatsapp|notify|notific|channel|alert|message|sms)/i },
-    { id: "analytics", rx: /(analytics|report|export|stats|metric|chart|graf|kpi|trend)/i, fallbackRx: /(snapshot|history)/i },
-    { id: "impostazioni-iniziali", rx: /(impostazioni|settings|wizard|setup|config|branding|orari|hours|opening|chius|policy)/i, fallbackRx: /(aree|areas?)/i },
-    { id: "gestisci-aree", rx: /(gestisci[-_ ]?aree|aree|areas?|zone|sezioni|rooms?|tables?[-_ ]?areas?)/i, fallbackRx: /(impostazioni|settings|wizard)/i },
+    {
+      id: "analytics",
+      rx: /(analytics|report|export|stats|metric|chart|graf|kpi|trend)/i,
+      fallbackRx: /(snapshot|history)/i,
+    },
+    {
+      id: "impostazioni-iniziali",
+      rx: /(impostazioni|settings|wizard|setup|config|branding|orari|hours|opening|chius|policy)/i,
+      fallbackRx: /(aree|areas?)/i,
+    },
+    {
+      id: "gestisci-aree",
+      rx: /(gestisci[-_ ]?aree|aree|areas?|zone|sezioni|rooms?|tables?[-_ ]?areas?)/i,
+      fallbackRx: /(impostazioni|settings|wizard)/i,
+    },
   ];
 
   const m = matchers.find((x) => id.includes(x.id));
@@ -822,7 +880,47 @@ export async function POST(req: Request) {
     const filesRel = filesAbs.map((p) => path.relative(rootDir, p));
 
     // 2) OUTLINE (FISSO, ENTERPRISE) — il modello NON decide la struttura
-    const finalChapters: OutlineChapter[] = FIXED_OUTLINE.map(ensureChapterDefaults).slice(0, 4);
+    const allChapters: OutlineChapter[] = FIXED_OUTLINE.map(ensureChapterDefaults);
+
+    const { searchParams } = new URL(req.url);
+    const chapterOffset = safeBatchNumber(
+      searchParams.get("offset"),
+      0,
+      0,
+      Math.max(0, allChapters.length),
+    );
+    const chapterLimit = safeBatchNumber(searchParams.get("limit"), 4, 1, 6);
+
+    const finalChapters: OutlineChapter[] = allChapters.slice(
+      chapterOffset,
+      Math.min(allChapters.length, chapterOffset + chapterLimit),
+    );
+
+    if (finalChapters.length === 0) {
+      return NextResponse.json(
+        {
+          ok: true,
+          message: "Nessun capitolo da generare in questo batch.",
+          restaurantId,
+          restaurantIdSource: ridInfo.source,
+          files_scanned: filesRel.length,
+          chapters_total: 0,
+          all_chapters_total: allChapters.length,
+          batch_offset: chapterOffset,
+          batch_limit: chapterLimit,
+          batch_count: 0,
+          batch_done: true,
+          next_offset: null,
+          inserted: 0,
+          updated: 0,
+          unchanged: 0,
+          skipped: 0,
+          section_format: "AUTO:<chapter_id>",
+          details: [],
+        },
+        { status: 200 },
+      );
+    }
 
     // 3) Genero capitoli
     const generated: Array<{
@@ -914,6 +1012,12 @@ export async function POST(req: Request) {
           error: "In questo momento non è possibile aggiornare il manuale. Riprova tra poco.",
           restaurantId,
           restaurantIdSource: ridInfo.source,
+          all_chapters_total: allChapters.length,
+          batch_offset: chapterOffset,
+          batch_limit: chapterLimit,
+          batch_count: finalChapters.length,
+          batch_done: false,
+          next_offset: chapterOffset + finalChapters.length,
         },
         { status: 200 },
       );
@@ -976,7 +1080,7 @@ export async function POST(req: Request) {
       const meta = {
         chapter_id: g.chapter.id,
         chapter_title: g.chapter.title,
-        chapter_order: idx + 1,
+        chapter_order: chapterOffset + idx + 1,
         display_title: g.chapter.title,
         status: "ok",
         error_hint: null,
@@ -1014,6 +1118,11 @@ export async function POST(req: Request) {
       });
     }
 
+    const nextOffset =
+      chapterOffset + finalChapters.length >= allChapters.length
+        ? null
+        : chapterOffset + finalChapters.length;
+
     return NextResponse.json(
       {
         ok: true,
@@ -1022,6 +1131,12 @@ export async function POST(req: Request) {
         restaurantIdSource: ridInfo.source,
         files_scanned: filesRel.length,
         chapters_total: finalChapters.length,
+        all_chapters_total: allChapters.length,
+        batch_offset: chapterOffset,
+        batch_limit: chapterLimit,
+        batch_count: finalChapters.length,
+        batch_done: nextOffset === null,
+        next_offset: nextOffset,
         inserted,
         updated,
         unchanged,
@@ -1063,7 +1178,7 @@ export async function GET(req: Request) {
     restaurantIdDetected: ridInfo.restaurantId || null,
     restaurantIdSource: ridInfo.source,
     queryRestaurantIdEnabled: canUseQueryRestaurantId(),
-    mode: "versioning+active+hash",
+    mode: "versioning+active+hash+batched",
     guardrails: {
       manual_header: `${MANUAL_HEADER_NAME}: ${MANUAL_HEADER_VALUE}`,
       secret_header: SECRET_HEADER_NAME,
