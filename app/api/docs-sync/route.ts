@@ -276,19 +276,26 @@ function isManualTrigger(req: Request) {
 }
 
 function isSecretOk(req: Request) {
-  // in dev non obbligatorio (ma puoi abilitarlo comunque)
-  if (process.env.NODE_ENV !== "production") {
-    const configured = String(process.env[SECRET_ENV_NAME] || "").trim();
-    if (!configured) return true; // no secret configured in dev
-    const got = String(req.headers.get(SECRET_HEADER_NAME) || "").trim();
-    return got && configured && got === configured;
+  const configured = String(process.env[SECRET_ENV_NAME] || "").trim();
+  const got = String(req.headers.get(SECRET_HEADER_NAME) || "").trim();
+
+  // Secret valido: passa sempre
+  if (configured && got && got === configured) return true;
+
+  // Flusso manuale da UI admin:
+  // stesso origin + header manuale presente.
+  // Auth utente e membership vengono comunque verificati dopo.
+  if (isManualTrigger(req) && safeOriginOk(req)) {
+    return true;
   }
 
-  // in prod: obbligatorio se env è presente, altrimenti fail-closed
-  const configured = String(process.env[SECRET_ENV_NAME] || "").trim();
-  if (!configured) return false;
-  const got = String(req.headers.get(SECRET_HEADER_NAME) || "").trim();
-  return got && got === configured;
+  // In dev, se non c'è secret configurato, non blocchiamo.
+  if (process.env.NODE_ENV !== "production" && !configured) {
+    return true;
+  }
+
+  // In tutti gli altri casi: fail-closed.
+  return false;
 }
 
 function applyCooldownOrThrow(key: string) {
@@ -308,12 +315,14 @@ function applyCooldownOrThrow(key: string) {
 
 function safeOriginOk(req: Request) {
   // Best-effort: blocca chiamate cross-site evidenti.
-  // In assenza di NEXT_PUBLIC_SITE_URL, non blocchiamo per non rompere setup locali.
+  // In assenza di NEXT_PUBLIC_SITE_URL / NEXT_PUBLIC_APP_URL,
+  // non blocchiamo per non rompere setup locali.
   const origin = String(req.headers.get("origin") || "").trim();
   const referer = String(req.headers.get("referer") || "").trim();
 
-  const site =
-    String(process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || "").trim();
+  const site = String(
+    process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || "",
+  ).trim();
 
   if (!site) return true;
 
