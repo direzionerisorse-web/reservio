@@ -769,11 +769,14 @@ export default function AdminDocsPage() {
         throw new Error("Ristorante non selezionato.");
       }
 
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: "{}",
-      });
+     const res = await fetch(url, {
+  method: "POST",
+  headers: {
+    "content-type": "application/json",
+    "x-wpx-manual": "1",
+  },
+  body: "{}",
+});
 
       const json = await res.json().catch(() => null);
 
