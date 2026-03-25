@@ -1189,11 +1189,13 @@ export default function ServiceStartPage() {
 
   return (
     <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(56,189,248,0.10),transparent_28%),radial-gradient(circle_at_right,rgba(99,102,241,0.10),transparent_24%),linear-gradient(to_bottom,#0a0f1c,#090d18,#070b14)] text-white">
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
-        <ServiceStartHeader />
+      <div className="mx-auto flex min-h-screen w-full max-w-[1600px] flex-col gap-4 px-3 py-4 sm:gap-5 sm:px-4 sm:py-5 lg:gap-6 lg:px-6 lg:py-6 xl:px-8 2xl:px-10">
+        <div className="w-full">
+          <ServiceStartHeader />
+        </div>
 
         {departmentsError ? (
-          <section className="rounded-3xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100 shadow-[0_20px_70px_rgba(0,0,0,0.25)]">
+          <section className="w-full rounded-3xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-100 shadow-[0_20px_70px_rgba(0,0,0,0.25)] sm:p-5">
             <div className="font-semibold">Attenzione dati operativi</div>
             <div className="mt-1 text-rose-100/85">
               {departmentsError} La pagina resta visibile, ma il flusso reparti
@@ -1202,63 +1204,71 @@ export default function ServiceStartPage() {
           </section>
         ) : null}
 
-        <WizardStepsNav
-          steps={startSteps}
-          activeStepKey={activeStepKey}
-          onChangeAction={setActiveStep}
-          title="Giro direttivo di apertura"
-          description="Un passo alla volta. Qui apri i moduli veri, chiudi i punti critici e poi confermi il turno."
-        />
+        <section className="w-full">
+          <WizardStepsNav
+            steps={startSteps}
+            activeStepKey={activeStepKey}
+            onChangeAction={setActiveStep}
+            title="Giro direttivo di apertura"
+            description="Un passo alla volta. Qui apri i moduli veri, chiudi i punti critici e poi confermi il turno."
+          />
+        </section>
 
-        <WizardStepIntro
-          eyebrow={`Step attivo · ${activeStep.label}`}
-          title={activeStep.title}
-          subtitle={activeStep.subtitle}
-        />
+        <section className="w-full">
+          <WizardStepIntro
+            eyebrow={`Step attivo · ${activeStep.label}`}
+            title={activeStep.title}
+            subtitle={activeStep.subtitle}
+          />
+        </section>
 
-        <ServiceStartStepContent
-          activeStepKey={activeStepKey}
-          departmentNames={departmentNames}
-          departmentsLoading={departmentsLoading}
-          departmentsError={departmentsError}
-          directorChecks={directorChecks}
-          setDirectorCheckAction={setDirectorCheck}
-          briefingNote={briefingNote}
-          setBriefingNoteAction={setBriefingNote}
-          haccpOpeningBridge={haccpOpeningBridge}
-          haccpOpeningUiValue={haccpOpeningUi.value}
-          haccpReadinessTone={haccpReadinessTone}
-          haccpReadinessLabel={haccpReadinessLabel}
-          haccpHubHref={haccpHubHref}
-          openAssistantAction={openAssistant}
-          openDocsAction={openDocs}
-          completionItems={completionItems}
-          setActiveStepAction={setActiveStep}
-          openingStatus={openingStatus}
-          setOpeningStatusAction={setOpeningStatus}
-          openingNote={openingNote}
-          setOpeningNoteAction={setOpeningNote}
-          hasOpeningHaccpIssue={hasOpeningHaccpIssue}
-          haccpOverrideEnabled={haccpOverrideEnabled}
-          setHaccpOverrideEnabledAction={setHaccpOverrideEnabled}
-          haccpOverrideNote={haccpOverrideNote}
-          setHaccpOverrideNoteAction={setHaccpOverrideNote}
-          openingSaveError={openingSaveError}
-          openingSaveSuccess={openingSaveSuccess}
-          savingOpening={savingOpening}
-          restaurantId={restaurantId}
-          serviceDate={serviceDate}
-          onConfirmStartAction={() => void handleConfirmStart()}
-          toolChecks={toolChecks}
-          setToolCheckStatusAction={setToolCheckStatus}
-          setToolCheckNoteAction={setToolCheckNote}
-        />
+        <section className="w-full min-w-0">
+          <ServiceStartStepContent
+            activeStepKey={activeStepKey}
+            departmentNames={departmentNames}
+            departmentsLoading={departmentsLoading}
+            departmentsError={departmentsError}
+            directorChecks={directorChecks}
+            setDirectorCheckAction={setDirectorCheck}
+            briefingNote={briefingNote}
+            setBriefingNoteAction={setBriefingNote}
+            haccpOpeningBridge={haccpOpeningBridge}
+            haccpOpeningUiValue={haccpOpeningUi.value}
+            haccpReadinessTone={haccpReadinessTone}
+            haccpReadinessLabel={haccpReadinessLabel}
+            haccpHubHref={haccpHubHref}
+            openAssistantAction={openAssistant}
+            openDocsAction={openDocs}
+            completionItems={completionItems}
+            setActiveStepAction={setActiveStep}
+            openingStatus={openingStatus}
+            setOpeningStatusAction={setOpeningStatus}
+            openingNote={openingNote}
+            setOpeningNoteAction={setOpeningNote}
+            hasOpeningHaccpIssue={hasOpeningHaccpIssue}
+            haccpOverrideEnabled={haccpOverrideEnabled}
+            setHaccpOverrideEnabledAction={setHaccpOverrideEnabled}
+            haccpOverrideNote={haccpOverrideNote}
+            setHaccpOverrideNoteAction={setHaccpOverrideNote}
+            openingSaveError={openingSaveError}
+            openingSaveSuccess={openingSaveSuccess}
+            savingOpening={savingOpening}
+            restaurantId={restaurantId}
+            serviceDate={serviceDate}
+            onConfirmStartAction={() => void handleConfirmStart()}
+            toolChecks={toolChecks}
+            setToolCheckStatusAction={setToolCheckStatus}
+            setToolCheckNoteAction={setToolCheckNote}
+          />
+        </section>
 
-        <WizardStepFooter
-          steps={startSteps}
-          activeStepKey={activeStepKey}
-          onChangeAction={setActiveStep}
-        />
+        <section className="w-full pb-2 sm:pb-4">
+          <WizardStepFooter
+            steps={startSteps}
+            activeStepKey={activeStepKey}
+            onChangeAction={setActiveStep}
+          />
+        </section>
       </div>
     </main>
   );
