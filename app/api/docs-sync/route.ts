@@ -15,9 +15,9 @@ const VALID_EXT = [".ts", ".tsx", ".js", ".jsx"];
 
 // Limiti e comportamento "enterprise"
 const MAX_FILES = 300;
-const CHUNK_SIZE = 7000;
-const MAX_CHUNKS = 3;
-const MAX_FILES_PER_CHAPTER = 20;
+const CHUNK_SIZE = 3500;
+const MAX_CHUNKS = 2;
+const MAX_FILES_PER_CHAPTER = 8;
 
 // Guard rails "DEV stability"
 const REQUIRE_MANUAL_HEADER = true;
