@@ -950,7 +950,7 @@ export async function POST(req: Request) {
       0,
       Math.max(0, allChapters.length),
     );
-    const chapterLimit = safeBatchNumber(searchParams.get("limit"), 4, 1, 6);
+    const chapterLimit = safeBatchNumber(searchParams.get("limit"), 8, 1, 27);
 
     const finalChapters: OutlineChapter[] = allChapters.slice(
       chapterOffset,
