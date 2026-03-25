@@ -14,10 +14,10 @@ const INCLUDED_DIRS = ["app", "components", "lib"];
 const VALID_EXT = [".ts", ".tsx", ".js", ".jsx"];
 
 // Limiti e comportamento "enterprise"
-const MAX_FILES = 900;
-const CHUNK_SIZE = 11000;
-const MAX_CHUNKS = 10;
-const MAX_FILES_PER_CHAPTER = 60;
+const MAX_FILES = 300;
+const CHUNK_SIZE = 7000;
+const MAX_CHUNKS = 3;
+const MAX_FILES_PER_CHAPTER = 20;
 
 // Guard rails "DEV stability"
 const REQUIRE_MANUAL_HEADER = true;
@@ -822,7 +822,7 @@ export async function POST(req: Request) {
     const filesRel = filesAbs.map((p) => path.relative(rootDir, p));
 
     // 2) OUTLINE (FISSO, ENTERPRISE) — il modello NON decide la struttura
-    const finalChapters: OutlineChapter[] = FIXED_OUTLINE.map(ensureChapterDefaults);
+    const finalChapters: OutlineChapter[] = FIXED_OUTLINE.map(ensureChapterDefaults).slice(0, 4);
 
     // 3) Genero capitoli
     const generated: Array<{
