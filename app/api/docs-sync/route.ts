@@ -934,6 +934,13 @@ export async function POST(req: Request) {
 
     for (let i = 0; i < finalChapters.length; i++) {
       const ch = finalChapters[i];
+     
+      console.log("[docs-sync] chapter:start", {
+  chapter_id: ch.id,
+  chapter_title: ch.title,
+  batch_offset: chapterOffset,
+  batch_limit: chapterLimit,
+});
 
       const pickedFiles = pickFilesForChapter(filesRel, ch.id);
       const chapterTextFull = buildChapterText(rootDir, pickedFiles);
@@ -948,6 +955,14 @@ export async function POST(req: Request) {
 
       if (!res.ok) {
         const rateLimited = isRateLimitError((res as any).error);
+
+console.error("[docs-sync] chapter:error", {
+  chapter_id: ch.id,
+  chapter_title: ch.title,
+  error_hint: rateLimited ? "rate-limit" : "temporaneo",
+  source_files_count: pickedFiles.length,
+});
+
         generated.push({
           chapter: ch,
           content: "",
@@ -991,6 +1006,13 @@ export async function POST(req: Request) {
           status: "error",
           error_hint: "contenuto-mancante",
         });
+        console.error("[docs-sync] chapter:error", {
+  chapter_id: ch.id,
+  chapter_title: ch.title,
+  error_hint: "contenuto-mancante",
+  source_files_count: pickedFiles.length,
+  content_length: cleaned.length,
+});
         continue;
       }
 
@@ -1005,22 +1027,29 @@ export async function POST(req: Request) {
 
     const okItems = generated.filter((g) => g.status === "ok");
     if (okItems.length === 0) {
-      // Non sovrascrivere manuale esistente se oggi non riusciamo
-      return NextResponse.json(
-        {
-          ok: false,
-          error: "In questo momento non è possibile aggiornare il manuale. Riprova tra poco.",
-          restaurantId,
-          restaurantIdSource: ridInfo.source,
-          all_chapters_total: allChapters.length,
-          batch_offset: chapterOffset,
-          batch_limit: chapterLimit,
-          batch_count: finalChapters.length,
-          batch_done: false,
-          next_offset: chapterOffset + finalChapters.length,
-        },
-        { status: 200 },
-      );
+  return NextResponse.json(
+    {
+      ok: false,
+      error: "In questo momento non è possibile aggiornare il manuale. Riprova tra poco.",
+      restaurantId,
+      restaurantIdSource: ridInfo.source,
+      all_chapters_total: allChapters.length,
+      batch_offset: chapterOffset,
+      batch_limit: chapterLimit,
+      batch_count: finalChapters.length,
+      batch_done: false,
+      next_offset: chapterOffset + finalChapters.length,
+      debug_details: generated.map((g) => ({
+        chapter_id: g.chapter.id,
+        chapter_title: g.chapter.title,
+        status: g.status,
+        error_hint: g.error_hint || null,
+        source_files_count: g.source_files.length,
+        content_length: g.content.length,
+      })),
+    },
+    { status: 200 },
+  );
     }
 
     // 4) WRITE STRATEGY ENTERPRISE:
