@@ -46,12 +46,10 @@ function canUseQueryRestaurantId(): boolean {
 function hasExcludedSegment(p: string, segment: string) {
   const norm = String(p || "").replace(/\\/g, "/").toLowerCase();
   const seg = String(segment || "").replace(/\\/g, "/").toLowerCase();
-  // match per "segmento" (evita falsi positivi tipo "my.next.notes")
   return norm.split("/").includes(seg);
 }
 
 function containsExcludedPath(normLower: string, needle: string) {
-  // per casi tipo "supabase/functions"
   return normLower.includes(needle.toLowerCase());
 }
 
@@ -195,9 +193,6 @@ function extractAccessTokenFromCookieHeader(cookieHeader: string | null): string
   if (direct && direct.trim()) return direct.trim();
 
   // 2) cookie "sb-*-auth-token" (Supabase auth helpers)
-  // Valore può essere:
-  // - JSON object { access_token, refresh_token, ... }
-  // - JSON array ["access_token","refresh_token",...]
   const parts = cookieHeader.split(";").map((s) => s.trim());
 
   for (const p of parts) {
@@ -280,22 +275,16 @@ function isSecretOk(req: Request) {
   const configured = String(process.env[SECRET_ENV_NAME] || "").trim();
   const got = String(req.headers.get(SECRET_HEADER_NAME) || "").trim();
 
-  // Secret valido: passa sempre
   if (configured && got && got === configured) return true;
 
-  // Flusso manuale da UI admin:
-  // stesso origin + header manuale presente.
-  // Auth utente e membership vengono comunque verificati dopo.
   if (isManualTrigger(req) && safeOriginOk(req)) {
     return true;
   }
 
-  // In dev, se non c'è secret configurato, non blocchiamo.
   if (process.env.NODE_ENV !== "production" && !configured) {
     return true;
   }
 
-  // In tutti gli altri casi: fail-closed.
   return false;
 }
 
@@ -315,22 +304,13 @@ function applyCooldownOrThrow(key: string) {
 }
 
 function safeOriginOk(req: Request) {
-  // Best-effort: blocca chiamate cross-site evidenti.
-  // In assenza di NEXT_PUBLIC_SITE_URL / NEXT_PUBLIC_APP_URL,
-  // non blocchiamo per non rompere setup locali.
   const origin = String(req.headers.get("origin") || "").trim();
   const referer = String(req.headers.get("referer") || "").trim();
 
-  const site = String(
-    process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || "",
-  ).trim();
+  const site = String(process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || "").trim();
 
   if (!site) return true;
-
-  // in browser, Origin è la check più pulita
   if (origin) return origin.startsWith(site);
-
-  // fallback: referer
   if (referer) return referer.startsWith(site);
 
   return true;
@@ -356,15 +336,16 @@ Regole IMPORTANTI:
 - NON usare termini tecnici di sviluppo o infrastruttura (esempi vietati: Next.js, React, Supabase, RLS, API, endpoint, database, query, hook, componenti, TypeScript, build, deploy).
 - Usa invece parole pratiche: "Schermata", "Menu", "Sezione", "Pulsante", "Filtro", "Lista", "Dettaglio", "Notifica", "Stampa", "Esporta".
 - Niente “rumore”: niente log, stack trace, codici errore, messaggi tecnici.
-- Se qualcosa non è chiaro dal materiale, scrivi: "Funzione in preparazione" e suggerisci cosa controllare nell’operatività.
+- Se qualcosa non è chiaro dal materiale, scrivi: "Funzione in preparazione" oppure "Funzione da verificare in pagina".
+- Non inventare azioni o pulsanti non confermati.
 
 Formato richiesto:
 - Titolo chiaro
 - "A cosa serve"
 - "Dove la trovi"
 - "Come si usa" (passi numerati)
-- "Suggerimenti" (bullet)
-- Se utile: "Possibili problemi (in parole semplici)" senza numeri tecnici (es: "Connessione lenta", "Accesso non autorizzato", "Dati mancanti").
+- "Cosa controllare"
+- "Errori da evitare"
 `.trim();
 
 // -----------------------------
@@ -409,7 +390,7 @@ async function groqChatWithRetry(
     try {
       const chat = await groq.chat.completions.create({
         model: "llama-3.3-70b-versatile",
-        temperature: 0.25,
+        temperature: 0.2,
         messages,
       });
       const text = chat.choices[0]?.message?.content?.trim() || "";
@@ -434,10 +415,19 @@ async function groqChatWithRetry(
 //  Outline & tagging helpers
 // -----------------------------
 type OutlineChapter = {
-  id: string; // stable key
-  title: string; // shown title
-  focus: string; // description
-  tags: string[]; // 3-8 tags
+  id: string;
+  title: string;
+  focus: string;
+  tags: string[];
+};
+
+type CuratedChapterGuide = {
+  routeHint?: string;
+  sidebarPath?: string;
+  purpose?: string;
+  usage?: string[];
+  checks?: string[];
+  avoid?: string[];
 };
 
 const FIXED_OUTLINE: OutlineChapter[] = [
@@ -545,6 +535,166 @@ const FIXED_OUTLINE: OutlineChapter[] = [
   },
 ];
 
+const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuide>> = {
+  prenotazioni: {
+    routeHint: "/admin/reservations / /admin/prenotazioni",
+    sidebarPath: "Prenotazioni -> Calendario / Oggi / Nuova prenotazione / Archivio prenotazioni",
+    purpose:
+      "Gestire prenotazioni, calendario, giornata operativa, nuova prenotazione e storico con linguaggio pratico da ristoratore.",
+    usage: [
+      "Usa Calendario per leggere mese, settimana o lista e capire il carico del giorno.",
+      "Usa Oggi per il colpo d’occhio operativo su persone, confermate, attese e distribuzione per area.",
+      "Usa Nuova prenotazione per inserire manualmente una richiesta controllando prima orario, area e carico del giorno.",
+      "Usa Archivio prenotazioni per rileggere giornate passate e recuperare storico clienti e coperti.",
+    ],
+    checks: [
+      "Controlla sempre data, orario, area e stato prima di salvare.",
+      "Guarda il carico del giorno per evitare squilibri di servizio.",
+    ],
+    avoid: [
+      "Non promettere uno slot solo per accontentare il cliente se area e fascia non reggono.",
+      "Non descrivere funzioni non certe come automazioni avanzate se non emergono chiaramente dal materiale.",
+    ],
+  },
+  "checkin-reception": {
+    routeHint: "/admin/checkin",
+    sidebarPath: "Prenotazioni -> Check-in & Reception",
+    purpose:
+      "Registrare l’arrivo reale del cliente e separare bene ingresso, reception e passaggio alla sala.",
+    usage: [
+      "Apri la schermata di check-in dall’area Prenotazioni.",
+      "Usa scanner QR o verifica nominativo secondo il flusso reale disponibile.",
+      "Registra il check-in e controlla che compaia nella lista del giorno.",
+    ],
+    checks: [
+      "Controlla che l’arrivo risulti davvero registrato nel riepilogo del giorno.",
+      "Usa il check-in per allineare ingresso, tavoli e lettura del servizio.",
+    ],
+    avoid: ["Non trattare il check-in come semplice formalità."],
+  },
+  "gestione-tavoli": {
+    routeHint: "/admin/tables/advanced-page",
+    sidebarPath: "Prenotazioni -> Gestione tavoli",
+    purpose:
+      "Leggere la situazione reale della sala per aree e tavoli, con vista operativa e pannello laterale.",
+    usage: [
+      "Leggi in alto KPI, filtri e stato operativo generale.",
+      "Usa i filtri area per concentrarti sulla zona che ti interessa.",
+      "Clicca un tavolo per aprire dettagli e azioni nel pannello laterale.",
+      "Usa la schermata come console operativa, non come semplice piantina statica.",
+    ],
+    checks: [
+      "Controlla stato tavoli, prenotati in arrivo, offline o bloccati.",
+      "Verifica coerenza tra area filtrata e tavoli mostrati.",
+    ],
+    avoid: [
+      "Non descrivere questa pagina come semplice mappa di layout se il comportamento è realtime operativo.",
+      "Non affermare che si possano creare o eliminare tavoli qui se il materiale non lo conferma chiaramente.",
+    ],
+  },
+  "assegnazione-tavoli": {
+    routeHint: "/admin/tables/advanced-page",
+    sidebarPath: "Prenotazioni -> Gestione tavoli",
+    purpose:
+      "Assegnare un tavolo a una prenotazione e rimetterlo disponibile quando il flusso lo consente.",
+    usage: [
+      "Seleziona il tavolo dalla vista operativa.",
+      "Apri il pannello laterale e usa solo le azioni realmente presenti.",
+      "Collega il tavolo alla prenotazione corretta e ricontrolla area e stato.",
+    ],
+    checks: [
+      "Verifica sempre che la prenotazione associata sia quella giusta.",
+      "Controlla che lo stato del tavolo cambi davvero in modo coerente.",
+    ],
+    avoid: ["Non descrivere pulsanti o flussi non leggibili chiaramente dal materiale."],
+  },
+  "piantina-sala": {
+    routeHint: "/admin/tables/advanced-page",
+    sidebarPath: "Prenotazioni -> Gestione tavoli",
+    purpose:
+      "Visualizzare la sala come griglia operativa dei tavoli, con aree, stato realtime e pannello laterale.",
+    usage: [
+      "Apri Gestione tavoli e usa la vista principale della sala.",
+      "Filtra per area quando vuoi isolare una zona del locale.",
+      "Clicca un tavolo per leggerne i dettagli e usare le azioni rapide presenti.",
+    ],
+    checks: [
+      "Controlla tavoli visibili, occupati, prenotati in arrivo e bloccati.",
+      "Verifica che la lettura della sala corrisponda all’area selezionata.",
+    ],
+    avoid: [
+      "Non scrivere che qui si creano o eliminano tavoli se il materiale non lo dimostra.",
+      "Non chiamarla semplice piantina statica se la pagina è una console operativa realtime.",
+    ],
+  },
+  "cockpit-control-center": {
+    routeHint: "/admin/cockpit-live",
+    sidebarPath: "Dashboard -> Centro di Controllo",
+    purpose:
+      "Usare la cabina di regia operativa del servizio per leggere tavoli, aree, stato sala, pressione e pannello operatore.",
+    usage: [
+      "Leggi in alto i numeri principali del servizio.",
+      "Scendi sulle aree e osserva tavolo per tavolo.",
+      "Quando selezioni un tavolo, usa il pannello laterale per dettagli e azioni rapide reali.",
+    ],
+    checks: [
+      "Controlla aree, pressione del servizio e stato tavoli.",
+      "Usa i filtri per pulire la lettura quando la sala è piena.",
+    ],
+    avoid: ["Non ridurre il Cockpit a semplice dashboard riassuntiva se la pagina è operativa e realtime."],
+  },
+  "ai-director": {
+    routeHint: "/admin/director",
+    sidebarPath: "Dashboard -> Direttore",
+    purpose:
+      "Leggere segnalazioni operative, priorità e dettaglio di supporto per capire dove intervenire prima.",
+    usage: [
+      "Apri Direttore dalla sidebar.",
+      "Filtra per vista, stato o priorità se i volumi sono alti.",
+      "Apri il dettaglio della segnalazione per capire il contesto operativo.",
+    ],
+    checks: ["Concentrati prima su segnalazioni nuove e ad alta priorità."],
+    avoid: ["Non presentare il Direttore come sostituto del manager."],
+  },
+  "staff-hub": {
+    routeHint: "/admin/staff/hub",
+    sidebarPath: "Gestione -> Staff Hub",
+    purpose:
+      "Avere il centro rapido del personale con accesso a staff, turni, service orders e lettura operativa del giorno.",
+    usage: [
+      "Controlla i numeri rapidi in alto.",
+      "Apri Anagrafica Staff, Schedule o Service Orders in base al bisogno.",
+      "Usa questa schermata prima del briefing.",
+    ],
+    checks: ["Verifica coperture, assenze e prontezza dei reparti."],
+  },
+  "turni-presenze": {
+    routeHint: "/admin/staff/schedule",
+    sidebarPath: "Gestione -> Turni & Presenze",
+    purpose:
+      "Distribuire il personale reparto per reparto sulla settimana e preparare la copertura del servizio.",
+    usage: [
+      "Scegli settimana o giorno.",
+      "Apri il reparto da sistemare.",
+      "Usa preset se hai schemi ricorrenti.",
+      "Stampa quando serve una copia pulita.",
+    ],
+    checks: ["Guarda il servizio reale prima di compilare i turni."],
+  },
+  "ordine-di-servizio": {
+    routeHint: "/admin/service-orders",
+    sidebarPath: "Gestione -> Service Orders",
+    purpose:
+      "Mandare ordini chiari ai reparti con riferimento servizio, area, pax e note operative.",
+    usage: [
+      "Compila i dati principali del servizio.",
+      "Scrivi una nota generale solo se serve a tutti.",
+      "Personalizza poi reparto per reparto.",
+    ],
+    checks: ["Controlla bene i reparti critici come Bar, Cucina, Pizzeria e Sala."],
+  },
+};
+
 function normalizeTag(t: string) {
   return String(t || "")
     .trim()
@@ -573,22 +723,78 @@ function safeBatchNumber(v: string | null, def: number, min: number, max: number
   return Math.max(min, Math.min(max, Math.trunc(n)));
 }
 
-function buildChapterPrompt(ch: OutlineChapter, chapterText: string) {
+function buildCuratedGuideText(chapterId: string): string {
+  const guide = CURATED_GUIDE_BY_CHAPTER[chapterId];
+  if (!guide) return "";
+
+  const lines: string[] = [];
+
+  if (guide.routeHint) lines.push(`Route reale o attesa: ${guide.routeHint}`);
+  if (guide.sidebarPath) lines.push(`Percorso sidebar: ${guide.sidebarPath}`);
+  if (guide.purpose) lines.push(`A cosa serve: ${guide.purpose}`);
+
+  if (guide.usage?.length) {
+    lines.push("Come si usa:");
+    for (const item of guide.usage) lines.push(`- ${item}`);
+  }
+
+  if (guide.checks?.length) {
+    lines.push("Cosa controllare:");
+    for (const item of guide.checks) lines.push(`- ${item}`);
+  }
+
+  if (guide.avoid?.length) {
+    lines.push("Cosa non inventare / da evitare:");
+    for (const item of guide.avoid) lines.push(`- ${item}`);
+  }
+
+  return lines.join("\n");
+}
+
+function buildChapterPrompt(
+  ch: OutlineChapter,
+  chapterText: string,
+  curatedGuideText?: string,
+) {
+  const curatedBlock = curatedGuideText?.trim()
+    ? `MATERIALE EDITORIALE CURATO (PRIORITÀ ALTA):
+${curatedGuideText.trim()}`
+    : "";
+
+  const codeBlock = chapterText.trim()
+    ? `MATERIALE TECNICO DAL CODICE (SUPPORTO, NON VERITÀ ASSOLUTA):
+${chapterText.trim()}`
+    : "";
+
   return `
-Scrivi il capitolo del manuale operativo:
+Scrivi il capitolo del manuale operativo.
 
 CAPITOLO: ${ch.title}
 FOCUS: ${ch.focus}
 TAGS: ${ch.tags.join(", ")}
 
-Regole aggiuntive:
-- Parla come se l’utente stesse usando il gestionale dal tablet o PC.
-- Descrivi azioni pratiche e percorsi nel menu.
-- Evita termini tecnici (sviluppo/infrastruttura).
-- Spiega "quando usarlo" e "cosa controllare" in modo semplice.
+Regole fondamentali:
+- Scrivi in ITALIANO, con linguaggio pratico da ristoratore.
+- Dai PRIORITÀ al materiale editoriale curato, se presente.
+- Usa il materiale tecnico del codice solo per confermare o arricchire ciò che è già plausibile.
+- NON inventare pulsanti, menu, automazioni, stati o azioni che non emergono chiaramente dal materiale.
+- Se una funzione non è certa, scrivi "Funzione da verificare in pagina" oppure "Funzione in preparazione".
+- NON trasformare una console realtime in una semplice piantina statica.
+- NON usare gergo tecnico di sviluppo o infrastruttura.
+- Se c'è un percorso sidebar affidabile, usalo.
+- Se il materiale mostra una pagina operativa reale, descrivi quello che l'operatore fa davvero.
 
-MATERIALE (estratto rilevante):
-${chapterText}
+Formato richiesto:
+# ${ch.title}
+## A cosa serve
+## Dove la trovi
+## Come si usa
+## Cosa controllare
+## Errori da evitare
+
+${curatedBlock}
+
+${codeBlock}
 `.trim();
 }
 
@@ -746,7 +952,6 @@ function sha256(text: string) {
 }
 
 function normalizeForHash(text: string) {
-  // Normalizzazione leggera: evita versioni diverse solo per spazi multipli
   return String(text || "").replace(/\r\n/g, "\n").replace(/[ \t]+/g, " ").trim();
 }
 
@@ -778,32 +983,11 @@ async function deactivateActiveForSection(sb: any, restaurantId: string, section
   if (error) throw error;
 }
 
-async function getActiveStructuredSectionKeys(sb: any, restaurantId: string): Promise<Set<string>> {
-  const { data, error } = await sb
-    .from("ai_docs")
-    .select("section, is_active, meta")
-    .eq("restaurant_id", restaurantId)
-    .eq("is_active", true);
-
-  if (error) throw error;
-
-  const out = new Set<string>();
-  for (const row of data || []) {
-    const section = String(row?.section || "").trim();
-    const chapterId = String(row?.meta?.chapter_id || "").trim();
-    if (section.toUpperCase().startsWith("AUTO:") && chapterId) {
-      out.add(section);
-    }
-  }
-  return out;
-}
-
 // -----------------------------
-//  POST: rigenera documentazione (manual-only, membership-first, fail-closed)
+//  POST: rigenera documentazione
 // -----------------------------
 export async function POST(req: Request) {
   try {
-    // Guard: solo chiamata manuale (bottone)
     if (!isManualTrigger(req)) {
       return NextResponse.json(
         { ok: false, error: "Operazione non avviata. Usa il pulsante dedicato nella sezione Manuale." },
@@ -811,7 +995,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // Guard: best-effort anti cross-site
     if (!safeOriginOk(req)) {
       return NextResponse.json(
         { ok: false, error: "Operazione non avviata da una schermata autorizzata." },
@@ -819,7 +1002,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // Guard: secret in prod (fail-closed)
     if (!isSecretOk(req)) {
       return NextResponse.json(
         { ok: false, error: "Operazione non autorizzata." },
@@ -834,7 +1016,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // Auth user (fail-closed)
     const user = await getAuthedUserOrNull(req);
     if (!user?.id) {
       return NextResponse.json(
@@ -861,7 +1042,6 @@ export async function POST(req: Request) {
 
     const sb = getDbClientOrThrow();
 
-    // Membership-first (fail-closed)
     try {
       await assertMemberOrThrow(sb, restaurantId, String(user.id));
     } catch (e: any) {
@@ -871,7 +1051,6 @@ export async function POST(req: Request) {
       throw e;
     }
 
-    // Cooldown best-effort per stabilità DEV
     try {
       applyCooldownOrThrow(`${user.id}:${restaurantId}`);
     } catch (e: any) {
@@ -888,7 +1067,6 @@ export async function POST(req: Request) {
 
     const rootDir = process.cwd();
 
-    // 1) raccolgo i file
     const filesAbs = collectFiles(rootDir);
     if (!filesAbs.length) {
       return NextResponse.json(
@@ -899,42 +1077,32 @@ export async function POST(req: Request) {
 
     const filesRel = filesAbs.map((p) => path.relative(rootDir, p));
 
-    // 2) OUTLINE (FISSO, ENTERPRISE) — il modello NON decide la struttura
     const allChapters: OutlineChapter[] = FIXED_OUTLINE.map(ensureChapterDefaults);
 
     const { searchParams } = new URL(req.url);
-    const chapterLimit = safeBatchNumber(searchParams.get("limit"), 4, 1, 6);
-
-    const activeStructuredKeys = await getActiveStructuredSectionKeys(sb, restaurantId);
-
-    const pendingChapters = allChapters.filter((ch) => {
-      const sectionKey = `AUTO:${ch.id}`;
-      return !activeStructuredKeys.has(sectionKey);
-    });
-
     const chapterOffset = safeBatchNumber(
       searchParams.get("offset"),
       0,
       0,
-      Math.max(0, pendingChapters.length),
+      Math.max(0, allChapters.length),
     );
+    const chapterLimit = safeBatchNumber(searchParams.get("limit"), 4, 1, 6);
 
-    const finalChapters: OutlineChapter[] = pendingChapters.slice(
+    const finalChapters: OutlineChapter[] = allChapters.slice(
       chapterOffset,
-      Math.min(pendingChapters.length, chapterOffset + chapterLimit),
+      Math.min(allChapters.length, chapterOffset + chapterLimit),
     );
 
     if (finalChapters.length === 0) {
       return NextResponse.json(
         {
           ok: true,
-          message: "Nessun capitolo mancante da generare in questo batch.",
+          message: "Nessun capitolo da generare in questo batch.",
           restaurantId,
           restaurantIdSource: ridInfo.source,
           files_scanned: filesRel.length,
           chapters_total: 0,
           all_chapters_total: allChapters.length,
-          pending_chapters_total: pendingChapters.length,
           batch_offset: chapterOffset,
           batch_limit: chapterLimit,
           batch_count: 0,
@@ -951,7 +1119,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // 3) Genero capitoli
     const generated: Array<{
       chapter: OutlineChapter;
       content: string;
@@ -969,7 +1136,6 @@ export async function POST(req: Request) {
         chapter_title: ch.title,
         batch_offset: chapterOffset,
         batch_limit: chapterLimit,
-        pending_chapters_total: pendingChapters.length,
       });
 
       const pickedFiles = pickFilesForChapter(filesRel, ch.id);
@@ -977,10 +1143,14 @@ export async function POST(req: Request) {
 
       const chapterChunks = chunkText(chapterTextFull, CHUNK_SIZE).slice(0, MAX_CHUNKS);
       const chapterText = chapterChunks.join("\n\n");
+      const curatedGuideText = buildCuratedGuideText(ch.id);
 
       const res = await groqChatWithRetry(groq, [
         { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: buildChapterPrompt(ch, chapterText) },
+        {
+          role: "user",
+          content: buildChapterPrompt(ch, chapterText, curatedGuideText),
+        },
       ]);
 
       if (!res.ok) {
@@ -1006,7 +1176,6 @@ export async function POST(req: Request) {
 
       const txt = (res.text || "").trim();
 
-      // pulizia soft se il modello prova a “parlare tecnico”
       const cleaned = txt
         .replace(
           /\b(next\.?js|react|supabase|rls|api|endpoint|database|query|hook|componenti?|typescript|build|deploy)\b/gi,
@@ -1021,7 +1190,6 @@ export async function POST(req: Request) {
           chapter_title: ch.title,
           error_hint: "rate-limit",
           source_files_count: pickedFiles.length,
-          content_length: cleaned.length,
         });
 
         generated.push({
@@ -1073,15 +1241,11 @@ export async function POST(req: Request) {
           restaurantId,
           restaurantIdSource: ridInfo.source,
           all_chapters_total: allChapters.length,
-          pending_chapters_total: pendingChapters.length,
           batch_offset: chapterOffset,
           batch_limit: chapterLimit,
           batch_count: finalChapters.length,
           batch_done: false,
-          next_offset:
-            chapterOffset + finalChapters.length >= pendingChapters.length
-              ? null
-              : chapterOffset + finalChapters.length,
+          next_offset: chapterOffset + finalChapters.length,
           debug_details: generated.map((g) => ({
             chapter_id: g.chapter.id,
             chapter_title: g.chapter.title,
@@ -1095,16 +1259,11 @@ export async function POST(req: Request) {
       );
     }
 
-    // 4) WRITE STRATEGY ENTERPRISE:
-    // - NIENTE DELETE.
-    // - Per ogni sezione ok:
-    //   - se hash uguale -> skip
-    //   - se hash diverso -> disattiva attiva e inserisci nuova version
-    // - Sezione error -> NON tocchiamo la versione attiva (rimane quella buona)
     let inserted = 0;
     let updated = 0;
     let skipped = 0;
     let unchanged = 0;
+
     const chapterResults: Array<{
       section: string;
       status: "inserted" | "updated" | "skipped" | "unchanged" | "error";
@@ -1131,7 +1290,6 @@ export async function POST(req: Request) {
 
       const prev = await getActiveDocRow(sb, restaurantId, sectionKey);
 
-      // Se non è cambiato: non fare nulla (enterprise: zero rumore)
       if (prev?.content_hash && String(prev.content_hash) === contentHash) {
         unchanged++;
         chapterResults.push({
@@ -1144,7 +1302,6 @@ export async function POST(req: Request) {
 
       const nextVersion = Number(prev?.version || 1) + (prev ? 1 : 0);
 
-      // Deactivate previous active (if any), then insert new
       if (prev?.id) {
         await deactivateActiveForSection(sb, restaurantId, sectionKey);
       }
@@ -1152,7 +1309,7 @@ export async function POST(req: Request) {
       const meta = {
         chapter_id: g.chapter.id,
         chapter_title: g.chapter.title,
-        chapter_order: allChapters.findIndex((ch) => ch.id === g.chapter.id) + 1,
+        chapter_order: chapterOffset + idx + 1,
         display_title: g.chapter.title,
         status: "ok",
         error_hint: null,
@@ -1191,7 +1348,7 @@ export async function POST(req: Request) {
     }
 
     const nextOffset =
-      chapterOffset + finalChapters.length >= pendingChapters.length
+      chapterOffset + finalChapters.length >= allChapters.length
         ? null
         : chapterOffset + finalChapters.length;
 
@@ -1204,7 +1361,6 @@ export async function POST(req: Request) {
         files_scanned: filesRel.length,
         chapters_total: finalChapters.length,
         all_chapters_total: allChapters.length,
-        pending_chapters_total: pendingChapters.length,
         batch_offset: chapterOffset,
         batch_limit: chapterLimit,
         batch_count: finalChapters.length,
@@ -1225,9 +1381,8 @@ export async function POST(req: Request) {
   }
 }
 
-// GET di test (non avvia niente, ma resta fail-closed su auth per non diventare “sonda” pubblica)
+// GET di test
 export async function GET(req: Request) {
-  // best-effort: solo manual (evita polling involontario)
   if (!isManualTrigger(req)) {
     return NextResponse.json(
       { ok: false, error: "Operazione non avviata. Usa il pulsante dedicato nella sezione Manuale." },
@@ -1251,7 +1406,7 @@ export async function GET(req: Request) {
     restaurantIdDetected: ridInfo.restaurantId || null,
     restaurantIdSource: ridInfo.source,
     queryRestaurantIdEnabled: canUseQueryRestaurantId(),
-    mode: "versioning+active+hash+batched+missing-only",
+    mode: "versioning+active+hash+batched",
     guardrails: {
       manual_header: `${MANUAL_HEADER_NAME}: ${MANUAL_HEADER_VALUE}`,
       secret_header: SECRET_HEADER_NAME,
