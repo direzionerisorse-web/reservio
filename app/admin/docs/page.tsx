@@ -424,13 +424,10 @@ function AskDocsModal(props: { open: boolean; onClose: () => void; defaultQuesti
   ];
 
   const openMainAssistant = async () => {
-    // Hook “enterprise”: nessun coupling diretto.
-    // Il tuo AssistantWidget può ascoltare questo evento e aprirsi con prefill.
     try {
       window.dispatchEvent(new CustomEvent("wepax:assistant:open", { detail: { prefill: q } }));
     } catch {}
 
-    // fallback: se nessuno ascolta, almeno copiamo la domanda
     await copyToClipboard(q);
   };
 
@@ -449,7 +446,6 @@ function AskDocsModal(props: { open: boolean; onClose: () => void; defaultQuesti
           "max-h-[92vh] flex flex-col overflow-hidden",
         ].join(" ")}
       >
-        {/* Header (sticky inside modal) */}
         <div className="shrink-0 px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="text-sm font-semibold text-slate-100 truncate">Chiedi all’Assistente (Manuale)</div>
@@ -480,10 +476,8 @@ function AskDocsModal(props: { open: boolean; onClose: () => void; defaultQuesti
           </div>
         </div>
 
-        {/* Body scroll area */}
         <div className="flex-1 min-h-0 overflow-y-auto">
           <div className="p-5 sm:p-6 space-y-5">
-            {/* Question */}
             <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-4 sm:p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -547,7 +541,6 @@ function AskDocsModal(props: { open: boolean; onClose: () => void; defaultQuesti
               </div>
             </div>
 
-            {/* Answer */}
             <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-4 sm:p-5">
               <div className="text-xs font-semibold text-slate-300 mb-2">Risposta</div>
               {answer ? (
@@ -557,7 +550,6 @@ function AskDocsModal(props: { open: boolean; onClose: () => void; defaultQuesti
               )}
             </div>
 
-            {/* Sources */}
             {sources.length > 0 && (
               <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-4 sm:p-5">
                 <div className="text-xs font-semibold text-slate-300 mb-2">Fonti</div>
@@ -582,7 +574,6 @@ function AskDocsModal(props: { open: boolean; onClose: () => void; defaultQuesti
           </div>
         </div>
 
-        {/* Footer (optional space, keeps scroll stable on some browsers) */}
         <div className="shrink-0 border-t border-white/10 bg-black/10 px-5 py-3 text-[11px] text-slate-500">
           Manuale “a prova di tecnologia”: risposte brevi, operative, e verificabili.
         </div>
@@ -603,13 +594,11 @@ export default function AdminDocsPage() {
   const [copied, setCopied] = useState<string | null>(null);
   const copyTimer = useRef<number | null>(null);
 
-  // UI filters
   const [showOnlyErrors, setShowOnlyErrors] = useState(false);
   const [tagFilter, setTagFilter] = useState<string>("");
 
   const [collapsedChapters, setCollapsedChapters] = useState<Record<string, boolean>>({});
 
-  // EXTRA 2050 UI
   const [askOpen, setAskOpen] = useState(false);
 
   const restaurantId = useMemo(() => {
@@ -691,7 +680,6 @@ export default function AdminDocsPage() {
     });
   }, [docs, q, showOnlyErrors, tagFilter]);
 
-  // ordine enterprise: chapter_order -> interno/wepax -> date
   const sorted = useMemo(() => {
     return filtered.slice().sort(compareDocsForIndex);
   }, [filtered]);
@@ -701,7 +689,6 @@ export default function AdminDocsPage() {
     return sorted.find((d) => stableKey(d) === selectedKey) || docs.find((d) => stableKey(d) === selectedKey) || null;
   }, [docs, sorted, selectedKey]);
 
-  // default question per modal
   const askDefaultQuestion = useMemo(() => {
     const title = selected ? displayTitle(selected) : "questa sezione";
     const sec = selected?.section ? ` (${selected.section})` : "";
@@ -772,13 +759,12 @@ export default function AdminDocsPage() {
       }
 
       const batchLimit = 1;
-      let offset = 0;
       let done = false;
       let safety = 0;
 
       while (!done) {
         const glue = baseUrl.includes("?") ? "&" : "?";
-        const url = `${baseUrl}${glue}offset=${offset}&limit=${batchLimit}`;
+        const url = `${baseUrl}${glue}offset=0&limit=${batchLimit}`;
 
         const res = await fetch(url, {
           method: "POST",
@@ -796,17 +782,11 @@ export default function AdminDocsPage() {
           throw new Error(String(msg));
         }
 
-        const nextOffset = typeof json?.next_offset === "number" ? json.next_offset : null;
         const batchDone = !!json?.batch_done;
-
-        if (batchDone || nextOffset === null) {
-          done = true;
-        } else {
-          offset = nextOffset;
-        }
+        done = batchDone;
 
         safety += 1;
-        if (safety > 20) {
+        if (safety > 30) {
           throw new Error("Aggiornamento manuale interrotto per sicurezza.");
         }
       }
@@ -846,7 +826,6 @@ export default function AdminDocsPage() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-white">
-      {/* Top sticky bar */}
       <div className={`sticky top-0 z-30 ${topBarTone}`}>
         <div className="mx-auto max-w-7xl px-4 sm:px-6 py-4">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -918,7 +897,6 @@ export default function AdminDocsPage() {
                 {busy === "regen_errors" ? "⏳ Riprovo…" : `Riprova (${counts.errors})`}
               </button>
 
-              {/* EXTRA 2050 UI */}
               <button
                 onClick={() => setAskOpen(true)}
                 disabled={!selected}
@@ -935,7 +913,6 @@ export default function AdminDocsPage() {
             </div>
           </div>
 
-          {/* Controls row */}
           <div className="mt-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap gap-2 items-center">
               <Toggle label="Tutti" active={scope === "both"} onClick={() => setScope("both")} />
@@ -1000,7 +977,6 @@ export default function AdminDocsPage() {
           <div className="p-5 rounded-3xl bg-white/5 border border-white/10 text-white/70">Nessun contenuto trovato.</div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            {/* LEFT */}
             <aside className="lg:col-span-4 rounded-3xl border border-white/10 bg-white/5 overflow-hidden">
               <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between">
                 <div className="text-sm font-semibold">Indice</div>
@@ -1087,7 +1063,6 @@ export default function AdminDocsPage() {
               </div>
             </aside>
 
-            {/* RIGHT */}
             <section className="lg:col-span-8 rounded-3xl border border-white/10 bg-white/5 overflow-hidden">
               <div className="px-4 py-3 border-b border-white/10 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
@@ -1128,7 +1103,6 @@ export default function AdminDocsPage() {
         )}
       </div>
 
-      {/* EXTRA 2050 UI MODAL */}
       <AskDocsModal open={askOpen} onClose={() => setAskOpen(false)} defaultQuestion={askDefaultQuestion} />
     </div>
   );
@@ -1149,7 +1123,6 @@ function Viewer({
 }) {
   const [expanded, setExpanded] = useState(false);
 
-  // hooks sempre chiamati, anche quando doc è null
   const raw = doc?.content || "";
   const err = doc ? docIsError(doc) : false;
 
