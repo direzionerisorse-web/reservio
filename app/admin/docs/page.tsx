@@ -351,7 +351,7 @@ function AskDocsModal(props: { open: boolean; onClose: () => void; defaultQuesti
   const [loading, setLoading] = useState(false);
   const [answer, setAnswer] = useState<string>("");
   const [sources, setSources] = useState<Array<{ title: string; section: string; scope: "tenant" | "global"; version: number }>>(
-    []
+    [],
   );
 
   // reset on open
@@ -639,13 +639,11 @@ export default function AdminDocsPage() {
       const list = (json.docs || []) as DocRow[];
       setDocs(list);
 
-      // Selezione smart: se non selezionato, prendi il primo non-errore, altrimenti il primo
       if (!selectedKey) {
         const firstOk = list.find((d) => !docIsError(d));
         const first = firstOk || list[0];
         setSelectedKey(first ? stableKey(first) : null);
       } else {
-        // se la chiave non esiste più, ripiega
         const exists = list.some((d) => stableKey(d) === selectedKey);
         if (!exists) {
           const firstOk = list.find((d) => !docIsError(d));
@@ -675,7 +673,11 @@ export default function AdminDocsPage() {
     const s = q.trim().toLowerCase();
     const tag = tagFilter.trim().toLowerCase();
 
+    const hasStructuredDocs = docs.some((d) => !!d.meta?.chapter_id);
+
     return docs.filter((d) => {
+      if (hasStructuredDocs && !d.meta?.chapter_id && d.restaurant_id) return false;
+
       if (showOnlyErrors && !docIsError(d)) return false;
 
       if (tag) {
@@ -762,27 +764,51 @@ export default function AdminDocsPage() {
       const isTenantMode = scope === "tenant" || scope === "both";
       const canTenant = !!restaurantId;
 
-      let url = "/api/docs-sync";
+      let baseUrl = "/api/docs-sync";
       if (isTenantMode && canTenant) {
-        url = `/api/docs-sync?restaurantId=${encodeURIComponent(restaurantId)}`;
+        baseUrl = `/api/docs-sync?restaurantId=${encodeURIComponent(restaurantId)}`;
       } else if (scope === "tenant" && !restaurantId) {
         throw new Error("Ristorante non selezionato.");
       }
 
-     const res = await fetch(url, {
-  method: "POST",
-  headers: {
-    "content-type": "application/json",
-    "x-wpx-manual": "1",
-  },
-  body: "{}",
-});
+      const batchLimit = 4;
+      let offset = 0;
+      let done = false;
+      let safety = 0;
 
-      const json = await res.json().catch(() => null);
+      while (!done) {
+        const glue = baseUrl.includes("?") ? "&" : "?";
+        const url = `${baseUrl}${glue}offset=${offset}&limit=${batchLimit}`;
 
-      if (!res.ok || !json?.ok) {
-        const msg = (json && (json.error || json.message)) || `HTTP ${res.status} ${res.statusText}`;
-        throw new Error(String(msg));
+        const res = await fetch(url, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-wpx-manual": "1",
+          },
+          body: "{}",
+        });
+
+        const json = await res.json().catch(() => null);
+
+        if (!res.ok || !json?.ok) {
+          const msg = (json && (json.error || json.message)) || `HTTP ${res.status} ${res.statusText}`;
+          throw new Error(String(msg));
+        }
+
+        const nextOffset = typeof json?.next_offset === "number" ? json.next_offset : null;
+        const batchDone = !!json?.batch_done;
+
+        if (batchDone || nextOffset === null) {
+          done = true;
+        } else {
+          offset = nextOffset;
+        }
+
+        safety += 1;
+        if (safety > 20) {
+          throw new Error("Aggiornamento manuale interrotto per sicurezza.");
+        }
       }
 
       await load();
@@ -1020,7 +1046,7 @@ export default function AdminDocsPage() {
                                 key={key}
                                 onClick={() => onSelect(key)}
                                 className={["w-full text-left px-4 py-3 transition", active ? "bg-white/10" : "hover:bg-white/5"].join(
-                                  " "
+                                  " ",
                                 )}
                               >
                                 <div className="flex items-start justify-between gap-3">
@@ -1271,7 +1297,7 @@ function Highlighted({ text, query }: { text: string; query: string }) {
           </mark>
         ) : (
           <span key={i}>{p.t}</span>
-        )
+        ),
       )}
     </>
   );
