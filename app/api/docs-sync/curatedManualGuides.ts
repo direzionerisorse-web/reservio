@@ -8,6 +8,165 @@ export type CuratedChapterGuide = {
 };
 
 export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuide>> = {
+  "how-to-use-this-guide": {
+    routeHint: "Manuale operativo / AI Docs",
+    sidebarPath: "Manuale / guida interna",
+    purpose:
+      "Spiegare come usare il manuale del locale in modo pratico, seguendo l’ordine giusto: prima il set-up, poi il lavoro reale del ristorante.",
+    usage: [
+      "Usa questa guida come riferimento pratico per capire dove cliccare, cosa compilare e cosa controllare prima di passare alla schermata successiva.",
+      "Prima chiudi bene impostazioni, aree, tavoli e staff. Poi passi a prenotazioni, check-in, controllo della sala e direzione.",
+      "Aggiorna il manuale ogni volta che una procedura del locale diventa più chiara o più stabile.",
+    ],
+    checks: [
+      "Controlla sempre se il locale sta ancora lavorando con dati provvisori.",
+      "Verifica che il manuale usi i nomi veri delle pagine e la lingua reale del locale.",
+    ],
+    avoid: [
+      "Non usare il gestionale troppo a lungo con impostazioni provvisorie.",
+      "Non trasformare il manuale in testo tecnico da sviluppo.",
+    ],
+  },
+
+  "impostazioni-iniziali": {
+    routeHint: "/admin/settings / wizard impostazioni",
+    sidebarPath: "Impostazioni -> Generale / Orari / Aree / Team / Branding / Conferma",
+    purpose:
+      "Mettere il ristorante in piedi una volta sola e bene, creando fondamenta corrette per tutto il sistema.",
+    usage: [
+      "Parti da Generale per definire identità del locale, contatti, fuso orario, slug e capienza.",
+      "Passa a Orari per costruire giorni di apertura e fasce coerenti col ritmo reale del servizio.",
+      "Costruisci poi aree e tavoli con nomi veri del locale e coperti realistici.",
+      "Prepara Team e inviti per il nucleo iniziale del locale.",
+      "Chiudi con Branding e Conferma solo dopo aver controllato tutto.",
+    ],
+    checks: [
+      "Controlla fuso orario, capienza globale e capienza per slot.",
+      "Verifica che aree, tavoli e orari siano coerenti col lavoro vero del locale.",
+      "Usa la checklist finale per non trascinarti errori in tutte le altre schermate.",
+    ],
+    avoid: [
+      "Non chiudere il wizard in modo approssimativo.",
+      "Non usare il sistema troppo a lungo con dati provvisori.",
+      "Non gonfiare capienza e fasce orarie per riempire prima se poi il servizio non regge.",
+    ],
+  },
+
+  "gestisci-aree": {
+    routeHint: "/admin/areas / Gestisci Aree",
+    sidebarPath: "Gestisci Aree",
+    purpose:
+      "Mantenere e correggere nel tempo la struttura del locale distinguendo bene aree cliente e aree interne.",
+    usage: [
+      "Apri Gestisci Aree quando devi modificare o controllare la struttura delle aree dopo il set-up iniziale.",
+      "Rivedi una card area alla volta.",
+      "Lascia visibili al pubblico le aree che servono a prenotazioni o eventi.",
+      "Tieni interne e non visibili le aree che servono solo al lavoro del locale.",
+    ],
+    checks: [
+      "Controlla visibilità pubblica e uso reale di ogni area.",
+      "Rivedi tavoli e coperti quando fai modifiche strutturali.",
+      "Assicurati che il sistema distingua bene lato cliente e lato interno.",
+    ],
+    avoid: [
+      "Non trattare aree interne come sale prenotabili.",
+      "Non modificare un’area senza ricontrollare poi tavoli e coperti.",
+    ],
+  },
+
+  staff: {
+    routeHint: "/admin/staff",
+    sidebarPath: "Gestione -> Staff",
+    purpose:
+      "Creare l’anagrafica reale del personale del locale, collegando ogni persona al reparto giusto, alla figura corretta e alle eventuali aree consentite.",
+    usage: [
+      "Clicca Nuova persona e inserisci nome, contatto e dati base.",
+      "Scegli il reparto corretto e poi la figura operativa corretta.",
+      "Se una persona non lavora in tutto il locale, limita le aree consentite.",
+      "Ricontrolla l’elenco finale per evitare doppioni o persone fuori reparto.",
+    ],
+    checks: [
+      "Controlla che reparto e figura non siano confusi tra loro.",
+      "Verifica stato attivo e aree consentite.",
+      "Usa l’elenco per tenere pulita la struttura del team reale.",
+    ],
+    avoid: [
+      "Non creare doppioni della stessa persona.",
+      "Non usare il reparto come se fosse il ruolo.",
+      "Non lasciare persone sospese o uscite ancora attive nel sistema.",
+    ],
+  },
+
+  "staff-hub": {
+    routeHint: "/admin/staff/hub",
+    sidebarPath: "Gestione -> Staff Hub",
+    purpose:
+      "Avere il centro rapido del personale per leggere coperture, assenze, turni e accesso veloce agli strumenti della squadra.",
+    usage: [
+      "Apri Staff Hub prima del briefing o quando vuoi capire se la squadra è pronta davvero.",
+      "Controlla i numeri rapidi: staff attivi, assegnazioni, presenti e assenze.",
+      "Apri da qui Anagrafica Staff, Schedule o Service Orders in base al bisogno.",
+      "Leggi il riquadro del Direttore per una sintesi più alta della giornata lato squadra.",
+    ],
+    checks: [
+      "Verifica coperture, assenze e presenza delle figure chiave.",
+      "Controlla che il lato personale sia pronto prima di entrare nel servizio.",
+      "Usa questa schermata per leggere i reparti fragili prima che il problema emerga in sala.",
+    ],
+    avoid: [
+      "Non usarlo solo come scorciatoia di navigazione.",
+      "Non saltarlo quando la giornata richiede controllo vero della squadra.",
+      "Non fermarti ai nomi: devi leggere la prontezza operativa.",
+    ],
+  },
+
+  "turni-presenze": {
+    routeHint: "/admin/staff/schedule",
+    sidebarPath: "Gestione -> Turni & Presenze",
+    purpose:
+      "Distribuire il personale reparto per reparto sulla settimana in base al carico reale del servizio.",
+    usage: [
+      "Scegli settimana o giorno in base a come vuoi pianificare.",
+      "Apri il reparto che devi sistemare.",
+      "Controlla disponibilità e distribuzione delle persone sui giorni forti e deboli.",
+      "Usa preset se hai schemi ricorrenti affidabili.",
+      "Stampa quando ti serve una vista pulita per briefing o reparto.",
+    ],
+    checks: [
+      "Verifica copertura minima prima di aggiungere rinforzi.",
+      "Guarda prenotazioni, eventi e carico reale del servizio prima di chiudere i turni.",
+      "Controlla se un turno che sembra pieno sulla carta è davvero solido nella pratica.",
+    ],
+    avoid: [
+      "Non compilare i turni solo guardando i nomi.",
+      "Non seguire l’abitudine se il servizio reale racconta altro.",
+      "Non lasciare reparti fragili coperti solo in apparenza.",
+    ],
+  },
+
+  "ordine-di-servizio": {
+    routeHint: "/admin/service-orders",
+    sidebarPath: "Gestione -> Service Orders",
+    purpose:
+      "Mandare istruzioni chiare ai reparti su cosa fare, dove, per quando e con quali note operative.",
+    usage: [
+      "Compila prima i dati principali del servizio: giorno, causale, orario, area e pax.",
+      "Scrivi una nota generale solo se serve davvero a tutti.",
+      "Scendi poi nei blocchi reparto e scrivi solo ciò che serve a quel reparto specifico.",
+      "Usa stampa o invio quando il flusso del reparto richiede testo condiviso o link dedicati.",
+    ],
+    checks: [
+      "Controlla bene reparti sensibili come Bar, Cucina, Pizzeria e Sala.",
+      "Verifica che area, pax e orario siano corretti prima dell’invio.",
+      "Controlla che la nota generale non sostituisca le istruzioni reparto per reparto.",
+    ],
+    avoid: [
+      "Non mandare muri di testo uguali per tutti.",
+      "Non affidarti al passaparola quando ciò che conta può restare scritto.",
+      "Non lasciare istruzioni vaghe nei reparti che reggono il servizio.",
+    ],
+  },
+
   prenotazioni: {
     routeHint: "/admin/reservations / /admin/prenotazioni",
     sidebarPath: "Prenotazioni -> Calendario / Oggi / Nuova prenotazione / Archivio prenotazioni",
@@ -51,6 +210,28 @@ export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuid
       "Non trattare il check-in come una formalità.",
       "Non lasciare arrivi non registrati: sporchi la lettura del servizio e dei tavoli.",
       "Non lavorare sul previsto quando puoi già lavorare sul reale.",
+    ],
+  },
+
+  "dashboard-today": {
+    routeHint: "/admin/dashboard/today / dashboard oggi se presente",
+    sidebarPath: "Dashboard -> Oggi",
+    purpose:
+      "Avere una panoramica sintetica della giornata per capire subito il peso del servizio e la distribuzione del carico tra le aree.",
+    usage: [
+      "Apri Dashboard Oggi all’inizio del turno e quando la situazione cambia.",
+      "Leggi i numeri principali in alto.",
+      "Scendi sulle aree per capire dove si concentra il servizio.",
+      "Usa questa vista prima di entrare nel dettaglio del Centro di Controllo.",
+    ],
+    checks: [
+      "Controlla persone, confermate, attese e lista d’attesa.",
+      "Guarda la distribuzione del carico per area.",
+      "Usa questa schermata per avere un colpo d’occhio prima della regia live.",
+    ],
+    avoid: [
+      "Non confondere panoramica e controllo operativo tavolo per tavolo.",
+      "Non fermarti qui quando hai bisogno del dettaglio reale della sala.",
     ],
   },
 
@@ -147,113 +328,49 @@ export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuid
     ],
   },
 
-  "ordine-di-servizio": {
-    routeHint: "/admin/service-orders",
-    sidebarPath: "Gestione -> Service Orders",
+  "ai-director": {
+    routeHint: "/admin/director",
+    sidebarPath: "Dashboard -> Direttore",
     purpose:
-      "Mandare istruzioni chiare ai reparti su cosa fare, dove, per quando e con quali note operative.",
+      "Leggere segnalazioni operative, priorità e schede di supporto per capire dove intervenire prima durante la giornata.",
     usage: [
-      "Compila prima i dati principali del servizio: giorno, causale, orario, area e pax.",
-      "Scrivi una nota generale solo se serve davvero a tutti.",
-      "Scendi poi nei blocchi reparto e scrivi solo ciò che serve a quel reparto specifico.",
-      "Usa stampa o invio quando il flusso del reparto richiede testo condiviso o link dedicati.",
+      "Apri Direttore quando vuoi una lettura più alta della giornata, non solo il colpo d’occhio operativo.",
+      "Filtra le segnalazioni per vista, stato o priorità.",
+      "Apri la scheda della segnalazione per capire il problema e valutare l’azione.",
+      "Concentrati prima sulle segnalazioni nuove e ad alta priorità.",
     ],
     checks: [
-      "Controlla bene reparti sensibili come Bar, Cucina, Pizzeria e Sala.",
-      "Verifica che area, pax e orario siano corretti prima dell’invio.",
-      "Controlla che la nota generale non sostituisca le istruzioni reparto per reparto.",
+      "Controlla priorità alte e segnali che possono crescere nel servizio.",
+      "Verifica se certe criticità si ripresentano più volte.",
+      "Usa questa schermata per non perdere segnali nel caos della giornata.",
     ],
     avoid: [
-      "Non mandare muri di testo uguali per tutti.",
-      "Non affidarti al passaparola quando ciò che conta può restare scritto.",
-      "Non lasciare istruzioni vaghe nei reparti che reggono il servizio.",
+      "Non leggere tutto senza criterio.",
+      "Non usare Direttore come sostituto del manager.",
+      "Non trattare tutte le segnalazioni come se avessero lo stesso peso.",
     ],
   },
 
-  pos: {
-    routeHint: "/admin/pos / area cassa se presente",
-    sidebarPath: "Modulo POS / Cassa",
+  "service-start-end": {
+    routeHint: "/admin/service/start / /admin/service/end",
+    sidebarPath: "Servizio -> Inizio servizio / Fine servizio",
     purpose:
-      "Gestire conti, pagamenti e chiusura operativa del tavolo quando il flusso del locale passa anche da questa parte.",
+      "Guidare apertura e chiusura del servizio in modo ordinato, lasciando stato chiaro, note utili e continuità tra un turno e l’altro.",
     usage: [
-      "Usa questa parte quando devi collegare ordine, conto e passaggio finale del tavolo.",
-      "Controlla che il conto sia coerente con il tavolo e con lo stato del servizio.",
-      "Usa il flusso cassa come chiusura ordinata, non come passaggio slegato dalla sala.",
+      "A inizio servizio controlla Dashboard Oggi, Staff Hub e Centro di Controllo prima di partire.",
+      "Se ci sono eventi o reparti coinvolti, prepara i Service Orders e fai un briefing breve ma chiaro.",
+      "A fine servizio verifica che tavoli, arrivi, note e task aperti siano allineati.",
+      "Lascia il sistema pulito e una traccia utile per il turno successivo o per il giorno dopo.",
     ],
     checks: [
-      "Controlla che il tavolo e il conto siano allineati.",
-      "Verifica che il passaggio finale del cliente non lasci tavoli bloccati nel sistema.",
+      "Controlla carico previsto, coperture staff e stato sala prima di partire.",
+      "Verifica che a fine servizio non restino tavoli, note o attività in sospeso senza presa in carico.",
+      "Usa questi passaggi per costruire memoria utile del locale.",
     ],
     avoid: [
-      "Non descrivere dettagli non confermati dal materiale reale della pagina.",
-      "Non separare il momento conto dalla lettura reale della sala e del rilascio tavolo.",
-    ],
-  },
-
-  clienti: {
-    routeHint: "/admin/customers / area clienti se presente",
-    sidebarPath: "Prenotazioni / Clienti",
-    purpose:
-      "Mantenere una rubrica clienti utile per storico, contatti e lettura più completa del rapporto con il locale.",
-    usage: [
-      "Usa l’elenco clienti per recuperare contatti, storico e informazioni utili ai servizi futuri.",
-      "Rileggi le visite passate quando il cliente richiama o quando devi ricostruire abitudini e richieste.",
-      "Usa questa sezione come memoria relazionale del locale, non solo come elenco nomi.",
-    ],
-    checks: [
-      "Controlla che nome, telefono ed email siano puliti.",
-      "Usa lo storico in modo utile, soprattutto per clienti abituali o servizi ricorrenti.",
-    ],
-    avoid: [
-      "Non trattare la rubrica come semplice lista contatti senza memoria operativa.",
-      "Non riempire il profilo cliente di note inutili o confuse.",
-    ],
-  },
-
-  "staff-hub": {
-    routeHint: "/admin/staff/hub",
-    sidebarPath: "Gestione -> Staff Hub",
-    purpose:
-      "Avere il centro rapido del personale per leggere coperture, assenze, turni e accesso veloce agli strumenti della squadra.",
-    usage: [
-      "Apri Staff Hub prima del briefing o quando vuoi capire se la squadra è pronta davvero.",
-      "Controlla i numeri rapidi: staff attivi, assegnazioni, presenti e assenze.",
-      "Apri da qui Anagrafica Staff, Schedule o Service Orders in base al bisogno.",
-      "Leggi il riquadro del Direttore per una sintesi più alta della giornata lato squadra.",
-    ],
-    checks: [
-      "Verifica coperture, assenze e presenza delle figure chiave.",
-      "Controlla che il lato personale sia pronto prima di entrare nel servizio.",
-      "Usa questa schermata per leggere i reparti fragili prima che il problema emerga in sala.",
-    ],
-    avoid: [
-      "Non usarlo solo come scorciatoia di navigazione.",
-      "Non saltarlo quando la giornata richiede controllo vero della squadra.",
-      "Non fermarti ai nomi: devi leggere la prontezza operativa.",
-    ],
-  },
-
-  "turni-presenze": {
-    routeHint: "/admin/staff/schedule",
-    sidebarPath: "Gestione -> Turni & Presenze",
-    purpose:
-      "Distribuire il personale reparto per reparto sulla settimana in base al carico reale del servizio.",
-    usage: [
-      "Scegli settimana o giorno in base a come vuoi pianificare.",
-      "Apri il reparto che devi sistemare.",
-      "Controlla disponibilità e distribuzione delle persone sui giorni forti e deboli.",
-      "Usa preset se hai schemi ricorrenti affidabili.",
-      "Stampa quando ti serve una vista pulita per briefing o reparto.",
-    ],
-    checks: [
-      "Verifica copertura minima prima di aggiungere rinforzi.",
-      "Guarda prenotazioni, eventi e carico reale del servizio prima di chiudere i turni.",
-      "Controlla se un turno che sembra pieno sulla carta è davvero solido nella pratica.",
-    ],
-    avoid: [
-      "Non compilare i turni solo guardando i nomi.",
-      "Non seguire l’abitudine se il servizio reale racconta altro.",
-      "Non lasciare reparti fragili coperti solo in apparenza.",
+      "Non iniziare il servizio senza aver allineato squadra, tavoli e priorità.",
+      "Non chiudere il servizio solo a sensazione.",
+      "Non lasciare criticità importanti senza una traccia scritta.",
     ],
   },
 
@@ -279,26 +396,157 @@ export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuid
     ],
   },
 
-  "ai-director": {
-    routeHint: "/admin/director",
-    sidebarPath: "Dashboard -> Direttore",
+  "events-and-quotes": {
+    routeHint: "/admin/events / /admin/events/manage / percorsi eventi e preventivi",
+    sidebarPath: "Eventi -> richieste / preventivi / schede evento / menu",
     purpose:
-      "Leggere segnalazioni operative, priorità e schede di supporto per capire dove intervenire prima durante la giornata.",
+      "Gestire le richieste più strutturate del cliente, collegando parte commerciale, organizzazione del locale e lavoro dei reparti.",
     usage: [
-      "Apri Direttore quando vuoi una lettura più alta della giornata, non solo il colpo d’occhio operativo.",
-      "Filtra le segnalazioni per vista, stato o priorità.",
-      "Apri la scheda della segnalazione per capire il problema e valutare l’azione.",
-      "Concentrati prima sulle segnalazioni nuove e ad alta priorità.",
+      "Parti dalla richiesta cliente e valuta se aprire un preventivo o una scheda evento.",
+      "Collega area, orario, pax, menu e note operative.",
+      "Usa questo blocco per far dialogare eventi, turni, tavoli e service orders.",
+      "Mantieni il flusso ordinato dal primo contatto fino al giorno dell’evento.",
     ],
     checks: [
-      "Controlla priorità alte e segnali che possono crescere nel servizio.",
-      "Verifica se certe criticità si ripresentano più volte.",
-      "Usa questa schermata per non perdere segnali nel caos della giornata.",
+      "Controlla tipo evento, numero ospiti, area coinvolta e impatto sul servizio del locale.",
+      "Verifica che menu, note e reparti siano coerenti con la struttura dell’evento.",
+      "Usa questo modulo per evitare che le informazioni restino sparse.",
     ],
     avoid: [
-      "Non leggere tutto senza criterio.",
-      "Non usare Direttore come sostituto del manager.",
-      "Non trattare tutte le segnalazioni come se avessero lo stesso peso.",
+      "Non trattare un evento come semplice prenotazione grande.",
+      "Non lasciare scollegati menu, turni, reparti e orari.",
+      "Non promettere operatività già definita se il flusso è ancora in preparazione.",
+    ],
+  },
+
+  "reorders-and-purchase-sheet": {
+    routeHint: "/admin/reorders / foglio acquisti / link reparti",
+    sidebarPath: "Riordini / Foglio acquisti",
+    purpose:
+      "Raccogliere le mancanze dei reparti in modo ordinato senza obbligare tutti a usare l’intero gestionale.",
+    usage: [
+      "Invia il link di riordino al reparto o al responsabile quando deve segnalare ciò che manca.",
+      "Lascia che il reparto compili solo quello che serve davvero.",
+      "Raccogli le richieste separate per reparto e poi leggile nel foglio consolidato.",
+      "Usa il consolidato per controllo, stampa o invio operativo.",
+    ],
+    checks: [
+      "Controlla che le richieste siano chiare e separate per reparto.",
+      "Verifica che il consolidato finale sia leggibile e pronto per controllo o acquisto.",
+      "Usa questo flusso per togliere caos da messaggi sparsi e richieste a voce.",
+    ],
+    avoid: [
+      "Non lasciare che le mancanze restino disperse tra telefono, chat e memoria.",
+      "Non costringere i reparti a usare tutto il sistema se per loro basta un flusso semplice.",
+    ],
+  },
+
+  "assistant-audio-docs": {
+    routeHint: "/assistant / /admin/docs / microfono / ai docs",
+    sidebarPath: "Assistente / Audio AI / AI Docs",
+    purpose:
+      "Usare l’intelligenza artificiale come supporto al metodo del locale, per recuperare procedure, chiarire passaggi e rendere più leggibile il lavoro vero del ristorante.",
+    usage: [
+      "Usa l’Assistente AI testuale per fare domande operative o recuperare procedure utili.",
+      "Usa il microfono per dettare quando serve velocità, ma rileggi sempre prima dell’invio finale.",
+      "Usa Audio AI per briefing e debrief vocali quando il flusso del locale lo richiede.",
+      "Usa AI Docs per conservare procedure, regole interne e memoria utile del locale.",
+    ],
+    checks: [
+      "Controlla che le domande siano chiare e orientate al lavoro reale del locale.",
+      "Verifica che AI Docs contenga materiale utile e non testo generico.",
+      "Usa l’AI come supporto al metodo, non come sostituto del metodo.",
+    ],
+    avoid: [
+      "Non trattare l’AI come magia.",
+      "Non riempire AI Docs di testo bello ma finto.",
+      "Non inviare contenuti vocali o trascritti senza un controllo umano finale.",
+    ],
+  },
+
+  "go-live-daily-use": {
+    routeHint: "go-live operativo / uso quotidiano del locale",
+    sidebarPath: "Flusso generale del sistema",
+    purpose:
+      "Portare il locale online in modo ordinato e trasformare il sistema in metodo di lavoro quotidiano, non in un insieme di schermate sparse.",
+    usage: [
+      "Controlla che il wizard iniziale sia chiuso bene prima di partire davvero.",
+      "Verifica aree, tavoli, staff e turni prima del go-live.",
+      "Fai almeno una prova completa su prenotazione, check-in e controllo tavoli.",
+      "Usa Dashboard Oggi e Centro di Controllo come base della giornata operativa.",
+      "Aggiorna il manuale ogni volta che una procedura del locale diventa più chiara.",
+    ],
+    checks: [
+      "Controlla che il set-up non sia rimasto a metà.",
+      "Verifica che il locale stia usando il sistema come metodo di lavoro e non come insieme di moduli isolati.",
+      "Usa il go-live per partire bene, non per aspettare la perfezione assoluta.",
+    ],
+    avoid: [
+      "Non andare online in modo confuso.",
+      "Non rimandare per mesi la pulizia del set-up iniziale.",
+      "Non lasciare il sistema scollegato dal lavoro vero del locale.",
+    ],
+  },
+
+  haccp: {
+    routeHint: "/admin/haccp",
+    sidebarPath: "HACCP",
+    purpose:
+      "Controllare lo stato dei controlli HACCP del locale, mantenendo lettura chiara di ciò che è stato fatto, di ciò che manca e di ciò che richiede attenzione.",
+    usage: [
+      "Usa questa parte per leggere rapidamente controlli completati, mancanti o da riprendere.",
+      "Collega la lettura HACCP ai momenti di inizio servizio e fine servizio quando il flusso del locale lo richiede.",
+      "Usa la schermata per mantenere ordine nei controlli, non solo per registrare numeri.",
+    ],
+    checks: [
+      "Controlla se ci sono elementi mancanti, in ritardo o fuori attenzione.",
+      "Verifica che i controlli importanti risultino davvero registrati.",
+      "Usa il blocco HACCP per sapere se il servizio parte o chiude con punti aperti da seguire.",
+    ],
+    avoid: [
+      "Non trattare HACCP come formalità scollegata dal lavoro reale del locale.",
+      "Non considerare chiuso un controllo se non risulta registrato chiaramente.",
+      "Non inventare azioni o dettagli di pagina non ancora confermati dal materiale reale.",
+    ],
+  },
+
+  clienti: {
+    routeHint: "/admin/customers / area clienti se presente",
+    sidebarPath: "Prenotazioni / Clienti",
+    purpose:
+      "Mantenere una rubrica clienti utile per storico, contatti e lettura più completa del rapporto con il locale.",
+    usage: [
+      "Usa l’elenco clienti per recuperare contatti, storico e informazioni utili ai servizi futuri.",
+      "Rileggi le visite passate quando il cliente richiama o quando devi ricostruire abitudini e richieste.",
+      "Usa questa sezione come memoria relazionale del locale, non solo come elenco nomi.",
+    ],
+    checks: [
+      "Controlla che nome, telefono ed email siano puliti.",
+      "Usa lo storico in modo utile, soprattutto per clienti abituali o servizi ricorrenti.",
+    ],
+    avoid: [
+      "Non trattare la rubrica come semplice lista contatti senza memoria operativa.",
+      "Non riempire il profilo cliente di note inutili o confuse.",
+    ],
+  },
+
+  pos: {
+    routeHint: "/admin/pos / area cassa se presente",
+    sidebarPath: "Modulo POS / Cassa",
+    purpose:
+      "Gestire conti, pagamenti e chiusura operativa del tavolo quando il flusso del locale passa anche da questa parte.",
+    usage: [
+      "Usa questa parte quando devi collegare ordine, conto e passaggio finale del tavolo.",
+      "Controlla che il conto sia coerente con il tavolo e con lo stato del servizio.",
+      "Usa il flusso cassa come chiusura ordinata, non come passaggio slegato dalla sala.",
+    ],
+    checks: [
+      "Controlla che il tavolo e il conto siano allineati.",
+      "Verifica che il passaggio finale del cliente non lasci tavoli bloccati nel sistema.",
+    ],
+    avoid: [
+      "Non descrivere dettagli non confermati dal materiale reale della pagina.",
+      "Non separare il momento conto dalla lettura reale della sala e del rilascio tavolo.",
     ],
   },
 
@@ -342,49 +590,24 @@ export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuid
     ],
   },
 
-  "impostazioni-iniziali": {
-    routeHint: "/admin/settings / wizard impostazioni",
-    sidebarPath: "Impostazioni -> Generale / Orari / Aree / Team / Branding / Conferma",
+  "giornata-operativa-del-ristoratore": {
+    routeHint: "flusso trasversale del sistema",
+    sidebarPath: "Uso quotidiano del locale",
     purpose:
-      "Mettere il ristorante in piedi una volta sola e bene, creando fondamenta corrette per tutto il sistema.",
+      "Leggere la giornata del ristorante come un flusso unico, dall’apertura alla chiusura, usando il sistema nel momento giusto e nel modo giusto.",
     usage: [
-      "Parti da Generale per definire identità del locale, contatti, fuso orario, slug e capienza.",
-      "Passa a Orari per costruire giorni di apertura e fasce coerenti col ritmo reale del servizio.",
-      "Costruisci poi aree e tavoli con nomi veri del locale e coperti realistici.",
-      "Prepara Team e inviti per il nucleo iniziale del locale.",
-      "Chiudi con Branding e Conferma solo dopo aver controllato tutto.",
+      "Parti dal controllo iniziale di Dashboard Oggi, Staff Hub e stato generale del servizio.",
+      "Passa poi a prenotazioni, arrivi e controllo della sala quando il locale entra nel vivo.",
+      "Usa Centro di Controllo e Direttore durante i momenti di pressione o quando serve una lettura più alta della giornata.",
+      "Chiudi bene il servizio lasciando traccia utile, note e ordine per il giorno dopo.",
     ],
     checks: [
-      "Controlla fuso orario, capienza globale e capienza per slot.",
-      "Verifica che aree, tavoli e orari siano coerenti col lavoro vero del locale.",
-      "Usa la checklist finale per non trascinarti errori in tutte le altre schermate.",
+      "Controlla che ogni fase della giornata lasci il sistema allineato alla realtà del locale.",
+      "Verifica che il passaggio tra previsto, reale e memoria utile sia chiaro.",
     ],
     avoid: [
-      "Non chiudere il wizard in modo approssimativo.",
-      "Non usare il sistema troppo a lungo con dati provvisori.",
-      "Non gonfiare capienza e fasce orarie per riempire prima se poi il servizio non regge.",
-    ],
-  },
-
-  "gestisci-aree": {
-    routeHint: "/admin/areas / Gestisci Aree",
-    sidebarPath: "Gestisci Aree",
-    purpose:
-      "Mantenere e correggere nel tempo la struttura del locale distinguendo bene aree cliente e aree interne.",
-    usage: [
-      "Apri Gestisci Aree quando devi modificare o controllare la struttura delle aree dopo il set-up iniziale.",
-      "Rivedi una card area alla volta.",
-      "Lascia visibili al pubblico le aree che servono a prenotazioni o eventi.",
-      "Tieni interne e non visibili le aree che servono solo al lavoro del locale.",
-    ],
-    checks: [
-      "Controlla visibilità pubblica e uso reale di ogni area.",
-      "Rivedi tavoli e coperti quando fai modifiche strutturali.",
-      "Assicurati che il sistema distingua bene lato cliente e lato interno.",
-    ],
-    avoid: [
-      "Non trattare aree interne come sale prenotabili.",
-      "Non modificare un’area senza ricontrollare poi tavoli e coperti.",
+      "Non usare le schermate come moduli isolati senza un filo di lavoro quotidiano.",
+      "Non lasciare che la giornata resti solo nella testa delle persone.",
     ],
   },
 };
