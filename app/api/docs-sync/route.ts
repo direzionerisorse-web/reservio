@@ -186,6 +186,10 @@ function parseJsonSafe(raw: string): any | null {
 function extractAccessTokenFromCookieHeader(cookieHeader: string | null): string | null {
   if (!cookieHeader) return null;
 
+  // 0) cookie custom WePAX: auth-token=<JWT>
+  const custom = getCookieFromHeader(cookieHeader, "auth-token");
+  if (custom && custom.trim()) return custom.trim();
+
   // 1) cookie "sb-access-token" (alcuni setup)
   const direct = getCookieFromHeader(cookieHeader, "sb-access-token");
   if (direct && direct.trim()) return direct.trim();
@@ -207,7 +211,6 @@ function extractAccessTokenFromCookieHeader(cookieHeader: string | null): string
     if (!lk.includes("auth-token")) continue;
     if (!lk.startsWith("sb-") && lk !== "supabase-auth-token") continue;
 
-    // prova decode + parse
     try {
       v = decodeURIComponent(v);
     } catch {
@@ -217,12 +220,10 @@ function extractAccessTokenFromCookieHeader(cookieHeader: string | null): string
     const obj = parseJsonSafe(v);
     if (!obj) continue;
 
-    // array: [access_token, refresh_token, ...]
     if (Array.isArray(obj) && typeof obj[0] === "string" && obj[0].trim()) {
       return obj[0].trim();
     }
 
-    // object: { access_token: "..." }
     if (typeof obj === "object" && typeof obj.access_token === "string" && obj.access_token.trim()) {
       return obj.access_token.trim();
     }
