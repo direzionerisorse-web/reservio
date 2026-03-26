@@ -744,60 +744,72 @@ export default function AdminDocsPage() {
   }, [sorted, selected]);
 
   const regen = async (mode: "regen_all" | "regen_errors") => {
-    setBusy(mode);
-    setError(null);
+  setBusy(mode);
+  setError(null);
 
-    try {
-      const isTenantMode = scope === "tenant" || scope === "both";
-      const canTenant = !!restaurantId;
+  try {
+    const isTenantMode = scope === "tenant" || scope === "both";
+    const canTenant = !!restaurantId;
 
-      let baseUrl = "/api/docs-sync";
-      if (isTenantMode && canTenant) {
-        baseUrl = `/api/docs-sync?restaurantId=${encodeURIComponent(restaurantId)}`;
-      } else if (scope === "tenant" && !restaurantId) {
-        throw new Error("Ristorante non selezionato.");
-      }
-
-     const batchLimit = 1;
-      let done = false;
-      let safety = 0;
-
-      while (!done) {
-        const glue = baseUrl.includes("?") ? "&" : "?";
-        const url = `${baseUrl}${glue}offset=0&limit=${batchLimit}`;
-        await new Promise((resolve) => setTimeout(resolve, 3000));
-        const res = await fetch(url, {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            "x-wpx-manual": "1",
-          },
-          body: "{}",
-        });
-
-        const json = await res.json().catch(() => null);
-
-        if (!res.ok || !json?.ok) {
-          const msg = (json && (json.error || json.message)) || `HTTP ${res.status} ${res.statusText}`;
-          throw new Error(String(msg));
-        }
-
-        const batchDone = !!json?.batch_done;
-        done = batchDone;
-
-        safety += 1;
-        if (safety > 30) {
-          throw new Error("Aggiornamento manuale interrotto per sicurezza.");
-        }
-      }
-
-      await load();
-    } catch (e: any) {
-      setError(String(e?.message || e));
-    } finally {
-      setBusy(null);
+    let baseUrl = "/api/docs-sync";
+    if (isTenantMode && canTenant) {
+      baseUrl = `/api/docs-sync?restaurantId=${encodeURIComponent(restaurantId)}`;
+    } else if (scope === "tenant" && !restaurantId) {
+      throw new Error("Ristorante non selezionato.");
     }
-  };
+
+    const batchLimit = 1;
+    let done = false;
+    let safety = 0;
+    let offset = 0;
+
+    while (!done) {
+      const glue = baseUrl.includes("?") ? "&" : "?";
+      const url = `${baseUrl}${glue}offset=${offset}&limit=${batchLimit}`;
+
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-wpx-manual": "1",
+        },
+        body: "{}",
+      });
+
+      const json = await res.json().catch(() => null);
+
+      if (!res.ok || !json?.ok) {
+        const msg =
+          (json && (json.error || json.message)) ||
+          `HTTP ${res.status} ${res.statusText}`;
+        throw new Error(String(msg));
+      }
+
+      const batchDone = !!json?.batch_done;
+      const nextOffset =
+        typeof json?.next_offset === "number" ? json.next_offset : null;
+
+      done = batchDone || nextOffset === null;
+
+      if (!done && nextOffset !== null) {
+        offset = nextOffset;
+      }
+
+      safety += 1;
+      if (safety > 40) {
+        throw new Error("Aggiornamento manuale interrotto per sicurezza.");
+      }
+    }
+
+    await load();
+  } catch (e: any) {
+    setError(String(e?.message || e));
+  } finally {
+    setBusy(null);
+  }
+};
 
   const onCopy = async () => {
     const text = selected?.content || "";
