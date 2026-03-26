@@ -758,14 +758,14 @@ export default function AdminDocsPage() {
         throw new Error("Ristorante non selezionato.");
       }
 
-     const batchLimit = 2;
+     const batchLimit = 1;
       let done = false;
       let safety = 0;
 
       while (!done) {
         const glue = baseUrl.includes("?") ? "&" : "?";
         const url = `${baseUrl}${glue}offset=0&limit=${batchLimit}`;
-        await new Promise((resolve) => setTimeout(resolve, 1500));
+        await new Promise((resolve) => setTimeout(resolve, 3000));
         const res = await fetch(url, {
           method: "POST",
           headers: {
