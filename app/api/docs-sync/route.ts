@@ -865,6 +865,60 @@ async function activateDocById(sb: any, docId: number | string) {
   if (error) throw error;
 }
 
+async function listLatestAutoDocsForRestaurant(sb: any, restaurantId: string) {
+  const { data, error } = await sb
+    .from("ai_docs")
+    .select("id, section, version, updated_at, created_at, is_active")
+    .eq("restaurant_id", restaurantId)
+    .like("section", "AUTO:%")
+    .order("section", { ascending: true })
+    .order("version", { ascending: false })
+    .order("updated_at", { ascending: false });
+
+  if (error) throw error;
+  return data || [];
+}
+
+async function reconcileLatestActiveAutoDocsForRestaurant(
+  sb: any,
+  restaurantId: string,
+) {
+  const rows = await listLatestAutoDocsForRestaurant(sb, restaurantId);
+
+  const latestBySection = new Map<string, any>();
+  for (const row of rows) {
+    const section = String(row?.section || "").trim();
+    if (!section) continue;
+    if (!latestBySection.has(section)) {
+      latestBySection.set(section, row);
+    }
+  }
+
+  let reactivatedCount = 0;
+
+  for (const [section, latest] of latestBySection.entries()) {
+    await sb
+      .from("ai_docs")
+      .update({ is_active: false })
+      .eq("restaurant_id", restaurantId)
+      .eq("section", section)
+      .eq("is_active", true);
+
+    await sb
+      .from("ai_docs")
+      .update({ is_active: true })
+      .eq("id", latest.id);
+
+    reactivatedCount += 1;
+  }
+
+  return {
+    scannedRows: rows.length,
+    sectionCount: latestBySection.size,
+    reactivatedCount,
+  };
+}
+
 // -----------------------------
 //  POST: rigenera documentazione
 // -----------------------------
@@ -933,6 +987,11 @@ export async function POST(req: Request) {
       throw e;
     }
 
+    const reconcileInfo = await reconcileLatestActiveAutoDocsForRestaurant(
+      sb,
+      restaurantId,
+    );
+
     if (!SKIP_COOLDOWN_FOR_DOCS_SYNC_BATCH) {
       try {
         applyCooldownOrThrow(`${user.id}:${restaurantId}`);
@@ -998,6 +1057,7 @@ export async function POST(req: Request) {
           unchanged: 0,
           skipped: 0,
           section_format: "AUTO:<chapter_id>",
+          reconcile_auto_docs: reconcileInfo,
           details: [],
         },
         { status: 200 },
@@ -1228,6 +1288,7 @@ export async function POST(req: Request) {
           batch_count: finalChapters.length,
           batch_done: false,
           next_offset: chapterOffset + finalChapters.length,
+          reconcile_auto_docs: reconcileInfo,
           debug_details: generated.map((g) => ({
             chapter_id: g.chapter.id,
             chapter_title: g.chapter.title,
@@ -1368,6 +1429,7 @@ export async function POST(req: Request) {
         unchanged,
         skipped,
         section_format: "AUTO:<chapter_id>",
+        reconcile_auto_docs: reconcileInfo,
         details: chapterResults,
       },
       { status: 200 },
