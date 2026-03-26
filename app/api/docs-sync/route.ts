@@ -8,7 +8,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { supabase } from "@/lib/supabaseClient";
 import { buildCuratedGuideText } from "./curatedManualGuides";
 
-export const runtime = "nodejs"; // obbligatorio per usare fs
+export const runtime = "nodejs";
 
 // Scansioniamo solo cartelle "sicure"
 const INCLUDED_DIRS = ["app", "components", "lib"];
@@ -25,17 +25,16 @@ const REQUIRE_MANUAL_HEADER = true;
 const MANUAL_HEADER_NAME = "x-wpx-manual";
 const MANUAL_HEADER_VALUE = "1";
 
-// In prod: richiede anche secret esplicito (evita trigger accidentali/esterni)
+// In prod: richiede anche secret esplicito
 const SECRET_HEADER_NAME = "x-wpx-docs-sync-secret";
 const SECRET_ENV_NAME = "DOCS_SYNC_SECRET";
 
-// Cooldown best-effort (in-memory): evita doppio click / refresh aggressivi in DEV
-const COOLDOWN_MS_DEV = 60_000; // 1 min
-const COOLDOWN_MS_PROD = 180_000; // 3 min
+// Cooldown best-effort (in-memory)
+const COOLDOWN_MS_DEV = 60_000;
+const COOLDOWN_MS_PROD = 180_000;
 const lastRunByKey = new Map<string, number>();
 const SKIP_COOLDOWN_FOR_DOCS_SYNC_BATCH = true;
 
-// In prod: query restaurantId disabilitata (salvo override esplicito)
 function canUseQueryRestaurantId(): boolean {
   if (process.env.NODE_ENV !== "production") return true;
   const flag = String(process.env.ALLOW_DEBUG_RESTAURANT_QUERY || "").trim();
@@ -43,7 +42,7 @@ function canUseQueryRestaurantId(): boolean {
 }
 
 // -----------------------------
-//  HELPER: cartelle da escludere (segment-based, robusto)
+//  HELPER: cartelle da escludere
 // -----------------------------
 function hasExcludedSegment(p: string, segment: string) {
   const norm = String(p || "").replace(/\\/g, "/").toLowerCase();
@@ -186,15 +185,12 @@ function parseJsonSafe(raw: string): any | null {
 function extractAccessTokenFromCookieHeader(cookieHeader: string | null): string | null {
   if (!cookieHeader) return null;
 
-  // 0) cookie custom WePAX: auth-token=<JWT>
   const custom = getCookieFromHeader(cookieHeader, "auth-token");
   if (custom && custom.trim()) return custom.trim();
 
-  // 1) cookie "sb-access-token" (alcuni setup)
   const direct = getCookieFromHeader(cookieHeader, "sb-access-token");
   if (direct && direct.trim()) return direct.trim();
 
-  // 2) cookie "sb-*-auth-token" (Supabase auth helpers)
   const parts = cookieHeader.split(";").map((s) => s.trim());
 
   for (const p of parts) {
@@ -265,12 +261,25 @@ async function assertMemberOrThrow(sb: any, restaurantId: string, authUserId: st
 }
 
 // -----------------------------
-//  Request guards (manual-only + secret + cooldown)
+//  Request guards
 // -----------------------------
 function isManualTrigger(req: Request) {
   if (!REQUIRE_MANUAL_HEADER) return true;
   const v = String(req.headers.get(MANUAL_HEADER_NAME) || "").trim();
   return v === MANUAL_HEADER_VALUE;
+}
+
+function safeOriginOk(req: Request) {
+  const origin = String(req.headers.get("origin") || "").trim();
+  const referer = String(req.headers.get("referer") || "").trim();
+
+  const site = String(process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || "").trim();
+
+  if (!site) return true;
+  if (origin) return origin.startsWith(site);
+  if (referer) return referer.startsWith(site);
+
+  return true;
 }
 
 function isSecretOk(req: Request) {
@@ -305,19 +314,6 @@ function applyCooldownOrThrow(key: string) {
   lastRunByKey.set(key, now);
 }
 
-function safeOriginOk(req: Request) {
-  const origin = String(req.headers.get("origin") || "").trim();
-  const referer = String(req.headers.get("referer") || "").trim();
-
-  const site = String(process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || "").trim();
-
-  if (!site) return true;
-  if (origin) return origin.startsWith(site);
-  if (referer) return referer.startsWith(site);
-
-  return true;
-}
-
 // -----------------------------
 //  DB helper
 // -----------------------------
@@ -328,7 +324,7 @@ function getDbClientOrThrow() {
 }
 
 // -----------------------------
-//  PROMPT: stile “ristoratore” (no gergo dev)
+//  PROMPT
 // -----------------------------
 const SYSTEM_PROMPT = `
 Sei il generatore del MANUALE OPERATIVO di un gestionale per ristoranti (WePAX).
@@ -351,7 +347,7 @@ Formato richiesto:
 `.trim();
 
 // -----------------------------
-//  Groq helpers: retry/backoff
+//  Groq helpers
 // -----------------------------
 function sleep(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
@@ -788,9 +784,6 @@ function buildChapterText(rootDir: string, relPaths: string[]) {
   return txt.trim();
 }
 
-// -----------------------------
-//  Guard: evita salvare come OK contenuti “errore / 429 / rate limit”
-// -----------------------------
 function looksLikeRateLimitContent(text: string) {
   const t = String(text || "").toLowerCase();
 
@@ -810,7 +803,7 @@ function looksLikeRateLimitContent(text: string) {
 }
 
 // -----------------------------
-//  Hash helpers (anti-duplicati)
+//  Hash helpers
 // -----------------------------
 function sha256(text: string) {
   return crypto.createHash("sha256").update(text || "", "utf8").digest("hex");
@@ -821,16 +814,31 @@ function normalizeForHash(text: string) {
 }
 
 // -----------------------------
-//  DB helpers: versione attiva per section
+//  DB helpers: versione attiva / ultima versione per section
 // -----------------------------
 async function getActiveDocRow(sb: any, restaurantId: string, section: string) {
   const { data, error } = await sb
     .from("ai_docs")
-    .select("id, version, content_hash, updated_at")
+    .select("id, version, content_hash, is_active, updated_at, created_at")
     .eq("restaurant_id", restaurantId)
     .eq("section", section)
     .eq("is_active", true)
     .order("version", { ascending: false })
+    .order("updated_at", { ascending: false })
+    .limit(1);
+
+  if (error) throw error;
+  return (data?.[0] as any) || null;
+}
+
+async function getLatestDocRowForSection(sb: any, restaurantId: string, section: string) {
+  const { data, error } = await sb
+    .from("ai_docs")
+    .select("id, version, content_hash, is_active, updated_at, created_at")
+    .eq("restaurant_id", restaurantId)
+    .eq("section", section)
+    .order("version", { ascending: false })
+    .order("updated_at", { ascending: false })
     .limit(1);
 
   if (error) throw error;
@@ -844,6 +852,15 @@ async function deactivateActiveForSection(sb: any, restaurantId: string, section
     .eq("restaurant_id", restaurantId)
     .eq("section", section)
     .eq("is_active", true);
+
+  if (error) throw error;
+}
+
+async function activateDocById(sb: any, docId: number | string) {
+  const { error } = await sb
+    .from("ai_docs")
+    .update({ is_active: true })
+    .eq("id", docId);
 
   if (error) throw error;
 }
@@ -917,20 +934,20 @@ export async function POST(req: Request) {
     }
 
     if (!SKIP_COOLDOWN_FOR_DOCS_SYNC_BATCH) {
-  try {
-    applyCooldownOrThrow(`${user.id}:${restaurantId}`);
-  } catch (e: any) {
-    if (String(e?.code || "") === "COOLDOWN") {
-      const retryAfterMs = Number(e?.retryAfterMs || 0);
-      const seconds = Math.max(1, Math.ceil(retryAfterMs / 1000));
-      return NextResponse.json(
-        { ok: false, error: `Operazione già avviata di recente. Riprova tra ${seconds}s.` },
-        { status: 429 },
-      );
+      try {
+        applyCooldownOrThrow(`${user.id}:${restaurantId}`);
+      } catch (e: any) {
+        if (String(e?.code || "") === "COOLDOWN") {
+          const retryAfterMs = Number(e?.retryAfterMs || 0);
+          const seconds = Math.max(1, Math.ceil(retryAfterMs / 1000));
+          return NextResponse.json(
+            { ok: false, error: `Operazione già avviata di recente. Riprova tra ${seconds}s.` },
+            { status: 429 },
+          );
+        }
+        throw e;
+      }
     }
-    throw e;
-  }
-}
 
     const rootDir = process.cwd();
 
@@ -977,6 +994,7 @@ export async function POST(req: Request) {
           next_offset: null,
           inserted: 0,
           updated: 0,
+          reactivated: 0,
           unchanged: 0,
           skipped: 0,
           section_format: "AUTO:<chapter_id>",
@@ -1012,89 +1030,89 @@ export async function POST(req: Request) {
       const chapterText = chapterChunks.join("\n\n");
       const curatedGuideText = buildCuratedGuideText(ch.id);
 
-      function buildManualFromCuratedGuide(ch: OutlineChapter, curatedGuideText: string): string {
-  const raw = String(curatedGuideText || "").trim();
-  if (!raw) return "";
+      function buildManualFromCuratedGuide(chapter: OutlineChapter, curatedText: string): string {
+        const raw = String(curatedText || "").trim();
+        if (!raw) return "";
 
-  const lines = raw.split("\n").map((l) => l.trim()).filter(Boolean);
+        const lines = raw.split("\n").map((l) => l.trim()).filter(Boolean);
 
-  const takeItemsAfter = (label: string) => {
-    const idx = lines.findIndex((l) => l.toLowerCase() === label.toLowerCase());
-    if (idx < 0) return [];
-    const out: string[] = [];
-    for (let i = idx + 1; i < lines.length; i++) {
-      const line = lines[i];
-      if (
-        /^(route reale o attesa:|percorso sidebar:|a cosa serve:|come si usa:|cosa controllare:|cosa non inventare \/ da evitare:)/i.test(
-          line,
-        )
-      ) {
-        break;
+        const takeItemsAfter = (label: string) => {
+          const idx = lines.findIndex((l) => l.toLowerCase() === label.toLowerCase());
+          if (idx < 0) return [];
+          const out: string[] = [];
+          for (let j = idx + 1; j < lines.length; j++) {
+            const line = lines[j];
+            if (
+              /^(route reale o attesa:|percorso sidebar:|a cosa serve:|come si usa:|cosa controllare:|cosa non inventare \/ da evitare:)/i.test(
+                line,
+              )
+            ) {
+              break;
+            }
+            if (line.startsWith("- ")) out.push(line.replace(/^- /, "").trim());
+          }
+          return out.filter(Boolean);
+        };
+
+        const findValue = (prefix: string) => {
+          const line = lines.find((l) => l.toLowerCase().startsWith(prefix.toLowerCase()));
+          if (!line) return "";
+          return line.slice(prefix.length).trim();
+        };
+
+        const routeHint = findValue("Route reale o attesa:");
+        const sidebarPath = findValue("Percorso sidebar:");
+        const purpose = findValue("A cosa serve:");
+
+        const usage = takeItemsAfter("Come si usa:");
+        const checks = takeItemsAfter("Cosa controllare:");
+        const avoid = takeItemsAfter("Cosa non inventare / da evitare:");
+
+        const out: string[] = [];
+        out.push(`# ${chapter.title}`);
+
+        out.push("## A cosa serve");
+        out.push(
+          purpose ||
+            "Questa sezione del manuale spiega in modo pratico a cosa serve questa schermata e quando usarla nel lavoro del locale.",
+        );
+
+        out.push("## Dove la trovi");
+        if (sidebarPath) {
+          out.push(`La trovi nel percorso sidebar: ${sidebarPath}.`);
+        } else if (routeHint) {
+          out.push(`Riferimento della sezione: ${routeHint}.`);
+        } else {
+          out.push("Percorso da verificare nella sidebar del sistema.");
+        }
+
+        out.push("## Come si usa");
+        if (usage.length) {
+          usage.forEach((item, idxUsage) => out.push(`${idxUsage + 1}. ${item}`));
+        } else {
+          out.push("1. Apri la schermata corrispondente dalla sidebar.");
+          out.push("2. Controlla i dati principali prima di intervenire.");
+          out.push("3. Usa solo le azioni realmente presenti in pagina.");
+        }
+
+        out.push("## Cosa controllare");
+        if (checks.length) {
+          checks.forEach((item) => out.push(`- ${item}`));
+        } else {
+          out.push("- Controlla che i dati mostrati siano coerenti con il lavoro reale del locale.");
+          out.push("- Verifica sempre prima di confermare o salvare.");
+        }
+
+        out.push("## Errori da evitare");
+        if (avoid.length) {
+          avoid.forEach((item) => out.push(`- ${item}`));
+        } else {
+          out.push("- Non usare questa schermata senza controllare il contesto della giornata.");
+          out.push("- Non dare per certe funzioni che in pagina non sono chiaramente visibili.");
+        }
+
+        return out.join("\n\n").trim();
       }
-      if (line.startsWith("- ")) out.push(line.replace(/^- /, "").trim());
-    }
-    return out.filter(Boolean);
-  };
-
-  const findValue = (prefix: string) => {
-    const line = lines.find((l) => l.toLowerCase().startsWith(prefix.toLowerCase()));
-    if (!line) return "";
-    return line.slice(prefix.length).trim();
-  };
-
-  const routeHint = findValue("Route reale o attesa:");
-  const sidebarPath = findValue("Percorso sidebar:");
-  const purpose = findValue("A cosa serve:");
-
-  const usage = takeItemsAfter("Come si usa:");
-  const checks = takeItemsAfter("Cosa controllare:");
-  const avoid = takeItemsAfter("Cosa non inventare / da evitare:");
-
-  const out: string[] = [];
-  out.push(`# ${ch.title}`);
-
-  out.push("## A cosa serve");
-  out.push(
-    purpose ||
-      "Questa sezione del manuale spiega in modo pratico a cosa serve questa schermata e quando usarla nel lavoro del locale.",
-  );
-
-  out.push("## Dove la trovi");
-  if (sidebarPath) {
-    out.push(`La trovi nel percorso sidebar: ${sidebarPath}.`);
-  } else if (routeHint) {
-    out.push(`Riferimento della sezione: ${routeHint}.`);
-  } else {
-    out.push("Percorso da verificare nella sidebar del sistema.");
-  }
-
-  out.push("## Come si usa");
-  if (usage.length) {
-    usage.forEach((item, idx) => out.push(`${idx + 1}. ${item}`));
-  } else {
-    out.push("1. Apri la schermata corrispondente dalla sidebar.");
-    out.push("2. Controlla i dati principali prima di intervenire.");
-    out.push("3. Usa solo le azioni realmente presenti in pagina.");
-  }
-
-  out.push("## Cosa controllare");
-  if (checks.length) {
-    checks.forEach((item) => out.push(`- ${item}`));
-  } else {
-    out.push("- Controlla che i dati mostrati siano coerenti con il lavoro reale del locale.");
-    out.push("- Verifica sempre prima di confermare o salvare.");
-  }
-
-  out.push("## Errori da evitare");
-  if (avoid.length) {
-    avoid.forEach((item) => out.push(`- ${item}`));
-  } else {
-    out.push("- Non usare questa schermata senza controllare il contesto della giornata.");
-    out.push("- Non dare per certe funzioni che in pagina non sono chiaramente visibili.");
-  }
-
-  return out.join("\n\n").trim();
-}
 
       const res = await groqChatWithRetry(groq, [
         { role: "system", content: SYSTEM_PROMPT },
@@ -1105,38 +1123,38 @@ export async function POST(req: Request) {
       ]);
 
       if (!res.ok) {
-  const rateLimited = isRateLimitError((res as any).error);
-  const fallbackCurated = buildManualFromCuratedGuide(ch, curatedGuideText);
+        const rateLimited = isRateLimitError((res as any).error);
+        const fallbackCurated = buildManualFromCuratedGuide(ch, curatedGuideText);
 
-  console.error("[docs-sync] chapter:error", {
-    chapter_id: ch.id,
-    chapter_title: ch.title,
-    error_hint: rateLimited ? "rate-limit" : "temporaneo",
-    source_files_count: pickedFiles.length,
-    used_curated_fallback: !!fallbackCurated,
-  });
+        console.error("[docs-sync] chapter:error", {
+          chapter_id: ch.id,
+          chapter_title: ch.title,
+          error_hint: rateLimited ? "rate-limit" : "temporaneo",
+          source_files_count: pickedFiles.length,
+          used_curated_fallback: !!fallbackCurated,
+        });
 
-  if (fallbackCurated) {
-    generated.push({
-      chapter: ch,
-      content: fallbackCurated,
-      tags: cleanTags(ch.tags).slice(0, 12),
-      source_files: pickedFiles.slice(0, 120),
-      status: "ok",
-    });
-    continue;
-  }
+        if (fallbackCurated) {
+          generated.push({
+            chapter: ch,
+            content: fallbackCurated,
+            tags: cleanTags(ch.tags).slice(0, 12),
+            source_files: pickedFiles.slice(0, 120),
+            status: "ok",
+          });
+          continue;
+        }
 
-  generated.push({
-    chapter: ch,
-    content: "",
-    tags: Array.from(new Set([...ch.tags, "da-riprovare"])).slice(0, 12),
-    source_files: pickedFiles.slice(0, 120),
-    status: "error",
-    error_hint: rateLimited ? "rate-limit" : "temporaneo",
-  });
-  continue;
-}
+        generated.push({
+          chapter: ch,
+          content: "",
+          tags: Array.from(new Set([...ch.tags, "da-riprovare"])).slice(0, 12),
+          source_files: pickedFiles.slice(0, 120),
+          status: "error",
+          error_hint: rateLimited ? "rate-limit" : "temporaneo",
+        });
+        continue;
+      }
 
       const txt = (res.text || "").trim();
 
@@ -1227,10 +1245,11 @@ export async function POST(req: Request) {
     let updated = 0;
     let skipped = 0;
     let unchanged = 0;
+    let reactivated = 0;
 
     const chapterResults: Array<{
       section: string;
-      status: "inserted" | "updated" | "skipped" | "unchanged" | "error";
+      status: "inserted" | "updated" | "skipped" | "unchanged" | "reactivated" | "error";
       version?: number;
       reason?: string;
     }> = [];
@@ -1252,23 +1271,36 @@ export async function POST(req: Request) {
       const normalized = normalizeForHash(g.content);
       const contentHash = sha256(normalized);
 
-      const prev = await getActiveDocRow(sb, restaurantId, sectionKey);
+      const activePrev = await getActiveDocRow(sb, restaurantId, sectionKey);
+      const latestPrev = await getLatestDocRowForSection(sb, restaurantId, sectionKey);
+      const basisPrev = latestPrev || activePrev;
 
-      if (prev?.content_hash && String(prev.content_hash) === contentHash) {
-        unchanged++;
-        chapterResults.push({
-          section: sectionKey,
-          status: "unchanged",
-          version: Number(prev.version || 1),
-        });
+      if (basisPrev?.content_hash && String(basisPrev.content_hash) === contentHash) {
+        if (!basisPrev.is_active) {
+          await deactivateActiveForSection(sb, restaurantId, sectionKey);
+          await activateDocById(sb, basisPrev.id);
+          reactivated++;
+
+          chapterResults.push({
+            section: sectionKey,
+            status: "reactivated",
+            version: Number(basisPrev.version || 1),
+          });
+        } else {
+          unchanged++;
+          chapterResults.push({
+            section: sectionKey,
+            status: "unchanged",
+            version: Number(basisPrev.version || 1),
+          });
+        }
         continue;
       }
 
-      const nextVersion = Number(prev?.version || 1) + (prev ? 1 : 0);
+      const prevVersion = Number(basisPrev?.version || 0);
+      const nextVersion = prevVersion > 0 ? prevVersion + 1 : 1;
 
-      if (prev?.id) {
-        await deactivateActiveForSection(sb, restaurantId, sectionKey);
-      }
+      await deactivateActiveForSection(sb, restaurantId, sectionKey);
 
       const meta = {
         chapter_id: g.chapter.id,
@@ -1279,7 +1311,7 @@ export async function POST(req: Request) {
         error_hint: null,
         source_files: g.source_files,
         section_key: sectionKey,
-        generator: "docs-sync-v4",
+        generator: "docs-sync-v5",
         generated_at: new Date().toISOString(),
       };
 
@@ -1291,7 +1323,7 @@ export async function POST(req: Request) {
         meta,
         restaurant_id: restaurantId,
         is_active: true,
-        version: prev ? nextVersion : 1,
+        version: nextVersion,
         content_hash: contentHash,
       };
 
@@ -1302,12 +1334,12 @@ export async function POST(req: Request) {
       }
 
       inserted++;
-      if (prev?.id) updated++;
+      if (basisPrev?.id) updated++;
 
       chapterResults.push({
         section: sectionKey,
-        status: prev?.id ? "updated" : "inserted",
-        version: prev?.id ? nextVersion : 1,
+        status: basisPrev?.id ? "updated" : "inserted",
+        version: nextVersion,
       });
     }
 
@@ -1332,6 +1364,7 @@ export async function POST(req: Request) {
         next_offset: nextOffset,
         inserted,
         updated,
+        reactivated,
         unchanged,
         skipped,
         section_format: "AUTO:<chapter_id>",
