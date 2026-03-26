@@ -33,6 +33,7 @@ const SECRET_ENV_NAME = "DOCS_SYNC_SECRET";
 const COOLDOWN_MS_DEV = 60_000; // 1 min
 const COOLDOWN_MS_PROD = 180_000; // 3 min
 const lastRunByKey = new Map<string, number>();
+const SKIP_COOLDOWN_FOR_DOCS_SYNC_BATCH = true;
 
 // In prod: query restaurantId disabilitata (salvo override esplicito)
 function canUseQueryRestaurantId(): boolean {
@@ -915,19 +916,20 @@ export async function POST(req: Request) {
       throw e;
     }
 
-    try {
-  // Cooldown temporaneamente disattivato per consentire il loop batch del docs-sync.
-  // applyCooldownOrThrow(`${user.id}:${restaurantId}`);
-} catch (e: any) {
-  if (String(e?.code || "") === "COOLDOWN") {
-    const retryAfterMs = Number(e?.retryAfterMs || 0);
-    const seconds = Math.max(1, Math.ceil(retryAfterMs / 1000));
-    return NextResponse.json(
-      { ok: false, error: `Operazione già avviata di recente. Riprova tra ${seconds}s.` },
-      { status: 429 },
-    );
+    if (!SKIP_COOLDOWN_FOR_DOCS_SYNC_BATCH) {
+  try {
+    applyCooldownOrThrow(`${user.id}:${restaurantId}`);
+  } catch (e: any) {
+    if (String(e?.code || "") === "COOLDOWN") {
+      const retryAfterMs = Number(e?.retryAfterMs || 0);
+      const seconds = Math.max(1, Math.ceil(retryAfterMs / 1000));
+      return NextResponse.json(
+        { ok: false, error: `Operazione già avviata di recente. Riprova tra ${seconds}s.` },
+        { status: 429 },
+      );
+    }
+    throw e;
   }
-  throw e;
 }
 
     const rootDir = process.cwd();
