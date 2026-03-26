@@ -24,6 +24,11 @@ type MetaClassified = {
   section_key?: string;
 };
 
+type SupabaseAdminClient = NonNullable<ReturnType<typeof supabaseAdmin>>;
+
+const DOCS_SELECT =
+  "id,title,section,content,tags,meta,created_at,updated_at,restaurant_id,is_active";
+
 function jsonNoStore(body: any, status: number = 200) {
   return NextResponse.json(body, {
     status,
@@ -235,6 +240,77 @@ function compareDocsEnterprise(a: any, b: any) {
   return ask.localeCompare(bsk);
 }
 
+async function fetchDocsCount(args: {
+  sb: SupabaseAdminClient;
+  restaurantId: string | null;
+  mode: "tenant" | "global";
+}) {
+  let query = args.sb
+    .from("ai_docs")
+    .select("id", { count: "exact", head: true })
+    .eq("is_active", true);
+
+  if (args.mode === "tenant") {
+    query = query.eq("restaurant_id", args.restaurantId);
+  } else {
+    query = query.is("restaurant_id", null);
+  }
+
+  const res = await query;
+
+  if (res.error) {
+    throw new Error(res.error.message);
+  }
+
+  return typeof res.count === "number" ? res.count : 0;
+}
+
+async function fetchDocsRows(args: {
+  sb: SupabaseAdminClient;
+  restaurantId: string | null;
+  mode: "tenant" | "global";
+  limit: number;
+}) {
+  const pageSize = Math.max(1, Math.min(100, args.limit));
+  const rows: any[] = [];
+  let from = 0;
+
+  while (rows.length < args.limit) {
+    const requested = Math.min(pageSize, args.limit - rows.length);
+    const to = from + requested - 1;
+
+    let query = args.sb
+      .from("ai_docs")
+      .select(DOCS_SELECT)
+      .eq("is_active", true);
+
+    if (args.mode === "tenant") {
+      query = query.eq("restaurant_id", args.restaurantId);
+    } else {
+      query = query.is("restaurant_id", null);
+    }
+
+    const res = await query
+      .order("updated_at", { ascending: false })
+      .range(from, to);
+
+    if (res.error) {
+      throw new Error(res.error.message);
+    }
+
+    const batch = res.data || [];
+    rows.push(...batch);
+
+    if (batch.length < requested) {
+      break;
+    }
+
+    from = to + 1;
+  }
+
+  return rows;
+}
+
 export async function GET(req: NextRequest) {
   try {
     const sb = supabaseAdmin();
@@ -299,59 +375,51 @@ export async function GET(req: NextRequest) {
     let globalDbCount: number | null = null;
 
     if (scope === "tenant" || scope === "both") {
-      const tenantRes = await sb
-        .from("ai_docs")
-        .select(
-          "id,title,section,content,tags,meta,created_at,updated_at,restaurant_id,is_active",
-          { count: "exact" },
-        )
-        .eq("restaurant_id", restaurantId)
-        .eq("is_active", true)
-        .order("updated_at", { ascending: false })
-        .range(0, Math.max(0, limitTenant - 1));
+      tenantDbCount = await fetchDocsCount({
+        sb,
+        restaurantId,
+        mode: "tenant",
+      });
 
-      if (tenantRes.error) {
-        return jsonNoStore({ ok: false, error: tenantRes.error.message }, 500);
-      }
+      const tenantRows = await fetchDocsRows({
+        sb,
+        restaurantId,
+        mode: "tenant",
+        limit: Math.min(limitTenant, tenantDbCount || limitTenant),
+      });
 
-      tenantRowsCount = tenantRes.data?.length || 0;
-      tenantDbCount =
-        typeof tenantRes.count === "number" ? tenantRes.count : null;
+      tenantRowsCount = tenantRows.length;
 
       console.log("[admin/docs] tenant rows", {
         tenantRowsCount,
         tenantDbCount,
       });
 
-      out.push(...(tenantRes.data || []));
+      out.push(...tenantRows);
     }
 
     if (scope === "global" || scope === "both") {
-      const globalRes = await sb
-        .from("ai_docs")
-        .select(
-          "id,title,section,content,tags,meta,created_at,updated_at,restaurant_id,is_active",
-          { count: "exact" },
-        )
-        .is("restaurant_id", null)
-        .eq("is_active", true)
-        .order("updated_at", { ascending: false })
-        .range(0, Math.max(0, limitGlobal - 1));
+      globalDbCount = await fetchDocsCount({
+        sb,
+        restaurantId: null,
+        mode: "global",
+      });
 
-      if (globalRes.error) {
-        return jsonNoStore({ ok: false, error: globalRes.error.message }, 500);
-      }
+      const globalRows = await fetchDocsRows({
+        sb,
+        restaurantId: null,
+        mode: "global",
+        limit: Math.min(limitGlobal, globalDbCount || limitGlobal),
+      });
 
-      globalRowsCount = globalRes.data?.length || 0;
-      globalDbCount =
-        typeof globalRes.count === "number" ? globalRes.count : null;
+      globalRowsCount = globalRows.length;
 
       console.log("[admin/docs] global rows", {
         globalRowsCount,
         globalDbCount,
       });
 
-      out.push(...(globalRes.data || []));
+      out.push(...globalRows);
     }
 
     const preDedupeCount = out.length;
