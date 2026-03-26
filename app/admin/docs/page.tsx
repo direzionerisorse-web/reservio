@@ -742,6 +742,31 @@ export default function AdminDocsPage() {
     return { prev, next };
   }, [sorted, selected]);
 
+  const debugInfo = useMemo(() => {
+    const raw = docs.length;
+    const structured = docs.filter((d) => !!structuredChapterIdFromDoc(d)).length;
+    const tenant = docs.filter((d) => !!d.restaurant_id).length;
+    const global = docs.filter((d) => !d.restaurant_id).length;
+
+    return {
+      raw,
+      structured,
+      tenant,
+      global,
+      filtered: filtered.length,
+      sorted: sorted.length,
+      sections: docs.slice(0, 30).map((d) => ({
+        id: d.id,
+        stableKey: stableKey(d),
+        section: d.section,
+        title: d.title,
+        restaurant_id: d.restaurant_id,
+        chapter_id: structuredChapterIdFromDoc(d),
+        meta_chapter_id: d.meta?.chapter_id || null,
+      })),
+    };
+  }, [docs, filtered.length, sorted.length]);
+
   const regen = async (mode: "regen_all" | "regen_errors") => {
     setBusy(mode);
     setError(null);
@@ -980,6 +1005,28 @@ export default function AdminDocsPage() {
       </div>
 
       <div className="mx-auto max-w-7xl px-4 sm:px-6 py-6">
+        {!loading && !error ? (
+          <div className="mb-4 rounded-3xl border border-amber-400/30 bg-amber-500/10 p-4 text-xs text-amber-100">
+            <div className="font-semibold mb-2">DEBUG MANUALE</div>
+            <div>docs raw: {debugInfo.raw}</div>
+            <div>docs structured: {debugInfo.structured}</div>
+            <div>docs tenant: {debugInfo.tenant}</div>
+            <div>docs global: {debugInfo.global}</div>
+            <div>filtered: {debugInfo.filtered}</div>
+            <div>sorted: {debugInfo.sorted}</div>
+
+            <div className="mt-3 space-y-1">
+              {debugInfo.sections.map((x, i) => (
+                <div key={`${String(x.id)}-${i}`} className="font-mono text-[11px] break-all">
+                  [{i}] id={String(x.id)} | key={x.stableKey} | section={String(x.section || "")} | title=
+                  {String(x.title || "")} | tenant={x.restaurant_id ? "yes" : "no"} | chapter_id=
+                  {String(x.chapter_id || "")} | meta.chapter_id={String(x.meta_chapter_id || "")}
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
         {loading ? (
           <div className="p-5 rounded-3xl bg-white/5 border border-white/10">⏳ Carico manuale…</div>
         ) : error ? (
