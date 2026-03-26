@@ -1,4 +1,3 @@
-// app/admin/docs/page.tsx
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -33,11 +32,9 @@ type DocRow = {
   updated_at: string | null;
   restaurant_id: string | null;
 
-  // compat con route patchata (se c'è, usiamolo)
   status?: "ok" | "error";
   error_hint?: string;
 
-  // meta (docs-sync-v3+)
   meta?: AIDocMeta | null;
 };
 
@@ -108,7 +105,6 @@ function isDocErrorHeuristic(d: DocRow): boolean {
 }
 
 function docIsError(d: DocRow): boolean {
-  // priorità: meta -> colonna status -> heuristic
   const metaStatus = d.meta?.status;
   if (metaStatus === "error") return true;
   if (metaStatus === "ok") return false;
@@ -127,7 +123,25 @@ function normalizeTags(tags: string[] | null | undefined): string[] {
     .slice(0, 24);
 }
 
+function structuredChapterIdFromDoc(d: DocRow): string | null {
+  const metaId = String(d.meta?.chapter_id || "").trim();
+  if (metaId) return metaId;
+
+  const topLevelId = String((d as any)?.chapter_id || "").trim();
+  if (topLevelId) return topLevelId;
+
+  const section = String(d.section || "").trim();
+  if (section.toUpperCase().startsWith("AUTO:")) {
+    const parsed = section.slice(5).trim();
+    if (parsed) return parsed;
+  }
+
+  return null;
+}
+
 function chapterFromDoc(d: DocRow): string {
+  if (structuredChapterIdFromDoc(d)) return "Manuale operativo";
+
   const s = String(d.section || "").trim();
   const t = String(d.title || "").trim();
 
@@ -139,8 +153,9 @@ function chapterFromDoc(d: DocRow): string {
     if (low.includes("pos")) return "Cassa / POS";
     if (low.includes("settings") || low.includes("impost") || low.includes("wizard")) return "Impostazioni";
     if (low.includes("director") || low.includes("decision") || low.includes("cards")) return "Suggerimenti operativi";
-    if (low.includes("telegram") || low.includes("whatsapp") || low.includes("notify") || low.includes("notific"))
+    if (low.includes("telegram") || low.includes("whatsapp") || low.includes("notify") || low.includes("notific")) {
       return "Notifiche";
+    }
     if (low.includes("analytics") || low.includes("snapshot") || low.includes("telemetry")) return "Riepiloghi";
     if (low.includes("docs") || low.includes("manual")) return "Manuale";
     return "";
@@ -150,8 +165,11 @@ function chapterFromDoc(d: DocRow): string {
 }
 
 function displayTitle(d: DocRow): string {
-  const metaTitle = String(d.meta?.display_title || "").trim();
-  if (metaTitle) return metaTitle;
+  const metaDisplayTitle = String(d.meta?.display_title || "").trim();
+  if (metaDisplayTitle) return metaDisplayTitle;
+
+  const metaChapterTitle = String(d.meta?.chapter_title || "").trim();
+  if (metaChapterTitle) return metaChapterTitle;
 
   const a = String(d.title || "").trim();
   if (a) return a;
@@ -190,13 +208,6 @@ function highlightText(text: string, query: string): Array<{ t: string; hit: boo
   return out.length ? out : [{ t: text, hit: false }];
 }
 
-/**
- * Render “manuale” senza dipendenze:
- * - headings "# / ## / ###"
- * - liste "- / *"
- * - code fences ```...```
- * - paragrafi
- */
 function renderManualBlocks(content: string) {
   const lines = content.split("\n");
   const blocks: Array<
@@ -211,7 +222,6 @@ function renderManualBlocks(content: string) {
   while (i < lines.length) {
     const line = lines[i];
 
-    // code fence
     if (line.trim().startsWith("```")) {
       const buf: string[] = [];
       i++;
@@ -253,7 +263,6 @@ function renderManualBlocks(content: string) {
       continue;
     }
 
-    // unordered list
     if (l.startsWith("- ") || l.startsWith("* ")) {
       const items: string[] = [];
       while (i < lines.length) {
@@ -266,7 +275,6 @@ function renderManualBlocks(content: string) {
       continue;
     }
 
-    // paragraph (merge until blank)
     const buf: string[] = [line];
     i++;
     while (i < lines.length && lines[i].trim() !== "") {
@@ -283,14 +291,12 @@ function renderManualBlocks(content: string) {
   return blocks;
 }
 
-/**
- * Chiave stabile per selezione:
- * - se è un capitolo AUTO, usiamo la section "AUTO:<chapter_id>" (stabile, sidebar/assistant-ready)
- * - altrimenti fallback su id
- */
 function stableKey(d: DocRow): string {
-  const sec = String(d.section || "").trim();
-  if (sec.toUpperCase().startsWith("AUTO:")) return sec;
+  const chapterId = structuredChapterIdFromDoc(d);
+  if (chapterId) {
+    const scopePart = d.restaurant_id ? `tenant:${d.restaurant_id}` : "global";
+    return `AUTO:${scopePart}:${chapterId}`;
+  }
   return `ID:${String(d.id)}`;
 }
 
@@ -308,12 +314,10 @@ function compareDocsForIndex(a: DocRow, b: DocRow) {
     if (bo === null) return -1;
     if (ao !== bo) return ao - bo;
 
-    // stesso capitolo: interno prima del WePAX
     const aTenant = a.restaurant_id ? 1 : 0;
     const bTenant = b.restaurant_id ? 1 : 0;
     if (aTenant !== bTenant) return bTenant - aTenant;
 
-    // poi data desc
     const at = new Date(a.created_at || 0).getTime();
     const bt = new Date(b.created_at || 0).getTime();
     if (at !== bt) return bt - at;
@@ -321,7 +325,6 @@ function compareDocsForIndex(a: DocRow, b: DocRow) {
     return stableKey(a).localeCompare(stableKey(b));
   }
 
-  // fallback: interno first, then date desc
   const aTenant = a.restaurant_id ? 1 : 0;
   const bTenant = b.restaurant_id ? 1 : 0;
   if (aTenant !== bTenant) return bTenant - aTenant;
@@ -340,10 +343,6 @@ function shortId(id: string) {
   return `${s.slice(0, 6)}…${s.slice(-4)}`;
 }
 
-/* =========================
-   EXTRA 2050 UI: Ask Docs
-   ========================= */
-
 function AskDocsModal(props: { open: boolean; onClose: () => void; defaultQuestion: string }) {
   const { open, onClose, defaultQuestion } = props;
 
@@ -354,7 +353,6 @@ function AskDocsModal(props: { open: boolean; onClose: () => void; defaultQuesti
     [],
   );
 
-  // reset on open
   useEffect(() => {
     if (!open) return;
     setQ(defaultQuestion);
@@ -362,7 +360,6 @@ function AskDocsModal(props: { open: boolean; onClose: () => void; defaultQuesti
     setSources([]);
   }, [open, defaultQuestion]);
 
-  // Esc to close
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -372,7 +369,6 @@ function AskDocsModal(props: { open: boolean; onClose: () => void; defaultQuesti
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
-  // body scroll lock (enterprise UX)
   useEffect(() => {
     if (!open) return;
     const prev = document.body.style.overflow;
@@ -662,10 +658,12 @@ export default function AdminDocsPage() {
     const s = q.trim().toLowerCase();
     const tag = tagFilter.trim().toLowerCase();
 
-    const hasStructuredDocs = docs.some((d) => !!(d.meta?.chapter_id || (d as any).chapter_id));
+    const hasStructuredDocs = docs.some((d) => !!structuredChapterIdFromDoc(d));
 
     return docs.filter((d) => {
-      if (hasStructuredDocs && !(d.meta?.chapter_id || (d as any).chapter_id) && d.restaurant_id) return false;
+      const structuredChapterId = structuredChapterIdFromDoc(d);
+
+      if (hasStructuredDocs && !structuredChapterId && d.restaurant_id) return false;
 
       if (showOnlyErrors && !docIsError(d)) return false;
 
@@ -721,6 +719,7 @@ export default function AdminDocsPage() {
         if (x === "Notifiche") return 7;
         if (x === "Riepiloghi") return 8;
         if (x === "Manuale") return 9;
+        if (x === "Manuale operativo") return 10;
         if (x === "Altro") return 99;
         return 50;
       };
@@ -744,72 +743,72 @@ export default function AdminDocsPage() {
   }, [sorted, selected]);
 
   const regen = async (mode: "regen_all" | "regen_errors") => {
-  setBusy(mode);
-  setError(null);
+    setBusy(mode);
+    setError(null);
 
-  try {
-    const isTenantMode = scope === "tenant" || scope === "both";
-    const canTenant = !!restaurantId;
+    try {
+      const isTenantMode = scope === "tenant" || scope === "both";
+      const canTenant = !!restaurantId;
 
-    let baseUrl = "/api/docs-sync";
-    if (isTenantMode && canTenant) {
-      baseUrl = `/api/docs-sync?restaurantId=${encodeURIComponent(restaurantId)}`;
-    } else if (scope === "tenant" && !restaurantId) {
-      throw new Error("Ristorante non selezionato.");
+      let baseUrl = "/api/docs-sync";
+      if (isTenantMode && canTenant) {
+        baseUrl = `/api/docs-sync?restaurantId=${encodeURIComponent(restaurantId)}`;
+      } else if (scope === "tenant" && !restaurantId) {
+        throw new Error("Ristorante non selezionato.");
+      }
+
+      const batchLimit = 1;
+      let done = false;
+      let safety = 0;
+      let offset = 0;
+
+      while (!done) {
+        const glue = baseUrl.includes("?") ? "&" : "?";
+        const url = `${baseUrl}${glue}offset=${offset}&limit=${batchLimit}`;
+
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+
+        const res = await fetch(url, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-wpx-manual": "1",
+          },
+          body: "{}",
+        });
+
+        const json = await res.json().catch(() => null);
+
+        if (!res.ok || !json?.ok) {
+          const msg =
+            (json && (json.error || json.message)) ||
+            `HTTP ${res.status} ${res.statusText}`;
+          throw new Error(String(msg));
+        }
+
+        const batchDone = !!json?.batch_done;
+        const nextOffset =
+          typeof json?.next_offset === "number" ? json.next_offset : null;
+
+        done = batchDone || nextOffset === null;
+
+        if (!done && nextOffset !== null) {
+          offset = nextOffset;
+        }
+
+        safety += 1;
+        if (safety > 40) {
+          throw new Error("Aggiornamento manuale interrotto per sicurezza.");
+        }
+      }
+
+      await load();
+    } catch (e: any) {
+      setError(String(e?.message || e));
+    } finally {
+      setBusy(null);
     }
-
-    const batchLimit = 1;
-    let done = false;
-    let safety = 0;
-    let offset = 0;
-
-    while (!done) {
-      const glue = baseUrl.includes("?") ? "&" : "?";
-      const url = `${baseUrl}${glue}offset=${offset}&limit=${batchLimit}`;
-
-      await new Promise((resolve) => setTimeout(resolve, 3000));
-
-      const res = await fetch(url, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-wpx-manual": "1",
-        },
-        body: "{}",
-      });
-
-      const json = await res.json().catch(() => null);
-
-      if (!res.ok || !json?.ok) {
-        const msg =
-          (json && (json.error || json.message)) ||
-          `HTTP ${res.status} ${res.statusText}`;
-        throw new Error(String(msg));
-      }
-
-      const batchDone = !!json?.batch_done;
-      const nextOffset =
-        typeof json?.next_offset === "number" ? json.next_offset : null;
-
-      done = batchDone || nextOffset === null;
-
-      if (!done && nextOffset !== null) {
-        offset = nextOffset;
-      }
-
-      safety += 1;
-      if (safety > 40) {
-        throw new Error("Aggiornamento manuale interrotto per sicurezza.");
-      }
-    }
-
-    await load();
-  } catch (e: any) {
-    setError(String(e?.message || e));
-  } finally {
-    setBusy(null);
-  }
-};
+  };
 
   const onCopy = async () => {
     const text = selected?.content || "";
