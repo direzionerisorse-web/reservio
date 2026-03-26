@@ -1012,6 +1012,90 @@ export async function POST(req: Request) {
       const chapterText = chapterChunks.join("\n\n");
       const curatedGuideText = buildCuratedGuideText(ch.id);
 
+      function buildManualFromCuratedGuide(ch: OutlineChapter, curatedGuideText: string): string {
+  const raw = String(curatedGuideText || "").trim();
+  if (!raw) return "";
+
+  const lines = raw.split("\n").map((l) => l.trim()).filter(Boolean);
+
+  const takeItemsAfter = (label: string) => {
+    const idx = lines.findIndex((l) => l.toLowerCase() === label.toLowerCase());
+    if (idx < 0) return [];
+    const out: string[] = [];
+    for (let i = idx + 1; i < lines.length; i++) {
+      const line = lines[i];
+      if (
+        /^(route reale o attesa:|percorso sidebar:|a cosa serve:|come si usa:|cosa controllare:|cosa non inventare \/ da evitare:)/i.test(
+          line,
+        )
+      ) {
+        break;
+      }
+      if (line.startsWith("- ")) out.push(line.replace(/^- /, "").trim());
+    }
+    return out.filter(Boolean);
+  };
+
+  const findValue = (prefix: string) => {
+    const line = lines.find((l) => l.toLowerCase().startsWith(prefix.toLowerCase()));
+    if (!line) return "";
+    return line.slice(prefix.length).trim();
+  };
+
+  const routeHint = findValue("Route reale o attesa:");
+  const sidebarPath = findValue("Percorso sidebar:");
+  const purpose = findValue("A cosa serve:");
+
+  const usage = takeItemsAfter("Come si usa:");
+  const checks = takeItemsAfter("Cosa controllare:");
+  const avoid = takeItemsAfter("Cosa non inventare / da evitare:");
+
+  const out: string[] = [];
+  out.push(`# ${ch.title}`);
+
+  out.push("## A cosa serve");
+  out.push(
+    purpose ||
+      "Questa sezione del manuale spiega in modo pratico a cosa serve questa schermata e quando usarla nel lavoro del locale.",
+  );
+
+  out.push("## Dove la trovi");
+  if (sidebarPath) {
+    out.push(`La trovi nel percorso sidebar: ${sidebarPath}.`);
+  } else if (routeHint) {
+    out.push(`Riferimento della sezione: ${routeHint}.`);
+  } else {
+    out.push("Percorso da verificare nella sidebar del sistema.");
+  }
+
+  out.push("## Come si usa");
+  if (usage.length) {
+    usage.forEach((item, idx) => out.push(`${idx + 1}. ${item}`));
+  } else {
+    out.push("1. Apri la schermata corrispondente dalla sidebar.");
+    out.push("2. Controlla i dati principali prima di intervenire.");
+    out.push("3. Usa solo le azioni realmente presenti in pagina.");
+  }
+
+  out.push("## Cosa controllare");
+  if (checks.length) {
+    checks.forEach((item) => out.push(`- ${item}`));
+  } else {
+    out.push("- Controlla che i dati mostrati siano coerenti con il lavoro reale del locale.");
+    out.push("- Verifica sempre prima di confermare o salvare.");
+  }
+
+  out.push("## Errori da evitare");
+  if (avoid.length) {
+    avoid.forEach((item) => out.push(`- ${item}`));
+  } else {
+    out.push("- Non usare questa schermata senza controllare il contesto della giornata.");
+    out.push("- Non dare per certe funzioni che in pagina non sono chiaramente visibili.");
+  }
+
+  return out.join("\n\n").trim();
+}
+
       const res = await groqChatWithRetry(groq, [
         { role: "system", content: SYSTEM_PROMPT },
         {
@@ -1021,25 +1105,38 @@ export async function POST(req: Request) {
       ]);
 
       if (!res.ok) {
-        const rateLimited = isRateLimitError((res as any).error);
+  const rateLimited = isRateLimitError((res as any).error);
+  const fallbackCurated = buildManualFromCuratedGuide(ch, curatedGuideText);
 
-        console.error("[docs-sync] chapter:error", {
-          chapter_id: ch.id,
-          chapter_title: ch.title,
-          error_hint: rateLimited ? "rate-limit" : "temporaneo",
-          source_files_count: pickedFiles.length,
-        });
+  console.error("[docs-sync] chapter:error", {
+    chapter_id: ch.id,
+    chapter_title: ch.title,
+    error_hint: rateLimited ? "rate-limit" : "temporaneo",
+    source_files_count: pickedFiles.length,
+    used_curated_fallback: !!fallbackCurated,
+  });
 
-        generated.push({
-          chapter: ch,
-          content: "",
-          tags: Array.from(new Set([...ch.tags, "da-riprovare"])).slice(0, 12),
-          source_files: pickedFiles.slice(0, 120),
-          status: "error",
-          error_hint: rateLimited ? "rate-limit" : "temporaneo",
-        });
-        continue;
-      }
+  if (fallbackCurated) {
+    generated.push({
+      chapter: ch,
+      content: fallbackCurated,
+      tags: cleanTags(ch.tags).slice(0, 12),
+      source_files: pickedFiles.slice(0, 120),
+      status: "ok",
+    });
+    continue;
+  }
+
+  generated.push({
+    chapter: ch,
+    content: "",
+    tags: Array.from(new Set([...ch.tags, "da-riprovare"])).slice(0, 12),
+    source_files: pickedFiles.slice(0, 120),
+    status: "error",
+    error_hint: rateLimited ? "rate-limit" : "temporaneo",
+  });
+  continue;
+}
 
       const txt = (res.text || "").trim();
 
