@@ -916,18 +916,19 @@ export async function POST(req: Request) {
     }
 
     try {
-      applyCooldownOrThrow(`${user.id}:${restaurantId}`);
-    } catch (e: any) {
-      if (String(e?.code || "") === "COOLDOWN") {
-        const retryAfterMs = Number(e?.retryAfterMs || 0);
-        const seconds = Math.max(1, Math.ceil(retryAfterMs / 1000));
-        return NextResponse.json(
-          { ok: false, error: `Operazione già avviata di recente. Riprova tra ${seconds}s.` },
-          { status: 429 },
-        );
-      }
-      throw e;
-    }
+  // Cooldown temporaneamente disattivato per consentire il loop batch del docs-sync.
+  // applyCooldownOrThrow(`${user.id}:${restaurantId}`);
+} catch (e: any) {
+  if (String(e?.code || "") === "COOLDOWN") {
+    const retryAfterMs = Number(e?.retryAfterMs || 0);
+    const seconds = Math.max(1, Math.ceil(retryAfterMs / 1000));
+    return NextResponse.json(
+      { ok: false, error: `Operazione già avviata di recente. Riprova tra ${seconds}s.` },
+      { status: 429 },
+    );
+  }
+  throw e;
+}
 
     const rootDir = process.cwd();
 
