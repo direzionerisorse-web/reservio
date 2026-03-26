@@ -12,6 +12,18 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+type ScopeMode = "global" | "tenant" | "both";
+
+type MetaClassified = {
+  status: "ok" | "error";
+  error_hint?: string;
+  chapter_id?: string;
+  chapter_title?: string;
+  chapter_order?: number;
+  display_title?: string;
+  section_key?: string;
+};
+
 function jsonNoStore(body: any, status: number = 200) {
   return NextResponse.json(body, {
     status,
@@ -22,6 +34,7 @@ function jsonNoStore(body: any, status: number = 200) {
 function getCookieFromHeader(cookieHeader: string | null, name: string) {
   if (!cookieHeader) return null;
   const parts = cookieHeader.split(";").map((s) => s.trim());
+
   for (const p of parts) {
     const eq = p.indexOf("=");
     if (eq <= 0) continue;
@@ -29,11 +42,14 @@ function getCookieFromHeader(cookieHeader: string | null, name: string) {
     const v = p.slice(eq + 1).trim();
     if (k === name) return decodeURIComponent(v);
   }
+
   return null;
 }
 
 function isUuidLike(s: string) {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(s);
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+    s,
+  );
 }
 
 function canUseQueryRestaurantId(): boolean {
@@ -42,7 +58,10 @@ function canUseQueryRestaurantId(): boolean {
   return flag === "1" || flag.toLowerCase() === "true";
 }
 
-function getRestaurantId(req: NextRequest): { restaurantId: string | null; source: "cookie" | "query" | "none" } {
+function getRestaurantId(req: NextRequest): {
+  restaurantId: string | null;
+  source: "cookie" | "query" | "none";
+} {
   const cookieHeader = req.headers.get("cookie");
   const ridCookie =
     getCookieFromHeader(cookieHeader, "active-restaurant-id") ||
@@ -53,7 +72,11 @@ function getRestaurantId(req: NextRequest): { restaurantId: string | null; sourc
 
   if (canUseQueryRestaurantId()) {
     const { searchParams } = new URL(req.url);
-    const q = (searchParams.get("restaurantId") || searchParams.get("restaurant_id") || "").trim();
+    const q = (
+      searchParams.get("restaurantId") ||
+      searchParams.get("restaurant_id") ||
+      ""
+    ).trim();
     if (q) return { restaurantId: q, source: "query" };
   }
 
@@ -68,13 +91,15 @@ function safeLimit(n: any, def: number) {
 
 /**
  * Chiave di dedupe:
- * - per i capitoli AUTO usiamo direttamente `section` (ora è stabile: "AUTO:<chapter_id>")
+ * - per i capitoli AUTO usiamo direttamente `section`
  * - fallback: id
  * - fallback finale: rid + title + section
  */
 function docKey(d: any): string {
   const sec = String(d?.section || "").trim();
-  if (sec.toUpperCase().startsWith("AUTO:")) return `auto::${sec.toLowerCase()}`;
+  if (sec.toUpperCase().startsWith("AUTO:")) {
+    return `auto::${sec.toLowerCase()}`;
+  }
 
   const id = String(d?.id || "").trim();
   if (id) return `id::${id}`;
@@ -82,21 +107,11 @@ function docKey(d: any): string {
   const t = String(d?.title || "").trim().toLowerCase();
   const s = String(d?.section || "").trim().toLowerCase();
   const rid = String(d?.restaurant_id || "global").trim().toLowerCase();
+
   return `${rid}::${t}::${s}`;
 }
 
-type MetaClassified = {
-  status: "ok" | "error";
-  error_hint?: string;
-  chapter_id?: string;
-  chapter_title?: string;
-  chapter_order?: number;
-  display_title?: string;
-  section_key?: string;
-};
-
 function normalizeAutoSectionKeyFromMeta(meta: any): string | null {
-  // prefer: meta.section_key, poi meta.chapter_id
   const sk = String(meta?.section_key || "").trim();
   if (sk && sk.toUpperCase().startsWith("AUTO:")) return sk;
 
@@ -114,16 +129,21 @@ function classifyFromMeta(d: any): MetaClassified {
 
   const error_hint = meta?.error_hint ? String(meta.error_hint) : undefined;
   const chapter_id = meta?.chapter_id ? String(meta.chapter_id) : undefined;
-  const chapter_title = meta?.chapter_title ? String(meta.chapter_title) : undefined;
+  const chapter_title = meta?.chapter_title
+    ? String(meta.chapter_title)
+    : undefined;
 
   const chapter_order_raw = meta?.chapter_order;
   const chapter_order_num = Number(chapter_order_raw);
   const chapter_order =
-    Number.isFinite(chapter_order_num) && chapter_order_num > 0 ? Math.trunc(chapter_order_num) : undefined;
+    Number.isFinite(chapter_order_num) && chapter_order_num > 0
+      ? Math.trunc(chapter_order_num)
+      : undefined;
 
-  const display_title = meta?.display_title ? String(meta.display_title) : undefined;
+  const display_title = meta?.display_title
+    ? String(meta.display_title)
+    : undefined;
 
-  // section_key “stabile” lato viewer/sidebar/assistant
   const section_key = normalizeAutoSectionKeyFromMeta(meta) || undefined;
 
   return {
@@ -139,8 +159,15 @@ function classifyFromMeta(d: any): MetaClassified {
 
 function classifyFallback(d: any): { status: "ok" | "error"; error_hint?: string } {
   const text = String(d?.content || "").toLowerCase();
-  if (!text) return { status: "error", error_hint: "contenuto-mancante" };
-  if (text.includes("sezione in aggiornamento")) return { status: "error", error_hint: "da-riprovare" };
+
+  if (!text) {
+    return { status: "error", error_hint: "contenuto-mancante" };
+  }
+
+  if (text.includes("sezione in aggiornamento")) {
+    return { status: "error", error_hint: "da-riprovare" };
+  }
+
   return { status: "ok" };
 }
 
@@ -148,19 +175,13 @@ function normalizeAutoSectionFromRow(d: any): string | null {
   const sec = String(d?.section || "").trim();
   if (!sec) return null;
 
-  // support vecchio: "AUTO: <Titolo> (...)" -> non stabile
-  // support nuovo: "AUTO:<chapter_id>" -> stabile
   const up = sec.toUpperCase();
   if (!up.startsWith("AUTO:")) return null;
 
-  // se è già del tipo AUTO:<qualcosa_senza_spazi> lo consideriamo stabile
-  // (es: AUTO:prenotazioni)
   const raw = sec.replace(/^AUTO:\s*/i, "");
   if (raw && !/\s/.test(raw)) return `AUTO:${raw}`;
 
-  // se non è stabile, proviamo a recuperare da meta
-  const meta = d?.meta;
-  const fromMeta = normalizeAutoSectionKeyFromMeta(meta);
+  const fromMeta = normalizeAutoSectionKeyFromMeta(d?.meta);
   if (fromMeta) return fromMeta;
 
   return null;
@@ -183,8 +204,8 @@ function compareDocsEnterprise(a: any, b: any) {
   const bTenant = b.restaurant_id ? 1 : 0;
   if (aTenant !== bTenant) return bTenant - aTenant;
 
-  const at = new Date(a.created_at || 0).getTime();
-  const bt = new Date(b.created_at || 0).getTime();
+  const at = new Date(a.updated_at || a.created_at || 0).getTime();
+  const bt = new Date(b.updated_at || b.created_at || 0).getTime();
   if (at !== bt) return bt - at;
 
   const ask = String(a?.section_key || a?.section || a?.title || a?.id || "");
@@ -195,12 +216,19 @@ function compareDocsEnterprise(a: any, b: any) {
 export async function GET(req: NextRequest) {
   try {
     const sb = supabaseAdmin();
-    if (!sb) return jsonNoStore({ ok: false, error: "supabaseAdmin non disponibile" }, 500);
+    if (!sb) {
+      return jsonNoStore(
+        { ok: false, error: "supabaseAdmin non disponibile" },
+        500,
+      );
+    }
 
     const { searchParams } = new URL(req.url);
     const scopeRaw = String(searchParams.get("scope") || "both").toLowerCase();
-    const scope: "global" | "tenant" | "both" =
-      scopeRaw === "global" || scopeRaw === "tenant" ? (scopeRaw as any) : "both";
+    const scope: ScopeMode =
+      scopeRaw === "global" || scopeRaw === "tenant"
+        ? (scopeRaw as ScopeMode)
+        : "both";
 
     const ridInfo = getRestaurantId(req);
     const restaurantId = ridInfo.restaurantId;
@@ -210,47 +238,87 @@ export async function GET(req: NextRequest) {
     }
 
     if ((scope === "tenant" || scope === "both") && !restaurantId) {
-      const hint =
-        canUseQueryRestaurantId()
-          ? "cookie (ristorante selezionato) oppure modalità prova"
-          : "cookie (ristorante selezionato)";
-      return jsonNoStore({ ok: false, error: `Ristorante non selezionato (${hint}).` }, 400);
+      const hint = canUseQueryRestaurantId()
+        ? "cookie (ristorante selezionato) oppure modalità prova"
+        : "cookie (ristorante selezionato)";
+      return jsonNoStore(
+        {
+          ok: false,
+          error: `Ristorante non selezionato (${hint}).`,
+        },
+        400,
+      );
     }
 
     const limit = safeLimit(searchParams.get("limit"), 200);
-    const limitTenant = safeLimit(searchParams.get("limitTenant"), Math.min(200, limit));
-    const limitGlobal = safeLimit(searchParams.get("limitGlobal"), Math.min(200, limit));
+    const limitTenant = safeLimit(
+      searchParams.get("limitTenant"),
+      Math.min(200, limit),
+    );
+    const limitGlobal = safeLimit(
+      searchParams.get("limitGlobal"),
+      Math.min(200, limit),
+    );
+
+    console.log("[admin/docs] env check", {
+      restaurantId,
+      scope,
+      limit,
+      limitTenant,
+      limitGlobal,
+      restaurantIdSource: ridInfo.source,
+      hasSupabaseAdmin: !!sb,
+    });
 
     const out: any[] = [];
+    let tenantRowsCount = 0;
+    let globalRowsCount = 0;
 
     if (scope === "tenant" || scope === "both") {
-      const { data, error } = await sb
-  .from("ai_docs")
-  .select("id,title,section,content,tags,meta,created_at,updated_at,restaurant_id,is_active")
-  .eq("restaurant_id", restaurantId)
-  .eq("is_active", true)
-  .order("updated_at", { ascending: false })
-  .limit(limitTenant);
+      const tenantRes = await sb
+        .from("ai_docs")
+        .select(
+          "id,title,section,content,tags,meta,created_at,updated_at,restaurant_id,is_active",
+        )
+        .eq("restaurant_id", restaurantId)
+        .eq("is_active", true)
+        .order("updated_at", { ascending: false })
+        .limit(limitTenant);
 
-      if (error) return jsonNoStore({ ok: false, error: error.message }, 500);
-      out.push(...(data || []));
+      if (tenantRes.error) {
+        return jsonNoStore({ ok: false, error: tenantRes.error.message }, 500);
+      }
+
+      tenantRowsCount = tenantRes.data?.length || 0;
+      console.log("[admin/docs] tenant rows", tenantRowsCount);
+
+      out.push(...(tenantRes.data || []));
     }
 
     if (scope === "global" || scope === "both") {
-      const { data, error } = await sb
-  .from("ai_docs")
-  .select("id,title,section,content,tags,meta,created_at,updated_at,restaurant_id,is_active")
-  .is("restaurant_id", null)
-  .eq("is_active", true)
-  .order("updated_at", { ascending: false })
-  .limit(limitGlobal);
+      const globalRes = await sb
+        .from("ai_docs")
+        .select(
+          "id,title,section,content,tags,meta,created_at,updated_at,restaurant_id,is_active",
+        )
+        .is("restaurant_id", null)
+        .eq("is_active", true)
+        .order("updated_at", { ascending: false })
+        .limit(limitGlobal);
 
-      if (error) return jsonNoStore({ ok: false, error: error.message }, 500);
-      out.push(...(data || []));
+      if (globalRes.error) {
+        return jsonNoStore({ ok: false, error: globalRes.error.message }, 500);
+      }
+
+      globalRowsCount = globalRes.data?.length || 0;
+      console.log("[admin/docs] global rows", globalRowsCount);
+
+      out.push(...(globalRes.data || []));
     }
 
     const seen = new Set<string>();
     const deduped: any[] = [];
+
     for (const d of out) {
       const k = docKey(d);
       if (seen.has(k)) continue;
@@ -263,22 +331,29 @@ export async function GET(req: NextRequest) {
       const metaClass = hasMeta ? classifyFromMeta(d) : null;
       const fb = metaClass ? null : classifyFallback(d);
 
-      // normalize section_key (sempre disponibile per AUTO)
-      const section_key = normalizeAutoSectionFromRow(d) || metaClass?.section_key || null;
+      const section_key =
+        normalizeAutoSectionFromRow(d) || metaClass?.section_key || null;
 
-      // normalize display title: prefer meta.display_title, fallback title
-      const display_title = metaClass?.display_title || (d?.title ? String(d.title) : null);
+      const display_title =
+        metaClass?.display_title || (d?.title ? String(d.title) : null);
 
-      // normalize meta object: preserva meta originale, ma garantisce campi utili
       const metaOut =
         d?.meta && typeof d.meta === "object"
           ? {
               ...d.meta,
-              ...(metaClass?.chapter_id ? { chapter_id: metaClass.chapter_id } : {}),
-              ...(metaClass?.chapter_title ? { chapter_title: metaClass.chapter_title } : {}),
-              ...(metaClass?.chapter_order !== undefined ? { chapter_order: metaClass.chapter_order } : {}),
+              ...(metaClass?.chapter_id
+                ? { chapter_id: metaClass.chapter_id }
+                : {}),
+              ...(metaClass?.chapter_title
+                ? { chapter_title: metaClass.chapter_title }
+                : {}),
+              ...(metaClass?.chapter_order !== undefined
+                ? { chapter_order: metaClass.chapter_order }
+                : {}),
               ...(metaClass?.status ? { status: metaClass.status } : {}),
-              ...(metaClass?.error_hint ? { error_hint: metaClass.error_hint } : {}),
+              ...(metaClass?.error_hint
+                ? { error_hint: metaClass.error_hint }
+                : {}),
               ...(section_key ? { section_key } : {}),
               ...(display_title ? { display_title } : {}),
             }
@@ -288,7 +363,6 @@ export async function GET(req: NextRequest) {
         ...d,
         meta: metaOut,
 
-        // flatten compat (per UI esistente)
         status: (metaClass?.status || fb?.status || "ok") as "ok" | "error",
         ...(metaClass?.error_hint
           ? { error_hint: metaClass.error_hint }
@@ -297,16 +371,18 @@ export async function GET(req: NextRequest) {
             : {}),
 
         ...(metaClass?.chapter_id ? { chapter_id: metaClass.chapter_id } : {}),
-
-        // campi utili “enterprise” in top-level (non obbligatori, ma comodi)
         ...(section_key ? { section_key } : {}),
-        ...(metaClass?.chapter_order !== undefined ? { chapter_order: metaClass.chapter_order } : {}),
+        ...(metaClass?.chapter_order !== undefined
+          ? { chapter_order: metaClass.chapter_order }
+          : {}),
         ...(display_title ? { display_title } : {}),
       };
     });
 
-    // sort enterprise: chapter_order (se presente), poi tenant/global, poi data desc
     enriched.sort(compareDocsEnterprise);
+
+    const tenantCount = enriched.filter((d) => !!d.restaurant_id).length;
+    const globalCount = enriched.filter((d) => !d.restaurant_id).length;
 
     return jsonNoStore({
       ok: true,
@@ -314,9 +390,23 @@ export async function GET(req: NextRequest) {
       restaurantIdSource: ridInfo.source,
       scope,
       count: enriched.length,
+      tenantRowsCount,
+      globalRowsCount,
+      tenantCount,
+      globalCount,
+      sections: enriched.map((d) => ({
+        id: d.id,
+        title: d.title,
+        section: d.section,
+        restaurant_id: d.restaurant_id,
+        is_active: d.is_active ?? null,
+        chapter_id: d.chapter_id ?? d.meta?.chapter_id ?? null,
+        chapter_order: d.chapter_order ?? d.meta?.chapter_order ?? null,
+      })),
       docs: enriched,
     });
   } catch (e: any) {
+    console.error("[admin/docs] fatal error", e);
     return jsonNoStore({ ok: false, error: String(e?.message || e) }, 500);
   }
 }
