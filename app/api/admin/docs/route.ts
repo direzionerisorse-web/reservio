@@ -225,11 +225,12 @@ export async function GET(req: NextRequest) {
 
     if (scope === "tenant" || scope === "both") {
       const { data, error } = await sb
-        .from("ai_docs")
-        .select("id,title,section,content,tags,meta,created_at,updated_at,restaurant_id")
-        .eq("restaurant_id", restaurantId)
-        .order("created_at", { ascending: false })
-        .limit(limitTenant);
+  .from("ai_docs")
+  .select("id,title,section,content,tags,meta,created_at,updated_at,restaurant_id,is_active")
+  .eq("restaurant_id", restaurantId)
+  .eq("is_active", true)
+  .order("updated_at", { ascending: false })
+  .limit(limitTenant);
 
       if (error) return jsonNoStore({ ok: false, error: error.message }, 500);
       out.push(...(data || []));
@@ -237,11 +238,12 @@ export async function GET(req: NextRequest) {
 
     if (scope === "global" || scope === "both") {
       const { data, error } = await sb
-        .from("ai_docs")
-        .select("id,title,section,content,tags,meta,created_at,updated_at,restaurant_id")
-        .is("restaurant_id", null)
-        .order("created_at", { ascending: false })
-        .limit(limitGlobal);
+  .from("ai_docs")
+  .select("id,title,section,content,tags,meta,created_at,updated_at,restaurant_id,is_active")
+  .is("restaurant_id", null)
+  .eq("is_active", true)
+  .order("updated_at", { ascending: false })
+  .limit(limitGlobal);
 
       if (error) return jsonNoStore({ ok: false, error: error.message }, 500);
       out.push(...(data || []));

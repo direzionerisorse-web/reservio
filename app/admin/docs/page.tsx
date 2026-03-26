@@ -662,10 +662,10 @@ export default function AdminDocsPage() {
     const s = q.trim().toLowerCase();
     const tag = tagFilter.trim().toLowerCase();
 
-    const hasStructuredDocs = docs.some((d) => !!d.meta?.chapter_id);
+    const hasStructuredDocs = docs.some((d) => !!(d.meta?.chapter_id || (d as any).chapter_id));
 
     return docs.filter((d) => {
-      if (hasStructuredDocs && !d.meta?.chapter_id && d.restaurant_id) return false;
+      if (hasStructuredDocs && !(d.meta?.chapter_id || (d as any).chapter_id) && d.restaurant_id) return false;
 
       if (showOnlyErrors && !docIsError(d)) return false;
 
