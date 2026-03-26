@@ -89,28 +89,6 @@ function safeLimit(n: any, def: number) {
   return Math.max(1, Math.min(500, Math.trunc(x)));
 }
 
-/**
- * Chiave di dedupe:
- * - per i capitoli AUTO usiamo direttamente `section`
- * - fallback: id
- * - fallback finale: rid + title + section
- */
-function docKey(d: any): string {
-  const sec = String(d?.section || "").trim();
-  if (sec.toUpperCase().startsWith("AUTO:")) {
-    return `auto::${sec.toLowerCase()}`;
-  }
-
-  const id = String(d?.id || "").trim();
-  if (id) return `id::${id}`;
-
-  const t = String(d?.title || "").trim().toLowerCase();
-  const s = String(d?.section || "").trim().toLowerCase();
-  const rid = String(d?.restaurant_id || "global").trim().toLowerCase();
-
-  return `${rid}::${t}::${s}`;
-}
-
 function normalizeAutoSectionKeyFromMeta(meta: any): string | null {
   const sk = String(meta?.section_key || "").trim();
   if (sk && sk.toUpperCase().startsWith("AUTO:")) return sk;
@@ -187,6 +165,36 @@ function normalizeAutoSectionFromRow(d: any): string | null {
   return null;
 }
 
+function getLogicalDocKey(d: any): string {
+  const metaChapterId = String(d?.meta?.chapter_id || "").trim();
+  if (metaChapterId) return `chapter:${metaChapterId}`;
+
+  const normalizedAutoSection = normalizeAutoSectionFromRow(d);
+  if (normalizedAutoSection) return `section:${normalizedAutoSection}`;
+
+  const rawSection = String(d?.section || "").trim();
+  if (rawSection) return `section:${rawSection.toLowerCase()}`;
+
+  const title = String(d?.title || "").trim().toLowerCase();
+  if (title) return `title:${title}`;
+
+  return `id:${String(d?.id ?? "")}`;
+}
+
+function getScopedDedupeKey(d: any): string {
+  const logical = getLogicalDocKey(d);
+  if (d?.restaurant_id) {
+    return `tenant:${String(d.restaurant_id)}:${logical}`;
+  }
+  return `global:${logical}`;
+}
+
+function pickNewestDoc(a: any, b: any) {
+  const at = new Date(a?.updated_at || a?.created_at || 0).getTime();
+  const bt = new Date(b?.updated_at || b?.created_at || 0).getTime();
+  return bt > at ? b : a;
+}
+
 function compareDocsEnterprise(a: any, b: any) {
   const ao = Number(a?.meta?.chapter_order ?? a?.chapter_order);
   const bo = Number(b?.meta?.chapter_order ?? b?.chapter_order);
@@ -208,8 +216,22 @@ function compareDocsEnterprise(a: any, b: any) {
   const bt = new Date(b.updated_at || b.created_at || 0).getTime();
   if (at !== bt) return bt - at;
 
-  const ask = String(a?.section_key || a?.section || a?.title || a?.id || "");
-  const bsk = String(b?.section_key || b?.section || b?.title || b?.id || "");
+  const ask = String(
+    a?.section_key ||
+      a?.meta?.section_key ||
+      a?.section ||
+      a?.title ||
+      a?.id ||
+      "",
+  );
+  const bsk = String(
+    b?.section_key ||
+      b?.meta?.section_key ||
+      b?.section ||
+      b?.title ||
+      b?.id ||
+      "",
+  );
   return ask.localeCompare(bsk);
 }
 
@@ -273,24 +295,33 @@ export async function GET(req: NextRequest) {
     const out: any[] = [];
     let tenantRowsCount = 0;
     let globalRowsCount = 0;
+    let tenantDbCount: number | null = null;
+    let globalDbCount: number | null = null;
 
     if (scope === "tenant" || scope === "both") {
       const tenantRes = await sb
         .from("ai_docs")
         .select(
           "id,title,section,content,tags,meta,created_at,updated_at,restaurant_id,is_active",
+          { count: "exact" },
         )
         .eq("restaurant_id", restaurantId)
         .eq("is_active", true)
         .order("updated_at", { ascending: false })
-        .limit(limitTenant);
+        .range(0, Math.max(0, limitTenant - 1));
 
       if (tenantRes.error) {
         return jsonNoStore({ ok: false, error: tenantRes.error.message }, 500);
       }
 
       tenantRowsCount = tenantRes.data?.length || 0;
-      console.log("[admin/docs] tenant rows", tenantRowsCount);
+      tenantDbCount =
+        typeof tenantRes.count === "number" ? tenantRes.count : null;
+
+      console.log("[admin/docs] tenant rows", {
+        tenantRowsCount,
+        tenantDbCount,
+      });
 
       out.push(...(tenantRes.data || []));
     }
@@ -300,31 +331,44 @@ export async function GET(req: NextRequest) {
         .from("ai_docs")
         .select(
           "id,title,section,content,tags,meta,created_at,updated_at,restaurant_id,is_active",
+          { count: "exact" },
         )
         .is("restaurant_id", null)
         .eq("is_active", true)
         .order("updated_at", { ascending: false })
-        .limit(limitGlobal);
+        .range(0, Math.max(0, limitGlobal - 1));
 
       if (globalRes.error) {
         return jsonNoStore({ ok: false, error: globalRes.error.message }, 500);
       }
 
       globalRowsCount = globalRes.data?.length || 0;
-      console.log("[admin/docs] global rows", globalRowsCount);
+      globalDbCount =
+        typeof globalRes.count === "number" ? globalRes.count : null;
+
+      console.log("[admin/docs] global rows", {
+        globalRowsCount,
+        globalDbCount,
+      });
 
       out.push(...(globalRes.data || []));
     }
 
-    const seen = new Set<string>();
-    const deduped: any[] = [];
+    const preDedupeCount = out.length;
 
-    for (const d of out) {
-      const k = docKey(d);
-      if (seen.has(k)) continue;
-      seen.add(k);
-      deduped.push(d);
+    const dedupedMap = new Map<string, any>();
+    for (const doc of out) {
+      const key = getScopedDedupeKey(doc);
+      const prev = dedupedMap.get(key);
+      if (!prev) {
+        dedupedMap.set(key, doc);
+        continue;
+      }
+      dedupedMap.set(key, pickNewestDoc(prev, doc));
     }
+
+    const deduped = Array.from(dedupedMap.values());
+    const postDedupeCount = deduped.length;
 
     const enriched = deduped.map((d) => {
       const hasMeta = d?.meta && typeof d.meta === "object";
@@ -392,8 +436,20 @@ export async function GET(req: NextRequest) {
       count: enriched.length,
       tenantRowsCount,
       globalRowsCount,
+      tenantDbCount,
+      globalDbCount,
+      preDedupeCount,
+      postDedupeCount,
       tenantCount,
       globalCount,
+      dedupeSample: out.slice(0, 30).map((d) => ({
+        id: d.id,
+        title: d.title,
+        section: d.section,
+        restaurant_id: d.restaurant_id,
+        logicalKey: getLogicalDocKey(d),
+        scopedKey: getScopedDedupeKey(d),
+      })),
       sections: enriched.map((d) => ({
         id: d.id,
         title: d.title,
