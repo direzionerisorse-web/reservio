@@ -113,8 +113,159 @@ function mapLogicalTargetToPath(target?: string): string | null {
   }
 }
 
-function detectAdvisorIntent(message: string): boolean {
+function safeText(v: any, max = 200) {
+  return String(v ?? "").trim().slice(0, Math.max(0, max));
+}
+
+function deriveModuleKeyFromPath(pathname: string | null | undefined): string {
+  const p = String(pathname || "").trim().toLowerCase();
+
+  if (!p) return "unknown";
+  if (
+    p === "/admin" ||
+    p === ADMIN_DASH_CANONICAL ||
+    p === ADMIN_DASH_LEGACY
+  ) {
+    return "dashboard";
+  }
+  if (p.includes("/haccp")) return "haccp";
+  if (p.includes("/service/start")) return "service_start";
+  if (p.includes("/service/end")) return "service_end";
+  if (p.includes("/service-orders")) return "service_orders";
+  if (p.includes("/reorders")) return "reorders";
+  if (p.includes("/ops/briefing")) return "ops_briefing";
+  if (p.includes("/ops/debrief")) return "ops_debrief";
+  if (p.includes("/cockpit-live")) return "cockpit_live";
+  if (p.includes("/director")) return "director";
+  if (p.includes("/events")) return "events";
+  if (p.includes("/tables")) return "tables";
+  if (p.includes("/calendar")) return "calendar";
+  if (p.includes("/analytics")) return "analytics";
+  if (p.includes("/realtime")) return "realtime";
+  if (p.includes("/reservations/manage")) return "reservation_form";
+  if (p.includes("/reservations")) return "reservations";
+  if (p.includes("/prenotazioni")) return "prenotazioni";
+  if (p.includes("/docs")) return "docs";
+  if (p.includes("/staff")) return "staff";
+  if (p.includes("/settings")) return "settings";
+  if (p.includes("/checkin")) return "checkin";
+  if (p.includes("/areas")) return "areas";
+
+  return "admin";
+}
+
+function derivePageKeyFromPath(pathname: string | null | undefined): string {
+  const p = String(pathname || "").trim();
+  if (!p) return "unknown";
+  return (
+    p
+      .replace(/^\/+/, "")
+      .replace(/[^\w/-]+/g, "_")
+      .replace(/\//g, "__")
+      .slice(0, 120) || "unknown"
+  );
+}
+
+function sanitizeUiContext(input: any): AssistantUiContext | null {
+  const raw = input && typeof input === "object" ? input : null;
+  if (!raw) return null;
+
+  const sourceRaw = String(raw.source || "unknown").trim().toLowerCase();
+  const source: AssistantUiContext["source"] =
+    sourceRaw === "widget" ||
+    sourceRaw === "docs" ||
+    sourceRaw === "sidebar" ||
+    sourceRaw === "cockpit"
+      ? sourceRaw
+      : "unknown";
+
+  const inputModeRaw = String(raw.inputMode || "text").trim().toLowerCase();
+  const inputMode: AssistantUiContext["inputMode"] =
+    inputModeRaw === "voice" ? "voice" : "text";
+
+  const pathname = canonicalizeAssistantPath(safeText(raw.pathname, 220));
+  const derivedModuleKey = deriveModuleKeyFromPath(pathname);
+  const incomingModuleKey = safeText(raw.moduleKey, 80).toLowerCase();
+  const moduleKey =
+    !incomingModuleKey ||
+    incomingModuleKey === "unknown" ||
+    incomingModuleKey === "admin"
+      ? derivedModuleKey
+      : incomingModuleKey;
+
+  const pageKey =
+    safeText(raw.pageKey, 120) || derivePageKeyFromPath(pathname) || "unknown";
+
+  const docIn = raw.doc && typeof raw.doc === "object" ? raw.doc : null;
+
+  return {
+    pathname,
+    pageKey,
+    moduleKey,
+    source,
+    inputMode,
+    doc: docIn
+      ? {
+          id: docIn.id,
+          title: docIn.title ? safeText(docIn.title, 180) : null,
+          section: docIn.section ? safeText(docIn.section, 220) : null,
+          tags: Array.isArray(docIn.tags)
+            ? docIn.tags
+                .map((x: any) => String(x || "").trim())
+                .filter(Boolean)
+                .slice(0, 12)
+            : null,
+          excerpt: docIn.excerpt ? safeText(docIn.excerpt, 1200) : null,
+        }
+      : undefined,
+  };
+}
+
+function compactUiContextForLogs(uiContext: AssistantUiContext | null) {
+  if (!uiContext) return null;
+  return {
+    pathname: uiContext.pathname,
+    pageKey: uiContext.pageKey,
+    moduleKey: uiContext.moduleKey,
+    source: uiContext.source,
+    inputMode: uiContext.inputMode,
+    docTitle: uiContext.doc?.title || null,
+    docSection: uiContext.doc?.section || null,
+  };
+}
+
+function normalizeMode(input: any): string {
+  const raw = String(input || "chat").trim().toLowerCase();
+  if (!raw) return "chat";
+
+  if (raw === "cockpit_decision_cards") return raw;
+  if (raw === "advisor") return raw;
+  if (raw === "chat") return raw;
+
+  return "chat";
+}
+
+function detectAdvisorIntent(
+  message: string,
+  uiContext?: AssistantUiContext | null,
+): boolean {
   const m = message.toLowerCase().trim();
+  const moduleKey = String(uiContext?.moduleKey || "").toLowerCase().trim();
+  const source = String(uiContext?.source || "").toLowerCase().trim();
+
+  if (!m) return false;
+
+  const docsSensitiveContext =
+    moduleKey === "docs" ||
+    source === "docs" ||
+    m.includes("manuale") ||
+    m.includes("guida") ||
+    m.includes("documento") ||
+    m.includes("questa sezione") ||
+    m.includes("questa pagina del manuale");
+
+  if (docsSensitiveContext) return false;
+
   return (
     m === "oggi" ||
     m === "stato" ||
@@ -159,55 +310,6 @@ function pickSessionId(req: NextRequest, body: any): string {
   }
 
   return `sess_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-}
-
-function safeText(v: any, max = 200) {
-  return String(v ?? "").trim().slice(0, Math.max(0, max));
-}
-
-function sanitizeUiContext(input: any): AssistantUiContext | null {
-  const raw = input && typeof input === "object" ? input : null;
-  if (!raw) return null;
-
-  const sourceRaw = String(raw.source || "unknown").trim().toLowerCase();
-  const source: AssistantUiContext["source"] =
-    sourceRaw === "widget" ||
-    sourceRaw === "docs" ||
-    sourceRaw === "sidebar" ||
-    sourceRaw === "cockpit"
-      ? sourceRaw
-      : "unknown";
-
-  const inputModeRaw = String(raw.inputMode || "text").trim().toLowerCase();
-  const inputMode: AssistantUiContext["inputMode"] = inputModeRaw === "voice" ? "voice" : "text";
-
-  const pathname = safeText(raw.pathname, 220);
-  const pageKey = safeText(raw.pageKey, 120) || "unknown";
-  const moduleKey = safeText(raw.moduleKey, 80) || "unknown";
-
-  const docIn = raw.doc && typeof raw.doc === "object" ? raw.doc : null;
-
-  return {
-    pathname,
-    pageKey,
-    moduleKey,
-    source,
-    inputMode,
-    doc: docIn
-      ? {
-          id: docIn.id,
-          title: docIn.title ? safeText(docIn.title, 180) : null,
-          section: docIn.section ? safeText(docIn.section, 220) : null,
-          tags: Array.isArray(docIn.tags)
-            ? docIn.tags
-                .map((x: any) => String(x || "").trim())
-                .filter(Boolean)
-                .slice(0, 12)
-            : null,
-          excerpt: docIn.excerpt ? safeText(docIn.excerpt, 1200) : null,
-        }
-      : undefined,
-  };
 }
 
 // ============================================================================
@@ -373,7 +475,7 @@ export async function POST(req: NextRequest) {
     const body: any = await req.json().catch(() => ({}));
 
     userMessage = String(body?.message || "").trim();
-    mode = String(body?.mode || "chat");
+    mode = normalizeMode(body?.mode);
     const options: any = body?.options || {};
     uiContext = sanitizeUiContext(body?.context);
 
@@ -385,6 +487,8 @@ export async function POST(req: NextRequest) {
       req.headers.get("x-restaurant-id") ||
       req.headers.get("x-tenant-id") ||
       null;
+
+    restaurantId = safeText(restaurantId, 120) || null;
 
     if (!restaurantId) {
       return NextResponse.json(
@@ -405,7 +509,12 @@ export async function POST(req: NextRequest) {
     body.tenantId = restaurantId;
     body.sessionId = sessionId;
     body.context = uiContext;
-    body.options = { ...(options || {}), restaurantId, tenantId: restaurantId, sessionId };
+    body.options = {
+      ...(options || {}),
+      restaurantId,
+      tenantId: restaurantId,
+      sessionId,
+    };
 
     const autoCreateReservations = body.options.autoCreateReservations ?? true;
     const autoSendWhatsApp = body.options.autoSendWhatsApp ?? false;
@@ -442,15 +551,7 @@ export async function POST(req: NextRequest) {
           route: "assistant_v7",
           rate_limited: true,
           rl_reason: rl.reason,
-          ui_context: uiContext
-            ? {
-                pathname: uiContext.pathname,
-                pageKey: uiContext.pageKey,
-                moduleKey: uiContext.moduleKey,
-                source: uiContext.source,
-                inputMode: uiContext.inputMode,
-              }
-            : null,
+          ui_context: compactUiContextForLogs(uiContext),
         },
         {
           restaurant_id: restaurantId,
@@ -480,15 +581,7 @@ export async function POST(req: NextRequest) {
           feature: "cockpit_decision_cards",
           has_metrics: !!metrics,
           has_config: !!config,
-          ui_context: uiContext
-            ? {
-                pathname: uiContext.pathname,
-                pageKey: uiContext.pageKey,
-                moduleKey: uiContext.moduleKey,
-                source: uiContext.source,
-                inputMode: uiContext.inputMode,
-              }
-            : null,
+          ui_context: compactUiContextForLogs(uiContext),
         },
         {
           restaurant_id: restaurantId,
@@ -503,13 +596,17 @@ export async function POST(req: NextRequest) {
           analysis,
           mode: "cockpit_decision_cards",
           navigateTo: null,
-          meta: { sessionId },
+          meta: {
+            sessionId,
+            routeVersion: "v7",
+            uiContext: compactUiContextForLogs(uiContext),
+          },
         },
         { status: 200 },
       );
     }
 
-    if (detectAdvisorIntent(userMessage)) {
+    if (detectAdvisorIntent(userMessage, uiContext)) {
       const markdownSnapshot = await buildAdvisorUltraSnapshot({ restaurantId });
 
       void safeLogInteraction(
@@ -518,15 +615,7 @@ export async function POST(req: NextRequest) {
         {
           mode: "advisor",
           advisor: true,
-          ui_context: uiContext
-            ? {
-                pathname: uiContext.pathname,
-                pageKey: uiContext.pageKey,
-                moduleKey: uiContext.moduleKey,
-                source: uiContext.source,
-                inputMode: uiContext.inputMode,
-              }
-            : null,
+          ui_context: compactUiContextForLogs(uiContext),
         },
         {
           restaurant_id: restaurantId,
@@ -544,15 +633,8 @@ export async function POST(req: NextRequest) {
           meta: {
             advisor: true,
             sessionId,
-            uiContext: uiContext
-              ? {
-                  pathname: uiContext.pathname,
-                  pageKey: uiContext.pageKey,
-                  moduleKey: uiContext.moduleKey,
-                  source: uiContext.source,
-                  inputMode: uiContext.inputMode,
-                }
-              : null,
+            routeVersion: "v7",
+            uiContext: compactUiContextForLogs(uiContext),
           },
           brain: { usedLLM: false, parsedIntent: "advisor_today" },
           operations: [],
@@ -615,17 +697,7 @@ export async function POST(req: NextRequest) {
         used_rag: !!brain?.ragContext,
         has_action: !!safeAction,
         navigate_to: navigateTo,
-        ui_context: uiContext
-          ? {
-              pathname: uiContext.pathname,
-              pageKey: uiContext.pageKey,
-              moduleKey: uiContext.moduleKey,
-              source: uiContext.source,
-              inputMode: uiContext.inputMode,
-              docTitle: uiContext.doc?.title || null,
-              docSection: uiContext.doc?.section || null,
-            }
-          : null,
+        ui_context: compactUiContextForLogs(uiContext),
       },
       {
         restaurant_id: restaurantId,
@@ -643,15 +715,8 @@ export async function POST(req: NextRequest) {
         meta: {
           ...(reply.meta || {}),
           sessionId,
-          uiContext: uiContext
-            ? {
-                pathname: uiContext.pathname,
-                pageKey: uiContext.pageKey,
-                moduleKey: uiContext.moduleKey,
-                source: uiContext.source,
-                inputMode: uiContext.inputMode,
-              }
-            : null,
+          routeVersion: "v7",
+          uiContext: compactUiContextForLogs(uiContext),
         },
         brain: {
           usedLLM: brain.usedLLM,
@@ -672,15 +737,7 @@ export async function POST(req: NextRequest) {
         mode: mode || "unknown",
         route: "assistant_v7",
         crashed: true,
-        ui_context: uiContext
-          ? {
-              pathname: uiContext.pathname,
-              pageKey: uiContext.pageKey,
-              moduleKey: uiContext.moduleKey,
-              source: uiContext.source,
-              inputMode: uiContext.inputMode,
-            }
-          : null,
+        ui_context: compactUiContextForLogs(uiContext),
       },
       {
         restaurant_id: restaurantId,
