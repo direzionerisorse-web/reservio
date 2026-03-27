@@ -71,7 +71,7 @@ type AskDocsDocRow = {
 };
 
 // -----------------------------
-//  Cookie helpers
+// Cookie helpers
 // -----------------------------
 function getCookieFromHeader(cookieHeader: string | null, name: string) {
   if (!cookieHeader) return null;
@@ -130,7 +130,7 @@ function getDbClientOrThrow() {
 }
 
 // -----------------------------
-//  Auth + membership (fail-closed)
+// Auth + membership (fail-closed)
 // -----------------------------
 async function getAuthedUserOrNull(sb: any) {
   try {
@@ -161,7 +161,7 @@ async function assertMemberOrThrow(sb: any, restaurantId: string, authUserId: st
 }
 
 // -----------------------------
-//  Context helpers
+// Context helpers
 // -----------------------------
 function safeText(v: unknown, max = 200) {
   return String(v ?? "").trim().slice(0, Math.max(0, max));
@@ -173,6 +173,77 @@ function normalizeStringArray(value: unknown, maxItems = 12, maxLen = 120): stri
     .map((x) => safeText(x, maxLen))
     .filter(Boolean)
     .slice(0, maxItems);
+}
+
+function canonicalizeAssistantPath(to: string) {
+  const t = safeText(to, 220);
+  if (!t) return "";
+
+  if (t === "/admin-dashboard") return "/admin/admin-dashboard";
+  if (t.startsWith("/admin-dashboard/")) {
+    return `/admin/admin-dashboard${t.slice("/admin-dashboard".length)}`;
+  }
+
+  const lower = t.toLowerCase();
+  if (
+    lower === "/admin/piantina_tavoli" ||
+    lower === "/admin/floor-plan" ||
+    lower === "/admin/floorplan" ||
+    lower === "/admin/tables"
+  ) {
+    return "/admin/tables/advanced-page";
+  }
+
+  return t;
+}
+
+function deriveModuleKeyFromPath(pathname: string | null | undefined): string {
+  const p = String(pathname || "").trim().toLowerCase();
+
+  if (!p) return "unknown";
+  if (
+    p === "/admin" ||
+    p === "/admin/admin-dashboard" ||
+    p === "/admin-dashboard"
+  ) {
+    return "dashboard";
+  }
+  if (p.includes("/haccp")) return "haccp";
+  if (p.includes("/service/start")) return "service_start";
+  if (p.includes("/service/end")) return "service_end";
+  if (p.includes("/service-orders")) return "service_orders";
+  if (p.includes("/reorders")) return "reorders";
+  if (p.includes("/ops/briefing")) return "ops_briefing";
+  if (p.includes("/ops/debrief")) return "ops_debrief";
+  if (p.includes("/cockpit-live")) return "cockpit_live";
+  if (p.includes("/director")) return "director";
+  if (p.includes("/events")) return "events";
+  if (p.includes("/tables")) return "tables";
+  if (p.includes("/calendar")) return "calendar";
+  if (p.includes("/analytics")) return "analytics";
+  if (p.includes("/realtime")) return "realtime";
+  if (p.includes("/reservations/manage")) return "reservation_form";
+  if (p.includes("/reservations")) return "reservations";
+  if (p.includes("/prenotazioni")) return "prenotazioni";
+  if (p.includes("/docs")) return "docs";
+  if (p.includes("/staff")) return "staff";
+  if (p.includes("/settings")) return "settings";
+  if (p.includes("/checkin")) return "checkin";
+  if (p.includes("/areas")) return "areas";
+
+  return "admin";
+}
+
+function derivePageKeyFromPath(pathname: string | null | undefined): string {
+  const p = String(pathname || "").trim();
+  if (!p) return "unknown";
+  return (
+    p
+      .replace(/^\/+/, "")
+      .replace(/[^\w/-]+/g, "_")
+      .replace(/\//g, "__")
+      .slice(0, 120) || "unknown"
+  );
 }
 
 function normalizeDocMeta(meta: unknown): AskDocsDocMeta | null {
@@ -295,13 +366,17 @@ function sanitizeContext(input: unknown): AskDocsContext | null {
   const inputMode: AskDocsContext["inputMode"] =
     inputModeRaw === "voice" ? "voice" : "text";
 
+  const pathname = canonicalizeAssistantPath(safeText(raw.pathname, 220));
+  const incomingPageKey = safeText(raw.pageKey, 120);
+  const incomingModuleKey = safeText(raw.moduleKey, 80);
+
   const docIn =
     raw.doc && typeof raw.doc === "object" ? (raw.doc as Record<string, unknown>) : null;
 
   return {
-    pathname: safeText(raw.pathname, 220) || undefined,
-    pageKey: safeText(raw.pageKey, 120) || undefined,
-    moduleKey: safeText(raw.moduleKey, 80) || undefined,
+    pathname: pathname || undefined,
+    pageKey: incomingPageKey || derivePageKeyFromPath(pathname) || undefined,
+    moduleKey: incomingModuleKey || deriveModuleKeyFromPath(pathname) || undefined,
     source,
     inputMode,
     doc: docIn
@@ -360,7 +435,7 @@ function buildQueryHints(question: string, context: AskDocsContext | null): stri
 }
 
 // -----------------------------
-//  Ranking helper
+// Ranking helper
 // -----------------------------
 function metaWeight(meta: AskDocsDocMeta | null | undefined) {
   if (!meta) return 0;
@@ -430,6 +505,7 @@ function contextualMetaWeight(
     String(meta.section_key || "").toLowerCase(),
     ...normalizeStringArray(meta.route_hints, 12, 120).map((x) => x.toLowerCase()),
     ...normalizeStringArray(meta.matched_page_routes, 20, 160).map((x) => x.toLowerCase()),
+    ...normalizeStringArray(meta.matched_admin_pages, 20, 200).map((x) => x.toLowerCase()),
   ];
 
   if (moduleKey && metaStrings.some((x) => x.includes(moduleKey))) s += 8;
@@ -523,6 +599,7 @@ function scoreDoc(q: string, d: AskDocsDocRow, context?: AskDocsContext | null) 
     String(meta?.section_key || ""),
     ...normalizeStringArray(meta?.route_hints, 12, 120),
     ...normalizeStringArray(meta?.matched_page_routes, 20, 160),
+    ...normalizeStringArray(meta?.matched_admin_pages, 20, 200),
   ]
     .map((x) => x.toLowerCase())
     .filter(Boolean);
@@ -596,6 +673,22 @@ function buildManualContext(ranked: AskDocsDocRow[], context: AskDocsContext | n
   return ["CONTESTO PAGINA/MODULO", ...ctxHead, "", "MANUALE (estratti)", docsText].join("\n");
 }
 
+function buildNoSourcesAnswer(context: AskDocsContext | null) {
+  const moduleLabel = safeText(context?.moduleKey, 80) || "modulo corrente";
+  const pageLabel = safeText(context?.pageKey, 120) || "pagina corrente";
+
+  return [
+    "Non trovo ancora una sezione del manuale abbastanza vicina a questa richiesta.",
+    "",
+    `Sto leggendo il contesto di **${moduleLabel}**${pageLabel ? ` (${pageLabel})` : ""}.`,
+    "",
+    "Prova a chiedermi il punto preciso che vuoi chiarire, per esempio:",
+    "1. cosa controllare prima",
+    "2. quale passaggio fare adesso",
+    "3. dove trovare quel blocco nella schermata aperta",
+  ].join("\n");
+}
+
 const SYSTEM = `
 Sei l’Assistente Operativo di WePAX per ristoranti.
 Rispondi in ITALIANO, pratico e diretto.
@@ -618,7 +711,7 @@ Formato:
 export async function POST(req: Request) {
   try {
     const body = (await req.json().catch(() => ({}))) as AskDocsBody;
-    const question = String(body?.q || "").trim();
+    const question = safeText(body?.q, 1200);
     const context = sanitizeContext(body?.context);
 
     if (!question) {
@@ -695,8 +788,7 @@ export async function POST(req: Request) {
     if (ranked.length === 0) {
       return NextResponse.json({
         ok: true,
-        answer:
-          "Non trovo ancora una sezione del manuale abbastanza adatta. Prova a rigenerare la documentazione oppure fai una domanda più precisa sul modulo aperto.",
+        answer: buildNoSourcesAnswer(context),
         sources: [],
         tenantIdUsed: tenantId || null,
         contextUsed: context,
@@ -709,7 +801,7 @@ export async function POST(req: Request) {
       return NextResponse.json({
         ok: true,
         answer:
-          "Servizio AI non configurato. Ti lascio comunque le sezioni più rilevanti del manuale da cui prendere i passi operativi.",
+          "Il tutor AI del manuale non è attivo in questo momento. Ti lascio comunque le sezioni più vicine alla domanda, così puoi orientarti subito nel modulo aperto.",
         sources: ranked.map((d) => ({
           title: d.title,
           section: d.section,
@@ -737,7 +829,8 @@ export async function POST(req: Request) {
     });
 
     const answer =
-      chat.choices[0]?.message?.content?.trim() || "Non riesco a rispondere ora. Riprova.";
+      chat.choices[0]?.message?.content?.trim() ||
+      "Non riesco a rispondere ora. Riprova tra poco.";
 
     return NextResponse.json({
       ok: true,
@@ -753,6 +846,12 @@ export async function POST(req: Request) {
     });
   } catch (e) {
     console.error("ask-docs error:", e);
-    return NextResponse.json({ ok: false, error: "Errore durante la richiesta." }, { status: 200 });
+    return NextResponse.json(
+      {
+        ok: false,
+        error: "Errore durante la richiesta.",
+      },
+      { status: 500 },
+    );
   }
 }
