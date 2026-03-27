@@ -5,6 +5,8 @@ export type CuratedChapterGuide = {
   usage?: string[];
   checks?: string[];
   avoid?: string[];
+  searchHints?: string[];
+  toneHint?: string;
 };
 
 export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuide>> = {
@@ -26,6 +28,8 @@ export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuid
       "Non usare il gestionale troppo a lungo con impostazioni provvisorie.",
       "Non trasformare il manuale in testo tecnico da sviluppo.",
     ],
+    searchHints: ["manuale", "guida interna", "ai docs", "come usare", "ordine corretto"],
+    toneHint: "Guida introduttiva pratica, chiara e non tecnica.",
   },
 
   "impostazioni-iniziali": {
@@ -50,6 +54,8 @@ export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuid
       "Non usare il sistema troppo a lungo con dati provvisori.",
       "Non gonfiare capienza e fasce orarie per riempire prima se poi il servizio non regge.",
     ],
+    searchHints: ["setup iniziale", "wizard impostazioni", "configurazione locale", "aree", "orari", "branding"],
+    toneHint: "Set-up serio e definitivo, non provvisorio.",
   },
 
   "gestisci-aree": {
@@ -72,6 +78,8 @@ export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuid
       "Non trattare aree interne come sale prenotabili.",
       "Non modificare un’area senza ricontrollare poi tavoli e coperti.",
     ],
+    searchHints: ["gestisci aree", "aree cliente", "aree interne", "visibilità pubblica"],
+    toneHint: "Struttura del locale chiara e coerente con il lavoro reale.",
   },
 
   staff: {
@@ -95,6 +103,8 @@ export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuid
       "Non usare il reparto come se fosse il ruolo.",
       "Non lasciare persone sospese o uscite ancora attive nel sistema.",
     ],
+    searchHints: ["staff", "anagrafica personale", "reparti", "figure operative", "aree consentite"],
+    toneHint: "Anagrafica del team concreta e pulita.",
   },
 
   "staff-hub": {
@@ -118,6 +128,8 @@ export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuid
       "Non saltarlo quando la giornata richiede controllo vero della squadra.",
       "Non fermarti ai nomi: devi leggere la prontezza operativa.",
     ],
+    searchHints: ["staff hub", "coperture", "assenze", "squadra pronta", "reparti fragili"],
+    toneHint: "Centro rapido per leggere la prontezza del team.",
   },
 
   "turni-presenze": {
@@ -142,6 +154,8 @@ export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuid
       "Non seguire l’abitudine se il servizio reale racconta altro.",
       "Non lasciare reparti fragili coperti solo in apparenza.",
     ],
+    searchHints: ["turni", "presenze", "schedule", "copertura reparto", "preset"],
+    toneHint: "Pianificazione operativa, non teorica.",
   },
 
   "ordine-di-servizio": {
@@ -165,6 +179,8 @@ export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuid
       "Non affidarti al passaparola quando ciò che conta può restare scritto.",
       "Non lasciare istruzioni vaghe nei reparti che reggono il servizio.",
     ],
+    searchHints: ["service orders", "ordine di servizio", "reparti", "istruzioni operative", "invio link"],
+    toneHint: "Comunicazione reparto per reparto, corta e concreta.",
   },
 
   prenotazioni: {
@@ -188,6 +204,8 @@ export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuid
       "Non salvare una prenotazione senza aver controllato area e orario: l’errore si riflette subito su tavoli e sala.",
       "Non usare lo storico solo per cercare nomi: serve anche a capire andamento, carichi e abitudini del locale.",
     ],
+    searchHints: ["prenotazioni", "calendario", "oggi", "nuova prenotazione", "archivio prenotazioni"],
+    toneHint: "Gestione quotidiana del carico reale del locale.",
   },
 
   "checkin-reception": {
@@ -211,6 +229,8 @@ export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuid
       "Non lasciare arrivi non registrati: sporchi la lettura del servizio e dei tavoli.",
       "Non lavorare sul previsto quando puoi già lavorare sul reale.",
     ],
+    searchHints: ["check-in", "reception", "arrivo cliente", "scanner qr", "lista del giorno"],
+    toneHint: "Trasformare il previsto in reale.",
   },
 
   "dashboard-today": {
@@ -233,6 +253,8 @@ export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuid
       "Non confondere panoramica e controllo operativo tavolo per tavolo.",
       "Non fermarti qui quando hai bisogno del dettaglio reale della sala.",
     ],
+    searchHints: ["dashboard oggi", "panoramica giornata", "lista d'attesa", "carico area"],
+    toneHint: "Colpo d'occhio prima della regia live.",
   },
 
   "gestione-tavoli": {
@@ -256,6 +278,8 @@ export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuid
       "Non usarla in modo passivo: il valore è nel controllo reale dei tavoli e dello stato sala.",
       "Non dare per certe azioni che il materiale non conferma chiaramente.",
     ],
+    searchHints: ["gestione tavoli", "stato sala", "tavoli occupati", "filtri area", "pannello laterale"],
+    toneHint: "Console viva della sala, non mappa ferma.",
   },
 
   "assegnazione-tavoli": {
@@ -279,6 +303,8 @@ export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuid
       "Non lasciare tavoli assegnati alla prenotazione sbagliata.",
       "Non trattare l’assegnazione come separata dal check-in e dalla lettura live del servizio.",
     ],
+    searchHints: ["assegnazione tavoli", "collega prenotazione", "stato tavolo", "equilibrio sala"],
+    toneHint: "Passaggio di servizio, non clic meccanico.",
   },
 
   "piantina-sala": {
@@ -302,6 +328,8 @@ export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuid
       "Non scrivere che qui si creano o eliminano tavoli se il materiale non lo dimostra chiaramente.",
       "Non separare la lettura della sala dalla gestione vera del servizio.",
     ],
+    searchHints: ["piantina sala", "vista sala", "aree", "pressione zona", "tavoli in arrivo"],
+    toneHint: "Lettura della sala come organismo vivo.",
   },
 
   "cockpit-control-center": {
@@ -326,6 +354,8 @@ export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuid
       "Non ignorare il pannello laterale: fa parte della regia del servizio.",
       "Non lavorare senza filtri quando la sala è molto carica.",
     ],
+    searchHints: ["centro di controllo", "cockpit live", "regia servizio", "pressione sala", "pannello laterale"],
+    toneHint: "Cabina di regia del servizio in corso.",
   },
 
   "ai-director": {
@@ -349,6 +379,8 @@ export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuid
       "Non usare Direttore come sostituto del manager.",
       "Non trattare tutte le segnalazioni come se avessero lo stesso peso.",
     ],
+    searchHints: ["direttore", "priorità", "segnalazioni operative", "schede priorità"],
+    toneHint: "Lettura alta della giornata, non micro-gestione cieca.",
   },
 
   "service-start-end": {
@@ -372,6 +404,8 @@ export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuid
       "Non chiudere il servizio solo a sensazione.",
       "Non lasciare criticità importanti senza una traccia scritta.",
     ],
+    searchHints: ["inizio servizio", "fine servizio", "apertura", "chiusura turno", "continuità turno"],
+    toneHint: "Apertura e chiusura ordinate, senza lasciare sporco operativo.",
   },
 
   "briefing-debrief": {
@@ -394,6 +428,8 @@ export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuid
       "Non chiudere il servizio senza lasciare traccia di ciò che va ricordato.",
       "Non fare briefing solo formali e debrief senza punti chiari.",
     ],
+    searchHints: ["briefing", "debrief", "memoria operativa", "allineamento squadra"],
+    toneHint: "Breve, concreto, utile al turno successivo.",
   },
 
   "events-and-quotes": {
@@ -417,6 +453,8 @@ export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuid
       "Non lasciare scollegati menu, turni, reparti e orari.",
       "Non promettere operatività già definita se il flusso è ancora in preparazione.",
     ],
+    searchHints: ["eventi", "preventivi", "scheda evento", "menu evento", "impatto sul servizio"],
+    toneHint: "Flusso commerciale e operativo collegati.",
   },
 
   "reorders-and-purchase-sheet": {
@@ -439,6 +477,8 @@ export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuid
       "Non lasciare che le mancanze restino disperse tra telefono, chat e memoria.",
       "Non costringere i reparti a usare tutto il sistema se per loro basta un flusso semplice.",
     ],
+    searchHints: ["riordini", "foglio acquisti", "link reparti", "consolidato reparto"],
+    toneHint: "Togliere caos alle richieste materiali.",
   },
 
   "assistant-audio-docs": {
@@ -462,6 +502,8 @@ export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuid
       "Non riempire AI Docs di testo bello ma finto.",
       "Non inviare contenuti vocali o trascritti senza un controllo umano finale.",
     ],
+    searchHints: ["assistente", "audio ai", "ai docs", "microfono", "manuale operativo ai"],
+    toneHint: "Supporto al metodo, non scorciatoia magica.",
   },
 
   "go-live-daily-use": {
@@ -486,6 +528,8 @@ export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuid
       "Non rimandare per mesi la pulizia del set-up iniziale.",
       "Non lasciare il sistema scollegato dal lavoro vero del locale.",
     ],
+    searchHints: ["go-live", "uso quotidiano", "metodo di lavoro", "partenza locale"],
+    toneHint: "Sistema come metodo quotidiano, non raccolta di schermate.",
   },
 
   haccp: {
@@ -508,6 +552,8 @@ export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuid
       "Non considerare chiuso un controllo se non risulta registrato chiaramente.",
       "Non inventare azioni o dettagli di pagina non ancora confermati dal materiale reale.",
     ],
+    searchHints: ["haccp", "controlli mancanti", "fuori attenzione", "inizio servizio", "fine servizio"],
+    toneHint: "Controlli reali, non rituale burocratico.",
   },
 
   clienti: {
@@ -528,6 +574,8 @@ export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuid
       "Non trattare la rubrica come semplice lista contatti senza memoria operativa.",
       "Non riempire il profilo cliente di note inutili o confuse.",
     ],
+    searchHints: ["clienti", "rubrica", "storico cliente", "contatti", "abitudini"],
+    toneHint: "Memoria relazionale del locale.",
   },
 
   pos: {
@@ -548,6 +596,8 @@ export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuid
       "Non descrivere dettagli non confermati dal materiale reale della pagina.",
       "Non separare il momento conto dalla lettura reale della sala e del rilascio tavolo.",
     ],
+    searchHints: ["pos", "cassa", "conto", "pagamento", "rilascio tavolo"],
+    toneHint: "Chiusura ordinata del tavolo.",
   },
 
   notifiche: {
@@ -568,6 +618,8 @@ export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuid
       "Non trasformare ogni informazione in notifica.",
       "Non usare i canali interni al posto di una struttura operativa chiara.",
     ],
+    searchHints: ["notifiche", "canali interni", "avvisi rapidi", "responsabili", "direttore"],
+    toneHint: "Messaggio giusto, alla persona giusta.",
   },
 
   analytics: {
@@ -588,6 +640,8 @@ export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuid
       "Non trattare i numeri come verità assoluta senza contesto.",
       "Non confondere lettura analitica e gestione operativa del momento.",
     ],
+    searchHints: ["analytics", "andamento locale", "confronti storici", "indicatori direzione"],
+    toneHint: "Numeri al servizio delle decisioni, non numeri per i numeri.",
   },
 
   "giornata-operativa-del-ristoratore": {
@@ -609,8 +663,21 @@ export const CURATED_GUIDE_BY_CHAPTER: Partial<Record<string, CuratedChapterGuid
       "Non usare le schermate come moduli isolati senza un filo di lavoro quotidiano.",
       "Non lasciare che la giornata resti solo nella testa delle persone.",
     ],
+    searchHints: ["giornata operativa", "flusso unico", "apertura", "servizio", "chiusura"],
+    toneHint: "Il sistema come giornata viva del locale.",
   },
 };
+
+function pushListSection(lines: string[], title: string, items?: string[]) {
+  const clean = Array.isArray(items)
+    ? items.map((x) => String(x || "").trim()).filter(Boolean)
+    : [];
+
+  if (!clean.length) return;
+
+  lines.push(title);
+  for (const item of clean) lines.push(`- ${item}`);
+}
 
 export function buildCuratedGuideText(chapterId: string): string {
   const guide = CURATED_GUIDE_BY_CHAPTER[chapterId];
@@ -621,21 +688,12 @@ export function buildCuratedGuideText(chapterId: string): string {
   if (guide.routeHint) lines.push(`Route reale o attesa: ${guide.routeHint}`);
   if (guide.sidebarPath) lines.push(`Percorso sidebar: ${guide.sidebarPath}`);
   if (guide.purpose) lines.push(`A cosa serve: ${guide.purpose}`);
+  if (guide.toneHint) lines.push(`Tono guida: ${guide.toneHint}`);
 
-  if (guide.usage?.length) {
-    lines.push("Come si usa:");
-    for (const item of guide.usage) lines.push(`- ${item}`);
-  }
+  pushListSection(lines, "Come si usa:", guide.usage);
+  pushListSection(lines, "Cosa controllare:", guide.checks);
+  pushListSection(lines, "Errori da evitare:", guide.avoid);
+  pushListSection(lines, "Parole chiave operative:", guide.searchHints);
 
-  if (guide.checks?.length) {
-    lines.push("Cosa controllare:");
-    for (const item of guide.checks) lines.push(`- ${item}`);
-  }
-
-  if (guide.avoid?.length) {
-    lines.push("Errori da evitare:");
-    for (const item of guide.avoid) lines.push(`- ${item}`);
-  }
-
-  return lines.join("\n");
+  return lines.join("\n").trim();
 }
