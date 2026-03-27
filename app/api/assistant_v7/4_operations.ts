@@ -155,6 +155,144 @@ function validateReservationDraft(
   return { missing, totalPax };
 }
 
+function normalizeUiPath(v?: string | null) {
+  return String(v || "").trim().toLowerCase();
+}
+
+function isReservationModuleContext(uiContext?: AssistantUiContext | null) {
+  const pageKey = normalizeUiPath(uiContext?.pageKey);
+  const moduleKey = normalizeUiPath(uiContext?.moduleKey);
+  const pathname = normalizeUiPath(uiContext?.pathname);
+
+  return (
+    pageKey === "reservations" ||
+    pageKey === "prenotazioni" ||
+    pageKey === "reservation_form" ||
+    moduleKey === "reservations" ||
+    moduleKey === "prenotazioni" ||
+    moduleKey === "reservation_form" ||
+    pathname.includes("/admin/reservations") ||
+    pathname.includes("/admin/prenotazioni") ||
+    pathname.includes("/admin/calendar") ||
+    pathname.includes("/admin/checkin")
+  );
+}
+
+function isBlockedReservationContext(uiContext?: AssistantUiContext | null) {
+  const pageKey = normalizeUiPath(uiContext?.pageKey);
+  const moduleKey = normalizeUiPath(uiContext?.moduleKey);
+  const pathname = normalizeUiPath(uiContext?.pathname);
+
+  const blockedKeys = [
+    "haccp",
+    "service_start",
+    "service_end",
+    "ops_briefing",
+    "ops_debrief",
+    "director",
+    "cockpit_live",
+    "reorders",
+    "docs",
+    "analytics",
+    "staff",
+    "service_orders",
+    "staff_service_orders",
+    "events",
+  ];
+
+  return (
+    blockedKeys.includes(pageKey) ||
+    blockedKeys.includes(moduleKey) ||
+    pathname.includes("/admin/haccp") ||
+    pathname.includes("/admin/service/start") ||
+    pathname.includes("/admin/service/end") ||
+    pathname.includes("/admin/ops/briefing") ||
+    pathname.includes("/admin/ops/debrief") ||
+    pathname.includes("/admin/director") ||
+    pathname.includes("/admin/cockpit-live") ||
+    pathname.includes("/admin/reorders") ||
+    pathname.includes("/admin/docs") ||
+    pathname.includes("/admin/analytics") ||
+    pathname.includes("/admin/staff") ||
+    pathname.includes("/admin/service-orders") ||
+    pathname.includes("/admin/events")
+  );
+}
+
+function isReservationLikeUserMessage(message: string) {
+  const m = String(message || "").toLowerCase().trim();
+  if (!m) return false;
+
+  const hints = [
+    "prenot",
+    "booking",
+    "riserva",
+    "riserva",
+    "tavolo per",
+    "coperti",
+    "posti",
+    "pax",
+    "nome",
+    "telefono",
+    "cellulare",
+    "domani",
+    "stasera",
+    "oggi alle",
+    "alle ",
+  ];
+
+  return hints.some((x) => m.includes(x));
+}
+
+function hasStructuredReservationSignals(draft?: ReservationDraft | null) {
+  if (!draft) return false;
+
+  return Boolean(
+    draft.date ||
+      draft.time ||
+      draft.name ||
+      draft.phone ||
+      draft.pax ||
+      draft.adults ||
+      draft.children ||
+      draft.area ||
+      draft.notes,
+  );
+}
+
+function shouldTryAutoCreateReservation(args: {
+  userMessage: string;
+  parsed: ParsedIntent;
+  uiContext?: AssistantUiContext | null;
+  draft?: ReservationDraft | null;
+  reply?: AssistantReply | null;
+}) {
+  const parsed = args.parsed;
+  const explicitCreate =
+    parsed.type === "create_reservation" ||
+    parsed.flowType === "create_reservation" ||
+    args.reply?.meta?.flowSuggested?.type === "create_reservation";
+
+  const onReservationModule = isReservationModuleContext(args.uiContext);
+  const blockedContext = isBlockedReservationContext(args.uiContext);
+  const reservationLikeMessage = isReservationLikeUserMessage(args.userMessage);
+  const structuredDraft = hasStructuredReservationSignals(args.draft);
+
+  // Hard block:
+  // se siamo in un modulo operativo non-prenotazioni, NON basta
+  // né il parser, né il flowSuggested, né un draft sporco.
+  // In questi casi si sblocca solo con un messaggio realmente da prenotazione.
+  if (blockedContext && !onReservationModule) {
+    return reservationLikeMessage;
+  }
+
+  if (explicitCreate) {
+    return onReservationModule || reservationLikeMessage || structuredDraft;
+  }
+
+  return onReservationModule && (reservationLikeMessage || structuredDraft);
+}
+
 // ============================================================
 // CREAZIONE PRENOTAZIONE REALE
 // ============================================================
@@ -648,18 +786,26 @@ export async function runAssistantOperatorV7(
     return { reply, brain, operations };
   }
 
-  const isCreate =
-    parsed.type === "create_reservation" ||
-    parsed.flowType === "create_reservation" ||
-    reply.meta?.flowSuggested?.type === "create_reservation";
-
-  if (!isCreate) return { reply, brain, operations };
-
   let draft: ReservationDraft | null = null;
 
-  const flow = getActiveFlow(effective.restaurantId ?? null, effective.sessionId ?? null);
+  const flow = getActiveFlow(
+    effective.restaurantId ?? null,
+    effective.sessionId ?? null,
+  );
   if (flow?.data) draft = { ...flow.data };
   else if (parsed.reservationDraft) draft = { ...parsed.reservationDraft };
+
+  const shouldAttemptReservationCreation = shouldTryAutoCreateReservation({
+    userMessage,
+    parsed,
+    uiContext: effective.uiContext ?? null,
+    draft,
+    reply,
+  });
+
+  if (!shouldAttemptReservationCreation) {
+    return { reply, brain, operations };
+  }
 
   if (!draft) {
     operations.errors.push("Nessun draft prenotazione riconosciuto");
