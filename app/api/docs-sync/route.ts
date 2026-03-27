@@ -42,7 +42,7 @@ function canUseQueryRestaurantId(): boolean {
 }
 
 // -----------------------------
-//  HELPER: cartelle da escludere
+// HELPER: cartelle da escludere
 // -----------------------------
 function hasExcludedSegment(p: string, segment: string) {
   const norm = String(p || "").replace(/\\/g, "/").toLowerCase();
@@ -67,7 +67,7 @@ function isExcludedDir(p: string) {
 }
 
 // -----------------------------
-//  HELPER: cammina nelle directory
+// HELPER: cammina nelle directory
 // -----------------------------
 function collectFiles(rootDir: string): string[] {
   const results: string[] = [];
@@ -109,7 +109,7 @@ function collectFiles(rootDir: string): string[] {
 }
 
 // -----------------------------
-//  HELPER: spezza testo in chunk
+// HELPER: spezza testo in chunk
 // -----------------------------
 function chunkText(text: string, maxLength = CHUNK_SIZE): string[] {
   const chunks: string[] = [];
@@ -130,7 +130,7 @@ function chunkText(text: string, maxLength = CHUNK_SIZE): string[] {
 }
 
 // -----------------------------
-//  TENANT HELPERS
+// TENANT HELPERS
 // -----------------------------
 function isLikelyUuid(v: string) {
   return /^[0-9a-fA-F-]{32,36}$/.test(v);
@@ -172,7 +172,7 @@ function getRestaurantIdFromRequest(req: Request): {
 }
 
 // -----------------------------
-//  AUTH + MEMBERSHIP (fail-closed)
+// AUTH + MEMBERSHIP (fail-closed)
 // -----------------------------
 function parseJsonSafe(raw: string): any | null {
   try {
@@ -261,7 +261,7 @@ async function assertMemberOrThrow(sb: any, restaurantId: string, authUserId: st
 }
 
 // -----------------------------
-//  Request guards
+// Request guards
 // -----------------------------
 function isManualTrigger(req: Request) {
   if (!REQUIRE_MANUAL_HEADER) return true;
@@ -315,7 +315,7 @@ function applyCooldownOrThrow(key: string) {
 }
 
 // -----------------------------
-//  DB helper
+// DB helper
 // -----------------------------
 function getDbClientOrThrow() {
   const sb = supabaseAdmin() || supabase;
@@ -324,7 +324,7 @@ function getDbClientOrThrow() {
 }
 
 // -----------------------------
-//  PROMPT
+// PROMPT
 // -----------------------------
 const SYSTEM_PROMPT = `
 Sei il generatore del MANUALE OPERATIVO di un gestionale per ristoranti (WePAX).
@@ -347,7 +347,7 @@ Formato richiesto:
 `.trim();
 
 // -----------------------------
-//  Groq helpers
+// Groq helpers
 // -----------------------------
 function sleep(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
@@ -410,7 +410,7 @@ async function groqChatWithRetry(
 }
 
 // -----------------------------
-//  Outline & tagging helpers
+// Outline & tagging helpers
 // -----------------------------
 type ChapterKind = "module" | "workflow" | "cross_module" | "guide";
 type ChapterMaturity = "strong" | "partial" | "weak" | "missing";
@@ -427,6 +427,17 @@ type OutlineChapter = {
   focus: string;
   tags: string[];
   kind?: ChapterKind;
+};
+
+type CuratedGuideParsed = {
+  routeHint: string;
+  sidebarPath: string;
+  purpose: string;
+  toneHint: string;
+  usage: string[];
+  checks: string[];
+  avoid: string[];
+  searchHints: string[];
 };
 
 type ChapterReadiness = {
@@ -729,20 +740,80 @@ function scoreCodeSupport(args: {
   return { score, level: "weak" as CodeSupportLevel };
 }
 
+function parseCuratedGuideText(raw: string | undefined): CuratedGuideParsed {
+  const lines = String(raw || "")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const headers = [
+    "Route reale o attesa:",
+    "Percorso sidebar:",
+    "A cosa serve:",
+    "Tono guida:",
+    "Come si usa:",
+    "Cosa controllare:",
+    "Errori da evitare:",
+    "Cosa non inventare / da evitare:",
+    "Parole chiave operative:",
+  ];
+
+  const findValue = (prefix: string) => {
+    const line = lines.find((l) => l.toLowerCase().startsWith(prefix.toLowerCase()));
+    if (!line) return "";
+    return line.slice(prefix.length).trim();
+  };
+
+  const takeItemsAfterAny = (labels: string[]) => {
+    const idx = lines.findIndex((l) =>
+      labels.some((label) => l.toLowerCase() === label.toLowerCase()),
+    );
+    if (idx < 0) return [] as string[];
+
+    const out: string[] = [];
+    for (let j = idx + 1; j < lines.length; j++) {
+      const line = lines[j];
+      if (
+        headers.some((header) => line.toLowerCase() === header.toLowerCase()) ||
+        /^(route reale o attesa:|percorso sidebar:|a cosa serve:|tono guida:)/i.test(line)
+      ) {
+        break;
+      }
+      if (line.startsWith("- ")) out.push(line.replace(/^- /, "").trim());
+    }
+    return out.filter(Boolean);
+  };
+
+  return {
+    routeHint: findValue("Route reale o attesa:"),
+    sidebarPath: findValue("Percorso sidebar:"),
+    purpose: findValue("A cosa serve:"),
+    toneHint: findValue("Tono guida:"),
+    usage: takeItemsAfterAny(["Come si usa:"]),
+    checks: takeItemsAfterAny(["Cosa controllare:"]),
+    avoid: takeItemsAfterAny([
+      "Errori da evitare:",
+      "Cosa non inventare / da evitare:",
+    ]),
+    searchHints: takeItemsAfterAny(["Parole chiave operative:"]),
+  };
+}
+
 function assessChapterReadiness(args: {
   chapter: OutlineChapter;
   sourceFiles: string[];
   chapterTextFull: string;
   curatedGuideText?: string;
   existingRoutes: Set<string>;
-}) : ChapterReadiness {
+}): ChapterReadiness {
   const { chapter, sourceFiles, chapterTextFull, curatedGuideText, existingRoutes } = args;
   const kind = chapter.kind || "module";
+  const curatedParsed = parseCuratedGuideText(curatedGuideText);
   const curatedPresent = !!String(curatedGuideText || "").trim();
 
   const normalizedFiles = sourceFiles.map(normalizeRelPath);
 
-  const routeHints = extractRoutesFromRouteHint(curatedGuideText);
+  const routeHints = extractRoutesFromRouteHint(curatedParsed.routeHint);
   const matchedPageRoutes = normalizedFiles
     .map(relPageFileToRoute)
     .filter((x): x is string => !!x);
@@ -756,13 +827,13 @@ function assessChapterReadiness(args: {
     routeHints.some((route) => existingRoutes.has(route));
 
   const { score: realSignalsCount, level } = scoreCodeSupport({
-  chapterTextFull,
-  sourceFiles: normalizedFiles,
-  matchedAdminPages,
-  matchedApiRoutes,
-  matchedComponentFiles,
-  routeExists,
-});
+    chapterTextFull,
+    sourceFiles: normalizedFiles,
+    matchedAdminPages,
+    matchedApiRoutes,
+    matchedComponentFiles,
+    routeExists,
+  });
 
   const moduleExists = normalizedFiles.length > 0 || routeExists;
   const curatedOnly = curatedPresent && level === "weak" && chapterTextFull.trim().length < 450;
@@ -776,7 +847,7 @@ function assessChapterReadiness(args: {
     maturity = "weak";
   }
 
-  let publishMode: PublishMode = "skip";
+  let publishMode: PublishMode;
   if (kind === "guide") {
     publishMode = curatedPresent ? "full" : moduleExists ? "guarded" : "skip";
   } else if (kind === "cross_module") {
@@ -892,6 +963,8 @@ function buildChapterPrompt(
   curatedGuideText: string | undefined,
   readiness: ChapterReadiness,
 ) {
+  const curatedParsed = parseCuratedGuideText(curatedGuideText);
+
   const curatedBlock = curatedGuideText?.trim()
     ? `MATERIALE EDITORIALE CURATO (PRIORITÀ ALTA):
 ${curatedGuideText.trim()}`
@@ -903,6 +976,19 @@ ${chapterText.trim()}`
     : "";
 
   const readinessBlock = buildReadinessGuardText(readiness);
+
+  const curatedHintsBlock =
+    curatedParsed.toneHint || curatedParsed.searchHints.length
+      ? `
+INDICAZIONI EDITORIALI CURATE:
+${curatedParsed.toneHint ? `- Tono guida: ${curatedParsed.toneHint}` : ""}
+${
+  curatedParsed.searchHints.length
+    ? `- Parole chiave operative: ${curatedParsed.searchHints.join(", ")}`
+    : ""
+}
+`.trim()
+      : "";
 
   return `
 Scrivi il capitolo del manuale operativo.
@@ -920,6 +1006,7 @@ Regole fondamentali:
 - Scrivi in ITALIANO, con linguaggio pratico da ristoratore.
 - Dai PRIORITÀ al materiale editoriale curato, se presente.
 - Usa il materiale tecnico del codice solo per confermare o arricchire ciò che è già plausibile.
+- Se il materiale curato contiene un tono guida o parole chiave operative, rispettali.
 - NON inventare pulsanti, menu, automazioni, stati o azioni che non emergono chiaramente dal materiale.
 - Se una funzione non è certa, scrivi "Funzione da verificare in pagina" oppure "Funzione in preparazione".
 - NON trasformare una console realtime in una semplice piantina statica.
@@ -928,6 +1015,8 @@ Regole fondamentali:
 - Se il materiale mostra una pagina operativa reale, descrivi quello che l'operatore fa davvero.
 
 ${readinessBlock}
+
+${curatedHintsBlock}
 
 Formato richiesto:
 # ${ch.title}
@@ -1087,7 +1176,7 @@ function looksLikeRateLimitContent(text: string) {
 }
 
 // -----------------------------
-//  Hash helpers
+// Hash helpers
 // -----------------------------
 function sha256(text: string) {
   return crypto.createHash("sha256").update(text || "", "utf8").digest("hex");
@@ -1102,47 +1191,16 @@ function buildManualFromCuratedGuide(
   curatedText: string,
   readiness: ChapterReadiness,
 ): string {
-  const raw = String(curatedText || "").trim();
-  if (!raw) return "";
+  const parsed = parseCuratedGuideText(curatedText);
+  const hasUsefulCurated =
+    !!parsed.routeHint ||
+    !!parsed.sidebarPath ||
+    !!parsed.purpose ||
+    parsed.usage.length > 0 ||
+    parsed.checks.length > 0 ||
+    parsed.avoid.length > 0;
 
-  const lines = raw.split("\n").map((l) => l.trim()).filter(Boolean);
-
-  const takeItemsAfterAny = (labels: string[]) => {
-    const idx = lines.findIndex((l) =>
-      labels.some((label) => l.toLowerCase() === label.toLowerCase()),
-    );
-    if (idx < 0) return [];
-    const out: string[] = [];
-    for (let j = idx + 1; j < lines.length; j++) {
-      const line = lines[j];
-      if (
-        /^(route reale o attesa:|percorso sidebar:|a cosa serve:|come si usa:|cosa controllare:|errori da evitare:|cosa non inventare \/ da evitare:)/i.test(
-          line,
-        )
-      ) {
-        break;
-      }
-      if (line.startsWith("- ")) out.push(line.replace(/^- /, "").trim());
-    }
-    return out.filter(Boolean);
-  };
-
-  const findValue = (prefix: string) => {
-    const line = lines.find((l) => l.toLowerCase().startsWith(prefix.toLowerCase()));
-    if (!line) return "";
-    return line.slice(prefix.length).trim();
-  };
-
-  const routeHint = findValue("Route reale o attesa:");
-  const sidebarPath = findValue("Percorso sidebar:");
-  const purpose = findValue("A cosa serve:");
-
-  const usage = takeItemsAfterAny(["Come si usa:"]);
-  const checks = takeItemsAfterAny(["Cosa controllare:"]);
-  const avoid = takeItemsAfterAny([
-    "Errori da evitare:",
-    "Cosa non inventare / da evitare:",
-  ]);
+  if (!hasUsefulCurated) return "";
 
   const out: string[] = [];
   out.push(`# ${chapter.title}`);
@@ -1155,22 +1213,22 @@ function buildManualFromCuratedGuide(
 
   out.push("## A cosa serve");
   out.push(
-    purpose ||
+    parsed.purpose ||
       "Questa sezione del manuale spiega in modo pratico a cosa serve questa schermata e quando usarla nel lavoro del locale.",
   );
 
   out.push("## Dove la trovi");
-  if (sidebarPath) {
-    out.push(`La trovi nel percorso sidebar: ${sidebarPath}.`);
-  } else if (routeHint) {
-    out.push(`Riferimento della sezione: ${routeHint}.`);
+  if (parsed.sidebarPath) {
+    out.push(`La trovi nel percorso sidebar: ${parsed.sidebarPath}.`);
+  } else if (parsed.routeHint) {
+    out.push(`Riferimento della sezione: ${parsed.routeHint}.`);
   } else {
     out.push("Percorso da verificare nella sidebar del sistema.");
   }
 
   out.push("## Come si usa");
-  if (usage.length) {
-    usage.forEach((item, idxUsage) => out.push(`${idxUsage + 1}. ${item}`));
+  if (parsed.usage.length) {
+    parsed.usage.forEach((item, idxUsage) => out.push(`${idxUsage + 1}. ${item}`));
   } else {
     out.push("1. Apri la schermata corrispondente dalla sidebar.");
     out.push("2. Controlla i dati principali prima di intervenire.");
@@ -1178,16 +1236,16 @@ function buildManualFromCuratedGuide(
   }
 
   out.push("## Cosa controllare");
-  if (checks.length) {
-    checks.forEach((item) => out.push(`- ${item}`));
+  if (parsed.checks.length) {
+    parsed.checks.forEach((item) => out.push(`- ${item}`));
   } else {
     out.push("- Controlla che i dati mostrati siano coerenti con il lavoro reale del locale.");
     out.push("- Verifica sempre prima di confermare o salvare.");
   }
 
   out.push("## Errori da evitare");
-  if (avoid.length) {
-    avoid.forEach((item) => out.push(`- ${item}`));
+  if (parsed.avoid.length) {
+    parsed.avoid.forEach((item) => out.push(`- ${item}`));
   } else {
     out.push("- Non usare questa schermata senza controllare il contesto della giornata.");
     out.push("- Non dare per certe funzioni che in pagina non sono chiaramente visibili.");
@@ -1197,7 +1255,7 @@ function buildManualFromCuratedGuide(
 }
 
 // -----------------------------
-//  DB helpers: versione attiva / ultima versione per section
+// DB helpers: versione attiva / ultima versione per section
 // -----------------------------
 async function getActiveDocRow(sb: any, restaurantId: string, section: string) {
   const { data, error } = await sb
@@ -1303,7 +1361,7 @@ async function reconcileLatestActiveAutoDocsForRestaurant(
 }
 
 // -----------------------------
-//  POST: rigenera documentazione
+// POST: rigenera documentazione
 // -----------------------------
 export async function POST(req: Request) {
   try {
@@ -1634,8 +1692,8 @@ export async function POST(req: Request) {
       });
     }
 
-    const okItems = generated.filter((g) => g.status === "ok");
-    if (okItems.length === 0) {
+    const hasOkItems = generated.some((g) => g.status === "ok");
+if (!hasOkItems) {
       return NextResponse.json(
         {
           ok: false,
