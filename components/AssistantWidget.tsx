@@ -74,6 +74,18 @@ type AssistantApiResponse = {
   error?: string;
 };
 
+type AskDocsApiResponse = {
+  ok: boolean;
+  answer?: string;
+  error?: string;
+  sources?: Array<{
+    title?: string;
+    section?: string;
+    scope?: "tenant" | "global";
+    version?: number;
+  }>;
+};
+
 type QuickAction = {
   label: string;
   to: string;
@@ -242,6 +254,9 @@ function labelForSuggestedNav(target: string) {
 
   if (t.includes("tables") || t.includes("tavol")) return "Vai ai tavoli";
   if (t.includes("calendar") || t.includes("calend")) return "Apri calendario";
+  if (t.includes("haccp")) return "Vai a HACCP";
+  if (t.includes("service/start")) return "Vai a Inizio servizio";
+  if (t.includes("service/end")) return "Vai a Fine servizio";
   if (
     t.includes("prenot") ||
     t.includes("reservations") ||
@@ -252,9 +267,15 @@ function labelForSuggestedNav(target: string) {
   if (t.includes("analytics") || t.includes("analit") || t.includes("stat")) {
     return "Apri analisi";
   }
-  if (t.includes("realtime") || t.includes("live") || t.includes("sala")) {
-    return "Apri sala live";
+  if (
+    t.includes("cockpit-live") ||
+    t.includes("realtime") ||
+    t.includes("live") ||
+    t.includes("sala")
+  ) {
+    return "Apri Cockpit Live";
   }
+  if (t.includes("director")) return "Vai al Direttore";
   if (t.includes("dashboard")) return "Vai alla dashboard";
 
   return "Vai alla schermata suggerita";
@@ -289,10 +310,16 @@ function deriveModuleKey(pathname: string | null | undefined): string {
   ) {
     return "dashboard";
   }
-  if (p.includes("/reorders")) return "reorders";
+  if (p.includes("/haccp")) return "haccp";
+  if (p.includes("/service/start")) return "service_start";
+  if (p.includes("/service/end")) return "service_end";
   if (p.includes("/service-orders")) return "service_orders";
+  if (p.includes("/reorders")) return "reorders";
   if (p.includes("/ops/briefing")) return "ops_briefing";
   if (p.includes("/ops/debrief")) return "ops_debrief";
+  if (p.includes("/cockpit-live")) return "cockpit_live";
+  if (p.includes("/director")) return "director";
+  if (p.includes("/events")) return "events";
   if (p.includes("/tables")) return "tables";
   if (p.includes("/calendar")) return "calendar";
   if (p.includes("/analytics")) return "analytics";
@@ -396,6 +423,177 @@ function pickBestItalianVoice(
     .sort((a, b) => b.score - a.score);
 
   return scored[0]?.voice || null;
+}
+
+function isBadAssistantAnswer(answer: string, moduleKey: string, userMessage: string) {
+  const a = String(answer || "").toLowerCase().trim();
+  const m = String(moduleKey || "").toLowerCase().trim();
+  const q = String(userMessage || "").toLowerCase().trim();
+
+  if (!a) return true;
+
+  const genericFailureHints = [
+    "c'è stato un problema nel contattare il server ai",
+    "posso comunque aiutarti con le funzioni base e i comandi rapidi",
+    "non riesco a rispondere ora",
+    "riprova tra poco",
+  ];
+
+  if (genericFailureHints.some((x) => a.includes(x))) return true;
+
+  if (m === "haccp") {
+    const bookingLeak =
+      a.includes("per completare la prenotazione") ||
+      a.includes("mi mancano: ora, nome, telefono") ||
+      a.includes("nuova prenotazione");
+    if (bookingLeak) return true;
+
+    const askedAboutPage =
+      q.includes("in questa pagina") ||
+      q.includes("in questa schermata") ||
+      q.includes("che sto guardando");
+
+    const haccpGeneralTheory =
+      a.includes("hazard analysis") ||
+      a.includes("critical control points") ||
+      a.includes("sette principi");
+
+    if (askedAboutPage && haccpGeneralTheory) return true;
+  }
+
+  return false;
+}
+
+function buildContextAwareFallback(
+  userMessage: string,
+  uiContext: AssistantUiContext,
+): string {
+  const q = String(userMessage || "").trim().toLowerCase();
+  const moduleKey = String(uiContext.moduleKey || "").trim().toLowerCase();
+  const pathname = String(uiContext.pathname || "").trim();
+
+  if (moduleKey === "haccp" || pathname.includes("/admin/haccp")) {
+    if (q.includes("manca") || q.includes("mancanti") || q.includes("cosa manca")) {
+      return [
+        "Non riesco a contattare l’AI in questo momento, ma ti aiuto con la pagina HACCP aperta.",
+        "",
+        "1. Guarda prima il riquadro **Mancanti** nella parte alta del quadro del giorno.",
+        "2. Controlla poi il percorso HACCP: le fasi con stato incompleto o non iniziata ti mostrano dove serve intervento.",
+        "3. Apri la **fase attiva** per vedere subito cosa è già pronto e cosa richiede attenzione.",
+        "",
+        "Cosa controllare:",
+        "• numero registrazioni del giorno",
+        "• elementi mancanti",
+        "• fasi aperte o incomplete",
+      ].join("\n");
+    }
+
+    if (
+      q.includes("fuori range") ||
+      q.includes("asset fuori range") ||
+      q.includes("temperature")
+    ) {
+      return [
+        "Non riesco a contattare l’AI in questo momento, ma ti aiuto con la pagina HACCP aperta.",
+        "",
+        "1. Vai alla fase **Temperature** nel percorso HACCP del giorno.",
+        "2. Controlla se nel riepilogo del giorno compaiono anomalie o punti da verificare.",
+        "3. Se la pagina mostra asset attivi e stato rapido, usa quei blocchi per vedere subito dove serve intervento.",
+        "",
+        "Cosa controllare:",
+        "• registrazioni mancanti",
+        "• asset con anomalie o fuori attenzione",
+        "• fase Temperature aperta ma incompleta",
+      ].join("\n");
+    }
+
+    if (q.includes("fase attiva") || q.includes("1/7")) {
+      return [
+        "In questa pagina **Fase attiva 1/7** indica che sei nella prima fase del percorso HACCP del giorno.",
+        "",
+        "1. Il contatore 1/7 ti dice a che punto sei nel flusso manageriale HACCP.",
+        "2. In questo momento la fase aperta è **Stato del giorno**.",
+        "3. Le altre fasi del percorso, come Temperature e Checklist, vengono dopo e si completano una alla volta.",
+        "",
+        "Cosa controllare:",
+        "• titolo della fase attiva",
+        "• stato della fase",
+        "• avanzamento del percorso HACCP",
+      ].join("\n");
+    }
+
+    if (
+      q.includes("inizio servizio") ||
+      q.includes("passo rapidamente") ||
+      q.includes("bridge")
+    ) {
+      return [
+        "Nella pagina HACCP puoi usare il blocco **Bridge operativo** per passare rapidamente al servizio.",
+        "",
+        "1. Cerca il riquadro con il collegamento rapido al servizio.",
+        "2. Usa il pulsante **Inizio servizio** se devi aprire il flusso operativo collegato.",
+        "3. Torna poi su HACCP per chiudere eventuali anomalie residue.",
+        "",
+        "Cosa controllare:",
+        "• data lavoro corretta",
+        "• fase attiva del percorso",
+        "• eventuali mancanti prima di passare al servizio",
+      ].join("\n");
+    }
+
+    return [
+      "Non riesco a contattare l’AI in questo momento, ma ti aiuto con la pagina HACCP aperta.",
+      "",
+      "1. Parti dal quadro del giorno per capire cosa è già pronto.",
+      "2. Guarda **Registrazioni**, **Mancanti** e **Fase attiva** nella parte alta.",
+      "3. Usa il percorso HACCP per entrare nella fase che richiede davvero intervento.",
+      "",
+      "Cosa controllare:",
+      "• stato del giorno",
+      "• fasi incomplete",
+      "• eventuali anomalie residue",
+    ].join("\n");
+  }
+
+  if (moduleKey === "service_start") {
+    return [
+      "Non riesco a contattare l’AI in questo momento, ma sei nella pagina di Inizio servizio.",
+      "",
+      "1. Controlla prima il carico della giornata.",
+      "2. Verifica squadra, tavoli e controlli collegati.",
+      "3. Apri i blocchi operativi uno alla volta prima di confermare l’avvio.",
+    ].join("\n");
+  }
+
+  if (moduleKey === "service_end") {
+    return [
+      "Non riesco a contattare l’AI in questo momento, ma sei nella pagina di Fine servizio.",
+      "",
+      "1. Controlla cosa resta aperto.",
+      "2. Chiudi note, consegne e controlli residui.",
+      "3. Lascia il turno pulito per il passaggio successivo.",
+    ].join("\n");
+  }
+
+  if (moduleKey === "tables") {
+    return [
+      "Non riesco a contattare l’AI in questo momento, ma sei nella gestione tavoli.",
+      "",
+      "1. Guarda l’area selezionata.",
+      "2. Controlla tavoli liberi, occupati e in arrivo.",
+      "3. Apri il tavolo che ti interessa dal pannello operativo.",
+    ].join("\n");
+  }
+
+  return [
+    "Non riesco a contattare l’AI in questo momento.",
+    "",
+    "Posso comunque aiutarti con la pagina aperta:",
+    `• modulo: ${uiContext.moduleKey || "corrente"}`,
+    `• percorso: ${uiContext.pathname || "non disponibile"}`,
+    "",
+    "Riprova tra poco oppure usa uno dei comandi rapidi per entrare nel flusso giusto.",
+  ].join("\n");
 }
 
 const WELCOME_MESSAGE: ChatMessage = {
@@ -730,7 +928,7 @@ export default function AssistantWidget() {
           to: "/admin/tables/advanced-page",
         },
         { keys: ["vai a clienti", "clienti"], to: "/admin/customers" },
-                {
+        {
           keys: [
             "vai a realtime",
             "real time",
@@ -1007,6 +1205,47 @@ export default function AssistantWidget() {
           : undefined,
       });
 
+      const replaceAssistantPlaceholder = (content: string, patch?: Partial<ChatMessage>) => {
+        setMessages((prev) => {
+          const idx = prev.findIndex((m) => m.id === aiMsgId);
+          if (idx === -1) return prev;
+          const updated = [...prev];
+          updated[idx] = {
+            ...updated[idx],
+            content,
+            ...patch,
+          };
+          return updated;
+        });
+      };
+
+      const tryAskDocsFallback = async (): Promise<string | null> => {
+        try {
+          const rid = String(restaurantId);
+          const res = await fetch("/api/ai/ask-docs", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-tenant-id": rid,
+              "x-restaurant-id": rid,
+            },
+            body: JSON.stringify({
+              q: trimmed,
+              context: uiContext,
+            }),
+            signal: abortController.signal,
+          });
+
+          if (!res.ok) return null;
+          const data = (await res.json()) as AskDocsApiResponse;
+          const answer = String(data?.answer || "").trim();
+          if (!data?.ok || !answer) return null;
+          return answer;
+        } catch {
+          return null;
+        }
+      };
+
       try {
         const rid = String(restaurantId);
 
@@ -1045,30 +1284,31 @@ export default function AssistantWidget() {
           throw new Error(errMsg);
         }
 
-        const aiContent =
+        let aiContent =
           data?.answer?.trim() ||
           "Non ho una risposta pronta. Riprova tra pochi secondi.";
 
-        setMessages((prev) => {
-          const idx = prev.findIndex((m) => m.id === aiMsgId);
-          if (idx === -1) return prev;
-          const updated = [...prev];
-          updated[idx] = {
-            ...updated[idx],
-            content: aiContent,
-            action: data.action,
-            navigateTo: data.navigateTo ?? null,
-            meta: data.meta,
-          };
-          return updated;
+        if (isBadAssistantAnswer(aiContent, uiContext.moduleKey, trimmed)) {
+          const docsAnswer = await tryAskDocsFallback();
+          if (docsAnswer) {
+            aiContent = docsAnswer;
+          }
+        }
+
+        replaceAssistantPlaceholder(aiContent, {
+          action: data.action,
+          navigateTo: data.navigateTo ?? null,
+          meta: data.meta,
         });
 
         speakIfEnabled(aiContent);
         await logInteraction(trimmed, aiContent);
 
-        if (data?.navigateTo) navigate(data.navigateTo);
+        if (data?.navigateTo && !isBadAssistantAnswer(aiContent, uiContext.moduleKey, trimmed)) {
+          navigate(data.navigateTo);
+        }
 
-        if (data?.action) {
+        if (data?.action && !isBadAssistantAnswer(aiContent, uiContext.moduleKey, trimmed)) {
           const action = data.action;
           if (action.type === "navigate" && (action as any).target) {
             navigate((action as any).target);
@@ -1097,17 +1337,18 @@ export default function AssistantWidget() {
       } catch (err: any) {
         if (err?.name === "AbortError") return;
 
-        const errorMsg = "Non riesco a rispondere ora. Riprova tra poco.";
-        setError(errorMsg);
+        const docsAnswer = await tryAskDocsFallback();
+        const errorMsg =
+          docsAnswer || buildContextAwareFallback(trimmed, uiContext);
 
-        setMessages((prev) => {
-          const idx = prev.findIndex((m) => m.id === aiMsgId);
-          if (idx === -1) return prev;
-          const updated = [...prev];
-          updated[idx] = { ...updated[idx], content: errorMsg };
-          return updated;
-        });
+        setError(
+          docsAnswer
+            ? null
+            : "C’è stato un problema nel contattare il server AI. Ti aiuto comunque con la pagina aperta.",
+        );
 
+        replaceAssistantPlaceholder(errorMsg);
+        speakIfEnabled(errorMsg);
         await logInteraction(trimmed, errorMsg);
       } finally {
         pendingAskContextRef.current = null;
@@ -1544,8 +1785,8 @@ export default function AssistantWidget() {
               <div className="px-5 pt-2 pb-2 border-b border-cyan-400/25 bg-black/60">
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-[12px] text-cyan-200/90">
-  Azioni operative rapide
-</span>
+                    Azioni operative rapide
+                  </span>
                   <span className="text-[11px] text-cyan-200/60">
                     {!hasSpeechInput
                       ? "Dettatura non supportata"
