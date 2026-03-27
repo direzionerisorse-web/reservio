@@ -271,12 +271,18 @@ async function fetchDocsRows(args: {
   mode: "tenant" | "global";
   limit: number;
 }) {
-  const pageSize = Math.max(1, Math.min(100, args.limit));
-  const rows: any[] = [];
-  let from = 0;
+  const target = Math.max(0, args.limit);
+  if (target <= 0) return [];
 
-  while (rows.length < args.limit) {
-    const requested = Math.min(pageSize, args.limit - rows.length);
+  const rows: any[] = [];
+  const seen = new Set<string>();
+
+  let from = 0;
+  let pageSize = Math.max(1, Math.min(100, target));
+  let safety = 0;
+
+  while (from < target) {
+    const requested = Math.min(pageSize, target - from);
     const to = from + requested - 1;
 
     let query = args.sb
@@ -292,23 +298,54 @@ async function fetchDocsRows(args: {
 
     const res = await query
       .order("updated_at", { ascending: false })
+      .order("id", { ascending: false })
       .range(from, to);
 
     if (res.error) {
       throw new Error(res.error.message);
     }
 
-    const batch = res.data || [];
-    rows.push(...batch);
+    const batch = Array.isArray(res.data) ? res.data : [];
 
-    if (batch.length < requested) {
+    if (batch.length === 0) {
       break;
     }
 
-    from = to + 1;
+    for (const row of batch) {
+      const key = String(row?.id ?? "");
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      rows.push(row);
+    }
+
+    if (rows.length >= target) {
+      break;
+    }
+
+    // Caso normale: il backend ha rispettato la pagina
+    if (batch.length === requested) {
+      from += batch.length;
+      continue;
+    }
+
+    // Caso deploy/runtime anomalo:
+    // abbiamo chiesto più righe ma ne è arrivata una sola o comunque meno del richiesto.
+    // Invece di considerarlo "fine risultati", passiamo a scansione stretta.
+    if (requested > 1) {
+      from += batch.length;
+      pageSize = 1;
+      safety += 1;
+      if (safety > target + 20) break;
+      continue;
+    }
+
+    // Se già siamo a pageSize=1 e arriva 1 riga, proseguiamo alla successiva.
+    from += batch.length;
+    safety += 1;
+    if (safety > target + 20) break;
   }
 
-  return rows;
+  return rows.slice(0, target);
 }
 
 export async function GET(req: NextRequest) {
