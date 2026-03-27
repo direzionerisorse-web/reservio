@@ -262,12 +262,12 @@ function buildAiDocsRestUrl(args: {
   baseUrl: string;
   mode: RestDocsMode;
   restaurantId: string | null;
+  select?: string;
   offset?: number;
   limit?: number;
-  count?: "exact" | "planned" | "estimated";
 }) {
   const url = new URL(`${args.baseUrl}/ai_docs`);
-  url.searchParams.set("select", DOCS_SELECT);
+  url.searchParams.set("select", args.select || DOCS_SELECT);
   url.searchParams.set("is_active", "eq.true");
 
   if (args.mode === "tenant") {
@@ -286,10 +286,6 @@ function buildAiDocsRestUrl(args: {
     url.searchParams.set("limit", String(Math.max(0, args.limit)));
   }
 
-  if (args.count) {
-    url.searchParams.set("count", args.count);
-  }
-
   return url.toString();
 }
 
@@ -302,9 +298,9 @@ async function fetchDocsCountRest(args: {
     baseUrl,
     mode: args.mode,
     restaurantId: args.restaurantId,
+    select: "id",
     offset: 0,
     limit: 1,
-    count: "exact",
   });
 
   const res = await fetch(url, {
@@ -352,6 +348,7 @@ async function fetchDocsRowsRest(args: {
       baseUrl,
       mode: args.mode,
       restaurantId: args.restaurantId,
+      select: DOCS_SELECT,
       offset,
       limit: size,
     });
