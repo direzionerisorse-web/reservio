@@ -46,7 +46,13 @@ type SpeechRecognitionEvent = any;
 type SpeechRecognition = any;
 
 type FeedbackRating = -1 | 0 | 1;
-type VoiceStatus = "idle" | "listening" | "processing" | "error";
+type VoiceStatus =
+  | "idle"
+  | "ready"
+  | "listening"
+  | "processing"
+  | "autosending"
+  | "error";
 type PanelWidthMode = "default" | "wide";
 type QuickCategoryKey = "reservations" | "service" | "control";
 
@@ -240,6 +246,7 @@ function buildPrefillFromAsk(d: AssistantAskEventDetail) {
 }
 
 const WAKE_WORD = "wepax";
+const VOICE_AUTO_SEND_DELAY_MS = 2000;
 
 function getCookie(name: string): string | null {
   if (typeof document === "undefined") return null;
@@ -283,6 +290,28 @@ function prefersReducedMotion(): boolean {
   } catch {
     return false;
   }
+}
+
+function normalizeSpeechText(input: string) {
+  return String(input || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\w\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function transcriptHasWakeWord(input: string) {
+  const t = normalizeSpeechText(input);
+  return /\bwe\s*pax\b/.test(t);
+}
+
+function stripWakeWordFromTranscript(input: string) {
+  return String(input || "")
+    .replace(/\bwe\s*pax\b[\s,:;.\-–—]*/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function labelForSuggestedNav(target: string) {
@@ -462,7 +491,11 @@ function pickBestItalianVoice(
   return scored[0]?.voice || null;
 }
 
-function isBadAssistantAnswer(answer: string, moduleKey: string, userMessage: string) {
+function isBadAssistantAnswer(
+  answer: string,
+  moduleKey: string,
+  userMessage: string,
+) {
   const a = String(answer || "").toLowerCase().trim();
   const m = String(moduleKey || "").toLowerCase().trim();
   const q = String(userMessage || "").toLowerCase().trim();
@@ -510,7 +543,11 @@ function buildContextAwareFallback(
   const pathname = String(uiContext.pathname || "").trim();
 
   if (moduleKey === "haccp" || pathname.includes("/admin/haccp")) {
-    if (q.includes("manca") || q.includes("mancanti") || q.includes("cosa manca")) {
+    if (
+      q.includes("manca") ||
+      q.includes("mancanti") ||
+      q.includes("cosa manca")
+    ) {
       return [
         "Ti aiuto con la pagina HACCP aperta.",
         "",
@@ -882,6 +919,7 @@ export default function AssistantWidget() {
   const [voiceEnabled, setVoiceEnabled] = useState(false);
   const [autoListen, setAutoListen] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState<VoiceStatus>("idle");
+  const [voiceSessionActive, setVoiceSessionActive] = useState(false);
 
   const [feedbackByMsgId, setFeedbackByMsgId] = useState<
     Record<string, FeedbackRating>
@@ -895,6 +933,10 @@ export default function AssistantWidget() {
   const loadingRef = useRef(false);
   const lastVoiceTranscriptRef = useRef<string>("");
   const lastVoiceTranscriptAtRef = useRef<number>(0);
+  const voiceSessionActiveRef = useRef(false);
+  const voiceDraftRef = useRef("");
+  const inputValueRef = useRef("");
+  const autoSendTimerRef = useRef<number | null>(null);
 
   const [isAtBottom, setIsAtBottom] = useState(true);
   const [unseenCount, setUnseenCount] = useState(0);
@@ -918,20 +960,19 @@ export default function AssistantWidget() {
   }, [loading]);
 
   useEffect(() => {
-    if (loading) {
-      setVoiceStatus("processing");
-      return;
-    }
+    voiceSessionActiveRef.current = voiceSessionActive;
+  }, [voiceSessionActive]);
 
-    if (autoListen) {
-      setVoiceStatus("listening");
-      return;
-    }
+  useEffect(() => {
+    inputValueRef.current = input;
+  }, [input]);
 
-    setVoiceStatus((prev: VoiceStatus) =>
-      prev === "error" ? prev : "idle",
-    );
-  }, [loading, autoListen]);
+  const clearVoiceAutoSendTimer = useCallback(() => {
+    if (autoSendTimerRef.current !== null) {
+      window.clearTimeout(autoSendTimerRef.current);
+      autoSendTimerRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -1221,6 +1262,8 @@ export default function AssistantWidget() {
       const trimmed = rawText.trim();
       if (!trimmed || loading) return;
 
+      clearVoiceAutoSendTimer();
+
       try {
         abortControllerRef.current?.abort?.();
       } catch {
@@ -1257,6 +1300,10 @@ export default function AssistantWidget() {
 
           speakIfEnabled(aiMsg.content);
           setInput("");
+          inputValueRef.current = "";
+          voiceDraftRef.current = "";
+          setVoiceSessionActive(false);
+          setVoiceStatus(autoListenRef.current ? "ready" : "idle");
           return;
         }
       }
@@ -1283,6 +1330,10 @@ export default function AssistantWidget() {
         ]);
         speakIfEnabled(warn);
         setInput("");
+        inputValueRef.current = "";
+        voiceDraftRef.current = "";
+        setVoiceSessionActive(false);
+        setVoiceStatus(autoListenRef.current ? "ready" : "idle");
         return;
       }
 
@@ -1296,8 +1347,12 @@ export default function AssistantWidget() {
       setMessages((prev) => [...prev, userMsg]);
 
       setInput("");
+      inputValueRef.current = "";
+      voiceDraftRef.current = "";
       setLoading(true);
       setError(null);
+      setVoiceSessionActive(false);
+      setVoiceStatus(sendInputModeRef.current === "voice" ? "processing" : voiceStatus);
 
       const aiMsgId = generateId();
       const aiPlaceholder: ChatMessage = {
@@ -1330,7 +1385,10 @@ export default function AssistantWidget() {
           : undefined,
       });
 
-      const replaceAssistantPlaceholder = (content: string, patch?: Partial<ChatMessage>) => {
+      const replaceAssistantPlaceholder = (
+        content: string,
+        patch?: Partial<ChatMessage>,
+      ) => {
         setMessages((prev) => {
           const idx = prev.findIndex((m) => m.id === aiMsgId);
           if (idx === -1) return prev;
@@ -1429,11 +1487,17 @@ export default function AssistantWidget() {
         speakIfEnabled(aiContent);
         await logInteraction(trimmed, aiContent);
 
-        if (data?.navigateTo && !isBadAssistantAnswer(aiContent, uiContext.moduleKey, trimmed)) {
+        if (
+          data?.navigateTo &&
+          !isBadAssistantAnswer(aiContent, uiContext.moduleKey, trimmed)
+        ) {
           navigate(data.navigateTo);
         }
 
-        if (data?.action && !isBadAssistantAnswer(aiContent, uiContext.moduleKey, trimmed)) {
+        if (
+          data?.action &&
+          !isBadAssistantAnswer(aiContent, uiContext.moduleKey, trimmed)
+        ) {
           const action = data.action;
           if (action.type === "navigate" && (action as any).target) {
             navigate((action as any).target);
@@ -1480,6 +1544,8 @@ export default function AssistantWidget() {
         sendInputModeRef.current = "text";
         setLoading(false);
         abortControllerRef.current = null;
+        setVoiceSessionActive(false);
+        setVoiceStatus(autoListenRef.current ? "ready" : "idle");
         focusInput();
       }
     },
@@ -1492,29 +1558,77 @@ export default function AssistantWidget() {
       logInteraction,
       pathname,
       focusInput,
+      clearVoiceAutoSendTimer,
+      voiceStatus,
     ],
   );
+
+  const commitVoiceAutoSend = useCallback(async () => {
+    const draft = String(voiceDraftRef.current || inputValueRef.current || "").trim();
+    if (!draft || loadingRef.current) return;
+
+    setVoiceStatus("autosending");
+    sendInputModeRef.current = "voice";
+    setVoiceSessionActive(false);
+    await sendMessage(draft);
+  }, [sendMessage]);
+
+  const queueVoiceAutoSend = useCallback(() => {
+    clearVoiceAutoSendTimer();
+
+    if (!autoListenRef.current) return;
+    if (!voiceSessionActiveRef.current) return;
+    if (loadingRef.current) return;
+
+    const draft = String(voiceDraftRef.current || inputValueRef.current || "").trim();
+    if (!draft) return;
+
+    autoSendTimerRef.current = window.setTimeout(() => {
+      void commitVoiceAutoSend();
+    }, VOICE_AUTO_SEND_DELAY_MS);
+  }, [clearVoiceAutoSendTimer, commitVoiceAutoSend]);
 
   const applyVoiceTranscript = useCallback(
     (transcriptRaw: string, isFinal: boolean) => {
       const transcript = String(transcriptRaw || "").trim();
       if (!transcript) return;
 
-      const cleaned = transcript
-        .replace(new RegExp(`\\b${WAKE_WORD}\\b`, "ig"), "")
-        .replace(/\s+/g, " ")
-        .trim();
+      const heardWakeWord = transcriptHasWakeWord(transcript);
+      const cleaned = stripWakeWordFromTranscript(transcript);
+
+      if (!voiceSessionActiveRef.current) {
+        if (!heardWakeWord) {
+          setVoiceStatus(autoListenRef.current ? "ready" : "idle");
+          return;
+        }
+
+        setError(null);
+        setOpen(true);
+        setVoiceSessionActive(true);
+        setVoiceStatus("listening");
+
+        if (!cleaned) {
+          voiceDraftRef.current = "";
+          setInput("");
+          inputValueRef.current = "";
+          focusInput();
+          return;
+        }
+      }
 
       if (!cleaned) return;
 
       if (isFinal) {
-        const normalized = cleaned.toLowerCase();
+        const normalized = normalizeSpeechText(cleaned);
         const now = Date.now();
         const isNearDuplicate =
           lastVoiceTranscriptRef.current === normalized &&
           now - lastVoiceTranscriptAtRef.current < 1800;
 
-        if (isNearDuplicate) return;
+        if (isNearDuplicate) {
+          queueVoiceAutoSend();
+          return;
+        }
 
         lastVoiceTranscriptRef.current = normalized;
         lastVoiceTranscriptAtRef.current = now;
@@ -1523,11 +1637,15 @@ export default function AssistantWidget() {
       setError(null);
       setOpen(true);
       sendInputModeRef.current = "voice";
+      voiceDraftRef.current = cleaned;
       setInput(cleaned);
-      setVoiceStatus(isFinal ? "processing" : "listening");
+      inputValueRef.current = cleaned;
+      setVoiceSessionActive(true);
+      setVoiceStatus("listening");
       focusInput();
+      queueVoiceAutoSend();
     },
-    [focusInput],
+    [focusInput, queueVoiceAutoSend],
   );
 
   useEffect(() => {
@@ -1548,14 +1666,14 @@ export default function AssistantWidget() {
     recognition.continuous = true;
 
     recognition.onstart = () => {
-      setVoiceStatus("listening");
+      setVoiceStatus(autoListenRef.current ? "ready" : "idle");
     };
 
     recognition.onend = () => {
       if (autoListenRef.current && !loadingRef.current) {
         try {
           recognition.start();
-          setVoiceStatus("listening");
+          setVoiceStatus(voiceSessionActiveRef.current ? "listening" : "ready");
         } catch {
           setVoiceStatus("error");
         }
@@ -1569,7 +1687,9 @@ export default function AssistantWidget() {
 
     recognition.onerror = (e: any) => {
       const code = String(e?.error || "").trim();
+      clearVoiceAutoSendTimer();
       setAutoListen(false);
+      setVoiceSessionActive(false);
       setVoiceStatus("error");
       setError(
         code
@@ -1586,6 +1706,7 @@ export default function AssistantWidget() {
     recognitionRef.current = recognition;
 
     return () => {
+      clearVoiceAutoSendTimer();
       try {
         recognition.onstart = null;
         recognition.onend = null;
@@ -1596,14 +1717,16 @@ export default function AssistantWidget() {
         //
       }
     };
-  }, [isAdminRoute]);
+  }, [isAdminRoute, clearVoiceAutoSendTimer]);
 
   const toggleListen = useCallback(() => {
     if (!hasSpeechInput || !recognitionRef.current) return;
     const recognition = recognitionRef.current;
 
     if (autoListen) {
+      clearVoiceAutoSendTimer();
       setAutoListen(false);
+      setVoiceSessionActive(false);
       setVoiceStatus("idle");
       try {
         recognition.stop();
@@ -1614,10 +1737,13 @@ export default function AssistantWidget() {
     }
 
     setError(null);
-    setVoiceStatus("listening");
+    setVoiceSessionActive(false);
+    setVoiceStatus("ready");
     setAutoListen(true);
 
     recognition.onresult = (e: SpeechRecognitionEvent) => {
+      if (loadingRef.current) return;
+
       let finalText = "";
       let interimText = "";
 
@@ -1639,11 +1765,13 @@ export default function AssistantWidget() {
       recognition.start();
     } catch (err) {
       console.error("Speech recognition error", err);
+      clearVoiceAutoSendTimer();
       setAutoListen(false);
+      setVoiceSessionActive(false);
       setVoiceStatus("error");
       setError("Microfono non avviabile. Controlla i permessi del browser.");
     }
-  }, [autoListen, hasSpeechInput, applyVoiceTranscript]);
+  }, [autoListen, hasSpeechInput, applyVoiceTranscript, clearVoiceAutoSendTimer]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -1659,6 +1787,7 @@ export default function AssistantWidget() {
 
       const prefill = buildPrefillFromAsk(detail);
       setInput(prefill);
+      inputValueRef.current = prefill;
 
       if (detail.focus !== false) {
         window.setTimeout(() => {
@@ -1685,6 +1814,7 @@ export default function AssistantWidget() {
 
       setOpen(true);
       setInput(prefill);
+      inputValueRef.current = prefill;
 
       window.setTimeout(() => {
         try {
@@ -1708,6 +1838,12 @@ export default function AssistantWidget() {
     };
   }, [sendMessage]);
 
+  useEffect(() => {
+    return () => {
+      clearVoiceAutoSendTimer();
+    };
+  }, [clearVoiceAutoSendTimer]);
+
   const toggleVoice = () => {
     setVoiceEnabled((prev: boolean) => {
       const next = !prev;
@@ -1718,6 +1854,10 @@ export default function AssistantWidget() {
 
   const handleSend = async () => {
     if (!input.trim()) return;
+    clearVoiceAutoSendTimer();
+    voiceDraftRef.current = input.trim();
+    setVoiceSessionActive(false);
+    sendInputModeRef.current = autoListen ? "voice" : "text";
     await sendMessage(input);
   };
 
@@ -1730,11 +1870,15 @@ export default function AssistantWidget() {
 
   const handleClear = () => {
     stopVoice();
+    clearVoiceAutoSendTimer();
     pendingAskContextRef.current = null;
     sendInputModeRef.current = "text";
     lastVoiceTranscriptRef.current = "";
     lastVoiceTranscriptAtRef.current = 0;
+    voiceDraftRef.current = "";
+    inputValueRef.current = "";
     setAutoListen(false);
+    setVoiceSessionActive(false);
     setVoiceStatus("idle");
     try {
       recognitionRef.current?.stop?.();
@@ -1792,7 +1936,7 @@ export default function AssistantWidget() {
     },
     {
       icon: autoListen ? Mic : MicOff,
-      title: autoListen ? "Dettatura attiva" : "Dettatura",
+      title: autoListen ? "Voice mode attivo" : "Voice mode",
       onClick: toggleListen,
       active: autoListen,
     },
@@ -1809,11 +1953,15 @@ export default function AssistantWidget() {
       title: "Chiudi",
       onClick: () => {
         stopVoice();
+        clearVoiceAutoSendTimer();
         pendingAskContextRef.current = null;
         sendInputModeRef.current = "text";
         lastVoiceTranscriptRef.current = "";
         lastVoiceTranscriptAtRef.current = 0;
+        voiceDraftRef.current = "";
+        inputValueRef.current = "";
         setAutoListen(false);
+        setVoiceSessionActive(false);
         setVoiceStatus("idle");
         try {
           recognitionRef.current?.stop?.();
@@ -1827,6 +1975,40 @@ export default function AssistantWidget() {
   ];
 
   const panelWidthClass = widthMode === "wide" ? "w-[820px]" : "w-[680px]";
+
+  const voiceStatusLabel = (() => {
+    switch (voiceStatus) {
+      case "ready":
+        return `In attesa di "${WAKE_WORD}"`;
+      case "listening":
+        return "Sono in ascolto";
+      case "processing":
+        return "Sto elaborando";
+      case "autosending":
+        return "Invio automatico";
+      case "error":
+        return "Microfono da controllare";
+      default:
+        return hasSpeechInput ? "Voice mode disponibile" : "Dettatura non supportata";
+    }
+  })();
+
+  const footerVoiceHint = (() => {
+    switch (voiceStatus) {
+      case "ready":
+        return `Di' “${WAKE_WORD}” e poi la richiesta.`;
+      case "listening":
+        return "Sto scrivendo il comando. Mi fermo e invio dopo 2 secondi di silenzio.";
+      case "processing":
+        return "Sto preparando la risposta sulla schermata aperta.";
+      case "autosending":
+        return "Invio il comando rilevato.";
+      case "error":
+        return "Controlla microfono e permessi del browser.";
+      default:
+        return `Attiva il microfono. Poi di' “${WAKE_WORD}” per iniziare.`;
+    }
+  })();
 
   if (!isAdminRoute) return null;
 
@@ -1948,12 +2130,16 @@ export default function AssistantWidget() {
                       <>
                         <span
                           className={`h-2 w-2 rounded-full ${
-                            autoListen
-                              ? "bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.75)]"
-                              : "bg-cyan-300/70"
+                            voiceStatus === "error"
+                              ? "bg-rose-400 shadow-[0_0_14px_rgba(244,63,94,0.6)]"
+                              : voiceStatus === "listening" || voiceStatus === "autosending"
+                                ? "bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.75)]"
+                                : autoListen
+                                  ? "bg-cyan-300 shadow-[0_0_14px_rgba(103,232,249,0.45)]"
+                                  : "bg-cyan-300/70"
                           }`}
                         />
-                        <span>{autoListen ? "Dettatura attiva" : "Dettatura pronta"}</span>
+                        <span>{voiceStatusLabel}</span>
                       </>
                     ) : (
                       <span>Dettatura non supportata</span>
@@ -2114,15 +2300,19 @@ export default function AssistantWidget() {
                       !hasSpeechInput
                         ? "border-white/8 bg-white/[0.02] text-white/28 cursor-not-allowed"
                         : autoListen
-                          ? "border-emerald-300/25 bg-emerald-400/12 text-emerald-100 shadow-[0_0_24px_rgba(16,185,129,0.18)]"
+                          ? voiceSessionActive
+                            ? "border-emerald-300/25 bg-emerald-400/12 text-emerald-100 shadow-[0_0_24px_rgba(16,185,129,0.18)]"
+                            : "border-cyan-300/25 bg-cyan-400/12 text-cyan-50 shadow-[0_0_24px_rgba(56,189,248,0.16)]"
                           : "border-white/12 bg-white/[0.06] text-white/82 hover:bg-white/[0.1] hover:text-white"
                     }`}
                     title={
                       !hasSpeechInput
                         ? "Browser non supporta dettatura"
                         : autoListen
-                          ? "Dettatura attiva"
-                          : "Dettatura pronta"
+                          ? voiceSessionActive
+                            ? "Sono in ascolto"
+                            : `In attesa di "${WAKE_WORD}"`
+                          : "Attiva voice mode"
                     }
                     aria-label="Microfono"
                   >
@@ -2138,9 +2328,13 @@ export default function AssistantWidget() {
                       <textarea
                         ref={inputRef}
                         value={input}
-                        onChange={(e) => setInput(e.target.value)}
+                        onChange={(e) => {
+                          setInput(e.target.value);
+                          inputValueRef.current = e.target.value;
+                          voiceDraftRef.current = e.target.value;
+                        }}
                         onKeyDown={handleKeyDown}
-                        placeholder='Scrivi qui oppure detta col microfono. Esempio: "riepilogo di oggi"'
+                        placeholder={`Scrivi qui oppure attiva il microfono. Esempio: "${WAKE_WORD}, riepilogo di oggi"`}
                         rows={4}
                         className="w-full resize-none rounded-[18px] border border-white/8 bg-white/[0.05] px-3.5 py-3 text-[15px] leading-relaxed text-white placeholder:text-white/42 outline-none transition-all focus:border-cyan-300/22 focus:bg-white/[0.07]"
                         aria-label="Input chat"
@@ -2161,17 +2355,13 @@ export default function AssistantWidget() {
                 </div>
 
                 <div className="mt-2 flex items-center justify-between gap-3 text-[11px]">
-                  <div className="text-white/56">
-                    {voiceStatus === "listening"
-                      ? "Ti ascolto e scrivo nel campo qui sopra."
-                      : voiceStatus === "processing"
-                        ? "Testo aggiornato. Premi Invia quando vuoi."
-                        : voiceStatus === "error"
-                          ? "Controlla microfono e permessi del browser."
-                          : "Attiva il microfono e detta il testo in modo naturale."}
-                  </div>
+                  <div className="text-white/56">{footerVoiceHint}</div>
                   <div className="text-white/38">
-                    {autoListen ? "Invio manuale" : ""}
+                    {autoListen
+                      ? voiceSessionActive
+                        ? "Comando attivo"
+                        : "Wake word attiva"
+                      : ""}
                   </div>
                 </div>
               </footer>
