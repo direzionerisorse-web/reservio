@@ -89,6 +89,10 @@ function getRestaurantId(req: NextRequest): {
 }
 
 function safeLimit(n: any, def: number) {
+  if (n === null || n === undefined || String(n).trim() === "") {
+    return def;
+  }
+
   const x = Number(n);
   if (!Number.isFinite(x)) return def;
   return Math.max(1, Math.min(500, Math.trunc(x)));
