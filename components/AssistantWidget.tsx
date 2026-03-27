@@ -6,6 +6,36 @@ import type { KeyboardEventHandler } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { usePathname, useRouter } from "next/navigation";
 import { useRestaurantStore } from "@/lib/store";
+import {
+  Bot,
+  CircleHelp,
+  Volume2,
+  VolumeX,
+  Mic,
+  MicOff,
+  Minimize2,
+  Maximize2,
+  Eraser,
+  X,
+  Plus,
+  Play,
+  Square,
+  ClipboardList,
+  FileStack,
+  Boxes,
+  Radar,
+  CalendarDays,
+  Clock3,
+  Armchair,
+  CheckSquare,
+  ArrowRight,
+  Sparkles,
+  SendHorizonal,
+  ChevronDown,
+  ThumbsUp,
+  ThumbsDown,
+  RotateCcw,
+} from "lucide-react";
 
 // ============================================
 // TYPES
@@ -90,12 +120,14 @@ type QuickAction = {
   label: string;
   to: string;
   hint: string;
+  icon: any;
 };
 
 type QuickCommand = {
   label: string;
   cmd: string;
   preMessage: string;
+  icon: any;
 };
 
 type AssistantAskEventDetail = {
@@ -631,72 +663,117 @@ const HELP_MESSAGE: ChatMessage = {
 
 const QUICK_ACTIONS: QuickAction[] = [
   {
-    label: "➕ Nuova prenotazione",
+    label: "Nuova prenotazione",
     to: "/admin/reservations/manage",
     hint: "Apri il form prenotazione",
+    icon: Plus,
   },
   {
-    label: "▶️ Inizio servizio",
+    label: "Inizio servizio",
     to: "/admin/service/start",
     hint: "Apri la pagina di avvio servizio",
+    icon: Play,
   },
   {
-    label: "⏹️ Fine servizio",
+    label: "Fine servizio",
     to: "/admin/service/end",
     hint: "Apri la chiusura servizio",
+    icon: Square,
   },
   {
-    label: "🗒️ Briefing",
+    label: "Briefing",
     to: "/admin/ops/briefing",
     hint: "Apri briefing operativo",
+    icon: ClipboardList,
   },
   {
-    label: "📌 Debrief",
+    label: "Debrief",
     to: "/admin/ops/debrief",
     hint: "Apri debrief operativo",
+    icon: FileStack,
   },
   {
-    label: "📦 Ordini servizio",
+    label: "Ordini servizio",
     to: "/admin/service-orders",
     hint: "Apri ordini di servizio",
+    icon: Boxes,
   },
   {
-    label: "📡 Cockpit Live",
+    label: "Cockpit Live",
     to: "/admin/cockpit-live",
     hint: "Apri cockpit live",
+    icon: Radar,
   },
 ];
 
 const QUICK_COMMANDS: QuickCommand[] = [
   {
-    label: "📅 Oggi",
+    label: "Oggi",
     cmd: "Fammi un riepilogo operativo di oggi: prenotazioni, arrivi, criticità e checklist finale.",
-    preMessage: "📅 Ok. Ti preparo il riepilogo di oggi…",
+    preMessage: "Sto preparando il riepilogo di oggi…",
+    icon: CalendarDays,
   },
   {
-    label: "⏳ Arrivi 30m",
+    label: "Arrivi 30m",
     cmd: "Ho arrivi nei prossimi 30 minuti? Dammi una lista breve con orario, nome, pax e note.",
-    preMessage: "⏳ Controllo i prossimi arrivi…",
+    preMessage: "Controllo i prossimi arrivi…",
+    icon: Clock3,
   },
   {
-    label: "🪑 Tavoli",
+    label: "Tavoli",
     cmd: "Situazione tavoli adesso: cosa è libero, cosa sta arrivando, e cosa devo controllare subito.",
-    preMessage: "🪑 Controllo la sala…",
+    preMessage: "Controllo la sala…",
+    icon: Armchair,
   },
   {
-    label: "📡 Sala adesso",
+    label: "Sala adesso",
     cmd: "Dammi una fotografia della sala adesso: tempi, code, punti critici e azioni consigliate.",
-    preMessage: "📡 Un attimo, ti preparo la fotografia della sala…",
+    preMessage: "Ti preparo la fotografia della sala…",
+    icon: Radar,
   },
   {
-    label: "✅ Checklist",
+    label: "Checklist",
     cmd: "Fammi una checklist semplice (prima, durante, dopo) per gestire il servizio senza dimenticare nulla.",
-    preMessage: "✅ Ti preparo una checklist semplice…",
+    preMessage: "Ti preparo una checklist semplice…",
+    icon: CheckSquare,
   },
 ];
 
 const generateId = () =>
   `msg_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+
+type HeaderButton = {
+  title: string;
+  onClick: () => void;
+  active?: boolean;
+  icon: any;
+};
+
+function moduleAccent(moduleKey: string) {
+  const k = String(moduleKey || "").toLowerCase();
+  if (k === "haccp") {
+    return {
+      ring: "from-emerald-400/25 via-cyan-400/10 to-sky-400/20",
+      badge: "text-emerald-200 border-emerald-400/25 bg-emerald-400/10",
+    };
+  }
+  if (k === "service_start") {
+    return {
+      ring: "from-sky-400/25 via-cyan-400/10 to-indigo-400/20",
+      badge: "text-sky-200 border-sky-400/25 bg-sky-400/10",
+    };
+  }
+  if (k === "service_end") {
+    return {
+      ring: "from-amber-400/20 via-orange-400/10 to-rose-400/20",
+      badge: "text-amber-200 border-amber-400/25 bg-amber-400/10",
+    };
+  }
+  return {
+    ring: "from-cyan-400/20 via-sky-400/10 to-violet-400/20",
+    badge: "text-cyan-200 border-cyan-400/25 bg-cyan-400/10",
+  };
+}
 
 export default function AssistantWidget() {
   const pathname = usePathname();
@@ -752,6 +829,9 @@ export default function AssistantWidget() {
       pathname.startsWith(ADMIN_DASH_CANONICAL)
     );
   }, [pathname]);
+
+  const currentModuleKey = useMemo(() => deriveModuleKey(pathname), [pathname]);
+  const accent = useMemo(() => moduleAccent(currentModuleKey), [currentModuleKey]);
 
   const [open, setOpen] = useState(false);
   const [compact, setCompact] = useState(false);
@@ -1657,29 +1737,29 @@ export default function AssistantWidget() {
     void sendMessage(qc.cmd);
   };
 
-  const headerButtons = [
-    { icon: "?", title: "Esempi", onClick: showHelp, active: false },
+  const headerButtons: HeaderButton[] = [
+    { icon: CircleHelp, title: "Esempi", onClick: showHelp, active: false },
     {
-      icon: voiceEnabled ? "🔊" : "🔈",
-      title: voiceEnabled ? "Voce ON" : "Voce OFF",
+      icon: voiceEnabled ? Volume2 : VolumeX,
+      title: voiceEnabled ? "Voce attiva" : "Voce disattiva",
       onClick: toggleVoice,
       active: voiceEnabled,
     },
     {
-      icon: autoListen ? "🎙️" : "🎤",
-      title: autoListen ? "Dettatura ON" : "Dettatura OFF",
+      icon: autoListen ? Mic : MicOff,
+      title: autoListen ? "Dettatura attiva" : "Dettatura",
       onClick: toggleListen,
       active: autoListen,
     },
     {
-      icon: compact ? "▢" : "▣",
+      icon: compact ? Maximize2 : Minimize2,
       title: compact ? "Espandi" : "Compatta",
       onClick: () => setCompact((prev) => !prev),
       active: false,
     },
-    { icon: "🧹", title: "Pulisci", onClick: handleClear, active: false },
+    { icon: Eraser, title: "Pulisci", onClick: handleClear, active: false },
     {
-      icon: "✕",
+      icon: X,
       title: "Chiudi",
       onClick: () => {
         stopVoice();
@@ -1712,11 +1792,11 @@ export default function AssistantWidget() {
             type="button"
             onClick={() => setOpen(true)}
             aria-label="Apri assistente"
-            className={`flex items-center gap-2 rounded-full px-4 py-2 text-[14px] font-semibold transition-all shadow-[0_0_18px_rgba(56,189,248,0.28)]
+            className={`group relative flex items-center gap-3 rounded-full border px-4 py-3 text-[14px] font-semibold transition-all backdrop-blur-xl
               ${
                 restaurantId
-                  ? "bg-gradient-to-r from-cyan-400 to-sky-500 text-slate-950 hover:brightness-110"
-                  : "bg-gray-400 text-gray-800 opacity-80"
+                  ? "border-white/12 bg-white/8 text-white shadow-[0_18px_60px_rgba(0,0,0,0.45)] hover:bg-white/12"
+                  : "border-white/10 bg-white/5 text-white/70"
               }
             `}
             title={
@@ -1725,10 +1805,17 @@ export default function AssistantWidget() {
                 : "Seleziona un ristorante per iniziare"
             }
           >
-            <span className="h-7 w-7 rounded-full bg-slate-950/90 flex items-center justify-center text-[16px]">
-              🤖
+            <span className="absolute inset-0 rounded-full bg-[radial-gradient(circle_at_20%_20%,rgba(56,189,248,0.22),transparent_45%),radial-gradient(circle_at_80%_80%,rgba(139,92,246,0.18),transparent_40%)] pointer-events-none" />
+            <span className="relative flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-black/35 shadow-[0_0_24px_rgba(56,189,248,0.22)]">
+              <Bot className="h-4.5 w-4.5 text-cyan-200" />
             </span>
-            <span>Assistente</span>
+            <span className="relative flex flex-col items-start leading-tight">
+              <span className="text-[13px] font-semibold">Assistant</span>
+              <span className="text-[11px] text-white/55">WePAX Control</span>
+            </span>
+            {restaurantId && (
+              <span className="relative h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.7)]" />
+            )}
           </button>
         </div>
       )}
@@ -1737,89 +1824,132 @@ export default function AssistantWidget() {
         {open && (
           <motion.div
             className="fixed right-6 bottom-6 z-[9999] flex justify-end"
-            initial={{ opacity: 0, scale: 0.96, x: 20, y: 20 }}
+            initial={{ opacity: 0, scale: 0.97, x: 18, y: 16 }}
             animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, x: 20, y: 20 }}
-            transition={{ type: "spring", stiffness: 260, damping: 22 }}
+            exit={{ opacity: 0, scale: 0.97, x: 18, y: 16 }}
+            transition={{ type: "spring", stiffness: 250, damping: 24 }}
           >
             <div
-              className={`relative w-[580px] max-w-[96vw] ${panelHeightClass} rounded-3xl border border-cyan-400/45 bg-gradient-to-b from-[#050816] via-[#020711] to-[#03030a] shadow-[0_0_34px_rgba(56,189,248,0.32)] text-slate-50 flex flex-col overflow-hidden`}
+              className={`relative w-[600px] max-w-[96vw] ${panelHeightClass} overflow-hidden rounded-[28px] border border-white/10 bg-[linear-gradient(180deg,rgba(8,13,28,0.95)_0%,rgba(4,8,20,0.98)_52%,rgba(3,6,16,1)_100%)] text-slate-50 shadow-[0_30px_120px_rgba(0,0,0,0.62)] backdrop-blur-2xl flex flex-col`}
             >
-              <header className="flex items-center justify-between px-5 py-3 border-b border-cyan-400/35 bg-black/70">
-                <div className="flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-full bg-gradient-to-br from-cyan-400 via-sky-400 to-violet-500 flex items-center justify-center shadow-[0_0_16px_rgba(129,140,248,0.45)] text-[18px]">
-                    🤖
+              <div
+                className={`pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(56,189,248,0.16),transparent_28%),radial-gradient(circle_at_top_right,rgba(99,102,241,0.14),transparent_26%),radial-gradient(circle_at_bottom_right,rgba(16,185,129,0.10),transparent_24%)]`}
+              />
+              <div className={`pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-r ${accent.ring}`} />
+
+              <header className="relative flex items-start justify-between px-5 py-4 border-b border-white/8 bg-white/[0.03]">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/12 bg-white/[0.05] shadow-[0_0_40px_rgba(56,189,248,0.14)]">
+                    <Bot className="h-5 w-5 text-cyan-200" />
+                    <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full bg-emerald-400 shadow-[0_0_16px_rgba(52,211,153,0.75)]" />
                   </div>
-                  <div className="leading-tight">
-                    <div className="text-[15px] font-semibold">
-                      WePax Assistant
+
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <h2 className="truncate text-[15px] font-semibold tracking-[0.01em] text-white">
+                        WePax Assistant
+                      </h2>
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.16em] ${accent.badge}`}
+                      >
+                        {currentModuleKey === "unknown" ? "Widget" : currentModuleKey.replace(/_/g, " ")}
+                      </span>
                     </div>
-                    <div className="text-[12px] text-cyan-200/80">
-                      {restaurantId
-                        ? "Pronto per aiutarti"
-                        : "Seleziona un ristorante per iniziare"}
+                    <div className="mt-1 flex items-center gap-2 text-[12px] text-white/58">
+                      <span>
+                        {restaurantId
+                          ? "Pronto per aiutarti"
+                          : "Seleziona un ristorante per iniziare"}
+                      </span>
+                      {restaurantId && (
+                        <>
+                          <span className="h-1 w-1 rounded-full bg-white/25" />
+                          <span className="inline-flex items-center gap-1 text-emerald-300/85">
+                            <Sparkles className="h-3 w-3" />
+                            Live
+                          </span>
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5">
-                  {headerButtons.map((btn, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={btn.onClick}
-                      title={btn.title}
-                      aria-label={btn.title}
-                      className={`h-8 w-8 rounded-full border flex items-center justify-center text-[13px] transition-all ${
-                        btn.active
-                          ? "border-emerald-400 bg-emerald-500/12 text-emerald-200 shadow-[0_0_10px_rgba(16,185,129,0.4)]"
-                          : "border-cyan-300/60 text-cyan-100 hover:bg-cyan-400/8 hover:border-cyan-200"
-                      }`}
-                    >
-                      {btn.icon}
-                    </button>
-                  ))}
+                <div className="ml-3 flex items-center gap-1.5">
+                  {headerButtons.map((btn, idx) => {
+                    const Icon = btn.icon;
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={btn.onClick}
+                        title={btn.title}
+                        aria-label={btn.title}
+                        className={`flex h-8 w-8 items-center justify-center rounded-full border transition-all ${
+                          btn.active
+                            ? "border-cyan-300/35 bg-cyan-400/12 text-cyan-100 shadow-[0_0_20px_rgba(56,189,248,0.18)]"
+                            : "border-white/10 bg-white/[0.04] text-white/72 hover:bg-white/[0.08] hover:text-white"
+                        }`}
+                      >
+                        <Icon className="h-4 w-4" />
+                      </button>
+                    );
+                  })}
                 </div>
               </header>
 
-              <div className="px-5 pt-2 pb-2 border-b border-cyan-400/25 bg-black/60">
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-[12px] text-cyan-200/90">
-                    Azioni operative rapide
-                  </span>
-                  <span className="text-[11px] text-cyan-200/60">
-                    {!hasSpeechInput
-                      ? "Dettatura non supportata"
-                      : autoListen
-                        ? "🎙️ Dettatura attiva"
-                        : "🎤 Dettatura pronta"}
-                  </span>
+              <div className="relative px-5 pt-3 pb-3 border-b border-white/8 bg-white/[0.02]">
+                <div className="mb-2 flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.14em] text-white/45">
+                    <span>Azioni operative rapide</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-[11px] text-white/45">
+                    {hasSpeechInput ? (
+                      <>
+                        <span
+                          className={`h-2 w-2 rounded-full ${
+                            autoListen
+                              ? "bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.75)]"
+                              : "bg-cyan-300/70"
+                          }`}
+                        />
+                        <span>{autoListen ? "Dettatura attiva" : "Dettatura pronta"}</span>
+                      </>
+                    ) : (
+                      <span>Dettatura non supportata</span>
+                    )}
+                  </div>
                 </div>
 
-                <div className="flex flex-wrap gap-2 text-[12px]">
-                  {QUICK_ACTIONS.map((act) => (
-                    <button
-                      key={act.label}
-                      onClick={() => handleQuickAction(act)}
-                      title={act.hint}
-                      className="px-3 py-1.5 rounded-full bg-slate-950/80 border border-cyan-400/55 hover:bg-cyan-500/8 hover:shadow-[0_0_10px_rgba(56,189,248,0.35)] transition-all"
-                    >
-                      {act.label}
-                    </button>
-                  ))}
+                <div className="flex flex-wrap gap-2">
+                  {QUICK_ACTIONS.map((act) => {
+                    const Icon = act.icon;
+                    return (
+                      <button
+                        key={act.label}
+                        onClick={() => handleQuickAction(act)}
+                        title={act.hint}
+                        className="group inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-[12px] text-white/84 transition-all hover:border-cyan-300/20 hover:bg-white/[0.07] hover:text-white"
+                      >
+                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-black/25 text-cyan-200">
+                          <Icon className="h-3.5 w-3.5" />
+                        </span>
+                        <span className="font-medium">{act.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
               {error && (
-                <div className="px-5 py-2 bg-red-950/35 border-b border-red-700/45 text-red-200 text-[13px]">
+                <div className="relative px-5 py-2.5 border-b border-rose-400/12 bg-rose-400/8 text-[13px] text-rose-100/90">
                   {error}
                 </div>
               )}
 
-              <div className="flex-1 flex flex-col px-5 py-3 min-h-0">
+              <div className="relative flex-1 flex flex-col px-5 py-4 min-h-0">
                 <div
                   ref={scrollRef}
-                  className="relative flex-1 space-y-3 overflow-y-auto pr-1 text-[15px] leading-relaxed custom-scroll"
+                  className="relative flex-1 space-y-4 overflow-y-auto pr-1 text-[15px] leading-relaxed custom-scroll"
                   role="log"
                   aria-live="polite"
                   aria-label="Messaggi della chat"
@@ -1866,8 +1996,11 @@ export default function AssistantWidget() {
 
                   {loading && (
                     <div className="flex justify-start">
-                      <div className="inline-flex items-center gap-2 rounded-2xl bg-slate-950/80 border border-cyan-400/55 px-3 py-2 text-[14px] text-cyan-100">
-                        <span className="h-2 w-2 rounded-full bg-cyan-400 animate-pulse" />
+                      <div className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-3.5 py-2.5 text-[14px] text-white/85 backdrop-blur-md">
+                        <span className="relative flex h-2.5 w-2.5">
+                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-300 opacity-70" />
+                          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-cyan-200" />
+                        </span>
                         <span>Sto preparando la risposta…</span>
                       </div>
                     </div>
@@ -1877,26 +2010,33 @@ export default function AssistantWidget() {
                     <button
                       type="button"
                       onClick={scrollToBottom}
-                      className="sticky bottom-3 ml-auto mr-1 block rounded-full border border-cyan-300/40 bg-black/75 backdrop-blur px-3 py-2 text-[12px] text-cyan-50 shadow-[0_0_14px_rgba(56,189,248,0.25)] hover:bg-black/85 transition-all"
+                      className="sticky bottom-3 ml-auto mr-1 block rounded-full border border-white/12 bg-black/45 backdrop-blur-xl px-3 py-2 text-[12px] text-white shadow-[0_18px_50px_rgba(0,0,0,0.35)] hover:bg-black/60 transition-all"
                       title="Vai all’ultima risposta"
                     >
-                      ↓ Nuove risposte {unseenCount > 1 ? `(${unseenCount})` : ""}
+                      <span className="inline-flex items-center gap-2">
+                        <ChevronDown className="h-3.5 w-3.5" />
+                        Nuove risposte {unseenCount > 1 ? `(${unseenCount})` : ""}
+                      </span>
                     </button>
                   )}
                 </div>
               </div>
 
-              <footer className="px-5 pb-3 pt-2 border-t border-cyan-400/30 bg-black/80">
-                <div className="mb-2 flex flex-wrap gap-2 text-[11px] text-cyan-200/80">
-                  {QUICK_COMMANDS.map((cmd) => (
-                    <button
-                      key={cmd.cmd}
-                      onClick={() => handleQuickCommandClick(cmd)}
-                      className="px-2 py-1 rounded-full border border-cyan-300/35 bg-slate-950/70 hover:bg-cyan-500/8 transition-all"
-                    >
-                      {cmd.label}
-                    </button>
-                  ))}
+              <footer className="relative px-5 pb-4 pt-3 border-t border-white/8 bg-white/[0.03]">
+                <div className="mb-3 flex flex-wrap gap-2">
+                  {QUICK_COMMANDS.map((cmd) => {
+                    const Icon = cmd.icon;
+                    return (
+                      <button
+                        key={cmd.cmd}
+                        onClick={() => handleQuickCommandClick(cmd)}
+                        className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] text-white/72 transition-all hover:border-cyan-300/18 hover:bg-white/[0.07] hover:text-white"
+                      >
+                        <Icon className="h-3.5 w-3.5 text-cyan-200" />
+                        <span>{cmd.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
 
                 <div className="flex items-end gap-2.5">
@@ -1904,12 +2044,12 @@ export default function AssistantWidget() {
                     type="button"
                     onClick={toggleListen}
                     disabled={!hasSpeechInput}
-                    className={`h-10 w-10 rounded-2xl border flex items-center justify-center text-[15px] transition-all ${
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border transition-all ${
                       !hasSpeechInput
-                        ? "border-slate-700 text-slate-500 cursor-not-allowed"
+                        ? "border-white/8 bg-white/[0.02] text-white/28 cursor-not-allowed"
                         : autoListen
-                          ? "border-emerald-400 bg-emerald-500/18 text-emerald-100 shadow-[0_0_10px_rgba(16,185,129,0.35)]"
-                          : "border-cyan-400/70 text-cyan-100 hover:bg-cyan-500/8"
+                          ? "border-emerald-300/25 bg-emerald-400/12 text-emerald-100 shadow-[0_0_24px_rgba(16,185,129,0.18)]"
+                          : "border-white/10 bg-white/[0.04] text-white/75 hover:bg-white/[0.07] hover:text-white"
                     }`}
                     title={
                       !hasSpeechInput
@@ -1920,44 +2060,51 @@ export default function AssistantWidget() {
                     }
                     aria-label="Microfono"
                   >
-                    {autoListen ? "🎙️" : "🎤"}
+                    {autoListen ? (
+                      <Mic className="h-4.5 w-4.5" />
+                    ) : (
+                      <MicOff className="h-4.5 w-4.5" />
+                    )}
                   </button>
 
                   <div className="flex-1">
-                    <textarea
-                      ref={inputRef}
-                      value={input}
-                      onChange={(e) => setInput(e.target.value)}
-                      onKeyDown={handleKeyDown}
-                      placeholder='Scrivi qui oppure detta col microfono. Esempio: "riepilogo di oggi"'
-                      rows={4}
-                      className="w-full rounded-2xl bg-slate-950/80 border border-cyan-400/60 px-3 py-2.5 text-[15px] leading-relaxed text-cyan-50 placeholder:text-cyan-200/55 outline-none focus:border-cyan-200 focus:ring-1 focus:ring-cyan-300/60 resize-none"
-                      aria-label="Input chat"
-                    />
+                    <div className="rounded-[24px] border border-white/10 bg-black/28 p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+                      <textarea
+                        ref={inputRef}
+                        value={input}
+                        onChange={(e) => setInput(e.target.value)}
+                        onKeyDown={handleKeyDown}
+                        placeholder='Scrivi qui oppure detta col microfono. Esempio: "riepilogo di oggi"'
+                        rows={4}
+                        className="w-full resize-none rounded-[18px] border border-white/6 bg-white/[0.03] px-3.5 py-3 text-[15px] leading-relaxed text-white placeholder:text-white/34 outline-none transition-all focus:border-cyan-300/18 focus:bg-white/[0.05]"
+                        aria-label="Input chat"
+                      />
+                    </div>
                   </div>
 
                   <button
                     type="button"
                     onClick={handleSend}
                     disabled={loading || !input.trim()}
-                    className="h-10 px-4 rounded-2xl bg-gradient-to-r from-cyan-400 to-sky-400 text-[14px] font-semibold text-slate-950 shadow-[0_0_16px_rgba(56,189,248,0.35)] disabled:opacity-50 disabled:shadow-none disabled:cursor-not-allowed hover:brightness-110 transition-all mb-0.5"
+                    className="mb-0.5 inline-flex h-11 items-center gap-2 rounded-2xl border border-cyan-300/18 bg-[linear-gradient(135deg,rgba(56,189,248,0.95),rgba(14,165,233,0.84))] px-4 text-[14px] font-semibold text-slate-950 shadow-[0_18px_40px_rgba(56,189,248,0.22)] transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
                     aria-label="Invia"
                   >
-                    Invia
+                    <SendHorizonal className="h-4 w-4" />
+                    <span>Invia</span>
                   </button>
                 </div>
 
-                <div className="mt-1.5 flex items-center justify-between gap-3 text-[11px]">
-                  <div className="text-cyan-200/80">
+                <div className="mt-2 flex items-center justify-between gap-3 text-[11px]">
+                  <div className="text-white/48">
                     {voiceStatus === "listening"
-                      ? "🎙️ Ti ascolto e scrivo nel campo qui sopra."
+                      ? "Ti ascolto e scrivo nel campo qui sopra."
                       : voiceStatus === "processing"
-                        ? "📝 Testo aggiornato. Premi Invia quando vuoi."
+                        ? "Testo aggiornato. Premi Invia quando vuoi."
                         : voiceStatus === "error"
-                          ? "⚠️ Controlla microfono e permessi del browser."
-                          : "Tip: attiva il microfono e detta il testo in modo naturale."}
+                          ? "Controlla microfono e permessi del browser."
+                          : "Attiva il microfono e detta il testo in modo naturale."}
                   </div>
-                  <div className="text-cyan-200/60">
+                  <div className="text-white/32">
                     {autoListen ? "Invio manuale" : ""}
                   </div>
                 </div>
@@ -1969,15 +2116,17 @@ export default function AssistantWidget() {
 
       <style jsx global>{`
         .custom-scroll::-webkit-scrollbar {
-          width: 6px;
+          width: 8px;
         }
         .custom-scroll::-webkit-scrollbar-thumb {
           background: linear-gradient(
             to bottom,
-            rgba(56, 189, 248, 0.78),
-            rgba(129, 140, 248, 0.7)
+            rgba(148, 163, 184, 0.32),
+            rgba(56, 189, 248, 0.32)
           );
           border-radius: 999px;
+          border: 2px solid transparent;
+          background-clip: padding-box;
         }
         .custom-scroll::-webkit-scrollbar-track {
           background: transparent;
@@ -2009,67 +2158,73 @@ function MessageBubble({
   onCtaClick,
 }: MessageBubbleProps) {
   const isUser = role === "user";
-  const baseClasses =
-    "max-w-[84%] whitespace-pre-wrap px-4 py-2.5 rounded-2xl";
+
   const userClasses =
-    "bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 shadow-[0_0_14px_rgba(56,189,248,0.28)]";
+    "bg-[linear-gradient(135deg,rgba(45,212,191,0.94),rgba(34,197,94,0.84))] text-slate-950 shadow-[0_18px_36px_rgba(20,184,166,0.18)] border border-white/10";
   const assistantClasses = isSystem
-    ? "bg-slate-950/85 border border-violet-400/55 text-violet-50 opacity-90"
-    : "bg-slate-950/85 border border-cyan-400/50 text-cyan-50";
+    ? "bg-white/[0.06] border border-violet-300/14 text-white/92 backdrop-blur-md"
+    : "bg-white/[0.05] border border-white/10 text-white/92 backdrop-blur-md";
 
   return (
     <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
-      <div className={`${baseClasses} ${isUser ? userClasses : assistantClasses}`}>
-        <div>{children}</div>
+      <div className="max-w-[86%]">
+        <div
+          className={`whitespace-pre-wrap rounded-[22px] px-4 py-3 text-[14.5px] leading-7 ${
+            isUser ? userClasses : assistantClasses
+          }`}
+        >
+          <div>{children}</div>
 
-        {!isUser && !!ctaLabel && typeof onCtaClick === "function" && (
-          <div className="mt-3 flex justify-end">
-            <button
-              type="button"
-              onClick={onCtaClick}
-              className="inline-flex items-center gap-2 rounded-full border border-cyan-300/35 bg-cyan-500/10 px-3 py-1.5 text-[12px] text-cyan-50 hover:bg-cyan-500/16 hover:border-cyan-200/50 transition-all"
-              title={ctaLabel}
-            >
-              <span className="text-[13px]">➡️</span>
-              <span className="font-semibold">{ctaLabel}</span>
-            </button>
-          </div>
-        )}
+          {!isUser && !!ctaLabel && typeof onCtaClick === "function" && (
+            <div className="mt-3 flex justify-end">
+              <button
+                type="button"
+                onClick={onCtaClick}
+                className="inline-flex items-center gap-2 rounded-full border border-cyan-300/16 bg-cyan-300/8 px-3 py-1.5 text-[12px] text-cyan-50 transition-all hover:bg-cyan-300/12"
+                title={ctaLabel}
+              >
+                <ArrowRight className="h-3.5 w-3.5" />
+                <span className="font-medium">{ctaLabel}</span>
+              </button>
+            </div>
+          )}
+        </div>
 
         {showFeedback && !isUser && (
-          <div className="mt-2 flex items-center justify-end gap-1.5">
+          <div className="mt-2 flex items-center justify-end gap-1.5 pr-1">
             <button
               type="button"
               onClick={() => onFeedback?.(1)}
               title="Utile"
-              className={`h-7 w-7 rounded-full border text-[12px] transition-all ${
+              className={`flex h-8 w-8 items-center justify-center rounded-full border transition-all ${
                 feedbackValue === 1
-                  ? "border-emerald-400 bg-emerald-500/12 text-emerald-200 shadow-[0_0_10px_rgba(16,185,129,0.35)]"
-                  : "border-cyan-300/35 text-cyan-100 hover:bg-cyan-400/8"
+                  ? "border-emerald-300/25 bg-emerald-400/12 text-emerald-100 shadow-[0_0_18px_rgba(16,185,129,0.16)]"
+                  : "border-white/10 bg-white/[0.04] text-white/62 hover:bg-white/[0.07] hover:text-white"
               }`}
             >
-              👍
+              <ThumbsUp className="h-4 w-4" />
             </button>
             <button
               type="button"
               onClick={() => onFeedback?.(-1)}
               title="Non utile"
-              className={`h-7 w-7 rounded-full border text-[12px] transition-all ${
+              className={`flex h-8 w-8 items-center justify-center rounded-full border transition-all ${
                 feedbackValue === -1
-                  ? "border-rose-400 bg-rose-500/12 text-rose-200 shadow-[0_0_10px_rgba(244,63,94,0.32)]"
-                  : "border-cyan-300/35 text-cyan-100 hover:bg-cyan-400/8"
+                  ? "border-rose-300/25 bg-rose-400/12 text-rose-100 shadow-[0_0_18px_rgba(244,63,94,0.16)]"
+                  : "border-white/10 bg-white/[0.04] text-white/62 hover:bg-white/[0.07] hover:text-white"
               }`}
             >
-              👎
+              <ThumbsDown className="h-4 w-4" />
             </button>
             {feedbackValue !== 0 && (
               <button
                 type="button"
                 onClick={() => onFeedback?.(0)}
                 title="Annulla"
-                className="h-7 px-2 rounded-full border border-cyan-300/28 text-[11px] text-cyan-100 hover:bg-cyan-400/8 transition-all"
+                className="inline-flex h-8 items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2.5 text-[11px] text-white/65 transition-all hover:bg-white/[0.07] hover:text-white"
               >
-                Annulla
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Annulla</span>
               </button>
             )}
           </div>
