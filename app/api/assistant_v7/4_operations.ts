@@ -90,10 +90,25 @@ function getDbClientOrThrow(): any {
   return sb;
 }
 
+function getDbClientOrNull(): any | null {
+  try {
+    return getDbClientOrThrow();
+  } catch {
+    return null;
+  }
+}
+
 function normPhone(v: any) {
   return String(v || "")
     .trim()
     .replace(/\s+/g, "");
+}
+
+function normalizeUserMessageForOps(v: string) {
+  return String(v || "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 4000);
 }
 
 // ============================================================
@@ -220,28 +235,27 @@ function isBlockedReservationContext(uiContext?: AssistantUiContext | null) {
 }
 
 function isReservationLikeUserMessage(message: string) {
-  const m = String(message || "").toLowerCase().trim();
+  const m = normalizeUserMessageForOps(message).toLowerCase();
   if (!m) return false;
 
-  const hints = [
+  const strongHints = [
     "prenot",
     "booking",
-    "riserva",
-    "riserva",
+    "nuova prenotazione",
+    "crea prenotazione",
     "tavolo per",
-    "coperti",
-    "posti",
-    "pax",
-    "nome",
+    "a nome",
     "telefono",
     "cellulare",
-    "domani",
-    "stasera",
-    "oggi alle",
-    "alle ",
+    "whatsapp",
   ];
 
-  return hints.some((x) => m.includes(x));
+  const hasStrongHint = strongHints.some((x) => m.includes(x));
+  const hasPax = /\b\d{1,3}\s*(pax|persone|coperti|posti)\b/.test(m);
+  const hasTime = /\balle\s+\d{1,2}\b/.test(m) || /\b\d{1,2}[:.]\d{2}\b/.test(m);
+  const hasDateWord = /\b(oggi|domani|dopodomani|stasera)\b/.test(m);
+
+  return hasStrongHint || (hasPax && (hasTime || hasDateWord));
 }
 
 function hasStructuredReservationSignals(draft?: ReservationDraft | null) {
@@ -258,6 +272,29 @@ function hasStructuredReservationSignals(draft?: ReservationDraft | null) {
       draft.area ||
       draft.notes,
   );
+}
+
+function hasDraftEnoughToAttemptCreate(draft?: ReservationDraft | null) {
+  if (!draft) return false;
+
+  const signalCount = [
+    !!draft.date,
+    !!draft.time,
+    !!draft.name,
+    !!draft.phone,
+    typeof draft.pax === "number" && draft.pax > 0,
+    typeof draft.adults === "number" && draft.adults > 0,
+    typeof draft.children === "number" && draft.children > 0,
+    !!draft.area,
+  ].filter(Boolean).length;
+
+  const strongCombo =
+    (!!draft.date && !!draft.time) ||
+    (!!draft.date && !!draft.pax) ||
+    (!!draft.time && !!draft.pax) ||
+    (!!draft.name && !!draft.phone);
+
+  return strongCombo || signalCount >= 3;
 }
 
 function shouldTryAutoCreateReservation(args: {
@@ -277,20 +314,25 @@ function shouldTryAutoCreateReservation(args: {
   const blockedContext = isBlockedReservationContext(args.uiContext);
   const reservationLikeMessage = isReservationLikeUserMessage(args.userMessage);
   const structuredDraft = hasStructuredReservationSignals(args.draft);
+  const enoughDraftSignal = hasDraftEnoughToAttemptCreate(args.draft);
 
   // Hard block:
   // se siamo in un modulo operativo non-prenotazioni, NON basta
   // né il parser, né il flowSuggested, né un draft sporco.
   // In questi casi si sblocca solo con un messaggio realmente da prenotazione.
   if (blockedContext && !onReservationModule) {
-    return reservationLikeMessage;
+    return reservationLikeMessage && enoughDraftSignal;
   }
 
   if (explicitCreate) {
-    return onReservationModule || reservationLikeMessage || structuredDraft;
+    return (
+      reservationLikeMessage &&
+      (onReservationModule || structuredDraft) &&
+      enoughDraftSignal
+    );
   }
 
-  return onReservationModule && (reservationLikeMessage || structuredDraft);
+  return onReservationModule && reservationLikeMessage && enoughDraftSignal;
 }
 
 // ============================================================
@@ -379,87 +421,68 @@ function formatItalianDate(isoDate: string): string {
 async function getTodayOperationalStatus(
   restaurantId?: string | null,
 ): Promise<TodayStatusData> {
-  const sb = getDbClientOrThrow();
+  const fallbackNow = new Date();
+  const fallbackDate = getLocalISODate(fallbackNow);
+  const fallbackTime = getLocalHHMM(fallbackNow);
 
-  const nowDate = new Date();
-  const today = getLocalISODate(nowDate);
-  const nowTime = getLocalHHMM(nowDate);
+  const emptyResult = (specialIssue?: string): TodayStatusData => ({
+    date: fallbackDate,
+    dateItalian: formatItalianDate(fallbackDate),
+    now: fallbackTime,
+    totalPax: 0,
+    totalReservations: 0,
+    areas: [],
+    slots: [],
+    specialNotes: specialIssue ? [specialIssue] : [],
+  });
 
-  const dateItalian = formatItalianDate(today);
-
-  let areasQuery = sb.from("restaurant_areas").select("id, name, max_tables");
-  if (restaurantId) areasQuery = areasQuery.eq("restaurant_id", restaurantId);
-
-  const { data: areasData, error: areasError } = await areasQuery;
-  if (areasError) {
-    console.warn(
-      "getTodayOperationalStatus restaurant_areas error:",
-      areasError.message,
-    );
-  }
-  const areas = areasData || [];
-
-  let reservationsQuery = sb.from("reservations").select("*").eq("date", today);
-
-  if (restaurantId)
-    reservationsQuery = reservationsQuery.eq("restaurant_id", restaurantId);
-
-  const { data: reservationsData, error: reservationsError } =
-    await reservationsQuery;
-  if (reservationsError) {
-    console.warn(
-      "getTodayOperationalStatus reservations error:",
-      reservationsError.message,
-    );
-  }
-  const reservations = reservationsData || [];
-
-  const areaStatsMap = new Map<string, TodayAreaStats>();
-
-  for (const a of areas as any[]) {
-    areaStatsMap.set(a.name, {
-      name: a.name,
-      totalTables: 0,
-      occupiedTables: 0,
-      freeTables: 0,
-      loadPercent: 0,
-      paxToday: 0,
-      reservationsToday: 0,
-    });
+  const sb = getDbClientOrNull();
+  if (!sb) {
+    return emptyResult("Dati del giorno non disponibili in questo momento.");
   }
 
-  if (!areas.length && reservations.length) {
-    const uniqueAreas = Array.from(
-      new Set(
-        (reservations as any[]).map((r) => r.area).filter((a: any) => !!a),
-      ),
-    );
-    for (const name of uniqueAreas) {
-      if (!areaStatsMap.has(name)) {
-        areaStatsMap.set(name, {
-          name,
-          totalTables: 0,
-          occupiedTables: 0,
-          freeTables: 0,
-          loadPercent: 0,
-          paxToday: 0,
-          reservationsToday: 0,
-        });
-      }
+  try {
+    const nowDate = new Date();
+    const today = getLocalISODate(nowDate);
+    const nowTime = getLocalHHMM(nowDate);
+
+    const dateItalian = formatItalianDate(today);
+
+    let areasQuery = sb.from("restaurant_areas").select("id, name, max_tables");
+    if (restaurantId) areasQuery = areasQuery.eq("restaurant_id", restaurantId);
+
+    const { data: areasData, error: areasError } = await areasQuery;
+    if (areasError) {
+      console.warn(
+        "getTodayOperationalStatus restaurant_areas error:",
+        areasError.message,
+      );
     }
-  }
+    const areas = areasData || [];
 
-  for (const r of reservations as any[]) {
-    const areaName: string = r.area || "SENZA AREA";
-    const pax: number =
-      typeof r.pax === "number" && !isNaN(r.pax)
-        ? r.pax
-        : (r.adults ?? r.guests_adults ?? 0) +
-            (r.children ?? r.guests_children ?? 0) || 1;
+    let reservationsQuery = sb.from("reservations").select("*").eq("date", today);
 
-    if (!areaStatsMap.has(areaName)) {
-      areaStatsMap.set(areaName, {
-        name: areaName,
+    if (restaurantId)
+      reservationsQuery = reservationsQuery.eq("restaurant_id", restaurantId);
+
+    const { data: reservationsData, error: reservationsError } =
+      await reservationsQuery;
+    if (reservationsError) {
+      console.warn(
+        "getTodayOperationalStatus reservations error:",
+        reservationsError.message,
+      );
+    }
+    const reservations = (reservationsData || []).filter((r: any) => {
+      const status = String(r?.status || "").toLowerCase();
+      return status !== "cancelled" && status !== "canceled" && status !== "no_show";
+    });
+
+    const areaStatsMap = new Map<string, TodayAreaStats>();
+
+    for (const a of areas as any[]) {
+      areaStatsMap.set(a.name, {
+        name: a.name,
         totalTables: 0,
         occupiedTables: 0,
         freeTables: 0,
@@ -469,126 +492,173 @@ async function getTodayOperationalStatus(
       });
     }
 
-    const current = areaStatsMap.get(areaName)!;
-    current.paxToday += pax;
-    current.reservationsToday += 1;
-  }
-
-  for (const a of areas as any[]) {
-    let tablesQuery = sb
-      .from("table_occupancy")
-      .select("id, status, current_reservation_id")
-      .eq("area_id", a.id);
-
-    if (restaurantId) {
-      tablesQuery = tablesQuery.eq("restaurant_id", restaurantId);
-    }
-
-    const { data: tablesData, error: tablesError } = await tablesQuery;
-    if (tablesError) {
-      console.warn(
-        "getTodayOperationalStatus table_occupancy error:",
-        tablesError.message,
+    if (!areas.length && reservations.length) {
+      const uniqueAreas = Array.from(
+        new Set(
+          (reservations as any[]).map((r) => r.area).filter((a: any) => !!a),
+        ),
       );
-      continue;
+      for (const name of uniqueAreas) {
+        if (!areaStatsMap.has(name)) {
+          areaStatsMap.set(name, {
+            name,
+            totalTables: 0,
+            occupiedTables: 0,
+            freeTables: 0,
+            loadPercent: 0,
+            paxToday: 0,
+            reservationsToday: 0,
+          });
+        }
+      }
     }
 
-    const tables = tablesData || [];
-    const totalTables = tables.length;
+    for (const r of reservations as any[]) {
+      const areaName: string = r.area || "SENZA AREA";
+      const pax: number =
+        typeof r.pax === "number" && !isNaN(r.pax)
+          ? r.pax
+          : (r.adults ?? r.guests_adults ?? 0) +
+              (r.children ?? r.guests_children ?? 0) || 1;
 
-    const occupiedTables = tables.filter((t: any) => {
-      if (t.current_reservation_id) return true;
-      if (!t.status) return false;
-      const st = String(t.status).toLowerCase();
-      return st !== "free" && st !== "libero";
-    }).length;
+      if (!areaStatsMap.has(areaName)) {
+        areaStatsMap.set(areaName, {
+          name: areaName,
+          totalTables: 0,
+          occupiedTables: 0,
+          freeTables: 0,
+          loadPercent: 0,
+          paxToday: 0,
+          reservationsToday: 0,
+        });
+      }
 
-    const stats = areaStatsMap.get(a.name);
-    if (stats) {
-      stats.totalTables = totalTables;
-      stats.occupiedTables = occupiedTables;
-      stats.freeTables = Math.max(0, totalTables - occupiedTables);
-      stats.loadPercent =
-        stats.totalTables > 0
-          ? Math.round((stats.occupiedTables / stats.totalTables) * 100)
-          : 0;
-    }
-  }
-
-  const areasStats = Array.from(areaStatsMap.values()).sort((a, b) =>
-    a.name.localeCompare(b.name),
-  );
-
-  const slotMap = new Map<string, TodaySlotStatus>();
-
-  for (const r of reservations as any[]) {
-    const time: string = r.time || "??:??";
-    const pax: number =
-      typeof r.pax === "number" && !isNaN(r.pax)
-        ? r.pax
-        : (r.adults ?? r.guests_adults ?? 0) +
-            (r.children ?? r.guests_children ?? 0) || 1;
-
-    if (!slotMap.has(time)) {
-      slotMap.set(time, {
-        time,
-        pax: 0,
-        reservations: 0,
-        capacity: DEFAULT_SLOT_CAPACITY,
-        loadPercent: 0,
-      });
+      const current = areaStatsMap.get(areaName)!;
+      current.paxToday += pax;
+      current.reservationsToday += 1;
     }
 
-    const s = slotMap.get(time)!;
-    s.pax += pax;
-    s.reservations += 1;
+    for (const a of areas as any[]) {
+      let tablesQuery = sb
+        .from("table_occupancy")
+        .select("id, status, current_reservation_id")
+        .eq("area_id", a.id);
+
+      if (restaurantId) {
+        tablesQuery = tablesQuery.eq("restaurant_id", restaurantId);
+      }
+
+      const { data: tablesData, error: tablesError } = await tablesQuery;
+      if (tablesError) {
+        console.warn(
+          "getTodayOperationalStatus table_occupancy error:",
+          tablesError.message,
+        );
+        continue;
+      }
+
+      const tables = tablesData || [];
+      const totalTables = tables.length;
+
+      const occupiedTables = tables.filter((t: any) => {
+        if (t.current_reservation_id) return true;
+        if (!t.status) return false;
+        const st = String(t.status).toLowerCase();
+        return st !== "free" && st !== "libero";
+      }).length;
+
+      const stats = areaStatsMap.get(a.name);
+      if (stats) {
+        stats.totalTables = totalTables;
+        stats.occupiedTables = occupiedTables;
+        stats.freeTables = Math.max(0, totalTables - occupiedTables);
+        stats.loadPercent =
+          stats.totalTables > 0
+            ? Math.round((stats.occupiedTables / stats.totalTables) * 100)
+            : 0;
+      }
+    }
+
+    const areasStats = Array.from(areaStatsMap.values()).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+
+    const slotMap = new Map<string, TodaySlotStatus>();
+
+    for (const r of reservations as any[]) {
+      const time: string = r.time || "??:??";
+      const pax: number =
+        typeof r.pax === "number" && !isNaN(r.pax)
+          ? r.pax
+          : (r.adults ?? r.guests_adults ?? 0) +
+              (r.children ?? r.guests_children ?? 0) || 1;
+
+      if (!slotMap.has(time)) {
+        slotMap.set(time, {
+          time,
+          pax: 0,
+          reservations: 0,
+          capacity: DEFAULT_SLOT_CAPACITY,
+          loadPercent: 0,
+        });
+      }
+
+      const s = slotMap.get(time)!;
+      s.pax += pax;
+      s.reservations += 1;
+    }
+
+    const slots = Array.from(slotMap.values()).sort((a, b) =>
+      a.time.localeCompare(b.time),
+    );
+
+    for (const s of slots) {
+      s.loadPercent = s.capacity > 0 ? Math.round((s.pax / s.capacity) * 100) : 0;
+    }
+
+    const specialNotesSet = new Set<string>();
+
+    for (const r of reservations as any[]) {
+      const rawNotes =
+        (r.notes || "").toString().toLowerCase() +
+        " " +
+        (r.special_requests || "").toString().toLowerCase();
+
+      if (!rawNotes.trim()) continue;
+
+      if (rawNotes.includes("compleann")) specialNotesSet.add("🎉 Compleanno");
+      if (rawNotes.includes("torta")) specialNotesSet.add("🍰 Torta");
+      if (rawNotes.includes("passeggin")) specialNotesSet.add("👶 Passeggino");
+      if (rawNotes.includes("disab")) specialNotesSet.add("♿ Disabile");
+    }
+
+    const specialNotes = Array.from(specialNotesSet);
+
+    const totalPax = (reservations as any[]).reduce((sum: number, r: any) => {
+      const pax: number =
+        typeof r.pax === "number" && !isNaN(r.pax)
+          ? r.pax
+          : (r.adults ?? r.guests_adults ?? 0) +
+              (r.children ?? r.guests_children ?? 0) || 1;
+      return sum + pax;
+    }, 0);
+
+    const totalReservations = reservations.length;
+
+    return {
+      date: today,
+      dateItalian,
+      now: nowTime,
+      totalPax,
+      totalReservations,
+      areas: areasStats,
+      slots,
+      specialNotes,
+    };
+  } catch (err: any) {
+    console.warn("getTodayOperationalStatus error (ignored):", err);
+    return emptyResult("Dati del giorno non disponibili in questo momento.");
   }
-
-  const slots = Array.from(slotMap.values()).sort((a, b) =>
-    a.time.localeCompare(b.time),
-  );
-
-  for (const s of slots) {
-    s.loadPercent = s.capacity > 0 ? Math.round((s.pax / s.capacity) * 100) : 0;
-  }
-
-  const specialNotes: string[] = [];
-
-  for (const r of reservations as any[]) {
-    const rawNotes =
-      (r.notes || "").toString().toLowerCase() +
-      " " +
-      (r.special_requests || "").toString().toLowerCase();
-
-    if (!rawNotes.trim()) continue;
-
-    if (rawNotes.includes("compleann")) specialNotes.push("🎉 Compleanno");
-    if (rawNotes.includes("torta")) specialNotes.push("🍰 Torta");
-    if (rawNotes.includes("passeggin")) specialNotes.push("👶 Passeggino");
-    if (rawNotes.includes("disab")) specialNotes.push("♿ Disabile");
-  }
-
-  const totalPax = (reservations as any[]).reduce((sum: number, r: any) => {
-    const pax: number =
-      typeof r.pax === "number" && !isNaN(r.pax)
-        ? r.pax
-        : (r.adults ?? r.guests_adults ?? 0) +
-            (r.children ?? r.guests_children ?? 0) || 1;
-    return sum + pax;
-  }, 0);
-
-  const totalReservations = reservations.length;
-
-  return {
-    date: today,
-    dateItalian,
-    now: nowTime,
-    totalPax,
-    totalReservations,
-    areas: areasStats,
-    slots,
-    specialNotes,
-  };
 }
 
 // ============================================================
@@ -639,7 +709,7 @@ function formatTodayStatusMarkdown(status: TodayStatusData): string {
     }
   }
 
-  md += `🕒 Situazione slot orari\n`;
+  md += `### 🕒 Situazione fasce orarie\n`;
   if (!slots.length) {
     md += `Nessuna prenotazione registrata per oggi.\n\n`;
   } else {
@@ -653,22 +723,17 @@ function formatTodayStatusMarkdown(status: TodayStatusData): string {
     md += `\n`;
   }
 
-  md += `🎂 Note operative speciali\n`;
+  md += `### 🎂 Note operative speciali\n`;
   if (!specialNotes.length) {
     md += `Nessuna nota speciale rilevata nelle prenotazioni.\n\n`;
   } else {
-    const counts = specialNotes.reduce((acc: Record<string, number>, n) => {
-      acc[n] = (acc[n] || 0) + 1;
-      return acc;
-    }, {});
-
-    for (const [note, cnt] of Object.entries(counts)) {
-      md += `- ${note} × ${cnt}\n`;
+    for (const note of specialNotes) {
+      md += `- ${note}\n`;
     }
     md += `\n`;
   }
 
-  md += `⚠️ Criticità e raccomandazioni\n`;
+  md += `### ⚠️ Criticità e raccomandazioni\n`;
   const criticalSlots = slots.filter((s) => s.loadPercent >= 80);
   if (!criticalSlots.length && globalLoad < 80) {
     md += `Nessuna criticità particolare al momento. Puoi continuare a distribuire le prenotazioni in modo uniforme.\n`;
@@ -694,6 +759,8 @@ export async function runAssistantOperatorV7(
   userMessage: string,
   options: OperatorExecutionOptions = {},
 ): Promise<OperatorExecutionResult> {
+  const normalizedUserMessage = normalizeUserMessageForOps(userMessage);
+
   const effective: OperatorExecutionOptions = {
     autoCreateReservations: options.autoCreateReservations ?? true,
     autoSendWhatsApp: options.autoSendWhatsApp ?? false,
@@ -702,7 +769,7 @@ export async function runAssistantOperatorV7(
     uiContext: options.uiContext ?? null,
   };
 
-  const brain = await processUserMessageWithGroqBrain(userMessage, {
+  const brain = await processUserMessageWithGroqBrain(normalizedUserMessage, {
     restaurantId: effective.restaurantId ?? null,
     sessionId: effective.sessionId ?? null,
     uiContext: effective.uiContext ?? null,
@@ -714,7 +781,7 @@ export async function runAssistantOperatorV7(
 
   const parsed: ParsedIntent = brain.parsedIntent;
 
-  if (parsed.type === "check_status") {
+  if (parsed.type === "check_status" || parsed.type === "check_today_status") {
     try {
       const status = await getTodayOperationalStatus(effective.restaurantId);
       const md = formatTodayStatusMarkdown(status);
@@ -747,7 +814,7 @@ export async function runAssistantOperatorV7(
       return { reply, brain: brainWithReply, operations };
     } catch (err: any) {
       const msg =
-        "Non sono riuscito a recuperare la situazione di oggi. Controlla la configurazione dei dati.";
+        "Non sono riuscito a recuperare la situazione di oggi. Controlla i dati operativi del locale o riprova tra poco.";
       notificationManager.addAlert(
         "warning",
         "Errore situazione oggi",
@@ -796,7 +863,7 @@ export async function runAssistantOperatorV7(
   else if (parsed.reservationDraft) draft = { ...parsed.reservationDraft };
 
   const shouldAttemptReservationCreation = shouldTryAutoCreateReservation({
-    userMessage,
+    userMessage: normalizedUserMessage,
     parsed,
     uiContext: effective.uiContext ?? null,
     draft,
