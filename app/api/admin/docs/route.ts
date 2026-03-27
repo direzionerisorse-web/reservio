@@ -262,6 +262,9 @@ function buildAiDocsRestUrl(args: {
   baseUrl: string;
   mode: RestDocsMode;
   restaurantId: string | null;
+  offset?: number;
+  limit?: number;
+  count?: "exact" | "planned" | "estimated";
 }) {
   const url = new URL(`${args.baseUrl}/ai_docs`);
   url.searchParams.set("select", DOCS_SELECT);
@@ -274,6 +277,19 @@ function buildAiDocsRestUrl(args: {
   }
 
   url.searchParams.set("order", "updated_at.desc,id.desc");
+
+  if (typeof args.offset === "number") {
+    url.searchParams.set("offset", String(Math.max(0, args.offset)));
+  }
+
+  if (typeof args.limit === "number") {
+    url.searchParams.set("limit", String(Math.max(0, args.limit)));
+  }
+
+  if (args.count) {
+    url.searchParams.set("count", args.count);
+  }
+
   return url.toString();
 }
 
@@ -286,16 +302,17 @@ async function fetchDocsCountRest(args: {
     baseUrl,
     mode: args.mode,
     restaurantId: args.restaurantId,
+    offset: 0,
+    limit: 1,
+    count: "exact",
   });
 
   const res = await fetch(url, {
-    method: "GET",
+    method: "HEAD",
     headers: {
       apikey: key,
       Authorization: `Bearer ${key}`,
       Prefer: "count=exact",
-      Range: "0-0",
-      "Range-Unit": "items",
     },
     cache: "no-store",
   });
@@ -324,18 +341,19 @@ async function fetchDocsRowsRest(args: {
   const rows: any[] = [];
   const seen = new Set<string>();
 
-  let from = 0;
+  let offset = 0;
   const pageSize = Math.min(100, target);
   let safety = 0;
 
   while (rows.length < target) {
     const size = Math.min(pageSize, target - rows.length);
-    const to = from + size - 1;
 
     const url = buildAiDocsRestUrl({
       baseUrl,
       mode: args.mode,
       restaurantId: args.restaurantId,
+      offset,
+      limit: size,
     });
 
     const res = await fetch(url, {
@@ -343,9 +361,6 @@ async function fetchDocsRowsRest(args: {
       headers: {
         apikey: key,
         Authorization: `Bearer ${key}`,
-        Prefer: "count=exact",
-        Range: `${from}-${to}`,
-        "Range-Unit": "items",
       },
       cache: "no-store",
     });
@@ -369,7 +384,7 @@ async function fetchDocsRowsRest(args: {
       rows.push(row);
     }
 
-    from += batch.length;
+    offset += batch.length;
     safety += 1;
 
     if (safety > target + 20) {
