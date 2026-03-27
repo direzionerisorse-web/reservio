@@ -24,7 +24,7 @@ type MetaClassified = {
   section_key?: string;
 };
 
-type SupabaseAdminClient = NonNullable<ReturnType<typeof supabaseAdmin>>;
+type RestDocsMode = "tenant" | "global";
 
 const DOCS_SELECT =
   "id,title,section,content,tags,meta,created_at,updated_at,restaurant_id,is_active";
@@ -240,74 +240,125 @@ function compareDocsEnterprise(a: any, b: any) {
   return ask.localeCompare(bsk);
 }
 
-async function fetchDocsCount(args: {
-  sb: SupabaseAdminClient;
-  restaurantId: string | null;
-  mode: "tenant" | "global";
-}) {
-  let query = args.sb
-    .from("ai_docs")
-    .select("id", { count: "exact", head: true })
-    .eq("is_active", true);
+function getSupabaseRestEnv() {
+  const url = (
+    process.env.SUPABASE_URL?.trim() ||
+    process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ||
+    ""
+  ).trim();
+  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || "").trim();
 
-  if (args.mode === "tenant") {
-    query = query.eq("restaurant_id", args.restaurantId);
-  } else {
-    query = query.is("restaurant_id", null);
+  if (!url || !key) {
+    throw new Error("SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY mancanti");
   }
 
-  const res = await query;
-
-  if (res.error) {
-    throw new Error(res.error.message);
-  }
-
-  return typeof res.count === "number" ? res.count : 0;
+  return {
+    baseUrl: `${url}/rest/v1`,
+    key,
+  };
 }
 
-async function fetchDocsRows(args: {
-  sb: SupabaseAdminClient;
+function buildAiDocsRestUrl(args: {
+  baseUrl: string;
+  mode: RestDocsMode;
   restaurantId: string | null;
-  mode: "tenant" | "global";
+}) {
+  const url = new URL(`${args.baseUrl}/ai_docs`);
+  url.searchParams.set("select", DOCS_SELECT);
+  url.searchParams.set("is_active", "eq.true");
+
+  if (args.mode === "tenant") {
+    url.searchParams.set("restaurant_id", `eq.${args.restaurantId}`);
+  } else {
+    url.searchParams.set("restaurant_id", "is.null");
+  }
+
+  url.searchParams.set("order", "updated_at.desc,id.desc");
+  return url.toString();
+}
+
+async function fetchDocsCountRest(args: {
+  mode: RestDocsMode;
+  restaurantId: string | null;
+}) {
+  const { baseUrl, key } = getSupabaseRestEnv();
+  const url = buildAiDocsRestUrl({
+    baseUrl,
+    mode: args.mode,
+    restaurantId: args.restaurantId,
+  });
+
+  const res = await fetch(url, {
+    method: "GET",
+    headers: {
+      apikey: key,
+      Authorization: `Bearer ${key}`,
+      Prefer: "count=exact",
+      Range: "0-0",
+      "Range-Unit": "items",
+    },
+    cache: "no-store",
+  });
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(
+      `REST count failed: HTTP ${res.status} ${res.statusText} ${text}`.trim(),
+    );
+  }
+
+  const contentRange = res.headers.get("content-range") || "";
+  const match = contentRange.match(/\/(\d+)$/);
+  return match ? Number(match[1]) : 0;
+}
+
+async function fetchDocsRowsRest(args: {
+  mode: RestDocsMode;
+  restaurantId: string | null;
   limit: number;
 }) {
   const target = Math.max(0, args.limit);
   if (target <= 0) return [];
 
+  const { baseUrl, key } = getSupabaseRestEnv();
   const rows: any[] = [];
   const seen = new Set<string>();
 
   let from = 0;
-  let pageSize = Math.max(1, Math.min(100, target));
+  const pageSize = Math.min(100, target);
   let safety = 0;
 
-  while (from < target) {
-    const requested = Math.min(pageSize, target - from);
-    const to = from + requested - 1;
+  while (rows.length < target) {
+    const size = Math.min(pageSize, target - rows.length);
+    const to = from + size - 1;
 
-    let query = args.sb
-      .from("ai_docs")
-      .select(DOCS_SELECT)
-      .eq("is_active", true);
+    const url = buildAiDocsRestUrl({
+      baseUrl,
+      mode: args.mode,
+      restaurantId: args.restaurantId,
+    });
 
-    if (args.mode === "tenant") {
-      query = query.eq("restaurant_id", args.restaurantId);
-    } else {
-      query = query.is("restaurant_id", null);
+    const res = await fetch(url, {
+      method: "GET",
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+        Prefer: "count=exact",
+        Range: `${from}-${to}`,
+        "Range-Unit": "items",
+      },
+      cache: "no-store",
+    });
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      throw new Error(
+        `REST rows failed: HTTP ${res.status} ${res.statusText} ${text}`.trim(),
+      );
     }
 
-    const res = await query
-      .order("updated_at", { ascending: false })
-      .order("id", { ascending: false })
-      .range(from, to);
-
-    if (res.error) {
-      throw new Error(res.error.message);
-    }
-
-    const batch = Array.isArray(res.data) ? res.data : [];
-
-    if (batch.length === 0) {
+    const batch = (await res.json().catch(() => [])) as any[];
+    if (!Array.isArray(batch) || batch.length === 0) {
       break;
     }
 
@@ -318,31 +369,16 @@ async function fetchDocsRows(args: {
       rows.push(row);
     }
 
-    if (rows.length >= target) {
+    from += batch.length;
+    safety += 1;
+
+    if (safety > target + 20) {
       break;
     }
 
-    // Caso normale: il backend ha rispettato la pagina
-    if (batch.length === requested) {
-      from += batch.length;
-      continue;
+    if (batch.length < size) {
+      break;
     }
-
-    // Caso deploy/runtime anomalo:
-    // abbiamo chiesto più righe ma ne è arrivata una sola o comunque meno del richiesto.
-    // Invece di considerarlo "fine risultati", passiamo a scansione stretta.
-    if (requested > 1) {
-      from += batch.length;
-      pageSize = 1;
-      safety += 1;
-      if (safety > target + 20) break;
-      continue;
-    }
-
-    // Se già siamo a pageSize=1 e arriva 1 riga, proseguiamo alla successiva.
-    from += batch.length;
-    safety += 1;
-    if (safety > target + 20) break;
   }
 
   return rows.slice(0, target);
@@ -412,14 +448,12 @@ export async function GET(req: NextRequest) {
     let globalDbCount: number | null = null;
 
     if (scope === "tenant" || scope === "both") {
-      tenantDbCount = await fetchDocsCount({
-        sb,
+      tenantDbCount = await fetchDocsCountRest({
         restaurantId,
         mode: "tenant",
       });
 
-      const tenantRows = await fetchDocsRows({
-        sb,
+      const tenantRows = await fetchDocsRowsRest({
         restaurantId,
         mode: "tenant",
         limit: Math.min(limitTenant, tenantDbCount || limitTenant),
@@ -436,14 +470,12 @@ export async function GET(req: NextRequest) {
     }
 
     if (scope === "global" || scope === "both") {
-      globalDbCount = await fetchDocsCount({
-        sb,
+      globalDbCount = await fetchDocsCountRest({
         restaurantId: null,
         mode: "global",
       });
 
-      const globalRows = await fetchDocsRows({
-        sb,
+      const globalRows = await fetchDocsRowsRest({
         restaurantId: null,
         mode: "global",
         limit: Math.min(limitGlobal, globalDbCount || limitGlobal),
