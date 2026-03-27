@@ -78,13 +78,47 @@ const AREA_ALIASES: Record<string, string[]> = {
   bouvette: ["bouvette"],
 };
 
+function stripDiacritics(input: string) {
+  return String(input || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
+function includesWholeWord(haystack: string, needle: string) {
+  const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?:^|\\s|\\b)${escaped}(?:\\b|\\s|$)`, "i").test(haystack);
+}
+
+
+function isLikelyNavigationRequest(msg: string) {
+  return (
+    /\b(apri|aprimi|vai|portami|entra|fammi vedere|mostrami)\b/.test(msg) ||
+    msg.startsWith("/") ||
+    msg.length <= 24
+  );
+}
+
+function hasOperationalContext(msg: string) {
+  return /\b(servizio|turno|haccp|briefing|debrief|consegne|reparti|sala|cucina|ordine|ordini|evento|eventi)\b/.test(
+    msg,
+  );
+}
+
+function hasReservationSignals(msg: string) {
+  return /\b(prenot|booking|pax|persone|coperti|posti|tavolo per|a nome|telefono|cellulare|whatsapp|alle\s+\d{1,2}|oggi|domani|dopodomani)\b/.test(
+    msg,
+  );
+}
+
 export function normalizeText(raw: string) {
-  return String(raw || "")
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .replace(/[“”]/g, '"')
-    .replace(/[’]/g, "'");
+  return stripDiacritics(
+    String(raw || "")
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .replace(/[“”]/g, '"')
+      .replace(/[’]/g, "'"),
+  );
 }
 
 // ============================================================
@@ -236,35 +270,54 @@ export function detectSectionShortcut(rawMessage: string): ParsedIntent | null {
     }
   }
 
+  if (!isLikelyNavigationRequest(msg)) {
+    return null;
+  }
+
   for (const [key, section] of Object.entries(SECTION_KEYWORDS)) {
-    if (msg.includes(key)) {
-      return {
-        type: "open_section",
-        targetSection: section,
-        flowType:
-          section === "tables"
-            ? "assign_table"
-            : section === "reservations"
-              ? "create_reservation"
-              : section === "service_orders"
-                ? "service_orders"
-                : section === "events"
-                  ? "events"
-                  : section === "service_start"
-                    ? "service_start"
-                    : section === "service_end"
-                      ? "service_end"
-                      : section === "handover"
-                        ? "handover"
-                        : section === "ops_briefing"
-                          ? "briefing"
-                          : section === "ops_debrief"
-                            ? "debrief"
-                            : "generic",
-        confidence: 0.85,
-        debug: [`keyword:${key}`],
-      };
+    if (!includesWholeWord(msg, key)) continue;
+
+    if (
+      key === "ordini" &&
+      !/\b(ordini di servizio|ordine di servizio|ordini servizio|ordini reparti)\b/.test(msg)
+    ) {
+      continue;
     }
+
+    if (
+      (key === "evento" || key === "eventi") &&
+      /\b(evento confermato|menu evento|scheda evento|richiesta evento|preventivo|preventivi)\b/.test(msg) === false &&
+      !/\b(apri|vai|portami|mostrami)\b/.test(msg)
+    ) {
+      continue;
+    }
+
+    return {
+      type: "open_section",
+      targetSection: section,
+      flowType:
+        section === "tables"
+          ? "assign_table"
+          : section === "reservations"
+            ? "create_reservation"
+            : section === "service_orders"
+              ? "service_orders"
+              : section === "events"
+                ? "events"
+                : section === "service_start"
+                  ? "service_start"
+                  : section === "service_end"
+                    ? "service_end"
+                    : section === "handover"
+                      ? "handover"
+                      : section === "ops_briefing"
+                        ? "briefing"
+                        : section === "ops_debrief"
+                          ? "debrief"
+                          : "generic",
+      confidence: 0.85,
+      debug: [`keyword:${key}`],
+    };
   }
 
   return null;
@@ -277,7 +330,10 @@ export function detectSectionShortcut(rawMessage: string): ParsedIntent | null {
 function detectHelpOrSmalltalk(raw: string): ParsedIntent | null {
   const msg = normalizeText(raw);
 
-  if (/ciao|buong|salve|hey|ehi/.test(msg)) {
+  if (
+    /^(ciao|buongiorno|buonasera|salve|hey|ehi)\b/.test(msg) &&
+    msg.split(" ").length <= 5
+  ) {
     return {
       type: "smalltalk",
       flowType: "generic",
@@ -286,7 +342,11 @@ function detectHelpOrSmalltalk(raw: string): ParsedIntent | null {
     };
   }
 
-  if (/aiuto|help|cosa sai fare|comandi/.test(msg)) {
+  if (
+    /\b(aiuto|help|cosa sai fare|comandi|come funzioni|cosa posso chiederti)\b/.test(
+      msg,
+    )
+  ) {
     return {
       type: "help",
       flowType: "generic",
@@ -330,7 +390,9 @@ function detectTodayStatusIntent(raw: string): ParsedIntent | null {
     msg.includes("come siamo messi oggi") ||
     msg.includes("report di oggi") ||
     msg.includes("report oggi") ||
-    msg.includes("situazione attuale di oggi")
+    msg.includes("situazione attuale di oggi") ||
+    msg === "oggi" ||
+    msg === "riepilogo oggi"
   ) {
     return {
       type: "check_today_status",
@@ -363,7 +425,7 @@ function detectOperationalFlows(raw: string): ParsedIntent | null {
     /\bdebrief\b|debrief operativo|riepilogo fine servizio|consuntivo servizio/.test(msg);
 
   const hasHaccp =
-    /\bhaccp\b|temperatura|temperature|fuori range|azione correttiva|azioni correttive|frigo|frigorifero|abbattitore|tracciabilit[aà]|sicurezza alimentare/.test(
+    /\bhaccp\b|temperatura|temperature|fuori range|azione correttiva|azioni correttive|frigo|frigorifero|abbattitore|tracciabilita|sicurezza alimentare/.test(
       msg,
     );
 
@@ -397,9 +459,7 @@ function detectOperationalFlows(raw: string): ParsedIntent | null {
       targetSection: "service_start",
       flowType: "service_start_checklist",
       confidence: hasChecklist ? 0.99 : 0.96,
-      debug: [
-        hasChecklist ? "haccp_opening_checklist" : "haccp_opening",
-      ],
+      debug: [hasChecklist ? "haccp_opening_checklist" : "haccp_opening"],
     };
   }
 
@@ -409,9 +469,7 @@ function detectOperationalFlows(raw: string): ParsedIntent | null {
       targetSection: "service_end",
       flowType: "service_end_checklist",
       confidence: hasChecklist ? 0.99 : 0.96,
-      debug: [
-        hasChecklist ? "haccp_closing_checklist" : "haccp_closing",
-      ],
+      debug: [hasChecklist ? "haccp_closing_checklist" : "haccp_closing"],
     };
   }
 
@@ -514,7 +572,11 @@ function detectOperationalFlows(raw: string): ParsedIntent | null {
   ) {
     return {
       type: "service_checklist",
-      targetSection: hasEnd ? "service_end" : hasStart ? "service_start" : "service_checklist",
+      targetSection: hasEnd
+        ? "service_end"
+        : hasStart
+          ? "service_start"
+          : "service_checklist",
       flowType: hasEnd
         ? "service_end_checklist"
         : hasStart
@@ -545,14 +607,25 @@ function detectAreaQuery(raw: string): ParsedIntent | null {
   }
 
   for (const [logicalArea, aliases] of Object.entries(AREA_ALIASES)) {
-    if (msg.includes(logicalArea) || aliases.some((a) => msg.includes(a))) {
-      return {
-        type: "area_status",
-        targetArea: logicalArea.toUpperCase(),
-        confidence: 0.95,
-        debug: ["area_status", logicalArea],
-      };
-    }
+    const matched =
+      includesWholeWord(msg, logicalArea) ||
+      aliases.some((a) => includesWholeWord(msg, a));
+
+    if (!matched) continue;
+
+    const statusLike =
+      /\b(com'e|come e|stato|situazione|status|come siamo messi|quanti|quanta|pax|coperti|posti)\b/.test(
+        msg,
+      ) || msg.split(" ").length <= 4;
+
+    if (!statusLike) continue;
+
+    return {
+      type: "area_status",
+      targetArea: logicalArea.toUpperCase(),
+      confidence: 0.95,
+      debug: ["area_status", logicalArea],
+    };
   }
 
   return null;
@@ -572,16 +645,18 @@ function extractPhone(msg: string, debug: string[]) {
 
 function extractPax(msg: string, debug: string[]) {
   const m = msg.match(/(\d{1,3})\s*(pax|persone|coperti|posti)/);
-  if (!m)
+  if (!m) {
     return {
       pax: undefined as number | undefined,
       adults: undefined as number | undefined,
       children: undefined as number | undefined,
     };
+  }
 
   const pax = Number(m[1]);
-  if (!Number.isFinite(pax) || pax <= 0)
+  if (!Number.isFinite(pax) || pax <= 0) {
     return { pax: undefined, adults: undefined, children: undefined };
+  }
 
   debug.push(`pax:${pax}`);
   return { pax, adults: undefined, children: undefined };
@@ -606,6 +681,11 @@ function extractDate(msg: string, debug: string[]) {
   if (msg.includes("domani")) {
     const d = normalizeDateInput("domani");
     if (d) debug.push(`date_kw:domani→${d}`);
+    return d;
+  }
+  if (msg.includes("dopodomani")) {
+    const d = normalizeDateInput("dopodomani");
+    if (d) debug.push(`date_kw:dopodomani→${d}`);
     return d;
   }
 
@@ -636,7 +716,7 @@ function extractTime(msg: string, debug: string[]) {
 
 function extractArea(msg: string, debug: string[]) {
   for (const [key, a] of Object.entries(AREA_KEYWORDS)) {
-    if (msg.includes(key)) {
+    if (includesWholeWord(msg, key)) {
       debug.push(`area:${key}→${a}`);
       return a;
     }
@@ -644,7 +724,7 @@ function extractArea(msg: string, debug: string[]) {
 
   for (const area in AREA_ALIASES) {
     for (const alias of AREA_ALIASES[area]) {
-      if (msg.includes(alias)) {
+      if (includesWholeWord(msg, alias)) {
         debug.push(`area_alias:${alias}→${area}`);
         return area.toUpperCase();
       }
@@ -656,17 +736,35 @@ function extractArea(msg: string, debug: string[]) {
 
 function extractName(raw: string, debug: string[]) {
   const m =
-    raw.match(/a nome\s+([A-Za-zÀ-ÿ']+)/i) ||
-    raw.match(/intestat[ao]\s+a\s+([A-Za-zÀ-ÿ']+)/i) ||
-    raw.match(/per\s+([A-Za-zÀ-ÿ']+)\s*$/i);
+    raw.match(/a nome\s+([A-Za-zÀ-ÿ' ]{2,40})/i) ||
+    raw.match(/intestat[ao]\s+a\s+([A-Za-zÀ-ÿ' ]{2,40})/i) ||
+    raw.match(/per\s+([A-Za-zÀ-ÿ' ]{2,40})$/i);
 
-  if (m?.[1]) {
-    const name = m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase();
-    debug.push(`name:${name}`);
-    return name;
-  }
+  if (!m?.[1]) return null;
 
-  return null;
+  const cleaned = String(m[1])
+    .trim()
+    .replace(/\s+/g, " ")
+    .split(" ")
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .join(" ");
+
+  if (!cleaned || cleaned.length < 2) return null;
+
+  debug.push(`name:${cleaned}`);
+  return cleaned;
+}
+
+function reservationScoreParts(draft: ReservationDraft) {
+  let score = 0;
+  if (draft.date) score += 0.24;
+  if (draft.time) score += 0.24;
+  if (draft.pax) score += 0.24;
+  if (draft.name) score += 0.14;
+  if (draft.phone) score += 0.1;
+  if (draft.area) score += 0.04;
+  return score;
 }
 
 export function parseReservationLikeMessage(
@@ -675,8 +773,19 @@ export function parseReservationLikeMessage(
   const msg = normalizeText(rawMessage);
   const debug: string[] = [];
 
-  if (!/pax|persone|coperti|posti|prenot|domani|oggi/.test(msg)) {
+  if (!hasReservationSignals(msg)) {
     return null;
+  }
+
+  if (hasOperationalContext(msg) && !/\bprenot|booking\b/.test(msg)) {
+    const onlyWeakSignals =
+      !/\bprenot|booking|a nome|telefono|cellulare|whatsapp\b/.test(msg) &&
+      !/(\d{1,3})\s*(pax|persone|coperti|posti)/.test(msg);
+
+    if (onlyWeakSignals) {
+      debug.push("reservation_blocked:operational_context");
+      return null;
+    }
   }
 
   const date = extractDate(msg, debug);
@@ -699,12 +808,20 @@ export function parseReservationLikeMessage(
     meta: { debug_parsing: debug, raw: rawMessage },
   };
 
-  let score = 0;
-  if (date) score += 0.25;
-  if (time) score += 0.25;
-  if (pax) score += 0.25;
-  if (name) score += 0.15;
-  if (phone) score += 0.1;
+  const score = reservationScoreParts(draft);
+  const hasStrongCombo =
+    (!!draft.date && !!draft.time) ||
+    (!!draft.date && !!draft.pax) ||
+    (!!draft.time && !!draft.pax) ||
+    (!!draft.name && !!draft.phone);
+
+  const explicitlyBooking =
+    /\bprenot|booking|nuova prenotazione|crea prenotazione\b/.test(msg);
+
+  if (!explicitlyBooking && !hasStrongCombo && score < 0.48) {
+    debug.push("reservation_blocked:low_signal");
+    return null;
+  }
 
   return {
     type: "create_reservation",
@@ -712,7 +829,7 @@ export function parseReservationLikeMessage(
     reservationDraft: draft,
     rawDate: date,
     rawTime: time,
-    confidence: Math.min(1, Math.max(0.3, score)),
+    confidence: Math.min(1, Math.max(0.35, score)),
     debug,
   };
 }
@@ -742,14 +859,14 @@ export function parseUserMessageHeuristics(message: string): ParsedIntent {
   const todayStatus = detectTodayStatusIntent(message);
   if (todayStatus) return todayStatus;
 
-  const bs = detectHelpOrSmalltalk(message);
-  if (bs) return bs;
-
   const areaIntent = detectAreaQuery(message);
   if (areaIntent) return areaIntent;
 
   const booking = parseReservationLikeMessage(message);
   if (booking) return booking;
+
+  const bs = detectHelpOrSmalltalk(message);
+  if (bs) return bs;
 
   return {
     type: "unknown",
