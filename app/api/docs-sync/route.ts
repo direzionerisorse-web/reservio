@@ -699,7 +699,7 @@ function buildExistingRouteSet(filesRel: string[]) {
 
 function extractRoutesFromRouteHint(routeHint?: string): string[] {
   if (!routeHint) return [];
-  const matches = String(routeHint).match(/\/[a-z0-9\-\/\[\]]+/gi) || [];
+  const matches = String(routeHint).match(/\/[a-z0-9/[\]-]+/gi) || [];
   const clean = matches
     .map((r) => String(r).trim().replace(/\/+$/, ""))
     .filter(Boolean);
@@ -755,14 +755,14 @@ function assessChapterReadiness(args: {
     routeHints.length > 0 &&
     routeHints.some((route) => existingRoutes.has(route));
 
-  const { score, level } = scoreCodeSupport({
-    chapterTextFull,
-    sourceFiles: normalizedFiles,
-    matchedAdminPages,
-    matchedApiRoutes,
-    matchedComponentFiles,
-    routeExists,
-  });
+  const { score: realSignalsCount, level } = scoreCodeSupport({
+  chapterTextFull,
+  sourceFiles: normalizedFiles,
+  matchedAdminPages,
+  matchedApiRoutes,
+  matchedComponentFiles,
+  routeExists,
+});
 
   const moduleExists = normalizedFiles.length > 0 || routeExists;
   const curatedOnly = curatedPresent && level === "weak" && chapterTextFull.trim().length < 450;
@@ -847,7 +847,7 @@ function assessChapterReadiness(args: {
     matched_admin_pages: matchedAdminPages,
     matched_api_routes: matchedApiRoutes,
     matched_component_files: matchedComponentFiles,
-    real_signals_count: score,
+    real_signals_count: realSignalsCount,
     source_files_count: normalizedFiles.length,
     chapter_text_length: chapterTextFull.length,
     curated_present: curatedPresent,
