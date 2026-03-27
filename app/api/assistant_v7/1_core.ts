@@ -96,47 +96,88 @@ type StateKey = string;
 type ScopedState = ConversationState & { _touchedAt: number };
 
 const STATE_TTL_MS = 1000 * 60 * 30; // 30 minuti
+const MAX_STATE_BUCKETS = 500;
 const _stateByKey = new Map<StateKey, ScopedState>();
 
 function nowMs() {
   return Date.now();
 }
 
+function safeShortText(input: unknown, max = 200): string {
+  return String(input ?? "").trim().slice(0, Math.max(0, max));
+}
+
+function normalizeRestaurantId(input?: string | null): string | undefined {
+  const v = safeShortText(input, 160);
+  return v || undefined;
+}
+
+function normalizeSessionId(input?: string | null): string | undefined {
+  const v = safeShortText(input, 180);
+  return v || undefined;
+}
+
+function touchLegacyConversationState(st: ConversationState) {
+  Object.assign(conversationState, st);
+}
+
 function makeStateKey(restaurant_id?: string | null, session_id?: string | null) {
-  const rid = String(restaurant_id || "").trim();
-  const sid = String(session_id || "").trim();
+  const rid = normalizeRestaurantId(restaurant_id) || "none";
+  const sid = normalizeSessionId(session_id) || "none";
   // tenant-first, session-second. Se manca sid, tenant-only.
-  // Se manca tenant, fallback globale (ma rimane isolato da chi lo imposta).
-  return `rid:${rid || "none"}|sid:${sid || "none"}`;
+  // Se manca tenant, fallback globale ma isolato dal suo scope.
+  return `rid:${rid}|sid:${sid}`;
 }
 
 function cleanupStateMap() {
   const t = nowMs();
+
   for (const [k, st] of _stateByKey.entries()) {
-    if (!st || t - st._touchedAt > STATE_TTL_MS) _stateByKey.delete(k);
+    if (!st || t - st._touchedAt > STATE_TTL_MS) {
+      _stateByKey.delete(k);
+    }
+  }
+
+  if (_stateByKey.size <= MAX_STATE_BUCKETS) return;
+
+  const entries = Array.from(_stateByKey.entries()).sort(
+    (a, b) => (a[1]?._touchedAt || 0) - (b[1]?._touchedAt || 0),
+  );
+
+  const overflow = _stateByKey.size - MAX_STATE_BUCKETS;
+  for (let i = 0; i < overflow; i += 1) {
+    const key = entries[i]?.[0];
+    if (key) _stateByKey.delete(key);
   }
 }
 
-function getScopedState(restaurant_id?: string | null, session_id?: string | null): ConversationState {
+function getScopedState(
+  restaurant_id?: string | null,
+  session_id?: string | null,
+): ConversationState {
   cleanupStateMap();
-  const key = makeStateKey(restaurant_id, session_id);
+
+  const rid = normalizeRestaurantId(restaurant_id);
+  const sid = normalizeSessionId(session_id);
+  const key = makeStateKey(rid, sid);
   const existing = _stateByKey.get(key);
+
   if (existing) {
     existing._touchedAt = nowMs();
-    // manteniamo la reference legacy aggiornata (best effort)
-    Object.assign(conversationState, existing);
+    touchLegacyConversationState(existing);
     return existing;
   }
 
   const fresh: ScopedState = {
     ...initialState,
-    restaurant_id: restaurant_id ? String(restaurant_id) : undefined,
-    session_id: session_id ? String(session_id) : undefined,
+    restaurant_id: rid,
+    session_id: sid,
     lastUpdated: new Date().toISOString(),
     _touchedAt: nowMs(),
   };
+
   _stateByKey.set(key, fresh);
-  Object.assign(conversationState, fresh);
+  touchLegacyConversationState(fresh);
   return fresh;
 }
 
@@ -144,12 +185,18 @@ function getScopedState(restaurant_id?: string | null, session_id?: string | nul
  * (Enterprise) Imposta contesto tenant/session per le prossime operazioni.
  * Non rompe i chiamanti attuali: è opzionale.
  */
-export function setConversationContext(opts: { restaurant_id?: string | null; session_id?: string | null }) {
+export function setConversationContext(opts: {
+  restaurant_id?: string | null;
+  session_id?: string | null;
+}) {
   getScopedState(opts.restaurant_id, opts.session_id);
 }
 
-export function resetConversationState(restaurant_id?: string | null, session_id?: string | null) {
-  const st = getScopedState(restaurant_id, session_id) as any;
+export function resetConversationState(
+  restaurant_id?: string | null,
+  session_id?: string | null,
+) {
+  const st = getScopedState(restaurant_id, session_id) as ScopedState;
   st.activeFlow = null;
   st.lastUserMessage = undefined;
   st.lastAIMessage = undefined;
@@ -157,20 +204,26 @@ export function resetConversationState(restaurant_id?: string | null, session_id
   st.lastUpdated = new Date().toISOString();
   st._touchedAt = nowMs();
 
-  // aggiorna legacy export
-  Object.assign(conversationState, st);
+  touchLegacyConversationState(st);
 }
 
-export function setActiveFlow(flow: ActiveFlow, restaurant_id?: string | null, session_id?: string | null) {
-  const st = getScopedState(restaurant_id, session_id) as any;
+export function setActiveFlow(
+  flow: ActiveFlow,
+  restaurant_id?: string | null,
+  session_id?: string | null,
+) {
+  const st = getScopedState(restaurant_id, session_id) as ScopedState;
   st.activeFlow = flow;
   st.lastUpdated = new Date().toISOString();
   st._touchedAt = nowMs();
-  Object.assign(conversationState, st);
+  touchLegacyConversationState(st);
 }
 
-export function getActiveFlow(restaurant_id?: string | null, session_id?: string | null): ActiveFlow {
-  const st = getScopedState(restaurant_id, session_id) as any;
+export function getActiveFlow(
+  restaurant_id?: string | null,
+  session_id?: string | null,
+): ActiveFlow {
+  const st = getScopedState(restaurant_id, session_id) as ScopedState;
   return st.activeFlow;
 }
 
@@ -236,7 +289,6 @@ export function normalizeDateInput(raw: string | null | undefined): string | nul
     let year = String(parts[2] || "").trim();
     if (year.length === 2) year = "20" + year;
 
-    // validazione minima
     if (!/^\d{4}$/.test(year)) return null;
     if (Number(month) < 1 || Number(month) > 12) return null;
     if (Number(day) < 1 || Number(day) > 31) return null;
@@ -269,39 +321,67 @@ export function normalizeTime(raw: string | null | undefined): string | null {
 // NOTIFICATION MANAGER (condiviso da tutto l'engine)
 // ============================================================
 
+const MAX_NOTIFICATION_ALERTS = 200;
+
 export class NotificationManager {
   private alerts: AlertNotification[] = [];
 
-  addAlert(type: AlertType, title: string, message: string, restaurant_id?: string): AlertNotification {
+  addAlert(
+    type: AlertType,
+    title: string,
+    message: string,
+    restaurant_id?: string,
+  ): AlertNotification {
     const alert: AlertNotification = {
       id: `alert_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       type,
-      title,
-      message,
+      title: safeShortText(title, 140),
+      message: safeShortText(message, 1200),
       timestamp: new Date(),
-      restaurant_id,
+      restaurant_id: normalizeRestaurantId(restaurant_id),
     };
+
     this.alerts.push(alert);
-    console.log(`[${type.toUpperCase()}] ${title}: ${message}`);
+
+    if (this.alerts.length > MAX_NOTIFICATION_ALERTS) {
+      this.alerts = this.alerts.slice(-MAX_NOTIFICATION_ALERTS);
+    }
+
+    console.log(
+      `[${type.toUpperCase()}] ${alert.title}: ${alert.message}`,
+    );
+
     return alert;
   }
 
-  getAlerts(filter?: AlertType): AlertNotification[] {
-    if (filter) return this.alerts.filter((a) => a.type === filter);
-    return this.alerts;
+  getAlerts(filter?: AlertType, restaurant_id?: string): AlertNotification[] {
+    const rid = normalizeRestaurantId(restaurant_id);
+
+    let items = this.alerts;
+    if (filter) items = items.filter((a) => a.type === filter);
+    if (rid) items = items.filter((a) => !a.restaurant_id || a.restaurant_id === rid);
+
+    return items;
   }
 
-  clearAlerts() {
-    this.alerts = [];
+  clearAlerts(restaurant_id?: string) {
+    const rid = normalizeRestaurantId(restaurant_id);
+    if (!rid) {
+      this.alerts = [];
+      return;
+    }
+
+    this.alerts = this.alerts.filter((a) => a.restaurant_id && a.restaurant_id !== rid);
   }
 
-  formatAlertMessage(): string {
-    if (this.alerts.length === 0) return "✅ Nessun alert critico";
+  formatAlertMessage(restaurant_id?: string): string {
+    const items = this.getAlerts(undefined, restaurant_id);
+    if (items.length === 0) return "✅ Nessun alert critico";
 
-    let msg = `🚨 **Avvisi e Notifiche** (${this.alerts.length})\n\n`;
-    const critical = this.alerts.filter((a) => a.type === "critical");
-    const warnings = this.alerts.filter((a) => a.type === "warning");
-    const info = this.alerts.filter((a) => a.type === "info");
+    let msg = `🚨 **Avvisi e Notifiche** (${items.length})\n\n`;
+    const critical = items.filter((a) => a.type === "critical");
+    const warnings = items.filter((a) => a.type === "warning");
+    const info = items.filter((a) => a.type === "info");
 
     if (critical.length > 0) {
       msg += `🔴 **CRITICI** (${critical.length}):\n`;
@@ -336,7 +416,8 @@ export const notificationManager = new NotificationManager();
 // SUPABASE (SERVER) — best-effort, fail-soft
 // ============================================================
 
-const SUPABASE_URL = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+const SUPABASE_URL =
+  process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 
 const SUPABASE_SERVICE =
   process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_ROLE || "";
@@ -385,8 +466,29 @@ function classifyError(err: any): InteractionErrorClass {
   if (msg.includes("404")) return "not_found";
   if (msg.includes("429")) return "rate_limited";
   if (msg.includes("400")) return "bad_request";
-  if (msg.includes("500") || msg.includes("502") || msg.includes("503") || msg.includes("504")) return "server_error";
+  if (
+    msg.includes("500") ||
+    msg.includes("502") ||
+    msg.includes("503") ||
+    msg.includes("504")
+  ) {
+    return "server_error";
+  }
   return "unknown";
+}
+
+function sanitizeInteractionContext(context: Record<string, any>) {
+  const raw = context && typeof context === "object" ? context : {};
+  const next = { ...raw };
+
+  if (typeof next.user_message === "string") {
+    next.user_message = safeShortText(next.user_message, 4000);
+  }
+  if (typeof next.ai_response === "string") {
+    next.ai_response = safeShortText(next.ai_response, 8000);
+  }
+
+  return next;
 }
 
 /**
@@ -416,29 +518,40 @@ export async function safeLogInteraction(
       return;
     }
 
-    const rid = opts?.restaurant_id
-      ? String(opts.restaurant_id)
-      : context?.restaurant_id
-        ? String(context.restaurant_id)
-        : null;
+    const rid = normalizeRestaurantId(
+      opts?.restaurant_id
+        ? String(opts.restaurant_id)
+        : context?.restaurant_id
+          ? String(context.restaurant_id)
+          : null,
+    );
 
-    const sid = opts?.session_id
-      ? String(opts.session_id)
-      : context?.session_id
-        ? String(context.session_id)
-        : null;
+    const sid = normalizeSessionId(
+      opts?.session_id
+        ? String(opts.session_id)
+        : context?.session_id
+          ? String(context.session_id)
+          : null,
+    );
 
-    const error_class: InteractionErrorClass = opts?.error ? classifyError(opts.error) : "none";
+    const error_class: InteractionErrorClass = opts?.error
+      ? classifyError(opts.error)
+      : "none";
+
+    const safeContext = sanitizeInteractionContext(context);
 
     const payload = {
-      restaurant_id: rid,
-      session_id: sid,
-      user_message,
-      ai_response,
+      restaurant_id: rid || null,
+      session_id: sid || null,
+      user_message: safeShortText(user_message, 4000),
+      ai_response: safeShortText(ai_response, 12000),
       context: {
-        ...context,
+        ...safeContext,
         error_class,
-        latency_ms: typeof opts?.latency_ms === "number" ? opts?.latency_ms : context?.latency_ms,
+        latency_ms:
+          typeof opts?.latency_ms === "number"
+            ? opts.latency_ms
+            : safeContext?.latency_ms,
       },
     };
 
@@ -458,8 +571,15 @@ export function buildReply(
   action: AssistantAction = { type: "none" },
   meta: Record<string, any> = {},
 ): AssistantReply {
+  const safeAnswer = safeShortText(answer, 12000) || "Nessuna risposta disponibile.";
+
   // aggiorna lo stato "corrente" (best effort)
-  conversationState.lastAIMessage = answer;
+  conversationState.lastAIMessage = safeAnswer;
   conversationState.lastUpdated = new Date().toISOString();
-  return { answer, action, meta };
+
+  return {
+    answer: safeAnswer,
+    action: action || { type: "none" },
+    meta: meta && typeof meta === "object" ? meta : {},
+  };
 }
