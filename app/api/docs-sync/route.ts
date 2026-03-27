@@ -412,11 +412,44 @@ async function groqChatWithRetry(
 // -----------------------------
 //  Outline & tagging helpers
 // -----------------------------
+type ChapterKind = "module" | "workflow" | "cross_module" | "guide";
+type ChapterMaturity = "strong" | "partial" | "weak" | "missing";
+type PublishMode = "full" | "guarded" | "skip";
+type CoverageStatus = "full" | "partial" | "missing";
+type AssistantReadiness = "high" | "medium" | "low";
+type RetrievalPriority = "high" | "normal" | "low";
+type ManualVisibility = "public" | "guarded" | "internal";
+type CodeSupportLevel = "strong" | "medium" | "weak";
+
 type OutlineChapter = {
   id: string;
   title: string;
   focus: string;
   tags: string[];
+  kind?: ChapterKind;
+};
+
+type ChapterReadiness = {
+  module_exists: boolean;
+  route_exists: boolean;
+  route_hints: string[];
+  matched_page_routes: string[];
+  matched_admin_pages: string[];
+  matched_api_routes: string[];
+  matched_component_files: string[];
+  real_signals_count: number;
+  source_files_count: number;
+  chapter_text_length: number;
+  curated_present: boolean;
+  curated_only: boolean;
+  code_support_level: CodeSupportLevel;
+  maturity: ChapterMaturity;
+  coverage_status: CoverageStatus;
+  publish_mode: PublishMode;
+  assistant_readiness: AssistantReadiness;
+  retrieval_priority: RetrievalPriority;
+  manual_visibility: ManualVisibility;
+  reason: string[];
 };
 
 const FIXED_OUTLINE: OutlineChapter[] = [
@@ -425,162 +458,189 @@ const FIXED_OUTLINE: OutlineChapter[] = [
     title: "Come usare questa guida",
     focus: "Capire come leggere il manuale e in quale ordine usare il sistema nel locale",
     tags: ["manuale", "guida", "uso", "metodo", "operativo"],
+    kind: "guide",
   },
   {
     id: "impostazioni-iniziali",
     title: "Impostazioni Iniziali del Ristorante",
     focus: "Impostare dati base, orari, aree, team, branding e configurazione iniziale",
     tags: ["impostazioni", "ristorante", "wizard", "orari", "configurazione"],
+    kind: "workflow",
   },
   {
     id: "gestisci-aree",
     title: "Gestisci Aree",
     focus: "Creare, mantenere e organizzare aree del locale distinguendo aree cliente e aree interne",
     tags: ["aree", "sala", "configurazione", "locale", "operativo"],
+    kind: "module",
   },
   {
     id: "staff",
     title: "Staff",
     focus: "Creare l’anagrafica del personale con reparto, figura e aree consentite",
     tags: ["staff", "persone", "reparti", "ruoli", "operativo"],
+    kind: "module",
   },
   {
     id: "staff-hub",
     title: "Staff Hub",
     focus: "Leggere rapidamente la situazione della squadra e aprire i moduli del personale",
     tags: ["staff", "team", "hub", "coperture", "operativo"],
+    kind: "module",
   },
   {
     id: "turni-presenze",
     title: "Turni & Presenze",
     focus: "Gestire turni, presenze e copertura del servizio reparto per reparto",
     tags: ["turni", "presenze", "staff", "copertura", "operativo"],
+    kind: "module",
   },
   {
     id: "ordine-di-servizio",
     title: "Ordine di Servizio",
     focus: "Mandare istruzioni chiare ai reparti con tempi, aree, pax e note operative",
     tags: ["servizio", "reparti", "ordini", "note", "operativo"],
+    kind: "module",
   },
   {
     id: "prenotazioni",
     title: "Prenotazioni",
     focus: "Gestire prenotazioni, calendario, oggi, nuova prenotazione e archivio",
     tags: ["prenotazioni", "calendario", "oggi", "clienti", "operativo"],
+    kind: "module",
   },
   {
     id: "checkin-reception",
     title: "Check-in & Reception",
     focus: "Accoglienza, check-in, gestione arrivi e stato clienti in ingresso",
     tags: ["accoglienza", "check-in", "arrivi", "reception", "operativo"],
+    kind: "module",
   },
   {
     id: "dashboard-today",
     title: "Dashboard Oggi",
     focus: "Avere una panoramica sintetica della giornata prima di entrare nel dettaglio operativo",
     tags: ["dashboard", "oggi", "giornata", "kpi", "operativo"],
+    kind: "workflow",
   },
   {
     id: "gestione-tavoli",
     title: "Gestione Tavoli",
     focus: "Leggere stati tavoli, occupazione, arrivi, blocchi e controllo sala per area",
     tags: ["tavoli", "sala", "stati", "controllo", "operativo"],
+    kind: "module",
   },
   {
     id: "assegnazione-tavoli",
     title: "Assegnazione Tavoli",
     focus: "Assegnare un tavolo a una prenotazione e mantenere pulita la lettura della sala",
     tags: ["assegnazione", "tavoli", "prenotazioni", "sala", "operativo"],
+    kind: "workflow",
   },
   {
     id: "piantina-sala",
     title: "Piantina Sala",
     focus: "Usare la piantina per leggere la sala e intervenire rapidamente sui tavoli",
     tags: ["piantina", "sala", "tavoli", "live", "operativo"],
+    kind: "module",
   },
   {
     id: "cockpit-control-center",
     title: "Centro di Controllo",
     focus: "Cabina live del servizio per leggere tavoli, aree, pressione della sala e note operative",
     tags: ["cockpit", "controllo", "live", "sala", "operativo"],
+    kind: "module",
   },
   {
     id: "ai-director",
     title: "Direttore",
     focus: "Leggere segnalazioni operative, priorità e supporto decisionale durante la giornata",
     tags: ["direttore", "priorità", "decisioni", "segnalazioni", "operativo"],
+    kind: "cross_module",
   },
   {
     id: "service-start-end",
     title: "Inizio Servizio e Fine Servizio",
     focus: "Aprire e chiudere il servizio in modo ordinato lasciando stato chiaro e memoria utile",
     tags: ["inizio-servizio", "fine-servizio", "turno", "controllo", "operativo"],
+    kind: "workflow",
   },
   {
     id: "briefing-debrief",
     title: "Briefing & Debrief",
     focus: "Allineare la squadra prima del servizio e lasciare traccia utile alla fine",
     tags: ["briefing", "debrief", "servizio", "squadra", "operativo"],
+    kind: "workflow",
   },
   {
     id: "events-and-quotes",
     title: "Eventi e Preventivi",
     focus: "Gestire richieste strutturate, preventivi, schede evento e collegamento ai reparti",
     tags: ["eventi", "preventivi", "menu", "scheda-evento", "operativo"],
+    kind: "module",
   },
   {
     id: "reorders-and-purchase-sheet",
     title: "Riordino Reparti e Foglio Acquisti",
     focus: "Raccogliere mancanze dai reparti e consolidarle in modo ordinato",
     tags: ["riordino", "acquisti", "reparti", "foglio", "operativo"],
+    kind: "module",
   },
   {
     id: "assistant-audio-docs",
     title: "Assistente AI, Audio AI e AI Docs",
     focus: "Usare l’AI come supporto pratico a procedure, contesto, briefing e memoria del locale",
     tags: ["assistente", "audio", "ai-docs", "procedure", "operativo"],
+    kind: "cross_module",
   },
   {
     id: "haccp",
     title: "HACCP",
     focus: "Controllare stato verifiche, punti mancanti e attenzioni operative del blocco HACCP",
     tags: ["haccp", "controlli", "sicurezza", "checklist", "operativo"],
+    kind: "module",
   },
   {
     id: "clienti",
     title: "Elenco Clienti",
     focus: "Gestire rubrica clienti, storico, contatti e memoria relazionale del locale",
     tags: ["clienti", "rubrica", "storico", "contatti", "operativo"],
+    kind: "module",
   },
   {
     id: "pos",
     title: "POS / Cassa",
     focus: "Gestire conti, pagamenti e chiusura operativa del tavolo quando il flusso lo richiede",
     tags: ["cassa", "conti", "pagamenti", "ordine", "operativo"],
+    kind: "module",
   },
   {
     id: "notifiche",
     title: "Notifiche",
     focus: "Gestire avvisi interni e comunicazioni operative verso reparti e responsabili",
     tags: ["notifiche", "avvisi", "team", "canali", "operativo"],
+    kind: "cross_module",
   },
   {
     id: "analytics",
     title: "Analytics",
     focus: "Leggere riepiloghi, indicatori e andamento del locale in supporto alla direzione",
     tags: ["report", "riepiloghi", "analisi", "andamento", "operativo"],
+    kind: "module",
   },
   {
     id: "go-live-daily-use",
     title: "Go-live e uso quotidiano",
     focus: "Partire bene con il locale e trasformare il sistema in metodo di lavoro quotidiano",
     tags: ["go-live", "uso-quotidiano", "routine", "metodo", "operativo"],
+    kind: "guide",
   },
   {
     id: "giornata-operativa-del-ristoratore",
     title: "Giornata operativa del ristoratore",
     focus: "Leggere la giornata del locale come un flusso unico dall’apertura alla chiusura",
     tags: ["giornata", "ristoratore", "flusso", "apertura", "chiusura"],
+    kind: "guide",
   },
 ];
 
@@ -603,7 +663,8 @@ function ensureChapterDefaults(ch: OutlineChapter, idx: number): OutlineChapter 
   const title = String(ch?.title || "").trim() || `Capitolo ${idx + 1}`;
   const focus = String(ch?.focus || "").trim() || "Descrizione operativa";
   const tags = cleanTags(ch?.tags).slice(0, 8);
-  return { id, title, focus, tags: tags.length ? tags : ["manuale"] };
+  const kind: ChapterKind = ch?.kind || "module";
+  return { id, title, focus, tags: tags.length ? tags : ["manuale"], kind };
 }
 
 function safeBatchNumber(v: string | null, def: number, min: number, max: number) {
@@ -612,10 +673,224 @@ function safeBatchNumber(v: string | null, def: number, min: number, max: number
   return Math.max(min, Math.min(max, Math.trunc(n)));
 }
 
+function normalizeRelPath(p: string) {
+  return String(p || "").replace(/\\/g, "/");
+}
+
+function relPageFileToRoute(rel: string): string | null {
+  const norm = normalizeRelPath(rel);
+  const match = norm.match(/^app\/(.+)\/page\.(tsx|ts|jsx|js)$/i);
+  if (!match) {
+    if (/^app\/page\.(tsx|ts|jsx|js)$/i.test(norm)) return "/";
+    return null;
+  }
+  const route = `/${match[1]}`.replace(/\/+/g, "/");
+  return route === "/index" ? "/" : route.replace(/\/$/, "") || "/";
+}
+
+function buildExistingRouteSet(filesRel: string[]) {
+  const out = new Set<string>();
+  for (const rel of filesRel) {
+    const route = relPageFileToRoute(rel);
+    if (route) out.add(route);
+  }
+  return out;
+}
+
+function extractRoutesFromRouteHint(routeHint?: string): string[] {
+  if (!routeHint) return [];
+  const matches = String(routeHint).match(/\/[a-z0-9\-\/\[\]]+/gi) || [];
+  const clean = matches
+    .map((r) => String(r).trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+  return Array.from(new Set(clean));
+}
+
+function scoreCodeSupport(args: {
+  chapterTextFull: string;
+  sourceFiles: string[];
+  matchedAdminPages: string[];
+  matchedApiRoutes: string[];
+  matchedComponentFiles: string[];
+  routeExists: boolean;
+}) {
+  let score = 0;
+
+  if (args.routeExists) score += 4;
+  if (args.matchedAdminPages.length > 0) score += 2;
+  if (args.matchedApiRoutes.length > 0) score += 1;
+  if (args.matchedComponentFiles.length >= 2) score += 1;
+  if (args.sourceFiles.length >= 3) score += 1;
+  if (args.chapterTextFull.length >= 1800) score += 2;
+  else if (args.chapterTextFull.length >= 700) score += 1;
+
+  if (score >= 7) return { score, level: "strong" as CodeSupportLevel };
+  if (score >= 4) return { score, level: "medium" as CodeSupportLevel };
+  return { score, level: "weak" as CodeSupportLevel };
+}
+
+function assessChapterReadiness(args: {
+  chapter: OutlineChapter;
+  sourceFiles: string[];
+  chapterTextFull: string;
+  curatedGuideText?: string;
+  existingRoutes: Set<string>;
+}) : ChapterReadiness {
+  const { chapter, sourceFiles, chapterTextFull, curatedGuideText, existingRoutes } = args;
+  const kind = chapter.kind || "module";
+  const curatedPresent = !!String(curatedGuideText || "").trim();
+
+  const normalizedFiles = sourceFiles.map(normalizeRelPath);
+
+  const routeHints = extractRoutesFromRouteHint(curatedGuideText);
+  const matchedPageRoutes = normalizedFiles
+    .map(relPageFileToRoute)
+    .filter((x): x is string => !!x);
+
+  const matchedAdminPages = normalizedFiles.filter((p) => /^app\/admin\/.+\/page\.(tsx|ts|jsx|js)$/i.test(p));
+  const matchedApiRoutes = normalizedFiles.filter((p) => /^app\/api\/.+\/route\.(ts|js)$/i.test(p));
+  const matchedComponentFiles = normalizedFiles.filter((p) => /^components\/|^app\/admin\/.+_components\//i.test(p));
+
+  const routeExists =
+    routeHints.length > 0 &&
+    routeHints.some((route) => existingRoutes.has(route));
+
+  const { score, level } = scoreCodeSupport({
+    chapterTextFull,
+    sourceFiles: normalizedFiles,
+    matchedAdminPages,
+    matchedApiRoutes,
+    matchedComponentFiles,
+    routeExists,
+  });
+
+  const moduleExists = normalizedFiles.length > 0 || routeExists;
+  const curatedOnly = curatedPresent && level === "weak" && chapterTextFull.trim().length < 450;
+
+  let maturity: ChapterMaturity = "missing";
+  if (level === "strong" && (routeExists || matchedAdminPages.length > 0)) {
+    maturity = "strong";
+  } else if (level === "medium" || (routeExists && normalizedFiles.length > 0)) {
+    maturity = "partial";
+  } else if (moduleExists || curatedPresent) {
+    maturity = "weak";
+  }
+
+  let publishMode: PublishMode = "skip";
+  if (kind === "guide") {
+    publishMode = curatedPresent ? "full" : moduleExists ? "guarded" : "skip";
+  } else if (kind === "cross_module") {
+    if (maturity === "strong") publishMode = "full";
+    else if (maturity === "partial" || (curatedPresent && moduleExists)) publishMode = "guarded";
+    else publishMode = "skip";
+  } else {
+    if (maturity === "strong") publishMode = "full";
+    else if (maturity === "partial" || (routeExists && curatedPresent)) publishMode = "guarded";
+    else publishMode = "skip";
+  }
+
+  const coverageStatus: CoverageStatus =
+    maturity === "strong" ? "full" : maturity === "missing" ? "missing" : "partial";
+
+  const assistantReadiness: AssistantReadiness =
+    publishMode === "full" && (kind === "module" || kind === "workflow")
+      ? "high"
+      : publishMode === "skip"
+        ? "low"
+        : "medium";
+
+  const retrievalPriority: RetrievalPriority =
+    kind === "guide"
+      ? "low"
+      : publishMode === "full" && (kind === "module" || kind === "workflow")
+        ? "high"
+        : publishMode === "guarded"
+          ? "normal"
+          : "low";
+
+  const manualVisibility: ManualVisibility =
+    publishMode === "full"
+      ? "public"
+      : publishMode === "guarded"
+        ? "guarded"
+        : "internal";
+
+  const reason: string[] = [];
+
+  if (routeHints.length === 0) {
+    reason.push("route-hint-non-esplicito");
+  }
+  if (routeHints.length > 0 && !routeExists) {
+    reason.push("route-hint-non-verificata");
+  }
+  if (matchedAdminPages.length === 0 && kind === "module") {
+    reason.push("admin-page-non-trovata-tra-i-file-selezionati");
+  }
+  if (level === "weak") {
+    reason.push("supporto-codice-debole");
+  }
+  if (curatedOnly) {
+    reason.push("capitolo-basato-quasi-solo-su-guida-curata");
+  }
+  if (publishMode === "guarded") {
+    reason.push("pubblicazione-guardata");
+  }
+  if (publishMode === "skip") {
+    reason.push("capitolo-non-pronto-per-pubblicazione");
+  }
+
+  return {
+    module_exists: moduleExists,
+    route_exists: routeExists,
+    route_hints: routeHints,
+    matched_page_routes: matchedPageRoutes,
+    matched_admin_pages: matchedAdminPages,
+    matched_api_routes: matchedApiRoutes,
+    matched_component_files: matchedComponentFiles,
+    real_signals_count: score,
+    source_files_count: normalizedFiles.length,
+    chapter_text_length: chapterTextFull.length,
+    curated_present: curatedPresent,
+    curated_only: curatedOnly,
+    code_support_level: level,
+    maturity,
+    coverage_status: coverageStatus,
+    publish_mode: publishMode,
+    assistant_readiness: assistantReadiness,
+    retrieval_priority: retrievalPriority,
+    manual_visibility: manualVisibility,
+    reason,
+  };
+}
+
+function buildReadinessGuardText(readiness: ChapterReadiness) {
+  if (readiness.publish_mode === "full") return "";
+
+  if (readiness.publish_mode === "guarded") {
+    return `
+STATO CAPITOLO:
+- Questo capitolo NON è ancora da trattare come copertura completa.
+- Scrivi un testo prudente e veritiero.
+- Se una parte non è chiaramente confermata, usa formule come:
+  - "Funzione in consolidamento"
+  - "Funzione da verificare in pagina"
+  - "Alcune parti possono essere ancora in preparazione"
+- Non trasformare materiale parziale in descrizione definitiva.
+`.trim();
+  }
+
+  return `
+STATO CAPITOLO:
+- Questo capitolo NON è pronto per la pubblicazione.
+- Non produrre testo definitivo.
+`.trim();
+}
+
 function buildChapterPrompt(
   ch: OutlineChapter,
   chapterText: string,
-  curatedGuideText?: string,
+  curatedGuideText: string | undefined,
+  readiness: ChapterReadiness,
 ) {
   const curatedBlock = curatedGuideText?.trim()
     ? `MATERIALE EDITORIALE CURATO (PRIORITÀ ALTA):
@@ -627,12 +902,19 @@ ${curatedGuideText.trim()}`
 ${chapterText.trim()}`
     : "";
 
+  const readinessBlock = buildReadinessGuardText(readiness);
+
   return `
 Scrivi il capitolo del manuale operativo.
 
 CAPITOLO: ${ch.title}
 FOCUS: ${ch.focus}
 TAGS: ${ch.tags.join(", ")}
+KIND: ${ch.kind || "module"}
+MATURITY: ${readiness.maturity}
+PUBLISH_MODE: ${readiness.publish_mode}
+CODE_SUPPORT_LEVEL: ${readiness.code_support_level}
+ROUTE_EXISTS: ${readiness.route_exists ? "yes" : "no"}
 
 Regole fondamentali:
 - Scrivi in ITALIANO, con linguaggio pratico da ristoratore.
@@ -644,6 +926,8 @@ Regole fondamentali:
 - NON usare gergo tecnico di sviluppo o infrastruttura.
 - Se c'è un percorso sidebar affidabile, usalo.
 - Se il materiale mostra una pagina operativa reale, descrivi quello che l'operatore fa davvero.
+
+${readinessBlock}
 
 Formato richiesto:
 # ${ch.title}
@@ -811,6 +1095,105 @@ function sha256(text: string) {
 
 function normalizeForHash(text: string) {
   return String(text || "").replace(/\r\n/g, "\n").replace(/[ \t]+/g, " ").trim();
+}
+
+function buildManualFromCuratedGuide(
+  chapter: OutlineChapter,
+  curatedText: string,
+  readiness: ChapterReadiness,
+): string {
+  const raw = String(curatedText || "").trim();
+  if (!raw) return "";
+
+  const lines = raw.split("\n").map((l) => l.trim()).filter(Boolean);
+
+  const takeItemsAfterAny = (labels: string[]) => {
+    const idx = lines.findIndex((l) =>
+      labels.some((label) => l.toLowerCase() === label.toLowerCase()),
+    );
+    if (idx < 0) return [];
+    const out: string[] = [];
+    for (let j = idx + 1; j < lines.length; j++) {
+      const line = lines[j];
+      if (
+        /^(route reale o attesa:|percorso sidebar:|a cosa serve:|come si usa:|cosa controllare:|errori da evitare:|cosa non inventare \/ da evitare:)/i.test(
+          line,
+        )
+      ) {
+        break;
+      }
+      if (line.startsWith("- ")) out.push(line.replace(/^- /, "").trim());
+    }
+    return out.filter(Boolean);
+  };
+
+  const findValue = (prefix: string) => {
+    const line = lines.find((l) => l.toLowerCase().startsWith(prefix.toLowerCase()));
+    if (!line) return "";
+    return line.slice(prefix.length).trim();
+  };
+
+  const routeHint = findValue("Route reale o attesa:");
+  const sidebarPath = findValue("Percorso sidebar:");
+  const purpose = findValue("A cosa serve:");
+
+  const usage = takeItemsAfterAny(["Come si usa:"]);
+  const checks = takeItemsAfterAny(["Cosa controllare:"]);
+  const avoid = takeItemsAfterAny([
+    "Errori da evitare:",
+    "Cosa non inventare / da evitare:",
+  ]);
+
+  const out: string[] = [];
+  out.push(`# ${chapter.title}`);
+
+  if (readiness.publish_mode === "guarded") {
+    out.push(
+      "> Nota: questo capitolo è pubblicato in modalità prudente. Alcune funzioni possono essere ancora in consolidamento o da verificare in pagina.",
+    );
+  }
+
+  out.push("## A cosa serve");
+  out.push(
+    purpose ||
+      "Questa sezione del manuale spiega in modo pratico a cosa serve questa schermata e quando usarla nel lavoro del locale.",
+  );
+
+  out.push("## Dove la trovi");
+  if (sidebarPath) {
+    out.push(`La trovi nel percorso sidebar: ${sidebarPath}.`);
+  } else if (routeHint) {
+    out.push(`Riferimento della sezione: ${routeHint}.`);
+  } else {
+    out.push("Percorso da verificare nella sidebar del sistema.");
+  }
+
+  out.push("## Come si usa");
+  if (usage.length) {
+    usage.forEach((item, idxUsage) => out.push(`${idxUsage + 1}. ${item}`));
+  } else {
+    out.push("1. Apri la schermata corrispondente dalla sidebar.");
+    out.push("2. Controlla i dati principali prima di intervenire.");
+    out.push("3. Usa solo le azioni realmente presenti in pagina.");
+  }
+
+  out.push("## Cosa controllare");
+  if (checks.length) {
+    checks.forEach((item) => out.push(`- ${item}`));
+  } else {
+    out.push("- Controlla che i dati mostrati siano coerenti con il lavoro reale del locale.");
+    out.push("- Verifica sempre prima di confermare o salvare.");
+  }
+
+  out.push("## Errori da evitare");
+  if (avoid.length) {
+    avoid.forEach((item) => out.push(`- ${item}`));
+  } else {
+    out.push("- Non usare questa schermata senza controllare il contesto della giornata.");
+    out.push("- Non dare per certe funzioni che in pagina non sono chiaramente visibili.");
+  }
+
+  return out.join("\n\n").trim();
 }
 
 // -----------------------------
@@ -1018,7 +1401,8 @@ export async function POST(req: Request) {
       );
     }
 
-    const filesRel = filesAbs.map((p) => path.relative(rootDir, p));
+    const filesRel = filesAbs.map((p) => normalizeRelPath(path.relative(rootDir, p)));
+    const existingRoutes = buildExistingRouteSet(filesRel);
 
     const allChapters: OutlineChapter[] = FIXED_OUTLINE.map(ensureChapterDefaults);
 
@@ -1069,8 +1453,9 @@ export async function POST(req: Request) {
       content: string;
       tags: string[];
       source_files: string[];
-      status: "ok" | "error";
+      status: "ok" | "error" | "skipped";
       error_hint?: string;
+      readiness: ChapterReadiness;
     }> = [];
 
     for (let i = 0; i < finalChapters.length; i++) {
@@ -1090,101 +1475,46 @@ export async function POST(req: Request) {
       const chapterText = chapterChunks.join("\n\n");
       const curatedGuideText = buildCuratedGuideText(ch.id);
 
-      function buildManualFromCuratedGuide(chapter: OutlineChapter, curatedText: string): string {
-        const raw = String(curatedText || "").trim();
-        if (!raw) return "";
+      const readiness = assessChapterReadiness({
+        chapter: ch,
+        sourceFiles: pickedFiles,
+        chapterTextFull,
+        curatedGuideText,
+        existingRoutes,
+      });
 
-        const lines = raw.split("\n").map((l) => l.trim()).filter(Boolean);
+      if (readiness.publish_mode === "skip") {
+        console.log("[docs-sync] chapter:skip", {
+          chapter_id: ch.id,
+          chapter_title: ch.title,
+          reason: readiness.reason,
+          maturity: readiness.maturity,
+          code_support_level: readiness.code_support_level,
+        });
 
-        const takeItemsAfter = (label: string) => {
-          const idx = lines.findIndex((l) => l.toLowerCase() === label.toLowerCase());
-          if (idx < 0) return [];
-          const out: string[] = [];
-          for (let j = idx + 1; j < lines.length; j++) {
-            const line = lines[j];
-            if (
-              /^(route reale o attesa:|percorso sidebar:|a cosa serve:|come si usa:|cosa controllare:|cosa non inventare \/ da evitare:)/i.test(
-                line,
-              )
-            ) {
-              break;
-            }
-            if (line.startsWith("- ")) out.push(line.replace(/^- /, "").trim());
-          }
-          return out.filter(Boolean);
-        };
-
-        const findValue = (prefix: string) => {
-          const line = lines.find((l) => l.toLowerCase().startsWith(prefix.toLowerCase()));
-          if (!line) return "";
-          return line.slice(prefix.length).trim();
-        };
-
-        const routeHint = findValue("Route reale o attesa:");
-        const sidebarPath = findValue("Percorso sidebar:");
-        const purpose = findValue("A cosa serve:");
-
-        const usage = takeItemsAfter("Come si usa:");
-        const checks = takeItemsAfter("Cosa controllare:");
-        const avoid = takeItemsAfter("Cosa non inventare / da evitare:");
-
-        const out: string[] = [];
-        out.push(`# ${chapter.title}`);
-
-        out.push("## A cosa serve");
-        out.push(
-          purpose ||
-            "Questa sezione del manuale spiega in modo pratico a cosa serve questa schermata e quando usarla nel lavoro del locale.",
-        );
-
-        out.push("## Dove la trovi");
-        if (sidebarPath) {
-          out.push(`La trovi nel percorso sidebar: ${sidebarPath}.`);
-        } else if (routeHint) {
-          out.push(`Riferimento della sezione: ${routeHint}.`);
-        } else {
-          out.push("Percorso da verificare nella sidebar del sistema.");
-        }
-
-        out.push("## Come si usa");
-        if (usage.length) {
-          usage.forEach((item, idxUsage) => out.push(`${idxUsage + 1}. ${item}`));
-        } else {
-          out.push("1. Apri la schermata corrispondente dalla sidebar.");
-          out.push("2. Controlla i dati principali prima di intervenire.");
-          out.push("3. Usa solo le azioni realmente presenti in pagina.");
-        }
-
-        out.push("## Cosa controllare");
-        if (checks.length) {
-          checks.forEach((item) => out.push(`- ${item}`));
-        } else {
-          out.push("- Controlla che i dati mostrati siano coerenti con il lavoro reale del locale.");
-          out.push("- Verifica sempre prima di confermare o salvare.");
-        }
-
-        out.push("## Errori da evitare");
-        if (avoid.length) {
-          avoid.forEach((item) => out.push(`- ${item}`));
-        } else {
-          out.push("- Non usare questa schermata senza controllare il contesto della giornata.");
-          out.push("- Non dare per certe funzioni che in pagina non sono chiaramente visibili.");
-        }
-
-        return out.join("\n\n").trim();
+        generated.push({
+          chapter: ch,
+          content: "",
+          tags: cleanTags(ch.tags).slice(0, 12),
+          source_files: pickedFiles.slice(0, 120),
+          status: "skipped",
+          error_hint: "chapter-not-ready",
+          readiness,
+        });
+        continue;
       }
 
       const res = await groqChatWithRetry(groq, [
         { role: "system", content: SYSTEM_PROMPT },
         {
           role: "user",
-          content: buildChapterPrompt(ch, chapterText, curatedGuideText),
+          content: buildChapterPrompt(ch, chapterText, curatedGuideText, readiness),
         },
       ]);
 
       if (!res.ok) {
         const rateLimited = isRateLimitError((res as any).error);
-        const fallbackCurated = buildManualFromCuratedGuide(ch, curatedGuideText);
+        const fallbackCurated = buildManualFromCuratedGuide(ch, curatedGuideText, readiness);
 
         console.error("[docs-sync] chapter:error", {
           chapter_id: ch.id,
@@ -1192,6 +1522,8 @@ export async function POST(req: Request) {
           error_hint: rateLimited ? "rate-limit" : "temporaneo",
           source_files_count: pickedFiles.length,
           used_curated_fallback: !!fallbackCurated,
+          publish_mode: readiness.publish_mode,
+          maturity: readiness.maturity,
         });
 
         if (fallbackCurated) {
@@ -1201,6 +1533,7 @@ export async function POST(req: Request) {
             tags: cleanTags(ch.tags).slice(0, 12),
             source_files: pickedFiles.slice(0, 120),
             status: "ok",
+            readiness,
           });
           continue;
         }
@@ -1212,6 +1545,7 @@ export async function POST(req: Request) {
           source_files: pickedFiles.slice(0, 120),
           status: "error",
           error_hint: rateLimited ? "rate-limit" : "temporaneo",
+          readiness,
         });
         continue;
       }
@@ -1232,6 +1566,8 @@ export async function POST(req: Request) {
           chapter_title: ch.title,
           error_hint: "rate-limit",
           source_files_count: pickedFiles.length,
+          publish_mode: readiness.publish_mode,
+          maturity: readiness.maturity,
         });
 
         generated.push({
@@ -1241,17 +1577,34 @@ export async function POST(req: Request) {
           source_files: pickedFiles.slice(0, 120),
           status: "error",
           error_hint: "rate-limit",
+          readiness,
         });
         continue;
       }
 
       if (!cleaned || cleaned.length < 200) {
+        const fallbackCurated = buildManualFromCuratedGuide(ch, curatedGuideText, readiness);
+
+        if (fallbackCurated) {
+          generated.push({
+            chapter: ch,
+            content: fallbackCurated,
+            tags: cleanTags(ch.tags).slice(0, 12),
+            source_files: pickedFiles.slice(0, 120),
+            status: "ok",
+            readiness,
+          });
+          continue;
+        }
+
         console.error("[docs-sync] chapter:error", {
           chapter_id: ch.id,
           chapter_title: ch.title,
           error_hint: "contenuto-mancante",
           source_files_count: pickedFiles.length,
           content_length: cleaned.length,
+          publish_mode: readiness.publish_mode,
+          maturity: readiness.maturity,
         });
 
         generated.push({
@@ -1261,16 +1614,23 @@ export async function POST(req: Request) {
           source_files: pickedFiles.slice(0, 120),
           status: "error",
           error_hint: "contenuto-mancante",
+          readiness,
         });
         continue;
       }
 
+      const finalContent =
+        readiness.publish_mode === "guarded"
+          ? `> Nota: questo capitolo è pubblicato in modalità prudente. Alcune funzioni possono essere ancora in consolidamento o da verificare in pagina.\n\n${cleaned}`
+          : cleaned;
+
       generated.push({
         chapter: ch,
-        content: cleaned,
+        content: finalContent,
         tags: cleanTags(ch.tags).slice(0, 12),
         source_files: pickedFiles.slice(0, 120),
         status: "ok",
+        readiness,
       });
     }
 
@@ -1296,6 +1656,10 @@ export async function POST(req: Request) {
             error_hint: g.error_hint || null,
             source_files_count: g.source_files.length,
             content_length: g.content.length,
+            publish_mode: g.readiness.publish_mode,
+            maturity: g.readiness.maturity,
+            coverage_status: g.readiness.coverage_status,
+            assistant_readiness: g.readiness.assistant_readiness,
           })),
         },
         { status: 200 },
@@ -1313,11 +1677,29 @@ export async function POST(req: Request) {
       status: "inserted" | "updated" | "skipped" | "unchanged" | "reactivated" | "error";
       version?: number;
       reason?: string;
+      publish_mode?: PublishMode;
+      maturity?: ChapterMaturity;
+      coverage_status?: CoverageStatus;
+      assistant_readiness?: AssistantReadiness;
     }> = [];
 
     for (let idx = 0; idx < generated.length; idx++) {
       const g = generated[idx];
       const sectionKey = `AUTO:${g.chapter.id}`;
+
+      if (g.status === "skipped") {
+        skipped++;
+        chapterResults.push({
+          section: sectionKey,
+          status: "skipped",
+          reason: g.readiness.reason.join(", "),
+          publish_mode: g.readiness.publish_mode,
+          maturity: g.readiness.maturity,
+          coverage_status: g.readiness.coverage_status,
+          assistant_readiness: g.readiness.assistant_readiness,
+        });
+        continue;
+      }
 
       if (g.status !== "ok") {
         skipped++;
@@ -1325,6 +1707,10 @@ export async function POST(req: Request) {
           section: sectionKey,
           status: "error",
           reason: g.error_hint || "generazione-fallita",
+          publish_mode: g.readiness.publish_mode,
+          maturity: g.readiness.maturity,
+          coverage_status: g.readiness.coverage_status,
+          assistant_readiness: g.readiness.assistant_readiness,
         });
         continue;
       }
@@ -1346,6 +1732,10 @@ export async function POST(req: Request) {
             section: sectionKey,
             status: "reactivated",
             version: Number(basisPrev.version || 1),
+            publish_mode: g.readiness.publish_mode,
+            maturity: g.readiness.maturity,
+            coverage_status: g.readiness.coverage_status,
+            assistant_readiness: g.readiness.assistant_readiness,
           });
         } else {
           unchanged++;
@@ -1353,6 +1743,10 @@ export async function POST(req: Request) {
             section: sectionKey,
             status: "unchanged",
             version: Number(basisPrev.version || 1),
+            publish_mode: g.readiness.publish_mode,
+            maturity: g.readiness.maturity,
+            coverage_status: g.readiness.coverage_status,
+            assistant_readiness: g.readiness.assistant_readiness,
           });
         }
         continue;
@@ -1368,12 +1762,30 @@ export async function POST(req: Request) {
         chapter_title: g.chapter.title,
         chapter_order: chapterOffset + idx + 1,
         display_title: g.chapter.title,
-        status: "ok",
+        status: g.readiness.publish_mode === "guarded" ? "partial" : "ok",
         error_hint: null,
         source_files: g.source_files,
         section_key: sectionKey,
-        generator: "docs-sync-v5",
+        generator: "docs-sync-v6",
         generated_at: new Date().toISOString(),
+        chapter_kind: g.chapter.kind || "module",
+        coverage_status: g.readiness.coverage_status,
+        module_maturity: g.readiness.maturity,
+        assistant_readiness: g.readiness.assistant_readiness,
+        retrieval_priority: g.readiness.retrieval_priority,
+        manual_visibility: g.readiness.manual_visibility,
+        route_verified: g.readiness.route_exists,
+        route_hints: g.readiness.route_hints,
+        matched_page_routes: g.readiness.matched_page_routes,
+        matched_admin_pages: g.readiness.matched_admin_pages,
+        matched_api_routes: g.readiness.matched_api_routes,
+        matched_component_files: g.readiness.matched_component_files,
+        real_signals_count: g.readiness.real_signals_count,
+        publish_mode: g.readiness.publish_mode,
+        curated_only: g.readiness.curated_only,
+        curated_present: g.readiness.curated_present,
+        code_support_level: g.readiness.code_support_level,
+        readiness_reason: g.readiness.reason,
       };
 
       const row = {
@@ -1401,6 +1813,10 @@ export async function POST(req: Request) {
         section: sectionKey,
         status: basisPrev?.id ? "updated" : "inserted",
         version: nextVersion,
+        publish_mode: g.readiness.publish_mode,
+        maturity: g.readiness.maturity,
+        coverage_status: g.readiness.coverage_status,
+        assistant_readiness: g.readiness.assistant_readiness,
       });
     }
 
@@ -1412,7 +1828,7 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         ok: true,
-        message: "Manuale aggiornato (versioning attivo).",
+        message: "Manuale aggiornato (versioning attivo + readiness guard).",
         restaurantId,
         restaurantIdSource: ridInfo.source,
         files_scanned: filesRel.length,
@@ -1465,7 +1881,7 @@ export async function GET(req: Request) {
     restaurantIdDetected: ridInfo.restaurantId || null,
     restaurantIdSource: ridInfo.source,
     queryRestaurantIdEnabled: canUseQueryRestaurantId(),
-    mode: "versioning+active+hash+batched",
+    mode: "versioning+active+hash+batched+readiness",
     guardrails: {
       manual_header: `${MANUAL_HEADER_NAME}: ${MANUAL_HEADER_VALUE}`,
       secret_header: SECRET_HEADER_NAME,
