@@ -37,6 +37,8 @@ import {
   Minimize2,
   Maximize2,
   LayoutGrid,
+  Users,
+  AlertTriangle,
 } from "lucide-react";
 
 // ============================================
@@ -89,6 +91,29 @@ type VoiceRuntimeConfig = {
   premiumAvailable: boolean;
   localAvailable: boolean;
   statusLabel: string;
+};
+
+type LocalVoiceRuntimeStartArgs = {
+  lang: string;
+  wakeWord: string;
+  onStatus?: (status: "ready" | "listening" | "processing" | "idle") => void;
+  onResult?: (payload: { transcript: string; isFinal?: boolean }) => void;
+  onError?: (error: { message?: string; code?: string }) => void;
+};
+
+type LocalVoiceRuntime = {
+  isAvailable?: () => boolean;
+  canTranscribe?: () => boolean;
+  canSpeak?: () => boolean;
+  startListening?: (
+    args: LocalVoiceRuntimeStartArgs,
+  ) => Promise<void> | void;
+  stopListening?: () => Promise<void> | void;
+  speak?: (
+    text: string,
+    args?: { lang?: string; profileId?: string },
+  ) => Promise<void> | void;
+  stopSpeaking?: () => Promise<void> | void;
 };
 
 type AssistantAction =
@@ -219,6 +244,12 @@ type HeaderButton = {
     | "danger";
 };
 
+declare global {
+  interface Window {
+    __WEPAX_LOCAL_VOICE__?: LocalVoiceRuntime;
+  }
+}
+
 // ============================================
 // HELPERS
 // ============================================
@@ -297,7 +328,45 @@ function buildPrefillFromAsk(d: AssistantAskEventDetail) {
 const WAKE_WORD = "wepax";
 const VOICE_AUTO_SEND_DELAY_MS = 2000;
 const PREMIUM_VOICE_AVAILABLE = false;
-const LOCAL_VOICE_AVAILABLE = false;
+
+function getLocalVoiceRuntime(): LocalVoiceRuntime | null {
+  if (typeof window === "undefined") return null;
+  const runtime = window.__WEPAX_LOCAL_VOICE__;
+  if (!runtime || typeof runtime !== "object") return null;
+  return runtime;
+}
+
+function getLocalVoiceAvailability(runtime?: LocalVoiceRuntime | null) {
+  const r = runtime || getLocalVoiceRuntime();
+  if (!r) {
+    return {
+      available: false,
+      canTranscribe: false,
+      canSpeak: false,
+    };
+  }
+
+  const available =
+    typeof r.isAvailable === "function" ? Boolean(r.isAvailable()) : true;
+
+  const canTranscribe =
+    available &&
+    (typeof r.canTranscribe === "function"
+      ? Boolean(r.canTranscribe())
+      : typeof r.startListening === "function");
+
+  const canSpeak =
+    available &&
+    (typeof r.canSpeak === "function"
+      ? Boolean(r.canSpeak())
+      : typeof r.speak === "function");
+
+  return {
+    available,
+    canTranscribe,
+    canSpeak,
+  };
+}
 
 function getCookie(name: string): string | null {
   if (typeof document === "undefined") return null;
@@ -393,9 +462,13 @@ function buildVoiceRuntimeConfig(opts: {
   voiceOutputEnabled: boolean;
   localAvailable?: boolean;
   premiumAvailable?: boolean;
+  localCanTranscribe?: boolean;
+  localCanSpeak?: boolean;
 }): VoiceRuntimeConfig {
   const premiumAvailable = Boolean(opts.premiumAvailable);
   const localAvailable = Boolean(opts.localAvailable);
+  const localCanTranscribe = Boolean(opts.localCanTranscribe);
+  const localCanSpeak = Boolean(opts.localCanSpeak);
   const hasSpeechInput = Boolean(opts.hasSpeechInput);
   const voiceOutputEnabled = Boolean(opts.voiceOutputEnabled);
 
@@ -422,11 +495,12 @@ function buildVoiceRuntimeConfig(opts: {
       tier: "local",
       engine: "local",
       profileId: "wepax_local_italian",
-      inputMode: "local_runtime",
-      outputMode: voiceOutputEnabled ? "local_tts" : "muted",
-      listenSupported: true,
-      canUseWakeWord: true,
-      canSpeakReplies: voiceOutputEnabled,
+      inputMode: localCanTranscribe ? "local_runtime" : "manual_text",
+      outputMode:
+        voiceOutputEnabled && localCanSpeak ? "local_tts" : "muted",
+      listenSupported: localCanTranscribe,
+      canUseWakeWord: localCanTranscribe,
+      canSpeakReplies: voiceOutputEnabled && localCanSpeak,
       premiumAvailable: false,
       localAvailable: true,
       statusLabel: voiceOutputEnabled
@@ -888,6 +962,30 @@ const QUICK_COMMANDS: QuickCommand[] = [
     icon: CalendarDays,
   },
   {
+    label: "Prenotazioni giorno",
+    cmd: "Dammi l’elenco delle prenotazioni del giorno con orario, nome, pax, area, stato e note importanti. Chiudi con totale prenotazioni e totale coperti.",
+    preMessage: "Recupero le prenotazioni del giorno…",
+    icon: ClipboardList,
+  },
+  {
+    label: "Pax per area",
+    cmd: "Dammi i pax del giorno divisi per area. Voglio una lettura operativa breve con area, pax previsti e punto di attenzione se noti squilibri.",
+    preMessage: "Controllo i pax per area…",
+    icon: Users,
+  },
+  {
+    label: "Prenotazioni per area",
+    cmd: "Dammi il numero di prenotazioni del giorno divise per area, con una lettura rapida di carico per ogni zona.",
+    preMessage: "Controllo le prenotazioni per area…",
+    icon: LayoutGrid,
+  },
+  {
+    label: "Ritardi",
+    cmd: "Controlla se ci sono ritardi, tavoli in attesa o prenotazioni del giorno che richiedono attenzione immediata. Se trovi criticità, dimmi prima quelle.",
+    preMessage: "Controllo eventuali ritardi e punti critici…",
+    icon: AlertTriangle,
+  },
+  {
     label: "Arrivi 30m",
     cmd: "Ho arrivi nei prossimi 30 minuti? Dammi una lista breve con orario, nome, pax e note.",
     preMessage: "Controllo i prossimi arrivi…",
@@ -1105,6 +1203,10 @@ export default function AssistantWidget() {
     useState<VoiceSessionStatus>("idle");
   const [voiceSessionActive, setVoiceSessionActive] = useState(false);
 
+  const [localVoiceAvailable, setLocalVoiceAvailable] = useState(false);
+  const [localVoiceCanTranscribe, setLocalVoiceCanTranscribe] = useState(false);
+  const [localVoiceCanSpeak, setLocalVoiceCanSpeak] = useState(false);
+
   const [feedbackByMsgId, setFeedbackByMsgId] = useState<
     Record<string, FeedbackRating>
   >({});
@@ -1122,6 +1224,8 @@ export default function AssistantWidget() {
   const inputValueRef = useRef("");
   const autoSendTimerRef = useRef<number | null>(null);
   const inputOriginRef = useRef<InputOrigin>("text");
+  const localVoiceRuntimeRef = useRef<LocalVoiceRuntime | null>(null);
+  const localVoiceListeningRef = useRef(false);
 
   const [isAtBottom, setIsAtBottom] = useState(true);
   const [unseenCount, setUnseenCount] = useState(0);
@@ -1167,14 +1271,69 @@ export default function AssistantWidget() {
     }
   }, [pathname]);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const syncLocalVoice = () => {
+      const runtime = getLocalVoiceRuntime();
+      localVoiceRuntimeRef.current = runtime;
+      const info = getLocalVoiceAvailability(runtime);
+      setLocalVoiceAvailable(info.available);
+      setLocalVoiceCanTranscribe(info.canTranscribe);
+      setLocalVoiceCanSpeak(info.canSpeak);
+    };
+
+    syncLocalVoice();
+
+    const onLocalVoiceChanged = () => {
+      syncLocalVoice();
+    };
+
+    window.addEventListener(
+      "wepax:local-voice-ready",
+      onLocalVoiceChanged as EventListener,
+    );
+    window.addEventListener(
+      "wepax:local-voice-changed",
+      onLocalVoiceChanged as EventListener,
+    );
+    window.addEventListener(
+      "wepax:local-voice-unavailable",
+      onLocalVoiceChanged as EventListener,
+    );
+
+    return () => {
+      window.removeEventListener(
+        "wepax:local-voice-ready",
+        onLocalVoiceChanged as EventListener,
+      );
+      window.removeEventListener(
+        "wepax:local-voice-changed",
+        onLocalVoiceChanged as EventListener,
+      );
+      window.removeEventListener(
+        "wepax:local-voice-unavailable",
+        onLocalVoiceChanged as EventListener,
+      );
+    };
+  }, []);
+
   const voiceRuntime = useMemo<VoiceRuntimeConfig>(() => {
     return buildVoiceRuntimeConfig({
       hasSpeechInput,
       voiceOutputEnabled,
-      localAvailable: LOCAL_VOICE_AVAILABLE,
+      localAvailable: localVoiceAvailable,
       premiumAvailable: PREMIUM_VOICE_AVAILABLE,
+      localCanTranscribe: localVoiceCanTranscribe,
+      localCanSpeak: localVoiceCanSpeak,
     });
-  }, [hasSpeechInput, voiceOutputEnabled]);
+  }, [
+    hasSpeechInput,
+    voiceOutputEnabled,
+    localVoiceAvailable,
+    localVoiceCanTranscribe,
+    localVoiceCanSpeak,
+  ]);
 
   const clearVoiceAutoSendTimer = useCallback(() => {
     if (autoSendTimerRef.current !== null) {
@@ -1320,17 +1479,33 @@ export default function AssistantWidget() {
   );
 
   const speakIfEnabled = useCallback(
-    (text: string) => {
+    async (text: string) => {
       if (typeof window === "undefined") return;
+
+      const preparedText = prepareAssistantTextForSpeech(text);
+      if (!preparedText) return;
+
+      if (voiceRuntime.outputMode === "local_tts") {
+        const runtime = localVoiceRuntimeRef.current || getLocalVoiceRuntime();
+        if (!runtime?.speak) return;
+
+        try {
+          await runtime.speak(preparedText, {
+            lang: "it-IT",
+            profileId: voiceRuntime.profileId,
+          });
+        } catch (err) {
+          console.warn("Local voice speak failed", err);
+        }
+        return;
+      }
+
       if (voiceRuntime.outputMode !== "browser_tts") return;
 
       const synth = window.speechSynthesis;
       if (!synth) return;
 
       synth.cancel();
-
-      const preparedText = prepareAssistantTextForSpeech(text);
-      if (!preparedText) return;
 
       const u = new SpeechSynthesisUtterance(preparedText);
       const bestVoice = pickBestItalianVoice(synth.getVoices());
@@ -1341,7 +1516,7 @@ export default function AssistantWidget() {
       u.volume = 1;
       synth.speak(u);
     },
-    [voiceRuntime.outputMode],
+    [voiceRuntime.outputMode, voiceRuntime.profileId],
   );
 
   useEffect(() => {
@@ -1365,10 +1540,18 @@ export default function AssistantWidget() {
     };
   }, []);
 
-  const stopVoice = useCallback(() => {
-    if (typeof window === "undefined") return;
-    const synth = window.speechSynthesis;
-    if (synth) synth.cancel();
+  const stopVoice = useCallback(async () => {
+    if (typeof window !== "undefined") {
+      const synth = window.speechSynthesis;
+      if (synth) synth.cancel();
+    }
+
+    try {
+      const runtime = localVoiceRuntimeRef.current || getLocalVoiceRuntime();
+      await runtime?.stopSpeaking?.();
+    } catch {
+      //
+    }
   }, []);
 
   const focusInput = useCallback(() => {
@@ -1513,7 +1696,7 @@ export default function AssistantWidget() {
             aiMsg,
           ]);
 
-          speakIfEnabled(aiMsg.content);
+          void speakIfEnabled(aiMsg.content);
           setInput("");
           inputValueRef.current = "";
           voiceDraftRef.current = "";
@@ -1544,7 +1727,7 @@ export default function AssistantWidget() {
             timestamp: Date.now(),
           },
         ]);
-        speakIfEnabled(warn);
+        void speakIfEnabled(warn);
         setInput("");
         inputValueRef.current = "";
         voiceDraftRef.current = "";
@@ -1705,7 +1888,7 @@ export default function AssistantWidget() {
           meta: data.meta,
         });
 
-        speakIfEnabled(aiContent);
+        await speakIfEnabled(aiContent);
         await logInteraction(trimmed, aiContent);
 
         if (
@@ -1758,7 +1941,7 @@ export default function AssistantWidget() {
         );
 
         replaceAssistantPlaceholder(errorMsg);
-        speakIfEnabled(errorMsg);
+        await speakIfEnabled(errorMsg);
         await logInteraction(trimmed, errorMsg);
       } finally {
         pendingAskContextRef.current = null;
@@ -1881,6 +2064,7 @@ export default function AssistantWidget() {
   useEffect(() => {
     if (!isAdminRoute) return;
     if (typeof window === "undefined") return;
+    if (localVoiceAvailable && localVoiceCanTranscribe) return;
 
     const SR =
       (window as any).SpeechRecognition ||
@@ -1949,11 +2133,33 @@ export default function AssistantWidget() {
         //
       }
     };
-  }, [isAdminRoute, clearVoiceAutoSendTimer]);
+  }, [
+    isAdminRoute,
+    clearVoiceAutoSendTimer,
+    localVoiceAvailable,
+    localVoiceCanTranscribe,
+  ]);
 
-  const toggleListen = useCallback(() => {
-    if (!voiceRuntime.listenSupported || !recognitionRef.current) return;
-    const recognition = recognitionRef.current;
+  const stopVoiceListening = useCallback(async () => {
+    try {
+      if (localVoiceListeningRef.current) {
+        const runtime = localVoiceRuntimeRef.current || getLocalVoiceRuntime();
+        await runtime?.stopListening?.();
+        localVoiceListeningRef.current = false;
+      }
+    } catch {
+      //
+    }
+
+    try {
+      recognitionRef.current?.stop?.();
+    } catch {
+      //
+    }
+  }, []);
+
+  const toggleListen = useCallback(async () => {
+    if (!voiceRuntime.listenSupported) return;
 
     if (autoListen) {
       clearVoiceAutoSendTimer();
@@ -1961,11 +2167,7 @@ export default function AssistantWidget() {
       setVoiceSessionActive(false);
       setVoiceSessionStatus("idle");
       inputOriginRef.current = "text";
-      try {
-        recognition.stop();
-      } catch {
-        //
-      }
+      await stopVoiceListening();
       return;
     }
 
@@ -1973,6 +2175,84 @@ export default function AssistantWidget() {
     setVoiceSessionActive(false);
     setVoiceSessionStatus("ready");
     setAutoListen(true);
+
+    if (voiceRuntime.engine === "local") {
+      const runtime = localVoiceRuntimeRef.current || getLocalVoiceRuntime();
+      if (!runtime?.startListening) {
+        clearVoiceAutoSendTimer();
+        setAutoListen(false);
+        setVoiceSessionActive(false);
+        setVoiceSessionStatus("error");
+        setError("Voce locale non pronta. Controlla il runtime locale.");
+        return;
+      }
+
+      try {
+        await runtime.startListening({
+          lang: "it-IT",
+          wakeWord: WAKE_WORD,
+          onStatus: (status) => {
+            if (loadingRef.current) return;
+            if (status === "ready") {
+              setVoiceSessionStatus(
+                voiceSessionActiveRef.current ? "listening" : "ready",
+              );
+              return;
+            }
+            if (status === "listening") {
+              setVoiceSessionStatus("listening");
+              return;
+            }
+            if (status === "processing") {
+              setVoiceSessionStatus("processing");
+              return;
+            }
+            setVoiceSessionStatus(autoListenRef.current ? "ready" : "idle");
+          },
+          onResult: (payload) => {
+            if (loadingRef.current) return;
+            const transcript = String(payload?.transcript || "").trim();
+            if (!transcript) return;
+            applyVoiceTranscript(transcript, Boolean(payload?.isFinal));
+          },
+          onError: (err) => {
+            const msg = String(err?.message || "").trim();
+            const code = String(err?.code || "").trim();
+            clearVoiceAutoSendTimer();
+            setAutoListen(false);
+            setVoiceSessionActive(false);
+            setVoiceSessionStatus("error");
+            setError(
+              msg ||
+                (code
+                  ? `Voce locale non disponibile (${code}).`
+                  : "Voce locale non disponibile."),
+            );
+          },
+        });
+        localVoiceListeningRef.current = true;
+        return;
+      } catch (err) {
+        console.error("Local voice start error", err);
+        clearVoiceAutoSendTimer();
+        setAutoListen(false);
+        setVoiceSessionActive(false);
+        setVoiceSessionStatus("error");
+        setError("Voce locale non avviabile. Controlla il runtime locale.");
+        return;
+      }
+    }
+
+    if (!recognitionRef.current) {
+      clearVoiceAutoSendTimer();
+      setAutoListen(false);
+      setVoiceSessionActive(false);
+      setVoiceSessionStatus("error");
+      setError("Microfono non disponibile in questo browser.");
+      return;
+    }
+
+    const recognition = recognitionRef.current;
 
     recognition.onresult = (e: SpeechRecognitionEvent) => {
       if (loadingRef.current) return;
@@ -2007,8 +2287,10 @@ export default function AssistantWidget() {
   }, [
     autoListen,
     voiceRuntime.listenSupported,
+    voiceRuntime.engine,
     applyVoiceTranscript,
     clearVoiceAutoSendTimer,
+    stopVoiceListening,
   ]);
 
   useEffect(() => {
@@ -2087,7 +2369,9 @@ export default function AssistantWidget() {
   const toggleVoiceOutput = () => {
     setVoiceOutputEnabled((prev: boolean) => {
       const next = !prev;
-      if (!next) stopVoice();
+      if (!next) {
+        void stopVoice();
+      }
       return next;
     });
   };
@@ -2111,7 +2395,7 @@ export default function AssistantWidget() {
   };
 
   const hardResetVoiceState = useCallback(() => {
-    stopVoice();
+    void stopVoice();
     clearVoiceAutoSendTimer();
     pendingAskContextRef.current = null;
     sendInputModeRef.current = "text";
@@ -2123,8 +2407,14 @@ export default function AssistantWidget() {
     setAutoListen(false);
     setVoiceSessionActive(false);
     setVoiceSessionStatus("idle");
+    localVoiceListeningRef.current = false;
     try {
       recognitionRef.current?.stop?.();
+    } catch {
+      //
+    }
+    try {
+      void localVoiceRuntimeRef.current?.stopListening?.();
     } catch {
       //
     }
@@ -2162,7 +2452,7 @@ export default function AssistantWidget() {
     };
 
     setMessages((prev) => [...prev, msg]);
-    speakIfEnabled(msg.content);
+    void speakIfEnabled(msg.content);
   };
 
   const handleQuickCommandClick = (qc: QuickCommand) => {
@@ -2176,7 +2466,7 @@ export default function AssistantWidget() {
       timestamp: Date.now(),
     };
     setMessages((prev) => [...prev, pre]);
-    speakIfEnabled(pre.content);
+    void speakIfEnabled(pre.content);
     void sendMessage(qc.cmd);
   };
 
@@ -2214,7 +2504,9 @@ export default function AssistantWidget() {
     {
       icon: autoListen ? Mic : MicOff,
       title: autoListen ? "Ascolto vocale attivo" : "Attiva ascolto vocale",
-      onClick: toggleListen,
+      onClick: () => {
+        void toggleListen();
+      },
       active: autoListen,
       tone: "listen",
     },
@@ -2287,7 +2579,10 @@ export default function AssistantWidget() {
       return {
         label: "Microfono da controllare",
         shortLabel: "Microfono",
-        hint: "Controlla i permessi del browser.",
+        hint:
+          voiceRuntime.engine === "local"
+            ? "Controlla il runtime voce locale."
+            : "Controlla i permessi del browser.",
         dotClass:
           "bg-rose-400 shadow-[0_0_14px_rgba(244,63,94,0.6)]",
         pillClass:
@@ -2341,8 +2636,8 @@ export default function AssistantWidget() {
 
     if (autoListen) {
       return {
-        label: "Voce pronta",
-        shortLabel: "Voce pronta",
+        label: voiceRuntime.engine === "local" ? "Voce locale pronta" : "Voce pronta",
+        shortLabel: voiceRuntime.engine === "local" ? "Voce locale" : "Voce pronta",
         hint: `Di' “${WAKE_WORD}” e poi la richiesta.`,
         dotClass:
           "bg-cyan-300 shadow-[0_0_14px_rgba(103,232,249,0.45)]",
@@ -2354,9 +2649,12 @@ export default function AssistantWidget() {
     }
 
     return {
-      label: "Voce pronta",
-      shortLabel: "Voce pronta",
-      hint: "Puoi scrivere oppure usare il microfono.",
+      label: voiceRuntime.engine === "local" ? "Voce locale pronta" : "Voce pronta",
+      shortLabel: voiceRuntime.engine === "local" ? "Voce locale" : "Voce pronta",
+      hint:
+        voiceRuntime.engine === "local"
+          ? "Puoi scrivere oppure usare la voce locale."
+          : "Puoi scrivere oppure usare il microfono.",
       dotClass: "bg-white/45",
       pillClass: "border-white/10 bg-white/[0.05] text-white/72",
       footerBadgeClass: "border-white/10 bg-white/[0.05] text-white/72",
@@ -2480,15 +2778,6 @@ export default function AssistantWidget() {
                         <span className="text-white/76">
                           {moduleLabel(currentModuleKey)}
                         </span>
-                        {restaurantId && (
-                          <>
-                            <span className="h-1 w-1 rounded-full bg-white/25" />
-                            <span className="inline-flex items-center gap-1 text-emerald-300/85">
-                              <Sparkles className="h-3 w-3" />
-                              Live
-                            </span>
-                          </>
-                        )}
                         {viewMode === "focus" && (
                           <>
                             <span className="h-1 w-1 rounded-full bg-white/25" />
@@ -2726,7 +3015,9 @@ export default function AssistantWidget() {
                   <div className="flex items-end gap-3">
                     <button
                       type="button"
-                      onClick={toggleListen}
+                      onClick={() => {
+                        void toggleListen();
+                      }}
                       disabled={!voiceRuntime.listenSupported}
                       className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[18px] transition-all ${
                         !voiceRuntime.listenSupported
@@ -2739,7 +3030,7 @@ export default function AssistantWidget() {
                       }`}
                       title={
                         !voiceRuntime.listenSupported
-                          ? "Voce non disponibile in questo browser"
+                          ? "Voce non disponibile in questo ambiente"
                           : autoListen
                             ? voiceSessionActive
                               ? "Ti sto ascoltando"
