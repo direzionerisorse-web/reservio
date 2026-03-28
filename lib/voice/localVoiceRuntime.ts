@@ -10,7 +10,11 @@ export type VoiceInputMode =
   | "wake_word_browser"
   | "local_runtime"
   | "premium_realtime";
-export type VoiceOutputMode = "muted" | "browser_tts" | "local_tts" | "premium_tts";
+export type VoiceOutputMode =
+  | "muted"
+  | "browser_tts"
+  | "local_tts"
+  | "premium_tts";
 export type VoiceProfileId =
   | "browser_italian_natural"
   | "wepax_local_italian"
@@ -59,8 +63,10 @@ declare global {
   }
 }
 
-export const WAKE_WORD = "wepax";
+export const WAKE_WORD = "nora";
 export const PREMIUM_VOICE_AVAILABLE = false;
+
+const SPEECH_LOOP_GUARD_MS = 1200;
 
 function pickBestItalianVoice(
   voices: SpeechSynthesisVoice[],
@@ -222,10 +228,28 @@ export function buildVoiceRuntimeConfig(opts: {
 function createDefaultLocalVoiceRuntime(): LocalVoiceRuntime {
   let recognition: SpeechRecognition | null = null;
   let started = false;
+  let isSpeaking = false;
+  let suppressRecognitionUntil = 0;
+
+  function now() {
+    return Date.now();
+  }
+
+  function extendSuppressionWindow(extraMs = SPEECH_LOOP_GUARD_MS) {
+    suppressRecognitionUntil = now() + extraMs;
+  }
+
+  function isRecognitionSuppressed() {
+    return isSpeaking || now() < suppressRecognitionUntil;
+  }
 
   function getSpeechRecognitionCtor() {
     if (typeof window === "undefined") return null;
-    return (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition || null;
+    return (
+      (window as any).SpeechRecognition ||
+      (window as any).webkitSpeechRecognition ||
+      null
+    );
   }
 
   function ensureRecognition() {
@@ -277,6 +301,8 @@ function createDefaultLocalVoiceRuntime(): LocalVoiceRuntime {
       };
 
       rec.onresult = (event: SpeechRecognitionEvent) => {
+        if (isRecognitionSuppressed()) return;
+
         let finalText = "";
         let interimText = "";
 
@@ -300,6 +326,9 @@ function createDefaultLocalVoiceRuntime(): LocalVoiceRuntime {
 
       rec.onerror = (event: any) => {
         const code = String(event?.error || "").trim();
+
+        if (isRecognitionSuppressed()) return;
+
         args.onError?.({
           code: code || "speech_recognition_error",
           message: code
@@ -309,16 +338,24 @@ function createDefaultLocalVoiceRuntime(): LocalVoiceRuntime {
       };
 
       rec.onend = () => {
+        started = false;
         args.onStatus?.("idle");
       };
 
       try {
         if (started) {
           try {
-            rec.stop?.();
+            rec.abort?.();
           } catch {
             //
           }
+        }
+
+        if (isRecognitionSuppressed()) {
+          window.setTimeout(() => {
+            void this.startListening?.(args);
+          }, Math.max(120, suppressRecognitionUntil - now()));
+          return;
         }
 
         rec.start();
@@ -333,11 +370,21 @@ function createDefaultLocalVoiceRuntime(): LocalVoiceRuntime {
     },
 
     async stopListening() {
+      extendSuppressionWindow(500);
+
+      try {
+        recognition?.abort?.();
+      } catch {
+        //
+      }
+
       try {
         recognition?.stop?.();
       } catch {
         //
       }
+
+      started = false;
     },
 
     async speak(
@@ -351,20 +398,50 @@ function createDefaultLocalVoiceRuntime(): LocalVoiceRuntime {
       const clean = String(text || "").trim();
       if (!clean) return;
 
-      synth.cancel();
+      isSpeaking = true;
+      extendSuppressionWindow();
 
-      const utterance = new SpeechSynthesisUtterance(clean);
-      const bestVoice = pickBestItalianVoice(synth.getVoices());
-      if (bestVoice) utterance.voice = bestVoice;
-      utterance.lang = args?.lang || bestVoice?.lang || "it-IT";
-      utterance.rate = 0.94;
-      utterance.pitch = 1.08;
-      utterance.volume = 1;
-      synth.speak(utterance);
+      try {
+        try {
+          recognition?.abort?.();
+        } catch {
+          //
+        }
+
+        try {
+          recognition?.stop?.();
+        } catch {
+          //
+        }
+
+        started = false;
+        synth.cancel();
+
+        await new Promise<void>((resolve) => {
+          const utterance = new SpeechSynthesisUtterance(clean);
+          const bestVoice = pickBestItalianVoice(synth.getVoices());
+
+          if (bestVoice) utterance.voice = bestVoice;
+          utterance.lang = args?.lang || bestVoice?.lang || "it-IT";
+          utterance.rate = 0.94;
+          utterance.pitch = 1.08;
+          utterance.volume = 1;
+
+          utterance.onend = () => resolve();
+          utterance.onerror = () => resolve();
+
+          synth.speak(utterance);
+        });
+      } finally {
+        isSpeaking = false;
+        extendSuppressionWindow();
+      }
     },
 
     async stopSpeaking() {
       if (typeof window === "undefined") return;
+      isSpeaking = false;
+      extendSuppressionWindow(700);
       window.speechSynthesis?.cancel?.();
     },
   };
