@@ -2096,7 +2096,7 @@ export default function AssistantWidget() {
     },
   ];
 
-  const panelWidthClass = widthMode === "wide" ? "w-[820px]" : "w-[680px]";
+  const panelWidthClass = widthMode === "wide" ? "w-[900px]" : "w-[720px]";
 
   const voiceUi = useMemo(() => {
     if (!hasSpeechInput) {
@@ -2231,38 +2231,38 @@ export default function AssistantWidget() {
       <AnimatePresence>
         {open && (
           <motion.div
-            className="fixed right-6 bottom-6 z-[9999] flex justify-end"
+            className="fixed right-5 bottom-5 z-[9999] flex justify-end"
             initial={{ opacity: 0, scale: 0.97, x: 18, y: 16 }}
             animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, x: 18, y: 16 }}
             transition={{ type: "spring", stiffness: 250, damping: 24 }}
           >
             <div
-              className={`relative ${panelWidthClass} max-w-[96vw] h-[88vh] overflow-hidden rounded-[28px] border border-white/12 bg-[linear-gradient(180deg,rgba(8,13,28,0.98)_0%,rgba(4,8,20,0.99)_52%,rgba(3,6,16,1)_100%)] text-slate-50 shadow-[0_30px_120px_rgba(0,0,0,0.62)] backdrop-blur-2xl flex flex-col`}
+              className={`relative ${panelWidthClass} max-w-[96vw] h-[90vh] overflow-hidden rounded-[26px] border border-white/12 bg-[linear-gradient(180deg,rgba(8,13,28,0.98)_0%,rgba(4,8,20,0.99)_52%,rgba(3,6,16,1)_100%)] text-slate-50 shadow-[0_30px_120px_rgba(0,0,0,0.62)] backdrop-blur-2xl flex flex-col`}
             >
               <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(56,189,248,0.14),transparent_28%),radial-gradient(circle_at_top_right,rgba(99,102,241,0.12),transparent_26%),radial-gradient(circle_at_bottom_right,rgba(16,185,129,0.08),transparent_24%)]" />
-              <div className={`pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-r ${accent.ring}`} />
+              <div className={`pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-r ${accent.ring}`} />
 
-              <header className="relative flex items-start justify-between border-b border-white/10 bg-white/[0.04] px-5 py-4">
-                <div className="flex min-w-0 items-center gap-3">
-                  <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/12 bg-white/[0.06] shadow-[0_0_40px_rgba(56,189,248,0.14)]">
-                    <Bot className="h-5 w-5 text-cyan-200" />
-                    <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full bg-emerald-400 shadow-[0_0_16px_rgba(52,211,153,0.75)]" />
+              <header className="relative flex items-start justify-between border-b border-white/10 bg-white/[0.04] px-4 py-3">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/12 bg-white/[0.06] shadow-[0_0_28px_rgba(56,189,248,0.12)]">
+                    <Bot className="h-4.5 w-4.5 text-cyan-200" />
+                    <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.75)]" />
                   </div>
 
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <h2 className="truncate text-[16px] font-semibold tracking-[0.01em] text-white">
+                      <h2 className="truncate text-[15px] font-semibold tracking-[0.01em] text-white">
                         WePax Assistant
                       </h2>
                       <span
-                        className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[10px] font-medium ${voiceUi.pillClass}`}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-medium ${voiceUi.pillClass}`}
                       >
-                        <span className={`h-2 w-2 rounded-full ${voiceUi.dotClass}`} />
+                        <span className={`h-1.5 w-1.5 rounded-full ${voiceUi.dotClass}`} />
                         <span>{voiceUi.shortLabel}</span>
                       </span>
                     </div>
-                    <div className="mt-1 flex items-center gap-2 text-[12px] text-white/62">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-white/62">
                       <span>
                         {restaurantId
                           ? "Pronto per aiutarti"
@@ -2283,7 +2283,7 @@ export default function AssistantWidget() {
                   </div>
                 </div>
 
-                <div className="ml-3 flex items-center gap-1.5">
+                <div className="ml-3 flex items-center gap-1">
                   {headerButtons.map((btn, idx) => {
                     const Icon = btn.icon;
                     return (
@@ -2293,13 +2293,13 @@ export default function AssistantWidget() {
                         onClick={btn.onClick}
                         title={btn.title}
                         aria-label={btn.title}
-                        className={`flex h-8 w-8 items-center justify-center rounded-full border transition-all ${
+                        className={`flex h-7.5 w-7.5 items-center justify-center rounded-full border transition-all ${
                           btn.active
-                            ? "border-cyan-300/35 bg-cyan-400/12 text-cyan-100 shadow-[0_0_20px_rgba(56,189,248,0.18)]"
-                            : "border-white/12 bg-white/[0.05] text-white/78 hover:border-cyan-300/18 hover:bg-white/[0.09] hover:text-white hover:shadow-[0_0_18px_rgba(56,189,248,0.12)]"
+                            ? "border-cyan-300/35 bg-cyan-400/12 text-cyan-100 shadow-[0_0_18px_rgba(56,189,248,0.18)]"
+                            : "border-white/12 bg-white/[0.05] text-white/78 hover:border-cyan-300/18 hover:bg-white/[0.09] hover:text-white hover:shadow-[0_0_16px_rgba(56,189,248,0.10)]"
                         }`}
                       >
-                        <Icon className="h-4 w-4" />
+                        <Icon className="h-3.5 w-3.5" />
                       </button>
                     );
                   })}
@@ -2307,32 +2307,32 @@ export default function AssistantWidget() {
               </header>
 
               <div className="relative border-b border-white/10 bg-white/[0.03]">
-                <div className="flex items-center justify-between px-5 pb-2 pt-3">
-                  <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.14em] text-white/50">
+                <div className="flex items-center justify-between px-4 pb-1.5 pt-2">
+                  <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.14em] text-white/45">
                     <span>Azioni rapide</span>
                   </div>
-                  <div className="flex items-center gap-2 text-[11px] text-white/60">
-                    <span className={`h-2 w-2 rounded-full ${voiceUi.dotClass}`} />
+                  <div className="flex items-center gap-1.5 text-[10px] text-white/56">
+                    <span className={`h-1.5 w-1.5 rounded-full ${voiceUi.dotClass}`} />
                     <span>{voiceUi.label}</span>
                   </div>
                 </div>
 
-                <div className="px-5 pb-3">
-                  <div className="mb-3 rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5">
-                    <div className="flex items-start gap-2.5 text-[12px] text-white/78">
+                <div className="px-4 pb-2.5">
+                  <div className="mb-2 rounded-2xl border border-white/10 bg-white/[0.035] px-3 py-2">
+                    <div className="flex items-start gap-2 text-[11px] text-white/74">
                       <span
-                        className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${voiceUi.footerBadgeClass}`}
+                        className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${voiceUi.footerBadgeClass}`}
                       >
-                        <Mic className="h-3.5 w-3.5" />
+                        <Mic className="h-3 w-3" />
                       </span>
                       <div className="min-w-0">
-                        <div className="font-medium text-white/90">{voiceUi.shortLabel}</div>
-                        <div className="mt-0.5 text-white/58">{voiceUi.hint}</div>
+                        <div className="font-medium text-white/88">{voiceUi.shortLabel}</div>
+                        <div className="mt-0.5 line-clamp-2 text-white/56">{voiceUi.hint}</div>
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-1.5">
                     {(
                       ["reservations", "service", "control", "staff", "events"] as QuickCategoryKey[]
                     ).map((key) => {
@@ -2342,20 +2342,20 @@ export default function AssistantWidget() {
                           key={key}
                           type="button"
                           onClick={() => setActiveQuickCategory(key)}
-                          className={`inline-flex items-center gap-2 rounded-full border px-3 py-2 text-[12px] transition-all ${
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] transition-all ${
                             openCat
-                              ? "border-cyan-300/28 bg-cyan-300/12 text-white shadow-[0_0_22px_rgba(56,189,248,0.12)]"
-                              : "border-white/12 bg-white/[0.05] text-white/74 hover:border-cyan-300/18 hover:bg-white/[0.08] hover:text-white hover:shadow-[0_0_18px_rgba(56,189,248,0.08)]"
+                              ? "border-cyan-300/28 bg-cyan-300/12 text-white shadow-[0_0_18px_rgba(56,189,248,0.10)]"
+                              : "border-white/12 bg-white/[0.05] text-white/72 hover:border-cyan-300/18 hover:bg-white/[0.08] hover:text-white"
                           }`}
                         >
                           <span className="font-medium">{quickCategoryLabel(key)}</span>
-                          <ChevronsUpDown className="h-3.5 w-3.5" />
+                          <ChevronsUpDown className="h-3 w-3" />
                         </button>
                       );
                     })}
                   </div>
 
-                  <div className="mt-3 flex flex-wrap gap-2">
+                  <div className="mt-2 flex flex-wrap gap-1.5">
                     {quickActionsByCategory[activeQuickCategory].map((act) => {
                       const Icon = act.icon;
                       const isCurrent = isPathSelected(pathname, act.to);
@@ -2368,20 +2368,20 @@ export default function AssistantWidget() {
                           type="button"
                           onClick={() => handleQuickAction(act)}
                           title={act.hint}
-                          className={`group inline-flex items-center gap-2 rounded-full border px-3 py-2 text-[12px] transition-all ${
+                          className={`group inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] transition-all ${
                             isSelected
-                              ? "border-cyan-300/28 bg-cyan-300/12 text-white shadow-[0_0_24px_rgba(56,189,248,0.14)]"
-                              : "border-white/12 bg-white/[0.06] text-white/90 hover:border-cyan-300/22 hover:bg-white/[0.09] hover:text-white hover:shadow-[0_0_18px_rgba(56,189,248,0.10)]"
+                              ? "border-cyan-300/28 bg-cyan-300/12 text-white shadow-[0_0_18px_rgba(56,189,248,0.12)]"
+                              : "border-white/12 bg-white/[0.06] text-white/88 hover:border-cyan-300/20 hover:bg-white/[0.08] hover:text-white"
                           }`}
                         >
                           <span
-                            className={`flex h-5 w-5 items-center justify-center rounded-full transition-all ${
+                            className={`flex h-4.5 w-4.5 items-center justify-center rounded-full transition-all ${
                               isSelected
-                                ? "bg-cyan-300/16 text-cyan-100 shadow-[0_0_16px_rgba(56,189,248,0.16)]"
+                                ? "bg-cyan-300/16 text-cyan-100 shadow-[0_0_12px_rgba(56,189,248,0.14)]"
                                 : "bg-black/28 text-cyan-200"
                             }`}
                           >
-                            <Icon className="h-3.5 w-3.5" />
+                            <Icon className="h-3 w-3" />
                           </span>
                           <span className="font-medium">{act.label}</span>
                           {isCurrent && (
@@ -2395,15 +2395,15 @@ export default function AssistantWidget() {
               </div>
 
               {error && (
-                <div className="relative border-b border-amber-300/14 bg-amber-300/8 px-5 py-2.5 text-[13px] text-amber-100/92">
+                <div className="relative border-b border-amber-300/14 bg-amber-300/8 px-4 py-2 text-[12px] text-amber-100/92">
                   {error}
                 </div>
               )}
 
-              <div className="relative flex min-h-0 flex-1 flex-col px-5 py-4">
+              <div className="relative flex min-h-0 flex-1 flex-col px-4 py-3">
                 <div
                   ref={scrollRef}
-                  className="custom-scroll relative flex-1 space-y-4 overflow-y-auto pr-1 text-[15px] leading-relaxed"
+                  className="custom-scroll relative flex-1 space-y-3 overflow-y-auto pr-1 text-[15px] leading-relaxed"
                   role="log"
                   aria-live="polite"
                   aria-label="Messaggi della chat"
@@ -2450,7 +2450,7 @@ export default function AssistantWidget() {
 
                   {loading && (
                     <div className="flex justify-start">
-                      <div className="inline-flex items-center gap-2 rounded-2xl border border-white/12 bg-white/[0.07] px-3.5 py-2.5 text-[14px] text-white/90 backdrop-blur-md">
+                      <div className="inline-flex items-center gap-2 rounded-2xl border border-white/12 bg-white/[0.07] px-3 py-2 text-[13px] text-white/90 backdrop-blur-md">
                         <span className="relative flex h-2.5 w-2.5">
                           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-300 opacity-70" />
                           <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-cyan-200" />
@@ -2464,7 +2464,7 @@ export default function AssistantWidget() {
                     <button
                       type="button"
                       onClick={scrollToBottom}
-                      className="sticky bottom-3 ml-auto mr-1 block rounded-full border border-white/14 bg-black/52 px-3 py-2 text-[12px] text-white shadow-[0_18px_50px_rgba(0,0,0,0.35)] backdrop-blur-xl transition-all hover:bg-black/64"
+                      className="sticky bottom-3 ml-auto mr-1 block rounded-full border border-white/14 bg-black/52 px-3 py-1.5 text-[11px] text-white shadow-[0_18px_50px_rgba(0,0,0,0.35)] backdrop-blur-xl transition-all hover:bg-black/64"
                       title="Vai all’ultima risposta"
                     >
                       <span className="inline-flex items-center gap-2">
@@ -2476,8 +2476,8 @@ export default function AssistantWidget() {
                 </div>
               </div>
 
-              <footer className="relative border-t border-white/10 bg-white/[0.04] px-5 pb-4 pt-3">
-                <div className="mb-3 flex flex-wrap gap-2">
+              <footer className="relative border-t border-white/10 bg-white/[0.04] px-4 pb-3 pt-2.5">
+                <div className="mb-2 flex flex-wrap gap-1.5">
                   {QUICK_COMMANDS.map((cmd) => {
                     const Icon = cmd.icon;
                     const isSelected = lastQuickCommandCmd === cmd.cmd;
@@ -2487,14 +2487,14 @@ export default function AssistantWidget() {
                         key={cmd.cmd}
                         type="button"
                         onClick={() => handleQuickCommandClick(cmd)}
-                        className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] transition-all ${
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] transition-all ${
                           isSelected
-                            ? "border-cyan-300/28 bg-cyan-300/12 text-white shadow-[0_0_22px_rgba(56,189,248,0.12)]"
-                            : "border-white/12 bg-white/[0.06] text-white/80 hover:border-cyan-300/20 hover:bg-white/[0.09] hover:text-white hover:shadow-[0_0_16px_rgba(56,189,248,0.08)]"
+                            ? "border-cyan-300/28 bg-cyan-300/12 text-white shadow-[0_0_18px_rgba(56,189,248,0.10)]"
+                            : "border-white/12 bg-white/[0.06] text-white/78 hover:border-cyan-300/20 hover:bg-white/[0.09] hover:text-white"
                         }`}
                       >
                         <Icon
-                          className={`h-3.5 w-3.5 ${
+                          className={`h-3 w-3 ${
                             isSelected ? "text-cyan-100" : "text-cyan-200"
                           }`}
                         />
@@ -2504,17 +2504,17 @@ export default function AssistantWidget() {
                   })}
                 </div>
 
-                <div className="mb-3 flex flex-wrap items-center gap-2">
+                <div className="mb-2 flex flex-wrap items-center gap-1.5">
                   <span
-                    className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-medium ${voiceUi.footerBadgeClass}`}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-medium ${voiceUi.footerBadgeClass}`}
                   >
-                    <span className={`h-2 w-2 rounded-full ${voiceUi.dotClass}`} />
+                    <span className={`h-1.5 w-1.5 rounded-full ${voiceUi.dotClass}`} />
                     <span>{voiceUi.shortLabel}</span>
                   </span>
 
                   {autoListen && (
-                    <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] text-white/70">
-                      <Mic className="h-3.5 w-3.5" />
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] text-white/70">
+                      <Mic className="h-3 w-3" />
                       <span>
                         {voiceSessionActive ? "Comando vocale aperto" : `Richiamo “${WAKE_WORD}” attivo`}
                       </span>
@@ -2522,18 +2522,18 @@ export default function AssistantWidget() {
                   )}
                 </div>
 
-                <div className="flex items-end gap-2.5">
+                <div className="flex items-end gap-2">
                   <button
                     type="button"
                     onClick={toggleListen}
                     disabled={!hasSpeechInput}
-                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border transition-all ${
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border transition-all ${
                       !hasSpeechInput
                         ? "cursor-not-allowed border-white/8 bg-white/[0.02] text-white/28"
                         : autoListen
                           ? voiceSessionActive
-                            ? "border-emerald-300/25 bg-emerald-400/12 text-emerald-100 shadow-[0_0_24px_rgba(16,185,129,0.18)]"
-                            : "border-cyan-300/25 bg-cyan-400/12 text-cyan-50 shadow-[0_0_24px_rgba(56,189,248,0.16)]"
+                            ? "border-emerald-300/25 bg-emerald-400/12 text-emerald-100 shadow-[0_0_22px_rgba(16,185,129,0.16)]"
+                            : "border-cyan-300/25 bg-cyan-400/12 text-cyan-50 shadow-[0_0_22px_rgba(56,189,248,0.14)]"
                           : "border-white/12 bg-white/[0.06] text-white/82 hover:border-cyan-300/18 hover:bg-white/[0.1] hover:text-white"
                     }`}
                     title={
@@ -2548,14 +2548,14 @@ export default function AssistantWidget() {
                     aria-label="Microfono"
                   >
                     {autoListen ? (
-                      <Mic className="h-4.5 w-4.5" />
+                      <Mic className="h-4 w-4" />
                     ) : (
-                      <MicOff className="h-4.5 w-4.5" />
+                      <MicOff className="h-4 w-4" />
                     )}
                   </button>
 
                   <div className="flex-1">
-                    <div className="rounded-[24px] border border-white/12 bg-black/32 p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+                    <div className="rounded-[22px] border border-white/12 bg-black/32 p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
                       <textarea
                         ref={inputRef}
                         value={input}
@@ -2574,11 +2574,11 @@ export default function AssistantWidget() {
                         onKeyDown={handleKeyDown}
                         placeholder={
                           autoListen
-                            ? `Scrivi oppure di' "${WAKE_WORD}" e poi la richiesta. Esempio: "${WAKE_WORD}, fammi il riepilogo di oggi"`
+                            ? `Scrivi oppure di' "${WAKE_WORD}" e poi la richiesta`
                             : "Scrivi una richiesta operativa sulla schermata aperta"
                         }
-                        rows={4}
-                        className="w-full resize-none rounded-[18px] border border-white/8 bg-white/[0.05] px-3.5 py-3 text-[15px] leading-relaxed text-white placeholder:text-white/42 outline-none transition-all focus:border-cyan-300/22 focus:bg-white/[0.07]"
+                        rows={3}
+                        className="min-h-[92px] w-full resize-none rounded-[16px] border border-white/8 bg-white/[0.05] px-3 py-2.5 text-[14px] leading-6 text-white placeholder:text-white/42 outline-none transition-all focus:border-cyan-300/22 focus:bg-white/[0.07]"
                         aria-label="Input chat"
                       />
                     </div>
@@ -2588,7 +2588,7 @@ export default function AssistantWidget() {
                     type="button"
                     onClick={handleSend}
                     disabled={loading || !input.trim()}
-                    className="mb-0.5 inline-flex h-11 items-center gap-2 rounded-2xl border border-cyan-200/25 bg-[linear-gradient(135deg,#67e8f9_0%,#38bdf8_42%,#0ea5e9_100%)] px-5 text-[14px] font-semibold text-slate-950 shadow-[0_18px_40px_rgba(14,165,233,0.28)] transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
+                    className="mb-0.5 inline-flex h-10 items-center gap-2 rounded-2xl border border-cyan-200/25 bg-[linear-gradient(135deg,#67e8f9_0%,#38bdf8_42%,#0ea5e9_100%)] px-4 text-[13px] font-semibold text-slate-950 shadow-[0_16px_34px_rgba(14,165,233,0.24)] transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
                     aria-label="Invia"
                   >
                     <SendHorizonal className="h-4 w-4" />
@@ -2596,9 +2596,9 @@ export default function AssistantWidget() {
                   </button>
                 </div>
 
-                <div className="mt-2 flex items-center justify-between gap-3 text-[11px]">
-                  <div className="text-white/56">{voiceUi.hint}</div>
-                  <div className="text-white/42">
+                <div className="mt-1.5 flex items-center justify-between gap-3 text-[10px]">
+                  <div className="line-clamp-1 text-white/52">{voiceUi.hint}</div>
+                  <div className="shrink-0 text-white/40">
                     {autoListen
                       ? voiceSessionActive
                         ? "Comando in raccolta"
@@ -2670,23 +2670,23 @@ function MessageBubble({
 
   return (
     <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
-      <div className="max-w-[88%]">
+      <div className="max-w-[90%]">
         <div
-          className={`whitespace-pre-wrap rounded-[22px] px-4 py-3 text-[14.5px] leading-7 ${
+          className={`whitespace-pre-wrap rounded-[20px] px-3.5 py-2.5 text-[14px] leading-6 ${
             isUser ? userClasses : assistantClasses
           }`}
         >
           <div>{renderedContent}</div>
 
           {!isUser && !!ctaLabel && typeof onCtaClick === "function" && (
-            <div className="mt-3 flex justify-end">
+            <div className="mt-2.5 flex justify-end">
               <button
                 type="button"
                 onClick={onCtaClick}
-                className="inline-flex items-center gap-2 rounded-full border border-cyan-300/18 bg-cyan-300/10 px-3 py-1.5 text-[12px] text-cyan-50 transition-all hover:bg-cyan-300/14"
+                className="inline-flex items-center gap-1.5 rounded-full border border-cyan-300/18 bg-cyan-300/10 px-2.5 py-1 text-[11px] text-cyan-50 transition-all hover:bg-cyan-300/14"
                 title={ctaLabel}
               >
-                <ArrowRight className="h-3.5 w-3.5" />
+                <ArrowRight className="h-3 w-3" />
                 <span className="font-medium">{ctaLabel}</span>
               </button>
             </div>
@@ -2694,39 +2694,39 @@ function MessageBubble({
         </div>
 
         {showFeedback && !isUser && (
-          <div className="mt-2 flex items-center justify-end gap-1.5 pr-1">
+          <div className="mt-1.5 flex items-center justify-end gap-1.5 pr-1">
             <button
               type="button"
               onClick={() => onFeedback?.(1)}
               title="Utile"
-              className={`flex h-8 w-8 items-center justify-center rounded-full border transition-all ${
+              className={`flex h-7 w-7 items-center justify-center rounded-full border transition-all ${
                 feedbackValue === 1
-                  ? "border-emerald-300/25 bg-emerald-400/12 text-emerald-100 shadow-[0_0_18px_rgba(16,185,129,0.16)]"
+                  ? "border-emerald-300/25 bg-emerald-400/12 text-emerald-100 shadow-[0_0_16px_rgba(16,185,129,0.14)]"
                   : "border-white/12 bg-white/[0.05] text-white/70 hover:bg-white/[0.09] hover:text-white"
               }`}
             >
-              <ThumbsUp className="h-4 w-4" />
+              <ThumbsUp className="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
               onClick={() => onFeedback?.(-1)}
               title="Non utile"
-              className={`flex h-8 w-8 items-center justify-center rounded-full border transition-all ${
+              className={`flex h-7 w-7 items-center justify-center rounded-full border transition-all ${
                 feedbackValue === -1
-                  ? "border-rose-300/25 bg-rose-400/12 text-rose-100 shadow-[0_0_18px_rgba(244,63,94,0.16)]"
+                  ? "border-rose-300/25 bg-rose-400/12 text-rose-100 shadow-[0_0_16px_rgba(244,63,94,0.14)]"
                   : "border-white/12 bg-white/[0.05] text-white/70 hover:bg-white/[0.09] hover:text-white"
               }`}
             >
-              <ThumbsDown className="h-4 w-4" />
+              <ThumbsDown className="h-3.5 w-3.5" />
             </button>
             {feedbackValue !== 0 && (
               <button
                 type="button"
                 onClick={() => onFeedback?.(0)}
                 title="Annulla"
-                className="inline-flex h-8 items-center gap-1 rounded-full border border-white/12 bg-white/[0.05] px-2.5 text-[11px] text-white/72 transition-all hover:bg-white/[0.09] hover:text-white"
+                className="inline-flex h-7 items-center gap-1 rounded-full border border-white/12 bg-white/[0.05] px-2 text-[10px] text-white/72 transition-all hover:bg-white/[0.09] hover:text-white"
               >
-                <RotateCcw className="h-3.5 w-3.5" />
+                <RotateCcw className="h-3 w-3" />
                 <span>Annulla</span>
               </button>
             )}
