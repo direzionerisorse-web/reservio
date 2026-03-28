@@ -1,4 +1,3 @@
-// components/AssistantWidget.tsx
 "use client";
 
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
@@ -6,6 +5,20 @@ import type { KeyboardEventHandler } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { usePathname, useRouter } from "next/navigation";
 import { useRestaurantStore } from "@/lib/store";
+import {
+  buildVoiceRuntimeConfig,
+  ensureLocalVoiceRuntime,
+  getLocalVoiceAvailability,
+  getLocalVoiceRuntime,
+  PREMIUM_VOICE_AVAILABLE,
+  WAKE_WORD,
+} from "@/lib/voice/localVoiceRuntime";
+import type {
+  LocalVoiceRuntime,
+  SpeechRecognition,
+  SpeechRecognitionEvent,
+  VoiceRuntimeConfig,
+} from "@/lib/voice/localVoiceRuntime";
 import {
   Bot,
   CircleHelp,
@@ -45,9 +58,6 @@ import {
 // TYPES
 // ============================================
 
-type SpeechRecognitionEvent = any;
-type SpeechRecognition = any;
-
 type FeedbackRating = -1 | 0 | 1;
 type VoiceSessionStatus =
   | "idle"
@@ -65,56 +75,6 @@ type QuickCategoryKey =
   | "control"
   | "staff"
   | "events";
-
-type VoiceEngine = "browser" | "local" | "premium";
-type VoiceTier = "fallback" | "local" | "premium";
-type VoiceInputMode =
-  | "manual_text"
-  | "wake_word_browser"
-  | "local_runtime"
-  | "premium_realtime";
-type VoiceOutputMode = "muted" | "browser_tts" | "local_tts" | "premium_tts";
-type VoiceProfileId =
-  | "browser_italian_natural"
-  | "wepax_local_italian"
-  | "wepax_premium_italian";
-
-type VoiceRuntimeConfig = {
-  tier: VoiceTier;
-  engine: VoiceEngine;
-  profileId: VoiceProfileId;
-  inputMode: VoiceInputMode;
-  outputMode: VoiceOutputMode;
-  listenSupported: boolean;
-  canUseWakeWord: boolean;
-  canSpeakReplies: boolean;
-  premiumAvailable: boolean;
-  localAvailable: boolean;
-  statusLabel: string;
-};
-
-type LocalVoiceRuntimeStartArgs = {
-  lang: string;
-  wakeWord: string;
-  onStatus?: (status: "ready" | "listening" | "processing" | "idle") => void;
-  onResult?: (payload: { transcript: string; isFinal?: boolean }) => void;
-  onError?: (error: { message?: string; code?: string }) => void;
-};
-
-type LocalVoiceRuntime = {
-  isAvailable?: () => boolean;
-  canTranscribe?: () => boolean;
-  canSpeak?: () => boolean;
-  startListening?: (
-    args: LocalVoiceRuntimeStartArgs,
-  ) => Promise<void> | void;
-  stopListening?: () => Promise<void> | void;
-  speak?: (
-    text: string,
-    args?: { lang?: string; profileId?: string },
-  ) => Promise<void> | void;
-  stopSpeaking?: () => Promise<void> | void;
-};
 
 type AssistantAction =
   | { type: "navigate"; target: string }
@@ -244,12 +204,6 @@ type HeaderButton = {
     | "danger";
 };
 
-declare global {
-  interface Window {
-    __WEPAX_LOCAL_VOICE__?: LocalVoiceRuntime;
-  }
-}
-
 // ============================================
 // HELPERS
 // ============================================
@@ -325,48 +279,7 @@ function buildPrefillFromAsk(d: AssistantAskEventDetail) {
   return bits.join("\n");
 }
 
-const WAKE_WORD = "wepax";
 const VOICE_AUTO_SEND_DELAY_MS = 2000;
-const PREMIUM_VOICE_AVAILABLE = false;
-
-function getLocalVoiceRuntime(): LocalVoiceRuntime | null {
-  if (typeof window === "undefined") return null;
-  const runtime = window.__WEPAX_LOCAL_VOICE__;
-  if (!runtime || typeof runtime !== "object") return null;
-  return runtime;
-}
-
-function getLocalVoiceAvailability(runtime?: LocalVoiceRuntime | null) {
-  const r = runtime || getLocalVoiceRuntime();
-  if (!r) {
-    return {
-      available: false,
-      canTranscribe: false,
-      canSpeak: false,
-    };
-  }
-
-  const available =
-    typeof r.isAvailable === "function" ? Boolean(r.isAvailable()) : true;
-
-  const canTranscribe =
-    available &&
-    (typeof r.canTranscribe === "function"
-      ? Boolean(r.canTranscribe())
-      : typeof r.startListening === "function");
-
-  const canSpeak =
-    available &&
-    (typeof r.canSpeak === "function"
-      ? Boolean(r.canSpeak())
-      : typeof r.speak === "function");
-
-  return {
-    available,
-    canTranscribe,
-    canSpeak,
-  };
-}
 
 function getCookie(name: string): string | null {
   if (typeof document === "undefined") return null;
@@ -455,75 +368,6 @@ function prepareAssistantTextForSpeech(input: string) {
     .replace(/\bHACCP\b/g, "acca ci acca pi")
     .replace(/\s+/g, " ")
     .trim();
-}
-
-function buildVoiceRuntimeConfig(opts: {
-  hasSpeechInput: boolean;
-  voiceOutputEnabled: boolean;
-  localAvailable?: boolean;
-  premiumAvailable?: boolean;
-  localCanTranscribe?: boolean;
-  localCanSpeak?: boolean;
-}): VoiceRuntimeConfig {
-  const premiumAvailable = Boolean(opts.premiumAvailable);
-  const localAvailable = Boolean(opts.localAvailable);
-  const localCanTranscribe = Boolean(opts.localCanTranscribe);
-  const localCanSpeak = Boolean(opts.localCanSpeak);
-  const hasSpeechInput = Boolean(opts.hasSpeechInput);
-  const voiceOutputEnabled = Boolean(opts.voiceOutputEnabled);
-
-  if (premiumAvailable) {
-    return {
-      tier: "premium",
-      engine: "premium",
-      profileId: "wepax_premium_italian",
-      inputMode: "premium_realtime",
-      outputMode: voiceOutputEnabled ? "premium_tts" : "muted",
-      listenSupported: true,
-      canUseWakeWord: true,
-      canSpeakReplies: voiceOutputEnabled,
-      premiumAvailable: true,
-      localAvailable,
-      statusLabel: voiceOutputEnabled
-        ? "Voce attiva"
-        : "Voce pronta",
-    };
-  }
-
-  if (localAvailable) {
-    return {
-      tier: "local",
-      engine: "local",
-      profileId: "wepax_local_italian",
-      inputMode: localCanTranscribe ? "local_runtime" : "manual_text",
-      outputMode:
-        voiceOutputEnabled && localCanSpeak ? "local_tts" : "muted",
-      listenSupported: localCanTranscribe,
-      canUseWakeWord: localCanTranscribe,
-      canSpeakReplies: voiceOutputEnabled && localCanSpeak,
-      premiumAvailable: false,
-      localAvailable: true,
-      statusLabel: voiceOutputEnabled
-        ? "Voce attiva"
-        : "Voce pronta",
-    };
-  }
-
-  return {
-    tier: "fallback",
-    engine: "browser",
-    profileId: "browser_italian_natural",
-    inputMode: hasSpeechInput ? "wake_word_browser" : "manual_text",
-    outputMode: voiceOutputEnabled ? "browser_tts" : "muted",
-    listenSupported: hasSpeechInput,
-    canUseWakeWord: hasSpeechInput,
-    canSpeakReplies: voiceOutputEnabled,
-    premiumAvailable: false,
-    localAvailable: false,
-    statusLabel: voiceOutputEnabled
-      ? "Voce attiva"
-      : "Voce pronta",
-  };
 }
 
 function isPathSelected(
@@ -672,61 +516,6 @@ function sanitizeUiContext(ctx: AssistantUiContext): AssistantUiContext {
         }
       : undefined,
   };
-}
-
-function pickBestItalianVoice(
-  voices: SpeechSynthesisVoice[],
-): SpeechSynthesisVoice | null {
-  if (!Array.isArray(voices) || !voices.length) return null;
-
-  const italianVoices = voices.filter((v) => {
-    const lang = String(v.lang || "").toLowerCase();
-    const name = String(v.name || "").toLowerCase();
-    return lang.startsWith("it") || name.includes("ital");
-  });
-
-  const pool = italianVoices.length ? italianVoices : voices;
-
-  const feminineHints = [
-    "elsa",
-    "isabella",
-    "federica",
-    "giulia",
-    "bianca",
-    "alice",
-    "sara",
-    "sofia",
-    "serena",
-    "female",
-    "woman",
-    "girl",
-  ];
-
-  const masculineHints = ["luca", "cosimo", "male", "man", "boy"];
-
-  const scored = pool
-    .map((voice) => {
-      const name = String(voice.name || "").toLowerCase();
-      const lang = String(voice.lang || "").toLowerCase();
-
-      let score = 0;
-      if (lang.startsWith("it")) score += 10;
-      if (voice.default) score += 4;
-      if (name.includes("google")) score += 4;
-      if (name.includes("microsoft")) score += 4;
-      if (name.includes("natural")) score += 8;
-      if (name.includes("neural")) score += 7;
-      if (name.includes("online")) score += 3;
-      if (name.includes("premium")) score += 4;
-      if (name.includes("enhanced")) score += 3;
-      if (feminineHints.some((hint) => name.includes(hint))) score += 7;
-      if (masculineHints.some((hint) => name.includes(hint))) score -= 2;
-
-      return { voice, score };
-    })
-    .sort((a, b) => b.score - a.score);
-
-  return scored[0]?.voice || null;
 }
 
 function isBadAssistantAnswer(
@@ -1274,6 +1063,8 @@ export default function AssistantWidget() {
   useEffect(() => {
     if (typeof window === "undefined") return;
 
+    ensureLocalVoiceRuntime();
+
     const syncLocalVoice = () => {
       const runtime = getLocalVoiceRuntime();
       localVoiceRuntimeRef.current = runtime;
@@ -1501,51 +1292,11 @@ export default function AssistantWidget() {
       }
 
       if (voiceRuntime.outputMode !== "browser_tts") return;
-
-      const synth = window.speechSynthesis;
-      if (!synth) return;
-
-      synth.cancel();
-
-      const u = new SpeechSynthesisUtterance(preparedText);
-      const bestVoice = pickBestItalianVoice(synth.getVoices());
-      if (bestVoice) u.voice = bestVoice;
-      u.lang = bestVoice?.lang || "it-IT";
-      u.rate = 0.94;
-      u.pitch = 1.08;
-      u.volume = 1;
-      synth.speak(u);
     },
     [voiceRuntime.outputMode, voiceRuntime.profileId],
   );
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const synth = window.speechSynthesis;
-    if (!synth) return;
-
-    const warmVoices = () => {
-      try {
-        synth.getVoices();
-      } catch {
-        //
-      }
-    };
-
-    warmVoices();
-    synth.onvoiceschanged = warmVoices;
-
-    return () => {
-      synth.onvoiceschanged = null;
-    };
-  }, []);
-
   const stopVoice = useCallback(async () => {
-    if (typeof window !== "undefined") {
-      const synth = window.speechSynthesis;
-      if (synth) synth.cancel();
-    }
-
     try {
       const runtime = localVoiceRuntimeRef.current || getLocalVoiceRuntime();
       await runtime?.stopSpeaking?.();
