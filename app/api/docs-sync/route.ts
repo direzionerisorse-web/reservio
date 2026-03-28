@@ -35,6 +35,11 @@ const COOLDOWN_MS_PROD = 180_000;
 const lastRunByKey = new Map<string, number>();
 const SKIP_COOLDOWN_FOR_DOCS_SYNC_BATCH = true;
 
+type DocsSyncMode = "regen_all" | "regen_errors";
+type DocsSyncBody = {
+  mode?: DocsSyncMode;
+};
+
 function canUseQueryRestaurantId(): boolean {
   if (process.env.NODE_ENV !== "production") return true;
   const flag = String(process.env.ALLOW_DEBUG_RESTAURANT_QUERY || "").trim();
@@ -151,8 +156,16 @@ function getCookieFromHeader(cookieHeader: string | null, name: string) {
 
 function getRestaurantIdFromRequest(req: Request): {
   restaurantId: string | null;
-  source: "cookie" | "query" | "none";
+  source: "cookie" | "query" | "header" | "none";
 } {
+  const fromHeader =
+    String(req.headers.get("x-tenant-id") || "").trim() ||
+    String(req.headers.get("x-restaurant-id") || "").trim();
+
+  if (fromHeader) {
+    return { restaurantId: fromHeader, source: "header" };
+  }
+
   const cookieHeader = req.headers.get("cookie");
   const ridFromCookie =
     getCookieFromHeader(cookieHeader, "active-restaurant-id") ||
@@ -1260,7 +1273,7 @@ function buildManualFromCuratedGuide(
 async function getActiveDocRow(sb: any, restaurantId: string, section: string) {
   const { data, error } = await sb
     .from("ai_docs")
-    .select("id, version, content_hash, is_active, updated_at, created_at")
+    .select("id, version, content_hash, is_active, updated_at, created_at, meta")
     .eq("restaurant_id", restaurantId)
     .eq("section", section)
     .eq("is_active", true)
@@ -1275,7 +1288,7 @@ async function getActiveDocRow(sb: any, restaurantId: string, section: string) {
 async function getLatestDocRowForSection(sb: any, restaurantId: string, section: string) {
   const { data, error } = await sb
     .from("ai_docs")
-    .select("id, version, content_hash, is_active, updated_at, created_at")
+    .select("id, version, content_hash, is_active, updated_at, created_at, meta")
     .eq("restaurant_id", restaurantId)
     .eq("section", section)
     .order("version", { ascending: false })
@@ -1309,7 +1322,7 @@ async function activateDocById(sb: any, docId: number | string) {
 async function listLatestAutoDocsForRestaurant(sb: any, restaurantId: string) {
   const { data, error } = await sb
     .from("ai_docs")
-    .select("id, section, version, updated_at, created_at, is_active")
+    .select("id, section, version, updated_at, created_at, is_active, meta")
     .eq("restaurant_id", restaurantId)
     .like("section", "AUTO:%")
     .order("section", { ascending: true })
@@ -1337,12 +1350,12 @@ async function reconcileLatestActiveAutoDocsForRestaurant(
 
   let reactivatedCount = 0;
 
-  for (const [section, latest] of latestBySection.entries()) {
+  for (const [, latest] of latestBySection.entries()) {
     await sb
       .from("ai_docs")
       .update({ is_active: false })
       .eq("restaurant_id", restaurantId)
-      .eq("section", section)
+      .eq("section", latest.section)
       .eq("is_active", true);
 
     await sb
@@ -1358,6 +1371,112 @@ async function reconcileLatestActiveAutoDocsForRestaurant(
     sectionCount: latestBySection.size,
     reactivatedCount,
   };
+}
+
+async function getLatestAutoDocsMetaByChapterId(sb: any, restaurantId: string) {
+  const rows = await listLatestAutoDocsForRestaurant(sb, restaurantId);
+  const out = new Map<string, any>();
+
+  for (const row of rows) {
+    const meta = row?.meta && typeof row.meta === "object" ? row.meta : null;
+    const chapterId = String(meta?.chapter_id || "").trim();
+    if (!chapterId) continue;
+    if (!out.has(chapterId)) {
+      out.set(chapterId, row);
+    }
+  }
+
+  return out;
+}
+
+function latestDocIsErrorLike(row: any): boolean {
+  if (!row) return false;
+  const meta = row?.meta && typeof row.meta === "object" ? row.meta : null;
+  const status = String(meta?.status || "").trim().toLowerCase();
+  const errorHint = String(meta?.error_hint || "").trim().toLowerCase();
+
+  if (status === "error") return true;
+  if (errorHint) return true;
+
+  return false;
+}
+
+async function persistErrorChapterDoc(args: {
+  sb: any;
+  restaurantId: string;
+  chapter: OutlineChapter;
+  chapterOrder: number;
+  sourceFiles: string[];
+  readiness: ChapterReadiness;
+  errorHint: string;
+}) {
+  const { sb, restaurantId, chapter, chapterOrder, sourceFiles, readiness, errorHint } = args;
+
+  const sectionKey = `AUTO:${chapter.id}`;
+  const latestPrev = await getLatestDocRowForSection(sb, restaurantId, sectionKey);
+  const prevVersion = Number(latestPrev?.version || 0);
+  const nextVersion = prevVersion > 0 ? prevVersion + 1 : 1;
+
+  const placeholderContent = [
+    `# ${chapter.title}`,
+    "",
+    "## Stato del capitolo",
+    "Questa sezione del manuale non è ancora stata completata.",
+    "",
+    "## Cosa fare adesso",
+    "Usa il pulsante di aggiornamento oppure riprova la generazione della sezione.",
+  ].join("\n");
+
+  const normalized = normalizeForHash(`${placeholderContent}\n${errorHint}`);
+  const contentHash = sha256(normalized);
+
+  await deactivateActiveForSection(sb, restaurantId, sectionKey);
+
+  const meta = {
+    chapter_id: chapter.id,
+    chapter_title: chapter.title,
+    chapter_order: chapterOrder,
+    display_title: chapter.title,
+    status: "error",
+    error_hint: errorHint,
+    source_files: sourceFiles,
+    section_key: sectionKey,
+    generator: "docs-sync-v6",
+    generated_at: new Date().toISOString(),
+    chapter_kind: chapter.kind || "module",
+    coverage_status: readiness.coverage_status,
+    module_maturity: readiness.maturity,
+    assistant_readiness: readiness.assistant_readiness,
+    retrieval_priority: readiness.retrieval_priority,
+    manual_visibility: "guarded",
+    route_verified: readiness.route_exists,
+    route_hints: readiness.route_hints,
+    matched_page_routes: readiness.matched_page_routes,
+    matched_admin_pages: readiness.matched_admin_pages,
+    matched_api_routes: readiness.matched_api_routes,
+    matched_component_files: readiness.matched_component_files,
+    real_signals_count: readiness.real_signals_count,
+    publish_mode: "guarded",
+    curated_only: readiness.curated_only,
+    curated_present: readiness.curated_present,
+    code_support_level: readiness.code_support_level,
+    readiness_reason: Array.from(new Set([...(readiness.reason || []), `errore:${errorHint}`])),
+  };
+
+  const row = {
+    title: chapter.title,
+    section: sectionKey,
+    content: placeholderContent,
+    tags: Array.from(new Set([...(cleanTags(chapter.tags) || []), "da-riprovare"])).slice(0, 12),
+    meta,
+    restaurant_id: restaurantId,
+    is_active: true,
+    version: nextVersion,
+    content_hash: contentHash,
+  };
+
+  const insRes = await sb.from("ai_docs").insert([row]);
+  if (insRes.error) throw insRes.error;
 }
 
 // -----------------------------
@@ -1400,6 +1519,9 @@ export async function POST(req: Request) {
         { status: 401 },
       );
     }
+
+    const body = (await req.json().catch(() => ({}))) as DocsSyncBody;
+    const mode: DocsSyncMode = body?.mode === "regen_errors" ? "regen_errors" : "regen_all";
 
     const groq = new Groq({ apiKey: process.env.GROQ_API_KEY! });
 
@@ -1464,18 +1586,54 @@ export async function POST(req: Request) {
 
     const allChapters: OutlineChapter[] = FIXED_OUTLINE.map(ensureChapterDefaults);
 
+    let chaptersBase = allChapters;
+
+    if (mode === "regen_errors") {
+      const latestMetaByChapterId = await getLatestAutoDocsMetaByChapterId(sb, restaurantId);
+      chaptersBase = allChapters.filter((ch) => latestDocIsErrorLike(latestMetaByChapterId.get(ch.id)));
+
+      if (!chaptersBase.length) {
+        return NextResponse.json(
+          {
+            ok: true,
+            message: "Non ci sono sezioni in errore da riprovare in questo momento.",
+            mode,
+            restaurantId,
+            restaurantIdSource: ridInfo.source,
+            files_scanned: filesRel.length,
+            chapters_total: 0,
+            all_chapters_total: allChapters.length,
+            batch_offset: 0,
+            batch_limit: 0,
+            batch_count: 0,
+            batch_done: true,
+            next_offset: null,
+            inserted: 0,
+            updated: 0,
+            reactivated: 0,
+            unchanged: 0,
+            skipped: 0,
+            section_format: "AUTO:<chapter_id>",
+            reconcile_auto_docs: reconcileInfo,
+            details: [],
+          },
+          { status: 200 },
+        );
+      }
+    }
+
     const { searchParams } = new URL(req.url);
     const chapterOffset = safeBatchNumber(
       searchParams.get("offset"),
       0,
       0,
-      Math.max(0, allChapters.length),
+      Math.max(0, chaptersBase.length),
     );
     const chapterLimit = safeBatchNumber(searchParams.get("limit"), 8, 1, 27);
 
-    const finalChapters: OutlineChapter[] = allChapters.slice(
+    const finalChapters: OutlineChapter[] = chaptersBase.slice(
       chapterOffset,
-      Math.min(allChapters.length, chapterOffset + chapterLimit),
+      Math.min(chaptersBase.length, chapterOffset + chapterLimit),
     );
 
     if (finalChapters.length === 0) {
@@ -1483,11 +1641,13 @@ export async function POST(req: Request) {
         {
           ok: true,
           message: "Nessun capitolo da generare in questo batch.",
+          mode,
           restaurantId,
           restaurantIdSource: ridInfo.source,
           files_scanned: filesRel.length,
           chapters_total: 0,
           all_chapters_total: allChapters.length,
+          candidate_chapters_total: chaptersBase.length,
           batch_offset: chapterOffset,
           batch_limit: chapterLimit,
           batch_count: 0,
@@ -1524,6 +1684,7 @@ export async function POST(req: Request) {
         chapter_title: ch.title,
         batch_offset: chapterOffset,
         batch_limit: chapterLimit,
+        mode,
       });
 
       const pickedFiles = pickFilesForChapter(filesRel, ch.id);
@@ -1693,36 +1854,6 @@ export async function POST(req: Request) {
     }
 
     const hasOkItems = generated.some((g) => g.status === "ok");
-if (!hasOkItems) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error: "In questo momento non è possibile aggiornare il manuale. Riprova tra poco.",
-          restaurantId,
-          restaurantIdSource: ridInfo.source,
-          all_chapters_total: allChapters.length,
-          batch_offset: chapterOffset,
-          batch_limit: chapterLimit,
-          batch_count: finalChapters.length,
-          batch_done: false,
-          next_offset: chapterOffset + finalChapters.length,
-          reconcile_auto_docs: reconcileInfo,
-          debug_details: generated.map((g) => ({
-            chapter_id: g.chapter.id,
-            chapter_title: g.chapter.title,
-            status: g.status,
-            error_hint: g.error_hint || null,
-            source_files_count: g.source_files.length,
-            content_length: g.content.length,
-            publish_mode: g.readiness.publish_mode,
-            maturity: g.readiness.maturity,
-            coverage_status: g.readiness.coverage_status,
-            assistant_readiness: g.readiness.assistant_readiness,
-          })),
-        },
-        { status: 200 },
-      );
-    }
 
     let inserted = 0;
     let updated = 0;
@@ -1744,6 +1875,7 @@ if (!hasOkItems) {
     for (let idx = 0; idx < generated.length; idx++) {
       const g = generated[idx];
       const sectionKey = `AUTO:${g.chapter.id}`;
+      const chapterOrder = chapterOffset + idx + 1;
 
       if (g.status === "skipped") {
         skipped++;
@@ -1760,12 +1892,22 @@ if (!hasOkItems) {
       }
 
       if (g.status !== "ok") {
+        await persistErrorChapterDoc({
+          sb,
+          restaurantId,
+          chapter: g.chapter,
+          chapterOrder,
+          sourceFiles: g.source_files,
+          readiness: g.readiness,
+          errorHint: g.error_hint || "generazione-fallita",
+        });
+
         skipped++;
         chapterResults.push({
           section: sectionKey,
           status: "error",
           reason: g.error_hint || "generazione-fallita",
-          publish_mode: g.readiness.publish_mode,
+          publish_mode: "guarded",
           maturity: g.readiness.maturity,
           coverage_status: g.readiness.coverage_status,
           assistant_readiness: g.readiness.assistant_readiness,
@@ -1818,7 +1960,7 @@ if (!hasOkItems) {
       const meta = {
         chapter_id: g.chapter.id,
         chapter_title: g.chapter.title,
-        chapter_order: chapterOffset + idx + 1,
+        chapter_order: chapterOrder,
         display_title: g.chapter.title,
         status: g.readiness.publish_mode === "guarded" ? "partial" : "ok",
         error_hint: null,
@@ -1879,19 +2021,54 @@ if (!hasOkItems) {
     }
 
     const nextOffset =
-      chapterOffset + finalChapters.length >= allChapters.length
+      chapterOffset + finalChapters.length >= chaptersBase.length
         ? null
         : chapterOffset + finalChapters.length;
+
+    if (!hasOkItems) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "In questo momento non è possibile completare l’aggiornamento del manuale. Le sezioni non riuscite sono state segnate per un nuovo tentativo.",
+          mode,
+          restaurantId,
+          restaurantIdSource: ridInfo.source,
+          all_chapters_total: allChapters.length,
+          candidate_chapters_total: chaptersBase.length,
+          batch_offset: chapterOffset,
+          batch_limit: chapterLimit,
+          batch_count: finalChapters.length,
+          batch_done: false,
+          next_offset: nextOffset,
+          reconcile_auto_docs: reconcileInfo,
+          debug_details: generated.map((g) => ({
+            chapter_id: g.chapter.id,
+            chapter_title: g.chapter.title,
+            status: g.status,
+            error_hint: g.error_hint || null,
+            source_files_count: g.source_files.length,
+            content_length: g.content.length,
+            publish_mode: g.readiness.publish_mode,
+            maturity: g.readiness.maturity,
+            coverage_status: g.readiness.coverage_status,
+            assistant_readiness: g.readiness.assistant_readiness,
+          })),
+        },
+        { status: 200 },
+      );
+    }
 
     return NextResponse.json(
       {
         ok: true,
         message: "Manuale aggiornato (versioning attivo + readiness guard).",
+        mode,
         restaurantId,
         restaurantIdSource: ridInfo.source,
         files_scanned: filesRel.length,
         chapters_total: finalChapters.length,
         all_chapters_total: allChapters.length,
+        candidate_chapters_total: chaptersBase.length,
         batch_offset: chapterOffset,
         batch_limit: chapterLimit,
         batch_count: finalChapters.length,
