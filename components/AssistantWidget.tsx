@@ -985,55 +985,17 @@ function NoraAvatar({
   compact?: boolean;
 }) {
   return (
-    <svg
-      viewBox="0 0 64 64"
-      aria-hidden="true"
-      className={className}
-      fill="none"
-    >
-      <defs>
-        <linearGradient id="noraStroke" x1="12" y1="10" x2="54" y2="54">
-          <stop offset="0%" stopColor="currentColor" stopOpacity="0.98" />
-          <stop offset="100%" stopColor="currentColor" stopOpacity="0.72" />
-        </linearGradient>
-      </defs>
-
-      <rect
-        x="8"
-        y="8"
-        width="48"
-        height="48"
-        rx="16"
-        stroke="currentColor"
-        strokeOpacity="0.16"
-        strokeWidth="1.5"
+    <div className={`relative overflow-hidden rounded-full ${className}`}>
+      <img
+        src="/avatars/nora.png"
+        alt="Nora"
+        className="h-full w-full object-cover"
       />
-      <path
-        d="M20 44V20.5L44 44V20"
-        stroke="url(#noraStroke)"
-        strokeWidth="4.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+      <div className="pointer-events-none absolute inset-0 rounded-full ring-1 ring-white/10" />
       {!compact && (
-        <>
-          <path
-            d="M18.5 47.5H45.5"
-            stroke="currentColor"
-            strokeOpacity="0.18"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-          />
-          <path
-            d="M20 18.5H30.5"
-            stroke="currentColor"
-            strokeOpacity="0.22"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-          />
-        </>
+        <div className="pointer-events-none absolute inset-0 rounded-full shadow-[0_0_18px_rgba(56,189,248,0.25)]" />
       )}
-    </svg>
+    </div>
   );
 }
 
@@ -2777,7 +2739,7 @@ export default function AssistantWidget() {
             <span
               className={`relative flex h-10 w-10 items-center justify-center rounded-full border bg-black/35 ${assistantToneClass}`}
             >
-              <NoraAvatar className="h-5 w-5" compact />
+              <NoraAvatar className="h-6 w-6" compact />
             </span>
             <span className="relative flex flex-col items-start leading-tight">
               <span className="text-[13px] font-semibold">{ASSISTANT_NAME}</span>
@@ -2820,7 +2782,7 @@ export default function AssistantWidget() {
                     <div
                       className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-[18px] border bg-white/[0.04] ${assistantToneClass}`}
                     >
-                      <NoraAvatar className="h-6 w-6" />
+                      <NoraAvatar className="h-7 w-7" />
                     </div>
 
                     <div className="min-w-0">
