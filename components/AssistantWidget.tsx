@@ -53,6 +53,7 @@ type VoiceStatus =
   | "processing"
   | "autosending"
   | "error";
+type InputOrigin = "text" | "voice";
 type PanelWidthMode = "default" | "wide";
 type QuickCategoryKey =
   | "reservations"
@@ -1021,6 +1022,7 @@ export default function AssistantWidget() {
   const voiceDraftRef = useRef("");
   const inputValueRef = useRef("");
   const autoSendTimerRef = useRef<number | null>(null);
+  const inputOriginRef = useRef<InputOrigin>("text");
 
   const [isAtBottom, setIsAtBottom] = useState(true);
   const [unseenCount, setUnseenCount] = useState(0);
@@ -1401,6 +1403,7 @@ export default function AssistantWidget() {
           setInput("");
           inputValueRef.current = "";
           voiceDraftRef.current = "";
+          inputOriginRef.current = "text";
           setVoiceSessionActive(false);
           setVoiceStatus(autoListenRef.current ? "ready" : "idle");
           return;
@@ -1431,6 +1434,7 @@ export default function AssistantWidget() {
         setInput("");
         inputValueRef.current = "";
         voiceDraftRef.current = "";
+        inputOriginRef.current = "text";
         setVoiceSessionActive(false);
         setVoiceStatus(autoListenRef.current ? "ready" : "idle");
         return;
@@ -1641,6 +1645,7 @@ export default function AssistantWidget() {
       } finally {
         pendingAskContextRef.current = null;
         sendInputModeRef.current = "text";
+        inputOriginRef.current = "text";
         setLoading(false);
         abortControllerRef.current = null;
         setVoiceSessionActive(false);
@@ -1665,6 +1670,7 @@ export default function AssistantWidget() {
   const commitVoiceAutoSend = useCallback(async () => {
     const draft = String(voiceDraftRef.current || inputValueRef.current || "").trim();
     if (!draft || loadingRef.current) return;
+    if (inputOriginRef.current !== "voice") return;
 
     setVoiceStatus("autosending");
     sendInputModeRef.current = "voice";
@@ -1678,6 +1684,7 @@ export default function AssistantWidget() {
     if (!autoListenRef.current) return;
     if (!voiceSessionActiveRef.current) return;
     if (loadingRef.current) return;
+    if (inputOriginRef.current !== "voice") return;
 
     const draft = String(voiceDraftRef.current || inputValueRef.current || "").trim();
     if (!draft) return;
@@ -1708,6 +1715,7 @@ export default function AssistantWidget() {
 
         if (!cleaned) {
           voiceDraftRef.current = "";
+          inputOriginRef.current = "voice";
           setInput("");
           inputValueRef.current = "";
           focusInput();
@@ -1736,6 +1744,7 @@ export default function AssistantWidget() {
       setError(null);
       setOpen(true);
       sendInputModeRef.current = "voice";
+      inputOriginRef.current = "voice";
       voiceDraftRef.current = cleaned;
       setInput(cleaned);
       inputValueRef.current = cleaned;
@@ -1827,6 +1836,7 @@ export default function AssistantWidget() {
       setAutoListen(false);
       setVoiceSessionActive(false);
       setVoiceStatus("idle");
+      inputOriginRef.current = "text";
       try {
         recognition.stop();
       } catch {
@@ -1885,6 +1895,7 @@ export default function AssistantWidget() {
       if (detail.open !== false) setOpen(true);
 
       const prefill = buildPrefillFromAsk(detail);
+      inputOriginRef.current = "text";
       setInput(prefill);
       inputValueRef.current = prefill;
 
@@ -1912,6 +1923,7 @@ export default function AssistantWidget() {
       if (!prefill) return;
 
       setOpen(true);
+      inputOriginRef.current = "text";
       setInput(prefill);
       inputValueRef.current = prefill;
 
@@ -1956,7 +1968,9 @@ export default function AssistantWidget() {
     clearVoiceAutoSendTimer();
     voiceDraftRef.current = input.trim();
     setVoiceSessionActive(false);
-    sendInputModeRef.current = autoListen ? "voice" : "text";
+    sendInputModeRef.current =
+      inputOriginRef.current === "voice" ? "voice" : "text";
+    inputOriginRef.current = "text";
     await sendMessage(input);
   };
 
@@ -1972,6 +1986,7 @@ export default function AssistantWidget() {
     clearVoiceAutoSendTimer();
     pendingAskContextRef.current = null;
     sendInputModeRef.current = "text";
+    inputOriginRef.current = "text";
     lastVoiceTranscriptRef.current = "";
     lastVoiceTranscriptAtRef.current = 0;
     voiceDraftRef.current = "";
@@ -2036,19 +2051,19 @@ export default function AssistantWidget() {
     { icon: CircleHelp, title: "Esempi", onClick: showHelp, active: false },
     {
       icon: voiceEnabled ? Volume2 : VolumeX,
-      title: voiceEnabled ? "Voce attiva" : "Voce disattivata",
+      title: voiceEnabled ? "Risposta vocale attiva" : "Risposta vocale spenta",
       onClick: toggleVoice,
       active: voiceEnabled,
     },
     {
       icon: autoListen ? Mic : MicOff,
-      title: autoListen ? "Voice mode attivo" : "Voice mode",
+      title: autoListen ? "Ascolto vocale attivo" : "Attiva ascolto vocale",
       onClick: toggleListen,
       active: autoListen,
     },
     {
       icon: widthMode === "wide" ? PanelRightClose : PanelRightOpen,
-      title: widthMode === "wide" ? "Larghezza normale" : "Allarga",
+      title: widthMode === "wide" ? "Riduci pannello" : "Allarga pannello",
       onClick: () =>
         setWidthMode((prev) => (prev === "wide" ? "default" : "wide")),
       active: widthMode === "wide",
@@ -2062,6 +2077,7 @@ export default function AssistantWidget() {
         clearVoiceAutoSendTimer();
         pendingAskContextRef.current = null;
         sendInputModeRef.current = "text";
+        inputOriginRef.current = "text";
         lastVoiceTranscriptRef.current = "";
         lastVoiceTranscriptAtRef.current = 0;
         voiceDraftRef.current = "";
@@ -2082,39 +2098,97 @@ export default function AssistantWidget() {
 
   const panelWidthClass = widthMode === "wide" ? "w-[820px]" : "w-[680px]";
 
-  const voiceStatusLabel = (() => {
-    switch (voiceStatus) {
-      case "ready":
-        return `In attesa di "${WAKE_WORD}"`;
-      case "listening":
-        return "Sono in ascolto";
-      case "processing":
-        return "Sto elaborando";
-      case "autosending":
-        return "Invio automatico";
-      case "error":
-        return "Microfono da controllare";
-      default:
-        return hasSpeechInput ? "Voice mode disponibile" : "Dettatura non supportata";
+  const voiceUi = useMemo(() => {
+    if (!hasSpeechInput) {
+      return {
+        label: "Dettatura non supportata",
+        shortLabel: "Solo testo",
+        hint: "In questo browser puoi usare l’assistente in modalità scritta.",
+        dotClass: "bg-white/35",
+        pillClass: "border-white/10 bg-white/[0.05] text-white/62",
+        footerBadgeClass: "border-white/10 bg-white/[0.05] text-white/72",
+      };
     }
-  })();
 
-  const footerVoiceHint = (() => {
-    switch (voiceStatus) {
-      case "ready":
-        return `Di' “${WAKE_WORD}” e poi la richiesta.`;
-      case "listening":
-        return "Sto scrivendo il comando. Mi fermo e invio dopo 2 secondi di silenzio.";
-      case "processing":
-        return "Sto preparando la risposta sulla schermata aperta.";
-      case "autosending":
-        return "Invio il comando rilevato.";
-      case "error":
-        return "Controlla microfono e permessi del browser.";
-      default:
-        return `Attiva il microfono. Poi di' “${WAKE_WORD}” per iniziare.`;
+    if (voiceStatus === "error") {
+      return {
+        label: "Microfono da controllare",
+        shortLabel: "Controllo microfono",
+        hint: "Verifica i permessi del browser o la disponibilità del microfono.",
+        dotClass:
+          "bg-rose-400 shadow-[0_0_14px_rgba(244,63,94,0.6)]",
+        pillClass:
+          "border-rose-300/18 bg-rose-400/10 text-rose-100",
+        footerBadgeClass:
+          "border-rose-300/18 bg-rose-400/10 text-rose-100",
+      };
     }
-  })();
+
+    if (voiceStatus === "processing") {
+      return {
+        label: "Sto leggendo la richiesta",
+        shortLabel: "Elaborazione",
+        hint: "Sto preparando una risposta sulla schermata che hai aperto.",
+        dotClass:
+          "bg-violet-300 shadow-[0_0_14px_rgba(196,181,253,0.55)]",
+        pillClass:
+          "border-violet-300/18 bg-violet-400/10 text-violet-100",
+        footerBadgeClass:
+          "border-violet-300/18 bg-violet-400/10 text-violet-100",
+      };
+    }
+
+    if (voiceStatus === "autosending") {
+      return {
+        label: "Confermo e invio",
+        shortLabel: "Invio vocale",
+        hint: "Ho raccolto il comando. Lo sto inviando ora.",
+        dotClass:
+          "bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.75)]",
+        pillClass:
+          "border-emerald-300/18 bg-emerald-400/10 text-emerald-100",
+        footerBadgeClass:
+          "border-emerald-300/18 bg-emerald-400/10 text-emerald-100",
+      };
+    }
+
+    if (voiceStatus === "listening" || voiceSessionActive) {
+      return {
+        label: "Sto raccogliendo il comando",
+        shortLabel: "In ascolto",
+        hint: "Parla normalmente. Quando ti fermi, preparo l’invio.",
+        dotClass:
+          "bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.75)]",
+        pillClass:
+          "border-emerald-300/18 bg-emerald-400/10 text-emerald-100",
+        footerBadgeClass:
+          "border-emerald-300/18 bg-emerald-400/10 text-emerald-100",
+      };
+    }
+
+    if (autoListen) {
+      return {
+        label: "Voice mode pronto",
+        shortLabel: "Pronto all’ascolto",
+        hint: `Di' “${WAKE_WORD}” e poi la richiesta. Apro io il comando sulla pagina attiva.`,
+        dotClass:
+          "bg-cyan-300 shadow-[0_0_14px_rgba(103,232,249,0.45)]",
+        pillClass:
+          "border-cyan-300/18 bg-cyan-400/10 text-cyan-100",
+        footerBadgeClass:
+          "border-cyan-300/18 bg-cyan-400/10 text-cyan-100",
+      };
+    }
+
+    return {
+      label: "Microfono disponibile",
+      shortLabel: "Ascolto vocale spento",
+      hint: "Attiva il microfono se vuoi lavorare a voce sulla schermata aperta.",
+      dotClass: "bg-white/45",
+      pillClass: "border-white/10 bg-white/[0.05] text-white/72",
+      footerBadgeClass: "border-white/10 bg-white/[0.05] text-white/72",
+    };
+  }, [hasSpeechInput, voiceStatus, voiceSessionActive, autoListen]);
 
   if (!isAdminRoute) return null;
 
@@ -2181,6 +2255,12 @@ export default function AssistantWidget() {
                       <h2 className="truncate text-[16px] font-semibold tracking-[0.01em] text-white">
                         WePax Assistant
                       </h2>
+                      <span
+                        className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[10px] font-medium ${voiceUi.pillClass}`}
+                      >
+                        <span className={`h-2 w-2 rounded-full ${voiceUi.dotClass}`} />
+                        <span>{voiceUi.shortLabel}</span>
+                      </span>
                     </div>
                     <div className="mt-1 flex items-center gap-2 text-[12px] text-white/62">
                       <span>
@@ -2231,29 +2311,27 @@ export default function AssistantWidget() {
                   <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.14em] text-white/50">
                     <span>Azioni rapide</span>
                   </div>
-                  <div className="flex items-center gap-2 text-[11px] text-white/50">
-                    {hasSpeechInput ? (
-                      <>
-                        <span
-                          className={`h-2 w-2 rounded-full ${
-                            voiceStatus === "error"
-                              ? "bg-rose-400 shadow-[0_0_14px_rgba(244,63,94,0.6)]"
-                              : voiceStatus === "listening" || voiceStatus === "autosending"
-                                ? "bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.75)]"
-                                : autoListen
-                                  ? "bg-cyan-300 shadow-[0_0_14px_rgba(103,232,249,0.45)]"
-                                  : "bg-cyan-300/70"
-                          }`}
-                        />
-                        <span>{voiceStatusLabel}</span>
-                      </>
-                    ) : (
-                      <span>Dettatura non supportata</span>
-                    )}
+                  <div className="flex items-center gap-2 text-[11px] text-white/60">
+                    <span className={`h-2 w-2 rounded-full ${voiceUi.dotClass}`} />
+                    <span>{voiceUi.label}</span>
                   </div>
                 </div>
 
                 <div className="px-5 pb-3">
+                  <div className="mb-3 rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5">
+                    <div className="flex items-start gap-2.5 text-[12px] text-white/78">
+                      <span
+                        className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${voiceUi.footerBadgeClass}`}
+                      >
+                        <Mic className="h-3.5 w-3.5" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="font-medium text-white/90">{voiceUi.shortLabel}</div>
+                        <div className="mt-0.5 text-white/58">{voiceUi.hint}</div>
+                      </div>
+                    </div>
+                  </div>
+
                   <div className="flex flex-wrap gap-2">
                     {(
                       ["reservations", "service", "control", "staff", "events"] as QuickCategoryKey[]
@@ -2426,6 +2504,24 @@ export default function AssistantWidget() {
                   })}
                 </div>
 
+                <div className="mb-3 flex flex-wrap items-center gap-2">
+                  <span
+                    className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-medium ${voiceUi.footerBadgeClass}`}
+                  >
+                    <span className={`h-2 w-2 rounded-full ${voiceUi.dotClass}`} />
+                    <span>{voiceUi.shortLabel}</span>
+                  </span>
+
+                  {autoListen && (
+                    <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] text-white/70">
+                      <Mic className="h-3.5 w-3.5" />
+                      <span>
+                        {voiceSessionActive ? "Comando vocale aperto" : `Richiamo “${WAKE_WORD}” attivo`}
+                      </span>
+                    </span>
+                  )}
+                </div>
+
                 <div className="flex items-end gap-2.5">
                   <button
                     type="button"
@@ -2445,8 +2541,8 @@ export default function AssistantWidget() {
                         ? "Browser non supporta dettatura"
                         : autoListen
                           ? voiceSessionActive
-                            ? "Sono in ascolto"
-                            : `In attesa di "${WAKE_WORD}"`
+                            ? "Comando vocale in raccolta"
+                            : `Voice mode pronto. Di' "${WAKE_WORD}"`
                           : "Attiva voice mode"
                     }
                     aria-label="Microfono"
@@ -2464,12 +2560,23 @@ export default function AssistantWidget() {
                         ref={inputRef}
                         value={input}
                         onChange={(e) => {
-                          setInput(e.target.value);
-                          inputValueRef.current = e.target.value;
-                          voiceDraftRef.current = e.target.value;
+                          const nextValue = e.target.value;
+                          clearVoiceAutoSendTimer();
+                          inputOriginRef.current = "text";
+                          setInput(nextValue);
+                          inputValueRef.current = nextValue;
+                          voiceDraftRef.current = nextValue;
+                          if (autoListen && !loadingRef.current) {
+                            setVoiceSessionActive(false);
+                            setVoiceStatus("ready");
+                          }
                         }}
                         onKeyDown={handleKeyDown}
-                        placeholder={`Scrivi qui oppure attiva il microfono. Esempio: "${WAKE_WORD}, riepilogo di oggi"`}
+                        placeholder={
+                          autoListen
+                            ? `Scrivi oppure di' "${WAKE_WORD}" e poi la richiesta. Esempio: "${WAKE_WORD}, fammi il riepilogo di oggi"`
+                            : "Scrivi una richiesta operativa sulla schermata aperta"
+                        }
                         rows={4}
                         className="w-full resize-none rounded-[18px] border border-white/8 bg-white/[0.05] px-3.5 py-3 text-[15px] leading-relaxed text-white placeholder:text-white/42 outline-none transition-all focus:border-cyan-300/22 focus:bg-white/[0.07]"
                         aria-label="Input chat"
@@ -2490,12 +2597,12 @@ export default function AssistantWidget() {
                 </div>
 
                 <div className="mt-2 flex items-center justify-between gap-3 text-[11px]">
-                  <div className="text-white/56">{footerVoiceHint}</div>
-                  <div className="text-white/38">
+                  <div className="text-white/56">{voiceUi.hint}</div>
+                  <div className="text-white/42">
                     {autoListen
                       ? voiceSessionActive
-                        ? "Comando attivo"
-                        : "Wake word attiva"
+                        ? "Comando in raccolta"
+                        : `In attesa di “${WAKE_WORD}”`
                       : ""}
                   </div>
                 </div>
