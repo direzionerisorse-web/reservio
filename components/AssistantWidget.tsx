@@ -37,6 +37,9 @@ import {
   PanelRightOpen,
   ChevronsUpDown,
   Waves,
+  Minimize2,
+  Maximize2,
+  LayoutGrid,
 } from "lucide-react";
 
 // ============================================
@@ -56,6 +59,7 @@ type VoiceSessionStatus =
   | "error";
 type InputOrigin = "text" | "voice";
 type PanelWidthMode = "default" | "wide";
+type WidgetViewMode = "dock" | "focus";
 type QuickCategoryKey =
   | "reservations"
   | "service"
@@ -196,6 +200,20 @@ type AssistantUiContext = {
     tags?: string[] | null;
     excerpt?: string | null;
   };
+};
+
+type HeaderButton = {
+  title: string;
+  onClick: () => void;
+  active?: boolean;
+  icon: any;
+  tone?:
+    | "neutral"
+    | "voice"
+    | "listen"
+    | "layout"
+    | "utility"
+    | "danger";
 };
 
 // ============================================
@@ -398,8 +416,8 @@ function buildVoiceRuntimeConfig(opts: {
     tier: "fallback",
     engine: "browser",
     profileId: "browser_italian_natural",
-    profileLabel: "Fallback browser italiano",
     providerLabel: "Voice fallback browser",
+    profileLabel: "Fallback browser italiano",
     inputMode: hasSpeechInput ? "wake_word_browser" : "manual_text",
     outputMode: voiceOutputEnabled ? "browser_tts" : "muted",
     listenSupported: hasSpeechInput,
@@ -673,11 +691,11 @@ function buildContextAwareFallback(
       q.includes("cosa manca")
     ) {
       return [
-        "Ti aiuto con la pagina HACCP aperta.",
+        "Ti aiuto sulla pagina HACCP aperta.",
         "",
-        "1. Guarda prima il riquadro Mancanti.",
-        "2. Controlla poi il percorso HACCP per vedere le fasi incomplete.",
-        "3. Apri la fase attiva per capire subito dove intervenire.",
+        "• controlla il riquadro mancanti",
+        "• apri la fase attiva",
+        "• chiudi prima il punto più urgente",
       ].join("\n");
     }
 
@@ -687,50 +705,40 @@ function buildContextAwareFallback(
       q.includes("temperature")
     ) {
       return [
-        "Ti guido sulla schermata HACCP aperta.",
+        "Ti guido sulle temperature HACCP.",
         "",
-        "1. Vai alla fase Temperature.",
-        "2. Controlla il riepilogo del giorno.",
-        "3. Usa stato rapido e asset attivi per vedere dove serve intervento.",
-      ].join("\n");
-    }
-
-    if (q.includes("fase attiva") || q.includes("1/7")) {
-      return [
-        "In questa pagina Fase attiva 1/7 indica che sei nella prima fase del percorso HACCP del giorno.",
-        "",
-        "1. Il contatore ti mostra il punto del flusso.",
-        "2. In questo momento sei nella fase iniziale del percorso.",
-        "3. Le fasi successive si completano una alla volta.",
+        "• apri la fase Temperature",
+        "• guarda il riepilogo del giorno",
+        "• controlla gli asset fuori range",
       ].join("\n");
     }
 
     return [
-      "Ti aiuto con la pagina HACCP aperta.",
+      "Ti aiuto sulla pagina HACCP aperta.",
       "",
-      "1. Parti dal quadro del giorno.",
-      "2. Guarda registrazioni, mancanti e fase attiva.",
-      "3. Entra nella fase che richiede attenzione.",
+      "• parti dal quadro del giorno",
+      "• guarda mancanti e fase attiva",
+      "• entra nel blocco che richiede attenzione",
     ].join("\n");
   }
 
   if (moduleKey === "service_start") {
     return [
-      "Sei nella pagina di Inizio servizio.",
+      "Sei in Inizio servizio.",
       "",
-      "1. Controlla il carico della giornata.",
-      "2. Verifica squadra, tavoli e controlli collegati.",
-      "3. Apri i blocchi operativi uno alla volta.",
+      "• controlla squadra e carico",
+      "• verifica tavoli e moduli collegati",
+      "• chiudi un blocco alla volta",
     ].join("\n");
   }
 
   if (moduleKey === "service_end") {
     return [
-      "Sei nella pagina di Fine servizio.",
+      "Sei in Fine servizio.",
       "",
-      "1. Controlla cosa resta aperto.",
-      "2. Chiudi note, consegne e controlli residui.",
-      "3. Lascia il turno pulito per il passaggio successivo.",
+      "• controlla cosa resta aperto",
+      "• chiudi consegne e note",
+      "• lascia il turno pulito",
     ].join("\n");
   }
 
@@ -738,19 +746,17 @@ function buildContextAwareFallback(
     return [
       "Sei nella gestione tavoli.",
       "",
-      "1. Guarda l’area selezionata.",
-      "2. Controlla tavoli liberi, occupati e in arrivo.",
-      "3. Apri il tavolo che ti interessa.",
+      "• controlla l’area attiva",
+      "• verifica tavoli e arrivi",
+      "• apri il tavolo che ti interessa",
     ].join("\n");
   }
 
   return [
-    "Ti aiuto con la schermata aperta.",
+    "Ti aiuto sulla schermata aperta.",
     "",
     `• modulo: ${uiContext.moduleKey || "corrente"}`,
     `• percorso: ${uiContext.pathname || "non disponibile"}`,
-    "",
-    "Fai una domanda diretta sul punto che vuoi controllare e ti guido subito.",
   ].join("\n");
 }
 
@@ -759,18 +765,9 @@ const WELCOME_MESSAGE: ChatMessage = {
   role: "assistant",
   kind: "welcome",
   content: [
-    "Benvenuto. Io sono WePax, il tuo supporto operativo.",
-    "",
-    "Ti aiuto a leggere la giornata, trovare il flusso giusto e capire dove intervenire prima.",
-    "",
-    "Prova da qui:",
-    "• Oggi → riepilogo operativo della giornata",
-    "• Arrivi nei prossimi 30 minuti → clienti in ingresso a breve",
-    "• Come siamo messi in sala adesso → fotografia del servizio",
-    "• Cosa manca oggi in HACCP → lettura rapida della schermata HACCP",
-    "",
-    "Puoi scrivere oppure usare il microfono. Io lavoro sulla pagina che hai aperto.",
-  ].join("\n"),
+    "Sono WePax Assistant.",
+    "Ti aiuto a usare meglio il sistema, capire la schermata aperta e trovare subito il passo giusto.",
+  ].join("\n\n"),
   timestamp: 0,
 };
 
@@ -779,14 +776,11 @@ const HELP_MESSAGE: ChatMessage = {
   role: "assistant",
   kind: "help",
   content: [
-    "Puoi chiedermi cose come queste:",
-    "",
-    '• "fammi il riepilogo operativo di oggi"',
-    '• "ho arrivi nei prossimi 30 minuti?"',
-    '• "come siamo messi in sala adesso?"',
-    '• "cosa manca oggi in HACCP?"',
-    '• "aprimi inizio servizio"',
-    '• "portami al Centro di controllo"',
+    "Esempi rapidi:",
+    '• "cosa devo fare qui?"',
+    '• "aprimi HACCP"',
+    '• "fammi il riepilogo di oggi"',
+    '• "come siamo messi in sala?"',
   ].join("\n"),
   timestamp: 0,
 };
@@ -807,14 +801,7 @@ const QUICK_ACTIONS: QuickAction[] = [
     category: "reservations",
   },
   {
-    label: "Check-in",
-    to: "/admin/checkin",
-    hint: "Apri il check-in",
-    icon: CheckSquare,
-    category: "reservations",
-  },
-  {
-    label: "Gestione tavoli",
+    label: "Tavoli",
     to: "/admin/tables/advanced-page",
     hint: "Apri gestione tavoli",
     icon: Armchair,
@@ -842,14 +829,7 @@ const QUICK_ACTIONS: QuickAction[] = [
     category: "service",
   },
   {
-    label: "Debrief",
-    to: "/admin/ops/debrief",
-    hint: "Apri debrief operativo",
-    icon: FileStack,
-    category: "service",
-  },
-  {
-    label: "Centro di controllo",
+    label: "Centro controllo",
     to: "/admin/cockpit-live",
     hint: "Apri il Centro di controllo",
     icon: Radar,
@@ -863,24 +843,10 @@ const QUICK_ACTIONS: QuickAction[] = [
     category: "control",
   },
   {
-    label: "Manuale",
-    to: "/admin/docs",
-    hint: "Apri il manuale operativo",
-    icon: FileStack,
-    category: "control",
-  },
-  {
-    label: "Staff hub",
+    label: "Staff",
     to: "/admin/staff",
     hint: "Apri la sezione staff",
     icon: Boxes,
-    category: "staff",
-  },
-  {
-    label: "Turni",
-    to: "/admin/staff/schedule",
-    hint: "Apri turni e presenza",
-    icon: Clock3,
     category: "staff",
   },
   {
@@ -890,20 +856,13 @@ const QUICK_ACTIONS: QuickAction[] = [
     icon: Sparkles,
     category: "events",
   },
-  {
-    label: "Schede evento",
-    to: "/admin/events/manage",
-    hint: "Apri le schede evento",
-    icon: ClipboardList,
-    category: "events",
-  },
 ];
 
 const QUICK_COMMANDS: QuickCommand[] = [
   {
     label: "Oggi",
-    cmd: "Fammi un riepilogo operativo di oggi: prenotazioni, arrivi, criticità e checklist finale.",
-    preMessage: "Ti preparo il riepilogo operativo di oggi…",
+    cmd: "Fammi un riepilogo operativo di oggi: prenotazioni, arrivi e criticità.",
+    preMessage: "Ti preparo il riepilogo di oggi…",
     icon: CalendarDays,
   },
   {
@@ -914,51 +873,34 @@ const QUICK_COMMANDS: QuickCommand[] = [
   },
   {
     label: "Sala adesso",
-    cmd: "Dammi una fotografia della sala adesso: tempi, code, punti critici e azioni consigliate.",
+    cmd: "Dammi una fotografia della sala adesso: tempi, code e punti critici.",
     preMessage: "Ti preparo la fotografia della sala…",
     icon: Radar,
-  },
-  {
-    label: "Checklist",
-    cmd: "Fammi una checklist semplice (prima, durante, dopo) per gestire il servizio senza dimenticare nulla.",
-    preMessage: "Ti preparo una checklist operativa semplice…",
-    icon: CheckSquare,
   },
 ];
 
 const generateId = () =>
   `msg_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
 
-type HeaderButton = {
-  title: string;
-  onClick: () => void;
-  active?: boolean;
-  icon: any;
-};
-
 function moduleAccent(moduleKey: string) {
   const k = String(moduleKey || "").toLowerCase();
   if (k === "haccp") {
     return {
       ring: "from-emerald-400/25 via-cyan-400/10 to-sky-400/20",
-      badge: "text-emerald-200 border-emerald-400/25 bg-emerald-400/10",
     };
   }
   if (k === "service_start") {
     return {
       ring: "from-sky-400/25 via-cyan-400/10 to-indigo-400/20",
-      badge: "text-sky-200 border-sky-400/25 bg-sky-400/10",
     };
   }
   if (k === "service_end") {
     return {
       ring: "from-amber-400/20 via-orange-400/10 to-rose-400/20",
-      badge: "text-amber-200 border-amber-400/25 bg-amber-400/10",
     };
   }
   return {
     ring: "from-cyan-400/20 via-sky-400/10 to-violet-400/20",
-    badge: "text-cyan-200 border-cyan-400/25 bg-cyan-400/10",
   };
 }
 
@@ -1022,6 +964,41 @@ function quickCategoryLabel(key: QuickCategoryKey) {
   }
 }
 
+function headerButtonClass(
+  tone: HeaderButton["tone"] = "neutral",
+  active = false,
+) {
+  if (tone === "danger") {
+    return active
+      ? "border-rose-300/35 bg-rose-400/18 text-rose-50 shadow-[0_0_24px_rgba(244,63,94,0.18)]"
+      : "border-rose-300/18 bg-rose-400/10 text-rose-100/90 hover:bg-rose-400/16 hover:text-white";
+  }
+  if (tone === "voice") {
+    return active
+      ? "border-violet-300/35 bg-violet-400/18 text-violet-50 shadow-[0_0_24px_rgba(167,139,250,0.18)]"
+      : "border-violet-300/18 bg-violet-400/10 text-violet-100/90 hover:bg-violet-400/16 hover:text-white";
+  }
+  if (tone === "listen") {
+    return active
+      ? "border-emerald-300/35 bg-emerald-400/18 text-emerald-50 shadow-[0_0_24px_rgba(52,211,153,0.18)]"
+      : "border-emerald-300/18 bg-emerald-400/10 text-emerald-100/90 hover:bg-emerald-400/16 hover:text-white";
+  }
+  if (tone === "layout") {
+    return active
+      ? "border-cyan-300/35 bg-cyan-400/18 text-cyan-50 shadow-[0_0_24px_rgba(56,189,248,0.18)]"
+      : "border-cyan-300/18 bg-cyan-400/10 text-cyan-100/90 hover:bg-cyan-400/16 hover:text-white";
+  }
+  if (tone === "utility") {
+    return active
+      ? "border-amber-300/35 bg-amber-400/18 text-amber-50 shadow-[0_0_24px_rgba(251,191,36,0.18)]"
+      : "border-amber-300/18 bg-amber-400/10 text-amber-100/90 hover:bg-amber-400/16 hover:text-white";
+  }
+
+  return active
+    ? "border-white/22 bg-white/14 text-white shadow-[0_0_24px_rgba(255,255,255,0.08)]"
+    : "border-white/12 bg-white/[0.05] text-white/78 hover:border-white/20 hover:bg-white/[0.09] hover:text-white";
+}
+
 export default function AssistantWidget() {
   const pathname = usePathname();
   const router = useRouter();
@@ -1082,6 +1059,7 @@ export default function AssistantWidget() {
 
   const [open, setOpen] = useState(false);
   const [widthMode, setWidthMode] = useState<PanelWidthMode>("default");
+  const [viewMode, setViewMode] = useState<WidgetViewMode>("dock");
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
     { ...WELCOME_MESSAGE, timestamp: Date.now() },
   ]);
@@ -1090,8 +1068,13 @@ export default function AssistantWidget() {
   const [error, setError] = useState<string | null>(null);
   const [activeQuickCategory, setActiveQuickCategory] =
     useState<QuickCategoryKey>("service");
-  const [lastQuickActionTo, setLastQuickActionTo] = useState<string | null>(null);
-  const [lastQuickCommandCmd, setLastQuickCommandCmd] = useState<string | null>(null);
+  const [lastQuickActionTo, setLastQuickActionTo] = useState<string | null>(
+    null,
+  );
+  const [lastQuickCommandCmd, setLastQuickCommandCmd] = useState<string | null>(
+    null,
+  );
+  const [showUtilityBar, setShowUtilityBar] = useState(false);
 
   const [hasSpeechInput, setHasSpeechInput] = useState(false);
   const [voiceOutputEnabled, setVoiceOutputEnabled] = useState(false);
@@ -1242,7 +1225,7 @@ export default function AssistantWidget() {
     if (!open) return;
     if (!isAtBottom) return;
     scrollToBottom();
-  }, [open, widthMode, isAtBottom, scrollToBottom]);
+  }, [open, widthMode, viewMode, isAtBottom, scrollToBottom]);
 
   const navigate = useCallback(
     (to: string, replace?: boolean) => {
@@ -1780,7 +1763,9 @@ export default function AssistantWidget() {
   );
 
   const commitVoiceAutoSend = useCallback(async () => {
-    const draft = String(voiceDraftRef.current || inputValueRef.current || "").trim();
+    const draft = String(
+      voiceDraftRef.current || inputValueRef.current || "",
+    ).trim();
     if (!draft || loadingRef.current) return;
     if (inputOriginRef.current !== "voice") return;
 
@@ -1798,7 +1783,9 @@ export default function AssistantWidget() {
     if (loadingRef.current) return;
     if (inputOriginRef.current !== "voice") return;
 
-    const draft = String(voiceDraftRef.current || inputValueRef.current || "").trim();
+    const draft = String(
+      voiceDraftRef.current || inputValueRef.current || "",
+    ).trim();
     if (!draft) return;
 
     autoSendTimerRef.current = window.setTimeout(() => {
@@ -1994,7 +1981,12 @@ export default function AssistantWidget() {
       setVoiceSessionStatus("error");
       setError("Microfono non avviabile. Controlla i permessi del browser.");
     }
-  }, [autoListen, voiceRuntime.listenSupported, applyVoiceTranscript, clearVoiceAutoSendTimer]);
+  }, [
+    autoListen,
+    voiceRuntime.listenSupported,
+    applyVoiceTranscript,
+    clearVoiceAutoSendTimer,
+  ]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -2095,7 +2087,7 @@ export default function AssistantWidget() {
     }
   };
 
-  const handleClear = () => {
+  const hardResetVoiceState = useCallback(() => {
     stopVoice();
     clearVoiceAutoSendTimer();
     pendingAskContextRef.current = null;
@@ -2113,6 +2105,10 @@ export default function AssistantWidget() {
     } catch {
       //
     }
+  }, [stopVoice, clearVoiceAutoSendTimer]);
+
+  const handleClear = () => {
+    hardResetVoiceState();
     setInput("");
     setMessages([{ ...WELCOME_MESSAGE, timestamp: Date.now() }]);
     setError(null);
@@ -2161,8 +2157,28 @@ export default function AssistantWidget() {
     void sendMessage(qc.cmd);
   };
 
+  const closeWidget = useCallback(() => {
+    hardResetVoiceState();
+    setOpen(false);
+    setViewMode("dock");
+    setShowUtilityBar(false);
+  }, [hardResetVoiceState]);
+
   const headerButtons: HeaderButton[] = [
-    { icon: CircleHelp, title: "Esempi", onClick: showHelp, active: false },
+    {
+      icon: CircleHelp,
+      title: "Esempi rapidi",
+      onClick: showHelp,
+      active: false,
+      tone: "utility",
+    },
+    {
+      icon: LayoutGrid,
+      title: showUtilityBar ? "Nascondi scorciatoie" : "Mostra scorciatoie",
+      onClick: () => setShowUtilityBar((prev) => !prev),
+      active: showUtilityBar,
+      tone: "utility",
+    },
     {
       icon: voiceOutputEnabled ? Volume2 : VolumeX,
       title: voiceOutputEnabled
@@ -2170,60 +2186,76 @@ export default function AssistantWidget() {
         : "Attiva risposte vocali",
       onClick: toggleVoiceOutput,
       active: voiceOutputEnabled,
+      tone: "voice",
     },
     {
       icon: autoListen ? Mic : MicOff,
       title: autoListen ? "Ascolto vocale attivo" : "Attiva ascolto vocale",
       onClick: toggleListen,
       active: autoListen,
+      tone: "listen",
     },
     {
-      icon: widthMode === "wide" ? PanelRightClose : PanelRightOpen,
-      title: widthMode === "wide" ? "Riduci pannello" : "Allarga pannello",
-      onClick: () =>
-        setWidthMode((prev) => (prev === "wide" ? "default" : "wide")),
-      active: widthMode === "wide",
+      icon:
+        viewMode === "focus"
+          ? Minimize2
+          : widthMode === "wide"
+            ? PanelRightClose
+            : PanelRightOpen,
+      title:
+        viewMode === "focus"
+          ? "Esci da solo assistente"
+          : widthMode === "wide"
+            ? "Riduci pannello"
+            : "Allarga pannello",
+      onClick: () => {
+        if (viewMode === "focus") {
+          setViewMode("dock");
+          return;
+        }
+        setWidthMode((prev) => (prev === "wide" ? "default" : "wide"));
+      },
+      active: widthMode === "wide" || viewMode === "focus",
+      tone: "layout",
     },
-    { icon: Eraser, title: "Pulisci", onClick: handleClear, active: false },
+    {
+      icon: viewMode === "focus" ? PanelRightOpen : Maximize2,
+      title:
+        viewMode === "focus"
+          ? "Torna al pannello laterale"
+          : "Apri in solo assistente",
+      onClick: () =>
+        setViewMode((prev) => (prev === "focus" ? "dock" : "focus")),
+      active: viewMode === "focus",
+      tone: "layout",
+    },
+    {
+      icon: Eraser,
+      title: "Pulisci",
+      onClick: handleClear,
+      active: false,
+      tone: "neutral",
+    },
     {
       icon: X,
       title: "Chiudi",
-      onClick: () => {
-        stopVoice();
-        clearVoiceAutoSendTimer();
-        pendingAskContextRef.current = null;
-        sendInputModeRef.current = "text";
-        inputOriginRef.current = "text";
-        lastVoiceTranscriptRef.current = "";
-        lastVoiceTranscriptAtRef.current = 0;
-        voiceDraftRef.current = "";
-        inputValueRef.current = "";
-        setAutoListen(false);
-        setVoiceSessionActive(false);
-        setVoiceSessionStatus("idle");
-        try {
-          recognitionRef.current?.stop?.();
-        } catch {
-          //
-        }
-        setOpen(false);
-      },
+      onClick: closeWidget,
       active: false,
+      tone: "danger",
     },
   ];
 
-  const panelWidthClass = widthMode === "wide" ? "w-[900px]" : "w-[720px]";
+  const panelWidthClass =
+    widthMode === "wide" ? "w-[860px]" : "w-[700px]";
 
   const voiceUi = useMemo(() => {
     if (!voiceRuntime.listenSupported) {
       return {
         label: "Solo testo operativo",
         shortLabel: "Solo testo",
-        hint: "In questo browser la voce premium non è ancora attiva e il fallback vocale non è disponibile.",
-        providerHint: voiceRuntime.providerLabel,
-        profileHint: voiceRuntime.profileLabel,
+        hint: "Voce locale in preparazione. In questo browser resta disponibile il testo.",
         dotClass: "bg-white/35",
-        pillClass: "border-white/10 bg-white/[0.05] text-white/62",
+        pillClass: "border-white/10 bg-white/[0.05] text-white/68",
         footerBadgeClass: "border-white/10 bg-white/[0.05] text-white/72",
       };
     }
@@ -2231,10 +2263,8 @@ export default function AssistantWidget() {
     if (voiceSessionStatus === "error") {
       return {
         label: "Microfono da controllare",
-        shortLabel: "Controllo microfono",
-        hint: "Verifica i permessi del browser o la disponibilità del microfono.",
-        providerHint: voiceRuntime.providerLabel,
-        profileHint: voiceRuntime.profileLabel,
+        shortLabel: "Microfono",
+        hint: "Controlla permessi browser o disponibilità del microfono.",
         dotClass:
           "bg-rose-400 shadow-[0_0_14px_rgba(244,63,94,0.6)]",
         pillClass:
@@ -2247,10 +2277,8 @@ export default function AssistantWidget() {
     if (voiceSessionStatus === "processing") {
       return {
         label: "Sto preparando la risposta",
-        shortLabel: "Risposta in arrivo",
-        hint: "Sto leggendo la richiesta e costruendo una risposta sulla schermata attiva.",
-        providerHint: voiceRuntime.providerLabel,
-        profileHint: voiceRuntime.profileLabel,
+        shortLabel: "Risposta",
+        hint: "Sto leggendo la richiesta sulla schermata attiva.",
         dotClass:
           "bg-violet-300 shadow-[0_0_14px_rgba(196,181,253,0.55)]",
         pillClass:
@@ -2263,10 +2291,8 @@ export default function AssistantWidget() {
     if (voiceSessionStatus === "autosending") {
       return {
         label: "Invio della richiesta",
-        shortLabel: "Invio in corso",
-        hint: "Ho raccolto il comando. Lo sto inviando adesso.",
-        providerHint: voiceRuntime.providerLabel,
-        profileHint: voiceRuntime.profileLabel,
+        shortLabel: "Invio",
+        hint: "Comando raccolto e inviato.",
         dotClass:
           "bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.75)]",
         pillClass:
@@ -2280,9 +2306,7 @@ export default function AssistantWidget() {
       return {
         label: "Ti sto ascoltando",
         shortLabel: "In ascolto",
-        hint: "Parla con calma. Quando ti fermi, preparo l’invio in automatico.",
-        providerHint: voiceRuntime.providerLabel,
-        profileHint: voiceRuntime.profileLabel,
+        hint: "Parla con calma. Quando ti fermi preparo l’invio.",
         dotClass:
           "bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.75)]",
         pillClass:
@@ -2294,17 +2318,9 @@ export default function AssistantWidget() {
 
     if (autoListen) {
       return {
-        label: voiceRuntime.premiumAvailable
-          ? "Voice premium pronta"
-          : "Fallback voce pronto",
-        shortLabel: voiceRuntime.premiumAvailable
-          ? "Premium pronta"
-          : "Fallback pronto",
-        hint: voiceRuntime.canUseWakeWord
-          ? `Di' “${WAKE_WORD}” e poi la richiesta. Ti seguo direttamente sulla pagina aperta.`
-          : "La modalità voce è pronta appena il motore sarà disponibile.",
-        providerHint: voiceRuntime.providerLabel,
-        profileHint: voiceRuntime.profileLabel,
+        label: "Voce pronta",
+        shortLabel: "Voce pronta",
+        hint: `Di' “${WAKE_WORD}” e poi la richiesta.`,
         dotClass:
           "bg-cyan-300 shadow-[0_0_14px_rgba(103,232,249,0.45)]",
         pillClass:
@@ -2316,12 +2332,8 @@ export default function AssistantWidget() {
 
     return {
       label: "Voce pronta",
-      shortLabel: voiceRuntime.premiumAvailable ? "Premium pronta" : "Voce pronta",
-      hint: voiceRuntime.premiumAvailable
-        ? "Architettura premium pronta. In questo step resta attivo il fallback corrente dove disponibile."
-        : "Fallback browser disponibile. Struttura premium pronta per il prossimo step.",
-      providerHint: voiceRuntime.providerLabel,
-      profileHint: voiceRuntime.profileLabel,
+      shortLabel: "Voce pronta",
+      hint: "Fallback browser disponibile. Struttura local-first pronta per il prossimo step.",
       dotClass: "bg-white/45",
       pillClass: "border-white/10 bg-white/[0.05] text-white/72",
       footerBadgeClass: "border-white/10 bg-white/[0.05] text-white/72",
@@ -2329,6 +2341,16 @@ export default function AssistantWidget() {
   }, [voiceRuntime, voiceSessionStatus, voiceSessionActive, autoListen]);
 
   if (!isAdminRoute) return null;
+
+  const rootWrapClass =
+    viewMode === "focus"
+      ? "fixed inset-0 z-[9999] flex items-center justify-center bg-[rgba(2,6,18,0.72)] p-5 backdrop-blur-[10px]"
+      : "fixed right-5 bottom-5 z-[9999] flex justify-end";
+
+  const panelShellClass =
+    viewMode === "focus"
+      ? "relative w-[min(1160px,96vw)] h-[min(92vh,980px)]"
+      : `relative ${panelWidthClass} max-w-[96vw] h-[88vh]`;
 
   return (
     <>
@@ -2338,13 +2360,11 @@ export default function AssistantWidget() {
             type="button"
             onClick={() => setOpen(true)}
             aria-label="Apri assistente"
-            className={`group relative flex items-center gap-3 rounded-full border px-4 py-3 text-[14px] font-semibold transition-all backdrop-blur-xl
-              ${
-                restaurantId
-                  ? "border-white/14 bg-white/10 text-white shadow-[0_18px_60px_rgba(0,0,0,0.45)] hover:bg-white/14"
-                  : "border-white/10 bg-white/5 text-white/70"
-              }
-            `}
+            className={`group relative flex items-center gap-3 rounded-full border px-4 py-3 text-[14px] font-semibold transition-all backdrop-blur-xl ${
+              restaurantId
+                ? "border-white/14 bg-white/10 text-white shadow-[0_18px_60px_rgba(0,0,0,0.45)] hover:bg-white/14"
+                : "border-white/10 bg-white/5 text-white/70"
+            }`}
             title={
               restaurantId
                 ? "Apri assistente"
@@ -2352,12 +2372,14 @@ export default function AssistantWidget() {
             }
           >
             <span className="absolute inset-0 rounded-full bg-[radial-gradient(circle_at_20%_20%,rgba(56,189,248,0.22),transparent_45%),radial-gradient(circle_at_80%_80%,rgba(139,92,246,0.18),transparent_40%)] pointer-events-none" />
-            <span className="relative flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-black/35 shadow-[0_0_24px_rgba(56,189,248,0.22)]">
-              <Bot className="h-4.5 w-4.5 text-cyan-200" />
+            <span className="relative flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/35 shadow-[0_0_24px_rgba(56,189,248,0.22)]">
+              <Bot className="h-5 w-5 text-cyan-200" />
             </span>
             <span className="relative flex flex-col items-start leading-tight">
               <span className="text-[13px] font-semibold">WePax</span>
-              <span className="text-[11px] text-white/58">Supporto operativo</span>
+              <span className="text-[11px] text-white/58">
+                Assistente operativo
+              </span>
             </span>
             {restaurantId && (
               <span className="relative h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.7)]" />
@@ -2369,412 +2391,373 @@ export default function AssistantWidget() {
       <AnimatePresence>
         {open && (
           <motion.div
-            className="fixed right-5 bottom-5 z-[9999] flex justify-end"
-            initial={{ opacity: 0, scale: 0.97, x: 18, y: 16 }}
+            className={rootWrapClass}
+            initial={{ opacity: 0, scale: 0.985, x: viewMode === "focus" ? 0 : 18, y: viewMode === "focus" ? 0 : 16 }}
             animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
-            exit={{ opacity: 0, scale: 0.97, x: 18, y: 16 }}
+            exit={{ opacity: 0, scale: 0.985, x: viewMode === "focus" ? 0 : 18, y: viewMode === "focus" ? 0 : 16 }}
             transition={{ type: "spring", stiffness: 250, damping: 24 }}
           >
-            <div
-              className={`relative ${panelWidthClass} max-w-[96vw] h-[90vh] overflow-hidden rounded-[26px] border border-white/12 bg-[linear-gradient(180deg,rgba(8,13,28,0.98)_0%,rgba(4,8,20,0.99)_52%,rgba(3,6,16,1)_100%)] text-slate-50 shadow-[0_30px_120px_rgba(0,0,0,0.62)] backdrop-blur-2xl flex flex-col`}
-            >
-              <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(56,189,248,0.14),transparent_28%),radial-gradient(circle_at_top_right,rgba(99,102,241,0.12),transparent_26%),radial-gradient(circle_at_bottom_right,rgba(16,185,129,0.08),transparent_24%)]" />
-              <div className={`pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-r ${accent.ring}`} />
+            <div className={panelShellClass}>
+              <div className="relative h-full overflow-hidden rounded-[28px] border border-white/12 bg-[linear-gradient(180deg,rgba(8,13,28,0.985)_0%,rgba(4,8,20,0.995)_52%,rgba(3,6,16,1)_100%)] text-slate-50 shadow-[0_30px_120px_rgba(0,0,0,0.62)] backdrop-blur-2xl flex flex-col">
+                <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(56,189,248,0.12),transparent_28%),radial-gradient(circle_at_top_right,rgba(99,102,241,0.11),transparent_26%),radial-gradient(circle_at_bottom_right,rgba(16,185,129,0.08),transparent_24%)]" />
+                <div className={`pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-r ${accent.ring}`} />
 
-              <header className="relative flex items-start justify-between border-b border-white/10 bg-white/[0.04] px-4 py-3">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/12 bg-white/[0.06] shadow-[0_0_28px_rgba(56,189,248,0.12)]">
-                    <Bot className="h-4.5 w-4.5 text-cyan-200" />
-                    <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.75)]" />
-                  </div>
-
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h2 className="truncate text-[15px] font-semibold tracking-[0.01em] text-white">
-                        WePax Assistant
-                      </h2>
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-medium ${voiceUi.pillClass}`}
-                      >
-                        <span className={`h-1.5 w-1.5 rounded-full ${voiceUi.dotClass}`} />
-                        <span>{voiceUi.shortLabel}</span>
-                      </span>
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] text-white/62">
-                        <Waves className="h-3 w-3" />
-                        <span>{voiceRuntime.providerLabel}</span>
-                      </span>
+                <header className="relative flex items-start justify-between border-b border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.02))] px-5 py-4">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-[18px] border border-white/12 bg-white/[0.06] shadow-[0_0_28px_rgba(56,189,248,0.12)]">
+                      <Bot className="h-5 w-5 text-cyan-200" />
+                      <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.75)]" />
                     </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-white/62">
-                      <span>
-                        {restaurantId
-                          ? "Pronta per aiutarti"
-                          : "Seleziona un ristorante per iniziare"}
-                      </span>
-                      <span className="h-1 w-1 rounded-full bg-white/25" />
-                      <span className="text-white/72">{moduleLabel(currentModuleKey)}</span>
-                      {restaurantId && (
-                        <>
-                          <span className="h-1 w-1 rounded-full bg-white/25" />
-                          <span className="inline-flex items-center gap-1 text-emerald-300/85">
-                            <Sparkles className="h-3 w-3" />
-                            Live
-                          </span>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
 
-                <div className="ml-3 flex items-center gap-1">
-                  {headerButtons.map((btn, idx) => {
-                    const Icon = btn.icon;
-                    return (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={btn.onClick}
-                        title={btn.title}
-                        aria-label={btn.title}
-                        className={`flex h-7.5 w-7.5 items-center justify-center rounded-full border transition-all ${
-                          btn.active
-                            ? "border-cyan-300/35 bg-cyan-400/12 text-cyan-100 shadow-[0_0_18px_rgba(56,189,248,0.18)]"
-                            : "border-white/12 bg-white/[0.05] text-white/78 hover:border-cyan-300/18 hover:bg-white/[0.09] hover:text-white hover:shadow-[0_0_16px_rgba(56,189,248,0.10)]"
-                        }`}
-                      >
-                        <Icon className="h-3.5 w-3.5" />
-                      </button>
-                    );
-                  })}
-                </div>
-              </header>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="truncate text-[16px] font-semibold tracking-[0.01em] text-white">
+                          WePax Assistant
+                        </h2>
 
-              <div className="relative border-b border-white/10 bg-white/[0.03]">
-                <div className="flex items-center justify-between px-4 pb-1.5 pt-2">
-                  <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.14em] text-white/45">
-                    <span>Azioni rapide</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 text-[10px] text-white/56">
-                    <span className={`h-1.5 w-1.5 rounded-full ${voiceUi.dotClass}`} />
-                    <span>{voiceUi.label}</span>
-                  </div>
-                </div>
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-medium ${voiceUi.pillClass}`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${voiceUi.dotClass}`}
+                          />
+                          <span>{voiceUi.shortLabel}</span>
+                        </span>
 
-                <div className="px-4 pb-2.5">
-                  <div className="mb-2 rounded-2xl border border-white/10 bg-white/[0.035] px-3 py-2">
-                    <div className="flex items-start gap-2 text-[11px] text-white/74">
-                      <span
-                        className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${voiceUi.footerBadgeClass}`}
-                      >
-                        <Mic className="h-3 w-3" />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="font-medium text-white/88">{voiceUi.shortLabel}</div>
-                        <div className="mt-0.5 line-clamp-2 text-white/56">{voiceUi.hint}</div>
-                        <div className="mt-1 flex flex-wrap gap-1.5 text-[10px] text-white/45">
-                          <span>{voiceRuntime.profileLabel}</span>
-                          <span className="h-1 w-1 rounded-full bg-white/20" />
-                          <span>
-                            {voiceRuntime.tier === "premium"
-                              ? "Tier premium"
-                              : "Tier fallback"}
-                          </span>
-                        </div>
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] text-white/66">
+                          <Waves className="h-3 w-3" />
+                          <span>{voiceRuntime.providerLabel}</span>
+                        </span>
+                      </div>
+
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-white/62">
+                        <span>
+                          {restaurantId
+                            ? "Pronta per aiutarti"
+                            : "Seleziona un ristorante per iniziare"}
+                        </span>
+                        <span className="h-1 w-1 rounded-full bg-white/25" />
+                        <span className="text-white/76">
+                          {moduleLabel(currentModuleKey)}
+                        </span>
+                        {restaurantId && (
+                          <>
+                            <span className="h-1 w-1 rounded-full bg-white/25" />
+                            <span className="inline-flex items-center gap-1 text-emerald-300/85">
+                              <Sparkles className="h-3 w-3" />
+                              Live
+                            </span>
+                          </>
+                        )}
+                        {viewMode === "focus" && (
+                          <>
+                            <span className="h-1 w-1 rounded-full bg-white/25" />
+                            <span className="text-cyan-200/90">Solo assistente</span>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap gap-1.5">
-                    {(
-                      ["reservations", "service", "control", "staff", "events"] as QuickCategoryKey[]
-                    ).map((key) => {
-                      const openCat = activeQuickCategory === key;
+                  <div className="ml-4 flex flex-wrap items-center justify-end gap-2">
+                    {headerButtons.map((btn, idx) => {
+                      const Icon = btn.icon;
                       return (
                         <button
-                          key={key}
+                          key={idx}
                           type="button"
-                          onClick={() => setActiveQuickCategory(key)}
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] transition-all ${
-                            openCat
-                              ? "border-cyan-300/28 bg-cyan-300/12 text-white shadow-[0_0_18px_rgba(56,189,248,0.10)]"
-                              : "border-white/12 bg-white/[0.05] text-white/72 hover:border-cyan-300/18 hover:bg-white/[0.08] hover:text-white"
-                          }`}
+                          onClick={btn.onClick}
+                          title={btn.title}
+                          aria-label={btn.title}
+                          className={`flex h-9 w-9 items-center justify-center rounded-2xl border transition-all ${headerButtonClass(
+                            btn.tone,
+                            btn.active,
+                          )}`}
                         >
-                          <span className="font-medium">{quickCategoryLabel(key)}</span>
-                          <ChevronsUpDown className="h-3 w-3" />
+                          <Icon className="h-4.5 w-4.5" />
                         </button>
                       );
                     })}
                   </div>
+                </header>
 
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {quickActionsByCategory[activeQuickCategory].map((act) => {
-                      const Icon = act.icon;
-                      const isCurrent = isPathSelected(pathname, act.to);
-                      const isSelected =
-                        lastQuickActionTo === act.to || isCurrent;
+                <div className="relative border-b border-white/8 bg-white/[0.02] px-5 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.045] px-2.5 py-1 text-[10px] text-white/74">
+                        <span className={`h-1.5 w-1.5 rounded-full ${voiceUi.dotClass}`} />
+                        <span>{voiceUi.label}</span>
+                      </span>
+
+                      <span className="text-[11px] text-white/46">
+                        {voiceUi.hint}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowUtilityBar((prev) => !prev)}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] text-white/74 transition-all hover:border-cyan-300/18 hover:bg-white/[0.08] hover:text-white"
+                    >
+                      <span>{showUtilityBar ? "Riduci scorciatoie" : "Scorciatoie"}</span>
+                      <ChevronsUpDown className="h-3 w-3" />
+                    </button>
+                  </div>
+
+                  {showUtilityBar && (
+                    <div className="mt-3 space-y-2.5">
+                      <div className="flex flex-wrap gap-1.5">
+                        {(
+                          ["reservations", "service", "control", "staff", "events"] as QuickCategoryKey[]
+                        ).map((key) => {
+                          const openCat = activeQuickCategory === key;
+                          return (
+                            <button
+                              key={key}
+                              type="button"
+                              onClick={() => setActiveQuickCategory(key)}
+                              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] transition-all ${
+                                openCat
+                                  ? "bg-white/[0.12] text-white"
+                                  : "bg-white/[0.04] text-white/66 hover:bg-white/[0.08] hover:text-white"
+                              }`}
+                            >
+                              <span>{quickCategoryLabel(key)}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5">
+                        {quickActionsByCategory[activeQuickCategory].map((act) => {
+                          const Icon = act.icon;
+                          const isCurrent = isPathSelected(pathname, act.to);
+                          const isSelected =
+                            lastQuickActionTo === act.to || isCurrent;
+
+                          return (
+                            <button
+                              key={act.label}
+                              type="button"
+                              onClick={() => handleQuickAction(act)}
+                              title={act.hint}
+                              className={`group inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] transition-all ${
+                                isSelected
+                                  ? "bg-cyan-300/14 text-white shadow-[0_0_18px_rgba(56,189,248,0.10)]"
+                                  : "bg-white/[0.045] text-white/78 hover:bg-white/[0.085] hover:text-white"
+                              }`}
+                            >
+                              <Icon className="h-3.5 w-3.5" />
+                              <span>{act.label}</span>
+                              {isCurrent && (
+                                <span className="h-1.5 w-1.5 rounded-full bg-cyan-200 shadow-[0_0_10px_rgba(103,232,249,0.7)]" />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {error && (
+                  <div className="relative border-b border-amber-300/14 bg-amber-300/8 px-5 py-2 text-[12px] text-amber-100/92">
+                    {error}
+                  </div>
+                )}
+
+                <div className="relative flex min-h-0 flex-1 flex-col px-5 py-4">
+                  <div
+                    ref={scrollRef}
+                    className="custom-scroll relative flex-1 space-y-3 overflow-y-auto pr-1 text-[15px] leading-relaxed"
+                    role="log"
+                    aria-live="polite"
+                    aria-label="Messaggi della chat"
+                  >
+                    {messages.map((msg) => {
+                      const isAssistantNormal =
+                        msg.role === "assistant" &&
+                        msg.kind === "normal" &&
+                        !!msg.content?.trim();
+                      const canFeedback =
+                        isAssistantNormal &&
+                        msg.id !== "welcome" &&
+                        msg.id !== "help";
+                      const fbVal: FeedbackRating = feedbackByMsgId[msg.id] ?? 0;
+
+                      const suggested = isAssistantNormal
+                        ? deriveSuggestedTarget(msg)
+                        : null;
+                      const ctaLabel = suggested
+                        ? labelForSuggestedNav(suggested)
+                        : null;
 
                       return (
-                        <button
-                          key={act.label}
-                          type="button"
-                          onClick={() => handleQuickAction(act)}
-                          title={act.hint}
-                          className={`group inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] transition-all ${
-                            isSelected
-                              ? "border-cyan-300/28 bg-cyan-300/12 text-white shadow-[0_0_18px_rgba(56,189,248,0.12)]"
-                              : "border-white/12 bg-white/[0.06] text-white/88 hover:border-cyan-300/20 hover:bg-white/[0.08] hover:text-white"
-                          }`}
+                        <MessageBubble
+                          key={msg.id}
+                          role={msg.role}
+                          isSystem={msg.kind !== "normal"}
+                          showFeedback={canFeedback}
+                          feedbackValue={fbVal}
+                          onFeedback={(rating) => void handleFeedback(msg, rating)}
+                          ctaLabel={ctaLabel || undefined}
+                          onCtaClick={
+                            suggested
+                              ? () => {
+                                  navigate(suggested);
+                                }
+                              : undefined
+                          }
                         >
-                          <span
-                            className={`flex h-4.5 w-4.5 items-center justify-center rounded-full transition-all ${
+                          {msg.content}
+                        </MessageBubble>
+                      );
+                    })}
+
+                    {loading && (
+                      <div className="flex justify-start">
+                        <div className="inline-flex items-center gap-2 rounded-2xl bg-white/[0.07] px-3 py-2 text-[13px] text-white/90 backdrop-blur-md">
+                          <span className="relative flex h-2.5 w-2.5">
+                            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-300 opacity-70" />
+                            <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-cyan-200" />
+                          </span>
+                          <span>Sto preparando la risposta…</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {unseenCount > 0 && !isAtBottom && (
+                      <button
+                        type="button"
+                        onClick={scrollToBottom}
+                        className="sticky bottom-3 ml-auto mr-1 block rounded-full border border-white/14 bg-black/52 px-3 py-1.5 text-[11px] text-white shadow-[0_18px_50px_rgba(0,0,0,0.35)] backdrop-blur-xl transition-all hover:bg-black/64"
+                        title="Vai all’ultima risposta"
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <ChevronDown className="h-3.5 w-3.5" />
+                          Nuove risposte {unseenCount > 1 ? `(${unseenCount})` : ""}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <footer className="relative border-t border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.025),rgba(255,255,255,0.04))] px-5 pb-4 pt-3">
+                  {showUtilityBar && (
+                    <div className="mb-2 flex flex-wrap gap-1.5">
+                      {QUICK_COMMANDS.map((cmd) => {
+                        const Icon = cmd.icon;
+                        const isSelected = lastQuickCommandCmd === cmd.cmd;
+
+                        return (
+                          <button
+                            key={cmd.cmd}
+                            type="button"
+                            onClick={() => handleQuickCommandClick(cmd)}
+                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] transition-all ${
                               isSelected
-                                ? "bg-cyan-300/16 text-cyan-100 shadow-[0_0_12px_rgba(56,189,248,0.14)]"
-                                : "bg-black/28 text-cyan-200"
+                                ? "bg-cyan-300/14 text-white shadow-[0_0_18px_rgba(56,189,248,0.10)]"
+                                : "bg-white/[0.045] text-white/72 hover:bg-white/[0.085] hover:text-white"
                             }`}
                           >
                             <Icon className="h-3 w-3" />
-                          </span>
-                          <span className="font-medium">{act.label}</span>
-                          {isCurrent && (
-                            <span className="h-1.5 w-1.5 rounded-full bg-cyan-200 shadow-[0_0_10px_rgba(103,232,249,0.7)]" />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-
-              {error && (
-                <div className="relative border-b border-amber-300/14 bg-amber-300/8 px-4 py-2 text-[12px] text-amber-100/92">
-                  {error}
-                </div>
-              )}
-
-              <div className="relative flex min-h-0 flex-1 flex-col px-4 py-3">
-                <div
-                  ref={scrollRef}
-                  className="custom-scroll relative flex-1 space-y-3 overflow-y-auto pr-1 text-[15px] leading-relaxed"
-                  role="log"
-                  aria-live="polite"
-                  aria-label="Messaggi della chat"
-                >
-                  {messages.map((msg) => {
-                    const isAssistantNormal =
-                      msg.role === "assistant" &&
-                      msg.kind === "normal" &&
-                      !!msg.content?.trim();
-                    const canFeedback =
-                      isAssistantNormal &&
-                      msg.id !== "welcome" &&
-                      msg.id !== "help";
-                    const fbVal: FeedbackRating = feedbackByMsgId[msg.id] ?? 0;
-
-                    const suggested = isAssistantNormal
-                      ? deriveSuggestedTarget(msg)
-                      : null;
-                    const ctaLabel = suggested
-                      ? labelForSuggestedNav(suggested)
-                      : null;
-
-                    return (
-                      <MessageBubble
-                        key={msg.id}
-                        role={msg.role}
-                        isSystem={msg.kind !== "normal"}
-                        showFeedback={canFeedback}
-                        feedbackValue={fbVal}
-                        onFeedback={(rating) => void handleFeedback(msg, rating)}
-                        ctaLabel={ctaLabel || undefined}
-                        onCtaClick={
-                          suggested
-                            ? () => {
-                                navigate(suggested);
-                              }
-                            : undefined
-                        }
-                      >
-                        {msg.content}
-                      </MessageBubble>
-                    );
-                  })}
-
-                  {loading && (
-                    <div className="flex justify-start">
-                      <div className="inline-flex items-center gap-2 rounded-2xl border border-white/12 bg-white/[0.07] px-3 py-2 text-[13px] text-white/90 backdrop-blur-md">
-                        <span className="relative flex h-2.5 w-2.5">
-                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-300 opacity-70" />
-                          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-cyan-200" />
-                        </span>
-                        <span>Sto preparando la risposta…</span>
-                      </div>
+                            <span>{cmd.label}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
 
-                  {unseenCount > 0 && !isAtBottom && (
+                  <div className="flex items-end gap-3">
                     <button
                       type="button"
-                      onClick={scrollToBottom}
-                      className="sticky bottom-3 ml-auto mr-1 block rounded-full border border-white/14 bg-black/52 px-3 py-1.5 text-[11px] text-white shadow-[0_18px_50px_rgba(0,0,0,0.35)] backdrop-blur-xl transition-all hover:bg-black/64"
-                      title="Vai all’ultima risposta"
+                      onClick={toggleListen}
+                      disabled={!voiceRuntime.listenSupported}
+                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[18px] transition-all ${
+                        !voiceRuntime.listenSupported
+                          ? "cursor-not-allowed bg-white/[0.03] text-white/28"
+                          : autoListen
+                            ? voiceSessionActive
+                              ? "bg-emerald-400/18 text-emerald-100 shadow-[0_0_24px_rgba(16,185,129,0.16)]"
+                              : "bg-cyan-400/18 text-cyan-50 shadow-[0_0_24px_rgba(56,189,248,0.14)]"
+                            : "bg-white/[0.06] text-white/82 hover:bg-white/[0.11] hover:text-white"
+                      }`}
+                      title={
+                        !voiceRuntime.listenSupported
+                          ? "Voce non disponibile in questo browser"
+                          : autoListen
+                            ? voiceSessionActive
+                              ? "Ti sto ascoltando"
+                              : voiceRuntime.canUseWakeWord
+                                ? `Voice mode pronto. Di' "${WAKE_WORD}"`
+                                : "Voice mode pronto"
+                            : "Attiva voice mode"
+                      }
+                      aria-label="Microfono"
                     >
-                      <span className="inline-flex items-center gap-2">
-                        <ChevronDown className="h-3.5 w-3.5" />
-                        Nuove risposte {unseenCount > 1 ? `(${unseenCount})` : ""}
-                      </span>
+                      {autoListen ? (
+                        <Mic className="h-4.5 w-4.5" />
+                      ) : (
+                        <MicOff className="h-4.5 w-4.5" />
+                      )}
                     </button>
-                  )}
-                </div>
-              </div>
 
-              <footer className="relative border-t border-white/10 bg-white/[0.04] px-4 pb-3 pt-2.5">
-                <div className="mb-2 flex flex-wrap gap-1.5">
-                  {QUICK_COMMANDS.map((cmd) => {
-                    const Icon = cmd.icon;
-                    const isSelected = lastQuickCommandCmd === cmd.cmd;
-
-                    return (
-                      <button
-                        key={cmd.cmd}
-                        type="button"
-                        onClick={() => handleQuickCommandClick(cmd)}
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] transition-all ${
-                          isSelected
-                            ? "border-cyan-300/28 bg-cyan-300/12 text-white shadow-[0_0_18px_rgba(56,189,248,0.10)]"
-                            : "border-white/12 bg-white/[0.06] text-white/78 hover:border-cyan-300/20 hover:bg-white/[0.09] hover:text-white"
-                        }`}
-                      >
-                        <Icon
-                          className={`h-3 w-3 ${
-                            isSelected ? "text-cyan-100" : "text-cyan-200"
-                          }`}
-                        />
-                        <span>{cmd.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="mb-2 flex flex-wrap items-center gap-1.5">
-                  <span
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-medium ${voiceUi.footerBadgeClass}`}
-                  >
-                    <span className={`h-1.5 w-1.5 rounded-full ${voiceUi.dotClass}`} />
-                    <span>{voiceUi.shortLabel}</span>
-                  </span>
-
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] text-white/70">
-                    <Waves className="h-3 w-3" />
-                    <span>{voiceRuntime.providerLabel}</span>
-                  </span>
-
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] text-white/70">
-                    <span>{voiceRuntime.profileLabel}</span>
-                  </span>
-
-                  {autoListen && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] text-white/70">
-                      <Mic className="h-3 w-3" />
-                      <span>
-                        {voiceSessionActive
-                          ? "Comando vocale aperto"
-                          : voiceRuntime.canUseWakeWord
-                            ? `Richiamo “${WAKE_WORD}” attivo`
-                            : "Motore voce in attesa"}
-                      </span>
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex items-end gap-2">
-                  <button
-                    type="button"
-                    onClick={toggleListen}
-                    disabled={!voiceRuntime.listenSupported}
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border transition-all ${
-                      !voiceRuntime.listenSupported
-                        ? "cursor-not-allowed border-white/8 bg-white/[0.02] text-white/28"
-                        : autoListen
-                          ? voiceSessionActive
-                            ? "border-emerald-300/25 bg-emerald-400/12 text-emerald-100 shadow-[0_0_22px_rgba(16,185,129,0.16)]"
-                            : "border-cyan-300/25 bg-cyan-400/12 text-cyan-50 shadow-[0_0_22px_rgba(56,189,248,0.14)]"
-                          : "border-white/12 bg-white/[0.06] text-white/82 hover:border-cyan-300/18 hover:bg-white/[0.1] hover:text-white"
-                    }`}
-                    title={
-                      !voiceRuntime.listenSupported
-                        ? "Voce non disponibile in questo browser"
-                        : autoListen
-                          ? voiceSessionActive
-                            ? "Ti sto ascoltando"
-                            : voiceRuntime.canUseWakeWord
-                              ? `Voice mode pronto. Di' "${WAKE_WORD}"`
-                              : "Voice mode pronto"
-                          : "Attiva voice mode"
-                    }
-                    aria-label="Microfono"
-                  >
-                    {autoListen ? (
-                      <Mic className="h-4 w-4" />
-                    ) : (
-                      <MicOff className="h-4 w-4" />
-                    )}
-                  </button>
-
-                  <div className="flex-1">
-                    <div className="rounded-[22px] border border-white/12 bg-black/32 p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
-                      <textarea
-                        ref={inputRef}
-                        value={input}
-                        onChange={(e) => {
-                          const nextValue = e.target.value;
-                          clearVoiceAutoSendTimer();
-                          inputOriginRef.current = "text";
-                          setInput(nextValue);
-                          inputValueRef.current = nextValue;
-                          voiceDraftRef.current = nextValue;
-                          if (autoListen && !loadingRef.current) {
-                            setVoiceSessionActive(false);
-                            setVoiceSessionStatus("ready");
+                    <div className="flex-1">
+                      <div className="rounded-[24px] border border-white/12 bg-[linear-gradient(180deg,rgba(255,255,255,0.045),rgba(255,255,255,0.025))] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+                        <textarea
+                          ref={inputRef}
+                          value={input}
+                          onChange={(e) => {
+                            const nextValue = e.target.value;
+                            clearVoiceAutoSendTimer();
+                            inputOriginRef.current = "text";
+                            setInput(nextValue);
+                            inputValueRef.current = nextValue;
+                            voiceDraftRef.current = nextValue;
+                            if (autoListen && !loadingRef.current) {
+                              setVoiceSessionActive(false);
+                              setVoiceSessionStatus("ready");
+                            }
+                          }}
+                          onKeyDown={handleKeyDown}
+                          placeholder={
+                            autoListen && voiceRuntime.canUseWakeWord
+                              ? `Scrivi oppure di' "${WAKE_WORD}" e poi la richiesta`
+                              : "Scrivi una richiesta operativa sulla schermata aperta"
                           }
-                        }}
-                        onKeyDown={handleKeyDown}
-                        placeholder={
-                          autoListen && voiceRuntime.canUseWakeWord
-                            ? `Scrivi oppure di' "${WAKE_WORD}" e poi la richiesta`
-                            : "Scrivi una richiesta operativa sulla schermata aperta"
-                        }
-                        rows={3}
-                        className="min-h-[92px] w-full resize-none rounded-[16px] border border-white/8 bg-white/[0.05] px-3 py-2.5 text-[14px] leading-6 text-white placeholder:text-white/42 outline-none transition-all focus:border-cyan-300/22 focus:bg-white/[0.07]"
-                        aria-label="Input chat"
-                      />
+                          rows={3}
+                          className="min-h-[84px] w-full resize-none rounded-[18px] border-0 bg-transparent px-4 py-3 text-[14px] leading-6 text-white placeholder:text-white/38 outline-none"
+                          aria-label="Input chat"
+                        />
+                      </div>
+
+                      <div className="mt-1.5 flex items-center justify-between gap-3 px-1 text-[10px] text-white/42">
+                        <div className="line-clamp-1">{voiceUi.hint}</div>
+                        <div className="shrink-0">
+                          {autoListen
+                            ? voiceSessionActive
+                              ? "Ti ascolto"
+                              : voiceRuntime.canUseWakeWord
+                                ? `In attesa di “${WAKE_WORD}”`
+                                : voiceRuntime.statusLabel
+                            : ""}
+                        </div>
+                      </div>
                     </div>
-                  </div>
 
-                  <button
-                    type="button"
-                    onClick={handleSend}
-                    disabled={loading || !input.trim()}
-                    className="mb-0.5 inline-flex h-10 items-center gap-2 rounded-2xl border border-cyan-200/25 bg-[linear-gradient(135deg,#67e8f9_0%,#38bdf8_42%,#0ea5e9_100%)] px-4 text-[13px] font-semibold text-slate-950 shadow-[0_16px_34px_rgba(14,165,233,0.24)] transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
-                    aria-label="Invia"
-                  >
-                    <SendHorizonal className="h-4 w-4" />
-                    <span className="text-slate-950">Invia</span>
-                  </button>
-                </div>
-
-                <div className="mt-1.5 flex items-center justify-between gap-3 text-[10px]">
-                  <div className="line-clamp-1 text-white/52">{voiceUi.hint}</div>
-                  <div className="shrink-0 text-white/40">
-                    {autoListen
-                      ? voiceSessionActive
-                        ? "Ti ascolto"
-                        : voiceRuntime.canUseWakeWord
-                          ? `In attesa di “${WAKE_WORD}”`
-                          : voiceRuntime.statusLabel
-                      : ""}
+                    <button
+                      type="button"
+                      onClick={handleSend}
+                      disabled={loading || !input.trim()}
+                      className="inline-flex h-11 items-center gap-2 rounded-[18px] bg-[linear-gradient(135deg,#67e8f9_0%,#38bdf8_42%,#0ea5e9_100%)] px-5 text-[13px] font-semibold text-slate-950 shadow-[0_16px_34px_rgba(14,165,233,0.24)] transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
+                      aria-label="Invia"
+                    >
+                      <SendHorizonal className="h-4 w-4" />
+                      <span>Invia</span>
+                    </button>
                   </div>
-                </div>
-              </footer>
+                </footer>
+              </div>
             </div>
           </motion.div>
         )}
@@ -2826,10 +2809,10 @@ function MessageBubble({
   const isUser = role === "user";
 
   const userClasses =
-    "border border-white/12 bg-[linear-gradient(135deg,rgba(45,212,191,0.96),rgba(34,197,94,0.88))] text-slate-950 shadow-[0_18px_36px_rgba(20,184,166,0.18)]";
+    "bg-[linear-gradient(135deg,rgba(45,212,191,0.96),rgba(34,197,94,0.88))] text-slate-950 shadow-[0_18px_36px_rgba(20,184,166,0.18)]";
   const assistantClasses = isSystem
-    ? "border border-violet-300/18 bg-white/[0.08] text-white/95 backdrop-blur-md"
-    : "border border-white/12 bg-white/[0.07] text-white/95 backdrop-blur-md";
+    ? "bg-white/[0.075] text-white/95 backdrop-blur-md"
+    : "bg-white/[0.055] text-white/95 backdrop-blur-md";
 
   const renderedContent =
     typeof children === "string" && !isUser
@@ -2838,9 +2821,9 @@ function MessageBubble({
 
   return (
     <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
-      <div className="max-w-[90%]">
+      <div className="max-w-[84%]">
         <div
-          className={`whitespace-pre-wrap rounded-[20px] px-3.5 py-2.5 text-[14px] leading-6 ${
+          className={`whitespace-pre-wrap rounded-[22px] px-4 py-3 text-[14px] leading-6 ${
             isUser ? userClasses : assistantClasses
           }`}
         >
@@ -2851,7 +2834,7 @@ function MessageBubble({
               <button
                 type="button"
                 onClick={onCtaClick}
-                className="inline-flex items-center gap-1.5 rounded-full border border-cyan-300/18 bg-cyan-300/10 px-2.5 py-1 text-[11px] text-cyan-50 transition-all hover:bg-cyan-300/14"
+                className="inline-flex items-center gap-1.5 rounded-full bg-cyan-300/10 px-2.5 py-1 text-[11px] text-cyan-50 transition-all hover:bg-cyan-300/16"
                 title={ctaLabel}
               >
                 <ArrowRight className="h-3 w-3" />
@@ -2867,10 +2850,10 @@ function MessageBubble({
               type="button"
               onClick={() => onFeedback?.(1)}
               title="Utile"
-              className={`flex h-7 w-7 items-center justify-center rounded-full border transition-all ${
+              className={`flex h-7 w-7 items-center justify-center rounded-full transition-all ${
                 feedbackValue === 1
-                  ? "border-emerald-300/25 bg-emerald-400/12 text-emerald-100 shadow-[0_0_16px_rgba(16,185,129,0.14)]"
-                  : "border-white/12 bg-white/[0.05] text-white/70 hover:bg-white/[0.09] hover:text-white"
+                  ? "bg-emerald-400/12 text-emerald-100 shadow-[0_0_16px_rgba(16,185,129,0.14)]"
+                  : "bg-white/[0.05] text-white/70 hover:bg-white/[0.09] hover:text-white"
               }`}
             >
               <ThumbsUp className="h-3.5 w-3.5" />
@@ -2879,10 +2862,10 @@ function MessageBubble({
               type="button"
               onClick={() => onFeedback?.(-1)}
               title="Non utile"
-              className={`flex h-7 w-7 items-center justify-center rounded-full border transition-all ${
+              className={`flex h-7 w-7 items-center justify-center rounded-full transition-all ${
                 feedbackValue === -1
-                  ? "border-rose-300/25 bg-rose-400/12 text-rose-100 shadow-[0_0_16px_rgba(244,63,94,0.14)]"
-                  : "border-white/12 bg-white/[0.05] text-white/70 hover:bg-white/[0.09] hover:text-white"
+                  ? "bg-rose-400/12 text-rose-100 shadow-[0_0_16px_rgba(244,63,94,0.14)]"
+                  : "bg-white/[0.05] text-white/70 hover:bg-white/[0.09] hover:text-white"
               }`}
             >
               <ThumbsDown className="h-3.5 w-3.5" />
@@ -2892,7 +2875,7 @@ function MessageBubble({
                 type="button"
                 onClick={() => onFeedback?.(0)}
                 title="Annulla"
-                className="inline-flex h-7 items-center gap-1 rounded-full border border-white/12 bg-white/[0.05] px-2 text-[10px] text-white/72 transition-all hover:bg-white/[0.09] hover:text-white"
+                className="inline-flex h-7 items-center gap-1 rounded-full bg-white/[0.05] px-2 text-[10px] text-white/72 transition-all hover:bg-white/[0.09] hover:text-white"
               >
                 <RotateCcw className="h-3 w-3" />
                 <span>Annulla</span>
