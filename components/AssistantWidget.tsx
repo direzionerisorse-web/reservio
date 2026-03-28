@@ -434,15 +434,13 @@ function resolveRestaurantDisplayName({
 }
 
 function buildWelcomeMessage(restaurantName: string): ChatMessage {
-  const intro = restaurantName
-    ? `Nora pronta su ${restaurantName}.`
-    : "Nora pronta.";
+  const label = restaurantName ? `Nora per ${restaurantName}` : "Nora";
 
   return {
     id: "welcome",
     role: "assistant",
     kind: "welcome",
-    content: [intro, "Dimmi cosa ti serve qui."].join("\n"),
+    content: `${label} pronta. Come posso esserti utile?`,
     timestamp: Date.now(),
   };
 }
@@ -957,33 +955,33 @@ function headerButtonClass(
 ) {
   if (tone === "danger") {
     return active
-      ? "border-rose-300/35 bg-rose-400/16 text-rose-50 shadow-[0_0_18px_rgba(244,63,94,0.16)]"
-      : "border-rose-300/15 bg-rose-400/8 text-rose-100/90 hover:bg-rose-400/14 hover:text-white";
+      ? "border-rose-300/40 bg-rose-400/18 text-rose-50 shadow-[0_0_22px_rgba(244,63,94,0.18)]"
+      : "border-rose-300/18 bg-rose-400/8 text-rose-100/92 hover:bg-rose-400/14 hover:text-white";
   }
   if (tone === "voice") {
     return active
-      ? "border-violet-300/35 bg-violet-400/16 text-violet-50 shadow-[0_0_18px_rgba(167,139,250,0.16)]"
-      : "border-violet-300/15 bg-violet-400/8 text-violet-100/90 hover:bg-violet-400/14 hover:text-white";
+      ? "border-violet-300/40 bg-violet-400/18 text-violet-50 shadow-[0_0_22px_rgba(167,139,250,0.18)]"
+      : "border-violet-300/18 bg-violet-400/8 text-violet-100/92 hover:bg-violet-400/14 hover:text-white";
   }
   if (tone === "listen") {
     return active
-      ? "border-emerald-300/35 bg-emerald-400/16 text-emerald-50 shadow-[0_0_18px_rgba(52,211,153,0.16)]"
-      : "border-emerald-300/15 bg-emerald-400/8 text-emerald-100/90 hover:bg-emerald-400/14 hover:text-white";
+      ? "border-emerald-300/40 bg-emerald-400/18 text-emerald-50 shadow-[0_0_22px_rgba(52,211,153,0.18)]"
+      : "border-emerald-300/18 bg-emerald-400/8 text-emerald-100/92 hover:bg-emerald-400/14 hover:text-white";
   }
   if (tone === "layout") {
     return active
-      ? "border-cyan-300/35 bg-cyan-400/16 text-cyan-50 shadow-[0_0_18px_rgba(56,189,248,0.16)]"
-      : "border-cyan-300/15 bg-cyan-400/8 text-cyan-100/90 hover:bg-cyan-400/14 hover:text-white";
+      ? "border-cyan-300/40 bg-cyan-400/18 text-cyan-50 shadow-[0_0_22px_rgba(56,189,248,0.18)]"
+      : "border-cyan-300/18 bg-cyan-400/8 text-cyan-100/92 hover:bg-cyan-400/14 hover:text-white";
   }
   if (tone === "utility") {
     return active
-      ? "border-amber-300/35 bg-amber-400/16 text-amber-50 shadow-[0_0_18px_rgba(251,191,36,0.16)]"
-      : "border-amber-300/15 bg-amber-400/8 text-amber-100/90 hover:bg-amber-400/14 hover:text-white";
+      ? "border-amber-300/40 bg-amber-400/18 text-amber-50 shadow-[0_0_22px_rgba(251,191,36,0.18)]"
+      : "border-amber-300/18 bg-amber-400/8 text-amber-100/92 hover:bg-amber-400/14 hover:text-white";
   }
 
   return active
-    ? "border-white/18 bg-white/12 text-white shadow-[0_0_18px_rgba(255,255,255,0.06)]"
-    : "border-white/10 bg-white/[0.04] text-white/78 hover:border-white/18 hover:bg-white/[0.08] hover:text-white";
+    ? "border-white/20 bg-white/12 text-white shadow-[0_0_18px_rgba(255,255,255,0.06)]"
+    : "border-white/12 bg-white/[0.04] text-white/82 hover:border-white/18 hover:bg-white/[0.08] hover:text-white";
 }
 
 function NoraAvatar({
@@ -2689,8 +2687,8 @@ export default function AssistantWidget() {
       shortLabel: voiceRuntime.engine === "local" ? "Voce locale" : "Voce pronta",
       hint:
         voiceRuntime.engine === "local"
-          ? "Puoi scrivere oppure usare la voce locale."
-          : "Puoi scrivere oppure usare il microfono.",
+          ? "Voce disponibile"
+          : "Microfono disponibile",
       dotClass: "bg-white/45",
       pillClass: "border-white/10 bg-white/[0.05] text-white/72",
       footerBadgeClass: "border-white/10 bg-white/[0.05] text-white/72",
@@ -2710,7 +2708,9 @@ export default function AssistantWidget() {
       : `relative ${panelWidthClass} max-w-[96vw] h-[86vh]`;
 
   const restaurantMetaLabel = restaurantId
-    ? restaurantDisplayName || "Ristorante attivo"
+    ? restaurantDisplayName
+      ? `Ristorante ${restaurantDisplayName} operativo`
+      : "Ristorante operativo"
     : "Seleziona un ristorante";
 
   return (
@@ -2795,7 +2795,7 @@ export default function AssistantWidget() {
                         </div>
 
                         <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-white/58">
-                          <span className="text-white/82">{restaurantMetaLabel}</span>
+                          <span className="text-white/84">{restaurantMetaLabel}</span>
                           <span className="h-1 w-1 rounded-full bg-white/20" />
                           <span>{moduleLabel(currentModuleKey)}</span>
                           {viewMode === "focus" && (
@@ -2808,7 +2808,7 @@ export default function AssistantWidget() {
                       </div>
                     </div>
 
-                    <div className="ml-2 flex shrink-0 flex-nowrap items-center gap-1">
+                    <div className="ml-2 flex shrink-0 flex-nowrap items-center gap-1.5">
                       {headerButtons.map((btn, idx) => {
                         const Icon = btn.icon;
                         return (
@@ -2818,29 +2818,27 @@ export default function AssistantWidget() {
                             onClick={btn.onClick}
                             title={btn.title}
                             aria-label={btn.title}
-                            className={`flex h-8 w-8 items-center justify-center rounded-2xl border transition-all ${headerButtonClass(
+                            className={`flex h-10 w-10 items-center justify-center rounded-[18px] border transition-all ${headerButtonClass(
                               btn.tone,
                               btn.active,
                             )}`}
                           >
-                            <Icon className="h-4 w-4" />
+                            <Icon className="h-[17px] w-[17px]" />
                           </button>
                         );
                       })}
                     </div>
                   </div>
 
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-[11px] text-white/48">
-                      {voiceUi.hint}
-                    </div>
-
+                  <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setShowUtilityBar((prev) => !prev)}
                       className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] text-white/74 transition-all hover:border-cyan-300/18 hover:bg-white/[0.08] hover:text-white"
                     >
-                      <span>{showUtilityBar ? "Chiudi scorciatoie" : "Scorciatoie"}</span>
+                      <span>
+                        {showUtilityBar ? "Chiudi scorciatoie" : "Scorciatoie"}
+                      </span>
                       <ChevronsUpDown className="h-3 w-3" />
                     </button>
                   </div>
@@ -2864,10 +2862,10 @@ export default function AssistantWidget() {
                                 key={key}
                                 type="button"
                                 onClick={() => setActiveQuickCategory(key)}
-                                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] whitespace-nowrap transition-all ${
+                                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] whitespace-nowrap transition-all ${
                                   openCat
-                                    ? "bg-white/[0.12] text-white"
-                                    : "bg-white/[0.04] text-white/66 hover:bg-white/[0.08] hover:text-white"
+                                    ? "border-white/14 bg-white/[0.12] text-white"
+                                    : "border-white/8 bg-white/[0.04] text-white/66 hover:bg-white/[0.08] hover:text-white"
                                 }`}
                               >
                                 <span>{quickCategoryLabel(key)}</span>
@@ -2891,10 +2889,10 @@ export default function AssistantWidget() {
                                 type="button"
                                 onClick={() => handleQuickAction(act)}
                                 title={act.hint}
-                                className={`group inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] whitespace-nowrap transition-all ${
+                                className={`group inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] whitespace-nowrap transition-all ${
                                   isSelected
-                                    ? "bg-cyan-300/14 text-white shadow-[0_0_14px_rgba(56,189,248,0.10)]"
-                                    : "bg-white/[0.045] text-white/78 hover:bg-white/[0.085] hover:text-white"
+                                    ? "border-cyan-300/20 bg-cyan-300/14 text-white shadow-[0_0_14px_rgba(56,189,248,0.10)]"
+                                    : "border-white/8 bg-white/[0.045] text-white/78 hover:bg-white/[0.085] hover:text-white"
                                 }`}
                               >
                                 <Icon className="h-3.5 w-3.5" />
@@ -2920,7 +2918,7 @@ export default function AssistantWidget() {
                 <div className="relative flex min-h-0 flex-1 flex-col px-3 py-3">
                   <div
                     ref={scrollRef}
-                    className="custom-scroll relative flex-1 space-y-2 overflow-y-auto px-1 pr-1 text-[14px] leading-relaxed"
+                    className="custom-scroll relative flex-1 space-y-3 overflow-y-auto px-1 pr-1 text-[14px] leading-relaxed"
                     role="log"
                     aria-live="polite"
                     aria-label="Messaggi della chat"
@@ -2931,9 +2929,7 @@ export default function AssistantWidget() {
                         msg.kind === "normal" &&
                         !!msg.content?.trim();
                       const canFeedback =
-                        isAssistantNormal &&
-                        msg.id !== "welcome" &&
-                        msg.id !== "help";
+                        isAssistantNormal && msg.id !== "welcome" && msg.id !== "help";
                       const fbVal: FeedbackRating = feedbackByMsgId[msg.id] ?? 0;
 
                       const suggested = isAssistantNormal
@@ -2968,7 +2964,7 @@ export default function AssistantWidget() {
 
                     {loading && (
                       <div className="flex justify-start">
-                        <div className="inline-flex items-center gap-2 rounded-[20px] border border-white/8 bg-white/[0.06] px-3 py-2 text-[13px] text-white/88 backdrop-blur-md">
+                        <div className="inline-flex items-center gap-2 rounded-[20px] border border-cyan-300/14 bg-[linear-gradient(180deg,rgba(17,32,61,0.96),rgba(10,18,40,0.96))] px-3 py-2 text-[13px] text-cyan-50/96 shadow-[0_16px_34px_rgba(14,165,233,0.08)] backdrop-blur-md">
                           <span className="relative flex h-2.5 w-2.5">
                             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-300 opacity-70" />
                             <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-cyan-200" />
@@ -2987,8 +2983,7 @@ export default function AssistantWidget() {
                       >
                         <span className="inline-flex items-center gap-2">
                           <ChevronDown className="h-3.5 w-3.5" />
-                          Nuove risposte{" "}
-                          {unseenCount > 1 ? `(${unseenCount})` : ""}
+                          Nuove risposte {unseenCount > 1 ? `(${unseenCount})` : ""}
                         </span>
                       </button>
                     )}
@@ -3008,10 +3003,10 @@ export default function AssistantWidget() {
                               key={cmd.cmd}
                               type="button"
                               onClick={() => handleQuickCommandClick(cmd)}
-                              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] whitespace-nowrap transition-all ${
+                              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] whitespace-nowrap transition-all ${
                                 isSelected
-                                  ? "bg-cyan-300/14 text-white shadow-[0_0_14px_rgba(56,189,248,0.10)]"
-                                  : "bg-white/[0.045] text-white/72 hover:bg-white/[0.085] hover:text-white"
+                                  ? "border-cyan-300/20 bg-cyan-300/14 text-white shadow-[0_0_14px_rgba(56,189,248,0.10)]"
+                                  : "border-white/8 bg-white/[0.045] text-white/72 hover:bg-white/[0.085] hover:text-white"
                               }`}
                             >
                               <Icon className="h-3 w-3" />
@@ -3030,13 +3025,13 @@ export default function AssistantWidget() {
                         void toggleListen();
                       }}
                       disabled={!voiceRuntime.listenSupported}
-                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[18px] border transition-all ${
+                      className={`group relative flex h-12 w-12 shrink-0 items-center justify-center rounded-[20px] border transition-all ${
                         !voiceRuntime.listenSupported
                           ? "cursor-not-allowed border-white/6 bg-white/[0.03] text-white/28"
                           : autoListen
                             ? voiceSessionActive
-                              ? "border-emerald-300/26 bg-emerald-400/14 text-emerald-100 shadow-[0_0_20px_rgba(16,185,129,0.12)]"
-                              : "border-cyan-300/24 bg-cyan-400/14 text-cyan-50 shadow-[0_0_20px_rgba(56,189,248,0.12)]"
+                              ? "border-emerald-300/26 bg-[linear-gradient(180deg,rgba(16,185,129,0.22),rgba(5,150,105,0.14))] text-emerald-50 shadow-[0_0_24px_rgba(16,185,129,0.15)]"
+                              : "border-cyan-300/24 bg-[linear-gradient(180deg,rgba(56,189,248,0.22),rgba(14,165,233,0.14))] text-cyan-50 shadow-[0_0_24px_rgba(56,189,248,0.15)]"
                             : "border-white/10 bg-white/[0.05] text-white/82 hover:bg-white/[0.1] hover:text-white"
                       }`}
                       title={
@@ -3053,14 +3048,14 @@ export default function AssistantWidget() {
                       aria-label="Microfono"
                     >
                       {autoListen ? (
-                        <Mic className="h-4.5 w-4.5" />
+                        <Mic className="h-[18px] w-[18px]" />
                       ) : (
-                        <MicOff className="h-4.5 w-4.5" />
+                        <MicOff className="h-[18px] w-[18px]" />
                       )}
                     </button>
 
                     <div className="flex-1">
-                      <div className="rounded-[24px] border border-white/10 bg-white/[0.04] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+                      <div className="rounded-[26px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.045),rgba(255,255,255,0.028))] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_14px_34px_rgba(0,0,0,0.16)]">
                         <textarea
                           ref={inputRef}
                           value={input}
@@ -3083,13 +3078,12 @@ export default function AssistantWidget() {
                               : "Scrivi una richiesta operativa"
                           }
                           rows={2}
-                          className="min-h-[60px] max-h-[150px] w-full resize-none rounded-[18px] border-0 bg-transparent px-3.5 py-3 text-[14px] leading-6 text-white placeholder:text-white/34 outline-none"
+                          className="min-h-[60px] max-h-[150px] w-full resize-none rounded-[20px] border-0 bg-transparent px-3.5 py-3 text-[14px] leading-6 text-white placeholder:text-white/34 outline-none"
                           aria-label="Input chat"
                         />
                       </div>
 
-                      <div className="mt-1 flex items-center justify-between gap-3 px-1 text-[10px] text-white/38">
-                        <div className="line-clamp-1">{voiceUi.hint}</div>
+                      <div className="mt-1 flex items-center justify-end gap-3 px-1 text-[10px] text-white/38">
                         <div className="shrink-0">
                           {autoListen
                             ? voiceSessionActive
@@ -3106,7 +3100,7 @@ export default function AssistantWidget() {
                       type="button"
                       onClick={handleSend}
                       disabled={loading || !input.trim()}
-                      className="inline-flex h-11 items-center justify-center gap-2 rounded-[18px] bg-[linear-gradient(135deg,#67e8f9_0%,#38bdf8_42%,#0ea5e9_100%)] px-4 text-[13px] font-semibold text-slate-950 shadow-[0_14px_28px_rgba(14,165,233,0.22)] transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
+                      className="inline-flex h-12 items-center justify-center gap-2 rounded-[20px] bg-[linear-gradient(135deg,#8CF3FF_0%,#4DD8FF_38%,#21B7FF_72%,#0EA5E9_100%)] px-4.5 text-[13px] font-semibold text-slate-950 shadow-[0_16px_34px_rgba(14,165,233,0.24)] transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
                       aria-label="Invia"
                     >
                       <SendHorizonal className="h-4 w-4" />
@@ -3169,10 +3163,10 @@ function MessageBubble({
   const isUser = role === "user";
 
   const userClasses =
-    "bg-[linear-gradient(135deg,rgba(45,212,191,0.96),rgba(34,197,94,0.88))] text-slate-950 shadow-[0_16px_28px_rgba(20,184,166,0.15)]";
+    "border border-emerald-300/18 bg-[linear-gradient(135deg,rgba(45,212,191,0.98),rgba(34,197,94,0.92))] text-slate-950 shadow-[0_16px_28px_rgba(20,184,166,0.16)]";
   const assistantClasses = isSystem
     ? "border border-white/8 bg-white/[0.05] text-white/88 backdrop-blur-md"
-    : "border border-white/8 bg-white/[0.05] text-white/94 backdrop-blur-md";
+    : "border border-cyan-300/16 bg-[linear-gradient(180deg,rgba(17,30,60,0.98),rgba(10,18,40,0.98))] text-slate-50 shadow-[0_16px_36px_rgba(34,211,238,0.08)] backdrop-blur-md";
 
   const renderedContent =
     typeof children === "string" && !isUser
@@ -3198,9 +3192,9 @@ function MessageBubble({
 
   return (
     <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
-      <div className="max-w-[80%]">
+      <div className="max-w-[82%]">
         <div
-          className={`whitespace-pre-wrap rounded-[22px] px-3.5 py-2.5 text-[14px] leading-6 ${
+          className={`whitespace-pre-wrap rounded-[22px] px-4 py-3 text-[14px] leading-6 ${
             isUser ? userClasses : assistantClasses
           }`}
         >
@@ -3211,7 +3205,7 @@ function MessageBubble({
               <button
                 type="button"
                 onClick={onCtaClick}
-                className="inline-flex items-center gap-1.5 rounded-full bg-cyan-300/10 px-2.5 py-1 text-[11px] text-cyan-50 transition-all hover:bg-cyan-300/16"
+                className="inline-flex items-center gap-1.5 rounded-full border border-cyan-300/12 bg-cyan-300/10 px-2.5 py-1 text-[11px] text-cyan-50 transition-all hover:bg-cyan-300/16"
                 title={ctaLabel}
               >
                 <ArrowRight className="h-3 w-3" />
@@ -3223,7 +3217,7 @@ function MessageBubble({
           {timeLabel && (
             <div
               className={`mt-1.5 text-[10px] ${
-                isUser ? "text-slate-900/60 text-right" : "text-white/42 text-left"
+                isUser ? "text-slate-900/60 text-right" : "text-slate-300/45 text-left"
               }`}
             >
               {timeLabel}
