@@ -54,7 +54,12 @@ type VoiceStatus =
   | "autosending"
   | "error";
 type PanelWidthMode = "default" | "wide";
-type QuickCategoryKey = "reservations" | "service" | "control";
+type QuickCategoryKey =
+  | "reservations"
+  | "service"
+  | "control"
+  | "staff"
+  | "events";
 
 type AssistantAction =
   | { type: "navigate"; target: string }
@@ -238,7 +243,7 @@ function buildPrefillFromAsk(d: AssistantAskEventDetail) {
     if (ctx.length) {
       bits.push("");
       bits.push("Contesto:");
-      bits.push(ctx.map((x) => `- ${x}`).join("\n"));
+      bits.push(ctx.map((x) => `• ${x}`).join("\n"));
     }
   }
 
@@ -312,6 +317,31 @@ function stripWakeWordFromTranscript(input: string) {
     .replace(/\bwe\s*pax\b[\s,:;.\-–—]*/gi, "")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function cleanAssistantTextForDisplay(input: string) {
+  return String(input || "")
+    .replace(/\*\*(.*?)\*\*/g, "$1")
+    .replace(/__(.*?)__/g, "$1")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/(^|\n)-\s+/g, "$1• ")
+    .replace(/(^|\n)\*\s+/g, "$1• ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function isPathSelected(
+  currentPath: string | null | undefined,
+  targetPath: string,
+): boolean {
+  const current = canonicalizeAdminDashboardPath(String(currentPath || "").trim());
+  const target = canonicalizeAdminDashboardPath(String(targetPath || "").trim());
+
+  if (!current || !target) return false;
+  if (current === target) return true;
+  if (target !== "/" && current.startsWith(`${target}/`)) return true;
+
+  return false;
 }
 
 function labelForSuggestedNav(target: string) {
@@ -551,7 +581,7 @@ function buildContextAwareFallback(
       return [
         "Ti aiuto con la pagina HACCP aperta.",
         "",
-        "1. Guarda prima il riquadro **Mancanti**.",
+        "1. Guarda prima il riquadro Mancanti.",
         "2. Controlla poi il percorso HACCP per vedere le fasi incomplete.",
         "3. Apri la fase attiva per capire subito dove intervenire.",
       ].join("\n");
@@ -565,7 +595,7 @@ function buildContextAwareFallback(
       return [
         "Ti guido sulla schermata HACCP aperta.",
         "",
-        "1. Vai alla fase **Temperature**.",
+        "1. Vai alla fase Temperature.",
         "2. Controlla il riepilogo del giorno.",
         "3. Usa stato rapido e asset attivi per vedere dove serve intervento.",
       ].join("\n");
@@ -573,7 +603,7 @@ function buildContextAwareFallback(
 
     if (q.includes("fase attiva") || q.includes("1/7")) {
       return [
-        "In questa pagina **Fase attiva 1/7** indica che sei nella prima fase del percorso HACCP del giorno.",
+        "In questa pagina Fase attiva 1/7 indica che sei nella prima fase del percorso HACCP del giorno.",
         "",
         "1. Il contatore ti mostra il punto del flusso.",
         "2. In questo momento sei nella fase iniziale del percorso.",
@@ -639,11 +669,11 @@ const WELCOME_MESSAGE: ChatMessage = {
     "",
     "Ti aiuto a leggere la giornata, trovare il flusso giusto e capire dove intervenire prima.",
     "",
-    "Richieste utili da provare:",
-    "• **oggi** → riepilogo operativo della giornata",
-    "• **arrivi nei prossimi 30 minuti** → clienti in ingresso a breve",
-    "• **come siamo messi in sala adesso** → fotografia del servizio",
-    "• **cosa manca oggi in HACCP** → lettura rapida della schermata HACCP",
+    "Prova da qui:",
+    "• Oggi → riepilogo operativo della giornata",
+    "• Arrivi nei prossimi 30 minuti → clienti in ingresso a breve",
+    "• Come siamo messi in sala adesso → fotografia del servizio",
+    "• Cosa manca oggi in HACCP → lettura rapida della schermata HACCP",
     "",
     "Puoi scrivere oppure usare il microfono. Io lavoro sulla pagina che hai aperto.",
   ].join("\n"),
@@ -655,7 +685,7 @@ const HELP_MESSAGE: ChatMessage = {
   role: "assistant",
   kind: "help",
   content: [
-    "Prova così:",
+    "Puoi chiedermi cose come queste:",
     "",
     '• "fammi il riepilogo operativo di oggi"',
     '• "ho arrivi nei prossimi 30 minuti?"',
@@ -680,6 +710,13 @@ const QUICK_ACTIONS: QuickAction[] = [
     to: "/admin/calendar",
     hint: "Apri calendario",
     icon: CalendarDays,
+    category: "reservations",
+  },
+  {
+    label: "Check-in",
+    to: "/admin/checkin",
+    hint: "Apri il check-in",
+    icon: CheckSquare,
     category: "reservations",
   },
   {
@@ -718,6 +755,13 @@ const QUICK_ACTIONS: QuickAction[] = [
     category: "service",
   },
   {
+    label: "Centro di controllo",
+    to: "/admin/cockpit-live",
+    hint: "Apri il Centro di controllo",
+    icon: Radar,
+    category: "control",
+  },
+  {
     label: "Ordini servizio",
     to: "/admin/service-orders",
     hint: "Apri ordini di servizio",
@@ -725,11 +769,39 @@ const QUICK_ACTIONS: QuickAction[] = [
     category: "control",
   },
   {
-    label: "Centro di controllo",
-    to: "/admin/cockpit-live",
-    hint: "Apri il Centro di controllo",
-    icon: Radar,
+    label: "Manuale",
+    to: "/admin/docs",
+    hint: "Apri il manuale operativo",
+    icon: FileStack,
     category: "control",
+  },
+  {
+    label: "Staff hub",
+    to: "/admin/staff",
+    hint: "Apri la sezione staff",
+    icon: Boxes,
+    category: "staff",
+  },
+  {
+    label: "Turni",
+    to: "/admin/staff/schedule",
+    hint: "Apri turni e presenza",
+    icon: Clock3,
+    category: "staff",
+  },
+  {
+    label: "Eventi",
+    to: "/admin/events",
+    hint: "Apri eventi e preventivi",
+    icon: Sparkles,
+    category: "events",
+  },
+  {
+    label: "Schede evento",
+    to: "/admin/events/manage",
+    hint: "Apri le schede evento",
+    icon: ClipboardList,
+    category: "events",
   },
 ];
 
@@ -828,6 +900,12 @@ function moduleLabel(moduleKey: string) {
       return "Manuale";
     case "dashboard":
       return "Dashboard";
+    case "staff":
+      return "Staff";
+    case "events":
+      return "Eventi";
+    case "checkin":
+      return "Check-in";
     default:
       return "Modulo attivo";
   }
@@ -841,6 +919,10 @@ function quickCategoryLabel(key: QuickCategoryKey) {
       return "Servizio";
     case "control":
       return "Controllo";
+    case "staff":
+      return "Staff";
+    case "events":
+      return "Eventi";
     default:
       return "";
   }
@@ -914,6 +996,8 @@ export default function AssistantWidget() {
   const [error, setError] = useState<string | null>(null);
   const [activeQuickCategory, setActiveQuickCategory] =
     useState<QuickCategoryKey>("service");
+  const [lastQuickActionTo, setLastQuickActionTo] = useState<string | null>(null);
+  const [lastQuickCommandCmd, setLastQuickCommandCmd] = useState<string | null>(null);
 
   const [hasSpeechInput, setHasSpeechInput] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(false);
@@ -948,6 +1032,8 @@ export default function AssistantWidget() {
       reservations: QUICK_ACTIONS.filter((a) => a.category === "reservations"),
       service: QUICK_ACTIONS.filter((a) => a.category === "service"),
       control: QUICK_ACTIONS.filter((a) => a.category === "control"),
+      staff: QUICK_ACTIONS.filter((a) => a.category === "staff"),
+      events: QUICK_ACTIONS.filter((a) => a.category === "events"),
     };
   }, []);
 
@@ -966,6 +1052,19 @@ export default function AssistantWidget() {
   useEffect(() => {
     inputValueRef.current = input;
   }, [input]);
+
+  useEffect(() => {
+    if (!pathname) return;
+
+    const matchingAction = QUICK_ACTIONS.find((act) =>
+      isPathSelected(pathname, act.to),
+    );
+
+    if (matchingAction) {
+      setActiveQuickCategory(matchingAction.category);
+      setLastQuickActionTo(matchingAction.to);
+    }
+  }, [pathname]);
 
   const clearVoiceAutoSendTimer = useCallback(() => {
     if (autoSendTimerRef.current !== null) {
@@ -1890,6 +1989,7 @@ export default function AssistantWidget() {
     setError(null);
     setFeedbackByMsgId({});
     setUnseenCount(0);
+    setLastQuickCommandCmd(null);
   };
 
   const showHelp = () => {
@@ -1900,7 +2000,10 @@ export default function AssistantWidget() {
   };
 
   const handleQuickAction = (action: QuickAction) => {
+    setActiveQuickCategory(action.category);
+    setLastQuickActionTo(action.to);
     navigate(action.to);
+
     const msg: ChatMessage = {
       id: generateId(),
       role: "assistant",
@@ -1909,11 +2012,14 @@ export default function AssistantWidget() {
       timestamp: Date.now(),
       navigateTo: action.to,
     };
+
     setMessages((prev) => [...prev, msg]);
     speakIfEnabled(msg.content);
   };
 
   const handleQuickCommandClick = (qc: QuickCommand) => {
+    setLastQuickCommandCmd(qc.cmd);
+
     const pre: ChatMessage = {
       id: generateId(),
       role: "assistant",
@@ -2063,7 +2169,7 @@ export default function AssistantWidget() {
               <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(56,189,248,0.14),transparent_28%),radial-gradient(circle_at_top_right,rgba(99,102,241,0.12),transparent_26%),radial-gradient(circle_at_bottom_right,rgba(16,185,129,0.08),transparent_24%)]" />
               <div className={`pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-r ${accent.ring}`} />
 
-              <header className="relative flex items-start justify-between px-5 py-4 border-b border-white/10 bg-white/[0.04]">
+              <header className="relative flex items-start justify-between border-b border-white/10 bg-white/[0.04] px-5 py-4">
                 <div className="flex min-w-0 items-center gap-3">
                   <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/12 bg-white/[0.06] shadow-[0_0_40px_rgba(56,189,248,0.14)]">
                     <Bot className="h-5 w-5 text-cyan-200" />
@@ -2110,7 +2216,7 @@ export default function AssistantWidget() {
                         className={`flex h-8 w-8 items-center justify-center rounded-full border transition-all ${
                           btn.active
                             ? "border-cyan-300/35 bg-cyan-400/12 text-cyan-100 shadow-[0_0_20px_rgba(56,189,248,0.18)]"
-                            : "border-white/12 bg-white/[0.05] text-white/78 hover:bg-white/[0.09] hover:text-white"
+                            : "border-white/12 bg-white/[0.05] text-white/78 hover:border-cyan-300/18 hover:bg-white/[0.09] hover:text-white hover:shadow-[0_0_18px_rgba(56,189,248,0.12)]"
                         }`}
                       >
                         <Icon className="h-4 w-4" />
@@ -2121,7 +2227,7 @@ export default function AssistantWidget() {
               </header>
 
               <div className="relative border-b border-white/10 bg-white/[0.03]">
-                <div className="px-5 pt-3 pb-2 flex items-center justify-between">
+                <div className="flex items-center justify-between px-5 pb-2 pt-3">
                   <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.14em] text-white/50">
                     <span>Azioni rapide</span>
                   </div>
@@ -2149,42 +2255,60 @@ export default function AssistantWidget() {
 
                 <div className="px-5 pb-3">
                   <div className="flex flex-wrap gap-2">
-                    {(["reservations", "service", "control"] as QuickCategoryKey[]).map(
-                      (key) => {
-                        const openCat = activeQuickCategory === key;
-                        return (
-                          <button
-                            key={key}
-                            type="button"
-                            onClick={() => setActiveQuickCategory(key)}
-                            className={`inline-flex items-center gap-2 rounded-full border px-3 py-2 text-[12px] transition-all ${
-                              openCat
-                                ? "border-cyan-300/22 bg-cyan-300/10 text-white"
-                                : "border-white/12 bg-white/[0.05] text-white/74 hover:bg-white/[0.08] hover:text-white"
-                            }`}
-                          >
-                            <span className="font-medium">{quickCategoryLabel(key)}</span>
-                            <ChevronsUpDown className="h-3.5 w-3.5" />
-                          </button>
-                        );
-                      },
-                    )}
+                    {(
+                      ["reservations", "service", "control", "staff", "events"] as QuickCategoryKey[]
+                    ).map((key) => {
+                      const openCat = activeQuickCategory === key;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => setActiveQuickCategory(key)}
+                          className={`inline-flex items-center gap-2 rounded-full border px-3 py-2 text-[12px] transition-all ${
+                            openCat
+                              ? "border-cyan-300/28 bg-cyan-300/12 text-white shadow-[0_0_22px_rgba(56,189,248,0.12)]"
+                              : "border-white/12 bg-white/[0.05] text-white/74 hover:border-cyan-300/18 hover:bg-white/[0.08] hover:text-white hover:shadow-[0_0_18px_rgba(56,189,248,0.08)]"
+                          }`}
+                        >
+                          <span className="font-medium">{quickCategoryLabel(key)}</span>
+                          <ChevronsUpDown className="h-3.5 w-3.5" />
+                        </button>
+                      );
+                    })}
                   </div>
 
                   <div className="mt-3 flex flex-wrap gap-2">
                     {quickActionsByCategory[activeQuickCategory].map((act) => {
                       const Icon = act.icon;
+                      const isCurrent = isPathSelected(pathname, act.to);
+                      const isSelected =
+                        lastQuickActionTo === act.to || isCurrent;
+
                       return (
                         <button
                           key={act.label}
+                          type="button"
                           onClick={() => handleQuickAction(act)}
                           title={act.hint}
-                          className="group inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.06] px-3 py-2 text-[12px] text-white/90 transition-all hover:border-cyan-300/22 hover:bg-white/[0.09] hover:text-white"
+                          className={`group inline-flex items-center gap-2 rounded-full border px-3 py-2 text-[12px] transition-all ${
+                            isSelected
+                              ? "border-cyan-300/28 bg-cyan-300/12 text-white shadow-[0_0_24px_rgba(56,189,248,0.14)]"
+                              : "border-white/12 bg-white/[0.06] text-white/90 hover:border-cyan-300/22 hover:bg-white/[0.09] hover:text-white hover:shadow-[0_0_18px_rgba(56,189,248,0.10)]"
+                          }`}
                         >
-                          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-black/28 text-cyan-200">
+                          <span
+                            className={`flex h-5 w-5 items-center justify-center rounded-full transition-all ${
+                              isSelected
+                                ? "bg-cyan-300/16 text-cyan-100 shadow-[0_0_16px_rgba(56,189,248,0.16)]"
+                                : "bg-black/28 text-cyan-200"
+                            }`}
+                          >
                             <Icon className="h-3.5 w-3.5" />
                           </span>
                           <span className="font-medium">{act.label}</span>
+                          {isCurrent && (
+                            <span className="h-1.5 w-1.5 rounded-full bg-cyan-200 shadow-[0_0_10px_rgba(103,232,249,0.7)]" />
+                          )}
                         </button>
                       );
                     })}
@@ -2193,15 +2317,15 @@ export default function AssistantWidget() {
               </div>
 
               {error && (
-                <div className="relative px-5 py-2.5 border-b border-amber-300/14 bg-amber-300/8 text-[13px] text-amber-100/92">
+                <div className="relative border-b border-amber-300/14 bg-amber-300/8 px-5 py-2.5 text-[13px] text-amber-100/92">
                   {error}
                 </div>
               )}
 
-              <div className="relative flex-1 flex flex-col px-5 py-4 min-h-0">
+              <div className="relative flex min-h-0 flex-1 flex-col px-5 py-4">
                 <div
                   ref={scrollRef}
-                  className="relative flex-1 space-y-4 overflow-y-auto pr-1 text-[15px] leading-relaxed custom-scroll"
+                  className="custom-scroll relative flex-1 space-y-4 overflow-y-auto pr-1 text-[15px] leading-relaxed"
                   role="log"
                   aria-live="polite"
                   aria-label="Messaggi della chat"
@@ -2262,7 +2386,7 @@ export default function AssistantWidget() {
                     <button
                       type="button"
                       onClick={scrollToBottom}
-                      className="sticky bottom-3 ml-auto mr-1 block rounded-full border border-white/14 bg-black/52 backdrop-blur-xl px-3 py-2 text-[12px] text-white shadow-[0_18px_50px_rgba(0,0,0,0.35)] hover:bg-black/64 transition-all"
+                      className="sticky bottom-3 ml-auto mr-1 block rounded-full border border-white/14 bg-black/52 px-3 py-2 text-[12px] text-white shadow-[0_18px_50px_rgba(0,0,0,0.35)] backdrop-blur-xl transition-all hover:bg-black/64"
                       title="Vai all’ultima risposta"
                     >
                       <span className="inline-flex items-center gap-2">
@@ -2274,17 +2398,28 @@ export default function AssistantWidget() {
                 </div>
               </div>
 
-              <footer className="relative px-5 pb-4 pt-3 border-t border-white/10 bg-white/[0.04]">
+              <footer className="relative border-t border-white/10 bg-white/[0.04] px-5 pb-4 pt-3">
                 <div className="mb-3 flex flex-wrap gap-2">
                   {QUICK_COMMANDS.map((cmd) => {
                     const Icon = cmd.icon;
+                    const isSelected = lastQuickCommandCmd === cmd.cmd;
+
                     return (
                       <button
                         key={cmd.cmd}
+                        type="button"
                         onClick={() => handleQuickCommandClick(cmd)}
-                        className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.06] px-3 py-1.5 text-[11px] text-white/80 transition-all hover:border-cyan-300/20 hover:bg-white/[0.09] hover:text-white"
+                        className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] transition-all ${
+                          isSelected
+                            ? "border-cyan-300/28 bg-cyan-300/12 text-white shadow-[0_0_22px_rgba(56,189,248,0.12)]"
+                            : "border-white/12 bg-white/[0.06] text-white/80 hover:border-cyan-300/20 hover:bg-white/[0.09] hover:text-white hover:shadow-[0_0_16px_rgba(56,189,248,0.08)]"
+                        }`}
                       >
-                        <Icon className="h-3.5 w-3.5 text-cyan-200" />
+                        <Icon
+                          className={`h-3.5 w-3.5 ${
+                            isSelected ? "text-cyan-100" : "text-cyan-200"
+                          }`}
+                        />
                         <span>{cmd.label}</span>
                       </button>
                     );
@@ -2298,12 +2433,12 @@ export default function AssistantWidget() {
                     disabled={!hasSpeechInput}
                     className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border transition-all ${
                       !hasSpeechInput
-                        ? "border-white/8 bg-white/[0.02] text-white/28 cursor-not-allowed"
+                        ? "cursor-not-allowed border-white/8 bg-white/[0.02] text-white/28"
                         : autoListen
                           ? voiceSessionActive
                             ? "border-emerald-300/25 bg-emerald-400/12 text-emerald-100 shadow-[0_0_24px_rgba(16,185,129,0.18)]"
                             : "border-cyan-300/25 bg-cyan-400/12 text-cyan-50 shadow-[0_0_24px_rgba(56,189,248,0.16)]"
-                          : "border-white/12 bg-white/[0.06] text-white/82 hover:bg-white/[0.1] hover:text-white"
+                          : "border-white/12 bg-white/[0.06] text-white/82 hover:border-cyan-300/18 hover:bg-white/[0.1] hover:text-white"
                     }`}
                     title={
                       !hasSpeechInput
@@ -2416,10 +2551,15 @@ function MessageBubble({
   const isUser = role === "user";
 
   const userClasses =
-    "bg-[linear-gradient(135deg,rgba(45,212,191,0.96),rgba(34,197,94,0.88))] text-slate-950 shadow-[0_18px_36px_rgba(20,184,166,0.18)] border border-white/12";
+    "border border-white/12 bg-[linear-gradient(135deg,rgba(45,212,191,0.96),rgba(34,197,94,0.88))] text-slate-950 shadow-[0_18px_36px_rgba(20,184,166,0.18)]";
   const assistantClasses = isSystem
-    ? "bg-white/[0.08] border border-violet-300/18 text-white/95 backdrop-blur-md"
-    : "bg-white/[0.07] border border-white/12 text-white/95 backdrop-blur-md";
+    ? "border border-violet-300/18 bg-white/[0.08] text-white/95 backdrop-blur-md"
+    : "border border-white/12 bg-white/[0.07] text-white/95 backdrop-blur-md";
+
+  const renderedContent =
+    typeof children === "string" && !isUser
+      ? cleanAssistantTextForDisplay(children)
+      : children;
 
   return (
     <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
@@ -2429,7 +2569,7 @@ function MessageBubble({
             isUser ? userClasses : assistantClasses
           }`}
         >
-          <div>{children}</div>
+          <div>{renderedContent}</div>
 
           {!isUser && !!ctaLabel && typeof onCtaClick === "function" && (
             <div className="mt-3 flex justify-end">
