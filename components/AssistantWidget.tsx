@@ -19,13 +19,11 @@ import {
   Play,
   Square,
   ClipboardList,
-  FileStack,
   Boxes,
   Radar,
   CalendarDays,
   Clock3,
   Armchair,
-  CheckSquare,
   ArrowRight,
   Sparkles,
   SendHorizonal,
@@ -36,7 +34,6 @@ import {
   PanelRightClose,
   PanelRightOpen,
   ChevronsUpDown,
-  Waves,
   Minimize2,
   Maximize2,
   LayoutGrid,
@@ -67,24 +64,30 @@ type QuickCategoryKey =
   | "staff"
   | "events";
 
-type VoiceEngine = "browser" | "premium";
-type VoiceTier = "fallback" | "premium";
-type VoiceInputMode = "manual_text" | "wake_word_browser" | "premium_realtime";
-type VoiceOutputMode = "muted" | "browser_tts" | "premium_tts";
-type VoiceProfileId = "browser_italian_natural" | "wepax_premium_italian";
+type VoiceEngine = "browser" | "local" | "premium";
+type VoiceTier = "fallback" | "local" | "premium";
+type VoiceInputMode =
+  | "manual_text"
+  | "wake_word_browser"
+  | "local_runtime"
+  | "premium_realtime";
+type VoiceOutputMode = "muted" | "browser_tts" | "local_tts" | "premium_tts";
+type VoiceProfileId =
+  | "browser_italian_natural"
+  | "wepax_local_italian"
+  | "wepax_premium_italian";
 
 type VoiceRuntimeConfig = {
   tier: VoiceTier;
   engine: VoiceEngine;
   profileId: VoiceProfileId;
-  profileLabel: string;
-  providerLabel: string;
   inputMode: VoiceInputMode;
   outputMode: VoiceOutputMode;
   listenSupported: boolean;
   canUseWakeWord: boolean;
   canSpeakReplies: boolean;
   premiumAvailable: boolean;
+  localAvailable: boolean;
   statusLabel: string;
 };
 
@@ -294,6 +297,7 @@ function buildPrefillFromAsk(d: AssistantAskEventDetail) {
 const WAKE_WORD = "wepax";
 const VOICE_AUTO_SEND_DELAY_MS = 2000;
 const PREMIUM_VOICE_AVAILABLE = false;
+const LOCAL_VOICE_AVAILABLE = false;
 
 function getCookie(name: string): string | null {
   if (typeof document === "undefined") return null;
@@ -387,9 +391,11 @@ function prepareAssistantTextForSpeech(input: string) {
 function buildVoiceRuntimeConfig(opts: {
   hasSpeechInput: boolean;
   voiceOutputEnabled: boolean;
+  localAvailable?: boolean;
   premiumAvailable?: boolean;
 }): VoiceRuntimeConfig {
   const premiumAvailable = Boolean(opts.premiumAvailable);
+  const localAvailable = Boolean(opts.localAvailable);
   const hasSpeechInput = Boolean(opts.hasSpeechInput);
   const voiceOutputEnabled = Boolean(opts.voiceOutputEnabled);
 
@@ -398,17 +404,34 @@ function buildVoiceRuntimeConfig(opts: {
       tier: "premium",
       engine: "premium",
       profileId: "wepax_premium_italian",
-      profileLabel: "WePax Premium Italia",
-      providerLabel: "Voice premium",
       inputMode: "premium_realtime",
       outputMode: voiceOutputEnabled ? "premium_tts" : "muted",
       listenSupported: true,
       canUseWakeWord: true,
       canSpeakReplies: voiceOutputEnabled,
       premiumAvailable: true,
+      localAvailable,
       statusLabel: voiceOutputEnabled
-        ? "Voce premium attiva"
-        : "Voce premium pronta",
+        ? "Voce attiva"
+        : "Voce pronta",
+    };
+  }
+
+  if (localAvailable) {
+    return {
+      tier: "local",
+      engine: "local",
+      profileId: "wepax_local_italian",
+      inputMode: "local_runtime",
+      outputMode: voiceOutputEnabled ? "local_tts" : "muted",
+      listenSupported: true,
+      canUseWakeWord: true,
+      canSpeakReplies: voiceOutputEnabled,
+      premiumAvailable: false,
+      localAvailable: true,
+      statusLabel: voiceOutputEnabled
+        ? "Voce attiva"
+        : "Voce pronta",
     };
   }
 
@@ -416,17 +439,16 @@ function buildVoiceRuntimeConfig(opts: {
     tier: "fallback",
     engine: "browser",
     profileId: "browser_italian_natural",
-    providerLabel: "Voice fallback browser",
-    profileLabel: "Fallback browser italiano",
     inputMode: hasSpeechInput ? "wake_word_browser" : "manual_text",
     outputMode: voiceOutputEnabled ? "browser_tts" : "muted",
     listenSupported: hasSpeechInput,
     canUseWakeWord: hasSpeechInput,
     canSpeakReplies: voiceOutputEnabled,
     premiumAvailable: false,
+    localAvailable: false,
     statusLabel: voiceOutputEnabled
-      ? "Fallback voce attivo"
-      : "Fallback voce pronto",
+      ? "Voce attiva"
+      : "Voce pronta",
   };
 }
 
@@ -766,7 +788,7 @@ const WELCOME_MESSAGE: ChatMessage = {
   kind: "welcome",
   content: [
     "Sono WePax Assistant.",
-    "Ti aiuto a usare meglio il sistema, capire la schermata aperta e trovare subito il passo giusto.",
+    "Ti aiuto a usare meglio il sistema e a capire subito cosa fare nella schermata aperta.",
   ].join("\n\n"),
   timestamp: 0,
 };
@@ -1149,6 +1171,7 @@ export default function AssistantWidget() {
     return buildVoiceRuntimeConfig({
       hasSpeechInput,
       voiceOutputEnabled,
+      localAvailable: LOCAL_VOICE_AVAILABLE,
       premiumAvailable: PREMIUM_VOICE_AVAILABLE,
     });
   }, [hasSpeechInput, voiceOutputEnabled]);
@@ -2251,9 +2274,9 @@ export default function AssistantWidget() {
   const voiceUi = useMemo(() => {
     if (!voiceRuntime.listenSupported) {
       return {
-        label: "Solo testo operativo",
+        label: "Solo testo",
         shortLabel: "Solo testo",
-        hint: "Voce locale in preparazione. In questo browser resta disponibile il testo.",
+        hint: "Scrivi la richiesta e ti guido sulla schermata aperta.",
         dotClass: "bg-white/35",
         pillClass: "border-white/10 bg-white/[0.05] text-white/68",
         footerBadgeClass: "border-white/10 bg-white/[0.05] text-white/72",
@@ -2264,7 +2287,7 @@ export default function AssistantWidget() {
       return {
         label: "Microfono da controllare",
         shortLabel: "Microfono",
-        hint: "Controlla permessi browser o disponibilità del microfono.",
+        hint: "Controlla i permessi del browser.",
         dotClass:
           "bg-rose-400 shadow-[0_0_14px_rgba(244,63,94,0.6)]",
         pillClass:
@@ -2333,12 +2356,22 @@ export default function AssistantWidget() {
     return {
       label: "Voce pronta",
       shortLabel: "Voce pronta",
-      hint: "Fallback browser disponibile. Struttura local-first pronta per il prossimo step.",
+      hint: "Puoi scrivere oppure usare il microfono.",
       dotClass: "bg-white/45",
       pillClass: "border-white/10 bg-white/[0.05] text-white/72",
       footerBadgeClass: "border-white/10 bg-white/[0.05] text-white/72",
     };
   }, [voiceRuntime, voiceSessionStatus, voiceSessionActive, autoListen]);
+
+  const assistantToneClass = useMemo(() => {
+    if (error || voiceSessionStatus === "error") {
+      return "border-rose-400/70 text-rose-100 shadow-[0_0_28px_rgba(244,63,94,0.16)]";
+    }
+    if (restaurantId) {
+      return "border-emerald-400/65 text-emerald-100 shadow-[0_0_28px_rgba(52,211,153,0.14)]";
+    }
+    return "border-white/16 text-cyan-200 shadow-[0_0_24px_rgba(56,189,248,0.12)]";
+  }, [error, voiceSessionStatus, restaurantId]);
 
   if (!isAdminRoute) return null;
 
@@ -2372,8 +2405,10 @@ export default function AssistantWidget() {
             }
           >
             <span className="absolute inset-0 rounded-full bg-[radial-gradient(circle_at_20%_20%,rgba(56,189,248,0.22),transparent_45%),radial-gradient(circle_at_80%_80%,rgba(139,92,246,0.18),transparent_40%)] pointer-events-none" />
-            <span className="relative flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/35 shadow-[0_0_24px_rgba(56,189,248,0.22)]">
-              <Bot className="h-5 w-5 text-cyan-200" />
+            <span
+              className={`relative flex h-10 w-10 items-center justify-center rounded-full border bg-black/35 ${assistantToneClass}`}
+            >
+              <Bot className="h-5 w-5" />
             </span>
             <span className="relative flex flex-col items-start leading-tight">
               <span className="text-[13px] font-semibold">WePax</span>
@@ -2381,9 +2416,6 @@ export default function AssistantWidget() {
                 Assistente operativo
               </span>
             </span>
-            {restaurantId && (
-              <span className="relative h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.7)]" />
-            )}
           </button>
         </div>
       )}
@@ -2392,21 +2424,34 @@ export default function AssistantWidget() {
         {open && (
           <motion.div
             className={rootWrapClass}
-            initial={{ opacity: 0, scale: 0.985, x: viewMode === "focus" ? 0 : 18, y: viewMode === "focus" ? 0 : 16 }}
+            initial={{
+              opacity: 0,
+              scale: 0.985,
+              x: viewMode === "focus" ? 0 : 18,
+              y: viewMode === "focus" ? 0 : 16,
+            }}
             animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
-            exit={{ opacity: 0, scale: 0.985, x: viewMode === "focus" ? 0 : 18, y: viewMode === "focus" ? 0 : 16 }}
+            exit={{
+              opacity: 0,
+              scale: 0.985,
+              x: viewMode === "focus" ? 0 : 18,
+              y: viewMode === "focus" ? 0 : 16,
+            }}
             transition={{ type: "spring", stiffness: 250, damping: 24 }}
           >
             <div className={panelShellClass}>
               <div className="relative h-full overflow-hidden rounded-[28px] border border-white/12 bg-[linear-gradient(180deg,rgba(8,13,28,0.985)_0%,rgba(4,8,20,0.995)_52%,rgba(3,6,16,1)_100%)] text-slate-50 shadow-[0_30px_120px_rgba(0,0,0,0.62)] backdrop-blur-2xl flex flex-col">
                 <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(56,189,248,0.12),transparent_28%),radial-gradient(circle_at_top_right,rgba(99,102,241,0.11),transparent_26%),radial-gradient(circle_at_bottom_right,rgba(16,185,129,0.08),transparent_24%)]" />
-                <div className={`pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-r ${accent.ring}`} />
+                <div
+                  className={`pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-r ${accent.ring}`}
+                />
 
-                <header className="relative flex items-start justify-between border-b border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.02))] px-5 py-4">
+                <header className="relative flex items-start justify-between border-b border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.02))] px-4 py-4">
                   <div className="flex min-w-0 items-center gap-3">
-                    <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-[18px] border border-white/12 bg-white/[0.06] shadow-[0_0_28px_rgba(56,189,248,0.12)]">
-                      <Bot className="h-5 w-5 text-cyan-200" />
-                      <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.75)]" />
+                    <div
+                      className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-[18px] border bg-white/[0.04] ${assistantToneClass}`}
+                    >
+                      <Bot className="h-5 w-5" />
                     </div>
 
                     <div className="min-w-0">
@@ -2422,11 +2467,6 @@ export default function AssistantWidget() {
                             className={`h-1.5 w-1.5 rounded-full ${voiceUi.dotClass}`}
                           />
                           <span>{voiceUi.shortLabel}</span>
-                        </span>
-
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] text-white/66">
-                          <Waves className="h-3 w-3" />
-                          <span>{voiceRuntime.providerLabel}</span>
                         </span>
                       </div>
 
@@ -2452,14 +2492,16 @@ export default function AssistantWidget() {
                         {viewMode === "focus" && (
                           <>
                             <span className="h-1 w-1 rounded-full bg-white/25" />
-                            <span className="text-cyan-200/90">Solo assistente</span>
+                            <span className="text-cyan-200/90">
+                              Solo assistente
+                            </span>
                           </>
                         )}
                       </div>
                     </div>
                   </div>
 
-                  <div className="ml-4 flex flex-wrap items-center justify-end gap-2">
+                  <div className="ml-3 flex shrink-0 flex-nowrap items-center gap-1">
                     {headerButtons.map((btn, idx) => {
                       const Icon = btn.icon;
                       return (
@@ -2469,27 +2511,31 @@ export default function AssistantWidget() {
                           onClick={btn.onClick}
                           title={btn.title}
                           aria-label={btn.title}
-                          className={`flex h-9 w-9 items-center justify-center rounded-2xl border transition-all ${headerButtonClass(
+                          className={`flex h-8 w-8 items-center justify-center rounded-2xl border transition-all ${headerButtonClass(
                             btn.tone,
                             btn.active,
                           )}`}
                         >
-                          <Icon className="h-4.5 w-4.5" />
+                          <Icon className="h-4 w-4" />
                         </button>
                       );
                     })}
                   </div>
                 </header>
 
-                <div className="relative border-b border-white/8 bg-white/[0.02] px-5 py-3">
+                <div className="relative border-b border-white/8 bg-white/[0.02] px-4 py-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.045] px-2.5 py-1 text-[10px] text-white/74">
-                        <span className={`h-1.5 w-1.5 rounded-full ${voiceUi.dotClass}`} />
-                        <span>{voiceUi.label}</span>
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-medium ${voiceUi.footerBadgeClass}`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${voiceUi.dotClass}`}
+                        />
+                        <span>{voiceUi.shortLabel}</span>
                       </span>
 
-                      <span className="text-[11px] text-white/46">
+                      <span className="text-[11px] text-white/50">
                         {voiceUi.hint}
                       </span>
                     </div>
@@ -2499,7 +2545,9 @@ export default function AssistantWidget() {
                       onClick={() => setShowUtilityBar((prev) => !prev)}
                       className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] text-white/74 transition-all hover:border-cyan-300/18 hover:bg-white/[0.08] hover:text-white"
                     >
-                      <span>{showUtilityBar ? "Riduci scorciatoie" : "Scorciatoie"}</span>
+                      <span>
+                        {showUtilityBar ? "Riduci scorciatoie" : "Scorciatoie"}
+                      </span>
                       <ChevronsUpDown className="h-3 w-3" />
                     </button>
                   </div>
@@ -2508,7 +2556,13 @@ export default function AssistantWidget() {
                     <div className="mt-3 space-y-2.5">
                       <div className="flex flex-wrap gap-1.5">
                         {(
-                          ["reservations", "service", "control", "staff", "events"] as QuickCategoryKey[]
+                          [
+                            "reservations",
+                            "service",
+                            "control",
+                            "staff",
+                            "events",
+                          ] as QuickCategoryKey[]
                         ).map((key) => {
                           const openCat = activeQuickCategory === key;
                           return (
@@ -2561,12 +2615,12 @@ export default function AssistantWidget() {
                 </div>
 
                 {error && (
-                  <div className="relative border-b border-amber-300/14 bg-amber-300/8 px-5 py-2 text-[12px] text-amber-100/92">
+                  <div className="relative border-b border-amber-300/14 bg-amber-300/8 px-4 py-2 text-[12px] text-amber-100/92">
                     {error}
                   </div>
                 )}
 
-                <div className="relative flex min-h-0 flex-1 flex-col px-5 py-4">
+                <div className="relative flex min-h-0 flex-1 flex-col px-4 py-4">
                   <div
                     ref={scrollRef}
                     className="custom-scroll relative flex-1 space-y-3 overflow-y-auto pr-1 text-[15px] leading-relaxed"
@@ -2635,14 +2689,15 @@ export default function AssistantWidget() {
                       >
                         <span className="inline-flex items-center gap-2">
                           <ChevronDown className="h-3.5 w-3.5" />
-                          Nuove risposte {unseenCount > 1 ? `(${unseenCount})` : ""}
+                          Nuove risposte{" "}
+                          {unseenCount > 1 ? `(${unseenCount})` : ""}
                         </span>
                       </button>
                     )}
                   </div>
                 </div>
 
-                <footer className="relative border-t border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.025),rgba(255,255,255,0.04))] px-5 pb-4 pt-3">
+                <footer className="relative border-t border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.025),rgba(255,255,255,0.04))] px-4 pb-4 pt-3">
                   {showUtilityBar && (
                     <div className="mb-2 flex flex-wrap gap-1.5">
                       {QUICK_COMMANDS.map((cmd) => {
