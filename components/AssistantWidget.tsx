@@ -331,6 +331,18 @@ function cleanAssistantTextForDisplay(input: string) {
     .trim();
 }
 
+function prepareAssistantTextForSpeech(input: string) {
+  return String(input || "")
+    .replace(/\*\*(.*?)\*\*/g, "$1")
+    .replace(/__(.*?)__/g, "$1")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/(^|\n)•\s+/g, "$1")
+    .replace(/(^|\n)-\s+/g, "$1")
+    .replace(/\bHACCP\b/g, "acca ci acca pi")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function isPathSelected(
   currentPath: string | null | undefined,
   targetPath: string,
@@ -492,6 +504,29 @@ function pickBestItalianVoice(
 
   const pool = italianVoices.length ? italianVoices : voices;
 
+  const feminineHints = [
+    "elsa",
+    "isabella",
+    "federica",
+    "giulia",
+    "bianca",
+    "alice",
+    "sara",
+    "sofia",
+    "serena",
+    "female",
+    "woman",
+    "girl",
+  ];
+
+  const masculineHints = [
+    "luca",
+    "cosimo",
+    "male",
+    "man",
+    "boy",
+  ];
+
   const scored = pool
     .map((voice) => {
       const name = String(voice.name || "").toLowerCase();
@@ -502,18 +537,13 @@ function pickBestItalianVoice(
       if (voice.default) score += 4;
       if (name.includes("google")) score += 4;
       if (name.includes("microsoft")) score += 4;
-      if (name.includes("natural")) score += 6;
+      if (name.includes("natural")) score += 8;
+      if (name.includes("neural")) score += 7;
       if (name.includes("online")) score += 3;
-      if (name.includes("premium")) score += 3;
-      if (
-        name.includes("elsa") ||
-        name.includes("cosimo") ||
-        name.includes("isabella") ||
-        name.includes("luca") ||
-        name.includes("federica")
-      ) {
-        score += 2;
-      }
+      if (name.includes("premium")) score += 4;
+      if (name.includes("enhanced")) score += 3;
+      if (feminineHints.some((hint) => name.includes(hint))) score += 7;
+      if (masculineHints.some((hint) => name.includes(hint))) score -= 2;
 
       return { voice, score };
     })
@@ -1219,12 +1249,16 @@ export default function AssistantWidget() {
 
       synth.cancel();
 
-      const u = new SpeechSynthesisUtterance(text);
+      const preparedText = prepareAssistantTextForSpeech(text);
+      if (!preparedText) return;
+
+      const u = new SpeechSynthesisUtterance(preparedText);
       const bestVoice = pickBestItalianVoice(synth.getVoices());
       if (bestVoice) u.voice = bestVoice;
       u.lang = bestVoice?.lang || "it-IT";
-      u.rate = 1.0;
-      u.pitch = 1.0;
+      u.rate = 0.94;
+      u.pitch = 1.08;
+      u.volume = 1;
       synth.speak(u);
     },
     [voiceEnabled],
@@ -1382,7 +1416,7 @@ export default function AssistantWidget() {
             id: generateId(),
             role: "assistant",
             kind: "normal",
-            content: "Ok. Ti porto lì adesso.",
+            content: "Va bene, ti accompagno lì adesso.",
             timestamp: Date.now(),
             navigateTo: rule.to,
           };
@@ -2023,7 +2057,7 @@ export default function AssistantWidget() {
       id: generateId(),
       role: "assistant",
       kind: "normal",
-      content: `Ok. Apro ${action.label}…`,
+      content: `Va bene, apro ${action.label}.`,
       timestamp: Date.now(),
       navigateTo: action.to,
     };
@@ -2051,7 +2085,7 @@ export default function AssistantWidget() {
     { icon: CircleHelp, title: "Esempi", onClick: showHelp, active: false },
     {
       icon: voiceEnabled ? Volume2 : VolumeX,
-      title: voiceEnabled ? "Risposta vocale attiva" : "Risposta vocale spenta",
+      title: voiceEnabled ? "Voce risposta attiva" : "Voce risposta spenta",
       onClick: toggleVoice,
       active: voiceEnabled,
     },
@@ -2126,9 +2160,9 @@ export default function AssistantWidget() {
 
     if (voiceStatus === "processing") {
       return {
-        label: "Sto leggendo la richiesta",
-        shortLabel: "Elaborazione",
-        hint: "Sto preparando una risposta sulla schermata che hai aperto.",
+        label: "Sto preparando la risposta",
+        shortLabel: "Risposta in arrivo",
+        hint: "Sto leggendo la richiesta e costruendo una risposta sulla schermata attiva.",
         dotClass:
           "bg-violet-300 shadow-[0_0_14px_rgba(196,181,253,0.55)]",
         pillClass:
@@ -2140,9 +2174,9 @@ export default function AssistantWidget() {
 
     if (voiceStatus === "autosending") {
       return {
-        label: "Confermo e invio",
-        shortLabel: "Invio vocale",
-        hint: "Ho raccolto il comando. Lo sto inviando ora.",
+        label: "Invio della richiesta",
+        shortLabel: "Invio in corso",
+        hint: "Ho raccolto il comando. Lo sto inviando adesso.",
         dotClass:
           "bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.75)]",
         pillClass:
@@ -2154,9 +2188,9 @@ export default function AssistantWidget() {
 
     if (voiceStatus === "listening" || voiceSessionActive) {
       return {
-        label: "Sto raccogliendo il comando",
+        label: "Ti sto ascoltando",
         shortLabel: "In ascolto",
-        hint: "Parla normalmente. Quando ti fermi, preparo l’invio.",
+        hint: "Parla con calma. Quando ti fermi, preparo l’invio in automatico.",
         dotClass:
           "bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.75)]",
         pillClass:
@@ -2169,8 +2203,8 @@ export default function AssistantWidget() {
     if (autoListen) {
       return {
         label: "Voice mode pronto",
-        shortLabel: "Pronto all’ascolto",
-        hint: `Di' “${WAKE_WORD}” e poi la richiesta. Apro io il comando sulla pagina attiva.`,
+        shortLabel: "Pronta all’ascolto",
+        hint: `Di' “${WAKE_WORD}” e poi la richiesta. Ti seguo direttamente sulla pagina aperta.`,
         dotClass:
           "bg-cyan-300 shadow-[0_0_14px_rgba(103,232,249,0.45)]",
         pillClass:
@@ -2182,7 +2216,7 @@ export default function AssistantWidget() {
 
     return {
       label: "Microfono disponibile",
-      shortLabel: "Ascolto vocale spento",
+      shortLabel: "Voce pronta",
       hint: "Attiva il microfono se vuoi lavorare a voce sulla schermata aperta.",
       dotClass: "bg-white/45",
       pillClass: "border-white/10 bg-white/[0.05] text-white/72",
@@ -2265,7 +2299,7 @@ export default function AssistantWidget() {
                     <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-white/62">
                       <span>
                         {restaurantId
-                          ? "Pronto per aiutarti"
+                          ? "Pronta per aiutarti"
                           : "Seleziona un ristorante per iniziare"}
                       </span>
                       <span className="h-1 w-1 rounded-full bg-white/25" />
@@ -2541,7 +2575,7 @@ export default function AssistantWidget() {
                         ? "Browser non supporta dettatura"
                         : autoListen
                           ? voiceSessionActive
-                            ? "Comando vocale in raccolta"
+                            ? "Ti sto ascoltando"
                             : `Voice mode pronto. Di' "${WAKE_WORD}"`
                           : "Attiva voice mode"
                     }
@@ -2601,7 +2635,7 @@ export default function AssistantWidget() {
                   <div className="shrink-0 text-white/40">
                     {autoListen
                       ? voiceSessionActive
-                        ? "Comando in raccolta"
+                        ? "Ti ascolto"
                         : `In attesa di “${WAKE_WORD}”`
                       : ""}
                   </div>
