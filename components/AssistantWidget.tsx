@@ -330,6 +330,19 @@ function setCookie(name: string, value: string, days = 30) {
   document.cookie = `${name}=${v}; Path=/; Max-Age=${maxAge}; SameSite=Lax`;
 }
 
+function getLocalStorageValue(...keys: string[]) {
+  if (typeof window === "undefined") return "";
+  try {
+    for (const key of keys) {
+      const value = String(localStorage.getItem(key) || "").trim();
+      if (value) return value;
+    }
+  } catch {
+    //
+  }
+  return "";
+}
+
 const ADMIN_DASH_CANONICAL = "/admin/admin-dashboard";
 const ADMIN_DASH_LEGACY = "/admin-dashboard";
 
@@ -392,13 +405,45 @@ function prettifyRestaurantLabel(input: string) {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+function resolveRestaurantDisplayName({
+  storeName,
+  storeSlug,
+}: {
+  storeName?: string | null;
+  storeSlug?: string | null;
+}) {
+  const directName =
+    safeStr(storeName, "") ||
+    safeStr(getCookie("active-restaurant-name"), "") ||
+    safeStr(getCookie("restaurant_name"), "") ||
+    safeStr(getLocalStorageValue("active-restaurant-name", "restaurant_name"), "");
+
+  if (directName) return directName;
+
+  const slugCandidate =
+    safeStr(storeSlug, "") ||
+    safeStr(getCookie("active-restaurant-slug"), "") ||
+    safeStr(getCookie("restaurant_slug"), "") ||
+    safeStr(getLocalStorageValue("active-restaurant-slug", "restaurant_slug"), "");
+
+  if (slugCandidate) {
+    return prettifyRestaurantLabel(slugCandidate);
+  }
+
+  return "";
+}
+
 function buildWelcomeMessage(restaurantName: string): ChatMessage {
+  const intro = restaurantName
+    ? `Ciao, sono ${ASSISTANT_NAME}, l’assistente WePax di ${restaurantName}.`
+    : `Ciao, sono ${ASSISTANT_NAME}, l’assistente WePax.`;
+
   return {
     id: "welcome",
     role: "assistant",
     kind: "welcome",
     content: [
-      `Ciao, sono ${ASSISTANT_NAME}, l’assistente WePax di ${restaurantName}.`,
+      intro,
       "Ti aiuto a gestire il servizio, la sala e le attività operative della schermata aperta.",
     ].join("\n\n"),
     timestamp: Date.now(),
@@ -946,57 +991,47 @@ function NoraAvatar({
       className={className}
       fill="none"
     >
-      <circle
-        cx="32"
-        cy="32"
-        r="28"
+      <defs>
+        <linearGradient id="noraStroke" x1="12" y1="10" x2="54" y2="54">
+          <stop offset="0%" stopColor="currentColor" stopOpacity="0.98" />
+          <stop offset="100%" stopColor="currentColor" stopOpacity="0.72" />
+        </linearGradient>
+      </defs>
+
+      <rect
+        x="8"
+        y="8"
+        width="48"
+        height="48"
+        rx="16"
         stroke="currentColor"
         strokeOpacity="0.16"
         strokeWidth="1.5"
       />
       <path
-        d="M19 40c0-11.7 5.3-21 13-21 7.8 0 13 9.3 13 21"
-        stroke="currentColor"
-        strokeOpacity="0.9"
-        strokeWidth="2.2"
+        d="M20 44V20.5L44 44V20"
+        stroke="url(#noraStroke)"
+        strokeWidth="4.4"
         strokeLinecap="round"
-      />
-      <path
-        d="M24.5 41.5c1.5-8.8 4.9-14.8 10.1-14.8 5.3 0 8.2 6.3 8.9 14.8"
-        stroke="currentColor"
-        strokeOpacity="0.42"
-        strokeWidth="1.9"
-        strokeLinecap="round"
-      />
-      <path
-        d="M39.8 27.2c.8 2.4.3 5.4-1.6 7.7-2.1 2.5-4.8 3.7-8.2 3.7-2.6 0-4.9-.8-6.7-2.3"
-        stroke="currentColor"
-        strokeOpacity="0.82"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-      <path
-        d="M31.4 38.8c.1 2.7-1 6-4.1 8.7"
-        stroke="currentColor"
-        strokeOpacity="0.82"
-        strokeWidth="1.9"
-        strokeLinecap="round"
-      />
-      <path
-        d="M31.4 38.8c1.4.1 3.5.1 5.3-.8"
-        stroke="currentColor"
-        strokeOpacity="0.55"
-        strokeWidth="1.9"
-        strokeLinecap="round"
+        strokeLinejoin="round"
       />
       {!compact && (
-        <path
-          d="M23 48.5c2.2-1.9 5.2-3.1 9-3.1 3.5 0 6.5 1 8.9 3"
-          stroke="currentColor"
-          strokeOpacity="0.38"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-        />
+        <>
+          <path
+            d="M18.5 47.5H45.5"
+            stroke="currentColor"
+            strokeOpacity="0.18"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+          />
+          <path
+            d="M20 18.5H30.5"
+            stroke="currentColor"
+            strokeOpacity="0.22"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+          />
+        </>
       )}
     </svg>
   );
@@ -1038,28 +1073,22 @@ export default function AssistantWidget() {
       restaurantIdFromStore ||
       getCookie("active-restaurant-id") ||
       getCookie("restaurant_id") ||
+      getLocalStorageValue(
+        "wepax_restaurant_id",
+        "restaurantId",
+        "tenantId",
+        "restaurant_id",
+        "active-restaurant-id",
+      ) ||
       null
     );
   }, [restaurantIdFromStore]);
 
   const restaurantDisplayName = useMemo(() => {
-    const directName =
-      safeStr(restaurantNameFromStore, "") ||
-      safeStr(getCookie("active-restaurant-name"), "") ||
-      safeStr(getCookie("restaurant_name"), "");
-
-    if (directName) return directName;
-
-    const slugCandidate =
-      safeStr(restaurantSlugFromStore, "") ||
-      safeStr(getCookie("active-restaurant-slug"), "") ||
-      safeStr(getCookie("restaurant_slug"), "");
-
-    if (slugCandidate) {
-      return prettifyRestaurantLabel(slugCandidate);
-    }
-
-    return "il tuo ristorante";
+    return resolveRestaurantDisplayName({
+      storeName: restaurantNameFromStore,
+      storeSlug: restaurantSlugFromStore,
+    });
   }, [restaurantNameFromStore, restaurantSlugFromStore]);
 
   const welcomeMessage = useMemo(
@@ -1167,31 +1196,31 @@ export default function AssistantWidget() {
   >({});
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
-const inputRef = useRef<HTMLTextAreaElement | null>(null);
-const recognitionRef = useRef<SpeechRecognition | null>(null);
-const abortControllerRef = useRef<AbortController | null>(null);
-const autoListenRef = useRef(false);
-const loadingRef = useRef(false);
-const lastVoiceTranscriptRef = useRef<string>("");
-const lastVoiceTranscriptAtRef = useRef<number>(0);
-const voiceSessionActiveRef = useRef(false);
-const voiceDraftRef = useRef("");
-const inputValueRef = useRef("");
-const autoSendTimerRef = useRef<number | null>(null);
-const inputOriginRef = useRef<InputOrigin>("text");
-const localVoiceRuntimeRef = useRef<LocalVoiceRuntime | null>(null);
-const localVoiceListeningRef = useRef(false);
-const isAssistantSpeakingRef = useRef(false);
-const resumeAutoListenAfterSpeakRef = useRef(false);
-const speechResumeGuardUntilRef = useRef(0);
-const applyVoiceTranscriptRef = useRef(
-  (_transcriptRaw: string, _isFinal: boolean) => {},
-);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const recognitionRef = useRef<SpeechRecognition | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const autoListenRef = useRef(false);
+  const loadingRef = useRef(false);
+  const lastVoiceTranscriptRef = useRef<string>("");
+  const lastVoiceTranscriptAtRef = useRef<number>(0);
+  const voiceSessionActiveRef = useRef(false);
+  const voiceDraftRef = useRef("");
+  const inputValueRef = useRef("");
+  const autoSendTimerRef = useRef<number | null>(null);
+  const inputOriginRef = useRef<InputOrigin>("text");
+  const localVoiceRuntimeRef = useRef<LocalVoiceRuntime | null>(null);
+  const localVoiceListeningRef = useRef(false);
+  const isAssistantSpeakingRef = useRef(false);
+  const resumeAutoListenAfterSpeakRef = useRef(false);
+  const speechResumeGuardUntilRef = useRef(0);
+  const applyVoiceTranscriptRef = useRef(
+    (_transcriptRaw: string, _isFinal: boolean) => {},
+  );
 
-const [isAtBottom, setIsAtBottom] = useState(true);
-const [unseenCount, setUnseenCount] = useState(0);
-const lastLenRef = useRef<number>(messages.length);
-const justSentRef = useRef<boolean>(false);
+  const [isAtBottom, setIsAtBottom] = useState(true);
+  const [unseenCount, setUnseenCount] = useState(0);
+  const lastLenRef = useRef<number>(messages.length);
+  const justSentRef = useRef<boolean>(false);
 
   const quickActionsByCategory = useMemo(() => {
     return {
@@ -1476,144 +1505,145 @@ const justSentRef = useRef<boolean>(false);
   }, []);
 
   const startListeningCycle = useCallback(async () => {
-  if (!voiceRuntime.listenSupported) return;
-  if (isAssistantSpeakingRef.current) return;
-  if (Date.now() < speechResumeGuardUntilRef.current) return;
+    if (!voiceRuntime.listenSupported) return;
+    if (isAssistantSpeakingRef.current) return;
+    if (Date.now() < speechResumeGuardUntilRef.current) return;
 
-  setError(null);
-  setVoiceSessionActive(false);
-  setVoiceSessionStatus("ready");
-  setAutoListen(true);
+    setError(null);
+    setVoiceSessionActive(false);
+    setVoiceSessionStatus("ready");
+    setAutoListen(true);
 
-  if (voiceRuntime.engine === "local") {
-    const runtime = localVoiceRuntimeRef.current || getLocalVoiceRuntime();
-    if (!runtime?.startListening) {
-      setAutoListen(false);
-      setVoiceSessionActive(false);
-      setVoiceSessionStatus("error");
-      setError("Voce locale non pronta. Controlla il runtime locale.");
-      return;
+    if (voiceRuntime.engine === "local") {
+      const runtime = localVoiceRuntimeRef.current || getLocalVoiceRuntime();
+      if (!runtime?.startListening) {
+        setAutoListen(false);
+        setVoiceSessionActive(false);
+        setVoiceSessionStatus("error");
+        setError("Voce locale non pronta. Controlla il runtime locale.");
+        return;
+      }
+
+      try {
+        await runtime.startListening({
+          lang: "it-IT",
+          wakeWord: WAKE_WORD,
+          onStatus: (status) => {
+            if (loadingRef.current || isAssistantSpeakingRef.current) return;
+            if (Date.now() < speechResumeGuardUntilRef.current) return;
+
+            if (status === "ready") {
+              setVoiceSessionStatus(
+                voiceSessionActiveRef.current ? "listening" : "ready",
+              );
+              return;
+            }
+
+            if (status === "listening") {
+              setVoiceSessionStatus("listening");
+              return;
+            }
+
+            if (status === "processing") {
+              setVoiceSessionStatus("processing");
+              return;
+            }
+
+            setVoiceSessionStatus(autoListenRef.current ? "ready" : "idle");
+          },
+          onResult: (payload) => {
+            if (loadingRef.current || isAssistantSpeakingRef.current) return;
+            if (Date.now() < speechResumeGuardUntilRef.current) return;
+
+            const transcript = String(payload?.transcript || "").trim();
+            if (!transcript) return;
+
+            applyVoiceTranscriptRef.current(
+              transcript,
+              Boolean(payload?.isFinal),
+            );
+          },
+          onError: (err) => {
+            if (isAssistantSpeakingRef.current) return;
+            if (Date.now() < speechResumeGuardUntilRef.current) return;
+
+            const msg = String(err?.message || "").trim();
+            const code = String(err?.code || "").trim();
+
+            clearVoiceAutoSendTimer();
+            setAutoListen(false);
+            setVoiceSessionActive(false);
+            setVoiceSessionStatus("error");
+            setError(
+              msg ||
+                (code
+                  ? `Voce locale non disponibile (${code}).`
+                  : "Voce locale non disponibile."),
+            );
+          },
+        });
+
+        localVoiceListeningRef.current = true;
+        return;
+      } catch (err) {
+        console.error("Local voice start error", err);
+        clearVoiceAutoSendTimer();
+        setAutoListen(false);
+        setVoiceSessionActive(false);
+        setVoiceSessionStatus("error");
+        setError("Voce locale non avviabile. Controlla il runtime locale.");
+        return;
+      }
     }
 
-    try {
-      await runtime.startListening({
-        lang: "it-IT",
-        wakeWord: WAKE_WORD,
-        onStatus: (status) => {
-          if (loadingRef.current || isAssistantSpeakingRef.current) return;
-          if (Date.now() < speechResumeGuardUntilRef.current) return;
-
-          if (status === "ready") {
-            setVoiceSessionStatus(
-              voiceSessionActiveRef.current ? "listening" : "ready",
-            );
-            return;
-          }
-
-          if (status === "listening") {
-            setVoiceSessionStatus("listening");
-            return;
-          }
-
-          if (status === "processing") {
-            setVoiceSessionStatus("processing");
-            return;
-          }
-
-          setVoiceSessionStatus(autoListenRef.current ? "ready" : "idle");
-        },
-        onResult: (payload) => {
-          if (loadingRef.current || isAssistantSpeakingRef.current) return;
-          if (Date.now() < speechResumeGuardUntilRef.current) return;
-
-          const transcript = String(payload?.transcript || "").trim();
-          if (!transcript) return;
-
-          applyVoiceTranscriptRef.current(
-            transcript,
-            Boolean(payload?.isFinal),
-          );
-        },
-        onError: (err) => {
-          if (isAssistantSpeakingRef.current) return;
-          if (Date.now() < speechResumeGuardUntilRef.current) return;
-
-          const msg = String(err?.message || "").trim();
-          const code = String(err?.code || "").trim();
-
-          clearVoiceAutoSendTimer();
-          setAutoListen(false);
-          setVoiceSessionActive(false);
-          setVoiceSessionStatus("error");
-          setError(
-            msg ||
-              (code
-                ? `Voce locale non disponibile (${code}).`
-                : "Voce locale non disponibile."),
-          );
-        },
-      });
-
-      localVoiceListeningRef.current = true;
-      return;
-    } catch (err) {
-      console.error("Local voice start error", err);
+    if (!recognitionRef.current) {
       clearVoiceAutoSendTimer();
       setAutoListen(false);
       setVoiceSessionActive(false);
       setVoiceSessionStatus("error");
-      setError("Voce locale non avviabile. Controlla il runtime locale.");
+      setError("Microfono non disponibile in questo browser.");
       return;
     }
-  }
 
-  if (!recognitionRef.current) {
-    clearVoiceAutoSendTimer();
-    setAutoListen(false);
-    setVoiceSessionActive(false);
-    setVoiceSessionStatus("error");
-    setError("Microfono non disponibile in questo browser.");
-    return;
-  }
+    const recognition = recognitionRef.current;
 
-  const recognition = recognitionRef.current;
+    recognition.onresult = (e: SpeechRecognitionEvent) => {
+      if (loadingRef.current || isAssistantSpeakingRef.current) return;
+      if (Date.now() < speechResumeGuardUntilRef.current) return;
 
-  recognition.onresult = (e: SpeechRecognitionEvent) => {
-    if (loadingRef.current || isAssistantSpeakingRef.current) return;
-    if (Date.now() < speechResumeGuardUntilRef.current) return;
+      let finalText = "";
+      let interimText = "";
 
-    let finalText = "";
-    let interimText = "";
+      for (let i = 0; i < (e?.results?.length || 0); i += 1) {
+        const part = String(e?.results?.[i]?.[0]?.transcript || "").trim();
+        if (!part) continue;
 
-    for (let i = 0; i < (e?.results?.length || 0); i += 1) {
-      const part = String(e?.results?.[i]?.[0]?.transcript || "").trim();
-      if (!part) continue;
+        if (e?.results?.[i]?.isFinal) finalText += `${part} `;
+        else interimText += `${part} `;
+      }
 
-      if (e?.results?.[i]?.isFinal) finalText += `${part} `;
-      else interimText += `${part} `;
+      const liveText = `${finalText}${interimText}`.trim();
+      if (!liveText) return;
+
+      applyVoiceTranscriptRef.current(liveText, finalText.trim().length > 0);
+    };
+
+    try {
+      recognition.start();
+    } catch (err) {
+      console.error("Speech recognition error", err);
+      clearVoiceAutoSendTimer();
+      setAutoListen(false);
+      setVoiceSessionActive(false);
+      setVoiceSessionStatus("error");
+      setError("Microfono non avviabile. Controlla i permessi del browser.");
     }
+  }, [
+    voiceRuntime.listenSupported,
+    voiceRuntime.engine,
+    clearVoiceAutoSendTimer,
+  ]);
 
-    const liveText = `${finalText}${interimText}`.trim();
-    if (!liveText) return;
-
-    applyVoiceTranscriptRef.current(liveText, finalText.trim().length > 0);
-  };
-
-  try {
-    recognition.start();
-  } catch (err) {
-    console.error("Speech recognition error", err);
-    clearVoiceAutoSendTimer();
-    setAutoListen(false);
-    setVoiceSessionActive(false);
-    setVoiceSessionStatus("error");
-    setError("Microfono non avviabile. Controlla i permessi del browser.");
-  }
-}, [
-  voiceRuntime.listenSupported,
-  voiceRuntime.engine,
-  clearVoiceAutoSendTimer,
-]);
   const speakIfEnabled = useCallback(
     async (text: string) => {
       if (typeof window === "undefined") return;
@@ -2187,97 +2217,100 @@ const justSentRef = useRef<boolean>(false);
     [focusInput, queueVoiceAutoSend],
   );
 
- useEffect(() => {
-  if (!isAdminRoute) return;
-  if (typeof window === "undefined") return;
-  if (localVoiceAvailable && localVoiceCanTranscribe) return;
+  useEffect(() => {
+    applyVoiceTranscriptRef.current = applyVoiceTranscript;
+  }, [applyVoiceTranscript]);
 
-  const SR =
-    (window as any).SpeechRecognition ||
-    (window as any).webkitSpeechRecognition;
-  if (!SR) return;
+  useEffect(() => {
+    if (!isAdminRoute) return;
+    if (typeof window === "undefined") return;
+    if (localVoiceAvailable && localVoiceCanTranscribe) return;
 
-  setHasSpeechInput(true);
+    const SR =
+      (window as any).SpeechRecognition ||
+      (window as any).webkitSpeechRecognition;
+    if (!SR) return;
 
-  const recognition = new SR();
-  recognition.lang = "it-IT";
-  recognition.interimResults = true;
-  recognition.maxAlternatives = 1;
-  recognition.continuous = true;
+    setHasSpeechInput(true);
 
-  recognition.onstart = () => {
-    setVoiceSessionStatus(autoListenRef.current ? "ready" : "idle");
-  };
+    const recognition = new SR();
+    recognition.lang = "it-IT";
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+    recognition.continuous = true;
 
-  recognition.onend = () => {
-    if (
-      autoListenRef.current &&
-      !loadingRef.current &&
-      !isAssistantSpeakingRef.current &&
-      Date.now() >= speechResumeGuardUntilRef.current
-    ) {
-      try {
-        recognition.start();
-        setVoiceSessionStatus(
-          voiceSessionActiveRef.current ? "listening" : "ready",
-        );
-      } catch {
-        setVoiceSessionStatus("error");
+    recognition.onstart = () => {
+      setVoiceSessionStatus(autoListenRef.current ? "ready" : "idle");
+    };
+
+    recognition.onend = () => {
+      if (
+        autoListenRef.current &&
+        !loadingRef.current &&
+        !isAssistantSpeakingRef.current &&
+        Date.now() >= speechResumeGuardUntilRef.current
+      ) {
+        try {
+          recognition.start();
+          setVoiceSessionStatus(
+            voiceSessionActiveRef.current ? "listening" : "ready",
+          );
+        } catch {
+          setVoiceSessionStatus("error");
+        }
+        return;
       }
-      return;
-    }
 
-    setVoiceSessionStatus((prev: VoiceSessionStatus) =>
-      prev === "error" ? prev : autoListenRef.current ? "ready" : "idle",
-    );
-  };
+      setVoiceSessionStatus((prev: VoiceSessionStatus) =>
+        prev === "error" ? prev : autoListenRef.current ? "ready" : "idle",
+      );
+    };
 
-  recognition.onerror = (e: any) => {
-    if (isAssistantSpeakingRef.current) return;
-    if (Date.now() < speechResumeGuardUntilRef.current) return;
-    const code = String(e?.error || "").trim();
-    clearVoiceAutoSendTimer();
-    setAutoListen(false);
-    setVoiceSessionActive(false);
-    setVoiceSessionStatus("error");
-    setError(
-      code
-        ? `Microfono non disponibile (${code}). Controlla i permessi del browser.`
-        : "Microfono non disponibile. Controlla i permessi del browser.",
-    );
-    try {
-      recognition.stop?.();
-    } catch {
-      //
-    }
-  };
+    recognition.onerror = (e: any) => {
+      if (isAssistantSpeakingRef.current) return;
+      if (Date.now() < speechResumeGuardUntilRef.current) return;
+      const code = String(e?.error || "").trim();
+      clearVoiceAutoSendTimer();
+      setAutoListen(false);
+      setVoiceSessionActive(false);
+      setVoiceSessionStatus("error");
+      setError(
+        code
+          ? `Microfono non disponibile (${code}). Controlla i permessi del browser.`
+          : "Microfono non disponibile. Controlla i permessi del browser.",
+      );
+      try {
+        recognition.stop?.();
+      } catch {
+        //
+      }
+    };
 
-  recognitionRef.current = recognition;
+    recognitionRef.current = recognition;
 
-  return () => {
-    clearVoiceAutoSendTimer();
-    try {
-      recognition.onstart = null;
-      recognition.onend = null;
-      recognition.onresult = null;
-      recognition.onerror = null;
-      recognition.abort?.();
-    } catch {
-      //
-    }
-    try {
-      recognition.stop?.();
-    } catch {
-      //
-    }
-  };
-}, [
-  isAdminRoute,
-  clearVoiceAutoSendTimer,
-  localVoiceAvailable,
-  localVoiceCanTranscribe,
-  applyVoiceTranscript,
-]);
+    return () => {
+      clearVoiceAutoSendTimer();
+      try {
+        recognition.onstart = null;
+        recognition.onend = null;
+        recognition.onresult = null;
+        recognition.onerror = null;
+        recognition.abort?.();
+      } catch {
+        //
+      }
+      try {
+        recognition.stop?.();
+      } catch {
+        //
+      }
+    };
+  }, [
+    isAdminRoute,
+    clearVoiceAutoSendTimer,
+    localVoiceAvailable,
+    localVoiceCanTranscribe,
+  ]);
 
   const toggleListen = useCallback(async () => {
     if (!voiceRuntime.listenSupported) return;
@@ -2715,6 +2748,12 @@ const justSentRef = useRef<boolean>(false);
       ? "relative w-[min(1160px,96vw)] h-[min(92vh,980px)]"
       : `relative ${panelWidthClass} max-w-[96vw] h-[88vh]`;
 
+  const restaurantMetaLabel = restaurantId
+    ? restaurantDisplayName
+      ? `di ${restaurantDisplayName}`
+      : "Ristorante attivo"
+    : "Seleziona un ristorante per iniziare";
+
   return (
     <>
       {!open && (
@@ -2805,11 +2844,7 @@ const justSentRef = useRef<boolean>(false);
                           {ASSISTANT_SUBTITLE}
                         </span>
                         <span className="h-1 w-1 rounded-full bg-white/25" />
-                        <span>
-                          {restaurantId
-                            ? `di ${restaurantDisplayName}`
-                            : "Seleziona un ristorante per iniziare"}
-                        </span>
+                        <span>{restaurantMetaLabel}</span>
                         <span className="h-1 w-1 rounded-full bg-white/25" />
                         <span className="text-white/76">
                           {moduleLabel(currentModuleKey)}
