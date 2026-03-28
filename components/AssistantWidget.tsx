@@ -979,23 +979,16 @@ function headerButtonClass(
 
 function NoraAvatar({
   className = "",
-  compact = false,
 }: {
   className?: string;
-  compact?: boolean;
 }) {
   return (
-    <div className={`relative overflow-hidden rounded-full ${className}`}>
-      <img
-        src="/avatars/nora.png"
-        alt="Nora"
-        className="h-full w-full object-cover"
-      />
-      <div className="pointer-events-none absolute inset-0 rounded-full ring-1 ring-white/10" />
-      {!compact && (
-        <div className="pointer-events-none absolute inset-0 rounded-full shadow-[0_0_18px_rgba(56,189,248,0.25)]" />
-      )}
-    </div>
+    <img
+      src="/avatars/nora.png"
+      alt="Nora"
+      className={`block object-contain ${className}`}
+      draggable={false}
+    />
   );
 }
 
@@ -2688,15 +2681,6 @@ export default function AssistantWidget() {
     };
   }, [voiceRuntime, voiceSessionStatus, voiceSessionActive, autoListen]);
 
-  const assistantToneClass = useMemo(() => {
-    if (error || voiceSessionStatus === "error") {
-      return "border-rose-400/70 text-rose-100 shadow-[0_0_28px_rgba(244,63,94,0.16)]";
-    }
-    if (restaurantId) {
-      return "border-emerald-400/65 text-emerald-100 shadow-[0_0_28px_rgba(52,211,153,0.14)]";
-    }
-    return "border-white/16 text-cyan-200 shadow-[0_0_24px_rgba(56,189,248,0.12)]";
-  }, [error, voiceSessionStatus, restaurantId]);
 
   if (!isAdminRoute) return null;
 
@@ -2718,38 +2702,32 @@ export default function AssistantWidget() {
 
   return (
     <>
-      {!open && (
-        <div className="fixed bottom-6 right-6 z-[9999]">
-          <button
-            type="button"
-            onClick={() => setOpen(true)}
-            aria-label={`Apri ${ASSISTANT_NAME}`}
-            className={`group relative flex items-center gap-3 rounded-full border px-4 py-3 text-[14px] font-semibold transition-all backdrop-blur-xl ${
-              restaurantId
-                ? "border-white/14 bg-white/10 text-white shadow-[0_18px_60px_rgba(0,0,0,0.45)] hover:bg-white/14"
-                : "border-white/10 bg-white/5 text-white/70"
-            }`}
-            title={
-              restaurantId
-                ? `Apri ${ASSISTANT_NAME}`
-                : "Seleziona un ristorante per iniziare"
-            }
-          >
-            <span className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle_at_20%_20%,rgba(56,189,248,0.22),transparent_45%),radial-gradient(circle_at_80%_80%,rgba(139,92,246,0.18),transparent_40%)]" />
-            <span
-              className={`relative flex h-10 w-10 items-center justify-center rounded-full border bg-black/35 ${assistantToneClass}`}
-            >
-              <NoraAvatar className="h-6 w-6" compact />
-            </span>
-            <span className="relative flex flex-col items-start leading-tight">
-              <span className="text-[13px] font-semibold">{ASSISTANT_NAME}</span>
-              <span className="text-[11px] text-white/58">
-                {ASSISTANT_SUBTITLE}
-              </span>
-            </span>
-          </button>
-        </div>
-      )}
+    {!open && (
+  <div className="fixed bottom-[4px] right-[8px] z-[9999]">
+    <button
+      type="button"
+      onClick={() => setOpen(true)}
+      aria-label={`Apri ${ASSISTANT_NAME}`}
+      title={
+        restaurantId
+          ? `Apri ${ASSISTANT_NAME}`
+          : "Seleziona un ristorante per iniziare"
+      }
+      className="group relative block border-0 bg-transparent p-0 shadow-none"
+    >
+      <img
+        src="/avatars/nora.png"
+        alt={ASSISTANT_NAME}
+        draggable={false}
+        className={`block w-auto object-contain select-none transition-transform duration-200 ${
+          restaurantId
+            ? "h-[200px] opacity-100 drop-shadow-[0_18px_36px_rgba(0,0,0,0.42)] group-hover:scale-[1.03]"
+            : "h-[200px] opacity-70 grayscale-[0.1] drop-shadow-[0_12px_24px_rgba(0,0,0,0.30)]"
+        }`}
+      />
+    </button>
+  </div>
+)}
 
       <AnimatePresence>
         {open && (
@@ -2779,11 +2757,9 @@ export default function AssistantWidget() {
 
                 <header className="relative flex items-start justify-between border-b border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.02))] px-4 py-4">
                   <div className="flex min-w-0 items-center gap-3">
-                    <div
-                      className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-[18px] border bg-white/[0.04] ${assistantToneClass}`}
-                    >
-                      <NoraAvatar className="h-7 w-7" />
-                    </div>
+                    <div className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-visible">
+  <NoraAvatar className="h-14 w-14 drop-shadow-[0_8px_22px_rgba(0,0,0,0.38)]" />
+</div>
 
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
