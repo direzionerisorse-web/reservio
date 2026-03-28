@@ -71,7 +71,7 @@ type AskDocsDocRow = {
 };
 
 // -----------------------------
-// Cookie helpers
+// Cookie / header helpers
 // -----------------------------
 function getCookieFromHeader(cookieHeader: string | null, name: string) {
   if (!cookieHeader) return null;
@@ -90,11 +90,21 @@ function isLikelyUuid(v: string) {
   return /^[0-9a-fA-F-]{32,36}$/.test(v);
 }
 
-function getTenantId(req: Request) {
+function readTenantCandidate(req: Request) {
+  const headerTenant =
+    req.headers.get("x-tenant-id") ||
+    req.headers.get("x-restaurant-id") ||
+    null;
+
+  if (headerTenant && isLikelyUuid(headerTenant.trim())) {
+    return headerTenant.trim();
+  }
+
   const cookieHeader = req.headers.get("cookie");
   const rid =
     getCookieFromHeader(cookieHeader, "active-restaurant-id") ||
     getCookieFromHeader(cookieHeader, "restaurant_id");
+
   const t = (rid || "").trim();
   if (!t) return null;
   if (!isLikelyUuid(t)) return null;
@@ -435,6 +445,47 @@ function buildQueryHints(question: string, context: AskDocsContext | null): stri
 }
 
 // -----------------------------
+// Quality helpers
+// -----------------------------
+function contentLooksLikeGenerationError(text: string) {
+  const c = String(text || "").toLowerCase();
+  return (
+    c.includes("rate_limit") ||
+    c.includes("rate limit") ||
+    c.includes("429") ||
+    c.includes("rate_limit_exceeded") ||
+    (c.includes("errore") && c.includes("generazione")) ||
+    c.includes("nessuna risposta disponibile")
+  );
+}
+
+function isUsableManualDoc(d: AskDocsDocRow) {
+  const meta = normalizeDocMeta(d.meta);
+  const content = safeText(d.content, 24_000);
+
+  if (!content) return false;
+  if (contentLooksLikeGenerationError(content)) return false;
+  if (meta?.status === "error") return false;
+  if (meta?.error_hint) return false;
+  if (meta?.manual_visibility === "internal") return false;
+  if (meta?.publish_mode === "skip") return false;
+  if (d.is_active === false) return false;
+
+  return true;
+}
+
+function cleanAssistantLikeText(input: string) {
+  return String(input || "")
+    .replace(/\*\*(.*?)\*\*/g, "$1")
+    .replace(/__(.*?)__/g, "$1")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/(^|\n)-\s+/g, "$1• ")
+    .replace(/(^|\n)\*\s+/g, "$1• ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+// -----------------------------
 // Ranking helper
 // -----------------------------
 function metaWeight(meta: AskDocsDocMeta | null | undefined) {
@@ -571,14 +622,14 @@ function scoreDoc(q: string, d: AskDocsDocRow, context?: AskDocsContext | null) 
 
   const docTitle = String(context?.doc?.title || "").toLowerCase().trim();
   if (docTitle) {
-    if (title.includes(docTitle)) s += 8;
-    if (section.includes(docTitle)) s += 2;
+    if (title.includes(docTitle)) s += 14;
+    if (section.includes(docTitle)) s += 4;
   }
 
   const docSection = String(context?.doc?.section || "").toLowerCase().trim();
   if (docSection) {
-    if (section.includes(docSection)) s += 8;
-    if (title.includes(docSection)) s += 2;
+    if (section.includes(docSection)) s += 12;
+    if (title.includes(docSection)) s += 3;
   }
 
   if (Array.isArray(context?.doc?.tags)) {
@@ -591,6 +642,8 @@ function scoreDoc(q: string, d: AskDocsDocRow, context?: AskDocsContext | null) 
       if (content.includes(tag)) s += 1;
     }
   }
+
+  if (context?.source === "docs") s += 3;
 
   const metaTerms = [
     String(meta?.chapter_id || ""),
@@ -649,7 +702,7 @@ function buildManualContext(ranked: AskDocsDocRow[], context: AskDocsContext | n
     .map((rawDoc, i) => {
       const d = normalizeDocRow(rawDoc);
       const meta = normalizeDocMeta(d.meta);
-      const src = d.restaurant_id ? "TENANT" : "GLOBAL";
+      const src = d.restaurant_id ? "INTERNO" : "WEPAX";
 
       const metaBits: string[] = [];
       if (meta?.chapter_kind) metaBits.push(`kind=${meta.chapter_kind}`);
@@ -670,7 +723,7 @@ function buildManualContext(ranked: AskDocsDocRow[], context: AskDocsContext | n
 
   if (!ctxHead.length) return docsText;
 
-  return ["CONTESTO PAGINA/MODULO", ...ctxHead, "", "MANUALE (estratti)", docsText].join("\n");
+  return ["CONTESTO OPERATIVO", ...ctxHead, "", "ESTRATTI DEL MANUALE", docsText].join("\n");
 }
 
 function buildNoSourcesAnswer(context: AskDocsContext | null) {
@@ -680,7 +733,7 @@ function buildNoSourcesAnswer(context: AskDocsContext | null) {
   return [
     "Non trovo ancora una sezione del manuale abbastanza vicina a questa richiesta.",
     "",
-    `Sto leggendo il contesto di **${moduleLabel}**${pageLabel ? ` (${pageLabel})` : ""}.`,
+    `Sto leggendo il contesto di ${moduleLabel}${pageLabel ? ` (${pageLabel})` : ""}.`,
     "",
     "Prova a chiedermi il punto preciso che vuoi chiarire, per esempio:",
     "1. cosa controllare prima",
@@ -691,21 +744,24 @@ function buildNoSourcesAnswer(context: AskDocsContext | null) {
 
 const SYSTEM = `
 Sei l’Assistente Operativo di WePAX per ristoranti.
-Rispondi in ITALIANO, pratico e diretto.
-Niente gergo tecnico (no parole tipo API, database, query, Next.js, ecc.).
+
+Parla in italiano semplice, pratico e diretto.
+Non usare linguaggio da sviluppo o tecnico.
+Non nominare API, query, database, backend, frontend, Next.js, React o termini simili.
 
 Regole:
-- Usa il contesto pagina/modulo se presente.
-- Se la domanda arriva da un documento o da una sezione specifica, resta coerente con quel contesto.
-- Non inventare funzioni che non emergono dal materiale fornito.
-- Se il manuale non basta, dillo in modo semplice.
+- Usa il contesto della pagina aperta se presente.
+- Se la domanda arriva dal manuale o da una sezione specifica, resta aderente a quella sezione.
+- Non inventare funzioni o pulsanti che non emergono dal materiale fornito.
+- Se il manuale non basta, dillo in modo semplice e onesto.
 - Dai più peso alle fonti operative più forti e più vicine alla pagina aperta.
+- Non scrivere markdown grezzo o simboli decorativi inutili.
 
-Formato:
-- Risposta operativa breve
-- Passi numerati
-- "Cosa controllare" (bullet)
-- Se utile: "Se non funziona" (2-3 cause semplici)
+Formato desiderato:
+- risposta breve e operativa
+- passi numerati
+- blocco finale "Cosa controllare"
+- se serve: blocco finale "Se non funziona"
 `.trim();
 
 export async function POST(req: Request) {
@@ -728,7 +784,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const tenantId = getTenantId(req);
+    const tenantId = readTenantCandidate(req);
 
     if (tenantId) {
       try {
@@ -773,19 +829,15 @@ export async function POST(req: Request) {
     const scoringQuery = queryHints.join(" ").trim() || question;
 
     const pool = [...tenantDocs, ...globalDocs];
-    const ranked = pool
-      .filter((d) => {
-        const meta = normalizeDocMeta(d.meta);
-        if (meta?.manual_visibility === "internal") return false;
-        if (meta?.publish_mode === "skip") return false;
-        return true;
-      })
+    const scored = pool
+      .filter(isUsableManualDoc)
       .map((d) => ({ d, s: scoreDoc(scoringQuery, d, context) }))
-      .sort((a, b) => b.s - a.s)
-      .slice(0, 4)
-      .map((x) => x.d);
+      .sort((a, b) => b.s - a.s);
 
-    if (ranked.length === 0) {
+    const ranked = scored.slice(0, 4).map((x) => x.d);
+    const bestScore = scored[0]?.s ?? 0;
+
+    if (ranked.length === 0 || bestScore < 6) {
       return NextResponse.json({
         ok: true,
         answer: buildNoSourcesAnswer(context),
@@ -801,7 +853,7 @@ export async function POST(req: Request) {
       return NextResponse.json({
         ok: true,
         answer:
-          "Il tutor AI del manuale non è attivo in questo momento. Ti lascio comunque le sezioni più vicine alla domanda, così puoi orientarti subito nel modulo aperto.",
+          "Il tutor del manuale non è attivo in questo momento. Ti lascio comunque le sezioni più vicine alla domanda, così puoi orientarti subito nel modulo aperto.",
         sources: ranked.map((d) => ({
           title: d.title,
           section: d.section,
@@ -828,9 +880,11 @@ export async function POST(req: Request) {
       ],
     });
 
-    const answer =
+    const rawAnswer =
       chat.choices[0]?.message?.content?.trim() ||
       "Non riesco a rispondere ora. Riprova tra poco.";
+
+    const answer = cleanAssistantLikeText(rawAnswer);
 
     return NextResponse.json({
       ok: true,
