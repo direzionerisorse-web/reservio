@@ -2847,61 +2847,65 @@ export default function AssistantWidget() {
 
                   {showUtilityBar && (
                     <div className="mt-3 space-y-2">
-                      <div className="flex flex-wrap gap-1.5">
-                        {(
-                          [
-                            "reservations",
-                            "service",
-                            "control",
-                            "staff",
-                            "events",
-                          ] as QuickCategoryKey[]
-                        ).map((key) => {
-                          const openCat = activeQuickCategory === key;
-                          return (
-                            <button
-                              key={key}
-                              type="button"
-                              onClick={() => setActiveQuickCategory(key)}
-                              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] transition-all ${
-                                openCat
-                                  ? "bg-white/[0.12] text-white"
-                                  : "bg-white/[0.04] text-white/66 hover:bg-white/[0.08] hover:text-white"
-                              }`}
-                            >
-                              <span>{quickCategoryLabel(key)}</span>
-                            </button>
-                          );
-                        })}
+                      <div className="-mx-1 overflow-x-auto pb-1">
+                        <div className="flex min-w-max gap-1.5 px-1">
+                          {(
+                            [
+                              "reservations",
+                              "service",
+                              "control",
+                              "staff",
+                              "events",
+                            ] as QuickCategoryKey[]
+                          ).map((key) => {
+                            const openCat = activeQuickCategory === key;
+                            return (
+                              <button
+                                key={key}
+                                type="button"
+                                onClick={() => setActiveQuickCategory(key)}
+                                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] whitespace-nowrap transition-all ${
+                                  openCat
+                                    ? "bg-white/[0.12] text-white"
+                                    : "bg-white/[0.04] text-white/66 hover:bg-white/[0.08] hover:text-white"
+                                }`}
+                              >
+                                <span>{quickCategoryLabel(key)}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
 
-                      <div className="flex flex-wrap gap-1.5">
-                        {quickActionsByCategory[activeQuickCategory].map((act) => {
-                          const Icon = act.icon;
-                          const isCurrent = isPathSelected(pathname, act.to);
-                          const isSelected =
-                            lastQuickActionTo === act.to || isCurrent;
+                      <div className="-mx-1 overflow-x-auto pb-1">
+                        <div className="flex min-w-max gap-1.5 px-1">
+                          {quickActionsByCategory[activeQuickCategory].map((act) => {
+                            const Icon = act.icon;
+                            const isCurrent = isPathSelected(pathname, act.to);
+                            const isSelected =
+                              lastQuickActionTo === act.to || isCurrent;
 
-                          return (
-                            <button
-                              key={act.label}
-                              type="button"
-                              onClick={() => handleQuickAction(act)}
-                              title={act.hint}
-                              className={`group inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] transition-all ${
-                                isSelected
-                                  ? "bg-cyan-300/14 text-white shadow-[0_0_14px_rgba(56,189,248,0.10)]"
-                                  : "bg-white/[0.045] text-white/78 hover:bg-white/[0.085] hover:text-white"
-                              }`}
-                            >
-                              <Icon className="h-3.5 w-3.5" />
-                              <span>{act.label}</span>
-                              {isCurrent && (
-                                <span className="h-1.5 w-1.5 rounded-full bg-cyan-200 shadow-[0_0_8px_rgba(103,232,249,0.7)]" />
-                              )}
-                            </button>
-                          );
-                        })}
+                            return (
+                              <button
+                                key={act.label}
+                                type="button"
+                                onClick={() => handleQuickAction(act)}
+                                title={act.hint}
+                                className={`group inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] whitespace-nowrap transition-all ${
+                                  isSelected
+                                    ? "bg-cyan-300/14 text-white shadow-[0_0_14px_rgba(56,189,248,0.10)]"
+                                    : "bg-white/[0.045] text-white/78 hover:bg-white/[0.085] hover:text-white"
+                                }`}
+                              >
+                                <Icon className="h-3.5 w-3.5" />
+                                <span>{act.label}</span>
+                                {isCurrent && (
+                                  <span className="h-1.5 w-1.5 rounded-full bg-cyan-200 shadow-[0_0_8px_rgba(103,232,249,0.7)]" />
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     </div>
                   )}
@@ -2916,7 +2920,7 @@ export default function AssistantWidget() {
                 <div className="relative flex min-h-0 flex-1 flex-col px-3 py-3">
                   <div
                     ref={scrollRef}
-                    className="custom-scroll relative flex-1 space-y-2.5 overflow-y-auto px-1 pr-1 text-[14px] leading-relaxed"
+                    className="custom-scroll relative flex-1 space-y-2 overflow-y-auto px-1 pr-1 text-[14px] leading-relaxed"
                     role="log"
                     aria-live="polite"
                     aria-label="Messaggi della chat"
@@ -2964,7 +2968,7 @@ export default function AssistantWidget() {
 
                     {loading && (
                       <div className="flex justify-start">
-                        <div className="inline-flex items-center gap-2 rounded-[20px] bg-white/[0.06] px-3 py-2 text-[13px] text-white/88 backdrop-blur-md">
+                        <div className="inline-flex items-center gap-2 rounded-[20px] border border-white/8 bg-white/[0.06] px-3 py-2 text-[13px] text-white/88 backdrop-blur-md">
                           <span className="relative flex h-2.5 w-2.5">
                             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-300 opacity-70" />
                             <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-cyan-200" />
@@ -2993,27 +2997,29 @@ export default function AssistantWidget() {
 
                 <footer className="relative border-t border-white/8 bg-[linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.035))] px-3 pb-3 pt-2.5">
                   {showUtilityBar && (
-                    <div className="mb-2 flex flex-wrap gap-1.5">
-                      {QUICK_COMMANDS.map((cmd) => {
-                        const Icon = cmd.icon;
-                        const isSelected = lastQuickCommandCmd === cmd.cmd;
+                    <div className="mb-2 -mx-1 overflow-x-auto pb-1">
+                      <div className="flex min-w-max gap-1.5 px-1">
+                        {QUICK_COMMANDS.map((cmd) => {
+                          const Icon = cmd.icon;
+                          const isSelected = lastQuickCommandCmd === cmd.cmd;
 
-                        return (
-                          <button
-                            key={cmd.cmd}
-                            type="button"
-                            onClick={() => handleQuickCommandClick(cmd)}
-                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] transition-all ${
-                              isSelected
-                                ? "bg-cyan-300/14 text-white shadow-[0_0_14px_rgba(56,189,248,0.10)]"
-                                : "bg-white/[0.045] text-white/72 hover:bg-white/[0.085] hover:text-white"
-                            }`}
-                          >
-                            <Icon className="h-3 w-3" />
-                            <span>{cmd.label}</span>
-                          </button>
-                        );
-                      })}
+                          return (
+                            <button
+                              key={cmd.cmd}
+                              type="button"
+                              onClick={() => handleQuickCommandClick(cmd)}
+                              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] whitespace-nowrap transition-all ${
+                                isSelected
+                                  ? "bg-cyan-300/14 text-white shadow-[0_0_14px_rgba(56,189,248,0.10)]"
+                                  : "bg-white/[0.045] text-white/72 hover:bg-white/[0.085] hover:text-white"
+                              }`}
+                            >
+                              <Icon className="h-3 w-3" />
+                              <span>{cmd.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                   )}
 
@@ -3077,7 +3083,7 @@ export default function AssistantWidget() {
                               : "Scrivi una richiesta operativa"
                           }
                           rows={2}
-                          className="min-h-[64px] max-h-[150px] w-full resize-none rounded-[18px] border-0 bg-transparent px-3.5 py-3 text-[14px] leading-6 text-white placeholder:text-white/34 outline-none"
+                          className="min-h-[60px] max-h-[150px] w-full resize-none rounded-[18px] border-0 bg-transparent px-3.5 py-3 text-[14px] leading-6 text-white placeholder:text-white/34 outline-none"
                           aria-label="Input chat"
                         />
                       </div>
@@ -3100,7 +3106,7 @@ export default function AssistantWidget() {
                       type="button"
                       onClick={handleSend}
                       disabled={loading || !input.trim()}
-                      className="inline-flex h-11 items-center gap-2 rounded-[18px] bg-[linear-gradient(135deg,#67e8f9_0%,#38bdf8_42%,#0ea5e9_100%)] px-4 text-[13px] font-semibold text-slate-950 shadow-[0_14px_28px_rgba(14,165,233,0.22)] transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
+                      className="inline-flex h-11 items-center justify-center gap-2 rounded-[18px] bg-[linear-gradient(135deg,#67e8f9_0%,#38bdf8_42%,#0ea5e9_100%)] px-4 text-[13px] font-semibold text-slate-950 shadow-[0_14px_28px_rgba(14,165,233,0.22)] transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
                       aria-label="Invia"
                     >
                       <SendHorizonal className="h-4 w-4" />
@@ -3117,6 +3123,7 @@ export default function AssistantWidget() {
       <style jsx global>{`
         .custom-scroll::-webkit-scrollbar {
           width: 8px;
+          height: 8px;
         }
         .custom-scroll::-webkit-scrollbar-thumb {
           background: linear-gradient(
@@ -3164,7 +3171,7 @@ function MessageBubble({
   const userClasses =
     "bg-[linear-gradient(135deg,rgba(45,212,191,0.96),rgba(34,197,94,0.88))] text-slate-950 shadow-[0_16px_28px_rgba(20,184,166,0.15)]";
   const assistantClasses = isSystem
-    ? "border border-white/8 bg-white/[0.065] text-white/92 backdrop-blur-md"
+    ? "border border-white/8 bg-white/[0.05] text-white/88 backdrop-blur-md"
     : "border border-white/8 bg-white/[0.05] text-white/94 backdrop-blur-md";
 
   const renderedContent =
@@ -3174,9 +3181,24 @@ function MessageBubble({
 
   const timeLabel = formatMessageTime(timestamp || 0);
 
+  if (isSystem) {
+    return (
+      <div className="flex justify-center py-1">
+        <div className="max-w-[92%]">
+          <div className="rounded-[18px] border border-white/8 bg-white/[0.04] px-3 py-2 text-center text-[13px] leading-5 text-white/84">
+            <div>{renderedContent}</div>
+            {timeLabel && (
+              <div className="mt-1 text-[10px] text-white/38">{timeLabel}</div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
-      <div className="max-w-[82%]">
+      <div className="max-w-[80%]">
         <div
           className={`whitespace-pre-wrap rounded-[22px] px-3.5 py-2.5 text-[14px] leading-6 ${
             isUser ? userClasses : assistantClasses
