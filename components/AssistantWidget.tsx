@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import type { KeyboardEventHandler } from "react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -208,7 +209,6 @@ type HeaderButton = {
 // ============================================
 
 const ASSISTANT_NAME = "Nora";
-const ASSISTANT_SUBTITLE = "Assistente WePax";
 const VOICE_AUTO_SEND_DELAY_MS = 2000;
 const SPEECH_RESUME_GUARD_MS = 1100;
 const WAKE_WORD_VARIANTS = ["nora", "norah"];
@@ -435,19 +435,28 @@ function resolveRestaurantDisplayName({
 
 function buildWelcomeMessage(restaurantName: string): ChatMessage {
   const intro = restaurantName
-    ? `Ciao, sono ${ASSISTANT_NAME}, l’assistente WePax di ${restaurantName}.`
-    : `Ciao, sono ${ASSISTANT_NAME}, l’assistente WePax.`;
+    ? `Nora pronta su ${restaurantName}.`
+    : "Nora pronta.";
 
   return {
     id: "welcome",
     role: "assistant",
     kind: "welcome",
-    content: [
-      intro,
-      "Ti aiuto a gestire il servizio, la sala e le attività operative della schermata aperta.",
-    ].join("\n\n"),
+    content: [intro, "Dimmi cosa ti serve qui."].join("\n"),
     timestamp: Date.now(),
   };
+}
+
+function formatMessageTime(timestamp: number) {
+  if (!timestamp) return "";
+  try {
+    return new Intl.DateTimeFormat("it-IT", {
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date(timestamp));
+  } catch {
+    return "";
+  }
 }
 
 function isPathSelected(
@@ -730,10 +739,10 @@ const HELP_MESSAGE: ChatMessage = {
   role: "assistant",
   kind: "help",
   content: [
-    "Esempi rapidi:",
+    "Prova così:",
     '• "cosa devo fare qui?"',
     '• "aprimi HACCP"',
-    '• "fammi il riepilogo di oggi"',
+    '• "riepilogo di oggi"',
     '• "come siamo messi in sala?"',
   ].join("\n"),
   timestamp: 0,
@@ -864,21 +873,21 @@ function moduleAccent(moduleKey: string) {
   const k = String(moduleKey || "").toLowerCase();
   if (k === "haccp") {
     return {
-      ring: "from-emerald-400/25 via-cyan-400/10 to-sky-400/20",
+      ring: "from-emerald-400/18 via-cyan-400/8 to-sky-400/14",
     };
   }
   if (k === "service_start") {
     return {
-      ring: "from-sky-400/25 via-cyan-400/10 to-indigo-400/20",
+      ring: "from-sky-400/18 via-cyan-400/8 to-indigo-400/14",
     };
   }
   if (k === "service_end") {
     return {
-      ring: "from-amber-400/20 via-orange-400/10 to-rose-400/20",
+      ring: "from-amber-400/16 via-orange-400/8 to-rose-400/14",
     };
   }
   return {
-    ring: "from-cyan-400/20 via-sky-400/10 to-violet-400/20",
+    ring: "from-cyan-400/14 via-sky-400/8 to-violet-400/14",
   };
 }
 
@@ -948,47 +957,54 @@ function headerButtonClass(
 ) {
   if (tone === "danger") {
     return active
-      ? "border-rose-300/35 bg-rose-400/18 text-rose-50 shadow-[0_0_24px_rgba(244,63,94,0.18)]"
-      : "border-rose-300/18 bg-rose-400/10 text-rose-100/90 hover:bg-rose-400/16 hover:text-white";
+      ? "border-rose-300/35 bg-rose-400/16 text-rose-50 shadow-[0_0_18px_rgba(244,63,94,0.16)]"
+      : "border-rose-300/15 bg-rose-400/8 text-rose-100/90 hover:bg-rose-400/14 hover:text-white";
   }
   if (tone === "voice") {
     return active
-      ? "border-violet-300/35 bg-violet-400/18 text-violet-50 shadow-[0_0_24px_rgba(167,139,250,0.18)]"
-      : "border-violet-300/18 bg-violet-400/10 text-violet-100/90 hover:bg-violet-400/16 hover:text-white";
+      ? "border-violet-300/35 bg-violet-400/16 text-violet-50 shadow-[0_0_18px_rgba(167,139,250,0.16)]"
+      : "border-violet-300/15 bg-violet-400/8 text-violet-100/90 hover:bg-violet-400/14 hover:text-white";
   }
   if (tone === "listen") {
     return active
-      ? "border-emerald-300/35 bg-emerald-400/18 text-emerald-50 shadow-[0_0_24px_rgba(52,211,153,0.18)]"
-      : "border-emerald-300/18 bg-emerald-400/10 text-emerald-100/90 hover:bg-emerald-400/16 hover:text-white";
+      ? "border-emerald-300/35 bg-emerald-400/16 text-emerald-50 shadow-[0_0_18px_rgba(52,211,153,0.16)]"
+      : "border-emerald-300/15 bg-emerald-400/8 text-emerald-100/90 hover:bg-emerald-400/14 hover:text-white";
   }
   if (tone === "layout") {
     return active
-      ? "border-cyan-300/35 bg-cyan-400/18 text-cyan-50 shadow-[0_0_24px_rgba(56,189,248,0.18)]"
-      : "border-cyan-300/18 bg-cyan-400/10 text-cyan-100/90 hover:bg-cyan-400/16 hover:text-white";
+      ? "border-cyan-300/35 bg-cyan-400/16 text-cyan-50 shadow-[0_0_18px_rgba(56,189,248,0.16)]"
+      : "border-cyan-300/15 bg-cyan-400/8 text-cyan-100/90 hover:bg-cyan-400/14 hover:text-white";
   }
   if (tone === "utility") {
     return active
-      ? "border-amber-300/35 bg-amber-400/18 text-amber-50 shadow-[0_0_24px_rgba(251,191,36,0.18)]"
-      : "border-amber-300/18 bg-amber-400/10 text-amber-100/90 hover:bg-amber-400/16 hover:text-white";
+      ? "border-amber-300/35 bg-amber-400/16 text-amber-50 shadow-[0_0_18px_rgba(251,191,36,0.16)]"
+      : "border-amber-300/15 bg-amber-400/8 text-amber-100/90 hover:bg-amber-400/14 hover:text-white";
   }
 
   return active
-    ? "border-white/22 bg-white/14 text-white shadow-[0_0_24px_rgba(255,255,255,0.08)]"
-    : "border-white/12 bg-white/[0.05] text-white/78 hover:border-white/20 hover:bg-white/[0.09] hover:text-white";
+    ? "border-white/18 bg-white/12 text-white shadow-[0_0_18px_rgba(255,255,255,0.06)]"
+    : "border-white/10 bg-white/[0.04] text-white/78 hover:border-white/18 hover:bg-white/[0.08] hover:text-white";
 }
 
 function NoraAvatar({
   className = "",
+  priority = false,
 }: {
   className?: string;
+  priority?: boolean;
 }) {
   return (
-    <img
-      src="/avatars/nora.png"
-      alt="Nora"
-      className={`block object-contain ${className}`}
-      draggable={false}
-    />
+    <div className={`relative overflow-hidden ${className}`}>
+      <Image
+        src="/avatars/nora.png"
+        alt="Nora"
+        fill
+        priority={priority}
+        sizes="96px"
+        className="object-contain"
+        draggable={false}
+      />
+    </div>
   );
 }
 
@@ -1783,7 +1799,7 @@ export default function AssistantWidget() {
             id: generateId(),
             role: "assistant",
             kind: "normal",
-            content: "Va bene, ti accompagno lì adesso.",
+            content: "Va bene, ti porto lì.",
             timestamp: Date.now(),
             navigateTo: rule.to,
           };
@@ -1813,7 +1829,7 @@ export default function AssistantWidget() {
 
       if (!restaurantId) {
         const warn =
-          "Per usare l’assistente serve prima selezionare un ristorante.";
+          "Per usare Nora devi prima selezionare un ristorante.";
         setMessages((prev) => [
           ...prev,
           {
@@ -2567,7 +2583,7 @@ export default function AssistantWidget() {
   ];
 
   const panelWidthClass =
-    widthMode === "wide" ? "w-[860px]" : "w-[700px]";
+    widthMode === "wide" ? "w-[860px]" : "w-[680px]";
 
   const voiceUi = useMemo(() => {
     if (!voiceRuntime.listenSupported) {
@@ -2681,7 +2697,6 @@ export default function AssistantWidget() {
     };
   }, [voiceRuntime, voiceSessionStatus, voiceSessionActive, autoListen]);
 
-
   if (!isAdminRoute) return null;
 
   const rootWrapClass =
@@ -2691,43 +2706,46 @@ export default function AssistantWidget() {
 
   const panelShellClass =
     viewMode === "focus"
-      ? "relative w-[min(1160px,96vw)] h-[min(92vh,980px)]"
-      : `relative ${panelWidthClass} max-w-[96vw] h-[88vh]`;
+      ? "relative w-[min(1120px,96vw)] h-[min(92vh,960px)]"
+      : `relative ${panelWidthClass} max-w-[96vw] h-[86vh]`;
 
   const restaurantMetaLabel = restaurantId
-    ? restaurantDisplayName
-      ? `di ${restaurantDisplayName}`
-      : "Ristorante attivo"
-    : "Seleziona un ristorante per iniziare";
+    ? restaurantDisplayName || "Ristorante attivo"
+    : "Seleziona un ristorante";
 
   return (
     <>
-    {!open && (
-  <div className="fixed bottom-[4px] right-[8px] z-[9999]">
-    <button
-      type="button"
-      onClick={() => setOpen(true)}
-      aria-label={`Apri ${ASSISTANT_NAME}`}
-      title={
-        restaurantId
-          ? `Apri ${ASSISTANT_NAME}`
-          : "Seleziona un ristorante per iniziare"
-      }
-      className="group relative block border-0 bg-transparent p-0 shadow-none"
-    >
-      <img
-        src="/avatars/nora.png"
-        alt={ASSISTANT_NAME}
-        draggable={false}
-        className={`block w-auto object-contain select-none transition-transform duration-200 ${
-          restaurantId
-            ? "h-[200px] opacity-100 drop-shadow-[0_18px_36px_rgba(0,0,0,0.42)] group-hover:scale-[1.03]"
-            : "h-[200px] opacity-70 grayscale-[0.1] drop-shadow-[0_12px_24px_rgba(0,0,0,0.30)]"
-        }`}
-      />
-    </button>
-  </div>
-)}
+      {!open && (
+        <div className="fixed bottom-[4px] right-[8px] z-[9999]">
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            aria-label={`Apri ${ASSISTANT_NAME}`}
+            title={
+              restaurantId
+                ? `Apri ${ASSISTANT_NAME}`
+                : "Seleziona un ristorante per iniziare"
+            }
+            className="group relative block border-0 bg-transparent p-0 shadow-none"
+          >
+            <div className="relative h-[200px] w-[160px]">
+              <Image
+                src="/avatars/nora.png"
+                alt={ASSISTANT_NAME}
+                fill
+                priority
+                sizes="160px"
+                draggable={false}
+                className={`select-none object-contain transition-transform duration-200 ${
+                  restaurantId
+                    ? "opacity-100 drop-shadow-[0_18px_36px_rgba(0,0,0,0.42)] group-hover:scale-[1.03]"
+                    : "opacity-70 grayscale-[0.1] drop-shadow-[0_12px_24px_rgba(0,0,0,0.30)]"
+                }`}
+              />
+            </div>
+          </button>
+        </div>
+      )}
 
       <AnimatePresence>
         {open && (
@@ -2749,109 +2767,86 @@ export default function AssistantWidget() {
             transition={{ type: "spring", stiffness: 250, damping: 24 }}
           >
             <div className={panelShellClass}>
-              <div className="relative flex h-full flex-col overflow-hidden rounded-[28px] border border-white/12 bg-[linear-gradient(180deg,rgba(8,13,28,0.985)_0%,rgba(4,8,20,0.995)_52%,rgba(3,6,16,1)_100%)] text-slate-50 shadow-[0_30px_120px_rgba(0,0,0,0.62)] backdrop-blur-2xl">
-                <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(56,189,248,0.12),transparent_28%),radial-gradient(circle_at_top_right,rgba(99,102,241,0.11),transparent_26%),radial-gradient(circle_at_bottom_right,rgba(16,185,129,0.08),transparent_24%)]" />
+              <div className="relative flex h-full flex-col overflow-hidden rounded-[28px] border border-white/10 bg-[linear-gradient(180deg,rgba(8,13,28,0.985)_0%,rgba(4,8,20,0.995)_52%,rgba(3,6,16,1)_100%)] text-slate-50 shadow-[0_30px_120px_rgba(0,0,0,0.62)] backdrop-blur-2xl">
+                <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(56,189,248,0.08),transparent_26%),radial-gradient(circle_at_bottom_right,rgba(16,185,129,0.06),transparent_22%)]" />
                 <div
-                  className={`pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-r ${accent.ring}`}
+                  className={`pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-r ${accent.ring}`}
                 />
 
-                <header className="relative flex items-start justify-between border-b border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.02))] px-4 py-4">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-visible">
-  <NoraAvatar className="h-14 w-14 drop-shadow-[0_8px_22px_rgba(0,0,0,0.38)]" />
-</div>
+                <header className="relative border-b border-white/8 px-4 py-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <NoraAvatar className="h-12 w-12 shrink-0 drop-shadow-[0_8px_20px_rgba(0,0,0,0.34)]" />
 
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="truncate text-[16px] font-semibold tracking-[0.01em] text-white">
-                          {ASSISTANT_NAME}
-                        </h2>
+                      <div className="min-w-0">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <h2 className="truncate text-[15px] font-semibold tracking-[0.01em] text-white">
+                            {ASSISTANT_NAME}
+                          </h2>
 
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-medium ${voiceUi.pillClass}`}
-                        >
                           <span
-                            className={`h-1.5 w-1.5 rounded-full ${voiceUi.dotClass}`}
-                          />
-                          <span>{voiceUi.shortLabel}</span>
-                        </span>
-                      </div>
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-medium ${voiceUi.pillClass}`}
+                          >
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${voiceUi.dotClass}`}
+                            />
+                            <span>{voiceUi.shortLabel}</span>
+                          </span>
+                        </div>
 
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-white/62">
-                        <span className="text-white/82">
-                          {ASSISTANT_SUBTITLE}
-                        </span>
-                        <span className="h-1 w-1 rounded-full bg-white/25" />
-                        <span>{restaurantMetaLabel}</span>
-                        <span className="h-1 w-1 rounded-full bg-white/25" />
-                        <span className="text-white/76">
-                          {moduleLabel(currentModuleKey)}
-                        </span>
-                        {viewMode === "focus" && (
-                          <>
-                            <span className="h-1 w-1 rounded-full bg-white/25" />
-                            <span className="text-cyan-200/90">
-                              Solo assistente
-                            </span>
-                          </>
-                        )}
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-white/58">
+                          <span className="text-white/82">{restaurantMetaLabel}</span>
+                          <span className="h-1 w-1 rounded-full bg-white/20" />
+                          <span>{moduleLabel(currentModuleKey)}</span>
+                          {viewMode === "focus" && (
+                            <>
+                              <span className="h-1 w-1 rounded-full bg-white/20" />
+                              <span className="text-cyan-200/90">Solo assistente</span>
+                            </>
+                          )}
+                        </div>
                       </div>
+                    </div>
+
+                    <div className="ml-2 flex shrink-0 flex-nowrap items-center gap-1">
+                      {headerButtons.map((btn, idx) => {
+                        const Icon = btn.icon;
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={btn.onClick}
+                            title={btn.title}
+                            aria-label={btn.title}
+                            className={`flex h-8 w-8 items-center justify-center rounded-2xl border transition-all ${headerButtonClass(
+                              btn.tone,
+                              btn.active,
+                            )}`}
+                          >
+                            <Icon className="h-4 w-4" />
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 
-                  <div className="ml-3 flex shrink-0 flex-nowrap items-center gap-1">
-                    {headerButtons.map((btn, idx) => {
-                      const Icon = btn.icon;
-                      return (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={btn.onClick}
-                          title={btn.title}
-                          aria-label={btn.title}
-                          className={`flex h-8 w-8 items-center justify-center rounded-2xl border transition-all ${headerButtonClass(
-                            btn.tone,
-                            btn.active,
-                          )}`}
-                        >
-                          <Icon className="h-4 w-4" />
-                        </button>
-                      );
-                    })}
-                  </div>
-                </header>
-
-                <div className="relative border-b border-white/8 bg-white/[0.02] px-4 py-3">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-medium ${voiceUi.footerBadgeClass}`}
-                      >
-                        <span
-                          className={`h-1.5 w-1.5 rounded-full ${voiceUi.dotClass}`}
-                        />
-                        <span>{voiceUi.shortLabel}</span>
-                      </span>
-
-                      <span className="text-[11px] text-white/50">
-                        {voiceUi.hint}
-                      </span>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-[11px] text-white/48">
+                      {voiceUi.hint}
                     </div>
 
                     <button
                       type="button"
                       onClick={() => setShowUtilityBar((prev) => !prev)}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] text-white/74 transition-all hover:border-cyan-300/18 hover:bg-white/[0.08] hover:text-white"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] text-white/74 transition-all hover:border-cyan-300/18 hover:bg-white/[0.08] hover:text-white"
                     >
-                      <span>
-                        {showUtilityBar ? "Riduci scorciatoie" : "Scorciatoie"}
-                      </span>
+                      <span>{showUtilityBar ? "Chiudi scorciatoie" : "Scorciatoie"}</span>
                       <ChevronsUpDown className="h-3 w-3" />
                     </button>
                   </div>
 
                   {showUtilityBar && (
-                    <div className="mt-3 space-y-2.5">
+                    <div className="mt-3 space-y-2">
                       <div className="flex flex-wrap gap-1.5">
                         {(
                           [
@@ -2895,14 +2890,14 @@ export default function AssistantWidget() {
                               title={act.hint}
                               className={`group inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] transition-all ${
                                 isSelected
-                                  ? "bg-cyan-300/14 text-white shadow-[0_0_18px_rgba(56,189,248,0.10)]"
+                                  ? "bg-cyan-300/14 text-white shadow-[0_0_14px_rgba(56,189,248,0.10)]"
                                   : "bg-white/[0.045] text-white/78 hover:bg-white/[0.085] hover:text-white"
                               }`}
                             >
                               <Icon className="h-3.5 w-3.5" />
                               <span>{act.label}</span>
                               {isCurrent && (
-                                <span className="h-1.5 w-1.5 rounded-full bg-cyan-200 shadow-[0_0_10px_rgba(103,232,249,0.7)]" />
+                                <span className="h-1.5 w-1.5 rounded-full bg-cyan-200 shadow-[0_0_8px_rgba(103,232,249,0.7)]" />
                               )}
                             </button>
                           );
@@ -2910,7 +2905,7 @@ export default function AssistantWidget() {
                       </div>
                     </div>
                   )}
-                </div>
+                </header>
 
                 {error && (
                   <div className="relative border-b border-amber-300/14 bg-amber-300/8 px-4 py-2 text-[12px] text-amber-100/92">
@@ -2918,10 +2913,10 @@ export default function AssistantWidget() {
                   </div>
                 )}
 
-                <div className="relative flex min-h-0 flex-1 flex-col px-4 py-4">
+                <div className="relative flex min-h-0 flex-1 flex-col px-3 py-3">
                   <div
                     ref={scrollRef}
-                    className="custom-scroll relative flex-1 space-y-3 overflow-y-auto pr-1 text-[15px] leading-relaxed"
+                    className="custom-scroll relative flex-1 space-y-2.5 overflow-y-auto px-1 pr-1 text-[14px] leading-relaxed"
                     role="log"
                     aria-live="polite"
                     aria-label="Messaggi della chat"
@@ -2953,6 +2948,7 @@ export default function AssistantWidget() {
                           feedbackValue={fbVal}
                           onFeedback={(rating) => void handleFeedback(msg, rating)}
                           ctaLabel={ctaLabel || undefined}
+                          timestamp={msg.timestamp}
                           onCtaClick={
                             suggested
                               ? () => {
@@ -2968,7 +2964,7 @@ export default function AssistantWidget() {
 
                     {loading && (
                       <div className="flex justify-start">
-                        <div className="inline-flex items-center gap-2 rounded-2xl bg-white/[0.07] px-3 py-2 text-[13px] text-white/90 backdrop-blur-md">
+                        <div className="inline-flex items-center gap-2 rounded-[20px] bg-white/[0.06] px-3 py-2 text-[13px] text-white/88 backdrop-blur-md">
                           <span className="relative flex h-2.5 w-2.5">
                             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-300 opacity-70" />
                             <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-cyan-200" />
@@ -2995,7 +2991,7 @@ export default function AssistantWidget() {
                   </div>
                 </div>
 
-                <footer className="relative border-t border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.025),rgba(255,255,255,0.04))] px-4 pb-4 pt-3">
+                <footer className="relative border-t border-white/8 bg-[linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.035))] px-3 pb-3 pt-2.5">
                   {showUtilityBar && (
                     <div className="mb-2 flex flex-wrap gap-1.5">
                       {QUICK_COMMANDS.map((cmd) => {
@@ -3009,7 +3005,7 @@ export default function AssistantWidget() {
                             onClick={() => handleQuickCommandClick(cmd)}
                             className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] transition-all ${
                               isSelected
-                                ? "bg-cyan-300/14 text-white shadow-[0_0_18px_rgba(56,189,248,0.10)]"
+                                ? "bg-cyan-300/14 text-white shadow-[0_0_14px_rgba(56,189,248,0.10)]"
                                 : "bg-white/[0.045] text-white/72 hover:bg-white/[0.085] hover:text-white"
                             }`}
                           >
@@ -3021,21 +3017,21 @@ export default function AssistantWidget() {
                     </div>
                   )}
 
-                  <div className="flex items-end gap-3">
+                  <div className="flex items-end gap-2.5">
                     <button
                       type="button"
                       onClick={() => {
                         void toggleListen();
                       }}
                       disabled={!voiceRuntime.listenSupported}
-                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[18px] transition-all ${
+                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[18px] border transition-all ${
                         !voiceRuntime.listenSupported
-                          ? "cursor-not-allowed bg-white/[0.03] text-white/28"
+                          ? "cursor-not-allowed border-white/6 bg-white/[0.03] text-white/28"
                           : autoListen
                             ? voiceSessionActive
-                              ? "bg-emerald-400/18 text-emerald-100 shadow-[0_0_24px_rgba(16,185,129,0.16)]"
-                              : "bg-cyan-400/18 text-cyan-50 shadow-[0_0_24px_rgba(56,189,248,0.14)]"
-                            : "bg-white/[0.06] text-white/82 hover:bg-white/[0.11] hover:text-white"
+                              ? "border-emerald-300/26 bg-emerald-400/14 text-emerald-100 shadow-[0_0_20px_rgba(16,185,129,0.12)]"
+                              : "border-cyan-300/24 bg-cyan-400/14 text-cyan-50 shadow-[0_0_20px_rgba(56,189,248,0.12)]"
+                            : "border-white/10 bg-white/[0.05] text-white/82 hover:bg-white/[0.1] hover:text-white"
                       }`}
                       title={
                         !voiceRuntime.listenSupported
@@ -3058,7 +3054,7 @@ export default function AssistantWidget() {
                     </button>
 
                     <div className="flex-1">
-                      <div className="rounded-[24px] border border-white/12 bg-[linear-gradient(180deg,rgba(255,255,255,0.045),rgba(255,255,255,0.025))] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+                      <div className="rounded-[24px] border border-white/10 bg-white/[0.04] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
                         <textarea
                           ref={inputRef}
                           value={input}
@@ -3078,22 +3074,22 @@ export default function AssistantWidget() {
                           placeholder={
                             autoListen && voiceRuntime.canUseWakeWord
                               ? `Scrivi oppure di' "${WAKE_WORD}" e poi la richiesta`
-                              : `Scrivi una richiesta operativa per ${ASSISTANT_NAME}`
+                              : "Scrivi una richiesta operativa"
                           }
-                          rows={3}
-                          className="min-h-[84px] w-full resize-none rounded-[18px] border-0 bg-transparent px-4 py-3 text-[14px] leading-6 text-white placeholder:text-white/38 outline-none"
+                          rows={2}
+                          className="min-h-[64px] max-h-[150px] w-full resize-none rounded-[18px] border-0 bg-transparent px-3.5 py-3 text-[14px] leading-6 text-white placeholder:text-white/34 outline-none"
                           aria-label="Input chat"
                         />
                       </div>
 
-                      <div className="mt-1.5 flex items-center justify-between gap-3 px-1 text-[10px] text-white/42">
+                      <div className="mt-1 flex items-center justify-between gap-3 px-1 text-[10px] text-white/38">
                         <div className="line-clamp-1">{voiceUi.hint}</div>
                         <div className="shrink-0">
                           {autoListen
                             ? voiceSessionActive
                               ? "Ti ascolto"
                               : voiceRuntime.canUseWakeWord
-                                ? `In attesa di “${WAKE_WORD}”`
+                                ? `Attendo “${WAKE_WORD}”`
                                 : voiceRuntime.statusLabel
                             : ""}
                         </div>
@@ -3104,7 +3100,7 @@ export default function AssistantWidget() {
                       type="button"
                       onClick={handleSend}
                       disabled={loading || !input.trim()}
-                      className="inline-flex h-11 items-center gap-2 rounded-[18px] bg-[linear-gradient(135deg,#67e8f9_0%,#38bdf8_42%,#0ea5e9_100%)] px-5 text-[13px] font-semibold text-slate-950 shadow-[0_16px_34px_rgba(14,165,233,0.24)] transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
+                      className="inline-flex h-11 items-center gap-2 rounded-[18px] bg-[linear-gradient(135deg,#67e8f9_0%,#38bdf8_42%,#0ea5e9_100%)] px-4 text-[13px] font-semibold text-slate-950 shadow-[0_14px_28px_rgba(14,165,233,0.22)] transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
                       aria-label="Invia"
                     >
                       <SendHorizonal className="h-4 w-4" />
@@ -3125,8 +3121,8 @@ export default function AssistantWidget() {
         .custom-scroll::-webkit-scrollbar-thumb {
           background: linear-gradient(
             to bottom,
-            rgba(148, 163, 184, 0.38),
-            rgba(56, 189, 248, 0.42)
+            rgba(148, 163, 184, 0.32),
+            rgba(56, 189, 248, 0.34)
           );
           border-radius: 999px;
           border: 2px solid transparent;
@@ -3149,6 +3145,7 @@ interface MessageBubbleProps {
   onFeedback?: (rating: FeedbackRating) => void;
   ctaLabel?: string;
   onCtaClick?: () => void;
+  timestamp?: number;
 }
 
 function MessageBubble({
@@ -3160,32 +3157,35 @@ function MessageBubble({
   onFeedback,
   ctaLabel,
   onCtaClick,
+  timestamp,
 }: MessageBubbleProps) {
   const isUser = role === "user";
 
   const userClasses =
-    "bg-[linear-gradient(135deg,rgba(45,212,191,0.96),rgba(34,197,94,0.88))] text-slate-950 shadow-[0_18px_36px_rgba(20,184,166,0.18)]";
+    "bg-[linear-gradient(135deg,rgba(45,212,191,0.96),rgba(34,197,94,0.88))] text-slate-950 shadow-[0_16px_28px_rgba(20,184,166,0.15)]";
   const assistantClasses = isSystem
-    ? "bg-white/[0.075] text-white/95 backdrop-blur-md"
-    : "bg-white/[0.055] text-white/95 backdrop-blur-md";
+    ? "border border-white/8 bg-white/[0.065] text-white/92 backdrop-blur-md"
+    : "border border-white/8 bg-white/[0.05] text-white/94 backdrop-blur-md";
 
   const renderedContent =
     typeof children === "string" && !isUser
       ? cleanAssistantTextForDisplay(children)
       : children;
 
+  const timeLabel = formatMessageTime(timestamp || 0);
+
   return (
     <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
-      <div className="max-w-[84%]">
+      <div className="max-w-[82%]">
         <div
-          className={`whitespace-pre-wrap rounded-[22px] px-4 py-3 text-[14px] leading-6 ${
+          className={`whitespace-pre-wrap rounded-[22px] px-3.5 py-2.5 text-[14px] leading-6 ${
             isUser ? userClasses : assistantClasses
           }`}
         >
           <div>{renderedContent}</div>
 
           {!isUser && !!ctaLabel && typeof onCtaClick === "function" && (
-            <div className="mt-2.5 flex justify-end">
+            <div className="mt-2 flex justify-end">
               <button
                 type="button"
                 onClick={onCtaClick}
@@ -3197,18 +3197,28 @@ function MessageBubble({
               </button>
             </div>
           )}
+
+          {timeLabel && (
+            <div
+              className={`mt-1.5 text-[10px] ${
+                isUser ? "text-slate-900/60 text-right" : "text-white/42 text-left"
+              }`}
+            >
+              {timeLabel}
+            </div>
+          )}
         </div>
 
         {showFeedback && !isUser && (
-          <div className="mt-1.5 flex items-center justify-end gap-1.5 pr-1">
+          <div className="mt-1 flex items-center justify-end gap-1.5 pr-1">
             <button
               type="button"
               onClick={() => onFeedback?.(1)}
               title="Utile"
               className={`flex h-7 w-7 items-center justify-center rounded-full transition-all ${
                 feedbackValue === 1
-                  ? "bg-emerald-400/12 text-emerald-100 shadow-[0_0_16px_rgba(16,185,129,0.14)]"
-                  : "bg-white/[0.05] text-white/70 hover:bg-white/[0.09] hover:text-white"
+                  ? "bg-emerald-400/12 text-emerald-100 shadow-[0_0_14px_rgba(16,185,129,0.12)]"
+                  : "bg-white/[0.045] text-white/68 hover:bg-white/[0.09] hover:text-white"
               }`}
             >
               <ThumbsUp className="h-3.5 w-3.5" />
@@ -3219,8 +3229,8 @@ function MessageBubble({
               title="Non utile"
               className={`flex h-7 w-7 items-center justify-center rounded-full transition-all ${
                 feedbackValue === -1
-                  ? "bg-rose-400/12 text-rose-100 shadow-[0_0_16px_rgba(244,63,94,0.14)]"
-                  : "bg-white/[0.05] text-white/70 hover:bg-white/[0.09] hover:text-white"
+                  ? "bg-rose-400/12 text-rose-100 shadow-[0_0_14px_rgba(244,63,94,0.12)]"
+                  : "bg-white/[0.045] text-white/68 hover:bg-white/[0.09] hover:text-white"
               }`}
             >
               <ThumbsDown className="h-3.5 w-3.5" />
@@ -3230,7 +3240,7 @@ function MessageBubble({
                 type="button"
                 onClick={() => onFeedback?.(0)}
                 title="Annulla"
-                className="inline-flex h-7 items-center gap-1 rounded-full bg-white/[0.05] px-2 text-[10px] text-white/72 transition-all hover:bg-white/[0.09] hover:text-white"
+                className="inline-flex h-7 items-center gap-1 rounded-full bg-white/[0.045] px-2 text-[10px] text-white/70 transition-all hover:bg-white/[0.09] hover:text-white"
               >
                 <RotateCcw className="h-3 w-3" />
                 <span>Annulla</span>
