@@ -64,6 +64,10 @@ import {
   setCookie,
 } from "./assistant-widget/restaurant";
 import {
+  buildAssistantVoiceUi,
+  type VoiceSessionStatus,
+} from "./assistant-widget/voice-ui";
+import {
   type QuickCategoryKey,
   ADMIN_DASH_CANONICAL,
   ADMIN_DASH_LEGACY,
@@ -87,13 +91,6 @@ import {
 // TYPES
 // ============================================
 
-type VoiceSessionStatus =
-  | "idle"
-  | "ready"
-  | "listening"
-  | "processing"
-  | "autosending"
-  | "error";
 type InputOrigin = "text" | "voice";
 type PanelWidthMode = "default" | "wide";
 type WidgetViewMode = "dock" | "focus";
@@ -2178,113 +2175,23 @@ export default function AssistantWidget() {
     widthMode === "wide" ? "w-[920px]" : "w-[748px]";
 
   const voiceUi = useMemo(() => {
-    if (!voiceRuntime.listenSupported) {
-      return {
-        label: "Solo testo",
-        shortLabel: "",
-        hint: "",
-        dotClass: "bg-white/35",
-        pillClass: "border-white/12 bg-white/[0.06] text-white/76",
-        footerBadgeClass: "border-white/12 bg-white/[0.06] text-white/78",
-      };
-    }
-
-    if (voiceSessionStatus === "error") {
-      return {
-        label: "Microfono da controllare",
-        shortLabel: "",
-        hint:
-          voiceRuntime.engine === "local"
-            ? "Controlla la voce."
-            : "Controlla i permessi del browser.",
-        dotClass:
-          "bg-rose-400 shadow-[0_0_14px_rgba(244,63,94,0.6)]",
-        pillClass:
-          "border-rose-300/24 bg-rose-400/14 text-rose-100",
-        footerBadgeClass:
-          "border-rose-300/24 bg-rose-400/14 text-rose-100",
-      };
-    }
-
-    if (voiceSessionStatus === "processing" && isAssistantSpeakingRef.current) {
-      return {
-        label: `${ASSISTANT_NAME} sta parlando`,
-        shortLabel: "",
-        hint: "Ti rispondo e poi torno pronta.",
-        dotClass:
-          "bg-violet-300 shadow-[0_0_14px_rgba(196,181,253,0.55)]",
-        pillClass:
-          "border-violet-300/24 bg-violet-400/14 text-violet-100",
-        footerBadgeClass:
-          "border-violet-300/24 bg-violet-400/14 text-violet-100",
-      };
-    }
-
-    if (voiceSessionStatus === "processing") {
-      return {
-        label: "Sto preparando la risposta",
-        shortLabel: "",
-        hint: "Sto leggendo la richiesta sulla schermata attiva.",
-        dotClass:
-          "bg-violet-300 shadow-[0_0_14px_rgba(196,181,253,0.55)]",
-        pillClass:
-          "border-violet-300/24 bg-violet-400/14 text-violet-100",
-        footerBadgeClass:
-          "border-violet-300/24 bg-violet-400/14 text-violet-100",
-      };
-    }
-
-    if (voiceSessionStatus === "autosending") {
-      return {
-        label: "Richiesta in partenza",
-        shortLabel: "",
-        hint: "Comando raccolto e inviato.",
-        dotClass:
-          "bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.75)]",
-        pillClass:
-          "border-emerald-300/24 bg-emerald-400/14 text-emerald-100",
-        footerBadgeClass:
-          "border-emerald-300/24 bg-emerald-400/14 text-emerald-100",
-      };
-    }
-
-    if (voiceSessionStatus === "listening" || voiceSessionActive) {
-      return {
-        label: "Nora in ascolto",
-        shortLabel: "",
-        hint: "Parla con calma. Quando ti fermi preparo l’invio.",
-        dotClass:
-          "bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.75)]",
-        pillClass:
-          "border-emerald-300/24 bg-emerald-400/14 text-emerald-100",
-        footerBadgeClass:
-          "border-emerald-300/24 bg-emerald-400/14 text-emerald-100",
-      };
-    }
-
-    if (autoListen) {
-      return {
-        label: "Nora pronta",
-        shortLabel: "",
-        hint: `Di' “${prettifyRestaurantLabel(WAKE_WORD)}” e poi la richiesta.`,
-        dotClass:
-          "bg-cyan-300 shadow-[0_0_14px_rgba(103,232,249,0.45)]",
-        pillClass:
-          "border-cyan-300/24 bg-cyan-400/14 text-cyan-100",
-        footerBadgeClass:
-          "border-cyan-300/24 bg-cyan-400/14 text-cyan-100",
-      };
-    }
-
-    return {
-      label: "",
-      shortLabel: "",
-      hint: "",
-      dotClass: "bg-white/45",
-      pillClass: "border-white/12 bg-white/[0.06] text-white/78",
-      footerBadgeClass: "border-white/12 bg-white/[0.06] text-white/78",
-    };
-  }, [voiceRuntime, voiceSessionStatus, voiceSessionActive, autoListen]);
+    return buildAssistantVoiceUi({
+      assistantName: ASSISTANT_NAME,
+      wakeWordLabel: prettifyRestaurantLabel(WAKE_WORD),
+      listenSupported: voiceRuntime.listenSupported,
+      engine: voiceRuntime.engine,
+      voiceSessionStatus,
+      voiceSessionActive,
+      autoListen,
+      isAssistantSpeaking: isAssistantSpeakingRef.current,
+    });
+  }, [
+    voiceRuntime.listenSupported,
+    voiceRuntime.engine,
+    voiceSessionStatus,
+    voiceSessionActive,
+    autoListen,
+  ]);
 
   if (!isAdminRoute) return null;
 
