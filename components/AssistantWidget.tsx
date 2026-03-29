@@ -52,9 +52,7 @@ import {
   LayoutGrid,
   Users,
   AlertTriangle,
-  Building2,
   MessageCircle,
-  Wand2,
   CheckCircle2,
 } from "lucide-react";
 
@@ -208,6 +206,12 @@ type HeaderButton = {
     | "danger";
 };
 
+type RestaurantStoreSnapshot = {
+  id: string | null;
+  name: string | null;
+  slug: string | null;
+};
+
 // ============================================
 // HELPERS
 // ============================================
@@ -216,6 +220,37 @@ const ASSISTANT_NAME = "Nora";
 const VOICE_AUTO_SEND_DELAY_MS = 2000;
 const SPEECH_RESUME_GUARD_MS = 1100;
 const WAKE_WORD_VARIANTS = ["nora", "norah"];
+
+const RESTAURANT_NAME_STORAGE_KEYS = [
+  "active-restaurant-name",
+  "restaurant_name",
+  "restaurantName",
+  "activeRestaurantName",
+  "selectedRestaurantName",
+  "wepax_restaurant_name",
+  "wepax:restaurantName",
+  "restaurantDisplayName",
+  "activeRestaurantLabel",
+  "selectedRestaurantLabel",
+];
+
+const RESTAURANT_SLUG_STORAGE_KEYS = [
+  "active-restaurant-slug",
+  "restaurant_slug",
+  "restaurantSlug",
+  "activeRestaurantSlug",
+  "selectedRestaurantSlug",
+  "wepax_restaurant_slug",
+  "wepax:restaurantSlug",
+];
+
+const RESTAURANT_ID_STORAGE_KEYS = [
+  "wepax_restaurant_id",
+  "restaurantId",
+  "tenantId",
+  "restaurant_id",
+  "active-restaurant-id",
+];
 
 function escapeRegExp(input: string) {
   return String(input).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -360,8 +395,22 @@ function getSessionStorageValue(...keys: string[]) {
   return "";
 }
 
+function safeStr(x: any, fallback = "") {
+  const s = String(x ?? "").trim();
+  return s || fallback;
+}
+
+function getNestedValue(obj: any, path: string[]) {
+  let cur = obj;
+  for (const key of path) {
+    if (!cur || typeof cur !== "object") return "";
+    cur = cur[key];
+  }
+  return safeStr(cur, "");
+}
+
 function getStructuredStorageRestaurantValue(
-  kind: "name" | "slug",
+  kind: "name" | "slug" | "id",
   keys: string[],
 ) {
   if (typeof window === "undefined") return "";
@@ -369,21 +418,57 @@ function getStructuredStorageRestaurantValue(
   const nestedCandidates =
     kind === "name"
       ? [
-          "name",
-          "restaurantName",
-          "selectedRestaurantName",
-          "display_name",
-          "displayName",
-          "label",
-          "title",
+          ["name"],
+          ["restaurantName"],
+          ["selectedRestaurantName"],
+          ["restaurantDisplayName"],
+          ["display_name"],
+          ["displayName"],
+          ["label"],
+          ["title"],
+          ["restaurant", "name"],
+          ["restaurant", "restaurantName"],
+          ["restaurant", "display_name"],
+          ["restaurant", "displayName"],
+          ["selectedRestaurant", "name"],
+          ["selectedRestaurant", "restaurantName"],
+          ["selectedRestaurant", "display_name"],
+          ["selectedRestaurant", "displayName"],
+          ["currentRestaurant", "name"],
+          ["currentRestaurant", "restaurantName"],
+          ["currentRestaurant", "display_name"],
+          ["currentRestaurant", "displayName"],
+          ["tenant", "restaurant_name"],
+          ["tenant", "restaurantName"],
+          ["tenant", "display_name"],
+          ["tenant", "displayName"],
         ]
-      : [
-          "slug",
-          "restaurantSlug",
-          "selectedRestaurantSlug",
-          "code",
-          "handle",
-        ];
+      : kind === "slug"
+        ? [
+            ["slug"],
+            ["restaurantSlug"],
+            ["selectedRestaurantSlug"],
+            ["code"],
+            ["handle"],
+            ["restaurant", "slug"],
+            ["restaurant", "restaurantSlug"],
+            ["selectedRestaurant", "slug"],
+            ["selectedRestaurant", "restaurantSlug"],
+            ["currentRestaurant", "slug"],
+            ["currentRestaurant", "restaurantSlug"],
+            ["tenant", "restaurant_slug"],
+            ["tenant", "restaurantSlug"],
+          ]
+        : [
+            ["id"],
+            ["restaurantId"],
+            ["selectedRestaurantId"],
+            ["tenantId"],
+            ["restaurant", "id"],
+            ["selectedRestaurant", "id"],
+            ["currentRestaurant", "id"],
+            ["tenant", "id"],
+          ];
 
   const sources = [localStorage, sessionStorage];
 
@@ -395,29 +480,17 @@ function getStructuredStorageRestaurantValue(
 
         try {
           const parsed = JSON.parse(raw);
-          const direct =
-            typeof parsed === "string"
-              ? parsed
-              : typeof parsed === "object" && parsed
-                ? nestedCandidates
-                    .map((nestedKey) => {
-                      if ((parsed as any)?.[nestedKey]) return (parsed as any)[nestedKey];
-                      if ((parsed as any)?.restaurant?.[nestedKey]) {
-                        return (parsed as any).restaurant[nestedKey];
-                      }
-                      if ((parsed as any)?.selectedRestaurant?.[nestedKey]) {
-                        return (parsed as any).selectedRestaurant[nestedKey];
-                      }
-                      if ((parsed as any)?.currentRestaurant?.[nestedKey]) {
-                        return (parsed as any).currentRestaurant[nestedKey];
-                      }
-                      return "";
-                    })
-                    .find(Boolean) || ""
-                : "";
+          if (typeof parsed === "string") {
+            const value = safeStr(parsed, "");
+            if (value) return value;
+          }
 
-          const value = String(direct || "").trim();
-          if (value) return value;
+          if (parsed && typeof parsed === "object") {
+            for (const candidatePath of nestedCandidates) {
+              const value = getNestedValue(parsed, candidatePath);
+              if (value) return value;
+            }
+          }
         } catch {
           //
         }
@@ -443,11 +516,6 @@ function canonicalizeAdminDashboardPath(to: string) {
   }
 
   return t;
-}
-
-function safeStr(x: any, fallback = "") {
-  const s = String(x ?? "").trim();
-  return s || fallback;
 }
 
 function prefersReducedMotion(): boolean {
@@ -528,11 +596,38 @@ function isGenericRestaurantLabel(input: string) {
     "wepax reservio",
     "assistant wepax",
     "nora",
+    "config",
+    "config operativo",
+    "configurazione",
+    "staff",
+    "settings",
+    "dashboard",
+    "home",
+    "modulo attivo",
+    "pagina attiva",
+    "locale selezionato",
+    "ristorante selezionato",
+    "seleziona un ristorante",
+    "centro di controllo",
+    "controllo",
+    "manuale",
+    "direttore",
+    "eventi",
+    "prenotazioni",
+    "nuova prenotazione",
+    "gestione tavoli",
+    "calendario",
+    "analisi",
+    "check in",
+    "checkin",
   ];
 
   if (genericLabels.includes(normalized)) return true;
   if (normalized.startsWith("wepax ")) return true;
   if (normalized.startsWith("reservio ")) return true;
+  if (normalized.startsWith("locale ")) return true;
+  if (normalized.startsWith("modulo ")) return true;
+  if (normalized.startsWith("pagina ")) return true;
   if (normalized.includes("restaurant") && normalized.split(" ").length <= 3) {
     return true;
   }
@@ -561,11 +656,65 @@ function sanitizeRestaurantNameCandidate(input: string) {
     "default",
     "demo",
     "test",
+    "config",
+    "staff",
+    "settings",
+    "dashboard",
+    "locale selezionato",
+    "seleziona un ristorante",
+    "centro di controllo",
   ]);
 
   if (blocked.has(lower)) return "";
   if (cleaned.length < 2) return "";
   if (isGenericRestaurantLabel(cleaned)) return "";
+
+  return prettifyRestaurantLabel(cleaned);
+}
+
+function sanitizeRestaurantSlugCandidate(input: string) {
+  const raw = safeStr(input, "");
+  if (!raw) return "";
+
+  const cleaned = raw
+    .replace(/^["']+|["']+$/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^\/+|\/+$/g, "");
+
+  if (!cleaned) return "";
+
+  const lower = cleaned.toLowerCase();
+  const blocked = new Set([
+    "null",
+    "undefined",
+    "nan",
+    "restaurant",
+    "ristorante",
+    "default",
+    "demo",
+    "test",
+    "wepax",
+    "reservio",
+    "admin",
+    "config",
+    "staff",
+    "settings",
+    "dashboard",
+    "cockpit-live",
+    "service",
+    "start",
+    "end",
+    "events",
+    "docs",
+    "tables",
+    "calendar",
+    "analytics",
+    "director",
+  ]);
+
+  if (blocked.has(lower)) return "";
+  if (cleaned.length < 2) return "";
 
   return prettifyRestaurantLabel(cleaned);
 }
@@ -604,13 +753,17 @@ function pickBestRestaurantCandidate(
 
       let score = 0;
       if (!generic) score += 120;
-      if (words.length === 1) score += 18;
-      if (words.length >= 2 && words.length <= 3) score += 12;
-      if (!/\b(wepax|reservio|restaurant|ristorante|app|tenant|demo|test)\b/i.test(pretty)) {
-        score += 22;
+      if (words.length === 1) score += 24;
+      if (words.length >= 2 && words.length <= 3) score += 14;
+      if (
+        !/\b(wepax|reservio|restaurant|ristorante|app|tenant|demo|test|config|staff|settings|dashboard|manuale|eventi|direttore|controllo)\b/i.test(
+          pretty,
+        )
+      ) {
+        score += 24;
       }
-      if (/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9'’ -]{1,40}$/.test(pretty)) score += 12;
-      if (pretty.length >= 4 && pretty.length <= 22) score += 10;
+      if (/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9'’ -]{1,40}$/.test(pretty)) score += 14;
+      if (pretty.length >= 4 && pretty.length <= 22) score += 12;
       if (/^[a-z0-9-]+$/i.test(cleaned) && cleaned.includes("-")) score -= 4;
 
       return {
@@ -636,14 +789,22 @@ function pickBestRestaurantCandidate(
 function resolveRestaurantDisplayName({
   storeName,
   storeSlug,
-  pathname,
 }: {
   storeName?: string | null;
   storeSlug?: string | null;
-  pathname?: string | null;
 }) {
-  const highPriorityNameCandidates = [
+  const strongNameCandidates = [
     storeName,
+    getCookie("active-restaurant-name"),
+    getCookie("restaurant_name"),
+    getCookie("restaurantName"),
+    getCookie("activeRestaurantName"),
+    getCookie("selectedRestaurantName"),
+    getCookie("restaurantDisplayName"),
+    getCookie("activeRestaurantLabel"),
+    getCookie("selectedRestaurantLabel"),
+    getLocalStorageValue(...RESTAURANT_NAME_STORAGE_KEYS),
+    getSessionStorageValue(...RESTAURANT_NAME_STORAGE_KEYS),
     getStructuredStorageRestaurantValue("name", [
       "selectedRestaurant",
       "currentRestaurant",
@@ -652,40 +813,33 @@ function resolveRestaurantDisplayName({
       "wepax_restaurant",
       "restaurantContext",
       "activeRestaurant",
+      "tenant",
+      "tenantContext",
+      "app:selectedRestaurant",
+      "app:restaurant",
+      "wpx:restaurant",
+      "wpx:tenant",
+      "wepaxTenant",
+      "restaurantStore",
     ]),
-    getCookie("active-restaurant-name"),
-    getCookie("restaurant_name"),
-    getCookie("restaurantName"),
-    getCookie("activeRestaurantName"),
-    getLocalStorageValue(
-      "active-restaurant-name",
-      "restaurant_name",
-      "restaurantName",
-      "activeRestaurantName",
-      "selectedRestaurantName",
-      "wepax_restaurant_name",
-      "wepax:restaurantName",
-    ),
-    getSessionStorageValue(
-      "active-restaurant-name",
-      "restaurant_name",
-      "restaurantName",
-      "activeRestaurantName",
-      "selectedRestaurantName",
-      "wepax_restaurant_name",
-      "wepax:restaurantName",
-    ),
   ];
 
   const pickedName = pickBestRestaurantCandidate(
-    highPriorityNameCandidates.map((candidate) =>
+    strongNameCandidates.map((candidate) =>
       sanitizeRestaurantNameCandidate(String(candidate || "")),
     ),
   );
   if (pickedName) return pickedName;
 
-  const slugCandidates = [
+  const strongSlugCandidates = [
     storeSlug,
+    getCookie("active-restaurant-slug"),
+    getCookie("restaurant_slug"),
+    getCookie("restaurantSlug"),
+    getCookie("activeRestaurantSlug"),
+    getCookie("selectedRestaurantSlug"),
+    getLocalStorageValue(...RESTAURANT_SLUG_STORAGE_KEYS),
+    getSessionStorageValue(...RESTAURANT_SLUG_STORAGE_KEYS),
     getStructuredStorageRestaurantValue("slug", [
       "selectedRestaurant",
       "currentRestaurant",
@@ -694,65 +848,20 @@ function resolveRestaurantDisplayName({
       "wepax_restaurant",
       "restaurantContext",
       "activeRestaurant",
+      "tenant",
+      "tenantContext",
+      "app:selectedRestaurant",
+      "app:restaurant",
+      "wpx:restaurant",
+      "wpx:tenant",
+      "wepaxTenant",
+      "restaurantStore",
     ]),
-    getCookie("active-restaurant-slug"),
-    getCookie("restaurant_slug"),
-    getCookie("restaurantSlug"),
-    getCookie("activeRestaurantSlug"),
-    getLocalStorageValue(
-      "active-restaurant-slug",
-      "restaurant_slug",
-      "restaurantSlug",
-      "activeRestaurantSlug",
-      "selectedRestaurantSlug",
-      "wepax_restaurant_slug",
-      "wepax:restaurantSlug",
-    ),
-    getSessionStorageValue(
-      "active-restaurant-slug",
-      "restaurant_slug",
-      "restaurantSlug",
-      "activeRestaurantSlug",
-      "selectedRestaurantSlug",
-      "wepax_restaurant_slug",
-      "wepax:restaurantSlug",
-    ),
-    ...(pathname
-      ? pathname
-          .split("/")
-          .map((part) => part.trim())
-          .filter(Boolean)
-          .filter(
-            (part) =>
-              ![
-                "admin",
-                "dashboard",
-                "admin-dashboard",
-                "calendar",
-                "tables",
-                "advanced-page",
-                "reservations",
-                "manage",
-                "service",
-                "start",
-                "end",
-                "events",
-                "staff",
-                "analytics",
-                "cockpit-live",
-                "docs",
-                "haccp",
-                "ops",
-                "briefing",
-                "debrief",
-              ].includes(part.toLowerCase()),
-          )
-      : []),
   ];
 
   const slugResolved = pickBestRestaurantCandidate(
-    slugCandidates.map((candidate) =>
-      sanitizeRestaurantNameCandidate(String(candidate || "")),
+    strongSlugCandidates.map((candidate) =>
+      sanitizeRestaurantSlugCandidate(String(candidate || "")),
     ),
   );
   if (slugResolved) return slugResolved;
@@ -761,13 +870,15 @@ function resolveRestaurantDisplayName({
 }
 
 function buildWelcomeMessage(restaurantName: string): ChatMessage {
-  const label = restaurantName ? `Nora per ${restaurantName}` : "Nora";
+  const label = restaurantName
+    ? `Nora pronta per ${restaurantName}`
+    : "Nora pronta";
 
   return {
     id: "welcome",
     role: "assistant",
     kind: "welcome",
-    content: `${label} pronta ✨ Dimmi cosa ti serve e ti seguo passo dopo passo.`,
+    content: `${label} ✨ Dimmi come posso esserti utile`,
     timestamp: Date.now(),
   };
 }
@@ -1251,49 +1362,49 @@ function moduleAccent(moduleKey: string) {
   const k = String(moduleKey || "").toLowerCase();
   if (k === "haccp") {
     return {
-      ring: "from-emerald-400/24 via-cyan-400/14 to-sky-400/18",
-      chip: "border-emerald-300/38 bg-emerald-400/20 text-emerald-50 shadow-[0_0_22px_rgba(16,185,129,0.14)]",
-      soft: "from-emerald-400/16 via-cyan-400/10 to-sky-400/10",
-      action: "border-emerald-300/34 bg-emerald-400/18 text-emerald-50 shadow-[0_12px_28px_rgba(16,185,129,0.18)]",
+      ring: "from-emerald-400/30 via-cyan-400/16 to-sky-400/20",
+      chip: "border-emerald-300/42 bg-emerald-400/22 text-emerald-50 shadow-[0_0_24px_rgba(16,185,129,0.16)]",
+      soft: "from-emerald-400/18 via-cyan-400/11 to-sky-400/12",
+      action: "border-emerald-300/38 bg-emerald-400/20 text-emerald-50 shadow-[0_14px_34px_rgba(16,185,129,0.20)]",
     };
   }
   if (k === "service_start") {
     return {
-      ring: "from-sky-400/24 via-cyan-400/14 to-indigo-400/18",
-      chip: "border-sky-300/38 bg-sky-400/20 text-sky-50 shadow-[0_0_22px_rgba(56,189,248,0.14)]",
-      soft: "from-sky-400/16 via-cyan-400/10 to-indigo-400/10",
-      action: "border-sky-300/34 bg-sky-400/18 text-sky-50 shadow-[0_12px_28px_rgba(56,189,248,0.18)]",
+      ring: "from-sky-400/30 via-cyan-400/16 to-indigo-400/20",
+      chip: "border-sky-300/42 bg-sky-400/22 text-sky-50 shadow-[0_0_24px_rgba(56,189,248,0.16)]",
+      soft: "from-sky-400/18 via-cyan-400/11 to-indigo-400/12",
+      action: "border-sky-300/38 bg-sky-400/20 text-sky-50 shadow-[0_14px_34px_rgba(56,189,248,0.20)]",
     };
   }
   if (k === "service_end") {
     return {
-      ring: "from-amber-400/24 via-orange-400/14 to-rose-400/18",
-      chip: "border-amber-300/38 bg-amber-400/20 text-amber-50 shadow-[0_0_22px_rgba(245,158,11,0.14)]",
-      soft: "from-amber-400/16 via-orange-400/10 to-rose-400/10",
-      action: "border-amber-300/34 bg-amber-400/18 text-amber-50 shadow-[0_12px_28px_rgba(245,158,11,0.18)]",
+      ring: "from-amber-400/30 via-orange-400/16 to-rose-400/20",
+      chip: "border-amber-300/42 bg-amber-400/22 text-amber-50 shadow-[0_0_24px_rgba(245,158,11,0.16)]",
+      soft: "from-amber-400/18 via-orange-400/11 to-rose-400/12",
+      action: "border-amber-300/38 bg-amber-400/20 text-amber-50 shadow-[0_14px_34px_rgba(245,158,11,0.20)]",
     };
   }
   if (k === "cockpit_live") {
     return {
-      ring: "from-violet-400/26 via-cyan-400/14 to-sky-400/18",
-      chip: "border-violet-300/38 bg-violet-400/20 text-violet-50 shadow-[0_0_22px_rgba(139,92,246,0.14)]",
-      soft: "from-violet-400/16 via-cyan-400/10 to-sky-400/10",
-      action: "border-violet-300/34 bg-violet-400/18 text-violet-50 shadow-[0_12px_28px_rgba(139,92,246,0.18)]",
+      ring: "from-violet-400/32 via-cyan-400/16 to-sky-400/20",
+      chip: "border-violet-300/42 bg-violet-400/22 text-violet-50 shadow-[0_0_24px_rgba(139,92,246,0.16)]",
+      soft: "from-violet-400/18 via-cyan-400/11 to-sky-400/12",
+      action: "border-violet-300/38 bg-violet-400/20 text-violet-50 shadow-[0_14px_34px_rgba(139,92,246,0.20)]",
     };
   }
   if (k === "dashboard") {
     return {
-      ring: "from-cyan-400/24 via-sky-400/14 to-violet-400/18",
-      chip: "border-cyan-300/38 bg-cyan-400/20 text-cyan-50 shadow-[0_0_22px_rgba(56,189,248,0.14)]",
-      soft: "from-cyan-400/16 via-sky-400/10 to-violet-400/10",
-      action: "border-cyan-300/34 bg-cyan-400/18 text-cyan-50 shadow-[0_12px_28px_rgba(56,189,248,0.18)]",
+      ring: "from-cyan-400/30 via-sky-400/16 to-violet-400/20",
+      chip: "border-cyan-300/42 bg-cyan-400/22 text-cyan-50 shadow-[0_0_24px_rgba(56,189,248,0.16)]",
+      soft: "from-cyan-400/18 via-sky-400/11 to-violet-400/12",
+      action: "border-cyan-300/38 bg-cyan-400/20 text-cyan-50 shadow-[0_14px_34px_rgba(56,189,248,0.20)]",
     };
   }
   return {
-    ring: "from-cyan-400/24 via-sky-400/14 to-violet-400/18",
-    chip: "border-cyan-300/30 bg-cyan-400/14 text-cyan-50 shadow-[0_0_18px_rgba(56,189,248,0.10)]",
-    soft: "from-cyan-400/16 via-sky-400/10 to-violet-400/10",
-    action: "border-cyan-300/30 bg-cyan-400/16 text-cyan-50 shadow-[0_12px_28px_rgba(56,189,248,0.16)]",
+    ring: "from-cyan-400/30 via-sky-400/16 to-violet-400/20",
+    chip: "border-cyan-300/34 bg-cyan-400/16 text-cyan-50 shadow-[0_0_18px_rgba(56,189,248,0.12)]",
+    soft: "from-cyan-400/18 via-sky-400/11 to-violet-400/12",
+    action: "border-cyan-300/34 bg-cyan-400/18 text-cyan-50 shadow-[0_14px_34px_rgba(56,189,248,0.18)]",
   };
 }
 
@@ -1336,8 +1447,35 @@ function moduleLabel(moduleKey: string) {
     case "checkin":
       return "Check-in";
     default:
-      return "Modulo attivo";
+      return "Area corrente";
   }
+}
+
+function sidebarPageLabel(pathname: string | null | undefined, moduleKey: string) {
+  const p = canonicalizeAdminDashboardPath(String(pathname || "").trim()).toLowerCase();
+
+  if (!p) return moduleLabel(moduleKey);
+  if (p === "/admin" || p === ADMIN_DASH_CANONICAL.toLowerCase()) return "Dashboard";
+  if (p.includes("/admin/cockpit-live")) return "Centro di controllo";
+  if (p.includes("/admin/service/start")) return "Inizio servizio";
+  if (p.includes("/admin/service/end")) return "Fine servizio";
+  if (p.includes("/admin/ops/briefing")) return "Briefing";
+  if (p.includes("/admin/ops/debrief")) return "Debrief";
+  if (p.includes("/admin/haccp")) return "HACCP";
+  if (p.includes("/admin/reservations/manage")) return "Nuova prenotazione";
+  if (p.includes("/admin/reservations") || p.includes("/admin/prenotazioni")) {
+    return "Prenotazioni";
+  }
+  if (p.includes("/admin/tables/advanced-page")) return "Gestione tavoli";
+  if (p.includes("/admin/calendar")) return "Calendario";
+  if (p.includes("/admin/events")) return "Eventi";
+  if (p.includes("/admin/staff")) return "Staff";
+  if (p.includes("/admin/service-orders")) return "Ordini di servizio";
+  if (p.includes("/admin/docs")) return "Manuale";
+  if (p.includes("/admin/analytics")) return "Analisi";
+  if (p.includes("/admin/director")) return "Direttore";
+
+  return moduleLabel(moduleKey);
 }
 
 function quickCategoryLabel(key: QuickCategoryKey) {
@@ -1363,18 +1501,18 @@ function quickCategoryClass(key: QuickCategoryKey, active: boolean) {
   }
 
   if (key === "reservations") {
-    return "border-cyan-300/42 bg-[linear-gradient(180deg,rgba(34,211,238,0.24),rgba(14,165,233,0.16))] text-cyan-50 shadow-[0_12px_30px_rgba(34,211,238,0.18)] ring-1 ring-cyan-300/18";
+    return "border-cyan-300/44 bg-[linear-gradient(180deg,rgba(34,211,238,0.28),rgba(14,165,233,0.18))] text-cyan-50 shadow-[0_12px_30px_rgba(34,211,238,0.24)] ring-1 ring-cyan-300/18";
   }
   if (key === "service") {
-    return "border-emerald-300/42 bg-[linear-gradient(180deg,rgba(52,211,153,0.24),rgba(5,150,105,0.16))] text-emerald-50 shadow-[0_12px_30px_rgba(16,185,129,0.18)] ring-1 ring-emerald-300/18";
+    return "border-emerald-300/44 bg-[linear-gradient(180deg,rgba(52,211,153,0.28),rgba(5,150,105,0.18))] text-emerald-50 shadow-[0_12px_30px_rgba(16,185,129,0.24)] ring-1 ring-emerald-300/18";
   }
   if (key === "control") {
-    return "border-violet-300/42 bg-[linear-gradient(180deg,rgba(167,139,250,0.24),rgba(124,58,237,0.16))] text-violet-50 shadow-[0_12px_30px_rgba(139,92,246,0.18)] ring-1 ring-violet-300/18";
+    return "border-violet-300/44 bg-[linear-gradient(180deg,rgba(167,139,250,0.28),rgba(124,58,237,0.18))] text-violet-50 shadow-[0_12px_30px_rgba(139,92,246,0.24)] ring-1 ring-violet-300/18";
   }
   if (key === "staff") {
-    return "border-amber-300/42 bg-[linear-gradient(180deg,rgba(251,191,36,0.24),rgba(217,119,6,0.16))] text-amber-50 shadow-[0_12px_30px_rgba(245,158,11,0.18)] ring-1 ring-amber-300/18";
+    return "border-amber-300/44 bg-[linear-gradient(180deg,rgba(251,191,36,0.28),rgba(217,119,6,0.18))] text-amber-50 shadow-[0_12px_30px_rgba(245,158,11,0.24)] ring-1 ring-amber-300/18";
   }
-  return "border-rose-300/42 bg-[linear-gradient(180deg,rgba(251,113,133,0.24),rgba(225,29,72,0.16))] text-rose-50 shadow-[0_12px_30px_rgba(244,63,94,0.18)] ring-1 ring-rose-300/18";
+  return "border-rose-300/44 bg-[linear-gradient(180deg,rgba(251,113,133,0.28),rgba(225,29,72,0.18))] text-rose-50 shadow-[0_12px_30px_rgba(244,63,94,0.24)] ring-1 ring-rose-300/18";
 }
 
 function headerButtonClass(
@@ -1383,32 +1521,32 @@ function headerButtonClass(
 ) {
   if (tone === "danger") {
     return active
-      ? "border-rose-300/44 bg-rose-400/22 text-rose-50 shadow-[0_0_28px_rgba(244,63,94,0.24)]"
+      ? "border-rose-300/52 bg-rose-400/24 text-rose-50 shadow-[0_0_28px_rgba(244,63,94,0.30)]"
       : "border-white/10 bg-white/[0.045] text-white/74 hover:border-rose-300/24 hover:bg-rose-400/10 hover:text-white";
   }
   if (tone === "voice") {
     return active
-      ? "border-violet-300/44 bg-violet-400/22 text-violet-50 shadow-[0_0_28px_rgba(167,139,250,0.24)]"
+      ? "border-violet-300/52 bg-violet-400/24 text-violet-50 shadow-[0_0_28px_rgba(167,139,250,0.30)]"
       : "border-white/10 bg-white/[0.045] text-white/74 hover:border-violet-300/24 hover:bg-violet-400/10 hover:text-white";
   }
   if (tone === "listen") {
     return active
-      ? "border-emerald-300/44 bg-emerald-400/22 text-emerald-50 shadow-[0_0_28px_rgba(52,211,153,0.24)]"
+      ? "border-emerald-300/52 bg-emerald-400/24 text-emerald-50 shadow-[0_0_28px_rgba(52,211,153,0.30)]"
       : "border-white/10 bg-white/[0.045] text-white/74 hover:border-emerald-300/24 hover:bg-emerald-400/10 hover:text-white";
   }
   if (tone === "layout") {
     return active
-      ? "border-cyan-300/44 bg-cyan-400/22 text-cyan-50 shadow-[0_0_28px_rgba(56,189,248,0.24)]"
+      ? "border-cyan-300/52 bg-cyan-400/24 text-cyan-50 shadow-[0_0_28px_rgba(56,189,248,0.30)]"
       : "border-white/10 bg-white/[0.045] text-white/74 hover:border-cyan-300/24 hover:bg-cyan-400/10 hover:text-white";
   }
   if (tone === "utility") {
     return active
-      ? "border-amber-300/44 bg-amber-400/22 text-amber-50 shadow-[0_0_28px_rgba(251,191,36,0.24)]"
+      ? "border-amber-300/52 bg-amber-400/24 text-amber-50 shadow-[0_0_28px_rgba(251,191,36,0.30)]"
       : "border-white/10 bg-white/[0.045] text-white/74 hover:border-amber-300/24 hover:bg-amber-400/10 hover:text-white";
   }
 
   return active
-    ? "border-white/20 bg-white/[0.12] text-white shadow-[0_0_20px_rgba(255,255,255,0.07)]"
+    ? "border-white/20 bg-white/[0.12] text-white shadow-[0_0_20px_rgba(255,255,255,0.08)]"
     : "border-white/10 bg-white/[0.045] text-white/74 hover:border-white/18 hover:bg-white/[0.09] hover:text-white";
 }
 
@@ -1446,36 +1584,92 @@ function TimeDivider({ label }: { label: string }) {
   );
 }
 
+function pickStoreSnapshot(s: any): RestaurantStoreSnapshot {
+  const idCandidates = [
+    s?.restaurantId,
+    s?.restaurant_id,
+    s?.selectedRestaurantId,
+    s?.selectedRestaurant?.id,
+    s?.selectedRestaurant?.restaurant_id,
+    s?.restaurant?.id,
+    s?.currentRestaurant?.id,
+    s?.activeRestaurant?.id,
+    s?.tenant?.id,
+    s?.tenantId,
+  ];
+
+  const nameCandidates = [
+    s?.restaurantName,
+    s?.restaurant_name,
+    s?.restaurantDisplayName,
+    s?.selectedRestaurantName,
+    s?.selectedRestaurant?.name,
+    s?.selectedRestaurant?.restaurantName,
+    s?.selectedRestaurant?.restaurant_name,
+    s?.selectedRestaurant?.display_name,
+    s?.selectedRestaurant?.displayName,
+    s?.restaurant?.name,
+    s?.restaurant?.restaurantName,
+    s?.restaurant?.restaurant_name,
+    s?.restaurant?.display_name,
+    s?.restaurant?.displayName,
+    s?.currentRestaurant?.name,
+    s?.currentRestaurant?.restaurantName,
+    s?.currentRestaurant?.restaurant_name,
+    s?.currentRestaurant?.display_name,
+    s?.currentRestaurant?.displayName,
+    s?.activeRestaurant?.name,
+    s?.activeRestaurant?.restaurantName,
+    s?.activeRestaurant?.display_name,
+    s?.activeRestaurant?.displayName,
+    s?.tenant?.restaurant_name,
+    s?.tenant?.restaurantName,
+    s?.tenant?.display_name,
+    s?.tenant?.displayName,
+    s?.tenant?.name,
+  ];
+
+  const slugCandidates = [
+    s?.restaurantSlug,
+    s?.restaurant_slug,
+    s?.selectedRestaurantSlug,
+    s?.selectedRestaurant?.slug,
+    s?.selectedRestaurant?.restaurantSlug,
+    s?.restaurant?.slug,
+    s?.restaurant?.restaurantSlug,
+    s?.currentRestaurant?.slug,
+    s?.currentRestaurant?.restaurantSlug,
+    s?.activeRestaurant?.slug,
+    s?.activeRestaurant?.restaurantSlug,
+    s?.tenant?.restaurant_slug,
+    s?.tenant?.restaurantSlug,
+    s?.tenant?.slug,
+  ];
+
+  const pickFirst = (values: any[]) => {
+    for (const value of values) {
+      const str = safeStr(value, "");
+      if (str) return str;
+    }
+    return null;
+  };
+
+  return {
+    id: pickFirst(idCandidates),
+    name: pickFirst(nameCandidates),
+    slug: pickFirst(slugCandidates),
+  };
+}
+
 export default function AssistantWidget() {
   const pathname = usePathname();
   const router = useRouter();
 
-  const restaurantIdFromStore = useRestaurantStore((s: any) => {
-    return (s?.restaurantId ||
-      s?.restaurant_id ||
-      s?.selectedRestaurantId ||
-      s?.selectedRestaurant?.id ||
-      null) as string | null;
-  });
+  const restaurantStoreSnapshot = useRestaurantStore((s: any) => pickStoreSnapshot(s));
 
-  const restaurantNameFromStore = useRestaurantStore((s: any) => {
-    return (s?.restaurantName ||
-      s?.restaurant_name ||
-      s?.selectedRestaurantName ||
-      s?.selectedRestaurant?.name ||
-      s?.restaurant?.name ||
-      s?.currentRestaurant?.name ||
-      null) as string | null;
-  });
-
-  const restaurantSlugFromStore = useRestaurantStore((s: any) => {
-    return (s?.restaurantSlug ||
-      s?.restaurant_slug ||
-      s?.selectedRestaurant?.slug ||
-      s?.restaurant?.slug ||
-      s?.currentRestaurant?.slug ||
-      null) as string | null;
-  });
+  const restaurantIdFromStore = restaurantStoreSnapshot.id;
+  const restaurantNameFromStore = restaurantStoreSnapshot.name;
+  const restaurantSlugFromStore = restaurantStoreSnapshot.slug;
 
   const restaurantId = useMemo(() => {
     return (
@@ -1484,13 +1678,19 @@ export default function AssistantWidget() {
       getCookie("restaurant_id") ||
       getCookie("restaurantId") ||
       getCookie("tenantId") ||
-      getLocalStorageValue(
-        "wepax_restaurant_id",
-        "restaurantId",
-        "tenantId",
-        "restaurant_id",
-        "active-restaurant-id",
-      ) ||
+      getLocalStorageValue(...RESTAURANT_ID_STORAGE_KEYS) ||
+      getSessionStorageValue(...RESTAURANT_ID_STORAGE_KEYS) ||
+      getStructuredStorageRestaurantValue("id", [
+        "selectedRestaurant",
+        "currentRestaurant",
+        "restaurant",
+        "wepax:restaurant",
+        "wepax_restaurant",
+        "restaurantContext",
+        "activeRestaurant",
+        "tenant",
+        "tenantContext",
+      ]) ||
       null
     );
   }, [restaurantIdFromStore]);
@@ -1499,9 +1699,8 @@ export default function AssistantWidget() {
     return resolveRestaurantDisplayName({
       storeName: restaurantNameFromStore,
       storeSlug: restaurantSlugFromStore,
-      pathname,
     });
-  }, [restaurantNameFromStore, restaurantSlugFromStore, pathname]);
+  }, [restaurantNameFromStore, restaurantSlugFromStore]);
 
   const welcomeMessage = useMemo(
     () => buildWelcomeMessage(restaurantDisplayName),
@@ -1521,15 +1720,10 @@ export default function AssistantWidget() {
     setCookie("tenantId", rid);
 
     try {
-      localStorage.setItem("wepax_restaurant_id", rid);
-      localStorage.setItem("restaurantId", rid);
-      localStorage.setItem("tenantId", rid);
-      localStorage.setItem("restaurant_id", rid);
-      localStorage.setItem("active-restaurant-id", rid);
-      sessionStorage.setItem("restaurantId", rid);
-      sessionStorage.setItem("tenantId", rid);
-      sessionStorage.setItem("restaurant_id", rid);
-      sessionStorage.setItem("active-restaurant-id", rid);
+      for (const key of RESTAURANT_ID_STORAGE_KEYS) {
+        localStorage.setItem(key, rid);
+        sessionStorage.setItem(key, rid);
+      }
     } catch {
       //
     }
@@ -1543,22 +1737,14 @@ export default function AssistantWidget() {
     setCookie("restaurant_name", name);
     setCookie("restaurantName", name);
     setCookie("activeRestaurantName", name);
+    setCookie("selectedRestaurantName", name);
+    setCookie("restaurantDisplayName", name);
 
     try {
-      localStorage.setItem("active-restaurant-name", name);
-      localStorage.setItem("restaurant_name", name);
-      localStorage.setItem("restaurantName", name);
-      localStorage.setItem("activeRestaurantName", name);
-      localStorage.setItem("selectedRestaurantName", name);
-      localStorage.setItem("wepax_restaurant_name", name);
-      localStorage.setItem("wepax:restaurantName", name);
-      sessionStorage.setItem("active-restaurant-name", name);
-      sessionStorage.setItem("restaurant_name", name);
-      sessionStorage.setItem("restaurantName", name);
-      sessionStorage.setItem("activeRestaurantName", name);
-      sessionStorage.setItem("selectedRestaurantName", name);
-      sessionStorage.setItem("wepax_restaurant_name", name);
-      sessionStorage.setItem("wepax:restaurantName", name);
+      for (const key of RESTAURANT_NAME_STORAGE_KEYS) {
+        localStorage.setItem(key, name);
+        sessionStorage.setItem(key, name);
+      }
     } catch {
       //
     }
@@ -1572,22 +1758,13 @@ export default function AssistantWidget() {
     setCookie("restaurant_slug", slug);
     setCookie("restaurantSlug", slug);
     setCookie("activeRestaurantSlug", slug);
+    setCookie("selectedRestaurantSlug", slug);
 
     try {
-      localStorage.setItem("active-restaurant-slug", slug);
-      localStorage.setItem("restaurant_slug", slug);
-      localStorage.setItem("restaurantSlug", slug);
-      localStorage.setItem("activeRestaurantSlug", slug);
-      localStorage.setItem("selectedRestaurantSlug", slug);
-      localStorage.setItem("wepax_restaurant_slug", slug);
-      localStorage.setItem("wepax:restaurantSlug", slug);
-      sessionStorage.setItem("active-restaurant-slug", slug);
-      sessionStorage.setItem("restaurant_slug", slug);
-      sessionStorage.setItem("restaurantSlug", slug);
-      sessionStorage.setItem("activeRestaurantSlug", slug);
-      sessionStorage.setItem("selectedRestaurantSlug", slug);
-      sessionStorage.setItem("wepax_restaurant_slug", slug);
-      sessionStorage.setItem("wepax:restaurantSlug", slug);
+      for (const key of RESTAURANT_SLUG_STORAGE_KEYS) {
+        localStorage.setItem(key, slug);
+        sessionStorage.setItem(key, slug);
+      }
     } catch {
       //
     }
@@ -1605,6 +1782,10 @@ export default function AssistantWidget() {
   }, [pathname]);
 
   const currentModuleKey = useMemo(() => deriveModuleKey(pathname), [pathname]);
+  const currentSidebarPageLabel = useMemo(
+    () => sidebarPageLabel(pathname, currentModuleKey),
+    [pathname, currentModuleKey],
+  );
   const accent = useMemo(() => moduleAccent(currentModuleKey), [currentModuleKey]);
 
   const [open, setOpen] = useState(false);
@@ -1817,7 +1998,7 @@ export default function AssistantWidget() {
     setIsAtBottom(true);
   }, []);
 
-  useEffect(() => {
+    useEffect(() => {
     const el = scrollRef.current;
     if (!el) {
       lastLenRef.current = messages.length;
@@ -1964,7 +2145,7 @@ export default function AssistantWidget() {
         setAutoListen(false);
         setVoiceSessionActive(false);
         setVoiceSessionStatus("error");
-        setError("Voce locale non pronta. Controlla il runtime locale.");
+        setError("Voce non pronta. Controlla il runtime locale.");
         return;
       }
 
@@ -2021,8 +2202,8 @@ export default function AssistantWidget() {
             setError(
               msg ||
                 (code
-                  ? `Voce locale non disponibile (${code}).`
-                  : "Voce locale non disponibile."),
+                  ? `Voce non disponibile (${code}).`
+                  : "Voce non disponibile."),
             );
           },
         });
@@ -2035,7 +2216,7 @@ export default function AssistantWidget() {
         setAutoListen(false);
         setVoiceSessionActive(false);
         setVoiceSessionStatus("error");
-        setError("Voce locale non avviabile. Controlla il runtime locale.");
+        setError("Voce non avviabile. Controlla il runtime locale.");
         return;
       }
     }
@@ -3069,7 +3250,7 @@ export default function AssistantWidget() {
         shortLabel: "Microfono",
         hint:
           voiceRuntime.engine === "local"
-            ? "Controlla la voce locale."
+            ? "Controlla la voce."
             : "Controlla i permessi del browser.",
         dotClass:
           "bg-rose-400 shadow-[0_0_14px_rgba(244,63,94,0.6)]",
@@ -3152,11 +3333,8 @@ export default function AssistantWidget() {
 
     return {
       label: "Voce pronta",
-      shortLabel: "Voce pronta",
-      hint:
-        voiceRuntime.engine === "local"
-          ? "Voce locale disponibile"
-          : "Microfono disponibile",
+      shortLabel: "Voce",
+      hint: "Puoi scrivere oppure parlare.",
       dotClass: "bg-white/45",
       pillClass: "border-white/12 bg-white/[0.06] text-white/78",
       footerBadgeClass: "border-white/12 bg-white/[0.06] text-white/78",
@@ -3167,7 +3345,7 @@ export default function AssistantWidget() {
 
   const rootWrapClass =
     viewMode === "focus"
-      ? "fixed inset-0 z-[9999] flex items-center justify-center bg-[rgba(2,6,18,0.8)] p-5 backdrop-blur-[14px]"
+      ? "fixed inset-0 z-[9999] flex items-center justify-center bg-[rgba(2,6,18,0.82)] p-5 backdrop-blur-[14px]"
       : "fixed right-5 bottom-5 z-[9999] flex justify-end";
 
   const panelShellClass =
@@ -3175,19 +3353,19 @@ export default function AssistantWidget() {
       ? "relative w-[min(1140px,96vw)] h-[min(92vh,960px)]"
       : `relative ${panelWidthClass} max-w-[96vw] h-[86vh]`;
 
-  const restaurantMetaLabel = restaurantId
-    ? restaurantDisplayName
-      ? `${restaurantDisplayName} online`
-      : "Canale operativo attivo"
-    : "Seleziona un ristorante";
+  const restaurantFooterLabel = restaurantDisplayName
+    ? `${restaurantDisplayName}`
+    : restaurantId
+      ? "Locale pronto"
+      : "Seleziona un ristorante";
 
   const assistantHeaderTitle = restaurantDisplayName
     ? `${ASSISTANT_NAME} per ${restaurantDisplayName}`
     : ASSISTANT_NAME;
 
   const assistantHeaderSubtitle = restaurantDisplayName
-    ? `${restaurantDisplayName} operativo`
-    : "Canale operativo attivo";
+    ? `Nora pronta per ${restaurantDisplayName} ✨ Dimmi come posso esserti utile`
+    : "Nora pronta ✨ Dimmi come posso esserti utile";
 
   const utilityToggleLabel = showUtilityBar
     ? "Chiudi scorciatoie"
@@ -3247,28 +3425,43 @@ export default function AssistantWidget() {
             transition={{ type: "spring", stiffness: 250, damping: 24 }}
           >
             <div className={panelShellClass}>
-              <div className="relative flex h-full flex-col overflow-hidden rounded-[32px] border border-white/12 bg-[linear-gradient(180deg,rgba(7,11,22,0.985)_0%,rgba(5,8,18,0.995)_52%,rgba(3,5,14,1)_100%)] text-slate-50 shadow-[0_34px_120px_rgba(0,0,0,0.68)] backdrop-blur-2xl">
-                <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(56,189,248,0.14),transparent_28%),radial-gradient(circle_at_bottom_right,rgba(16,185,129,0.12),transparent_24%),linear-gradient(180deg,rgba(255,255,255,0.024),transparent_18%,transparent_80%,rgba(255,255,255,0.016))]" />
+              <div className="relative flex h-full flex-col overflow-hidden rounded-[32px] border border-white/12 bg-[linear-gradient(180deg,rgba(7,11,22,0.99)_0%,rgba(5,8,18,0.995)_52%,rgba(3,5,14,1)_100%)] text-slate-50 shadow-[0_34px_120px_rgba(0,0,0,0.70)] backdrop-blur-2xl">
+                <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(56,189,248,0.20),transparent_28%),radial-gradient(circle_at_bottom_right,rgba(16,185,129,0.17),transparent_24%),linear-gradient(180deg,rgba(255,255,255,0.035),transparent_18%,transparent_80%,rgba(255,255,255,0.02))]" />
                 <div
-                  className={`pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-r ${accent.ring}`}
+                  className={`pointer-events-none absolute inset-x-0 top-0 h-36 bg-gradient-to-r ${accent.ring}`}
                 />
-                <div className="pointer-events-none absolute inset-x-6 top-[108px] h-px bg-gradient-to-r from-transparent via-white/12 to-transparent" />
+                <div className="pointer-events-none absolute left-[-10%] top-[-18%] h-56 w-56 rounded-full bg-cyan-300/12 blur-3xl" />
+                <div className="pointer-events-none absolute right-[-8%] top-[8%] h-48 w-48 rounded-full bg-emerald-300/11 blur-3xl" />
+                <div className="pointer-events-none absolute inset-x-6 top-[122px] h-px bg-gradient-to-r from-transparent via-white/12 to-transparent" />
 
-                <header className="relative border-b border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.075),rgba(255,255,255,0.026))] px-4 py-4">
+                <header className="relative border-b border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.095),rgba(255,255,255,0.03))] px-4 py-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-start gap-3.5">
                       <div className="relative shrink-0">
-                        <div className="absolute inset-0 rounded-[26px] bg-[radial-gradient(circle_at_35%_35%,rgba(125,211,252,0.34),transparent_58%)] blur-md" />
-                        <div className="absolute -inset-[2px] rounded-[26px] bg-[linear-gradient(135deg,rgba(255,255,255,0.14),rgba(56,189,248,0.18),rgba(255,255,255,0.06))] opacity-90" />
-                        <NoraAvatar className="relative h-[62px] w-[62px] shrink-0 rounded-[24px] border border-white/12 bg-white/[0.05] p-1.5 drop-shadow-[0_16px_34px_rgba(0,0,0,0.42)]" />
+                        <div className="absolute inset-0 rounded-[26px] bg-[radial-gradient(circle_at_35%_35%,rgba(125,211,252,0.42),transparent_58%)] blur-md" />
+                        <div className="absolute -inset-[2px] rounded-[26px] bg-[linear-gradient(135deg,rgba(255,255,255,0.16),rgba(56,189,248,0.24),rgba(16,185,129,0.14),rgba(255,255,255,0.08))] opacity-100" />
+                        <NoraAvatar className="relative h-[62px] w-[62px] shrink-0 rounded-[24px] border border-white/16 bg-white/[0.06] p-1.5 drop-shadow-[0_16px_34px_rgba(0,0,0,0.42)]" />
                       </div>
 
                       <div className="min-w-0 pt-0.5">
                         <div className="flex min-w-0 flex-wrap items-center gap-2">
-                          <h2 className="truncate text-[23px] font-semibold tracking-[0.005em] text-white [text-shadow:0_1px_18px_rgba(255,255,255,0.10)]">
+                          <h2 className="truncate text-[24px] font-semibold tracking-[0.005em] text-white [text-shadow:0_1px_24px_rgba(255,255,255,0.14)]">
                             {assistantHeaderTitle}
                           </h2>
 
+                          {viewMode === "focus" && (
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-300/22 bg-cyan-300/10 px-2.5 py-1 text-[10px] font-semibold text-cyan-100/90 shadow-[0_10px_24px_rgba(56,189,248,0.10)]">
+                              <MessageCircle className="h-3.5 w-3.5" />
+                              <span>Solo assistente</span>
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="mt-1 text-[13px] text-white/88">
+                          {assistantHeaderSubtitle}
+                        </div>
+
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
                           <span
                             className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${voiceUi.pillClass}`}
                           >
@@ -3277,32 +3470,16 @@ export default function AssistantWidget() {
                             />
                             <span>{voiceUi.shortLabel}</span>
                           </span>
-                        </div>
 
-                        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-white/76">
-                          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.065] px-2.5 py-1 text-white/92 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
-                            <Building2 className="h-3.5 w-3.5 text-cyan-200/95" />
-                            <span className="truncate max-w-[250px]">
-                              {assistantHeaderSubtitle}
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/30 bg-[linear-gradient(180deg,rgba(16,185,129,0.18),rgba(5,150,105,0.12))] px-2.5 py-1 text-[10px] font-semibold text-emerald-50 shadow-[0_12px_26px_rgba(16,185,129,0.12)]">
+                            <span className="text-emerald-100/82">Ora sei in:</span>
+                            <span className="text-emerald-200 [text-shadow:0_0_14px_rgba(74,222,128,0.22)]">
+                              {currentSidebarPageLabel}
                             </span>
                           </span>
-
-                          <span
-                            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium ${accent.chip}`}
-                          >
-                            <Wand2 className="h-3.5 w-3.5" />
-                            <span>{moduleLabel(currentModuleKey)}</span>
-                          </span>
-
-                          {viewMode === "focus" && (
-                            <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-300/20 bg-cyan-300/10 px-2.5 py-1 text-cyan-100/90 shadow-[0_10px_24px_rgba(56,189,248,0.10)]">
-                              <MessageCircle className="h-3.5 w-3.5" />
-                              <span>Solo assistente</span>
-                            </span>
-                          )}
                         </div>
 
-                        <div className="mt-2 text-[11px] text-white/56">
+                        <div className="mt-1.5 text-[11px] text-white/60">
                           {voiceUi.hint}
                         </div>
                       </div>
@@ -3346,7 +3523,7 @@ export default function AssistantWidget() {
                   </div>
 
                   {showUtilityBar && (
-                    <div className="mt-3 space-y-2.5 rounded-[24px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.058),rgba(255,255,255,0.028))] p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.03),0_18px_36px_rgba(0,0,0,0.18)]">
+                    <div className="mt-3 space-y-2.5 rounded-[24px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.06),rgba(255,255,255,0.03))] p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.03),0_18px_36px_rgba(0,0,0,0.18)]">
                       <div className="-mx-1 overflow-x-auto pb-1">
                         <div className="flex min-w-max gap-1.5 px-1">
                           {(
@@ -3392,7 +3569,7 @@ export default function AssistantWidget() {
                                 title={act.hint}
                                 className={`group inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-medium whitespace-nowrap transition-all ${
                                   isSelected
-                                    ? "border-cyan-300/42 bg-[linear-gradient(180deg,rgba(56,189,248,0.26),rgba(14,165,233,0.16))] text-white shadow-[0_14px_30px_rgba(56,189,248,0.18)] ring-1 ring-cyan-300/18"
+                                    ? "border-cyan-300/42 bg-[linear-gradient(180deg,rgba(56,189,248,0.28),rgba(14,165,233,0.18))] text-white shadow-[0_14px_30px_rgba(56,189,248,0.22)] ring-1 ring-cyan-300/18"
                                     : "border-white/10 bg-white/[0.055] text-white/76 hover:border-white/18 hover:bg-white/[0.10] hover:text-white"
                                 }`}
                               >
@@ -3413,14 +3590,14 @@ export default function AssistantWidget() {
                   )}
                 </header>
 
-                {error && (
+                                {error && (
                   <div className="relative border-b border-amber-300/18 bg-[linear-gradient(180deg,rgba(251,191,36,0.12),rgba(251,191,36,0.07))] px-4 py-2 text-[12px] text-amber-100/94">
                     {error}
                   </div>
                 )}
 
-                <div className="relative flex min-h-0 flex-1 flex-col bg-[linear-gradient(180deg,rgba(5,10,20,0.34),rgba(255,255,255,0.02))] px-3 py-3">
-                  <div className="pointer-events-none absolute inset-x-3 top-3 h-20 rounded-[24px] bg-[radial-gradient(circle_at_top,rgba(103,232,249,0.075),transparent_70%)] blur-2xl" />
+                <div className="relative flex min-h-0 flex-1 flex-col bg-[linear-gradient(180deg,rgba(5,10,20,0.38),rgba(255,255,255,0.02))] px-3 py-3">
+                  <div className="pointer-events-none absolute inset-x-3 top-3 h-20 rounded-[24px] bg-[radial-gradient(circle_at_top,rgba(103,232,249,0.085),transparent_70%)] blur-2xl" />
                   <div className="pointer-events-none absolute inset-3 rounded-[26px] border border-white/[0.03]" />
 
                   <div
@@ -3486,7 +3663,7 @@ export default function AssistantWidget() {
 
                     {loading && (
                       <div className="flex justify-start">
-                        <div className="inline-flex items-center gap-2 rounded-[24px] rounded-bl-[10px] border border-cyan-300/18 bg-[linear-gradient(180deg,rgba(16,29,57,0.99),rgba(10,18,38,0.99))] px-3.5 py-2.5 text-[13px] text-cyan-50/98 shadow-[0_16px_34px_rgba(14,165,233,0.12)] backdrop-blur-md">
+                        <div className="inline-flex items-center gap-2 rounded-[24px] rounded-bl-[10px] border border-cyan-300/20 bg-[linear-gradient(180deg,rgba(16,29,57,0.99),rgba(10,18,38,0.99))] px-3.5 py-2.5 text-[13px] text-cyan-50/98 shadow-[0_16px_34px_rgba(14,165,233,0.13)] backdrop-blur-md">
                           <span className="relative flex h-2.5 w-2.5">
                             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-300 opacity-70" />
                             <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-cyan-200" />
@@ -3617,7 +3794,7 @@ export default function AssistantWidget() {
                                 : voiceRuntime.canUseWakeWord
                                   ? `Attendo “${WAKE_WORD}”`
                                   : voiceRuntime.statusLabel
-                              : restaurantMetaLabel}
+                              : restaurantFooterLabel}
                           </span>
                         </div>
 
@@ -3696,10 +3873,10 @@ function MessageBubble({
   const isUser = role === "user";
 
   const userClasses =
-    "border border-emerald-300/18 bg-[linear-gradient(135deg,rgba(59,211,170,0.98),rgba(34,197,94,0.93))] text-slate-950 shadow-[0_18px_28px_rgba(20,184,166,0.18)] rounded-[23px] rounded-br-[9px]";
+    "border border-emerald-300/16 bg-[linear-gradient(135deg,rgba(59,211,170,0.98),rgba(34,197,94,0.93))] text-slate-950 shadow-[0_18px_28px_rgba(20,184,166,0.18)] rounded-[23px] rounded-br-[9px]";
   const assistantClasses = isSystem
     ? "border border-white/12 bg-[linear-gradient(180deg,rgba(255,255,255,0.08),rgba(255,255,255,0.045))] text-white/92 backdrop-blur-md rounded-[22px] shadow-[0_14px_32px_rgba(0,0,0,0.20)]"
-    : "border border-cyan-300/18 bg-[linear-gradient(180deg,rgba(19,34,68,0.99),rgba(10,18,38,0.99))] text-slate-50 shadow-[0_18px_38px_rgba(34,211,238,0.12)] backdrop-blur-md rounded-[24px] rounded-bl-[10px]";
+    : "border border-cyan-300/16 bg-[linear-gradient(180deg,rgba(18,33,66,0.99),rgba(10,18,38,0.99))] text-slate-50 shadow-[0_18px_38px_rgba(34,211,238,0.12)] backdrop-blur-md rounded-[24px] rounded-bl-[10px]";
 
   const renderedContent =
     typeof children === "string" && !isUser
