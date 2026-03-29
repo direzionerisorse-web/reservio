@@ -55,6 +55,7 @@ import {
   Building2,
   MessageCircle,
   Wand2,
+  CheckCircle2,
 } from "lucide-react";
 
 // ============================================
@@ -501,6 +502,44 @@ function prettifyRestaurantLabel(input: string) {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+function isGenericRestaurantLabel(input: string) {
+  const normalized = normalizeSpeechText(input);
+  if (!normalized) return true;
+
+  const genericLabels = [
+    "wepax",
+    "we pax",
+    "wepax restaurant",
+    "we pax restaurant",
+    "reservio",
+    "restaurant",
+    "ristorante",
+    "restaurant app",
+    "ristorante app",
+    "app ristorante",
+    "nome ristorante",
+    "restaurant name",
+    "tenant",
+    "default",
+    "demo",
+    "test",
+    "my restaurant",
+    "your restaurant",
+    "wepax reservio",
+    "assistant wepax",
+    "nora",
+  ];
+
+  if (genericLabels.includes(normalized)) return true;
+  if (normalized.startsWith("wepax ")) return true;
+  if (normalized.startsWith("reservio ")) return true;
+  if (normalized.includes("restaurant") && normalized.split(" ").length <= 3) {
+    return true;
+  }
+
+  return false;
+}
+
 function sanitizeRestaurantNameCandidate(input: string) {
   const raw = safeStr(input, "");
   if (!raw) return "";
@@ -526,8 +565,72 @@ function sanitizeRestaurantNameCandidate(input: string) {
 
   if (blocked.has(lower)) return "";
   if (cleaned.length < 2) return "";
+  if (isGenericRestaurantLabel(cleaned)) return "";
 
   return prettifyRestaurantLabel(cleaned);
+}
+
+function uniqueNonEmpty(values: Array<string | null | undefined>) {
+  return Array.from(
+    new Set(
+      values
+        .map((v) => safeStr(v, ""))
+        .filter(Boolean),
+    ),
+  );
+}
+
+function pickBestRestaurantCandidate(
+  values: Array<string | null | undefined>,
+  options?: {
+    allowGeneric?: boolean;
+  },
+) {
+  const allowGeneric = Boolean(options?.allowGeneric);
+  const candidates = uniqueNonEmpty(values)
+    .map((candidate) => {
+      const cleaned = candidate
+        .replace(/^["']+|["']+$/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+
+      if (!cleaned) return null;
+
+      const generic = isGenericRestaurantLabel(cleaned);
+      if (generic && !allowGeneric) return null;
+
+      const pretty = prettifyRestaurantLabel(cleaned);
+      const words = pretty.split(/\s+/).filter(Boolean);
+
+      let score = 0;
+      if (!generic) score += 120;
+      if (words.length === 1) score += 18;
+      if (words.length >= 2 && words.length <= 3) score += 12;
+      if (!/\b(wepax|reservio|restaurant|ristorante|app|tenant|demo|test)\b/i.test(pretty)) {
+        score += 22;
+      }
+      if (/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9'’ -]{1,40}$/.test(pretty)) score += 12;
+      if (pretty.length >= 4 && pretty.length <= 22) score += 10;
+      if (/^[a-z0-9-]+$/i.test(cleaned) && cleaned.includes("-")) score -= 4;
+
+      return {
+        raw: cleaned,
+        value: pretty,
+        generic,
+        score,
+      };
+    })
+    .filter(Boolean) as Array<{
+    raw: string;
+    value: string;
+    generic: boolean;
+    score: number;
+  }>;
+
+  if (!candidates.length) return "";
+
+  candidates.sort((a, b) => b.score - a.score);
+  return candidates[0]?.value || "";
 }
 
 function resolveRestaurantDisplayName({
@@ -539,8 +642,17 @@ function resolveRestaurantDisplayName({
   storeSlug?: string | null;
   pathname?: string | null;
 }) {
-  const nameCandidates = [
+  const highPriorityNameCandidates = [
     storeName,
+    getStructuredStorageRestaurantValue("name", [
+      "selectedRestaurant",
+      "currentRestaurant",
+      "restaurant",
+      "wepax:restaurant",
+      "wepax_restaurant",
+      "restaurantContext",
+      "activeRestaurant",
+    ]),
     getCookie("active-restaurant-name"),
     getCookie("restaurant_name"),
     getCookie("restaurantName"),
@@ -563,7 +675,18 @@ function resolveRestaurantDisplayName({
       "wepax_restaurant_name",
       "wepax:restaurantName",
     ),
-    getStructuredStorageRestaurantValue("name", [
+  ];
+
+  const pickedName = pickBestRestaurantCandidate(
+    highPriorityNameCandidates.map((candidate) =>
+      sanitizeRestaurantNameCandidate(String(candidate || "")),
+    ),
+  );
+  if (pickedName) return pickedName;
+
+  const slugCandidates = [
+    storeSlug,
+    getStructuredStorageRestaurantValue("slug", [
       "selectedRestaurant",
       "currentRestaurant",
       "restaurant",
@@ -572,16 +695,6 @@ function resolveRestaurantDisplayName({
       "restaurantContext",
       "activeRestaurant",
     ]),
-    typeof document !== "undefined" ? document.title : "",
-  ];
-
-  for (const candidate of nameCandidates) {
-    const clean = sanitizeRestaurantNameCandidate(String(candidate || ""));
-    if (clean) return clean;
-  }
-
-  const slugCandidates = [
-    storeSlug,
     getCookie("active-restaurant-slug"),
     getCookie("restaurant_slug"),
     getCookie("restaurantSlug"),
@@ -604,15 +717,6 @@ function resolveRestaurantDisplayName({
       "wepax_restaurant_slug",
       "wepax:restaurantSlug",
     ),
-    getStructuredStorageRestaurantValue("slug", [
-      "selectedRestaurant",
-      "currentRestaurant",
-      "restaurant",
-      "wepax:restaurant",
-      "wepax_restaurant",
-      "restaurantContext",
-      "activeRestaurant",
-    ]),
     ...(pathname
       ? pathname
           .split("/")
@@ -646,10 +750,12 @@ function resolveRestaurantDisplayName({
       : []),
   ];
 
-  for (const candidate of slugCandidates) {
-    const clean = sanitizeRestaurantNameCandidate(String(candidate || ""));
-    if (clean) return clean;
-  }
+  const slugResolved = pickBestRestaurantCandidate(
+    slugCandidates.map((candidate) =>
+      sanitizeRestaurantNameCandidate(String(candidate || "")),
+    ),
+  );
+  if (slugResolved) return slugResolved;
 
   return "";
 }
@@ -1145,37 +1251,49 @@ function moduleAccent(moduleKey: string) {
   const k = String(moduleKey || "").toLowerCase();
   if (k === "haccp") {
     return {
-      ring: "from-emerald-400/18 via-cyan-400/10 to-sky-400/16",
-      chip: "border-emerald-300/28 bg-emerald-400/14 text-emerald-50",
+      ring: "from-emerald-400/24 via-cyan-400/14 to-sky-400/18",
+      chip: "border-emerald-300/38 bg-emerald-400/20 text-emerald-50 shadow-[0_0_22px_rgba(16,185,129,0.14)]",
+      soft: "from-emerald-400/16 via-cyan-400/10 to-sky-400/10",
+      action: "border-emerald-300/34 bg-emerald-400/18 text-emerald-50 shadow-[0_12px_28px_rgba(16,185,129,0.18)]",
     };
   }
   if (k === "service_start") {
     return {
-      ring: "from-sky-400/18 via-cyan-400/10 to-indigo-400/16",
-      chip: "border-sky-300/28 bg-sky-400/14 text-sky-50",
+      ring: "from-sky-400/24 via-cyan-400/14 to-indigo-400/18",
+      chip: "border-sky-300/38 bg-sky-400/20 text-sky-50 shadow-[0_0_22px_rgba(56,189,248,0.14)]",
+      soft: "from-sky-400/16 via-cyan-400/10 to-indigo-400/10",
+      action: "border-sky-300/34 bg-sky-400/18 text-sky-50 shadow-[0_12px_28px_rgba(56,189,248,0.18)]",
     };
   }
   if (k === "service_end") {
     return {
-      ring: "from-amber-400/18 via-orange-400/10 to-rose-400/16",
-      chip: "border-amber-300/28 bg-amber-400/14 text-amber-50",
+      ring: "from-amber-400/24 via-orange-400/14 to-rose-400/18",
+      chip: "border-amber-300/38 bg-amber-400/20 text-amber-50 shadow-[0_0_22px_rgba(245,158,11,0.14)]",
+      soft: "from-amber-400/16 via-orange-400/10 to-rose-400/10",
+      action: "border-amber-300/34 bg-amber-400/18 text-amber-50 shadow-[0_12px_28px_rgba(245,158,11,0.18)]",
     };
   }
   if (k === "cockpit_live") {
     return {
-      ring: "from-violet-400/20 via-cyan-400/12 to-sky-400/16",
-      chip: "border-violet-300/28 bg-violet-400/14 text-violet-50",
+      ring: "from-violet-400/26 via-cyan-400/14 to-sky-400/18",
+      chip: "border-violet-300/38 bg-violet-400/20 text-violet-50 shadow-[0_0_22px_rgba(139,92,246,0.14)]",
+      soft: "from-violet-400/16 via-cyan-400/10 to-sky-400/10",
+      action: "border-violet-300/34 bg-violet-400/18 text-violet-50 shadow-[0_12px_28px_rgba(139,92,246,0.18)]",
     };
   }
   if (k === "dashboard") {
     return {
-      ring: "from-cyan-400/16 via-sky-400/10 to-violet-400/16",
-      chip: "border-cyan-300/28 bg-cyan-400/14 text-cyan-50",
+      ring: "from-cyan-400/24 via-sky-400/14 to-violet-400/18",
+      chip: "border-cyan-300/38 bg-cyan-400/20 text-cyan-50 shadow-[0_0_22px_rgba(56,189,248,0.14)]",
+      soft: "from-cyan-400/16 via-sky-400/10 to-violet-400/10",
+      action: "border-cyan-300/34 bg-cyan-400/18 text-cyan-50 shadow-[0_12px_28px_rgba(56,189,248,0.18)]",
     };
   }
   return {
-    ring: "from-cyan-400/16 via-sky-400/10 to-violet-400/16",
-    chip: "border-cyan-300/22 bg-cyan-400/10 text-cyan-50",
+    ring: "from-cyan-400/24 via-sky-400/14 to-violet-400/18",
+    chip: "border-cyan-300/30 bg-cyan-400/14 text-cyan-50 shadow-[0_0_18px_rgba(56,189,248,0.10)]",
+    soft: "from-cyan-400/16 via-sky-400/10 to-violet-400/10",
+    action: "border-cyan-300/30 bg-cyan-400/16 text-cyan-50 shadow-[0_12px_28px_rgba(56,189,248,0.16)]",
   };
 }
 
@@ -1241,22 +1359,22 @@ function quickCategoryLabel(key: QuickCategoryKey) {
 
 function quickCategoryClass(key: QuickCategoryKey, active: boolean) {
   if (!active) {
-    return "border-white/8 bg-white/[0.04] text-white/64 hover:bg-white/[0.08] hover:text-white";
+    return "border-white/10 bg-white/[0.05] text-white/70 hover:border-white/18 hover:bg-white/[0.09] hover:text-white";
   }
 
   if (key === "reservations") {
-    return "border-cyan-300/26 bg-cyan-400/16 text-cyan-50 shadow-[0_10px_26px_rgba(34,211,238,0.14)]";
+    return "border-cyan-300/42 bg-[linear-gradient(180deg,rgba(34,211,238,0.24),rgba(14,165,233,0.16))] text-cyan-50 shadow-[0_12px_30px_rgba(34,211,238,0.18)] ring-1 ring-cyan-300/18";
   }
   if (key === "service") {
-    return "border-emerald-300/26 bg-emerald-400/16 text-emerald-50 shadow-[0_10px_26px_rgba(16,185,129,0.14)]";
+    return "border-emerald-300/42 bg-[linear-gradient(180deg,rgba(52,211,153,0.24),rgba(5,150,105,0.16))] text-emerald-50 shadow-[0_12px_30px_rgba(16,185,129,0.18)] ring-1 ring-emerald-300/18";
   }
   if (key === "control") {
-    return "border-violet-300/26 bg-violet-400/16 text-violet-50 shadow-[0_10px_26px_rgba(139,92,246,0.14)]";
+    return "border-violet-300/42 bg-[linear-gradient(180deg,rgba(167,139,250,0.24),rgba(124,58,237,0.16))] text-violet-50 shadow-[0_12px_30px_rgba(139,92,246,0.18)] ring-1 ring-violet-300/18";
   }
   if (key === "staff") {
-    return "border-amber-300/26 bg-amber-400/16 text-amber-50 shadow-[0_10px_26px_rgba(245,158,11,0.14)]";
+    return "border-amber-300/42 bg-[linear-gradient(180deg,rgba(251,191,36,0.24),rgba(217,119,6,0.16))] text-amber-50 shadow-[0_12px_30px_rgba(245,158,11,0.18)] ring-1 ring-amber-300/18";
   }
-  return "border-rose-300/26 bg-rose-400/16 text-rose-50 shadow-[0_10px_26px_rgba(244,63,94,0.14)]";
+  return "border-rose-300/42 bg-[linear-gradient(180deg,rgba(251,113,133,0.24),rgba(225,29,72,0.16))] text-rose-50 shadow-[0_12px_30px_rgba(244,63,94,0.18)] ring-1 ring-rose-300/18";
 }
 
 function headerButtonClass(
@@ -1265,33 +1383,33 @@ function headerButtonClass(
 ) {
   if (tone === "danger") {
     return active
-      ? "border-rose-300/40 bg-rose-400/18 text-rose-50 shadow-[0_0_24px_rgba(244,63,94,0.20)]"
-      : "border-white/10 bg-white/[0.035] text-white/70 hover:border-rose-300/24 hover:bg-rose-400/10 hover:text-white";
+      ? "border-rose-300/44 bg-rose-400/22 text-rose-50 shadow-[0_0_28px_rgba(244,63,94,0.24)]"
+      : "border-white/10 bg-white/[0.045] text-white/74 hover:border-rose-300/24 hover:bg-rose-400/10 hover:text-white";
   }
   if (tone === "voice") {
     return active
-      ? "border-violet-300/40 bg-violet-400/20 text-violet-50 shadow-[0_0_24px_rgba(167,139,250,0.22)]"
-      : "border-white/10 bg-white/[0.035] text-white/70 hover:border-violet-300/24 hover:bg-violet-400/10 hover:text-white";
+      ? "border-violet-300/44 bg-violet-400/22 text-violet-50 shadow-[0_0_28px_rgba(167,139,250,0.24)]"
+      : "border-white/10 bg-white/[0.045] text-white/74 hover:border-violet-300/24 hover:bg-violet-400/10 hover:text-white";
   }
   if (tone === "listen") {
     return active
-      ? "border-emerald-300/40 bg-emerald-400/20 text-emerald-50 shadow-[0_0_24px_rgba(52,211,153,0.22)]"
-      : "border-white/10 bg-white/[0.035] text-white/70 hover:border-emerald-300/24 hover:bg-emerald-400/10 hover:text-white";
+      ? "border-emerald-300/44 bg-emerald-400/22 text-emerald-50 shadow-[0_0_28px_rgba(52,211,153,0.24)]"
+      : "border-white/10 bg-white/[0.045] text-white/74 hover:border-emerald-300/24 hover:bg-emerald-400/10 hover:text-white";
   }
   if (tone === "layout") {
     return active
-      ? "border-cyan-300/40 bg-cyan-400/20 text-cyan-50 shadow-[0_0_24px_rgba(56,189,248,0.22)]"
-      : "border-white/10 bg-white/[0.035] text-white/70 hover:border-cyan-300/24 hover:bg-cyan-400/10 hover:text-white";
+      ? "border-cyan-300/44 bg-cyan-400/22 text-cyan-50 shadow-[0_0_28px_rgba(56,189,248,0.24)]"
+      : "border-white/10 bg-white/[0.045] text-white/74 hover:border-cyan-300/24 hover:bg-cyan-400/10 hover:text-white";
   }
   if (tone === "utility") {
     return active
-      ? "border-amber-300/40 bg-amber-400/20 text-amber-50 shadow-[0_0_24px_rgba(251,191,36,0.22)]"
-      : "border-white/10 bg-white/[0.035] text-white/70 hover:border-amber-300/24 hover:bg-amber-400/10 hover:text-white";
+      ? "border-amber-300/44 bg-amber-400/22 text-amber-50 shadow-[0_0_28px_rgba(251,191,36,0.24)]"
+      : "border-white/10 bg-white/[0.045] text-white/74 hover:border-amber-300/24 hover:bg-amber-400/10 hover:text-white";
   }
 
   return active
-    ? "border-white/18 bg-white/[0.10] text-white shadow-[0_0_18px_rgba(255,255,255,0.06)]"
-    : "border-white/10 bg-white/[0.035] text-white/70 hover:border-white/18 hover:bg-white/[0.08] hover:text-white";
+    ? "border-white/20 bg-white/[0.12] text-white shadow-[0_0_20px_rgba(255,255,255,0.07)]"
+    : "border-white/10 bg-white/[0.045] text-white/74 hover:border-white/18 hover:bg-white/[0.09] hover:text-white";
 }
 
 function NoraAvatar({
@@ -1319,11 +1437,11 @@ function NoraAvatar({
 function TimeDivider({ label }: { label: string }) {
   return (
     <div className="flex items-center gap-3 py-1.5">
-      <div className="h-px flex-1 bg-gradient-to-r from-transparent via-white/10 to-white/6" />
-      <div className="rounded-full border border-white/10 bg-[rgba(8,14,28,0.92)] px-3 py-1 text-[10px] font-medium tracking-[0.12em] text-white/56 uppercase shadow-[0_10px_24px_rgba(0,0,0,0.18)] backdrop-blur-md">
+      <div className="h-px flex-1 bg-gradient-to-r from-transparent via-cyan-300/18 to-white/5" />
+      <div className="rounded-full border border-white/12 bg-[rgba(8,14,28,0.94)] px-3 py-1 text-[10px] font-semibold tracking-[0.14em] text-white/58 uppercase shadow-[0_12px_28px_rgba(0,0,0,0.22)] backdrop-blur-md">
         {label}
       </div>
-      <div className="h-px flex-1 bg-gradient-to-l from-transparent via-white/10 to-white/6" />
+      <div className="h-px flex-1 bg-gradient-to-l from-transparent via-cyan-300/18 to-white/5" />
     </div>
   );
 }
@@ -2931,7 +3049,7 @@ export default function AssistantWidget() {
   ];
 
   const panelWidthClass =
-    widthMode === "wide" ? "w-[900px]" : "w-[720px]";
+    widthMode === "wide" ? "w-[920px]" : "w-[748px]";
 
   const voiceUi = useMemo(() => {
     if (!voiceRuntime.listenSupported) {
@@ -2940,8 +3058,8 @@ export default function AssistantWidget() {
         shortLabel: "Testo",
         hint: "Scrivi la richiesta e ti seguo sulla schermata aperta.",
         dotClass: "bg-white/35",
-        pillClass: "border-white/10 bg-white/[0.05] text-white/72",
-        footerBadgeClass: "border-white/10 bg-white/[0.05] text-white/74",
+        pillClass: "border-white/12 bg-white/[0.06] text-white/76",
+        footerBadgeClass: "border-white/12 bg-white/[0.06] text-white/78",
       };
     }
 
@@ -2956,9 +3074,9 @@ export default function AssistantWidget() {
         dotClass:
           "bg-rose-400 shadow-[0_0_14px_rgba(244,63,94,0.6)]",
         pillClass:
-          "border-rose-300/18 bg-rose-400/10 text-rose-100",
+          "border-rose-300/24 bg-rose-400/14 text-rose-100",
         footerBadgeClass:
-          "border-rose-300/18 bg-rose-400/10 text-rose-100",
+          "border-rose-300/24 bg-rose-400/14 text-rose-100",
       };
     }
 
@@ -2970,9 +3088,9 @@ export default function AssistantWidget() {
         dotClass:
           "bg-violet-300 shadow-[0_0_14px_rgba(196,181,253,0.55)]",
         pillClass:
-          "border-violet-300/18 bg-violet-400/10 text-violet-100",
+          "border-violet-300/24 bg-violet-400/14 text-violet-100",
         footerBadgeClass:
-          "border-violet-300/18 bg-violet-400/10 text-violet-100",
+          "border-violet-300/24 bg-violet-400/14 text-violet-100",
       };
     }
 
@@ -2984,9 +3102,9 @@ export default function AssistantWidget() {
         dotClass:
           "bg-violet-300 shadow-[0_0_14px_rgba(196,181,253,0.55)]",
         pillClass:
-          "border-violet-300/18 bg-violet-400/10 text-violet-100",
+          "border-violet-300/24 bg-violet-400/14 text-violet-100",
         footerBadgeClass:
-          "border-violet-300/18 bg-violet-400/10 text-violet-100",
+          "border-violet-300/24 bg-violet-400/14 text-violet-100",
       };
     }
 
@@ -2998,9 +3116,9 @@ export default function AssistantWidget() {
         dotClass:
           "bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.75)]",
         pillClass:
-          "border-emerald-300/18 bg-emerald-400/10 text-emerald-100",
+          "border-emerald-300/24 bg-emerald-400/14 text-emerald-100",
         footerBadgeClass:
-          "border-emerald-300/18 bg-emerald-400/10 text-emerald-100",
+          "border-emerald-300/24 bg-emerald-400/14 text-emerald-100",
       };
     }
 
@@ -3012,9 +3130,9 @@ export default function AssistantWidget() {
         dotClass:
           "bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.75)]",
         pillClass:
-          "border-emerald-300/18 bg-emerald-400/10 text-emerald-100",
+          "border-emerald-300/24 bg-emerald-400/14 text-emerald-100",
         footerBadgeClass:
-          "border-emerald-300/18 bg-emerald-400/10 text-emerald-100",
+          "border-emerald-300/24 bg-emerald-400/14 text-emerald-100",
       };
     }
 
@@ -3026,9 +3144,9 @@ export default function AssistantWidget() {
         dotClass:
           "bg-cyan-300 shadow-[0_0_14px_rgba(103,232,249,0.45)]",
         pillClass:
-          "border-cyan-300/18 bg-cyan-400/10 text-cyan-100",
+          "border-cyan-300/24 bg-cyan-400/14 text-cyan-100",
         footerBadgeClass:
-          "border-cyan-300/18 bg-cyan-400/10 text-cyan-100",
+          "border-cyan-300/24 bg-cyan-400/14 text-cyan-100",
       };
     }
 
@@ -3040,8 +3158,8 @@ export default function AssistantWidget() {
           ? "Voce locale disponibile"
           : "Microfono disponibile",
       dotClass: "bg-white/45",
-      pillClass: "border-white/10 bg-white/[0.05] text-white/74",
-      footerBadgeClass: "border-white/10 bg-white/[0.05] text-white/74",
+      pillClass: "border-white/12 bg-white/[0.06] text-white/78",
+      footerBadgeClass: "border-white/12 bg-white/[0.06] text-white/78",
     };
   }, [voiceRuntime, voiceSessionStatus, voiceSessionActive, autoListen]);
 
@@ -3049,12 +3167,12 @@ export default function AssistantWidget() {
 
   const rootWrapClass =
     viewMode === "focus"
-      ? "fixed inset-0 z-[9999] flex items-center justify-center bg-[rgba(2,6,18,0.78)] p-5 backdrop-blur-[12px]"
+      ? "fixed inset-0 z-[9999] flex items-center justify-center bg-[rgba(2,6,18,0.8)] p-5 backdrop-blur-[14px]"
       : "fixed right-5 bottom-5 z-[9999] flex justify-end";
 
   const panelShellClass =
     viewMode === "focus"
-      ? "relative w-[min(1120px,96vw)] h-[min(92vh,960px)]"
+      ? "relative w-[min(1140px,96vw)] h-[min(92vh,960px)]"
       : `relative ${panelWidthClass} max-w-[96vw] h-[86vh]`;
 
   const restaurantMetaLabel = restaurantId
@@ -3129,29 +3247,30 @@ export default function AssistantWidget() {
             transition={{ type: "spring", stiffness: 250, damping: 24 }}
           >
             <div className={panelShellClass}>
-              <div className="relative flex h-full flex-col overflow-hidden rounded-[30px] border border-white/12 bg-[linear-gradient(180deg,rgba(7,11,22,0.985)_0%,rgba(5,8,18,0.995)_52%,rgba(3,5,14,1)_100%)] text-slate-50 shadow-[0_34px_120px_rgba(0,0,0,0.68)] backdrop-blur-2xl">
-                <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(56,189,248,0.12),transparent_28%),radial-gradient(circle_at_bottom_right,rgba(16,185,129,0.10),transparent_24%),linear-gradient(180deg,rgba(255,255,255,0.02),transparent_18%,transparent_80%,rgba(255,255,255,0.015))]" />
+              <div className="relative flex h-full flex-col overflow-hidden rounded-[32px] border border-white/12 bg-[linear-gradient(180deg,rgba(7,11,22,0.985)_0%,rgba(5,8,18,0.995)_52%,rgba(3,5,14,1)_100%)] text-slate-50 shadow-[0_34px_120px_rgba(0,0,0,0.68)] backdrop-blur-2xl">
+                <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(56,189,248,0.14),transparent_28%),radial-gradient(circle_at_bottom_right,rgba(16,185,129,0.12),transparent_24%),linear-gradient(180deg,rgba(255,255,255,0.024),transparent_18%,transparent_80%,rgba(255,255,255,0.016))]" />
                 <div
-                  className={`pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-r ${accent.ring}`}
+                  className={`pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-r ${accent.ring}`}
                 />
-                <div className="pointer-events-none absolute inset-x-6 top-[98px] h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
+                <div className="pointer-events-none absolute inset-x-6 top-[108px] h-px bg-gradient-to-r from-transparent via-white/12 to-transparent" />
 
-                <header className="relative border-b border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.06),rgba(255,255,255,0.02))] px-4 py-3.5">
+                <header className="relative border-b border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.075),rgba(255,255,255,0.026))] px-4 py-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-start gap-3.5">
                       <div className="relative shrink-0">
-                        <div className="absolute inset-0 rounded-[24px] bg-[radial-gradient(circle_at_35%_35%,rgba(125,211,252,0.24),transparent_55%)] blur-md" />
-                        <NoraAvatar className="relative h-[58px] w-[58px] shrink-0 rounded-[24px] border border-white/10 bg-white/[0.035] p-1.5 drop-shadow-[0_12px_28px_rgba(0,0,0,0.42)]" />
+                        <div className="absolute inset-0 rounded-[26px] bg-[radial-gradient(circle_at_35%_35%,rgba(125,211,252,0.34),transparent_58%)] blur-md" />
+                        <div className="absolute -inset-[2px] rounded-[26px] bg-[linear-gradient(135deg,rgba(255,255,255,0.14),rgba(56,189,248,0.18),rgba(255,255,255,0.06))] opacity-90" />
+                        <NoraAvatar className="relative h-[62px] w-[62px] shrink-0 rounded-[24px] border border-white/12 bg-white/[0.05] p-1.5 drop-shadow-[0_16px_34px_rgba(0,0,0,0.42)]" />
                       </div>
 
                       <div className="min-w-0 pt-0.5">
                         <div className="flex min-w-0 flex-wrap items-center gap-2">
-                          <h2 className="truncate text-[21px] font-semibold tracking-[0.01em] text-white [text-shadow:0_1px_16px_rgba(255,255,255,0.08)]">
+                          <h2 className="truncate text-[23px] font-semibold tracking-[0.005em] text-white [text-shadow:0_1px_18px_rgba(255,255,255,0.10)]">
                             {assistantHeaderTitle}
                           </h2>
 
                           <span
-                            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-medium ${voiceUi.pillClass}`}
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${voiceUi.pillClass}`}
                           >
                             <span
                               className={`h-1.5 w-1.5 rounded-full ${voiceUi.dotClass}`}
@@ -3160,30 +3279,30 @@ export default function AssistantWidget() {
                           </span>
                         </div>
 
-                        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-white/72">
-                          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.055] px-2.5 py-1 text-white/88">
-                            <Building2 className="h-3.5 w-3.5 text-cyan-200/90" />
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-white/76">
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.065] px-2.5 py-1 text-white/92 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+                            <Building2 className="h-3.5 w-3.5 text-cyan-200/95" />
                             <span className="truncate max-w-[250px]">
                               {assistantHeaderSubtitle}
                             </span>
                           </span>
 
                           <span
-                            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 ${accent.chip}`}
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium ${accent.chip}`}
                           >
                             <Wand2 className="h-3.5 w-3.5" />
                             <span>{moduleLabel(currentModuleKey)}</span>
                           </span>
 
                           {viewMode === "focus" && (
-                            <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-300/14 bg-cyan-300/8 px-2.5 py-1 text-cyan-100/88">
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-300/20 bg-cyan-300/10 px-2.5 py-1 text-cyan-100/90 shadow-[0_10px_24px_rgba(56,189,248,0.10)]">
                               <MessageCircle className="h-3.5 w-3.5" />
                               <span>Solo assistente</span>
                             </span>
                           )}
                         </div>
 
-                        <div className="mt-2 text-[11px] text-white/50">
+                        <div className="mt-2 text-[11px] text-white/56">
                           {voiceUi.hint}
                         </div>
                       </div>
@@ -3195,7 +3314,7 @@ export default function AssistantWidget() {
                         onClick={() => setShowUtilityBar((prev) => !prev)}
                         title={utilityToggleLabel}
                         aria-label={utilityToggleLabel}
-                        className={`inline-flex h-10 items-center gap-1.5 rounded-[18px] border px-3 text-[11px] font-medium transition-all ${headerButtonClass(
+                        className={`inline-flex h-10 items-center gap-1.5 rounded-[18px] border px-3 text-[11px] font-semibold transition-all ${headerButtonClass(
                           "utility",
                           showUtilityBar,
                         )}`}
@@ -3227,7 +3346,7 @@ export default function AssistantWidget() {
                   </div>
 
                   {showUtilityBar && (
-                    <div className="mt-3 space-y-2.5 rounded-[24px] border border-white/8 bg-[linear-gradient(180deg,rgba(255,255,255,0.045),rgba(255,255,255,0.022))] p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
+                    <div className="mt-3 space-y-2.5 rounded-[24px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.058),rgba(255,255,255,0.028))] p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.03),0_18px_36px_rgba(0,0,0,0.18)]">
                       <div className="-mx-1 overflow-x-auto pb-1">
                         <div className="flex min-w-max gap-1.5 px-1">
                           {(
@@ -3245,7 +3364,7 @@ export default function AssistantWidget() {
                                 key={key}
                                 type="button"
                                 onClick={() => setActiveQuickCategory(key)}
-                                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] whitespace-nowrap transition-all ${quickCategoryClass(
+                                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-all ${quickCategoryClass(
                                   key,
                                   openCat,
                                 )}`}
@@ -3271,16 +3390,19 @@ export default function AssistantWidget() {
                                 type="button"
                                 onClick={() => handleQuickAction(act)}
                                 title={act.hint}
-                                className={`group inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] whitespace-nowrap transition-all ${
+                                className={`group inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-medium whitespace-nowrap transition-all ${
                                   isSelected
-                                    ? "border-cyan-300/28 bg-[linear-gradient(180deg,rgba(56,189,248,0.22),rgba(14,165,233,0.14))] text-white shadow-[0_0_18px_rgba(56,189,248,0.16)]"
-                                    : "border-white/8 bg-white/[0.045] text-white/76 hover:bg-white/[0.085] hover:text-white"
+                                    ? "border-cyan-300/42 bg-[linear-gradient(180deg,rgba(56,189,248,0.26),rgba(14,165,233,0.16))] text-white shadow-[0_14px_30px_rgba(56,189,248,0.18)] ring-1 ring-cyan-300/18"
+                                    : "border-white/10 bg-white/[0.055] text-white/76 hover:border-white/18 hover:bg-white/[0.10] hover:text-white"
                                 }`}
                               >
                                 <Icon className="h-3.5 w-3.5" />
                                 <span>{act.label}</span>
                                 {isCurrent && (
-                                  <span className="h-1.5 w-1.5 rounded-full bg-cyan-200 shadow-[0_0_10px_rgba(103,232,249,0.8)]" />
+                                  <span className="inline-flex items-center gap-1">
+                                    <span className="h-1.5 w-1.5 rounded-full bg-cyan-200 shadow-[0_0_12px_rgba(103,232,249,0.85)]" />
+                                    <CheckCircle2 className="h-3.5 w-3.5 text-cyan-100/92" />
+                                  </span>
                                 )}
                               </button>
                             );
@@ -3292,13 +3414,14 @@ export default function AssistantWidget() {
                 </header>
 
                 {error && (
-                  <div className="relative border-b border-amber-300/14 bg-[linear-gradient(180deg,rgba(251,191,36,0.10),rgba(251,191,36,0.06))] px-4 py-2 text-[12px] text-amber-100/92">
+                  <div className="relative border-b border-amber-300/18 bg-[linear-gradient(180deg,rgba(251,191,36,0.12),rgba(251,191,36,0.07))] px-4 py-2 text-[12px] text-amber-100/94">
                     {error}
                   </div>
                 )}
 
-                <div className="relative flex min-h-0 flex-1 flex-col bg-[linear-gradient(180deg,rgba(5,10,20,0.28),rgba(255,255,255,0.018))] px-3 py-3">
-                  <div className="pointer-events-none absolute inset-x-3 top-3 h-16 rounded-[24px] bg-[radial-gradient(circle_at_top,rgba(103,232,249,0.06),transparent_70%)] blur-2xl" />
+                <div className="relative flex min-h-0 flex-1 flex-col bg-[linear-gradient(180deg,rgba(5,10,20,0.34),rgba(255,255,255,0.02))] px-3 py-3">
+                  <div className="pointer-events-none absolute inset-x-3 top-3 h-20 rounded-[24px] bg-[radial-gradient(circle_at_top,rgba(103,232,249,0.075),transparent_70%)] blur-2xl" />
+                  <div className="pointer-events-none absolute inset-3 rounded-[26px] border border-white/[0.03]" />
 
                   <div
                     ref={scrollRef}
@@ -3363,7 +3486,7 @@ export default function AssistantWidget() {
 
                     {loading && (
                       <div className="flex justify-start">
-                        <div className="inline-flex items-center gap-2 rounded-[24px] rounded-bl-[10px] border border-cyan-300/12 bg-[linear-gradient(180deg,rgba(16,29,57,0.98),rgba(10,18,38,0.98))] px-3.5 py-2.5 text-[13px] text-cyan-50/96 shadow-[0_16px_34px_rgba(14,165,233,0.08)] backdrop-blur-md">
+                        <div className="inline-flex items-center gap-2 rounded-[24px] rounded-bl-[10px] border border-cyan-300/18 bg-[linear-gradient(180deg,rgba(16,29,57,0.99),rgba(10,18,38,0.99))] px-3.5 py-2.5 text-[13px] text-cyan-50/98 shadow-[0_16px_34px_rgba(14,165,233,0.12)] backdrop-blur-md">
                           <span className="relative flex h-2.5 w-2.5">
                             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-300 opacity-70" />
                             <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-cyan-200" />
@@ -3377,7 +3500,7 @@ export default function AssistantWidget() {
                       <button
                         type="button"
                         onClick={scrollToBottom}
-                        className="sticky bottom-3 ml-auto mr-1 block rounded-full border border-white/14 bg-black/52 px-3 py-1.5 text-[11px] text-white shadow-[0_18px_50px_rgba(0,0,0,0.35)] backdrop-blur-xl transition-all hover:bg-black/64"
+                        className="sticky bottom-3 ml-auto mr-1 block rounded-full border border-white/16 bg-black/56 px-3 py-1.5 text-[11px] text-white shadow-[0_18px_50px_rgba(0,0,0,0.35)] backdrop-blur-xl transition-all hover:bg-black/68"
                         title="Vai all’ultima risposta"
                       >
                         <span className="inline-flex items-center gap-2">
@@ -3389,7 +3512,7 @@ export default function AssistantWidget() {
                   </div>
                 </div>
 
-                <footer className="relative border-t border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.038),rgba(255,255,255,0.06))] px-3 pb-3 pt-2.5">
+                <footer className="relative border-t border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.042),rgba(255,255,255,0.068))] px-3 pb-3 pt-2.5">
                   {showUtilityBar && (
                     <div className="mb-2 -mx-1 overflow-x-auto pb-1">
                       <div className="flex min-w-max gap-1.5 px-1">
@@ -3402,10 +3525,10 @@ export default function AssistantWidget() {
                               key={cmd.cmd}
                               type="button"
                               onClick={() => handleQuickCommandClick(cmd)}
-                              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[10px] whitespace-nowrap transition-all ${
+                              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[10px] font-medium whitespace-nowrap transition-all ${
                                 isSelected
-                                  ? "border-cyan-300/26 bg-[linear-gradient(180deg,rgba(56,189,248,0.22),rgba(14,165,233,0.14))] text-white shadow-[0_0_16px_rgba(56,189,248,0.14)]"
-                                  : "border-white/8 bg-white/[0.045] text-white/72 hover:bg-white/[0.085] hover:text-white"
+                                  ? "border-cyan-300/40 bg-[linear-gradient(180deg,rgba(56,189,248,0.26),rgba(14,165,233,0.16))] text-white shadow-[0_12px_26px_rgba(56,189,248,0.18)] ring-1 ring-cyan-300/16"
+                                  : "border-white/10 bg-white/[0.055] text-white/74 hover:border-white/18 hover:bg-white/[0.10] hover:text-white"
                               }`}
                             >
                               <Icon className="h-3 w-3" />
@@ -3426,12 +3549,12 @@ export default function AssistantWidget() {
                       disabled={!voiceRuntime.listenSupported}
                       className={`group relative flex h-12 w-12 shrink-0 items-center justify-center rounded-[20px] border transition-all ${
                         !voiceRuntime.listenSupported
-                          ? "cursor-not-allowed border-white/6 bg-white/[0.03] text-white/28"
+                          ? "cursor-not-allowed border-white/8 bg-white/[0.04] text-white/30"
                           : autoListen
                             ? voiceSessionActive
-                              ? "border-emerald-300/28 bg-[linear-gradient(180deg,rgba(16,185,129,0.24),rgba(5,150,105,0.16))] text-emerald-50 shadow-[0_0_28px_rgba(16,185,129,0.18)]"
-                              : "border-cyan-300/28 bg-[linear-gradient(180deg,rgba(56,189,248,0.24),rgba(14,165,233,0.16))] text-cyan-50 shadow-[0_0_28px_rgba(56,189,248,0.18)]"
-                            : "border-white/10 bg-white/[0.05] text-white/82 hover:bg-white/[0.1] hover:text-white"
+                              ? "border-emerald-300/40 bg-[linear-gradient(180deg,rgba(16,185,129,0.28),rgba(5,150,105,0.18))] text-emerald-50 shadow-[0_0_30px_rgba(16,185,129,0.22)] ring-1 ring-emerald-300/16"
+                              : "border-cyan-300/40 bg-[linear-gradient(180deg,rgba(56,189,248,0.28),rgba(14,165,233,0.18))] text-cyan-50 shadow-[0_0_30px_rgba(56,189,248,0.22)] ring-1 ring-cyan-300/16"
+                            : "border-white/12 bg-white/[0.06] text-white/84 hover:border-white/18 hover:bg-white/[0.11] hover:text-white"
                       }`}
                       title={
                         !voiceRuntime.listenSupported
@@ -3454,7 +3577,7 @@ export default function AssistantWidget() {
                     </button>
 
                     <div className="flex-1">
-                      <div className="rounded-[28px] border border-white/12 bg-[linear-gradient(180deg,rgba(255,255,255,0.07),rgba(255,255,255,0.034))] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_16px_36px_rgba(0,0,0,0.20)]">
+                      <div className="rounded-[28px] border border-white/14 bg-[linear-gradient(180deg,rgba(255,255,255,0.085),rgba(255,255,255,0.04))] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_18px_40px_rgba(0,0,0,0.24)]">
                         <textarea
                           ref={inputRef}
                           value={input}
@@ -3498,7 +3621,7 @@ export default function AssistantWidget() {
                           </span>
                         </div>
 
-                        <div className="text-white/46">
+                        <div className="text-white/48">
                           Enter per inviare
                         </div>
                       </div>
@@ -3508,7 +3631,7 @@ export default function AssistantWidget() {
                       type="button"
                       onClick={handleSend}
                       disabled={loading || !input.trim()}
-                      className="inline-flex h-12 min-w-[126px] shrink-0 items-center justify-center gap-2 rounded-[20px] bg-[linear-gradient(135deg,#B5F5FF_0%,#7BE8FF_26%,#38D7FF_58%,#0EA5E9_100%)] px-4 text-[13px] font-semibold text-slate-950 shadow-[0_16px_34px_rgba(14,165,233,0.24)] transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
+                      className="inline-flex h-12 min-w-[132px] shrink-0 items-center justify-center gap-2 rounded-[20px] border border-cyan-200/30 bg-[linear-gradient(135deg,#D8FBFF_0%,#9CF2FF_20%,#53E1FF_52%,#1FB8F4_78%,#0EA5E9_100%)] px-4 text-[13px] font-semibold text-slate-950 shadow-[0_18px_38px_rgba(14,165,233,0.28)] transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
                       aria-label="Invia"
                     >
                       <SendHorizonal className="h-4 w-4 shrink-0" />
@@ -3573,10 +3696,10 @@ function MessageBubble({
   const isUser = role === "user";
 
   const userClasses =
-    "border border-emerald-300/16 bg-[linear-gradient(135deg,rgba(59,211,170,0.98),rgba(34,197,94,0.93))] text-slate-950 shadow-[0_18px_28px_rgba(20,184,166,0.16)] rounded-[23px] rounded-br-[9px]";
+    "border border-emerald-300/18 bg-[linear-gradient(135deg,rgba(59,211,170,0.98),rgba(34,197,94,0.93))] text-slate-950 shadow-[0_18px_28px_rgba(20,184,166,0.18)] rounded-[23px] rounded-br-[9px]";
   const assistantClasses = isSystem
-    ? "border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.06),rgba(255,255,255,0.04))] text-white/90 backdrop-blur-md rounded-[22px]"
-    : "border border-cyan-300/14 bg-[linear-gradient(180deg,rgba(19,34,68,0.99),rgba(10,18,38,0.99))] text-slate-50 shadow-[0_18px_38px_rgba(34,211,238,0.10)] backdrop-blur-md rounded-[24px] rounded-bl-[10px]";
+    ? "border border-white/12 bg-[linear-gradient(180deg,rgba(255,255,255,0.08),rgba(255,255,255,0.045))] text-white/92 backdrop-blur-md rounded-[22px] shadow-[0_14px_32px_rgba(0,0,0,0.20)]"
+    : "border border-cyan-300/18 bg-[linear-gradient(180deg,rgba(19,34,68,0.99),rgba(10,18,38,0.99))] text-slate-50 shadow-[0_18px_38px_rgba(34,211,238,0.12)] backdrop-blur-md rounded-[24px] rounded-bl-[10px]";
 
   const renderedContent =
     typeof children === "string" && !isUser
@@ -3590,10 +3713,10 @@ function MessageBubble({
     return (
       <div className="flex justify-center py-1">
         <div className="max-w-[92%]">
-          <div className="rounded-[24px] border border-white/10 bg-[linear-gradient(180deg,rgba(17,27,48,0.95),rgba(12,18,34,0.95))] px-4 py-3 text-center text-[13px] leading-5 text-white/92 shadow-[0_18px_34px_rgba(0,0,0,0.24)]">
+          <div className="rounded-[24px] border border-white/12 bg-[linear-gradient(180deg,rgba(17,27,48,0.97),rgba(12,18,34,0.96))] px-4 py-3 text-center text-[13px] leading-5 text-white/93 shadow-[0_18px_34px_rgba(0,0,0,0.24)]">
             <div>{renderedContent}</div>
             {timeLabel && (
-              <div className="mt-2 text-[10px] text-white/52">{timeLabel}</div>
+              <div className="mt-2 text-[10px] text-white/54">{timeLabel}</div>
             )}
           </div>
         </div>
@@ -3610,7 +3733,7 @@ function MessageBubble({
           }`}
         >
           {!isUser && (
-            <div className="mb-2 flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-cyan-100/66">
+            <div className="mb-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-cyan-100/70">
               <Sparkles className="h-3 w-3" />
               <span>{noraLabel}</span>
             </div>
@@ -3623,7 +3746,7 @@ function MessageBubble({
               <button
                 type="button"
                 onClick={onCtaClick}
-                className="inline-flex items-center gap-1.5 rounded-full border border-cyan-300/14 bg-cyan-300/12 px-2.5 py-1 text-[11px] text-cyan-50 transition-all hover:bg-cyan-300/18"
+                className="inline-flex items-center gap-1.5 rounded-full border border-cyan-300/18 bg-cyan-300/14 px-2.5 py-1 text-[11px] text-cyan-50 transition-all hover:bg-cyan-300/20"
                 title={ctaLabel}
               >
                 <ArrowRight className="h-3 w-3" />
@@ -3635,7 +3758,7 @@ function MessageBubble({
           {timeLabel && (
             <div
               className={`mt-2 text-[10px] ${
-                isUser ? "text-slate-900/60 text-right" : "text-slate-300/50 text-left"
+                isUser ? "text-slate-900/62 text-right" : "text-slate-300/52 text-left"
               }`}
             >
               {timeLabel}
@@ -3651,8 +3774,8 @@ function MessageBubble({
               title="Utile"
               className={`flex h-7 w-7 items-center justify-center rounded-full transition-all ${
                 feedbackValue === 1
-                  ? "bg-emerald-400/12 text-emerald-100 shadow-[0_0_14px_rgba(16,185,129,0.12)]"
-                  : "bg-white/[0.045] text-white/62 hover:bg-white/[0.09] hover:text-white"
+                  ? "bg-emerald-400/14 text-emerald-100 shadow-[0_0_14px_rgba(16,185,129,0.14)]"
+                  : "bg-white/[0.05] text-white/64 hover:bg-white/[0.10] hover:text-white"
               }`}
             >
               <ThumbsUp className="h-3.5 w-3.5" />
@@ -3663,8 +3786,8 @@ function MessageBubble({
               title="Non utile"
               className={`flex h-7 w-7 items-center justify-center rounded-full transition-all ${
                 feedbackValue === -1
-                  ? "bg-rose-400/12 text-rose-100 shadow-[0_0_14px_rgba(244,63,94,0.12)]"
-                  : "bg-white/[0.045] text-white/62 hover:bg-white/[0.09] hover:text-white"
+                  ? "bg-rose-400/14 text-rose-100 shadow-[0_0_14px_rgba(244,63,94,0.14)]"
+                  : "bg-white/[0.05] text-white/64 hover:bg-white/[0.10] hover:text-white"
               }`}
             >
               <ThumbsDown className="h-3.5 w-3.5" />
@@ -3674,7 +3797,7 @@ function MessageBubble({
                 type="button"
                 onClick={() => onFeedback?.(0)}
                 title="Annulla"
-                className="inline-flex h-7 items-center gap-1 rounded-full bg-white/[0.045] px-2 text-[10px] text-white/70 transition-all hover:bg-white/[0.09] hover:text-white"
+                className="inline-flex h-7 items-center gap-1 rounded-full bg-white/[0.05] px-2 text-[10px] text-white/72 transition-all hover:bg-white/[0.10] hover:text-white"
               >
                 <RotateCcw className="h-3 w-3" />
                 <span>Annulla</span>
