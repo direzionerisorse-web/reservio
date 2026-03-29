@@ -5,6 +5,8 @@ import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import type { KeyboardEventHandler } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { usePathname, useRouter } from "next/navigation";
+import { supabase } from "@/lib/supabaseClient";
+import { getTenantId } from "@/lib/ops/tenant";
 import { useRestaurantStore } from "@/lib/store";
 import {
   buildVoiceRuntimeConfig,
@@ -210,6 +212,11 @@ type RestaurantStoreSnapshot = {
   id: string | null;
   name: string | null;
   slug: string | null;
+};
+
+type RestaurantMetaRow = {
+  name: string;
+  slug: string;
 };
 
 // ============================================
@@ -620,6 +627,7 @@ function isGenericRestaurantLabel(input: string) {
     "analisi",
     "check in",
     "checkin",
+    "locale pronto",
   ];
 
   if (genericLabels.includes(normalized)) return true;
@@ -663,6 +671,7 @@ function sanitizeRestaurantNameCandidate(input: string) {
     "locale selezionato",
     "seleziona un ristorante",
     "centro di controllo",
+    "locale pronto",
   ]);
 
   if (blocked.has(lower)) return "";
@@ -789,11 +798,16 @@ function pickBestRestaurantCandidate(
 function resolveRestaurantDisplayName({
   storeName,
   storeSlug,
+  authoritativeName,
+  authoritativeSlug,
 }: {
   storeName?: string | null;
   storeSlug?: string | null;
+  authoritativeName?: string | null;
+  authoritativeSlug?: string | null;
 }) {
   const strongNameCandidates = [
+    authoritativeName,
     storeName,
     getCookie("active-restaurant-name"),
     getCookie("restaurant_name"),
@@ -832,6 +846,7 @@ function resolveRestaurantDisplayName({
   if (pickedName) return pickedName;
 
   const strongSlugCandidates = [
+    authoritativeSlug,
     storeSlug,
     getCookie("active-restaurant-slug"),
     getCookie("restaurant_slug"),
@@ -869,16 +884,12 @@ function resolveRestaurantDisplayName({
   return "";
 }
 
-function buildWelcomeMessage(restaurantName: string): ChatMessage {
-  const label = restaurantName
-    ? `Nora pronta per ${restaurantName}`
-    : "Nora pronta";
-
+function buildWelcomeMessage(): ChatMessage {
   return {
     id: "welcome",
     role: "assistant",
     kind: "welcome",
-    content: `${label} ✨ Dimmi come posso esserti utile`,
+    content: "Benissimo, sono pronta. Da dove vuoi partire?",
     timestamp: Date.now(),
   };
 }
@@ -1671,9 +1682,15 @@ export default function AssistantWidget() {
   const restaurantNameFromStore = restaurantStoreSnapshot.name;
   const restaurantSlugFromStore = restaurantStoreSnapshot.slug;
 
+  const [restaurantMeta, setRestaurantMeta] = useState<RestaurantMetaRow>({
+    name: "",
+    slug: "",
+  });
+
   const restaurantId = useMemo(() => {
     return (
       restaurantIdFromStore ||
+      getTenantId() ||
       getCookie("active-restaurant-id") ||
       getCookie("restaurant_id") ||
       getCookie("restaurantId") ||
@@ -1695,17 +1712,65 @@ export default function AssistantWidget() {
     );
   }, [restaurantIdFromStore]);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadRestaurantMeta(rid: string) {
+      try {
+        const { data, error } = await supabase
+          .from("restaurants")
+          .select("name,slug")
+          .eq("id", rid)
+          .maybeSingle();
+
+        if (cancelled || error) return;
+
+        const nextName = sanitizeRestaurantNameCandidate(
+          String(data?.name || ""),
+        );
+        const nextSlug = sanitizeRestaurantSlugCandidate(
+          String(data?.slug || ""),
+        );
+
+        if (!cancelled) {
+          setRestaurantMeta({
+            name: nextName,
+            slug: nextSlug,
+          });
+        }
+      } catch {
+        //
+      }
+    }
+
+    const rid = safeStr(restaurantId, "");
+    if (!rid) {
+      setRestaurantMeta({ name: "", slug: "" });
+      return;
+    }
+
+    void loadRestaurantMeta(rid);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [restaurantId]);
+
   const restaurantDisplayName = useMemo(() => {
     return resolveRestaurantDisplayName({
       storeName: restaurantNameFromStore,
       storeSlug: restaurantSlugFromStore,
+      authoritativeName: restaurantMeta.name,
+      authoritativeSlug: restaurantMeta.slug,
     });
-  }, [restaurantNameFromStore, restaurantSlugFromStore]);
+  }, [
+    restaurantNameFromStore,
+    restaurantSlugFromStore,
+    restaurantMeta.name,
+    restaurantMeta.slug,
+  ]);
 
-  const welcomeMessage = useMemo(
-    () => buildWelcomeMessage(restaurantDisplayName),
-    [restaurantDisplayName],
-  );
+  const welcomeMessage = useMemo(() => buildWelcomeMessage(), []);
 
   const pendingAskContextRef = useRef<AssistantAskEventDetail | null>(null);
   const sendInputModeRef = useRef<"text" | "voice">("text");
@@ -1730,7 +1795,9 @@ export default function AssistantWidget() {
   }, [restaurantId]);
 
   useEffect(() => {
-    const name = safeStr(restaurantNameFromStore, "");
+    const authoritativeName = safeStr(restaurantMeta.name, "");
+    const fallbackStoreName = safeStr(restaurantNameFromStore, "");
+    const name = authoritativeName || fallbackStoreName;
     if (!name) return;
 
     setCookie("active-restaurant-name", name);
@@ -1748,10 +1815,12 @@ export default function AssistantWidget() {
     } catch {
       //
     }
-  }, [restaurantNameFromStore]);
+  }, [restaurantMeta.name, restaurantNameFromStore]);
 
   useEffect(() => {
-    const slug = safeStr(restaurantSlugFromStore, "");
+    const authoritativeSlug = safeStr(restaurantMeta.slug, "");
+    const fallbackStoreSlug = safeStr(restaurantSlugFromStore, "");
+    const slug = authoritativeSlug || fallbackStoreSlug;
     if (!slug) return;
 
     setCookie("active-restaurant-slug", slug);
@@ -1768,7 +1837,7 @@ export default function AssistantWidget() {
     } catch {
       //
     }
-  }, [restaurantSlugFromStore]);
+  }, [restaurantMeta.slug, restaurantSlugFromStore]);
 
   const isAdminRoute = useMemo(() => {
     if (!pathname) return false;
@@ -1857,7 +1926,7 @@ export default function AssistantWidget() {
     };
   }, []);
 
-  useEffect(() => {
+    useEffect(() => {
     autoListenRef.current = autoListen;
   }, [autoListen]);
 
@@ -1998,7 +2067,7 @@ export default function AssistantWidget() {
     setIsAtBottom(true);
   }, []);
 
-    useEffect(() => {
+  useEffect(() => {
     const el = scrollRef.current;
     if (!el) {
       lastLenRef.current = messages.length;
@@ -3236,8 +3305,8 @@ export default function AssistantWidget() {
     if (!voiceRuntime.listenSupported) {
       return {
         label: "Solo testo",
-        shortLabel: "Testo",
-        hint: "Scrivi la richiesta e ti seguo sulla schermata aperta.",
+        shortLabel: "",
+        hint: "",
         dotClass: "bg-white/35",
         pillClass: "border-white/12 bg-white/[0.06] text-white/76",
         footerBadgeClass: "border-white/12 bg-white/[0.06] text-white/78",
@@ -3247,7 +3316,7 @@ export default function AssistantWidget() {
     if (voiceSessionStatus === "error") {
       return {
         label: "Microfono da controllare",
-        shortLabel: "Microfono",
+        shortLabel: "",
         hint:
           voiceRuntime.engine === "local"
             ? "Controlla la voce."
@@ -3264,7 +3333,7 @@ export default function AssistantWidget() {
     if (voiceSessionStatus === "processing" && isAssistantSpeakingRef.current) {
       return {
         label: `${ASSISTANT_NAME} sta parlando`,
-        shortLabel: "Nora parla",
+        shortLabel: "",
         hint: "Ti rispondo e poi torno pronta.",
         dotClass:
           "bg-violet-300 shadow-[0_0_14px_rgba(196,181,253,0.55)]",
@@ -3278,7 +3347,7 @@ export default function AssistantWidget() {
     if (voiceSessionStatus === "processing") {
       return {
         label: "Sto preparando la risposta",
-        shortLabel: "Risposta",
+        shortLabel: "",
         hint: "Sto leggendo la richiesta sulla schermata attiva.",
         dotClass:
           "bg-violet-300 shadow-[0_0_14px_rgba(196,181,253,0.55)]",
@@ -3292,7 +3361,7 @@ export default function AssistantWidget() {
     if (voiceSessionStatus === "autosending") {
       return {
         label: "Richiesta in partenza",
-        shortLabel: "Invio",
+        shortLabel: "",
         hint: "Comando raccolto e inviato.",
         dotClass:
           "bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.75)]",
@@ -3306,7 +3375,7 @@ export default function AssistantWidget() {
     if (voiceSessionStatus === "listening" || voiceSessionActive) {
       return {
         label: "Nora in ascolto",
-        shortLabel: "In ascolto",
+        shortLabel: "",
         hint: "Parla con calma. Quando ti fermi preparo l’invio.",
         dotClass:
           "bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.75)]",
@@ -3320,7 +3389,7 @@ export default function AssistantWidget() {
     if (autoListen) {
       return {
         label: "Nora pronta",
-        shortLabel: "Pronta",
+        shortLabel: "",
         hint: `Di' “${prettifyRestaurantLabel(WAKE_WORD)}” e poi la richiesta.`,
         dotClass:
           "bg-cyan-300 shadow-[0_0_14px_rgba(103,232,249,0.45)]",
@@ -3332,9 +3401,9 @@ export default function AssistantWidget() {
     }
 
     return {
-      label: "Voce pronta",
-      shortLabel: "Voce",
-      hint: "Puoi scrivere oppure parlare.",
+      label: "",
+      shortLabel: "",
+      hint: "",
       dotClass: "bg-white/45",
       pillClass: "border-white/12 bg-white/[0.06] text-white/78",
       footerBadgeClass: "border-white/12 bg-white/[0.06] text-white/78",
@@ -3354,18 +3423,16 @@ export default function AssistantWidget() {
       : `relative ${panelWidthClass} max-w-[96vw] h-[86vh]`;
 
   const restaurantFooterLabel = restaurantDisplayName
-    ? `${restaurantDisplayName}`
+    ? restaurantDisplayName
     : restaurantId
-      ? "Locale pronto"
+      ? "Ristorante attivo"
       : "Seleziona un ristorante";
 
   const assistantHeaderTitle = restaurantDisplayName
     ? `${ASSISTANT_NAME} per ${restaurantDisplayName}`
     : ASSISTANT_NAME;
 
-  const assistantHeaderSubtitle = restaurantDisplayName
-    ? `Nora pronta per ${restaurantDisplayName} ✨ Dimmi come posso esserti utile`
-    : "Nora pronta ✨ Dimmi come posso esserti utile";
+  const assistantHeaderSubtitle = "Dimmi come posso esserti utile";
 
   const utilityToggleLabel = showUtilityBar
     ? "Chiudi scorciatoie"
@@ -3432,7 +3499,6 @@ export default function AssistantWidget() {
                 />
                 <div className="pointer-events-none absolute left-[-10%] top-[-18%] h-56 w-56 rounded-full bg-cyan-300/12 blur-3xl" />
                 <div className="pointer-events-none absolute right-[-8%] top-[8%] h-48 w-48 rounded-full bg-emerald-300/11 blur-3xl" />
-                <div className="pointer-events-none absolute inset-x-6 top-[122px] h-px bg-gradient-to-r from-transparent via-white/12 to-transparent" />
 
                 <header className="relative border-b border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.095),rgba(255,255,255,0.03))] px-4 py-4">
                   <div className="flex items-start justify-between gap-3">
@@ -3461,27 +3527,18 @@ export default function AssistantWidget() {
                           {assistantHeaderSubtitle}
                         </div>
 
-                        <div className="mt-2 flex flex-wrap items-center gap-2">
-                          <span
-                            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${voiceUi.pillClass}`}
-                          >
-                            <span
-                              className={`h-1.5 w-1.5 rounded-full ${voiceUi.dotClass}`}
-                            />
-                            <span>{voiceUi.shortLabel}</span>
-                          </span>
-
-                          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/30 bg-[linear-gradient(180deg,rgba(16,185,129,0.18),rgba(5,150,105,0.12))] px-2.5 py-1 text-[10px] font-semibold text-emerald-50 shadow-[0_12px_26px_rgba(16,185,129,0.12)]">
-                            <span className="text-emerald-100/82">Ora sei in:</span>
-                            <span className="text-emerald-200 [text-shadow:0_0_14px_rgba(74,222,128,0.22)]">
-                              {currentSidebarPageLabel}
-                            </span>
+                        <div className="mt-2 text-[12px] text-white/70">
+                          Ora sei in:{" "}
+                          <span className="font-semibold text-emerald-200 [text-shadow:0_0_14px_rgba(74,222,128,0.18)]">
+                            {currentSidebarPageLabel}
                           </span>
                         </div>
 
-                        <div className="mt-1.5 text-[11px] text-white/60">
-                          {voiceUi.hint}
-                        </div>
+                        {voiceUi.hint ? (
+                          <div className="mt-1.5 text-[11px] text-white/58">
+                            {voiceUi.hint}
+                          </div>
+                        ) : null}
                       </div>
                     </div>
 
@@ -3590,7 +3647,7 @@ export default function AssistantWidget() {
                   )}
                 </header>
 
-                                {error && (
+                {error && (
                   <div className="relative border-b border-amber-300/18 bg-[linear-gradient(180deg,rgba(251,191,36,0.12),rgba(251,191,36,0.07))] px-4 py-2 text-[12px] text-amber-100/94">
                     {error}
                   </div>
@@ -3783,19 +3840,14 @@ export default function AssistantWidget() {
                       </div>
 
                       <div className="mt-1.5 flex items-center justify-between gap-3 px-1 text-[10px]">
-                        <div
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 ${voiceUi.footerBadgeClass}`}
-                        >
-                          <span className={`h-1.5 w-1.5 rounded-full ${voiceUi.dotClass}`} />
-                          <span>
-                            {autoListen
-                              ? voiceSessionActive
-                                ? "Nora in ascolto"
-                                : voiceRuntime.canUseWakeWord
-                                  ? `Attendo “${WAKE_WORD}”`
-                                  : voiceRuntime.statusLabel
-                              : restaurantFooterLabel}
-                          </span>
+                        <div className="text-white/52">
+                          {autoListen
+                            ? voiceSessionActive
+                              ? "Nora in ascolto"
+                              : voiceRuntime.canUseWakeWord
+                                ? `Attendo “${WAKE_WORD}”`
+                                : voiceRuntime.statusLabel
+                            : restaurantFooterLabel}
                         </div>
 
                         <div className="text-white/48">
