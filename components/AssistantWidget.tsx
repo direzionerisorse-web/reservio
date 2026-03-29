@@ -68,6 +68,11 @@ import {
   type VoiceSessionStatus,
 } from "./assistant-widget/voice-ui";
 import {
+  bindAssistantAskEvents,
+  buildPrefillFromAsk,
+  type AssistantAskEventDetail,
+} from "./assistant-widget/assistant-ask";
+import {
   type QuickCategoryKey,
   ADMIN_DASH_CANONICAL,
   ADMIN_DASH_LEGACY,
@@ -165,20 +170,6 @@ type AskDocsApiResponse = {
   }>;
 };
 
-type AssistantAskEventDetail = {
-  prompt: string;
-  autoSend?: boolean;
-  focus?: boolean;
-  source?: "docs" | "sidebar" | "cockpit" | "unknown";
-  open?: boolean;
-  doc?: {
-    id?: string | number;
-    title?: string | null;
-    section?: string | null;
-    tags?: string[] | null;
-    excerpt?: string | null;
-  };
-};
 
 type AssistantUiContext = {
   pathname: string;
@@ -239,76 +230,6 @@ function stripWakeWordFromTranscript(input: string) {
     .trim();
 }
 
-function safeAskDetail(input: any): AssistantAskEventDetail | null {
-  const d = input && typeof input === "object" ? input : null;
-  if (!d) return null;
-
-  const prompt = String((d as any).prompt ?? "").trim();
-  if (!prompt) return null;
-
-  const docIn =
-    (d as any).doc && typeof (d as any).doc === "object"
-      ? (d as any).doc
-      : null;
-
-  const clean: AssistantAskEventDetail = {
-    prompt: prompt.slice(0, 2400),
-    autoSend: Boolean((d as any).autoSend),
-    focus:
-      (d as any).focus === undefined ? true : Boolean((d as any).focus),
-    open: (d as any).open === undefined ? true : Boolean((d as any).open),
-    source: (d as any).source || "unknown",
-    doc: docIn
-      ? {
-          id: docIn.id,
-          title: docIn.title ? String(docIn.title).slice(0, 180) : null,
-          section: docIn.section
-            ? String(docIn.section).slice(0, 220)
-            : null,
-          tags: Array.isArray(docIn.tags)
-            ? docIn.tags
-                .map((x: any) => String(x || "").trim())
-                .filter(Boolean)
-                .slice(0, 12)
-            : null,
-          excerpt: docIn.excerpt
-            ? String(docIn.excerpt).slice(0, 1800)
-            : null,
-        }
-      : undefined,
-  };
-
-  return clean;
-}
-
-function buildPrefillFromAsk(d: AssistantAskEventDetail) {
-  const bits: string[] = [];
-  bits.push(d.prompt);
-
-  if (d.doc) {
-    const t = d.doc.title ? String(d.doc.title).trim() : "";
-    const s = d.doc.section ? String(d.doc.section).trim() : "";
-    const tags =
-      Array.isArray(d.doc.tags) && d.doc.tags.length
-        ? d.doc.tags.join(", ")
-        : "";
-    const ex = d.doc.excerpt ? String(d.doc.excerpt).trim() : "";
-
-    const ctx: string[] = [];
-    if (t) ctx.push(`Documento: ${t}`);
-    if (s) ctx.push(`Sezione: ${s}`);
-    if (tags) ctx.push(`Tag: ${tags}`);
-    if (ex) ctx.push(`Estratto: ${ex}`);
-
-    if (ctx.length) {
-      bits.push("");
-      bits.push("Contesto:");
-      bits.push(ctx.map((x) => `• ${x}`).join("\n"));
-    }
-  }
-
-  return bits.join("\n");
-}
 
 function cleanAssistantTextForDisplay(input: string) {
   return String(input || "")
@@ -1849,21 +1770,40 @@ export default function AssistantWidget() {
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    function onAsk(ev: Event) {
-      const ce = ev as CustomEvent;
-      const detail = safeAskDetail((ce as any)?.detail);
-      if (!detail) return;
+    return bindAssistantAskEvents({
+      onAskAction: (detail) => {
+        pendingAskContextRef.current = detail;
 
-      pendingAskContextRef.current = detail;
+        if (detail.open !== false) setOpen(true);
 
-      if (detail.open !== false) setOpen(true);
+        const prefill = buildPrefillFromAsk(detail);
+        inputOriginRef.current = "text";
+        setInput(prefill);
+        inputValueRef.current = prefill;
 
-      const prefill = buildPrefillFromAsk(detail);
-      inputOriginRef.current = "text";
-      setInput(prefill);
-      inputValueRef.current = prefill;
+        if (detail.focus !== false) {
+          window.setTimeout(() => {
+            try {
+              inputRef.current?.focus?.();
+            } catch {
+              //
+            }
+          }, 60);
+        }
 
-      if (detail.focus !== false) {
+        if (detail.autoSend) {
+          window.setTimeout(() => {
+            sendInputModeRef.current = "text";
+            void sendMessage(prefill);
+          }, 90);
+        }
+      },
+      onOpenAction: (prefill) => {
+        setOpen(true);
+        inputOriginRef.current = "text";
+        setInput(prefill);
+        inputValueRef.current = prefill;
+
         window.setTimeout(() => {
           try {
             inputRef.current?.focus?.();
@@ -1871,46 +1811,8 @@ export default function AssistantWidget() {
             //
           }
         }, 60);
-      }
-
-      if (detail.autoSend) {
-        window.setTimeout(() => {
-          sendInputModeRef.current = "text";
-          void sendMessage(prefill);
-        }, 90);
-      }
-    }
-
-    function onOpen(ev: Event) {
-      const ce = ev as CustomEvent;
-      const prefill = String((ce as any)?.detail?.prefill ?? "").trim();
-      if (!prefill) return;
-
-      setOpen(true);
-      inputOriginRef.current = "text";
-      setInput(prefill);
-      inputValueRef.current = prefill;
-
-      window.setTimeout(() => {
-        try {
-          inputRef.current?.focus?.();
-        } catch {
-          //
-        }
-      }, 60);
-    }
-
-    window.addEventListener("wepax:assistant:ask", onAsk as any);
-    window.addEventListener("reservio:assistant:ask", onAsk as any);
-    window.addEventListener("wepax:assistant:open", onOpen as any);
-    window.addEventListener("reservio:assistant:open", onOpen as any);
-
-    return () => {
-      window.removeEventListener("wepax:assistant:ask", onAsk as any);
-      window.removeEventListener("reservio:assistant:ask", onAsk as any);
-      window.removeEventListener("wepax:assistant:open", onOpen as any);
-      window.removeEventListener("reservio:assistant:open", onOpen as any);
-    };
+      },
+    });
   }, [sendMessage]);
 
   useEffect(() => {
