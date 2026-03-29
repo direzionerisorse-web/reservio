@@ -86,6 +86,7 @@ import {
 import {
   type FeedbackRating,
 } from "./assistant-widget/AssistantMessageBubble";
+import { ASSISTANT_NAVIGATION_RULES } from "./assistant-widget/navigation-rules";
 
 // ============================================
 // TYPES
@@ -988,47 +989,6 @@ export default function AssistantWidget() {
     [router],
   );
 
-  const navigationRules = useMemo(
-    () =>
-      [
-        {
-          keys: [
-            "vai a prenotazioni",
-            "prenotazioni",
-            "gestione prenotazioni",
-          ],
-          to: "/admin/prenotazioni",
-        },
-        {
-          keys: [
-            "nuova prenotazione",
-            "apri nuova prenotazione",
-            "crea prenotazione",
-          ],
-          to: "/admin/reservations/manage",
-        },
-        { keys: ["vai al calendario", "calendario"], to: "/admin/calendar" },
-        {
-          keys: ["vai a tavoli", "gestione tavoli", "tavoli", "tavolo"],
-          to: "/admin/tables/advanced-page",
-        },
-        { keys: ["vai a clienti", "clienti"], to: "/admin/customers" },
-        {
-          keys: [
-            "vai a realtime",
-            "real time",
-            "realtime",
-            "situazione sala",
-            "sala adesso",
-            "centro di controllo",
-          ],
-          to: "/admin/cockpit-live",
-        },
-        { keys: ["analisi", "analytics", "statistiche"], to: "/admin/analytics" },
-        { keys: ["dashboard", "vai a dashboard"], to: ADMIN_DASH_CANONICAL },
-      ] as const,
-    [],
-  );
 
   const stopVoiceListening = useCallback(async () => {
     speechResumeGuardUntilRef.current = Date.now() + SPEECH_RESUME_GUARD_MS;
@@ -1372,7 +1332,7 @@ export default function AssistantWidget() {
       justSentRef.current = true;
 
       const lower = trimmed.toLowerCase();
-      for (const rule of navigationRules) {
+      for (const rule of ASSISTANT_NAVIGATION_RULES) {
         if (rule.keys.some((k) => lower.includes(k))) {
           navigate(rule.to);
 
@@ -1658,7 +1618,6 @@ export default function AssistantWidget() {
     [
       loading,
       restaurantId,
-      navigationRules,
       navigate,
       speakIfEnabled,
       logInteraction,
