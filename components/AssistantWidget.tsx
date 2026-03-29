@@ -30,29 +30,22 @@ import {
   MicOff,
   Eraser,
   X,
-  Plus,
-  Play,
-  Square,
-  ClipboardList,
-  Boxes,
-  Radar,
-  CalendarDays,
-  Clock3,
-  Armchair,
-  Sparkles,
   SendHorizonal,
-  ChevronDown,
   PanelRightClose,
   PanelRightOpen,
-  ChevronsUpDown,
   Minimize2,
   Maximize2,
-  LayoutGrid,
-  Users,
-  AlertTriangle,
-  MessageCircle,
-  CheckCircle2,
+  ChevronDown,
 } from "lucide-react";
+import AssistantWidgetHeader, {
+  type AssistantHeaderButton,
+} from "./assistant-widget/AssistantWidgetHeader";
+import {
+  QUICK_ACTIONS,
+  QUICK_COMMANDS,
+  type QuickAction,
+  type QuickCommand,
+} from "./assistant-widget/config";
 import {
   type RestaurantMetaRow,
   RESTAURANT_ID_STORAGE_KEYS,
@@ -72,13 +65,11 @@ import {
 } from "./assistant-widget/restaurant";
 import {
   type QuickCategoryKey,
-  type HeaderButtonTone,
   ADMIN_DASH_CANONICAL,
   ADMIN_DASH_LEGACY,
   canonicalizeAdminDashboardPath,
   prefersReducedMotion,
   formatConversationDivider,
-  headerButtonClass,
   isPathSelected,
   labelForSuggestedNav,
   deriveSuggestedTarget,
@@ -86,8 +77,6 @@ import {
   derivePageKey,
   moduleAccent,
   sidebarPageLabel,
-  quickCategoryLabel,
-  quickCategoryClass,
   shouldShowConversationDivider,
 } from "./assistant-widget/ui-helpers";
 import {
@@ -95,7 +84,6 @@ import {
   MessageBubble,
   TimeDivider,
 } from "./assistant-widget/AssistantMessageBubble";
-import NoraAvatar from "./assistant-widget/NoraAvatar";
 
 // ============================================
 // TYPES
@@ -181,20 +169,6 @@ type AskDocsApiResponse = {
   }>;
 };
 
-type QuickAction = {
-  label: string;
-  to: string;
-  hint: string;
-  icon: any;
-  category: QuickCategoryKey;
-};
-
-type QuickCommand = {
-  label: string;
-  cmd: string;
-  preMessage: string;
-  icon: any;
-};
 
 type AssistantAskEventDetail = {
   prompt: string;
@@ -226,13 +200,7 @@ type AssistantUiContext = {
   };
 };
 
-type HeaderButton = {
-  title: string;
-  onClick: () => void;
-  active?: boolean;
-  icon: any;
-  tone?: HeaderButtonTone;
-};
+type HeaderButton = AssistantHeaderButton;
 
 // ============================================
 // HELPERS
@@ -564,124 +532,6 @@ const HELP_MESSAGE: ChatMessage = {
   ].join("\n"),
   timestamp: 0,
 };
-
-const QUICK_ACTIONS: QuickAction[] = [
-  {
-    label: "Nuova prenotazione",
-    to: "/admin/reservations/manage",
-    hint: "Apri il form prenotazione",
-    icon: Plus,
-    category: "reservations",
-  },
-  {
-    label: "Calendario",
-    to: "/admin/calendar",
-    hint: "Apri calendario",
-    icon: CalendarDays,
-    category: "reservations",
-  },
-  {
-    label: "Tavoli",
-    to: "/admin/tables/advanced-page",
-    hint: "Apri gestione tavoli",
-    icon: Armchair,
-    category: "reservations",
-  },
-  {
-    label: "Inizio servizio",
-    to: "/admin/service/start",
-    hint: "Apri la pagina di avvio servizio",
-    icon: Play,
-    category: "service",
-  },
-  {
-    label: "Fine servizio",
-    to: "/admin/service/end",
-    hint: "Apri la chiusura servizio",
-    icon: Square,
-    category: "service",
-  },
-  {
-    label: "Briefing",
-    to: "/admin/ops/briefing",
-    hint: "Apri briefing operativo",
-    icon: ClipboardList,
-    category: "service",
-  },
-  {
-    label: "Centro controllo",
-    to: "/admin/cockpit-live",
-    hint: "Apri il Centro di controllo",
-    icon: Radar,
-    category: "control",
-  },
-  {
-    label: "Ordini servizio",
-    to: "/admin/service-orders",
-    hint: "Apri ordini di servizio",
-    icon: Boxes,
-    category: "control",
-  },
-  {
-    label: "Staff",
-    to: "/admin/staff",
-    hint: "Apri la sezione staff",
-    icon: Boxes,
-    category: "staff",
-  },
-  {
-    label: "Eventi",
-    to: "/admin/events",
-    hint: "Apri eventi e preventivi",
-    icon: Sparkles,
-    category: "events",
-  },
-];
-
-const QUICK_COMMANDS: QuickCommand[] = [
-  {
-    label: "Oggi",
-    cmd: "Fammi un riepilogo operativo di oggi: prenotazioni, arrivi e criticità.",
-    preMessage: "Ti preparo il riepilogo di oggi…",
-    icon: CalendarDays,
-  },
-  {
-    label: "Prenotazioni giorno",
-    cmd: "Dammi l’elenco delle prenotazioni del giorno con orario, nome, pax, area, stato e note importanti. Chiudi con totale prenotazioni e totale coperti.",
-    preMessage: "Recupero le prenotazioni del giorno…",
-    icon: ClipboardList,
-  },
-  {
-    label: "Pax per area",
-    cmd: "Dammi i pax del giorno divisi per area. Voglio una lettura operativa breve con area, pax previsti e punto di attenzione se noti squilibri.",
-    preMessage: "Controllo i pax per area…",
-    icon: Users,
-  },
-  {
-    label: "Prenotazioni per area",
-    cmd: "Dammi il numero di prenotazioni del giorno divise per area, con una lettura rapida di carico per ogni zona.",
-    preMessage: "Controllo le prenotazioni per area…",
-    icon: LayoutGrid,
-  },
-  {
-    label: "Ritardi",
-    cmd: "Controlla se ci sono ritardi, tavoli in attesa o prenotazioni del giorno che richiedono attenzione immediata. Se trovi criticità, dimmi prima quelle.",
-    preMessage: "Controllo eventuali ritardi e punti critici…",
-    icon: AlertTriangle,
-  },
-  {
-    label: "Arrivi 30m",
-    cmd: "Ho arrivi nei prossimi 30 minuti? Dammi una lista breve con orario, nome, pax e note.",
-    preMessage: "Controllo i prossimi arrivi…",
-    icon: Clock3,
-  },
-  {
-    label: "Sala adesso",
-    cmd: "Dammi una fotografia della sala adesso: tempi, code e punti critici.",
-    preMessage: "Ti preparo la fotografia della sala…",
-    icon: Radar,
-  },
-];
 
 const generateId = () =>
   `msg_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
@@ -2514,152 +2364,24 @@ export default function AssistantWidget() {
                 <div className="pointer-events-none absolute left-[-10%] top-[-18%] h-56 w-56 rounded-full bg-cyan-300/12 blur-3xl" />
                 <div className="pointer-events-none absolute right-[-8%] top-[8%] h-48 w-48 rounded-full bg-emerald-300/11 blur-3xl" />
 
-                <header className="relative border-b border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.095),rgba(255,255,255,0.03))] px-4 py-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-start gap-3.5">
-                      <div className="relative shrink-0">
-                        <div className="absolute inset-0 rounded-[26px] bg-[radial-gradient(circle_at_35%_35%,rgba(125,211,252,0.42),transparent_58%)] blur-md" />
-                        <div className="absolute -inset-[2px] rounded-[26px] bg-[linear-gradient(135deg,rgba(255,255,255,0.16),rgba(56,189,248,0.24),rgba(16,185,129,0.14),rgba(255,255,255,0.08))] opacity-100" />
-                        <NoraAvatar className="relative h-[62px] w-[62px] shrink-0 rounded-[24px] border border-white/16 bg-white/[0.06] p-1.5 drop-shadow-[0_16px_34px_rgba(0,0,0,0.42)]" />
-                      </div>
-
-                      <div className="min-w-0 pt-0.5">
-                        <div className="flex min-w-0 flex-wrap items-center gap-2">
-                          <h2 className="truncate text-[24px] font-semibold tracking-[0.005em] text-white [text-shadow:0_1px_24px_rgba(255,255,255,0.14)]">
-                            {assistantHeaderTitle}
-                          </h2>
-
-                          {viewMode === "focus" && (
-                            <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-300/22 bg-cyan-300/10 px-2.5 py-1 text-[10px] font-semibold text-cyan-100/90 shadow-[0_10px_24px_rgba(56,189,248,0.10)]">
-                              <MessageCircle className="h-3.5 w-3.5" />
-                              <span>Solo assistente</span>
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="mt-1 text-[13px] text-white/88">
-                          {assistantHeaderSubtitle}
-                        </div>
-
-                        <div className="mt-2 text-[12px] text-white/70">
-                          Ora sei in:{" "}
-                          <span className="font-semibold text-emerald-200 [text-shadow:0_0_14px_rgba(74,222,128,0.18)]">
-                            {currentSidebarPageLabel}
-                          </span>
-                        </div>
-
-                        {voiceUi.hint ? (
-                          <div className="mt-1.5 text-[11px] text-white/58">
-                            {voiceUi.hint}
-                          </div>
-                        ) : null}
-                      </div>
-                    </div>
-
-                    <div className="ml-2 flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setShowUtilityBar((prev) => !prev)}
-                        title={utilityToggleLabel}
-                        aria-label={utilityToggleLabel}
-                        className={`inline-flex h-10 items-center gap-1.5 rounded-[18px] border px-3 text-[11px] font-semibold transition-all ${headerButtonClass(
-                          "utility",
-                          showUtilityBar,
-                        )}`}
-                      >
-                        <LayoutGrid className="h-[15px] w-[15px]" />
-                        <span className="hidden sm:inline">Scorciatoie</span>
-                        <ChevronsUpDown className="h-[13px] w-[13px]" />
-                      </button>
-
-                      {headerButtons.map((btn, idx) => {
-                        const Icon = btn.icon;
-                        return (
-                          <button
-                            key={idx}
-                            type="button"
-                            onClick={btn.onClick}
-                            title={btn.title}
-                            aria-label={btn.title}
-                            className={`flex h-10 w-10 items-center justify-center rounded-[18px] border transition-all ${headerButtonClass(
-                              btn.tone,
-                              btn.active,
-                            )}`}
-                          >
-                            <Icon className="h-[17px] w-[17px]" />
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {showUtilityBar && (
-                    <div className="mt-3 space-y-2.5 rounded-[24px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.06),rgba(255,255,255,0.03))] p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.03),0_18px_36px_rgba(0,0,0,0.18)]">
-                      <div className="-mx-1 overflow-x-auto pb-1">
-                        <div className="flex min-w-max gap-1.5 px-1">
-                          {(
-                            [
-                              "reservations",
-                              "service",
-                              "control",
-                              "staff",
-                              "events",
-                            ] as QuickCategoryKey[]
-                          ).map((key) => {
-                            const openCat = activeQuickCategory === key;
-                            return (
-                              <button
-                                key={key}
-                                type="button"
-                                onClick={() => setActiveQuickCategory(key)}
-                                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-all ${quickCategoryClass(
-                                  key,
-                                  openCat,
-                                )}`}
-                              >
-                                <span>{quickCategoryLabel(key)}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      <div className="-mx-1 overflow-x-auto pb-1">
-                        <div className="flex min-w-max gap-1.5 px-1">
-                          {quickActionsByCategory[activeQuickCategory].map((act) => {
-                            const Icon = act.icon;
-                            const isCurrent = isPathSelected(pathname, act.to);
-                            const isSelected =
-                              lastQuickActionTo === act.to || isCurrent;
-
-                            return (
-                              <button
-                                key={act.label}
-                                type="button"
-                                onClick={() => handleQuickAction(act)}
-                                title={act.hint}
-                                className={`group inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-medium whitespace-nowrap transition-all ${
-                                  isSelected
-                                    ? "border-cyan-300/42 bg-[linear-gradient(180deg,rgba(56,189,248,0.28),rgba(14,165,233,0.18))] text-white shadow-[0_14px_30px_rgba(56,189,248,0.22)] ring-1 ring-cyan-300/18"
-                                    : "border-white/10 bg-white/[0.055] text-white/76 hover:border-white/18 hover:bg-white/[0.10] hover:text-white"
-                                }`}
-                              >
-                                <Icon className="h-3.5 w-3.5" />
-                                <span>{act.label}</span>
-                                {isCurrent && (
-                                  <span className="inline-flex items-center gap-1">
-                                    <span className="h-1.5 w-1.5 rounded-full bg-cyan-200 shadow-[0_0_12px_rgba(103,232,249,0.85)]" />
-                                    <CheckCircle2 className="h-3.5 w-3.5 text-cyan-100/92" />
-                                  </span>
-                                )}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </header>
+                <AssistantWidgetHeader
+  title={assistantHeaderTitle}
+  subtitle={assistantHeaderSubtitle}
+  currentPageLabel={currentSidebarPageLabel}
+  voiceHint={voiceUi.hint || undefined}
+  viewMode={viewMode}
+  showUtilityBar={showUtilityBar}
+  utilityToggleLabel={utilityToggleLabel}
+  activeQuickCategory={activeQuickCategory}
+  pathname={pathname || ""}
+  lastQuickActionTo={lastQuickActionTo}
+  accentRingClass={accent.ring}
+  quickActionsByCategory={quickActionsByCategory}
+  headerButtons={headerButtons}
+  onToggleUtilityBarAction={() => setShowUtilityBar((prev) => !prev)}
+  onSelectQuickCategoryAction={setActiveQuickCategory}
+  onQuickActionAction={handleQuickAction}
+/>
 
                 {error && (
                   <div className="relative border-b border-amber-300/18 bg-[linear-gradient(180deg,rgba(251,191,36,0.12),rgba(251,191,36,0.07))] px-4 py-2 text-[12px] text-amber-100/94">
