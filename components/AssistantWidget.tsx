@@ -39,13 +39,9 @@ import {
   CalendarDays,
   Clock3,
   Armchair,
-  ArrowRight,
   Sparkles,
   SendHorizonal,
   ChevronDown,
-  ThumbsUp,
-  ThumbsDown,
-  RotateCcw,
   PanelRightClose,
   PanelRightOpen,
   ChevronsUpDown,
@@ -57,12 +53,54 @@ import {
   MessageCircle,
   CheckCircle2,
 } from "lucide-react";
+import {
+  type RestaurantMetaRow,
+  RESTAURANT_ID_STORAGE_KEYS,
+  RESTAURANT_NAME_STORAGE_KEYS,
+  RESTAURANT_SLUG_STORAGE_KEYS,
+  getCookie,
+  getLocalStorageValue,
+  getSessionStorageValue,
+  getStructuredStorageRestaurantValue,
+  pickStoreSnapshot,
+  prettifyRestaurantLabel,
+  resolveRestaurantDisplayName,
+  safeStr,
+  sanitizeRestaurantNameCandidate,
+  sanitizeRestaurantSlugCandidate,
+  setCookie,
+} from "./assistant-widget/restaurant";
+import {
+  type QuickCategoryKey,
+  type HeaderButtonTone,
+  ADMIN_DASH_CANONICAL,
+  ADMIN_DASH_LEGACY,
+  canonicalizeAdminDashboardPath,
+  prefersReducedMotion,
+  formatConversationDivider,
+  headerButtonClass,
+  isPathSelected,
+  labelForSuggestedNav,
+  deriveSuggestedTarget,
+  deriveModuleKey,
+  derivePageKey,
+  moduleAccent,
+  sidebarPageLabel,
+  quickCategoryLabel,
+  quickCategoryClass,
+  shouldShowConversationDivider,
+} from "./assistant-widget/ui-helpers";
+import {
+  type FeedbackRating,
+  MessageBubble,
+  TimeDivider,
+} from "./assistant-widget/AssistantMessageBubble";
+import NoraAvatar from "./assistant-widget/NoraAvatar";
 
 // ============================================
 // TYPES
 // ============================================
 
-type FeedbackRating = -1 | 0 | 1;
 type VoiceSessionStatus =
   | "idle"
   | "ready"
@@ -73,12 +111,6 @@ type VoiceSessionStatus =
 type InputOrigin = "text" | "voice";
 type PanelWidthMode = "default" | "wide";
 type WidgetViewMode = "dock" | "focus";
-type QuickCategoryKey =
-  | "reservations"
-  | "service"
-  | "control"
-  | "staff"
-  | "events";
 
 type AssistantAction =
   | { type: "navigate"; target: string }
@@ -199,24 +231,7 @@ type HeaderButton = {
   onClick: () => void;
   active?: boolean;
   icon: any;
-  tone?:
-    | "neutral"
-    | "voice"
-    | "listen"
-    | "layout"
-    | "utility"
-    | "danger";
-};
-
-type RestaurantStoreSnapshot = {
-  id: string | null;
-  name: string | null;
-  slug: string | null;
-};
-
-type RestaurantMetaRow = {
-  name: string;
-  slug: string;
+  tone?: HeaderButtonTone;
 };
 
 // ============================================
@@ -227,37 +242,6 @@ const ASSISTANT_NAME = "Nora";
 const VOICE_AUTO_SEND_DELAY_MS = 2000;
 const SPEECH_RESUME_GUARD_MS = 1100;
 const WAKE_WORD_VARIANTS = ["nora", "norah"];
-
-const RESTAURANT_NAME_STORAGE_KEYS = [
-  "active-restaurant-name",
-  "restaurant_name",
-  "restaurantName",
-  "activeRestaurantName",
-  "selectedRestaurantName",
-  "wepax_restaurant_name",
-  "wepax:restaurantName",
-  "restaurantDisplayName",
-  "activeRestaurantLabel",
-  "selectedRestaurantLabel",
-];
-
-const RESTAURANT_SLUG_STORAGE_KEYS = [
-  "active-restaurant-slug",
-  "restaurant_slug",
-  "restaurantSlug",
-  "activeRestaurantSlug",
-  "selectedRestaurantSlug",
-  "wepax_restaurant_slug",
-  "wepax:restaurantSlug",
-];
-
-const RESTAURANT_ID_STORAGE_KEYS = [
-  "wepax_restaurant_id",
-  "restaurantId",
-  "tenantId",
-  "restaurant_id",
-  "active-restaurant-id",
-];
 
 function escapeRegExp(input: string) {
   return String(input).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -363,179 +347,6 @@ function buildPrefillFromAsk(d: AssistantAskEventDetail) {
   return bits.join("\n");
 }
 
-function getCookie(name: string): string | null {
-  if (typeof document === "undefined") return null;
-  const m = document.cookie.match(new RegExp("(^| )" + name + "=([^;]+)"));
-  return m ? decodeURIComponent(m[2]) : null;
-}
-
-function setCookie(name: string, value: string, days = 30) {
-  if (typeof document === "undefined") return;
-  const v = encodeURIComponent(value);
-  const maxAge = days * 24 * 60 * 60;
-  document.cookie = `${name}=${v}; Path=/; Max-Age=${maxAge}; SameSite=Lax`;
-}
-
-function getLocalStorageValue(...keys: string[]) {
-  if (typeof window === "undefined") return "";
-  try {
-    for (const key of keys) {
-      const value = String(localStorage.getItem(key) || "").trim();
-      if (value) return value;
-    }
-  } catch {
-    //
-  }
-  return "";
-}
-
-function getSessionStorageValue(...keys: string[]) {
-  if (typeof window === "undefined") return "";
-  try {
-    for (const key of keys) {
-      const value = String(sessionStorage.getItem(key) || "").trim();
-      if (value) return value;
-    }
-  } catch {
-    //
-  }
-  return "";
-}
-
-function safeStr(x: any, fallback = "") {
-  const s = String(x ?? "").trim();
-  return s || fallback;
-}
-
-function getNestedValue(obj: any, path: string[]) {
-  let cur = obj;
-  for (const key of path) {
-    if (!cur || typeof cur !== "object") return "";
-    cur = cur[key];
-  }
-  return safeStr(cur, "");
-}
-
-function getStructuredStorageRestaurantValue(
-  kind: "name" | "slug" | "id",
-  keys: string[],
-) {
-  if (typeof window === "undefined") return "";
-
-  const nestedCandidates =
-    kind === "name"
-      ? [
-          ["name"],
-          ["restaurantName"],
-          ["selectedRestaurantName"],
-          ["restaurantDisplayName"],
-          ["display_name"],
-          ["displayName"],
-          ["label"],
-          ["title"],
-          ["restaurant", "name"],
-          ["restaurant", "restaurantName"],
-          ["restaurant", "display_name"],
-          ["restaurant", "displayName"],
-          ["selectedRestaurant", "name"],
-          ["selectedRestaurant", "restaurantName"],
-          ["selectedRestaurant", "display_name"],
-          ["selectedRestaurant", "displayName"],
-          ["currentRestaurant", "name"],
-          ["currentRestaurant", "restaurantName"],
-          ["currentRestaurant", "display_name"],
-          ["currentRestaurant", "displayName"],
-          ["tenant", "restaurant_name"],
-          ["tenant", "restaurantName"],
-          ["tenant", "display_name"],
-          ["tenant", "displayName"],
-        ]
-      : kind === "slug"
-        ? [
-            ["slug"],
-            ["restaurantSlug"],
-            ["selectedRestaurantSlug"],
-            ["code"],
-            ["handle"],
-            ["restaurant", "slug"],
-            ["restaurant", "restaurantSlug"],
-            ["selectedRestaurant", "slug"],
-            ["selectedRestaurant", "restaurantSlug"],
-            ["currentRestaurant", "slug"],
-            ["currentRestaurant", "restaurantSlug"],
-            ["tenant", "restaurant_slug"],
-            ["tenant", "restaurantSlug"],
-          ]
-        : [
-            ["id"],
-            ["restaurantId"],
-            ["selectedRestaurantId"],
-            ["tenantId"],
-            ["restaurant", "id"],
-            ["selectedRestaurant", "id"],
-            ["currentRestaurant", "id"],
-            ["tenant", "id"],
-          ];
-
-  const sources = [localStorage, sessionStorage];
-
-  for (const source of sources) {
-    try {
-      for (const key of keys) {
-        const raw = String(source.getItem(key) || "").trim();
-        if (!raw) continue;
-
-        try {
-          const parsed = JSON.parse(raw);
-          if (typeof parsed === "string") {
-            const value = safeStr(parsed, "");
-            if (value) return value;
-          }
-
-          if (parsed && typeof parsed === "object") {
-            for (const candidatePath of nestedCandidates) {
-              const value = getNestedValue(parsed, candidatePath);
-              if (value) return value;
-            }
-          }
-        } catch {
-          //
-        }
-      }
-    } catch {
-      //
-    }
-  }
-
-  return "";
-}
-
-const ADMIN_DASH_CANONICAL = "/admin/admin-dashboard";
-const ADMIN_DASH_LEGACY = "/admin-dashboard";
-
-function canonicalizeAdminDashboardPath(to: string) {
-  const t = (to || "").trim();
-  if (!t) return t;
-
-  if (t === ADMIN_DASH_LEGACY) return ADMIN_DASH_CANONICAL;
-  if (t.startsWith(ADMIN_DASH_LEGACY + "/")) {
-    return ADMIN_DASH_CANONICAL + t.slice(ADMIN_DASH_LEGACY.length);
-  }
-
-  return t;
-}
-
-function prefersReducedMotion(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    return (
-      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false
-    );
-  } catch {
-    return false;
-  }
-}
-
 function cleanAssistantTextForDisplay(input: string) {
   return String(input || "")
     .replace(/\*\*(.*?)\*\*/g, "$1")
@@ -569,321 +380,6 @@ function prepareAssistantTextForSpeech(input: string) {
     .trim();
 }
 
-function prettifyRestaurantLabel(input: string) {
-  return String(input || "")
-    .replace(/[-_]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
-function isGenericRestaurantLabel(input: string) {
-  const normalized = normalizeSpeechText(input);
-  if (!normalized) return true;
-
-  const genericLabels = [
-    "wepax",
-    "we pax",
-    "wepax restaurant",
-    "we pax restaurant",
-    "reservio",
-    "restaurant",
-    "ristorante",
-    "restaurant app",
-    "ristorante app",
-    "app ristorante",
-    "nome ristorante",
-    "restaurant name",
-    "tenant",
-    "default",
-    "demo",
-    "test",
-    "my restaurant",
-    "your restaurant",
-    "wepax reservio",
-    "assistant wepax",
-    "nora",
-    "config",
-    "config operativo",
-    "configurazione",
-    "staff",
-    "settings",
-    "dashboard",
-    "home",
-    "modulo attivo",
-    "pagina attiva",
-    "locale selezionato",
-    "ristorante selezionato",
-    "seleziona un ristorante",
-    "centro di controllo",
-    "controllo",
-    "manuale",
-    "direttore",
-    "eventi",
-    "prenotazioni",
-    "nuova prenotazione",
-    "gestione tavoli",
-    "calendario",
-    "analisi",
-    "check in",
-    "checkin",
-    "locale pronto",
-  ];
-
-  if (genericLabels.includes(normalized)) return true;
-  if (normalized.startsWith("wepax ")) return true;
-  if (normalized.startsWith("reservio ")) return true;
-  if (normalized.startsWith("locale ")) return true;
-  if (normalized.startsWith("modulo ")) return true;
-  if (normalized.startsWith("pagina ")) return true;
-  if (normalized.includes("restaurant") && normalized.split(" ").length <= 3) {
-    return true;
-  }
-
-  return false;
-}
-
-function sanitizeRestaurantNameCandidate(input: string) {
-  const raw = safeStr(input, "");
-  if (!raw) return "";
-
-  const cleaned = raw
-    .replace(/^["']+|["']+$/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  if (!cleaned) return "";
-
-  const lower = cleaned.toLowerCase();
-  const blocked = new Set([
-    "null",
-    "undefined",
-    "nan",
-    "restaurant",
-    "ristorante",
-    "default",
-    "demo",
-    "test",
-    "config",
-    "staff",
-    "settings",
-    "dashboard",
-    "locale selezionato",
-    "seleziona un ristorante",
-    "centro di controllo",
-    "locale pronto",
-  ]);
-
-  if (blocked.has(lower)) return "";
-  if (cleaned.length < 2) return "";
-  if (isGenericRestaurantLabel(cleaned)) return "";
-
-  return prettifyRestaurantLabel(cleaned);
-}
-
-function sanitizeRestaurantSlugCandidate(input: string) {
-  const raw = safeStr(input, "");
-  if (!raw) return "";
-
-  const cleaned = raw
-    .replace(/^["']+|["']+$/g, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/^\/+|\/+$/g, "");
-
-  if (!cleaned) return "";
-
-  const lower = cleaned.toLowerCase();
-  const blocked = new Set([
-    "null",
-    "undefined",
-    "nan",
-    "restaurant",
-    "ristorante",
-    "default",
-    "demo",
-    "test",
-    "wepax",
-    "reservio",
-    "admin",
-    "config",
-    "staff",
-    "settings",
-    "dashboard",
-    "cockpit-live",
-    "service",
-    "start",
-    "end",
-    "events",
-    "docs",
-    "tables",
-    "calendar",
-    "analytics",
-    "director",
-  ]);
-
-  if (blocked.has(lower)) return "";
-  if (cleaned.length < 2) return "";
-
-  return prettifyRestaurantLabel(cleaned);
-}
-
-function uniqueNonEmpty(values: Array<string | null | undefined>) {
-  return Array.from(
-    new Set(
-      values
-        .map((v) => safeStr(v, ""))
-        .filter(Boolean),
-    ),
-  );
-}
-
-function pickBestRestaurantCandidate(
-  values: Array<string | null | undefined>,
-  options?: {
-    allowGeneric?: boolean;
-  },
-) {
-  const allowGeneric = Boolean(options?.allowGeneric);
-  const candidates = uniqueNonEmpty(values)
-    .map((candidate) => {
-      const cleaned = candidate
-        .replace(/^["']+|["']+$/g, "")
-        .replace(/\s+/g, " ")
-        .trim();
-
-      if (!cleaned) return null;
-
-      const generic = isGenericRestaurantLabel(cleaned);
-      if (generic && !allowGeneric) return null;
-
-      const pretty = prettifyRestaurantLabel(cleaned);
-      const words = pretty.split(/\s+/).filter(Boolean);
-
-      let score = 0;
-      if (!generic) score += 120;
-      if (words.length === 1) score += 24;
-      if (words.length >= 2 && words.length <= 3) score += 14;
-      if (
-        !/\b(wepax|reservio|restaurant|ristorante|app|tenant|demo|test|config|staff|settings|dashboard|manuale|eventi|direttore|controllo)\b/i.test(
-          pretty,
-        )
-      ) {
-        score += 24;
-      }
-      if (/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9'’ -]{1,40}$/.test(pretty)) score += 14;
-      if (pretty.length >= 4 && pretty.length <= 22) score += 12;
-      if (/^[a-z0-9-]+$/i.test(cleaned) && cleaned.includes("-")) score -= 4;
-
-      return {
-        raw: cleaned,
-        value: pretty,
-        generic,
-        score,
-      };
-    })
-    .filter(Boolean) as Array<{
-    raw: string;
-    value: string;
-    generic: boolean;
-    score: number;
-  }>;
-
-  if (!candidates.length) return "";
-
-  candidates.sort((a, b) => b.score - a.score);
-  return candidates[0]?.value || "";
-}
-
-function resolveRestaurantDisplayName({
-  storeName,
-  storeSlug,
-  authoritativeName,
-  authoritativeSlug,
-}: {
-  storeName?: string | null;
-  storeSlug?: string | null;
-  authoritativeName?: string | null;
-  authoritativeSlug?: string | null;
-}) {
-  const strongNameCandidates = [
-    authoritativeName,
-    storeName,
-    getCookie("active-restaurant-name"),
-    getCookie("restaurant_name"),
-    getCookie("restaurantName"),
-    getCookie("activeRestaurantName"),
-    getCookie("selectedRestaurantName"),
-    getCookie("restaurantDisplayName"),
-    getCookie("activeRestaurantLabel"),
-    getCookie("selectedRestaurantLabel"),
-    getLocalStorageValue(...RESTAURANT_NAME_STORAGE_KEYS),
-    getSessionStorageValue(...RESTAURANT_NAME_STORAGE_KEYS),
-    getStructuredStorageRestaurantValue("name", [
-      "selectedRestaurant",
-      "currentRestaurant",
-      "restaurant",
-      "wepax:restaurant",
-      "wepax_restaurant",
-      "restaurantContext",
-      "activeRestaurant",
-      "tenant",
-      "tenantContext",
-      "app:selectedRestaurant",
-      "app:restaurant",
-      "wpx:restaurant",
-      "wpx:tenant",
-      "wepaxTenant",
-      "restaurantStore",
-    ]),
-  ];
-
-  const pickedName = pickBestRestaurantCandidate(
-    strongNameCandidates.map((candidate) =>
-      sanitizeRestaurantNameCandidate(String(candidate || "")),
-    ),
-  );
-  if (pickedName) return pickedName;
-
-  const strongSlugCandidates = [
-    authoritativeSlug,
-    storeSlug,
-    getCookie("active-restaurant-slug"),
-    getCookie("restaurant_slug"),
-    getCookie("restaurantSlug"),
-    getCookie("activeRestaurantSlug"),
-    getCookie("selectedRestaurantSlug"),
-    getLocalStorageValue(...RESTAURANT_SLUG_STORAGE_KEYS),
-    getSessionStorageValue(...RESTAURANT_SLUG_STORAGE_KEYS),
-    getStructuredStorageRestaurantValue("slug", [
-      "selectedRestaurant",
-      "currentRestaurant",
-      "restaurant",
-      "wepax:restaurant",
-      "wepax_restaurant",
-      "restaurantContext",
-      "activeRestaurant",
-      "tenant",
-      "tenantContext",
-      "app:selectedRestaurant",
-      "app:restaurant",
-      "wpx:restaurant",
-      "wpx:tenant",
-      "wepaxTenant",
-      "restaurantStore",
-    ]),
-  ];
-
-  const slugResolved = pickBestRestaurantCandidate(
-    strongSlugCandidates.map((candidate) =>
-      sanitizeRestaurantSlugCandidate(String(candidate || "")),
-    ),
-  );
-  if (slugResolved) return slugResolved;
-
-  return "";
-}
-
 function buildWelcomeMessage(): ChatMessage {
   return {
     id: "welcome",
@@ -892,185 +388,6 @@ function buildWelcomeMessage(): ChatMessage {
     content: "Benissimo, sono pronta. Da dove vuoi partire?",
     timestamp: Date.now(),
   };
-}
-
-function formatMessageTime(timestamp: number) {
-  if (!timestamp) return "";
-  try {
-    return new Intl.DateTimeFormat("it-IT", {
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(new Date(timestamp));
-  } catch {
-    return "";
-  }
-}
-
-function isSameDay(a: number, b: number) {
-  const da = new Date(a);
-  const db = new Date(b);
-  return (
-    da.getFullYear() === db.getFullYear() &&
-    da.getMonth() === db.getMonth() &&
-    da.getDate() === db.getDate()
-  );
-}
-
-function shouldShowConversationDivider(
-  currentTs: number,
-  previousTs?: number,
-) {
-  if (!currentTs) return false;
-  if (!previousTs) return true;
-  if (!isSameDay(currentTs, previousTs)) return true;
-  return currentTs - previousTs > 1000 * 60 * 35;
-}
-
-function formatConversationDivider(timestamp: number) {
-  if (!timestamp) return "";
-  const now = new Date();
-  const date = new Date(timestamp);
-
-  const sameYear = now.getFullYear() === date.getFullYear();
-  const today = isSameDay(now.getTime(), timestamp);
-  const yesterday = isSameDay(
-    new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).getTime(),
-    timestamp,
-  );
-
-  if (today) {
-    return `Oggi • ${formatMessageTime(timestamp)}`;
-  }
-
-  if (yesterday) {
-    return `Ieri • ${formatMessageTime(timestamp)}`;
-  }
-
-  try {
-    const datePart = new Intl.DateTimeFormat("it-IT", {
-      day: "2-digit",
-      month: "short",
-      ...(sameYear ? {} : { year: "numeric" }),
-    }).format(date);
-
-    return `${datePart} • ${formatMessageTime(timestamp)}`;
-  } catch {
-    return formatMessageTime(timestamp);
-  }
-}
-
-function isPathSelected(
-  currentPath: string | null | undefined,
-  targetPath: string,
-): boolean {
-  const current = canonicalizeAdminDashboardPath(String(currentPath || "").trim());
-  const target = canonicalizeAdminDashboardPath(String(targetPath || "").trim());
-
-  if (!current || !target) return false;
-  if (current === target) return true;
-  if (target !== "/" && current.startsWith(`${target}/`)) return true;
-
-  return false;
-}
-
-function labelForSuggestedNav(target: string) {
-  const t = safeStr(target, "").toLowerCase();
-
-  if (t.includes("tables") || t.includes("tavol")) return "Vai ai tavoli";
-  if (t.includes("calendar") || t.includes("calend")) return "Apri calendario";
-  if (t.includes("haccp")) return "Vai a HACCP";
-  if (t.includes("service/start")) return "Vai a Inizio servizio";
-  if (t.includes("service/end")) return "Vai a Fine servizio";
-  if (
-    t.includes("prenot") ||
-    t.includes("reservations") ||
-    t.includes("booking")
-  ) {
-    return "Vai alle prenotazioni";
-  }
-  if (t.includes("analytics") || t.includes("analit") || t.includes("stat")) {
-    return "Apri analisi";
-  }
-  if (
-    t.includes("cockpit-live") ||
-    t.includes("realtime") ||
-    t.includes("live") ||
-    t.includes("sala") ||
-    t.includes("centro")
-  ) {
-    return "Apri Centro di controllo";
-  }
-  if (t.includes("director")) return "Vai al Direttore";
-  if (t.includes("dashboard")) return "Vai alla dashboard";
-
-  return "Vai alla schermata suggerita";
-}
-
-function deriveSuggestedTarget(msg: ChatMessage): string | null {
-  const nav = safeStr(msg.navigateTo, "");
-  if (nav) return nav;
-
-  const a = msg.action;
-  if (!a) return null;
-
-  if (a.type === "navigate") return safeStr((a as any).target, "");
-  if (a.type === "open_new_reservation") {
-    return "/admin/reservations/manage";
-  }
-  if (a.type === "open_tables") return "/admin/tables/advanced-page";
-  if (a.type === "open_calendar") return "/admin/calendar";
-  if ((a as any).type === "open_analytics") return "/admin/analytics";
-
-  return null;
-}
-
-function deriveModuleKey(pathname: string | null | undefined): string {
-  const p = String(pathname || "").trim().toLowerCase();
-
-  if (!p) return "unknown";
-  if (
-    p === "/admin" ||
-    p === ADMIN_DASH_CANONICAL ||
-    p === ADMIN_DASH_LEGACY
-  ) {
-    return "dashboard";
-  }
-  if (p.includes("/haccp")) return "haccp";
-  if (p.includes("/service/start")) return "service_start";
-  if (p.includes("/service/end")) return "service_end";
-  if (p.includes("/service-orders")) return "service_orders";
-  if (p.includes("/reorders")) return "reorders";
-  if (p.includes("/ops/briefing")) return "ops_briefing";
-  if (p.includes("/ops/debrief")) return "ops_debrief";
-  if (p.includes("/cockpit-live")) return "cockpit_live";
-  if (p.includes("/director")) return "director";
-  if (p.includes("/events")) return "events";
-  if (p.includes("/tables")) return "tables";
-  if (p.includes("/calendar")) return "calendar";
-  if (p.includes("/analytics")) return "analytics";
-  if (p.includes("/realtime")) return "realtime";
-  if (p.includes("/reservations/manage")) return "reservation_form";
-  if (p.includes("/reservations")) return "reservations";
-  if (p.includes("/prenotazioni")) return "prenotazioni";
-  if (p.includes("/docs")) return "docs";
-  if (p.includes("/staff")) return "staff";
-  if (p.includes("/settings")) return "settings";
-  if (p.includes("/checkin")) return "checkin";
-  if (p.includes("/areas")) return "areas";
-
-  return "admin";
-}
-
-function derivePageKey(pathname: string | null | undefined): string {
-  const p = String(pathname || "").trim();
-  if (!p) return "unknown";
-  return (
-    p
-      .replace(/^\/+/, "")
-      .replace(/[^\w/-]+/g, "_")
-      .replace(/\//g, "__")
-      .slice(0, 120) || "unknown"
-  );
 }
 
 function sanitizeUiContext(ctx: AssistantUiContext): AssistantUiContext {
@@ -1369,309 +686,6 @@ const QUICK_COMMANDS: QuickCommand[] = [
 const generateId = () =>
   `msg_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
 
-function moduleAccent(moduleKey: string) {
-  const k = String(moduleKey || "").toLowerCase();
-  if (k === "haccp") {
-    return {
-      ring: "from-emerald-400/30 via-cyan-400/16 to-sky-400/20",
-      chip: "border-emerald-300/42 bg-emerald-400/22 text-emerald-50 shadow-[0_0_24px_rgba(16,185,129,0.16)]",
-      soft: "from-emerald-400/18 via-cyan-400/11 to-sky-400/12",
-      action: "border-emerald-300/38 bg-emerald-400/20 text-emerald-50 shadow-[0_14px_34px_rgba(16,185,129,0.20)]",
-    };
-  }
-  if (k === "service_start") {
-    return {
-      ring: "from-sky-400/30 via-cyan-400/16 to-indigo-400/20",
-      chip: "border-sky-300/42 bg-sky-400/22 text-sky-50 shadow-[0_0_24px_rgba(56,189,248,0.16)]",
-      soft: "from-sky-400/18 via-cyan-400/11 to-indigo-400/12",
-      action: "border-sky-300/38 bg-sky-400/20 text-sky-50 shadow-[0_14px_34px_rgba(56,189,248,0.20)]",
-    };
-  }
-  if (k === "service_end") {
-    return {
-      ring: "from-amber-400/30 via-orange-400/16 to-rose-400/20",
-      chip: "border-amber-300/42 bg-amber-400/22 text-amber-50 shadow-[0_0_24px_rgba(245,158,11,0.16)]",
-      soft: "from-amber-400/18 via-orange-400/11 to-rose-400/12",
-      action: "border-amber-300/38 bg-amber-400/20 text-amber-50 shadow-[0_14px_34px_rgba(245,158,11,0.20)]",
-    };
-  }
-  if (k === "cockpit_live") {
-    return {
-      ring: "from-violet-400/32 via-cyan-400/16 to-sky-400/20",
-      chip: "border-violet-300/42 bg-violet-400/22 text-violet-50 shadow-[0_0_24px_rgba(139,92,246,0.16)]",
-      soft: "from-violet-400/18 via-cyan-400/11 to-sky-400/12",
-      action: "border-violet-300/38 bg-violet-400/20 text-violet-50 shadow-[0_14px_34px_rgba(139,92,246,0.20)]",
-    };
-  }
-  if (k === "dashboard") {
-    return {
-      ring: "from-cyan-400/30 via-sky-400/16 to-violet-400/20",
-      chip: "border-cyan-300/42 bg-cyan-400/22 text-cyan-50 shadow-[0_0_24px_rgba(56,189,248,0.16)]",
-      soft: "from-cyan-400/18 via-sky-400/11 to-violet-400/12",
-      action: "border-cyan-300/38 bg-cyan-400/20 text-cyan-50 shadow-[0_14px_34px_rgba(56,189,248,0.20)]",
-    };
-  }
-  return {
-    ring: "from-cyan-400/30 via-sky-400/16 to-violet-400/20",
-    chip: "border-cyan-300/34 bg-cyan-400/16 text-cyan-50 shadow-[0_0_18px_rgba(56,189,248,0.12)]",
-    soft: "from-cyan-400/18 via-sky-400/11 to-violet-400/12",
-    action: "border-cyan-300/34 bg-cyan-400/18 text-cyan-50 shadow-[0_14px_34px_rgba(56,189,248,0.18)]",
-  };
-}
-
-function moduleLabel(moduleKey: string) {
-  const k = String(moduleKey || "").toLowerCase();
-  switch (k) {
-    case "cockpit_live":
-      return "Centro di controllo";
-    case "service_start":
-      return "Inizio servizio";
-    case "service_end":
-      return "Fine servizio";
-    case "reservation_form":
-      return "Nuova prenotazione";
-    case "reservations":
-    case "prenotazioni":
-      return "Prenotazioni";
-    case "haccp":
-      return "HACCP";
-    case "ops_briefing":
-      return "Briefing";
-    case "ops_debrief":
-      return "Debrief";
-    case "service_orders":
-      return "Ordini di servizio";
-    case "tables":
-      return "Gestione tavoli";
-    case "calendar":
-      return "Calendario";
-    case "director":
-      return "Direttore";
-    case "docs":
-      return "Manuale";
-    case "dashboard":
-      return "Dashboard";
-    case "staff":
-      return "Staff";
-    case "events":
-      return "Eventi";
-    case "checkin":
-      return "Check-in";
-    default:
-      return "Area corrente";
-  }
-}
-
-function sidebarPageLabel(pathname: string | null | undefined, moduleKey: string) {
-  const p = canonicalizeAdminDashboardPath(String(pathname || "").trim()).toLowerCase();
-
-  if (!p) return moduleLabel(moduleKey);
-  if (p === "/admin" || p === ADMIN_DASH_CANONICAL.toLowerCase()) return "Dashboard";
-  if (p.includes("/admin/cockpit-live")) return "Centro di controllo";
-  if (p.includes("/admin/service/start")) return "Inizio servizio";
-  if (p.includes("/admin/service/end")) return "Fine servizio";
-  if (p.includes("/admin/ops/briefing")) return "Briefing";
-  if (p.includes("/admin/ops/debrief")) return "Debrief";
-  if (p.includes("/admin/haccp")) return "HACCP";
-  if (p.includes("/admin/reservations/manage")) return "Nuova prenotazione";
-  if (p.includes("/admin/reservations") || p.includes("/admin/prenotazioni")) {
-    return "Prenotazioni";
-  }
-  if (p.includes("/admin/tables/advanced-page")) return "Gestione tavoli";
-  if (p.includes("/admin/calendar")) return "Calendario";
-  if (p.includes("/admin/events")) return "Eventi";
-  if (p.includes("/admin/staff")) return "Staff";
-  if (p.includes("/admin/service-orders")) return "Ordini di servizio";
-  if (p.includes("/admin/docs")) return "Manuale";
-  if (p.includes("/admin/analytics")) return "Analisi";
-  if (p.includes("/admin/director")) return "Direttore";
-
-  return moduleLabel(moduleKey);
-}
-
-function quickCategoryLabel(key: QuickCategoryKey) {
-  switch (key) {
-    case "reservations":
-      return "Prenotazioni";
-    case "service":
-      return "Servizio";
-    case "control":
-      return "Controllo";
-    case "staff":
-      return "Staff";
-    case "events":
-      return "Eventi";
-    default:
-      return "";
-  }
-}
-
-function quickCategoryClass(key: QuickCategoryKey, active: boolean) {
-  if (!active) {
-    return "border-white/10 bg-white/[0.05] text-white/70 hover:border-white/18 hover:bg-white/[0.09] hover:text-white";
-  }
-
-  if (key === "reservations") {
-    return "border-cyan-300/44 bg-[linear-gradient(180deg,rgba(34,211,238,0.28),rgba(14,165,233,0.18))] text-cyan-50 shadow-[0_12px_30px_rgba(34,211,238,0.24)] ring-1 ring-cyan-300/18";
-  }
-  if (key === "service") {
-    return "border-emerald-300/44 bg-[linear-gradient(180deg,rgba(52,211,153,0.28),rgba(5,150,105,0.18))] text-emerald-50 shadow-[0_12px_30px_rgba(16,185,129,0.24)] ring-1 ring-emerald-300/18";
-  }
-  if (key === "control") {
-    return "border-violet-300/44 bg-[linear-gradient(180deg,rgba(167,139,250,0.28),rgba(124,58,237,0.18))] text-violet-50 shadow-[0_12px_30px_rgba(139,92,246,0.24)] ring-1 ring-violet-300/18";
-  }
-  if (key === "staff") {
-    return "border-amber-300/44 bg-[linear-gradient(180deg,rgba(251,191,36,0.28),rgba(217,119,6,0.18))] text-amber-50 shadow-[0_12px_30px_rgba(245,158,11,0.24)] ring-1 ring-amber-300/18";
-  }
-  return "border-rose-300/44 bg-[linear-gradient(180deg,rgba(251,113,133,0.28),rgba(225,29,72,0.18))] text-rose-50 shadow-[0_12px_30px_rgba(244,63,94,0.24)] ring-1 ring-rose-300/18";
-}
-
-function headerButtonClass(
-  tone: HeaderButton["tone"] = "neutral",
-  active = false,
-) {
-  if (tone === "danger") {
-    return active
-      ? "border-rose-300/52 bg-rose-400/24 text-rose-50 shadow-[0_0_28px_rgba(244,63,94,0.30)]"
-      : "border-white/10 bg-white/[0.045] text-white/74 hover:border-rose-300/24 hover:bg-rose-400/10 hover:text-white";
-  }
-  if (tone === "voice") {
-    return active
-      ? "border-violet-300/52 bg-violet-400/24 text-violet-50 shadow-[0_0_28px_rgba(167,139,250,0.30)]"
-      : "border-white/10 bg-white/[0.045] text-white/74 hover:border-violet-300/24 hover:bg-violet-400/10 hover:text-white";
-  }
-  if (tone === "listen") {
-    return active
-      ? "border-emerald-300/52 bg-emerald-400/24 text-emerald-50 shadow-[0_0_28px_rgba(52,211,153,0.30)]"
-      : "border-white/10 bg-white/[0.045] text-white/74 hover:border-emerald-300/24 hover:bg-emerald-400/10 hover:text-white";
-  }
-  if (tone === "layout") {
-    return active
-      ? "border-cyan-300/52 bg-cyan-400/24 text-cyan-50 shadow-[0_0_28px_rgba(56,189,248,0.30)]"
-      : "border-white/10 bg-white/[0.045] text-white/74 hover:border-cyan-300/24 hover:bg-cyan-400/10 hover:text-white";
-  }
-  if (tone === "utility") {
-    return active
-      ? "border-amber-300/52 bg-amber-400/24 text-amber-50 shadow-[0_0_28px_rgba(251,191,36,0.30)]"
-      : "border-white/10 bg-white/[0.045] text-white/74 hover:border-amber-300/24 hover:bg-amber-400/10 hover:text-white";
-  }
-
-  return active
-    ? "border-white/20 bg-white/[0.12] text-white shadow-[0_0_20px_rgba(255,255,255,0.08)]"
-    : "border-white/10 bg-white/[0.045] text-white/74 hover:border-white/18 hover:bg-white/[0.09] hover:text-white";
-}
-
-function NoraAvatar({
-  className = "",
-  priority = false,
-}: {
-  className?: string;
-  priority?: boolean;
-}) {
-  return (
-    <div className={`relative overflow-hidden ${className}`}>
-      <Image
-        src="/avatars/nora.png"
-        alt="Nora"
-        fill
-        priority={priority}
-        sizes="96px"
-        className="object-contain"
-        draggable={false}
-      />
-    </div>
-  );
-}
-
-function TimeDivider({ label }: { label: string }) {
-  return (
-    <div className="flex items-center gap-3 py-1.5">
-      <div className="h-px flex-1 bg-gradient-to-r from-transparent via-cyan-300/18 to-white/5" />
-      <div className="rounded-full border border-white/12 bg-[rgba(8,14,28,0.94)] px-3 py-1 text-[10px] font-semibold tracking-[0.14em] text-white/58 uppercase shadow-[0_12px_28px_rgba(0,0,0,0.22)] backdrop-blur-md">
-        {label}
-      </div>
-      <div className="h-px flex-1 bg-gradient-to-l from-transparent via-cyan-300/18 to-white/5" />
-    </div>
-  );
-}
-
-function pickStoreSnapshot(s: any): RestaurantStoreSnapshot {
-  const idCandidates = [
-    s?.restaurantId,
-    s?.restaurant_id,
-    s?.selectedRestaurantId,
-    s?.selectedRestaurant?.id,
-    s?.selectedRestaurant?.restaurant_id,
-    s?.restaurant?.id,
-    s?.currentRestaurant?.id,
-    s?.activeRestaurant?.id,
-    s?.tenant?.id,
-    s?.tenantId,
-  ];
-
-  const nameCandidates = [
-    s?.restaurantName,
-    s?.restaurant_name,
-    s?.restaurantDisplayName,
-    s?.selectedRestaurantName,
-    s?.selectedRestaurant?.name,
-    s?.selectedRestaurant?.restaurantName,
-    s?.selectedRestaurant?.restaurant_name,
-    s?.selectedRestaurant?.display_name,
-    s?.selectedRestaurant?.displayName,
-    s?.restaurant?.name,
-    s?.restaurant?.restaurantName,
-    s?.restaurant?.restaurant_name,
-    s?.restaurant?.display_name,
-    s?.restaurant?.displayName,
-    s?.currentRestaurant?.name,
-    s?.currentRestaurant?.restaurantName,
-    s?.currentRestaurant?.restaurant_name,
-    s?.currentRestaurant?.display_name,
-    s?.currentRestaurant?.displayName,
-    s?.activeRestaurant?.name,
-    s?.activeRestaurant?.restaurantName,
-    s?.activeRestaurant?.display_name,
-    s?.activeRestaurant?.displayName,
-    s?.tenant?.restaurant_name,
-    s?.tenant?.restaurantName,
-    s?.tenant?.display_name,
-    s?.tenant?.displayName,
-    s?.tenant?.name,
-  ];
-
-  const slugCandidates = [
-    s?.restaurantSlug,
-    s?.restaurant_slug,
-    s?.selectedRestaurantSlug,
-    s?.selectedRestaurant?.slug,
-    s?.selectedRestaurant?.restaurantSlug,
-    s?.restaurant?.slug,
-    s?.restaurant?.restaurantSlug,
-    s?.currentRestaurant?.slug,
-    s?.currentRestaurant?.restaurantSlug,
-    s?.activeRestaurant?.slug,
-    s?.activeRestaurant?.restaurantSlug,
-    s?.tenant?.restaurant_slug,
-    s?.tenant?.restaurantSlug,
-    s?.tenant?.slug,
-  ];
-
-  const pickFirst = (values: any[]) => {
-    for (const value of values) {
-      const str = safeStr(value, "");
-      if (str) return str;
-    }
-    return null;
-  };
-
-  return {
-    id: pickFirst(idCandidates),
-    name: pickFirst(nameCandidates),
-    slug: pickFirst(slugCandidates),
-  };
-}
-
 export default function AssistantWidget() {
   const pathname = usePathname();
   const router = useRouter();
@@ -1926,7 +940,7 @@ export default function AssistantWidget() {
     };
   }, []);
 
-    useEffect(() => {
+  useEffect(() => {
     autoListenRef.current = autoListen;
   }, [autoListen]);
 
@@ -3704,6 +2718,7 @@ export default function AssistantWidget() {
                             ctaLabel={ctaLabel || undefined}
                             timestamp={msg.timestamp}
                             restaurantName={restaurantDisplayName}
+                            cleanAssistantTextForDisplay={cleanAssistantTextForDisplay}
                             onCtaClick={
                               suggested
                                 ? () => {
@@ -3894,147 +2909,5 @@ export default function AssistantWidget() {
         }
       `}</style>
     </>
-  );
-}
-
-interface MessageBubbleProps {
-  role: "user" | "assistant";
-  isSystem?: boolean;
-  children: any;
-  showFeedback?: boolean;
-  feedbackValue?: FeedbackRating;
-  onFeedback?: (rating: FeedbackRating) => void;
-  ctaLabel?: string;
-  onCtaClick?: () => void;
-  timestamp?: number;
-  restaurantName?: string;
-}
-
-function MessageBubble({
-  role,
-  isSystem = false,
-  children,
-  showFeedback = false,
-  feedbackValue = 0,
-  onFeedback,
-  ctaLabel,
-  onCtaClick,
-  timestamp,
-  restaurantName,
-}: MessageBubbleProps) {
-  const isUser = role === "user";
-
-  const userClasses =
-    "border border-emerald-300/16 bg-[linear-gradient(135deg,rgba(59,211,170,0.98),rgba(34,197,94,0.93))] text-slate-950 shadow-[0_18px_28px_rgba(20,184,166,0.18)] rounded-[23px] rounded-br-[9px]";
-  const assistantClasses = isSystem
-    ? "border border-white/12 bg-[linear-gradient(180deg,rgba(255,255,255,0.08),rgba(255,255,255,0.045))] text-white/92 backdrop-blur-md rounded-[22px] shadow-[0_14px_32px_rgba(0,0,0,0.20)]"
-    : "border border-cyan-300/16 bg-[linear-gradient(180deg,rgba(18,33,66,0.99),rgba(10,18,38,0.99))] text-slate-50 shadow-[0_18px_38px_rgba(34,211,238,0.12)] backdrop-blur-md rounded-[24px] rounded-bl-[10px]";
-
-  const renderedContent =
-    typeof children === "string" && !isUser
-      ? cleanAssistantTextForDisplay(children)
-      : children;
-
-  const timeLabel = formatMessageTime(timestamp || 0);
-  const noraLabel = restaurantName ? `Nora • ${restaurantName}` : "Nora";
-
-  if (isSystem) {
-    return (
-      <div className="flex justify-center py-1">
-        <div className="max-w-[92%]">
-          <div className="rounded-[24px] border border-white/12 bg-[linear-gradient(180deg,rgba(17,27,48,0.97),rgba(12,18,34,0.96))] px-4 py-3 text-center text-[13px] leading-5 text-white/93 shadow-[0_18px_34px_rgba(0,0,0,0.24)]">
-            <div>{renderedContent}</div>
-            {timeLabel && (
-              <div className="mt-2 text-[10px] text-white/54">{timeLabel}</div>
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
-      <div className="max-w-[84%]">
-        <div
-          className={`whitespace-pre-wrap px-4 py-3.5 text-[14px] leading-6 ${
-            isUser ? userClasses : assistantClasses
-          }`}
-        >
-          {!isUser && (
-            <div className="mb-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-cyan-100/70">
-              <Sparkles className="h-3 w-3" />
-              <span>{noraLabel}</span>
-            </div>
-          )}
-
-          <div>{renderedContent}</div>
-
-          {!isUser && !!ctaLabel && typeof onCtaClick === "function" && (
-            <div className="mt-3 flex justify-end">
-              <button
-                type="button"
-                onClick={onCtaClick}
-                className="inline-flex items-center gap-1.5 rounded-full border border-cyan-300/18 bg-cyan-300/14 px-2.5 py-1 text-[11px] text-cyan-50 transition-all hover:bg-cyan-300/20"
-                title={ctaLabel}
-              >
-                <ArrowRight className="h-3 w-3" />
-                <span className="font-medium">{ctaLabel}</span>
-              </button>
-            </div>
-          )}
-
-          {timeLabel && (
-            <div
-              className={`mt-2 text-[10px] ${
-                isUser ? "text-slate-900/62 text-right" : "text-slate-300/52 text-left"
-              }`}
-            >
-              {timeLabel}
-            </div>
-          )}
-        </div>
-
-        {showFeedback && !isUser && (
-          <div className="mt-1.5 flex items-center justify-end gap-1.5 pr-1">
-            <button
-              type="button"
-              onClick={() => onFeedback?.(1)}
-              title="Utile"
-              className={`flex h-7 w-7 items-center justify-center rounded-full transition-all ${
-                feedbackValue === 1
-                  ? "bg-emerald-400/14 text-emerald-100 shadow-[0_0_14px_rgba(16,185,129,0.14)]"
-                  : "bg-white/[0.05] text-white/64 hover:bg-white/[0.10] hover:text-white"
-              }`}
-            >
-              <ThumbsUp className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => onFeedback?.(-1)}
-              title="Non utile"
-              className={`flex h-7 w-7 items-center justify-center rounded-full transition-all ${
-                feedbackValue === -1
-                  ? "bg-rose-400/14 text-rose-100 shadow-[0_0_14px_rgba(244,63,94,0.14)]"
-                  : "bg-white/[0.05] text-white/64 hover:bg-white/[0.10] hover:text-white"
-              }`}
-            >
-              <ThumbsDown className="h-3.5 w-3.5" />
-            </button>
-            {feedbackValue !== 0 && (
-              <button
-                type="button"
-                onClick={() => onFeedback?.(0)}
-                title="Annulla"
-                className="inline-flex h-7 items-center gap-1 rounded-full bg-white/[0.05] px-2 text-[10px] text-white/72 transition-all hover:bg-white/[0.10] hover:text-white"
-              >
-                <RotateCcw className="h-3 w-3" />
-                <span>Annulla</span>
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-    </div>
   );
 }
