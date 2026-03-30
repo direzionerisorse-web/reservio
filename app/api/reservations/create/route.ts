@@ -1,4 +1,3 @@
-// app/api/reservations/create/route.ts
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
@@ -55,6 +54,271 @@ function normalizeDate(v: any): string | null {
   return null;
 }
 
+function normalizeLookupText(input: unknown): string {
+  return String(input || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function compactLookupText(input: unknown): string {
+  return normalizeLookupText(input).replace(/\s+/g, "");
+}
+
+function toNonNegativeInt(v: any): number | null {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  if (!Number.isFinite(n)) return null;
+  const rounded = Math.round(n);
+  return rounded >= 0 ? rounded : null;
+}
+
+type RestaurantAreaRow = {
+  id: string;
+  name: string | null;
+};
+
+type AreaResolutionResult =
+  | {
+      ok: true;
+      areaId: string;
+      areaName: string;
+      matchedBy: "id" | "exact_name" | "alias";
+    }
+  | {
+      ok: false;
+      code:
+        | "area_not_found"
+        | "area_ambiguous"
+        | "area_invalid"
+        | "areas_unavailable";
+      message: string;
+      candidates?: Array<{ id: string; name: string }>;
+      availableAreas?: Array<{ id: string; name: string }>;
+    };
+
+function buildAreaAliasMap(rows: RestaurantAreaRow[]) {
+  const byAlias = new Map<
+    string,
+    Array<{ id: string; name: string; strength: "high" | "medium" }>
+  >();
+
+  const addAlias = (
+    alias: string,
+    row: RestaurantAreaRow,
+    strength: "high" | "medium",
+  ) => {
+    const key = compactLookupText(alias);
+    if (!key) return;
+    const bucket = byAlias.get(key) || [];
+    bucket.push({
+      id: String(row.id),
+      name: String(row.name || "").trim(),
+      strength,
+    });
+    byAlias.set(key, bucket);
+  };
+
+  for (const row of rows) {
+    const name = String(row.name || "").trim();
+    if (!name) continue;
+
+    const normalized = normalizeLookupText(name);
+    const compact = compactLookupText(name);
+    const tokens = normalized.split(" ").filter(Boolean);
+
+    addAlias(name, row, "high");
+    addAlias(normalized, row, "high");
+    addAlias(compact, row, "high");
+
+    for (const token of tokens) {
+      if (token.length >= 5 && !["area", "zona", "sala"].includes(token)) {
+        addAlias(token, row, "medium");
+      }
+    }
+
+    const fullCompact = compactLookupText(name);
+
+    if (fullCompact.includes("frontebar")) {
+      addAlias("fronte bar", row, "high");
+      addAlias("frontebar", row, "high");
+      addAlias("bar", row, "medium");
+    }
+
+    if (fullCompact.includes("areabimbi")) {
+      addAlias("area bimbi", row, "high");
+      addAlias("bimbi", row, "medium");
+      addAlias("bambini", row, "medium");
+      addAlias("zona bimbi", row, "medium");
+    }
+
+    if (fullCompact.includes("piazzetta")) {
+      addAlias("piazzetta", row, "high");
+      addAlias("piazza", row, "medium");
+    }
+
+    if (fullCompact.includes("ristorante")) {
+      addAlias("ristorante", row, "high");
+      addAlias("sala", row, "medium");
+      addAlias("interno", row, "medium");
+    }
+
+    if (fullCompact.includes("chiosco")) {
+      addAlias("chiosco", row, "high");
+    }
+
+    if (fullCompact.includes("bouvette")) {
+      addAlias("bouvette", row, "high");
+    }
+  }
+
+  return byAlias;
+}
+
+async function resolveAreaForRestaurant(args: {
+  sb: NonNullable<ReturnType<typeof supabaseAdmin>>;
+  restaurantId: string;
+  areaInput: string;
+}): Promise<AreaResolutionResult> {
+  const areaInput = String(args.areaInput || "").trim();
+  if (!areaInput) {
+    return {
+      ok: false,
+      code: "area_invalid",
+      message: "Area vuota o non valida",
+    };
+  }
+
+  const { data, error } = await args.sb
+    .from("restaurant_areas")
+    .select("id, name")
+    .eq("restaurant_id", args.restaurantId)
+    .order("name");
+
+  if (error) {
+    return {
+      ok: false,
+      code: "areas_unavailable",
+      message: error.message || "Errore caricamento aree del ristorante",
+    };
+  }
+
+  const rows = ((data || []) as RestaurantAreaRow[]).map((row) => ({
+    id: String(row.id),
+    name: row.name ?? null,
+  }));
+
+  const availableAreas = rows.map((row) => ({
+    id: row.id,
+    name: String(row.name || "").trim(),
+  }));
+
+  if (!rows.length) {
+    return {
+      ok: false,
+      code: "areas_unavailable",
+      message: "Nessuna area configurata per questo ristorante",
+      availableAreas,
+    };
+  }
+
+  const byId = rows.find((row) => String(row.id) === areaInput);
+  if (byId) {
+    return {
+      ok: true,
+      areaId: byId.id,
+      areaName: String(byId.name || "").trim(),
+      matchedBy: "id",
+    };
+  }
+
+  const compactRaw = compactLookupText(areaInput);
+  const aliasMap = buildAreaAliasMap(rows);
+  const exact = aliasMap.get(compactRaw) || [];
+  const exactUnique = Array.from(new Map(exact.map((x) => [x.id, x])).values());
+
+  if (exactUnique.length === 1) {
+    const winner = exactUnique[0];
+    const isHigh = exactUnique.some((x) => x.strength === "high");
+
+    if (!isHigh) {
+      return {
+        ok: false,
+        code: "area_ambiguous",
+        message:
+          "Area riconosciuta in modo debole. Serve conferma esplicita prima del salvataggio.",
+        candidates: exactUnique.map((x) => ({ id: x.id, name: x.name })),
+        availableAreas,
+      };
+    }
+
+    return {
+      ok: true,
+      areaId: winner.id,
+      areaName: winner.name,
+      matchedBy: "exact_name",
+    };
+  }
+
+  if (exactUnique.length > 1) {
+    return {
+      ok: false,
+      code: "area_ambiguous",
+      message: "Area ambigua: più corrispondenze possibili per questo ristorante",
+      candidates: exactUnique.map((x) => ({ id: x.id, name: x.name })),
+      availableAreas,
+    };
+  }
+
+  const containsMatches = rows.filter((row) => {
+    const rowCompact = compactLookupText(row.name || "");
+    return (
+      compactRaw.length >= 4 &&
+      (rowCompact.includes(compactRaw) || compactRaw.includes(rowCompact))
+    );
+  });
+
+  const containsUnique = Array.from(
+    new Map(
+      containsMatches.map((row) => [
+        row.id,
+        { id: row.id, name: String(row.name || "").trim() },
+      ]),
+    ).values(),
+  );
+
+  if (containsUnique.length === 1) {
+    return {
+      ok: false,
+      code: "area_ambiguous",
+      message:
+        "Area individuata solo per somiglianza. Serve conferma esplicita prima del salvataggio.",
+      candidates: containsUnique,
+      availableAreas,
+    };
+  }
+
+  if (containsUnique.length > 1) {
+    return {
+      ok: false,
+      code: "area_ambiguous",
+      message: "Area ambigua: più aree simili trovate per questo ristorante",
+      candidates: containsUnique,
+      availableAreas,
+    };
+  }
+
+  return {
+    ok: false,
+    code: "area_not_found",
+    message: "Area non valida per questo ristorante",
+    availableAreas,
+  };
+}
+
 const ALLOWED_STATUS = new Set([
   "pending",
   "confirmed",
@@ -66,11 +330,12 @@ const ALLOWED_STATUS = new Set([
 export async function POST(req: Request) {
   try {
     const sb = supabaseAdmin();
-    if (!sb)
+    if (!sb) {
       return jsonError(
         "Server misconfigured: supabaseAdmin() returned null",
         500,
       );
+    }
 
     // Bearer token obbligatorio
     const authHeader =
@@ -93,12 +358,13 @@ export async function POST(req: Request) {
 
     const restaurant_id = asString(body.restaurant_id);
     const name = asString(body.name);
-    const phone = asString(body.phone);
+    const phoneRaw = asString(body.phone);
+    const phone = phoneRaw ? normPhone(phoneRaw) : null;
     const date = normalizeDate(body.date);
     const time = normalizeTime(body.time);
 
     const email = asString(body.email);
-    const area = asString(body.area); // nel tuo schema: spesso è l'ID area salvato in reservations.area
+    const areaInput = asString(body.area);
     const statusRaw = asString(body.status) || "confirmed";
     const status = ALLOWED_STATUS.has(statusRaw) ? statusRaw : "confirmed";
 
@@ -108,22 +374,40 @@ export async function POST(req: Request) {
     const meta = typeof body.meta === "object" && body.meta ? body.meta : {};
     const overbooking_status = asString(body.overbooking_status) || null;
 
-    const guests_adults = body.guests_adults ?? null;
-    const guests_children = body.guests_children ?? null;
+    const guests_adults = toNonNegativeInt(body.guests_adults);
+    const guests_children = toNonNegativeInt(body.guests_children);
 
     const paxRaw =
-      body.pax ??
-      Number(body.guests_adults ?? 0) + Number(body.guests_children ?? 0);
+      body.pax ?? ((guests_adults ?? 0) + (guests_children ?? 0));
+
     const paxNum = Number(paxRaw);
+    const pax = Number.isFinite(paxNum) && paxNum > 0 ? Math.round(paxNum) : null;
 
     if (!restaurant_id) return jsonError("restaurant_id mancante", 400);
     if (!name) return jsonError("name mancante", 400);
     if (!phone) return jsonError("phone mancante", 400);
-    if (!date)
+    if (phone.length < 6 || phone.length > 16) {
+      return jsonError("phone non valido", 400);
+    }
+    if (!date) {
       return jsonError("date non valida (usa YYYY-MM-DD o DD/MM/YYYY)", 400);
+    }
     if (!time) return jsonError("time non valida (usa HH:MM)", 400);
-    if (!Number.isFinite(paxNum) || paxNum <= 0)
-      return jsonError("pax non valido", 400);
+    if (!pax) return jsonError("pax non valido", 400);
+
+    if (guests_adults !== null && guests_children !== null) {
+      const recomputed = guests_adults + guests_children;
+      if (recomputed > 0 && recomputed !== pax) {
+        return jsonError("Incoerenza tra pax e somma adulti+bambini", 400, {
+          debug: {
+            pax,
+            guests_adults,
+            guests_children,
+            recomputed,
+          },
+        });
+      }
+    }
 
     // ✅ tenant safety: membership (se tabella esiste)
     try {
@@ -141,38 +425,57 @@ export async function POST(req: Request) {
       // se tabella non esiste/non accessibile, non blocco
     }
 
-    // ✅ valida area se presente
-    if (area) {
-      const { data: a, error: aErr } = await sb
-        .from("restaurant_areas")
-        .select("id")
-        .eq("restaurant_id", restaurant_id)
-        .eq("id", area)
-        .maybeSingle();
+    let resolvedAreaId: string | null = null;
+    let resolvedAreaName: string | null = null;
+    let areaMatchedBy: "id" | "exact_name" | "alias" | null = null;
 
-      if (aErr)
-        return jsonError(aErr.message || "Errore validazione area", 500, {
-          code: aErr.code,
+    // ✅ area tenant-aware: accetta id già valido oppure label/raw ma solo con match certo
+    if (areaInput) {
+      const areaResolved = await resolveAreaForRestaurant({
+        sb,
+        restaurantId: restaurant_id,
+        areaInput,
+      });
+
+      if (!areaResolved.ok) {
+        return jsonError(areaResolved.message, 400, {
+          code: areaResolved.code,
+          availableAreas: areaResolved.availableAreas ?? [],
+          candidates: areaResolved.candidates ?? [],
         });
-      if (!a) return jsonError("Area non valida per questo ristorante", 400);
+      }
+
+      resolvedAreaId = areaResolved.areaId;
+      resolvedAreaName = areaResolved.areaName;
+      areaMatchedBy = areaResolved.matchedBy;
     }
 
     const insertPayload: any = {
       restaurant_id,
       name,
       email: email ?? null,
-      phone: normPhone(phone),
+      phone,
       date,
       time,
-      pax: paxNum,
+      pax,
       guests_adults,
       guests_children,
-      area: area ?? null,
+      area: resolvedAreaId ?? null,
       status,
       special_requests,
       notes,
       source,
-      meta,
+      meta: {
+        ...(meta || {}),
+        area_resolution: areaInput
+          ? {
+              input: areaInput,
+              resolved_area_id: resolvedAreaId,
+              resolved_area_name: resolvedAreaName,
+              matched_by: areaMatchedBy,
+            }
+          : null,
+      },
       overbooking_status,
     };
 
@@ -182,17 +485,28 @@ export async function POST(req: Request) {
       .select("*")
       .single();
 
-    if (insErr)
+    if (insErr) {
       return jsonError(insErr.message || "Errore insert reservations", 500, {
         code: insErr.code,
       });
+    }
 
-    // ✅ ritorno anche debug minimo utile
     return NextResponse.json(
       {
         ok: true,
         reservation: created,
-        debug: { restaurant_id, authUserId, date, time, status, pax: paxNum },
+        debug: {
+          restaurant_id,
+          authUserId,
+          date,
+          time,
+          status,
+          pax,
+          area_input: areaInput,
+          area_resolved_id: resolvedAreaId,
+          area_resolved_name: resolvedAreaName,
+          area_matched_by: areaMatchedBy,
+        },
       },
       { status: 200 },
     );

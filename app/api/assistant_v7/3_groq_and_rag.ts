@@ -781,6 +781,598 @@ async function fetchAreasFromDB(
 }
 
 // ============================================================
+// RESERVATION HARDENING (tenant-aware, fail-closed)
+// ============================================================
+
+type ReservationCriticalField =
+  | "name"
+  | "phone"
+  | "date"
+  | "time"
+  | "pax"
+  | "area";
+
+type ReservationFieldState = "ok" | "missing" | "ambiguous" | "invalid";
+
+type AreaNormalizationConfidence = "high" | "medium" | "low" | "none";
+
+type AreaNormalizationResult = {
+  raw: string | null;
+  canonical: string | null;
+  areaId: string | null;
+  confidence: AreaNormalizationConfidence;
+  state: ReservationFieldState;
+  reason: string;
+  availableAreas: string[];
+  matchedCandidates: string[];
+};
+
+type ReservationDraftHardeningResult = {
+  normalizedPatch: Record<string, any>;
+  fieldStates: Record<ReservationCriticalField, ReservationFieldState>;
+  missingFields: ReservationCriticalField[];
+  ambiguousFields: ReservationCriticalField[];
+  invalidFields: ReservationCriticalField[];
+  canPatchFlow: boolean;
+  readyForConfirmation: boolean;
+  area: AreaNormalizationResult;
+};
+
+function normalizeLookupText(input: unknown): string {
+  return String(input || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function compactLookupText(input: unknown): string {
+  return normalizeLookupText(input).replace(/\s+/g, "");
+}
+
+function plusLocalDays(base: Date, days: number) {
+  const d = new Date(base);
+  d.setDate(d.getDate() + days);
+  return d;
+}
+
+function normalizeReservationName(input: unknown): string | null {
+  const value = String(input || "").replace(/\s+/g, " ").trim();
+  if (!value) return null;
+  if (value.length < 2) return null;
+  return value.slice(0, 120);
+}
+
+function normalizeReservationPhone(input: unknown): string | null {
+  const raw = String(input || "").trim();
+  if (!raw) return null;
+
+  const cleaned = raw.replace(/[^\d+]/g, "");
+  const plusPrefixed = cleaned.startsWith("+");
+  const digits = cleaned.replace(/[^\d]/g, "");
+
+  if (digits.length < 6 || digits.length > 15) return null;
+
+  return plusPrefixed ? `+${digits}` : digits;
+}
+
+function normalizeReservationDate(input: unknown): string | null {
+  const raw = String(input || "").trim().toLowerCase();
+  if (!raw) return null;
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+
+  const slashMatch = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})$/);
+  if (slashMatch) {
+    const dd = Number(slashMatch[1]);
+    const mm = Number(slashMatch[2]);
+    let yy = Number(slashMatch[3]);
+
+    if (yy < 100) yy += 2000;
+
+    if (dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12 && yy >= 2024 && yy <= 2100) {
+      return `${yy}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
+    }
+  }
+
+  const today = new Date();
+  const todayIso = getLocalISODate(today);
+
+  if (raw === "oggi") return todayIso;
+  if (raw === "domani") return getLocalISODate(plusLocalDays(today, 1));
+  if (raw === "dopodomani") return getLocalISODate(plusLocalDays(today, 2));
+
+  return null;
+}
+
+function normalizeReservationTime(input: unknown): string | null {
+  const raw = String(input || "").trim().toLowerCase();
+  if (!raw) return null;
+
+  const hhmm = raw.match(/^(\d{1,2})[:.](\d{2})$/);
+  if (hhmm) {
+    const hh = Number(hhmm[1]);
+    const mm = Number(hhmm[2]);
+    if (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
+      return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+    }
+    return null;
+  }
+
+  if (/^\d{1,2}$/.test(raw)) {
+    const hh = Number(raw);
+    if (hh >= 0 && hh <= 23) {
+      return `${String(hh).padStart(2, "0")}:00`;
+    }
+  }
+
+  return null;
+}
+
+function normalizeReservationPax(input: unknown): number | null {
+  if (typeof input === "number" && Number.isFinite(input)) {
+    const n = Math.round(input);
+    return n > 0 && n <= 100 ? n : null;
+  }
+
+  const raw = String(input || "").trim();
+  if (!raw) return null;
+
+  if (/^\d+$/.test(raw)) {
+    const n = Number(raw);
+    return n > 0 && n <= 100 ? n : null;
+  }
+
+  if (/^\d+(\s*\+\s*\d+)+$/.test(raw)) {
+    const total = raw
+      .split("+")
+      .map((x) => Number(String(x).trim()))
+      .filter((x) => Number.isFinite(x))
+      .reduce((sum, x) => sum + x, 0);
+
+    return total > 0 && total <= 100 ? total : null;
+  }
+
+  return null;
+}
+
+function buildTenantAreaAliasEntries(areas: AreaFromDB[]) {
+  const byAlias = new Map<
+    string,
+    Array<{
+      id: string;
+      name: string;
+      confidence: AreaNormalizationConfidence;
+    }>
+  >();
+
+  const addAlias = (
+    alias: string,
+    area: AreaFromDB,
+    confidence: AreaNormalizationConfidence,
+  ) => {
+    const key = compactLookupText(alias);
+    if (!key) return;
+    const bucket = byAlias.get(key) || [];
+    bucket.push({ id: area.id, name: area.name, confidence });
+    byAlias.set(key, bucket);
+  };
+
+  for (const area of areas) {
+    const name = String(area.name || "").trim();
+    if (!name) continue;
+
+    const normalized = normalizeLookupText(name);
+    const compact = compactLookupText(name);
+    const tokens = normalized.split(" ").filter(Boolean);
+
+    addAlias(name, area, "high");
+    addAlias(normalized, area, "high");
+    addAlias(compact, area, "high");
+
+    for (const token of tokens) {
+      if (token.length >= 5 && !["area", "zona", "sala"].includes(token)) {
+        addAlias(token, area, "medium");
+      }
+    }
+
+    const fullCompact = compactLookupText(name);
+
+    if (fullCompact.includes("frontebar")) {
+      addAlias("fronte bar", area, "high");
+      addAlias("frontebar", area, "high");
+      addAlias("bar", area, "medium");
+    }
+
+    if (fullCompact.includes("areabimbi")) {
+      addAlias("area bimbi", area, "high");
+      addAlias("bimbi", area, "medium");
+      addAlias("zona bimbi", area, "medium");
+    }
+
+    if (fullCompact.includes("piazzetta")) {
+      addAlias("piazzetta", area, "high");
+      addAlias("piazza", area, "medium");
+    }
+
+    if (fullCompact.includes("ristorante")) {
+      addAlias("ristorante", area, "high");
+      addAlias("interno", area, "medium");
+    }
+
+    if (fullCompact.includes("chiosco")) {
+      addAlias("chiosco", area, "high");
+    }
+
+    if (fullCompact.includes("bouvette")) {
+      addAlias("bouvette", area, "high");
+    }
+  }
+
+  return byAlias;
+}
+
+function normalizeReservationAreaTenantAware(
+  rawArea: unknown,
+  areas: AreaFromDB[],
+): AreaNormalizationResult {
+  const raw = String(rawArea || "").trim();
+  const availableAreas = areas.map((a) => a.name);
+
+  if (!raw) {
+    return {
+      raw: null,
+      canonical: null,
+      areaId: null,
+      confidence: "none",
+      state: "missing",
+      reason: "area_missing",
+      availableAreas,
+      matchedCandidates: [],
+    };
+  }
+
+  if (!areas.length) {
+    return {
+      raw,
+      canonical: null,
+      areaId: null,
+      confidence: "none",
+      state: "invalid",
+      reason: "no_tenant_areas_configured",
+      availableAreas,
+      matchedCandidates: [],
+    };
+  }
+
+  const aliasMap = buildTenantAreaAliasEntries(areas);
+  const compactRaw = compactLookupText(raw);
+  const exact = aliasMap.get(compactRaw) || [];
+
+  const exactUniqueNames = Array.from(new Set(exact.map((x) => x.name)));
+
+  if (exactUniqueNames.length === 1) {
+    const winner = exact[0];
+    const bestConfidence = exact.some((x) => x.confidence === "high")
+      ? "high"
+      : "medium";
+
+    return {
+      raw,
+      canonical: winner.name,
+      areaId: winner.id,
+      confidence: bestConfidence,
+      state: bestConfidence === "high" ? "ok" : "ambiguous",
+      reason: bestConfidence === "high" ? "exact_alias_match" : "weak_alias_match",
+      availableAreas,
+      matchedCandidates: exactUniqueNames,
+    };
+  }
+
+  if (exactUniqueNames.length > 1) {
+    return {
+      raw,
+      canonical: null,
+      areaId: null,
+      confidence: "low",
+      state: "ambiguous",
+      reason: "multiple_alias_matches",
+      availableAreas,
+      matchedCandidates: exactUniqueNames,
+    };
+  }
+
+  const containsMatches = areas.filter((area) => {
+    const areaCompact = compactLookupText(area.name);
+    return (
+      compactRaw.length >= 4 &&
+      (areaCompact.includes(compactRaw) || compactRaw.includes(areaCompact))
+    );
+  });
+
+  const containsUniqueNames = Array.from(
+    new Set(containsMatches.map((x) => x.name)),
+  );
+
+  if (containsUniqueNames.length === 1) {
+    const winner = containsMatches[0];
+    return {
+      raw,
+      canonical: winner.name,
+      areaId: winner.id,
+      confidence: "medium",
+      state: "ambiguous",
+      reason: "contains_match_only",
+      availableAreas,
+      matchedCandidates: containsUniqueNames,
+    };
+  }
+
+  if (containsUniqueNames.length > 1) {
+    return {
+      raw,
+      canonical: null,
+      areaId: null,
+      confidence: "low",
+      state: "ambiguous",
+      reason: "multiple_contains_matches",
+      availableAreas,
+      matchedCandidates: containsUniqueNames,
+    };
+  }
+
+  return {
+    raw,
+    canonical: null,
+    areaId: null,
+    confidence: "none",
+    state: "invalid",
+    reason: "area_not_found_in_tenant_config",
+    availableAreas,
+    matchedCandidates: [],
+  };
+}
+
+function hardenReservationDraftPatch(args: {
+  draft: Record<string, any>;
+  areas: AreaFromDB[];
+}): ReservationDraftHardeningResult {
+  const draft = args.draft || {};
+  const areas = args.areas || [];
+
+  const normalizedName = normalizeReservationName(draft.name);
+  const normalizedPhone = normalizeReservationPhone(draft.phone);
+  const normalizedDate = normalizeReservationDate(draft.date);
+  const normalizedTime = normalizeReservationTime(draft.time);
+  const normalizedPax = normalizeReservationPax(
+    draft.pax ?? draft.guests ?? draft.people,
+  );
+  const normalizedAdults = normalizeReservationPax(draft.adults);
+  const normalizedChildren = normalizeReservationPax(draft.children);
+
+  const area = normalizeReservationAreaTenantAware(draft.area, areas);
+
+  const normalizedPatch: Record<string, any> = {
+    ...draft,
+  };
+
+  if (normalizedName) normalizedPatch.name = normalizedName;
+  else delete normalizedPatch.name;
+
+  if (normalizedPhone) normalizedPatch.phone = normalizedPhone;
+  else delete normalizedPatch.phone;
+
+  if (normalizedDate) normalizedPatch.date = normalizedDate;
+  else delete normalizedPatch.date;
+
+  if (normalizedTime) normalizedPatch.time = normalizedTime;
+  else delete normalizedPatch.time;
+
+  if (typeof normalizedPax === "number") normalizedPatch.pax = normalizedPax;
+  else delete normalizedPatch.pax;
+
+  if (typeof normalizedAdults === "number") normalizedPatch.adults = normalizedAdults;
+  else delete normalizedPatch.adults;
+
+  if (typeof normalizedChildren === "number") {
+    normalizedPatch.children = normalizedChildren;
+  } else {
+    delete normalizedPatch.children;
+  }
+
+  if (area.state === "ok" && area.areaId) {
+  normalizedPatch.area = area.areaId;
+} else {
+  delete normalizedPatch.area;
+}
+
+  if (draft.notes != null) {
+    normalizedPatch.notes = String(draft.notes).trim().slice(0, 1000);
+  }
+
+  const fieldStates: Record<ReservationCriticalField, ReservationFieldState> = {
+    name: normalizedName
+      ? "ok"
+      : String(draft.name || "").trim()
+        ? "invalid"
+        : "missing",
+    phone: normalizedPhone
+      ? "ok"
+      : String(draft.phone || "").trim()
+        ? "invalid"
+        : "missing",
+    date: normalizedDate
+      ? "ok"
+      : String(draft.date || "").trim()
+        ? "invalid"
+        : "missing",
+    time: normalizedTime
+      ? "ok"
+      : String(draft.time || "").trim()
+        ? "invalid"
+        : "missing",
+    pax:
+      typeof normalizedPax === "number"
+        ? "ok"
+        : String(draft.pax ?? "").trim()
+          ? "invalid"
+          : "missing",
+    area: area.state,
+  };
+
+  const missingFields = (Object.entries(fieldStates) as Array<
+    [ReservationCriticalField, ReservationFieldState]
+  >)
+    .filter(([, state]) => state === "missing")
+    .map(([field]) => field);
+
+  const ambiguousFields = (Object.entries(fieldStates) as Array<
+    [ReservationCriticalField, ReservationFieldState]
+  >)
+    .filter(([, state]) => state === "ambiguous")
+    .map(([field]) => field);
+
+  const invalidFields = (Object.entries(fieldStates) as Array<
+    [ReservationCriticalField, ReservationFieldState]
+  >)
+    .filter(([, state]) => state === "invalid")
+    .map(([field]) => field);
+
+  const canPatchFlow = true;
+
+  const readyForConfirmation =
+    missingFields.length === 0 &&
+    ambiguousFields.length === 0 &&
+    invalidFields.length === 0 &&
+    area.state === "ok";
+
+  return {
+    normalizedPatch,
+    fieldStates,
+    missingFields,
+    ambiguousFields,
+    invalidFields,
+    canPatchFlow,
+    readyForConfirmation,
+    area,
+  };
+}
+
+function formatReservationFieldLabel(field: ReservationCriticalField): string {
+  switch (field) {
+    case "name":
+      return "nome cliente";
+    case "phone":
+      return "telefono";
+    case "date":
+      return "data";
+    case "time":
+      return "orario";
+    case "pax":
+      return "pax";
+    case "area":
+      return "area";
+    default:
+      return field;
+  }
+}
+
+function buildReservationHardeningAnswer(args: {
+  result: ReservationDraftHardeningResult;
+}): string {
+  const { result } = args;
+  const patch = result.normalizedPatch;
+
+  const displayArea = result.area.canonical || patch.area || "—";
+
+const summaryLines = [
+  `- Nome: ${patch.name || "—"}`,
+  `- Telefono: ${patch.phone || "—"}`,
+  `- Data: ${patch.date || "—"}`,
+  `- Ora: ${patch.time || "—"}`,
+  `- Pax: ${patch.pax ?? "—"}`,
+  `- Area: ${displayArea}`,
+];
+
+  if (patch.notes) {
+    summaryLines.push(`- Note: ${patch.notes}`);
+  }
+
+  if (!result.readyForConfirmation) {
+    const lines: string[] = [];
+    lines.push(
+      "Non registro ancora la prenotazione perché alcuni dati non sono abbastanza affidabili.",
+    );
+    lines.push("");
+    lines.push("Quello che ho capito finora:");
+    lines.push(...summaryLines);
+    lines.push("");
+
+    if (result.missingFields.length) {
+      lines.push(
+        `Dati mancanti: ${result.missingFields
+          .map(formatReservationFieldLabel)
+          .join(", ")}.`,
+      );
+    }
+
+    if (result.invalidFields.length) {
+      lines.push(
+        `Dati da correggere: ${result.invalidFields
+          .map(formatReservationFieldLabel)
+          .join(", ")}.`,
+      );
+    }
+
+    if (result.ambiguousFields.length) {
+      lines.push(
+        `Dati ambigui: ${result.ambiguousFields
+          .map(formatReservationFieldLabel)
+          .join(", ")}.`,
+      );
+    }
+
+    if (result.area.state !== "ok") {
+      lines.push("");
+      lines.push("L’area è in fail-closed: senza area certa non procedo.");
+      if (result.area.availableAreas.length) {
+        lines.push(
+          `Aree disponibili per questo ristorante: ${result.area.availableAreas.join(", ")}.`,
+        );
+      }
+    }
+
+    lines.push("");
+    lines.push("Dimmi solo i dati da confermare o correggere e proseguo.");
+
+    return lines.join("\n");
+  }
+
+  return [
+    "Ho preparato una bozza prenotazione con dati coerenti.",
+    "",
+    "Riepilogo operativo:",
+    ...summaryLines,
+    "",
+    "Nota importante: da questo passaggio ho costruito una bozza affidabile, ma non la tratto come prenotazione registrata finché non entra nel salvataggio reale del flusso.",
+  ].join("\n");
+}
+
+function isReservationFlowCandidate(
+  parsed: ParsedIntent,
+  modelJson: ModelPlannedReply,
+) {
+  return (
+    parsed.type === "create_reservation" ||
+    modelJson.flow?.type === "create_reservation" ||
+    modelJson.flow?.type === "modify_reservation" ||
+    !!modelJson.reservationDraftPatch
+  );
+}
+
+// ============================================================
 // RISPOSTE BASE SENZA LLM
 // ============================================================
 
@@ -2791,11 +3383,11 @@ export async function processUserMessageWithGroqBrain(
     };
   }
 
-  const finalAnswer =
-    modelJson.answer ||
-    modelContent ||
-    "Non ho ricevuto alcuna risposta dal modello.";
-  const finalAction: AssistantAction = normalizeModelAction(modelJson.action);
+  let finalAnswer =
+  modelJson.answer ||
+  modelContent ||
+  "Non ho ricevuto alcuna risposta dal modello.";
+let finalAction: AssistantAction = normalizeModelAction(modelJson.action);
 
   const routingLogMeta = buildAssistantRoutingLogMeta({
     directorContextUsed: unified.directorContextUsed,
@@ -2843,6 +3435,87 @@ export async function processUserMessageWithGroqBrain(
     laneLatencyMs: routingLogMeta.laneLatencyMs,
   };
 
+  if (isReservationFlowCandidate(parsed, modelJson)) {
+  const existingFlow = getActiveFlow(restaurantId ?? null, sessionId ?? null);
+
+  const draftBase: Record<string, any> = {
+    ...((existingFlow?.data as Record<string, any>) || {}),
+    ...((modelJson.reservationDraftPatch as Record<string, any>) || {}),
+  };
+
+  const tenantAreas = await fetchAreasFromDB(restaurantId);
+
+  const reservationHardening = hardenReservationDraftPatch({
+    draft: draftBase,
+    areas: tenantAreas,
+  });
+
+  meta.reservationDraftHardening = {
+    fieldStates: reservationHardening.fieldStates,
+    missingFields: reservationHardening.missingFields,
+    ambiguousFields: reservationHardening.ambiguousFields,
+    invalidFields: reservationHardening.invalidFields,
+    readyForConfirmation: reservationHardening.readyForConfirmation,
+    area: {
+  raw: reservationHardening.area.raw,
+  canonical: reservationHardening.area.canonical,
+  areaId: reservationHardening.area.areaId,
+  confidence: reservationHardening.area.confidence,
+  state: reservationHardening.area.state,
+  reason: reservationHardening.area.reason,
+  availableAreas: reservationHardening.area.availableAreas,
+  matchedCandidates: reservationHardening.area.matchedCandidates,
+},
+  };
+
+  if (reservationHardening.canPatchFlow) {
+    const currentFlow = getActiveFlow(restaurantId ?? null, sessionId ?? null);
+
+    const mergedDraft: ReservationDraft = {
+      ...(((currentFlow?.data as Record<string, any>) || {}) as ReservationDraft),
+      ...(reservationHardening.normalizedPatch as ReservationDraft),
+      source: "chat",
+    };
+
+    if (currentFlow?.type === "create_reservation") {
+      setActiveFlow(
+        {
+          ...currentFlow,
+          step: modelJson.flow?.step ?? currentFlow.step ?? 1,
+          data: mergedDraft,
+        },
+        restaurantId ?? null,
+        sessionId ?? null,
+      );
+      meta.reservationDraftPatched = true;
+    } else {
+      setActiveFlow(
+        {
+          type: "create_reservation",
+          step: modelJson.flow?.step ?? 1,
+          data: mergedDraft,
+        },
+        restaurantId ?? null,
+        sessionId ?? null,
+      );
+      meta.flowStarted = "create_reservation";
+    }
+  }
+
+  finalAnswer = buildReservationHardeningAnswer({
+    result: reservationHardening,
+  });
+
+  if (!reservationHardening.readyForConfirmation) {
+    finalAction = { type: "none" };
+    meta.reservationNeedsClarification = true;
+    meta.reservationSaved = false;
+  } else {
+    meta.reservationReadyForConfirmation = true;
+    meta.reservationSaved = false;
+  }
+}
+
   if (unified.directorContextUsed) {
     meta.directorContext = compactDirectorContextForMeta(unified.directorSnapshot);
   }
@@ -2857,38 +3530,6 @@ export async function processUserMessageWithGroqBrain(
     );
   }
 
-  if (modelJson.reservationDraftPatch) {
-    const patch = { ...modelJson.reservationDraftPatch };
-    delete (patch as any).id;
-
-    const flow = getActiveFlow(restaurantId ?? null, sessionId ?? null);
-    if (flow?.data) {
-      const merged: ReservationDraft = {
-        ...flow.data,
-        ...patch,
-      };
-      setActiveFlow(
-        { ...flow, data: merged },
-        restaurantId ?? null,
-        sessionId ?? null,
-      );
-      meta.reservationDraftPatched = true;
-    } else if (modelJson.flow?.type === "create_reservation") {
-      setActiveFlow(
-        {
-          type: "create_reservation",
-          step: modelJson.flow.step ?? 1,
-          data: {
-            ...patch,
-            source: "chat",
-          },
-        },
-        restaurantId ?? null,
-        sessionId ?? null,
-      );
-      meta.flowStarted = "create_reservation";
-    }
-  }
 
   if (modelJson.flow?.type) {
     meta.flowSuggested = modelJson.flow;

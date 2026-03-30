@@ -715,19 +715,36 @@ function extractTime(msg: string, debug: string[]) {
 }
 
 function extractArea(msg: string, debug: string[]) {
-  for (const [key, a] of Object.entries(AREA_KEYWORDS)) {
+  for (const [key] of Object.entries(AREA_KEYWORDS)) {
     if (includesWholeWord(msg, key)) {
-      debug.push(`area:${key}→${a}`);
-      return a;
+      debug.push(`area_raw:${key}`);
+      return key;
     }
   }
 
   for (const area in AREA_ALIASES) {
     for (const alias of AREA_ALIASES[area]) {
       if (includesWholeWord(msg, alias)) {
-        debug.push(`area_alias:${alias}→${area}`);
-        return area.toUpperCase();
+        debug.push(`area_alias_raw:${alias}`);
+        return alias;
       }
+    }
+  }
+
+  const genericPatterns = [
+    /\bin\s+([a-zà-ÿ' ]{3,40})$/i,
+    /\bzona\s+([a-zà-ÿ' ]{3,40})$/i,
+    /\barea\s+([a-zà-ÿ' ]{3,40})$/i,
+  ];
+
+  for (const pattern of genericPatterns) {
+    const match = msg.match(pattern);
+    const candidate = String(match?.[1] || "")
+      .trim()
+      .replace(/\s+/g, " ");
+    if (candidate) {
+      debug.push(`area_generic_raw:${candidate}`);
+      return candidate;
     }
   }
 
