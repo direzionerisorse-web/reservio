@@ -151,6 +151,10 @@ function labelForSuggestedNav(target: string) {
   }
   if (t.includes("director")) return "Vai al Direttore";
   if (t.includes("dashboard")) return "Vai alla dashboard";
+  if (t.includes("docs") || t.includes("manual")) return "Apri il Manuale";
+  if (t.includes("customers") || t.includes("client")) return "Vai ai Clienti";
+  if (t.includes("events")) return "Vai a Eventi";
+  if (t.includes("staff")) return "Vai allo Staff";
 
   return "Vai alla schermata suggerita";
 }
@@ -171,7 +175,7 @@ function deriveSuggestedTarget(msg: {
   }
   if (a.type === "open_tables") return "/admin/tables/advanced-page";
   if (a.type === "open_calendar") return "/admin/calendar";
-  if (a.type === "open_analytics") return "/admin/analytics";
+  if ((a as any).type === "open_analytics") return "/admin/analytics";
 
   return null;
 }
@@ -199,16 +203,23 @@ function deriveModuleKey(pathname: string | null | undefined): string {
   if (p.includes("/events")) return "events";
   if (p.includes("/tables")) return "tables";
   if (p.includes("/calendar")) return "calendar";
+  if (p.includes("/ai-analytics")) return "ai_analytics";
   if (p.includes("/analytics")) return "analytics";
   if (p.includes("/realtime")) return "realtime";
   if (p.includes("/reservations/manage")) return "reservation_form";
   if (p.includes("/reservations")) return "reservations";
   if (p.includes("/prenotazioni")) return "prenotazioni";
   if (p.includes("/docs")) return "docs";
+  if (p.includes("/staff/hub")) return "staff_hub";
+  if (p.includes("/staff/schedule")) return "staff_schedule";
   if (p.includes("/staff")) return "staff";
   if (p.includes("/settings")) return "settings";
   if (p.includes("/checkin")) return "checkin";
   if (p.includes("/areas")) return "areas";
+  if (p.includes("/customers")) return "customers";
+  if (p.includes("/menu")) return "menu";
+  if (p.includes("/marketing")) return "marketing";
+  if (p.includes("/ops-audio")) return "ops_audio";
 
   return "admin";
 }
@@ -313,14 +324,38 @@ function moduleLabel(moduleKey: string) {
       return "Manuale";
     case "dashboard":
       return "Dashboard";
+    case "staff_hub":
+      return "Staff Hub";
+    case "staff_schedule":
+      return "Turni";
     case "staff":
       return "Staff";
     case "events":
       return "Eventi";
     case "checkin":
       return "Check-in";
+    case "analytics":
+      return "Analytics";
+    case "ai_analytics":
+      return "AI Analytics";
+    case "customers":
+      return "Clienti";
+    case "menu":
+      return "Menu";
+    case "marketing":
+      return "Marketing";
+    case "ops_audio":
+      return "Audio AI";
+    case "settings":
+      return "Impostazioni";
+    case "reorders":
+      return "Riordini";
+    case "areas":
+      return "Aree";
+    case "admin":
+      return "Pannello";
     default:
-      return "Area corrente";
+      return "Schermata";
   }
 }
 
@@ -328,7 +363,9 @@ function sidebarPageLabel(
   pathname: string | null | undefined,
   moduleKey: string,
 ) {
-  const p = canonicalizeAdminDashboardPath(String(pathname || "").trim()).toLowerCase();
+  const p = canonicalizeAdminDashboardPath(
+    String(pathname || "").trim(),
+  ).toLowerCase();
 
   if (!p) return moduleLabel(moduleKey);
   if (p === "/admin" || p === ADMIN_DASH_CANONICAL.toLowerCase()) {
@@ -347,11 +384,19 @@ function sidebarPageLabel(
   if (p.includes("/admin/tables/advanced-page")) return "Gestione tavoli";
   if (p.includes("/admin/calendar")) return "Calendario";
   if (p.includes("/admin/events")) return "Eventi";
+  if (p.includes("/admin/staff/hub")) return "Staff Hub";
+  if (p.includes("/admin/staff/schedule")) return "Turni";
   if (p.includes("/admin/staff")) return "Staff";
   if (p.includes("/admin/service-orders")) return "Ordini di servizio";
   if (p.includes("/admin/docs")) return "Manuale";
-  if (p.includes("/admin/analytics")) return "Analisi";
+  if (p.includes("/admin/ai-analytics")) return "AI Analytics";
+  if (p.includes("/admin/analytics")) return "Analytics";
   if (p.includes("/admin/director")) return "Direttore";
+  if (p.includes("/admin/checkin")) return "Check-in";
+  if (p.includes("/admin/customers")) return "Clienti";
+  if (p.includes("/admin/menu")) return "Menu";
+  if (p.includes("/admin/marketing")) return "Marketing";
+  if (p.includes("/admin/ops-audio")) return "Audio AI";
 
   return moduleLabel(moduleKey);
 }

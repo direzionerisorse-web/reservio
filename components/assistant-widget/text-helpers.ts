@@ -21,6 +21,7 @@ export function cleanAssistantTextForDisplay(input: string) {
     .replace(/(^|\n)-\s+/g, "$1• ")
     .replace(/(^|\n)\*\s+/g, "$1• ")
     .replace(/\n{3,}/g, "\n\n")
+    .replace(/[ \t]+\n/g, "\n")
     .trim();
 }
 
@@ -93,9 +94,39 @@ function joinLines(lines: Array<string | null | undefined>) {
   return lines.filter(Boolean).join("\n");
 }
 
-function section(title: string, items: string[]) {
-  if (!items.length) return "";
-  return joinLines([title, ...items.map((item) => `• ${item}`)]);
+function bullet(items: string[]) {
+  return items.map((item) => `• ${item}`);
+}
+
+function compactOperationalReply(parts: {
+  intro: string;
+  priority?: string;
+  action?: string;
+  note?: string;
+}) {
+  return joinLines([
+    parts.intro,
+    "",
+    parts.priority ? `Priorità adesso: ${parts.priority}` : "",
+    parts.action ? `Cosa fare: ${parts.action}` : "",
+    parts.note ? `Nota utile: ${parts.note}` : "",
+  ]);
+}
+
+function guidedScreenReply(parts: {
+  intro: string;
+  readNow?: string[];
+  nextStep?: string;
+  goal?: string;
+}) {
+  return joinLines([
+    parts.intro,
+    "",
+    ...(parts.readNow?.length ? bullet(parts.readNow) : []),
+    "",
+    parts.nextStep ? `Passo consigliato: ${parts.nextStep}` : "",
+    parts.goal ? `Obiettivo: ${parts.goal}` : "",
+  ]);
 }
 
 export function buildContextAwareFallback(
@@ -106,27 +137,37 @@ export function buildContextAwareFallback(
   const moduleKey = String(uiContext.moduleKey || "").trim().toLowerCase();
   const pathname = String(uiContext.pathname || "").trim();
 
+  const asksForSummary =
+    q.includes("resoconto") ||
+    q.includes("riepilogo") ||
+    q.includes("situazione") ||
+    q.includes("fotografia") ||
+    q.includes("come siamo messi") ||
+    q.includes("come stiamo");
+
+  const asksForPriority =
+    q.includes("priorità") ||
+    q.includes("cosa devo fare") ||
+    q.includes("da dove parto") ||
+    q.includes("cosa guardo") ||
+    q.includes("cosa controllare");
+
   if (moduleKey === "haccp" || pathname.includes("/admin/haccp")) {
     if (
       q.includes("manca") ||
       q.includes("mancanti") ||
       q.includes("cosa manca")
     ) {
-      return joinLines([
-        "Ecco come leggere rapidamente questa schermata HACCP.",
-        "",
-        section("Priorità adesso", [
-          "controlla prima il riquadro dei mancanti",
-          "entra nella fase attiva del giorno",
-          "chiudi subito il punto più urgente o fuori soglia",
-        ]),
-        "",
-        section("Dove guardare", [
-          "riepilogo del giorno",
-          "blocco operativo aperto",
-          "eventuali follow-up ancora in sospeso",
-        ]),
-      ]);
+      return guidedScreenReply({
+        intro: "Ti aiuto a leggere la schermata HACCP aperta.",
+        readNow: [
+          "controlla il riquadro dei mancanti",
+          "verifica se c'è una fase del giorno ancora aperta",
+          "guarda prima anomalie o follow-up non chiusi",
+        ],
+        nextStep: "entra nel blocco più urgente e chiudilo per primo",
+        goal: "capire cosa è in ordine e cosa richiede attenzione adesso",
+      });
     }
 
     if (
@@ -134,125 +175,195 @@ export function buildContextAwareFallback(
       q.includes("asset fuori range") ||
       q.includes("temperature")
     ) {
-      return joinLines([
-        "Ti guido sulle temperature della pagina HACCP aperta.",
-        "",
-        section("Controlla subito", [
-          "quanti asset risultano fuori range",
-          "se manca una registrazione del giorno",
-          "se c'è una nota correttiva da completare",
-        ]),
-        "",
-        section("Passo operativo", [
-          "apri la fase Temperature",
-          "leggi il riepilogo del giorno",
-          "entra prima sull'asset che richiede attenzione",
-        ]),
-      ]);
+      return compactOperationalReply({
+        intro: "Ti guido sulle temperature della pagina HACCP aperta.",
+        priority:
+          "capire se ci sono asset fuori range o registrazioni mancanti",
+        action:
+          "apri la fase Temperature e controlla prima gli asset con nota correttiva",
+        note: "se trovi un fuori soglia, chiudi prima quello e poi passa al resto",
+      });
     }
 
-    if (
-      q.includes("resoconto") ||
-      q.includes("riepilogo") ||
-      q.includes("situazione") ||
-      q.includes("fotografia")
-    ) {
-      return joinLines([
-        "Situazione HACCP della schermata aperta.",
-        "",
-        section("Lettura consigliata", [
-          "parti dallo stato del giorno",
-          "verifica se ci sono registrazioni mancanti",
-          "controlla eventuali asset fuori range o follow-up aperti",
-        ]),
-        "",
-        section("Cosa fare adesso", [
-          "chiudi prima le anomalie attive",
-          "poi completa la fase operativa in corso",
-          "infine verifica il riepilogo finale della giornata",
-        ]),
-      ]);
+    if (asksForSummary || asksForPriority) {
+      return compactOperationalReply({
+        intro: "Situazione HACCP della schermata aperta.",
+        priority:
+          "verificare mancanti, anomalie attive e fase del giorno ancora aperta",
+        action: "parti dal quadro del giorno e apri subito il primo blocco critico",
+        note: "chiudi prima ciò che espone il servizio, poi completa il resto",
+      });
     }
 
-    return joinLines([
-      "Ti accompagno nella schermata HACCP aperta.",
-      "",
-      section("Da dove partire", [
-        "guarda prima il quadro del giorno",
+    return guidedScreenReply({
+      intro: "Ti accompagno nella schermata HACCP aperta.",
+      readNow: [
+        "guarda il quadro del giorno",
         "verifica mancanti, anomalie e fase attiva",
         "apri il blocco che richiede attenzione adesso",
-      ]),
-      "",
-      section("Obiettivo", [
-        "capire subito cosa è già a posto",
-        "vedere cosa manca",
-        "chiudere con ordine il prossimo passaggio operativo",
-      ]),
-    ]);
+      ],
+      nextStep: "parti dal punto più urgente",
+      goal: "tenere la giornata HACCP chiara e sotto controllo",
+    });
   }
 
   if (moduleKey === "service_start") {
-    return joinLines([
-      "Sei in Inizio servizio.",
-      "",
-      section("Prima lettura utile", [
-        "controlla squadra, strumenti e assetto iniziale",
-        "verifica tavoli, carico e moduli collegati",
-        "chiudi un blocco alla volta senza lasciare conferme sospese",
-      ]),
-      "",
-      section("Focus operativo", [
-        "porta in verde i punti essenziali",
-        "apri solo il modulo che ti serve adesso",
-      ]),
-    ]);
+    if (asksForSummary || asksForPriority) {
+      return compactOperationalReply({
+        intro: "Sei in Inizio servizio.",
+        priority:
+          "capire se squadra, strumenti e assetto iniziale sono davvero pronti",
+        action: "controlla prima briefing, strumenti, tavoli e moduli ancora aperti",
+        note: "chiudi i punti essenziali prima di entrare nel servizio pieno",
+      });
+    }
+
+    return guidedScreenReply({
+      intro: "Sei in Inizio servizio.",
+      readNow: [
+        "controlla squadra e strumenti",
+        "verifica tavoli, sala e moduli collegati",
+        "chiudi un blocco alla volta",
+      ],
+      nextStep: "porta in ordine la partenza del turno",
+      goal: "iniziare con un quadro pulito e chiaro",
+    });
   }
 
   if (moduleKey === "service_end") {
-    return joinLines([
-      "Sei in Fine servizio.",
-      "",
-      section("Controlla prima", [
-        "cosa è ancora aperto",
-        "eventuali consegne, note o passaggi da chiudere",
-        "se il turno può essere lasciato pulito e leggibile",
-      ]),
-      "",
-      section("Obiettivo", [
-        "chiudere il servizio con ordine",
-        "lasciare il passaggio successivo chiaro",
-      ]),
-    ]);
+    if (asksForSummary || asksForPriority) {
+      return compactOperationalReply({
+        intro: "Sei in Fine servizio.",
+        priority:
+          "capire cosa è ancora aperto e cosa va chiuso prima di lasciare il turno",
+        action: "controlla consegne, note finali e passaggi rimasti sospesi",
+        note: "lascia un quadro leggibile per la chiusura o per il turno dopo",
+      });
+    }
+
+    return guidedScreenReply({
+      intro: "Sei in Fine servizio.",
+      readNow: [
+        "controlla cosa è ancora aperto",
+        "verifica consegne e note finali",
+        "chiudi il turno senza lasciare dubbi",
+      ],
+      nextStep: "sistema prima il blocco più scoperto",
+      goal: "chiudere la giornata con ordine",
+    });
   }
 
   if (moduleKey === "tables") {
-    return joinLines([
-      "Sei nella gestione tavoli.",
-      "",
-      section("Cosa guardare", [
-        "area attiva",
-        "tavoli occupati, liberi o da assegnare",
-        "arrivi o situazioni che richiedono movimento rapido",
-      ]),
-      "",
-      section("Passo utile", [
-        "apri il tavolo che ti interessa e controlla subito l'azione disponibile",
-      ]),
-    ]);
+    if (asksForSummary || asksForPriority) {
+      return compactOperationalReply({
+        intro: "Sei nella gestione tavoli.",
+        priority:
+          "capire dove la sala è più stretta e quali tavoli richiedono azione",
+        action: "guarda area attiva, tavoli da assegnare e situazioni da muovere subito",
+        note: "se hai più opzioni, parti dall'area con meno margine di manovra",
+      });
+    }
+
+    return guidedScreenReply({
+      intro: "Sei nella gestione tavoli.",
+      readNow: [
+        "controlla l’area attiva",
+        "verifica tavoli occupati, liberi o da assegnare",
+        "apri il tavolo che richiede azione adesso",
+      ],
+      nextStep: "entra subito sulla posizione che richiede decisione",
+      goal: "tenere la sala fluida e senza incastri inutili",
+    });
   }
 
-  return joinLines([
-    "Ti aiuto sulla schermata che hai aperto.",
-    "",
-    section("Contesto", [
-      `modulo: ${uiContext.moduleKey || "corrente"}`,
+  if (moduleKey === "reservations" || pathname.includes("/reservations")) {
+    if (asksForSummary || asksForPriority) {
+      return compactOperationalReply({
+        intro: "Sei nella schermata prenotazioni.",
+        priority:
+          "capire il carico di oggi, le note importanti e il primo punto da presidiare",
+        action:
+          "controlla prima la giornata e i segnali che possono influenzare il servizio",
+        note: "se vedi un’area più carica o un passaggio delicato, parti da lì",
+      });
+    }
+
+    return guidedScreenReply({
+      intro: "Sei nella schermata prenotazioni.",
+      readNow: [
+        "guarda il carico del giorno",
+        "verifica note importanti e movimenti in arrivo",
+        "controlla se c'è un punto da presidiare prima",
+      ],
+      nextStep: "parti dalla fascia o dall’area più delicata",
+      goal: "leggere il servizio prima che entri nel vivo",
+    });
+  }
+
+  if (moduleKey === "analytics" || moduleKey === "ai_analytics") {
+    if (asksForSummary || asksForPriority) {
+      return compactOperationalReply({
+        intro:
+          moduleKey === "ai_analytics"
+            ? "Sei in AI Analytics."
+            : "Sei in Analytics.",
+        priority:
+          "capire subito quali numeri meritano attenzione",
+        action:
+          "guarda prima insight, scostamenti e segnali che aiutano a decidere il prossimo passo",
+        note:
+          "parti dai dati che cambiano una decisione, non da quelli solo descrittivi",
+      });
+    }
+
+    return guidedScreenReply({
+      intro:
+        moduleKey === "ai_analytics"
+          ? "Sei in AI Analytics."
+          : "Sei in Analytics.",
+      readNow: [
+        "guarda i dati che emergono davvero",
+        "verifica scostamenti e insight evidenziati",
+        "concentrati sui numeri che cambiano una decisione",
+      ],
+      nextStep: "parti dal segnale più utile per l’azione successiva",
+      goal: "leggere i numeri in modo operativo",
+    });
+  }
+
+  if (moduleKey === "events") {
+    if (asksForSummary || asksForPriority) {
+      return compactOperationalReply({
+        intro: "Sei in Eventi.",
+        priority:
+          "capire quali richieste sono aperte e quale passaggio richiede risposta",
+        action:
+          "controlla prima evento aperto, richiesta da confermare e prossimo passo commerciale",
+        note:
+          "parti dalla richiesta più calda o più vicina nel tempo",
+      });
+    }
+
+    return guidedScreenReply({
+      intro: "Sei in Eventi.",
+      readNow: [
+        "guarda richieste aperte e passaggi da confermare",
+        "verifica lo stato commerciale",
+        "apri prima la scheda che richiede risposta",
+      ],
+      nextStep: "parti dall’evento più vicino o più scoperto",
+      goal: "tenere il flusso evento chiaro e presidiato",
+    });
+  }
+
+  return guidedScreenReply({
+    intro: "Ti aiuto sulla schermata che hai aperto.",
+    readNow: [
+      `modulo corrente: ${uiContext.moduleKey || "non disponibile"}`,
       `percorso: ${uiContext.pathname || "non disponibile"}`,
-    ]),
-    "",
-    section("Come posso aiutarti meglio", [
-      "chiedimi un riepilogo rapido",
-      "chiedimi cosa controllare adesso",
-      "oppure chiedimi la priorità operativa della schermata",
-    ]),
-  ]);
+      "chiedimi un riepilogo, una priorità o cosa controllare adesso",
+    ],
+    nextStep: "dimmi cosa vuoi leggere meglio e ti guido in modo più preciso",
+    goal: "portarti subito nel punto utile senza perdere tempo",
+  });
 }

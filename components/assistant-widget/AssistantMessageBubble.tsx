@@ -61,10 +61,10 @@ export function MessageBubble({
   if (isSystem) {
     return (
       <div className="flex justify-center py-1.5">
-        <div className="max-w-[72%] rounded-[16px] border border-white/[0.07] bg-[rgba(14,20,32,0.82)] px-4 py-2.5 text-center text-[13px] leading-5 text-white/82 shadow-[0_6px_18px_rgba(0,0,0,0.10)] backdrop-blur-sm">
+        <div className="max-w-[70%] rounded-[16px] border border-white/[0.06] bg-[rgba(14,20,32,0.80)] px-4 py-2.5 text-center text-[13px] leading-5 text-white/80 shadow-[0_6px_18px_rgba(0,0,0,0.10)] backdrop-blur-sm">
           <div>{renderedContent}</div>
           {timeLabel ? (
-            <div className="mt-1.5 text-[10px] text-white/36">{timeLabel}</div>
+            <div className="mt-1.5 text-[10px] text-white/34">{timeLabel}</div>
           ) : null}
         </div>
       </div>
@@ -73,18 +73,18 @@ export function MessageBubble({
 
   return (
     <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
-      <div className={isUser ? "max-w-[72%]" : "max-w-[68%]"}>
+      <div className={isUser ? "max-w-[72%]" : "max-w-[67%]"}>
         {!isUser && (
-          <div className="mb-1.5 pl-1">
-            <NoraAvatar className="h-[20px] w-[20px] shrink-0" />
-          </div>
-        )}
+  <div className="mb-1.5 pl-0.5">
+    <NoraAvatar className="h-[32px] w-[32px] shrink-0" />
+  </div>
+)}
 
         <div
           className={`px-4 py-3 text-[14px] leading-[1.8] shadow-[0_6px_16px_rgba(0,0,0,0.10)] ${
             isUser
               ? "rounded-[18px] rounded-br-[5px] bg-[linear-gradient(180deg,rgba(52,211,153,0.98),rgba(16,185,129,0.94))] text-slate-950"
-              : "rounded-[18px] rounded-bl-[5px] border border-white/[0.04] bg-[rgba(12,18,31,0.92)] text-white/92"
+              : "rounded-[18px] rounded-bl-[5px] border border-white/[0.035] bg-[rgba(12,18,31,0.90)] text-white/92"
           }`}
         >
           <div className="whitespace-pre-wrap break-words">{renderedContent}</div>
@@ -100,7 +100,7 @@ export function MessageBubble({
               <button
                 type="button"
                 onClick={onCtaClick}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.04] px-2.5 py-1 text-[10px] font-medium text-white/66 transition-all hover:bg-white/[0.08] hover:text-white/88"
+                className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.035] px-2.5 py-1 text-[10px] font-medium text-white/62 transition-all hover:bg-white/[0.07] hover:text-white/86"
                 title={ctaLabel}
               >
                 <ArrowRight className="h-3 w-3" />
@@ -113,7 +113,7 @@ export function MessageBubble({
             {timeLabel ? (
               <div
                 className={`shrink-0 text-[10px] ${
-                  isUser ? "text-slate-900/52" : "text-white/34"
+                  isUser ? "text-slate-900/50" : "text-white/32"
                 }`}
               >
                 {timeLabel}
