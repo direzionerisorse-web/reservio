@@ -88,9 +88,7 @@ import {
   sidebarPageLabel,
   shouldShowConversationDivider,
 } from "./assistant-widget/ui-helpers";
-import {
-  type FeedbackRating,
-} from "./assistant-widget/AssistantMessageBubble";
+import { type FeedbackRating } from "./assistant-widget/AssistantMessageBubble";
 import { ASSISTANT_NAVIGATION_RULES } from "./assistant-widget/navigation-rules";
 import {
   buildContextAwareFallback,
@@ -177,7 +175,6 @@ type AskDocsApiResponse = {
   }>;
 };
 
-
 type HeaderButton = AssistantHeaderButton;
 
 // ============================================
@@ -205,10 +202,15 @@ function normalizeSpeechText(input: string) {
 
 function wakeWordRegex() {
   const variants = Array.from(
-    new Set([WAKE_WORD, ...WAKE_WORD_VARIANTS].map((x) => normalizeSpeechText(x))),
+    new Set(
+      [WAKE_WORD, ...WAKE_WORD_VARIANTS].map((x) => normalizeSpeechText(x)),
+    ),
   ).filter(Boolean);
 
-  return new RegExp(`\\b(?:${variants.map(escapeRegExp).join("|")})\\b`, "i");
+  return new RegExp(
+    `\\b(?:${variants.map(escapeRegExp).join("|")})\\b`,
+    "i",
+  );
 }
 
 function transcriptHasWakeWord(input: string) {
@@ -230,6 +232,283 @@ function buildWelcomeMessage(): ChatMessage {
     content: "Benissimo, sono pronta. Da dove vuoi partire?",
     timestamp: Date.now(),
   };
+}
+
+function buildGuidedAssistantNote(opts: {
+  intro: string;
+  whatYouFind?: string;
+  whyNow?: string;
+  lookNow?: string;
+}) {
+  return [
+    opts.intro,
+    "",
+    opts.whatYouFind ? `Cosa trovi: ${opts.whatYouFind}` : "",
+    opts.whyNow ? `Perché può servirti adesso: ${opts.whyNow}` : "",
+    opts.lookNow ? `Guarda subito: ${opts.lookNow}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+function buildQuickActionAssistantCopy(action: QuickAction) {
+  switch (action.to) {
+    case "/admin/prenotazioni":
+      return buildGuidedAssistantNote({
+        intro: "Ti apro la vista prenotazioni del giorno.",
+        whatYouFind:
+          "servizio in arrivo, ospiti attesi, note e possibili punti da presidiare",
+        whyNow:
+          "è il modo più rapido per capire come parte la giornata e dove serve attenzione",
+        lookNow:
+          "prenotazioni di oggi, eventuali note importanti e zone con più movimento",
+      });
+
+    case "/admin/calendar":
+      return buildGuidedAssistantNote({
+        intro: "Ti apro il calendario.",
+        whatYouFind:
+          "carico dei prossimi giorni, distribuzione delle prenotazioni e passaggio rapido tra date",
+        whyNow:
+          "ti aiuta a leggere subito il ritmo del locale e i giorni più delicati",
+        lookNow:
+          "oggi, i prossimi giorni forti e gli eventuali buchi o picchi di servizio",
+      });
+
+    case "/admin/reservations/manage":
+      return buildGuidedAssistantNote({
+        intro: "Ti apro la nuova prenotazione.",
+        whatYouFind:
+          "inserimento cliente, orario, area e dati utili per creare una prenotazione corretta",
+        whyNow:
+          "serve quando vuoi inserire subito un nuovo tavolo senza perdere il quadro della sala",
+        lookNow:
+          "orario richiesto, area disponibile e tenuta complessiva del servizio",
+      });
+
+    case "/admin/reservations":
+      return buildGuidedAssistantNote({
+        intro: "Ti apro l’archivio prenotazioni.",
+        whatYouFind:
+          "storico, ricerche cliente e prenotazioni passate da recuperare velocemente",
+        whyNow:
+          "è utile quando devi rileggere uno storico o recuperare informazioni su un ospite",
+        lookNow: "nome cliente, ultime prenotazioni e dettagli già registrati",
+      });
+
+    case "/admin/checkin":
+      return buildGuidedAssistantNote({
+        intro: "Ti apro check-in e reception.",
+        whatYouFind:
+          "arrivi, accoglienza e stato delle prenotazioni già in movimento",
+        whyNow:
+          "ti aiuta a gestire il fronte sala quando il servizio inizia a muoversi davvero",
+        lookNow:
+          "arrivi imminenti, ospiti presenti e situazioni che richiedono accoglienza immediata",
+      });
+
+    case "/admin/tables/advanced-page":
+      return buildGuidedAssistantNote({
+        intro: "Ti apro la gestione tavoli.",
+        whatYouFind:
+          "assetto della sala, tavoli assegnati, spazi liberi e possibili incastri",
+        whyNow:
+          "è la vista giusta quando vuoi capire come sta girando la sala in tempo reale",
+        lookNow:
+          "tavoli da assegnare, tavoli critici e aree con margine di manovra",
+      });
+
+    case "/admin/service/start":
+      return buildGuidedAssistantNote({
+        intro: "Ti apro inizio servizio.",
+        whatYouFind:
+          "controlli iniziali, allineamento squadra e verifiche prima di partire",
+        whyNow:
+          "ti serve per iniziare con ordine e non lasciare punti scoperti all’avvio",
+        lookNow:
+          "squadra, strumenti, briefing e moduli collegati ancora da chiudere",
+      });
+
+    case "/admin/cockpit-live":
+      return buildGuidedAssistantNote({
+        intro: "Ti apro il Centro di Controllo live.",
+        whatYouFind:
+          "lettura veloce del ristorante, segnali operativi e priorità del momento",
+        whyNow:
+          "è utile quando vuoi una fotografia rapida della situazione senza perdere tempo",
+        lookNow:
+          "criticità attive, carico del servizio e punti che richiedono intervento subito",
+      });
+
+    case "/admin/director":
+      return buildGuidedAssistantNote({
+        intro: "Ti apro il Direttore.",
+        whatYouFind:
+          "letture operative, priorità e suggerimenti per decidere dove intervenire prima",
+        whyNow:
+          "ti aiuta quando vuoi una guida più strategica e meno solo esecutiva",
+        lookNow:
+          "priorità aperte, segnali spiegati e prossima azione consigliata",
+      });
+
+    case "/admin/service/end":
+      return buildGuidedAssistantNote({
+        intro: "Ti apro fine servizio.",
+        whatYouFind:
+          "chiusura del turno, controlli finali e punti rimasti aperti da sistemare",
+        whyNow:
+          "serve per chiudere bene la giornata e lasciare il servizio pulito",
+        lookNow: "consegne, note finali e attività ancora non chiuse",
+      });
+
+    case "/admin":
+      return buildGuidedAssistantNote({
+        intro: "Ti apro la dashboard.",
+        whatYouFind:
+          "situazione generale del locale e accesso rapido ai moduli principali",
+        whyNow:
+          "è il punto di partenza migliore quando vuoi orientarti rapidamente",
+        lookNow:
+          "quadro generale, area da presidiare e modulo da aprire per primo",
+      });
+
+    case "/admin/analytics":
+      return buildGuidedAssistantNote({
+        intro: "Ti apro Analytics.",
+        whatYouFind:
+          "numeri, andamento e indicatori utili per leggere come sta lavorando il ristorante",
+        whyNow:
+          "ti serve quando vuoi leggere performance e capire se il servizio segue il ritmo atteso",
+        lookNow:
+          "trend principali, scostamenti e indicatori che meritano attenzione",
+      });
+
+    case "/admin/ai-analytics":
+      return buildGuidedAssistantNote({
+        intro: "Ti apro AI Analytics.",
+        whatYouFind:
+          "letture più avanzate e insight utili per interpretare meglio i dati",
+        whyNow:
+          "serve quando vuoi una lettura meno grezza e più ragionata dei numeri",
+        lookNow:
+          "insight evidenziati e letture che aiutano a decidere il prossimo passo",
+      });
+
+    case "/admin/docs":
+      return buildGuidedAssistantNote({
+        intro: "Ti apro il Manuale.",
+        whatYouFind:
+          "procedure, regole operative e spiegazioni sui moduli del gestionale",
+        whyNow:
+          "è utile quando devi chiarire un flusso o capire come usare bene una funzione",
+        lookNow:
+          "procedura che ti serve, passaggi chiave e note operative da seguire",
+      });
+
+    case "/admin/staff/hub":
+      return buildGuidedAssistantNote({
+        intro: "Ti apro Staff Hub.",
+        whatYouFind:
+          "strumenti dedicati al team e una vista più ordinata della parte personale",
+        whyNow:
+          "serve quando devi orientarti sulla parte staff senza saltare tra schermate",
+        lookNow:
+          "organizzazione del team e sezione utile per l’azione che devi fare adesso",
+      });
+
+    case "/admin/staff":
+      return buildGuidedAssistantNote({
+        intro: "Ti apro la sezione Staff.",
+        whatYouFind: "anagrafiche, persone e struttura del personale",
+        whyNow:
+          "è utile quando devi controllare rapidamente chi c’è e come è organizzato il team",
+        lookNow: "persone, ruoli e informazioni operative utili",
+      });
+
+    case "/admin/staff/schedule":
+      return buildGuidedAssistantNote({
+        intro: "Ti apro Turni e Presenze.",
+        whatYouFind: "coperture, turni e pianificazione del personale",
+        whyNow: "ti serve quando vuoi capire se la squadra è coperta bene",
+        lookNow: "buchi di copertura, turni forti e carichi del team",
+      });
+
+    case "/admin/ops-audio":
+      return buildGuidedAssistantNote({
+        intro: "Ti apro Audio AI.",
+        whatYouFind:
+          "strumenti vocali e funzioni collegate alla parte audio",
+        whyNow:
+          "è utile se devi testare o usare il canale voce in modo operativo",
+        lookNow: "strumento vocale attivo e funzioni disponibili subito",
+      });
+
+    case "/admin/events":
+      return buildGuidedAssistantNote({
+        intro: "Ti apro Eventi e Preventivi.",
+        whatYouFind:
+          "richieste evento, organizzazione e parte commerciale dedicata",
+        whyNow:
+          "ti aiuta quando devi seguire una richiesta cliente o una trattativa in corso",
+        lookNow:
+          "evento aperto, richiesta da confermare e prossima azione commerciale",
+      });
+
+    case "/admin/customers":
+      return buildGuidedAssistantNote({
+        intro: "Ti apro Clienti.",
+        whatYouFind: "contatti, storico e informazioni utili sugli ospiti",
+        whyNow:
+          "serve quando vuoi leggere meglio il rapporto con un cliente o recuperare dati",
+        lookNow: "storico cliente, note e ultimi passaggi registrati",
+      });
+
+    case "/admin/menu":
+      return buildGuidedAssistantNote({
+        intro: "Ti apro Menu.",
+        whatYouFind: "consultazione e gestione dei menu del locale",
+        whyNow:
+          "è utile quando devi verificare rapidamente l’offerta o lavorare sulla parte menu",
+        lookNow: "menu attivi e contenuto che ti serve in questo momento",
+      });
+
+    case "/admin/marketing":
+      return buildGuidedAssistantNote({
+        intro: "Ti apro Marketing.",
+        whatYouFind:
+          "comunicazioni, iniziative e attività rivolte ai clienti",
+        whyNow:
+          "serve quando vuoi leggere o preparare una leva verso il cliente",
+        lookNow: "attività aperte e comunicazione che merita attenzione",
+      });
+
+    default:
+      return buildGuidedAssistantNote({
+        intro: "Ti apro la sezione richiesta.",
+        whatYouFind:
+          action.hint || "gli strumenti principali collegati a questa area",
+        whyNow: "ti aiuta a entrare subito nel punto operativo corretto",
+        lookNow: "la parte più utile per l’azione che devi fare adesso",
+      });
+  }
+}
+
+function buildNavigationRuleAssistantCopy(target: string) {
+  const matchedAction = QUICK_ACTIONS.find((action) => action.to === target);
+
+  if (matchedAction) {
+    return buildQuickActionAssistantCopy(matchedAction);
+  }
+
+  const label = sidebarPageLabel(target, deriveModuleKey(target));
+
+  return buildGuidedAssistantNote({
+    intro: `Ti apro ${label}.`,
+    whatYouFind:
+      "la sezione operativa collegata alla richiesta che hai appena fatto",
+    whyNow: "così entri subito nel punto giusto senza fare passaggi inutili",
+    lookNow: "la parte alta della schermata e il primo blocco operativo utile",
+  });
 }
 
 function sanitizeUiContext(ctx: AssistantUiContext): AssistantUiContext {
@@ -271,11 +550,12 @@ const HELP_MESSAGE: ChatMessage = {
   role: "assistant",
   kind: "help",
   content: [
-    "Prova così:",
-    '• "cosa devo fare qui?"',
-    '• "aprimi HACCP"',
-    '• "riepilogo di oggi"',
-    '• "come siamo messi in sala?"',
+    "Posso aiutarti così:",
+    "",
+    "• chiedimi cosa controllare nella schermata aperta",
+    '• scrivi: "fammi un riepilogo di oggi"',
+    '• scrivi: "qual è la priorità adesso?"',
+    '• scrivi: "aprimi HACCP" oppure "vai ai tavoli"',
   ].join("\n"),
   timestamp: 0,
 };
@@ -287,7 +567,9 @@ export default function AssistantWidget() {
   const pathname = usePathname();
   const router = useRouter();
 
-  const restaurantStoreSnapshot = useRestaurantStore((s: any) => pickStoreSnapshot(s));
+  const restaurantStoreSnapshot = useRestaurantStore((s: any) =>
+    pickStoreSnapshot(s),
+  );
 
   const restaurantIdFromStore = restaurantStoreSnapshot.id;
   const restaurantNameFromStore = restaurantStoreSnapshot.name;
@@ -570,7 +852,10 @@ export default function AssistantWidget() {
     setMessages((prev) => {
       if (!prev.length) return [welcomeMessage];
       if (prev[0]?.id !== "welcome") return prev;
-      return [{ ...welcomeMessage, timestamp: prev[0].timestamp || Date.now() }, ...prev.slice(1)];
+      return [
+        { ...welcomeMessage, timestamp: prev[0].timestamp || Date.now() },
+        ...prev.slice(1),
+      ];
     });
   }, [welcomeMessage]);
 
@@ -740,7 +1025,6 @@ export default function AssistantWidget() {
     },
     [router],
   );
-
 
   const stopVoiceListening = useCallback(async () => {
     speechResumeGuardUntilRef.current = Date.now() + SPEECH_RESUME_GUARD_MS;
@@ -953,7 +1237,12 @@ export default function AssistantWidget() {
         }
       }
     },
-    [voiceRuntime.canSpeakReplies, voiceRuntime.profileId, startListeningCycle, stopVoiceListening],
+    [
+      voiceRuntime.canSpeakReplies,
+      voiceRuntime.profileId,
+      startListeningCycle,
+      stopVoiceListening,
+    ],
   );
 
   const stopVoice = useCallback(async () => {
@@ -1068,7 +1357,7 @@ export default function AssistantWidget() {
     [feedbackByMsgId, pathname, restaurantId, sendFeedback],
   );
 
-  const sendMessage = useCallback(
+    const sendMessage = useCallback(
     async (rawText: string) => {
       const trimmed = rawText.trim();
       if (!trimmed || loading) return;
@@ -1092,7 +1381,7 @@ export default function AssistantWidget() {
             id: generateId(),
             role: "assistant",
             kind: "normal",
-            content: "Va bene, ti porto lì.",
+            content: buildNavigationRuleAssistantCopy(rule.to),
             timestamp: Date.now(),
             navigateTo: rule.to,
           };
@@ -1121,8 +1410,7 @@ export default function AssistantWidget() {
       }
 
       if (!restaurantId) {
-        const warn =
-          "Per usare Nora devi prima selezionare un ristorante.";
+        const warn = "Per usare Nora devi prima selezionare un ristorante.";
         setMessages((prev) => [
           ...prev,
           {
@@ -1743,7 +2031,10 @@ export default function AssistantWidget() {
   const showHelp = () => {
     const hasHelp = messages.some((m) => m.kind === "help");
     if (!hasHelp) {
-      setMessages((prev) => [...prev, { ...HELP_MESSAGE, timestamp: Date.now() }]);
+      setMessages((prev) => [
+        ...prev,
+        { ...HELP_MESSAGE, timestamp: Date.now() },
+      ]);
     }
   };
 
@@ -1756,7 +2047,7 @@ export default function AssistantWidget() {
       id: generateId(),
       role: "assistant",
       kind: "normal",
-      content: `Va bene, apro ${action.label}.`,
+      content: buildQuickActionAssistantCopy(action),
       timestamp: Date.now(),
       navigateTo: action.to,
     };
@@ -1889,7 +2180,7 @@ export default function AssistantWidget() {
 
   const rootWrapClass =
     viewMode === "focus"
-      ? "fixed inset-0 z-[9999] flex items-center justify-center bg-[rgba(2,6,18,0.82)] p-5 backdrop-blur-[14px]"
+      ? "fixed inset-0 z-[9999] flex items-center justify-center bg-[rgba(3,7,18,0.78)] p-5 backdrop-blur-[10px]"
       : "fixed right-5 bottom-5 z-[9999] flex justify-end";
 
   const panelShellClass =
@@ -1897,17 +2188,13 @@ export default function AssistantWidget() {
       ? "relative w-[min(1140px,96vw)] h-[min(92vh,960px)]"
       : `relative ${panelWidthClass} max-w-[96vw] h-[86vh]`;
 
-  const restaurantFooterLabel = restaurantDisplayName
-    ? restaurantDisplayName
-    : restaurantId
-      ? "Ristorante attivo"
-      : "Seleziona un ristorante";
+  const restaurantFooterLabel = "";
 
   const assistantHeaderTitle = restaurantDisplayName
     ? `${ASSISTANT_NAME} per ${restaurantDisplayName}`
     : ASSISTANT_NAME;
 
-  const assistantHeaderSubtitle = "Dimmi come posso esserti utile";
+  const assistantHeaderSubtitle = "";
 
   const utilityToggleLabel = showUtilityBar
     ? "Chiudi scorciatoie"
@@ -1916,7 +2203,7 @@ export default function AssistantWidget() {
   return (
     <>
       {!open && (
-        <div className="fixed bottom-[4px] right-[8px] z-[9999]">
+        <div className="fixed bottom-[8px] right-[10px] z-[9999]">
           <button
             type="button"
             onClick={() => setOpen(true)}
@@ -1928,18 +2215,18 @@ export default function AssistantWidget() {
             }
             className="group relative block border-0 bg-transparent p-0 shadow-none"
           >
-            <div className="relative h-[200px] w-[160px]">
+            <div className="relative h-[190px] w-[152px]">
               <Image
                 src="/avatars/nora.png"
                 alt={ASSISTANT_NAME}
                 fill
                 priority
-                sizes="160px"
+                sizes="152px"
                 draggable={false}
                 className={`select-none object-contain transition-transform duration-200 ${
                   restaurantId
-                    ? "opacity-100 drop-shadow-[0_18px_36px_rgba(0,0,0,0.42)] group-hover:scale-[1.03]"
-                    : "opacity-70 grayscale-[0.1] drop-shadow-[0_12px_24px_rgba(0,0,0,0.30)]"
+                    ? "opacity-100 drop-shadow-[0_22px_42px_rgba(0,0,0,0.34)] group-hover:scale-[1.02]"
+                    : "opacity-68 grayscale-[0.08] drop-shadow-[0_12px_24px_rgba(0,0,0,0.24)]"
                 }`}
               />
             </div>
@@ -1967,13 +2254,15 @@ export default function AssistantWidget() {
             transition={{ type: "spring", stiffness: 250, damping: 24 }}
           >
             <div className={panelShellClass}>
-              <div className="relative flex h-full flex-col overflow-hidden rounded-[32px] border border-white/12 bg-[linear-gradient(180deg,rgba(7,11,22,0.99)_0%,rgba(5,8,18,0.995)_52%,rgba(3,5,14,1)_100%)] text-slate-50 shadow-[0_34px_120px_rgba(0,0,0,0.70)] backdrop-blur-2xl">
-                <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(56,189,248,0.20),transparent_28%),radial-gradient(circle_at_bottom_right,rgba(16,185,129,0.17),transparent_24%),linear-gradient(180deg,rgba(255,255,255,0.035),transparent_18%,transparent_80%,rgba(255,255,255,0.02))]" />
-                <div
-                  className={`pointer-events-none absolute inset-x-0 top-0 h-36 bg-gradient-to-r ${accent.ring}`}
-                />
-                <div className="pointer-events-none absolute left-[-10%] top-[-18%] h-56 w-56 rounded-full bg-cyan-300/12 blur-3xl" />
-                <div className="pointer-events-none absolute right-[-8%] top-[8%] h-48 w-48 rounded-full bg-emerald-300/11 blur-3xl" />
+              <div className="relative flex h-full flex-col overflow-hidden rounded-[32px] border border-white/12 bg-[linear-gradient(180deg,rgba(6,10,18,0.985)_0%,rgba(5,9,16,0.992)_38%,rgba(4,8,15,0.996)_72%,rgba(5,10,16,1)_100%)] text-slate-50 shadow-[0_28px_90px_rgba(0,0,0,0.48)] backdrop-blur-xl">
+                <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.018),transparent_16%,transparent_84%,rgba(255,255,255,0.012))]" />
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-white/10" />
+                <div className="pointer-events-none absolute inset-y-0 left-0 w-px bg-white/[0.04]" />
+                <div className="pointer-events-none absolute inset-y-0 right-0 w-px bg-white/[0.04]" />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-white/[0.05]" />
+                <div className="pointer-events-none absolute left-[-10%] top-[-18%] h-44 w-44 rounded-full bg-emerald-300/[0.045] blur-3xl" />
+                <div className="pointer-events-none absolute bottom-[-12%] right-[4%] h-48 w-48 rounded-full bg-emerald-300/[0.035] blur-3xl" />
+                <div className="pointer-events-none absolute inset-x-0 top-[86px] h-px bg-white/[0.045]" />
 
                 <AssistantWidgetHeader
                   title={assistantHeaderTitle}
@@ -1989,13 +2278,15 @@ export default function AssistantWidget() {
                   accentRingClass={accent.ring}
                   quickActionsByCategory={quickActionsByCategory}
                   headerButtons={headerButtons}
-                  onToggleUtilityBarAction={() => setShowUtilityBar((prev) => !prev)}
+                  onToggleUtilityBarAction={() =>
+                    setShowUtilityBar((prev) => !prev)
+                  }
                   onSelectQuickCategoryAction={setActiveQuickCategory}
                   onQuickActionAction={handleQuickAction}
                 />
 
                 {error && (
-                  <div className="relative border-b border-amber-300/18 bg-[linear-gradient(180deg,rgba(251,191,36,0.12),rgba(251,191,36,0.07))] px-4 py-2 text-[12px] text-amber-100/94">
+                  <div className="relative border-b border-amber-300/14 bg-[linear-gradient(180deg,rgba(245,158,11,0.10),rgba(245,158,11,0.045))] px-4 py-2.5 text-[12px] text-amber-100/88 backdrop-blur-sm">
                     {error}
                   </div>
                 )}
@@ -2008,9 +2299,13 @@ export default function AssistantWidget() {
                   isAtBottom={isAtBottom}
                   feedbackByMsgId={feedbackByMsgId}
                   restaurantDisplayName={restaurantDisplayName}
-                  cleanAssistantTextForDisplayAction={cleanAssistantTextForDisplay}
+                  cleanAssistantTextForDisplayAction={
+                    cleanAssistantTextForDisplay
+                  }
                   formatConversationDividerAction={formatConversationDivider}
-                  shouldShowConversationDividerAction={shouldShowConversationDivider}
+                  shouldShowConversationDividerAction={
+                    shouldShowConversationDivider
+                  }
                   deriveSuggestedTargetAction={deriveSuggestedTarget}
                   labelForSuggestedNavAction={labelForSuggestedNav}
                   onNavigateAction={navigate}
@@ -2055,8 +2350,8 @@ export default function AssistantWidget() {
         .custom-scroll::-webkit-scrollbar-thumb {
           background: linear-gradient(
             to bottom,
-            rgba(148, 163, 184, 0.32),
-            rgba(56, 189, 248, 0.34)
+            rgba(148, 163, 184, 0.24),
+            rgba(100, 116, 139, 0.3)
           );
           border-radius: 999px;
           border: 2px solid transparent;

@@ -26,10 +26,6 @@ type Props = {
 };
 
 export default function AssistantWidgetComposer({
-  showUtilityBar,
-  quickCommands,
-  lastQuickCommandCmd,
-  onQuickCommandAction,
   onToggleListenAction,
   voiceRuntime,
   autoListen,
@@ -44,71 +40,70 @@ export default function AssistantWidgetComposer({
   onKeyDownAction,
   onSendAction,
 }: Props) {
+  const canSend = !loading && !!input.trim();
+
+  const micButtonClass = !voiceRuntime.listenSupported
+    ? "cursor-not-allowed border-white/[0.05] bg-white/[0.02] text-white/24"
+    : autoListen
+      ? voiceSessionActive
+        ? "border-emerald-300/16 bg-emerald-300/[0.10] text-emerald-50"
+        : "border-cyan-300/16 bg-cyan-300/[0.10] text-cyan-50"
+      : "border-white/[0.08] bg-white/[0.03] text-white/72 hover:border-white/[0.14] hover:bg-white/[0.05] hover:text-white";
+
+  const sendButtonClass = canSend
+    ? "border-emerald-400/16 bg-[linear-gradient(180deg,rgba(38,211,120,0.96),rgba(20,184,90,0.94))] text-slate-950 shadow-[inset_0_1px_0_rgba(255,255,255,0.24),0_10px_20px_rgba(22,163,74,0.18)] hover:brightness-110"
+    : "cursor-not-allowed border-white/[0.06] bg-white/[0.03] text-white/28 shadow-none";
+
+  const helperText = autoListen
+    ? voiceSessionActive
+      ? "Ti ascolto. Parla oppure continua a scrivere qui sotto."
+      : voiceRuntime.canUseWakeWord
+        ? `Puoi scrivere oppure dire “${wakeWord}” e poi la richiesta.`
+        : voiceSessionStatusLabel || "Puoi usare la voce oppure scrivere una richiesta."
+    : input.trim()
+      ? "Invia la richiesta e Nora ti guiderà nel prossimo passo operativo."
+      : "Chiedi un riepilogo, una priorità, una criticità oppure cosa controllare adesso.";
+
+  const secondaryText = autoListen
+    ? voiceSessionActive
+      ? "Modalità voce attiva"
+      : voiceRuntime.canUseWakeWord
+        ? `In attesa di “${wakeWord}”`
+        : "Voce pronta"
+    : restaurantFooterLabel;
+
   return (
-    <footer className="relative border-t border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.042),rgba(255,255,255,0.068))] px-3 pb-3 pt-2.5">
-      {showUtilityBar && (
-        <div className="mb-2 -mx-1 overflow-x-auto pb-1">
-          <div className="flex min-w-max gap-1.5 px-1">
-            {quickCommands.map((cmd) => {
-              const Icon = cmd.icon;
-              const isSelected = lastQuickCommandCmd === cmd.cmd;
+    <footer className="relative border-t border-white/[0.05] bg-[linear-gradient(180deg,rgba(255,255,255,0.006),rgba(255,255,255,0.016))] px-4 pb-4 pt-3">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-10 bg-[linear-gradient(180deg,rgba(255,255,255,0.012),transparent)]" />
 
-              return (
-                <button
-                  key={cmd.cmd}
-                  type="button"
-                  onClick={() => onQuickCommandAction(cmd)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[10px] font-medium whitespace-nowrap transition-all ${
-                    isSelected
-                      ? "border-cyan-300/40 bg-[linear-gradient(180deg,rgba(56,189,248,0.26),rgba(14,165,233,0.16))] text-white shadow-[0_12px_26px_rgba(56,189,248,0.18)] ring-1 ring-cyan-300/16"
-                      : "border-white/10 bg-white/[0.055] text-white/74 hover:border-white/18 hover:bg-white/[0.10] hover:text-white"
-                  }`}
-                >
-                  <Icon className="h-3 w-3" />
-                  <span>{cmd.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
+      <div className="rounded-[30px] border border-white/[0.08] bg-[linear-gradient(180deg,rgba(255,255,255,0.028),rgba(255,255,255,0.012))] px-3 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.02),0_12px_28px_rgba(0,0,0,0.14)]">
+        <div className="flex items-end gap-2.5">
+          <button
+            type="button"
+            onClick={onToggleListenAction}
+            disabled={!voiceRuntime.listenSupported}
+            className={`inline-flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-full border transition-all ${micButtonClass}`}
+            title={
+              !voiceRuntime.listenSupported
+                ? "Voce non disponibile in questo ambiente"
+                : autoListen
+                  ? voiceSessionActive
+                    ? "Nora in ascolto"
+                    : voiceRuntime.canUseWakeWord
+                      ? `Voice mode pronto. Di' "${wakeWord}"`
+                      : "Voice mode pronto"
+                  : "Attiva voice mode"
+            }
+            aria-label="Microfono"
+          >
+            {autoListen ? (
+              <Mic className="h-[17px] w-[17px]" />
+            ) : (
+              <MicOff className="h-[17px] w-[17px]" />
+            )}
+          </button>
 
-      <div className="flex items-end gap-2.5">
-        <button
-          type="button"
-          onClick={onToggleListenAction}
-          disabled={!voiceRuntime.listenSupported}
-          className={`group relative flex h-12 w-12 shrink-0 items-center justify-center rounded-[20px] border transition-all ${
-            !voiceRuntime.listenSupported
-              ? "cursor-not-allowed border-white/8 bg-white/[0.04] text-white/30"
-              : autoListen
-                ? voiceSessionActive
-                  ? "border-emerald-300/40 bg-[linear-gradient(180deg,rgba(16,185,129,0.28),rgba(5,150,105,0.18))] text-emerald-50 shadow-[0_0_30px_rgba(16,185,129,0.22)] ring-1 ring-emerald-300/16"
-                  : "border-cyan-300/40 bg-[linear-gradient(180deg,rgba(56,189,248,0.28),rgba(14,165,233,0.18))] text-cyan-50 shadow-[0_0_30px_rgba(56,189,248,0.22)] ring-1 ring-cyan-300/16"
-                : "border-white/12 bg-white/[0.06] text-white/84 hover:border-white/18 hover:bg-white/[0.11] hover:text-white"
-          }`}
-          title={
-            !voiceRuntime.listenSupported
-              ? "Voce non disponibile in questo ambiente"
-              : autoListen
-                ? voiceSessionActive
-                  ? "Nora in ascolto"
-                  : voiceRuntime.canUseWakeWord
-                    ? `Voice mode pronto. Di' "${wakeWord}"`
-                    : "Voice mode pronto"
-                : "Attiva voice mode"
-          }
-          aria-label="Microfono"
-        >
-          {autoListen ? (
-            <Mic className="h-[18px] w-[18px]" />
-          ) : (
-            <MicOff className="h-[18px] w-[18px]" />
-          )}
-        </button>
-
-        <div className="flex-1">
-          <div className="rounded-[28px] border border-white/14 bg-[linear-gradient(180deg,rgba(255,255,255,0.085),rgba(255,255,255,0.04))] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_18px_40px_rgba(0,0,0,0.24)]">
+          <div className="min-w-0 flex-1">
             <textarea
               ref={inputRef}
               value={input}
@@ -117,41 +112,40 @@ export default function AssistantWidgetComposer({
               placeholder={
                 autoListen && voiceRuntime.canUseWakeWord
                   ? `Scrivi oppure di' "${wakeWord}" e poi la richiesta`
-                  : "Scrivi una richiesta a Nora"
+                  : "Scrivi a Nora cosa ti serve adesso"
               }
-              rows={2}
-              className="min-h-[60px] max-h-[150px] w-full resize-none rounded-[22px] border-0 bg-transparent px-3.5 py-3 text-[14px] leading-6 text-white placeholder:text-white/42 outline-none"
+              rows={1}
+              className="min-h-[46px] max-h-[132px] w-full resize-none border-0 bg-transparent px-2 py-[10px] text-[15px] leading-6 text-white placeholder:text-white/34 outline-none"
               aria-label="Input chat"
             />
           </div>
 
-          <div className="mt-1.5 flex items-center justify-between gap-3 px-1 text-[10px]">
-            <div className="text-white/52">
-              {autoListen
-                ? voiceSessionActive
-                  ? "Nora in ascolto"
-                  : voiceRuntime.canUseWakeWord
-                    ? `Attendo “${wakeWord}”`
-                    : voiceSessionStatusLabel
-                : restaurantFooterLabel}
-            </div>
-
-            <div className="text-white/48">Enter per inviare</div>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              void onSendAction();
+            }}
+            disabled={!canSend}
+            className={`inline-flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-full border transition-all ${sendButtonClass}`}
+            aria-label="Invia"
+            title="Invia"
+          >
+            <SendHorizonal className="h-[18px] w-[18px]" />
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            void onSendAction();
-          }}
-          disabled={loading || !input.trim()}
-          className="inline-flex h-12 min-w-[132px] shrink-0 items-center justify-center gap-2 rounded-[20px] border border-cyan-200/30 bg-[linear-gradient(135deg,#D8FBFF_0%,#9CF2FF_20%,#53E1FF_52%,#1FB8F4_78%,#0EA5E9_100%)] px-4 text-[13px] font-semibold text-slate-950 shadow-[0_18px_38px_rgba(14,165,233,0.28)] transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
-          aria-label="Invia"
-        >
-          <SendHorizonal className="h-4 w-4 shrink-0" />
-          <span className="truncate">Invia</span>
-        </button>
+        <div className="mt-1.5 flex items-start justify-between gap-3 px-2">
+          <div className="min-w-0">
+            <div className="truncate text-[10px] text-white/50">{secondaryText}</div>
+            <div className="mt-0.5 text-[11px] leading-4 text-white/34">
+              {helperText}
+            </div>
+          </div>
+
+          <div className="shrink-0 pt-[1px] text-[10px] text-white/24">
+            Enter per inviare
+          </div>
+        </div>
       </div>
     </footer>
   );

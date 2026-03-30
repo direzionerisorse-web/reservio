@@ -17,7 +17,7 @@ export default function NoraAvatar({
         fill
         priority={priority}
         sizes="96px"
-        className="object-contain"
+        className="scale-[1.26] object-contain object-center"
         draggable={false}
       />
     </div>

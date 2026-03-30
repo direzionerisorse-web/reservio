@@ -89,6 +89,15 @@ export function isBadAssistantAnswer(
   return false;
 }
 
+function joinLines(lines: Array<string | null | undefined>) {
+  return lines.filter(Boolean).join("\n");
+}
+
+function section(title: string, items: string[]) {
+  if (!items.length) return "";
+  return joinLines([title, ...items.map((item) => `• ${item}`)]);
+}
+
 export function buildContextAwareFallback(
   userMessage: string,
   uiContext: AssistantUiContext,
@@ -103,13 +112,21 @@ export function buildContextAwareFallback(
       q.includes("mancanti") ||
       q.includes("cosa manca")
     ) {
-      return [
-        "Ti aiuto sulla pagina HACCP aperta.",
+      return joinLines([
+        "Ecco come leggere rapidamente questa schermata HACCP.",
         "",
-        "• controlla il riquadro mancanti",
-        "• apri la fase attiva",
-        "• chiudi prima il punto più urgente",
-      ].join("\n");
+        section("Priorità adesso", [
+          "controlla prima il riquadro dei mancanti",
+          "entra nella fase attiva del giorno",
+          "chiudi subito il punto più urgente o fuori soglia",
+        ]),
+        "",
+        section("Dove guardare", [
+          "riepilogo del giorno",
+          "blocco operativo aperto",
+          "eventuali follow-up ancora in sospeso",
+        ]),
+      ]);
     }
 
     if (
@@ -117,58 +134,125 @@ export function buildContextAwareFallback(
       q.includes("asset fuori range") ||
       q.includes("temperature")
     ) {
-      return [
-        "Ti guido sulle temperature HACCP.",
+      return joinLines([
+        "Ti guido sulle temperature della pagina HACCP aperta.",
         "",
-        "• apri la fase Temperature",
-        "• guarda il riepilogo del giorno",
-        "• controlla gli asset fuori range",
-      ].join("\n");
+        section("Controlla subito", [
+          "quanti asset risultano fuori range",
+          "se manca una registrazione del giorno",
+          "se c'è una nota correttiva da completare",
+        ]),
+        "",
+        section("Passo operativo", [
+          "apri la fase Temperature",
+          "leggi il riepilogo del giorno",
+          "entra prima sull'asset che richiede attenzione",
+        ]),
+      ]);
     }
 
-    return [
-      "Ti aiuto sulla pagina HACCP aperta.",
+    if (
+      q.includes("resoconto") ||
+      q.includes("riepilogo") ||
+      q.includes("situazione") ||
+      q.includes("fotografia")
+    ) {
+      return joinLines([
+        "Situazione HACCP della schermata aperta.",
+        "",
+        section("Lettura consigliata", [
+          "parti dallo stato del giorno",
+          "verifica se ci sono registrazioni mancanti",
+          "controlla eventuali asset fuori range o follow-up aperti",
+        ]),
+        "",
+        section("Cosa fare adesso", [
+          "chiudi prima le anomalie attive",
+          "poi completa la fase operativa in corso",
+          "infine verifica il riepilogo finale della giornata",
+        ]),
+      ]);
+    }
+
+    return joinLines([
+      "Ti accompagno nella schermata HACCP aperta.",
       "",
-      "• parti dal quadro del giorno",
-      "• guarda mancanti e fase attiva",
-      "• entra nel blocco che richiede attenzione",
-    ].join("\n");
+      section("Da dove partire", [
+        "guarda prima il quadro del giorno",
+        "verifica mancanti, anomalie e fase attiva",
+        "apri il blocco che richiede attenzione adesso",
+      ]),
+      "",
+      section("Obiettivo", [
+        "capire subito cosa è già a posto",
+        "vedere cosa manca",
+        "chiudere con ordine il prossimo passaggio operativo",
+      ]),
+    ]);
   }
 
   if (moduleKey === "service_start") {
-    return [
+    return joinLines([
       "Sei in Inizio servizio.",
       "",
-      "• controlla squadra e carico",
-      "• verifica tavoli e moduli collegati",
-      "• chiudi un blocco alla volta",
-    ].join("\n");
+      section("Prima lettura utile", [
+        "controlla squadra, strumenti e assetto iniziale",
+        "verifica tavoli, carico e moduli collegati",
+        "chiudi un blocco alla volta senza lasciare conferme sospese",
+      ]),
+      "",
+      section("Focus operativo", [
+        "porta in verde i punti essenziali",
+        "apri solo il modulo che ti serve adesso",
+      ]),
+    ]);
   }
 
   if (moduleKey === "service_end") {
-    return [
+    return joinLines([
       "Sei in Fine servizio.",
       "",
-      "• controlla cosa resta aperto",
-      "• chiudi consegne e note",
-      "• lascia il turno pulito",
-    ].join("\n");
+      section("Controlla prima", [
+        "cosa è ancora aperto",
+        "eventuali consegne, note o passaggi da chiudere",
+        "se il turno può essere lasciato pulito e leggibile",
+      ]),
+      "",
+      section("Obiettivo", [
+        "chiudere il servizio con ordine",
+        "lasciare il passaggio successivo chiaro",
+      ]),
+    ]);
   }
 
   if (moduleKey === "tables") {
-    return [
+    return joinLines([
       "Sei nella gestione tavoli.",
       "",
-      "• controlla l’area attiva",
-      "• verifica tavoli e arrivi",
-      "• apri il tavolo che ti interessa",
-    ].join("\n");
+      section("Cosa guardare", [
+        "area attiva",
+        "tavoli occupati, liberi o da assegnare",
+        "arrivi o situazioni che richiedono movimento rapido",
+      ]),
+      "",
+      section("Passo utile", [
+        "apri il tavolo che ti interessa e controlla subito l'azione disponibile",
+      ]),
+    ]);
   }
 
-  return [
-    "Ti aiuto sulla schermata aperta.",
+  return joinLines([
+    "Ti aiuto sulla schermata che hai aperto.",
     "",
-    `• modulo: ${uiContext.moduleKey || "corrente"}`,
-    `• percorso: ${uiContext.pathname || "non disponibile"}`,
-  ].join("\n");
+    section("Contesto", [
+      `modulo: ${uiContext.moduleKey || "corrente"}`,
+      `percorso: ${uiContext.pathname || "non disponibile"}`,
+    ]),
+    "",
+    section("Come posso aiutarti meglio", [
+      "chiedimi un riepilogo rapido",
+      "chiedimi cosa controllare adesso",
+      "oppure chiedimi la priorità operativa della schermata",
+    ]),
+  ]);
 }
