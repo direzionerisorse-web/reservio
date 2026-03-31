@@ -124,9 +124,20 @@ function touchLegacyConversationState(st: ConversationState) {
 function makeStateKey(restaurant_id?: string | null, session_id?: string | null) {
   const rid = normalizeRestaurantId(restaurant_id) || "none";
   const sid = normalizeSessionId(session_id) || "none";
-  // tenant-first, session-second. Se manca sid, tenant-only.
-  // Se manca tenant, fallback globale ma isolato dal suo scope.
   return `rid:${rid}|sid:${sid}`;
+}
+
+function cloneScopedState(
+  source: ConversationState | ScopedState,
+  overrides?: Partial<ConversationState>,
+): ScopedState {
+  return {
+    ...initialState,
+    ...source,
+    ...(overrides || {}),
+    _touchedAt: nowMs(),
+    lastUpdated: new Date().toISOString(),
+  };
 }
 
 function cleanupStateMap() {
@@ -151,22 +162,60 @@ function cleanupStateMap() {
   }
 }
 
-function getScopedState(
+function getExistingScopedState(
   restaurant_id?: string | null,
   session_id?: string | null,
-): ConversationState {
+): ScopedState | null {
   cleanupStateMap();
 
   const rid = normalizeRestaurantId(restaurant_id);
   const sid = normalizeSessionId(session_id);
-  const key = makeStateKey(rid, sid);
-  const existing = _stateByKey.get(key);
 
-  if (existing) {
-    existing._touchedAt = nowMs();
-    touchLegacyConversationState(existing);
-    return existing;
+  const exactKey = makeStateKey(rid, sid);
+  const tenantOnlyKey = makeStateKey(rid, null);
+
+  const exact = _stateByKey.get(exactKey);
+  if (exact) {
+    exact._touchedAt = nowMs();
+    touchLegacyConversationState(exact);
+    return exact;
   }
+
+  // Tenant-first fallback:
+  // se cambia o manca la sessione, ma siamo nello stesso ristorante,
+  // recuperiamo il bucket tenant-only per non perdere continuità conversazionale.
+  if (rid) {
+    const tenantOnly = _stateByKey.get(tenantOnlyKey);
+    if (tenantOnly) {
+      tenantOnly._touchedAt = nowMs();
+
+      if (sid) {
+        const promoted = cloneScopedState(tenantOnly, {
+          restaurant_id: rid,
+          session_id: sid,
+        });
+        _stateByKey.set(exactKey, promoted);
+        touchLegacyConversationState(promoted);
+        return promoted;
+      }
+
+      touchLegacyConversationState(tenantOnly);
+      return tenantOnly;
+    }
+  }
+
+  return null;
+}
+
+function getScopedState(
+  restaurant_id?: string | null,
+  session_id?: string | null,
+): ConversationState {
+  const rid = normalizeRestaurantId(restaurant_id);
+  const sid = normalizeSessionId(session_id);
+
+  const existing = getExistingScopedState(rid, sid);
+  if (existing) return existing;
 
   const fresh: ScopedState = {
     ...initialState,
@@ -176,7 +225,16 @@ function getScopedState(
     _touchedAt: nowMs(),
   };
 
-  _stateByKey.set(key, fresh);
+  _stateByKey.set(makeStateKey(rid, sid), fresh);
+
+  // Backup tenant-only per continuità se la sessione balla
+  if (rid) {
+    _stateByKey.set(makeStateKey(rid, null), cloneScopedState(fresh, {
+      restaurant_id: rid,
+      session_id: undefined,
+    }));
+  }
+
   touchLegacyConversationState(fresh);
   return fresh;
 }
@@ -196,13 +254,26 @@ export function resetConversationState(
   restaurant_id?: string | null,
   session_id?: string | null,
 ) {
-  const st = getScopedState(restaurant_id, session_id) as ScopedState;
+  const rid = normalizeRestaurantId(restaurant_id);
+  const sid = normalizeSessionId(session_id);
+
+  const st = getScopedState(rid, sid) as ScopedState;
   st.activeFlow = null;
   st.lastUserMessage = undefined;
   st.lastAIMessage = undefined;
   st.lastCommandType = undefined;
   st.lastUpdated = new Date().toISOString();
   st._touchedAt = nowMs();
+
+  _stateByKey.set(makeStateKey(rid, sid), st);
+
+  if (rid) {
+    const tenantOnlyReset = cloneScopedState(initialState, {
+      restaurant_id: rid,
+      session_id: undefined,
+    });
+    _stateByKey.set(makeStateKey(rid, null), tenantOnlyReset);
+  }
 
   touchLegacyConversationState(st);
 }
@@ -212,10 +283,25 @@ export function setActiveFlow(
   restaurant_id?: string | null,
   session_id?: string | null,
 ) {
-  const st = getScopedState(restaurant_id, session_id) as ScopedState;
+  const rid = normalizeRestaurantId(restaurant_id);
+  const sid = normalizeSessionId(session_id);
+
+  const st = getScopedState(rid, sid) as ScopedState;
   st.activeFlow = flow;
   st.lastUpdated = new Date().toISOString();
   st._touchedAt = nowMs();
+
+  _stateByKey.set(makeStateKey(rid, sid), st);
+
+  // Mirror tenant-only: protegge la continuità se il session_id cambia tra due turni
+  if (rid) {
+    const tenantOnly = cloneScopedState(st, {
+      restaurant_id: rid,
+      session_id: undefined,
+    });
+    _stateByKey.set(makeStateKey(rid, null), tenantOnly);
+  }
+
   touchLegacyConversationState(st);
 }
 
@@ -223,6 +309,9 @@ export function getActiveFlow(
   restaurant_id?: string | null,
   session_id?: string | null,
 ): ActiveFlow {
+  const existing = getExistingScopedState(restaurant_id, session_id);
+  if (existing) return existing.activeFlow;
+
   const st = getScopedState(restaurant_id, session_id) as ScopedState;
   return st.activeFlow;
 }

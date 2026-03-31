@@ -335,6 +335,28 @@ function shouldTryAutoCreateReservation(args: {
   return onReservationModule && reservationLikeMessage && enoughDraftSignal;
 }
 
+function shouldAppendReservationMissingTail(reply?: AssistantReply | null) {
+  const answer = String(reply?.answer || "").toLowerCase();
+  const meta = reply?.meta || {};
+
+  if (meta?.reservationNeedsClarification) return false;
+  if (Array.isArray(meta?.reservationMissingFields) && meta.reservationMissingFields.length) {
+    return false;
+  }
+
+  if (
+    answer.includes("non la registro ancora") ||
+    answer.includes("mi mancano o vanno sistemati") ||
+    answer.includes("quello che ho capito finora") ||
+    answer.includes("dimmi solo il dato da completare o correggere") ||
+    answer.includes("per completare la prenotazione mi mancano")
+  ) {
+    return false;
+  }
+
+  return true;
+}
+
 // ============================================================
 // CREAZIONE PRENOTAZIONE REALE
 // ============================================================
@@ -885,15 +907,22 @@ export async function runAssistantOperatorV7(
     if (createResult.missing) {
       operations.reservationMissingFields = createResult.missing;
 
-      reply = buildReply(
-        reply.answer +
-          `\n\nPer completare la prenotazione mi mancano: ${createResult.missing.join(", ")}.`,
-        reply.action || { type: "none" },
-        {
+      if (shouldAppendReservationMissingTail(reply)) {
+        reply = buildReply(
+          reply.answer +
+            `\n\nPer completare la prenotazione mi mancano: ${createResult.missing.join(", ")}.`,
+          reply.action || { type: "none" },
+          {
+            ...(reply.meta || {}),
+            reservationMissingFields: createResult.missing,
+          },
+        );
+      } else {
+        reply = buildReply(reply.answer, reply.action || { type: "none" }, {
           ...(reply.meta || {}),
           reservationMissingFields: createResult.missing,
-        },
-      );
+        });
+      }
     } else if (createResult.error) {
       operations.errors.push(createResult.error);
       notificationManager.addAlert(

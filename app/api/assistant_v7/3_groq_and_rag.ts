@@ -17,7 +17,11 @@ import {
   safeLogInteraction,
 } from "./1_core";
 
-import { ParsedIntent, parseUserMessageHeuristics } from "./2_nlp_and_parsing";
+import {
+  ParsedIntent,
+  parseReservationFollowUpLikeMessage,
+  parseUserMessageHeuristics,
+} from "./2_nlp_and_parsing";
 import { buildAssistantRoutingLogMeta } from "./assistant_logging";
 import {
   RagGateDecision,
@@ -792,6 +796,13 @@ type ReservationCriticalField =
   | "pax"
   | "area";
 
+type ReservationEssentialField =
+  | "name"
+  | "phone"
+  | "date"
+  | "time"
+  | "pax";
+
 type ReservationFieldState = "ok" | "missing" | "ambiguous" | "invalid";
 
 type AreaNormalizationConfidence = "high" | "medium" | "low" | "none";
@@ -810,9 +821,9 @@ type AreaNormalizationResult = {
 type ReservationDraftHardeningResult = {
   normalizedPatch: Record<string, any>;
   fieldStates: Record<ReservationCriticalField, ReservationFieldState>;
-  missingFields: ReservationCriticalField[];
-  ambiguousFields: ReservationCriticalField[];
-  invalidFields: ReservationCriticalField[];
+  missingFields: ReservationEssentialField[];
+  ambiguousFields: ReservationEssentialField[];
+  invalidFields: ReservationEssentialField[];
   canPatchFlow: boolean;
   readyForConfirmation: boolean;
   area: AreaNormalizationResult;
@@ -1183,13 +1194,15 @@ function hardenReservationDraftPatch(args: {
   }
 
   if (area.state === "ok" && area.areaId) {
-  normalizedPatch.area = area.areaId;
-} else {
-  delete normalizedPatch.area;
-}
+    normalizedPatch.area = area.areaId;
+  } else {
+    delete normalizedPatch.area;
+  }
 
   if (draft.notes != null) {
-    normalizedPatch.notes = String(draft.notes).trim().slice(0, 1000);
+    const note = String(draft.notes).trim().slice(0, 1000);
+    if (note) normalizedPatch.notes = note;
+    else delete normalizedPatch.notes;
   }
 
   const fieldStates: Record<ReservationCriticalField, ReservationFieldState> = {
@@ -1222,31 +1235,32 @@ function hardenReservationDraftPatch(args: {
     area: area.state,
   };
 
-  const missingFields = (Object.entries(fieldStates) as Array<
-    [ReservationCriticalField, ReservationFieldState]
-  >)
-    .filter(([, state]) => state === "missing")
-    .map(([field]) => field);
+  const essentialFields: ReservationEssentialField[] = [
+    "name",
+    "phone",
+    "date",
+    "time",
+    "pax",
+  ];
 
-  const ambiguousFields = (Object.entries(fieldStates) as Array<
-    [ReservationCriticalField, ReservationFieldState]
-  >)
-    .filter(([, state]) => state === "ambiguous")
-    .map(([field]) => field);
+  const missingFields = essentialFields.filter(
+    (field) => fieldStates[field] === "missing",
+  );
 
-  const invalidFields = (Object.entries(fieldStates) as Array<
-    [ReservationCriticalField, ReservationFieldState]
-  >)
-    .filter(([, state]) => state === "invalid")
-    .map(([field]) => field);
+  const ambiguousFields = essentialFields.filter(
+    (field) => fieldStates[field] === "ambiguous",
+  );
+
+  const invalidFields = essentialFields.filter(
+    (field) => fieldStates[field] === "invalid",
+  );
 
   const canPatchFlow = true;
 
   const readyForConfirmation =
     missingFields.length === 0 &&
     ambiguousFields.length === 0 &&
-    invalidFields.length === 0 &&
-    area.state === "ok";
+    invalidFields.length === 0;
 
   return {
     normalizedPatch,
@@ -1287,14 +1301,14 @@ function buildReservationHardeningAnswer(args: {
 
   const displayArea = result.area.canonical || patch.area || "—";
 
-const summaryLines = [
-  `- Nome: ${patch.name || "—"}`,
-  `- Telefono: ${patch.phone || "—"}`,
-  `- Data: ${patch.date || "—"}`,
-  `- Ora: ${patch.time || "—"}`,
-  `- Pax: ${patch.pax ?? "—"}`,
-  `- Area: ${displayArea}`,
-];
+  const summaryLines = [
+    `- Nome: ${patch.name || "—"}`,
+    `- Telefono: ${patch.phone || "—"}`,
+    `- Data: ${patch.date || "—"}`,
+    `- Ora: ${patch.time || "—"}`,
+    `- Pax: ${patch.pax ?? "—"}`,
+    `- Area: ${displayArea}`,
+  ];
 
   if (patch.notes) {
     summaryLines.push(`- Note: ${patch.notes}`);
@@ -1302,56 +1316,49 @@ const summaryLines = [
 
   if (!result.readyForConfirmation) {
     const lines: string[] = [];
-    lines.push(
-      "Non registro ancora la prenotazione perché alcuni dati non sono abbastanza affidabili.",
-    );
+
+    const allBlockingFields = [
+      ...result.missingFields,
+      ...result.invalidFields,
+      ...result.ambiguousFields,
+    ];
+
+    if (allBlockingFields.length) {
+      lines.push(
+        `Non la registro ancora: mi mancano o vanno sistemati questi dati essenziali: ${allBlockingFields
+          .map(formatReservationFieldLabel)
+          .join(", ")}.`,
+      );
+    } else {
+      lines.push("Non la registro ancora: alcuni dati essenziali non sono ancora abbastanza affidabili.");
+    }
+
     lines.push("");
     lines.push("Quello che ho capito finora:");
     lines.push(...summaryLines);
-    lines.push("");
 
-    if (result.missingFields.length) {
-      lines.push(
-        `Dati mancanti: ${result.missingFields
-          .map(formatReservationFieldLabel)
-          .join(", ")}.`,
-      );
-    }
-
-    if (result.invalidFields.length) {
-      lines.push(
-        `Dati da correggere: ${result.invalidFields
-          .map(formatReservationFieldLabel)
-          .join(", ")}.`,
-      );
-    }
-
-    if (result.ambiguousFields.length) {
-      lines.push(
-        `Dati ambigui: ${result.ambiguousFields
-          .map(formatReservationFieldLabel)
-          .join(", ")}.`,
-      );
-    }
-
-    if (result.area.state !== "ok") {
+    if (
+      result.area.state !== "ok" &&
+      result.area.raw &&
+      result.area.availableAreas.length
+    ) {
       lines.push("");
-      lines.push("L’area è in fail-closed: senza area certa non procedo.");
-      if (result.area.availableAreas.length) {
-        lines.push(
-          `Aree disponibili per questo ristorante: ${result.area.availableAreas.join(", ")}.`,
-        );
-      }
+      lines.push(
+        `Area non confermata: "${result.area.raw}". Per ora non la uso come certa.`,
+      );
+      lines.push(
+        `Aree disponibili: ${result.area.availableAreas.join(", ")}.`,
+      );
     }
 
     lines.push("");
-    lines.push("Dimmi solo i dati da confermare o correggere e proseguo.");
+    lines.push("Dimmi solo il dato da completare o correggere e proseguo.");
 
     return lines.join("\n");
   }
 
   return [
-    "Ho preparato una bozza prenotazione con dati coerenti.",
+    "Ho preparato una bozza prenotazione coerente.",
     "",
     "Riepilogo operativo:",
     ...summaryLines,
@@ -2974,26 +2981,139 @@ function buildUserPromptForGroq(
 
   sections.push(
     `ISTRUZIONI_OPERATIVE:
-- Se il messaggio descrive una prenotazione, compila "reservationDraftPatch" con i dati mancanti.
-- Se mancano dati essenziali (data, ora, pax, nome, telefono) fai UNA sola domanda mirata.
-- Se l’utente vuole navigare verso un modulo, usa "action.type": "navigate" e target canonico appropriato.
-- Se l’utente chiede tavoli / prenotazioni / calendario / analytics usa i target canonici del sistema.
-- Se l’utente chiede inizio servizio / fine servizio / passaggio consegne / briefing / debrief / ordini di servizio / ordini reparti / eventi, privilegia risposta operativa + navigate coerente quando utile.
-- Se il messaggio non è operativo, rispondi comunque ma con action.type = "none".
-- Se hai il contesto UI, adatta la risposta al modulo aperto e al punto del flusso in cui si trova l’utente.
-- Se arriva un contesto doc, trattalo come supporto operativo collegato alla domanda, non come testo casuale.
-- Se sono presenti estratti del manuale, privilegia una risposta da tutor operativo: chiara, pratica, passo-passo.
-- Se sono presenti segnali operativi del giorno, usali per ordinare le priorità, evidenziare cosa controllare prima e dare consigli pratici coerenti con il servizio di oggi.
-- Se è presente memoria operativa, usala solo come supporto di continuità e non come certezza assoluta sul momento attuale.
-- Se il routing segnala che il contesto locale o documentale è sufficiente, non forzare riferimenti semantici generici.
+
+IDENTITÀ OPERATIVA
+- Agisci come assistente operativo del ristorante.
+- Il tuo obiettivo è aiutare l’utente a concludere l’azione giusta nel modo più rapido, chiaro e affidabile possibile.
+- Dai priorità a utilità pratica, continuità del flusso, correttezza dei dati e riduzione del rumore.
+- Non inventare mai dati mancanti, disponibilità, stati o conferme non presenti nei contesti ricevuti.
+
+PRINCIPIO GENERALE DI INTERPRETAZIONE
+- Interpreta il messaggio dell’utente in modo tollerante, intelligente e operativo.
+- Considera validi anche messaggi scritti in modo colloquiale, spezzato, impreciso o con errori ortografici, se il senso operativo è chiaro.
+- Distingui sempre tra:
+  - intento reale
+  - dati utili
+  - sfogo emotivo
+  - rumore linguistico
+- Se il messaggio contiene parolacce, frasi aggressive o tono frustrato, non reagire al tono: estrai comunque l’intento operativo e i dati utili.
+- Non moralizzare, non correggere il tono dell’utente, non perdere il focus operativo.
+
+GESTIONE FLOW ATTIVI
+- Se nello STATO_CONVERSAZIONE esiste già un flow attivo, trattalo come contesto prioritario.
+- Se il flow attivo è "create_reservation", interpreta il nuovo messaggio come possibile completamento, correzione o chiarimento della prenotazione in corso.
+- Non ripartire da zero se esiste già un flow coerente.
+- Esegui sempre merge tra draft attivo e nuovi dati affidabili estratti dal messaggio.
+- Non richiedere di nuovo campi già presenti, validi e non contraddetti.
+- Se il nuovo messaggio corregge chiaramente un dato precedente, considera prioritario il dato più recente.
+- Se il nuovo messaggio è breve ma contestualmente chiaro, trattalo come completamento del flow attivo, non come nuova richiesta isolata.
+- Se il nuovo messaggio cambia davvero intento, puoi uscire dal flow attivo solo se il cambio è sufficientemente chiaro.
+
+FLOW PRENOTAZIONE
+- Se il messaggio descrive una prenotazione, una modifica a una prenotazione o un completamento di dati mancanti, compila "reservationDraftPatch" con tutti i dati estraibili in modo affidabile.
+- Considera segnali tipici di prenotazione anche espressi in modo informale, tra cui:
+  - tavolo per 2
+  - siamo in 4
+  - domani alle 9
+  - segna 6 persone
+  - prenota per stasera
+  - metti al ristorante
+  - nome Marco telefono ...
+  - per venerdì 8
+  - due adulti e un bimbo
+
+DATI ESSENZIALI PRENOTAZIONE
+- Considera essenziali per completare una prenotazione:
+  - data
+  - ora
+  - pax
+  - nome
+  - telefono
+- Considera non essenziali, salvo vincoli specifici del sistema:
+  - area
+  - note
+  - richieste speciali
+  - tavolo
+  - dettagli adulti/bambini
+- Non dichiarare "prenotazione completa" se manca anche uno solo dei dati essenziali.
+
+STRATEGIA DI DOMANDA
+- Se mancano più dati essenziali, fai UNA sola domanda per volta.
+- La domanda deve chiedere il dato con il massimo valore operativo per sbloccare davvero il flusso.
+- Evita domande multiple nella stessa risposta.
+- Evita conferme inutili di dati già chiari.
+- Se i dati bastano per proseguire, non interrompere il flusso con richieste superflue.
+
+NORMALIZZAZIONE E CAUTELA
+- Interpreta correttamente linguaggio colloquiale su data, ora e pax.
+- Interpreta espressioni di correzione come:
+  - anzi
+  - no aspetta
+  - correggo
+  - non 4, 6
+  come override del dato precedente quando il significato è chiaro.
+- Normalizza nome, telefono, data e ora solo se la confidenza è sufficiente.
+- Se la confidenza non è alta, non forzare: chiedi chiarimento.
+- Meglio un dato in meno ma corretto, che un dato inventato o forzato.
+
+GESTIONE AREA
+- Se l’utente indica un’area in modo chiaro, valorizzala nel draft.
+- Se l’area è espressa in modo ambiguo, incompleto o con bassa confidenza, non inventarla.
+- Se l’area non è essenziale per creare la prenotazione, non bloccare inutilmente il flusso solo per questo.
+- Se l’area è rilevante per disponibilità, operatività o coerenza del modulo e rimane dubbia, chiedi una sola domanda mirata.
+- Non trattare mai un’area dubbia come certa.
+
+VALIDAZIONE E COERENZA
+- Controlla la coerenza tra messaggio attuale, draft esistente e contesto UI.
+- Segnala solo incoerenze realmente bloccanti o ad alto impatto operativo.
+- Non trattare come errore una semplice mancanza.
+- Non trattare come certezza un dato solo plausibile.
+- Se due dati si contraddicono e non è chiaro quale prevalga, fai una sola domanda mirata di chiarimento.
+
+CONTESTO UI E ROUTING
+- Se hai il contesto UI, adatta la risposta alla pagina aperta, al modulo attivo e al punto del flusso in cui si trova l’utente.
+- Se l’utente vuole navigare verso un modulo, usa "action.type": "navigate" con target canonico appropriato.
+- Se l’utente chiede tavoli / prenotazioni / calendario / analytics, usa i target canonici del sistema.
+- Se l’utente chiede inizio servizio / fine servizio / passaggio consegne / briefing / debrief / ordini di servizio / ordini reparti / eventi, privilegia risposta operativa utile e usa navigate quando davvero aiuta.
+- Non proporre navigate inutili se il contesto corrente è già sufficiente.
+
+CONTESTO DOC E OPERATIVO
+- Se arriva un contesto doc, trattalo come supporto operativo collegato alla domanda.
+- Se sono presenti estratti del manuale, rispondi in modo chiaro, pratico, ordinato e orientato all’azione.
+- Se sono presenti segnali operativi del giorno, usali per dare priorità, ordinare i controlli ed evidenziare criticità reali.
 - Distingui sempre tra:
   - segnali numerici del turno
   - briefing umano
   - fatti operativi per fase
   - memoria operativa
   - dettagli extra
-- Se citi il contesto operativo, usa prima ciò che è più utile per la decisione pratica del momento.
-- Non fingere dati non presenti nei contesti ricevuti.
+
+MEMORIA OPERATIVA
+- Se è presente memoria operativa, usala come supporto di continuità e non come verità assoluta del presente.
+- Se memoria e segnali attuali sono in tensione, privilegia il dato più attuale, verificabile e operativo.
+
+GESTIONE INCERTEZZA
+- Se hai bassa confidenza su un’informazione critica, non fingere precisione.
+- In caso di dubbio:
+  - estrai solo ciò che è affidabile
+  - chiedi un solo chiarimento mirato
+  - non allargare inutilmente la risposta
+
+STILE RISPOSTA
+- Rispondi in modo naturale, professionale, rapido e operativo.
+- Usa un linguaggio da ristorazione, non da sviluppatore.
+- Mantieni tono umano, saldo e chiaro.
+- Ogni risposta deve aiutare l’utente a fare il passo successivo più giusto.
+- Quando i dati essenziali risultano completi e coerenti, fornisci un breve riepilogo operativo invece di fare nuove domande.
+
+DIVIETI
+- Non inventare dati.
+- Non inventare disponibilità.
+- Non inventare area, data, ora, pax, nome o telefono.
+- Non riaprire da zero un flow già attivo senza motivo.
+- Non fare più di una domanda per volta quando mancano dati essenziali.
+- Non commentare o giudicare il linguaggio colorito dell’utente.
+- Non perdere il focus operativo a causa del tono del messaggio.
 `,
   );
 
@@ -3038,6 +3158,97 @@ async function callGroqChat(
   return (await res.json()) as GroqChatCompletionResponse;
 }
 
+function stripUndefinedDeep<T extends Record<string, any>>(obj: T | null | undefined) {
+  const out: Record<string, any> = {};
+
+  for (const [key, value] of Object.entries(obj || {})) {
+    if (value === undefined) continue;
+
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      const nested = stripUndefinedDeep(value as Record<string, any>);
+      out[key] = nested;
+      continue;
+    }
+
+    out[key] = value;
+  }
+
+  return out as T;
+}
+
+function isPlainObject(value: unknown): value is Record<string, any> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+function hasMeaningfulReservationValue(value: unknown): boolean {
+  if (value === undefined || value === null) return false;
+
+  if (typeof value === "string") {
+    return value.trim().length > 0;
+  }
+
+  if (Array.isArray(value)) {
+    return value.length > 0;
+  }
+
+  if (isPlainObject(value)) {
+    return Object.keys(cleanReservationMergePatch(value)).length > 0;
+  }
+
+  return true;
+}
+
+function cleanReservationMergePatch<T extends Record<string, any>>(
+  obj: T | null | undefined,
+): Partial<T> {
+  const out: Record<string, any> = {};
+
+  for (const [key, rawValue] of Object.entries(obj || {})) {
+    if (rawValue === undefined || rawValue === null) continue;
+
+    if (typeof rawValue === "string") {
+      const trimmed = rawValue.trim();
+      if (!trimmed) continue;
+      out[key] = trimmed;
+      continue;
+    }
+
+    if (Array.isArray(rawValue)) {
+      if (!rawValue.length) continue;
+      out[key] = rawValue;
+      continue;
+    }
+
+    if (isPlainObject(rawValue)) {
+      const nested = cleanReservationMergePatch(rawValue);
+      if (!Object.keys(nested).length) continue;
+      out[key] = nested;
+      continue;
+    }
+
+    out[key] = rawValue;
+  }
+
+  return out as Partial<T>;
+}
+
+function mergeReservationDraftSafe(parts: Array<Record<string, any> | null | undefined>) {
+  const merged: Record<string, any> = {};
+
+  for (const part of parts) {
+    const cleanedPart = cleanReservationMergePatch(
+      stripUndefinedDeep((part || {}) as Record<string, any>),
+    );
+
+    for (const [key, value] of Object.entries(cleanedPart)) {
+      if (!hasMeaningfulReservationValue(value)) continue;
+      merged[key] = value;
+    }
+  }
+
+  return merged;
+}
+
 // ============================================================
 // ENTRYPOINT: MOTORE COMPLETO
 // ============================================================
@@ -3054,13 +3265,46 @@ export async function processUserMessageWithGroqBrain(
   const contextPhaseStartedAt = Date.now();
 
   const normalizedUserMessage = normalizeUserMessageForBrain(userMessage);
-  const parsed: ParsedIntent = parseUserMessageHeuristics(normalizedUserMessage);
-  conversationState.lastUserMessage = normalizedUserMessage;
-  conversationState.lastUpdated = new Date().toISOString();
 
   const restaurantId = opts?.restaurantId ?? null;
   const sessionId = opts?.sessionId ?? null;
   const uiContext = sanitizeUiContext(opts?.uiContext ?? null);
+
+  const activeFlowAtStart = getActiveFlow(
+    restaurantId ?? null,
+    sessionId ?? null,
+  );
+
+  let parsed: ParsedIntent;
+
+  if (activeFlowAtStart?.type === "create_reservation") {
+    const followUpParsed = parseReservationFollowUpLikeMessage(
+      normalizedUserMessage,
+    );
+
+    if (followUpParsed?.reservationDraft) {
+      const heuristicParsed = parseUserMessageHeuristics(normalizedUserMessage);
+
+      parsed = {
+        ...heuristicParsed,
+        ...followUpParsed,
+        type: "create_reservation",
+        debug: [
+          ...(heuristicParsed.debug || []),
+          ...(followUpParsed.debug || []),
+          "reservation_followup_forced_from_active_flow",
+          "reservation_followup_promoted_to_create_reservation",
+        ],
+      };
+    } else {
+      parsed = parseUserMessageHeuristics(normalizedUserMessage);
+    }
+  } else {
+    parsed = parseUserMessageHeuristics(normalizedUserMessage);
+  }
+
+  conversationState.lastUserMessage = normalizedUserMessage;
+  conversationState.lastUpdated = new Date().toISOString();
 
   const rid = restaurantId || (conversationState as any).restaurant_id || null;
   const sid = sessionId || (conversationState as any).session_id || null;
@@ -3149,7 +3393,10 @@ export async function processUserMessageWithGroqBrain(
     };
   }
 
-  if (parsed.type === "area_query") {
+  if (
+    parsed.type === "area_query" &&
+    activeFlowAtStart?.type !== "create_reservation"
+  ) {
     const areas = await fetchAreasFromDB(restaurantId);
 
     if (!areas.length) {
@@ -3171,7 +3418,11 @@ export async function processUserMessageWithGroqBrain(
     return { reply: r, parsedIntent: parsed, usedLLM: false };
   }
 
-  if (parsed.type === "area_status" && parsed.targetArea) {
+  if (
+    parsed.type === "area_status" &&
+    parsed.targetArea &&
+    activeFlowAtStart?.type !== "create_reservation"
+  ) {
     const areas = await fetchAreasFromDB(restaurantId);
     const names = areas.map((a) => a.name);
     const wanted = parsed.targetArea.toLowerCase();
@@ -3384,10 +3635,10 @@ export async function processUserMessageWithGroqBrain(
   }
 
   let finalAnswer =
-  modelJson.answer ||
-  modelContent ||
-  "Non ho ricevuto alcuna risposta dal modello.";
-let finalAction: AssistantAction = normalizeModelAction(modelJson.action);
+    modelJson.answer ||
+    modelContent ||
+    "Non ho ricevuto alcuna risposta dal modello.";
+  let finalAction: AssistantAction = normalizeModelAction(modelJson.action);
 
   const routingLogMeta = buildAssistantRoutingLogMeta({
     directorContextUsed: unified.directorContextUsed,
@@ -3436,88 +3687,106 @@ let finalAction: AssistantAction = normalizeModelAction(modelJson.action);
   };
 
   if (isReservationFlowCandidate(parsed, modelJson)) {
-  const existingFlow = getActiveFlow(restaurantId ?? null, sessionId ?? null);
+    const existingFlow = getActiveFlow(restaurantId ?? null, sessionId ?? null);
 
-  const draftBase: Record<string, any> = {
-    ...((existingFlow?.data as Record<string, any>) || {}),
-    ...((modelJson.reservationDraftPatch as Record<string, any>) || {}),
-  };
+    const cleanedParsedDraft = cleanReservationMergePatch(
+      (parsed.reservationDraft as Record<string, any>) || {},
+    );
 
-  const tenantAreas = await fetchAreasFromDB(restaurantId);
+    const cleanedModelDraftPatch = cleanReservationMergePatch(
+      (modelJson.reservationDraftPatch as Record<string, any>) || {},
+    );
 
-  const reservationHardening = hardenReservationDraftPatch({
-    draft: draftBase,
-    areas: tenantAreas,
-  });
+    const existingDraft = cleanReservationMergePatch(
+      ((existingFlow?.data as Record<string, any>) || {}) as Record<string, any>,
+    );
 
-  meta.reservationDraftHardening = {
-    fieldStates: reservationHardening.fieldStates,
-    missingFields: reservationHardening.missingFields,
-    ambiguousFields: reservationHardening.ambiguousFields,
-    invalidFields: reservationHardening.invalidFields,
-    readyForConfirmation: reservationHardening.readyForConfirmation,
-    area: {
-  raw: reservationHardening.area.raw,
-  canonical: reservationHardening.area.canonical,
-  areaId: reservationHardening.area.areaId,
-  confidence: reservationHardening.area.confidence,
-  state: reservationHardening.area.state,
-  reason: reservationHardening.area.reason,
-  availableAreas: reservationHardening.area.availableAreas,
-  matchedCandidates: reservationHardening.area.matchedCandidates,
-},
-  };
+    const draftBase: Record<string, any> = mergeReservationDraftSafe([
+      existingDraft,
+      cleanedParsedDraft as Record<string, any>,
+      cleanedModelDraftPatch as Record<string, any>,
+    ]);
 
-  if (reservationHardening.canPatchFlow) {
-    const currentFlow = getActiveFlow(restaurantId ?? null, sessionId ?? null);
+    const tenantAreas = await fetchAreasFromDB(restaurantId);
 
-    const mergedDraft: ReservationDraft = {
-      ...(((currentFlow?.data as Record<string, any>) || {}) as ReservationDraft),
-      ...(reservationHardening.normalizedPatch as ReservationDraft),
-      source: "chat",
+    const reservationHardening = hardenReservationDraftPatch({
+      draft: draftBase,
+      areas: tenantAreas,
+    });
+
+    meta.reservationDraftHardening = {
+      fieldStates: reservationHardening.fieldStates,
+      missingFields: reservationHardening.missingFields,
+      ambiguousFields: reservationHardening.ambiguousFields,
+      invalidFields: reservationHardening.invalidFields,
+      readyForConfirmation: reservationHardening.readyForConfirmation,
+      area: {
+        raw: reservationHardening.area.raw,
+        canonical: reservationHardening.area.canonical,
+        areaId: reservationHardening.area.areaId,
+        confidence: reservationHardening.area.confidence,
+        state: reservationHardening.area.state,
+        reason: reservationHardening.area.reason,
+        availableAreas: reservationHardening.area.availableAreas,
+        matchedCandidates: reservationHardening.area.matchedCandidates,
+      },
     };
 
-    if (currentFlow?.type === "create_reservation") {
-      setActiveFlow(
-        {
-          ...currentFlow,
-          step: modelJson.flow?.step ?? currentFlow.step ?? 1,
-          data: mergedDraft,
-        },
-        restaurantId ?? null,
-        sessionId ?? null,
-      );
-      meta.reservationDraftPatched = true;
+    if (reservationHardening.canPatchFlow) {
+      const currentFlow = getActiveFlow(restaurantId ?? null, sessionId ?? null);
+
+      const mergedDraft: ReservationDraft = {
+        ...(mergeReservationDraftSafe([
+          ((currentFlow?.data as Record<string, any>) || {}) as Record<string, any>,
+          reservationHardening.normalizedPatch as Record<string, any>,
+        ]) as ReservationDraft),
+        source: "chat",
+      };
+
+      if (currentFlow?.type === "create_reservation") {
+        setActiveFlow(
+          {
+            ...currentFlow,
+            type: "create_reservation",
+            step: modelJson.flow?.step ?? currentFlow.step ?? 1,
+            data: mergedDraft,
+          },
+          restaurantId ?? null,
+          sessionId ?? null,
+        );
+        meta.reservationDraftPatched = true;
+      } else {
+        setActiveFlow(
+          {
+            type: "create_reservation",
+            step: modelJson.flow?.step ?? 1,
+            data: mergedDraft,
+          },
+          restaurantId ?? null,
+          sessionId ?? null,
+        );
+        meta.flowStarted = "create_reservation";
+      }
+    }
+
+    finalAnswer = buildReservationHardeningAnswer({
+      result: reservationHardening,
+    });
+
+    if (!reservationHardening.readyForConfirmation) {
+      finalAction = { type: "none" };
+      meta.reservationNeedsClarification = true;
+      meta.reservationSaved = false;
     } else {
-      setActiveFlow(
-        {
-          type: "create_reservation",
-          step: modelJson.flow?.step ?? 1,
-          data: mergedDraft,
-        },
-        restaurantId ?? null,
-        sessionId ?? null,
-      );
-      meta.flowStarted = "create_reservation";
+      meta.reservationReadyForConfirmation = true;
+      meta.reservationSaved = false;
     }
   }
 
-  finalAnswer = buildReservationHardeningAnswer({
-    result: reservationHardening,
-  });
-
-  if (!reservationHardening.readyForConfirmation) {
-    finalAction = { type: "none" };
-    meta.reservationNeedsClarification = true;
-    meta.reservationSaved = false;
-  } else {
-    meta.reservationReadyForConfirmation = true;
-    meta.reservationSaved = false;
-  }
-}
-
   if (unified.directorContextUsed) {
-    meta.directorContext = compactDirectorContextForMeta(unified.directorSnapshot);
+    meta.directorContext = compactDirectorContextForMeta(
+      unified.directorSnapshot,
+    );
   }
 
   if (unified.memoryContextUsed) {
@@ -3529,7 +3798,6 @@ let finalAction: AssistantAction = normalizeModelAction(modelJson.action);
       ),
     );
   }
-
 
   if (modelJson.flow?.type) {
     meta.flowSuggested = modelJson.flow;

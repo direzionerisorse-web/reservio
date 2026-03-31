@@ -281,37 +281,6 @@ function detectAdvisorIntent(
   );
 }
 
-function pickSessionId(req: NextRequest, body: any): string {
-  const fromBody =
-    body?.sessionId ||
-    body?.session_id ||
-    body?.options?.sessionId ||
-    body?.options?.session_id ||
-    null;
-
-  const fromHeader =
-    req.headers.get("x-session-id") ||
-    req.headers.get("x-wepax-session-id") ||
-    null;
-
-  const fromCookie =
-    req.cookies.get("wepax_session_id")?.value ||
-    req.cookies.get("session_id")?.value ||
-    null;
-
-  const raw = String(fromBody || fromHeader || fromCookie || "").trim();
-  if (raw) return raw.slice(0, 180);
-
-  try {
-    const uuid = (globalThis as any)?.crypto?.randomUUID?.();
-    if (uuid) return String(uuid);
-  } catch {
-    //
-  }
-
-  return `sess_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-}
-
 // ============================================================================
 // G2: SOFT RATE-LIMIT + BACKOFF (anti-spam, fail-safe, no PII)
 // ============================================================================
@@ -334,6 +303,41 @@ function getClientIp(req: NextRequest): string {
     ccip.trim() ||
     "";
   return ip.slice(0, 120);
+}
+
+function pickSessionId(
+  req: NextRequest,
+  body: any,
+  restaurantId?: string | null,
+): string {
+  const fromBody =
+    body?.sessionId ||
+    body?.session_id ||
+    body?.options?.sessionId ||
+    body?.options?.session_id ||
+    null;
+
+  const fromHeader =
+    req.headers.get("x-session-id") ||
+    req.headers.get("x-wepax-session-id") ||
+    null;
+
+  const fromCookie =
+    req.cookies.get("wepax_session_id")?.value ||
+    req.cookies.get("session_id")?.value ||
+    null;
+
+  const raw = String(fromBody || fromHeader || fromCookie || "").trim();
+  if (raw) return raw.slice(0, 180);
+
+  // Fallback stabile tenant-first:
+  // evita sessionId nuovo a ogni messaggio quando il client non lo rimanda ancora.
+  const ip = getClientIp(req);
+  const ua = (req.headers.get("user-agent") || "").slice(0, 300);
+  const rid = String(restaurantId || "").trim() || "no_tenant";
+
+  const fallbackSeed = `rid=${rid}|ip=${ip}|ua=${ua}`;
+  return `sess_fallback_${safeShortHash(fallbackSeed, 24)}`;
 }
 
 type RateLimitBucket = {
@@ -501,7 +505,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    sessionId = pickSessionId(req, body);
+    sessionId = pickSessionId(req, body, restaurantId);
 
     setConversationContext({ restaurant_id: restaurantId, session_id: sessionId });
 
