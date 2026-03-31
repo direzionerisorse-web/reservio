@@ -1546,39 +1546,54 @@ function ReservationFormPanel({
       };
 
       if (reservation?.id) {
-        const { error } = await supabase
-          .from("reservations")
-          .update(dataToSave)
-          .eq("id", reservation.id)
-          .eq("restaurant_id", restaurantId);
+  const authHeaders = await getAuthHeaders();
 
-        if (error) throw error;
-        alert("✅ Prenotazione aggiornata!");
+  const payload: any = {
+    id: reservation.id,
+    ...dataToSave,
+    source: "admin_manage_update",
+    meta: { updated_from: "AdminReservationManagePage" },
+  };
 
-        const updated: Reservation = {
-          ...(reservation as any),
-          ...dataToSave,
-          id: reservation.id,
-        };
+  const res = await fetch("/api/reservations/update", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      ...authHeaders,
+    },
+    body: JSON.stringify(payload),
+  });
 
-        setLoading(false);
-        void fetchBookedData();
-        onSaved(updated);
+  const json = await res.json().catch(() => ({}) as any);
+  if (!res.ok) {
+    throw new Error(
+      json?.error || json?.message || "Errore aggiornamento prenotazione",
+    );
+  }
 
-        void trackInteraction({
-          userMessage: "MANAGE_UPDATE_OK",
-          context: {
-            restaurantId,
-            id: reservation.id,
-            date: updated.date,
-            time: updated.time,
-            status: updated.status,
-            pax: updated.pax,
-          },
-        });
+  const updatedDb = (json?.reservation || null) as ReservationDB | null;
+  const updated = updatedDb ? normalizeReservation(updatedDb) : null;
 
-        return;
-      }
+  alert("✅ Prenotazione aggiornata!");
+
+  setLoading(false);
+  void fetchBookedData();
+  onSaved(updated || undefined);
+
+  void trackInteraction({
+    userMessage: "MANAGE_UPDATE_OK",
+    context: {
+      restaurantId,
+      id: reservation.id,
+      date: updated?.date || formData.date,
+      time: updated?.time || formData.time,
+      status: updated?.status || status,
+      pax: updated?.pax || totalGuests,
+    },
+  });
+
+  return;
+}
 
       const authHeaders = await getAuthHeaders();
 

@@ -89,7 +89,6 @@ function includesWholeWord(haystack: string, needle: string) {
   return new RegExp(`(?:^|\\s|\\b)${escaped}(?:\\b|\\s|$)`, "i").test(haystack);
 }
 
-
 function isLikelyNavigationRequest(msg: string) {
   return (
     /\b(apri|aprimi|vai|portami|entra|fammi vedere|mostrami)\b/.test(msg) ||
@@ -169,7 +168,11 @@ export function detectSectionShortcut(rawMessage: string): ParsedIntent | null {
       };
     }
 
-    if (["inizio-servizio", "inizio_servizio", "start-service", "service-start"].includes(cmd)) {
+    if (
+      ["inizio-servizio", "inizio_servizio", "start-service", "service-start"].includes(
+        cmd,
+      )
+    ) {
       return {
         type: "service_start",
         targetSection: "service_start",
@@ -179,7 +182,11 @@ export function detectSectionShortcut(rawMessage: string): ParsedIntent | null {
       };
     }
 
-    if (["fine-servizio", "fine_servizio", "end-service", "service-end"].includes(cmd)) {
+    if (
+      ["fine-servizio", "fine_servizio", "end-service", "service-end"].includes(
+        cmd,
+      )
+    ) {
       return {
         type: "service_end",
         targetSection: "service_end",
@@ -219,7 +226,11 @@ export function detectSectionShortcut(rawMessage: string): ParsedIntent | null {
       };
     }
 
-    if (["service-orders", "service_orders", "ordini-servizio", "ordini_servizio"].includes(cmd)) {
+    if (
+      ["service-orders", "service_orders", "ordini-servizio", "ordini_servizio"].includes(
+        cmd,
+      )
+    ) {
       return {
         type: "service_orders",
         targetSection: "service_orders",
@@ -229,7 +240,14 @@ export function detectSectionShortcut(rawMessage: string): ParsedIntent | null {
       };
     }
 
-    if (["staff-service-orders", "staff_service_orders", "ordini-reparti", "ordini_reparti"].includes(cmd)) {
+    if (
+      [
+        "staff-service-orders",
+        "staff_service_orders",
+        "ordini-reparti",
+        "ordini_reparti",
+      ].includes(cmd)
+    ) {
       return {
         type: "staff_service_orders",
         targetSection: "staff_service_orders",
@@ -286,7 +304,9 @@ export function detectSectionShortcut(rawMessage: string): ParsedIntent | null {
 
     if (
       (key === "evento" || key === "eventi") &&
-      /\b(evento confermato|menu evento|scheda evento|richiesta evento|preventivo|preventivi)\b/.test(msg) === false &&
+      /\b(evento confermato|menu evento|scheda evento|richiesta evento|preventivo|preventivi)\b/.test(
+        msg,
+      ) === false &&
       !/\b(apri|vai|portami|mostrami)\b/.test(msg)
     ) {
       continue;
@@ -414,15 +434,25 @@ function detectOperationalFlows(raw: string): ParsedIntent | null {
 
   const hasChecklist = /checklist|lista controlli|lista di controllo/.test(msg);
   const hasStart =
-    /inizio servizio|apertura servizio|apri inizio servizio|start service|prima del servizio|prima dell'accoglienza|pre servizio/.test(msg);
+    /inizio servizio|apertura servizio|apri inizio servizio|start service|prima del servizio|prima dell'accoglienza|pre servizio/.test(
+      msg,
+    );
   const hasEnd =
-    /fine servizio|chiusura servizio|chiudi turno|chiusura turno|dopo il servizio|fine turno|chiusura finale/.test(msg);
+    /fine servizio|chiusura servizio|chiudi turno|chiusura turno|dopo il servizio|fine turno|chiusura finale/.test(
+      msg,
+    );
   const hasHandover =
-    /passaggio consegne|consegne per domani|preparami un passaggio consegne|handover|cambio turno|passaggio turno/.test(msg);
+    /passaggio consegne|consegne per domani|preparami un passaggio consegne|handover|cambio turno|passaggio turno/.test(
+      msg,
+    );
   const hasBriefing =
-    /\bbriefing\b|brief operativo|brief del servizio|brief di servizio/.test(msg);
+    /\bbriefing\b|brief operativo|brief del servizio|brief di servizio/.test(
+      msg,
+    );
   const hasDebrief =
-    /\bdebrief\b|debrief operativo|riepilogo fine servizio|consuntivo servizio/.test(msg);
+    /\bdebrief\b|debrief operativo|riepilogo fine servizio|consuntivo servizio/.test(
+      msg,
+    );
 
   const hasHaccp =
     /\bhaccp\b|temperatura|temperature|fuori range|azione correttiva|azioni correttive|frigo|frigorifero|abbattitore|tracciabilita|sicurezza alimentare/.test(
@@ -441,7 +471,8 @@ function detectOperationalFlows(raw: string): ParsedIntent | null {
       msg,
     ) ||
     (hasHaccp && hasEnd) ||
-    (hasHaccp && /chiusura|closing|fine turno|fine servizio|dopo il servizio/.test(msg));
+    (hasHaccp &&
+      /chiusura|closing|fine turno|fine servizio|dopo il servizio/.test(msg));
 
   if (hasHandover) {
     return {
@@ -597,6 +628,10 @@ function detectOperationalFlows(raw: string): ParsedIntent | null {
 function detectAreaQuery(raw: string): ParsedIntent | null {
   const msg = normalizeText(raw);
 
+  if (hasReservationSignals(msg) || /\bprenot|booking\b/.test(msg)) {
+    return null;
+  }
+
   if (
     msg.includes("quali aree") ||
     msg.includes("che aree") ||
@@ -666,9 +701,21 @@ function extractDate(msg: string, debug: string[]) {
   const tokens = msg.split(/\s+/);
 
   for (const token of tokens) {
-    const d = normalizeDateInput(token);
+    const clean = String(token || "").trim().toLowerCase();
+    if (!clean) continue;
+
+    const isExplicitDateToken =
+      clean === "oggi" ||
+      clean === "domani" ||
+      clean === "dopodomani" ||
+      /^\d{1,2}\/\d{1,2}(\/\d{2,4})?$/.test(clean) ||
+      /^\d{4}-\d{2}-\d{2}$/.test(clean);
+
+    if (!isExplicitDateToken) continue;
+
+    const d = normalizeDateInput(clean);
     if (d) {
-      debug.push(`date:${token}→${d}`);
+      debug.push(`date:${clean}→${d}`);
       return d;
     }
   }
@@ -833,7 +880,7 @@ export function parseReservationLikeMessage(
     (!!draft.name && !!draft.phone);
 
   const explicitlyBooking =
-    /\bprenot|booking|nuova prenotazione|crea prenotazione\b/.test(msg);
+    /\b(prenot|booking|nuova prenotazione|crea prenotazione)\b/.test(msg);
 
   if (!explicitlyBooking && !hasStrongCombo && score < 0.48) {
     debug.push("reservation_blocked:low_signal");
@@ -847,6 +894,110 @@ export function parseReservationLikeMessage(
     rawDate: date,
     rawTime: time,
     confidence: Math.min(1, Math.max(0.35, score)),
+    debug,
+  };
+}
+
+function hasReservationFollowUpSignals(msg: string) {
+  if (hasReservationSignals(msg)) return true;
+
+  if (extractPhone(msg, [])) return true;
+  if (extractDate(msg, [])) return true;
+  if (extractTime(msg, [])) return true;
+
+  const paxData = extractPax(msg, []);
+  if (typeof paxData.pax === "number" && paxData.pax > 0) return true;
+
+  if (extractArea(msg, [])) return true;
+
+  return false;
+}
+
+function extractLooseName(raw: string, debug: string[]) {
+  const cleaned = String(raw || "")
+    .trim()
+    .replace(/\s+/g, " ");
+
+  if (!cleaned) return null;
+  if (/\d/.test(cleaned)) return null;
+  if (/[,:;()@/\\]/.test(cleaned)) return null;
+  if (cleaned.length < 2 || cleaned.length > 40) return null;
+
+  const words = cleaned.split(" ").filter(Boolean);
+  if (words.length < 1 || words.length > 2) return null;
+
+  const safeWords = words.every((w) => /^[A-Za-zÀ-ÿ'’-]{2,}$/.test(w));
+  if (!safeWords) return null;
+
+  const normalized = words
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .join(" ");
+
+  debug.push(`name_loose:${normalized}`);
+  return normalized;
+}
+
+export function parseReservationFollowUpLikeMessage(
+  rawMessage: string,
+): ParsedIntent | null {
+  const msg = normalizeText(rawMessage);
+  const debug: string[] = [];
+
+  if (!msg) return null;
+
+  if (!hasReservationFollowUpSignals(msg)) {
+    const maybeLooseName = extractLooseName(rawMessage, debug);
+    if (!maybeLooseName) return null;
+
+    return {
+      type: "create_reservation",
+      flowType: "create_reservation",
+      reservationDraft: {
+        name: maybeLooseName,
+        source: "chat",
+        meta: { debug_parsing: debug, raw: rawMessage, follow_up: true },
+      },
+      confidence: 0.72,
+      debug,
+    };
+  }
+
+  const date = extractDate(msg, debug);
+  const time = extractTime(msg, debug);
+  const { pax, adults, children } = extractPax(msg, debug);
+  const area = extractArea(msg, debug);
+  const phone = extractPhone(msg, debug);
+  const strictName = extractName(rawMessage, debug);
+  const looseName = strictName || extractLooseName(rawMessage, debug);
+
+  const hasAnyField =
+    !!date ||
+    !!time ||
+    !!area ||
+    !!phone ||
+    !!looseName ||
+    typeof pax === "number";
+
+  if (!hasAnyField) return null;
+
+  return {
+    type: "create_reservation",
+    flowType: "create_reservation",
+    reservationDraft: {
+      date: date || undefined,
+      time: time || undefined,
+      pax: pax || undefined,
+      adults,
+      children,
+      area,
+      phone: phone || undefined,
+      name: looseName || undefined,
+      source: "chat",
+      meta: { debug_parsing: debug, raw: rawMessage, follow_up: true },
+    },
+    rawDate: date,
+    rawTime: time,
+    confidence: 0.78,
     debug,
   };
 }
@@ -868,22 +1019,22 @@ export function parseUserMessageHeuristics(message: string): ParsedIntent {
   }
 
   const sec = detectSectionShortcut(message);
-  if (sec) return sec;
+if (sec) return sec;
 
-  const operational = detectOperationalFlows(message);
-  if (operational) return operational;
+const operational = detectOperationalFlows(message);
+if (operational) return operational;
 
-  const todayStatus = detectTodayStatusIntent(message);
-  if (todayStatus) return todayStatus;
+const todayStatus = detectTodayStatusIntent(message);
+if (todayStatus) return todayStatus;
 
-  const areaIntent = detectAreaQuery(message);
-  if (areaIntent) return areaIntent;
+const booking = parseReservationLikeMessage(message);
+if (booking) return booking;
 
-  const booking = parseReservationLikeMessage(message);
-  if (booking) return booking;
+const areaIntent = detectAreaQuery(message);
+if (areaIntent) return areaIntent;
 
-  const bs = detectHelpOrSmalltalk(message);
-  if (bs) return bs;
+const bs = detectHelpOrSmalltalk(message);
+if (bs) return bs;
 
   return {
     type: "unknown",

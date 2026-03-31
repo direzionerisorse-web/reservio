@@ -252,7 +252,8 @@ function isReservationLikeUserMessage(message: string) {
 
   const hasStrongHint = strongHints.some((x) => m.includes(x));
   const hasPax = /\b\d{1,3}\s*(pax|persone|coperti|posti)\b/.test(m);
-  const hasTime = /\balle\s+\d{1,2}\b/.test(m) || /\b\d{1,2}[:.]\d{2}\b/.test(m);
+  const hasTime =
+    /\balle\s+\d{1,2}\b/.test(m) || /\b\d{1,2}[:.]\d{2}\b/.test(m);
   const hasDateWord = /\b(oggi|domani|dopodomani|stasera)\b/.test(m);
 
   return hasStrongHint || (hasPax && (hasTime || hasDateWord));
@@ -305,6 +306,7 @@ function shouldTryAutoCreateReservation(args: {
   reply?: AssistantReply | null;
 }) {
   const parsed = args.parsed;
+
   const explicitCreate =
     parsed.type === "create_reservation" ||
     parsed.flowType === "create_reservation" ||
@@ -315,6 +317,13 @@ function shouldTryAutoCreateReservation(args: {
   const reservationLikeMessage = isReservationLikeUserMessage(args.userMessage);
   const structuredDraft = hasStructuredReservationSignals(args.draft);
   const enoughDraftSignal = hasDraftEnoughToAttemptCreate(args.draft);
+
+  // Se siamo già dentro un flow create_reservation e il draft aggregato
+  // è ormai sufficiente, il follow-up va tentato anche se il singolo
+  // messaggio corrente non ripete tutti i segnali di prenotazione.
+  if (explicitCreate && structuredDraft && enoughDraftSignal) {
+    return true;
+  }
 
   // Hard block:
   // se siamo in un modulo operativo non-prenotazioni, NON basta
@@ -340,7 +349,10 @@ function shouldAppendReservationMissingTail(reply?: AssistantReply | null) {
   const meta = reply?.meta || {};
 
   if (meta?.reservationNeedsClarification) return false;
-  if (Array.isArray(meta?.reservationMissingFields) && meta.reservationMissingFields.length) {
+  if (
+    Array.isArray(meta?.reservationMissingFields) &&
+    meta.reservationMissingFields.length
+  ) {
     return false;
   }
 
@@ -541,7 +553,8 @@ async function getTodayOperationalStatus(
         typeof r.pax === "number" && !isNaN(r.pax)
           ? r.pax
           : (r.adults ?? r.guests_adults ?? 0) +
-              (r.children ?? r.guests_children ?? 0) || 1;
+              (r.children ?? r.guests_children ?? 0) ||
+            1;
 
       if (!areaStatsMap.has(areaName)) {
         areaStatsMap.set(areaName, {
@@ -613,7 +626,8 @@ async function getTodayOperationalStatus(
         typeof r.pax === "number" && !isNaN(r.pax)
           ? r.pax
           : (r.adults ?? r.guests_adults ?? 0) +
-              (r.children ?? r.guests_children ?? 0) || 1;
+              (r.children ?? r.guests_children ?? 0) ||
+            1;
 
       if (!slotMap.has(time)) {
         slotMap.set(time, {
@@ -661,7 +675,8 @@ async function getTodayOperationalStatus(
         typeof r.pax === "number" && !isNaN(r.pax)
           ? r.pax
           : (r.adults ?? r.guests_adults ?? 0) +
-              (r.children ?? r.guests_children ?? 0) || 1;
+              (r.children ?? r.guests_children ?? 0) ||
+            1;
       return sum + pax;
     }, 0);
 
