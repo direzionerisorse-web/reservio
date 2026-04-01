@@ -41,6 +41,21 @@ function formatIdSuffix(id: string | null | undefined, len = 6): string {
   return s.slice(-len);
 }
 
+function formatReservationSummaryLine(draft: {
+  name?: string | null;
+  date?: string | null;
+  time?: string | null;
+  pax?: number | null;
+}) {
+  const name = String(draft.name || "Cliente").trim() || "Cliente";
+  const pax =
+    typeof draft.pax === "number" && draft.pax > 0 ? draft.pax : 1;
+
+  return `• ${name} · ${pax} pax · ${formatDateForUser(
+    draft.date,
+  )} · ${formatTimeForUser(draft.time)}`;
+}
+
 export function sanitizeFinalReservationAnswer(baseAnswer?: string | null) {
   const text = String(baseAnswer || "").trim();
   if (!text) return "";
@@ -88,17 +103,24 @@ export function buildReservationCreatedAnswer(args: {
 
   if (base) lines.push(base);
 
-  lines.push(`✅ Prenotazione registrata davvero nel sistema.`);
+  lines.push("✅ Prenotazione registrata nel sistema.");
+  lines.push("");
+  lines.push("Riepilogo:");
   lines.push(
-    `• ${args.draft.name || "Cliente"} · ${totalPax} pax · ${normalizeDraftDateValue(args.draft.date) || "-"} · ${normalizeDraftTimeValue(args.draft.time) || "-"}`,
+    formatReservationSummaryLine({
+      name: args.draft.name,
+      date: args.draft.date,
+      time: args.draft.time,
+      pax: totalPax,
+    }),
   );
 
   if (args.draft.area) {
-    lines.push(`• Area: ${args.draft.area}`);
+    lines.push(`• Area: ${formatAreaForUser(args.draft.area)}`);
   }
 
   if (args.draft.phone) {
-    lines.push(`• Telefono: ${normPhone(args.draft.phone)}`);
+    lines.push(`• Telefono: ${formatPhoneForUser(args.draft.phone)}`);
   }
 
   lines.push(`• ID prenotazione: #${args.reservationId}`);
@@ -115,11 +137,11 @@ export function buildReservationUpdateConfirmationText(args: {
     "",
     formatReservationLiteForUser(args.reservation),
     "",
-    "Sto per aggiornarla così:",
+    "Modifica proposta:",
     "",
     ...args.lines,
     "",
-    "Confermi che è la prenotazione giusta?",
+    "Confermi che posso procedere?",
   ].join("\n");
 }
 
@@ -131,7 +153,7 @@ export function buildReservationCancelConfirmationText(args: {
     "",
     formatReservationLiteForUser(args.reservation),
     "",
-    "Confermi l’annullo?",
+    "Confermi che posso procedere con l’annullo?",
   ].join("\n");
 }
 
@@ -164,27 +186,43 @@ export function buildReservationPatchLines(args: {
   const lines: string[] = [];
 
   if (patch.name && patch.name !== normalizeDraftString(original.name)) {
-    lines.push(`• Nome: da ${original.name || "-"} a ${patch.name}`);
+    lines.push(`• Nome: ${original.name || "-"} → ${patch.name}`);
   }
 
   if (patch.phone && patch.phone !== normPhone(original.phone)) {
-    lines.push(`• Telefono: da ${normPhone(original.phone) || "-"} a ${patch.phone}`);
+    lines.push(
+      `• Telefono: ${formatPhoneForUser(original.phone)} → ${formatPhoneForUser(
+        patch.phone,
+      )}`,
+    );
   }
 
   if (patch.date && patch.date !== normalizeDraftDateValue(original.date)) {
-    lines.push(`• Data: da ${original.date || "-"} a ${patch.date}`);
+    lines.push(
+      `• Data: ${formatDateForUser(original.date)} → ${formatDateForUser(
+        patch.date,
+      )}`,
+    );
   }
 
   if (patch.time && patch.time !== normalizeDraftTimeValue(original.time)) {
-    lines.push(`• Ora: da ${original.time || "-"} a ${patch.time}`);
+    lines.push(
+      `• Ora: ${formatTimeForUser(original.time)} → ${formatTimeForUser(
+        patch.time,
+      )}`,
+    );
   }
 
   if (patch.area && patch.area !== normalizeDraftString(original.area)) {
-    lines.push(`• Area: da ${original.area || "-"} a ${patch.area}`);
+    lines.push(
+      `• Area: ${formatAreaForUser(original.area)} → ${formatAreaForUser(
+        patch.area,
+      )}`,
+    );
   }
 
   if (patch.notes && patch.notes !== normalizeDraftString(original.notes)) {
-    lines.push(`• Note: aggiornate`);
+    lines.push("• Note: aggiornate");
   }
 
   if (
@@ -192,7 +230,7 @@ export function buildReservationPatchLines(args: {
     patch.pax > 0 &&
     patch.pax !== getReservationRowPax(original)
   ) {
-    lines.push(`• Pax: da ${getReservationRowPax(original)} a ${patch.pax}`);
+    lines.push(`• Pax: ${getReservationRowPax(original)} → ${patch.pax}`);
   }
 
   return lines;
