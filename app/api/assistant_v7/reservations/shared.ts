@@ -73,16 +73,35 @@ export type ReservationLookupHints = {
   date?: string;
 };
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const AREA_ALIAS_MAP: Record<string, string> = {
+  "area bimbi": "AREA BIMBI",
+  "bimbi": "AREA BIMBI",
+  "area bambini": "AREA BIMBI",
+  "bambini": "AREA BIMBI",
+  "ristorante": "RISTORANTE",
+  "sala": "RISTORANTE",
+  "sala interna": "RISTORANTE",
+  "interna": "RISTORANTE",
+  "fronte bar": "FRONTE BAR",
+  "frontebar": "FRONTE BAR",
+  "bar": "FRONTE BAR",
+  "piazzetta": "PIAZZETTA",
+  "chiosco": "CHIOSCO",
+  "bouvette": "BOUVETTE",
+};
+
 export function getLocalISODate(d: Date = new Date()): string {
   const tzOffsetMs = d.getTimezoneOffset() * 60_000;
   const local = new Date(d.getTime() - tzOffsetMs);
   return local.toISOString().slice(0, 10);
 }
 
-export function normPhone(v: any) {
-  return String(v || "")
-    .trim()
-    .replace(/\s+/g, "");
+export function isUuidLike(v: any): boolean {
+  const raw = String(v || "").trim();
+  return !!raw && UUID_RE.test(raw);
 }
 
 export function normalizeUserMessageForOps(v: string) {
@@ -94,6 +113,98 @@ export function normalizeUserMessageForOps(v: string) {
 
 export function normalizeDraftString(v: any) {
   return String(v || "").trim();
+}
+
+export function normalizeLooseName(v: any) {
+  return String(v || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+}
+
+export function normalizeReservationPhoneInput(v: any): string {
+  const raw = String(v || "").trim();
+  if (!raw) return "";
+
+  let cleaned = raw
+    .replace(/[^\d+]/g, "")
+    .replace(/(?!^)\+/g, "");
+
+  if (!cleaned) return "";
+
+  if (cleaned.startsWith("00")) {
+    cleaned = `+${cleaned.slice(2)}`;
+  }
+
+  const hasInternationalPrefix = cleaned.startsWith("+");
+  const digitsOnly = cleaned.replace(/\D/g, "");
+
+  if (!digitsOnly) return "";
+
+  // Guardrail: evita contaminazioni tipo telefono + pax
+  // Manteniamo una finestra realistica per numeri operativi.
+  if (digitsOnly.length < 6) return "";
+  if (digitsOnly.length > 15) {
+    cleaned = hasInternationalPrefix
+      ? `+${digitsOnly.slice(0, 15)}`
+      : digitsOnly.slice(0, 15);
+  } else {
+    cleaned = hasInternationalPrefix ? `+${digitsOnly}` : digitsOnly;
+  }
+
+  return cleaned;
+}
+
+export function formatReservationPhoneForUser(v: any): string {
+  const normalized = normalizeReservationPhoneInput(v);
+  if (!normalized) return "";
+
+  if (normalized.startsWith("+")) return normalized;
+
+  // Per display operatore non trasformiamo in prefisso internazionale
+  // e non facciamo grouping aggressivo per non introdurre ambiguità.
+  return normalized;
+}
+
+// Compat legacy: da usare ancora dove il codice esistente richiama normPhone.
+// Da ora passa comunque dalla normalizzazione unica prenotazioni.
+export function normPhone(v: any) {
+  return normalizeReservationPhoneInput(v);
+}
+
+export function normalizeReservationAreaInput(v: any): string {
+  const raw = normalizeDraftString(v);
+  if (!raw) return "";
+
+  if (isUuidLike(raw)) {
+    return raw;
+  }
+
+  const loose = normalizeLooseName(raw)
+    .replace(/[._-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!loose) return "";
+
+  const mapped = AREA_ALIAS_MAP[loose];
+  if (mapped) return mapped;
+
+  return loose.toUpperCase();
+}
+
+export function formatReservationAreaForUser(v: any): string {
+  const normalized = normalizeReservationAreaInput(v);
+  if (!normalized) return "";
+
+  if (isUuidLike(normalized)) {
+    return "Area assegnata";
+  }
+
+  const mapped = AREA_ALIAS_MAP[normalizeLooseName(normalized)];
+  if (mapped) return mapped;
+
+  return normalized;
 }
 
 export function normalizeDraftDateValue(v: any): string {
@@ -150,8 +261,28 @@ export function mergeReservationDrafts(
   incoming?: ReservationDraft | null,
 ): ReservationDraft | null {
   if (!base && !incoming) return null;
-  if (!base) return { ...(incoming as ReservationDraft) };
-  if (!incoming) return { ...(base as ReservationDraft) };
+  if (!base) {
+    return {
+      ...(incoming as ReservationDraft),
+      phone: normalizeReservationPhoneInput(incoming?.phone),
+      area: normalizeReservationAreaInput(incoming?.area),
+      date: normalizeDraftDateValue(incoming?.date),
+      time: normalizeDraftTimeValue(incoming?.time),
+      notes: normalizeDraftString(incoming?.notes),
+      name: normalizeDraftString(incoming?.name),
+    };
+  }
+  if (!incoming) {
+    return {
+      ...(base as ReservationDraft),
+      phone: normalizeReservationPhoneInput(base?.phone),
+      area: normalizeReservationAreaInput(base?.area),
+      date: normalizeDraftDateValue(base?.date),
+      time: normalizeDraftTimeValue(base?.time),
+      notes: normalizeDraftString(base?.notes),
+      name: normalizeDraftString(base?.name),
+    };
+  }
 
   const merged: ReservationDraft = {
     ...base,
@@ -163,11 +294,12 @@ export function mergeReservationDrafts(
   };
 
   const incomingName = normalizeDraftString(incoming.name);
-  if (!incomingName) merged.name = base.name;
+  if (!incomingName) merged.name = normalizeDraftString(base.name);
+  else merged.name = incomingName as any;
 
-  const incomingPhone = normPhone(incoming.phone);
-  if (!incomingPhone) merged.phone = base.phone;
-  else merged.phone = incomingPhone as any;
+  const incomingPhone = normalizeReservationPhoneInput(incoming.phone);
+  const basePhone = normalizeReservationPhoneInput(base.phone);
+  merged.phone = (incomingPhone || basePhone || "") as any;
 
   const incomingDate = normalizeDraftDateValue(incoming.date);
   merged.date = incomingDate || normalizeDraftDateValue(base.date) || "";
@@ -175,11 +307,13 @@ export function mergeReservationDrafts(
   const incomingTime = normalizeDraftTimeValue(incoming.time);
   merged.time = incomingTime || normalizeDraftTimeValue(base.time) || "";
 
-  const incomingArea = normalizeDraftString(incoming.area);
-  if (!incomingArea) merged.area = base.area;
+  const incomingArea = normalizeReservationAreaInput(incoming.area);
+  const baseArea = normalizeReservationAreaInput(base.area);
+  merged.area = (incomingArea || baseArea || "") as any;
 
   const incomingNotes = normalizeDraftString(incoming.notes);
-  if (!incomingNotes) merged.notes = base.notes;
+  if (!incomingNotes) merged.notes = normalizeDraftString(base.notes);
+  else merged.notes = incomingNotes as any;
 
   const incomingPax =
     typeof incoming.pax === "number" && incoming.pax > 0 ? incoming.pax : null;
@@ -206,13 +340,6 @@ export function mergeReservationDrafts(
   return merged;
 }
 
-export function normalizeLooseName(v: any) {
-  return String(v || "")
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, " ");
-}
-
 export function extractReservationLookupHintsFromText(
   userMessage: string,
 ): ReservationLookupHints {
@@ -236,8 +363,8 @@ export function extractReservationLookupHintsFromText(
     if (isoMatch) date = isoMatch[1];
   }
 
-  const phoneMatch = text.match(/(?:\+?\d[\d\s]{5,}\d)/);
-  const phone = phoneMatch ? normPhone(phoneMatch[0]) : "";
+  const phoneMatch = text.match(/(?:\+?\d[\d\s()./-]{5,}\d)/);
+  const phone = phoneMatch ? normalizeReservationPhoneInput(phoneMatch[0]) : "";
 
   let name = "";
 
@@ -270,10 +397,10 @@ export function normalizeReservationPatch(
   const normalized: ReservationUpdatePatch = {};
 
   const normalizedName = normalizeDraftString(patch.name);
-  const normalizedPhone = normPhone(patch.phone);
+  const normalizedPhone = normalizeReservationPhoneInput(patch.phone);
   const normalizedDate = normalizeDraftDateValue(patch.date);
   const normalizedTime = normalizeDraftTimeValue(patch.time);
-  const normalizedArea = normalizeDraftString(patch.area);
+  const normalizedArea = normalizeReservationAreaInput(patch.area);
   const normalizedNotes = normalizeDraftString(patch.notes);
 
   if (normalizedName) normalized.name = normalizedName;
@@ -612,11 +739,11 @@ export function pickCandidateFromSelection(args: {
     if (byIdSuffix) return byIdSuffix;
   }
 
-  const phoneMatch = text.match(/(?:\+?\d[\d\s]{4,}\d)/);
-  const phone = phoneMatch ? normPhone(phoneMatch[0]) : "";
+  const phoneMatch = text.match(/(?:\+?\d[\d\s()./-]{4,}\d)/);
+  const phone = phoneMatch ? normalizeReservationPhoneInput(phoneMatch[0]) : "";
   if (phone) {
     const byPhone = pickUniqueReservationCandidate(candidates, (row) => {
-      const rowPhone = normPhone(row.phone);
+      const rowPhone = normalizeReservationPhoneInput(row.phone);
       if (!rowPhone) return false;
       return rowPhone === phone || rowPhone.endsWith(phone) || phone.endsWith(rowPhone);
     });
@@ -642,8 +769,9 @@ export function pickCandidateFromSelection(args: {
   }
 
   const byArea = pickUniqueReservationCandidate(candidates, (row) => {
-    const area = normalizeLooseName(row.area);
-    return !!area && lower.includes(area);
+    const rowArea = normalizeLooseName(formatReservationAreaForUser(row.area));
+    const messageArea = normalizeLooseName(formatReservationAreaForUser(text));
+    return !!rowArea && !!messageArea && messageArea.includes(rowArea);
   });
   if (byArea) return byArea;
 

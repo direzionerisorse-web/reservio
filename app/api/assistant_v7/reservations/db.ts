@@ -10,13 +10,16 @@ import {
   ReservationRowLite,
   ReservationUpdatePatch,
   extractReservationLookupHintsFromText,
+  formatReservationPhoneForUser,
   getLocalISODate,
   getReservationRowPax,
-  normPhone,
   normalizeDraftDateValue,
+  normalizeDraftString,
   normalizeDraftTimeValue,
   normalizeLooseName,
+  normalizeReservationAreaInput,
   normalizeReservationPatch,
+  normalizeReservationPhoneInput,
   timeToMinutes,
 } from "./shared";
 
@@ -79,42 +82,94 @@ function isActiveReservationStatus(status: unknown) {
   return s !== "cancelled" && s !== "canceled" && s !== "no_show";
 }
 
+function getDraftTotalPax(draft: ReservationDraft): number {
+  const pax =
+    typeof draft.pax === "number" && draft.pax > 0
+      ? draft.pax
+      : (draft.adults ?? 0) + (draft.children ?? 0);
+
+  return pax > 0 ? pax : 1;
+}
+
+function sanitizeReservationDraftForDb(
+  draft: ReservationDraft,
+): ReservationDraft {
+  return {
+    ...draft,
+    name: normalizeDraftString(draft.name),
+    phone: normalizeReservationPhoneInput(draft.phone),
+    date: normalizeDraftDateValue(draft.date),
+    time: normalizeDraftTimeValue(draft.time),
+    area: normalizeReservationAreaInput(draft.area),
+    notes: normalizeDraftString(draft.notes),
+  };
+}
+
+function sanitizeLookupHints(
+  hints: ReservationLookupHints,
+): ReservationLookupHints {
+  return {
+    name: normalizeDraftString(hints.name) || undefined,
+    phone: normalizeReservationPhoneInput(hints.phone) || undefined,
+    date: normalizeDraftDateValue(hints.date) || undefined,
+  };
+}
+
 function validateReservationDraft(
   draft: ReservationDraft,
 ): { missing: string[]; totalPax: number } {
+  const normalized = sanitizeReservationDraftForDb(draft);
   const missing: string[] = [];
 
-  const normalizedDate = normalizeDraftDateValue(draft.date);
-  const normalizedTime = normalizeDraftTimeValue(draft.time);
-  const normalizedPhone = normPhone(draft.phone);
+  const totalPax = getDraftTotalPax(normalized);
 
-  const totalPax =
-    draft.pax ?? ((draft.adults ?? 0) + (draft.children ?? 0) || 1);
-
-  if (!normalizedDate) missing.push("data");
-  if (!normalizedTime) missing.push("ora");
+  if (!normalized.date) missing.push("data");
+  if (!normalized.time) missing.push("ora");
   if (!totalPax || totalPax <= 0) missing.push("pax");
-  if (!String(draft.name || "").trim()) missing.push("nome");
-  if (!normalizedPhone) missing.push("telefono");
+  if (!String(normalized.name || "").trim()) missing.push("nome");
+  if (!normalized.phone) missing.push("telefono");
 
   return { missing, totalPax };
+}
+
+function isStrongDuplicateMatch(args: {
+  inputPhone: string;
+  inputName: string;
+  inputPax: number;
+  row: ReservationRowLite;
+}): boolean {
+  const { inputPhone, inputName, inputPax, row } = args;
+
+  const rowPhone = normalizeReservationPhoneInput(row.phone);
+  const rowName = normalizeLooseName(row.name);
+  const rowPax = getReservationRowPax(row);
+
+  const strongPhoneMatch = !!inputPhone && !!rowPhone && inputPhone === rowPhone;
+  const strongNameMatch = !!inputName && !!rowName && inputName === rowName;
+  const paxMatch = rowPax === inputPax;
+
+  if (strongPhoneMatch && paxMatch) return true;
+  if (strongPhoneMatch && strongNameMatch) return true;
+  if (strongNameMatch && paxMatch) return true;
+
+  return false;
 }
 
 export async function findPotentialDuplicateReservations(args: {
   restaurantId: string;
   draft: ReservationDraft;
 }): Promise<ReservationRowLite[]> {
-  const { restaurantId, draft } = args;
+  const { restaurantId } = args;
   if (!restaurantId) return [];
 
   const sb = getDbClientOrThrow();
+  const normalizedDraft = sanitizeReservationDraftForDb(args.draft);
 
-  const date = normalizeDraftDateValue(draft.date);
-  const time = normalizeDraftTimeValue(draft.time);
-  const phone = normPhone(draft.phone);
-  const name = normalizeLooseName(draft.name);
-  const pax =
-    draft.pax ?? ((draft.adults ?? 0) + (draft.children ?? 0) || 1);
+  const date = normalizedDraft.date || "";
+  const time = normalizedDraft.time || "";
+  const phone = normalizeReservationPhoneInput(normalizedDraft.phone);
+  const name = normalizeLooseName(normalizedDraft.name);
+  const pax = getDraftTotalPax(normalizedDraft);
 
   if (!date || !time) return [];
 
@@ -137,44 +192,41 @@ export async function findPotentialDuplicateReservations(args: {
     .filter((r) => {
       if (!isActiveReservationStatus(r.status)) return false;
 
-      const rowPhone = normPhone(r.phone);
-      const rowName = normalizeLooseName(r.name);
-      const rowPax = getReservationRowPax(r);
-
-      const strongPhoneMatch = !!phone && !!rowPhone && phone === rowPhone;
-      const strongNameMatch = !!name && !!rowName && name === rowName;
-      const paxMatch = rowPax === pax;
-
-      if (strongPhoneMatch && paxMatch) return true;
-      if (strongPhoneMatch && strongNameMatch) return true;
-      if (strongNameMatch && paxMatch) return true;
-
-      return false;
+      return isStrongDuplicateMatch({
+        inputPhone: phone,
+        inputName: name,
+        inputPax: pax,
+        row: r,
+      });
     });
 }
 
 export async function findReservationToModify(
   args: FindReservationArgs,
 ): Promise<ReservationRowLite[]> {
-  const { restaurantId, draft, userMessage } = args;
+  const { restaurantId, userMessage } = args;
   if (!restaurantId) return [];
 
   const sb = getDbClientOrThrow();
 
-  const hints: ReservationLookupHints = extractReservationLookupHintsFromText(
-    userMessage || "",
+  const normalizedDraft = sanitizeReservationDraftForDb(args.draft);
+  const hints: ReservationLookupHints = sanitizeLookupHints(
+    extractReservationLookupHintsFromText(userMessage || ""),
   );
 
   const date =
-    normalizeDraftDateValue(draft.date) ||
+    normalizeDraftDateValue(normalizedDraft.date) ||
     normalizeDraftDateValue(hints.date) ||
     getLocalISODate();
 
   const name =
-    normalizeLooseName(draft.name) || normalizeLooseName(hints.name);
+    normalizeLooseName(normalizedDraft.name) || normalizeLooseName(hints.name);
 
-  const phone = normPhone(draft.phone) || normPhone(hints.phone);
-  const requestedTime = timeToMinutes(draft.time);
+  const phone =
+    normalizeReservationPhoneInput(normalizedDraft.phone) ||
+    normalizeReservationPhoneInput(hints.phone);
+
+  const requestedTime = timeToMinutes(normalizedDraft.time);
 
   const { data, error } = await sb
     .from("reservations")
@@ -194,7 +246,7 @@ export async function findReservationToModify(
     .filter((r) => {
       if (!isActiveReservationStatus(r.status)) return false;
 
-      const rowPhone = normPhone(r.phone);
+      const rowPhone = normalizeReservationPhoneInput(r.phone);
       const rowName = normalizeLooseName(r.name);
 
       const exactPhoneMatch = !!phone && !!rowPhone && phone === rowPhone;
@@ -212,8 +264,8 @@ export async function findReservationToModify(
     });
 
   rows.sort((a, b) => {
-    const aPhone = normPhone(a.phone);
-    const bPhone = normPhone(b.phone);
+    const aPhone = normalizeReservationPhoneInput(a.phone);
+    const bPhone = normalizeReservationPhoneInput(b.phone);
     const aName = normalizeLooseName(a.name);
     const bName = normalizeLooseName(b.name);
 
@@ -317,18 +369,9 @@ export async function createReservationFromDraft(args: {
   restaurantId?: string | null;
   autoSendWhatsApp?: boolean;
 }): Promise<CreateReservationResult> {
-  const { draft, restaurantId, autoSendWhatsApp } = args;
+  const { restaurantId, autoSendWhatsApp } = args;
 
-  const normalizedDraft: ReservationDraft = {
-    ...draft,
-    name: String(draft.name || "").trim(),
-    phone: normPhone(draft.phone),
-    date: normalizeDraftDateValue(draft.date),
-    time: normalizeDraftTimeValue(draft.time),
-    area: String(draft.area || "").trim(),
-    notes: String(draft.notes || "").trim(),
-  };
-
+  const normalizedDraft = sanitizeReservationDraftForDb(args.draft);
   const { missing, totalPax } = validateReservationDraft(normalizedDraft);
 
   if (missing.length > 0) {
@@ -351,7 +394,7 @@ export async function createReservationFromDraft(args: {
       id: reservationId,
       restaurant_id: restaurantId,
       name: normalizedDraft.name || "",
-      phone: normPhone(normalizedDraft.phone),
+      phone: normalizeReservationPhoneInput(normalizedDraft.phone),
       date: normalizedDraft.date || "",
       time: normalizedDraft.time || "",
       pax: totalPax,
@@ -359,9 +402,11 @@ export async function createReservationFromDraft(args: {
       children: normalizedDraft.children ?? null,
       guests_adults: (normalizedDraft as any).guests_adults ?? null,
       guests_children: (normalizedDraft as any).guests_children ?? null,
-      area: normalizedDraft.area || "",
+      area: normalizeReservationAreaInput(normalizedDraft.area) || "",
       notes: normalizedDraft.notes || "",
-      special_requests: (normalizedDraft as any).special_requests || "",
+      special_requests: normalizeDraftString(
+        (normalizedDraft as any).special_requests,
+      ),
       table_number: (normalizedDraft as any).table_number ?? null,
       status: (normalizedDraft as any).status || "confirmed",
       source: normalizedDraft.source || "chat",
@@ -388,7 +433,7 @@ export async function createReservationFromDraft(args: {
 
     const { data: verifyRow, error: verifyError } = await sb
       .from("reservations")
-      .select("id, restaurant_id, date, time, status")
+      .select("id, restaurant_id, date, time, status, phone, area")
       .eq("id", reservationId)
       .eq("restaurant_id", restaurantId)
       .maybeSingle();
@@ -432,7 +477,11 @@ export async function createReservationFromDraft(args: {
       qrImageUrl: postInsertResult?.qrImageUrl ?? null,
       qrReady: postInsertResult?.qrReady ?? false,
 
-      customerPhone: postInsertResult?.customerPhone ?? normPhone(normalizedDraft.phone),
+      customerPhone:
+        postInsertResult?.customerPhone ??
+        normalizeReservationPhoneInput(verifyRow.phone) ??
+        formatReservationPhoneForUser(normalizedDraft.phone),
+
       whatsappText: postInsertResult?.whatsappText ?? null,
       whatsappUrl: postInsertResult?.whatsappUrl ?? null,
       manualCustomerConfirmationReady:

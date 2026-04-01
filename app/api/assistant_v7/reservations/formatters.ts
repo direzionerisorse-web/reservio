@@ -4,11 +4,14 @@ import type { ReservationDraft } from "../1_core";
 import {
   ReservationRowLite,
   ReservationUpdatePatch,
+  formatReservationAreaForUser,
+  formatReservationPhoneForUser,
   getReservationRowPax,
-  normPhone,
   normalizeDraftDateValue,
-  normalizeDraftTimeValue,
   normalizeDraftString,
+  normalizeDraftTimeValue,
+  normalizeReservationAreaInput,
+  normalizeReservationPhoneInput,
 } from "./shared";
 
 function formatDateForUser(date: string | null | undefined): string {
@@ -25,14 +28,11 @@ function formatTimeForUser(time: string | null | undefined): string {
 }
 
 function formatAreaForUser(area: string | null | undefined): string {
-  const s = normalizeDraftString(area);
-  if (!s) return "-";
-  return s;
+  return formatReservationAreaForUser(area) || "-";
 }
 
 function formatPhoneForUser(phone: string | null | undefined): string {
-  const digits = normPhone(phone);
-  return digits || "-";
+  return formatReservationPhoneForUser(phone) || "-";
 }
 
 function formatIdSuffix(id: string | null | undefined, len = 6): string {
@@ -78,7 +78,7 @@ export function formatReservationLiteForUser(r: ReservationRowLite) {
   const pax = getReservationRowPax(r);
 
   return [
-    `• ${r.name || "Cliente"}`,
+    `• ${normalizeDraftString(r.name) || "Cliente"}`,
     `• ${pax} pax`,
     `• ${formatDateForUser(r.date)} · ${formatTimeForUser(r.time)}`,
     r.phone ? `• Telefono: ${formatPhoneForUser(r.phone)}` : null,
@@ -166,7 +166,7 @@ export function buildReservationCandidateChoiceText(
     .map((r, index) => {
       const pax = getReservationRowPax(r);
       return [
-        `${index + 1}) ${r.name || "Cliente"}`,
+        `${index + 1}) ${normalizeDraftString(r.name) || "Cliente"}`,
         `   ${formatDateForUser(r.date)} · ${formatTimeForUser(r.time)} · ${pax} pax`,
         r.phone ? `   Telefono: ${formatPhoneForUser(r.phone)}` : null,
         r.area ? `   Area: ${formatAreaForUser(r.area)}` : null,
@@ -185,11 +185,29 @@ export function buildReservationPatchLines(args: {
   const { original, patch } = args;
   const lines: string[] = [];
 
-  if (patch.name && patch.name !== normalizeDraftString(original.name)) {
-    lines.push(`• Nome: ${original.name || "-"} → ${patch.name}`);
+  const originalName = normalizeDraftString(original.name);
+  const patchName = normalizeDraftString(patch.name);
+
+  const originalPhone = normalizeReservationPhoneInput(original.phone);
+  const patchPhone = normalizeReservationPhoneInput(patch.phone);
+
+  const originalDate = normalizeDraftDateValue(original.date);
+  const patchDate = normalizeDraftDateValue(patch.date);
+
+  const originalTime = normalizeDraftTimeValue(original.time);
+  const patchTime = normalizeDraftTimeValue(patch.time);
+
+  const originalArea = normalizeReservationAreaInput(original.area);
+  const patchArea = normalizeReservationAreaInput(patch.area);
+
+  const originalNotes = normalizeDraftString(original.notes);
+  const patchNotes = normalizeDraftString(patch.notes);
+
+  if (patchName && patchName !== originalName) {
+    lines.push(`• Nome: ${originalName || "-"} → ${patchName}`);
   }
 
-  if (patch.phone && patch.phone !== normPhone(original.phone)) {
+  if (patchPhone && patchPhone !== originalPhone) {
     lines.push(
       `• Telefono: ${formatPhoneForUser(original.phone)} → ${formatPhoneForUser(
         patch.phone,
@@ -197,7 +215,7 @@ export function buildReservationPatchLines(args: {
     );
   }
 
-  if (patch.date && patch.date !== normalizeDraftDateValue(original.date)) {
+  if (patchDate && patchDate !== originalDate) {
     lines.push(
       `• Data: ${formatDateForUser(original.date)} → ${formatDateForUser(
         patch.date,
@@ -205,7 +223,7 @@ export function buildReservationPatchLines(args: {
     );
   }
 
-  if (patch.time && patch.time !== normalizeDraftTimeValue(original.time)) {
+  if (patchTime && patchTime !== originalTime) {
     lines.push(
       `• Ora: ${formatTimeForUser(original.time)} → ${formatTimeForUser(
         patch.time,
@@ -213,7 +231,7 @@ export function buildReservationPatchLines(args: {
     );
   }
 
-  if (patch.area && patch.area !== normalizeDraftString(original.area)) {
+  if (patchArea && patchArea !== originalArea) {
     lines.push(
       `• Area: ${formatAreaForUser(original.area)} → ${formatAreaForUser(
         patch.area,
@@ -221,7 +239,7 @@ export function buildReservationPatchLines(args: {
     );
   }
 
-  if (patch.notes && patch.notes !== normalizeDraftString(original.notes)) {
+  if (patchNotes && patchNotes !== originalNotes) {
     lines.push("• Note: aggiornate");
   }
 
