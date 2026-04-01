@@ -893,9 +893,9 @@ async function maybeHandleReservationCreate(
       reservationSaved: true,
       internalReservationSaved: true,
       customerConfirmationPending: true,
-      customerConfirmationMode: !!args.effective?.autoSendWhatsApp
-        ? "auto_requested_pending_verification"
-        : "manual_required",
+      customerConfirmationMode: args.effective?.autoSendWhatsApp
+  ? "auto_requested_pending_verification"
+  : "manual_required",
       reservationPostCreateStage:
         "saved_internal_pending_customer_confirmation",
       reservationDraftFinal: {
