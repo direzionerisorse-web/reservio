@@ -711,18 +711,26 @@ function detectAreaQuery(raw: string): ParsedIntent | null {
 // ============================================================
 
 function extractPhone(msg: string, debug: string[]) {
-  const compact = String(msg || "");
-  const matches = compact.match(/(?:^|[^\d+])(\+?\d(?:[\s-]?\d){7,14})(?=$|[^\d])/g) || [];
+  const raw = String(msg || "");
+  if (!raw.trim()) return undefined;
 
-  for (const rawMatch of matches) {
-    const candidate = String(rawMatch || "")
-      .replace(/^[^\d+]+/, "")
-      .trim();
+  const contextualPatterns = [
+    /(?:^|[^\d+])(\+?\d(?:[\s-]?\d){7,13})(?=\s+\d{1,3}\s*(?:pax|persone|coperti|posti)\b)/i,
+    /(?:^|[^\d+])(\+?\d(?:[\s-]?\d){7,13})(?=\s+(?:alle|ore|in|area|zona)\b)/i,
+    /(?:^|[^\d+])(\+?\d(?:[\s-]?\d){7,13})(?=$|[^\d])/i,
+  ];
+
+  for (const pattern of contextualPatterns) {
+    const match = raw.match(pattern);
+    const candidate = String(match?.[1] || "").trim();
+    if (!candidate) continue;
 
     const digitsOnly = candidate.replace(/[^\d]/g, "");
     if (digitsOnly.length < 8 || digitsOnly.length > 15) continue;
 
-    const phone = candidate.replace(/\s+/g, "").trim();
+    const phone = candidate.replace(/[^\d+]/g, "").replace(/(?!^)\+/g, "");
+    if (!phone) continue;
+
     debug.push(`phone:${phone}`);
     return phone;
   }
@@ -872,7 +880,16 @@ function formatNameCandidate(raw: string) {
 function extractResidualNameCandidate(raw: string, debug: string[]) {
   let work = ` ${String(raw || "")} `;
 
+  work = work.replace(
+    /(\+?\d(?:[\s-]?\d){7,13})(?=\s+\d{1,3}\s*(?:pax|persone|coperti|posti)\b)/gi,
+    " ",
+  );
+  work = work.replace(
+    /(\+?\d(?:[\s-]?\d){7,13})(?=\s+(?:alle|ore|in|area|zona)\b)/gi,
+    " ",
+  );
   work = work.replace(/(\+?\d(?:[\s-]?\d){7,14})/g, " ");
+
   work = work.replace(/\b\d{1,2}[:.]\d{2}\b/g, " ");
   work = work.replace(/\balle\s+\d{1,2}\b/gi, " ");
   work = work.replace(/\b(oggi|domani|dopodomani|stasera)\b/gi, " ");
@@ -953,7 +970,7 @@ function extractName(raw: string, debug: string[]) {
 
   const beforePhone =
     raw.match(
-      /(?:^|[\s,;:-])(?!oggi\b|domani\b|dopodomani\b|stasera\b)([A-Za-zÀ-ÿ'’-]{2,}(?:\s+[A-Za-zÀ-ÿ'’-]{2,})?)\s+(\+?\d(?:[\s-]?\d){7,14})/i,
+      /(?:^|[\s,;:-])(?!oggi\b|domani\b|dopodomani\b|stasera\b)([A-Za-zÀ-ÿ'’-]{2,}(?:\s+[A-Za-zÀ-ÿ'’-]{2,})?)\s+(\+?\d(?:[\s-]?\d){7,13})(?=\s+(?:\d{1,3}\s*(?:pax|persone|coperti|posti)|alle|ore|in|area|zona|$))/i,
     ) || null;
 
   if (beforePhone?.[1]) {
