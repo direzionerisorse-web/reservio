@@ -1,4 +1,4 @@
-import type { AssistantUiContext } from "./3_groq_and_rag";
+import type { AssistantUiContext } from "./assistant_nora_prompt";
 
 export function sanitizeUiContext(
   input?: AssistantUiContext | null,
@@ -36,7 +36,7 @@ export function sanitizeUiContext(
             : null,
           tags: Array.isArray(raw.doc.tags)
             ? raw.doc.tags
-                .map((x) => String(x || "").trim())
+                .map((x: unknown) => String(x || "").trim())
                 .filter(Boolean)
                 .slice(0, 12)
             : null,
