@@ -989,8 +989,23 @@ export async function handleReservationFlows(
   if (selectCancel) return selectCancel;
 
   const isCancelIntentNow = isCancellationIntent(parsed, userMessage);
+
+  const hasCreateDraftNow =
+    !!parsed.reservationDraft &&
+    Object.keys(parsed.reservationDraft || {}).some((key) => {
+      const value = (parsed.reservationDraft as Record<string, unknown>)[key];
+      if (value === null || value === undefined) return false;
+      if (typeof value === "string") return value.trim().length > 0;
+      return true;
+    });
+
+  const isCreateIntentNow =
+    parsed.type === "create_reservation" || hasCreateDraftNow;
+
   const isModifyIntentNow =
-    !isCancelIntentNow && isModificationIntent(parsed, userMessage);
+    !isCancelIntentNow &&
+    !isCreateIntentNow &&
+    isModificationIntent(parsed, userMessage);
 
   if (isCancelIntentNow) {
     return startReservationCancelFlow(args);
