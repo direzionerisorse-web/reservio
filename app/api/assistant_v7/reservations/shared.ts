@@ -60,6 +60,13 @@ export type PendingReservationCancelSelectionFlow = {
   originalUserMessage?: string;
 };
 
+export type PendingReservationDuplicateCreateFlow = {
+  restaurantId: string;
+  draft: ReservationDraft;
+  duplicateCandidate: ReservationRowLite;
+  originalUserMessage?: string;
+};
+
 export type ReservationLookupHints = {
   name?: string;
   phone?: string;
@@ -320,6 +327,10 @@ export function isSelectReservationToCancelFlow(flow: any) {
   return getFlowType(flow) === "select_reservation_to_cancel";
 }
 
+export function isConfirmReservationDuplicateCreateFlow(flow: any) {
+  return getFlowType(flow) === "confirm_reservation_duplicate_create";
+}
+
 export function isAffirmativeUserMessage(message: string) {
   const text = normalizeUserMessageForOps(message).toLowerCase();
   if (!text) return false;
@@ -375,6 +386,58 @@ export function isNegativeUserMessage(message: string) {
       compact,
     ) && compact.length <= 60
   );
+}
+
+export function isDuplicateReservationCreateAsNewMessage(message: string) {
+  const compact = normalizeUserMessageForOps(message)
+    .toLowerCase()
+    .replace(/[.!?,;:]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!compact) return false;
+
+  const exact = new Set([
+    "nuova",
+    "è nuova",
+    "e nuova",
+    "nuova prenotazione",
+    "è una nuova prenotazione",
+    "e una nuova prenotazione",
+    "registrala come nuova",
+    "salvala come nuova",
+  ]);
+
+  if (exact.has(compact)) return true;
+
+  return /\b(nuova|nuova prenotazione|registrala come nuova|salvala come nuova)\b/.test(
+    compact,
+  );
+}
+
+export function isDuplicateReservationCreateAbortMessage(message: string) {
+  const compact = normalizeUserMessageForOps(message)
+    .toLowerCase()
+    .replace(/[.!?,;:]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!compact) return false;
+
+  const exact = new Set([
+    "doppione",
+    "è un doppione",
+    "e un doppione",
+    "non registrarla",
+    "non salvarla",
+    "lascia stare è doppione",
+    "è duplicata",
+    "e duplicata",
+  ]);
+
+  if (exact.has(compact)) return true;
+
+  return /\b(doppione|duplicat|non registrarla|non salvarla)\b/.test(compact);
 }
 
 export function isModificationIntent(parsed: ParsedIntent, userMessage: string) {

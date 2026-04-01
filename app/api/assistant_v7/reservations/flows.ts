@@ -1,11 +1,12 @@
 // app/api/assistant_v7/reservations/flows.ts
 
 import type { ParsedIntent } from "../2_nlp_and_parsing";
-import type { AssistantReply, ReservationDraft } from "../1_core";
+import type { AssistantReply, ReservationDraft, AssistantAction } from "../1_core";
 
 import {
   PendingReservationCancelFlow,
   PendingReservationCancelSelectionFlow,
+  PendingReservationDuplicateCreateFlow,
   PendingReservationSelectionFlow,
   PendingReservationUpdateFlow,
   ReservationRowLite,
@@ -13,7 +14,10 @@ import {
   isAffirmativeUserMessage,
   isCancellationIntent,
   isConfirmReservationCancelFlow,
+  isConfirmReservationDuplicateCreateFlow,
   isConfirmReservationUpdateFlow,
+  isDuplicateReservationCreateAbortMessage,
+  isDuplicateReservationCreateAsNewMessage,
   isModificationIntent,
   isNegativeUserMessage,
   isSelectReservationToCancelFlow,
@@ -68,14 +72,50 @@ type HandleFlowsArgs = {
   operations?: OperatorOperationsMetaLike;
 };
 
+function normalizeUiPath(v?: string | null) {
+  return String(v || "").trim().toLowerCase();
+}
+
+function shouldRouteToReservations(uiContext?: any) {
+  const pageKey = normalizeUiPath(uiContext?.pageKey);
+  const moduleKey = normalizeUiPath(uiContext?.moduleKey);
+  const pathname = normalizeUiPath(uiContext?.pathname);
+
+  return !(
+    pageKey === "reservations" ||
+    pageKey === "prenotazioni" ||
+    pageKey === "reservation_form" ||
+    moduleKey === "reservations" ||
+    moduleKey === "prenotazioni" ||
+    moduleKey === "reservation_form" ||
+    pathname.includes("/admin/reservations") ||
+    pathname.includes("/admin/prenotazioni")
+  );
+}
+
+function reservationModuleAction(
+  currentReply?: AssistantReply | null,
+  uiContext?: any,
+): AssistantAction {
+  if (!shouldRouteToReservations(uiContext)) {
+    return currentReply?.action || { type: "none" };
+  }
+
+  return {
+    type: "navigate",
+    target: "/admin/reservations/manage",
+  };
+}
+
 function buildSimpleReply(
   answer: string,
   currentReply?: AssistantReply | null,
   extras?: Record<string, any>,
+  action?: AssistantAction,
 ): AssistantReplyLike {
   return {
     answer: sanitizeFinalReservationAnswer(answer) || answer,
-    action: currentReply?.action || { type: "none" },
+    action: action || currentReply?.action || { type: "none" },
     meta: {
       ...(currentReply?.meta || {}),
       ...(extras || {}),
@@ -184,16 +224,10 @@ export function buildReservationUpdatePatchFromDraft(args: {
   if (typeof normalized.pax === "number" && normalized.pax > 0) {
     patch.pax = normalized.pax;
   }
-  if (
-    typeof normalized.adults === "number" ||
-    normalized.adults === null
-  ) {
+  if (typeof normalized.adults === "number" || normalized.adults === null) {
     patch.adults = normalized.adults ?? null;
   }
-  if (
-    typeof normalized.children === "number" ||
-    normalized.children === null
-  ) {
+  if (typeof normalized.children === "number" || normalized.children === null) {
     patch.children = normalized.children ?? null;
   }
 
@@ -208,6 +242,216 @@ export function hasReservationUpdatePatch(
 ): boolean {
   const normalized = normalizeReservationPatch(patch ?? {});
   return Object.keys(normalized).length > 0;
+}
+
+async function handleConfirmDuplicateReservationCreateFlow(
+  args: HandleFlowsArgs,
+): Promise<AssistantReplyLike | null> {
+  const flow = args.activeFlow;
+  if (!isConfirmReservationDuplicateCreateFlow(flow)) return null;
+
+  const pending = (flow?.data || null) as PendingReservationDuplicateCreateFlow | null;
+  const restaurantId = String(args.restaurantId || "").trim();
+
+  if (
+    !restaurantId ||
+    !pending ||
+    !pending.restaurantId ||
+    String(pending.restaurantId) !== restaurantId ||
+    !pending.draft
+  ) {
+    return buildSimpleReply(
+      "Non ho più una verifica duplicato affidabile aperta. Dimmi di nuovo i dati della prenotazione e riparto subito.",
+      args.reply,
+      { flowSuggested: { type: "none" } },
+      reservationModuleAction(args.reply, args.effective?.uiContext),
+    );
+  }
+
+  const wantsCreateAsNew =
+    isDuplicateReservationCreateAsNewMessage(args.userMessage) ||
+    (isAffirmativeUserMessage(args.userMessage) &&
+      !isDuplicateReservationCreateAbortMessage(args.userMessage));
+
+  const wantsAbortAsDuplicate =
+    isDuplicateReservationCreateAbortMessage(args.userMessage) ||
+    isNegativeUserMessage(args.userMessage);
+
+  if (wantsAbortAsDuplicate) {
+    const duplicateInfo = pending.duplicateCandidate
+      ? formatReservationLiteForUser(pending.duplicateCandidate)
+      : "";
+
+    const answerLines = [
+      "Va bene, non registro una nuova prenotazione.",
+      duplicateInfo ? `\nPrenotazione già presente:\n\n${duplicateInfo}` : "",
+      "",
+      "Se devi ancora avvisare il cliente, posso restare sul flusso prenotazioni senza creare un doppione.",
+    ].filter(Boolean);
+
+    return buildSimpleReply(
+      answerLines.join("\n"),
+      args.reply,
+      {
+        duplicateReservationHandled: true,
+        duplicateReservationAborted: true,
+        duplicateReservationCandidate: pending.duplicateCandidate,
+        flowSuggested: { type: "none" },
+      },
+      reservationModuleAction(args.reply, args.effective?.uiContext),
+    );
+  }
+
+  if (wantsCreateAsNew) {
+    const createResult = await createReservationFromDraft({
+      draft: pending.draft,
+      restaurantId,
+      autoSendWhatsApp: !!args.effective?.autoSendWhatsApp,
+    });
+
+    if (!createResult.ok) {
+      if (createResult.missing) {
+        if (args.operations) {
+          args.operations.reservationMissingFields = createResult.missing;
+        }
+
+        return buildSimpleReply(
+          `Ho mantenuto il flusso prenotazione attivo, ma per salvarla come nuova mi mancano ancora: ${createResult.missing.join(", ")}.`,
+          args.reply,
+          {
+            reservationMissingFields: createResult.missing,
+            flowSuggested: {
+              type: "confirm_reservation_duplicate_create",
+              data: pending,
+            },
+          },
+          reservationModuleAction(args.reply, args.effective?.uiContext),
+        );
+      }
+
+      if (createResult.error && args.operations) {
+        args.operations.errors.push(createResult.error);
+      }
+
+      return buildSimpleReply(
+        "⚠️ Non sono riuscita a registrarla come nuova prenotazione in modo affidabile. Controllo da rifare prima di confermare il cliente.",
+        args.reply,
+        {
+          reservationCreateError: createResult.error || true,
+          flowSuggested: { type: "none" },
+        },
+        reservationModuleAction(args.reply, args.effective?.uiContext),
+      );
+    }
+
+    if (args.operations && createResult.id) {
+      args.operations.createdReservationId = createResult.id;
+    }
+
+    if (args.operations && createResult.whatsappMessageId) {
+      args.operations.whatsappMessageId = createResult.whatsappMessageId;
+    }
+
+    const baseAnswer = buildReservationCreatedAnswer({
+      baseAnswer: "✅ Ho registrato la prenotazione come nuova.",
+      reservationId: String(createResult.id || ""),
+      draft: pending.draft,
+    });
+
+    const finalAnswer = sanitizeFinalReservationAnswer(
+      [
+        baseAnswer,
+        "",
+        buildReservationPostCreateOperationalNotes({
+          qrReady: createResult.qrReady,
+          manualCustomerConfirmationReady:
+            createResult.manualCustomerConfirmationReady,
+          notificationRequested: createResult.notificationRequested,
+          notificationStage: createResult.notificationStage,
+        }),
+      ].join("\n"),
+    );
+
+    const action: AssistantAction =
+      createResult.whatsappUrl && createResult.customerPhone
+        ? {
+            type: "open_whatsapp",
+            url: createResult.whatsappUrl,
+            target: "_blank",
+          }
+        : reservationModuleAction(args.reply, args.effective?.uiContext);
+
+    return {
+      answer: finalAnswer,
+      action,
+      meta: {
+        ...(args.reply?.meta || {}),
+        reservationId: createResult.id,
+        autoWhatsApp: !!args.effective?.autoSendWhatsApp,
+        reservationSaved: true,
+        internalReservationSaved: true,
+        qrReady: createResult.qrReady ?? false,
+        qrUrl: createResult.qrUrl ?? null,
+        qrImageUrl: createResult.qrImageUrl ?? null,
+        customerPhone: createResult.customerPhone ?? null,
+        whatsappText: createResult.whatsappText ?? null,
+        whatsappUrl: createResult.whatsappUrl ?? null,
+        whatsappMessageId: createResult.whatsappMessageId ?? null,
+        manualCustomerConfirmationReady:
+          createResult.manualCustomerConfirmationReady ?? false,
+        notificationRequested: createResult.notificationRequested ?? false,
+        notificationSent: createResult.notificationSent ?? false,
+        notificationStage: createResult.notificationStage ?? "not_requested",
+        notificationMethod: createResult.notificationMethod ?? null,
+        customerConfirmationPending:
+          createResult.notificationStage === "sent" ? false : true,
+        customerConfirmationMode:
+          createResult.notificationRequested
+            ? createResult.notificationStage === "sent"
+              ? "provider_sent"
+              : createResult.notificationStage === "failed"
+                ? "provider_failed_manual_fallback"
+                : "auto_requested_pending_verification"
+            : createResult.manualCustomerConfirmationReady
+              ? "manual_ready"
+              : "manual_required",
+        reservationPostCreateStage:
+          createResult.notificationStage === "sent"
+            ? "saved_internal_and_customer_confirmed"
+            : createResult.notificationRequested
+              ? "saved_internal_provider_pending_or_failed"
+              : createResult.manualCustomerConfirmationReady
+                ? "saved_internal_manual_confirmation_ready"
+                : "saved_internal_pending_customer_confirmation",
+        reservationStatus: createResult.reservationStatus ?? null,
+        reservationDraftFinal: {
+          name: pending.draft.name || "",
+          phone: pending.draft.phone || "",
+          date: pending.draft.date || "",
+          time: pending.draft.time || "",
+          pax:
+            pending.draft.pax ??
+            ((pending.draft.adults ?? 0) + (pending.draft.children ?? 0) || 1),
+          area: pending.draft.area || "",
+        },
+        duplicateReservationHandled: true,
+        duplicateReservationOverriddenAsNew: true,
+        flowSuggested: { type: "none" },
+      },
+    } as AssistantReplyLike;
+  }
+
+  return buildSimpleReply(
+    "Ho la verifica duplicato ancora aperta. Dimmi solo: nuova prenotazione oppure doppione.",
+    args.reply,
+    {
+      flowSuggested: {
+        type: "confirm_reservation_duplicate_create",
+        data: pending,
+      },
+    },
+    reservationModuleAction(args.reply, args.effective?.uiContext),
+  );
 }
 
 async function handleConfirmReservationUpdateFlow(
@@ -846,7 +1090,17 @@ async function maybeHandleReservationCreate(
             pax: top.pax,
             area: top.area,
           },
+          flowSuggested: {
+            type: "confirm_reservation_duplicate_create",
+            data: {
+              restaurantId,
+              draft: args.draft,
+              duplicateCandidate: top,
+              originalUserMessage: args.userMessage,
+            } satisfies PendingReservationDuplicateCreateFlow,
+          },
         },
+        reservationModuleAction(args.reply, args.effective?.uiContext),
       );
     }
   }
@@ -866,9 +1120,14 @@ async function maybeHandleReservationCreate(
         ? `${currentAnswer}\n\nPer completare la prenotazione mi mancano: ${createResult.missing.join(", ")}.`
         : `Per completare la prenotazione mi mancano: ${createResult.missing.join(", ")}.`;
 
-      return buildSimpleReply(finalAnswer, args.reply, {
-        reservationMissingFields: createResult.missing,
-      });
+      return buildSimpleReply(
+        finalAnswer,
+        args.reply,
+        {
+          reservationMissingFields: createResult.missing,
+        },
+        reservationModuleAction(args.reply, args.effective?.uiContext),
+      );
     }
 
     if (createResult.error && operations) {
@@ -879,6 +1138,7 @@ async function maybeHandleReservationCreate(
       "⚠️ Non sono riuscita a registrare la prenotazione nel sistema in modo affidabile. Controllo da rifare prima di confermarla al cliente.",
       args.reply,
       { reservationCreateError: createResult.error || true },
+      reservationModuleAction(args.reply, args.effective?.uiContext),
     );
   }
 
@@ -910,9 +1170,18 @@ async function maybeHandleReservationCreate(
     ].join("\n"),
   );
 
+  const action: AssistantAction =
+    createResult.whatsappUrl && createResult.customerPhone
+      ? {
+          type: "open_whatsapp",
+          url: createResult.whatsappUrl,
+          target: "_blank",
+        }
+      : reservationModuleAction(args.reply, args.effective?.uiContext);
+
   return {
     answer: finalAnswer,
-    action: args.reply?.action || { type: "none" },
+    action,
     meta: {
       ...(args.reply?.meta || {}),
       reservationId: createResult.id,
@@ -933,9 +1202,7 @@ async function maybeHandleReservationCreate(
       notificationStage: createResult.notificationStage ?? "not_requested",
       notificationMethod: createResult.notificationMethod ?? null,
       customerConfirmationPending:
-        createResult.notificationStage === "sent"
-          ? false
-          : true,
+        createResult.notificationStage === "sent" ? false : true,
       customerConfirmationMode:
         createResult.notificationRequested
           ? createResult.notificationStage === "sent"
@@ -965,6 +1232,7 @@ async function maybeHandleReservationCreate(
           ((args.draft.adults ?? 0) + (args.draft.children ?? 0) || 1),
         area: args.draft.area || "",
       },
+      flowSuggested: { type: "none" },
     },
   } as AssistantReplyLike;
 }
@@ -975,6 +1243,9 @@ export async function handleReservationFlows(
   const flow = args.activeFlow;
   const parsed = args.parsed;
   const userMessage = args.userMessage;
+
+  const confirmDuplicateCreate = await handleConfirmDuplicateReservationCreateFlow(args);
+  if (confirmDuplicateCreate) return confirmDuplicateCreate;
 
   const confirmUpdate = await handleConfirmReservationUpdateFlow(args);
   if (confirmUpdate) return confirmUpdate;

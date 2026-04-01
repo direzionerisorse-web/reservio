@@ -117,6 +117,34 @@ function hasExplicitCreateReservationIntent(msg: string) {
   );
 }
 
+function canonicalizeAreaCandidate(raw: string | null | undefined): string | undefined {
+  const candidate = normalizeText(String(raw || ""));
+  if (!candidate) return undefined;
+
+  for (const [key, canonical] of Object.entries(AREA_KEYWORDS)) {
+    if (includesWholeWord(candidate, key)) return canonical;
+  }
+
+  for (const [logicalArea, aliases] of Object.entries(AREA_ALIASES)) {
+    if (includesWholeWord(candidate, logicalArea)) {
+      return AREA_KEYWORDS[logicalArea] || logicalArea.toUpperCase();
+    }
+
+    for (const alias of aliases) {
+      if (includesWholeWord(candidate, alias)) {
+        return AREA_KEYWORDS[logicalArea] || logicalArea.toUpperCase();
+      }
+    }
+  }
+
+  const cleaned = String(raw || "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toUpperCase();
+
+  return cleaned || undefined;
+}
+
 export function normalizeText(raw: string) {
   return stripDiacritics(
     String(raw || "")
@@ -669,7 +697,7 @@ function detectAreaQuery(raw: string): ParsedIntent | null {
 
     return {
       type: "area_status",
-      targetArea: logicalArea.toUpperCase(),
+      targetArea: AREA_KEYWORDS[logicalArea] || logicalArea.toUpperCase(),
       confidence: 0.95,
       debug: ["area_status", logicalArea],
     };
@@ -683,11 +711,23 @@ function detectAreaQuery(raw: string): ParsedIntent | null {
 // ============================================================
 
 function extractPhone(msg: string, debug: string[]) {
-  const m = msg.match(/(\+?\d[\d\s-]{7,}\d)/);
-  if (!m?.[1]) return undefined;
-  const phone = m[1].replace(/\s+/g, "").trim();
-  debug.push(`phone:${phone}`);
-  return phone;
+  const compact = String(msg || "");
+  const matches = compact.match(/(?:^|[^\d+])(\+?\d(?:[\s-]?\d){7,14})(?=$|[^\d])/g) || [];
+
+  for (const rawMatch of matches) {
+    const candidate = String(rawMatch || "")
+      .replace(/^[^\d+]+/, "")
+      .trim();
+
+    const digitsOnly = candidate.replace(/[^\d]/g, "");
+    if (digitsOnly.length < 8 || digitsOnly.length > 15) continue;
+
+    const phone = candidate.replace(/\s+/g, "").trim();
+    debug.push(`phone:${phone}`);
+    return phone;
+  }
+
+  return undefined;
 }
 
 function extractPax(msg: string, debug: string[]) {
@@ -774,18 +814,19 @@ function extractTime(msg: string, debug: string[]) {
 }
 
 function extractArea(msg: string, debug: string[]) {
-  for (const [key] of Object.entries(AREA_KEYWORDS)) {
+  for (const [key, canonical] of Object.entries(AREA_KEYWORDS)) {
     if (includesWholeWord(msg, key)) {
-      debug.push(`area_raw:${key}`);
-      return key;
+      debug.push(`area_raw:${key}→${canonical}`);
+      return canonical;
     }
   }
 
   for (const area in AREA_ALIASES) {
     for (const alias of AREA_ALIASES[area]) {
       if (includesWholeWord(msg, alias)) {
-        debug.push(`area_alias_raw:${alias}`);
-        return alias;
+        const canonical = AREA_KEYWORDS[area] || area.toUpperCase();
+        debug.push(`area_alias_raw:${alias}→${canonical}`);
+        return canonical;
       }
     }
   }
@@ -801,9 +842,11 @@ function extractArea(msg: string, debug: string[]) {
     const candidate = String(match?.[1] || "")
       .trim()
       .replace(/\s+/g, " ");
-    if (candidate) {
-      debug.push(`area_generic_raw:${candidate}`);
-      return candidate;
+
+    const canonical = canonicalizeAreaCandidate(candidate);
+    if (canonical) {
+      debug.push(`area_generic_raw:${candidate}→${canonical}`);
+      return canonical;
     }
   }
 
@@ -829,7 +872,7 @@ function formatNameCandidate(raw: string) {
 function extractResidualNameCandidate(raw: string, debug: string[]) {
   let work = ` ${String(raw || "")} `;
 
-  work = work.replace(/(\+?\d[\d\s-]{7,}\d)/g, " ");
+  work = work.replace(/(\+?\d(?:[\s-]?\d){7,14})/g, " ");
   work = work.replace(/\b\d{1,2}[:.]\d{2}\b/g, " ");
   work = work.replace(/\balle\s+\d{1,2}\b/gi, " ");
   work = work.replace(/\b(oggi|domani|dopodomani|stasera)\b/gi, " ");
@@ -910,7 +953,7 @@ function extractName(raw: string, debug: string[]) {
 
   const beforePhone =
     raw.match(
-      /(?:^|[\s,;:-])(?!oggi\b|domani\b|dopodomani\b|stasera\b)([A-Za-zÀ-ÿ'’-]{2,}(?:\s+[A-Za-zÀ-ÿ'’-]{2,})?)\s+(\+?\d[\d\s-]{7,}\d)/i,
+      /(?:^|[\s,;:-])(?!oggi\b|domani\b|dopodomani\b|stasera\b)([A-Za-zÀ-ÿ'’-]{2,}(?:\s+[A-Za-zÀ-ÿ'’-]{2,})?)\s+(\+?\d(?:[\s-]?\d){7,14})/i,
     ) || null;
 
   if (beforePhone?.[1]) {
@@ -970,7 +1013,7 @@ export function parseReservationLikeMessage(
   const time = extractTime(msg, debug);
   const { pax, adults, children } = extractPax(msg, debug);
   const area = extractArea(msg, debug);
-  const phone = extractPhone(msg, debug);
+  const phone = extractPhone(rawMessage, debug);
   const name = extractName(rawMessage, debug);
 
   const draft: ReservationDraft = {
@@ -1085,7 +1128,7 @@ export function parseReservationFollowUpLikeMessage(
   const time = extractTime(msg, debug);
   const { pax, adults, children } = extractPax(msg, debug);
   const area = extractArea(msg, debug);
-  const phone = extractPhone(msg, debug);
+  const phone = extractPhone(rawMessage, debug);
   const strictName = extractName(rawMessage, debug);
   const looseName = strictName || extractLooseName(rawMessage, debug);
 

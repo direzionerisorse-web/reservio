@@ -15,6 +15,7 @@ import {
   buildReply,
   getActiveFlow,
   notificationManager,
+  setConversationContext,
 } from "./1_core";
 
 import { ParsedIntent } from "./2_nlp_and_parsing";
@@ -24,15 +25,10 @@ import {
   processUserMessageWithGroqBrain,
 } from "./3_groq_and_rag";
 
+import { buildReservationCreatedAnswer } from "./reservations/formatters";
 import {
-  findPotentialDuplicateReservations,
-} from "./reservations/db";
-import {
-  buildReservationCreatedAnswer,
-} from "./reservations/formatters";
-import {
-  getFlowType,
   isConfirmReservationCancelFlow,
+  isConfirmReservationDuplicateCreateFlow,
   isConfirmReservationUpdateFlow,
   isSelectReservationToCancelFlow,
   isSelectReservationToModifyFlow,
@@ -43,9 +39,7 @@ import {
   normalizeDraftTimeValue,
   normalizeUserMessageForOps,
 } from "./reservations/shared";
-import {
-  handleReservationFlows,
-} from "./reservations/flows";
+import { handleReservationFlows } from "./reservations/flows";
 
 // ============================================================
 // TIPI DI I/O DEL LAYER OPERATIVO
@@ -867,6 +861,11 @@ export async function runAssistantOperatorV7(
     uiContext: options.uiContext ?? null,
   };
 
+  setConversationContext({
+    restaurant_id: effective.restaurantId ?? null,
+    session_id: effective.sessionId ?? null,
+  });
+
   const brain = await processUserMessageWithGroqBrain(normalizedUserMessage, {
     restaurantId: effective.restaurantId ?? null,
     sessionId: effective.sessionId ?? null,
@@ -961,7 +960,8 @@ export async function runAssistantOperatorV7(
     !isConfirmReservationUpdateFlow(activeFlow) &&
     !isSelectReservationToModifyFlow(activeFlow) &&
     !isConfirmReservationCancelFlow(activeFlow) &&
-    !isSelectReservationToCancelFlow(activeFlow)
+    !isSelectReservationToCancelFlow(activeFlow) &&
+    !isConfirmReservationDuplicateCreateFlow(activeFlow)
       ? ({ ...activeFlow.data } as ReservationDraft)
       : null;
 
@@ -991,7 +991,7 @@ export async function runAssistantOperatorV7(
     operations,
   });
 
-  if (reservationFlowReply && getFlowType(activeFlow)) {
+  if (reservationFlowReply) {
     return { reply: reservationFlowReply, brain, operations };
   }
 
@@ -1014,51 +1014,6 @@ export async function runAssistantOperatorV7(
   if (!draft) {
     operations.errors.push("Nessun draft prenotazione riconosciuto");
     return { reply, brain, operations };
-  }
-
-  if (effective.restaurantId) {
-    const duplicates = await findPotentialDuplicateReservations({
-      restaurantId: effective.restaurantId,
-      draft,
-    });
-
-    if (duplicates.length > 0) {
-      const top = duplicates[0];
-
-      reply = buildReply(
-        `⚠️ Ho trovato una prenotazione già presente molto simile.\n\n${top ? buildReservationCreatedAnswer({
-          baseAnswer: "",
-          reservationId: top.id,
-          draft: {
-            ...draft,
-            name: top.name || draft.name,
-            phone: top.phone || draft.phone,
-            date: top.date || draft.date,
-            time: top.time || draft.time,
-            pax: top.pax ?? draft.pax,
-            adults: top.adults ?? draft.adults,
-            children: top.children ?? draft.children,
-            area: top.area || draft.area,
-            notes: top.notes || draft.notes,
-          },
-        }) : ""}\n\nVuoi registrarla come nuova prenotazione oppure è un doppione?`,
-        { type: "none" },
-        {
-          ...(reply.meta || {}),
-          duplicateReservationCandidate: {
-            id: top.id,
-            name: top.name,
-            phone: top.phone,
-            date: top.date,
-            time: top.time,
-            pax: top.pax,
-            area: top.area,
-          },
-        },
-      );
-
-      return { reply, brain, operations };
-    }
   }
 
   const createResult = await createReservationFromDraft(draft, effective);
@@ -1186,10 +1141,10 @@ export async function runAssistantOperatorV7(
           type: "open_whatsapp",
           url: postInsertMeta.whatsappUrl,
           target: "_blank",
-        } as any)
+        } as const)
       : reply.action || { type: "none" };
 
-  reply = buildReply(finalAnswerLines.join("\n"), finalAction, {
+  reply = buildReply(finalAnswerLines.join("\n"), finalAction as any, {
     ...(reply.meta || {}),
     reservationId,
     autoWhatsApp: effective.autoSendWhatsApp,

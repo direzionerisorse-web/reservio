@@ -14,6 +14,7 @@ export type AssistantAction =
   | { type: "open_tables" }
   | { type: "open_calendar" }
   | { type: "open_analytics" }
+  | { type: "open_whatsapp"; url: string; target?: "_blank" | "_self" }
   | { type: "custom"; target: string; payload?: any };
 
 export interface AssistantReply {
@@ -30,6 +31,7 @@ export type FlowType =
   | "assign_table"
   | "confirm_reservation_update"
   | "select_reservation_to_modify"
+  | "confirm_reservation_duplicate_create"
   | "generic";
 
 export type ActiveFlow = null | {
@@ -232,10 +234,13 @@ function getScopedState(
 
   // Backup tenant-only per continuità se la sessione balla
   if (rid) {
-    _stateByKey.set(makeStateKey(rid, null), cloneScopedState(fresh, {
-      restaurant_id: rid,
-      session_id: undefined,
-    }));
+    _stateByKey.set(
+      makeStateKey(rid, null),
+      cloneScopedState(fresh, {
+        restaurant_id: rid,
+        session_id: undefined,
+      }),
+    );
   }
 
   touchLegacyConversationState(fresh);
@@ -439,9 +444,7 @@ export class NotificationManager {
       this.alerts = this.alerts.slice(-MAX_NOTIFICATION_ALERTS);
     }
 
-    console.log(
-      `[${type.toUpperCase()}] ${alert.title}: ${alert.message}`,
-    );
+    console.log(`[${type.toUpperCase()}] ${alert.title}: ${alert.message}`);
 
     return alert;
   }
