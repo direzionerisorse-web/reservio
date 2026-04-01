@@ -64,7 +64,6 @@ export interface GroqBrainResult {
   rawModelResponse?: any;
 }
 
-
 type DirectorContextSection = {
   status: "ready" | "partial" | "missing";
   facts: string[];
@@ -1265,22 +1264,104 @@ function hardenReservationDraftPatch(args: {
   };
 }
 
-function formatReservationFieldLabel(field: ReservationCriticalField): string {
+function pickPrimaryReservationClarificationField(
+  result: ReservationDraftHardeningResult,
+): ReservationEssentialField | null {
+  const priorityOrder: ReservationEssentialField[] = [
+    "date",
+    "time",
+    "name",
+    "phone",
+    "pax",
+  ];
+
+  const blocking = new Set<ReservationEssentialField>([
+    ...result.invalidFields,
+    ...result.ambiguousFields,
+    ...result.missingFields,
+  ]);
+
+  for (const field of priorityOrder) {
+    if (blocking.has(field)) return field;
+  }
+
+  return null;
+}
+
+function buildReservationClarificationLead(
+  field: ReservationEssentialField | null,
+  state?: ReservationFieldState,
+): string {
+  if (!field) {
+    return "Per registrarla bene mi serve ancora un dettaglio essenziale.";
+  }
+
+  if (state === "invalid" || state === "ambiguous") {
+    switch (field) {
+      case "date":
+        return "La data non mi torna ancora in modo abbastanza affidabile.";
+      case "time":
+        return "L'orario non mi torna ancora in modo abbastanza affidabile.";
+      case "name":
+        return "Il nome cliente non mi torna ancora in modo abbastanza affidabile.";
+      case "phone":
+        return "Il telefono non mi torna ancora in modo abbastanza affidabile.";
+      case "pax":
+        return "Il numero pax non mi torna ancora in modo abbastanza affidabile.";
+      default:
+        return "C'è un dato essenziale da sistemare meglio.";
+    }
+  }
+
   switch (field) {
-    case "name":
-      return "nome cliente";
-    case "phone":
-      return "telefono";
     case "date":
-      return "data";
+      return "Per proseguire mi serve solo il giorno.";
     case "time":
-      return "orario";
+      return "Per proseguire mi serve solo l'orario.";
+    case "name":
+      return "Per proseguire mi serve solo il nome cliente.";
+    case "phone":
+      return "Per proseguire mi serve solo il telefono.";
     case "pax":
-      return "pax";
-    case "area":
-      return "area";
+      return "Per proseguire mi serve solo il numero pax.";
     default:
-      return field;
+      return "Per proseguire mi serve solo un ultimo dato essenziale.";
+  }
+}
+
+function buildReservationSingleFieldQuestion(
+  field: ReservationEssentialField | null,
+  state?: ReservationFieldState,
+): string {
+  if (!field) {
+    return "Dimmi solo il dato da completare o correggere e proseguo.";
+  }
+
+  const needsCorrection = state === "invalid" || state === "ambiguous";
+
+  switch (field) {
+    case "date":
+      return needsCorrection
+        ? "Dimmi solo per quale giorno la vuoi."
+        : "Dimmi solo per quale giorno la vuoi.";
+    case "time":
+      return needsCorrection
+        ? "Dimmi solo l'orario."
+        : "Dimmi solo l'orario.";
+    case "name":
+      return needsCorrection
+        ? "Dimmi solo il nome cliente corretto."
+        : "Dimmi solo il nome cliente.";
+    case "phone":
+      return needsCorrection
+        ? "Dimmi solo il numero corretto."
+        : "Dimmi solo il numero di telefono.";
+    case "pax":
+      return needsCorrection
+        ? "Dimmi solo quante persone sono."
+        : "Dimmi solo quante persone sono.";
+    default:
+      return "Dimmi solo il dato da completare o correggere e proseguo.";
   }
 }
 
@@ -1306,27 +1387,15 @@ function buildReservationHardeningAnswer(args: {
   }
 
   if (!result.readyForConfirmation) {
-    const lines: string[] = [];
+    const primaryField = pickPrimaryReservationClarificationField(result);
+    const primaryState = primaryField ? result.fieldStates[primaryField] : undefined;
 
-    const allBlockingFields = [
-      ...result.missingFields,
-      ...result.invalidFields,
-      ...result.ambiguousFields,
+    const lines: string[] = [
+      buildReservationClarificationLead(primaryField, primaryState),
+      "",
+      "Quello che ho capito finora:",
+      ...summaryLines,
     ];
-
-    if (allBlockingFields.length) {
-      lines.push(
-        `Non la registro ancora: mi mancano o vanno sistemati questi dati essenziali: ${allBlockingFields
-          .map(formatReservationFieldLabel)
-          .join(", ")}.`,
-      );
-    } else {
-      lines.push("Non la registro ancora: alcuni dati essenziali non sono ancora abbastanza affidabili.");
-    }
-
-    lines.push("");
-    lines.push("Quello che ho capito finora:");
-    lines.push(...summaryLines);
 
     if (
       result.area.state !== "ok" &&
@@ -1334,16 +1403,12 @@ function buildReservationHardeningAnswer(args: {
       result.area.availableAreas.length
     ) {
       lines.push("");
-      lines.push(
-        `Area non confermata: "${result.area.raw}". Per ora non la uso come certa.`,
-      );
-      lines.push(
-        `Aree disponibili: ${result.area.availableAreas.join(", ")}.`,
-      );
+      lines.push(`Area non confermata: "${result.area.raw}". Per ora non la uso come certa.`);
+      lines.push(`Aree disponibili: ${result.area.availableAreas.join(", ")}.`);
     }
 
     lines.push("");
-    lines.push("Dimmi solo il dato da completare o correggere e proseguo.");
+    lines.push(buildReservationSingleFieldQuestion(primaryField, primaryState));
 
     return lines.join("\n");
   }
@@ -2710,7 +2775,6 @@ async function fetchUnifiedTutorContext(opts: {
     docsUsed,
   };
 }
-
 
 // ============================================================
 // CHIAMATA CHAT GROQ
