@@ -109,6 +109,14 @@ function hasReservationSignals(msg: string) {
   );
 }
 
+function hasExplicitCreateReservationIntent(msg: string) {
+  return /\b(aggiungi|inserisci|crea|prenota|prenotami|segnami|metti)\b/.test(
+    msg,
+  ) && /\b(prenotazione|prenotazione nuova|booking|tavolo|pax|persone|coperti|posti|a nome|telefono|domani|oggi|dopodomani|alle\s+\d{1,2})\b/.test(
+    msg,
+  );
+}
+
 export function normalizeText(raw: string) {
   return stripDiacritics(
     String(raw || "")
@@ -837,11 +845,12 @@ export function parseReservationLikeMessage(
   const msg = normalizeText(rawMessage);
   const debug: string[] = [];
 
-  if (!hasReservationSignals(msg)) {
+  const explicitCreateIntent = hasExplicitCreateReservationIntent(msg);
+  if (!hasReservationSignals(msg) && !explicitCreateIntent) {
     return null;
   }
 
-  if (hasOperationalContext(msg) && !/\bprenot|booking\b/.test(msg)) {
+  if (hasOperationalContext(msg) && !/\bprenot|booking\b/.test(msg) && !explicitCreateIntent) {
     const onlyWeakSignals =
       !/\bprenot|booking|a nome|telefono|cellulare|whatsapp\b/.test(msg) &&
       !/(\d{1,3})\s*(pax|persone|coperti|posti)/.test(msg);
@@ -880,11 +889,16 @@ export function parseReservationLikeMessage(
     (!!draft.name && !!draft.phone);
 
   const explicitlyBooking =
-    /\b(prenot|booking|nuova prenotazione|crea prenotazione)\b/.test(msg);
+    /\b(prenot|booking|nuova prenotazione|crea prenotazione)\b/.test(msg) ||
+    explicitCreateIntent;
 
   if (!explicitlyBooking && !hasStrongCombo && score < 0.48) {
     debug.push("reservation_blocked:low_signal");
     return null;
+  }
+
+  if (explicitCreateIntent) {
+    debug.push("reservation_create_explicit_intent");
   }
 
   return {
@@ -893,7 +907,7 @@ export function parseReservationLikeMessage(
     reservationDraft: draft,
     rawDate: date,
     rawTime: time,
-    confidence: Math.min(1, Math.max(0.35, score)),
+    confidence: Math.min(1, Math.max(explicitCreateIntent ? 0.72 : 0.35, score)),
     debug,
   };
 }
@@ -1019,22 +1033,22 @@ export function parseUserMessageHeuristics(message: string): ParsedIntent {
   }
 
   const sec = detectSectionShortcut(message);
-if (sec) return sec;
+  if (sec) return sec;
 
-const operational = detectOperationalFlows(message);
-if (operational) return operational;
+  const operational = detectOperationalFlows(message);
+  if (operational) return operational;
 
-const todayStatus = detectTodayStatusIntent(message);
-if (todayStatus) return todayStatus;
+  const todayStatus = detectTodayStatusIntent(message);
+  if (todayStatus) return todayStatus;
 
-const booking = parseReservationLikeMessage(message);
-if (booking) return booking;
+  const booking = parseReservationLikeMessage(message);
+  if (booking) return booking;
 
-const areaIntent = detectAreaQuery(message);
-if (areaIntent) return areaIntent;
+  const areaIntent = detectAreaQuery(message);
+  if (areaIntent) return areaIntent;
 
-const bs = detectHelpOrSmalltalk(message);
-if (bs) return bs;
+  const bs = detectHelpOrSmalltalk(message);
+  if (bs) return bs;
 
   return {
     type: "unknown",
