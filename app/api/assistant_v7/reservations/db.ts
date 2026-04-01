@@ -25,6 +25,22 @@ type CreateReservationResult = {
   id?: string;
   error?: string;
   missing?: string[];
+
+  qrUrl?: string | null;
+  qrImageUrl?: string | null;
+  qrReady?: boolean;
+
+  customerPhone?: string | null;
+  whatsappText?: string | null;
+  whatsappUrl?: string | null;
+  manualCustomerConfirmationReady?: boolean;
+
+  notificationMethod?: string | null;
+  notificationRequested?: boolean;
+  notificationSent?: boolean;
+  notificationStage?: "not_requested" | "requested" | "sent" | "failed";
+  reservationStatus?: string;
+  whatsappMessageId?: string | null;
 };
 
 type FindReservationArgs = {
@@ -393,18 +409,43 @@ export async function createReservationFromDraft(args: {
       };
     }
 
+    let postInsertResult:
+      | Awaited<ReturnType<typeof runReservationPostInsert>>
+      | null = null;
+
     try {
-      await runReservationPostInsert({
+      postInsertResult = await runReservationPostInsert({
         sb,
         reservationId,
         restaurantId,
-        sendWhatsApp: !!autoSendWhatsApp,
+        sendWhatsApp: Boolean(autoSendWhatsApp),
       });
     } catch (err) {
       console.warn("createReservationFromDraft post-insert warning:", err);
     }
 
-    return { ok: true, id: String(verifyRow.id) };
+    return {
+      ok: true,
+      id: String(verifyRow.id),
+
+      qrUrl: postInsertResult?.qrUrl ?? null,
+      qrImageUrl: postInsertResult?.qrImageUrl ?? null,
+      qrReady: postInsertResult?.qrReady ?? false,
+
+      customerPhone: postInsertResult?.customerPhone ?? normPhone(normalizedDraft.phone),
+      whatsappText: postInsertResult?.whatsappText ?? null,
+      whatsappUrl: postInsertResult?.whatsappUrl ?? null,
+      manualCustomerConfirmationReady:
+        postInsertResult?.manualCustomerConfirmationReady ?? false,
+
+      notificationMethod: postInsertResult?.notificationMethod ?? null,
+      notificationRequested: postInsertResult?.notificationRequested ?? false,
+      notificationSent: postInsertResult?.notificationSent ?? false,
+      notificationStage: postInsertResult?.notificationStage ?? "not_requested",
+      reservationStatus:
+        postInsertResult?.reservationStatus ?? String(verifyRow.status || "confirmed"),
+      whatsappMessageId: postInsertResult?.whatsappMessageId ?? null,
+    };
   } catch (err: any) {
     console.error("createReservationFromDraft exception:", err);
     return { ok: false, error: String(err?.message || err) };
