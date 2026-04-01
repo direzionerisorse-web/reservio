@@ -83,6 +83,31 @@ function buildSimpleReply(
   } as AssistantReplyLike;
 }
 
+function buildReservationPostCreateOperationalNotes(args: {
+  autoSendWhatsApp: boolean;
+}) {
+  const lines: string[] = [
+    "Stato operativo:",
+    "- Salvataggio interno: OK",
+  ];
+
+  if (args.autoSendWhatsApp) {
+    lines.push(
+      "- Conferma cliente: da verificare nel passaggio successivo di invio/notifica.",
+    );
+  } else {
+    lines.push(
+      "- Conferma cliente: non inviata automaticamente. Va gestita nel passaggio successivo.",
+    );
+  }
+
+  lines.push(
+    "- Nota: considero concluso solo il salvataggio interno. La conferma al cliente resta un passaggio separato.",
+  );
+
+  return lines.join("\n");
+}
+
 export function buildReservationUpdatePatchFromDraft(args: {
   original: ReservationRowLite;
   draft: ReservationDraft;
@@ -842,11 +867,21 @@ async function maybeHandleReservationCreate(
     operations.createdReservationId = createResult.id;
   }
 
-  const finalAnswer = buildReservationCreatedAnswer({
+  const baseAnswer = buildReservationCreatedAnswer({
     baseAnswer: args.reply?.answer,
     reservationId: String(createResult.id || ""),
     draft: args.draft,
   });
+
+  const finalAnswer = sanitizeFinalReservationAnswer(
+    [
+      baseAnswer,
+      "",
+      buildReservationPostCreateOperationalNotes({
+        autoSendWhatsApp: !!args.effective?.autoSendWhatsApp,
+      }),
+    ].join("\n"),
+  );
 
   return {
     answer: finalAnswer,
@@ -856,6 +891,13 @@ async function maybeHandleReservationCreate(
       reservationId: createResult.id,
       autoWhatsApp: !!args.effective?.autoSendWhatsApp,
       reservationSaved: true,
+      internalReservationSaved: true,
+      customerConfirmationPending: true,
+      customerConfirmationMode: !!args.effective?.autoSendWhatsApp
+        ? "auto_requested_pending_verification"
+        : "manual_required",
+      reservationPostCreateStage:
+        "saved_internal_pending_customer_confirmation",
       reservationDraftFinal: {
         name: args.draft.name || "",
         phone: args.draft.phone || "",
