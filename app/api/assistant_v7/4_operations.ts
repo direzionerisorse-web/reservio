@@ -287,6 +287,15 @@ function shouldTryAutoCreateReservation(args: {
   reply?: AssistantReply | null;
 }) {
   const parsed = args.parsed;
+  const parsedType = String(parsed?.type || "").trim().toLowerCase();
+
+  if (parsedType === "help" || parsedType === "smalltalk") {
+    return false;
+  }
+
+  if (args.reply?.meta?.reservationNeedsClarification) {
+    return false;
+  }
 
   const explicitCreate =
     parsed.type === "create_reservation" ||
@@ -341,6 +350,18 @@ function shouldAppendReservationMissingTail(reply?: AssistantReply | null) {
   }
 
   return true;
+}
+
+function readNormalizedReservationDraftFromReply(
+  reply?: AssistantReply | null,
+): ReservationDraft | null {
+  const raw = reply?.meta?.reservationDraftNormalized;
+
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return null;
+  }
+
+  return { ...(raw as ReservationDraft) };
 }
 
 // ============================================================
@@ -935,17 +956,24 @@ export async function runAssistantOperatorV7(
     effective.sessionId ?? null,
   );
 
-  const draft = mergeReservationDrafts(
+  const activeFlowDraft =
     activeFlow?.data &&
-      !isConfirmReservationUpdateFlow(activeFlow) &&
-      !isSelectReservationToModifyFlow(activeFlow) &&
-      !isConfirmReservationCancelFlow(activeFlow) &&
-      !isSelectReservationToCancelFlow(activeFlow)
+    !isConfirmReservationUpdateFlow(activeFlow) &&
+    !isSelectReservationToModifyFlow(activeFlow) &&
+    !isConfirmReservationCancelFlow(activeFlow) &&
+    !isSelectReservationToCancelFlow(activeFlow)
       ? ({ ...activeFlow.data } as ReservationDraft)
-      : null,
-    parsed.reservationDraft
-      ? ({ ...parsed.reservationDraft } as ReservationDraft)
-      : null,
+      : null;
+
+  const parsedDraft = parsed.reservationDraft
+    ? ({ ...parsed.reservationDraft } as ReservationDraft)
+    : null;
+
+  const replyNormalizedDraft = readNormalizedReservationDraftFromReply(reply);
+
+  const draft = mergeReservationDrafts(
+    mergeReservationDrafts(activeFlowDraft, parsedDraft),
+    replyNormalizedDraft,
   );
 
   // ==========================================================

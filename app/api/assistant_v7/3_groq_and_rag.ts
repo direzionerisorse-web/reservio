@@ -1423,16 +1423,143 @@ function buildReservationHardeningAnswer(args: {
   ].join("\n");
 }
 
+function isPlainObject(value: unknown): value is Record<string, any> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+function stripUndefinedDeep<T extends Record<string, any>>(obj: T | null | undefined) {
+  const out: Record<string, any> = {};
+
+  for (const [key, value] of Object.entries(obj || {})) {
+    if (value === undefined) continue;
+
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      const nested = stripUndefinedDeep(value as Record<string, any>);
+      out[key] = nested;
+      continue;
+    }
+
+    out[key] = value;
+  }
+
+  return out as T;
+}
+
+function cleanReservationMergePatch<T extends Record<string, any>>(
+  obj: T | null | undefined,
+): Partial<T> {
+  const out: Record<string, any> = {};
+
+  for (const [key, rawValue] of Object.entries(obj || {})) {
+    if (rawValue === undefined || rawValue === null) continue;
+
+    if (typeof rawValue === "string") {
+      const trimmed = rawValue.trim();
+      if (!trimmed) continue;
+      out[key] = trimmed;
+      continue;
+    }
+
+    if (Array.isArray(rawValue)) {
+      if (!rawValue.length) continue;
+      out[key] = rawValue;
+      continue;
+    }
+
+    if (isPlainObject(rawValue)) {
+      const nested = cleanReservationMergePatch(rawValue);
+      if (!Object.keys(nested).length) continue;
+      out[key] = nested;
+      continue;
+    }
+
+    out[key] = rawValue;
+  }
+
+  return out as Partial<T>;
+}
+
+function hasMeaningfulReservationValue(value: unknown): boolean {
+  if (value === undefined || value === null) return false;
+
+  if (typeof value === "string") {
+    return value.trim().length > 0;
+  }
+
+  if (Array.isArray(value)) {
+    return value.length > 0;
+  }
+
+  if (isPlainObject(value)) {
+    return Object.keys(cleanReservationMergePatch(value)).length > 0;
+  }
+
+  return true;
+}
+
+function mergeReservationDraftSafe(parts: Array<Record<string, any> | null | undefined>) {
+  const merged: Record<string, any> = {};
+
+  for (const part of parts) {
+    const cleanedPart = cleanReservationMergePatch(
+      stripUndefinedDeep((part || {}) as Record<string, any>),
+    );
+
+    for (const [key, value] of Object.entries(cleanedPart)) {
+      if (!hasMeaningfulReservationValue(value)) continue;
+      merged[key] = value;
+    }
+  }
+
+  return merged;
+}
+
+function hasMeaningfulReservationPatchObject(value: unknown): boolean {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+
+  return (
+    Object.keys(
+      cleanReservationMergePatch(value as Record<string, any>),
+    ).length > 0
+  );
+}
+
 function isReservationFlowCandidate(
   parsed: ParsedIntent,
   modelJson: ModelPlannedReply,
 ) {
-  return (
-    parsed.type === "create_reservation" ||
-    modelJson.flow?.type === "create_reservation" ||
-    modelJson.flow?.type === "modify_reservation" ||
-    !!modelJson.reservationDraftPatch
+  const parsedType = String(parsed?.type || "").trim().toLowerCase();
+  const hasParsedDraft = hasMeaningfulReservationPatchObject(
+    parsed?.reservationDraft,
   );
+  const hasModelDraftPatch = hasMeaningfulReservationPatchObject(
+    modelJson?.reservationDraftPatch,
+  );
+  const modelFlowType = String(modelJson?.flow?.type || "")
+    .trim()
+    .toLowerCase();
+
+  if (parsedType === "help" || parsedType === "smalltalk") {
+    return hasParsedDraft || hasModelDraftPatch;
+  }
+
+  if (parsedType === "create_reservation" || parsedType === "modify_reservation") {
+    return true;
+  }
+
+  if (hasParsedDraft || hasModelDraftPatch) {
+    return true;
+  }
+
+  if (
+    (modelFlowType === "create_reservation" ||
+      modelFlowType === "modify_reservation") &&
+    (hasParsedDraft || hasModelDraftPatch)
+  ) {
+    return true;
+  }
+
+  return false;
 }
 
 // ============================================================
@@ -2814,97 +2941,6 @@ async function callGroqChat(
   return (await res.json()) as GroqChatCompletionResponse;
 }
 
-function stripUndefinedDeep<T extends Record<string, any>>(obj: T | null | undefined) {
-  const out: Record<string, any> = {};
-
-  for (const [key, value] of Object.entries(obj || {})) {
-    if (value === undefined) continue;
-
-    if (value && typeof value === "object" && !Array.isArray(value)) {
-      const nested = stripUndefinedDeep(value as Record<string, any>);
-      out[key] = nested;
-      continue;
-    }
-
-    out[key] = value;
-  }
-
-  return out as T;
-}
-
-function isPlainObject(value: unknown): value is Record<string, any> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
-
-function hasMeaningfulReservationValue(value: unknown): boolean {
-  if (value === undefined || value === null) return false;
-
-  if (typeof value === "string") {
-    return value.trim().length > 0;
-  }
-
-  if (Array.isArray(value)) {
-    return value.length > 0;
-  }
-
-  if (isPlainObject(value)) {
-    return Object.keys(cleanReservationMergePatch(value)).length > 0;
-  }
-
-  return true;
-}
-
-function cleanReservationMergePatch<T extends Record<string, any>>(
-  obj: T | null | undefined,
-): Partial<T> {
-  const out: Record<string, any> = {};
-
-  for (const [key, rawValue] of Object.entries(obj || {})) {
-    if (rawValue === undefined || rawValue === null) continue;
-
-    if (typeof rawValue === "string") {
-      const trimmed = rawValue.trim();
-      if (!trimmed) continue;
-      out[key] = trimmed;
-      continue;
-    }
-
-    if (Array.isArray(rawValue)) {
-      if (!rawValue.length) continue;
-      out[key] = rawValue;
-      continue;
-    }
-
-    if (isPlainObject(rawValue)) {
-      const nested = cleanReservationMergePatch(rawValue);
-      if (!Object.keys(nested).length) continue;
-      out[key] = nested;
-      continue;
-    }
-
-    out[key] = rawValue;
-  }
-
-  return out as Partial<T>;
-}
-
-function mergeReservationDraftSafe(parts: Array<Record<string, any> | null | undefined>) {
-  const merged: Record<string, any> = {};
-
-  for (const part of parts) {
-    const cleanedPart = cleanReservationMergePatch(
-      stripUndefinedDeep((part || {}) as Record<string, any>),
-    );
-
-    for (const [key, value] of Object.entries(cleanedPart)) {
-      if (!hasMeaningfulReservationValue(value)) continue;
-      merged[key] = value;
-    }
-  }
-
-  return merged;
-}
-
 // ============================================================
 // ENTRYPOINT: MOTORE COMPLETO
 // ============================================================
@@ -3386,6 +3422,11 @@ export async function processUserMessageWithGroqBrain(
         availableAreas: reservationHardening.area.availableAreas,
         matchedCandidates: reservationHardening.area.matchedCandidates,
       },
+    };
+
+    meta.reservationDraftNormalized = {
+      ...reservationHardening.normalizedPatch,
+      source: "chat",
     };
 
     if (reservationHardening.canPatchFlow) {
