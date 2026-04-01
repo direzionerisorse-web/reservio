@@ -1,0 +1,909 @@
+// app/api/assistant_v7/reservations/flows.ts
+
+import type { ParsedIntent } from "../2_nlp_and_parsing";
+import type { AssistantReply, ReservationDraft } from "../1_core";
+
+import {
+  PendingReservationCancelFlow,
+  PendingReservationCancelSelectionFlow,
+  PendingReservationSelectionFlow,
+  PendingReservationUpdateFlow,
+  ReservationRowLite,
+  ReservationUpdatePatch,
+  isAffirmativeUserMessage,
+  isCancellationIntent,
+  isConfirmReservationCancelFlow,
+  isConfirmReservationUpdateFlow,
+  isModificationIntent,
+  isNegativeUserMessage,
+  isSelectReservationToCancelFlow,
+  isSelectReservationToModifyFlow,
+  mergeReservationDrafts,
+  normalizeReservationPatch,
+  pickCandidateFromSelection,
+} from "./shared";
+import {
+  buildReservationCancelConfirmationText,
+  buildReservationCandidateChoiceText,
+  buildReservationCreatedAnswer,
+  buildReservationPatchLines,
+  buildReservationUpdateConfirmationText,
+  formatReservationLiteForUser,
+  sanitizeFinalReservationAnswer,
+} from "./formatters";
+import {
+  cancelReservationById,
+  createReservationFromDraft,
+  findPotentialDuplicateReservations,
+  findReservationToModify,
+  getReservationById,
+  updateReservationWithPatch,
+} from "./db";
+
+type AssistantReplyLike = AssistantReply;
+
+type OperatorExecutionOptionsLike = {
+  autoCreateReservations?: boolean;
+  autoSendWhatsApp?: boolean;
+  restaurantId?: string | null;
+  sessionId?: string | null;
+  uiContext?: any;
+};
+
+type OperatorOperationsMetaLike = {
+  createdReservationId?: string;
+  whatsappMessageId?: string | null;
+  errors: string[];
+  reservationMissingFields?: string[];
+};
+
+type HandleFlowsArgs = {
+  parsed: ParsedIntent;
+  userMessage: string;
+  reply: AssistantReply;
+  draft: ReservationDraft | null;
+  activeFlow?: any;
+  restaurantId?: string | null;
+  effective?: OperatorExecutionOptionsLike;
+  operations?: OperatorOperationsMetaLike;
+};
+
+function buildSimpleReply(
+  answer: string,
+  currentReply?: AssistantReply | null,
+  extras?: Record<string, any>,
+): AssistantReplyLike {
+  return {
+    answer: sanitizeFinalReservationAnswer(answer) || answer,
+    action: currentReply?.action || { type: "none" },
+    meta: {
+      ...(currentReply?.meta || {}),
+      ...(extras || {}),
+    },
+  } as AssistantReplyLike;
+}
+
+export function buildReservationUpdatePatchFromDraft(args: {
+  original: ReservationRowLite;
+  draft: ReservationDraft;
+}): { patch: ReservationUpdatePatch; lines: string[] } {
+  const patch: ReservationUpdatePatch = {};
+  const lines = buildReservationPatchLines({
+    original: args.original,
+    patch: normalizeReservationPatch({
+      name: args.draft.name,
+      phone: args.draft.phone,
+      date: args.draft.date,
+      time: args.draft.time,
+      pax: args.draft.pax,
+      adults:
+        typeof args.draft.adults === "number" ? args.draft.adults : undefined,
+      children:
+        typeof args.draft.children === "number" ? args.draft.children : undefined,
+      area: args.draft.area,
+      notes: args.draft.notes,
+    }),
+  });
+
+  const normalized = normalizeReservationPatch({
+    name: args.draft.name,
+    phone: args.draft.phone,
+    date: args.draft.date,
+    time: args.draft.time,
+    pax: args.draft.pax,
+    adults:
+      typeof args.draft.adults === "number" ? args.draft.adults : undefined,
+    children:
+      typeof args.draft.children === "number" ? args.draft.children : undefined,
+    area: args.draft.area,
+    notes: args.draft.notes,
+  });
+
+  if (normalized.name && normalized.name !== (args.original.name || "")) {
+    patch.name = normalized.name;
+  }
+  if (normalized.phone && normalized.phone !== (args.original.phone || "")) {
+    patch.phone = normalized.phone;
+  }
+  if (normalized.date && normalized.date !== (args.original.date || "")) {
+    patch.date = normalized.date;
+  }
+  if (normalized.time && normalized.time !== (args.original.time || "")) {
+    patch.time = normalized.time;
+  }
+  if (normalized.area && normalized.area !== (args.original.area || "")) {
+    patch.area = normalized.area;
+  }
+  if (normalized.notes && normalized.notes !== (args.original.notes || "")) {
+    patch.notes = normalized.notes;
+  }
+  if (typeof normalized.pax === "number" && normalized.pax > 0) {
+    patch.pax = normalized.pax;
+  }
+  if (
+    typeof normalized.adults === "number" ||
+    normalized.adults === null
+  ) {
+    patch.adults = normalized.adults ?? null;
+  }
+  if (
+    typeof normalized.children === "number" ||
+    normalized.children === null
+  ) {
+    patch.children = normalized.children ?? null;
+  }
+
+  return {
+    patch: normalizeReservationPatch(patch),
+    lines,
+  };
+}
+
+export function hasReservationUpdatePatch(
+  patch: Partial<ReservationUpdatePatch> | null | undefined,
+): boolean {
+  const normalized = normalizeReservationPatch(patch ?? {});
+  return Object.keys(normalized).length > 0;
+}
+
+async function handleConfirmReservationUpdateFlow(
+  args: HandleFlowsArgs,
+): Promise<AssistantReplyLike | null> {
+  const flow = args.activeFlow;
+  if (!isConfirmReservationUpdateFlow(flow)) return null;
+
+  const pending = (flow?.data || null) as PendingReservationUpdateFlow | null;
+  const restaurantId = String(args.restaurantId || "").trim();
+
+  if (
+    !restaurantId ||
+    !pending ||
+    !pending.reservationId ||
+    !pending.restaurantId ||
+    String(pending.restaurantId) !== restaurantId
+  ) {
+    return buildSimpleReply(
+      "Non ho una modifica pendente affidabile da confermare. Dimmi di nuovo quale prenotazione vuoi aggiornare e cosa vuoi cambiare.",
+      args.reply,
+      { flowSuggested: { type: "none" } },
+    );
+  }
+
+  if (isAffirmativeUserMessage(args.userMessage)) {
+    const updateResult = await updateReservationWithPatch({
+      restaurantId,
+      reservationId: pending.reservationId,
+      patch: pending.requestedChanges,
+    });
+
+    if (!updateResult.ok) {
+      return buildSimpleReply(
+        `⚠️ Ho trovato la prenotazione, ma non sono riuscita ad aggiornarla: ${updateResult.error || "errore sconosciuto"}.`,
+        args.reply,
+        {
+          reservationModifyError: updateResult.error || true,
+          flowSuggested: { type: "none" },
+        },
+      );
+    }
+
+    const updatedReservation =
+      (await getReservationById({
+        restaurantId,
+        reservationId: pending.reservationId,
+      })) ||
+      ({
+        ...pending.originalReservation,
+        ...pending.requestedChanges,
+      } as ReservationRowLite);
+
+    return buildSimpleReply(
+      `✅ Prenotazione aggiornata.\n\n${formatReservationLiteForUser(updatedReservation)}`,
+      args.reply,
+      {
+        reservationUpdated: true,
+        reservationId: updatedReservation.id,
+        flowSuggested: { type: "none" },
+      },
+    );
+  }
+
+  if (isNegativeUserMessage(args.userMessage)) {
+    return buildSimpleReply(
+      "Va bene, non modifico nulla.\n\nDimmi solo il chiarimento utile minimo, per esempio nome, telefono, data oppure la modifica corretta da fare.",
+      args.reply,
+      {
+        reservationUpdateCancelled: true,
+        flowSuggested: { type: "none" },
+      },
+    );
+  }
+
+  const refinementDraft = mergeReservationDrafts(
+    pending.patchDraft || null,
+    args.parsed.reservationDraft
+      ? ({ ...args.parsed.reservationDraft } as ReservationDraft)
+      : null,
+  );
+
+  if (refinementDraft) {
+    const recomputed = buildReservationUpdatePatchFromDraft({
+      original: pending.originalReservation,
+      draft: refinementDraft,
+    });
+
+    if (hasReservationUpdatePatch(recomputed.patch)) {
+      return buildSimpleReply(
+        buildReservationUpdateConfirmationText({
+          reservation: pending.originalReservation,
+          lines: recomputed.lines,
+        }),
+        args.reply,
+        {
+          confirmReservationUpdatePending: true,
+          reservationId: pending.reservationId,
+          flowSuggested: {
+            type: "confirm_reservation_update",
+            data: {
+              reservationId: pending.reservationId,
+              restaurantId: pending.restaurantId,
+              originalReservation: pending.originalReservation,
+              patchDraft: refinementDraft,
+              requestedChanges: recomputed.patch,
+              requestedChangeLines: recomputed.lines,
+            } satisfies PendingReservationUpdateFlow,
+          },
+        },
+      );
+    }
+  }
+
+  return buildSimpleReply(
+    "Ho la prenotazione pronta per l’aggiornamento, ma mi serve solo una conferma breve: scrivi sì per procedere oppure indicami la correzione giusta.",
+    args.reply,
+    {
+      confirmReservationUpdatePending: true,
+      reservationId: pending.reservationId,
+      flowSuggested: {
+        type: "confirm_reservation_update",
+        data: pending,
+      },
+    },
+  );
+}
+
+async function handleSelectReservationToModifyFlow(
+  args: HandleFlowsArgs,
+): Promise<AssistantReplyLike | null> {
+  const flow = args.activeFlow;
+  if (!isSelectReservationToModifyFlow(flow)) return null;
+
+  const pending = (flow?.data || null) as PendingReservationSelectionFlow | null;
+  const restaurantId = String(args.restaurantId || "").trim();
+
+  if (
+    !restaurantId ||
+    !pending ||
+    !pending.restaurantId ||
+    String(pending.restaurantId) !== restaurantId ||
+    !Array.isArray(pending.candidates) ||
+    !pending.candidates.length
+  ) {
+    return buildSimpleReply(
+      "Non ho più una selezione affidabile aperta. Dimmi di nuovo quale prenotazione vuoi aggiornare e la recupero subito.",
+      args.reply,
+      { flowSuggested: { type: "none" } },
+    );
+  }
+
+  const selectionDraft =
+    mergeReservationDrafts(
+      pending.patchDraft || null,
+      args.parsed.reservationDraft
+        ? ({ ...args.parsed.reservationDraft } as ReservationDraft)
+        : null,
+    ) || pending.patchDraft || ({} as ReservationDraft);
+
+  const selectedCandidate = pickCandidateFromSelection({
+    message: args.userMessage,
+    candidates: pending.candidates,
+  });
+
+  if (selectedCandidate) {
+    const computedPatch = buildReservationUpdatePatchFromDraft({
+      original: selectedCandidate,
+      draft: selectionDraft,
+    });
+
+    if (!hasReservationUpdatePatch(computedPatch.patch)) {
+      return buildSimpleReply(
+        `Ho individuato questa prenotazione:\n\n${formatReservationLiteForUser(selectedCandidate)}\n\nDimmi solo cosa vuoi cambiare e poi ti chiedo conferma prima di aggiornarla.`,
+        args.reply,
+        {
+          reservationSelectionResolved: true,
+          reservationId: selectedCandidate.id,
+          flowSuggested: {
+            type: "confirm_reservation_update",
+            data: {
+              reservationId: selectedCandidate.id,
+              restaurantId: pending.restaurantId,
+              originalReservation: selectedCandidate,
+              patchDraft: selectionDraft,
+              requestedChanges: {},
+              requestedChangeLines: [],
+            } satisfies PendingReservationUpdateFlow,
+          },
+        },
+      );
+    }
+
+    return buildSimpleReply(
+      buildReservationUpdateConfirmationText({
+        reservation: selectedCandidate,
+        lines: computedPatch.lines,
+      }),
+      args.reply,
+      {
+        reservationSelectionResolved: true,
+        confirmReservationUpdatePending: true,
+        reservationId: selectedCandidate.id,
+        flowSuggested: {
+          type: "confirm_reservation_update",
+          data: {
+            reservationId: selectedCandidate.id,
+            restaurantId: pending.restaurantId,
+            originalReservation: selectedCandidate,
+            patchDraft: selectionDraft,
+            requestedChanges: computedPatch.patch,
+            requestedChangeLines: computedPatch.lines,
+          } satisfies PendingReservationUpdateFlow,
+        },
+      },
+    );
+  }
+
+  if (isNegativeUserMessage(args.userMessage)) {
+    return buildSimpleReply(
+      `Va bene, non tocco nulla per adesso.\n\n${buildReservationCandidateChoiceText(pending.candidates)}\n\nDimmi quale prenotazione vuoi aggiornare, per esempio: "la 1", "la prima", "ultima", "quella col telefono 329...", "quella delle 20" oppure "quella in ristorante".`,
+      args.reply,
+      {
+        reservationModifyAmbiguous: true,
+        flowSuggested: {
+          type: "select_reservation_to_modify",
+          data: {
+            ...pending,
+            patchDraft: selectionDraft,
+          } satisfies PendingReservationSelectionFlow,
+        },
+      },
+    );
+  }
+
+  return buildSimpleReply(
+    `Ho ancora più prenotazioni compatibili e non voglio toccare quella sbagliata.\n\n${buildReservationCandidateChoiceText(pending.candidates)}\n\nRispondimi per esempio: "la 1", "la prima", "ultima", "quella col telefono 329...", "quella delle 20" oppure "quella in ristorante".`,
+    args.reply,
+    {
+      reservationModifyAmbiguous: true,
+      reservationModifyCandidates: pending.candidates.slice(0, 5).map((r) => ({
+        id: r.id,
+        name: r.name,
+        phone: r.phone,
+        date: r.date,
+        time: r.time,
+        pax: r.pax,
+        area: r.area,
+      })),
+      flowSuggested: {
+        type: "select_reservation_to_modify",
+        data: {
+          ...pending,
+          patchDraft: selectionDraft,
+        } satisfies PendingReservationSelectionFlow,
+      },
+    },
+  );
+}
+
+async function handleConfirmReservationCancelFlow(
+  args: HandleFlowsArgs,
+): Promise<AssistantReplyLike | null> {
+  const flow = args.activeFlow;
+  if (!isConfirmReservationCancelFlow(flow)) return null;
+
+  const pending = (flow?.data || null) as PendingReservationCancelFlow | null;
+  const restaurantId = String(args.restaurantId || "").trim();
+
+  if (
+    !restaurantId ||
+    !pending ||
+    !pending.reservationId ||
+    !pending.restaurantId ||
+    String(pending.restaurantId) !== restaurantId
+  ) {
+    return buildSimpleReply(
+      "Non ho un annullo pendente affidabile da confermare. Dimmi di nuovo quale prenotazione vuoi annullare.",
+      args.reply,
+      { flowSuggested: { type: "none" } },
+    );
+  }
+
+  if (isAffirmativeUserMessage(args.userMessage)) {
+    const cancelResult = await cancelReservationById({
+      restaurantId,
+      reservationId: pending.reservationId,
+    });
+
+    if (!cancelResult.ok) {
+      return buildSimpleReply(
+        `⚠️ Ho trovato la prenotazione, ma non sono riuscita ad annullarla: ${cancelResult.error || "errore sconosciuto"}.`,
+        args.reply,
+        {
+          reservationCancelError: cancelResult.error || true,
+          flowSuggested: { type: "none" },
+        },
+      );
+    }
+
+    const cancelledReservation =
+      (await getReservationById({
+        restaurantId,
+        reservationId: pending.reservationId,
+      })) ||
+      ({
+        ...pending.originalReservation,
+        status: "cancelled",
+      } as ReservationRowLite);
+
+    return buildSimpleReply(
+      `✅ Prenotazione annullata.\n\n${formatReservationLiteForUser(cancelledReservation)}`,
+      args.reply,
+      {
+        reservationCancelled: true,
+        reservationId: cancelledReservation.id,
+        flowSuggested: { type: "none" },
+      },
+    );
+  }
+
+  if (isNegativeUserMessage(args.userMessage)) {
+    return buildSimpleReply("Va bene, non annullo nulla.", args.reply, {
+      reservationCancelAborted: true,
+      flowSuggested: { type: "none" },
+    });
+  }
+
+  return buildSimpleReply(
+    "Ho la prenotazione pronta per l’annullo, ma mi serve una conferma breve: scrivi sì per procedere oppure no per lasciarla attiva.",
+    args.reply,
+    {
+      confirmReservationCancelPending: true,
+      reservationId: pending.reservationId,
+      flowSuggested: {
+        type: "confirm_reservation_cancel",
+        data: pending,
+      },
+    },
+  );
+}
+
+async function handleSelectReservationToCancelFlow(
+  args: HandleFlowsArgs,
+): Promise<AssistantReplyLike | null> {
+  const flow = args.activeFlow;
+  if (!isSelectReservationToCancelFlow(flow)) return null;
+
+  const pending = (flow?.data || null) as PendingReservationCancelSelectionFlow | null;
+  const restaurantId = String(args.restaurantId || "").trim();
+
+  if (
+    !restaurantId ||
+    !pending ||
+    !pending.restaurantId ||
+    String(pending.restaurantId) !== restaurantId ||
+    !Array.isArray(pending.candidates) ||
+    !pending.candidates.length
+  ) {
+    return buildSimpleReply(
+      "Non ho più una selezione affidabile aperta. Dimmi di nuovo quale prenotazione vuoi annullare e la recupero subito.",
+      args.reply,
+      { flowSuggested: { type: "none" } },
+    );
+  }
+
+  const selectedCandidate = pickCandidateFromSelection({
+    message: args.userMessage,
+    candidates: pending.candidates,
+  });
+
+  if (selectedCandidate) {
+    return buildSimpleReply(
+      buildReservationCancelConfirmationText({
+        reservation: selectedCandidate,
+      }),
+      args.reply,
+      {
+        reservationCancelSelectionResolved: true,
+        confirmReservationCancelPending: true,
+        reservationId: selectedCandidate.id,
+        flowSuggested: {
+          type: "confirm_reservation_cancel",
+          data: {
+            reservationId: selectedCandidate.id,
+            restaurantId: pending.restaurantId,
+            originalReservation: selectedCandidate,
+          } satisfies PendingReservationCancelFlow,
+        },
+      },
+    );
+  }
+
+  if (isNegativeUserMessage(args.userMessage)) {
+    return buildSimpleReply(
+      `Va bene, non tocco nulla per adesso.\n\n${buildReservationCandidateChoiceText(pending.candidates)}\n\nDimmi quale prenotazione vuoi annullare, per esempio: "la 1", "la prima", "ultima", "quella col telefono 329...", "quella delle 20" oppure "quella in ristorante".`,
+      args.reply,
+      {
+        reservationCancelAmbiguous: true,
+        flowSuggested: {
+          type: "select_reservation_to_cancel",
+          data: pending,
+        },
+      },
+    );
+  }
+
+  return buildSimpleReply(
+    `Ho trovato più prenotazioni compatibili e non voglio annullare quella sbagliata.\n\n${buildReservationCandidateChoiceText(pending.candidates)}\n\nRispondimi per esempio: "la 1", "la prima", "ultima", "quella col telefono 329...", "quella delle 20" oppure "quella in ristorante".`,
+    args.reply,
+    {
+      reservationCancelAmbiguous: true,
+      reservationCancelCandidates: pending.candidates.slice(0, 5).map((r) => ({
+        id: r.id,
+        name: r.name,
+        phone: r.phone,
+        date: r.date,
+        time: r.time,
+        pax: r.pax,
+        area: r.area,
+      })),
+      flowSuggested: {
+        type: "select_reservation_to_cancel",
+        data: pending,
+      },
+    },
+  );
+}
+
+async function startReservationCancelFlow(
+  args: HandleFlowsArgs,
+): Promise<AssistantReplyLike | null> {
+  const restaurantId = String(args.restaurantId || "").trim();
+  if (!restaurantId) {
+    return buildSimpleReply(
+      "⚠️ Non riesco ad annullare la prenotazione perché manca il restaurantId.",
+      args.reply,
+    );
+  }
+
+  if (!args.draft) {
+    return buildSimpleReply(
+      "Dimmi almeno il nome o il telefono della prenotazione da annullare e proseguo.",
+      args.reply,
+    );
+  }
+
+  const candidates = await findReservationToModify({
+    restaurantId,
+    draft: args.draft,
+    userMessage: args.userMessage,
+  });
+
+  if (!candidates.length) {
+    return buildSimpleReply(
+      "Non ho trovato una prenotazione chiara da annullare con questi dati. Dimmi almeno nome cliente, data oppure telefono e la recupero subito.",
+      args.reply,
+      { reservationCancelNotFound: true },
+    );
+  }
+
+  if (candidates.length > 1) {
+    return buildSimpleReply(
+      `Ho trovato più prenotazioni compatibili.\n\n${buildReservationCandidateChoiceText(candidates)}\n\nDimmi quale vuoi annullare, per esempio: "la 1", "la prima", "ultima", "quella col telefono 329...", "quella delle 20" oppure "quella in ${candidates.find((r) => !!r.area)?.area || "ristorante"}".`,
+      args.reply,
+      {
+        reservationCancelAmbiguous: true,
+        reservationCancelCandidates: candidates.slice(0, 5).map((r) => ({
+          id: r.id,
+          name: r.name,
+          phone: r.phone,
+          date: r.date,
+          time: r.time,
+          pax: r.pax,
+          area: r.area,
+        })),
+        flowSuggested: {
+          type: "select_reservation_to_cancel",
+          data: {
+            restaurantId,
+            candidates,
+            originalUserMessage: args.userMessage,
+          } satisfies PendingReservationCancelSelectionFlow,
+        },
+      },
+    );
+  }
+
+  const targetReservation = candidates[0];
+
+  return buildSimpleReply(
+    buildReservationCancelConfirmationText({
+      reservation: targetReservation,
+    }),
+    args.reply,
+    {
+      confirmReservationCancelPending: true,
+      reservationId: targetReservation.id,
+      flowSuggested: {
+        type: "confirm_reservation_cancel",
+        data: {
+          reservationId: targetReservation.id,
+          restaurantId,
+          originalReservation: targetReservation,
+        } satisfies PendingReservationCancelFlow,
+      },
+    },
+  );
+}
+
+async function startReservationModifyFlow(
+  args: HandleFlowsArgs,
+): Promise<AssistantReplyLike | null> {
+  const restaurantId = String(args.restaurantId || "").trim();
+  if (!restaurantId) {
+    return buildSimpleReply(
+      "⚠️ Non riesco a modificare la prenotazione perché manca il restaurantId.",
+      args.reply,
+    );
+  }
+
+  if (!args.draft) {
+    return buildSimpleReply(
+      "Dimmi almeno il nome o il telefono della prenotazione da modificare e proseguo.",
+      args.reply,
+    );
+  }
+
+  const candidates = await findReservationToModify({
+    restaurantId,
+    draft: args.draft,
+    userMessage: args.userMessage,
+  });
+
+  if (!candidates.length) {
+    return buildSimpleReply(
+      "Non ho trovato una prenotazione chiara da modificare con questi dati. Dimmi almeno nome cliente, data oppure telefono e la recupero subito.",
+      args.reply,
+      { reservationModifyNotFound: true },
+    );
+  }
+
+  if (candidates.length > 1) {
+    return buildSimpleReply(
+      `Ho trovato più prenotazioni compatibili.\n\n${buildReservationCandidateChoiceText(candidates)}\n\nDimmi quale vuoi aggiornare, per esempio: "la 1", "la prima", "ultima", "quella col telefono 329...", "quella delle 20" oppure "quella in ${candidates.find((r) => !!r.area)?.area || "ristorante"}".`,
+      args.reply,
+      {
+        reservationModifyAmbiguous: true,
+        reservationModifyCandidates: candidates.slice(0, 5).map((r) => ({
+          id: r.id,
+          name: r.name,
+          phone: r.phone,
+          date: r.date,
+          time: r.time,
+          pax: r.pax,
+          area: r.area,
+        })),
+        flowSuggested: {
+          type: "select_reservation_to_modify",
+          data: {
+            restaurantId,
+            candidates,
+            patchDraft: args.draft,
+            originalUserMessage: args.userMessage,
+          } satisfies PendingReservationSelectionFlow,
+        },
+      },
+    );
+  }
+
+  const targetReservation = candidates[0];
+  const computedPatch = buildReservationUpdatePatchFromDraft({
+    original: targetReservation,
+    draft: args.draft,
+  });
+
+  if (!hasReservationUpdatePatch(computedPatch.patch)) {
+    return buildSimpleReply(
+      `Ho trovato la prenotazione, ma non vedo ancora una modifica chiara da applicare.\n\n${formatReservationLiteForUser(targetReservation)}\n\nDimmi solo cosa vuoi cambiare, per esempio: porta i pax a 6, sposta alle 21:30 oppure cambia area.`,
+      args.reply,
+      { reservationModifyNoEffectiveChanges: true },
+    );
+  }
+
+  return buildSimpleReply(
+    buildReservationUpdateConfirmationText({
+      reservation: targetReservation,
+      lines: computedPatch.lines,
+    }),
+    args.reply,
+    {
+      confirmReservationUpdatePending: true,
+      reservationId: targetReservation.id,
+      flowSuggested: {
+        type: "confirm_reservation_update",
+        data: {
+          reservationId: targetReservation.id,
+          restaurantId,
+          originalReservation: targetReservation,
+          patchDraft: args.draft,
+          requestedChanges: computedPatch.patch,
+          requestedChangeLines: computedPatch.lines,
+        } satisfies PendingReservationUpdateFlow,
+      },
+    },
+  );
+}
+
+async function maybeHandleReservationCreate(
+  args: HandleFlowsArgs,
+): Promise<AssistantReplyLike | null> {
+  if (!args.effective?.autoCreateReservations) return null;
+  if (!args.draft) return null;
+
+  const restaurantId = args.effective?.restaurantId ?? null;
+  const operations = args.operations;
+
+  if (restaurantId) {
+    const duplicates = await findPotentialDuplicateReservations({
+      restaurantId,
+      draft: args.draft,
+    });
+
+    if (duplicates.length > 0) {
+      const top = duplicates[0];
+      return buildSimpleReply(
+        `⚠️ Ho trovato una prenotazione già presente molto simile.\n\n${formatReservationLiteForUser(top)}\n\nVuoi registrarla come nuova prenotazione oppure è un doppione?`,
+        args.reply,
+        {
+          duplicateReservationCandidate: {
+            id: top.id,
+            name: top.name,
+            phone: top.phone,
+            date: top.date,
+            time: top.time,
+            pax: top.pax,
+            area: top.area,
+          },
+        },
+      );
+    }
+  }
+
+  const createResult = await createReservationFromDraft({
+    draft: args.draft,
+    restaurantId,
+    autoSendWhatsApp: !!args.effective?.autoSendWhatsApp,
+  });
+
+  if (!createResult.ok) {
+    if (createResult.missing) {
+      if (operations) operations.reservationMissingFields = createResult.missing;
+
+      const currentAnswer = String(args.reply?.answer || "");
+      const finalAnswer = currentAnswer
+        ? `${currentAnswer}\n\nPer completare la prenotazione mi mancano: ${createResult.missing.join(", ")}.`
+        : `Per completare la prenotazione mi mancano: ${createResult.missing.join(", ")}.`;
+
+      return buildSimpleReply(finalAnswer, args.reply, {
+        reservationMissingFields: createResult.missing,
+      });
+    }
+
+    if (createResult.error && operations) {
+      operations.errors.push(createResult.error);
+    }
+
+    return buildSimpleReply(
+      "⚠️ Non sono riuscita a registrare la prenotazione nel sistema in modo affidabile. Controllo da rifare prima di confermarla al cliente.",
+      args.reply,
+      { reservationCreateError: createResult.error || true },
+    );
+  }
+
+  if (operations && createResult.id) {
+    operations.createdReservationId = createResult.id;
+  }
+
+  const finalAnswer = buildReservationCreatedAnswer({
+    baseAnswer: args.reply?.answer,
+    reservationId: String(createResult.id || ""),
+    draft: args.draft,
+  });
+
+  return {
+    answer: finalAnswer,
+    action: args.reply?.action || { type: "none" },
+    meta: {
+      ...(args.reply?.meta || {}),
+      reservationId: createResult.id,
+      autoWhatsApp: !!args.effective?.autoSendWhatsApp,
+      reservationSaved: true,
+      reservationDraftFinal: {
+        name: args.draft.name || "",
+        phone: args.draft.phone || "",
+        date: args.draft.date || "",
+        time: args.draft.time || "",
+        pax:
+          args.draft.pax ??
+          ((args.draft.adults ?? 0) + (args.draft.children ?? 0) || 1),
+        area: args.draft.area || "",
+      },
+    },
+  } as AssistantReplyLike;
+}
+
+export async function handleReservationFlows(
+  args: HandleFlowsArgs,
+): Promise<AssistantReplyLike | null> {
+  const flow = args.activeFlow;
+  const parsed = args.parsed;
+  const userMessage = args.userMessage;
+
+  const confirmUpdate = await handleConfirmReservationUpdateFlow(args);
+  if (confirmUpdate) return confirmUpdate;
+
+  const selectModify = await handleSelectReservationToModifyFlow(args);
+  if (selectModify) return selectModify;
+
+  const confirmCancel = await handleConfirmReservationCancelFlow(args);
+  if (confirmCancel) return confirmCancel;
+
+  const selectCancel = await handleSelectReservationToCancelFlow(args);
+  if (selectCancel) return selectCancel;
+
+  const isCancelIntentNow = isCancellationIntent(parsed, userMessage);
+  const isModifyIntentNow =
+    !isCancelIntentNow && isModificationIntent(parsed, userMessage);
+
+  if (isCancelIntentNow) {
+    return startReservationCancelFlow(args);
+  }
+
+  if (isModifyIntentNow) {
+    return startReservationModifyFlow(args);
+  }
+
+  if (!flow) {
+    return maybeHandleReservationCreate(args);
+  }
+
+  return null;
+}

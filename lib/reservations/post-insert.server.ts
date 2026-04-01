@@ -1,5 +1,9 @@
-// lib/reservations/post-insert.server.ts (UPDATED CON NOTIFICHE)
-// Centralizza la logica post-insert: QR + Notifiche (Telegram/WhatsApp)
+// lib/reservations/post-insert.server.ts
+// Centralizza la logica post-insert:
+// - verifica prenotazione anti-cross-tenant
+// - genera/verifica QR
+// - prepara conferma cliente via WhatsApp manuale
+// - invia notifiche provider solo se richiesto esplicitamente
 
 import { ensureReservationQrAssets } from "@/lib/qr/reservation-qr.server";
 import {
@@ -12,14 +16,80 @@ import {
 type SB = any;
 
 function normPhone(v: any) {
-  return String(v || "")
-    .trim()
-    .replace(/\s+/g, "");
+  const raw = String(v || "").trim();
+  if (!raw) return "";
+
+  let cleaned = raw.replace(/[^\d+]/g, "");
+
+  if (cleaned.startsWith("00")) {
+    cleaned = cleaned.slice(2);
+  }
+
+  if (cleaned.startsWith("+")) {
+    cleaned = cleaned.slice(1);
+  }
+
+  // Caso tipico Italia mobile/fisso inserito senza prefisso internazionale
+  // es: 3293827144 -> 393293827144
+  if (/^\d{6,15}$/.test(cleaned) && !cleaned.startsWith("39")) {
+    if (cleaned.startsWith("0") || cleaned.startsWith("3")) {
+      cleaned = `39${cleaned}`;
+    }
+  }
+
+  // Ripulisce qualsiasi residuo non numerico
+  cleaned = cleaned.replace(/\D+/g, "");
+
+  return cleaned;
 }
 
 function isMissingColumnError(err: any, col: string) {
   const msg = String(err?.message || "").toLowerCase();
   return msg.includes(col.toLowerCase()) || String(err?.code || "") === "42703";
+}
+
+function escapeWhatsAppText(v: string) {
+  return encodeURIComponent(String(v || "").trim());
+}
+
+function buildCustomerWhatsAppMessage(args: {
+  customerName: string;
+  date: string;
+  time: string;
+  pax: number;
+  area?: string | null;
+  checkInUrl?: string | null;
+}) {
+  const name = String(args.customerName || "cliente").trim();
+  const date = String(args.date || "").trim();
+  const time = String(args.time || "").trim();
+  const pax =
+    typeof args.pax === "number" && !isNaN(args.pax) && args.pax > 0
+      ? args.pax
+      : 1;
+  const area = String(args.area || "").trim();
+  const checkInUrl = String(args.checkInUrl || "").trim();
+
+  const lines: string[] = [];
+  lines.push(`Ciao ${name}, ti confermo la prenotazione ✅`);
+  lines.push(`📅 Data: ${date}`);
+  lines.push(`🕒 Ora: ${time}`);
+  lines.push(`👥 Persone: ${pax}`);
+  if (area) {
+    lines.push(`📍 Area: ${area}`);
+  }
+  if (checkInUrl) {
+    lines.push(`🔳 Check-in QR: ${checkInUrl}`);
+  }
+  lines.push(`A presto.`);
+
+  return lines.join("\n");
+}
+
+function buildWhatsAppDeepLink(phone: string, text: string) {
+  const normalizedPhone = normPhone(phone);
+  if (!normalizedPhone) return null;
+  return `https://wa.me/${normalizedPhone}?text=${escapeWhatsAppText(text)}`;
 }
 
 export type PostInsertResult = {
@@ -29,6 +99,9 @@ export type PostInsertResult = {
   restaurantId: string;
   qrUrl: string | null;
   qrImageUrl: string | null;
+  customerPhone: string | null;
+  whatsappText: string | null;
+  whatsappUrl: string | null;
   notificationMethod?: NotificationMethod;
   notificationSent?: boolean;
   reservationStatus?: string;
@@ -44,12 +117,17 @@ export async function runReservationPostInsert(args: {
   notificationMethod?: NotificationMethod;
 }): Promise<PostInsertResult> {
   const { sb, reservationId, restaurantId } = args;
-  const sendWhatsApp = args.sendWhatsApp ?? true;
-  const notificationMethod = args.notificationMethod || "telegram";
+
+  // IMPORTANTE:
+  // - sendWhatsApp=true qui significa "usa davvero il provider/notifier"
+  // - anche se è false, prepariamo COMUNQUE il payload WhatsApp manuale
+  const sendWhatsApp = args.sendWhatsApp ?? false;
+  const notificationMethod = args.notificationMethod;
 
   try {
     // 1) Carica la prenotazione (anti-cross-tenant)
-    //    Nota SaaS: alcune colonne potrebbero non esistere su tenant legacy (es. qr_image_url / notification_method).
+    //    Nota SaaS: alcune colonne potrebbero non esistere su tenant legacy
+    //    (es. qr_image_url / notification_method).
     let resRow: any = null;
     let resErr: any = null;
 
@@ -67,7 +145,6 @@ export async function runReservationPostInsert(args: {
       resRow = q1.data;
       resErr = q1.error;
 
-      // Fallback: rimuove colonne non presenti (42703) senza rompere il flusso post-insert
       if (
         resErr &&
         (isMissingColumnError(resErr, "qr_image_url") ||
@@ -86,27 +163,35 @@ export async function runReservationPostInsert(args: {
       }
     }
 
-    if (resErr)
+    if (resErr) {
       return {
         ok: false,
-        whatsappMessageId: null, // ✅ FIX
+        whatsappMessageId: null,
         reservationId,
         restaurantId,
         qrUrl: null,
         qrImageUrl: null,
+        customerPhone: null,
+        whatsappText: null,
+        whatsappUrl: null,
         error: resErr.message,
       };
+    }
 
-    if (!resRow)
+    if (!resRow) {
       return {
         ok: false,
-        whatsappMessageId: null, // ✅ FIX
+        whatsappMessageId: null,
         reservationId,
         restaurantId,
         qrUrl: null,
         qrImageUrl: null,
+        customerPhone: null,
+        whatsappText: null,
+        whatsappUrl: null,
         error: "Prenotazione non trovata",
       };
+    }
 
     const phone = normPhone(resRow.phone);
     const name = String(resRow.name || "cliente").trim();
@@ -120,9 +205,12 @@ export async function runReservationPostInsert(args: {
     const area = String(resRow.area || "").trim();
     const status = String(resRow.status || "").trim();
 
-    // Usa notification_method salvato oppure quello passato
+    // Se esiste un metodo già salvato sulla prenotazione lo rispettiamo,
+    // altrimenti usiamo solo quello passato esplicitamente.
+    // NIENTE default implicito telegram.
     const methodToUse = (resRow.notification_method ||
-      notificationMethod) as NotificationMethod;
+      notificationMethod ||
+      null) as NotificationMethod | null;
 
     // 2) QR assets (qr_url + qr_image_url)
     const qr = await ensureReservationQrAssets({
@@ -134,7 +222,23 @@ export async function runReservationPostInsert(args: {
       bucket: "qrcodes",
     });
 
-    // 3) Carica settings ristorante per Telegram user ID
+    // 3) Prepara SEMPRE il materiale per WhatsApp manuale cliente
+    const checkInUrl = qr.qrUrl || null;
+    const whatsappText = phone
+      ? buildCustomerWhatsAppMessage({
+          customerName: name,
+          date,
+          time,
+          pax,
+          area: area || undefined,
+          checkInUrl,
+        })
+      : null;
+
+    const whatsappUrl =
+      phone && whatsappText ? buildWhatsAppDeepLink(phone, whatsappText) : null;
+
+    // 4) Settings ristorante per Telegram user ID
     let telegramUserId: string | null = null;
     try {
       const { data: restData } = await sb
@@ -148,23 +252,25 @@ export async function runReservationPostInsert(args: {
       console.warn("Failed to fetch restaurant telegram settings:", e);
     }
 
-    // 4) INVIA NOTIFICA (se abilitato)
+    // 5) INVIO PROVIDER SOLO SE RICHIESTO ESPLICITAMENTE
     let notificationSent = false;
     let notificationError: string | undefined = undefined;
-    let whatsappMessageId: string | null = null; // ✅ FIX: sempre presente nel return finale
+    let whatsappMessageId: string | null = null;
 
-    if (!sendWhatsApp) {
+    const canSendProviderNotification = Boolean(sendWhatsApp && methodToUse);
+
+    if (!canSendProviderNotification) {
       console.log(
-        `[POST-INSERT] Skipping notification for reservation ${reservationId} (sendWhatsApp=false)`,
+        `[POST-INSERT] Provider notification skipped for reservation ${reservationId}. Manual WhatsApp payload prepared=${Boolean(
+          whatsappUrl,
+        )}`,
       );
     } else {
       try {
-        // Determina recipient ID in base al metodo
         let recipientId = "";
 
         switch (methodToUse) {
           case "telegram":
-            // Per Telegram, usa il telegram_user_id del ristorante oppure fallback
             recipientId =
               telegramUserId || process.env.TELEGRAM_FALLBACK_USER_ID || "";
             if (!recipientId) {
@@ -175,7 +281,6 @@ export async function runReservationPostInsert(args: {
             break;
 
           case "whatsapp":
-            // Per WhatsApp, usa il numero cliente
             recipientId = phone;
             if (!recipientId) {
               throw new Error("Customer phone number not available");
@@ -183,7 +288,6 @@ export async function runReservationPostInsert(args: {
             break;
 
           case "email":
-            // Per Email, usa l'email cliente
             recipientId = String(resRow.email || "");
             if (!recipientId) {
               throw new Error("Customer email not available");
@@ -191,13 +295,9 @@ export async function runReservationPostInsert(args: {
             break;
 
           default:
-            throw new Error(`Unknown notification method: ${methodToUse}`);
+            throw new Error(`Unknown notification method: ${String(methodToUse)}`);
         }
 
-        // Costruisci URL check-in se disponibile
-        const checkInUrl = qr.qrUrl || null;
-
-        // Invia notifica
         const notifResult = await sendReservationNotification({
           restaurantId,
           reservationId,
@@ -215,7 +315,6 @@ export async function runReservationPostInsert(args: {
         notificationSent = notifResult.ok;
         notificationError = notifResult.error;
 
-        // ✅ Se il service ritorna un id WhatsApp, lo catturiamo (best-effort, senza rompere i tipi)
         whatsappMessageId =
           (notifResult as any)?.whatsappMessageId ??
           (notifResult as any)?.messageId ??
@@ -232,7 +331,6 @@ export async function runReservationPostInsert(args: {
           );
         }
 
-        // Log nel DB (best effort)
         try {
           await logNotificationToDb(
             sb,
@@ -255,7 +353,6 @@ export async function runReservationPostInsert(args: {
           console.warn("Failed to log notification:", logErr);
         }
 
-        // Aggiorna reservation
         try {
           await updateReservationNotificationStatus(
             sb,
@@ -278,12 +375,15 @@ export async function runReservationPostInsert(args: {
 
     return {
       ok: true,
-      whatsappMessageId, // ✅ FIX
+      whatsappMessageId,
       reservationId,
       restaurantId,
       qrUrl: qr.qrUrl,
       qrImageUrl: qr.qrImageUrl,
-      notificationMethod: methodToUse,
+      customerPhone: phone || null,
+      whatsappText,
+      whatsappUrl,
+      notificationMethod: methodToUse || undefined,
       notificationSent,
       error: notificationError,
       reservationStatus: status || undefined,
@@ -291,11 +391,14 @@ export async function runReservationPostInsert(args: {
   } catch (err: any) {
     return {
       ok: false,
-      whatsappMessageId: null, // ✅ FIX
+      whatsappMessageId: null,
       reservationId,
       restaurantId,
       qrUrl: null,
       qrImageUrl: null,
+      customerPhone: null,
+      whatsappText: null,
+      whatsappUrl: null,
       error: String(err?.message || err),
     };
   }

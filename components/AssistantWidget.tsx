@@ -1551,7 +1551,7 @@ export default function AssistantWidget() {
             context: uiContext,
             options: {
               autoCreateReservations: true,
-              autoSendWhatsApp: true,
+              autoSendWhatsApp: false,
               includeOperationalContext: true,
               restaurantId: rid,
               tenantId: rid,
@@ -1593,41 +1593,77 @@ export default function AssistantWidget() {
         await logInteraction(trimmed, aiContent);
 
         if (
-          data?.navigateTo &&
-          !isBadAssistantAnswer(aiContent, uiContext.moduleKey, trimmed)
-        ) {
-          navigate(data.navigateTo);
-        }
+  data?.action &&
+  !isBadAssistantAnswer(aiContent, uiContext.moduleKey, trimmed)
+) {
+  const action = data.action as any;
 
-        if (
-          data?.action &&
-          !isBadAssistantAnswer(aiContent, uiContext.moduleKey, trimmed)
-        ) {
-          const action = data.action;
-          if (action.type === "navigate" && (action as any).target) {
-            navigate((action as any).target);
-          }
-          if (action.type === "open_new_reservation") {
-            navigate("/admin/reservations/manage");
-          }
-          if (action.type === "open_tables") {
-            navigate("/admin/tables/advanced-page");
-          }
-          if (action.type === "open_calendar") navigate("/admin/calendar");
-          if (
-            action.type === "inject_notification" &&
-            typeof window !== "undefined"
-          ) {
-            window.dispatchEvent(
-              new CustomEvent("reservio:notify", {
-                detail: {
-                  level: (action as any).level,
-                  message: (action as any).message,
-                },
-              }),
-            );
-          }
-        }
+  if (action.type === "navigate" && action.target) {
+    navigate(action.target);
+  }
+
+  if (action.type === "open_new_reservation") {
+    navigate("/admin/reservations/manage");
+  }
+
+  if (action.type === "open_tables") {
+    navigate("/admin/tables/advanced-page");
+  }
+
+  if (action.type === "open_calendar") {
+    navigate("/admin/calendar");
+  }
+
+  if (
+    action.type === "open_whatsapp" &&
+    typeof window !== "undefined"
+  ) {
+    const directUrl =
+      typeof action.url === "string" && action.url.trim()
+        ? action.url.trim()
+        : "";
+
+    const metaAny = data?.meta as
+  | { whatsappManualUrl?: string | null }
+  | undefined;
+
+const metaUrl =
+  typeof metaAny?.whatsappManualUrl === "string" &&
+  metaAny.whatsappManualUrl.trim()
+    ? metaAny.whatsappManualUrl.trim()
+    : "";
+
+    const whatsappUrl = directUrl || metaUrl;
+
+    if (whatsappUrl) {
+      window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+    } else {
+      window.dispatchEvent(
+        new CustomEvent("reservio:notify", {
+          detail: {
+            level: "warning",
+            message:
+              "Prenotazione salvata, ma non sono riuscita ad aprire WhatsApp automaticamente.",
+          },
+        }),
+      );
+    }
+  }
+
+  if (
+    action.type === "inject_notification" &&
+    typeof window !== "undefined"
+  ) {
+    window.dispatchEvent(
+      new CustomEvent("reservio:notify", {
+        detail: {
+          level: action.level,
+          message: action.message,
+        },
+      }),
+    );
+  }
+}
       } catch (err: any) {
         if (err?.name === "AbortError") return;
 

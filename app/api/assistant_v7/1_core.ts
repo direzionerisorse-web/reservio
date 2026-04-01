@@ -23,11 +23,20 @@ export interface AssistantReply {
 }
 
 export type FlowType =
+  | "none"
   | "create_reservation"
   | "modify_reservation"
   | "cancel_reservation"
   | "assign_table"
+  | "confirm_reservation_update"
+  | "select_reservation_to_modify"
   | "generic";
+
+export type ActiveFlow = null | {
+  type: FlowType | string;
+  step: number;
+  data: Record<string, any>;
+};
 
 export interface ReservationDraft {
   id?: number;
@@ -44,12 +53,6 @@ export interface ReservationDraft {
   source?: "chat" | "voice" | "widget";
   meta?: Record<string, any>;
 }
-
-export type ActiveFlow = null | {
-  type: FlowType;
-  step: number;
-  data: ReservationDraft;
-};
 
 export interface ConversationState {
   activeFlow: ActiveFlow;
@@ -652,6 +655,39 @@ export async function safeLogInteraction(
 }
 
 // ============================================================
+// HELPER FLOW SYNC
+// ============================================================
+
+function coerceFlowType(input: unknown): FlowType | string {
+  const raw = safeShortText(input, 120);
+  return raw || "generic";
+}
+
+function buildActiveFlowFromMeta(meta?: Record<string, any>): ActiveFlow {
+  const flowSuggested = meta?.flowSuggested;
+
+  if (!flowSuggested || typeof flowSuggested !== "object") return null;
+
+  const type = coerceFlowType(flowSuggested.type);
+
+  if (!type || type === "none") return null;
+
+  const rawData =
+    flowSuggested.data && typeof flowSuggested.data === "object"
+      ? flowSuggested.data
+      : {};
+
+  return {
+    type,
+    step:
+      typeof flowSuggested.step === "number" && Number.isFinite(flowSuggested.step)
+        ? flowSuggested.step
+        : 1,
+    data: rawData,
+  };
+}
+
+// ============================================================
 // HELPER PER RISPOSTA STANDARD
 // ============================================================
 
@@ -662,13 +698,31 @@ export function buildReply(
 ): AssistantReply {
   const safeAnswer = safeShortText(answer, 12000) || "Nessuna risposta disponibile.";
 
+  const safeMeta = meta && typeof meta === "object" ? meta : {};
+
   // aggiorna lo stato "corrente" (best effort)
   conversationState.lastAIMessage = safeAnswer;
   conversationState.lastUpdated = new Date().toISOString();
 
+  // Persistenza flow attivo scoped:
+  // se il chiamante passa meta.flowSuggested, lo scriviamo davvero nello stato
+  // usando il contesto restaurant/session già agganciato al turno corrente.
+  if (Object.prototype.hasOwnProperty.call(safeMeta, "flowSuggested")) {
+    const nextFlow = buildActiveFlowFromMeta(safeMeta);
+
+    setActiveFlow(
+      nextFlow,
+      conversationState.restaurant_id ?? null,
+      conversationState.session_id ?? null,
+    );
+
+    conversationState.lastCommandType =
+      nextFlow?.type ? String(nextFlow.type) : "none";
+  }
+
   return {
     answer: safeAnswer,
     action: action || { type: "none" },
-    meta: meta && typeof meta === "object" ? meta : {},
+    meta: safeMeta,
   };
 }

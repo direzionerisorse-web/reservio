@@ -1,7 +1,7 @@
 // app/api/assistant_v7/4_operations.ts
 // Layer operativo per WePax AI ULTRA OPERATOR v7
 // - chiama il cervello Groq
-// - crea/modifica prenotazioni reali
+// - crea/modifica/annulla prenotazioni reali
 // - registra messaggi WhatsApp di conferma + genera QR (centralizzato)
 // - genera report "situazione oggi" con dati reali (prenotazioni + tavoli)
 
@@ -23,6 +23,29 @@ import {
   GroqBrainResult,
   processUserMessageWithGroqBrain,
 } from "./3_groq_and_rag";
+
+import {
+  findPotentialDuplicateReservations,
+} from "./reservations/db";
+import {
+  buildReservationCreatedAnswer,
+} from "./reservations/formatters";
+import {
+  getFlowType,
+  isConfirmReservationCancelFlow,
+  isConfirmReservationUpdateFlow,
+  isSelectReservationToCancelFlow,
+  isSelectReservationToModifyFlow,
+  mergeReservationDrafts,
+  normPhone,
+  normalizeDraftDateValue,
+  normalizeDraftString,
+  normalizeDraftTimeValue,
+  normalizeUserMessageForOps,
+} from "./reservations/shared";
+import {
+  handleReservationFlows,
+} from "./reservations/flows";
 
 // ============================================================
 // TIPI DI I/O DEL LAYER OPERATIVO
@@ -71,7 +94,7 @@ export interface OperatorExecutionResult {
 function getLocalISODate(d: Date = new Date()): string {
   const tzOffsetMs = d.getTimezoneOffset() * 60_000;
   const local = new Date(d.getTime() - tzOffsetMs);
-  return local.toISOString().slice(0, 10); // YYYY-MM-DD in locale
+  return local.toISOString().slice(0, 10);
 }
 
 function getLocalHHMM(d: Date = new Date()): string {
@@ -98,54 +121,8 @@ function getDbClientOrNull(): any | null {
   }
 }
 
-function normPhone(v: any) {
-  return String(v || "")
-    .trim()
-    .replace(/\s+/g, "");
-}
-
-function normalizeUserMessageForOps(v: string) {
-  return String(v || "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 4000);
-}
-
 // ============================================================
-// TIPI SUPPORTO: REPORT "SITUAZIONE OGGI"
-// ============================================================
-
-interface TodayAreaStats {
-  name: string;
-  totalTables: number;
-  occupiedTables: number;
-  freeTables: number;
-  loadPercent: number;
-  paxToday: number;
-  reservationsToday: number;
-}
-
-interface TodaySlotStatus {
-  time: string;
-  pax: number;
-  reservations: number;
-  capacity: number;
-  loadPercent: number;
-}
-
-interface TodayStatusData {
-  date: string;
-  dateItalian: string;
-  now: string;
-  totalPax: number;
-  totalReservations: number;
-  areas: TodayAreaStats[];
-  slots: TodaySlotStatus[];
-  specialNotes: string[];
-}
-
-// ============================================================
-// VALIDAZIONE DRAFT PRENOTAZIONE
+// SUPPORTO CONTESTO / CREATE FLOW
 // ============================================================
 
 interface DraftValidationResult {
@@ -158,14 +135,18 @@ function validateReservationDraft(
 ): DraftValidationResult {
   const missing: string[] = [];
 
+  const normalizedDate = normalizeDraftDateValue(draft.date);
+  const normalizedTime = normalizeDraftTimeValue(draft.time);
+  const normalizedPhone = normPhone(draft.phone);
+
   const totalPax =
     draft.pax ?? ((draft.adults ?? 0) + (draft.children ?? 0) || 1);
 
-  if (!draft.date) missing.push("data");
-  if (!draft.time) missing.push("ora");
+  if (!normalizedDate) missing.push("data");
+  if (!normalizedTime) missing.push("ora");
   if (!totalPax || totalPax <= 0) missing.push("pax");
-  if (!draft.name) missing.push("nome");
-  if (!draft.phone) missing.push("telefono");
+  if (!normalizeDraftString(draft.name)) missing.push("nome");
+  if (!normalizedPhone) missing.push("telefono");
 
   return { missing, totalPax };
 }
@@ -318,17 +299,10 @@ function shouldTryAutoCreateReservation(args: {
   const structuredDraft = hasStructuredReservationSignals(args.draft);
   const enoughDraftSignal = hasDraftEnoughToAttemptCreate(args.draft);
 
-  // Se siamo già dentro un flow create_reservation e il draft aggregato
-  // è ormai sufficiente, il follow-up va tentato anche se il singolo
-  // messaggio corrente non ripete tutti i segnali di prenotazione.
   if (explicitCreate && structuredDraft && enoughDraftSignal) {
     return true;
   }
 
-  // Hard block:
-  // se siamo in un modulo operativo non-prenotazioni, NON basta
-  // né il parser, né il flowSuggested, né un draft sporco.
-  // In questi casi si sblocca solo con un messaggio realmente da prenotazione.
   if (blockedContext && !onReservationModule) {
     return reservationLikeMessage && enoughDraftSignal;
   }
@@ -377,7 +351,17 @@ async function createReservationFromDraft(
   draft: ReservationDraft,
   options: OperatorExecutionOptions,
 ): Promise<{ ok: boolean; id?: string; error?: string; missing?: string[] }> {
-  const { missing, totalPax } = validateReservationDraft(draft);
+  const normalizedDraft: ReservationDraft = {
+    ...draft,
+    name: normalizeDraftString(draft.name),
+    phone: normPhone(draft.phone),
+    date: normalizeDraftDateValue(draft.date),
+    time: normalizeDraftTimeValue(draft.time),
+    area: normalizeDraftString(draft.area),
+    notes: normalizeDraftString(draft.notes),
+  };
+
+  const { missing, totalPax } = validateReservationDraft(normalizedDraft);
 
   if (missing.length > 0) {
     return { ok: false, missing };
@@ -393,34 +377,33 @@ async function createReservationFromDraft(
 
   try {
     const sb = getDbClientOrThrow();
-
     const reservationId = uuidv4();
 
     const insertPayload: any = {
       id: reservationId,
       restaurant_id: options.restaurantId,
-      name: draft.name || "",
-      phone: normPhone(draft.phone),
-      date: draft.date || "",
-      time: draft.time || "",
+      name: normalizedDraft.name || "",
+      phone: normPhone(normalizedDraft.phone),
+      date: normalizedDraft.date || "",
+      time: normalizedDraft.time || "",
       pax: totalPax,
-      adults: draft.adults ?? null,
-      children: draft.children ?? null,
-      guests_adults: (draft as any).guests_adults ?? null,
-      guests_children: (draft as any).guests_children ?? null,
-      area: draft.area || "",
-      notes: draft.notes || "",
-      special_requests: (draft as any).special_requests || "",
-      table_number: (draft as any).table_number ?? null,
-      status: (draft as any).status || "confirmed",
-      source: draft.source || "chat",
-      meta: draft.meta || {},
+      adults: normalizedDraft.adults ?? null,
+      children: normalizedDraft.children ?? null,
+      guests_adults: (normalizedDraft as any).guests_adults ?? null,
+      guests_children: (normalizedDraft as any).guests_children ?? null,
+      area: normalizedDraft.area || "",
+      notes: normalizedDraft.notes || "",
+      special_requests: (normalizedDraft as any).special_requests || "",
+      table_number: (normalizedDraft as any).table_number ?? null,
+      status: (normalizedDraft as any).status || "confirmed",
+      source: normalizedDraft.source || "chat",
+      meta: normalizedDraft.meta || {},
     };
 
     const { data, error } = await sb
       .from("reservations")
       .insert([insertPayload])
-      .select()
+      .select("id, restaurant_id, date, time, name, phone, area, status")
       .single();
 
     if (error) {
@@ -428,7 +411,40 @@ async function createReservationFromDraft(
       return { ok: false, error: error.message };
     }
 
-    return { ok: true, id: String(data?.id) };
+    if (
+      !data?.id ||
+      String(data.restaurant_id || "") !== String(options.restaurantId)
+    ) {
+      return {
+        ok: false,
+        error: "Prenotazione creata ma verifica finale non coerente sul tenant.",
+      };
+    }
+
+    const { data: verifyRow, error: verifyError } = await sb
+      .from("reservations")
+      .select("id, restaurant_id, date, time, status")
+      .eq("id", reservationId)
+      .eq("restaurant_id", options.restaurantId)
+      .maybeSingle();
+
+    if (verifyError) {
+      console.error("createReservationFromDraft verify error:", verifyError);
+      return {
+        ok: false,
+        error: `Insert eseguito ma verifica finale fallita: ${verifyError.message}`,
+      };
+    }
+
+    if (!verifyRow?.id) {
+      return {
+        ok: false,
+        error:
+          "Insert eseguito ma la prenotazione non risulta leggibile subito dopo nel tenant corretto.",
+      };
+    }
+
+    return { ok: true, id: String(verifyRow.id) };
   } catch (err: any) {
     console.error("createReservationFromDraft exception:", err);
     return { ok: false, error: String(err?.message || err) };
@@ -438,13 +454,37 @@ async function createReservationFromDraft(
 // ============================================================
 // REPORT "SITUAZIONE OGGI" - DATI REALI DA SUPABASE
 // ============================================================
-//
-// Tabelle usate:
-// - reservations        -> pax, area, time, notes, table_number, status
-// - restaurant_areas    -> id, name, max_tables
-// - table_occupancy     -> table_number, area_id, status, current_reservation_id, capacity
 
 const DEFAULT_SLOT_CAPACITY = 240;
+
+interface TodayAreaStats {
+  name: string;
+  totalTables: number;
+  occupiedTables: number;
+  freeTables: number;
+  loadPercent: number;
+  paxToday: number;
+  reservationsToday: number;
+}
+
+interface TodaySlotStatus {
+  time: string;
+  pax: number;
+  reservations: number;
+  capacity: number;
+  loadPercent: number;
+}
+
+interface TodayStatusData {
+  date: string;
+  dateItalian: string;
+  now: string;
+  totalPax: number;
+  totalReservations: number;
+  areas: TodayAreaStats[];
+  slots: TodaySlotStatus[];
+  specialNotes: string[];
+}
 
 function formatItalianDate(isoDate: string): string {
   const [year, month, day] = isoDate.split("-");
@@ -496,8 +536,9 @@ async function getTodayOperationalStatus(
 
     let reservationsQuery = sb.from("reservations").select("*").eq("date", today);
 
-    if (restaurantId)
+    if (restaurantId) {
       reservationsQuery = reservationsQuery.eq("restaurant_id", restaurantId);
+    }
 
     const { data: reservationsData, error: reservationsError } =
       await reservationsQuery;
@@ -509,7 +550,9 @@ async function getTodayOperationalStatus(
     }
     const reservations = (reservationsData || []).filter((r: any) => {
       const status = String(r?.status || "").toLowerCase();
-      return status !== "cancelled" && status !== "canceled" && status !== "no_show";
+      return (
+        status !== "cancelled" && status !== "canceled" && status !== "no_show"
+      );
     });
 
     const areaStatsMap = new Map<string, TodayAreaStats>();
@@ -649,7 +692,8 @@ async function getTodayOperationalStatus(
     );
 
     for (const s of slots) {
-      s.loadPercent = s.capacity > 0 ? Math.round((s.pax / s.capacity) * 100) : 0;
+      s.loadPercent =
+        s.capacity > 0 ? Math.round((s.pax / s.capacity) * 100) : 0;
     }
 
     const specialNotesSet = new Set<string>();
@@ -697,10 +741,6 @@ async function getTodayOperationalStatus(
     return emptyResult("Dati del giorno non disponibili in questo momento.");
   }
 }
-
-// ============================================================
-// FORMATTER: REPORT "SITUAZIONE OGGI" IN MARKDOWN
-// ============================================================
 
 function formatTodayStatusMarkdown(status: TodayStatusData): string {
   const {
@@ -890,14 +930,46 @@ export async function runAssistantOperatorV7(
     return { reply, brain, operations };
   }
 
-  let draft: ReservationDraft | null = null;
-
-  const flow = getActiveFlow(
+  const activeFlow = getActiveFlow(
     effective.restaurantId ?? null,
     effective.sessionId ?? null,
   );
-  if (flow?.data) draft = { ...flow.data };
-  else if (parsed.reservationDraft) draft = { ...parsed.reservationDraft };
+
+  const draft = mergeReservationDrafts(
+    activeFlow?.data &&
+      !isConfirmReservationUpdateFlow(activeFlow) &&
+      !isSelectReservationToModifyFlow(activeFlow) &&
+      !isConfirmReservationCancelFlow(activeFlow) &&
+      !isSelectReservationToCancelFlow(activeFlow)
+      ? ({ ...activeFlow.data } as ReservationDraft)
+      : null,
+    parsed.reservationDraft
+      ? ({ ...parsed.reservationDraft } as ReservationDraft)
+      : null,
+  );
+
+  // ==========================================================
+  // FLOW ESTERNI PRENOTAZIONI: modify / cancel / confirm
+  // ==========================================================
+
+  const reservationFlowReply = await handleReservationFlows({
+    parsed,
+    userMessage: normalizedUserMessage,
+    reply,
+    draft,
+    activeFlow,
+    restaurantId: effective.restaurantId ?? null,
+    effective,
+    operations,
+  });
+
+  if (reservationFlowReply && getFlowType(activeFlow)) {
+    return { reply: reservationFlowReply, brain, operations };
+  }
+
+  // ==========================================================
+  // CREAZIONE PRENOTAZIONE
+  // ==========================================================
 
   const shouldAttemptReservationCreation = shouldTryAutoCreateReservation({
     userMessage: normalizedUserMessage,
@@ -914,6 +986,51 @@ export async function runAssistantOperatorV7(
   if (!draft) {
     operations.errors.push("Nessun draft prenotazione riconosciuto");
     return { reply, brain, operations };
+  }
+
+  if (effective.restaurantId) {
+    const duplicates = await findPotentialDuplicateReservations({
+      restaurantId: effective.restaurantId,
+      draft,
+    });
+
+    if (duplicates.length > 0) {
+      const top = duplicates[0];
+
+      reply = buildReply(
+        `⚠️ Ho trovato una prenotazione già presente molto simile.\n\n${top ? buildReservationCreatedAnswer({
+          baseAnswer: "",
+          reservationId: top.id,
+          draft: {
+            ...draft,
+            name: top.name || draft.name,
+            phone: top.phone || draft.phone,
+            date: top.date || draft.date,
+            time: top.time || draft.time,
+            pax: top.pax ?? draft.pax,
+            adults: top.adults ?? draft.adults,
+            children: top.children ?? draft.children,
+            area: top.area || draft.area,
+            notes: top.notes || draft.notes,
+          },
+        }) : ""}\n\nVuoi registrarla come nuova prenotazione oppure è un doppione?`,
+        { type: "none" },
+        {
+          ...(reply.meta || {}),
+          duplicateReservationCandidate: {
+            id: top.id,
+            name: top.name,
+            phone: top.phone,
+            date: top.date,
+            time: top.time,
+            pax: top.pax,
+            area: top.area,
+          },
+        },
+      );
+
+      return { reply, brain, operations };
+    }
   }
 
   const createResult = await createReservationFromDraft(draft, effective);
@@ -947,8 +1064,7 @@ export async function runAssistantOperatorV7(
       );
 
       reply = buildReply(
-        reply.answer +
-          "\n\n⚠️ Non sono riuscito a registrare la prenotazione nel sistema.",
+        "⚠️ Non sono riuscita a registrare la prenotazione nel sistema in modo affidabile. Controllo da rifare prima di confermarla al cliente.",
         reply.action || { type: "none" },
         { ...(reply.meta || {}), reservationCreateError: createResult.error },
       );
@@ -959,6 +1075,24 @@ export async function runAssistantOperatorV7(
 
   const reservationId = createResult.id!;
   operations.createdReservationId = reservationId;
+
+  let postInsertMeta: {
+    whatsappUrl: string | null;
+    whatsappText: string | null;
+    customerPhone: string | null;
+    qrUrl: string | null;
+    qrImageUrl: string | null;
+    notificationMethod?: string;
+    notificationSent?: boolean;
+  } = {
+    whatsappUrl: null,
+    whatsappText: null,
+    customerPhone: null,
+    qrUrl: null,
+    qrImageUrl: null,
+    notificationMethod: undefined,
+    notificationSent: undefined,
+  };
 
   try {
     if (!effective.restaurantId) throw new Error("restaurantId mancante");
@@ -972,6 +1106,17 @@ export async function runAssistantOperatorV7(
     });
 
     operations.whatsappMessageId = post.whatsappMessageId ?? null;
+
+    postInsertMeta = {
+      whatsappUrl: post.whatsappUrl ?? null,
+      whatsappText: post.whatsappText ?? null,
+      customerPhone: post.customerPhone ?? null,
+      qrUrl: post.qrUrl ?? null,
+      qrImageUrl: post.qrImageUrl ?? null,
+      notificationMethod: post.notificationMethod,
+      notificationSent: post.notificationSent,
+    };
+
     if (post.error) operations.errors.push(post.error);
   } catch (err: any) {
     operations.errors.push(String(err?.message || err));
@@ -982,15 +1127,64 @@ export async function runAssistantOperatorV7(
     );
   }
 
-  reply = buildReply(
-    reply.answer + `\n\n✅ Prenotazione registrata (ID #${reservationId}).`,
-    reply.action,
-    {
-      ...(reply.meta || {}),
+  const finalAnswerLines: string[] = [
+    buildReservationCreatedAnswer({
+      baseAnswer: reply.answer,
       reservationId,
-      autoWhatsApp: effective.autoSendWhatsApp,
+      draft,
+    }),
+  ];
+
+  if (postInsertMeta.whatsappUrl && postInsertMeta.customerPhone) {
+    finalAnswerLines.push(
+      "",
+      "Ti apro anche WhatsApp con la conferma cliente già pronta in formato più pulito, con check-in disponibile.",
+    );
+  } else if (postInsertMeta.customerPhone && !postInsertMeta.whatsappUrl) {
+    finalAnswerLines.push(
+      "",
+      "La prenotazione è salvata. Il numero cliente è presente, ma non sono riuscita a preparare correttamente l’apertura di WhatsApp.",
+    );
+  } else {
+    finalAnswerLines.push(
+      "",
+      "La prenotazione è salvata. Per preparare anche WhatsApp mi serve un numero cliente valido.",
+    );
+  }
+
+  const finalAction =
+    postInsertMeta.whatsappUrl && postInsertMeta.customerPhone
+      ? ({
+          type: "open_whatsapp",
+          url: postInsertMeta.whatsappUrl,
+          target: "_blank",
+        } as any)
+      : reply.action || { type: "none" };
+
+  reply = buildReply(finalAnswerLines.join("\n"), finalAction, {
+    ...(reply.meta || {}),
+    reservationId,
+    autoWhatsApp: effective.autoSendWhatsApp,
+    reservationSaved: true,
+    reservationDraftFinal: {
+      name: draft.name || "",
+      phone: normPhone(draft.phone),
+      date: normalizeDraftDateValue(draft.date),
+      time: normalizeDraftTimeValue(draft.time),
+      pax: draft.pax ?? ((draft.adults ?? 0) + (draft.children ?? 0) || 1),
+      area: draft.area || "",
     },
-  );
+    whatsappManualUrl: postInsertMeta.whatsappUrl,
+    whatsappManualText: postInsertMeta.whatsappText,
+    whatsappManualPhone: postInsertMeta.customerPhone,
+    reservationQrUrl: postInsertMeta.qrUrl,
+    reservationQrImageUrl: postInsertMeta.qrImageUrl,
+    notificationMethod: postInsertMeta.notificationMethod || null,
+    notificationSent:
+      typeof postInsertMeta.notificationSent === "boolean"
+        ? postInsertMeta.notificationSent
+        : null,
+  });
 
   return { reply, brain, operations };
 }
