@@ -84,25 +84,44 @@ function buildSimpleReply(
 }
 
 function buildReservationPostCreateOperationalNotes(args: {
-  autoSendWhatsApp: boolean;
+  qrReady?: boolean;
+  manualCustomerConfirmationReady?: boolean;
+  notificationRequested?: boolean;
+  notificationStage?: "not_requested" | "requested" | "sent" | "failed";
 }) {
-  const lines: string[] = [
-    "Stato operativo:",
-    "- Salvataggio interno: OK",
-  ];
+  const lines: string[] = ["Stato operativo:", "- Salvataggio interno: OK"];
 
-  if (args.autoSendWhatsApp) {
-    lines.push(
-      "- Conferma cliente: da verificare nel passaggio successivo di invio/notifica.",
-    );
+  if (args.qrReady) {
+    lines.push("- QR check-in: pronto");
   } else {
-    lines.push(
-      "- Conferma cliente: non inviata automaticamente. Va gestita nel passaggio successivo.",
-    );
+    lines.push("- QR check-in: non ancora confermato");
+  }
+
+  if (args.notificationRequested) {
+    switch (args.notificationStage) {
+      case "sent":
+        lines.push("- Conferma cliente: inviata dal provider");
+        break;
+      case "failed":
+        lines.push(
+          "- Conferma cliente: tentativo provider fallito, meglio gestirla manualmente.",
+        );
+        break;
+      case "requested":
+        lines.push("- Conferma cliente: richiesta al provider, verifica in corso.");
+        break;
+      default:
+        lines.push("- Conferma cliente: richiesta provider non ancora confermata.");
+        break;
+    }
+  } else if (args.manualCustomerConfirmationReady) {
+    lines.push("- Conferma cliente: pronta per invio manuale su WhatsApp");
+  } else {
+    lines.push("- Conferma cliente: non ancora pronta in modo operativo");
   }
 
   lines.push(
-    "- Nota: considero concluso solo il salvataggio interno. La conferma al cliente resta un passaggio separato.",
+    "- Nota: considero concluso il salvataggio interno. La conferma al cliente è tracciata separatamente.",
   );
 
   return lines.join("\n");
@@ -867,6 +886,10 @@ async function maybeHandleReservationCreate(
     operations.createdReservationId = createResult.id;
   }
 
+  if (operations && createResult.whatsappMessageId) {
+    operations.whatsappMessageId = createResult.whatsappMessageId;
+  }
+
   const baseAnswer = buildReservationCreatedAnswer({
     baseAnswer: args.reply?.answer,
     reservationId: String(createResult.id || ""),
@@ -878,7 +901,11 @@ async function maybeHandleReservationCreate(
       baseAnswer,
       "",
       buildReservationPostCreateOperationalNotes({
-        autoSendWhatsApp: !!args.effective?.autoSendWhatsApp,
+        qrReady: createResult.qrReady,
+        manualCustomerConfirmationReady:
+          createResult.manualCustomerConfirmationReady,
+        notificationRequested: createResult.notificationRequested,
+        notificationStage: createResult.notificationStage,
       }),
     ].join("\n"),
   );
@@ -892,12 +919,42 @@ async function maybeHandleReservationCreate(
       autoWhatsApp: !!args.effective?.autoSendWhatsApp,
       reservationSaved: true,
       internalReservationSaved: true,
-      customerConfirmationPending: true,
-      customerConfirmationMode: args.effective?.autoSendWhatsApp
-  ? "auto_requested_pending_verification"
-  : "manual_required",
+      qrReady: createResult.qrReady ?? false,
+      qrUrl: createResult.qrUrl ?? null,
+      qrImageUrl: createResult.qrImageUrl ?? null,
+      customerPhone: createResult.customerPhone ?? null,
+      whatsappText: createResult.whatsappText ?? null,
+      whatsappUrl: createResult.whatsappUrl ?? null,
+      whatsappMessageId: createResult.whatsappMessageId ?? null,
+      manualCustomerConfirmationReady:
+        createResult.manualCustomerConfirmationReady ?? false,
+      notificationRequested: createResult.notificationRequested ?? false,
+      notificationSent: createResult.notificationSent ?? false,
+      notificationStage: createResult.notificationStage ?? "not_requested",
+      notificationMethod: createResult.notificationMethod ?? null,
+      customerConfirmationPending:
+        createResult.notificationStage === "sent"
+          ? false
+          : true,
+      customerConfirmationMode:
+        createResult.notificationRequested
+          ? createResult.notificationStage === "sent"
+            ? "provider_sent"
+            : createResult.notificationStage === "failed"
+              ? "provider_failed_manual_fallback"
+              : "auto_requested_pending_verification"
+          : createResult.manualCustomerConfirmationReady
+            ? "manual_ready"
+            : "manual_required",
       reservationPostCreateStage:
-        "saved_internal_pending_customer_confirmation",
+        createResult.notificationStage === "sent"
+          ? "saved_internal_and_customer_confirmed"
+          : createResult.notificationRequested
+            ? "saved_internal_provider_pending_or_failed"
+            : createResult.manualCustomerConfirmationReady
+              ? "saved_internal_manual_confirmation_ready"
+              : "saved_internal_pending_customer_confirmation",
+      reservationStatus: createResult.reservationStatus ?? null,
       reservationDraftFinal: {
         name: args.draft.name || "",
         phone: args.draft.phone || "",
