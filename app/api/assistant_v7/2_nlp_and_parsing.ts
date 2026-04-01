@@ -371,7 +371,7 @@ function detectHelpOrSmalltalk(raw: string): ParsedIntent | null {
   }
 
   if (
-    /\b(aiuto|help|cosa sai fare|comandi|come funzioni|cosa posso chiederti)\b/.test(
+    /\b(aiuto|help|cosa sai fare|come puoi aiutarmi|come mi puoi aiutare|comandi|come funzioni|cosa posso chiederti)\b/.test(
       msg,
     )
   ) {
@@ -439,6 +439,10 @@ function detectTodayStatusIntent(raw: string): ParsedIntent | null {
 
 function detectOperationalFlows(raw: string): ParsedIntent | null {
   const msg = normalizeText(raw);
+
+  if (hasReservationSignals(msg) || hasExplicitCreateReservationIntent(msg)) {
+    return null;
+  }
 
   const hasChecklist = /checklist|lista controlli|lista di controllo/.test(msg);
   const hasStart =
@@ -806,26 +810,127 @@ function extractArea(msg: string, debug: string[]) {
   return undefined;
 }
 
-function extractName(raw: string, debug: string[]) {
-  const m =
-    raw.match(/a nome\s+([A-Za-zÀ-ÿ' ]{2,40})/i) ||
-    raw.match(/intestat[ao]\s+a\s+([A-Za-zÀ-ÿ' ]{2,40})/i) ||
-    raw.match(/per\s+([A-Za-zÀ-ÿ' ]{2,40})$/i);
-
-  if (!m?.[1]) return null;
-
-  const cleaned = String(m[1])
+function formatNameCandidate(raw: string) {
+  const cleaned = String(raw || "")
     .trim()
-    .replace(/\s+/g, " ")
+    .replace(/\s+/g, " ");
+
+  if (!cleaned) return null;
+
+  const normalized = cleaned
     .split(" ")
     .slice(0, 2)
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
     .join(" ");
 
-  if (!cleaned || cleaned.length < 2) return null;
+  return normalized.length >= 2 ? normalized : null;
+}
 
-  debug.push(`name:${cleaned}`);
-  return cleaned;
+function extractResidualNameCandidate(raw: string, debug: string[]) {
+  let work = ` ${String(raw || "")} `;
+
+  work = work.replace(/(\+?\d[\d\s-]{7,}\d)/g, " ");
+  work = work.replace(/\b\d{1,2}[:.]\d{2}\b/g, " ");
+  work = work.replace(/\balle\s+\d{1,2}\b/gi, " ");
+  work = work.replace(/\b(oggi|domani|dopodomani|stasera)\b/gi, " ");
+  work = work.replace(/\b\d{1,3}\s*(pax|persone|coperti|posti)\b/gi, " ");
+
+  for (const [area, aliases] of Object.entries(AREA_ALIASES)) {
+    work = work.replace(new RegExp(`\\b${area.replace(/\s+/g, "\\s+")}\\b`, "gi"), " ");
+    for (const alias of aliases) {
+      work = work.replace(
+        new RegExp(`\\b${alias.replace(/\s+/g, "\\s+")}\\b`, "gi"),
+        " ",
+      );
+    }
+  }
+
+  work = work.replace(
+    /\b(aggiungi|inserisci|crea|prenota|prenotami|segnami|metti|prenotazione|booking|tavolo|telefono|cellulare|whatsapp|in|area|zona|per|di|da|alle|ore)\b/gi,
+    " ",
+  );
+
+  work = work.replace(/[.,;:()/_-]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!work) return null;
+
+  const words = work
+    .split(" ")
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .filter((w) => /^[A-Za-zÀ-ÿ'’-]{2,}$/.test(w));
+
+  if (!words.length) return null;
+
+  const stopwords = new Set([
+    "domani",
+    "oggi",
+    "dopodomani",
+    "stasera",
+    "pax",
+    "persone",
+    "coperti",
+    "posti",
+    "area",
+    "zona",
+    "ristorante",
+    "bimbi",
+    "bambini",
+    "fronte",
+    "bar",
+    "piazzetta",
+    "chiosco",
+    "bouvette",
+  ]);
+
+  const filtered = words.filter((w) => !stopwords.has(w.toLowerCase()));
+  if (!filtered.length) return null;
+
+  const candidate = formatNameCandidate(filtered.slice(0, 2).join(" "));
+  if (!candidate) return null;
+
+  debug.push(`name_residual:${candidate}`);
+  return candidate;
+}
+
+function extractName(raw: string, debug: string[]) {
+  const explicitPatterns = [
+    /a nome\s+([A-Za-zÀ-ÿ'’ -]{2,40})/i,
+    /intestat[ao]\s+a\s+([A-Za-zÀ-ÿ'’ -]{2,40})/i,
+    /nome\s+([A-Za-zÀ-ÿ'’ -]{2,40})/i,
+  ];
+
+  for (const pattern of explicitPatterns) {
+    const m = raw.match(pattern);
+    const candidate = formatNameCandidate(m?.[1] || "");
+    if (candidate) {
+      debug.push(`name:${candidate}`);
+      return candidate;
+    }
+  }
+
+  const beforePhone =
+    raw.match(
+      /(?:^|[\s,;:-])(?!oggi\b|domani\b|dopodomani\b|stasera\b)([A-Za-zÀ-ÿ'’-]{2,}(?:\s+[A-Za-zÀ-ÿ'’-]{2,})?)\s+(\+?\d[\d\s-]{7,}\d)/i,
+    ) || null;
+
+  if (beforePhone?.[1]) {
+    const candidate = formatNameCandidate(beforePhone[1]);
+    if (candidate) {
+      debug.push(`name_before_phone:${candidate}`);
+      return candidate;
+    }
+  }
+
+  const trailingPer = raw.match(/per\s+([A-Za-zÀ-ÿ'’ -]{2,40})$/i);
+  if (trailingPer?.[1]) {
+    const candidate = formatNameCandidate(trailingPer[1]);
+    if (candidate) {
+      debug.push(`name_trailing_per:${candidate}`);
+      return candidate;
+    }
+  }
+
+  return extractResidualNameCandidate(raw, debug);
 }
 
 function reservationScoreParts(draft: ReservationDraft) {
@@ -1035,14 +1140,14 @@ export function parseUserMessageHeuristics(message: string): ParsedIntent {
   const sec = detectSectionShortcut(message);
   if (sec) return sec;
 
-  const operational = detectOperationalFlows(message);
-  if (operational) return operational;
-
   const todayStatus = detectTodayStatusIntent(message);
   if (todayStatus) return todayStatus;
 
   const booking = parseReservationLikeMessage(message);
   if (booking) return booking;
+
+  const operational = detectOperationalFlows(message);
+  if (operational) return operational;
 
   const areaIntent = detectAreaQuery(message);
   if (areaIntent) return areaIntent;

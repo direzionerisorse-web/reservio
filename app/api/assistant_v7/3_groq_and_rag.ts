@@ -212,6 +212,85 @@ function getLocalISODate(d: Date = new Date()): string {
 }
 
 // ============================================================
+// HELPERS UI / ROUTING
+// ============================================================
+
+function normalizeUiPath(v?: string | null) {
+  return String(v || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\/+$/, "");
+}
+
+function isReservationUiContext(uiContext?: AssistantUiContext | null) {
+  const pageKey = String(uiContext?.pageKey || "").trim().toLowerCase();
+  const moduleKey = String(uiContext?.moduleKey || "").trim().toLowerCase();
+  const pathname = normalizeUiPath(uiContext?.pathname);
+
+  return (
+    pageKey === "reservations" ||
+    pageKey === "prenotazioni" ||
+    pageKey === "reservation_form" ||
+    moduleKey === "reservations" ||
+    moduleKey === "prenotazioni" ||
+    moduleKey === "reservation_form" ||
+    pathname.includes("/admin/reservations") ||
+    pathname.includes("/admin/prenotazioni") ||
+    pathname.includes("/admin/calendar") ||
+    pathname.includes("/admin/checkin")
+  );
+}
+
+function isReservationIntentForDeterministicRouting(
+  parsed: ParsedIntent,
+  userMessage: string,
+) {
+  const msg = String(userMessage || "").toLowerCase().trim();
+
+  if (String(parsed?.type || "").trim().toLowerCase() === "create_reservation") {
+    return true;
+  }
+
+  if (parsed?.reservationDraft) {
+    const d = parsed.reservationDraft;
+    if (
+      d.date ||
+      d.time ||
+      d.name ||
+      d.phone ||
+      d.area ||
+      typeof d.pax === "number" ||
+      typeof d.adults === "number" ||
+      typeof d.children === "number"
+    ) {
+      return true;
+    }
+  }
+
+  const hasCreateVerb =
+    /\b(aggiungi|inserisci|crea|prenota|prenotami|segnami|metti)\b/.test(msg);
+  const hasReservationBody =
+    /\b(prenotazione|booking|tavolo|pax|persone|coperti|posti|a nome|telefono|cellulare|whatsapp|oggi|domani|dopodomani|alle\s+\d{1,2})\b/.test(
+      msg,
+    );
+
+  return hasCreateVerb && hasReservationBody;
+}
+
+function buildReservationContextAction(
+  uiContext?: AssistantUiContext | null,
+): AssistantAction {
+  if (isReservationUiContext(uiContext)) {
+    return { type: "none" };
+  }
+
+  return {
+    type: "navigate",
+    target: "/admin/reservations/manage",
+  } as AssistantAction;
+}
+
+// ============================================================
 // DIRECTOR CONTEXT SOFT BRIDGE
 // ============================================================
 
@@ -1341,13 +1420,9 @@ function buildReservationSingleFieldQuestion(
 
   switch (field) {
     case "date":
-      return needsCorrection
-        ? "Dimmi solo per quale giorno la vuoi."
-        : "Dimmi solo per quale giorno la vuoi.";
+      return "Dimmi solo per quale giorno la vuoi.";
     case "time":
-      return needsCorrection
-        ? "Dimmi solo l'orario."
-        : "Dimmi solo l'orario.";
+      return "Dimmi solo l'orario.";
     case "name":
       return needsCorrection
         ? "Dimmi solo il nome cliente corretto."
@@ -1357,9 +1432,7 @@ function buildReservationSingleFieldQuestion(
         ? "Dimmi solo il numero corretto."
         : "Dimmi solo il numero di telefono.";
     case "pax":
-      return needsCorrection
-        ? "Dimmi solo quante persone sono."
-        : "Dimmi solo quante persone sono.";
+      return "Dimmi solo quante persone sono.";
     default:
       return "Dimmi solo il dato da completare o correggere e proseguo.";
   }
@@ -1786,7 +1859,7 @@ function buildOperationalFallbackReply(
   });
 }
 
-function buildContextAwareAiFailureAnswer(args: {
+function buildContextAwareAdvancedMotorFailureAnswer(args: {
   userMessage: string;
   parsed: ParsedIntent;
   uiContext?: AssistantUiContext | null;
@@ -1838,7 +1911,7 @@ function buildContextAwareAiFailureAnswer(args: {
       userMessage.includes("cosa manca")
     ) {
       return [
-        "Non riesco a contattare l’AI in questo momento, ma ti aiuto con la pagina HACCP aperta.",
+        "In questo momento Nora non riesce a usare il motore avanzato, ma ti aiuto con la pagina HACCP aperta.",
         "",
         "1. Guarda prima il riquadro **Mancanti** nel quadro del giorno.",
         "2. Controlla poi il **Percorso HACCP** per vedere quali fasi risultano ancora incomplete.",
@@ -1857,7 +1930,7 @@ function buildContextAwareAiFailureAnswer(args: {
       userMessage.includes("temperature")
     ) {
       return [
-        "Non riesco a contattare l’AI in questo momento, ma ti aiuto con la pagina HACCP aperta.",
+        "In questo momento Nora non riesce a usare il motore avanzato, ma ti aiuto con la pagina HACCP aperta.",
         "",
         "1. Vai alla fase **Temperature** nel percorso HACCP del giorno.",
         "2. Controlla il riepilogo del giorno per vedere se ci sono anomalie o punti da verificare.",
@@ -1905,7 +1978,7 @@ function buildContextAwareAiFailureAnswer(args: {
     }
 
     return [
-      "Non riesco a contattare l’AI in questo momento, ma ti aiuto con la pagina HACCP aperta.",
+      "In questo momento Nora non riesce a usare il motore avanzato, ma ti aiuto con la pagina HACCP aperta.",
       "",
       "1. Parti dal quadro del giorno per capire cosa è già pronto.",
       "2. Guarda **Registrazioni**, **Mancanti** e **Fase attiva** nella parte alta.",
@@ -1920,7 +1993,7 @@ function buildContextAwareAiFailureAnswer(args: {
 
   if (onServiceStart) {
     return [
-      "Non riesco a contattare l’AI in questo momento, ma sei nella pagina di Inizio servizio.",
+      "In questo momento Nora non riesce a usare il motore avanzato, ma sei nella pagina di Inizio servizio.",
       "",
       "1. Controlla prima il carico della giornata.",
       "2. Verifica squadra, tavoli e controlli collegati.",
@@ -1930,7 +2003,7 @@ function buildContextAwareAiFailureAnswer(args: {
 
   if (onServiceEnd) {
     return [
-      "Non riesco a contattare l’AI in questo momento, ma sei nella pagina di Fine servizio.",
+      "In questo momento Nora non riesce a usare il motore avanzato, ma sei nella pagina di Fine servizio.",
       "",
       "1. Controlla cosa resta aperto.",
       "2. Chiudi note, consegne e controlli residui.",
@@ -1940,7 +2013,7 @@ function buildContextAwareAiFailureAnswer(args: {
 
   if (onDirector) {
     return [
-      "Non riesco a contattare l’AI in questo momento, ma sei nella pagina Direttore.",
+      "In questo momento Nora non riesce a usare il motore avanzato, ma sei nella pagina Direttore.",
       "",
       "1. Parti dalle segnalazioni nuove o più urgenti.",
       "2. Controlla cosa richiede intervento subito e cosa può aspettare.",
@@ -1950,7 +2023,7 @@ function buildContextAwareAiFailureAnswer(args: {
 
   if (onCockpit) {
     return [
-      "Non riesco a contattare l’AI in questo momento, ma sei nel **Centro di controllo**.",
+      "In questo momento Nora non riesce a usare il motore avanzato, ma sei nel **Centro di controllo**.",
       "",
       "1. Guarda le aree sotto pressione.",
       "2. Controlla tavoli, arrivi e punti critici del servizio.",
@@ -1960,7 +2033,7 @@ function buildContextAwareAiFailureAnswer(args: {
 
   if (onDocs && String(args.docsContextText || "").trim()) {
     return [
-      "Non riesco a contattare l’AI in questo momento, ma hai già del contesto manuale collegato.",
+      "In questo momento Nora non riesce a usare il motore avanzato, ma hai già del contesto manuale collegato.",
       "",
       "1. Rileggi la sezione del manuale più vicina alla domanda.",
       "2. Controlla i passaggi operativi e i blocchi della schermata aperta.",
@@ -1969,7 +2042,7 @@ function buildContextAwareAiFailureAnswer(args: {
   }
 
   return [
-    "Non riesco a contattare l’AI in questo momento.",
+    "In questo momento Nora non riesce a usare il motore avanzato.",
     "",
     "Posso comunque aiutarti con la schermata aperta:",
     `• modulo: ${uiContext?.moduleKey || "corrente"}`,
@@ -3060,29 +3133,38 @@ export async function processUserMessageWithGroqBrain(
     };
   }
 
-  const operationalFallback = buildOperationalFallbackReply(parsed, uiContext);
-  if (operationalFallback) {
-    await safeLogInteraction(
-      normalizedUserMessage,
-      operationalFallback.answer,
-      {
-        source: "groq_brain",
-        usedLLM: false,
-        parsedIntent: parsed,
-        operational_fallback: true,
-        restaurantId,
-        ui_context: compactUiContextForMeta(uiContext),
-        latency_ms: Date.now() - t0,
-      },
-      { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
-    );
+  // Se è una prenotazione, niente fallback pagina operativa:
+  // il flusso deve restare coerente con la domanda e può continuare in modalità locale.
+  const isReservationIntentNow = isReservationIntentForDeterministicRouting(
+    parsed,
+    normalizedUserMessage,
+  );
 
-    return {
-      reply: operationalFallback,
-      parsedIntent: parsed,
-      usedLLM: false,
-      rawModelResponse: null,
-    };
+  if (!isReservationIntentNow) {
+    const operationalFallback = buildOperationalFallbackReply(parsed, uiContext);
+    if (operationalFallback) {
+      await safeLogInteraction(
+        normalizedUserMessage,
+        operationalFallback.answer,
+        {
+          source: "groq_brain",
+          usedLLM: false,
+          parsedIntent: parsed,
+          operational_fallback: true,
+          restaurantId,
+          ui_context: compactUiContextForMeta(uiContext),
+          latency_ms: Date.now() - t0,
+        },
+        { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
+      );
+
+      return {
+        reply: operationalFallback,
+        parsedIntent: parsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      };
+    }
   }
 
   if (
@@ -3139,17 +3221,26 @@ export async function processUserMessageWithGroqBrain(
   }
 
   if (!GROQ_API_KEY) {
-    const msg =
-      "Il motore AI avanzato non è ancora configurato. Posso comunque aiutarti con lettura della schermata, funzioni base e passaggi rapidi.";
-    const reply = buildReply(msg, { type: "none" }, {
-      intent: parsed,
-      uiContext: compactUiContextForMeta(uiContext),
-    });
+    const msg = isReservationIntentNow
+      ? "Procedo con la prenotazione in modalità operativa locale."
+      : "Il motore avanzato di Nora non è configurato. Posso comunque aiutarti con lettura della schermata, funzioni base e passaggi rapidi.";
+
+    const reply = buildReply(
+      msg,
+      isReservationIntentNow
+        ? buildReservationContextAction(uiContext)
+        : { type: "none" },
+      {
+        intent: parsed,
+        uiContext: compactUiContextForMeta(uiContext),
+        localDeterministicMode: isReservationIntentNow,
+      },
+    );
 
     notificationManager.addAlert(
       "warning",
-      "Groq non configurato",
-      "Imposta GROQ_API_KEY nel file .env per abilitare il cervello avanzato dell'assistente.",
+      "Motore avanzato Nora non configurato",
+      "Configura GROQ_API_KEY o un provider equivalente per abilitare il motore avanzato, mantenendo i flow locali già operativi.",
     );
 
     await safeLogInteraction(
@@ -3240,41 +3331,50 @@ export async function processUserMessageWithGroqBrain(
     const contextLayersUsed: TutorContextMeta["contextLayersUsed"] =
       routingLogMeta.contextLayersUsed;
 
-    const msg = buildContextAwareAiFailureAnswer({
-      userMessage: normalizedUserMessage,
-      parsed,
-      uiContext,
-      docsContextText: unified.docsContextText,
-    });
+    const msg = isReservationIntentNow
+      ? "Procedo con la richiesta in modalità operativa locale."
+      : buildContextAwareAdvancedMotorFailureAnswer({
+          userMessage: normalizedUserMessage,
+          parsed,
+          uiContext,
+          docsContextText: unified.docsContextText,
+        });
 
-    const reply = buildReply(msg, { type: "none" }, {
-      intent: parsed,
-      uiContext: compactUiContextForMeta(uiContext),
-      docsAssistUsed: unified.docsUsed,
-      docsAssistSources: unified.docsSources,
-      directorContextUsed: unified.directorContextUsed,
-      directorContextDate: unified.directorContextDate,
-      directorContext: compactDirectorContextForMeta(unified.directorSnapshot),
-      memoryContextUsed: unified.memoryContextUsed,
-      memoryContextCount: unified.memoryContextItems.length,
-      contextLayersUsed,
-      ragAttempted: routingLogMeta.ragAttempted,
-      ragUsed: routingLogMeta.ragUsed,
-      ragSkippedReason: routingLogMeta.ragSkippedReason,
-      docsAttempted: routingLogMeta.docsAttempted,
-      docsUsed: routingLogMeta.docsUsed,
-      routingReason: routingLogMeta.routingReason,
-      contextSufficiencyScore: routingLogMeta.contextSufficiencyScore,
-      selectedProvider: routingLogMeta.selectedProvider,
-      selectedModel: routingLogMeta.selectedModel,
-      knowledgeLane: routingLogMeta.knowledgeLane,
-      totalLatencyMs: routingLogMeta.totalLatencyMs,
-      laneLatencyMs: routingLogMeta.laneLatencyMs,
-    });
+    const reply = buildReply(
+      msg,
+      isReservationIntentNow
+        ? buildReservationContextAction(uiContext)
+        : { type: "none" },
+      {
+        intent: parsed,
+        uiContext: compactUiContextForMeta(uiContext),
+        docsAssistUsed: unified.docsUsed,
+        docsAssistSources: unified.docsSources,
+        directorContextUsed: unified.directorContextUsed,
+        directorContextDate: unified.directorContextDate,
+        directorContext: compactDirectorContextForMeta(unified.directorSnapshot),
+        memoryContextUsed: unified.memoryContextUsed,
+        memoryContextCount: unified.memoryContextItems.length,
+        contextLayersUsed,
+        ragAttempted: routingLogMeta.ragAttempted,
+        ragUsed: routingLogMeta.ragUsed,
+        ragSkippedReason: routingLogMeta.ragSkippedReason,
+        docsAttempted: routingLogMeta.docsAttempted,
+        docsUsed: routingLogMeta.docsUsed,
+        routingReason: routingLogMeta.routingReason,
+        contextSufficiencyScore: routingLogMeta.contextSufficiencyScore,
+        selectedProvider: routingLogMeta.selectedProvider,
+        selectedModel: routingLogMeta.selectedModel,
+        knowledgeLane: routingLogMeta.knowledgeLane,
+        totalLatencyMs: routingLogMeta.totalLatencyMs,
+        laneLatencyMs: routingLogMeta.laneLatencyMs,
+        localDeterministicMode: isReservationIntentNow,
+      },
+    );
 
     notificationManager.addAlert(
       "warning",
-      "Errore Groq",
+      "Errore motore avanzato Nora",
       String(err?.message || err),
     );
 
@@ -3470,8 +3570,9 @@ export async function processUserMessageWithGroqBrain(
       result: reservationHardening,
     });
 
+    finalAction = buildReservationContextAction(uiContext);
+
     if (!reservationHardening.readyForConfirmation) {
-      finalAction = { type: "none" };
       meta.reservationNeedsClarification = true;
       meta.reservationSaved = false;
     } else {
