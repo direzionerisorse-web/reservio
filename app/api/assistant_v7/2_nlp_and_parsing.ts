@@ -13,6 +13,8 @@ export type ParsedIntent = {
     | "check_today_status"
     | "area_query"
     | "area_status"
+    | "reservation_duplicate_check"
+    | "reservation_anomaly_check"
     | "service_start"
     | "service_end"
     | "handover"
@@ -344,6 +346,13 @@ export function detectSectionShortcut(rawMessage: string): ParsedIntent | null {
         msg,
       ) === false &&
       !/\b(apri|vai|portami|mostrami)\b/.test(msg)
+    ) {
+      continue;
+    }
+
+    if (
+      (key === "prenotazione" || key === "prenotazioni") &&
+      /\b(doppion|duplicat|anomal|ugual[ei]|simil[ei]|conflitt)\b/.test(msg)
     ) {
       continue;
     }
@@ -1004,6 +1013,97 @@ function reservationScoreParts(draft: ReservationDraft) {
   return score;
 }
 
+function buildReservationDraftFromLooseContext(rawMessage: string, debug: string[]) {
+  const normalized = normalizeText(rawMessage);
+
+  const date = extractDate(normalized, debug);
+  const time = extractTime(normalized, debug);
+  const { pax, adults, children } = extractPax(normalized, debug);
+  const area = extractArea(normalized, debug);
+  const phone = extractPhone(rawMessage, debug);
+  const name = extractName(rawMessage, debug);
+
+  const draft: ReservationDraft = {
+    date: date || undefined,
+    time: time || undefined,
+    pax: pax || undefined,
+    adults,
+    children,
+    area,
+    phone: phone || undefined,
+    name: name || undefined,
+    source: "chat",
+    meta: { debug_parsing: debug, raw: rawMessage },
+  };
+
+  return {
+    draft,
+    rawDate: date,
+    rawTime: time,
+  };
+}
+
+// ============================================================
+// DUPLICATE / ANOMALY INTELLIGENCE
+// ============================================================
+
+function detectReservationDuplicateOrAnomalyIntent(raw: string): ParsedIntent | null {
+  const msg = normalizeText(raw);
+
+  const hasReservationWord =
+    /\b(prenot|booking|tavol[oi]|coperti|pax|clienti?)\b/.test(msg);
+
+  const hasDuplicateWord =
+    /\b(doppion[ei]?|duplicat[ei]?|duplicate|ugual[ei]|simil[ei]|ripetut[aei])\b/.test(
+      msg,
+    ) || /prenotazioni?\s+uguali/.test(msg);
+
+  const hasAnomalyWord =
+    /\b(anomali[ae]|anomalie|conflitt[oi]|incoerenz[ae]|sospett[aei])\b/.test(msg);
+
+  const hasCheckVerb =
+    /\b(controlla|controllami|verifica|verificami|vedi|guarda|hai notato|trova|cerca|ci sono|vedo|mostrami)\b/.test(
+      msg,
+    );
+
+  const looksLikeOperationalCheck =
+    (hasDuplicateWord || hasAnomalyWord) &&
+    (hasCheckVerb || hasReservationWord || msg.includes("domani") || msg.includes("oggi"));
+
+  if (!looksLikeOperationalCheck) {
+    return null;
+  }
+
+  const debug: string[] = [];
+  const { draft, rawDate, rawTime } = buildReservationDraftFromLooseContext(raw, debug);
+
+  if (hasDuplicateWord) {
+    debug.push("reservation_duplicate_check");
+    return {
+      type: "reservation_duplicate_check",
+      flowType: "reservation_duplicate_check",
+      reservationDraft: draft,
+      targetArea: draft.area,
+      rawDate,
+      rawTime,
+      confidence: hasReservationWord ? 0.96 : 0.91,
+      debug,
+    };
+  }
+
+  debug.push("reservation_anomaly_check");
+  return {
+    type: "reservation_anomaly_check",
+    flowType: "reservation_anomaly_check",
+    reservationDraft: draft,
+    targetArea: draft.area,
+    rawDate,
+    rawTime,
+    confidence: hasReservationWord ? 0.94 : 0.88,
+    debug,
+  };
+}
+
 export function parseReservationLikeMessage(
   rawMessage: string,
 ): ParsedIntent | null {
@@ -1202,6 +1302,9 @@ export function parseUserMessageHeuristics(message: string): ParsedIntent {
 
   const todayStatus = detectTodayStatusIntent(message);
   if (todayStatus) return todayStatus;
+
+  const duplicateOrAnomaly = detectReservationDuplicateOrAnomalyIntent(message);
+  if (duplicateOrAnomaly) return duplicateOrAnomaly;
 
   const booking = parseReservationLikeMessage(message);
   if (booking) return booking;

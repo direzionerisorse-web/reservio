@@ -167,6 +167,187 @@ function buildReservationPostCreateOperationalNotes(args: {
   return lines.join("\n");
 }
 
+function buildReservationDuplicateDifferencesSummary(
+  reservations: ReservationRowLite[],
+) {
+  if (!Array.isArray(reservations) || reservations.length < 2) return [];
+
+  const uniqueValues = (values: Array<string | number | null | undefined>) =>
+    Array.from(
+      new Set(
+        values
+          .map((v) => String(v ?? "").trim())
+          .filter(Boolean),
+      ),
+    );
+
+  const diffLines: string[] = [];
+
+  const phones = uniqueValues(reservations.map((r) => r.phone));
+  const pax = uniqueValues(reservations.map((r) => r.pax));
+  const areas = uniqueValues(reservations.map((r) => r.area));
+  const times = uniqueValues(reservations.map((r) => r.time));
+  const dates = uniqueValues(reservations.map((r) => r.date));
+
+  if (dates.length > 1) {
+    diffLines.push(`- Date coinvolte: ${dates.join(", ")}`);
+  }
+  if (times.length > 1) {
+    diffLines.push(`- Orari coinvolti: ${times.join(", ")}`);
+  }
+  if (pax.length > 1) {
+    diffLines.push(`- Pax coinvolti: ${pax.join(", ")}`);
+  }
+  if (areas.length > 1) {
+    diffLines.push(`- Aree coinvolte: ${areas.join(", ")}`);
+  }
+  if (phones.length > 1) {
+    diffLines.push(`- Telefoni coinvolti: ${phones.join(", ")}`);
+  }
+
+  return diffLines;
+}
+
+function buildDuplicateCheckAnswer(args: {
+  duplicates: ReservationRowLite[];
+  draft?: ReservationDraft | null;
+  anomalyMode?: boolean;
+}) {
+  const duplicates = Array.isArray(args.duplicates) ? args.duplicates.slice(0, 5) : [];
+  const draft = args.draft || null;
+  const anomalyMode = !!args.anomalyMode;
+
+  if (!duplicates.length) {
+    const scopeBits: string[] = [];
+
+    if (draft?.name) scopeBits.push(`nome ${draft.name}`);
+    if (draft?.date) scopeBits.push(`data ${draft.date}`);
+    if (draft?.time) scopeBits.push(`ora ${draft.time}`);
+    if (draft?.area) scopeBits.push(`area ${draft.area}`);
+
+    const scope =
+      scopeBits.length > 0
+        ? ` con i filtri che ho capito (${scopeBits.join(" · ")})`
+        : "";
+
+    return anomalyMode
+      ? `Non vedo anomalie forti o doppioni evidenti${scope}. Se vuoi posso allargare il controllo a tutta la giornata oppure concentrarmi su un nome, una fascia oraria o un’area precisa.`
+      : `Non vedo doppioni forti${scope}. Se vuoi posso allargare il controllo a tutta la giornata oppure concentrarmi su un nome, una fascia oraria o un’area precisa.`;
+  }
+
+  const first = duplicates[0];
+  const intro =
+    duplicates.length === 1
+      ? anomalyMode
+        ? "Ho trovato una prenotazione sospetta da verificare."
+        : "Ho trovato una prenotazione molto sospetta da verificare come possibile doppione."
+      : anomalyMode
+        ? `Sì, vedo ${duplicates.length} prenotazioni molto simili che meritano controllo.`
+        : `Sì, vedo ${duplicates.length} prenotazioni molto simili che sembrano doppioni.`;
+
+  const detailBlocks = duplicates.map((r, index) => {
+    return [`${index + 1}.`, formatReservationLiteForUser(r)].join("\n");
+  });
+
+  const diffLines = buildReservationDuplicateDifferencesSummary(duplicates);
+
+  const finalLines: string[] = [intro, "", ...detailBlocks];
+
+  if (diffLines.length > 0) {
+    finalLines.push("", "Differenze rilevate:", ...diffLines);
+  }
+
+  finalLines.push(
+    "",
+    "Posso fare il passo operativo successivo: mostrarti meglio quale tenere, aiutarti a scegliere quella corretta oppure preparare l’annullo di quella sbagliata.",
+  );
+
+  if (first?.date || first?.time || first?.area) {
+    const smallHintBits = [
+      first.date ? `data ${first.date}` : "",
+      first.time ? `ora ${first.time}` : "",
+      first.area ? `area ${first.area}` : "",
+    ].filter(Boolean);
+
+    if (smallHintBits.length) {
+      finalLines.push(
+        `Per esempio puoi scrivermi: "controlliamo quella delle ${first.time || "20:30"}", "annulla la seconda" oppure "tieni quella giusta e togli il doppione".`,
+      );
+    }
+  }
+
+  return finalLines.join("\n");
+}
+
+async function handleReservationDuplicateOrAnomalyCheck(
+  args: HandleFlowsArgs,
+): Promise<AssistantReplyLike | null> {
+  const isDuplicateCheck = args.parsed.type === "reservation_duplicate_check";
+  const isAnomalyCheck = args.parsed.type === "reservation_anomaly_check";
+
+  if (!isDuplicateCheck && !isAnomalyCheck) {
+    return null;
+  }
+
+  const restaurantId = String(args.restaurantId || args.effective?.restaurantId || "").trim();
+  if (!restaurantId) {
+    return buildSimpleReply(
+      "⚠️ Non riesco a controllare doppioni o anomalie perché manca il restaurantId.",
+      args.reply,
+      {
+        duplicateCheckError: "missing_restaurant_id",
+      },
+    );
+  }
+
+  const draft =
+    args.parsed.reservationDraft ||
+    args.draft ||
+    ({
+      source: "chat",
+      meta: { raw: args.userMessage, duplicate_check_fallback: true },
+    } as ReservationDraft);
+
+  const duplicates = await findPotentialDuplicateReservations({
+    restaurantId,
+    draft,
+  });
+
+  return buildSimpleReply(
+    buildDuplicateCheckAnswer({
+      duplicates,
+      draft,
+      anomalyMode: isAnomalyCheck,
+    }),
+    args.reply,
+    {
+      duplicateCheckCompleted: true,
+      duplicateCheckMode: isDuplicateCheck ? "duplicate" : "anomaly",
+      duplicateCheckCount: duplicates.length,
+      duplicateCheckFilters: {
+        name: draft?.name || null,
+        phone: draft?.phone || null,
+        date: draft?.date || null,
+        time: draft?.time || null,
+        area: draft?.area || null,
+        pax: typeof draft?.pax === "number" ? draft.pax : null,
+      },
+      duplicateReservationsFound: duplicates.slice(0, 5).map((r) => ({
+        id: r.id,
+        name: r.name,
+        phone: r.phone,
+        date: r.date,
+        time: r.time,
+        pax: r.pax,
+        area: r.area,
+        status: (r as any)?.status || null,
+      })),
+      flowSuggested: { type: "none" },
+    },
+    { type: "none" },
+  );
+}
+
 export function buildReservationUpdatePatchFromDraft(args: {
   original: ReservationRowLite;
   draft: ReservationDraft;
@@ -1243,6 +1424,9 @@ export async function handleReservationFlows(
   const flow = args.activeFlow;
   const parsed = args.parsed;
   const userMessage = args.userMessage;
+
+  const duplicateOrAnomalyCheck = await handleReservationDuplicateOrAnomalyCheck(args);
+  if (duplicateOrAnomalyCheck) return duplicateOrAnomalyCheck;
 
   const confirmDuplicateCreate = await handleConfirmDuplicateReservationCreateFlow(args);
   if (confirmDuplicateCreate) return confirmDuplicateCreate;

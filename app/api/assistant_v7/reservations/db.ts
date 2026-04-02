@@ -68,6 +68,16 @@ type ResolvedCustomer = {
   customerId: string | null;
 };
 
+type DuplicateScoreContext = {
+  inputDate: string;
+  inputTime: string;
+  inputPhone: string;
+  inputName: string;
+  inputPax: number;
+  inputArea: string;
+  row: ReservationRowLite;
+};
+
 function getDbClientOrThrow(): any {
   const sb = supabaseAdmin();
   if (!sb) throw new Error("Missing SUPABASE env (supabaseAdmin unavailable)");
@@ -191,6 +201,152 @@ function normalizeAreaTextForMatch(v: any): string {
     .replace(/\bbambini\b/g, "bimbi")
     .replace(/\bsala interna\b/g, "ristorante")
     .trim();
+}
+
+function normalizePhoneDigits(v: any): string {
+  return String(v || "").replace(/[^\d]/g, "");
+}
+
+function phoneSuffix(value: string, length = 8): string {
+  const digits = normalizePhoneDigits(value);
+  if (!digits) return "";
+  return digits.slice(-length);
+}
+
+function phonesLooselyMatch(a: any, b: any): boolean {
+  const na = normalizeReservationPhoneInput(a);
+  const nb = normalizeReservationPhoneInput(b);
+  if (!na || !nb) return false;
+  if (na === nb) return true;
+
+  const sa = phoneSuffix(na, 8);
+  const sb = phoneSuffix(nb, 8);
+  return !!sa && !!sb && sa === sb;
+}
+
+function normalizeNameTokens(v: any): string[] {
+  const normalized = normalizeLooseName(v);
+  if (!normalized) return [];
+  return normalized
+    .split(/\s+/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+}
+
+function computeNameOverlap(a: any, b: any): number {
+  const ta = normalizeNameTokens(a);
+  const tb = normalizeNameTokens(b);
+
+  if (!ta.length || !tb.length) return 0;
+
+  const setA = new Set(ta);
+  const setB = new Set(tb);
+
+  let common = 0;
+  for (const token of setA) {
+    if (setB.has(token)) common += 1;
+  }
+
+  const denom = Math.max(setA.size, setB.size, 1);
+  return common / denom;
+}
+
+function areasLooselyMatch(a: any, b: any): boolean {
+  const na = normalizeAreaTextForMatch(a);
+  const nb = normalizeAreaTextForMatch(b);
+  if (!na || !nb) return false;
+  return na === nb || na.includes(nb) || nb.includes(na);
+}
+
+function computeTimeClosenessScore(inputTime: string, rowTime: any): number {
+  const a = timeToMinutes(inputTime);
+  const b = timeToMinutes(rowTime);
+
+  if (a === null || b === null) return 0;
+
+  const delta = Math.abs(a - b);
+  if (delta === 0) return 28;
+  if (delta <= 10) return 22;
+  if (delta <= 15) return 18;
+  if (delta <= 30) return 10;
+  return 0;
+}
+
+function computePaxClosenessScore(inputPax: number, rowPax: number): number {
+  if (!inputPax || inputPax <= 0 || !rowPax || rowPax <= 0) return 0;
+  if (inputPax === rowPax) return 18;
+  if (Math.abs(inputPax - rowPax) === 1) return 8;
+  return 0;
+}
+
+function computeDuplicateScore(ctx: DuplicateScoreContext): number {
+  const rowPhone = normalizeReservationPhoneInput(ctx.row.phone);
+  const rowName = normalizeLooseName(ctx.row.name);
+  const rowPax = getReservationRowPax(ctx.row);
+  const rowArea = normalizeReservationAreaInput(ctx.row.area);
+
+  let score = 0;
+
+  const exactPhone = !!ctx.inputPhone && !!rowPhone && ctx.inputPhone === rowPhone;
+  const loosePhone = !exactPhone && phonesLooselyMatch(ctx.inputPhone, rowPhone);
+
+  const exactName = !!ctx.inputName && !!rowName && ctx.inputName === rowName;
+  const nameOverlap = computeNameOverlap(ctx.inputName, rowName);
+
+  if (exactPhone) score += 60;
+  else if (loosePhone) score += 38;
+
+  if (exactName) score += 42;
+  else if (nameOverlap >= 1) score += 32;
+  else if (nameOverlap >= 0.5) score += 20;
+
+  if (ctx.inputDate && String(ctx.row.date || "") === ctx.inputDate) {
+    score += 16;
+  }
+
+  score += computeTimeClosenessScore(ctx.inputTime, ctx.row.time);
+  score += computePaxClosenessScore(ctx.inputPax, rowPax);
+
+  if (ctx.inputArea && rowArea && areasLooselyMatch(ctx.inputArea, rowArea)) {
+    score += 8;
+  }
+
+  if (isStrongDuplicateMatch({
+    inputPhone: ctx.inputPhone,
+    inputName: ctx.inputName,
+    inputPax: ctx.inputPax,
+    row: ctx.row,
+  })) {
+    score += 18;
+  }
+
+  return score;
+}
+
+function isDuplicateCandidate(ctx: DuplicateScoreContext): boolean {
+  const rowPhone = normalizeReservationPhoneInput(ctx.row.phone);
+  const rowName = normalizeLooseName(ctx.row.name);
+  const rowPax = getReservationRowPax(ctx.row);
+
+  const exactPhone = !!ctx.inputPhone && !!rowPhone && ctx.inputPhone === rowPhone;
+  const loosePhone = !exactPhone && phonesLooselyMatch(ctx.inputPhone, rowPhone);
+
+  const exactName = !!ctx.inputName && !!rowName && ctx.inputName === rowName;
+  const nameOverlap = computeNameOverlap(ctx.inputName, rowName);
+
+  const timeScore = computeTimeClosenessScore(ctx.inputTime, ctx.row.time);
+  const paxScore = computePaxClosenessScore(ctx.inputPax, rowPax);
+  const score = computeDuplicateScore(ctx);
+
+  if (exactPhone && exactName) return true;
+  if (exactPhone && timeScore >= 10) return true;
+  if (exactPhone && paxScore >= 8) return true;
+  if (exactName && timeScore >= 18) return true;
+  if (exactName && paxScore >= 18) return true;
+  if (loosePhone && exactName) return true;
+  if (nameOverlap >= 0.5 && timeScore >= 18 && paxScore >= 8) return true;
+
+  return score >= 54;
 }
 
 async function loadRestaurantAreas(args: {
@@ -396,40 +552,109 @@ export async function findPotentialDuplicateReservations(args: {
   const sb = getDbClientOrThrow();
   const normalizedDraft = sanitizeReservationDraftForDb(args.draft);
 
-  const date = normalizedDraft.date || "";
+  const date = normalizedDraft.date || getLocalISODate();
   const time = normalizedDraft.time || "";
   const phone = normalizeReservationPhoneInput(normalizedDraft.phone);
   const name = normalizeLooseName(normalizedDraft.name);
   const pax = getDraftTotalPax(normalizedDraft);
+  const area = normalizeReservationAreaInput(normalizedDraft.area);
 
-  if (!date || !time) return [];
+  const hasAnyUsefulSignal =
+    !!date || !!time || !!phone || !!name || !!area || (typeof pax === "number" && pax > 0);
 
-  const { data, error } = await sb
+  if (!hasAnyUsefulSignal) return [];
+
+  let query = sb
     .from("reservations")
     .select(
       "id, restaurant_id, name, phone, date, time, pax, adults, children, area, status, notes, created_at",
     )
     .eq("restaurant_id", restaurantId)
-    .eq("date", date)
-    .eq("time", time);
+    .eq("date", date);
+
+  if (time) {
+    const requestedMinutes = timeToMinutes(time);
+    if (requestedMinutes !== null) {
+      const from = requestedMinutes - 30;
+      const to = requestedMinutes + 30;
+
+      const fromHour = Math.max(0, Math.floor(from / 60));
+      const fromMin = Math.max(0, from % 60);
+      const toHour = Math.min(23, Math.floor(to / 60));
+      const toMin = Math.min(59, to % 60);
+
+      const fromText = `${String(fromHour).padStart(2, "0")}:${String(fromMin).padStart(2, "0")}`;
+      const toText = `${String(toHour).padStart(2, "0")}:${String(toMin).padStart(2, "0")}`;
+
+      query = query.gte("time", fromText).lte("time", toText);
+    }
+  }
+
+  const { data, error } = await query;
 
   if (error) {
     console.warn("findPotentialDuplicateReservations error:", error.message);
     return [];
   }
 
-  return ((data || []) as any[])
+  const scored = ((data || []) as any[])
     .map(toLiteRow)
     .filter((r) => {
       if (!isActiveReservationStatus(r.status)) return false;
 
-      return isStrongDuplicateMatch({
+      const candidate = {
+        inputDate: date,
+        inputTime: time,
         inputPhone: phone,
         inputName: name,
         inputPax: pax,
+        inputArea: area || "",
         row: r,
-      });
-    });
+      };
+
+      return isDuplicateCandidate(candidate);
+    })
+    .map((row) => ({
+      row,
+      score: computeDuplicateScore({
+        inputDate: date,
+        inputTime: time,
+        inputPhone: phone,
+        inputName: name,
+        inputPax: pax,
+        inputArea: area || "",
+        row,
+      }),
+    }));
+
+  scored.sort((a, b) => {
+    if (a.score !== b.score) return b.score - a.score;
+
+    const aStrong = isStrongDuplicateMatch({
+      inputPhone: phone,
+      inputName: name,
+      inputPax: pax,
+      row: a.row,
+    })
+      ? 1
+      : 0;
+    const bStrong = isStrongDuplicateMatch({
+      inputPhone: phone,
+      inputName: name,
+      inputPax: pax,
+      row: b.row,
+    })
+      ? 1
+      : 0;
+
+    if (aStrong !== bStrong) return bStrong - aStrong;
+
+    const at = new Date(a.row.created_at || 0).getTime();
+    const bt = new Date(b.row.created_at || 0).getTime();
+    return bt - at;
+  });
+
+  return scored.map((x) => x.row);
 }
 
 export async function findReservationToModify(
