@@ -30,27 +30,115 @@ export type NotificationResult = {
   sentAt?: Date;
 };
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const AREA_ALIAS_MAP: Record<string, string> = {
+  "area bimbi": "AREA BIMBI",
+  bimbi: "AREA BIMBI",
+  "area bambini": "AREA BIMBI",
+  bambini: "AREA BIMBI",
+  ristorante: "RISTORANTE",
+  sala: "RISTORANTE",
+  "sala interna": "RISTORANTE",
+  interna: "RISTORANTE",
+  "fronte bar": "FRONTE BAR",
+  frontebar: "FRONTE BAR",
+  bar: "FRONTE BAR",
+  piazzetta: "PIAZZETTA",
+  chiosco: "CHIOSCO",
+  bouvette: "BOUVETTE",
+};
+
 function safeOneLine(v: any): string {
   return String(v ?? "")
     .replace(/\s+/g, " ")
     .trim();
 }
 
+function escapeHtml(v: any): string {
+  return String(v ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function formatDateForUser(v: any): string {
+  const raw = safeOneLine(v);
+  const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return raw || "-";
+  return `${m[3]}/${m[2]}/${m[1]}`;
+}
+
+function formatTimeForUser(v: any): string {
+  const raw = safeOneLine(v);
+  const m = raw.match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return raw || "-";
+  return `${String(m[1]).padStart(2, "0")}:${m[2]}`;
+}
+
+function formatAreaForUser(v: any): string {
+  const raw = safeOneLine(v);
+  if (!raw) return "";
+  if (UUID_RE.test(raw)) return "Area assegnata";
+
+  const key = raw
+    .toLowerCase()
+    .replace(/[._-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  return AREA_ALIAS_MAP[key] || raw.toUpperCase();
+}
+
 function buildReservationText(payload: NotificationPayload): string {
-  const areaLine = payload.area ? `Area: ${safeOneLine(payload.area)}` : "";
-  const checkInLine = payload.checkInUrl
-    ? `Check-in: ${payload.checkInUrl}`
-    : "";
+  const customerName = safeOneLine(payload.customerName) || "Cliente";
+  const date = formatDateForUser(payload.date);
+  const time = formatTimeForUser(payload.time);
+  const pax = Number(payload.pax) > 0 ? Number(payload.pax) : 1;
+  const area = formatAreaForUser(payload.area);
+
   const parts = [
-    "Prenotazione confermata ✅",
-    `Cliente: ${safeOneLine(payload.customerName)}`,
-    `Data: ${safeOneLine(payload.date)}  Ora: ${safeOneLine(payload.time)}`,
-    `Persone: ${Number(payload.pax) || 0}`,
-    areaLine,
-    checkInLine,
+    "Prenotazione confermata",
+    `Cliente: ${customerName}`,
+    `Data: ${date}`,
+    `Ora: ${time}`,
+    `Persone: ${pax}`,
+    area ? `Area: ${area}` : "",
+    payload.qrImageUrl
+      ? "QR check-in pronto e gestito dal locale."
+      : "Per eventuali modifiche o annullo contatta il locale.",
   ].filter(Boolean);
 
   return parts.join("\n");
+}
+
+function buildTelegramCaption(payload: NotificationPayload): string {
+  const customerName = escapeHtml(safeOneLine(payload.customerName) || "Cliente");
+  const date = escapeHtml(formatDateForUser(payload.date));
+  const time = escapeHtml(formatTimeForUser(payload.time));
+  const pax = Number(payload.pax) > 0 ? Number(payload.pax) : 1;
+  const area = escapeHtml(formatAreaForUser(payload.area));
+
+  const lines = [
+    `<b>✅ Prenotazione confermata</b>`,
+    ``,
+    `Ciao <b>${customerName}</b>,`,
+    ``,
+    `📅 <b>Data:</b> ${date}`,
+    `🕒 <b>Ora:</b> ${time}`,
+    `👥 <b>Persone:</b> ${pax}`,
+    area ? `📍 <b>Area:</b> ${area}` : "",
+    ``,
+    payload.qrImageUrl
+      ? `🎟️ <b>QR check-in pronto</b>`
+      : `ℹ️ <b>Check-in</b> gestito dal locale`,
+    ``,
+    `<i>Per modifiche o annullo contatta il locale.</i>`,
+  ].filter(Boolean);
+
+  return lines.join("\n");
 }
 
 function maskRecipient(
@@ -64,7 +152,6 @@ function maskRecipient(
     if (at <= 1) return s;
     return `${s.slice(0, 2)}…${s.slice(at)}`;
   }
-  // phone / telegram id: maschera centro
   if (s.length <= 5) return s;
   return `${s.slice(0, 2)}…${s.slice(-2)}`;
 }
@@ -98,43 +185,24 @@ export async function sendReservationNotification(
 async function sendReservationViaTelegram(
   payload: NotificationPayload,
 ): Promise<NotificationResult> {
-  const {
-    recipientId,
-    customerName,
-    date,
-    time,
-    pax,
-    area,
-    qrImageUrl,
-    checkInUrl,
-  } = payload;
+  const recipientId = safeOneLine(payload.recipientId);
+  if (!recipientId) {
+    return {
+      ok: false,
+      method: "telegram",
+      error: "Telegram recipientId mancante o non valido.",
+      sentAt: new Date(),
+    };
+  }
 
   try {
-    // Costruisci il messaggio
-    const lines = [
-      `<b>✅ Prenotazione confermata</b>`,
-      ``,
-      `Ciao <b>${customerName}</b>,`,
-      ``,
-      `📅 <b>Data:</b> ${date}`,
-      `⏰ <b>Ora:</b> ${time}`,
-      `👥 <b>Persone:</b> ${pax}`,
-      area ? `📍 <b>Area:</b> ${area}` : "",
-      ``,
-      `<b>🎟️ Check-in:</b>`,
-      checkInUrl ? `<a href="${checkInUrl}">Accedi tramite link</a>` : "",
-      ``,
-      `<i>Se devi modificare o annullare, scrivi qui.</i>`,
-    ]
-      .filter((line) => line !== "")
-      .join("\n");
+    const caption = buildTelegramCaption(payload);
 
-    // Se abbiamo l'immagine QR, inviacela
-    if (qrImageUrl) {
+    if (payload.qrImageUrl) {
       const photoResult = await sendTelegramPhotoWithCaption(
         recipientId,
-        qrImageUrl,
-        lines,
+        payload.qrImageUrl,
+        caption,
         { parse_mode: "HTML" },
       );
 
@@ -143,15 +211,19 @@ async function sendReservationViaTelegram(
           "Telegram photo send failed, trying text only:",
           photoResult.error,
         );
-        // Fallback: invia solo testo
-        const textResult = await sendTelegramMessage(recipientId, lines, {
+
+        const textResult = await sendTelegramMessage(recipientId, caption, {
           parse_mode: "HTML",
         });
+
         return {
           ok: textResult.ok,
           method: "telegram",
           messageId: textResult.messageId,
-          error: textResult.error,
+          error:
+            textResult.error ||
+            photoResult.error ||
+            "Invio Telegram fallito sia in foto che in testo.",
           sentAt: new Date(),
         };
       }
@@ -165,8 +237,7 @@ async function sendReservationViaTelegram(
       };
     }
 
-    // Altrimenti solo messaggio testo
-    const result = await sendTelegramMessage(recipientId, lines, {
+    const result = await sendTelegramMessage(recipientId, caption, {
       parse_mode: "HTML",
     });
 
@@ -190,20 +261,17 @@ async function sendReservationViaTelegram(
 
 /**
  * Invia notifica via WhatsApp (Twilio / Meta Cloud API / link wa.me)
- * Se non configurato, ritorna errore ma "usa" davvero payload creando testo + traccia debug.
+ * Se non configurato, ritorna errore ma usa davvero payload creando testo + traccia debug.
  */
 async function sendReservationViaWhatsApp(
   payload: NotificationPayload,
 ): Promise<NotificationResult> {
   const msg = buildReservationText(payload);
-
-  // ✅ usa davvero payload (non solo per evitare warning):
-  // - costruisce messaggio pronto
-  // - maschera destinatario nei log
-  // - prepara deep-link wa.me (utile anche se non inviamo da server)
   const to = safeOneLine(payload.recipientId).replace(/[^0-9+]/g, "");
   const waLink = to
-    ? `https://wa.me/${encodeURIComponent(to.replace(/^\+/, ""))}?text=${encodeURIComponent(msg)}`
+    ? `https://wa.me/${encodeURIComponent(
+        to.replace(/^\+/, ""),
+      )}?text=${encodeURIComponent(msg)}`
     : "";
 
   console.log(
@@ -214,7 +282,7 @@ async function sendReservationViaWhatsApp(
     ok: false,
     method: "whatsapp",
     error: waLink
-      ? `WhatsApp non configurato. Link pronto per invio manuale: ${waLink}`
+      ? "WhatsApp non configurato lato provider. Testo manuale pronto."
       : "WhatsApp non configurato (recipientId mancante/non valido).",
     sentAt: new Date(),
   };
@@ -222,16 +290,17 @@ async function sendReservationViaWhatsApp(
 
 /**
  * Invia notifica via Email (SendGrid/Resend)
- * Se non configurato, ritorna errore ma "usa" davvero payload creando subject/body.
+ * Se non configurato, ritorna errore ma usa davvero payload creando subject/body.
  */
 async function sendReservationViaEmail(
   payload: NotificationPayload,
 ): Promise<NotificationResult> {
   const to = safeOneLine(payload.recipientId);
-  const subject = `Prenotazione confermata - ${safeOneLine(payload.date)} ${safeOneLine(payload.time)}`;
+  const subject = `Prenotazione confermata - ${formatDateForUser(
+    payload.date,
+  )} ${formatTimeForUser(payload.time)}`;
   const body = buildReservationText(payload);
 
-  // ✅ usa davvero `body` (oltre a subject): utile per debug e per invio manuale
   const bodyPreview = safeOneLine(body).slice(0, 140);
   console.log(
     `[notify][email] not configured | to=${maskRecipient("email", to)} | reservation=${payload.reservationId} | subject=${safeOneLine(
@@ -271,7 +340,6 @@ export async function logNotificationToDb(
     await sb.from("notification_logs").insert(logPayload);
   } catch (err: any) {
     console.warn("Failed to log notification to DB:", err?.message);
-    // Non blocchiamo se il log fallisce
   }
 }
 
