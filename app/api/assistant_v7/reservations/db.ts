@@ -52,6 +52,22 @@ type FindReservationArgs = {
   userMessage?: string;
 };
 
+type RestaurantAreaRow = {
+  id: string;
+  name: string;
+  restaurant_id: string;
+  public_visible?: boolean | null;
+};
+
+type ResolvedArea = {
+  areaId: string | null;
+  areaLabel: string;
+};
+
+type ResolvedCustomer = {
+  customerId: string | null;
+};
+
 function getDbClientOrThrow(): any {
   const sb = supabaseAdmin();
   if (!sb) throw new Error("Missing SUPABASE env (supabaseAdmin unavailable)");
@@ -153,6 +169,221 @@ function isStrongDuplicateMatch(args: {
   if (strongNameMatch && paxMatch) return true;
 
   return false;
+}
+
+function isUuidLike(v: any): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+    String(v || "").trim(),
+  );
+}
+
+function normalizeAreaTextForMatch(v: any): string {
+  const raw = String(v || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[._-]+/g, " ")
+    .replace(/\s+/g, " ");
+
+  if (!raw) return "";
+
+  return raw
+    .replace(/\baria\b/g, "area")
+    .replace(/\bbambini\b/g, "bimbi")
+    .replace(/\bsala interna\b/g, "ristorante")
+    .trim();
+}
+
+async function loadRestaurantAreas(args: {
+  sb: any;
+  restaurantId: string;
+}): Promise<RestaurantAreaRow[]> {
+  const { sb, restaurantId } = args;
+  if (!restaurantId) return [];
+
+  const { data, error } = await sb
+    .from("restaurant_areas")
+    .select("id, name, restaurant_id, public_visible")
+    .eq("restaurant_id", restaurantId);
+
+  if (error) {
+    console.warn("loadRestaurantAreas error:", error.message);
+    return [];
+  }
+
+  return ((data || []) as any[]).map((row) => ({
+    id: String(row?.id || ""),
+    name: String(row?.name || "").trim(),
+    restaurant_id: String(row?.restaurant_id || ""),
+    public_visible:
+      typeof row?.public_visible === "boolean" ? row.public_visible : null,
+  }));
+}
+
+function pickBestMatchingArea(args: {
+  inputArea: string;
+  areas: RestaurantAreaRow[];
+}): RestaurantAreaRow | null {
+  const { inputArea, areas } = args;
+  if (!inputArea || !areas.length) return null;
+
+  const normalizedInput = normalizeAreaTextForMatch(inputArea);
+  if (!normalizedInput) return null;
+
+  if (isUuidLike(inputArea)) {
+    const byId = areas.find((a) => a.id.toLowerCase() === inputArea.toLowerCase());
+    if (byId) return byId;
+  }
+
+  const exact = areas.find(
+    (a) => normalizeAreaTextForMatch(a.name) === normalizedInput,
+  );
+  if (exact) return exact;
+
+  const relaxed = areas.find((a) => {
+    const areaName = normalizeAreaTextForMatch(a.name);
+    return (
+      !!areaName &&
+      (areaName.includes(normalizedInput) ||
+        normalizedInput.includes(areaName))
+    );
+  });
+  if (relaxed) return relaxed;
+
+  return null;
+}
+
+async function resolveReservationAreaForTenant(args: {
+  sb: any;
+  restaurantId: string;
+  rawArea: any;
+}): Promise<ResolvedArea> {
+  const normalizedInput = normalizeReservationAreaInput(args.rawArea);
+  if (!normalizedInput) {
+    return { areaId: null, areaLabel: "" };
+  }
+
+  const areas = await loadRestaurantAreas({
+    sb: args.sb,
+    restaurantId: args.restaurantId,
+  });
+
+  if (!areas.length) {
+    return {
+      areaId: null,
+      areaLabel: normalizedInput,
+    };
+  }
+
+  const match = pickBestMatchingArea({
+    inputArea: normalizedInput,
+    areas,
+  });
+
+  if (match) {
+    return {
+      areaId: match.id,
+      areaLabel: match.name,
+    };
+  }
+
+  return {
+    areaId: null,
+    areaLabel: normalizedInput,
+  };
+}
+
+function buildCustomerEmailFallback(phone: string): string {
+  const normalized = normalizeReservationPhoneInput(phone).replace(/[^\d]/g, "");
+  const suffix = normalized ? normalized.slice(-12) : uuidv4().slice(0, 12);
+  return `noemail+${suffix}@example.com`;
+}
+
+function splitCustomerName(fullName: string): {
+  firstName: string;
+  lastName: string;
+  name: string;
+  surname: string;
+  fullName: string;
+} {
+  const cleaned = normalizeDraftString(fullName) || "Cliente";
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+
+  const firstName = parts[0] || "Cliente";
+  const lastName = parts.slice(1).join(" ").trim() || "—";
+
+  return {
+    firstName,
+    lastName,
+    name: firstName,
+    surname: lastName,
+    fullName: [firstName, lastName].filter(Boolean).join(" ").trim(),
+  };
+}
+
+async function resolveOrCreateCustomerForReservation(args: {
+  sb: any;
+  restaurantId: string;
+  draft: ReservationDraft;
+}): Promise<ResolvedCustomer> {
+  const { sb, restaurantId, draft } = args;
+
+  const phone = normalizeReservationPhoneInput(draft.phone);
+  if (!restaurantId || !phone) {
+    return { customerId: null };
+  }
+
+  const { data: existingByPhone, error: existingError } = await sb
+    .from("customers")
+    .select("id, phone")
+    .eq("restaurant_id", restaurantId)
+    .eq("phone", phone)
+    .maybeSingle();
+
+  if (existingError) {
+    console.warn("resolveOrCreateCustomerForReservation lookup error:", existingError.message);
+  }
+
+  if (existingByPhone?.id) {
+    return { customerId: String(existingByPhone.id) };
+  }
+
+  const person = splitCustomerName(draft.name || "Cliente");
+  const nowIso = new Date().toISOString();
+
+  const insertPayload: any = {
+    id: uuidv4(),
+    restaurant_id: restaurantId,
+    phone,
+    email: normalizeDraftString((draft as any).email) || buildCustomerEmailFallback(phone),
+    name: person.name,
+    surname: person.surname,
+    first_name: person.firstName,
+    last_name: person.lastName,
+    full_name: person.fullName,
+    status: "active",
+    privacy_accepted: false,
+    marketing_consent: false,
+    loyalty_points: 0,
+    registered_at: nowIso,
+    meta: {
+      source: "nora_reservation",
+    },
+  };
+
+  const { data: inserted, error: insertError } = await sb
+    .from("customers")
+    .insert([insertPayload])
+    .select("id")
+    .single();
+
+  if (insertError) {
+    console.warn("resolveOrCreateCustomerForReservation insert error:", insertError.message);
+    return { customerId: null };
+  }
+
+  return {
+    customerId: inserted?.id ? String(inserted.id) : null,
+  };
 }
 
 export async function findPotentialDuplicateReservations(args: {
@@ -332,9 +563,24 @@ export async function updateReservationWithPatch(args: {
 
   const sb = getDbClientOrThrow();
 
+  const updatePayload: any = {
+    ...normalizedPatch,
+  };
+
+  if (normalizedPatch.area) {
+    const resolvedArea = await resolveReservationAreaForTenant({
+      sb,
+      restaurantId: args.restaurantId,
+      rawArea: normalizedPatch.area,
+    });
+
+    updatePayload.area = resolvedArea.areaLabel || "";
+    updatePayload.area_id = resolvedArea.areaId;
+  }
+
   const { error } = await sb
     .from("reservations")
-    .update(normalizedPatch)
+    .update(updatePayload)
     .eq("id", args.reservationId)
     .eq("restaurant_id", args.restaurantId);
 
@@ -390,9 +636,22 @@ export async function createReservationFromDraft(args: {
     const sb = getDbClientOrThrow();
     const reservationId = uuidv4();
 
+    const resolvedArea = await resolveReservationAreaForTenant({
+      sb,
+      restaurantId,
+      rawArea: normalizedDraft.area,
+    });
+
+    const resolvedCustomer = await resolveOrCreateCustomerForReservation({
+      sb,
+      restaurantId,
+      draft: normalizedDraft,
+    });
+
     const insertPayload: any = {
       id: reservationId,
       restaurant_id: restaurantId,
+      customer_id: resolvedCustomer.customerId,
       name: normalizedDraft.name || "",
       phone: normalizeReservationPhoneInput(normalizedDraft.phone),
       date: normalizedDraft.date || "",
@@ -402,7 +661,8 @@ export async function createReservationFromDraft(args: {
       children: normalizedDraft.children ?? null,
       guests_adults: (normalizedDraft as any).guests_adults ?? null,
       guests_children: (normalizedDraft as any).guests_children ?? null,
-      area: normalizeReservationAreaInput(normalizedDraft.area) || "",
+      area: resolvedArea.areaLabel || "",
+      area_id: resolvedArea.areaId,
       notes: normalizedDraft.notes || "",
       special_requests: normalizeDraftString(
         (normalizedDraft as any).special_requests,
@@ -416,7 +676,7 @@ export async function createReservationFromDraft(args: {
     const { data, error } = await sb
       .from("reservations")
       .insert([insertPayload])
-      .select("id, restaurant_id, date, time, name, phone, area, status")
+      .select("id, restaurant_id, date, time, name, phone, area, area_id, customer_id, status")
       .single();
 
     if (error) {
@@ -433,7 +693,7 @@ export async function createReservationFromDraft(args: {
 
     const { data: verifyRow, error: verifyError } = await sb
       .from("reservations")
-      .select("id, restaurant_id, date, time, status, phone, area")
+      .select("id, restaurant_id, date, time, status, phone, area, area_id, customer_id")
       .eq("id", reservationId)
       .eq("restaurant_id", restaurantId)
       .maybeSingle();
