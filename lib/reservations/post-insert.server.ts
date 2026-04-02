@@ -15,6 +15,63 @@ import {
 
 type SB = any;
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const AREA_ALIAS_MAP: Record<string, string> = {
+  "area bimbi": "AREA BIMBI",
+  bimbi: "AREA BIMBI",
+  "area bambini": "AREA BIMBI",
+  bambini: "AREA BIMBI",
+  ristorante: "RISTORANTE",
+  sala: "RISTORANTE",
+  "sala interna": "RISTORANTE",
+  interna: "RISTORANTE",
+  "fronte bar": "FRONTE BAR",
+  frontebar: "FRONTE BAR",
+  bar: "FRONTE BAR",
+  piazzetta: "PIAZZETTA",
+  chiosco: "CHIOSCO",
+  bouvette: "BOUVETTE",
+};
+
+function normalizeLooseText(v: any) {
+  return String(v || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[._-]+/g, " ")
+    .replace(/\s+/g, " ");
+}
+
+function isUuidLike(v: any) {
+  return UUID_RE.test(String(v || "").trim());
+}
+
+function formatAreaForUser(v: any) {
+  const raw = String(v || "").trim();
+  if (!raw) return "";
+  if (isUuidLike(raw)) return "Area assegnata";
+
+  const loose = normalizeLooseText(raw);
+  if (!loose) return "";
+
+  return AREA_ALIAS_MAP[loose] || raw.trim().replace(/\s+/g, " ").toUpperCase();
+}
+
+function formatDateForUser(v: any) {
+  const raw = String(v || "").trim();
+  const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return raw;
+  return `${m[3]}/${m[2]}/${m[1]}`;
+}
+
+function formatTimeForUser(v: any) {
+  const raw = String(v || "").trim();
+  const hhmm = raw.match(/^(\d{1,2}):(\d{2})$/);
+  if (!hhmm) return raw;
+  return `${String(hhmm[1]).padStart(2, "0")}:${hhmm[2]}`;
+}
+
 function normPhone(v: any) {
   const raw = String(v || "").trim();
   if (!raw) return "";
@@ -37,8 +94,12 @@ function normPhone(v: any) {
     }
   }
 
-  // Ripulisce qualsiasi residuo non numerico
   cleaned = cleaned.replace(/\D+/g, "");
+
+  if (cleaned.length < 6) return "";
+  if (cleaned.length > 15) {
+    cleaned = cleaned.slice(0, 15);
+  }
 
   return cleaned;
 }
@@ -59,18 +120,18 @@ function buildCustomerWhatsAppMessage(args: {
   time: string;
   pax: number;
   area?: string | null;
-  checkInUrl?: string | null;
+  qrReady?: boolean;
 }) {
   const restaurantName = String(args.restaurantName || "").trim();
   const name = String(args.customerName || "cliente").trim();
-  const date = String(args.date || "").trim();
-  const time = String(args.time || "").trim();
+  const date = formatDateForUser(args.date);
+  const time = formatTimeForUser(args.time);
   const pax =
     typeof args.pax === "number" && !isNaN(args.pax) && args.pax > 0
       ? args.pax
       : 1;
-  const area = String(args.area || "").trim();
-  const checkInUrl = String(args.checkInUrl || "").trim();
+  const area = formatAreaForUser(args.area);
+  const qrReady = Boolean(args.qrReady);
 
   const lines: string[] = [];
 
@@ -81,19 +142,20 @@ function buildCustomerWhatsAppMessage(args: {
   }
 
   lines.push("");
-  lines.push("Dettagli prenotazione:");
-  lines.push(`📅 Data: ${date}`);
-  lines.push(`🕒 Ora: ${time}`);
-  lines.push(`👥 Persone: ${pax}`);
+  lines.push("Conferma prenotazione");
+  lines.push(`• Data: ${date}`);
+  lines.push(`• Ora: ${time}`);
+  lines.push(`• Persone: ${pax}`);
 
   if (area) {
-    lines.push(`📍 Area: ${area}`);
+    lines.push(`• Area: ${area}`);
   }
 
-  if (checkInUrl) {
+  if (qrReady) {
     lines.push("");
-    lines.push("Check-in:");
-    lines.push(`🔳 ${checkInUrl}`);
+    lines.push(
+      "Il QR check-in è pronto e verrà inviato dal locale nel modo operativo previsto.",
+    );
   }
 
   lines.push("");
@@ -144,16 +206,16 @@ export async function runReservationPostInsert(args: {
 }): Promise<PostInsertResult> {
   const { sb, reservationId, restaurantId } = args;
 
-  // IMPORTANTE:
-  // - sendWhatsApp=true qui significa "usa davvero il provider/notifier"
-  // - anche se è false, prepariamo COMUNQUE il payload WhatsApp manuale
+  // Nota importante:
+  // - il vecchio flag sendWhatsApp veniva usato come gate generale provider
+  // - questo bloccava anche Telegram in casi reali
+  // - ora separiamo "prepara materiale manuale" da "provider notification richiesta"
   const sendWhatsApp = args.sendWhatsApp ?? false;
-  const notificationMethod = args.notificationMethod;
+  const forceResendWhatsApp = args.forceResendWhatsApp ?? false;
+  const explicitNotificationMethod = args.notificationMethod;
 
   try {
     // 1) Carica la prenotazione (anti-cross-tenant)
-    //    Nota SaaS: alcune colonne potrebbero non esistere su tenant legacy
-    //    (es. qr_image_url / notification_method).
     let resRow: any = null;
     let resErr: any = null;
 
@@ -236,14 +298,14 @@ export async function runReservationPostInsert(args: {
         ? resRow.pax
         : (resRow.adults ?? resRow.guests_adults ?? 0) +
             (resRow.children ?? resRow.guests_children ?? 0) || 1;
-    const area = String(resRow.area || "").trim();
+    const areaRaw = String(resRow.area || "").trim();
+    const areaDisplay = formatAreaForUser(areaRaw);
     const status = String(resRow.status || "").trim();
 
     // Se esiste un metodo già salvato sulla prenotazione lo rispettiamo,
-    // altrimenti usiamo solo quello passato esplicitamente.
-    // NIENTE default implicito telegram.
+    // ma il gate di invio non deve dipendere solo da sendWhatsApp.
     const methodToUse = (resRow.notification_method ||
-      notificationMethod ||
+      explicitNotificationMethod ||
       null) as NotificationMethod | null;
 
     // 2) Settings ristorante per Telegram user ID + nome locale
@@ -276,7 +338,7 @@ export async function runReservationPostInsert(args: {
     const qrReady = Boolean(qr.qrUrl || qr.qrImageUrl);
 
     // 4) Prepara SEMPRE il materiale per WhatsApp manuale cliente
-    const checkInUrl = qr.qrUrl || null;
+    // NIENTE link interni nel testo cliente.
     const whatsappText = phone
       ? buildCustomerWhatsAppMessage({
           restaurantName,
@@ -284,8 +346,8 @@ export async function runReservationPostInsert(args: {
           date,
           time,
           pax,
-          area: area || undefined,
-          checkInUrl,
+          area: areaDisplay || undefined,
+          qrReady,
         })
       : null;
 
@@ -296,13 +358,17 @@ export async function runReservationPostInsert(args: {
       phone && whatsappText && whatsappUrl,
     );
 
-    // 5) INVIO PROVIDER SOLO SE RICHIESTO ESPLICITAMENTE
+    // 5) INVIO PROVIDER SOLO SE RICHIESTO IN MODO REALE
     let notificationSent = false;
     let notificationError: string | undefined = undefined;
     let whatsappMessageId: string | null = null;
     let notificationStage: ProviderNotificationStage = "not_requested";
 
-    const canSendProviderNotification = Boolean(sendWhatsApp && methodToUse);
+    const providerSendRequested = Boolean(
+      forceResendWhatsApp || sendWhatsApp || explicitNotificationMethod || resRow.notification_method,
+    );
+
+    const canSendProviderNotification = Boolean(providerSendRequested && methodToUse);
 
     if (!canSendProviderNotification) {
       console.log(
@@ -352,9 +418,10 @@ export async function runReservationPostInsert(args: {
           date,
           time,
           pax,
-          area: area || undefined,
+          area: areaDisplay || undefined,
           qrImageUrl: qr.qrImageUrl,
-          checkInUrl: checkInUrl || undefined,
+          // Mai esporre qui URL interni check-in come fallback grezzo al cliente.
+          checkInUrl: undefined,
         });
 
         notificationSent = notifResult.ok;
@@ -390,9 +457,9 @@ export async function runReservationPostInsert(args: {
               date,
               time,
               pax,
-              area: area || undefined,
+              area: areaDisplay || undefined,
               qrImageUrl: qr.qrImageUrl,
-              checkInUrl: checkInUrl || undefined,
+              checkInUrl: undefined,
             },
             notifResult,
           );
