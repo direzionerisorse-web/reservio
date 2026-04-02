@@ -7,7 +7,6 @@
 
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { runReservationPostInsert } from "@/lib/reservations/post-insert.server";
-import { v4 as uuidv4 } from "uuid";
 
 import {
   AssistantReply,
@@ -26,6 +25,7 @@ import {
 } from "./3_groq_and_rag";
 
 import { buildReservationCreatedAnswer } from "./reservations/formatters";
+import { createReservationFromDraft } from "./reservations/db";
 import {
   isConfirmReservationCancelFlow,
   isConfirmReservationDuplicateCreateFlow,
@@ -35,7 +35,6 @@ import {
   mergeReservationDrafts,
   normPhone,
   normalizeDraftDateValue,
-  normalizeDraftString,
   normalizeDraftTimeValue,
   normalizeUserMessageForOps,
 } from "./reservations/shared";
@@ -119,31 +118,6 @@ function getDbClientOrNull(): any | null {
 // SUPPORTO CONTESTO / CREATE FLOW
 // ============================================================
 
-interface DraftValidationResult {
-  missing: string[];
-  totalPax: number;
-}
-
-function validateReservationDraft(
-  draft: ReservationDraft,
-): DraftValidationResult {
-  const missing: string[] = [];
-
-  const normalizedDate = normalizeDraftDateValue(draft.date);
-  const normalizedTime = normalizeDraftTimeValue(draft.time);
-  const normalizedPhone = normPhone(draft.phone);
-
-  const totalPax =
-    draft.pax ?? ((draft.adults ?? 0) + (draft.children ?? 0) || 1);
-
-  if (!normalizedDate) missing.push("data");
-  if (!normalizedTime) missing.push("ora");
-  if (!totalPax || totalPax <= 0) missing.push("pax");
-  if (!normalizeDraftString(draft.name)) missing.push("nome");
-  if (!normalizedPhone) missing.push("telefono");
-
-  return { missing, totalPax };
-}
 
 function normalizeUiPath(v?: string | null) {
   return String(v || "").trim().toLowerCase();
@@ -356,114 +330,6 @@ function readNormalizedReservationDraftFromReply(
   }
 
   return { ...(raw as ReservationDraft) };
-}
-
-// ============================================================
-// CREAZIONE PRENOTAZIONE REALE
-// ============================================================
-
-async function createReservationFromDraft(
-  draft: ReservationDraft,
-  options: OperatorExecutionOptions,
-): Promise<{ ok: boolean; id?: string; error?: string; missing?: string[] }> {
-  const normalizedDraft: ReservationDraft = {
-    ...draft,
-    name: normalizeDraftString(draft.name),
-    phone: normPhone(draft.phone),
-    date: normalizeDraftDateValue(draft.date),
-    time: normalizeDraftTimeValue(draft.time),
-    area: normalizeDraftString(draft.area),
-    notes: normalizeDraftString(draft.notes),
-  };
-
-  const { missing, totalPax } = validateReservationDraft(normalizedDraft);
-
-  if (missing.length > 0) {
-    return { ok: false, missing };
-  }
-
-  if (!options.restaurantId) {
-    return {
-      ok: false,
-      error:
-        "restaurantId mancante: in modalità SaaS è obbligatorio per creare prenotazioni",
-    };
-  }
-
-  try {
-    const sb = getDbClientOrThrow();
-    const reservationId = uuidv4();
-
-    const insertPayload: any = {
-      id: reservationId,
-      restaurant_id: options.restaurantId,
-      name: normalizedDraft.name || "",
-      phone: normPhone(normalizedDraft.phone),
-      date: normalizedDraft.date || "",
-      time: normalizedDraft.time || "",
-      pax: totalPax,
-      adults: normalizedDraft.adults ?? null,
-      children: normalizedDraft.children ?? null,
-      guests_adults: (normalizedDraft as any).guests_adults ?? null,
-      guests_children: (normalizedDraft as any).guests_children ?? null,
-      area: normalizedDraft.area || "",
-      notes: normalizedDraft.notes || "",
-      special_requests: (normalizedDraft as any).special_requests || "",
-      table_number: (normalizedDraft as any).table_number ?? null,
-      status: (normalizedDraft as any).status || "confirmed",
-      source: normalizedDraft.source || "chat",
-      meta: normalizedDraft.meta || {},
-    };
-
-    const { data, error } = await sb
-      .from("reservations")
-      .insert([insertPayload])
-      .select("id, restaurant_id, date, time, name, phone, area, status")
-      .single();
-
-    if (error) {
-      console.error("createReservationFromDraft error:", error);
-      return { ok: false, error: error.message };
-    }
-
-    if (
-      !data?.id ||
-      String(data.restaurant_id || "") !== String(options.restaurantId)
-    ) {
-      return {
-        ok: false,
-        error: "Prenotazione creata ma verifica finale non coerente sul tenant.",
-      };
-    }
-
-    const { data: verifyRow, error: verifyError } = await sb
-      .from("reservations")
-      .select("id, restaurant_id, date, time, status")
-      .eq("id", reservationId)
-      .eq("restaurant_id", options.restaurantId)
-      .maybeSingle();
-
-    if (verifyError) {
-      console.error("createReservationFromDraft verify error:", verifyError);
-      return {
-        ok: false,
-        error: `Insert eseguito ma verifica finale fallita: ${verifyError.message}`,
-      };
-    }
-
-    if (!verifyRow?.id) {
-      return {
-        ok: false,
-        error:
-          "Insert eseguito ma la prenotazione non risulta leggibile subito dopo nel tenant corretto.",
-      };
-    }
-
-    return { ok: true, id: String(verifyRow.id) };
-  } catch (err: any) {
-    console.error("createReservationFromDraft exception:", err);
-    return { ok: false, error: String(err?.message || err) };
-  }
 }
 
 // ============================================================
@@ -1016,7 +882,11 @@ export async function runAssistantOperatorV7(
     return { reply, brain, operations };
   }
 
-  const createResult = await createReservationFromDraft(draft, effective);
+  const createResult = await createReservationFromDraft({
+    draft,
+    restaurantId: effective.restaurantId ?? null,
+    autoSendWhatsApp: Boolean(effective.autoSendWhatsApp),
+  });
 
   if (!createResult.ok) {
     if (createResult.missing) {
