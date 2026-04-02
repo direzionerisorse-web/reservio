@@ -260,9 +260,7 @@ function shouldTryAutoCreateReservation(args: {
     parsedType === "help" ||
     parsedType === "smalltalk" ||
     parsedType === "reservation_duplicate_check" ||
-    parsedType === "reservation_anomaly_check" ||
-    parsedType === "check_status" ||
-    parsedType === "check_today_status"
+    parsedType === "reservation_anomaly_check"
   ) {
     return false;
   }
@@ -338,78 +336,21 @@ function readNormalizedReservationDraftFromReply(
   return { ...(raw as ReservationDraft) };
 }
 
-function shouldPreferDeterministicIntent(
-  heuristicParsed: ParsedIntent,
-  brainParsed: ParsedIntent,
-) {
-  const heuristicType = String(heuristicParsed?.type || "").trim().toLowerCase();
-  const brainType = String(brainParsed?.type || "").trim().toLowerCase();
-
-  if (
-    heuristicType === "reservation_duplicate_check" ||
-    heuristicType === "reservation_anomaly_check" ||
-    heuristicType === "check_today_status" ||
-    heuristicType === "check_status"
-  ) {
-    return brainType !== heuristicType;
-  }
-
-  return false;
-}
-
-function mergeDeterministicIntentOverBrain(
-  brainParsed: ParsedIntent,
-  heuristicParsed: ParsedIntent,
-): ParsedIntent {
-  if (!shouldPreferDeterministicIntent(heuristicParsed, brainParsed)) {
-    return brainParsed;
-  }
-
-  return {
-    ...brainParsed,
-    ...heuristicParsed,
-    debug: [
-      ...(brainParsed.debug || []),
-      ...(heuristicParsed.debug || []),
-      "ops:deterministic_intent_override",
-    ],
-  };
-}
-
-function buildNeutralOperationalReplyFromIntent(
+function buildDeterministicReservationOpsReply(
   parsed: ParsedIntent,
-  currentReply: AssistantReply,
 ): AssistantReply {
-  const parsedType = String(parsed?.type || "").trim().toLowerCase();
+  const isAnomaly = parsed.type === "reservation_anomaly_check";
 
-  if (
-    parsedType === "reservation_duplicate_check" ||
-    parsedType === "reservation_anomaly_check"
-  ) {
-    return buildReply(
-      "Controllo le prenotazioni reali e ti dico subito se vedo doppioni o anomalie utili da gestire.",
-      { type: "none" },
-      {
-        ...(currentReply?.meta || {}),
-        intent: parsed,
-        deterministicIntentApplied: true,
-      },
-    );
-  }
-
-  if (parsedType === "check_status" || parsedType === "check_today_status") {
-    return buildReply(
-      currentReply?.answer || "Controllo la situazione operativa del giorno.",
-      { type: "none" },
-      {
-        ...(currentReply?.meta || {}),
-        intent: parsed,
-        deterministicIntentApplied: true,
-      },
-    );
-  }
-
-  return currentReply;
+  return buildReply(
+    isAnomaly
+      ? "Controllo le prenotazioni reali e ti dico subito se vedo anomalie, conflitti o situazioni sospette."
+      : "Controllo le prenotazioni reali e ti dico subito se vedo doppioni o prenotazioni molto simili.",
+    { type: "none" },
+    {
+      parsedIntent: parsed,
+      deterministicReservationOps: true,
+    },
+  );
 }
 
 // ============================================================
@@ -812,41 +753,97 @@ export async function runAssistantOperatorV7(
     session_id: effective.sessionId ?? null,
   });
 
-  const heuristicParsed = parseUserMessageHeuristics(normalizedUserMessage);
-
-  const brain = await processUserMessageWithGroqBrain(normalizedUserMessage, {
-    restaurantId: effective.restaurantId ?? null,
-    sessionId: effective.sessionId ?? null,
-    uiContext: effective.uiContext ?? null,
-  });
-
   const operations: OperatorOperationsMeta = {
     errors: [],
   };
 
-  const parsed: ParsedIntent = mergeDeterministicIntentOverBrain(
-    brain.parsedIntent,
-    heuristicParsed,
-  );
+  const localParsed = parseUserMessageHeuristics(normalizedUserMessage);
 
-  let reply: AssistantReply = buildNeutralOperationalReplyFromIntent(
-    parsed,
-    brain.reply,
-  );
+  // ==========================================================
+  // CORSIA LOCALE PRIORITARIA: duplicate / anomaly check
+  // ==========================================================
 
-  if (parsed.type === "check_status" || parsed.type === "check_today_status") {
+  if (
+    localParsed.type === "reservation_duplicate_check" ||
+    localParsed.type === "reservation_anomaly_check"
+  ) {
+    const activeFlow = getActiveFlow(
+      effective.restaurantId ?? null,
+      effective.sessionId ?? null,
+    );
+
+    const activeFlowDraft =
+      activeFlow?.data &&
+      !isConfirmReservationUpdateFlow(activeFlow) &&
+      !isSelectReservationToModifyFlow(activeFlow) &&
+      !isConfirmReservationCancelFlow(activeFlow) &&
+      !isSelectReservationToCancelFlow(activeFlow) &&
+      !isConfirmReservationDuplicateCreateFlow(activeFlow)
+        ? ({ ...activeFlow.data } as ReservationDraft)
+        : null;
+
+    const parsedDraft = localParsed.reservationDraft
+      ? ({ ...localParsed.reservationDraft } as ReservationDraft)
+      : null;
+
+    const draft = mergeReservationDrafts(activeFlowDraft, parsedDraft);
+
+    const localReply = buildDeterministicReservationOpsReply(localParsed);
+
+    const reservationFlowReply = await handleReservationFlows({
+      parsed: localParsed,
+      userMessage: normalizedUserMessage,
+      reply: localReply,
+      draft,
+      activeFlow,
+      restaurantId: effective.restaurantId ?? null,
+      effective,
+      operations,
+    });
+
+    if (reservationFlowReply) {
+      return {
+        reply: reservationFlowReply,
+        brain: {
+          reply: reservationFlowReply,
+          parsedIntent: localParsed,
+          usedLLM: false,
+          rawModelResponse: null,
+        },
+        operations,
+      };
+    }
+
+    return {
+      reply: localReply,
+      brain: {
+        reply: localReply,
+        parsedIntent: localParsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      },
+      operations,
+    };
+  }
+
+  // ==========================================================
+  // CORSIA LOCALE PRIORITARIA: situazione oggi / status
+  // ==========================================================
+
+  if (
+    localParsed.type === "check_status" ||
+    localParsed.type === "check_today_status"
+  ) {
     try {
       const status = await getTodayOperationalStatus(effective.restaurantId);
       const md = formatTodayStatusMarkdown(status);
 
-      const finalReply = buildReply(
+      const reply = buildReply(
         `Ecco la situazione aggiornata di oggi alle ore ${status.now}:\n\n${md}`,
         { type: "none" },
         {
-          intent: parsed,
+          intent: localParsed,
           todayStatus: status,
-          deterministicIntentApplied:
-            shouldPreferDeterministicIntent(heuristicParsed, brain.parsedIntent),
           uiContext: effective.uiContext
             ? {
                 pathname: effective.uiContext.pathname,
@@ -861,13 +858,16 @@ export async function runAssistantOperatorV7(
         },
       );
 
-      const brainWithReply: GroqBrainResult = {
-        ...brain,
-        parsedIntent: parsed,
-        reply: finalReply,
+      return {
+        reply,
+        brain: {
+          reply,
+          parsedIntent: localParsed,
+          usedLLM: false,
+          rawModelResponse: null,
+        },
+        operations,
       };
-
-      return { reply: finalReply, brain: brainWithReply, operations };
     } catch (err: any) {
       const msg =
         "Non sono riuscito a recuperare la situazione di oggi. Controlla i dati operativi del locale o riprova tra poco.";
@@ -877,10 +877,8 @@ export async function runAssistantOperatorV7(
         String(err?.message || err),
       );
 
-      const finalReply = buildReply(msg, { type: "none" }, {
-        intent: parsed,
-        deterministicIntentApplied:
-          shouldPreferDeterministicIntent(heuristicParsed, brain.parsedIntent),
+      const reply = buildReply(msg, { type: "none" }, {
+        intent: localParsed,
         uiContext: effective.uiContext
           ? {
               pathname: effective.uiContext.pathname,
@@ -892,27 +890,35 @@ export async function runAssistantOperatorV7(
           : null,
       });
 
-      const brainWithReply: GroqBrainResult = {
-        ...brain,
-        parsedIntent: parsed,
-        reply: finalReply,
-      };
-
       operations.errors.push(
         String(err?.message || "Errore recupero situazione oggi"),
       );
 
-      return { reply: finalReply, brain: brainWithReply, operations };
+      return {
+        reply,
+        brain: {
+          reply,
+          parsedIntent: localParsed,
+          usedLLM: false,
+          rawModelResponse: null,
+        },
+        operations,
+      };
     }
   }
 
+  const brain = await processUserMessageWithGroqBrain(normalizedUserMessage, {
+    restaurantId: effective.restaurantId ?? null,
+    sessionId: effective.sessionId ?? null,
+    uiContext: effective.uiContext ?? null,
+  });
+
+  const parsed: ParsedIntent = brain.parsedIntent;
+
+  let reply: AssistantReply = brain.reply;
+
   if (!effective.autoCreateReservations) {
-    const brainWithReply: GroqBrainResult = {
-      ...brain,
-      parsedIntent: parsed,
-      reply,
-    };
-    return { reply, brain: brainWithReply, operations };
+    return { reply, brain, operations };
   }
 
   const activeFlow = getActiveFlow(
@@ -942,7 +948,7 @@ export async function runAssistantOperatorV7(
   );
 
   // ==========================================================
-  // FLOW ESTERNI PRENOTAZIONI: modify / cancel / confirm / anomaly
+  // FLOW ESTERNI PRENOTAZIONI: modify / cancel / confirm
   // ==========================================================
 
   const reservationFlowReply = await handleReservationFlows({
@@ -957,12 +963,7 @@ export async function runAssistantOperatorV7(
   });
 
   if (reservationFlowReply) {
-    const brainWithReply: GroqBrainResult = {
-      ...brain,
-      parsedIntent: parsed,
-      reply: reservationFlowReply,
-    };
-    return { reply: reservationFlowReply, brain: brainWithReply, operations };
+    return { reply: reservationFlowReply, brain, operations };
   }
 
   // ==========================================================
@@ -978,22 +979,12 @@ export async function runAssistantOperatorV7(
   });
 
   if (!shouldAttemptReservationCreation) {
-    const brainWithReply: GroqBrainResult = {
-      ...brain,
-      parsedIntent: parsed,
-      reply,
-    };
-    return { reply, brain: brainWithReply, operations };
+    return { reply, brain, operations };
   }
 
   if (!draft) {
     operations.errors.push("Nessun draft prenotazione riconosciuto");
-    const brainWithReply: GroqBrainResult = {
-      ...brain,
-      parsedIntent: parsed,
-      reply,
-    };
-    return { reply, brain: brainWithReply, operations };
+    return { reply, brain, operations };
   }
 
   const createResult = await createReservationFromDraft({
@@ -1037,12 +1028,7 @@ export async function runAssistantOperatorV7(
       );
     }
 
-    const brainWithReply: GroqBrainResult = {
-      ...brain,
-      parsedIntent: parsed,
-      reply,
-    };
-    return { reply, brain: brainWithReply, operations };
+    return { reply, brain, operations };
   }
 
   const reservationId = createResult.id!;
@@ -1158,11 +1144,5 @@ export async function runAssistantOperatorV7(
         : null,
   });
 
-  const brainWithReply: GroqBrainResult = {
-    ...brain,
-    parsedIntent: parsed,
-    reply,
-  };
-
-  return { reply, brain: brainWithReply, operations };
+  return { reply, brain, operations };
 }
