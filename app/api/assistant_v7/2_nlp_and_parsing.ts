@@ -80,6 +80,93 @@ const AREA_ALIASES: Record<string, string[]> = {
   bouvette: ["bouvette"],
 };
 
+const NAME_STOPWORDS = new Set([
+  "controlla",
+  "controllami",
+  "verifica",
+  "verificami",
+  "vedi",
+  "guarda",
+  "trova",
+  "cerca",
+  "mostrami",
+  "dimmi",
+  "fammi",
+  "apri",
+  "aprimi",
+  "portami",
+  "vai",
+  "entra",
+  "hai",
+  "notato",
+  "vedo",
+  "vediamo",
+  "ci",
+  "sono",
+  "se",
+  "che",
+  "per",
+  "del",
+  "della",
+  "delle",
+  "dei",
+  "degli",
+  "nelle",
+  "nella",
+  "nelle",
+  "sulle",
+  "sulla",
+  "sugli",
+  "con",
+  "senza",
+  "molto",
+  "molti",
+  "molte",
+  "molta",
+  "simili",
+  "simile",
+  "uguali",
+  "uguale",
+  "doppioni",
+  "doppione",
+  "duplicati",
+  "duplicato",
+  "anomalie",
+  "anomalia",
+  "sospette",
+  "sospetta",
+  "sospetti",
+  "sospetto",
+  "conflitti",
+  "conflitto",
+  "prenotazioni",
+  "prenotazione",
+  "booking",
+  "domani",
+  "oggi",
+  "dopodomani",
+  "stasera",
+  "area",
+  "zona",
+  "ristorante",
+  "bimbi",
+  "bambini",
+  "fronte",
+  "bar",
+  "piazzetta",
+  "chiosco",
+  "bouvette",
+  "pax",
+  "persone",
+  "coperti",
+  "posti",
+  "intorno",
+  "verso",
+  "circa",
+  "alle",
+  "ore",
+]);
+
 function stripDiacritics(input: string) {
   return String(input || "")
     .normalize("NFD")
@@ -352,7 +439,7 @@ export function detectSectionShortcut(rawMessage: string): ParsedIntent | null {
 
     if (
       (key === "prenotazione" || key === "prenotazioni") &&
-      /\b(doppion|duplicat|anomal|ugual[ei]|simil[ei]|conflitt)\b/.test(msg)
+      /\b(doppion|duplicat|anomal|ugual[ei]|simil[ei]|conflitt|sospett)\b/.test(msg)
     ) {
       continue;
     }
@@ -886,6 +973,11 @@ function formatNameCandidate(raw: string) {
   return normalized.length >= 2 ? normalized : null;
 }
 
+function isBlockedNameWordSequence(words: string[]) {
+  if (!words.length) return true;
+  return words.every((w) => NAME_STOPWORDS.has(normalizeText(w)));
+}
+
 function extractResidualNameCandidate(raw: string, debug: string[]) {
   let work = ` ${String(raw || "")} `;
 
@@ -930,29 +1022,9 @@ function extractResidualNameCandidate(raw: string, debug: string[]) {
 
   if (!words.length) return null;
 
-  const stopwords = new Set([
-    "domani",
-    "oggi",
-    "dopodomani",
-    "stasera",
-    "pax",
-    "persone",
-    "coperti",
-    "posti",
-    "area",
-    "zona",
-    "ristorante",
-    "bimbi",
-    "bambini",
-    "fronte",
-    "bar",
-    "piazzetta",
-    "chiosco",
-    "bouvette",
-  ]);
-
-  const filtered = words.filter((w) => !stopwords.has(w.toLowerCase()));
+  const filtered = words.filter((w) => !NAME_STOPWORDS.has(w.toLowerCase()));
   if (!filtered.length) return null;
+  if (isBlockedNameWordSequence(filtered.slice(0, 2))) return null;
 
   const candidate = formatNameCandidate(filtered.slice(0, 2).join(" "));
   if (!candidate) return null;
@@ -972,8 +1044,11 @@ function extractName(raw: string, debug: string[]) {
     const m = raw.match(pattern);
     const candidate = formatNameCandidate(m?.[1] || "");
     if (candidate) {
-      debug.push(`name:${candidate}`);
-      return candidate;
+      const words = candidate.split(" ").filter(Boolean);
+      if (!isBlockedNameWordSequence(words)) {
+        debug.push(`name:${candidate}`);
+        return candidate;
+      }
     }
   }
 
@@ -985,8 +1060,11 @@ function extractName(raw: string, debug: string[]) {
   if (beforePhone?.[1]) {
     const candidate = formatNameCandidate(beforePhone[1]);
     if (candidate) {
-      debug.push(`name_before_phone:${candidate}`);
-      return candidate;
+      const words = candidate.split(" ").filter(Boolean);
+      if (!isBlockedNameWordSequence(words)) {
+        debug.push(`name_before_phone:${candidate}`);
+        return candidate;
+      }
     }
   }
 
@@ -994,8 +1072,11 @@ function extractName(raw: string, debug: string[]) {
   if (trailingPer?.[1]) {
     const candidate = formatNameCandidate(trailingPer[1]);
     if (candidate) {
-      debug.push(`name_trailing_per:${candidate}`);
-      return candidate;
+      const words = candidate.split(" ").filter(Boolean);
+      if (!isBlockedNameWordSequence(words)) {
+        debug.push(`name_trailing_per:${candidate}`);
+        return candidate;
+      }
     }
   }
 
@@ -1059,7 +1140,9 @@ function detectReservationDuplicateOrAnomalyIntent(raw: string): ParsedIntent | 
     ) || /prenotazioni?\s+uguali/.test(msg);
 
   const hasAnomalyWord =
-    /\b(anomali[ae]|anomalie|conflitt[oi]|incoerenz[ae]|sospett[aei])\b/.test(msg);
+    /\b(anomali[ae]|anomalie|conflitt[oi]|incoerenz[ae]|sospett[aei]|non torna|non tornano)\b/.test(
+      msg,
+    );
 
   const hasCheckVerb =
     /\b(controlla|controllami|verifica|verificami|vedi|guarda|hai notato|trova|cerca|ci sono|vedo|mostrami)\b/.test(
@@ -1207,6 +1290,7 @@ function extractLooseName(raw: string, debug: string[]) {
 
   const safeWords = words.every((w) => /^[A-Za-zÀ-ÿ'’-]{2,}$/.test(w));
   if (!safeWords) return null;
+  if (isBlockedNameWordSequence(words)) return null;
 
   const normalized = words
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
@@ -1297,14 +1381,14 @@ export function parseUserMessageHeuristics(message: string): ParsedIntent {
     };
   }
 
-  const sec = detectSectionShortcut(message);
-  if (sec) return sec;
-
   const todayStatus = detectTodayStatusIntent(message);
   if (todayStatus) return todayStatus;
 
   const duplicateOrAnomaly = detectReservationDuplicateOrAnomalyIntent(message);
   if (duplicateOrAnomaly) return duplicateOrAnomaly;
+
+  const sec = detectSectionShortcut(message);
+  if (sec) return sec;
 
   const booking = parseReservationLikeMessage(message);
   if (booking) return booking;
