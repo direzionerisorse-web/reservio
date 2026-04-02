@@ -17,7 +17,7 @@ import {
   setConversationContext,
 } from "./1_core";
 
-import { ParsedIntent } from "./2_nlp_and_parsing";
+import { ParsedIntent, parseUserMessageHeuristics } from "./2_nlp_and_parsing";
 
 import {
   GroqBrainResult,
@@ -117,7 +117,6 @@ function getDbClientOrNull(): any | null {
 // ============================================================
 // SUPPORTO CONTESTO / CREATE FLOW
 // ============================================================
-
 
 function normalizeUiPath(v?: string | null) {
   return String(v || "").trim().toLowerCase();
@@ -257,7 +256,14 @@ function shouldTryAutoCreateReservation(args: {
   const parsed = args.parsed;
   const parsedType = String(parsed?.type || "").trim().toLowerCase();
 
-  if (parsedType === "help" || parsedType === "smalltalk") {
+  if (
+    parsedType === "help" ||
+    parsedType === "smalltalk" ||
+    parsedType === "reservation_duplicate_check" ||
+    parsedType === "reservation_anomaly_check" ||
+    parsedType === "check_status" ||
+    parsedType === "check_today_status"
+  ) {
     return false;
   }
 
@@ -330,6 +336,80 @@ function readNormalizedReservationDraftFromReply(
   }
 
   return { ...(raw as ReservationDraft) };
+}
+
+function shouldPreferDeterministicIntent(
+  heuristicParsed: ParsedIntent,
+  brainParsed: ParsedIntent,
+) {
+  const heuristicType = String(heuristicParsed?.type || "").trim().toLowerCase();
+  const brainType = String(brainParsed?.type || "").trim().toLowerCase();
+
+  if (
+    heuristicType === "reservation_duplicate_check" ||
+    heuristicType === "reservation_anomaly_check" ||
+    heuristicType === "check_today_status" ||
+    heuristicType === "check_status"
+  ) {
+    return brainType !== heuristicType;
+  }
+
+  return false;
+}
+
+function mergeDeterministicIntentOverBrain(
+  brainParsed: ParsedIntent,
+  heuristicParsed: ParsedIntent,
+): ParsedIntent {
+  if (!shouldPreferDeterministicIntent(heuristicParsed, brainParsed)) {
+    return brainParsed;
+  }
+
+  return {
+    ...brainParsed,
+    ...heuristicParsed,
+    debug: [
+      ...(brainParsed.debug || []),
+      ...(heuristicParsed.debug || []),
+      "ops:deterministic_intent_override",
+    ],
+  };
+}
+
+function buildNeutralOperationalReplyFromIntent(
+  parsed: ParsedIntent,
+  currentReply: AssistantReply,
+): AssistantReply {
+  const parsedType = String(parsed?.type || "").trim().toLowerCase();
+
+  if (
+    parsedType === "reservation_duplicate_check" ||
+    parsedType === "reservation_anomaly_check"
+  ) {
+    return buildReply(
+      "Controllo le prenotazioni reali e ti dico subito se vedo doppioni o anomalie utili da gestire.",
+      { type: "none" },
+      {
+        ...(currentReply?.meta || {}),
+        intent: parsed,
+        deterministicIntentApplied: true,
+      },
+    );
+  }
+
+  if (parsedType === "check_status" || parsedType === "check_today_status") {
+    return buildReply(
+      currentReply?.answer || "Controllo la situazione operativa del giorno.",
+      { type: "none" },
+      {
+        ...(currentReply?.meta || {}),
+        intent: parsed,
+        deterministicIntentApplied: true,
+      },
+    );
+  }
+
+  return currentReply;
 }
 
 // ============================================================
@@ -732,6 +812,8 @@ export async function runAssistantOperatorV7(
     session_id: effective.sessionId ?? null,
   });
 
+  const heuristicParsed = parseUserMessageHeuristics(normalizedUserMessage);
+
   const brain = await processUserMessageWithGroqBrain(normalizedUserMessage, {
     restaurantId: effective.restaurantId ?? null,
     sessionId: effective.sessionId ?? null,
@@ -742,19 +824,29 @@ export async function runAssistantOperatorV7(
     errors: [],
   };
 
-  const parsed: ParsedIntent = brain.parsedIntent;
+  const parsed: ParsedIntent = mergeDeterministicIntentOverBrain(
+    brain.parsedIntent,
+    heuristicParsed,
+  );
+
+  let reply: AssistantReply = buildNeutralOperationalReplyFromIntent(
+    parsed,
+    brain.reply,
+  );
 
   if (parsed.type === "check_status" || parsed.type === "check_today_status") {
     try {
       const status = await getTodayOperationalStatus(effective.restaurantId);
       const md = formatTodayStatusMarkdown(status);
 
-      const reply = buildReply(
+      const finalReply = buildReply(
         `Ecco la situazione aggiornata di oggi alle ore ${status.now}:\n\n${md}`,
         { type: "none" },
         {
           intent: parsed,
           todayStatus: status,
+          deterministicIntentApplied:
+            shouldPreferDeterministicIntent(heuristicParsed, brain.parsedIntent),
           uiContext: effective.uiContext
             ? {
                 pathname: effective.uiContext.pathname,
@@ -771,10 +863,11 @@ export async function runAssistantOperatorV7(
 
       const brainWithReply: GroqBrainResult = {
         ...brain,
-        reply,
+        parsedIntent: parsed,
+        reply: finalReply,
       };
 
-      return { reply, brain: brainWithReply, operations };
+      return { reply: finalReply, brain: brainWithReply, operations };
     } catch (err: any) {
       const msg =
         "Non sono riuscito a recuperare la situazione di oggi. Controlla i dati operativi del locale o riprova tra poco.";
@@ -784,8 +877,10 @@ export async function runAssistantOperatorV7(
         String(err?.message || err),
       );
 
-      const reply = buildReply(msg, { type: "none" }, {
+      const finalReply = buildReply(msg, { type: "none" }, {
         intent: parsed,
+        deterministicIntentApplied:
+          shouldPreferDeterministicIntent(heuristicParsed, brain.parsedIntent),
         uiContext: effective.uiContext
           ? {
               pathname: effective.uiContext.pathname,
@@ -799,21 +894,25 @@ export async function runAssistantOperatorV7(
 
       const brainWithReply: GroqBrainResult = {
         ...brain,
-        reply,
+        parsedIntent: parsed,
+        reply: finalReply,
       };
 
       operations.errors.push(
         String(err?.message || "Errore recupero situazione oggi"),
       );
 
-      return { reply, brain: brainWithReply, operations };
+      return { reply: finalReply, brain: brainWithReply, operations };
     }
   }
 
-  let reply: AssistantReply = brain.reply;
-
   if (!effective.autoCreateReservations) {
-    return { reply, brain, operations };
+    const brainWithReply: GroqBrainResult = {
+      ...brain,
+      parsedIntent: parsed,
+      reply,
+    };
+    return { reply, brain: brainWithReply, operations };
   }
 
   const activeFlow = getActiveFlow(
@@ -843,7 +942,7 @@ export async function runAssistantOperatorV7(
   );
 
   // ==========================================================
-  // FLOW ESTERNI PRENOTAZIONI: modify / cancel / confirm
+  // FLOW ESTERNI PRENOTAZIONI: modify / cancel / confirm / anomaly
   // ==========================================================
 
   const reservationFlowReply = await handleReservationFlows({
@@ -858,7 +957,12 @@ export async function runAssistantOperatorV7(
   });
 
   if (reservationFlowReply) {
-    return { reply: reservationFlowReply, brain, operations };
+    const brainWithReply: GroqBrainResult = {
+      ...brain,
+      parsedIntent: parsed,
+      reply: reservationFlowReply,
+    };
+    return { reply: reservationFlowReply, brain: brainWithReply, operations };
   }
 
   // ==========================================================
@@ -874,12 +978,22 @@ export async function runAssistantOperatorV7(
   });
 
   if (!shouldAttemptReservationCreation) {
-    return { reply, brain, operations };
+    const brainWithReply: GroqBrainResult = {
+      ...brain,
+      parsedIntent: parsed,
+      reply,
+    };
+    return { reply, brain: brainWithReply, operations };
   }
 
   if (!draft) {
     operations.errors.push("Nessun draft prenotazione riconosciuto");
-    return { reply, brain, operations };
+    const brainWithReply: GroqBrainResult = {
+      ...brain,
+      parsedIntent: parsed,
+      reply,
+    };
+    return { reply, brain: brainWithReply, operations };
   }
 
   const createResult = await createReservationFromDraft({
@@ -923,7 +1037,12 @@ export async function runAssistantOperatorV7(
       );
     }
 
-    return { reply, brain, operations };
+    const brainWithReply: GroqBrainResult = {
+      ...brain,
+      parsedIntent: parsed,
+      reply,
+    };
+    return { reply, brain: brainWithReply, operations };
   }
 
   const reservationId = createResult.id!;
@@ -1039,5 +1158,11 @@ export async function runAssistantOperatorV7(
         : null,
   });
 
-  return { reply, brain, operations };
+  const brainWithReply: GroqBrainResult = {
+    ...brain,
+    parsedIntent: parsed,
+    reply,
+  };
+
+  return { reply, brain: brainWithReply, operations };
 }
