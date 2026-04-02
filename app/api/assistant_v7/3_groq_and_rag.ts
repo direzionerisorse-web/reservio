@@ -241,13 +241,26 @@ function isReservationUiContext(uiContext?: AssistantUiContext | null) {
   );
 }
 
+function isReservationOperationalCheckIntent(parsed: ParsedIntent) {
+  const type = String(parsed?.type || "").trim().toLowerCase();
+  return (
+    type === "reservation_duplicate_check" ||
+    type === "reservation_anomaly_check"
+  );
+}
+
 function isReservationIntentForDeterministicRouting(
   parsed: ParsedIntent,
   userMessage: string,
 ) {
   const msg = String(userMessage || "").toLowerCase().trim();
+  const parsedType = String(parsed?.type || "").trim().toLowerCase();
 
-  if (String(parsed?.type || "").trim().toLowerCase() === "create_reservation") {
+  if (parsedType === "create_reservation") {
+    return true;
+  }
+
+  if (isReservationOperationalCheckIntent(parsed)) {
     return true;
   }
 
@@ -288,6 +301,24 @@ function buildReservationContextAction(
     type: "navigate",
     target: "/admin/reservations/manage",
   } as AssistantAction;
+}
+
+function buildReservationOperationalCheckReply(
+  parsed: ParsedIntent,
+  uiContext?: AssistantUiContext | null,
+): AssistantReply {
+  const type = String(parsed?.type || "").trim().toLowerCase();
+
+  const answer =
+    type === "reservation_anomaly_check"
+      ? "Controllo le prenotazioni reali e ti dico subito se vedo anomalie o situazioni sospette da gestire."
+      : "Controllo le prenotazioni reali e ti dico subito se vedo doppioni o prenotazioni molto simili.";
+
+  return buildReply(answer, { type: "none" }, {
+    intent: parsed,
+    uiContext: compactUiContextForMeta(uiContext),
+    deterministicReservationOperationalCheck: true,
+  });
 }
 
 // ============================================================
@@ -3086,6 +3117,32 @@ export async function processUserMessageWithGroqBrain(
         usedLLM: false,
         parsedIntent: parsed,
         todayStatus: status,
+        restaurantId,
+        ui_context: compactUiContextForMeta(uiContext),
+        latency_ms: Date.now() - t0,
+      },
+      { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
+    );
+
+    return {
+      reply,
+      parsedIntent: parsed,
+      usedLLM: false,
+      rawModelResponse: null,
+    };
+  }
+
+  if (isReservationOperationalCheckIntent(parsed)) {
+    const reply = buildReservationOperationalCheckReply(parsed, uiContext);
+
+    await safeLogInteraction(
+      normalizedUserMessage,
+      reply.answer,
+      {
+        source: "groq_brain",
+        usedLLM: false,
+        parsedIntent: parsed,
+        reservation_operational_check: true,
         restaurantId,
         ui_context: compactUiContextForMeta(uiContext),
         latency_ms: Date.now() - t0,
