@@ -2426,23 +2426,27 @@ async function fetchUnifiedTutorContext(opts: {
 }): Promise<UnifiedTutorContext> {
   const restaurantId = opts.restaurantId ?? null;
   const uiContext = sanitizeUiContext(opts.uiContext ?? null);
-    const operationalPriorityDecision = resolveOperationalKnowledgePriority({
+
+  const operationalPriorityDecision = resolveOperationalKnowledgePriority({
     parsed: opts.parsed,
     userMessage: opts.userMessage,
     uiContext,
   });
-    const docsAttempted =
+
+  const docsAttempted =
     operationalPriorityDecision.priority === "docs_last_resort"
       ? shouldUseDocsAssist(opts.userMessage, opts.parsed, uiContext)
-      : shouldUseDocsAssist(opts.userMessage, opts.parsed, uiContext);
+      : false;
 
   const useDirectorContextProbe =
     operationalPriorityDecision.priority === "director_first"
       ? true
       : shouldUseDirectorContext(opts.userMessage, opts.parsed, uiContext);
+
   const directorContextDate = useDirectorContextProbe
     ? getDirectorContextDate(uiContext)
     : null;
+
   const includeTodayStatus = opts.includeTodayStatus === true;
   const memoryServiceDate = directorContextDate || getLocalISODate();
 
@@ -2494,7 +2498,11 @@ async function fetchUnifiedTutorContext(opts: {
     opts.userMessage,
     uiContext,
   );
-  const isProcedural = isProceduralIntent(opts.parsed, opts.userMessage, uiContext);
+  const isProcedural = isProceduralIntent(
+    opts.parsed,
+    opts.userMessage,
+    uiContext,
+  );
 
   const contextSufficiencyScore = buildContextSufficiencyScore({
     hasPageContext,
@@ -2506,7 +2514,7 @@ async function fetchUnifiedTutorContext(opts: {
     isProcedural,
   });
 
-  const routingDecision = decideKnowledgeRouting({
+  let routingDecision = decideKnowledgeRouting({
     message: opts.userMessage,
     pageKey: uiContext?.pageKey || null,
     moduleKey: uiContext?.moduleKey || null,
@@ -2516,6 +2524,32 @@ async function fetchUnifiedTutorContext(opts: {
     hasDocsCandidates: docsUsed,
     todayContextDensity,
   });
+
+  const shouldPreferLocalOverRag =
+    operationalPriorityDecision.priority === "local_operational" &&
+    hasPageContext &&
+    isOperationalLocal &&
+    contextSufficiencyScore >= 0.55;
+
+  const shouldPreferDirectorOverRag =
+    operationalPriorityDecision.priority === "director_first" &&
+    directorContextUsed;
+
+  const shouldPreferMemoryOverRag =
+    operationalPriorityDecision.priority === "memory_first" &&
+    memoryContextUsed;
+
+  if (
+    shouldPreferLocalOverRag ||
+    shouldPreferDirectorOverRag ||
+    shouldPreferMemoryOverRag
+  ) {
+    routingDecision = {
+      ...routingDecision,
+      useRag: false,
+      reason: routingDecision.reason,
+    };
+  }
 
   let ragContextText = "";
   let ragChunks: RagChunk[] = [];
@@ -2543,8 +2577,6 @@ async function fetchUnifiedTutorContext(opts: {
     ragContextText,
     ragChunks,
     docsContextText,
-    operationalPriority: operationalPriorityDecision.priority,
-    operationalPriorityReason: operationalPriorityDecision.reason,
     docsSources: docsAssist.sources || [],
     directorSnapshot,
     directorContextText,
@@ -2555,6 +2587,8 @@ async function fetchUnifiedTutorContext(opts: {
     memoryContextItems: memoryItems,
     memoryContextText,
     memoryContextUsed,
+    operationalPriority: operationalPriorityDecision.priority,
+    operationalPriorityReason: operationalPriorityDecision.reason,
     routingDecision,
     contextSufficiencyScore,
     ragAttempted,
