@@ -338,6 +338,51 @@ function readNormalizedReservationDraftFromReply(
   return { ...(raw as ReservationDraft) };
 }
 
+function readActiveReservationDraftFromFlow(flow: any): ReservationDraft | null {
+  if (!flow) return null;
+
+  const candidates = [
+    flow?.data,
+    flow?.data?.draft,
+    flow?.meta?.draft,
+    flow?.meta?.reservationDraft,
+    flow?.data?.reservationDraft,
+  ];
+
+  for (const candidate of candidates) {
+    if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) {
+      continue;
+    }
+
+    const maybeDraft = candidate as ReservationDraft;
+
+    const hasSignals =
+      !!maybeDraft.name ||
+      !!maybeDraft.phone ||
+      !!maybeDraft.date ||
+      !!maybeDraft.time ||
+      !!maybeDraft.area ||
+      !!maybeDraft.notes ||
+      (typeof maybeDraft.pax === "number" && maybeDraft.pax > 0) ||
+      (typeof maybeDraft.adults === "number" && maybeDraft.adults >= 0) ||
+      (typeof maybeDraft.children === "number" && maybeDraft.children >= 0);
+
+    if (!hasSignals) continue;
+
+    return {
+      ...maybeDraft,
+      name: String(maybeDraft.name || "").trim(),
+      phone: normPhone(maybeDraft.phone),
+      date: normalizeDraftDateValue(maybeDraft.date),
+      time: normalizeDraftTimeValue(maybeDraft.time),
+      area: String(maybeDraft.area || "").trim(),
+      notes: String(maybeDraft.notes || "").trim(),
+    };
+  }
+
+  return null;
+}
+
 function normalizeOperationalCheckText(v?: string | null) {
   return String(v || "")
     .toLowerCase()
@@ -914,13 +959,12 @@ export async function runAssistantOperatorV7(
     );
 
     const activeFlowDraft =
-      activeFlow?.data &&
       !isConfirmReservationUpdateFlow(activeFlow) &&
       !isSelectReservationToModifyFlow(activeFlow) &&
       !isConfirmReservationCancelFlow(activeFlow) &&
       !isSelectReservationToCancelFlow(activeFlow) &&
       !isConfirmReservationDuplicateCreateFlow(activeFlow)
-        ? ({ ...activeFlow.data } as ReservationDraft)
+        ? readActiveReservationDraftFromFlow(activeFlow)
         : null;
 
     const parsedDraft = localParsed.reservationDraft
@@ -1080,13 +1124,12 @@ export async function runAssistantOperatorV7(
   );
 
   const activeFlowDraft =
-    activeFlow?.data &&
     !isConfirmReservationUpdateFlow(activeFlow) &&
     !isSelectReservationToModifyFlow(activeFlow) &&
     !isConfirmReservationCancelFlow(activeFlow) &&
     !isSelectReservationToCancelFlow(activeFlow) &&
     !isConfirmReservationDuplicateCreateFlow(activeFlow)
-      ? ({ ...activeFlow.data } as ReservationDraft)
+      ? readActiveReservationDraftFromFlow(activeFlow)
       : null;
 
   const parsedDraft = parsed.reservationDraft
