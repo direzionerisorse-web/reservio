@@ -431,6 +431,52 @@ function buildPendingUpdateFlowFromReservation(args: {
   } satisfies PendingReservationUpdateFlow;
 }
 
+function hasMeaningfulDraftDelta(args: {
+  previous?: ReservationDraft | null;
+  next?: ReservationDraft | null;
+}) {
+  const prev = args.previous || {};
+  const next = args.next || {};
+
+  const keys: Array<keyof ReservationDraft> = [
+    "name",
+    "phone",
+    "date",
+    "time",
+    "area",
+    "notes",
+    "pax",
+    "adults",
+    "children",
+  ];
+
+  return keys.some((key) => {
+    const a = (prev as any)?.[key];
+    const b = (next as any)?.[key];
+
+    if (typeof a === "string" || typeof b === "string") {
+      return String(a || "").trim() !== String(b || "").trim();
+    }
+
+    return a !== b;
+  });
+}
+
+function buildReservationDraftRecap(draft?: ReservationDraft | null) {
+  const pax =
+    draft?.pax ??
+    ((draft?.adults ?? 0) + (draft?.children ?? 0) || null);
+
+  return [
+    `• Nome: ${draft?.name || "—"}`,
+    `• Telefono: ${draft?.phone || "—"}`,
+    `• Data: ${normalizeDraftDateValue(draft?.date) || "—"}`,
+    `• Ora: ${normalizeDraftTimeValue(draft?.time) || "—"}`,
+    `• Pax: ${pax ?? "—"}`,
+    `• Area: ${draft?.area || "—"}`,
+  ].join("\n");
+}
+
 async function handleReservationDuplicateOrAnomalyCheck(
   args: HandleFlowsArgs,
 ): Promise<AssistantReplyLike | null> {
@@ -621,6 +667,80 @@ async function handleConfirmDuplicateReservationCreateFlow(
       "Non ho più una verifica duplicato affidabile aperta. Dimmi di nuovo i dati della prenotazione e riparto subito.",
       args.reply,
       { flowSuggested: { type: "none" } },
+      reservationModuleAction(args.reply, args.effective?.uiContext),
+    );
+  }
+
+  const refinementDraft = mergeReservationDrafts(
+    pending.draft || null,
+    args.parsed.reservationDraft
+      ? ({ ...args.parsed.reservationDraft } as ReservationDraft)
+      : null,
+  );
+
+  const hasDraftCorrection = hasMeaningfulDraftDelta({
+    previous: pending.draft,
+    next: refinementDraft,
+  });
+
+  if (hasDraftCorrection && refinementDraft) {
+    const duplicates = await findPotentialDuplicateReservations({
+      restaurantId,
+      draft: refinementDraft,
+    });
+
+    if (duplicates.length > 0) {
+      const top = duplicates[0];
+
+      return buildSimpleReply(
+        `⚠️ Ho aggiornato i dati della prenotazione in verifica.\n\nDati corretti finora:\n${buildReservationDraftRecap(
+          refinementDraft,
+        )}\n\nHo ancora trovato una prenotazione molto simile:\n\n${formatReservationLiteForUser(
+          top,
+        )}\n\nVuoi registrarla come nuova prenotazione oppure è un doppione?`,
+        args.reply,
+        {
+          duplicateReservationCandidate: {
+            id: top.id,
+            name: top.name,
+            phone: top.phone,
+            date: top.date,
+            time: top.time,
+            pax: top.pax,
+            area: top.area,
+          },
+          duplicateReservationDraftRefined: true,
+          flowSuggested: {
+            type: "confirm_reservation_duplicate_create",
+            data: {
+              ...pending,
+              draft: refinementDraft,
+              duplicateCandidate: top,
+              originalUserMessage: args.userMessage,
+            } satisfies PendingReservationDuplicateCreateFlow,
+          },
+        },
+        reservationModuleAction(args.reply, args.effective?.uiContext),
+      );
+    }
+
+    return buildSimpleReply(
+      `Perfetto, ho corretto i dati della prenotazione in verifica.\n\nDati aggiornati:\n${buildReservationDraftRecap(
+        refinementDraft,
+      )}\n\nAdesso non vedo più un doppione forte. Se vuoi, procedo a registrarla come nuova prenotazione.`,
+      args.reply,
+      {
+        duplicateReservationDraftRefined: true,
+        flowSuggested: {
+          type: "confirm_reservation_duplicate_create",
+          data: {
+            ...pending,
+            draft: refinementDraft,
+            duplicateCandidate: null as any,
+            originalUserMessage: args.userMessage,
+          } satisfies PendingReservationDuplicateCreateFlow,
+        },
+      },
       reservationModuleAction(args.reply, args.effective?.uiContext),
     );
   }
@@ -829,7 +949,7 @@ async function handleConfirmDuplicateReservationCreateFlow(
   }
 
   return buildSimpleReply(
-    "Ho la verifica duplicato ancora aperta. Dimmi solo: nuova prenotazione oppure doppione.",
+    "Ho la verifica duplicato ancora aperta. Dimmi solo: nuova prenotazione oppure doppione. Se vuoi puoi anche correggere direttamente i dati, per esempio: non 4 ma 6.",
     args.reply,
     {
       flowSuggested: {
