@@ -1,0 +1,240 @@
+// app/api/assistant_v7/assistant_operational_response_lane.ts
+
+import type { OperationalKnowledgePriority } from "./assistant_operational_priority";
+
+export type OperationalResponseLane =
+  | "local_operational_reply"
+  | "director_operational_reply"
+  | "memory_continuity_reply"
+  | "docs_help_reply"
+  | "llm_general_reply";
+
+export type OperationalResponseLaneReason =
+  | "strong_active_flow"
+  | "local_operational_priority"
+  | "director_priority_with_context"
+  | "memory_priority_with_context"
+  | "docs_last_resort"
+  | "local_context_available"
+  | "director_context_available"
+  | "memory_context_available"
+  | "docs_context_available"
+  | "fallback_general";
+
+export type OperationalResponseLaneInput = {
+  hasStrongActiveFlow: boolean;
+  operationalPriority: OperationalKnowledgePriority | null | undefined;
+
+  hasLocalOperationalContext?: boolean;
+  hasDirectorContext?: boolean;
+  hasMemoryContext?: boolean;
+  hasDocsContext?: boolean;
+
+  hasPageContext?: boolean;
+  hasModuleContext?: boolean;
+  pathname?: string | null;
+};
+
+export type OperationalResponseLaneDecision = {
+  lane: OperationalResponseLane;
+  reason: OperationalResponseLaneReason;
+};
+
+function hasRealLocalContext(input: OperationalResponseLaneInput) {
+  return Boolean(
+    input.hasLocalOperationalContext ||
+      input.hasPageContext ||
+      input.hasModuleContext ||
+      (input.pathname && String(input.pathname).trim()),
+  );
+}
+
+export function isStrongOperationalFlowType(flowType?: string | null) {
+  const v = String(flowType || "").trim().toLowerCase();
+
+  return [
+    "create_reservation",
+    "confirm_reservation_update",
+    "select_reservation_to_modify",
+    "confirm_reservation_cancel",
+    "select_reservation_to_cancel",
+    "confirm_duplicate_reservation_create",
+  ].includes(v);
+}
+
+export function decideOperationalResponseLane(
+  input: OperationalResponseLaneInput,
+): OperationalResponseLaneDecision {
+  if (input.hasStrongActiveFlow) {
+    return {
+      lane: "llm_general_reply",
+      reason: "strong_active_flow",
+    };
+  }
+
+  const hasLocal = hasRealLocalContext(input);
+  const hasDirector = Boolean(input.hasDirectorContext);
+  const hasMemory = Boolean(input.hasMemoryContext);
+  const hasDocs = Boolean(input.hasDocsContext);
+
+  switch (input.operationalPriority) {
+    case "local_operational":
+      if (hasLocal) {
+        return {
+          lane: "local_operational_reply",
+          reason: "local_operational_priority",
+        };
+      }
+      break;
+
+    case "director_first":
+      if (hasDirector) {
+        return {
+          lane: "director_operational_reply",
+          reason: "director_priority_with_context",
+        };
+      }
+      if (hasLocal) {
+        return {
+          lane: "local_operational_reply",
+          reason: "local_context_available",
+        };
+      }
+      break;
+
+    case "memory_first":
+      if (hasMemory) {
+        return {
+          lane: "memory_continuity_reply",
+          reason: "memory_priority_with_context",
+        };
+      }
+      if (hasLocal) {
+        return {
+          lane: "local_operational_reply",
+          reason: "local_context_available",
+        };
+      }
+      break;
+
+    case "docs_last_resort":
+      if (hasLocal) {
+        return {
+          lane: "local_operational_reply",
+          reason: "local_context_available",
+        };
+      }
+      if (hasDirector) {
+        return {
+          lane: "director_operational_reply",
+          reason: "director_context_available",
+        };
+      }
+      if (hasMemory) {
+        return {
+          lane: "memory_continuity_reply",
+          reason: "memory_context_available",
+        };
+      }
+      if (hasDocs) {
+        return {
+          lane: "docs_help_reply",
+          reason: "docs_last_resort",
+        };
+      }
+      break;
+
+    default:
+      break;
+  }
+
+  if (hasLocal) {
+    return {
+      lane: "local_operational_reply",
+      reason: "local_context_available",
+    };
+  }
+
+  if (hasDirector) {
+    return {
+      lane: "director_operational_reply",
+      reason: "director_context_available",
+    };
+  }
+
+  if (hasMemory) {
+    return {
+      lane: "memory_continuity_reply",
+      reason: "memory_context_available",
+    };
+  }
+
+  if (hasDocs) {
+    return {
+      lane: "docs_help_reply",
+      reason: "docs_context_available",
+    };
+  }
+
+  return {
+    lane: "llm_general_reply",
+    reason: "fallback_general",
+  };
+}
+
+export function buildOperationalResponseLanePromptDirective(
+  decision: OperationalResponseLaneDecision,
+) {
+  const lines: string[] = [
+    "OPERATIVE_RESPONSE_LANE",
+    `- Lane: ${decision.lane}`,
+    `- Reason: ${decision.reason}`,
+    "- Rispondi in modo operativo, concreto e aderente al contesto reale del momento.",
+    "- Dai priorità alla prossima azione utile e non all'esposizione generica.",
+    "- Non inventare dati mancanti.",
+  ];
+
+  switch (decision.lane) {
+    case "local_operational_reply":
+      lines.push(
+        "- Parti dal contesto locale della pagina o del modulo aperto.",
+        "- Se il contesto locale basta, non allargarti a manuali o spiegazioni inutili.",
+        "- Guida l'utente sulla prossima azione concreta nel modulo attuale.",
+      );
+      break;
+
+    case "director_operational_reply":
+      lines.push(
+        "- Parti dai segnali Director e dalla situazione del servizio.",
+        "- Metti in evidenza priorità operative, criticità e prossima azione consigliata.",
+        "- Evita di scendere su manuali se il contesto Director è già sufficiente.",
+      );
+      break;
+
+    case "memory_continuity_reply":
+      lines.push(
+        "- Mantieni continuità con il passato recente utile.",
+        "- Non ripartire da zero se la memoria del giorno basta a proseguire bene.",
+        "- Usa la memoria come continuità operativa, non come prova assoluta.",
+      );
+      break;
+
+    case "docs_help_reply":
+      lines.push(
+        "- Usa il contesto docs solo perché le altre corsie non bastano davvero.",
+        "- Se citi procedure, tienile pratiche e orientate all'azione.",
+        "- Non trasformare la risposta in manuale lungo o teorico.",
+      );
+      break;
+
+    case "llm_general_reply":
+    default:
+      lines.push(
+        "- Mantieni risposta utile, breve e situazionale.",
+        "- Se mancano segnali forti, non fingere certezze operative.",
+      );
+      break;
+  }
+
+  return lines.join("\n");
+}

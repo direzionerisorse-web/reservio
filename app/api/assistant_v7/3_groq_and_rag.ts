@@ -63,6 +63,12 @@ import {
   type OperationalKnowledgePriority,
 } from "./assistant_operational_priority";
 import {
+  buildOperationalResponseLanePromptDirective,
+  decideOperationalResponseLane,
+  isStrongOperationalFlowType,
+  type OperationalResponseLaneDecision,
+} from "./assistant_operational_response_lane";
+import {
   buildSystemPromptForGroq,
   buildUserPromptForGroq,
   type AssistantUiContext,
@@ -139,6 +145,8 @@ type TutorContextMeta = {
   contextSufficiencyScore?: number | null;
   selectedProvider?: "groq" | "gemini" | null;
   selectedModel?: string | null;
+  operationalResponseLane?: string | null;
+  operationalResponseLaneReason?: string | null;
 };
 
 // ============================================================
@@ -1832,6 +1840,8 @@ type UnifiedTutorContext = {
   ragSkippedReason: string | null;
   docsAttempted: boolean;
   docsUsed: boolean;
+  responseLaneDecision: OperationalResponseLaneDecision;
+  responseLanePromptDirective: string;
 };
 
 function getReservationGuests(r: any): number {
@@ -2423,6 +2433,7 @@ async function fetchUnifiedTutorContext(opts: {
   restaurantId?: string | null;
   uiContext?: AssistantUiContext | null;
   includeTodayStatus?: boolean;
+  activeFlowType?: string | null;
 }): Promise<UnifiedTutorContext> {
   const restaurantId = opts.restaurantId ?? null;
   const uiContext = sanitizeUiContext(opts.uiContext ?? null);
@@ -2525,18 +2536,33 @@ async function fetchUnifiedTutorContext(opts: {
     todayContextDensity,
   });
 
+  const responseLaneDecision = decideOperationalResponseLane({
+    hasStrongActiveFlow: isStrongOperationalFlowType(opts.activeFlowType),
+    operationalPriority: operationalPriorityDecision.priority,
+    hasLocalOperationalContext: isOperationalLocal,
+    hasDirectorContext: directorContextUsed,
+    hasMemoryContext: memoryContextUsed,
+    hasDocsContext: docsUsed,
+    hasPageContext: Boolean(uiContext?.pageKey),
+    hasModuleContext: Boolean(uiContext?.moduleKey),
+    pathname: uiContext?.pathname ?? null,
+  });
+
+  const responseLanePromptDirective =
+    buildOperationalResponseLanePromptDirective(responseLaneDecision);
+
   const shouldPreferLocalOverRag =
-    operationalPriorityDecision.priority === "local_operational" &&
+    responseLaneDecision.lane === "local_operational_reply" &&
     hasPageContext &&
     isOperationalLocal &&
     contextSufficiencyScore >= 0.55;
 
   const shouldPreferDirectorOverRag =
-    operationalPriorityDecision.priority === "director_first" &&
+    responseLaneDecision.lane === "director_operational_reply" &&
     directorContextUsed;
 
   const shouldPreferMemoryOverRag =
-    operationalPriorityDecision.priority === "memory_first" &&
+    responseLaneDecision.lane === "memory_continuity_reply" &&
     memoryContextUsed;
 
   if (
@@ -2596,6 +2622,8 @@ async function fetchUnifiedTutorContext(opts: {
     ragSkippedReason,
     docsAttempted,
     docsUsed,
+    responseLaneDecision,
+    responseLanePromptDirective,
   };
 }
 
@@ -3046,6 +3074,7 @@ export async function processUserMessageWithGroqBrain(
     restaurantId,
     uiContext,
     includeTodayStatus: false,
+    activeFlowType: activeFlowAtStart?.type || null,
   });
 
   const contextPhaseLatencyMs = elapsedMs(contextPhaseStartedAt);
@@ -3054,11 +3083,30 @@ export async function processUserMessageWithGroqBrain(
   const selectedProvider: TutorContextMeta["selectedProvider"] = "groq";
   const selectedModel = DEFAULT_GROQ_CHAT_MODEL;
 
+  const promptDocsContextText =
+    unified.responseLaneDecision.lane === "docs_help_reply" ||
+    unified.responseLaneDecision.lane === "llm_general_reply"
+      ? unified.docsContextText
+      : "";
+
+  const promptRagContextText =
+    unified.responseLaneDecision.lane === "docs_help_reply" ||
+    unified.responseLaneDecision.lane === "llm_general_reply"
+      ? unified.ragContextText
+      : "";
+
+  const promptRagPayload = [
+    unified.responseLanePromptDirective,
+    promptRagContextText,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
   const userPrompt = buildUserPromptForGroq(
     normalizedUserMessage,
     parsed,
-    unified.ragContextText,
-    unified.docsContextText,
+    promptRagPayload,
+    promptDocsContextText,
     unified.directorContextText,
     unified.memoryContextText,
     {
@@ -3133,6 +3181,8 @@ export async function processUserMessageWithGroqBrain(
         contextLayersUsed,
         operationalPriority: unified.operationalPriority,
         operationalPriorityReason: unified.operationalPriorityReason,
+        operationalResponseLane: unified.responseLaneDecision.lane,
+        operationalResponseLaneReason: unified.responseLaneDecision.reason,
         ragAttempted: routingLogMeta.ragAttempted,
         ragUsed: routingLogMeta.ragUsed,
         ragSkippedReason: routingLogMeta.ragSkippedReason,
@@ -3159,36 +3209,38 @@ export async function processUserMessageWithGroqBrain(
       normalizedUserMessage,
       reply.answer,
       {
-  source: "groq_brain",
-  usedLLM: false,
-  parsedIntent: parsed,
-  groqError: String(err?.message || err),
-  restaurantId,
-  ui_context: compactUiContextForMeta(uiContext),
-  docs_assist_used: unified.docsUsed,
-  docs_assist_sources: unified.docsSources,
-  director_context_used: unified.directorContextUsed,
-  director_context_date: unified.directorContextDate,
-  director_context: compactDirectorContextForMeta(unified.directorSnapshot),
-  memory_context_used: unified.memoryContextUsed,
-  memory_context_count: unified.memoryContextItems.length,
-  operational_priority: unified.operationalPriority,
-  operational_priority_reason: unified.operationalPriorityReason,
-  context_layers_used: routingLogMeta.contextLayersUsed,
-  knowledge_lane: routingLogMeta.knowledgeLane,
-  rag_attempted: routingLogMeta.ragAttempted,
-  rag_used: routingLogMeta.ragUsed,
-  rag_skipped_reason: routingLogMeta.ragSkippedReason,
-  docs_attempted: routingLogMeta.docsAttempted,
-  docs_used: routingLogMeta.docsUsed,
-  routing_reason: routingLogMeta.routingReason,
-  context_sufficiency_score: routingLogMeta.contextSufficiencyScore,
-  selected_provider: routingLogMeta.selectedProvider,
-  selected_model: routingLogMeta.selectedModel,
-  total_latency_ms: routingLogMeta.totalLatencyMs,
-  lane_latency_ms: routingLogMeta.laneLatencyMs,
-  latency_ms: routingLogMeta.totalLatencyMs,
-},
+        source: "groq_brain",
+        usedLLM: false,
+        parsedIntent: parsed,
+        groqError: String(err?.message || err),
+        restaurantId,
+        ui_context: compactUiContextForMeta(uiContext),
+        docs_assist_used: unified.docsUsed,
+        docs_assist_sources: unified.docsSources,
+        director_context_used: unified.directorContextUsed,
+        director_context_date: unified.directorContextDate,
+        director_context: compactDirectorContextForMeta(unified.directorSnapshot),
+        memory_context_used: unified.memoryContextUsed,
+        memory_context_count: unified.memoryContextItems.length,
+        operational_priority: unified.operationalPriority,
+        operational_priority_reason: unified.operationalPriorityReason,
+        operational_response_lane: unified.responseLaneDecision.lane,
+        operational_response_lane_reason: unified.responseLaneDecision.reason,
+        context_layers_used: routingLogMeta.contextLayersUsed,
+        knowledge_lane: routingLogMeta.knowledgeLane,
+        rag_attempted: routingLogMeta.ragAttempted,
+        rag_used: routingLogMeta.ragUsed,
+        rag_skipped_reason: routingLogMeta.ragSkippedReason,
+        docs_attempted: routingLogMeta.docsAttempted,
+        docs_used: routingLogMeta.docsUsed,
+        routing_reason: routingLogMeta.routingReason,
+        context_sufficiency_score: routingLogMeta.contextSufficiencyScore,
+        selected_provider: routingLogMeta.selectedProvider,
+        selected_model: routingLogMeta.selectedModel,
+        total_latency_ms: routingLogMeta.totalLatencyMs,
+        lane_latency_ms: routingLogMeta.laneLatencyMs,
+        latency_ms: routingLogMeta.totalLatencyMs,
+      },
       {
         restaurant_id: rid,
         session_id: sid,
@@ -3235,6 +3287,8 @@ export async function processUserMessageWithGroqBrain(
     ragChunksUsed: unified.ragChunks.length,
     operationalPriority: unified.operationalPriority,
     operationalPriorityReason: unified.operationalPriorityReason,
+    operationalResponseLane: unified.responseLaneDecision.lane,
+    operationalResponseLaneReason: unified.responseLaneDecision.reason,
     restaurantId,
     sessionId,
     uiContext: compactUiContextForMeta(uiContext),
@@ -3446,6 +3500,8 @@ export async function processUserMessageWithGroqBrain(
       memory_context_count: unified.memoryContextItems.length,
       context_layers_used: routingLogMeta.contextLayersUsed,
       knowledge_lane: routingLogMeta.knowledgeLane,
+      operational_response_lane: unified.responseLaneDecision.lane,
+      operational_response_lane_reason: unified.responseLaneDecision.reason,
       rag_attempted: routingLogMeta.ragAttempted,
       operational_priority: unified.operationalPriority,
       operational_priority_reason: unified.operationalPriorityReason,
@@ -3473,10 +3529,11 @@ export async function processUserMessageWithGroqBrain(
     parsedIntent: parsed,
     usedLLM: true,
     ragContext: [
+      unified.responseLanePromptDirective,
       unified.directorContextText,
       unified.memoryContextText,
-      unified.docsContextText,
-      unified.ragContextText,
+      promptDocsContextText,
+      promptRagContextText,
     ]
       .filter(Boolean)
       .join("\n\n"),
