@@ -59,6 +59,10 @@ type RestaurantAreaRow = {
   public_visible?: boolean | null;
 };
 
+type ReservationDbRow = ReservationRowLite & {
+  area_id?: string | null;
+};
+
 type ResolvedArea = {
   areaId: string | null;
   areaLabel: string;
@@ -84,7 +88,7 @@ function getDbClientOrThrow(): any {
   return sb;
 }
 
-function toLiteRow(row: any): ReservationRowLite {
+function toLiteRow(row: any): ReservationDbRow {
   return {
     id: String(row?.id ?? ""),
     restaurant_id: String(row?.restaurant_id ?? ""),
@@ -97,6 +101,7 @@ function toLiteRow(row: any): ReservationRowLite {
     children:
       typeof row?.children === "number" ? row.children : row?.children ?? null,
     area: row?.area ?? null,
+    area_id: row?.area_id ?? null,
     status: row?.status ?? null,
     notes: row?.notes ?? null,
     created_at: row?.created_at ?? null,
@@ -408,6 +413,106 @@ function pickBestMatchingArea(args: {
   return null;
 }
 
+function buildAreaMaps(areas: RestaurantAreaRow[]) {
+  const byId = new Map<string, string>();
+  const byName = new Map<string, string>();
+
+  for (const area of areas) {
+    const id = String(area.id || "").trim().toLowerCase();
+    const name = String(area.name || "").trim();
+    const normalizedName = normalizeAreaTextForMatch(name);
+
+    if (id && name) byId.set(id, name);
+    if (normalizedName && name) byName.set(normalizedName, name);
+  }
+
+  return { byId, byName };
+}
+
+function hydrateReservationAreaRow(
+  row: ReservationDbRow,
+  areas: RestaurantAreaRow[],
+): ReservationRowLite {
+  const { byId, byName } = buildAreaMaps(areas);
+
+  const rawArea = String(row.area || "").trim();
+  const rawAreaId = String(row.area_id || "").trim();
+
+  let resolvedArea = rawArea;
+
+  if (rawAreaId) {
+    const byAreaId = byId.get(rawAreaId.toLowerCase());
+    if (byAreaId) {
+      resolvedArea = byAreaId;
+    }
+  }
+
+  if ((!resolvedArea || isUuidLike(resolvedArea)) && rawArea) {
+    const byRawAreaId = byId.get(rawArea.toLowerCase());
+    if (byRawAreaId) {
+      resolvedArea = byRawAreaId;
+    }
+  }
+
+  if (resolvedArea) {
+    const normalized = normalizeAreaTextForMatch(resolvedArea);
+    const byNameMatch = normalized ? byName.get(normalized) : null;
+    if (byNameMatch) {
+      resolvedArea = byNameMatch;
+    }
+  }
+
+  return {
+    id: row.id,
+    restaurant_id: row.restaurant_id,
+    name: row.name ?? null,
+    phone: row.phone ?? null,
+    date: row.date ?? null,
+    time: row.time ?? null,
+    pax: typeof row.pax === "number" ? row.pax : row.pax ?? null,
+    adults: typeof row.adults === "number" ? row.adults : row.adults ?? null,
+    children:
+      typeof row.children === "number" ? row.children : row.children ?? null,
+    area: resolvedArea || null,
+    status: row.status ?? null,
+    notes: row.notes ?? null,
+    created_at: row.created_at ?? null,
+  };
+}
+
+async function hydrateReservationAreaRows(args: {
+  sb: any;
+  restaurantId: string;
+  rows: ReservationDbRow[];
+}): Promise<ReservationRowLite[]> {
+  if (!args.rows.length) return [];
+  const areas = await loadRestaurantAreas({
+    sb: args.sb,
+    restaurantId: args.restaurantId,
+  });
+
+  if (!areas.length) {
+    return args.rows.map((row) => ({
+      id: row.id,
+      restaurant_id: row.restaurant_id,
+      name: row.name ?? null,
+      phone: row.phone ?? null,
+      date: row.date ?? null,
+      time: row.time ?? null,
+      pax: typeof row.pax === "number" ? row.pax : row.pax ?? null,
+      adults: typeof row.adults === "number" ? row.adults : row.adults ?? null,
+      children:
+        typeof row.children === "number" ? row.children : row.children ?? null,
+      area: row.area ?? null,
+      status: row.status ?? null,
+      notes: row.notes ?? null,
+      created_at: row.created_at ?? null,
+    }));
+  }
+
+  return args.rows.map((row) => hydrateReservationAreaRow(row, areas));
+}
+
 async function resolveReservationAreaForTenant(args: {
   sb: any;
   restaurantId: string;
@@ -567,7 +672,7 @@ export async function findPotentialDuplicateReservations(args: {
   let query = sb
     .from("reservations")
     .select(
-      "id, restaurant_id, name, phone, date, time, pax, adults, children, area, status, notes, created_at",
+      "id, restaurant_id, name, phone, date, time, pax, adults, children, area, area_id, status, notes, created_at",
     )
     .eq("restaurant_id", restaurantId)
     .eq("date", date);
@@ -597,8 +702,13 @@ export async function findPotentialDuplicateReservations(args: {
     return [];
   }
 
-  const scored = ((data || []) as any[])
-    .map(toLiteRow)
+  const hydratedRows = await hydrateReservationAreaRows({
+    sb,
+    restaurantId,
+    rows: ((data || []) as any[]).map(toLiteRow),
+  });
+
+  const scored = hydratedRows
     .filter((r) => {
       if (!isActiveReservationStatus(r.status)) return false;
 
@@ -687,7 +797,7 @@ export async function findReservationToModify(
   const { data, error } = await sb
     .from("reservations")
     .select(
-      "id, restaurant_id, name, phone, date, time, pax, adults, children, area, status, notes, created_at",
+      "id, restaurant_id, name, phone, date, time, pax, adults, children, area, area_id, status, notes, created_at",
     )
     .eq("restaurant_id", restaurantId)
     .eq("date", date);
@@ -697,27 +807,31 @@ export async function findReservationToModify(
     return [];
   }
 
-  const rows = ((data || []) as any[])
-    .map(toLiteRow)
-    .filter((r) => {
-      if (!isActiveReservationStatus(r.status)) return false;
+  const hydratedRows = await hydrateReservationAreaRows({
+    sb,
+    restaurantId,
+    rows: ((data || []) as any[]).map(toLiteRow),
+  });
 
-      const rowPhone = normalizeReservationPhoneInput(r.phone);
-      const rowName = normalizeLooseName(r.name);
+  const rows = hydratedRows.filter((r) => {
+    if (!isActiveReservationStatus(r.status)) return false;
 
-      const exactPhoneMatch = !!phone && !!rowPhone && phone === rowPhone;
-      const exactNameMatch = !!name && !!rowName && rowName === name;
+    const rowPhone = normalizeReservationPhoneInput(r.phone);
+    const rowName = normalizeLooseName(r.name);
 
-      const looseNameMatch =
-        !!name &&
-        !!rowName &&
-        (rowName.includes(name) ||
-          name.includes(rowName) ||
-          rowName.startsWith(name) ||
-          name.startsWith(rowName));
+    const exactPhoneMatch = !!phone && !!rowPhone && phone === rowPhone;
+    const exactNameMatch = !!name && !!rowName && rowName === name;
 
-      return exactPhoneMatch || exactNameMatch || looseNameMatch;
-    });
+    const looseNameMatch =
+      !!name &&
+      !!rowName &&
+      (rowName.includes(name) ||
+        name.includes(rowName) ||
+        rowName.startsWith(name) ||
+        name.startsWith(rowName));
+
+    return exactPhoneMatch || exactNameMatch || looseNameMatch;
+  });
 
   rows.sort((a, b) => {
     const aPhone = normalizeReservationPhoneInput(a.phone);
@@ -761,7 +875,7 @@ export async function getReservationById(args: {
   const { data, error } = await sb
     .from("reservations")
     .select(
-      "id, restaurant_id, name, phone, date, time, pax, adults, children, area, status, notes, created_at",
+      "id, restaurant_id, name, phone, date, time, pax, adults, children, area, area_id, status, notes, created_at",
     )
     .eq("id", reservationId)
     .eq("restaurant_id", restaurantId)
@@ -772,7 +886,15 @@ export async function getReservationById(args: {
     return null;
   }
 
-  return data ? toLiteRow(data) : null;
+  if (!data) return null;
+
+  const hydratedRows = await hydrateReservationAreaRows({
+    sb,
+    restaurantId,
+    rows: [toLiteRow(data)],
+  });
+
+  return hydratedRows[0] || null;
 }
 
 export async function updateReservationWithPatch(args: {
