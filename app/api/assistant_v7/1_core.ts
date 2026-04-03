@@ -666,28 +666,189 @@ function coerceFlowType(input: unknown): FlowType | string {
   return raw || "generic";
 }
 
+function sanitizeReservationDraft(input: any): ReservationDraft | null {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+
+  const draft = input as ReservationDraft;
+
+  const next: ReservationDraft = {
+    ...draft,
+    name: safeShortText(draft.name, 200) || undefined,
+    phone: safeShortText(draft.phone, 60) || undefined,
+    date: safeShortText(draft.date, 20) || undefined,
+    time: safeShortText(draft.time, 20) || undefined,
+    area: safeShortText(draft.area, 120) || undefined,
+    notes: safeShortText(draft.notes, 1000) || undefined,
+    source: draft.source,
+    meta:
+      draft.meta && typeof draft.meta === "object" && !Array.isArray(draft.meta)
+        ? draft.meta
+        : undefined,
+  };
+
+  if (typeof draft.pax === "number" && Number.isFinite(draft.pax) && draft.pax > 0) {
+    next.pax = draft.pax;
+  } else {
+    delete next.pax;
+  }
+
+  if (
+    typeof draft.adults === "number" &&
+    Number.isFinite(draft.adults) &&
+    draft.adults >= 0
+  ) {
+    next.adults = draft.adults;
+  } else {
+    delete next.adults;
+  }
+
+  if (
+    typeof draft.children === "number" &&
+    Number.isFinite(draft.children) &&
+    draft.children >= 0
+  ) {
+    next.children = draft.children;
+  } else {
+    delete next.children;
+  }
+
+  if (
+    typeof draft.table_number === "number" &&
+    Number.isFinite(draft.table_number) &&
+    draft.table_number > 0
+  ) {
+    next.table_number = draft.table_number;
+  } else if (draft.table_number === null) {
+    next.table_number = null;
+  } else {
+    delete next.table_number;
+  }
+
+  const hasSignals =
+    !!next.name ||
+    !!next.phone ||
+    !!next.date ||
+    !!next.time ||
+    !!next.area ||
+    !!next.notes ||
+    (typeof next.pax === "number" && next.pax > 0) ||
+    (typeof next.adults === "number" && next.adults >= 0) ||
+    (typeof next.children === "number" && next.children >= 0);
+
+  return hasSignals ? next : null;
+}
+
+function mergeDraftsBestEffort(
+  base?: ReservationDraft | null,
+  incoming?: ReservationDraft | null,
+): ReservationDraft | null {
+  const a = sanitizeReservationDraft(base);
+  const b = sanitizeReservationDraft(incoming);
+
+  if (!a && !b) return null;
+  if (!a) return b;
+  if (!b) return a;
+
+  const merged: ReservationDraft = {
+    ...a,
+    ...b,
+    meta: {
+      ...(a.meta || {}),
+      ...(b.meta || {}),
+    },
+  };
+
+  if (!b.name && a.name) merged.name = a.name;
+  if (!b.phone && a.phone) merged.phone = a.phone;
+  if (!b.date && a.date) merged.date = a.date;
+  if (!b.time && a.time) merged.time = a.time;
+  if (!b.area && a.area) merged.area = a.area;
+  if (!b.notes && a.notes) merged.notes = a.notes;
+
+  if (!(typeof b.pax === "number" && b.pax > 0) && typeof a.pax === "number") {
+    merged.pax = a.pax;
+  }
+  if (
+    !(typeof b.adults === "number" && b.adults >= 0) &&
+    typeof a.adults === "number"
+  ) {
+    merged.adults = a.adults;
+  }
+  if (
+    !(typeof b.children === "number" && b.children >= 0) &&
+    typeof a.children === "number"
+  ) {
+    merged.children = a.children;
+  }
+
+  return sanitizeReservationDraft(merged);
+}
+
+function buildImplicitCreateReservationFlow(meta?: Record<string, any>): ActiveFlow {
+  if (!meta || typeof meta !== "object") return null;
+
+  const directDraft = sanitizeReservationDraft(meta.reservationDraftNormalized);
+  const fallbackDraft = sanitizeReservationDraft(meta.reservationDraft);
+  const finalDraft = sanitizeReservationDraft(meta.reservationDraftFinal);
+
+  const currentFlow = getActiveFlow(
+    conversationState.restaurant_id ?? null,
+    conversationState.session_id ?? null,
+  );
+
+  const currentCreateDraft =
+    currentFlow &&
+    String(currentFlow.type || "").trim().toLowerCase() === "create_reservation"
+      ? sanitizeReservationDraft(currentFlow.data)
+      : null;
+
+  const mergedDraft = mergeDraftsBestEffort(
+    mergeDraftsBestEffort(currentCreateDraft, directDraft),
+    mergeDraftsBestEffort(fallbackDraft, finalDraft),
+  );
+
+  const hasCreateSignals =
+    !!mergedDraft ||
+    !!meta.reservationNeedsClarification ||
+    (Array.isArray(meta.reservationMissingFields) &&
+      meta.reservationMissingFields.length > 0);
+
+  if (!hasCreateSignals) return null;
+
+  return {
+    type: "create_reservation",
+    step:
+      typeof currentFlow?.step === "number" && Number.isFinite(currentFlow.step)
+        ? currentFlow.step
+        : 1,
+    data: mergedDraft || {},
+  };
+}
+
 function buildActiveFlowFromMeta(meta?: Record<string, any>): ActiveFlow {
   const flowSuggested = meta?.flowSuggested;
 
-  if (!flowSuggested || typeof flowSuggested !== "object") return null;
+  if (flowSuggested && typeof flowSuggested === "object") {
+    const type = coerceFlowType(flowSuggested.type);
 
-  const type = coerceFlowType(flowSuggested.type);
+    if (!type || type === "none") return null;
 
-  if (!type || type === "none") return null;
+    const rawData =
+      flowSuggested.data && typeof flowSuggested.data === "object"
+        ? flowSuggested.data
+        : {};
 
-  const rawData =
-    flowSuggested.data && typeof flowSuggested.data === "object"
-      ? flowSuggested.data
-      : {};
+    return {
+      type,
+      step:
+        typeof flowSuggested.step === "number" && Number.isFinite(flowSuggested.step)
+          ? flowSuggested.step
+          : 1,
+      data: rawData,
+    };
+  }
 
-  return {
-    type,
-    step:
-      typeof flowSuggested.step === "number" && Number.isFinite(flowSuggested.step)
-        ? flowSuggested.step
-        : 1,
-    data: rawData,
-  };
+  return buildImplicitCreateReservationFlow(meta);
 }
 
 // ============================================================
@@ -703,24 +864,50 @@ export function buildReply(
 
   const safeMeta = meta && typeof meta === "object" ? meta : {};
 
-  // aggiorna lo stato "corrente" (best effort)
-  conversationState.lastAIMessage = safeAnswer;
-  conversationState.lastUpdated = new Date().toISOString();
+  const scopedState = getScopedState(
+    conversationState.restaurant_id ?? null,
+    conversationState.session_id ?? null,
+  ) as ScopedState;
+
+  // aggiorna lo stato "corrente" scoped + legacy
+  scopedState.lastAIMessage = safeAnswer;
+  scopedState.lastUpdated = new Date().toISOString();
+  scopedState._touchedAt = nowMs();
+
+  touchLegacyConversationState(scopedState);
+
+  const hasFlowInstruction =
+    Object.prototype.hasOwnProperty.call(safeMeta, "flowSuggested") ||
+    !!safeMeta.reservationDraftNormalized ||
+    !!safeMeta.reservationDraft ||
+    !!safeMeta.reservationDraftFinal ||
+    !!safeMeta.reservationNeedsClarification ||
+    (Array.isArray(safeMeta.reservationMissingFields) &&
+      safeMeta.reservationMissingFields.length > 0);
 
   // Persistenza flow attivo scoped:
-  // se il chiamante passa meta.flowSuggested, lo scriviamo davvero nello stato
-  // usando il contesto restaurant/session già agganciato al turno corrente.
-  if (Object.prototype.hasOwnProperty.call(safeMeta, "flowSuggested")) {
+  // se il chiamante passa meta.flowSuggested lo usiamo,
+  // altrimenti proviamo a ricostruire un create_reservation implicito.
+  if (hasFlowInstruction) {
     const nextFlow = buildActiveFlowFromMeta(safeMeta);
 
     setActiveFlow(
       nextFlow,
-      conversationState.restaurant_id ?? null,
-      conversationState.session_id ?? null,
+      scopedState.restaurant_id ?? null,
+      scopedState.session_id ?? null,
     );
 
-    conversationState.lastCommandType =
-      nextFlow?.type ? String(nextFlow.type) : "none";
+    const refreshed = getScopedState(
+      scopedState.restaurant_id ?? null,
+      scopedState.session_id ?? null,
+    ) as ScopedState;
+
+    refreshed.lastAIMessage = safeAnswer;
+    refreshed.lastUpdated = new Date().toISOString();
+    refreshed._touchedAt = nowMs();
+    refreshed.lastCommandType = nextFlow?.type ? String(nextFlow.type) : "none";
+
+    touchLegacyConversationState(refreshed);
   }
 
   return {
