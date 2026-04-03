@@ -63,8 +63,9 @@ export type PendingReservationCancelSelectionFlow = {
 export type PendingReservationDuplicateCreateFlow = {
   restaurantId: string;
   draft: ReservationDraft;
-  duplicateCandidate: ReservationRowLite;
+  duplicateCandidate: ReservationRowLite | null;
   originalUserMessage?: string;
+  userConfirmedCreateAsNew?: boolean;
 };
 
 export type ReservationLookupHints = {

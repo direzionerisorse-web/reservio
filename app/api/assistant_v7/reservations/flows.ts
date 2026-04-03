@@ -932,8 +932,45 @@ async function handleConfirmDuplicateReservationCreateFlow(
       draft: refinementDraft,
     });
 
+    const decisionLockedAsNew = !!pending.userConfirmedCreateAsNew;
+
     if (duplicates.length > 0) {
       const top = duplicates[0];
+
+      if (decisionLockedAsNew) {
+        return buildSimpleReply(
+          `⚠️ Ho aggiornato i dati della nuova prenotazione in verifica.\n\nDati corretti finora:\n${buildReservationDraftRecap(
+            refinementDraft,
+          )}\n\nResta una prenotazione molto simile già presente:\n\n${formatReservationLiteForUser(
+            top,
+          )}\n\nTengo comunque questa come nuova prenotazione. Se i dati sono completi, al prossimo confermo il salvataggio.`,
+          args.reply,
+          {
+            duplicateReservationCandidate: {
+              id: top.id,
+              name: top.name,
+              phone: top.phone,
+              date: top.date,
+              time: top.time,
+              pax: top.pax,
+              area: top.area,
+            },
+            duplicateReservationDraftRefined: true,
+            duplicateReservationDecisionLocked: "create_as_new",
+            flowSuggested: {
+              type: "confirm_reservation_duplicate_create",
+              data: {
+                ...pending,
+                draft: refinementDraft,
+                duplicateCandidate: top,
+                userConfirmedCreateAsNew: true,
+                originalUserMessage: args.userMessage,
+              } satisfies PendingReservationDuplicateCreateFlow,
+            },
+          },
+          reservationModuleAction(args.reply, args.effective?.uiContext),
+        );
+      }
 
       return buildSimpleReply(
         `⚠️ Ho aggiornato i dati della prenotazione in verifica.\n\nDati corretti finora:\n${buildReservationDraftRecap(
@@ -967,6 +1004,30 @@ async function handleConfirmDuplicateReservationCreateFlow(
       );
     }
 
+    if (decisionLockedAsNew) {
+      return buildSimpleReply(
+        `Perfetto, ho corretto i dati della nuova prenotazione.\n\nDati aggiornati:\n${buildReservationDraftRecap(
+          refinementDraft,
+        )}\n\nAdesso non vedo più un doppione forte. Se i dati sono completi, al prossimo confermo la registrazione.`,
+        args.reply,
+        {
+          duplicateReservationDraftRefined: true,
+          duplicateReservationDecisionLocked: "create_as_new",
+          flowSuggested: {
+            type: "confirm_reservation_duplicate_create",
+            data: {
+              ...pending,
+              draft: refinementDraft,
+              duplicateCandidate: null,
+              userConfirmedCreateAsNew: true,
+              originalUserMessage: args.userMessage,
+            } satisfies PendingReservationDuplicateCreateFlow,
+          },
+        },
+        reservationModuleAction(args.reply, args.effective?.uiContext),
+      );
+    }
+
     return buildSimpleReply(
       `Perfetto, ho corretto i dati della prenotazione in verifica.\n\nDati aggiornati:\n${buildReservationDraftRecap(
         refinementDraft,
@@ -979,7 +1040,7 @@ async function handleConfirmDuplicateReservationCreateFlow(
           data: {
             ...pending,
             draft: refinementDraft,
-            duplicateCandidate: null as any,
+            duplicateCandidate: null,
             originalUserMessage: args.userMessage,
           } satisfies PendingReservationDuplicateCreateFlow,
         },
@@ -989,6 +1050,7 @@ async function handleConfirmDuplicateReservationCreateFlow(
   }
 
   const wantsCreateAsNew =
+    !!pending.userConfirmedCreateAsNew ||
     isDuplicateReservationCreateAsNewMessage(args.userMessage) ||
     (isAffirmativeUserMessage(args.userMessage) &&
       !isDuplicateReservationCreateAbortMessage(args.userMessage));
@@ -1023,8 +1085,10 @@ async function handleConfirmDuplicateReservationCreateFlow(
   }
 
   if (wantsCreateAsNew) {
+    const finalDraft = refinementDraft || pending.draft;
+
     const createResult = await createReservationFromDraft({
-      draft: refinementDraft || pending.draft,
+      draft: finalDraft,
       restaurantId,
       autoSendWhatsApp: !!args.effective?.autoSendWhatsApp,
     });
@@ -1035,17 +1099,27 @@ async function handleConfirmDuplicateReservationCreateFlow(
           args.operations.reservationMissingFields = createResult.missing;
         }
 
+        const draftStillOpen = finalDraft;
+
         return buildSimpleReply(
-          `Ho mantenuto il flusso prenotazione attivo, ma per salvarla come nuova mi mancano ancora: ${createResult.missing.join(", ")}.`,
+          `Perfetto, tengo questa come nuova prenotazione.\n\nMi mancano ancora solo questi dati per registrarla:\n• ${createResult.missing.join(
+            "\n• ",
+          )}\n\nQuello che ho già confermato:\n${buildReservationDraftRecap(
+            draftStillOpen,
+          )}`,
           args.reply,
           {
             reservationMissingFields: createResult.missing,
+            duplicateReservationDecisionLocked: "create_as_new",
             flowSuggested: {
               type: "confirm_reservation_duplicate_create",
               data: {
                 ...pending,
-                draft: refinementDraft || pending.draft,
-              },
+                draft: draftStillOpen,
+                userConfirmedCreateAsNew: true,
+                duplicateCandidate: pending.duplicateCandidate || null,
+                originalUserMessage: args.userMessage,
+              } satisfies PendingReservationDuplicateCreateFlow,
             },
           },
           reservationModuleAction(args.reply, args.effective?.uiContext),
@@ -1074,8 +1148,6 @@ async function handleConfirmDuplicateReservationCreateFlow(
     if (args.operations && createResult.whatsappMessageId) {
       args.operations.whatsappMessageId = createResult.whatsappMessageId;
     }
-
-    const finalDraft = refinementDraft || pending.draft;
 
     const createdReservation =
       (await getReservationById({
