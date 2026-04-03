@@ -377,6 +377,7 @@ function extractInlineReservationCorrection(
   const text = String(userMessage || "").trim();
   if (!text) return null;
 
+
   const next: ReservationDraft = {};
 
   const paxPatterns = [
@@ -817,18 +818,92 @@ async function handleConfirmDuplicateReservationCreateFlow(
   }
 
   const parsedDraftPatch = args.parsed.reservationDraft
-    ? ({ ...args.parsed.reservationDraft } as ReservationDraft)
-    : null;
+  ? ({ ...args.parsed.reservationDraft } as ReservationDraft)
+  : null;
 
-  const inlineDraftPatch = extractInlineReservationCorrection(
-    args.userMessage,
-    pending.draft || null,
-  );
+const inlineDraftPatch = extractInlineReservationCorrection(
+  args.userMessage,
+  pending.draft || null,
+);
 
-  const refinementDraft = mergeReservationDrafts(
-    mergeReservationDrafts(pending.draft || null, parsedDraftPatch),
-    inlineDraftPatch,
-  );
+function keepNonEmptyString(
+  incoming?: string | null,
+  fallback?: string | null,
+): string | undefined {
+  const a = String(incoming || "").trim();
+  if (a) return a;
+
+  const b = String(fallback || "").trim();
+  return b || undefined;
+}
+
+function keepMeaningfulNumber(
+  incoming?: number | null,
+  fallback?: number | null,
+): number | undefined {
+  if (typeof incoming === "number" && Number.isFinite(incoming)) return incoming;
+  if (typeof fallback === "number" && Number.isFinite(fallback)) return fallback;
+  return undefined;
+}
+
+function preserveKnownDraftFields(
+  base?: ReservationDraft | null,
+  next?: ReservationDraft | null,
+): ReservationDraft | null {
+  const a = base || null;
+  const b = next || null;
+
+  if (!a && !b) return null;
+  if (!a) return b;
+  if (!b) return a;
+
+  const merged: ReservationDraft = {
+    ...a,
+    ...b,
+    name: keepNonEmptyString(b.name, a.name),
+    phone: keepNonEmptyString(b.phone, a.phone),
+    date: keepNonEmptyString(b.date, a.date),
+    time: keepNonEmptyString(b.time, a.time),
+    area: keepNonEmptyString(b.area, a.area),
+    notes: keepNonEmptyString(b.notes, a.notes),
+    pax: keepMeaningfulNumber(b.pax, a.pax),
+    adults: keepMeaningfulNumber(b.adults, a.adults),
+    children: keepMeaningfulNumber(b.children, a.children),
+    meta: {
+      ...(a.meta || {}),
+      ...(b.meta || {}),
+    },
+  };
+
+  if (
+    typeof b.table_number === "number" &&
+    Number.isFinite(b.table_number) &&
+    b.table_number > 0
+  ) {
+    merged.table_number = b.table_number;
+  } else if (
+    typeof a.table_number === "number" &&
+    Number.isFinite(a.table_number) &&
+    a.table_number > 0
+  ) {
+    merged.table_number = a.table_number;
+  } else if (b.table_number === null || a.table_number === null) {
+    merged.table_number = null;
+  }
+
+  return merged;
+}
+
+
+const mergedDraftPatch = preserveKnownDraftFields(
+  parsedDraftPatch,
+  inlineDraftPatch,
+);
+
+const refinementDraft = preserveKnownDraftFields(
+  pending.draft || null,
+  mergeReservationDrafts(pending.draft || null, mergedDraftPatch),
+);
 
   const hasDraftCorrection = hasMeaningfulDraftDelta({
     previous: pending.draft,
