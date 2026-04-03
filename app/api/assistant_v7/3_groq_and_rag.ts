@@ -3535,108 +3535,145 @@ export async function processUserMessageWithGroqBrain(
     laneLatencyMs: routingLogMeta.laneLatencyMs,
   };
 
-  if (isReservationFlowCandidate(parsed, modelJson)) {
-    const existingFlow = getActiveFlow(restaurantId ?? null, sessionId ?? null);
+  const activeReservationFlow =
+  activeFlowAtStart?.type === "create_reservation"
+    ? activeFlowAtStart
+    : null;
 
-    const cleanedParsedDraft = cleanReservationMergePatch(
-      (parsed.reservationDraft as Record<string, any>) || {},
-    );
+const hasParsedReservationPatch = hasMeaningfulReservationPatchObject(
+  parsed.reservationDraft,
+);
 
-    const cleanedModelDraftPatch = cleanReservationMergePatch(
-      (modelJson.reservationDraftPatch as Record<string, any>) || {},
-    );
+const hasModelReservationPatch = hasMeaningfulReservationPatchObject(
+  modelJson.reservationDraftPatch,
+);
 
-    const existingDraft = cleanReservationMergePatch(
-      ((existingFlow?.data as Record<string, any>) || {}) as Record<string, any>,
-    );
+const hasReservationCorrectionLikeMessage =
+  /^\s*(non\b|anzi\b|correggo\b|no aspetta\b)/i.test(normalizedUserMessage);
 
-    const draftBase: Record<string, any> = mergeReservationDraftSafe([
-      existingDraft,
-      cleanedParsedDraft as Record<string, any>,
-      cleanedModelDraftPatch as Record<string, any>,
-    ]);
+const shouldForceReservationContinuation =
+  !!activeReservationFlow &&
+  (hasParsedReservationPatch ||
+    hasModelReservationPatch ||
+    hasReservationCorrectionLikeMessage);
 
-    const tenantAreas = await fetchAreasFromDB(restaurantId);
+if (
+  isReservationFlowCandidate(parsed, modelJson) ||
+  shouldForceReservationContinuation
+) {
+  const existingFlow = getActiveFlow(restaurantId ?? null, sessionId ?? null);
 
-    const reservationHardening = hardenReservationDraftPatch({
-      draft: draftBase,
-      areas: tenantAreas,
-    });
+  const flowBase =
+    existingFlow?.type === "create_reservation"
+      ? existingFlow
+      : activeReservationFlow;
 
-    meta.reservationDraftHardening = {
-      fieldStates: reservationHardening.fieldStates,
-      missingFields: reservationHardening.missingFields,
-      ambiguousFields: reservationHardening.ambiguousFields,
-      invalidFields: reservationHardening.invalidFields,
-      readyForConfirmation: reservationHardening.readyForConfirmation,
-      area: {
-        raw: reservationHardening.area.raw,
-        canonical: reservationHardening.area.canonical,
-        areaId: reservationHardening.area.areaId,
-        confidence: reservationHardening.area.confidence,
-        state: reservationHardening.area.state,
-        reason: reservationHardening.area.reason,
-        availableAreas: reservationHardening.area.availableAreas,
-        matchedCandidates: reservationHardening.area.matchedCandidates,
-      },
-    };
+  const cleanedParsedDraft = cleanReservationMergePatch(
+    (parsed.reservationDraft as Record<string, any>) || {},
+  );
 
-    meta.reservationDraftNormalized = {
-      ...reservationHardening.normalizedPatch,
+  const cleanedModelDraftPatch = cleanReservationMergePatch(
+    (modelJson.reservationDraftPatch as Record<string, any>) || {},
+  );
+
+  const existingDraft = cleanReservationMergePatch(
+    ((flowBase?.data as Record<string, any>) || {}) as Record<string, any>,
+  );
+
+  const draftBase: Record<string, any> = mergeReservationDraftSafe([
+    existingDraft,
+    cleanedParsedDraft as Record<string, any>,
+    cleanedModelDraftPatch as Record<string, any>,
+  ]);
+
+  const tenantAreas = await fetchAreasFromDB(restaurantId);
+
+  let reservationHardening = hardenReservationDraftPatch({
+    draft: draftBase,
+    areas: tenantAreas,
+  });
+
+  if (reservationHardening.canPatchFlow) {
+    const currentFlow = getActiveFlow(restaurantId ?? null, sessionId ?? null);
+    const flowToPersist =
+      currentFlow?.type === "create_reservation" ? currentFlow : flowBase;
+
+    const mergedDraft: ReservationDraft = {
+      ...(mergeReservationDraftSafe([
+        ((flowToPersist?.data as Record<string, any>) || {}) as Record<string, any>,
+        reservationHardening.normalizedPatch as Record<string, any>,
+      ]) as ReservationDraft),
       source: "chat",
     };
 
-    if (reservationHardening.canPatchFlow) {
-      const currentFlow = getActiveFlow(restaurantId ?? null, sessionId ?? null);
-
-      const mergedDraft: ReservationDraft = {
-        ...(mergeReservationDraftSafe([
-          ((currentFlow?.data as Record<string, any>) || {}) as Record<string, any>,
-          reservationHardening.normalizedPatch as Record<string, any>,
-        ]) as ReservationDraft),
-        source: "chat",
-      };
-
-      if (currentFlow?.type === "create_reservation") {
-        setActiveFlow(
-          {
-            ...currentFlow,
-            type: "create_reservation",
-            step: modelJson.flow?.step ?? currentFlow.step ?? 1,
-            data: mergedDraft,
-          },
-          restaurantId ?? null,
-          sessionId ?? null,
-        );
-        meta.reservationDraftPatched = true;
-      } else {
-        setActiveFlow(
-          {
-            type: "create_reservation",
-            step: modelJson.flow?.step ?? 1,
-            data: mergedDraft,
-          },
-          restaurantId ?? null,
-          sessionId ?? null,
-        );
-        meta.flowStarted = "create_reservation";
-      }
-    }
-
-    finalAnswer = buildReservationHardeningAnswer({
-      result: reservationHardening,
+    reservationHardening = hardenReservationDraftPatch({
+      draft: mergedDraft as Record<string, any>,
+      areas: tenantAreas,
     });
 
-    finalAction = buildReservationContextAction(uiContext);
-
-    if (!reservationHardening.readyForConfirmation) {
-      meta.reservationNeedsClarification = true;
-      meta.reservationSaved = false;
+    if (flowToPersist?.type === "create_reservation") {
+      setActiveFlow(
+        {
+          ...flowToPersist,
+          type: "create_reservation",
+          step: modelJson.flow?.step ?? flowToPersist.step ?? 1,
+          data: mergedDraft,
+        },
+        restaurantId ?? null,
+        sessionId ?? null,
+      );
+      meta.reservationDraftPatched = true;
     } else {
-      meta.reservationReadyForConfirmation = true;
-      meta.reservationSaved = false;
+      setActiveFlow(
+        {
+          type: "create_reservation",
+          step: modelJson.flow?.step ?? 1,
+          data: mergedDraft,
+        },
+        restaurantId ?? null,
+        sessionId ?? null,
+      );
+      meta.flowStarted = "create_reservation";
     }
   }
+
+  meta.reservationDraftHardening = {
+    fieldStates: reservationHardening.fieldStates,
+    missingFields: reservationHardening.missingFields,
+    ambiguousFields: reservationHardening.ambiguousFields,
+    invalidFields: reservationHardening.invalidFields,
+    readyForConfirmation: reservationHardening.readyForConfirmation,
+    area: {
+      raw: reservationHardening.area.raw,
+      canonical: reservationHardening.area.canonical,
+      areaId: reservationHardening.area.areaId,
+      confidence: reservationHardening.area.confidence,
+      state: reservationHardening.area.state,
+      reason: reservationHardening.area.reason,
+      availableAreas: reservationHardening.area.availableAreas,
+      matchedCandidates: reservationHardening.area.matchedCandidates,
+    },
+  };
+
+  meta.reservationDraftNormalized = {
+    ...reservationHardening.normalizedPatch,
+    source: "chat",
+  };
+
+  finalAnswer = buildReservationHardeningAnswer({
+    result: reservationHardening,
+  });
+
+  finalAction = buildReservationContextAction(uiContext);
+
+  if (!reservationHardening.readyForConfirmation) {
+    meta.reservationNeedsClarification = true;
+    meta.reservationSaved = false;
+  } else {
+    meta.reservationReadyForConfirmation = true;
+    meta.reservationSaved = false;
+  }
+}
 
   if (unified.directorContextUsed) {
     meta.directorContext = compactDirectorContextForMeta(
