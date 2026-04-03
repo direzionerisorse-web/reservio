@@ -59,6 +59,10 @@ import {
   shouldUseDirectorContext,
 } from "./assistant_operational_context";
 import {
+  resolveOperationalKnowledgePriority,
+  type OperationalKnowledgePriority,
+} from "./assistant_operational_priority";
+import {
   buildSystemPromptForGroq,
   buildUserPromptForGroq,
   type AssistantUiContext,
@@ -1809,6 +1813,8 @@ type UnifiedTutorContext = {
   ragContextText: string;
   ragChunks: RagChunk[];
   docsContextText: string;
+  operationalPriority: OperationalKnowledgePriority;
+  operationalPriorityReason: string;
   docsSources: DocsAssistSource[];
   directorSnapshot: DirectorContextSnapshot | null;
   directorContextText: string;
@@ -2420,12 +2426,20 @@ async function fetchUnifiedTutorContext(opts: {
 }): Promise<UnifiedTutorContext> {
   const restaurantId = opts.restaurantId ?? null;
   const uiContext = sanitizeUiContext(opts.uiContext ?? null);
-  const docsAttempted = shouldUseDocsAssist(opts.userMessage, opts.parsed, uiContext);
-  const useDirectorContextProbe = shouldUseDirectorContext(
-    opts.userMessage,
-    opts.parsed,
+    const operationalPriorityDecision = resolveOperationalKnowledgePriority({
+    parsed: opts.parsed,
+    userMessage: opts.userMessage,
     uiContext,
-  );
+  });
+    const docsAttempted =
+    operationalPriorityDecision.priority === "docs_last_resort"
+      ? shouldUseDocsAssist(opts.userMessage, opts.parsed, uiContext)
+      : shouldUseDocsAssist(opts.userMessage, opts.parsed, uiContext);
+
+  const useDirectorContextProbe =
+    operationalPriorityDecision.priority === "director_first"
+      ? true
+      : shouldUseDirectorContext(opts.userMessage, opts.parsed, uiContext);
   const directorContextDate = useDirectorContextProbe
     ? getDirectorContextDate(uiContext)
     : null;
@@ -2529,6 +2543,8 @@ async function fetchUnifiedTutorContext(opts: {
     ragContextText,
     ragChunks,
     docsContextText,
+    operationalPriority: operationalPriorityDecision.priority,
+    operationalPriorityReason: operationalPriorityDecision.reason,
     docsSources: docsAssist.sources || [],
     directorSnapshot,
     directorContextText,
@@ -3081,6 +3097,8 @@ export async function processUserMessageWithGroqBrain(
         memoryContextUsed: unified.memoryContextUsed,
         memoryContextCount: unified.memoryContextItems.length,
         contextLayersUsed,
+        operationalPriority: unified.operationalPriority,
+        operationalPriorityReason: unified.operationalPriorityReason,
         ragAttempted: routingLogMeta.ragAttempted,
         ragUsed: routingLogMeta.ragUsed,
         ragSkippedReason: routingLogMeta.ragSkippedReason,
@@ -3107,34 +3125,36 @@ export async function processUserMessageWithGroqBrain(
       normalizedUserMessage,
       reply.answer,
       {
-        source: "groq_brain",
-        usedLLM: false,
-        parsedIntent: parsed,
-        groqError: String(err?.message || err),
-        restaurantId,
-        ui_context: compactUiContextForMeta(uiContext),
-        docs_assist_used: unified.docsUsed,
-        docs_assist_sources: unified.docsSources,
-        director_context_used: unified.directorContextUsed,
-        director_context_date: unified.directorContextDate,
-        director_context: compactDirectorContextForMeta(unified.directorSnapshot),
-        memory_context_used: unified.memoryContextUsed,
-        memory_context_count: unified.memoryContextItems.length,
-        context_layers_used: routingLogMeta.contextLayersUsed,
-        knowledge_lane: routingLogMeta.knowledgeLane,
-        rag_attempted: routingLogMeta.ragAttempted,
-        rag_used: routingLogMeta.ragUsed,
-        rag_skipped_reason: routingLogMeta.ragSkippedReason,
-        docs_attempted: routingLogMeta.docsAttempted,
-        docs_used: routingLogMeta.docsUsed,
-        routing_reason: routingLogMeta.routingReason,
-        context_sufficiency_score: routingLogMeta.contextSufficiencyScore,
-        selected_provider: routingLogMeta.selectedProvider,
-        selected_model: routingLogMeta.selectedModel,
-        total_latency_ms: routingLogMeta.totalLatencyMs,
-        lane_latency_ms: routingLogMeta.laneLatencyMs,
-        latency_ms: routingLogMeta.totalLatencyMs,
-      },
+  source: "groq_brain",
+  usedLLM: false,
+  parsedIntent: parsed,
+  groqError: String(err?.message || err),
+  restaurantId,
+  ui_context: compactUiContextForMeta(uiContext),
+  docs_assist_used: unified.docsUsed,
+  docs_assist_sources: unified.docsSources,
+  director_context_used: unified.directorContextUsed,
+  director_context_date: unified.directorContextDate,
+  director_context: compactDirectorContextForMeta(unified.directorSnapshot),
+  memory_context_used: unified.memoryContextUsed,
+  memory_context_count: unified.memoryContextItems.length,
+  operational_priority: unified.operationalPriority,
+  operational_priority_reason: unified.operationalPriorityReason,
+  context_layers_used: routingLogMeta.contextLayersUsed,
+  knowledge_lane: routingLogMeta.knowledgeLane,
+  rag_attempted: routingLogMeta.ragAttempted,
+  rag_used: routingLogMeta.ragUsed,
+  rag_skipped_reason: routingLogMeta.ragSkippedReason,
+  docs_attempted: routingLogMeta.docsAttempted,
+  docs_used: routingLogMeta.docsUsed,
+  routing_reason: routingLogMeta.routingReason,
+  context_sufficiency_score: routingLogMeta.contextSufficiencyScore,
+  selected_provider: routingLogMeta.selectedProvider,
+  selected_model: routingLogMeta.selectedModel,
+  total_latency_ms: routingLogMeta.totalLatencyMs,
+  lane_latency_ms: routingLogMeta.laneLatencyMs,
+  latency_ms: routingLogMeta.totalLatencyMs,
+},
       {
         restaurant_id: rid,
         session_id: sid,
@@ -3179,6 +3199,8 @@ export async function processUserMessageWithGroqBrain(
   const meta: Record<string, any> = {
     parsedIntent: parsed,
     ragChunksUsed: unified.ragChunks.length,
+    operationalPriority: unified.operationalPriority,
+    operationalPriorityReason: unified.operationalPriorityReason,
     restaurantId,
     sessionId,
     uiContext: compactUiContextForMeta(uiContext),
@@ -3391,6 +3413,8 @@ export async function processUserMessageWithGroqBrain(
       context_layers_used: routingLogMeta.contextLayersUsed,
       knowledge_lane: routingLogMeta.knowledgeLane,
       rag_attempted: routingLogMeta.ragAttempted,
+      operational_priority: unified.operationalPriority,
+      operational_priority_reason: unified.operationalPriorityReason,
       rag_used: routingLogMeta.ragUsed,
       rag_skipped_reason: routingLogMeta.ragSkippedReason,
       docs_attempted: routingLogMeta.docsAttempted,
