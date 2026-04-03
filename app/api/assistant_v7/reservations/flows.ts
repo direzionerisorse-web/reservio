@@ -2,6 +2,8 @@ import type { ParsedIntent } from "../2_nlp_and_parsing";
 import {
   buildReply,
   setActiveFlow,
+  normalizeDateInput,
+  normalizeTime,
   type AssistantReply,
   type ReservationDraft,
   type AssistantAction,
@@ -258,21 +260,11 @@ function buildReservationDuplicateDifferencesSummary(
   const times = uniqueValues(reservations.map((r) => r.time));
   const dates = uniqueValues(reservations.map((r) => r.date));
 
-  if (dates.length > 1) {
-    diffLines.push(`- Date coinvolte: ${dates.join(", ")}`);
-  }
-  if (times.length > 1) {
-    diffLines.push(`- Orari coinvolti: ${times.join(", ")}`);
-  }
-  if (pax.length > 1) {
-    diffLines.push(`- Pax coinvolti: ${pax.join(", ")}`);
-  }
-  if (areas.length > 1) {
-    diffLines.push(`- Aree coinvolte: ${areas.join(", ")}`);
-  }
-  if (phones.length > 1) {
-    diffLines.push(`- Telefoni coinvolti: ${phones.join(", ")}`);
-  }
+  if (dates.length > 1) diffLines.push(`- Date coinvolte: ${dates.join(", ")}`);
+  if (times.length > 1) diffLines.push(`- Orari coinvolti: ${times.join(", ")}`);
+  if (pax.length > 1) diffLines.push(`- Pax coinvolti: ${pax.join(", ")}`);
+  if (areas.length > 1) diffLines.push(`- Aree coinvolte: ${areas.join(", ")}`);
+  if (phones.length > 1) diffLines.push(`- Telefoni coinvolti: ${phones.join(", ")}`);
 
   return diffLines;
 }
@@ -363,7 +355,6 @@ function detectLocalReservationOperationalCheckMode(args: {
 
   if (hasCheckVerb && hasDuplicateSignal) return "duplicate";
   if (hasCheckVerb && hasAnomalySignal) return "anomaly";
-
   if (!hasCheckVerb && hasDuplicateSignal) return "duplicate";
   if (!hasCheckVerb && hasAnomalySignal) return "anomaly";
 
@@ -376,7 +367,6 @@ function extractInlineReservationCorrection(
 ): ReservationDraft | null {
   const text = String(userMessage || "").trim();
   if (!text) return null;
-
 
   const next: ReservationDraft = {};
 
@@ -454,6 +444,100 @@ function extractInlineReservationCorrection(
     typeof next.pax === "number";
 
   return hasAny ? next : null;
+}
+
+function keepNonEmptyString(
+  incoming?: string | null,
+  fallback?: string | null,
+): string | undefined {
+  const a = String(incoming || "").trim();
+  if (a) return a;
+
+  const b = String(fallback || "").trim();
+  return b || undefined;
+}
+
+function keepMeaningfulNumber(
+  incoming?: number | null,
+  fallback?: number | null,
+): number | undefined {
+  if (typeof incoming === "number" && Number.isFinite(incoming)) return incoming;
+  if (typeof fallback === "number" && Number.isFinite(fallback)) return fallback;
+  return undefined;
+}
+
+function preserveKnownDraftFields(
+  base?: ReservationDraft | null,
+  next?: ReservationDraft | null,
+): ReservationDraft | null {
+  const a = base || null;
+  const b = next || null;
+
+  if (!a && !b) return null;
+  if (!a) return b;
+  if (!b) return a;
+
+  const merged: ReservationDraft = {
+    ...a,
+    ...b,
+    name: keepNonEmptyString(b.name, a.name),
+    phone: keepNonEmptyString(b.phone, a.phone),
+    date: keepNonEmptyString(b.date, a.date),
+    time: keepNonEmptyString(b.time, a.time),
+    area: keepNonEmptyString(b.area, a.area),
+    notes: keepNonEmptyString(b.notes, a.notes),
+    pax: keepMeaningfulNumber(b.pax, a.pax),
+    adults: keepMeaningfulNumber(b.adults, a.adults),
+    children: keepMeaningfulNumber(b.children, a.children),
+    meta: {
+      ...(a.meta || {}),
+      ...(b.meta || {}),
+    },
+  };
+
+  if (
+    typeof b.table_number === "number" &&
+    Number.isFinite(b.table_number) &&
+    b.table_number > 0
+  ) {
+    merged.table_number = b.table_number;
+  } else if (
+    typeof a.table_number === "number" &&
+    Number.isFinite(a.table_number) &&
+    a.table_number > 0
+  ) {
+    merged.table_number = a.table_number;
+  } else if (b.table_number === null || a.table_number === null) {
+    merged.table_number = null;
+  }
+
+  return merged;
+}
+
+function stabilizeReservationDraft(
+  draft?: ReservationDraft | null,
+): ReservationDraft | null {
+  if (!draft) return null;
+
+  const next: ReservationDraft = {
+    ...draft,
+  };
+
+  const normalizedDate = normalizeDateInput(
+    typeof draft.date === "string" ? draft.date : null,
+  );
+  if (normalizedDate) {
+    next.date = normalizedDate;
+  }
+
+  const normalizedTime = normalizeTime(
+    typeof draft.time === "string" ? draft.time : null,
+  );
+  if (normalizedTime) {
+    next.time = normalizedTime;
+  }
+
+  return next;
 }
 
 function buildDuplicateCheckAnswer(args: {
@@ -818,92 +902,24 @@ async function handleConfirmDuplicateReservationCreateFlow(
   }
 
   const parsedDraftPatch = args.parsed.reservationDraft
-  ? ({ ...args.parsed.reservationDraft } as ReservationDraft)
-  : null;
+    ? ({ ...args.parsed.reservationDraft } as ReservationDraft)
+    : null;
 
-const inlineDraftPatch = extractInlineReservationCorrection(
-  args.userMessage,
-  pending.draft || null,
-);
+  const inlineDraftPatch = extractInlineReservationCorrection(
+    args.userMessage,
+    pending.draft || null,
+  );
 
-function keepNonEmptyString(
-  incoming?: string | null,
-  fallback?: string | null,
-): string | undefined {
-  const a = String(incoming || "").trim();
-  if (a) return a;
+  const mergedDraftPatch = stabilizeReservationDraft(
+    preserveKnownDraftFields(parsedDraftPatch, inlineDraftPatch),
+  );
 
-  const b = String(fallback || "").trim();
-  return b || undefined;
-}
-
-function keepMeaningfulNumber(
-  incoming?: number | null,
-  fallback?: number | null,
-): number | undefined {
-  if (typeof incoming === "number" && Number.isFinite(incoming)) return incoming;
-  if (typeof fallback === "number" && Number.isFinite(fallback)) return fallback;
-  return undefined;
-}
-
-function preserveKnownDraftFields(
-  base?: ReservationDraft | null,
-  next?: ReservationDraft | null,
-): ReservationDraft | null {
-  const a = base || null;
-  const b = next || null;
-
-  if (!a && !b) return null;
-  if (!a) return b;
-  if (!b) return a;
-
-  const merged: ReservationDraft = {
-    ...a,
-    ...b,
-    name: keepNonEmptyString(b.name, a.name),
-    phone: keepNonEmptyString(b.phone, a.phone),
-    date: keepNonEmptyString(b.date, a.date),
-    time: keepNonEmptyString(b.time, a.time),
-    area: keepNonEmptyString(b.area, a.area),
-    notes: keepNonEmptyString(b.notes, a.notes),
-    pax: keepMeaningfulNumber(b.pax, a.pax),
-    adults: keepMeaningfulNumber(b.adults, a.adults),
-    children: keepMeaningfulNumber(b.children, a.children),
-    meta: {
-      ...(a.meta || {}),
-      ...(b.meta || {}),
-    },
-  };
-
-  if (
-    typeof b.table_number === "number" &&
-    Number.isFinite(b.table_number) &&
-    b.table_number > 0
-  ) {
-    merged.table_number = b.table_number;
-  } else if (
-    typeof a.table_number === "number" &&
-    Number.isFinite(a.table_number) &&
-    a.table_number > 0
-  ) {
-    merged.table_number = a.table_number;
-  } else if (b.table_number === null || a.table_number === null) {
-    merged.table_number = null;
-  }
-
-  return merged;
-}
-
-
-const mergedDraftPatch = preserveKnownDraftFields(
-  parsedDraftPatch,
-  inlineDraftPatch,
-);
-
-const refinementDraft = preserveKnownDraftFields(
-  pending.draft || null,
-  mergeReservationDrafts(pending.draft || null, mergedDraftPatch),
-);
+  const refinementDraft = stabilizeReservationDraft(
+    preserveKnownDraftFields(
+      pending.draft || null,
+      mergeReservationDrafts(pending.draft || null, mergedDraftPatch),
+    ),
+  );
 
   const hasDraftCorrection = hasMeaningfulDraftDelta({
     previous: pending.draft,
@@ -1008,7 +1024,7 @@ const refinementDraft = preserveKnownDraftFields(
 
   if (wantsCreateAsNew) {
     const createResult = await createReservationFromDraft({
-      draft: pending.draft,
+      draft: refinementDraft || pending.draft,
       restaurantId,
       autoSendWhatsApp: !!args.effective?.autoSendWhatsApp,
     });
@@ -1026,7 +1042,10 @@ const refinementDraft = preserveKnownDraftFields(
             reservationMissingFields: createResult.missing,
             flowSuggested: {
               type: "confirm_reservation_duplicate_create",
-              data: pending,
+              data: {
+                ...pending,
+                draft: refinementDraft || pending.draft,
+              },
             },
           },
           reservationModuleAction(args.reply, args.effective?.uiContext),
@@ -1056,6 +1075,8 @@ const refinementDraft = preserveKnownDraftFields(
       args.operations.whatsappMessageId = createResult.whatsappMessageId;
     }
 
+    const finalDraft = refinementDraft || pending.draft;
+
     const createdReservation =
       (await getReservationById({
         restaurantId,
@@ -1063,21 +1084,21 @@ const refinementDraft = preserveKnownDraftFields(
       })) ||
       ({
         id: String(createResult.id || ""),
-        name: pending.draft.name || "",
-        phone: pending.draft.phone || "",
-        date: normalizeDraftDateValue(pending.draft.date),
-        time: normalizeDraftTimeValue(pending.draft.time),
+        name: finalDraft.name || "",
+        phone: finalDraft.phone || "",
+        date: normalizeDraftDateValue(finalDraft.date),
+        time: normalizeDraftTimeValue(finalDraft.time),
         pax:
-          pending.draft.pax ??
-          ((pending.draft.adults ?? 0) + (pending.draft.children ?? 0) || 1),
-        area: pending.draft.area || "",
-        notes: pending.draft.notes || "",
+          finalDraft.pax ??
+          ((finalDraft.adults ?? 0) + (finalDraft.children ?? 0) || 1),
+        area: finalDraft.area || "",
+        notes: finalDraft.notes || "",
       } as ReservationRowLite);
 
     const baseAnswer = buildReservationCreatedAnswer({
       baseAnswer: "✅ Ho registrato la prenotazione come nuova.",
       reservationId: String(createResult.id || ""),
-      draft: pending.draft,
+      draft: finalDraft,
     });
 
     const finalAnswer = sanitizeFinalReservationAnswer(
@@ -1148,18 +1169,18 @@ const refinementDraft = preserveKnownDraftFields(
                 : "saved_internal_pending_customer_confirmation",
         reservationStatus: createResult.reservationStatus ?? null,
         reservationDraftFinal: {
-          name: pending.draft.name || "",
-          phone: pending.draft.phone || "",
-          date: pending.draft.date || "",
-          time: pending.draft.time || "",
+          name: finalDraft.name || "",
+          phone: finalDraft.phone || "",
+          date: finalDraft.date || "",
+          time: finalDraft.time || "",
           pax:
-            pending.draft.pax ??
-            ((pending.draft.adults ?? 0) + (pending.draft.children ?? 0) || 1),
-          area: pending.draft.area || "",
+            finalDraft.pax ??
+            ((finalDraft.adults ?? 0) + (finalDraft.children ?? 0) || 1),
+          area: finalDraft.area || "",
         },
         lastCreatedReservationSummary: buildPostCreateReservationSummary(
           createdReservation,
-          pending.draft,
+          finalDraft,
         ),
         postCreateCorrectionReady: true,
         duplicateReservationHandled: true,
@@ -1169,7 +1190,7 @@ const refinementDraft = preserveKnownDraftFields(
           data: buildPendingUpdateFlowFromReservation({
             reservation: createdReservation,
             restaurantId,
-            draft: pending.draft,
+            draft: finalDraft,
           }),
         },
       },
@@ -1183,7 +1204,10 @@ const refinementDraft = preserveKnownDraftFields(
     {
       flowSuggested: {
         type: "confirm_reservation_duplicate_create",
-        data: pending,
+        data: {
+          ...pending,
+          draft: refinementDraft || pending.draft,
+        },
       },
     },
     reservationModuleAction(args.reply, args.effective?.uiContext),
