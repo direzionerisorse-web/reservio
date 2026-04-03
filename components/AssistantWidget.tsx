@@ -151,7 +151,7 @@ type InteractionLog = {
 type AssistantApiResponse = {
   ok: boolean;
   answer: string;
-  action?: AssistantAction;
+  action?: any;
   navigateTo?: string | null;
   meta?: {
     usedLLM?: boolean;
@@ -159,6 +159,7 @@ type AssistantApiResponse = {
     parsedIntent?: string;
     confidence?: number;
     latencyMs?: number;
+    whatsappManualUrl?: string | null;
   };
   error?: string;
 };
@@ -198,6 +199,116 @@ function normalizeSpeechText(input: string) {
     .replace(/[^\w\s]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function normalizeOperationalText(input: string) {
+  return String(input || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\w\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function textHasAny(text: string, needles: string[]) {
+  return needles.some((needle) => text.includes(needle));
+}
+
+function shouldBypassLocalNavigationForReservationOps(message: string) {
+  const text = normalizeOperationalText(message);
+  if (!text) return false;
+
+  const hasVerb = textHasAny(text, [
+    "hai notato",
+    "notato",
+    "ci sono",
+    "vedi",
+    "controlla",
+    "controllami",
+    "verifica",
+    "cerca",
+    "trova",
+    "fammi vedere",
+    "guarda",
+  ]);
+
+  const hasDuplicateSignal = textHasAny(text, [
+    "doppion",
+    "duplicat",
+    "ugual",
+    "simil",
+    "stess",
+  ]);
+
+  const hasAnomalySignal = textHasAny(text, [
+    "anomali",
+    "anomal",
+    "sospett",
+    "conflitt",
+    "non torna",
+    "stran",
+    "critic",
+    "proble",
+  ]);
+
+  const hasReservationScope = textHasAny(text, [
+    "prenotaz",
+    "nome",
+    "area",
+    "oggi",
+    "domani",
+    "dopodomani",
+    "stasera",
+    "orario",
+    "fascia",
+    "alle ",
+    "verso le",
+  ]);
+
+  if (!hasReservationScope) return false;
+  if (hasVerb && (hasDuplicateSignal || hasAnomalySignal)) return true;
+  if (hasDuplicateSignal || hasAnomalySignal) return true;
+
+  return false;
+}
+
+function sanitizeMessageActionForChat(action: any): AssistantAction | undefined {
+  if (!action || typeof action !== "object") return undefined;
+
+  if (action.type === "navigate" && typeof action.target === "string") {
+    return { type: "navigate", target: action.target };
+  }
+
+  if (action.type === "open_new_reservation") {
+    return { type: "open_new_reservation" };
+  }
+
+  if (action.type === "open_tables") {
+    return { type: "open_tables" };
+  }
+
+  if (action.type === "open_calendar") {
+    return { type: "open_calendar" };
+  }
+
+  if (
+    action.type === "inject_notification" &&
+    typeof action.message === "string" &&
+    ["success", "error", "info", "warning"].includes(String(action.level))
+  ) {
+    return {
+      type: "inject_notification",
+      level: action.level,
+      message: action.message,
+    };
+  }
+
+  if (action.type === "none") {
+    return { type: "none" };
+  }
+
+  return undefined;
 }
 
 function wakeWordRegex() {
@@ -1357,7 +1468,7 @@ export default function AssistantWidget() {
     [feedbackByMsgId, pathname, restaurantId, sendFeedback],
   );
 
-    const sendMessage = useCallback(
+  const sendMessage = useCallback(
     async (rawText: string) => {
       const trimmed = rawText.trim();
       if (!trimmed || loading) return;
@@ -1373,39 +1484,44 @@ export default function AssistantWidget() {
       justSentRef.current = true;
 
       const lower = trimmed.toLowerCase();
-      for (const rule of ASSISTANT_NAVIGATION_RULES) {
-        if (rule.keys.some((k) => lower.includes(k))) {
-          navigate(rule.to);
+      const bypassLocalNavigation =
+        shouldBypassLocalNavigationForReservationOps(trimmed);
 
-          const aiMsg: ChatMessage = {
-            id: generateId(),
-            role: "assistant",
-            kind: "normal",
-            content: buildNavigationRuleAssistantCopy(rule.to),
-            timestamp: Date.now(),
-            navigateTo: rule.to,
-          };
+      if (!bypassLocalNavigation) {
+        for (const rule of ASSISTANT_NAVIGATION_RULES) {
+          if (rule.keys.some((k) => lower.includes(k))) {
+            navigate(rule.to);
 
-          setMessages((prev) => [
-            ...prev,
-            {
+            const aiMsg: ChatMessage = {
               id: generateId(),
-              role: "user",
+              role: "assistant",
               kind: "normal",
-              content: trimmed,
+              content: buildNavigationRuleAssistantCopy(rule.to),
               timestamp: Date.now(),
-            },
-            aiMsg,
-          ]);
+              navigateTo: rule.to,
+            };
 
-          await speakIfEnabled(aiMsg.content);
-          setInput("");
-          inputValueRef.current = "";
-          voiceDraftRef.current = "";
-          inputOriginRef.current = "text";
-          setVoiceSessionActive(false);
-          setVoiceSessionStatus(autoListenRef.current ? "ready" : "idle");
-          return;
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: generateId(),
+                role: "user",
+                kind: "normal",
+                content: trimmed,
+                timestamp: Date.now(),
+              },
+              aiMsg,
+            ]);
+
+            await speakIfEnabled(aiMsg.content);
+            setInput("");
+            inputValueRef.current = "";
+            voiceDraftRef.current = "";
+            inputOriginRef.current = "text";
+            setVoiceSessionActive(false);
+            setVoiceSessionStatus(autoListenRef.current ? "ready" : "idle");
+            return;
+          }
         }
       }
 
@@ -1584,7 +1700,7 @@ export default function AssistantWidget() {
         }
 
         replaceAssistantPlaceholder(aiContent, {
-          action: data.action,
+          action: sanitizeMessageActionForChat(data.action),
           navigateTo: data.navigateTo ?? null,
           meta: data.meta,
         });
@@ -1593,77 +1709,77 @@ export default function AssistantWidget() {
         await logInteraction(trimmed, aiContent);
 
         if (
-  data?.action &&
-  !isBadAssistantAnswer(aiContent, uiContext.moduleKey, trimmed)
-) {
-  const action = data.action as any;
+          data?.action &&
+          !isBadAssistantAnswer(aiContent, uiContext.moduleKey, trimmed)
+        ) {
+          const action = data.action as any;
 
-  if (action.type === "navigate" && action.target) {
-    navigate(action.target);
-  }
+          if (action.type === "navigate" && action.target) {
+            navigate(action.target);
+          }
 
-  if (action.type === "open_new_reservation") {
-    navigate("/admin/reservations/manage");
-  }
+          if (action.type === "open_new_reservation") {
+            navigate("/admin/reservations/manage");
+          }
 
-  if (action.type === "open_tables") {
-    navigate("/admin/tables/advanced-page");
-  }
+          if (action.type === "open_tables") {
+            navigate("/admin/tables/advanced-page");
+          }
 
-  if (action.type === "open_calendar") {
-    navigate("/admin/calendar");
-  }
+          if (action.type === "open_calendar") {
+            navigate("/admin/calendar");
+          }
 
-  if (
-    action.type === "open_whatsapp" &&
-    typeof window !== "undefined"
-  ) {
-    const directUrl =
-      typeof action.url === "string" && action.url.trim()
-        ? action.url.trim()
-        : "";
+          if (
+            action.type === "open_whatsapp" &&
+            typeof window !== "undefined"
+          ) {
+            const directUrl =
+              typeof action.url === "string" && action.url.trim()
+                ? action.url.trim()
+                : "";
 
-    const metaAny = data?.meta as
-  | { whatsappManualUrl?: string | null }
-  | undefined;
+            const metaAny = data?.meta as
+              | { whatsappManualUrl?: string | null }
+              | undefined;
 
-const metaUrl =
-  typeof metaAny?.whatsappManualUrl === "string" &&
-  metaAny.whatsappManualUrl.trim()
-    ? metaAny.whatsappManualUrl.trim()
-    : "";
+            const metaUrl =
+              typeof metaAny?.whatsappManualUrl === "string" &&
+              metaAny.whatsappManualUrl.trim()
+                ? metaAny.whatsappManualUrl.trim()
+                : "";
 
-    const whatsappUrl = directUrl || metaUrl;
+            const whatsappUrl = directUrl || metaUrl;
 
-    if (whatsappUrl) {
-      window.open(whatsappUrl, "_blank", "noopener,noreferrer");
-    } else {
-      window.dispatchEvent(
-        new CustomEvent("reservio:notify", {
-          detail: {
-            level: "warning",
-            message:
-              "Prenotazione salvata, ma non sono riuscita ad aprire WhatsApp automaticamente.",
-          },
-        }),
-      );
-    }
-  }
+            if (whatsappUrl) {
+              window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+            } else {
+              window.dispatchEvent(
+                new CustomEvent("reservio:notify", {
+                  detail: {
+                    level: "warning",
+                    message:
+                      "Prenotazione salvata, ma non sono riuscita ad aprire WhatsApp automaticamente.",
+                  },
+                }),
+              );
+            }
+          }
 
-  if (
-    action.type === "inject_notification" &&
-    typeof window !== "undefined"
-  ) {
-    window.dispatchEvent(
-      new CustomEvent("reservio:notify", {
-        detail: {
-          level: action.level,
-          message: action.message,
-        },
-      }),
-    );
-  }
-}
+          if (
+            action.type === "inject_notification" &&
+            typeof window !== "undefined"
+          ) {
+            window.dispatchEvent(
+              new CustomEvent("reservio:notify", {
+                detail: {
+                  level: action.level,
+                  message: action.message,
+                },
+              }),
+            );
+          }
+        }
       } catch (err: any) {
         if (err?.name === "AbortError") return;
 
