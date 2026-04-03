@@ -1,5 +1,3 @@
-// app/api/assistant_v7/reservations/flows.ts
-
 import type { ParsedIntent } from "../2_nlp_and_parsing";
 import type { AssistantReply, ReservationDraft, AssistantAction } from "../1_core";
 
@@ -43,6 +41,10 @@ import {
   getReservationById,
   updateReservationWithPatch,
 } from "./db";
+import {
+  buildOperationalDuplicateAssessment,
+  type ReservationOperationalAssessment,
+} from "./operational-assessment";
 
 type AssistantReplyLike = AssistantReply;
 
@@ -301,11 +303,75 @@ function detectLocalReservationOperationalCheckMode(args: {
   return null;
 }
 
+function buildOperationalAssessmentLead(
+  assessment: ReservationOperationalAssessment,
+  duplicates: ReservationRowLite[],
+  anomalyMode: boolean,
+) {
+  const count = duplicates.length;
+
+  switch (assessment.issueType) {
+    case "strong_duplicate":
+      return count > 1
+        ? `Sì, qui vedo un doppione quasi certo. Ho trovato ${count} prenotazioni praticamente sovrapposte.`
+        : "Sì, qui vedo un doppione quasi certo.";
+    case "probable_duplicate":
+      return count > 1
+        ? `Vedo ${count} prenotazioni molto simili e abbastanza vicine da far pensare a un doppione probabile.`
+        : "Vedo una prenotazione molto sospetta da verificare come possibile doppione.";
+    case "consistency_anomaly":
+      return anomalyMode
+        ? "Qui vedo un’anomalia di coerenza nei dati."
+        : "Qui vedo dati che si assomigliano, ma non tornano del tutto.";
+    case "incomplete_data_anomaly":
+      return "Qui il controllo è parziale perché alcuni dati sono incompleti.";
+    case "capacity_warning":
+      return "Non vedo un doppione forte, ma questa fascia è da tenere d’occhio.";
+    case "suspicious_similarity":
+    default:
+      return anomalyMode
+        ? "Non vedo un’anomalia forte, ma ci sono prenotazioni abbastanza simili da meritare controllo."
+        : "Non vedo un doppione certo, ma ci sono prenotazioni abbastanza simili da meritare verifica.";
+  }
+}
+
+function buildOperationalAssessmentReasonLine(
+  assessment: ReservationOperationalAssessment,
+) {
+  if (!assessment.reasonBits.length) return assessment.shortReason;
+  return `Segnali usati: ${assessment.reasonBits.join(", ")}.`;
+}
+
+function buildRecommendedActionLine(
+  assessment: ReservationOperationalAssessment,
+) {
+  switch (assessment.recommendedAction) {
+    case "review_cancel_duplicate":
+      return "Operativamente conviene tenere quella corretta e verificare l’annullo delle altre.";
+    case "review_keep_one":
+      return "Operativamente partirei dal capire quale tenere e poi decidere se annullare le altre.";
+    case "verify_phone":
+      return "Partirei dal controllo del telefono prima di toccare le prenotazioni.";
+    case "verify_name":
+      return "Partirei dal controllo del nome cliente prima di decidere se sono davvero collegate.";
+    case "review_area_assignment":
+      return "Partirei dal verificare l’area assegnata, perché qui la coerenza non è pulita.";
+    case "monitor_slot":
+      return "Questa fascia la terrei monitorata prima di caricarla ancora.";
+    case "widen_search":
+    default:
+      return "Qui farei ancora un controllo rapido prima di trattarlo come doppione vero.";
+  }
+}
+
 function buildDuplicateCheckAnswer(args: {
   duplicates: ReservationRowLite[];
   draft?: ReservationDraft | null;
   anomalyMode?: boolean;
-}) {
+}): {
+  answer: string;
+  assessment: ReservationOperationalAssessment | null;
+} {
   const duplicates = Array.isArray(args.duplicates) ? args.duplicates.slice(0, 5) : [];
   const draft = args.draft || null;
   const anomalyMode = !!args.anomalyMode;
@@ -323,53 +389,78 @@ function buildDuplicateCheckAnswer(args: {
         ? ` con i filtri che ho capito (${scopeBits.join(" · ")})`
         : "";
 
-    return anomalyMode
-      ? `Non vedo anomalie forti o doppioni evidenti${scope}. Se vuoi posso allargare il controllo a tutta la giornata oppure concentrarmi su un nome, una fascia oraria o un’area precisa.`
-      : `Non vedo doppioni forti${scope}. Se vuoi posso allargare il controllo a tutta la giornata oppure concentrarmi su un nome, una fascia oraria o un’area precisa.`;
+    return {
+      answer: anomalyMode
+        ? `Non vedo anomalie forti o doppioni evidenti${scope}. Se vuoi posso allargare il controllo a tutta la giornata oppure concentrarmi su un nome, una fascia oraria o un’area precisa.`
+        : `Non vedo doppioni forti${scope}. Se vuoi posso allargare il controllo a tutta la giornata oppure concentrarmi su un nome, una fascia oraria o un’area precisa.`,
+      assessment: null,
+    };
   }
 
-  const first = duplicates[0];
-  const intro =
-    duplicates.length === 1
-      ? anomalyMode
-        ? "Ho trovato una prenotazione sospetta da verificare."
-        : "Ho trovato una prenotazione molto sospetta da verificare come possibile doppione."
-      : anomalyMode
-        ? `Sì, vedo ${duplicates.length} prenotazioni molto simili che meritano controllo.`
-        : `Sì, vedo ${duplicates.length} prenotazioni molto simili che sembrano doppioni.`;
+  const assessment = buildOperationalDuplicateAssessment({
+    duplicates,
+    draft,
+    anomalyMode,
+  });
+
+  const safeAssessment: ReservationOperationalAssessment = assessment || {
+    issueType: "suspicious_similarity",
+    certainty: "low",
+    severity: "low",
+    recommendedAction: "widen_search",
+    shortReason: "Vedo alcune somiglianze da verificare.",
+    operatorHint: "Meglio fare ancora un controllo rapido.",
+    reasonBits: [],
+  };
 
   const detailBlocks = duplicates.map((r, index) => {
     return [`${index + 1}.`, formatReservationLiteForUser(r)].join("\n");
   });
 
   const diffLines = buildReservationDuplicateDifferencesSummary(duplicates);
+  const first = duplicates[0];
 
-  const finalLines: string[] = [intro, "", ...detailBlocks];
+  const finalLines: string[] = [
+    buildOperationalAssessmentLead(safeAssessment, duplicates, anomalyMode),
+    `Valutazione: certezza ${safeAssessment.certainty} · priorità ${safeAssessment.severity}.`,
+    buildOperationalAssessmentReasonLine(safeAssessment),
+    buildRecommendedActionLine(safeAssessment),
+    "",
+    ...detailBlocks,
+  ];
 
   if (diffLines.length > 0) {
     finalLines.push("", "Differenze rilevate:", ...diffLines);
   }
 
-  finalLines.push(
-    "",
-    "Posso fare il passo operativo successivo: mostrarti meglio quale tenere, aiutarti a scegliere quella corretta oppure preparare l’annullo di quella sbagliata.",
-  );
+  finalLines.push("");
 
-  if (first?.date || first?.time || first?.area) {
-    const smallHintBits = [
-      first.date ? `data ${first.date}` : "",
-      first.time ? `ora ${first.time}` : "",
-      first.area ? `area ${first.area}` : "",
-    ].filter(Boolean);
-
-    if (smallHintBits.length) {
-      finalLines.push(
-        `Per esempio puoi scrivermi: "controlliamo quella delle ${first.time || "20:30"}", "annulla la seconda" oppure "tieni quella giusta e togli il doppione".`,
-      );
-    }
+  if (safeAssessment.recommendedAction === "review_cancel_duplicate") {
+    finalLines.push(
+      'Se vuoi, posso prepararti subito il passo successivo. Per esempio: "annulla la seconda", "tieni la prima" oppure "controlliamo quella delle 20:30".',
+    );
+  } else if (safeAssessment.recommendedAction === "review_area_assignment") {
+    finalLines.push(
+      'Se vuoi, posso concentrarmi subito sull’area o sul record che torna meno. Per esempio: "controlla quella in area bimbi" oppure "verifica il telefono".',
+    );
+  } else if (safeAssessment.recommendedAction === "monitor_slot") {
+    finalLines.push(
+      "Se vuoi, posso stringere il controllo su una fascia precisa oppure su un’area sola.",
+    );
+  } else if (first?.date || first?.time || first?.area) {
+    finalLines.push(
+      `Per esempio puoi scrivermi: "controlliamo quella delle ${first.time || "20:30"}", "verifica il telefono", "annulla la seconda" oppure "tieni quella giusta e togli il doppione".`,
+    );
+  } else {
+    finalLines.push(
+      "Se vuoi, posso allargare o stringere il controllo su nome, telefono, fascia o area.",
+    );
   }
 
-  return finalLines.join("\n");
+  return {
+    answer: finalLines.join("\n"),
+    assessment,
+  };
 }
 
 async function handleReservationDuplicateOrAnomalyCheck(
@@ -414,12 +505,14 @@ async function handleReservationDuplicateOrAnomalyCheck(
     draft,
   });
 
+  const duplicateAnswer = buildDuplicateCheckAnswer({
+    duplicates,
+    draft,
+    anomalyMode: isAnomalyCheck,
+  });
+
   return buildSimpleReply(
-    buildDuplicateCheckAnswer({
-      duplicates,
-      draft,
-      anomalyMode: isAnomalyCheck,
-    }),
+    duplicateAnswer.answer,
     args.reply,
     {
       duplicateCheckCompleted: true,
@@ -436,6 +529,17 @@ async function handleReservationDuplicateOrAnomalyCheck(
         area: draft?.area || null,
         pax: typeof draft?.pax === "number" ? draft.pax : null,
       },
+      duplicateCheckAssessment: duplicateAnswer.assessment
+        ? {
+            issueType: duplicateAnswer.assessment.issueType,
+            certainty: duplicateAnswer.assessment.certainty,
+            severity: duplicateAnswer.assessment.severity,
+            recommendedAction: duplicateAnswer.assessment.recommendedAction,
+            shortReason: duplicateAnswer.assessment.shortReason,
+            operatorHint: duplicateAnswer.assessment.operatorHint,
+            reasonBits: duplicateAnswer.assessment.reasonBits,
+          }
+        : null,
       duplicateReservationsFound: duplicates.slice(0, 5).map((r) => ({
         id: r.id,
         name: r.name,
