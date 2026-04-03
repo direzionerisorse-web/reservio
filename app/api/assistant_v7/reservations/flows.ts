@@ -1,5 +1,11 @@
 import type { ParsedIntent } from "../2_nlp_and_parsing";
-import type { AssistantReply, ReservationDraft, AssistantAction } from "../1_core";
+import {
+  buildReply,
+  setActiveFlow,
+  type AssistantReply,
+  type ReservationDraft,
+  type AssistantAction,
+} from "../1_core";
 
 import {
   PendingReservationCancelFlow,
@@ -122,14 +128,64 @@ function buildSimpleReply(
   extras?: Record<string, any>,
   action?: AssistantAction,
 ): AssistantReplyLike {
-  return {
-    answer: sanitizeFinalReservationAnswer(answer) || answer,
-    action: action || currentReply?.action || { type: "none" },
-    meta: {
-      ...(currentReply?.meta || {}),
-      ...(extras || {}),
-    },
-  } as AssistantReplyLike;
+  const mergedMeta = {
+    ...(currentReply?.meta || {}),
+    ...(extras || {}),
+  };
+
+  const nextReply = buildReply(
+    sanitizeFinalReservationAnswer(answer) || answer,
+    action || currentReply?.action || { type: "none" },
+    mergedMeta,
+  );
+
+  if (Object.prototype.hasOwnProperty.call(mergedMeta, "flowSuggested")) {
+    const flowSuggested = mergedMeta.flowSuggested;
+
+    const restaurantId =
+      mergedMeta?.restaurantId ||
+      mergedMeta?.restaurant_id ||
+      flowSuggested?.data?.restaurantId ||
+      flowSuggested?.data?.restaurant_id ||
+      flowSuggested?.data?.originalReservation?.restaurant_id ||
+      currentReply?.meta?.restaurantId ||
+      currentReply?.meta?.restaurant_id ||
+      null;
+
+    const sessionId =
+      mergedMeta?.sessionId ||
+      mergedMeta?.session_id ||
+      currentReply?.meta?.sessionId ||
+      currentReply?.meta?.session_id ||
+      null;
+
+    if (
+      flowSuggested &&
+      typeof flowSuggested === "object" &&
+      flowSuggested.type &&
+      flowSuggested.type !== "none"
+    ) {
+      setActiveFlow(
+        {
+          type: String(flowSuggested.type),
+          step:
+            typeof flowSuggested.step === "number" && Number.isFinite(flowSuggested.step)
+              ? flowSuggested.step
+              : 1,
+          data:
+            flowSuggested.data && typeof flowSuggested.data === "object"
+              ? flowSuggested.data
+              : {},
+        },
+        restaurantId,
+        sessionId,
+      );
+    } else if (flowSuggested?.type === "none") {
+      setActiveFlow(null, restaurantId, sessionId);
+    }
+  }
+
+  return nextReply as AssistantReplyLike;
 }
 
 function buildReservationPostCreateOperationalNotes(args: {
