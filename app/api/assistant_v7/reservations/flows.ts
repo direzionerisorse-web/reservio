@@ -208,6 +208,99 @@ function buildReservationDuplicateDifferencesSummary(
   return diffLines;
 }
 
+function normalizeOperationalText(v?: string | null) {
+  return String(v || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, " ")
+    .replace(/[^\p{L}\p{N}\s:]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function textIncludesAny(text: string, needles: string[]) {
+  return needles.some((needle) => text.includes(needle));
+}
+
+function detectLocalReservationOperationalCheckMode(args: {
+  parsed: ParsedIntent;
+  userMessage: string;
+  draft?: ReservationDraft | null;
+}) {
+  if (args.parsed.type === "reservation_duplicate_check") return "duplicate";
+  if (args.parsed.type === "reservation_anomaly_check") return "anomaly";
+
+  const text = normalizeOperationalText(args.userMessage);
+  if (!text) return null;
+
+  const hasCheckVerb = textIncludesAny(text, [
+    "hai notato",
+    "notato",
+    "ci sono",
+    "vedi",
+    "controlla",
+    "controllami",
+    "trova",
+    "cerca",
+    "verifica",
+    "fammi vedere",
+    "guarda",
+  ]);
+
+  const hasDuplicateSignal = textIncludesAny(text, [
+    "doppion",
+    "duplicat",
+    "ugual",
+    "simil",
+    "stess",
+    "sospett",
+    "conflitt",
+    "non torna",
+  ]);
+
+  const hasAnomalySignal = textIncludesAny(text, [
+    "anomali",
+    "anomal",
+    "sospett",
+    "conflitt",
+    "non torna",
+    "stran",
+    "proble",
+    "critic",
+  ]);
+
+  const hasReservationScope =
+    textIncludesAny(text, [
+      "prenotaz",
+      "nome",
+      "area",
+      "oggi",
+      "domani",
+      "dopodomani",
+      "stasera",
+      "orario",
+      "fascia",
+      "alle ",
+      "verso le",
+    ]) ||
+    !!args.draft?.name ||
+    !!args.draft?.date ||
+    !!args.draft?.time ||
+    !!args.draft?.area ||
+    !!args.draft?.phone ||
+    typeof args.draft?.pax === "number";
+
+  if (!hasReservationScope) return null;
+
+  if (hasCheckVerb && hasDuplicateSignal) return "duplicate";
+  if (hasCheckVerb && hasAnomalySignal) return "anomaly";
+
+  if (!hasCheckVerb && hasDuplicateSignal) return "duplicate";
+  if (!hasCheckVerb && hasAnomalySignal) return "anomaly";
+
+  return null;
+}
+
 function buildDuplicateCheckAnswer(args: {
   duplicates: ReservationRowLite[];
   draft?: ReservationDraft | null;
@@ -282,8 +375,14 @@ function buildDuplicateCheckAnswer(args: {
 async function handleReservationDuplicateOrAnomalyCheck(
   args: HandleFlowsArgs,
 ): Promise<AssistantReplyLike | null> {
-  const isDuplicateCheck = args.parsed.type === "reservation_duplicate_check";
-  const isAnomalyCheck = args.parsed.type === "reservation_anomaly_check";
+  const detectedMode = detectLocalReservationOperationalCheckMode({
+    parsed: args.parsed,
+    userMessage: args.userMessage,
+    draft: args.parsed.reservationDraft || args.draft || null,
+  });
+
+  const isDuplicateCheck = detectedMode === "duplicate";
+  const isAnomalyCheck = detectedMode === "anomaly";
 
   if (!isDuplicateCheck && !isAnomalyCheck) {
     return null;
@@ -296,7 +395,9 @@ async function handleReservationDuplicateOrAnomalyCheck(
       args.reply,
       {
         duplicateCheckError: "missing_restaurant_id",
+        duplicateCheckDetectedLocally: detectedMode !== null,
       },
+      { type: "none" },
     );
   }
 
@@ -323,6 +424,9 @@ async function handleReservationDuplicateOrAnomalyCheck(
     {
       duplicateCheckCompleted: true,
       duplicateCheckMode: isDuplicateCheck ? "duplicate" : "anomaly",
+      duplicateCheckDetectedLocally:
+        args.parsed.type !== "reservation_duplicate_check" &&
+        args.parsed.type !== "reservation_anomaly_check",
       duplicateCheckCount: duplicates.length,
       duplicateCheckFilters: {
         name: draft?.name || null,
