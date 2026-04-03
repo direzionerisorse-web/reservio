@@ -21,6 +21,9 @@ import {
   isSelectReservationToCancelFlow,
   isSelectReservationToModifyFlow,
   mergeReservationDrafts,
+  normPhone,
+  normalizeDraftDateValue,
+  normalizeDraftTimeValue,
   normalizeReservationPatch,
   pickCandidateFromSelection,
 } from "./shared";
@@ -394,6 +397,40 @@ function buildDuplicateCheckAnswer(args: {
   };
 }
 
+function buildPostCreateReservationSummary(
+  reservation: ReservationRowLite,
+  draft?: ReservationDraft | null,
+) {
+  return {
+    id: reservation.id,
+    name: reservation.name || draft?.name || "",
+    phone: reservation.phone || draft?.phone || "",
+    date: reservation.date || draft?.date || "",
+    time: reservation.time || draft?.time || "",
+    pax:
+      typeof reservation.pax === "number" && reservation.pax > 0
+        ? reservation.pax
+        : draft?.pax ??
+          ((draft?.adults ?? 0) + (draft?.children ?? 0) || 1),
+    area: reservation.area || draft?.area || "",
+  };
+}
+
+function buildPendingUpdateFlowFromReservation(args: {
+  reservation: ReservationRowLite;
+  restaurantId: string;
+  draft?: ReservationDraft | null;
+}) {
+  return {
+    reservationId: args.reservation.id,
+    restaurantId: args.restaurantId,
+    originalReservation: args.reservation,
+    patchDraft: args.draft || {},
+    requestedChanges: {},
+    requestedChangeLines: [],
+  } satisfies PendingReservationUpdateFlow;
+}
+
 async function handleReservationDuplicateOrAnomalyCheck(
   args: HandleFlowsArgs,
 ): Promise<AssistantReplyLike | null> {
@@ -672,6 +709,24 @@ async function handleConfirmDuplicateReservationCreateFlow(
       args.operations.whatsappMessageId = createResult.whatsappMessageId;
     }
 
+    const createdReservation =
+      (await getReservationById({
+        restaurantId,
+        reservationId: String(createResult.id || ""),
+      })) ||
+      ({
+        id: String(createResult.id || ""),
+        name: pending.draft.name || "",
+        phone: pending.draft.phone || "",
+        date: normalizeDraftDateValue(pending.draft.date),
+        time: normalizeDraftTimeValue(pending.draft.time),
+        pax:
+          pending.draft.pax ??
+          ((pending.draft.adults ?? 0) + (pending.draft.children ?? 0) || 1),
+        area: pending.draft.area || "",
+        notes: pending.draft.notes || "",
+      } as ReservationRowLite);
+
     const baseAnswer = buildReservationCreatedAnswer({
       baseAnswer: "✅ Ho registrato la prenotazione come nuova.",
       reservationId: String(createResult.id || ""),
@@ -754,9 +809,21 @@ async function handleConfirmDuplicateReservationCreateFlow(
             ((pending.draft.adults ?? 0) + (pending.draft.children ?? 0) || 1),
           area: pending.draft.area || "",
         },
+        lastCreatedReservationSummary: buildPostCreateReservationSummary(
+          createdReservation,
+          pending.draft,
+        ),
+        postCreateCorrectionReady: true,
         duplicateReservationHandled: true,
         duplicateReservationOverriddenAsNew: true,
-        flowSuggested: { type: "none" },
+        flowSuggested: {
+          type: "confirm_reservation_update",
+          data: buildPendingUpdateFlowFromReservation({
+            reservation: createdReservation,
+            restaurantId,
+            draft: pending.draft,
+          }),
+        },
       },
     } as AssistantReplyLike;
   }
@@ -831,6 +898,10 @@ async function handleConfirmReservationUpdateFlow(
       {
         reservationUpdated: true,
         reservationId: updatedReservation.id,
+        lastUpdatedReservationSummary: buildPostCreateReservationSummary(
+          updatedReservation,
+          pending.patchDraft || null,
+        ),
         flowSuggested: { type: "none" },
       },
     );
@@ -1470,6 +1541,37 @@ async function maybeHandleReservationCreate(
     operations.whatsappMessageId = createResult.whatsappMessageId;
   }
 
+  const createdReservation =
+    restaurantId && createResult.id
+      ? ((await getReservationById({
+          restaurantId,
+          reservationId: String(createResult.id || ""),
+        })) ||
+          ({
+            id: String(createResult.id || ""),
+            name: args.draft.name || "",
+            phone: args.draft.phone || "",
+            date: normalizeDraftDateValue(args.draft.date),
+            time: normalizeDraftTimeValue(args.draft.time),
+            pax:
+              args.draft.pax ??
+              ((args.draft.adults ?? 0) + (args.draft.children ?? 0) || 1),
+            area: args.draft.area || "",
+            notes: args.draft.notes || "",
+          } as ReservationRowLite))
+      : ({
+          id: String(createResult.id || ""),
+          name: args.draft.name || "",
+          phone: args.draft.phone || "",
+          date: normalizeDraftDateValue(args.draft.date),
+          time: normalizeDraftTimeValue(args.draft.time),
+          pax:
+            args.draft.pax ??
+            ((args.draft.adults ?? 0) + (args.draft.children ?? 0) || 1),
+          area: args.draft.area || "",
+          notes: args.draft.notes || "",
+        } as ReservationRowLite);
+
   const baseAnswer = buildReservationCreatedAnswer({
     baseAnswer: args.reply?.answer,
     reservationId: String(createResult.id || ""),
@@ -1544,15 +1646,27 @@ async function maybeHandleReservationCreate(
       reservationStatus: createResult.reservationStatus ?? null,
       reservationDraftFinal: {
         name: args.draft.name || "",
-        phone: args.draft.phone || "",
-        date: args.draft.date || "",
-        time: args.draft.time || "",
+        phone: normPhone(args.draft.phone),
+        date: normalizeDraftDateValue(args.draft.date),
+        time: normalizeDraftTimeValue(args.draft.time),
         pax:
           args.draft.pax ??
           ((args.draft.adults ?? 0) + (args.draft.children ?? 0) || 1),
         area: args.draft.area || "",
       },
-      flowSuggested: { type: "none" },
+      lastCreatedReservationSummary: buildPostCreateReservationSummary(
+        createdReservation,
+        args.draft,
+      ),
+      postCreateCorrectionReady: true,
+      flowSuggested: {
+        type: "confirm_reservation_update",
+        data: buildPendingUpdateFlowFromReservation({
+          reservation: createdReservation,
+          restaurantId: String(restaurantId || ""),
+          draft: args.draft,
+        }),
+      },
     },
   } as AssistantReplyLike;
 }
