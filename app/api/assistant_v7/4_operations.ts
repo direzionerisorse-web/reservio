@@ -336,6 +336,87 @@ function readNormalizedReservationDraftFromReply(
   return { ...(raw as ReservationDraft) };
 }
 
+function normalizeOperationalCheckText(v?: string | null) {
+  return String(v || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, " ")
+    .replace(/[^\p{L}\p{N}\s:]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function textHasAny(text: string, needles: string[]) {
+  return needles.some((needle) => text.includes(needle));
+}
+
+function detectReservationOperationalIntentLocally(args: {
+  userMessage: string;
+  parsed: ParsedIntent;
+}) {
+  if (args.parsed.type === "reservation_duplicate_check") return "duplicate";
+  if (args.parsed.type === "reservation_anomaly_check") return "anomaly";
+
+  const text = normalizeOperationalCheckText(args.userMessage);
+  if (!text) return null;
+
+  const hasVerb = textHasAny(text, [
+    "hai notato",
+    "notato",
+    "ci sono",
+    "vedi",
+    "controlla",
+    "controllami",
+    "verifica",
+    "guarda",
+    "cerca",
+    "trova",
+    "fammi vedere",
+  ]);
+
+  const hasDuplicateSignal = textHasAny(text, [
+    "doppion",
+    "duplicat",
+    "ugual",
+    "simil",
+    "stess",
+  ]);
+
+  const hasAnomalySignal = textHasAny(text, [
+    "anomali",
+    "anomal",
+    "sospett",
+    "conflitt",
+    "non torna",
+    "stran",
+    "critic",
+    "proble",
+  ]);
+
+  const hasReservationScope = textHasAny(text, [
+    "prenotaz",
+    "nome",
+    "area",
+    "oggi",
+    "domani",
+    "dopodomani",
+    "stasera",
+    "orario",
+    "fascia",
+    "alle ",
+    "verso le",
+  ]);
+
+  if (!hasReservationScope) return null;
+
+  if (hasVerb && hasDuplicateSignal) return "duplicate";
+  if (hasVerb && hasAnomalySignal) return "anomaly";
+  if (!hasVerb && hasDuplicateSignal) return "duplicate";
+  if (!hasVerb && hasAnomalySignal) return "anomaly";
+
+  return null;
+}
+
 function buildDeterministicReservationOpsReply(
   parsed: ParsedIntent,
 ): AssistantReply {
@@ -758,6 +839,10 @@ export async function runAssistantOperatorV7(
   };
 
   const localParsed = parseUserMessageHeuristics(normalizedUserMessage);
+  const localReservationOpsMode = detectReservationOperationalIntentLocally({
+    userMessage: normalizedUserMessage,
+    parsed: localParsed,
+  });
 
   // ==========================================================
   // CORSIA LOCALE PRIORITARIA: duplicate / anomaly check
@@ -765,7 +850,9 @@ export async function runAssistantOperatorV7(
 
   if (
     localParsed.type === "reservation_duplicate_check" ||
-    localParsed.type === "reservation_anomaly_check"
+    localParsed.type === "reservation_anomaly_check" ||
+    localReservationOpsMode === "duplicate" ||
+    localReservationOpsMode === "anomaly"
   ) {
     const activeFlow = getActiveFlow(
       effective.restaurantId ?? null,
@@ -788,10 +875,22 @@ export async function runAssistantOperatorV7(
 
     const draft = mergeReservationDrafts(activeFlowDraft, parsedDraft);
 
-    const localReply = buildDeterministicReservationOpsReply(localParsed);
+    const forcedParsed: ParsedIntent =
+      localParsed.type === "reservation_duplicate_check" ||
+      localParsed.type === "reservation_anomaly_check"
+        ? localParsed
+        : ({
+            ...localParsed,
+            type:
+              localReservationOpsMode === "anomaly"
+                ? "reservation_anomaly_check"
+                : "reservation_duplicate_check",
+          } as ParsedIntent);
+
+    const localReply = buildDeterministicReservationOpsReply(forcedParsed);
 
     const reservationFlowReply = await handleReservationFlows({
-      parsed: localParsed,
+      parsed: forcedParsed,
       userMessage: normalizedUserMessage,
       reply: localReply,
       draft,
@@ -806,7 +905,7 @@ export async function runAssistantOperatorV7(
         reply: reservationFlowReply,
         brain: {
           reply: reservationFlowReply,
-          parsedIntent: localParsed,
+          parsedIntent: forcedParsed,
           usedLLM: false,
           rawModelResponse: null,
         },
@@ -818,7 +917,7 @@ export async function runAssistantOperatorV7(
       reply: localReply,
       brain: {
         reply: localReply,
-        parsedIntent: localParsed,
+        parsedIntent: forcedParsed,
         usedLLM: false,
         rawModelResponse: null,
       },
