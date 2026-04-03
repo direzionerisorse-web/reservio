@@ -37,6 +37,8 @@ import {
   normalizeDraftDateValue,
   normalizeDraftTimeValue,
   normalizeUserMessageForOps,
+  PendingReservationUpdateFlow,
+  ReservationRowLite,
 } from "./reservations/shared";
 import { handleReservationFlows } from "./reservations/flows";
 
@@ -432,6 +434,58 @@ function buildDeterministicReservationOpsReply(
       deterministicReservationOps: true,
     },
   );
+}
+
+function buildPostCreateReservationSummary(
+  reservation: ReservationRowLite,
+  draft?: ReservationDraft | null,
+) {
+  return {
+    id: reservation.id,
+    name: reservation.name || draft?.name || "",
+    phone: reservation.phone || draft?.phone || "",
+    date: reservation.date || draft?.date || "",
+    time: reservation.time || draft?.time || "",
+    pax:
+      typeof reservation.pax === "number" && reservation.pax > 0
+        ? reservation.pax
+        : draft?.pax ??
+          ((draft?.adults ?? 0) + (draft?.children ?? 0) || 1),
+    area: reservation.area || draft?.area || "",
+  };
+}
+
+function buildPendingUpdateFlowFromReservation(args: {
+  reservation: ReservationRowLite;
+  restaurantId: string;
+  draft?: ReservationDraft | null;
+}) {
+  return {
+    reservationId: args.reservation.id,
+    restaurantId: args.restaurantId,
+    originalReservation: args.reservation,
+    patchDraft: args.draft || {},
+    requestedChanges: {},
+    requestedChangeLines: [],
+  } satisfies PendingReservationUpdateFlow;
+}
+
+function buildCreatedReservationLite(args: {
+  reservationId: string;
+  draft: ReservationDraft;
+}): ReservationRowLite {
+  return {
+    id: args.reservationId,
+    name: args.draft.name || "",
+    phone: normPhone(args.draft.phone),
+    date: normalizeDraftDateValue(args.draft.date),
+    time: normalizeDraftTimeValue(args.draft.time),
+    pax:
+      args.draft.pax ??
+      ((args.draft.adults ?? 0) + (args.draft.children ?? 0) || 1),
+    area: args.draft.area || "",
+    notes: args.draft.notes || "",
+  } as ReservationRowLite;
 }
 
 // ============================================================
@@ -1184,6 +1238,11 @@ export async function runAssistantOperatorV7(
     );
   }
 
+  const createdReservation = buildCreatedReservationLite({
+    reservationId,
+    draft,
+  });
+
   const finalAnswerLines: string[] = [
     buildReservationCreatedAnswer({
       baseAnswer: reply.answer,
@@ -1223,6 +1282,7 @@ export async function runAssistantOperatorV7(
     reservationId,
     autoWhatsApp: effective.autoSendWhatsApp,
     reservationSaved: true,
+    internalReservationSaved: true,
     reservationDraftFinal: {
       name: draft.name || "",
       phone: normPhone(draft.phone),
@@ -1230,6 +1290,19 @@ export async function runAssistantOperatorV7(
       time: normalizeDraftTimeValue(draft.time),
       pax: draft.pax ?? ((draft.adults ?? 0) + (draft.children ?? 0) || 1),
       area: draft.area || "",
+    },
+    lastCreatedReservationSummary: buildPostCreateReservationSummary(
+      createdReservation,
+      draft,
+    ),
+    postCreateCorrectionReady: true,
+    flowSuggested: {
+      type: "confirm_reservation_update",
+      data: buildPendingUpdateFlowFromReservation({
+        reservation: createdReservation,
+        restaurantId: String(effective.restaurantId || ""),
+        draft,
+      }),
     },
     whatsappManualUrl: postInsertMeta.whatsappUrl,
     whatsappManualText: postInsertMeta.whatsappText,
