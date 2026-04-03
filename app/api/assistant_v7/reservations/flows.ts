@@ -128,10 +128,31 @@ function buildSimpleReply(
   extras?: Record<string, any>,
   action?: AssistantAction,
 ): AssistantReplyLike {
-  const mergedMeta = {
-    ...(currentReply?.meta || {}),
-    ...(extras || {}),
-  };
+ const mergedMeta = {
+  ...(currentReply?.meta || {}),
+  ...(extras || {}),
+};
+
+const restaurantId =
+  mergedMeta?.restaurantId ||
+  mergedMeta?.restaurant_id ||
+  currentReply?.meta?.restaurantId ||
+  currentReply?.meta?.restaurant_id ||
+  null;
+
+const sessionId =
+  mergedMeta?.sessionId ||
+  mergedMeta?.session_id ||
+  currentReply?.meta?.sessionId ||
+  currentReply?.meta?.session_id ||
+  null;
+
+if (restaurantId && !mergedMeta.restaurantId && !mergedMeta.restaurant_id) {
+  mergedMeta.restaurantId = restaurantId;
+}
+if (sessionId && !mergedMeta.sessionId && !mergedMeta.session_id) {
+  mergedMeta.sessionId = sessionId;
+}
 
   const nextReply = buildReply(
     sanitizeFinalReservationAnswer(answer) || answer,
@@ -140,24 +161,7 @@ function buildSimpleReply(
   );
 
   if (Object.prototype.hasOwnProperty.call(mergedMeta, "flowSuggested")) {
-    const flowSuggested = mergedMeta.flowSuggested;
-
-    const restaurantId =
-      mergedMeta?.restaurantId ||
-      mergedMeta?.restaurant_id ||
-      flowSuggested?.data?.restaurantId ||
-      flowSuggested?.data?.restaurant_id ||
-      flowSuggested?.data?.originalReservation?.restaurant_id ||
-      currentReply?.meta?.restaurantId ||
-      currentReply?.meta?.restaurant_id ||
-      null;
-
-    const sessionId =
-      mergedMeta?.sessionId ||
-      mergedMeta?.session_id ||
-      currentReply?.meta?.sessionId ||
-      currentReply?.meta?.session_id ||
-      null;
+  const flowSuggested = mergedMeta.flowSuggested;
 
     if (
       flowSuggested &&
@@ -932,76 +936,78 @@ async function handleConfirmDuplicateReservationCreateFlow(
           }
         : reservationModuleAction(args.reply, args.effective?.uiContext);
 
-    return {
-      answer: finalAnswer,
-      action,
-      meta: {
-        ...(args.reply?.meta || {}),
-        reservationId: createResult.id,
-        autoWhatsApp: !!args.effective?.autoSendWhatsApp,
-        reservationSaved: true,
-        internalReservationSaved: true,
-        qrReady: createResult.qrReady ?? false,
-        qrUrl: createResult.qrUrl ?? null,
-        qrImageUrl: createResult.qrImageUrl ?? null,
-        customerPhone: createResult.customerPhone ?? null,
-        whatsappText: createResult.whatsappText ?? null,
-        whatsappUrl: createResult.whatsappUrl ?? null,
-        whatsappMessageId: createResult.whatsappMessageId ?? null,
-        manualCustomerConfirmationReady:
-          createResult.manualCustomerConfirmationReady ?? false,
-        notificationRequested: createResult.notificationRequested ?? false,
-        notificationSent: createResult.notificationSent ?? false,
-        notificationStage: createResult.notificationStage ?? "not_requested",
-        notificationMethod: createResult.notificationMethod ?? null,
-        customerConfirmationPending:
-          createResult.notificationStage === "sent" ? false : true,
-        customerConfirmationMode:
-          createResult.notificationRequested
-            ? createResult.notificationStage === "sent"
-              ? "provider_sent"
-              : createResult.notificationStage === "failed"
-                ? "provider_failed_manual_fallback"
-                : "auto_requested_pending_verification"
-            : createResult.manualCustomerConfirmationReady
-              ? "manual_ready"
-              : "manual_required",
-        reservationPostCreateStage:
-          createResult.notificationStage === "sent"
-            ? "saved_internal_and_customer_confirmed"
-            : createResult.notificationRequested
-              ? "saved_internal_provider_pending_or_failed"
-              : createResult.manualCustomerConfirmationReady
-                ? "saved_internal_manual_confirmation_ready"
-                : "saved_internal_pending_customer_confirmation",
-        reservationStatus: createResult.reservationStatus ?? null,
-        reservationDraftFinal: {
-          name: pending.draft.name || "",
-          phone: pending.draft.phone || "",
-          date: pending.draft.date || "",
-          time: pending.draft.time || "",
-          pax:
-            pending.draft.pax ??
-            ((pending.draft.adults ?? 0) + (pending.draft.children ?? 0) || 1),
-          area: pending.draft.area || "",
-        },
-        lastCreatedReservationSummary: buildPostCreateReservationSummary(
-          createdReservation,
-          pending.draft,
-        ),
-        postCreateCorrectionReady: true,
-        duplicateReservationHandled: true,
-        duplicateReservationOverriddenAsNew: true,
-        flowSuggested: {
-          type: "confirm_reservation_update",
-          data: buildPendingUpdateFlowFromReservation({
-            reservation: createdReservation,
-            restaurantId,
-            draft: pending.draft,
-          }),
-        },
-      },
-    } as AssistantReplyLike;
+    return buildSimpleReply(
+  finalAnswer,
+  args.reply,
+  {
+    reservationId: createResult.id,
+    restaurantId,
+    sessionId: args.effective?.sessionId ?? args.reply?.meta?.sessionId ?? null,
+    autoWhatsApp: !!args.effective?.autoSendWhatsApp,
+    reservationSaved: true,
+    internalReservationSaved: true,
+    qrReady: createResult.qrReady ?? false,
+    qrUrl: createResult.qrUrl ?? null,
+    qrImageUrl: createResult.qrImageUrl ?? null,
+    customerPhone: createResult.customerPhone ?? null,
+    whatsappText: createResult.whatsappText ?? null,
+    whatsappUrl: createResult.whatsappUrl ?? null,
+    whatsappMessageId: createResult.whatsappMessageId ?? null,
+    manualCustomerConfirmationReady:
+      createResult.manualCustomerConfirmationReady ?? false,
+    notificationRequested: createResult.notificationRequested ?? false,
+    notificationSent: createResult.notificationSent ?? false,
+    notificationStage: createResult.notificationStage ?? "not_requested",
+    notificationMethod: createResult.notificationMethod ?? null,
+    customerConfirmationPending:
+      createResult.notificationStage === "sent" ? false : true,
+    customerConfirmationMode:
+      createResult.notificationRequested
+        ? createResult.notificationStage === "sent"
+          ? "provider_sent"
+          : createResult.notificationStage === "failed"
+            ? "provider_failed_manual_fallback"
+            : "auto_requested_pending_verification"
+        : createResult.manualCustomerConfirmationReady
+          ? "manual_ready"
+          : "manual_required",
+    reservationPostCreateStage:
+      createResult.notificationStage === "sent"
+        ? "saved_internal_and_customer_confirmed"
+        : createResult.notificationRequested
+          ? "saved_internal_provider_pending_or_failed"
+          : createResult.manualCustomerConfirmationReady
+            ? "saved_internal_manual_confirmation_ready"
+            : "saved_internal_pending_customer_confirmation",
+    reservationStatus: createResult.reservationStatus ?? null,
+    reservationDraftFinal: {
+      name: pending.draft.name || "",
+      phone: pending.draft.phone || "",
+      date: pending.draft.date || "",
+      time: pending.draft.time || "",
+      pax:
+        pending.draft.pax ??
+        ((pending.draft.adults ?? 0) + (pending.draft.children ?? 0) || 1),
+      area: pending.draft.area || "",
+    },
+    lastCreatedReservationSummary: buildPostCreateReservationSummary(
+      createdReservation,
+      pending.draft,
+    ),
+    postCreateCorrectionReady: true,
+    duplicateReservationHandled: true,
+    duplicateReservationOverriddenAsNew: true,
+    flowSuggested: {
+      type: "confirm_reservation_update",
+      data: buildPendingUpdateFlowFromReservation({
+        reservation: createdReservation,
+        restaurantId,
+        draft: pending.draft,
+      }),
+    },
+  },
+  action,
+);
   }
 
   return buildSimpleReply(
@@ -1777,74 +1783,76 @@ async function maybeHandleReservationCreate(
         }
       : reservationModuleAction(args.reply, args.effective?.uiContext);
 
-  return {
-    answer: finalAnswer,
-    action,
-    meta: {
-      ...(args.reply?.meta || {}),
-      reservationId: createResult.id,
-      autoWhatsApp: !!args.effective?.autoSendWhatsApp,
-      reservationSaved: true,
-      internalReservationSaved: true,
-      qrReady: createResult.qrReady ?? false,
-      qrUrl: createResult.qrUrl ?? null,
-      qrImageUrl: createResult.qrImageUrl ?? null,
-      customerPhone: createResult.customerPhone ?? null,
-      whatsappText: createResult.whatsappText ?? null,
-      whatsappUrl: createResult.whatsappUrl ?? null,
-      whatsappMessageId: createResult.whatsappMessageId ?? null,
-      manualCustomerConfirmationReady:
-        createResult.manualCustomerConfirmationReady ?? false,
-      notificationRequested: createResult.notificationRequested ?? false,
-      notificationSent: createResult.notificationSent ?? false,
-      notificationStage: createResult.notificationStage ?? "not_requested",
-      notificationMethod: createResult.notificationMethod ?? null,
-      customerConfirmationPending:
-        createResult.notificationStage === "sent" ? false : true,
-      customerConfirmationMode:
-        createResult.notificationRequested
-          ? createResult.notificationStage === "sent"
-            ? "provider_sent"
-            : createResult.notificationStage === "failed"
-              ? "provider_failed_manual_fallback"
-              : "auto_requested_pending_verification"
+  return buildSimpleReply(
+  finalAnswer,
+  args.reply,
+  {
+    reservationId: createResult.id,
+    restaurantId: String(restaurantId || ""),
+    sessionId: args.effective?.sessionId ?? args.reply?.meta?.sessionId ?? null,
+    autoWhatsApp: !!args.effective?.autoSendWhatsApp,
+    reservationSaved: true,
+    internalReservationSaved: true,
+    qrReady: createResult.qrReady ?? false,
+    qrUrl: createResult.qrUrl ?? null,
+    qrImageUrl: createResult.qrImageUrl ?? null,
+    customerPhone: createResult.customerPhone ?? null,
+    whatsappText: createResult.whatsappText ?? null,
+    whatsappUrl: createResult.whatsappUrl ?? null,
+    whatsappMessageId: createResult.whatsappMessageId ?? null,
+    manualCustomerConfirmationReady:
+      createResult.manualCustomerConfirmationReady ?? false,
+    notificationRequested: createResult.notificationRequested ?? false,
+    notificationSent: createResult.notificationSent ?? false,
+    notificationStage: createResult.notificationStage ?? "not_requested",
+    notificationMethod: createResult.notificationMethod ?? null,
+    customerConfirmationPending:
+      createResult.notificationStage === "sent" ? false : true,
+    customerConfirmationMode:
+      createResult.notificationRequested
+        ? createResult.notificationStage === "sent"
+          ? "provider_sent"
+          : createResult.notificationStage === "failed"
+            ? "provider_failed_manual_fallback"
+            : "auto_requested_pending_verification"
+        : createResult.manualCustomerConfirmationReady
+          ? "manual_ready"
+          : "manual_required",
+    reservationPostCreateStage:
+      createResult.notificationStage === "sent"
+        ? "saved_internal_and_customer_confirmed"
+        : createResult.notificationRequested
+          ? "saved_internal_provider_pending_or_failed"
           : createResult.manualCustomerConfirmationReady
-            ? "manual_ready"
-            : "manual_required",
-      reservationPostCreateStage:
-        createResult.notificationStage === "sent"
-          ? "saved_internal_and_customer_confirmed"
-          : createResult.notificationRequested
-            ? "saved_internal_provider_pending_or_failed"
-            : createResult.manualCustomerConfirmationReady
-              ? "saved_internal_manual_confirmation_ready"
-              : "saved_internal_pending_customer_confirmation",
-      reservationStatus: createResult.reservationStatus ?? null,
-      reservationDraftFinal: {
-        name: args.draft.name || "",
-        phone: normPhone(args.draft.phone),
-        date: normalizeDraftDateValue(args.draft.date),
-        time: normalizeDraftTimeValue(args.draft.time),
-        pax:
-          args.draft.pax ??
-          ((args.draft.adults ?? 0) + (args.draft.children ?? 0) || 1),
-        area: args.draft.area || "",
-      },
-      lastCreatedReservationSummary: buildPostCreateReservationSummary(
-        createdReservation,
-        args.draft,
-      ),
-      postCreateCorrectionReady: true,
-      flowSuggested: {
-        type: "confirm_reservation_update",
-        data: buildPendingUpdateFlowFromReservation({
-          reservation: createdReservation,
-          restaurantId: String(restaurantId || ""),
-          draft: args.draft,
-        }),
-      },
+            ? "saved_internal_manual_confirmation_ready"
+            : "saved_internal_pending_customer_confirmation",
+    reservationStatus: createResult.reservationStatus ?? null,
+    reservationDraftFinal: {
+      name: args.draft.name || "",
+      phone: normPhone(args.draft.phone),
+      date: normalizeDraftDateValue(args.draft.date),
+      time: normalizeDraftTimeValue(args.draft.time),
+      pax:
+        args.draft.pax ??
+        ((args.draft.adults ?? 0) + (args.draft.children ?? 0) || 1),
+      area: args.draft.area || "",
     },
-  } as AssistantReplyLike;
+    lastCreatedReservationSummary: buildPostCreateReservationSummary(
+      createdReservation,
+      args.draft,
+    ),
+    postCreateCorrectionReady: true,
+    flowSuggested: {
+      type: "confirm_reservation_update",
+      data: buildPendingUpdateFlowFromReservation({
+        reservation: createdReservation,
+        restaurantId: String(restaurantId || ""),
+        draft: args.draft,
+      }),
+    },
+  },
+  action,
+);
 }
 
 export async function handleReservationFlows(

@@ -784,17 +784,49 @@ function mergeDraftsBestEffort(
   return sanitizeReservationDraft(merged);
 }
 
-function buildImplicitCreateReservationFlow(meta?: Record<string, any>): ActiveFlow {
+function resolveMetaConversationScope(meta?: Record<string, any>) {
+  const rid = normalizeRestaurantId(
+    meta?.restaurantId ??
+      meta?.restaurant_id ??
+      meta?.flowSuggested?.data?.restaurantId ??
+      meta?.flowSuggested?.data?.restaurant_id ??
+      meta?.flowSuggested?.data?.originalReservation?.restaurant_id ??
+      conversationState.restaurant_id ??
+      null,
+  );
+
+  const sid = normalizeSessionId(
+    meta?.sessionId ??
+      meta?.session_id ??
+      meta?.flowSuggested?.data?.sessionId ??
+      meta?.flowSuggested?.data?.session_id ??
+      conversationState.session_id ??
+      null,
+  );
+
+  return {
+    restaurant_id: rid,
+    session_id: sid,
+  };
+}
+
+function buildImplicitCreateReservationFlow(
+  meta?: Record<string, any>,
+  scope?: {
+    restaurant_id?: string | null;
+    session_id?: string | null;
+  },
+): ActiveFlow {
   if (!meta || typeof meta !== "object") return null;
 
   const directDraft = sanitizeReservationDraft(meta.reservationDraftNormalized);
   const fallbackDraft = sanitizeReservationDraft(meta.reservationDraft);
   const finalDraft = sanitizeReservationDraft(meta.reservationDraftFinal);
 
-  const currentFlow = getActiveFlow(
-    conversationState.restaurant_id ?? null,
-    conversationState.session_id ?? null,
-  );
+ const currentFlow = getActiveFlow(
+  scope?.restaurant_id ?? conversationState.restaurant_id ?? null,
+  scope?.session_id ?? conversationState.session_id ?? null,
+);
 
   const currentCreateDraft =
     currentFlow &&
@@ -825,7 +857,13 @@ function buildImplicitCreateReservationFlow(meta?: Record<string, any>): ActiveF
   };
 }
 
-function buildActiveFlowFromMeta(meta?: Record<string, any>): ActiveFlow {
+function buildActiveFlowFromMeta(
+  meta?: Record<string, any>,
+  scope?: {
+    restaurant_id?: string | null;
+    session_id?: string | null;
+  },
+): ActiveFlow {
   const flowSuggested = meta?.flowSuggested;
 
   if (flowSuggested && typeof flowSuggested === "object") {
@@ -848,7 +886,7 @@ function buildActiveFlowFromMeta(meta?: Record<string, any>): ActiveFlow {
     };
   }
 
-  return buildImplicitCreateReservationFlow(meta);
+  return buildImplicitCreateReservationFlow(meta, scope);
 }
 
 // ============================================================
@@ -864,10 +902,17 @@ export function buildReply(
 
   const safeMeta = meta && typeof meta === "object" ? meta : {};
 
-  const scopedState = getScopedState(
-    conversationState.restaurant_id ?? null,
-    conversationState.session_id ?? null,
-  ) as ScopedState;
+  const scope = resolveMetaConversationScope(safeMeta);
+
+setConversationContext({
+  restaurant_id: scope.restaurant_id ?? null,
+  session_id: scope.session_id ?? null,
+});
+
+const scopedState = getScopedState(
+  scope.restaurant_id ?? null,
+  scope.session_id ?? null,
+) as ScopedState;
 
   // aggiorna lo stato "corrente" scoped + legacy
   scopedState.lastAIMessage = safeAnswer;
@@ -889,18 +934,18 @@ export function buildReply(
   // se il chiamante passa meta.flowSuggested lo usiamo,
   // altrimenti proviamo a ricostruire un create_reservation implicito.
   if (hasFlowInstruction) {
-    const nextFlow = buildActiveFlowFromMeta(safeMeta);
+    const nextFlow = buildActiveFlowFromMeta(safeMeta, scope);
 
-    setActiveFlow(
-      nextFlow,
-      scopedState.restaurant_id ?? null,
-      scopedState.session_id ?? null,
-    );
+setActiveFlow(
+  nextFlow,
+  scope.restaurant_id ?? null,
+  scope.session_id ?? null,
+);
 
-    const refreshed = getScopedState(
-      scopedState.restaurant_id ?? null,
-      scopedState.session_id ?? null,
-    ) as ScopedState;
+const refreshed = getScopedState(
+  scope.restaurant_id ?? null,
+  scope.session_id ?? null,
+) as ScopedState;
 
     refreshed.lastAIMessage = safeAnswer;
     refreshed.lastUpdated = new Date().toISOString();
