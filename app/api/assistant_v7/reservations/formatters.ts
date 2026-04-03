@@ -27,8 +27,40 @@ function formatTimeForUser(time: string | null | undefined): string {
   return normalizeDraftTimeValue(time) || "-";
 }
 
+function looksLikeUuid(value: string | null | undefined) {
+  const s = String(value || "").trim().toLowerCase();
+  if (!s) return false;
+
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
+    s,
+  );
+}
+
+function sanitizeAreaDisplayValue(area: string | null | undefined): string {
+  const raw = String(area || "").trim();
+  if (!raw) return "-";
+
+  const formatted = String(formatReservationAreaForUser(raw) || "").trim();
+  const candidate = formatted || raw;
+
+  if (!candidate) return "-";
+  if (looksLikeUuid(candidate)) return "Area da verificare";
+
+  const lowered = candidate.toLowerCase();
+  if (
+    lowered === "null" ||
+    lowered === "undefined" ||
+    lowered === "n/a" ||
+    lowered === "na"
+  ) {
+    return "Area da verificare";
+  }
+
+  return candidate;
+}
+
 function formatAreaForUser(area: string | null | undefined): string {
-  return formatReservationAreaForUser(area) || "-";
+  return sanitizeAreaDisplayValue(area);
 }
 
 function formatPhoneForUser(phone: string | null | undefined): string {
@@ -76,13 +108,14 @@ export function sanitizeFinalReservationAnswer(baseAnswer?: string | null) {
 
 export function formatReservationLiteForUser(r: ReservationRowLite) {
   const pax = getReservationRowPax(r);
+  const areaLabel = formatAreaForUser(r.area);
 
   return [
     `• ${normalizeDraftString(r.name) || "Cliente"}`,
     `• ${pax} pax`,
     `• ${formatDateForUser(r.date)} · ${formatTimeForUser(r.time)}`,
     r.phone ? `• Telefono: ${formatPhoneForUser(r.phone)}` : null,
-    r.area ? `• Area: ${formatAreaForUser(r.area)}` : null,
+    areaLabel !== "-" ? `• Area: ${areaLabel}` : null,
     `• ID prenotazione: #${r.id}`,
   ]
     .filter(Boolean)
@@ -100,6 +133,7 @@ export function buildReservationCreatedAnswer(args: {
     ((args.draft.adults ?? 0) + (args.draft.children ?? 0) || 1);
 
   const lines: string[] = [];
+  const areaLabel = formatAreaForUser(args.draft.area);
 
   if (base) lines.push(base);
 
@@ -115,8 +149,8 @@ export function buildReservationCreatedAnswer(args: {
     }),
   );
 
-  if (args.draft.area) {
-    lines.push(`• Area: ${formatAreaForUser(args.draft.area)}`);
+  if (areaLabel !== "-") {
+    lines.push(`• Area: ${areaLabel}`);
   }
 
   if (args.draft.phone) {
@@ -165,11 +199,13 @@ export function buildReservationCandidateChoiceText(
     .slice(0, limit)
     .map((r, index) => {
       const pax = getReservationRowPax(r);
+      const areaLabel = formatAreaForUser(r.area);
+
       return [
         `${index + 1}) ${normalizeDraftString(r.name) || "Cliente"}`,
         `   ${formatDateForUser(r.date)} · ${formatTimeForUser(r.time)} · ${pax} pax`,
         r.phone ? `   Telefono: ${formatPhoneForUser(r.phone)}` : null,
-        r.area ? `   Area: ${formatAreaForUser(r.area)}` : null,
+        areaLabel !== "-" ? `   Area: ${areaLabel}` : null,
         `   ID finale: ${formatIdSuffix(r.id)}`,
       ]
         .filter(Boolean)
