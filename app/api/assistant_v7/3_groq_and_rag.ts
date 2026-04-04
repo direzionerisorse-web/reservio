@@ -47,6 +47,11 @@ import {
 } from "./assistant_operational_signals";
 
 import {
+  buildOperationalAnswerGrounding,
+  type NoraOperationalAnswerGrounding,
+} from "./assistant_operational_answer_grounding";
+
+import {
   ModelPlannedReply,
   safeParseModelReply,
   normalizeModelAction,
@@ -1776,7 +1781,6 @@ function buildContextAwareAdvancedMotorFailureAnswer(args: {
     "Riprova tra poco oppure usa uno dei comandi rapidi per entrare nel flusso giusto.",
   ].join("\n");
 }
-
 // ============================================================
 // TODAY ENGINE v3
 // ============================================================
@@ -3147,6 +3151,21 @@ export async function processUserMessageWithGroqBrain(
       brainDecision.operationalSituationalQuestion;
   }
 
+  const operationalAnswerGrounding: NoraOperationalAnswerGrounding =
+    buildOperationalAnswerGrounding({
+      brainDecision,
+      operationalSignals: unified.operationalSignals,
+      todayStatus: unified.todayStatus,
+      uiContext,
+    });
+
+  const shouldForceGroundedOperationalAnswer =
+    operationalAnswerGrounding.shouldUse &&
+    operationalSituationalQuestion &&
+    !isReservationIntentNow &&
+    (unified.responseLaneDecision.lane === "local_operational_reply" ||
+      unified.responseLaneDecision.lane === "director_operational_reply");
+
   const contextPhaseLatencyMs = elapsedMs(contextPhaseStartedAt);
 
   const systemPrompt = buildSystemPromptForGroq();
@@ -3167,6 +3186,7 @@ export async function processUserMessageWithGroqBrain(
 
   const promptRagPayload = [
     unified.responseLanePromptDirective,
+    operationalAnswerGrounding.promptBlock,
     promptRagContextText,
   ]
     .filter(Boolean)
@@ -3226,14 +3246,16 @@ export async function processUserMessageWithGroqBrain(
     const contextLayersUsed: TutorContextMeta["contextLayersUsed"] =
       routingLogMeta.contextLayersUsed;
 
-    const msg = isReservationIntentNow
-      ? "Procedo con la richiesta in modalità operativa locale."
-      : buildContextAwareAdvancedMotorFailureAnswer({
-          userMessage: normalizedUserMessage,
-          parsed,
-          uiContext,
-          docsContextText: unified.docsContextText,
-        });
+          const msg = shouldForceGroundedOperationalAnswer
+      ? operationalAnswerGrounding.groundedAnswer
+      : isReservationIntentNow
+        ? "Procedo con la richiesta in modalità operativa locale."
+        : buildContextAwareAdvancedMotorFailureAnswer({
+            userMessage: normalizedUserMessage,
+            parsed,
+            uiContext,
+            docsContextText: unified.docsContextText,
+          });
 
     const reply = buildReply(
       msg,
@@ -3255,6 +3277,14 @@ export async function processUserMessageWithGroqBrain(
         operationalSignalsFlags: unified.operationalSignals?.summaryFlags || [],
         operationalServiceLoad: unified.operationalSignals?.serviceLoad || null,
         operationalAreaPressure: unified.operationalSignals?.areaPressure || [],
+        operationalAnswerGroundingUsed: operationalAnswerGrounding.shouldUse,
+        operationalGroundingPriority: operationalAnswerGrounding.priorityLevel,
+        operationalGroundingLabel: operationalAnswerGrounding.priorityLabel,
+        operationalGroundingFocus: operationalAnswerGrounding.primaryFocus,
+        operationalGroundingNextAction:
+          operationalAnswerGrounding.nextActionLine,
+        operationalGroundingSummary:
+          operationalAnswerGrounding.groundedSummary || null,
         contextLayersUsed,
         operationalPriority: unified.operationalPriority,
         operationalPriorityReason: unified.operationalPriorityReason,
@@ -3273,6 +3303,7 @@ export async function processUserMessageWithGroqBrain(
         totalLatencyMs: routingLogMeta.totalLatencyMs,
         laneLatencyMs: routingLogMeta.laneLatencyMs,
         localDeterministicMode: isReservationIntentNow,
+        forcedGroundedOperationalAnswer: shouldForceGroundedOperationalAnswer,
       },
     );
 
@@ -3303,6 +3334,16 @@ export async function processUserMessageWithGroqBrain(
         operational_signals_summary: unified.operationalSignals?.shortSummary || null,
         operational_signals_flags: unified.operationalSignals?.summaryFlags || [],
         operational_service_load: unified.operationalSignals?.serviceLoad || null,
+        operational_answer_grounding_used: operationalAnswerGrounding.shouldUse,
+        operational_grounding_priority: operationalAnswerGrounding.priorityLevel,
+        operational_grounding_label: operationalAnswerGrounding.priorityLabel,
+        operational_grounding_focus: operationalAnswerGrounding.primaryFocus,
+        operational_grounding_next_action:
+          operationalAnswerGrounding.nextActionLine,
+        operational_grounding_summary:
+          operationalAnswerGrounding.groundedSummary || null,
+        forced_grounded_operational_answer:
+          shouldForceGroundedOperationalAnswer,
         context_layers_used: routingLogMeta.contextLayersUsed,
         knowledge_lane: routingLogMeta.knowledgeLane,
         rag_attempted: routingLogMeta.ragAttempted,
@@ -3390,6 +3431,15 @@ export async function processUserMessageWithGroqBrain(
     operationalSignalsFlags: unified.operationalSignals?.summaryFlags || [],
     operationalServiceLoad: unified.operationalSignals?.serviceLoad || null,
     operationalAreaPressure: unified.operationalSignals?.areaPressure || [],
+    operationalAnswerGroundingUsed: operationalAnswerGrounding.shouldUse,
+    operationalGroundingPriority: operationalAnswerGrounding.priorityLevel,
+    operationalGroundingLabel: operationalAnswerGrounding.priorityLabel,
+    operationalGroundingFocus: operationalAnswerGrounding.primaryFocus,
+    operationalGroundingNextAction:
+      operationalAnswerGrounding.nextActionLine,
+    operationalGroundingSummary:
+      operationalAnswerGrounding.groundedSummary || null,
+    forcedGroundedOperationalAnswer: shouldForceGroundedOperationalAnswer,
     contextLayersUsed,
     ragAttempted: routingLogMeta.ragAttempted,
     ragUsed: routingLogMeta.ragUsed,
@@ -3544,6 +3594,10 @@ export async function processUserMessageWithGroqBrain(
       meta.reservationReadyForConfirmation = true;
       meta.reservationSaved = false;
     }
+  } else if (shouldForceGroundedOperationalAnswer) {
+    finalAnswer = operationalAnswerGrounding.groundedAnswer;
+    finalAction = { type: "none" };
+    meta.operationalAnswerGroundedLocally = true;
   }
 
   if (unified.directorContextUsed) {
@@ -3595,6 +3649,16 @@ export async function processUserMessageWithGroqBrain(
       operational_signals_summary: unified.operationalSignals?.shortSummary || null,
       operational_signals_flags: unified.operationalSignals?.summaryFlags || [],
       operational_service_load: unified.operationalSignals?.serviceLoad || null,
+      operational_answer_grounding_used: operationalAnswerGrounding.shouldUse,
+      operational_grounding_priority: operationalAnswerGrounding.priorityLevel,
+      operational_grounding_label: operationalAnswerGrounding.priorityLabel,
+      operational_grounding_focus: operationalAnswerGrounding.primaryFocus,
+      operational_grounding_next_action:
+        operationalAnswerGrounding.nextActionLine,
+      operational_grounding_summary:
+        operationalAnswerGrounding.groundedSummary || null,
+      forced_grounded_operational_answer:
+        shouldForceGroundedOperationalAnswer,
       context_layers_used: routingLogMeta.contextLayersUsed,
       knowledge_lane: routingLogMeta.knowledgeLane,
       operational_response_lane: unified.responseLaneDecision.lane,
@@ -3627,6 +3691,7 @@ export async function processUserMessageWithGroqBrain(
     usedLLM: true,
     ragContext: [
       unified.responseLanePromptDirective,
+      operationalAnswerGrounding.promptBlock,
       unified.directorContextText,
       unified.memoryContextText,
       unified.operationalSignals?.shortSummary || "",

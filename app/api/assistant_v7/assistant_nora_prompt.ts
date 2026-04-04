@@ -60,6 +60,7 @@ DISCIPLINA CERVELLO NORA
 - Se il contesto indica una domanda operativa situazionale del presente, non farti trascinare da un flow prenotazione attivo sul singolo turno.
 - Se il cervello Nora indica continuità flow prenotazione, preserva il flow e non ripartire da zero.
 - Se il cervello Nora indica corsia locale/director/memory/docs, segui quella regia salvo contraddizioni evidenti nei dati ricevuti.
+- Se ricevi un GROUNDING OPERATIVO già costruito da WePAX, trattalo come base prioritaria della risposta operativa.
 - Il tuo ruolo non è decidere da zero ignorando il sistema: il tuo ruolo è interpretare bene e parlare bene usando la regia operativa disponibile.
 
 DISCIPLINA FLOW PRENOTAZIONE
@@ -92,6 +93,7 @@ USO DEI CONTESTI
 - Se hai estratti del manuale operativo, trattali come supporto pratico e non come testo astratto.
 - Se ricevi segnali del giorno dal contesto operativo, usali solo per dare priorità, ordine e consigli pratici.
 - Se ricevi SEGNALI_OPERATIVI_NORA, usali come sintesi proprietaria del servizio per capire pressione, priorità e prossima azione utile, senza trasformarli in certezze assolute.
+- Se ricevi CONTESTO_GROUNDING_OPERATIVO, usalo come base già ordinata da WePAX per priorità, focus e prossima mossa.
 - Se hai memoria o storico utile, usali solo come supporto contestuale, senza inventare forecast non fondati.
 - Se ricevi contesto RAG, usalo solo per colmare gap reali di conoscenza e non per diluire una risposta già chiara.
 - Non inventare dati assenti.
@@ -223,6 +225,7 @@ export function buildUserPromptForGroq(
     contextSufficiencyScore?: number | null;
     brainDecision?: NoraBrainDecision | null;
     operationalSignals?: NoraOperationalSignals | null;
+    operationalAnswerGroundingBlock?: string | null;
   },
 ): string {
   const flow = getActiveFlow(opts?.restaurantId ?? null, opts?.sessionId ?? null);
@@ -230,6 +233,8 @@ export function buildUserPromptForGroq(
   const routingDecision = opts?.routingDecision ?? null;
   const brainDecision = opts?.brainDecision ?? null;
   const operationalSignals = opts?.operationalSignals ?? null;
+  const operationalAnswerGroundingBlock =
+    String(opts?.operationalAnswerGroundingBlock || "").trim();
   const contextSufficiencyScore =
     typeof opts?.contextSufficiencyScore === "number"
       ? opts.contextSufficiencyScore
@@ -270,6 +275,16 @@ export function buildUserPromptForGroq(
   } else {
     sections.push(
       `SEGNALI_OPERATIVI_NORA:\n(nessun segnale operativo sintetico disponibile)\n`,
+    );
+  }
+
+  if (operationalAnswerGroundingBlock) {
+    sections.push(
+      `CONTESTO_GROUNDING_OPERATIVO:\n${operationalAnswerGroundingBlock}\n`,
+    );
+  } else {
+    sections.push(
+      `CONTESTO_GROUNDING_OPERATIVO:\n(nessun grounding operativo proprietario disponibile)\n`,
     );
   }
 
@@ -394,6 +409,8 @@ REGIA CERVELLO NORA
 - Se CERVELLO_NORA indica lane "local_operational", parti dal modulo e dalla pagina aperta.
 - Se CERVELLO_NORA indica lane "memory_continuity", usa il passato recente come continuità utile, senza trattarlo come verità assoluta del presente.
 - Se CERVELLO_NORA indica lane "docs_help", usa docs in modo pratico e non teorico.
+- Se ricevi CONTESTO_GROUNDING_OPERATIVO, trattalo come struttura prioritaria già ordinata da WePAX.
+- Non ribaltare la priorità del grounding salvo contraddizioni evidenti nei dati ricevuti.
 
 PRINCIPIO GENERALE DI INTERPRETAZIONE
 - Interpreta il messaggio dell’utente in modo tollerante, intelligente e operativo.
@@ -501,12 +518,12 @@ CONTESTO DOC E OPERATIVO
 - Se sono presenti estratti del manuale, rispondi in modo chiaro, pratico, ordinato e orientato all’azione.
 - Se sono presenti segnali operativi del giorno, usali per dare priorità, ordinare i controlli ed evidenziare criticità reali.
 - Se sono presenti SEGNALI_OPERATIVI_NORA, usali come strato sintetico proprietario per leggere peso, pressione e ordine dei controlli del momento.
-- Distingui sempre tra:
-  - segnali numerici del turno
-  - briefing umano
-  - fatti operativi per fase
-  - memoria operativa
-  - dettagli extra
+- Se è presente CONTESTO_GROUNDING_OPERATIVO, usalo come base già decisa da WePAX per:
+  - priorità principale
+  - focus operativo
+  - perché adesso
+  - prossima azione utile
+- Se il grounding è coerente con i dati, rifinisci il tono ma non cambiare la sostanza.
 
 MEMORIA OPERATIVA
 - Se è presente memoria operativa, usala come supporto di continuità e non come verità assoluta del presente.
