@@ -32,7 +32,10 @@ export type NoraOperationalAnswerGrounding = {
   focusKind: NoraOperationalGroundingFocusKind;
   primaryFocus: string | null;
   reasonLine: string | null;
+  riskLine: string | null;
   nextActionLine: string | null;
+  afterThisLine: string | null;
+  moduleContextLine: string | null;
   groundedSummary: string;
   groundedAnswer: string;
   groundingFacts: string[];
@@ -60,7 +63,9 @@ function safeLower(value: unknown) {
   return String(value || "").trim().toLowerCase();
 }
 
-function hasStrongOperationalLane(brainDecision: NoraBrainDecision | null | undefined) {
+function hasStrongOperationalLane(
+  brainDecision: NoraBrainDecision | null | undefined,
+) {
   const lane = String(brainDecision?.lane || "").trim().toLowerCase();
 
   return lane === "local_operational" || lane === "director_operational";
@@ -114,11 +119,13 @@ function pickPrimaryAreaPressure(
 ): NoraOperationalAreaPressure | null {
   if (!Array.isArray(areas) || !areas.length) return null;
 
-  return [...areas].sort((a, b) => {
-    const rankDiff = rankPressure(b.level) - rankPressure(a.level);
-    if (rankDiff !== 0) return rankDiff;
-    return String(a.area || "").localeCompare(String(b.area || ""));
-  })[0] || null;
+  return (
+    [...areas].sort((a, b) => {
+      const rankDiff = rankPressure(b.level) - rankPressure(a.level);
+      if (rankDiff !== 0) return rankDiff;
+      return String(a.area || "").localeCompare(String(b.area || ""));
+    })[0] || null
+  );
 }
 
 function buildServiceLoadReason(
@@ -271,6 +278,117 @@ function buildStableNextAction(
   return "Continua con il presidio ordinato del turno, senza aprire controlli inutili finché il quadro resta stabile.";
 }
 
+function buildRiskLine(args: {
+  focusKind: NoraOperationalGroundingFocusKind;
+  priorityLevel: NoraOperationalAnswerPriorityLevel;
+  operationalSignals: NoraOperationalSignals;
+  primaryArea: NoraOperationalAreaPressure | null;
+  todayStatus?: TodayOperationalStatusLike;
+}) {
+  const { focusKind, priorityLevel, operationalSignals, primaryArea, todayStatus } =
+    args;
+
+  if (priorityLevel === "stable") {
+    return "Il rischio immediato resta contenuto, ma va evitato che il turno si sporchi per accumulo o ritardi non presidiati.";
+  }
+
+  switch (focusKind) {
+    case "area":
+      return primaryArea?.level === "high"
+        ? `Se non la presidi subito, ${primaryArea.area} può trascinare ritardi, accumuli e perdita di ritmo anche sul resto del servizio.`
+        : `Se la lasci crescere, ${primaryArea?.area || "l'area più viva"} può diventare il primo punto di squilibrio del turno.`;
+
+    case "waiting": {
+      const waitingCount = asNumber(todayStatus?.waitingCount);
+      return waitingCount >= 4
+        ? "Se la lista d'attesa resta ferma, rischi di creare pressione inutile su accoglienza, tempi percepiti e redistribuzione dei flussi."
+        : "Se non la gestisci adesso, la lista d'attesa può sporcare il ritmo del servizio e complicare gli ingressi successivi.";
+    }
+
+    case "issues":
+      return operationalSignals.openIssues.length > 1
+        ? "Se lasci aperte queste criticità, rischiano di sommarsi e togliere pulizia operativa proprio nella fase più delicata del turno."
+        : "Se questa criticità resta aperta, può disturbare il servizio più del necessario e generare lavoro correttivo dopo.";
+
+    case "special_notes":
+      return "Se le note sensibili non vengono presidiate bene, rischi errore operativo, accoglienza debole o richieste gestite in ritardo.";
+
+    case "service_load":
+      return "Se il carico resta senza un punto di presidio chiaro, il servizio può perdere ordine e diventare reattivo invece che guidato.";
+
+    default:
+      return "Il rischio principale è abbassare troppo presto l'attenzione e accorgersi tardi del primo segnale che cambia il turno.";
+  }
+}
+
+function buildAfterThisLine(args: {
+  focusKind: NoraOperationalGroundingFocusKind;
+  serviceLoad: NoraServiceLoad;
+  primaryArea: NoraOperationalAreaPressure | null;
+  uiContext?: AssistantUiContext | null;
+}) {
+  const { focusKind, serviceLoad, primaryArea, uiContext } = args;
+  const moduleKey = safeLower(uiContext?.moduleKey);
+  const pageKey = safeLower(uiContext?.pageKey);
+
+  if (focusKind === "area" && primaryArea?.area) {
+    return `Subito dopo, riallinea il quadro generale e verifica se ci sono riflessi su attese, arrivi o altre aree vicine a ${primaryArea.area}.`;
+  }
+
+  if (focusKind === "waiting") {
+    return "Subito dopo, ricontrolla area più carica e fascia più viva per capire se la pressione si è davvero abbassata.";
+  }
+
+  if (focusKind === "issues") {
+    return "Subito dopo, verifica che la criticità chiusa non abbia lasciato effetti su sala, tempi o organizzazione del reparto.";
+  }
+
+  if (focusKind === "special_notes") {
+    return "Subito dopo, torna sul flusso generale e controlla che accoglienza, richieste speciali e reparto siano allineati.";
+  }
+
+  if (moduleKey === "service_start" || pageKey === "service_start") {
+    return "Dopo questo, passa ai controlli successivi di apertura senza perdere il ritmo del pre-servizio.";
+  }
+
+  if (moduleKey === "cockpit_live" || pageKey === "cockpit_live") {
+    return "Dopo questo, torna sul cockpit e verifica se il segnale dominante resta lo stesso o si sta spostando.";
+  }
+
+  if (serviceLoad === "critical" || serviceLoad === "busy") {
+    return "Dopo questo, fai un nuovo passaggio rapido sul quadro generale per capire dove si sta spostando la pressione.";
+  }
+
+  return "Dopo questo, continua con il monitoraggio ordinato dei punti base senza aprire controlli inutili.";
+}
+
+function buildModuleContextLine(uiContext?: AssistantUiContext | null) {
+  const moduleKey = safeLower(uiContext?.moduleKey);
+  const pageKey = safeLower(uiContext?.pageKey);
+
+  if (moduleKey === "service_start" || pageKey === "service_start") {
+    return "Sei in Inizio Servizio: qui conta partire dal collo di bottiglia più probabile, non aprire tutto insieme.";
+  }
+
+  if (moduleKey === "service_end" || pageKey === "service_end") {
+    return "Sei in Fine Servizio: qui conviene chiudere prima ciò che può lasciare strascichi operativi o passaggi sospesi.";
+  }
+
+  if (moduleKey === "cockpit_live" || pageKey === "cockpit_live") {
+    return "Sei nel Cockpit Live: qui la priorità va letta come punto di regia del turno, non come controllo isolato.";
+  }
+
+  if (moduleKey) {
+    return `Contesto attuale: ${moduleKey}. La priorità va letta dentro questo modulo operativo.`;
+  }
+
+  if (pageKey) {
+    return `Contesto attuale: ${pageKey}. La priorità va letta dentro questo punto operativo.`;
+  }
+
+  return null;
+}
+
 function resolvePriorityFromSignals(args: {
   operationalSignals: NoraOperationalSignals;
   primaryArea: NoraOperationalAreaPressure | null;
@@ -278,9 +396,7 @@ function resolvePriorityFromSignals(args: {
   const { operationalSignals, primaryArea } = args;
 
   if (operationalSignals.serviceLoad === "critical") return "urgent" as const;
-
   if (primaryArea?.level === "high") return "urgent" as const;
-
   if (operationalSignals.waitingPressure === "high") return "urgent" as const;
 
   if (
@@ -374,8 +490,9 @@ function buildGroundingFacts(args: {
   operationalSignals: NoraOperationalSignals;
   primaryArea: NoraOperationalAreaPressure | null;
   todayStatus?: TodayOperationalStatusLike;
+  uiContext?: AssistantUiContext | null;
 }) {
-  const { operationalSignals, primaryArea, todayStatus } = args;
+  const { operationalSignals, primaryArea, todayStatus, uiContext } = args;
   const facts: string[] = [];
 
   facts.push(`service_load=${operationalSignals.serviceLoad}`);
@@ -403,6 +520,14 @@ function buildGroundingFacts(args: {
     facts.push(`first_issue=${operationalSignals.openIssues[0]}`);
   }
 
+  if (safeLower(uiContext?.moduleKey)) {
+    facts.push(`ui_module=${safeLower(uiContext?.moduleKey)}`);
+  }
+
+  if (safeLower(uiContext?.pageKey)) {
+    facts.push(`ui_page=${safeLower(uiContext?.pageKey)}`);
+  }
+
   return facts;
 }
 
@@ -410,7 +535,10 @@ function buildPromptBlock(args: {
   priorityLabel: string;
   primaryFocus: string | null;
   reasonLine: string | null;
+  riskLine: string | null;
   nextActionLine: string | null;
+  afterThisLine: string | null;
+  moduleContextLine: string | null;
   groundingFacts: string[];
 }) {
   const lines: string[] = [];
@@ -419,16 +547,29 @@ function buildPromptBlock(args: {
   lines.push("- Usa questa base come regia operativa proprietaria già ordinata da WePAX.");
   lines.push("- Non ribaltare la priorità salvo contraddizioni evidenti nei dati.");
   lines.push("- Puoi rifinire il tono, ma non perdere la sostanza operativa.");
+  lines.push("- Mantieni separati: priorità, motivo, rischio, prossima azione, passo successivo.");
 
   lines.push(`PRIORITA_BASE: ${args.priorityLabel}`);
   lines.push(`FOCUS_PRINCIPALE: ${args.primaryFocus || "presidio generale"}`);
+
+  if (args.moduleContextLine) {
+    lines.push(`CONTESTO_MODULO: ${args.moduleContextLine}`);
+  }
 
   if (args.reasonLine) {
     lines.push(`PERCHE_ADESSO: ${args.reasonLine}`);
   }
 
+  if (args.riskLine) {
+    lines.push(`RISCHIO_OPERATIVO: ${args.riskLine}`);
+  }
+
   if (args.nextActionLine) {
     lines.push(`PROSSIMA_AZIONE_UTILE: ${args.nextActionLine}`);
+  }
+
+  if (args.afterThisLine) {
+    lines.push(`DOPO_QUESTO: ${args.afterThisLine}`);
   }
 
   if (args.groundingFacts.length) {
@@ -459,7 +600,10 @@ export function buildOperationalAnswerGrounding(args: {
     focusKind: "stability",
     primaryFocus: null,
     reasonLine: null,
+    riskLine: null,
     nextActionLine: null,
+    afterThisLine: null,
+    moduleContextLine: null,
     groundedSummary: "",
     groundedAnswer: "",
     groundingFacts: [],
@@ -488,10 +632,10 @@ export function buildOperationalAnswerGrounding(args: {
     operationalSignals,
     primaryArea,
   });
-
- let primaryFocus!: string | null;
-let reasonLine!: string | null;
-let nextActionLine!: string | null;
+  
+let primaryFocus: string | null;
+let reasonLine: string | null;
+let nextActionLine: string | null;
 
   switch (focusKind) {
     case "area":
@@ -528,7 +672,10 @@ let nextActionLine!: string | null;
 
     case "service_load":
       primaryFocus = primaryArea?.area || "tenuta del servizio";
-      reasonLine = buildServiceLoadReason(operationalSignals.serviceLoad, primaryArea);
+      reasonLine = buildServiceLoadReason(
+        operationalSignals.serviceLoad,
+        primaryArea,
+      );
       nextActionLine = primaryArea
         ? buildNextActionForArea(primaryArea)
         : buildStableNextAction(
@@ -549,6 +696,23 @@ let nextActionLine!: string | null;
       break;
   }
 
+  const riskLine = buildRiskLine({
+    focusKind,
+    priorityLevel,
+    operationalSignals,
+    primaryArea,
+    todayStatus,
+  });
+
+  const afterThisLine = buildAfterThisLine({
+    focusKind,
+    serviceLoad: operationalSignals.serviceLoad,
+    primaryArea,
+    uiContext,
+  });
+
+  const moduleContextLine = buildModuleContextLine(uiContext);
+
   const priorityLabel = buildPriorityLabel(
     priorityLevel,
     focusKind,
@@ -559,11 +723,14 @@ let nextActionLine!: string | null;
     operationalSignals,
     primaryArea,
     todayStatus,
+    uiContext,
   });
 
   const groundedSummary = [
     priorityLabel,
+    moduleContextLine,
     reasonLine,
+    riskLine,
     nextActionLine,
   ]
     .filter(Boolean)
@@ -571,8 +738,11 @@ let nextActionLine!: string | null;
 
   const groundedAnswer = [
     priorityLabel,
-    reasonLine,
-    nextActionLine ? `Prossima mossa utile: ${nextActionLine}` : null,
+    moduleContextLine ? `Contesto: ${moduleContextLine}` : null,
+    reasonLine ? `Perché adesso: ${reasonLine}` : null,
+    riskLine ? `Rischio operativo: ${riskLine}` : null,
+    nextActionLine ? `Cosa fare subito: ${nextActionLine}` : null,
+    afterThisLine ? `Subito dopo: ${afterThisLine}` : null,
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -581,7 +751,10 @@ let nextActionLine!: string | null;
     priorityLabel,
     primaryFocus,
     reasonLine,
+    riskLine,
     nextActionLine,
+    afterThisLine,
+    moduleContextLine,
     groundingFacts,
   });
 
@@ -592,7 +765,10 @@ let nextActionLine!: string | null;
     focusKind,
     primaryFocus,
     reasonLine,
+    riskLine,
     nextActionLine,
+    afterThisLine,
+    moduleContextLine,
     groundedSummary,
     groundedAnswer,
     groundingFacts,

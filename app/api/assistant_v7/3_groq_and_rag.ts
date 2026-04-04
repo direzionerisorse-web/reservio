@@ -3282,8 +3282,16 @@ export async function processUserMessageWithGroqBrain(
         operationalGroundingPriority: operationalAnswerGrounding.priorityLevel,
         operationalGroundingLabel: operationalAnswerGrounding.priorityLabel,
         operationalGroundingFocus: operationalAnswerGrounding.primaryFocus,
+        operationalGroundingReason:
+          operationalAnswerGrounding.reasonLine || null,
+        operationalGroundingRisk:
+          operationalAnswerGrounding.riskLine || null,
         operationalGroundingNextAction:
-          operationalAnswerGrounding.nextActionLine,
+          operationalAnswerGrounding.nextActionLine || null,
+        operationalGroundingAfterThis:
+          operationalAnswerGrounding.afterThisLine || null,
+        operationalGroundingModuleContext:
+          operationalAnswerGrounding.moduleContextLine || null,
         operationalGroundingSummary:
           operationalAnswerGrounding.groundedSummary || null,
         contextLayersUsed,
@@ -3339,8 +3347,16 @@ export async function processUserMessageWithGroqBrain(
         operational_grounding_priority: operationalAnswerGrounding.priorityLevel,
         operational_grounding_label: operationalAnswerGrounding.priorityLabel,
         operational_grounding_focus: operationalAnswerGrounding.primaryFocus,
+        operational_grounding_reason:
+          operationalAnswerGrounding.reasonLine || null,
+        operational_grounding_risk:
+          operationalAnswerGrounding.riskLine || null,
         operational_grounding_next_action:
-          operationalAnswerGrounding.nextActionLine,
+          operationalAnswerGrounding.nextActionLine || null,
+        operational_grounding_after_this:
+          operationalAnswerGrounding.afterThisLine || null,
+        operational_grounding_module_context:
+          operationalAnswerGrounding.moduleContextLine || null,
         operational_grounding_summary:
           operationalAnswerGrounding.groundedSummary || null,
         forced_grounded_operational_answer:
@@ -3436,8 +3452,16 @@ export async function processUserMessageWithGroqBrain(
     operationalGroundingPriority: operationalAnswerGrounding.priorityLevel,
     operationalGroundingLabel: operationalAnswerGrounding.priorityLabel,
     operationalGroundingFocus: operationalAnswerGrounding.primaryFocus,
+    operationalGroundingReason:
+      operationalAnswerGrounding.reasonLine || null,
+    operationalGroundingRisk:
+      operationalAnswerGrounding.riskLine || null,
     operationalGroundingNextAction:
-      operationalAnswerGrounding.nextActionLine,
+      operationalAnswerGrounding.nextActionLine || null,
+    operationalGroundingAfterThis:
+      operationalAnswerGrounding.afterThisLine || null,
+    operationalGroundingModuleContext:
+      operationalAnswerGrounding.moduleContextLine || null,
     operationalGroundingSummary:
       operationalAnswerGrounding.groundedSummary || null,
     forcedGroundedOperationalAnswer: shouldForceGroundedOperationalAnswer,
@@ -3654,8 +3678,16 @@ export async function processUserMessageWithGroqBrain(
       operational_grounding_priority: operationalAnswerGrounding.priorityLevel,
       operational_grounding_label: operationalAnswerGrounding.priorityLabel,
       operational_grounding_focus: operationalAnswerGrounding.primaryFocus,
+      operational_grounding_reason:
+        operationalAnswerGrounding.reasonLine || null,
+      operational_grounding_risk:
+        operationalAnswerGrounding.riskLine || null,
       operational_grounding_next_action:
-        operationalAnswerGrounding.nextActionLine,
+        operationalAnswerGrounding.nextActionLine || null,
+      operational_grounding_after_this:
+        operationalAnswerGrounding.afterThisLine || null,
+      operational_grounding_module_context:
+        operationalAnswerGrounding.moduleContextLine || null,
       operational_grounding_summary:
         operationalAnswerGrounding.groundedSummary || null,
       forced_grounded_operational_answer:
