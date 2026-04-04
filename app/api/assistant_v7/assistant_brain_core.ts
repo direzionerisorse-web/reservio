@@ -1,0 +1,264 @@
+// app/api/assistant_v7/assistant_brain_core.ts
+// Nora Brain Foundation V1
+// Primo layer centrale di decisione proprietaria Nora.
+// Non sostituisce ancora tutti i router esistenti,
+// ma fornisce una decisione unica e leggibile da usare come regia del turno.
+
+import type { ParsedIntent } from "./2_nlp_and_parsing";
+import type { AssistantUiContext } from "./assistant_nora_prompt";
+import {
+  isOperationalLocalIntent,
+  isOperationalSituationalQuestion,
+  isProceduralIntent,
+} from "./assistant_operational_context";
+import {
+  resolveOperationalKnowledgePriority,
+  type OperationalKnowledgePriority,
+} from "./assistant_operational_priority";
+import { isReservationIntentForDeterministicRouting } from "./assistant_operational_router";
+
+export type NoraBrainLane =
+  | "reservation"
+  | "local_operational"
+  | "director_operational"
+  | "memory_continuity"
+  | "docs_help"
+  | "general";
+
+export type NoraBrainDecisionType =
+  | "reservation_flow_continuation"
+  | "reservation_intent"
+  | "operational_situational"
+  | "director_overview"
+  | "memory_continuity"
+  | "procedural_docs"
+  | "generic";
+
+export type NoraBrainDecision = {
+  decisionType: NoraBrainDecisionType;
+  lane: NoraBrainLane;
+  operationalPriority: OperationalKnowledgePriority | null;
+  operationalSituationalQuestion: boolean;
+  shouldRespectActiveFlow: boolean;
+  shouldSuppressReservationDominance: boolean;
+  shouldPreferOperationalReply: boolean;
+  primaryReason: string;
+  reasonFlags: string[];
+};
+
+function looksLikeReservationCorrectionOrFollowUp(
+  parsed: ParsedIntent,
+  userMessage: string,
+) {
+  const msg = String(userMessage || "").trim().toLowerCase();
+
+  const hasDraftPatch =
+    !!parsed?.reservationDraft &&
+    typeof parsed.reservationDraft === "object" &&
+    Object.keys(parsed.reservationDraft).length > 0;
+
+  const correctionLike =
+    /^\s*(non\b|anzi\b|correggo\b|no aspetta\b)/i.test(msg) ||
+    msg === "sì" ||
+    msg === "si" ||
+    msg === "ok" ||
+    msg === "confermo" ||
+    msg === "procedi" ||
+    msg === "vai" ||
+    msg === "la prima" ||
+    msg === "la seconda" ||
+    /^\d+$/.test(msg);
+
+  return hasDraftPatch || correctionLike;
+}
+
+export function decideNoraBrainDecision(args: {
+  parsed: ParsedIntent;
+  userMessage: string;
+  uiContext?: AssistantUiContext | null;
+  activeFlowType?: string | null;
+}): NoraBrainDecision {
+  const parsed = args.parsed;
+  const userMessage = String(args.userMessage || "");
+  const uiContext = args.uiContext ?? null;
+  const activeFlowType = String(args.activeFlowType || "")
+    .trim()
+    .toLowerCase();
+
+  const reasonFlags: string[] = [];
+
+  const operationalSituationalQuestion = isOperationalSituationalQuestion(
+    parsed,
+    userMessage,
+    uiContext,
+  );
+
+  const operationalPriorityDecision = resolveOperationalKnowledgePriority({
+    parsed,
+    userMessage,
+    uiContext,
+  });
+
+  const isOperationalLocal = isOperationalLocalIntent(
+    parsed,
+    userMessage,
+    uiContext,
+  );
+
+  const isProcedural = isProceduralIntent(parsed, userMessage, uiContext);
+
+  const reservationIntent = isReservationIntentForDeterministicRouting(
+    parsed,
+    userMessage,
+  );
+
+  const hasActiveReservationFlow = activeFlowType === "create_reservation";
+  const reservationFollowUpLike = looksLikeReservationCorrectionOrFollowUp(
+    parsed,
+    userMessage,
+  );
+
+  if (operationalSituationalQuestion) {
+    reasonFlags.push("operational_situational_question");
+
+    if (hasActiveReservationFlow) {
+      reasonFlags.push("suppresses_active_reservation_dominance");
+    }
+
+    if (operationalPriorityDecision.priority === "director_first") {
+      reasonFlags.push("director_priority");
+      return {
+        decisionType: "director_overview",
+        lane: "director_operational",
+        operationalPriority: operationalPriorityDecision.priority,
+        operationalSituationalQuestion: true,
+        shouldRespectActiveFlow: false,
+        shouldSuppressReservationDominance: true,
+        shouldPreferOperationalReply: true,
+        primaryReason: hasActiveReservationFlow
+          ? "situational_question_overrides_active_reservation_flow"
+          : "situational_question_prefers_director_operational_view",
+        reasonFlags,
+      };
+    }
+
+    reasonFlags.push("local_operational_priority");
+    return {
+      decisionType: "operational_situational",
+      lane: "local_operational",
+      operationalPriority: operationalPriorityDecision.priority,
+      operationalSituationalQuestion: true,
+      shouldRespectActiveFlow: false,
+      shouldSuppressReservationDominance: true,
+      shouldPreferOperationalReply: true,
+      primaryReason: hasActiveReservationFlow
+        ? "situational_question_overrides_active_reservation_flow"
+        : "situational_question_prefers_local_operational_view",
+      reasonFlags,
+    };
+  }
+
+  if (hasActiveReservationFlow && reservationFollowUpLike) {
+    reasonFlags.push("active_reservation_flow");
+    reasonFlags.push("reservation_followup_like");
+    return {
+      decisionType: "reservation_flow_continuation",
+      lane: "reservation",
+      operationalPriority: operationalPriorityDecision.priority,
+      operationalSituationalQuestion: false,
+      shouldRespectActiveFlow: true,
+      shouldSuppressReservationDominance: false,
+      shouldPreferOperationalReply: false,
+      primaryReason: "active_reservation_flow_should_continue",
+      reasonFlags,
+    };
+  }
+
+  if (reservationIntent) {
+    reasonFlags.push("reservation_intent");
+    return {
+      decisionType: "reservation_intent",
+      lane: "reservation",
+      operationalPriority: operationalPriorityDecision.priority,
+      operationalSituationalQuestion: false,
+      shouldRespectActiveFlow: false,
+      shouldSuppressReservationDominance: false,
+      shouldPreferOperationalReply: false,
+      primaryReason: "reservation_request_detected",
+      reasonFlags,
+    };
+  }
+
+  if (isProcedural) {
+    reasonFlags.push("procedural_docs");
+    return {
+      decisionType: "procedural_docs",
+      lane: "docs_help",
+      operationalPriority: operationalPriorityDecision.priority,
+      operationalSituationalQuestion: false,
+      shouldRespectActiveFlow: false,
+      shouldSuppressReservationDominance: false,
+      shouldPreferOperationalReply: false,
+      primaryReason: "procedural_or_docs_request",
+      reasonFlags,
+    };
+  }
+
+  if (operationalPriorityDecision.priority === "memory_first") {
+    reasonFlags.push("memory_continuity");
+    return {
+      decisionType: "memory_continuity",
+      lane: "memory_continuity",
+      operationalPriority: operationalPriorityDecision.priority,
+      operationalSituationalQuestion: false,
+      shouldRespectActiveFlow: false,
+      shouldSuppressReservationDominance: false,
+      shouldPreferOperationalReply: true,
+      primaryReason: "memory_continuity_priority",
+      reasonFlags,
+    };
+  }
+
+  if (operationalPriorityDecision.priority === "director_first") {
+    reasonFlags.push("director_overview");
+    return {
+      decisionType: "director_overview",
+      lane: "director_operational",
+      operationalPriority: operationalPriorityDecision.priority,
+      operationalSituationalQuestion: false,
+      shouldRespectActiveFlow: false,
+      shouldSuppressReservationDominance: false,
+      shouldPreferOperationalReply: true,
+      primaryReason: "director_operational_priority",
+      reasonFlags,
+    };
+  }
+
+  if (isOperationalLocal) {
+    reasonFlags.push("local_operational");
+    return {
+      decisionType: "operational_situational",
+      lane: "local_operational",
+      operationalPriority: operationalPriorityDecision.priority,
+      operationalSituationalQuestion: false,
+      shouldRespectActiveFlow: false,
+      shouldSuppressReservationDominance: false,
+      shouldPreferOperationalReply: true,
+      primaryReason: "local_operational_context_is_enough",
+      reasonFlags,
+    };
+  }
+
+  reasonFlags.push("generic_fallback");
+  return {
+    decisionType: "generic",
+    lane: "general",
+    operationalPriority: operationalPriorityDecision.priority,
+    operationalSituationalQuestion: false,
+    shouldRespectActiveFlow: false,
+    shouldSuppressReservationDominance: false,
+    shouldPreferOperationalReply: false,
+    primaryReason: "generic_fallback",
+    reasonFlags,
+  };
+}

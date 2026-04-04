@@ -37,6 +37,11 @@ import {
 } from "./assistant_docs_context";
 
 import {
+  decideNoraBrainDecision,
+  type NoraBrainDecision,
+} from "./assistant_brain_core";
+
+import {
   ModelPlannedReply,
   safeParseModelReply,
   normalizeModelAction,
@@ -55,7 +60,6 @@ import {
 } from "./assistant_operational_router";
 import {
   isOperationalLocalIntent,
-  isOperationalSituationalQuestion,
   isProceduralIntent,
   shouldUseDirectorContext,
 } from "./assistant_operational_context";
@@ -2436,15 +2440,21 @@ async function fetchUnifiedTutorContext(opts: {
   includeTodayStatus?: boolean;
   activeFlowType?: string | null;
   operationalSituationalQuestion?: boolean;
+  brainDecision?: NoraBrainDecision | null;
 }): Promise<UnifiedTutorContext> {
   const restaurantId = opts.restaurantId ?? null;
   const uiContext = sanitizeUiContext(opts.uiContext ?? null);
 
-  const operationalPriorityDecision = resolveOperationalKnowledgePriority({
-    parsed: opts.parsed,
-    userMessage: opts.userMessage,
-    uiContext,
-  });
+  const operationalPriorityDecision = opts.brainDecision?.operationalPriority
+    ? {
+        priority: opts.brainDecision.operationalPriority,
+        reason: `brain_core_${opts.brainDecision.decisionType}`,
+      }
+    : resolveOperationalKnowledgePriority({
+        parsed: opts.parsed,
+        userMessage: opts.userMessage,
+        uiContext,
+      });
 
   const docsAttempted =
     operationalPriorityDecision.priority === "docs_last_resort"
@@ -2695,52 +2705,63 @@ export async function processUserMessageWithGroqBrain(
     sessionId ?? null,
   );
 
-  let parsed: ParsedIntent;
+ let parsed: ParsedIntent;
 
-    const heuristicParsedForSituationalProbe =
-    parseUserMessageHeuristics(normalizedUserMessage);
+const heuristicParsedForSituationalProbe =
+  parseUserMessageHeuristics(normalizedUserMessage);
 
-  const operationalSituationalQuestion = isOperationalSituationalQuestion(
-    heuristicParsedForSituationalProbe,
+const probeBrainDecision = decideNoraBrainDecision({
+  parsed: heuristicParsedForSituationalProbe,
+  userMessage: normalizedUserMessage,
+  uiContext,
+  activeFlowType: activeFlowAtStart?.type || null,
+});
+
+if (
+  activeFlowAtStart?.type === "create_reservation" &&
+  !probeBrainDecision.shouldSuppressReservationDominance
+) {
+  const followUpParsed = parseReservationFollowUpLikeMessage(
     normalizedUserMessage,
-    uiContext,
   );
 
-  if (
-    activeFlowAtStart?.type === "create_reservation" &&
-    !operationalSituationalQuestion
-  ) {
-    const followUpParsed = parseReservationFollowUpLikeMessage(
-      normalizedUserMessage,
-    );
+  if (followUpParsed?.reservationDraft) {
+    const heuristicParsed = heuristicParsedForSituationalProbe;
 
-    if (followUpParsed?.reservationDraft) {
-      const heuristicParsed = heuristicParsedForSituationalProbe;
-
-      parsed = {
-        ...heuristicParsed,
-        ...followUpParsed,
-        type: "create_reservation",
-        debug: [
-          ...(heuristicParsed.debug || []),
-          ...(followUpParsed.debug || []),
-          "reservation_followup_forced_from_active_flow",
-          "reservation_followup_promoted_to_create_reservation",
-        ],
-      };
-    } else {
-      parsed = heuristicParsedForSituationalProbe;
-    }
+    parsed = {
+      ...heuristicParsed,
+      ...followUpParsed,
+      type: "create_reservation",
+      debug: [
+        ...(heuristicParsed.debug || []),
+        ...(followUpParsed.debug || []),
+        "reservation_followup_forced_from_active_flow",
+        "reservation_followup_promoted_to_create_reservation",
+      ],
+    };
   } else {
     parsed = heuristicParsedForSituationalProbe;
   }
+} else {
+  parsed = heuristicParsedForSituationalProbe;
+}
 
-  const operationalDecision = resolveOperationalNextAction({
-    parsed,
-    userMessage: normalizedUserMessage,
-    uiContext,
-    activeFlowType: activeFlowAtStart?.type || null,
-  });
+const brainDecision = decideNoraBrainDecision({
+  parsed,
+  userMessage: normalizedUserMessage,
+  uiContext,
+  activeFlowType: activeFlowAtStart?.type || null,
+});
+
+const operationalSituationalQuestion =
+  brainDecision.operationalSituationalQuestion;
+
+const operationalDecision = resolveOperationalNextAction({
+  parsed,
+  userMessage: normalizedUserMessage,
+  uiContext,
+  activeFlowType: activeFlowAtStart?.type || null,
+});
 
   conversationState.lastUserMessage = normalizedUserMessage;
   conversationState.lastUpdated = new Date().toISOString();
@@ -2817,7 +2838,7 @@ export async function processUserMessageWithGroqBrain(
 
   const shouldUseDeterministicReservationFollowUp =
     !!activeReservationFlowAtStart &&
-    !operationalSituationalQuestion &&
+    !brainDecision.shouldSuppressReservationDominance &&
     (hasFollowUpDraftPatch || isReservationCorrectionLikeMessage);
 
   if (shouldUseDeterministicReservationFollowUp) {
@@ -2951,10 +2972,12 @@ export async function processUserMessageWithGroqBrain(
     };
   }
 
-  const isReservationIntentNow = isReservationIntentForDeterministicRouting(
-    parsed,
-    normalizedUserMessage,
-  );
+  const isReservationIntentNow =
+    brainDecision.lane === "reservation" ||
+    isReservationIntentForDeterministicRouting(
+      parsed,
+      normalizedUserMessage,
+    );
 
   if (
     !isReservationIntentNow &&
@@ -3085,7 +3108,7 @@ export async function processUserMessageWithGroqBrain(
     };
   }
 
-  const unified = await fetchUnifiedTutorContext({
+   const unified = await fetchUnifiedTutorContext({
     userMessage: normalizedUserMessage,
     parsed,
     restaurantId,
@@ -3093,6 +3116,7 @@ export async function processUserMessageWithGroqBrain(
     includeTodayStatus: false,
     activeFlowType: activeFlowAtStart?.type || null,
     operationalSituationalQuestion,
+    brainDecision,
   });
 
   const contextPhaseLatencyMs = elapsedMs(contextPhaseStartedAt);
@@ -3120,7 +3144,7 @@ export async function processUserMessageWithGroqBrain(
     .filter(Boolean)
     .join("\n\n");
 
-  const userPrompt = buildUserPromptForGroq(
+    const userPrompt = buildUserPromptForGroq(
     normalizedUserMessage,
     parsed,
     promptRagPayload,
@@ -3133,6 +3157,7 @@ export async function processUserMessageWithGroqBrain(
       uiContext,
       routingDecision: unified.routingDecision,
       contextSufficiencyScore: unified.contextSufficiencyScore,
+      brainDecision,
     },
   );
 
@@ -3300,7 +3325,7 @@ export async function processUserMessageWithGroqBrain(
   const contextLayersUsed: TutorContextMeta["contextLayersUsed"] =
     routingLogMeta.contextLayersUsed;
 
-  const meta: Record<string, any> = {
+    const meta: Record<string, any> = {
     parsedIntent: parsed,
     ragChunksUsed: unified.ragChunks.length,
     operationalPriority: unified.operationalPriority,
@@ -3308,6 +3333,15 @@ export async function processUserMessageWithGroqBrain(
     operationalResponseLane: unified.responseLaneDecision.lane,
     operationalResponseLaneReason: unified.responseLaneDecision.reason,
     operationalSituationalQuestion,
+    brainDecisionType: brainDecision.decisionType,
+    brainLane: brainDecision.lane,
+    brainPrimaryReason: brainDecision.primaryReason,
+    brainReasonFlags: brainDecision.reasonFlags,
+    brainShouldRespectActiveFlow: brainDecision.shouldRespectActiveFlow,
+    brainShouldSuppressReservationDominance:
+      brainDecision.shouldSuppressReservationDominance,
+    brainShouldPreferOperationalReply:
+      brainDecision.shouldPreferOperationalReply,
     restaurantId,
     sessionId,
     uiContext: compactUiContextForMeta(uiContext),
@@ -3350,7 +3384,7 @@ export async function processUserMessageWithGroqBrain(
 
   const shouldForceReservationContinuation =
     !!activeReservationFlow &&
-    !operationalSituationalQuestion &&
+    !brainDecision.shouldSuppressReservationDominance &&
     (hasParsedReservationPatch ||
       hasModelReservationPatch ||
       hasReservationCorrectionLikeMessage);

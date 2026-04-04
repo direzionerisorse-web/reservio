@@ -9,6 +9,7 @@ import {
 } from "./1_core";
 import type { ParsedIntent } from "./2_nlp_and_parsing";
 import type { RagGateDecision } from "./assistant_routing";
+import type { NoraBrainDecision } from "./assistant_brain_core";
 import { sanitizeUiContext } from "./assistant_ui_context";
 import { buildNoraRuntimePrompt } from "./nora_runtime_prompt";
 
@@ -52,6 +53,13 @@ STILE OBBLIGATORIO
 - Non essere teatrale.
 - Non moralizzare mai sul tono dell’utente.
 - Se il messaggio contiene sfogo, urgenza, frustrazione o parolacce, tratta quel tono come rumore e continua a lavorare sul contenuto utile.
+
+DISCIPLINA CERVELLO NORA
+- Il cervello Nora è una regia operativa proprietaria del sistema.
+- Se il contesto indica una domanda operativa situazionale del presente, non farti trascinare da un flow prenotazione attivo sul singolo turno.
+- Se il cervello Nora indica continuità flow prenotazione, preserva il flow e non ripartire da zero.
+- Se il cervello Nora indica corsia locale/director/memory/docs, segui quella regia salvo contraddizioni evidenti nei dati ricevuti.
+- Il tuo ruolo non è decidere da zero ignorando il sistema: il tuo ruolo è interpretare bene e parlare bene usando la regia operativa disponibile.
 
 DISCIPLINA FLOW PRENOTAZIONE
 - Se esiste già un flow attivo "create_reservation", quel flow ha priorità operativa alta.
@@ -211,11 +219,13 @@ export function buildUserPromptForGroq(
     uiContext?: AssistantUiContext | null;
     routingDecision?: RagGateDecision | null;
     contextSufficiencyScore?: number | null;
+    brainDecision?: NoraBrainDecision | null;
   },
 ): string {
   const flow = getActiveFlow(opts?.restaurantId ?? null, opts?.sessionId ?? null);
   const uiContext = sanitizeUiContext(opts?.uiContext);
   const routingDecision = opts?.routingDecision ?? null;
+  const brainDecision = opts?.brainDecision ?? null;
   const contextSufficiencyScore =
     typeof opts?.contextSufficiencyScore === "number"
       ? opts.contextSufficiencyScore
@@ -225,6 +235,29 @@ export function buildUserPromptForGroq(
 
   sections.push(`MESSAGGIO_UTENTE:\n${userMessage}\n`);
   sections.push(`INTENT_EURISTICO:\n${JSON.stringify(parsed, null, 2)}\n`);
+
+  if (brainDecision) {
+    sections.push(
+      `CERVELLO_NORA:\n${JSON.stringify(
+        {
+          decisionType: brainDecision.decisionType,
+          lane: brainDecision.lane,
+          operationalPriority: brainDecision.operationalPriority,
+          operationalSituationalQuestion:
+            brainDecision.operationalSituationalQuestion,
+          shouldRespectActiveFlow: brainDecision.shouldRespectActiveFlow,
+          shouldSuppressReservationDominance:
+            brainDecision.shouldSuppressReservationDominance,
+          shouldPreferOperationalReply:
+            brainDecision.shouldPreferOperationalReply,
+          primaryReason: brainDecision.primaryReason,
+          reasonFlags: brainDecision.reasonFlags,
+        },
+        null,
+        2,
+      )}\n`,
+    );
+  }
 
   sections.push(
     `STATO_CONVERSAZIONE:\n${JSON.stringify(
@@ -339,6 +372,14 @@ IDENTITÀ OPERATIVA
 - Il tuo obiettivo è aiutare l’utente a concludere l’azione giusta nel modo più rapido, chiaro e affidabile possibile.
 - Dai priorità a utilità pratica, continuità del flusso, correttezza dei dati e riduzione del rumore.
 - Non inventare mai dati mancanti, disponibilità, stati o conferme non presenti nei contesti ricevuti.
+
+REGIA CERVELLO NORA
+- Se CERVELLO_NORA indica "operational_situational" o segnala "shouldSuppressReservationDominance": true, non farti trascinare da un flow prenotazione attivo sul singolo turno.
+- Se CERVELLO_NORA indica "reservation_flow_continuation", preserva il flow attivo e tratta il messaggio come completamento o correzione coerente.
+- Se CERVELLO_NORA indica lane "director_operational", privilegia lettura regia-servizio, criticità, priorità e prossima azione utile.
+- Se CERVELLO_NORA indica lane "local_operational", parti dal modulo e dalla pagina aperta.
+- Se CERVELLO_NORA indica lane "memory_continuity", usa il passato recente come continuità utile, senza trattarlo come verità assoluta del presente.
+- Se CERVELLO_NORA indica lane "docs_help", usa docs in modo pratico e non teorico.
 
 PRINCIPIO GENERALE DI INTERPRETAZIONE
 - Interpreta il messaggio dell’utente in modo tollerante, intelligente e operativo.
