@@ -3193,22 +3193,23 @@ export async function processUserMessageWithGroqBrain(
     .join("\n\n");
 
   const userPrompt = buildUserPromptForGroq(
-    normalizedUserMessage,
-    parsed,
-    promptRagPayload,
-    promptDocsContextText,
-    unified.directorContextText,
-    unified.memoryContextText,
-    {
-      restaurantId,
-      sessionId,
-      uiContext,
-      routingDecision: unified.routingDecision,
-      contextSufficiencyScore: unified.contextSufficiencyScore,
-      brainDecision,
-      operationalSignals: unified.operationalSignals,
-    },
-  );
+  normalizedUserMessage,
+  parsed,
+  promptRagPayload,
+  promptDocsContextText,
+  unified.directorContextText,
+  unified.memoryContextText,
+  {
+    restaurantId,
+    sessionId,
+    uiContext,
+    routingDecision: unified.routingDecision,
+    contextSufficiencyScore: unified.contextSufficiencyScore,
+    brainDecision,
+    operationalSignals: unified.operationalSignals,
+    operationalAnswerGroundingBlock: operationalAnswerGrounding.promptBlock,
+  },
+);
 
   let modelContent: string;
   let modelJson: ModelPlannedReply;
