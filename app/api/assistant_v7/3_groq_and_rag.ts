@@ -1781,6 +1781,232 @@ function buildContextAwareAdvancedMotorFailureAnswer(args: {
     "Riprova tra poco oppure usa uno dei comandi rapidi per entrare nel flusso giusto.",
   ].join("\n");
 }
+
+function normalizeOperationalAnswerText(input: unknown) {
+  return String(input || "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function textIncludesLooseTerm(text: string, term: string | null | undefined) {
+  const hay = normalizeOperationalAnswerText(text);
+  const needle = normalizeOperationalAnswerText(term);
+
+  if (!hay || !needle) return false;
+  if (hay.includes(needle)) return true;
+
+  const needleTokens = needle.split(" ").filter((x) => x.length >= 4);
+  if (!needleTokens.length) return false;
+
+  return needleTokens.every((token) => hay.includes(token));
+}
+
+function looksWeakForGroundedOperationalAnswer(args: {
+  answer: string;
+  grounding: NoraOperationalAnswerGrounding;
+}) {
+  const answer = String(args.answer || "").trim();
+  const grounding = args.grounding;
+
+  if (!answer) return true;
+
+  const normalized = normalizeOperationalAnswerText(answer);
+
+  if (answer.length < 110) return true;
+
+  const genericSignals = [
+    "controlla prima",
+    "verifica prima",
+    "ti consiglio",
+    "puoi controllare",
+    "guarda prima",
+    "in questo momento",
+    "parti da qui",
+    "controlla il quadro",
+  ];
+
+  const genericHits = genericSignals.filter((x) => normalized.includes(x)).length;
+
+  const mentionsPriority =
+    textIncludesLooseTerm(answer, grounding.priorityLabel) ||
+    normalized.includes("priorità") ||
+    normalized.includes("punto più delicato") ||
+    normalized.includes("punto più sensibile") ||
+    normalized.includes("punto da presidiare");
+
+  const mentionsFocus =
+    textIncludesLooseTerm(answer, grounding.primaryFocus) ||
+    textIncludesLooseTerm(answer, grounding.moduleContextLine);
+
+  const mentionsReason = textIncludesLooseTerm(answer, grounding.reasonLine);
+  const mentionsRisk =
+    textIncludesLooseTerm(answer, grounding.riskLine) ||
+    normalized.includes("risch") ||
+    normalized.includes("ritard") ||
+    normalized.includes("accum");
+  const mentionsNextAction = textIncludesLooseTerm(
+    answer,
+    grounding.nextActionLine,
+  );
+  const mentionsAfterThis = textIncludesLooseTerm(
+    answer,
+    grounding.afterThisLine,
+  );
+
+  const structuredCoverage = [
+    mentionsPriority,
+    mentionsFocus,
+    mentionsReason,
+    mentionsRisk,
+    mentionsNextAction,
+    mentionsAfterThis,
+  ].filter(Boolean).length;
+
+  if (structuredCoverage <= 2) return true;
+  if (structuredCoverage <= 3 && genericHits >= 2) return true;
+
+  return false;
+}
+
+function buildGroundedOperationalNaturalAnswer(args: {
+  grounding: NoraOperationalAnswerGrounding;
+  uiContext?: AssistantUiContext | null;
+}) {
+  const grounding = args.grounding;
+  const uiContext = sanitizeUiContext(args.uiContext ?? null);
+
+  const priorityLevel = grounding.priorityLevel;
+  const focusKind = grounding.focusKind;
+  const primaryFocus = String(grounding.primaryFocus || "").trim();
+  const moduleKey = normalizeOperationalAnswerText(uiContext?.moduleKey);
+const pageKey = normalizeOperationalAnswerText(uiContext?.pageKey);
+
+  let openingLine: string;
+
+  if (priorityLevel === "urgent") {
+    if (focusKind === "area" && primaryFocus) {
+      openingLine = `Adesso partirei da ${primaryFocus}. È il punto che chiede presidio vero in questo momento.`;
+    } else if (focusKind === "waiting") {
+      openingLine =
+        "Adesso partirei dalla lista d'attesa. È il punto che può sporcarti il ritmo più in fretta.";
+    } else if (focusKind === "issues") {
+      openingLine =
+        "Adesso partirei dalla criticità aperta più pesante. È lì che rischi di perdere pulizia operativa.";
+    } else if (focusKind === "special_notes") {
+      openingLine =
+        "Adesso darei priorità alle note sensibili. Sono quelle che possono crearti errore operativo se le lasci scorrere.";
+    } else {
+      openingLine =
+        "Adesso la priorità è tenere il servizio in mano con un presidio chiaro, senza disperdere l'attenzione.";
+    }
+  } else if (priorityLevel === "attention") {
+    if (focusKind === "area" && primaryFocus) {
+      openingLine = `Io partirei da ${primaryFocus}. Non è ancora fuori controllo, ma è il primo punto da tenere in mano bene.`;
+    } else if (focusKind === "waiting") {
+      openingLine =
+        "Io partirei dalla lista d'attesa, perché è il punto che può alzare pressione senza farsi notare subito.";
+    } else if (focusKind === "issues") {
+      openingLine =
+        "Io partirei dalle criticità aperte, così rimetti ordine dove il turno può perdere pulizia.";
+    } else {
+      openingLine =
+        "Io partirei dal punto più sensibile del turno, tenendo la regia stretta e senza aprire controlli inutili.";
+    }
+  } else {
+    if (moduleKey === "cockpit_live" || pageKey === "cockpit_live") {
+      openingLine =
+        "Il quadro per ora è gestibile. Dal cockpit terrei una regia pulita sul primo segnale che può cambiare direzione al turno.";
+    } else if (moduleKey === "service_start" || pageKey === "service_start") {
+      openingLine =
+        "Il quadro per ora è regolare. In apertura conviene partire dal primo collo di bottiglia probabile e non disperdere i controlli.";
+    } else if (primaryFocus) {
+      openingLine = `Il quadro per ora è sotto controllo, ma terrei ${primaryFocus} come primo punto di presidio.`;
+    } else {
+      openingLine =
+        "Il quadro per ora è sotto controllo, ma conviene restare ordinati sul primo punto che può cambiare passo al servizio.";
+    }
+  }
+
+  const contextLine =
+    grounding.moduleContextLine && priorityLevel !== "stable"
+      ? grounding.moduleContextLine
+      : null;
+
+  const paragraphTwo = [grounding.reasonLine, grounding.riskLine]
+    .filter(Boolean)
+    .join(" ");
+
+  const paragraphThree = [grounding.nextActionLine, grounding.afterThisLine]
+    .filter(Boolean)
+    .join(" ");
+
+  return [openingLine, contextLine, paragraphTwo, paragraphThree]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+function shapeGroundedOperationalFinalAnswer(args: {
+  modelAnswer: string;
+  grounding: NoraOperationalAnswerGrounding;
+  uiContext?: AssistantUiContext | null;
+  forceLocalGroundedAnswer?: boolean;
+}) {
+  const modelAnswer = String(args.modelAnswer || "").trim();
+  const grounding = args.grounding;
+
+  if (!grounding.shouldUse) {
+    return {
+      answer: modelAnswer,
+      shapingMode: "llm" as const,
+      shapedLocally: false,
+    };
+  }
+
+  const localNaturalAnswer = buildGroundedOperationalNaturalAnswer({
+    grounding,
+    uiContext: args.uiContext,
+  });
+
+  if (args.forceLocalGroundedAnswer) {
+    return {
+      answer: localNaturalAnswer,
+      shapingMode: "local_natural_grounded" as const,
+      shapedLocally: true,
+    };
+  }
+
+  if (looksWeakForGroundedOperationalAnswer({ answer: modelAnswer, grounding })) {
+    return {
+      answer: localNaturalAnswer,
+      shapingMode: "local_natural_grounded" as const,
+      shapedLocally: true,
+    };
+  }
+
+  const normalizedModelAnswer = normalizeOperationalAnswerText(modelAnswer);
+  const shouldAppendNextStep =
+    !!grounding.afterThisLine &&
+    !textIncludesLooseTerm(modelAnswer, grounding.afterThisLine) &&
+    !normalizedModelAnswer.includes("subito dopo") &&
+    !normalizedModelAnswer.includes("dopo questo");
+
+  if (shouldAppendNextStep) {
+    return {
+      answer: `${modelAnswer}\n\nSubito dopo, ${grounding.afterThisLine}`,
+      shapingMode: "hybrid" as const,
+      shapedLocally: true,
+    };
+  }
+
+  return {
+    answer: modelAnswer,
+    shapingMode: "llm" as const,
+    shapedLocally: false,
+  };
+}
+
+
 // ============================================================
 // TODAY ENGINE v3
 // ============================================================
@@ -3247,16 +3473,24 @@ export async function processUserMessageWithGroqBrain(
     const contextLayersUsed: TutorContextMeta["contextLayersUsed"] =
       routingLogMeta.contextLayersUsed;
 
-          const msg = shouldForceGroundedOperationalAnswer
-      ? operationalAnswerGrounding.groundedAnswer
-      : isReservationIntentNow
-        ? "Procedo con la richiesta in modalità operativa locale."
-        : buildContextAwareAdvancedMotorFailureAnswer({
-            userMessage: normalizedUserMessage,
-            parsed,
-            uiContext,
-            docsContextText: unified.docsContextText,
-          });
+
+const groundedCatchAnswer = operationalAnswerGrounding.shouldUse
+  ? buildGroundedOperationalNaturalAnswer({
+      grounding: operationalAnswerGrounding,
+      uiContext,
+    })
+  : "";
+
+const msg = shouldForceGroundedOperationalAnswer
+  ? groundedCatchAnswer || operationalAnswerGrounding.groundedAnswer
+  : isReservationIntentNow
+    ? "Procedo con la richiesta in modalità operativa locale."
+    : buildContextAwareAdvancedMotorFailureAnswer({
+        userMessage: normalizedUserMessage,
+        parsed,
+        uiContext,
+        docsContextText: unified.docsContextText,
+      });
 
     const reply = buildReply(
       msg,
@@ -3398,6 +3632,14 @@ export async function processUserMessageWithGroqBrain(
     "Non ho ricevuto alcuna risposta dal modello.";
   let finalAction: AssistantAction = normalizeModelAction(modelJson.action);
 
+  const operationalAnswerShapingState: {
+  mode: "llm" | "hybrid" | "local_natural_grounded";
+  shapedLocally: boolean;
+} = {
+  mode: "llm",
+  shapedLocally: false,
+};
+
   const routingLogMeta = buildAssistantRoutingLogMeta({
     directorContextUsed: unified.directorContextUsed,
     memoryContextUsed: unified.memoryContextUsed,
@@ -3418,68 +3660,70 @@ export async function processUserMessageWithGroqBrain(
     routingLogMeta.contextLayersUsed;
 
   const meta: Record<string, any> = {
-    parsedIntent: parsed,
-    ragChunksUsed: unified.ragChunks.length,
-    operationalPriority: unified.operationalPriority,
-    operationalPriorityReason: unified.operationalPriorityReason,
-    operationalResponseLane: unified.responseLaneDecision.lane,
-    operationalResponseLaneReason: unified.responseLaneDecision.reason,
-    operationalSituationalQuestion,
-    brainDecisionType: brainDecision.decisionType,
-    brainLane: brainDecision.lane,
-    brainPrimaryReason: brainDecision.primaryReason,
-    brainReasonFlags: brainDecision.reasonFlags,
-    brainShouldRespectActiveFlow: brainDecision.shouldRespectActiveFlow,
-    brainShouldSuppressReservationDominance:
-      brainDecision.shouldSuppressReservationDominance,
-    brainShouldPreferOperationalReply:
-      brainDecision.shouldPreferOperationalReply,
-    restaurantId,
-    sessionId,
-    uiContext: compactUiContextForMeta(uiContext),
-    docsAssistUsed: unified.docsUsed,
-    docsAssistSources: unified.docsSources,
-    directorContextUsed: unified.directorContextUsed,
-    directorContextDate: unified.directorContextDate,
-    memoryContextUsed: unified.memoryContextUsed,
-    memoryContextCount: unified.memoryContextItems.length,
-    operationalSignalsUsed: unified.operationalSignalsUsed,
-    operationalSignalsSummary: unified.operationalSignals?.shortSummary || null,
-    operationalSignalsFlags: unified.operationalSignals?.summaryFlags || [],
-    operationalServiceLoad: unified.operationalSignals?.serviceLoad || null,
-    operationalAreaPressure: unified.operationalSignals?.areaPressure || [],
-    operationalAnswerGroundingUsed: operationalAnswerGrounding.shouldUse,
-    operationalGroundingPriority: operationalAnswerGrounding.priorityLevel,
-    operationalGroundingLabel: operationalAnswerGrounding.priorityLabel,
-    operationalGroundingFocus: operationalAnswerGrounding.primaryFocus,
-    operationalGroundingReason:
-      operationalAnswerGrounding.reasonLine || null,
-    operationalGroundingRisk:
-      operationalAnswerGrounding.riskLine || null,
-    operationalGroundingNextAction:
-      operationalAnswerGrounding.nextActionLine || null,
-    operationalGroundingAfterThis:
-      operationalAnswerGrounding.afterThisLine || null,
-    operationalGroundingModuleContext:
-      operationalAnswerGrounding.moduleContextLine || null,
-    operationalGroundingSummary:
-      operationalAnswerGrounding.groundedSummary || null,
-    forcedGroundedOperationalAnswer: shouldForceGroundedOperationalAnswer,
-    contextLayersUsed,
-    ragAttempted: routingLogMeta.ragAttempted,
-    ragUsed: routingLogMeta.ragUsed,
-    ragSkippedReason: routingLogMeta.ragSkippedReason,
-    docsAttempted: routingLogMeta.docsAttempted,
-    docsUsed: routingLogMeta.docsUsed,
-    routingReason: routingLogMeta.routingReason,
-    contextSufficiencyScore: routingLogMeta.contextSufficiencyScore,
-    selectedProvider: routingLogMeta.selectedProvider,
-    selectedModel: routingLogMeta.selectedModel,
-    knowledgeLane: routingLogMeta.knowledgeLane,
-    totalLatencyMs: routingLogMeta.totalLatencyMs,
-    laneLatencyMs: routingLogMeta.laneLatencyMs,
-  };
-
+  parsedIntent: parsed,
+  ragChunksUsed: unified.ragChunks.length,
+  operationalPriority: unified.operationalPriority,
+  operationalPriorityReason: unified.operationalPriorityReason,
+  operationalResponseLane: unified.responseLaneDecision.lane,
+  operationalResponseLaneReason: unified.responseLaneDecision.reason,
+  operationalSituationalQuestion,
+  brainDecisionType: brainDecision.decisionType,
+  brainLane: brainDecision.lane,
+  brainPrimaryReason: brainDecision.primaryReason,
+  brainReasonFlags: brainDecision.reasonFlags,
+  brainShouldRespectActiveFlow: brainDecision.shouldRespectActiveFlow,
+  brainShouldSuppressReservationDominance:
+    brainDecision.shouldSuppressReservationDominance,
+  brainShouldPreferOperationalReply:
+    brainDecision.shouldPreferOperationalReply,
+  restaurantId,
+  sessionId,
+  uiContext: compactUiContextForMeta(uiContext),
+  docsAssistUsed: unified.docsUsed,
+  docsAssistSources: unified.docsSources,
+  directorContextUsed: unified.directorContextUsed,
+  directorContextDate: unified.directorContextDate,
+  memoryContextUsed: unified.memoryContextUsed,
+  memoryContextCount: unified.memoryContextItems.length,
+  operationalSignalsUsed: unified.operationalSignalsUsed,
+  operationalSignalsSummary: unified.operationalSignals?.shortSummary || null,
+  operationalSignalsFlags: unified.operationalSignals?.summaryFlags || [],
+  operationalServiceLoad: unified.operationalSignals?.serviceLoad || null,
+  operationalAreaPressure: unified.operationalSignals?.areaPressure || [],
+  operationalAnswerGroundingUsed: operationalAnswerGrounding.shouldUse,
+  operationalGroundingPriority: operationalAnswerGrounding.priorityLevel,
+  operationalGroundingLabel: operationalAnswerGrounding.priorityLabel,
+  operationalGroundingFocus: operationalAnswerGrounding.primaryFocus,
+  operationalGroundingReason:
+    operationalAnswerGrounding.reasonLine || null,
+  operationalGroundingRisk:
+    operationalAnswerGrounding.riskLine || null,
+  operationalGroundingNextAction:
+    operationalAnswerGrounding.nextActionLine || null,
+  operationalGroundingAfterThis:
+    operationalAnswerGrounding.afterThisLine || null,
+  operationalGroundingModuleContext:
+    operationalAnswerGrounding.moduleContextLine || null,
+  operationalGroundingSummary:
+    operationalAnswerGrounding.groundedSummary || null,
+  forcedGroundedOperationalAnswer: shouldForceGroundedOperationalAnswer,
+  operationalAnswerShapedLocally:
+    operationalAnswerShapingState.shapedLocally,
+  operationalAnswerShapingMode: operationalAnswerShapingState.mode,
+  contextLayersUsed,
+  ragAttempted: routingLogMeta.ragAttempted,
+  ragUsed: routingLogMeta.ragUsed,
+  ragSkippedReason: routingLogMeta.ragSkippedReason,
+  docsAttempted: routingLogMeta.docsAttempted,
+  docsUsed: routingLogMeta.docsUsed,
+  routingReason: routingLogMeta.routingReason,
+  contextSufficiencyScore: routingLogMeta.contextSufficiencyScore,
+  selectedProvider: routingLogMeta.selectedProvider,
+  selectedModel: routingLogMeta.selectedModel,
+  knowledgeLane: routingLogMeta.knowledgeLane,
+  totalLatencyMs: routingLogMeta.totalLatencyMs,
+  laneLatencyMs: routingLogMeta.laneLatencyMs,
+};
   const activeReservationFlow =
     activeFlowAtStart?.type === "create_reservation"
       ? activeFlowAtStart
@@ -3619,11 +3863,24 @@ export async function processUserMessageWithGroqBrain(
       meta.reservationReadyForConfirmation = true;
       meta.reservationSaved = false;
     }
-  } else if (shouldForceGroundedOperationalAnswer) {
-    finalAnswer = operationalAnswerGrounding.groundedAnswer;
-    finalAction = { type: "none" };
+  } else if (operationalAnswerGrounding.shouldUse && !isReservationIntentNow) {
+  const shapedOperationalAnswer = shapeGroundedOperationalFinalAnswer({
+    modelAnswer: finalAnswer,
+    grounding: operationalAnswerGrounding,
+    uiContext,
+    forceLocalGroundedAnswer: shouldForceGroundedOperationalAnswer,
+  });
+
+  finalAnswer = shapedOperationalAnswer.answer;
+  finalAction = { type: "none" };
+  operationalAnswerShapingState.mode = shapedOperationalAnswer.shapingMode;
+operationalAnswerShapingState.shapedLocally =
+  shapedOperationalAnswer.shapedLocally;
+
+  if (shouldForceGroundedOperationalAnswer) {
     meta.operationalAnswerGroundedLocally = true;
   }
+}
 
   if (unified.directorContextUsed) {
     meta.directorContext = compactDirectorContextForMeta(
@@ -3652,71 +3909,85 @@ export async function processUserMessageWithGroqBrain(
   const reply = buildReply(finalAnswer, finalAction, meta);
 
   await safeLogInteraction(
-    normalizedUserMessage,
-    reply.answer,
-    {
-      source: "groq_brain",
-      usedLLM: true,
-      parsedIntent: parsed,
-      ragChunksUsed: unified.ragChunks.length,
-      modelContent,
-      modelJson,
-      restaurantId,
-      ui_context: compactUiContextForMeta(uiContext),
-      docs_assist_used: unified.docsUsed,
-      docs_assist_sources: unified.docsSources,
-      director_context_used: unified.directorContextUsed,
-      director_context_date: unified.directorContextDate,
-      director_context: compactDirectorContextForMeta(unified.directorSnapshot),
-      memory_context_used: unified.memoryContextUsed,
-      memory_context_count: unified.memoryContextItems.length,
-      operational_signals_used: unified.operationalSignalsUsed,
-      operational_signals_summary: unified.operationalSignals?.shortSummary || null,
-      operational_signals_flags: unified.operationalSignals?.summaryFlags || [],
-      operational_service_load: unified.operationalSignals?.serviceLoad || null,
-      operational_answer_grounding_used: operationalAnswerGrounding.shouldUse,
-      operational_grounding_priority: operationalAnswerGrounding.priorityLevel,
-      operational_grounding_label: operationalAnswerGrounding.priorityLabel,
-      operational_grounding_focus: operationalAnswerGrounding.primaryFocus,
-      operational_grounding_reason:
-        operationalAnswerGrounding.reasonLine || null,
-      operational_grounding_risk:
-        operationalAnswerGrounding.riskLine || null,
-      operational_grounding_next_action:
-        operationalAnswerGrounding.nextActionLine || null,
-      operational_grounding_after_this:
-        operationalAnswerGrounding.afterThisLine || null,
-      operational_grounding_module_context:
-        operationalAnswerGrounding.moduleContextLine || null,
-      operational_grounding_summary:
-        operationalAnswerGrounding.groundedSummary || null,
-      forced_grounded_operational_answer:
-        shouldForceGroundedOperationalAnswer,
-      context_layers_used: routingLogMeta.contextLayersUsed,
-      knowledge_lane: routingLogMeta.knowledgeLane,
-      operational_response_lane: unified.responseLaneDecision.lane,
-      operational_response_lane_reason: unified.responseLaneDecision.reason,
-      rag_attempted: routingLogMeta.ragAttempted,
-      operational_priority: unified.operationalPriority,
-      operational_priority_reason: unified.operationalPriorityReason,
-      rag_used: routingLogMeta.ragUsed,
-      rag_skipped_reason: routingLogMeta.ragSkippedReason,
-      docs_attempted: routingLogMeta.docsAttempted,
-      docs_used: routingLogMeta.docsUsed,
-      routing_reason: routingLogMeta.routingReason,
-      context_sufficiency_score: routingLogMeta.contextSufficiencyScore,
-      selected_provider: routingLogMeta.selectedProvider,
-      selected_model: routingLogMeta.selectedModel,
-      total_latency_ms: routingLogMeta.totalLatencyMs,
-      lane_latency_ms: routingLogMeta.laneLatencyMs,
-      latency_ms: routingLogMeta.totalLatencyMs,
-    },
-    {
-      restaurant_id: rid,
-      session_id: sid,
-      latency_ms: routingLogMeta.totalLatencyMs,
-    },
-  );
+  normalizedUserMessage,
+  reply.answer,
+  {
+    source: "groq_brain",
+    usedLLM: true,
+    parsedIntent: parsed,
+    ragChunksUsed: unified.ragChunks.length,
+    modelContent,
+    modelJson,
+    restaurantId,
+    ui_context: compactUiContextForMeta(uiContext),
+    docs_assist_used: unified.docsUsed,
+    docs_assist_sources: unified.docsSources,
+    director_context_used: unified.directorContextUsed,
+    director_context_date: unified.directorContextDate,
+    director_context: compactDirectorContextForMeta(unified.directorSnapshot),
+    memory_context_used: unified.memoryContextUsed,
+    memory_context_count: unified.memoryContextItems.length,
+    operational_signals_used: unified.operationalSignalsUsed,
+    operational_signals_summary:
+      unified.operationalSignals?.shortSummary || null,
+    operational_signals_flags:
+      unified.operationalSignals?.summaryFlags || [],
+    operational_service_load:
+      unified.operationalSignals?.serviceLoad || null,
+    operational_answer_grounding_used:
+      operationalAnswerGrounding.shouldUse,
+    operational_grounding_priority:
+      operationalAnswerGrounding.priorityLevel,
+    operational_grounding_label:
+      operationalAnswerGrounding.priorityLabel,
+    operational_grounding_focus:
+      operationalAnswerGrounding.primaryFocus,
+    operational_grounding_reason:
+      operationalAnswerGrounding.reasonLine || null,
+    operational_grounding_risk:
+      operationalAnswerGrounding.riskLine || null,
+    operational_grounding_next_action:
+      operationalAnswerGrounding.nextActionLine || null,
+    operational_grounding_after_this:
+      operationalAnswerGrounding.afterThisLine || null,
+    operational_grounding_module_context:
+      operationalAnswerGrounding.moduleContextLine || null,
+    operational_grounding_summary:
+      operationalAnswerGrounding.groundedSummary || null,
+    forced_grounded_operational_answer:
+      shouldForceGroundedOperationalAnswer,
+    operational_answer_shaped_locally:
+      operationalAnswerShapingState.shapedLocally,
+    operational_answer_shaping_mode:
+      operationalAnswerShapingState.mode,
+    context_layers_used: routingLogMeta.contextLayersUsed,
+    knowledge_lane: routingLogMeta.knowledgeLane,
+    operational_response_lane: unified.responseLaneDecision.lane,
+    operational_response_lane_reason:
+      unified.responseLaneDecision.reason,
+    rag_attempted: routingLogMeta.ragAttempted,
+    operational_priority: unified.operationalPriority,
+    operational_priority_reason:
+      unified.operationalPriorityReason,
+    rag_used: routingLogMeta.ragUsed,
+    rag_skipped_reason: routingLogMeta.ragSkippedReason,
+    docs_attempted: routingLogMeta.docsAttempted,
+    docs_used: routingLogMeta.docsUsed,
+    routing_reason: routingLogMeta.routingReason,
+    context_sufficiency_score:
+      routingLogMeta.contextSufficiencyScore,
+    selected_provider: routingLogMeta.selectedProvider,
+    selected_model: routingLogMeta.selectedModel,
+    total_latency_ms: routingLogMeta.totalLatencyMs,
+    lane_latency_ms: routingLogMeta.laneLatencyMs,
+    latency_ms: routingLogMeta.totalLatencyMs,
+  },
+  {
+    restaurant_id: rid,
+    session_id: sid,
+    latency_ms: routingLogMeta.totalLatencyMs,
+  },
+);
 
   return {
     reply,
