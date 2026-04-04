@@ -55,6 +55,7 @@ import {
 } from "./assistant_operational_router";
 import {
   isOperationalLocalIntent,
+  isOperationalSituationalQuestion,
   isProceduralIntent,
   shouldUseDirectorContext,
 } from "./assistant_operational_context";
@@ -2434,6 +2435,7 @@ async function fetchUnifiedTutorContext(opts: {
   uiContext?: AssistantUiContext | null;
   includeTodayStatus?: boolean;
   activeFlowType?: string | null;
+  operationalSituationalQuestion?: boolean;
 }): Promise<UnifiedTutorContext> {
   const restaurantId = opts.restaurantId ?? null;
   const uiContext = sanitizeUiContext(opts.uiContext ?? null);
@@ -2538,6 +2540,8 @@ async function fetchUnifiedTutorContext(opts: {
 
   const responseLaneDecision = decideOperationalResponseLane({
     hasStrongActiveFlow: isStrongOperationalFlowType(opts.activeFlowType),
+    hasOperationalSituationalQuestion:
+      opts.operationalSituationalQuestion === true,
     operationalPriority: operationalPriorityDecision.priority,
     hasLocalOperationalContext: isOperationalLocal,
     hasDirectorContext: directorContextUsed,
@@ -2693,13 +2697,25 @@ export async function processUserMessageWithGroqBrain(
 
   let parsed: ParsedIntent;
 
-  if (activeFlowAtStart?.type === "create_reservation") {
+    const heuristicParsedForSituationalProbe =
+    parseUserMessageHeuristics(normalizedUserMessage);
+
+  const operationalSituationalQuestion = isOperationalSituationalQuestion(
+    heuristicParsedForSituationalProbe,
+    normalizedUserMessage,
+    uiContext,
+  );
+
+  if (
+    activeFlowAtStart?.type === "create_reservation" &&
+    !operationalSituationalQuestion
+  ) {
     const followUpParsed = parseReservationFollowUpLikeMessage(
       normalizedUserMessage,
     );
 
     if (followUpParsed?.reservationDraft) {
-      const heuristicParsed = parseUserMessageHeuristics(normalizedUserMessage);
+      const heuristicParsed = heuristicParsedForSituationalProbe;
 
       parsed = {
         ...heuristicParsed,
@@ -2713,10 +2729,10 @@ export async function processUserMessageWithGroqBrain(
         ],
       };
     } else {
-      parsed = parseUserMessageHeuristics(normalizedUserMessage);
+      parsed = heuristicParsedForSituationalProbe;
     }
   } else {
-    parsed = parseUserMessageHeuristics(normalizedUserMessage);
+    parsed = heuristicParsedForSituationalProbe;
   }
 
   const operationalDecision = resolveOperationalNextAction({
@@ -2801,6 +2817,7 @@ export async function processUserMessageWithGroqBrain(
 
   const shouldUseDeterministicReservationFollowUp =
     !!activeReservationFlowAtStart &&
+    !operationalSituationalQuestion &&
     (hasFollowUpDraftPatch || isReservationCorrectionLikeMessage);
 
   if (shouldUseDeterministicReservationFollowUp) {
@@ -3075,6 +3092,7 @@ export async function processUserMessageWithGroqBrain(
     uiContext,
     includeTodayStatus: false,
     activeFlowType: activeFlowAtStart?.type || null,
+    operationalSituationalQuestion,
   });
 
   const contextPhaseLatencyMs = elapsedMs(contextPhaseStartedAt);
@@ -3289,6 +3307,7 @@ export async function processUserMessageWithGroqBrain(
     operationalPriorityReason: unified.operationalPriorityReason,
     operationalResponseLane: unified.responseLaneDecision.lane,
     operationalResponseLaneReason: unified.responseLaneDecision.reason,
+    operationalSituationalQuestion,
     restaurantId,
     sessionId,
     uiContext: compactUiContextForMeta(uiContext),
@@ -3331,6 +3350,7 @@ export async function processUserMessageWithGroqBrain(
 
   const shouldForceReservationContinuation =
     !!activeReservationFlow &&
+    !operationalSituationalQuestion &&
     (hasParsedReservationPatch ||
       hasModelReservationPatch ||
       hasReservationCorrectionLikeMessage);

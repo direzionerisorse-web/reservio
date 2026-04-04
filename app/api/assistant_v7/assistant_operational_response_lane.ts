@@ -1,5 +1,3 @@
-// app/api/assistant_v7/assistant_operational_response_lane.ts
-
 import type { OperationalKnowledgePriority } from "./assistant_operational_priority";
 
 export type OperationalResponseLane =
@@ -11,6 +9,7 @@ export type OperationalResponseLane =
 
 export type OperationalResponseLaneReason =
   | "strong_active_flow"
+  | "situational_question_overrides_active_flow"
   | "local_operational_priority"
   | "director_priority_with_context"
   | "memory_priority_with_context"
@@ -23,6 +22,7 @@ export type OperationalResponseLaneReason =
 
 export type OperationalResponseLaneInput = {
   hasStrongActiveFlow: boolean;
+  hasOperationalSituationalQuestion?: boolean;
   operationalPriority: OperationalKnowledgePriority | null | undefined;
 
   hasLocalOperationalContext?: boolean;
@@ -65,7 +65,10 @@ export function isStrongOperationalFlowType(flowType?: string | null) {
 export function decideOperationalResponseLane(
   input: OperationalResponseLaneInput,
 ): OperationalResponseLaneDecision {
-  if (input.hasStrongActiveFlow) {
+  if (
+    input.hasStrongActiveFlow &&
+    !input.hasOperationalSituationalQuestion
+  ) {
     return {
       lane: "llm_general_reply",
       reason: "strong_active_flow",
@@ -76,6 +79,22 @@ export function decideOperationalResponseLane(
   const hasDirector = Boolean(input.hasDirectorContext);
   const hasMemory = Boolean(input.hasMemoryContext);
   const hasDocs = Boolean(input.hasDocsContext);
+
+  if (input.hasStrongActiveFlow && input.hasOperationalSituationalQuestion) {
+    if (hasDirector && input.operationalPriority === "director_first") {
+      return {
+        lane: "director_operational_reply",
+        reason: "situational_question_overrides_active_flow",
+      };
+    }
+
+    if (hasLocal) {
+      return {
+        lane: "local_operational_reply",
+        reason: "situational_question_overrides_active_flow",
+      };
+    }
+  }
 
   switch (input.operationalPriority) {
     case "local_operational":
@@ -192,6 +211,8 @@ export function buildOperationalResponseLanePromptDirective(
     "- Rispondi in modo operativo, concreto e aderente al contesto reale del momento.",
     "- Dai priorità alla prossima azione utile e non all'esposizione generica.",
     "- Non inventare dati mancanti.",
+    "- Non usare frasi universali astratte da chatbot generico.",
+    "- Se il contesto reale basta, indica prima priorità concreta e poi prossima azione utile.",
   ];
 
   switch (decision.lane) {
@@ -200,6 +221,8 @@ export function buildOperationalResponseLanePromptDirective(
         "- Parti dal contesto locale della pagina o del modulo aperto.",
         "- Se il contesto locale basta, non allargarti a manuali o spiegazioni inutili.",
         "- Guida l'utente sulla prossima azione concreta nel modulo attuale.",
+        "- Rispondi da caposervizio operativo, non da assistente generico.",
+        "- Evita formule vaghe tipo 'garantire un'esperienza ottimale' o frasi da manuale.",
       );
       break;
 
@@ -208,6 +231,8 @@ export function buildOperationalResponseLanePromptDirective(
         "- Parti dai segnali Director e dalla situazione del servizio.",
         "- Metti in evidenza priorità operative, criticità e prossima azione consigliata.",
         "- Evita di scendere su manuali se il contesto Director è già sufficiente.",
+        "- Rispondi con taglio regia servizio: prima cosa da presidiare, poi perché, poi cosa fare adesso.",
+        "- Non usare copy motivazionale o astratta.",
       );
       break;
 

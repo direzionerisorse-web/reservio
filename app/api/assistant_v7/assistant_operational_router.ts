@@ -6,6 +6,7 @@ import {
   sanitizeUiContext,
 } from "./assistant_ui_context";
 import type { AssistantUiContext } from "./assistant_nora_prompt";
+import { isOperationalSituationalQuestion } from "./assistant_operational_context";
 
 export type OperationalRouterDecision =
   | {
@@ -348,7 +349,13 @@ export function resolveOperationalNextAction(args: {
     .trim()
     .toLowerCase();
 
-  if (activeFlowType === "create_reservation") {
+  const situationalQuestion = isOperationalSituationalQuestion(
+    parsed,
+    args.userMessage,
+    uiContext,
+  );
+
+  if (activeFlowType === "create_reservation" && !situationalQuestion) {
     return {
       mode: "respect_active_flow",
       reason: "active_reservation_flow",
@@ -375,6 +382,8 @@ export function resolveOperationalNextAction(args: {
 
   return {
     mode: "none",
-    reason: "no_operational_override",
+    reason: situationalQuestion
+      ? "operational_situational_question_override"
+      : "no_operational_override",
   };
 }
