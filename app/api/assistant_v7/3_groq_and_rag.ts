@@ -42,6 +42,11 @@ import {
 } from "./assistant_brain_core";
 
 import {
+  buildOperationalSignalsFromTodayStatus,
+  type NoraOperationalSignals,
+} from "./assistant_operational_signals";
+
+import {
   ModelPlannedReply,
   safeParseModelReply,
   normalizeModelAction,
@@ -1776,7 +1781,7 @@ function buildContextAwareAdvancedMotorFailureAnswer(args: {
 // TODAY ENGINE v3
 // ============================================================
 
-interface TodayAreaStats {
+export interface TodayAreaStats {
   name: string;
   totalTables: number;
   occupiedTables: number;
@@ -1786,20 +1791,20 @@ interface TodayAreaStats {
   loadPercent: number;
 }
 
-interface TodaySlotStats {
+export interface TodaySlotStats {
   time: string;
   totalGuests: number;
   reservationsCount: number;
 }
 
-interface TodaySpecialNote {
+export interface TodaySpecialNote {
   time: string | null;
   area: string | null;
   pax: number;
   snippet: string;
 }
 
-interface TodayOperationalStatus {
+export interface TodayOperationalStatus {
   dateIso: string;
   timeLabel: string;
   totalGuests: number;
@@ -1835,6 +1840,8 @@ type UnifiedTutorContext = {
   directorContextDate: string | null;
   todayStatus: TodayOperationalStatus | null;
   todayStatusUsed: boolean;
+  operationalSignals: NoraOperationalSignals | null;
+  operationalSignalsUsed: boolean;
   memoryContextItems: MemoryContextItem[];
   memoryContextText: string;
   memoryContextUsed: boolean;
@@ -2470,7 +2477,11 @@ async function fetchUnifiedTutorContext(opts: {
     ? getDirectorContextDate(uiContext)
     : null;
 
-  const includeTodayStatus = opts.includeTodayStatus === true;
+  const shouldLoadTodayStatus =
+    opts.includeTodayStatus === true ||
+    opts.operationalSituationalQuestion === true ||
+    opts.brainDecision?.shouldPreferOperationalReply === true;
+
   const memoryServiceDate = directorContextDate || getLocalISODate();
 
   const [docsAssist, directorSnapshot, todayStatus, memoryItems] =
@@ -2489,7 +2500,7 @@ async function fetchUnifiedTutorContext(opts: {
             horizonMinutes: 120,
           })
         : Promise.resolve(null),
-      includeTodayStatus
+      shouldLoadTodayStatus
         ? getTodayOperationalStatus(restaurantId)
         : Promise.resolve(null),
       restaurantId
@@ -2502,6 +2513,9 @@ async function fetchUnifiedTutorContext(opts: {
 
   const directorContextText = buildDirectorContextText(directorSnapshot);
   const directorContextUsed = directorContextText.trim().length > 0;
+
+  const operationalSignals = buildOperationalSignalsFromTodayStatus(todayStatus);
+  const operationalSignalsUsed = !!operationalSignals;
 
   const memoryContextText = buildMemoryContextText(memoryItems);
   const memoryContextUsed = memoryContextText.trim().length > 0;
@@ -2624,6 +2638,8 @@ async function fetchUnifiedTutorContext(opts: {
     directorContextDate,
     todayStatus,
     todayStatusUsed: !!todayStatus,
+    operationalSignals,
+    operationalSignalsUsed,
     memoryContextItems: memoryItems,
     memoryContextText,
     memoryContextUsed,
@@ -2705,63 +2721,63 @@ export async function processUserMessageWithGroqBrain(
     sessionId ?? null,
   );
 
- let parsed: ParsedIntent;
+  let parsed: ParsedIntent;
 
-const heuristicParsedForSituationalProbe =
-  parseUserMessageHeuristics(normalizedUserMessage);
+  const heuristicParsedForSituationalProbe =
+    parseUserMessageHeuristics(normalizedUserMessage);
 
-const probeBrainDecision = decideNoraBrainDecision({
-  parsed: heuristicParsedForSituationalProbe,
-  userMessage: normalizedUserMessage,
-  uiContext,
-  activeFlowType: activeFlowAtStart?.type || null,
-});
+  const probeBrainDecision = decideNoraBrainDecision({
+    parsed: heuristicParsedForSituationalProbe,
+    userMessage: normalizedUserMessage,
+    uiContext,
+    activeFlowType: activeFlowAtStart?.type || null,
+  });
 
-if (
-  activeFlowAtStart?.type === "create_reservation" &&
-  !probeBrainDecision.shouldSuppressReservationDominance
-) {
-  const followUpParsed = parseReservationFollowUpLikeMessage(
-    normalizedUserMessage,
-  );
+  if (
+    activeFlowAtStart?.type === "create_reservation" &&
+    !probeBrainDecision.shouldSuppressReservationDominance
+  ) {
+    const followUpParsed = parseReservationFollowUpLikeMessage(
+      normalizedUserMessage,
+    );
 
-  if (followUpParsed?.reservationDraft) {
-    const heuristicParsed = heuristicParsedForSituationalProbe;
+    if (followUpParsed?.reservationDraft) {
+      const heuristicParsed = heuristicParsedForSituationalProbe;
 
-    parsed = {
-      ...heuristicParsed,
-      ...followUpParsed,
-      type: "create_reservation",
-      debug: [
-        ...(heuristicParsed.debug || []),
-        ...(followUpParsed.debug || []),
-        "reservation_followup_forced_from_active_flow",
-        "reservation_followup_promoted_to_create_reservation",
-      ],
-    };
+      parsed = {
+        ...heuristicParsed,
+        ...followUpParsed,
+        type: "create_reservation",
+        debug: [
+          ...(heuristicParsed.debug || []),
+          ...(followUpParsed.debug || []),
+          "reservation_followup_forced_from_active_flow",
+          "reservation_followup_promoted_to_create_reservation",
+        ],
+      };
+    } else {
+      parsed = heuristicParsedForSituationalProbe;
+    }
   } else {
     parsed = heuristicParsedForSituationalProbe;
   }
-} else {
-  parsed = heuristicParsedForSituationalProbe;
-}
 
-const brainDecision = decideNoraBrainDecision({
-  parsed,
-  userMessage: normalizedUserMessage,
-  uiContext,
-  activeFlowType: activeFlowAtStart?.type || null,
-});
+  let brainDecision = decideNoraBrainDecision({
+    parsed,
+    userMessage: normalizedUserMessage,
+    uiContext,
+    activeFlowType: activeFlowAtStart?.type || null,
+  });
 
-const operationalSituationalQuestion =
-  brainDecision.operationalSituationalQuestion;
+  let operationalSituationalQuestion =
+    brainDecision.operationalSituationalQuestion;
 
-const operationalDecision = resolveOperationalNextAction({
-  parsed,
-  userMessage: normalizedUserMessage,
-  uiContext,
-  activeFlowType: activeFlowAtStart?.type || null,
-});
+  const operationalDecision = resolveOperationalNextAction({
+    parsed,
+    userMessage: normalizedUserMessage,
+    uiContext,
+    activeFlowType: activeFlowAtStart?.type || null,
+  });
 
   conversationState.lastUserMessage = normalizedUserMessage;
   conversationState.lastUpdated = new Date().toISOString();
@@ -3108,7 +3124,7 @@ const operationalDecision = resolveOperationalNextAction({
     };
   }
 
-   const unified = await fetchUnifiedTutorContext({
+  const unified = await fetchUnifiedTutorContext({
     userMessage: normalizedUserMessage,
     parsed,
     restaurantId,
@@ -3118,6 +3134,18 @@ const operationalDecision = resolveOperationalNextAction({
     operationalSituationalQuestion,
     brainDecision,
   });
+
+  if (unified.operationalSignals) {
+    brainDecision = decideNoraBrainDecision({
+      parsed,
+      userMessage: normalizedUserMessage,
+      uiContext,
+      activeFlowType: activeFlowAtStart?.type || null,
+      operationalSignals: unified.operationalSignals,
+    });
+    operationalSituationalQuestion =
+      brainDecision.operationalSituationalQuestion;
+  }
 
   const contextPhaseLatencyMs = elapsedMs(contextPhaseStartedAt);
 
@@ -3144,7 +3172,7 @@ const operationalDecision = resolveOperationalNextAction({
     .filter(Boolean)
     .join("\n\n");
 
-    const userPrompt = buildUserPromptForGroq(
+  const userPrompt = buildUserPromptForGroq(
     normalizedUserMessage,
     parsed,
     promptRagPayload,
@@ -3158,6 +3186,7 @@ const operationalDecision = resolveOperationalNextAction({
       routingDecision: unified.routingDecision,
       contextSufficiencyScore: unified.contextSufficiencyScore,
       brainDecision,
+      operationalSignals: unified.operationalSignals,
     },
   );
 
@@ -3221,6 +3250,11 @@ const operationalDecision = resolveOperationalNextAction({
         directorContext: compactDirectorContextForMeta(unified.directorSnapshot),
         memoryContextUsed: unified.memoryContextUsed,
         memoryContextCount: unified.memoryContextItems.length,
+        operationalSignalsUsed: unified.operationalSignalsUsed,
+        operationalSignalsSummary: unified.operationalSignals?.shortSummary || null,
+        operationalSignalsFlags: unified.operationalSignals?.summaryFlags || [],
+        operationalServiceLoad: unified.operationalSignals?.serviceLoad || null,
+        operationalAreaPressure: unified.operationalSignals?.areaPressure || [],
         contextLayersUsed,
         operationalPriority: unified.operationalPriority,
         operationalPriorityReason: unified.operationalPriorityReason,
@@ -3265,10 +3299,10 @@ const operationalDecision = resolveOperationalNextAction({
         director_context: compactDirectorContextForMeta(unified.directorSnapshot),
         memory_context_used: unified.memoryContextUsed,
         memory_context_count: unified.memoryContextItems.length,
-        operational_priority: unified.operationalPriority,
-        operational_priority_reason: unified.operationalPriorityReason,
-        operational_response_lane: unified.responseLaneDecision.lane,
-        operational_response_lane_reason: unified.responseLaneDecision.reason,
+        operational_signals_used: unified.operationalSignalsUsed,
+        operational_signals_summary: unified.operationalSignals?.shortSummary || null,
+        operational_signals_flags: unified.operationalSignals?.summaryFlags || [],
+        operational_service_load: unified.operationalSignals?.serviceLoad || null,
         context_layers_used: routingLogMeta.contextLayersUsed,
         knowledge_lane: routingLogMeta.knowledgeLane,
         rag_attempted: routingLogMeta.ragAttempted,
@@ -3325,7 +3359,7 @@ const operationalDecision = resolveOperationalNextAction({
   const contextLayersUsed: TutorContextMeta["contextLayersUsed"] =
     routingLogMeta.contextLayersUsed;
 
-    const meta: Record<string, any> = {
+  const meta: Record<string, any> = {
     parsedIntent: parsed,
     ragChunksUsed: unified.ragChunks.length,
     operationalPriority: unified.operationalPriority,
@@ -3351,6 +3385,11 @@ const operationalDecision = resolveOperationalNextAction({
     directorContextDate: unified.directorContextDate,
     memoryContextUsed: unified.memoryContextUsed,
     memoryContextCount: unified.memoryContextItems.length,
+    operationalSignalsUsed: unified.operationalSignalsUsed,
+    operationalSignalsSummary: unified.operationalSignals?.shortSummary || null,
+    operationalSignalsFlags: unified.operationalSignals?.summaryFlags || [],
+    operationalServiceLoad: unified.operationalSignals?.serviceLoad || null,
+    operationalAreaPressure: unified.operationalSignals?.areaPressure || [],
     contextLayersUsed,
     ragAttempted: routingLogMeta.ragAttempted,
     ragUsed: routingLogMeta.ragUsed,
@@ -3552,6 +3591,10 @@ const operationalDecision = resolveOperationalNextAction({
       director_context: compactDirectorContextForMeta(unified.directorSnapshot),
       memory_context_used: unified.memoryContextUsed,
       memory_context_count: unified.memoryContextItems.length,
+      operational_signals_used: unified.operationalSignalsUsed,
+      operational_signals_summary: unified.operationalSignals?.shortSummary || null,
+      operational_signals_flags: unified.operationalSignals?.summaryFlags || [],
+      operational_service_load: unified.operationalSignals?.serviceLoad || null,
       context_layers_used: routingLogMeta.contextLayersUsed,
       knowledge_lane: routingLogMeta.knowledgeLane,
       operational_response_lane: unified.responseLaneDecision.lane,
@@ -3586,6 +3629,7 @@ const operationalDecision = resolveOperationalNextAction({
       unified.responseLanePromptDirective,
       unified.directorContextText,
       unified.memoryContextText,
+      unified.operationalSignals?.shortSummary || "",
       promptDocsContextText,
       promptRagContextText,
     ]

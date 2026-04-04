@@ -6,6 +6,7 @@
 
 import type { ParsedIntent } from "./2_nlp_and_parsing";
 import type { AssistantUiContext } from "./assistant_nora_prompt";
+import type { NoraOperationalSignals } from "./assistant_operational_signals";
 import {
   isOperationalLocalIntent,
   isOperationalSituationalQuestion,
@@ -72,11 +73,55 @@ function looksLikeReservationCorrectionOrFollowUp(
   return hasDraftPatch || correctionLike;
 }
 
+function pushOperationalSignalReasonFlags(
+  reasonFlags: string[],
+  operationalSignals?: NoraOperationalSignals | null,
+) {
+  if (!operationalSignals) return;
+
+  if (operationalSignals.serviceLoad === "busy") {
+    reasonFlags.push("service_load_busy");
+  } else if (operationalSignals.serviceLoad === "critical") {
+    reasonFlags.push("service_load_critical");
+  }
+
+  if (
+    operationalSignals.areaPressure.some(
+      (area) => area.level === "high" || area.level === "medium",
+    )
+  ) {
+    reasonFlags.push("area_pressure_present");
+  }
+
+  if (operationalSignals.areaPressure.some((area) => area.level === "high")) {
+    reasonFlags.push("area_pressure_high");
+  }
+
+  if (
+    operationalSignals.waitingPressure === "medium" ||
+    operationalSignals.waitingPressure === "high"
+  ) {
+    reasonFlags.push("waiting_pressure_present");
+  }
+
+  if (
+    operationalSignals.specialNotesPressure === "medium" ||
+    operationalSignals.specialNotesPressure === "high"
+  ) {
+    reasonFlags.push("special_notes_pressure_present");
+  }
+
+  if (operationalSignals.openIssues.length > 0) {
+    reasonFlags.push("open_issues_present");
+  }
+}
+
 export function decideNoraBrainDecision(args: {
   parsed: ParsedIntent;
   userMessage: string;
   uiContext?: AssistantUiContext | null;
   activeFlowType?: string | null;
+  operationalSignals?: NoraOperationalSignals | null;
 }): NoraBrainDecision {
   const parsed = args.parsed;
   const userMessage = String(args.userMessage || "");
@@ -84,6 +129,7 @@ export function decideNoraBrainDecision(args: {
   const activeFlowType = String(args.activeFlowType || "")
     .trim()
     .toLowerCase();
+  const operationalSignals = args.operationalSignals ?? null;
 
   const reasonFlags: string[] = [];
 
@@ -117,6 +163,8 @@ export function decideNoraBrainDecision(args: {
     parsed,
     userMessage,
   );
+
+  pushOperationalSignalReasonFlags(reasonFlags, operationalSignals);
 
   if (operationalSituationalQuestion) {
     reasonFlags.push("operational_situational_question");
@@ -153,7 +201,9 @@ export function decideNoraBrainDecision(args: {
       shouldPreferOperationalReply: true,
       primaryReason: hasActiveReservationFlow
         ? "situational_question_overrides_active_reservation_flow"
-        : "situational_question_prefers_local_operational_view",
+        : operationalSignals
+          ? "situational_question_prefers_local_operational_view_with_live_signals"
+          : "situational_question_prefers_local_operational_view",
       reasonFlags,
     };
   }
@@ -244,7 +294,9 @@ export function decideNoraBrainDecision(args: {
       shouldRespectActiveFlow: false,
       shouldSuppressReservationDominance: false,
       shouldPreferOperationalReply: true,
-      primaryReason: "local_operational_context_is_enough",
+      primaryReason: operationalSignals
+        ? "local_operational_context_is_enough_with_live_signals"
+        : "local_operational_context_is_enough",
       reasonFlags,
     };
   }

@@ -10,6 +10,7 @@ import {
 import type { ParsedIntent } from "./2_nlp_and_parsing";
 import type { RagGateDecision } from "./assistant_routing";
 import type { NoraBrainDecision } from "./assistant_brain_core";
+import type { NoraOperationalSignals } from "./assistant_operational_signals";
 import { sanitizeUiContext } from "./assistant_ui_context";
 import { buildNoraRuntimePrompt } from "./nora_runtime_prompt";
 
@@ -90,6 +91,7 @@ USO DEI CONTESTI
 - Se la richiesta arriva da una sezione del manuale, usa quel contesto per rispondere in modo coerente con il modulo aperto.
 - Se hai estratti del manuale operativo, trattali come supporto pratico e non come testo astratto.
 - Se ricevi segnali del giorno dal contesto operativo, usali solo per dare priorità, ordine e consigli pratici.
+- Se ricevi SEGNALI_OPERATIVI_NORA, usali come sintesi proprietaria del servizio per capire pressione, priorità e prossima azione utile, senza trasformarli in certezze assolute.
 - Se hai memoria o storico utile, usali solo come supporto contestuale, senza inventare forecast non fondati.
 - Se ricevi contesto RAG, usalo solo per colmare gap reali di conoscenza e non per diluire una risposta già chiara.
 - Non inventare dati assenti.
@@ -220,12 +222,14 @@ export function buildUserPromptForGroq(
     routingDecision?: RagGateDecision | null;
     contextSufficiencyScore?: number | null;
     brainDecision?: NoraBrainDecision | null;
+    operationalSignals?: NoraOperationalSignals | null;
   },
 ): string {
   const flow = getActiveFlow(opts?.restaurantId ?? null, opts?.sessionId ?? null);
   const uiContext = sanitizeUiContext(opts?.uiContext);
   const routingDecision = opts?.routingDecision ?? null;
   const brainDecision = opts?.brainDecision ?? null;
+  const operationalSignals = opts?.operationalSignals ?? null;
   const contextSufficiencyScore =
     typeof opts?.contextSufficiencyScore === "number"
       ? opts.contextSufficiencyScore
@@ -256,6 +260,16 @@ export function buildUserPromptForGroq(
         null,
         2,
       )}\n`,
+    );
+  }
+
+  if (operationalSignals) {
+    sections.push(
+      `SEGNALI_OPERATIVI_NORA:\n${JSON.stringify(operationalSignals, null, 2)}\n`,
+    );
+  } else {
+    sections.push(
+      `SEGNALI_OPERATIVI_NORA:\n(nessun segnale operativo sintetico disponibile)\n`,
     );
   }
 
@@ -486,6 +500,7 @@ CONTESTO DOC E OPERATIVO
 - Se arriva un contesto doc, trattalo come supporto operativo collegato alla domanda.
 - Se sono presenti estratti del manuale, rispondi in modo chiaro, pratico, ordinato e orientato all’azione.
 - Se sono presenti segnali operativi del giorno, usali per dare priorità, ordinare i controlli ed evidenziare criticità reali.
+- Se sono presenti SEGNALI_OPERATIVI_NORA, usali come strato sintetico proprietario per leggere peso, pressione e ordine dei controlli del momento.
 - Distingui sempre tra:
   - segnali numerici del turno
   - briefing umano
