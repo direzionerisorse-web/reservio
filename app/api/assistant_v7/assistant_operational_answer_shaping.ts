@@ -35,6 +35,172 @@ function textIncludesLooseTerm(text: string, term: string | null | undefined) {
   return needleTokens.every((token) => hay.includes(token));
 }
 
+function ensureSentence(value: string | null | undefined) {
+  const text = String(value || "").trim();
+  if (!text) return "";
+
+  if (/[.!?]$/.test(text)) return text;
+  return `${text}.`;
+}
+
+function startsWithAny(text: string, prefixes: string[]) {
+  const normalized = normalizeOperationalAnswerText(text);
+  return prefixes.some((prefix) => normalized.startsWith(normalizeOperationalAnswerText(prefix)));
+}
+
+function buildPriorityFrameLine(args: {
+  grounding: NoraOperationalAnswerGrounding;
+}) {
+  const grounding = args.grounding;
+  const primaryFocus = String(grounding.primaryFocus || "").trim();
+  const priorityLabel = String(grounding.priorityLabel || "").trim();
+  const focusKind = grounding.focusKind;
+  const priorityLevel = grounding.priorityLevel;
+
+  if (priorityLevel === "urgent") {
+    if (primaryFocus) {
+      return ensureSentence(`La priorità adesso è ${primaryFocus}`);
+    }
+
+    if (priorityLabel) {
+      return ensureSentence(`La priorità adesso è tenere ${priorityLabel} come primo presidio`);
+    }
+
+    if (focusKind === "waiting") {
+      return "La priorità adesso è tenere la lista d'attesa sotto controllo stretto.";
+    }
+
+    if (focusKind === "issues") {
+      return "La priorità adesso è chiudere la criticità aperta che pesa di più sul turno.";
+    }
+
+    if (focusKind === "special_notes") {
+      return "La priorità adesso è presidiare le note sensibili che possono creare errore operativo.";
+    }
+
+    return "La priorità adesso è presidiare il punto che può sporcarti il servizio per primo.";
+  }
+
+  if (priorityLevel === "attention") {
+    if (primaryFocus) {
+      return ensureSentence(`Il primo punto da tenere in mano bene è ${primaryFocus}`);
+    }
+
+    if (priorityLabel) {
+      return ensureSentence(`Il primo punto da tenere in mano bene è ${priorityLabel}`);
+    }
+
+    if (focusKind === "waiting") {
+      return "Il primo punto da tenere in mano bene è la lista d'attesa, prima che inizi a fare pressione.";
+    }
+
+    if (focusKind === "issues") {
+      return "Il primo punto da tenere in mano bene è la criticità aperta che può allargarsi nel turno.";
+    }
+
+    return "Il primo punto da tenere in mano bene è il segnale operativo più sensibile del momento.";
+  }
+
+  if (primaryFocus) {
+    return ensureSentence(`Terrei ${primaryFocus} come primo punto di presidio`);
+  }
+
+  if (priorityLabel) {
+    return ensureSentence(`Terrei ${priorityLabel} come primo punto di presidio`);
+  }
+
+  return "Terrei come primo presidio il segnale che può cambiare ritmo al servizio.";
+}
+
+function buildCriticalLine(args: {
+  grounding: NoraOperationalAnswerGrounding;
+}) {
+  const grounding = args.grounding;
+  const riskLine = ensureSentence(grounding.riskLine);
+  const reasonLine = ensureSentence(grounding.reasonLine);
+
+  if (riskLine) {
+    if (
+      startsWithAny(riskLine, [
+        "la criticità",
+        "il rischio",
+        "rischio",
+        "criticità",
+        "il punto più delicato",
+        "il punto più sensibile",
+      ])
+    ) {
+      return riskLine;
+    }
+
+    return `La criticità più forte adesso è questa: ${riskLine}`;
+  }
+
+  if (reasonLine) {
+    if (
+      startsWithAny(reasonLine, [
+        "il punto",
+        "la priorità",
+        "qui",
+        "adesso",
+      ])
+    ) {
+      return reasonLine;
+    }
+
+    return `Il motivo per cui partirei da qui è questo: ${reasonLine}`;
+  }
+
+  return "";
+}
+
+function buildImmediateActionLine(args: {
+  grounding: NoraOperationalAnswerGrounding;
+}) {
+  const grounding = args.grounding;
+  const actionFrame = ensureSentence(grounding.voiceActionFrameLine);
+  const nextAction = ensureSentence(grounding.nextActionLine);
+
+  if (actionFrame && nextAction) {
+    return `Fai così: ${actionFrame} ${nextAction}`;
+  }
+
+  if (nextAction) {
+    if (startsWithAny(nextAction, ["fai", "vai", "apri", "verifica", "controlla", "presidia"])) {
+      return nextAction;
+    }
+
+    return `Fai subito questo: ${nextAction}`;
+  }
+
+  if (actionFrame) {
+    return `Impostazione immediata: ${actionFrame}`;
+  }
+
+  return "";
+}
+
+function buildAfterThisLine(args: {
+  grounding: NoraOperationalAnswerGrounding;
+}) {
+  const grounding = args.grounding;
+  const afterThisLine = ensureSentence(grounding.afterThisLine);
+
+  if (!afterThisLine) return "";
+
+  if (
+    startsWithAny(afterThisLine, [
+      "subito dopo",
+      "dopo questo",
+      "poi",
+    ])
+  ) {
+    return afterThisLine;
+  }
+
+  return `Subito dopo, ${afterThisLine}`;
+}
+
 function looksWeakForGroundedOperationalAnswer(args: {
   answer: string;
   grounding: NoraOperationalAnswerGrounding;
@@ -63,7 +229,9 @@ function looksWeakForGroundedOperationalAnswer(args: {
 
   const mentionsPriority =
     textIncludesLooseTerm(answer, grounding.priorityLabel) ||
+    textIncludesLooseTerm(answer, grounding.primaryFocus) ||
     normalized.includes("priorità") ||
+    normalized.includes("primo punto") ||
     normalized.includes("punto più delicato") ||
     normalized.includes("punto più sensibile") ||
     normalized.includes("punto da presidiare");
@@ -76,6 +244,7 @@ function looksWeakForGroundedOperationalAnswer(args: {
   const mentionsRisk =
     textIncludesLooseTerm(answer, grounding.riskLine) ||
     normalized.includes("risch") ||
+    normalized.includes("criticità") ||
     normalized.includes("ritard") ||
     normalized.includes("accum");
   const mentionsNextAction = textIncludesLooseTerm(
@@ -94,6 +263,14 @@ function looksWeakForGroundedOperationalAnswer(args: {
     answer,
     grounding.voiceActionFrameLine,
   );
+  const mentionsImmediateAction =
+    normalized.includes("fai subito") ||
+    normalized.includes("fai così") ||
+    normalized.includes("impostazione immediata");
+  const mentionsVerificationStep =
+    normalized.includes("subito dopo") ||
+    normalized.includes("dopo questo") ||
+    normalized.includes("poi");
 
   const structuredCoverage = [
     mentionsPriority,
@@ -104,10 +281,14 @@ function looksWeakForGroundedOperationalAnswer(args: {
     mentionsAfterThis,
     mentionsVoiceLead,
     mentionsVoiceActionFrame,
+    mentionsImmediateAction,
+    mentionsVerificationStep,
   ].filter(Boolean).length;
 
   if (structuredCoverage <= 2) return true;
-  if (structuredCoverage <= 3 && genericHits >= 2) return true;
+  if (!mentionsRisk && !mentionsReason) return true;
+  if (!mentionsNextAction && !mentionsImmediateAction) return true;
+  if (structuredCoverage <= 4 && genericHits >= 2) return true;
 
   return false;
 }
@@ -128,7 +309,7 @@ export function buildGroundedOperationalNaturalAnswer(args: {
   let openingLine: string;
 
   if (grounding.voiceLeadLine) {
-    openingLine = grounding.voiceLeadLine;
+    openingLine = ensureSentence(grounding.voiceLeadLine);
   } else if (priorityLevel === "urgent") {
     if (focusKind === "area" && primaryFocus) {
       openingLine = `Adesso partirei da ${primaryFocus}. È il punto che chiede presidio vero in questo momento.`;
@@ -173,24 +354,25 @@ export function buildGroundedOperationalNaturalAnswer(args: {
     }
   }
 
+  const priorityFrameLine = buildPriorityFrameLine({ grounding });
+
   const contextLine =
     grounding.moduleContextLine && priorityLevel !== "stable"
-      ? grounding.moduleContextLine
+      ? ensureSentence(grounding.moduleContextLine)
       : null;
 
-  const paragraphTwo = [grounding.reasonLine, grounding.riskLine]
-    .filter(Boolean)
-    .join(" ");
+  const criticalLine = buildCriticalLine({ grounding });
+  const immediateActionLine = buildImmediateActionLine({ grounding });
+  const afterThisLine = buildAfterThisLine({ grounding });
 
-  const paragraphThree = [
-    grounding.voiceActionFrameLine,
-    grounding.nextActionLine,
-    grounding.afterThisLine,
+  return [
+    openingLine,
+    priorityFrameLine,
+    contextLine,
+    criticalLine,
+    immediateActionLine,
+    afterThisLine,
   ]
-    .filter(Boolean)
-    .join(" ");
-
-  return [openingLine, contextLine, paragraphTwo, paragraphThree]
     .filter(Boolean)
     .join("\n\n");
 }
@@ -239,11 +421,12 @@ export function shapeGroundedOperationalFinalAnswer(args: {
     !!grounding.voiceActionFrameLine &&
     !textIncludesLooseTerm(modelAnswer, grounding.voiceActionFrameLine) &&
     !normalizedModelAnswer.includes("impostazione di regia") &&
-    !normalizedModelAnswer.includes("regia");
+    !normalizedModelAnswer.includes("regia") &&
+    !normalizedModelAnswer.includes("fai così");
 
   if (shouldAppendVoiceFrame) {
     return {
-      answer: `${modelAnswer}\n\nImpostazione di regia: ${grounding.voiceActionFrameLine}`,
+      answer: `${modelAnswer}\n\nFai così: ${ensureSentence(grounding.voiceActionFrameLine)}`,
       shapingMode: "hybrid" as const,
       shapedLocally: true,
     };
@@ -253,11 +436,12 @@ export function shapeGroundedOperationalFinalAnswer(args: {
     !!grounding.afterThisLine &&
     !textIncludesLooseTerm(modelAnswer, grounding.afterThisLine) &&
     !normalizedModelAnswer.includes("subito dopo") &&
-    !normalizedModelAnswer.includes("dopo questo");
+    !normalizedModelAnswer.includes("dopo questo") &&
+    !normalizedModelAnswer.includes("poi");
 
   if (shouldAppendNextStep) {
     return {
-      answer: `${modelAnswer}\n\nSubito dopo, ${grounding.afterThisLine}`,
+      answer: `${modelAnswer}\n\n${buildAfterThisLine({ grounding })}`,
       shapingMode: "hybrid" as const,
       shapedLocally: true,
     };
