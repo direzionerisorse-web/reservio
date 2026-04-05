@@ -48,7 +48,6 @@ import {
 import {
   buildOperationalAnswerGrounding,
   type NoraOperationalAnswerGrounding,
-  type NoraOperationalVoiceMemory,
 } from "./assistant_operational_answer_grounding";
 
 import {
@@ -112,6 +111,11 @@ import {
   fetchMemoryContextSoft,
   type MemoryContextItem,
 } from "./assistant_memory_context";
+
+import {
+  readLocalOperationalVoiceMemory,
+  writeLocalOperationalVoiceMemory,
+} from "./assistant_operational_voice_memory";
 
 // ============================================================
 // EXPORT: TIPI PRINCIPALI
@@ -1705,65 +1709,6 @@ type UnifiedTutorContext = {
   responseLaneDecision: OperationalResponseLaneDecision;
   responseLanePromptDirective: string;
 };
-
-type LocalOperationalVoiceMemoryState = {
-  key: string;
-  memory: NoraOperationalVoiceMemory;
-};
-
-const localOperationalVoiceMemoryByConversation = new Map<
-  string,
-  LocalOperationalVoiceMemoryState
->();
-
-function buildOperationalVoiceMemoryConversationKey(args: {
-  restaurantId?: string | null;
-  sessionId?: string | null;
-}) {
-  const restaurantId = String(args.restaurantId || "").trim() || "no_restaurant";
-  const sessionId = String(args.sessionId || "").trim() || "no_session";
-  return `${restaurantId}::${sessionId}`;
-}
-
-function readLocalOperationalVoiceMemory(args: {
-  restaurantId?: string | null;
-  sessionId?: string | null;
-}): NoraOperationalVoiceMemory | null {
-  const key = buildOperationalVoiceMemoryConversationKey(args);
-  const hit = localOperationalVoiceMemoryByConversation.get(key);
-  return hit?.memory || null;
-}
-
-function writeLocalOperationalVoiceMemory(args: {
-  restaurantId?: string | null;
-  sessionId?: string | null;
-  uiContext?: AssistantUiContext | null;
-  grounding?: NoraOperationalAnswerGrounding | null;
-}) {
-  const grounding = args.grounding ?? null;
-  if (!grounding?.shouldUse) return;
-
-  const uiContext = sanitizeUiContext(args.uiContext ?? null);
-
-  const memory: NoraOperationalVoiceMemory = {
-    lastProfile: grounding.voiceProfileId,
-    lastCadence: grounding.voiceCadence,
-    lastLead: grounding.voiceLeadLine || null,
-    lastActionFrame: grounding.voiceActionFrameLine || null,
-    lastModuleKey: String(uiContext?.moduleKey || "").trim() || null,
-    lastPageKey: String(uiContext?.pageKey || "").trim() || null,
-    lastFocusKind: grounding.focusKind,
-    lastPrimaryFocus: grounding.primaryFocus || null,
-    updatedAt: Date.now(),
-  };
-
-  const key = buildOperationalVoiceMemoryConversationKey(args);
-
-  localOperationalVoiceMemoryByConversation.set(key, {
-    key,
-    memory,
-  });
-}
 
 // ============================================================
 // UNIFIED TUTOR CONTEXT
