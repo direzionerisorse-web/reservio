@@ -47,30 +47,90 @@ export type NoraBrainDecision = {
   reasonFlags: string[];
 };
 
+function normalizeUserMessage(userMessage: string) {
+  return String(userMessage || "").trim().toLowerCase();
+}
+
+function hasReservationDraftPatch(parsed: ParsedIntent) {
+  return (
+    !!parsed?.reservationDraft &&
+    typeof parsed.reservationDraft === "object" &&
+    Object.keys(parsed.reservationDraft).length > 0
+  );
+}
+
+function isReservationFlowType(activeFlowType: string) {
+  return (
+    activeFlowType === "create_reservation" ||
+    activeFlowType === "confirm_reservation_update" ||
+    activeFlowType === "confirm_reservation_cancel" ||
+    activeFlowType === "select_reservation_to_modify" ||
+    activeFlowType === "select_reservation_to_cancel" ||
+    activeFlowType === "confirm_duplicate_reservation_create" ||
+    activeFlowType.includes("reservation")
+  );
+}
+
 function looksLikeReservationCorrectionOrFollowUp(
   parsed: ParsedIntent,
   userMessage: string,
 ) {
-  const msg = String(userMessage || "").trim().toLowerCase();
-
-  const hasDraftPatch =
-    !!parsed?.reservationDraft &&
-    typeof parsed.reservationDraft === "object" &&
-    Object.keys(parsed.reservationDraft).length > 0;
+  const msg = normalizeUserMessage(userMessage);
 
   const correctionLike =
-    /^\s*(non\b|anzi\b|correggo\b|no aspetta\b)/i.test(msg) ||
+    /^\s*(non\b|anzi\b|correggo\b|no aspetta\b|aspetta\b)/i.test(msg) ||
     msg === "sì" ||
     msg === "si" ||
     msg === "ok" ||
     msg === "confermo" ||
     msg === "procedi" ||
     msg === "vai" ||
+    msg === "annulla" ||
+    msg === "cancella" ||
     msg === "la prima" ||
     msg === "la seconda" ||
+    msg === "la terza" ||
     /^\d+$/.test(msg);
 
-  return hasDraftPatch || correctionLike;
+  return hasReservationDraftPatch(parsed) || correctionLike;
+}
+
+function looksLikeExplicitNavigationRequest(userMessage: string) {
+  const msg = normalizeUserMessage(userMessage);
+
+  if (!msg) return false;
+
+  return /\b(apri|aprimi|vai|portami|mostrami|fammi vedere|entra|naviga)\b/.test(
+    msg,
+  );
+}
+
+function looksLikeStrongSituationalOperationalRequest(userMessage: string) {
+  const msg = normalizeUserMessage(userMessage);
+
+  if (!msg) return false;
+
+  const situationalPatterns = [
+    /\bcosa devo fare adesso\b/,
+    /\bqual[’']?e la prossima cosa utile\b/,
+    /\bqual[’']?e la criticit[aà]\b/,
+    /\bdove serve attenzione\b/,
+    /\bcosa manca\b/,
+    /\bcosa controllare\b/,
+    /\bcosa devo controllare\b/,
+    /\bdove intervenire\b/,
+    /\bcome siamo messi\b/,
+    /\bdove siamo scoperti\b/,
+    /\bche devo fare qui\b/,
+    /\bcosa fare qui\b/,
+    /\bin questa pagina\b/,
+    /\bqui\b/,
+    /\badesso\b/,
+    /\bora\b/,
+    /\boggi\b/,
+  ];
+
+  return situationalPatterns.some((pattern) => pattern.test(msg));
 }
 
 function pushOperationalSignalReasonFlags(
@@ -158,19 +218,46 @@ export function decideNoraBrainDecision(args: {
     userMessage,
   );
 
-  const hasActiveReservationFlow = activeFlowType === "create_reservation";
+  const hasActiveReservationFlow = isReservationFlowType(activeFlowType);
   const reservationFollowUpLike = looksLikeReservationCorrectionOrFollowUp(
     parsed,
     userMessage,
   );
+  const explicitNavigationRequest = looksLikeExplicitNavigationRequest(
+    userMessage,
+  );
+  const strongSituationalOperationalRequest =
+    looksLikeStrongSituationalOperationalRequest(userMessage);
 
   pushOperationalSignalReasonFlags(reasonFlags, operationalSignals);
 
-  if (operationalSituationalQuestion) {
+  if (hasActiveReservationFlow) {
+    reasonFlags.push("active_reservation_flow_present");
+  }
+
+  if (explicitNavigationRequest) {
+    reasonFlags.push("explicit_navigation_request");
+  }
+
+  if (strongSituationalOperationalRequest) {
+    reasonFlags.push("strong_situational_operational_request");
+  }
+
+  const shouldSituationallyOverrideReservationFlow =
+    operationalSituationalQuestion &&
+    strongSituationalOperationalRequest &&
+    !reservationFollowUpLike;
+
+  if (shouldSituationallyOverrideReservationFlow) {
     reasonFlags.push("operational_situational_question");
+    reasonFlags.push("situational_arbitration_wins");
 
     if (hasActiveReservationFlow) {
       reasonFlags.push("suppresses_active_reservation_dominance");
+    }
+
+    if (explicitNavigationRequest) {
+      reasonFlags.push("navigation_request_subordinated_to_operational_need");
     }
 
     if (operationalPriorityDecision.priority === "director_first") {
@@ -220,6 +307,52 @@ export function decideNoraBrainDecision(args: {
       shouldSuppressReservationDominance: false,
       shouldPreferOperationalReply: false,
       primaryReason: "active_reservation_flow_should_continue",
+      reasonFlags,
+    };
+  }
+
+  if (operationalSituationalQuestion) {
+    reasonFlags.push("operational_situational_question");
+
+    if (hasActiveReservationFlow) {
+      reasonFlags.push("suppresses_active_reservation_dominance");
+    }
+
+    if (explicitNavigationRequest) {
+      reasonFlags.push("navigation_request_subordinated_to_operational_need");
+    }
+
+    if (operationalPriorityDecision.priority === "director_first") {
+      reasonFlags.push("director_priority");
+      return {
+        decisionType: "director_overview",
+        lane: "director_operational",
+        operationalPriority: operationalPriorityDecision.priority,
+        operationalSituationalQuestion: true,
+        shouldRespectActiveFlow: false,
+        shouldSuppressReservationDominance: true,
+        shouldPreferOperationalReply: true,
+        primaryReason: hasActiveReservationFlow
+          ? "situational_question_overrides_active_reservation_flow"
+          : "situational_question_prefers_director_operational_view",
+        reasonFlags,
+      };
+    }
+
+    reasonFlags.push("local_operational_priority");
+    return {
+      decisionType: "operational_situational",
+      lane: "local_operational",
+      operationalPriority: operationalPriorityDecision.priority,
+      operationalSituationalQuestion: true,
+      shouldRespectActiveFlow: false,
+      shouldSuppressReservationDominance: true,
+      shouldPreferOperationalReply: true,
+      primaryReason: hasActiveReservationFlow
+        ? "situational_question_overrides_active_reservation_flow"
+        : operationalSignals
+          ? "situational_question_prefers_local_operational_view_with_live_signals"
+          : "situational_question_prefers_local_operational_view",
       reasonFlags,
     };
   }
@@ -299,6 +432,10 @@ export function decideNoraBrainDecision(args: {
         : "local_operational_context_is_enough",
       reasonFlags,
     };
+  }
+
+  if (explicitNavigationRequest) {
+    reasonFlags.push("generic_navigation_without_stronger_operational_need");
   }
 
   reasonFlags.push("generic_fallback");
