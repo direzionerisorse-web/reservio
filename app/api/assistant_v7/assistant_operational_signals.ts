@@ -3,7 +3,7 @@
 // Layer piccolo, proprietario e riusabile per sintetizzare
 // i segnali operativi reali del turno in forma leggibile da Nora.
 
-import type { TodayOperationalStatus } from "./3_groq_and_rag";
+import type { TodayOperationalStatus } from "./assistant_today_status";
 
 export type NoraPressureLevel = "low" | "medium" | "high";
 export type NoraServiceLoad = "quiet" | "steady" | "busy" | "critical";
