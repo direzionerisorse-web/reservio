@@ -43,6 +43,18 @@ export type NoraOperationalVoiceCadence =
   | "issue_first"
   | "steady_operational";
 
+export type NoraOperationalVoiceMemory = {
+  lastProfile?: NoraOperationalVoiceProfileId | null;
+  lastCadence?: NoraOperationalVoiceCadence | null;
+  lastLead?: string | null;
+  lastActionFrame?: string | null;
+  lastModuleKey?: string | null;
+  lastPageKey?: string | null;
+  lastFocusKind?: NoraOperationalGroundingFocusKind | null;
+  lastPrimaryFocus?: string | null;
+  updatedAt?: number | null;
+};
+
 export type NoraOperationalAnswerGrounding = {
   shouldUse: boolean;
   priorityLevel: NoraOperationalAnswerPriorityLevel;
@@ -58,6 +70,9 @@ export type NoraOperationalAnswerGrounding = {
   voiceCadence: NoraOperationalVoiceCadence;
   voiceLeadLine: string | null;
   voiceActionFrameLine: string | null;
+  voiceMemoryHit: boolean;
+  leadRotationApplied: boolean;
+  leadRotationReason: string | null;
   groundedSummary: string;
   groundedAnswer: string;
   groundingFacts: string[];
@@ -80,8 +95,18 @@ type NoraOperationalVoiceProfile = {
   voiceProfileId: NoraOperationalVoiceProfileId;
   voiceCadence: NoraOperationalVoiceCadence;
   leadLine: string | null;
+  leadCandidates: string[];
   actionFrameLine: string | null;
 };
+
+type NoraOperationalLeadRotationResult = {
+  leadLine: string | null;
+  voiceMemoryHit: boolean;
+  rotationApplied: boolean;
+  rotationReason: string | null;
+};
+
+const OPERATIONAL_VOICE_MEMORY_TTL_MS = 90_000;
 
 function asNumber(value: unknown) {
   const n = Number(value);
@@ -90,6 +115,22 @@ function asNumber(value: unknown) {
 
 function safeLower(value: unknown) {
   return String(value || "").trim().toLowerCase();
+}
+
+function normalizeLeadCandidates(candidates: Array<string | null | undefined>) {
+  const seen = new Set<string>();
+  const out: string[] = [];
+
+  for (const raw of candidates) {
+    const value = String(raw || "").trim();
+    if (!value) continue;
+    const key = safeLower(value);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(value);
+  }
+
+  return out;
 }
 
 function hasStrongOperationalLane(
@@ -524,6 +565,137 @@ function resolveFocusKind(args: {
   return "stability" as const;
 }
 
+function buildWaitingLeadCandidates(
+  priorityLevel: NoraOperationalAnswerPriorityLevel,
+) {
+  return priorityLevel === "urgent"
+    ? [
+        "Qui il punto da governare subito è il flusso ingressi.",
+        "Adesso la regia va stretta soprattutto sugli ingressi.",
+        "Il primo nodo da tenere in mano qui è il ritmo degli ingressi.",
+      ]
+    : [
+        "Qui terrei il presidio soprattutto sul flusso ingressi.",
+        "Qui lavorerei prima sul ritmo degli ingressi.",
+        "Qui la leva più utile resta il flusso degli ingressi.",
+      ];
+}
+
+function buildSensitiveLeadCandidates(
+  priorityLevel: NoraOperationalAnswerPriorityLevel,
+) {
+  return priorityLevel === "urgent"
+    ? [
+        "Qui serve attenzione di servizio vera, non un controllo di facciata.",
+        "Qui conta la precisione di servizio, non la velocità da sola.",
+        "Qui il dettaglio operativo pesa subito e va presidiato bene.",
+      ]
+    : [
+        "Qui serve servizio preciso, perché il dettaglio pesa più del volume.",
+        "Qui conviene lavorare con precisione, perché il dettaglio fa la differenza.",
+        "Qui il servizio va tenuto pulito sui particolari, non solo sui numeri.",
+      ];
+}
+
+function buildIssueLeadCandidates(
+  priorityLevel: NoraOperationalAnswerPriorityLevel,
+) {
+  return priorityLevel === "urgent"
+    ? [
+        "Qui la regia giusta è chiudere subito il punto che sporca il turno.",
+        "Qui conviene intervenire subito sulla criticità che sta disturbando il turno.",
+        "Qui la prima mossa utile è ripulire il nodo che sta pesando davvero.",
+      ]
+    : [
+        "Qui conviene ripulire prima la criticità aperta che pesa di più.",
+        "Qui partirei dalla criticità che oggi ti toglie più pulizia operativa.",
+        "Qui la prima leva utile è sistemare il nodo aperto più pesante.",
+      ];
+}
+
+function buildServiceOpeningLeadCandidates(
+  priorityLevel: NoraOperationalAnswerPriorityLevel,
+) {
+  return priorityLevel === "stable"
+    ? [
+        "In apertura conviene partire ordinati dal primo collo di bottiglia probabile.",
+        "In apertura terrei il passo: prima il collo di bottiglia più plausibile, poi il resto.",
+        "In apertura lavorerei subito sul primo punto che può farti perdere ritmo.",
+      ]
+    : [
+        "In apertura non disperderei il controllo: partirei dal punto che può rallentarti subito.",
+        "In apertura andrei subito sul passaggio che rischia di frenarti per primo.",
+        "In apertura la cosa giusta è stringere prima sul punto che può sporcare la partenza.",
+      ];
+}
+
+function buildServiceClosingLeadCandidates(
+  priorityLevel: NoraOperationalAnswerPriorityLevel,
+) {
+  return priorityLevel === "urgent"
+    ? [
+        "In chiusura darei priorità a quello che rischia di lasciarti strascichi subito.",
+        "In chiusura chiuderei prima il punto che può restare aperto troppo a lungo.",
+        "In chiusura andrei subito su ciò che può lasciarti lavoro sporco dopo.",
+      ]
+    : [
+        "In chiusura conviene lasciare pulito prima il punto che può restare sospeso.",
+        "In chiusura partirei dal passaggio che può lasciarti coda operativa.",
+        "In chiusura terrei pulito prima il nodo che non deve trascinarsi oltre.",
+      ];
+}
+
+function buildLiveCoordinationLeadCandidates(
+  priorityLevel: NoraOperationalAnswerPriorityLevel,
+) {
+  return priorityLevel === "urgent"
+    ? [
+        "Dal cockpit qui farei regia stretta sul punto che sta tirando il servizio.",
+        "Dal cockpit la prima regia utile è sul punto che sta trascinando il carico.",
+        "Dal cockpit stringerei subito sul segnale che sta guidando davvero il turno.",
+      ]
+    : [
+        "Dal cockpit terrei la regia sul primo segnale che sta spostando pressione.",
+        "Dal cockpit presidiererei il segnale che adesso sta cambiando equilibrio al turno.",
+        "Dal cockpit terrei l'occhio operativo sul punto che sta muovendo la pressione.",
+      ];
+}
+
+function buildAreaLeadCandidates(args: {
+  priorityLevel: NoraOperationalAnswerPriorityLevel;
+  primaryFocus: string;
+}) {
+  const { priorityLevel, primaryFocus } = args;
+
+  return priorityLevel === "urgent"
+    ? [
+        `Qui il presidio vero parte da ${primaryFocus}.`,
+        `Qui la prima regia utile è su ${primaryFocus}.`,
+        `Qui adesso non allargherei lo sguardo: partirei da ${primaryFocus}.`,
+      ]
+    : [
+        `Qui terrei ${primaryFocus} come primo punto di regia.`,
+        `Qui metterei ${primaryFocus} come primo presidio operativo.`,
+        `Qui partirei da ${primaryFocus} prima di riallargare il quadro.`,
+      ];
+}
+
+function buildGeneralLeadCandidates(
+  priorityLevel: NoraOperationalAnswerPriorityLevel,
+) {
+  return priorityLevel === "urgent"
+    ? [
+        "Qui serve una regia corta, chiara e subito operativa.",
+        "Qui adesso conta una regia stretta e senza dispersioni.",
+        "Qui la mossa giusta è una regia rapida e concreta sul primo punto utile.",
+      ]
+    : [
+        "Qui conviene una regia ordinata, senza disperdere l'attenzione.",
+        "Qui terrei una regia pulita e ben focalizzata sul primo passaggio utile.",
+        "Qui lavorerei con ordine, senza aprire troppi fronti insieme.",
+      ];
+}
+
 function deriveOperationalVoiceProfile(args: {
   priorityLevel: NoraOperationalAnswerPriorityLevel;
   focusKind: NoraOperationalGroundingFocusKind;
@@ -536,106 +708,263 @@ function deriveOperationalVoiceProfile(args: {
   const pageKey = safeLower(uiContext?.pageKey);
 
   if (focusKind === "waiting") {
+    const leadCandidates = buildWaitingLeadCandidates(priorityLevel);
     return {
       voiceProfileId: "waiting_flow",
       voiceCadence: "flow_control",
-      leadLine:
-        priorityLevel === "urgent"
-          ? "Qui il punto da governare subito è il flusso ingressi."
-          : "Qui terrei il presidio soprattutto sul flusso ingressi.",
+      leadLine: leadCandidates[0] || null,
+      leadCandidates,
       actionFrameLine:
         "Lavora prima sul ritmo di ingresso e solo dopo riallinea il resto del turno.",
     } satisfies NoraOperationalVoiceProfile;
   }
 
   if (focusKind === "special_notes") {
+    const leadCandidates = buildSensitiveLeadCandidates(priorityLevel);
     return {
       voiceProfileId: "sensitive_attention",
       voiceCadence: "sensitive_service",
-      leadLine:
-        priorityLevel === "urgent"
-          ? "Qui serve attenzione di servizio vera, non un controllo di facciata."
-          : "Qui serve servizio preciso, perché il dettaglio pesa più del volume.",
+      leadLine: leadCandidates[0] || null,
+      leadCandidates,
       actionFrameLine:
         "Presidia prima accoglienza, richieste speciali e preparazione del reparto coinvolto.",
     } satisfies NoraOperationalVoiceProfile;
   }
 
   if (focusKind === "issues") {
+    const leadCandidates = buildIssueLeadCandidates(priorityLevel);
     return {
       voiceProfileId: "issue_control",
       voiceCadence: "issue_first",
-      leadLine:
-        priorityLevel === "urgent"
-          ? "Qui la regia giusta è chiudere subito il punto che sporca il turno."
-          : "Qui conviene ripulire prima la criticità aperta che pesa di più.",
+      leadLine: leadCandidates[0] || null,
+      leadCandidates,
       actionFrameLine:
         "Chiudi il nodo principale e poi verifica subito l'effetto sul resto del servizio.",
     } satisfies NoraOperationalVoiceProfile;
   }
 
   if (moduleKey === "service_start" || pageKey === "service_start") {
+    const leadCandidates = buildServiceOpeningLeadCandidates(priorityLevel);
     return {
       voiceProfileId: "service_opening",
       voiceCadence: "opening_brief",
-      leadLine:
-        priorityLevel === "stable"
-          ? "In apertura conviene partire ordinati dal primo collo di bottiglia probabile."
-          : "In apertura non disperderei il controllo: partirei dal punto che può rallentarti subito.",
+      leadLine: leadCandidates[0] || null,
+      leadCandidates,
       actionFrameLine:
         "Apri bene il turno sul punto più sensibile e poi allarga il presidio al resto del servizio.",
     } satisfies NoraOperationalVoiceProfile;
   }
 
   if (moduleKey === "service_end" || pageKey === "service_end") {
+    const leadCandidates = buildServiceClosingLeadCandidates(priorityLevel);
     return {
       voiceProfileId: "service_closing",
       voiceCadence: "closing_clean",
-      leadLine:
-        priorityLevel === "urgent"
-          ? "In chiusura darei priorità a quello che rischia di lasciarti strascichi subito."
-          : "In chiusura conviene lasciare pulito prima il punto che può restare sospeso.",
+      leadLine: leadCandidates[0] || null,
+      leadCandidates,
       actionFrameLine:
         "Chiudi prima il passaggio più delicato e poi fai un ultimo riallineamento del turno.",
     } satisfies NoraOperationalVoiceProfile;
   }
 
   if (moduleKey === "cockpit_live" || pageKey === "cockpit_live") {
+    const leadCandidates = buildLiveCoordinationLeadCandidates(priorityLevel);
     return {
       voiceProfileId: "live_coordination",
       voiceCadence: "live_regia",
-      leadLine:
-        priorityLevel === "urgent"
-          ? "Dal cockpit qui farei regia stretta sul punto che sta tirando il servizio."
-          : "Dal cockpit terrei la regia sul primo segnale che sta spostando pressione.",
+      leadLine: leadCandidates[0] || null,
+      leadCandidates,
       actionFrameLine:
         "Leggi il turno come regia viva: presidia il punto dominante e poi ricontrolla dove si sposta il carico.",
     } satisfies NoraOperationalVoiceProfile;
   }
 
   if (focusKind === "area" && primaryFocus) {
+    const leadCandidates = buildAreaLeadCandidates({
+      priorityLevel,
+      primaryFocus,
+    });
     return {
       voiceProfileId: "general_operational",
       voiceCadence: "steady_operational",
-      leadLine:
-        priorityLevel === "urgent"
-          ? `Qui il presidio vero parte da ${primaryFocus}.`
-          : `Qui terrei ${primaryFocus} come primo punto di regia.`,
+      leadLine: leadCandidates[0] || null,
+      leadCandidates,
       actionFrameLine:
         "Sistema prima il punto più vivo e solo dopo riallarga lo sguardo sul quadro generale.",
     } satisfies NoraOperationalVoiceProfile;
   }
 
+  const leadCandidates = buildGeneralLeadCandidates(priorityLevel);
+
   return {
     voiceProfileId: "general_operational",
     voiceCadence: "steady_operational",
-    leadLine:
-      priorityLevel === "urgent"
-        ? "Qui serve una regia corta, chiara e subito operativa."
-        : "Qui conviene una regia ordinata, senza disperdere l'attenzione.",
+    leadLine: leadCandidates[0] || null,
+    leadCandidates,
     actionFrameLine:
       "Prendi il primo punto utile, sistemalo bene e poi continua con un controllo pulito del servizio.",
   } satisfies NoraOperationalVoiceProfile;
+}
+
+function isVoiceMemoryFresh(
+  voiceMemory?: NoraOperationalVoiceMemory | null,
+  now = Date.now(),
+) {
+  const updatedAt = asNumber(voiceMemory?.updatedAt);
+  if (updatedAt <= 0) return false;
+  return now - updatedAt <= OPERATIONAL_VOICE_MEMORY_TTL_MS;
+}
+
+function isSameOperationalVoiceContext(args: {
+  voiceProfile: NoraOperationalVoiceProfile;
+  focusKind: NoraOperationalGroundingFocusKind;
+  primaryFocus: string | null;
+  uiContext?: AssistantUiContext | null;
+  voiceMemory?: NoraOperationalVoiceMemory | null;
+}) {
+  const { voiceProfile, focusKind, primaryFocus, uiContext, voiceMemory } = args;
+
+  const currentModuleKey = safeLower(uiContext?.moduleKey);
+  const currentPageKey = safeLower(uiContext?.pageKey);
+
+  const sameProfile =
+    safeLower(voiceMemory?.lastProfile) ===
+    safeLower(voiceProfile.voiceProfileId);
+
+  const sameCadence =
+    safeLower(voiceMemory?.lastCadence) ===
+    safeLower(voiceProfile.voiceCadence);
+
+  const sameModule =
+    safeLower(voiceMemory?.lastModuleKey) === currentModuleKey;
+
+  const samePage = safeLower(voiceMemory?.lastPageKey) === currentPageKey;
+
+  const sameFocusKind =
+    safeLower(voiceMemory?.lastFocusKind) === safeLower(focusKind);
+
+  const samePrimaryFocus =
+    safeLower(voiceMemory?.lastPrimaryFocus) === safeLower(primaryFocus);
+
+  if (!sameProfile) return false;
+  if (!sameCadence) return false;
+
+  if (sameModule || samePage) return true;
+  if (sameFocusKind && samePrimaryFocus) return true;
+  if (sameFocusKind && !primaryFocus) return true;
+
+  return false;
+}
+
+function pickRotatedOperationalLead(args: {
+  voiceProfile: NoraOperationalVoiceProfile;
+  focusKind: NoraOperationalGroundingFocusKind;
+  primaryFocus: string | null;
+  uiContext?: AssistantUiContext | null;
+  voiceMemory?: NoraOperationalVoiceMemory | null;
+}): NoraOperationalLeadRotationResult {
+  const { voiceProfile, focusKind, primaryFocus, uiContext, voiceMemory } = args;
+
+  const leadCandidates = normalizeLeadCandidates([
+    voiceProfile.leadLine,
+    ...voiceProfile.leadCandidates,
+  ]);
+
+  const defaultLead = leadCandidates[0] || null;
+
+  if (!defaultLead) {
+    return {
+      leadLine: null,
+      voiceMemoryHit: false,
+      rotationApplied: false,
+      rotationReason: null,
+    };
+  }
+
+  if (!isVoiceMemoryFresh(voiceMemory)) {
+    return {
+      leadLine: defaultLead,
+      voiceMemoryHit: false,
+      rotationApplied: false,
+      rotationReason: null,
+    };
+  }
+
+  const sameContext = isSameOperationalVoiceContext({
+    voiceProfile,
+    focusKind,
+    primaryFocus,
+    uiContext,
+    voiceMemory,
+  });
+
+  if (!sameContext) {
+    return {
+      leadLine: defaultLead,
+      voiceMemoryHit: false,
+      rotationApplied: false,
+      rotationReason: null,
+    };
+  }
+
+  const lastLead = String(voiceMemory?.lastLead || "").trim();
+  if (!lastLead) {
+    return {
+      leadLine: defaultLead,
+      voiceMemoryHit: true,
+      rotationApplied: false,
+      rotationReason: "same_context_without_last_lead",
+    };
+  }
+
+  const lastLeadIndex = leadCandidates.findIndex(
+    (candidate) => safeLower(candidate) === safeLower(lastLead),
+  );
+
+  if (lastLeadIndex < 0) {
+    const alternativeLead =
+      leadCandidates.find(
+        (candidate) => safeLower(candidate) !== safeLower(lastLead),
+      ) || defaultLead;
+
+    return {
+      leadLine: alternativeLead,
+      voiceMemoryHit: true,
+      rotationApplied: safeLower(alternativeLead) !== safeLower(defaultLead),
+      rotationReason:
+        safeLower(alternativeLead) !== safeLower(defaultLead)
+          ? "same_context_rotate_from_non_candidate_last_lead"
+          : "same_context_default_lead_kept",
+    };
+  }
+
+  if (leadCandidates.length <= 1) {
+    return {
+      leadLine: defaultLead,
+      voiceMemoryHit: true,
+      rotationApplied: false,
+      rotationReason: "same_context_single_candidate",
+    };
+  }
+
+  const rotatedLead =
+    leadCandidates[(lastLeadIndex + 1) % leadCandidates.length] || defaultLead;
+
+  if (safeLower(rotatedLead) === safeLower(lastLead)) {
+    return {
+      leadLine: defaultLead,
+      voiceMemoryHit: true,
+      rotationApplied: false,
+      rotationReason: "same_context_rotation_not_needed",
+    };
+  }
+
+  return {
+    leadLine: rotatedLead,
+    voiceMemoryHit: true,
+    rotationApplied: true,
+    rotationReason: "same_context_rotate_next_candidate",
+  };
 }
 
 function buildGroundingFacts(args: {
@@ -644,9 +973,22 @@ function buildGroundingFacts(args: {
   todayStatus?: TodayOperationalStatusLike;
   uiContext?: AssistantUiContext | null;
   voiceProfile: NoraOperationalVoiceProfile;
+  voiceLeadLine: string | null;
+  voiceMemoryHit: boolean;
+  leadRotationApplied: boolean;
+  leadRotationReason: string | null;
 }) {
-  const { operationalSignals, primaryArea, todayStatus, uiContext, voiceProfile } =
-    args;
+  const {
+    operationalSignals,
+    primaryArea,
+    todayStatus,
+    uiContext,
+    voiceProfile,
+    voiceLeadLine,
+    voiceMemoryHit,
+    leadRotationApplied,
+    leadRotationReason,
+  } = args;
   const facts: string[] = [];
 
   facts.push(`service_load=${operationalSignals.serviceLoad}`);
@@ -685,6 +1027,17 @@ function buildGroundingFacts(args: {
   facts.push(`voice_profile=${voiceProfile.voiceProfileId}`);
   facts.push(`voice_cadence=${voiceProfile.voiceCadence}`);
 
+  if (voiceLeadLine) {
+    facts.push(`voice_lead=${voiceLeadLine}`);
+  }
+
+  facts.push(`voice_memory_hit=${voiceMemoryHit ? "yes" : "no"}`);
+  facts.push(`lead_rotation_applied=${leadRotationApplied ? "yes" : "no"}`);
+
+  if (leadRotationReason) {
+    facts.push(`lead_rotation_reason=${leadRotationReason}`);
+  }
+
   return facts;
 }
 
@@ -697,6 +1050,9 @@ function buildPromptBlock(args: {
   afterThisLine: string | null;
   moduleContextLine: string | null;
   voiceProfile: NoraOperationalVoiceProfile;
+  voiceLeadLine: string | null;
+  leadRotationApplied: boolean;
+  leadRotationReason: string | null;
   groundingFacts: string[];
 }) {
   const lines: string[] = [];
@@ -709,18 +1065,27 @@ function buildPromptBlock(args: {
   lines.push(
     "- Varia la voce finale in modo coerente con il contesto operativo, ma senza teatralità o frasi decorative.",
   );
+  lines.push(
+    "- Se il contesto operativo è molto vicino al messaggio precedente, evita di riaprire con lo stesso lead quando hai alternative equivalenti.",
+  );
 
   lines.push(`PRIORITA_BASE: ${args.priorityLabel}`);
   lines.push(`FOCUS_PRINCIPALE: ${args.primaryFocus || "presidio generale"}`);
   lines.push(`VOICE_PROFILE: ${args.voiceProfile.voiceProfileId}`);
   lines.push(`VOICE_CADENCE: ${args.voiceProfile.voiceCadence}`);
 
-  if (args.voiceProfile.leadLine) {
-    lines.push(`VOICE_LEAD: ${args.voiceProfile.leadLine}`);
+  if (args.voiceLeadLine) {
+    lines.push(`VOICE_LEAD: ${args.voiceLeadLine}`);
   }
 
   if (args.voiceProfile.actionFrameLine) {
     lines.push(`VOICE_ACTION_FRAME: ${args.voiceProfile.actionFrameLine}`);
+  }
+
+  lines.push(`VOICE_LEAD_ROTATION_APPLIED: ${args.leadRotationApplied ? "yes" : "no"}`);
+
+  if (args.leadRotationReason) {
+    lines.push(`VOICE_LEAD_ROTATION_REASON: ${args.leadRotationReason}`);
   }
 
   if (args.moduleContextLine) {
@@ -758,11 +1123,13 @@ export function buildOperationalAnswerGrounding(args: {
   operationalSignals?: NoraOperationalSignals | null;
   todayStatus?: TodayOperationalStatusLike;
   uiContext?: AssistantUiContext | null;
+  voiceMemory?: NoraOperationalVoiceMemory | null;
 }): NoraOperationalAnswerGrounding {
   const brainDecision = args.brainDecision ?? null;
   const operationalSignalsInput = args.operationalSignals ?? null;
   const todayStatus = args.todayStatus ?? null;
   const uiContext = args.uiContext ?? null;
+  const voiceMemory = args.voiceMemory ?? null;
 
   const fallback: NoraOperationalAnswerGrounding = {
     shouldUse: false,
@@ -779,6 +1146,9 @@ export function buildOperationalAnswerGrounding(args: {
     voiceCadence: "steady_operational",
     voiceLeadLine: null,
     voiceActionFrameLine: null,
+    voiceMemoryHit: false,
+    leadRotationApplied: false,
+    leadRotationReason: null,
     groundedSummary: "",
     groundedAnswer: "",
     groundingFacts: [],
@@ -901,17 +1271,31 @@ export function buildOperationalAnswerGrounding(args: {
     uiContext,
   });
 
+  const leadRotation = pickRotatedOperationalLead({
+    voiceProfile,
+    focusKind,
+    primaryFocus,
+    uiContext,
+    voiceMemory,
+  });
+
+  const voiceLeadLine = leadRotation.leadLine;
+
   const groundingFacts = buildGroundingFacts({
     operationalSignals,
     primaryArea,
     todayStatus,
     uiContext,
     voiceProfile,
+    voiceLeadLine,
+    voiceMemoryHit: leadRotation.voiceMemoryHit,
+    leadRotationApplied: leadRotation.rotationApplied,
+    leadRotationReason: leadRotation.rotationReason,
   });
 
   const groundedSummary = [
     priorityLabel,
-    voiceProfile.leadLine,
+    voiceLeadLine,
     moduleContextLine,
     reasonLine,
     riskLine,
@@ -921,7 +1305,7 @@ export function buildOperationalAnswerGrounding(args: {
     .join(" ");
 
   const groundedAnswer = [
-    voiceProfile.leadLine,
+    voiceLeadLine,
     priorityLabel,
     moduleContextLine ? `Contesto: ${moduleContextLine}` : null,
     reasonLine ? `Perché adesso: ${reasonLine}` : null,
@@ -944,6 +1328,9 @@ export function buildOperationalAnswerGrounding(args: {
     afterThisLine,
     moduleContextLine,
     voiceProfile,
+    voiceLeadLine,
+    leadRotationApplied: leadRotation.rotationApplied,
+    leadRotationReason: leadRotation.rotationReason,
     groundingFacts,
   });
 
@@ -960,8 +1347,11 @@ export function buildOperationalAnswerGrounding(args: {
     moduleContextLine,
     voiceProfileId: voiceProfile.voiceProfileId,
     voiceCadence: voiceProfile.voiceCadence,
-    voiceLeadLine: voiceProfile.leadLine,
+    voiceLeadLine,
     voiceActionFrameLine: voiceProfile.actionFrameLine,
+    voiceMemoryHit: leadRotation.voiceMemoryHit,
+    leadRotationApplied: leadRotation.rotationApplied,
+    leadRotationReason: leadRotation.rotationReason,
     groundedSummary,
     groundedAnswer,
     groundingFacts,

@@ -49,6 +49,7 @@ import {
 import {
   buildOperationalAnswerGrounding,
   type NoraOperationalAnswerGrounding,
+  type NoraOperationalVoiceMemory,
 } from "./assistant_operational_answer_grounding";
 
 import {
@@ -2131,6 +2132,66 @@ type UnifiedTutorContext = {
   responseLanePromptDirective: string;
 };
 
+type LocalOperationalVoiceMemoryState = {
+  key: string;
+  memory: NoraOperationalVoiceMemory;
+};
+
+const localOperationalVoiceMemoryByConversation = new Map<
+  string,
+  LocalOperationalVoiceMemoryState
+>();
+
+function buildOperationalVoiceMemoryConversationKey(args: {
+  restaurantId?: string | null;
+  sessionId?: string | null;
+}) {
+  const restaurantId = String(args.restaurantId || "").trim() || "no_restaurant";
+  const sessionId = String(args.sessionId || "").trim() || "no_session";
+  return `${restaurantId}::${sessionId}`;
+}
+
+function readLocalOperationalVoiceMemory(args: {
+  restaurantId?: string | null;
+  sessionId?: string | null;
+}): NoraOperationalVoiceMemory | null {
+  const key = buildOperationalVoiceMemoryConversationKey(args);
+  const hit = localOperationalVoiceMemoryByConversation.get(key);
+  return hit?.memory || null;
+}
+
+function writeLocalOperationalVoiceMemory(args: {
+  restaurantId?: string | null;
+  sessionId?: string | null;
+  uiContext?: AssistantUiContext | null;
+  grounding?: NoraOperationalAnswerGrounding | null;
+}) {
+  const grounding = args.grounding ?? null;
+  if (!grounding?.shouldUse) return;
+
+  const uiContext = sanitizeUiContext(args.uiContext ?? null);
+
+  const memory: NoraOperationalVoiceMemory = {
+    lastProfile: grounding.voiceProfileId,
+    lastCadence: grounding.voiceCadence,
+    lastLead: grounding.voiceLeadLine || null,
+    lastActionFrame: grounding.voiceActionFrameLine || null,
+    lastModuleKey: String(uiContext?.moduleKey || "").trim() || null,
+    lastPageKey: String(uiContext?.pageKey || "").trim() || null,
+    lastFocusKind: grounding.focusKind,
+    lastPrimaryFocus: grounding.primaryFocus || null,
+    updatedAt: Date.now(),
+  };
+
+  const key = buildOperationalVoiceMemoryConversationKey(args);
+
+  localOperationalVoiceMemoryByConversation.set(key, {
+    key,
+    memory,
+  });
+}
+
+
 function getReservationGuests(r: any): number {
   if (typeof r.pax === "number" && !Number.isNaN(r.pax) && r.pax > 0) {
     return r.pax;
@@ -3422,12 +3483,18 @@ export async function processUserMessageWithGroqBrain(
       brainDecision.operationalSituationalQuestion;
   }
 
+    const localOperationalVoiceMemory = readLocalOperationalVoiceMemory({
+    restaurantId,
+    sessionId,
+  });
+
   const operationalAnswerGrounding: NoraOperationalAnswerGrounding =
     buildOperationalAnswerGrounding({
       brainDecision,
       operationalSignals: unified.operationalSignals,
       todayStatus: unified.todayStatus,
       uiContext,
+      voiceMemory: localOperationalVoiceMemory,
     });
 
   const shouldForceGroundedOperationalAnswer =
@@ -3580,6 +3647,12 @@ export async function processUserMessageWithGroqBrain(
           operationalAnswerGrounding.voiceLeadLine || null,
         operationalGroundingVoiceActionFrame:
           operationalAnswerGrounding.voiceActionFrameLine || null,
+        operationalGroundingVoiceMemoryHit:
+          operationalAnswerGrounding.voiceMemoryHit,
+        operationalGroundingLeadRotationApplied:
+          operationalAnswerGrounding.leadRotationApplied,
+        operationalGroundingLeadRotationReason:
+          operationalAnswerGrounding.leadRotationReason || null,
         contextLayersUsed,
         operationalPriority: unified.operationalPriority,
         operationalPriorityReason: unified.operationalPriorityReason,
@@ -3601,6 +3674,16 @@ export async function processUserMessageWithGroqBrain(
         forcedGroundedOperationalAnswer: shouldForceGroundedOperationalAnswer,
       },
     );
+
+    if (operationalAnswerGrounding.shouldUse) {
+      writeLocalOperationalVoiceMemory({
+        restaurantId,
+        sessionId,
+        uiContext,
+        grounding: operationalAnswerGrounding,
+      });
+    }
+
 
     notificationManager.addAlert(
       "warning",
@@ -3653,6 +3736,12 @@ export async function processUserMessageWithGroqBrain(
           operationalAnswerGrounding.voiceLeadLine || null,
         operational_grounding_voice_action_frame:
           operationalAnswerGrounding.voiceActionFrameLine || null,
+        operational_grounding_voice_memory_hit:
+          operationalAnswerGrounding.voiceMemoryHit,
+        operational_grounding_lead_rotation_applied:
+          operationalAnswerGrounding.leadRotationApplied,
+        operational_grounding_lead_rotation_reason:
+          operationalAnswerGrounding.leadRotationReason || null,
         forced_grounded_operational_answer:
           shouldForceGroundedOperationalAnswer,
         context_layers_used: routingLogMeta.contextLayersUsed,
@@ -3774,6 +3863,12 @@ export async function processUserMessageWithGroqBrain(
       operationalAnswerGrounding.voiceLeadLine || null,
     operationalGroundingVoiceActionFrame:
       operationalAnswerGrounding.voiceActionFrameLine || null,
+    operationalGroundingVoiceMemoryHit:
+      operationalAnswerGrounding.voiceMemoryHit,
+    operationalGroundingLeadRotationApplied:
+      operationalAnswerGrounding.leadRotationApplied,
+    operationalGroundingLeadRotationReason:
+      operationalAnswerGrounding.leadRotationReason || null,
     forcedGroundedOperationalAnswer: shouldForceGroundedOperationalAnswer,
     operationalAnswerShapedLocally:
       operationalAnswerShapingState.shapedLocally,
@@ -3977,6 +4072,16 @@ export async function processUserMessageWithGroqBrain(
 
   const reply = buildReply(finalAnswer, finalAction, meta);
 
+  if (operationalAnswerGrounding.shouldUse && !isReservationIntentNow) {
+    writeLocalOperationalVoiceMemory({
+      restaurantId,
+      sessionId,
+      uiContext,
+      grounding: operationalAnswerGrounding,
+    });
+  }
+
+
   await safeLogInteraction(
     normalizedUserMessage,
     reply.answer,
@@ -4031,6 +4136,12 @@ export async function processUserMessageWithGroqBrain(
         operationalAnswerGrounding.voiceLeadLine || null,
       operational_grounding_voice_action_frame:
         operationalAnswerGrounding.voiceActionFrameLine || null,
+      operational_grounding_voice_memory_hit:
+        operationalAnswerGrounding.voiceMemoryHit,
+      operational_grounding_lead_rotation_applied:
+        operationalAnswerGrounding.leadRotationApplied,
+      operational_grounding_lead_rotation_reason:
+        operationalAnswerGrounding.leadRotationReason || null,
       forced_grounded_operational_answer:
         shouldForceGroundedOperationalAnswer,
       operational_answer_shaped_locally:
@@ -4073,6 +4184,12 @@ export async function processUserMessageWithGroqBrain(
     ragContext: [
       unified.responseLanePromptDirective,
       operationalAnswerGrounding.promptBlock,
+      operationalAnswerGrounding.voiceLeadLine
+        ? `VOICE_LEAD_RUNTIME: ${operationalAnswerGrounding.voiceLeadLine}`
+        : "",
+      operationalAnswerGrounding.leadRotationReason
+        ? `VOICE_LEAD_ROTATION_REASON_RUNTIME: ${operationalAnswerGrounding.leadRotationReason}`
+        : "",
       unified.directorContextText,
       unified.memoryContextText,
       unified.operationalSignals?.shortSummary || "",
