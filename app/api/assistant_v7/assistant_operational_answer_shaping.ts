@@ -48,6 +48,16 @@ function startsWithAny(text: string, prefixes: string[]) {
   return prefixes.some((prefix) => normalized.startsWith(normalizeOperationalAnswerText(prefix)));
 }
 
+function isStableNoCriticalityLabel(value: string | null | undefined) {
+  const normalized = normalizeOperationalAnswerText(value);
+  if (!normalized) return false;
+
+  return (
+    normalized.includes("quadro stabile") &&
+    normalized.includes("nessuna criticità forte aperta")
+  );
+}
+
 function buildPriorityFrameLine(args: {
   grounding: NoraOperationalAnswerGrounding;
 }) {
@@ -62,10 +72,6 @@ function buildPriorityFrameLine(args: {
       return ensureSentence(`La priorità adesso è ${primaryFocus}`);
     }
 
-    if (priorityLabel) {
-      return ensureSentence(`La priorità adesso è tenere ${priorityLabel} come primo presidio`);
-    }
-
     if (focusKind === "waiting") {
       return "La priorità adesso è tenere la lista d'attesa sotto controllo stretto.";
     }
@@ -78,16 +84,16 @@ function buildPriorityFrameLine(args: {
       return "La priorità adesso è presidiare le note sensibili che possono creare errore operativo.";
     }
 
+    if (priorityLabel) {
+      return ensureSentence(`La priorità adesso è tenere ${priorityLabel} come primo presidio`);
+    }
+
     return "La priorità adesso è presidiare il punto che può sporcarti il servizio per primo.";
   }
 
   if (priorityLevel === "attention") {
     if (primaryFocus) {
       return ensureSentence(`Il primo punto da tenere in mano bene è ${primaryFocus}`);
-    }
-
-    if (priorityLabel) {
-      return ensureSentence(`Il primo punto da tenere in mano bene è ${priorityLabel}`);
     }
 
     if (focusKind === "waiting") {
@@ -98,6 +104,14 @@ function buildPriorityFrameLine(args: {
       return "Il primo punto da tenere in mano bene è la criticità aperta che può allargarsi nel turno.";
     }
 
+    if (focusKind === "special_notes") {
+      return "Il primo punto da tenere in mano bene sono le note sensibili che possono crearti errore più avanti.";
+    }
+
+    if (priorityLabel) {
+      return ensureSentence(`Il primo punto da tenere in mano bene è ${priorityLabel}`);
+    }
+
     return "Il primo punto da tenere in mano bene è il segnale operativo più sensibile del momento.";
   }
 
@@ -105,11 +119,15 @@ function buildPriorityFrameLine(args: {
     return ensureSentence(`Terrei ${primaryFocus} come primo punto di presidio`);
   }
 
+  if (isStableNoCriticalityLabel(priorityLabel)) {
+    return "";
+  }
+
   if (priorityLabel) {
     return ensureSentence(`Terrei ${priorityLabel} come primo punto di presidio`);
   }
 
-  return "Terrei come primo presidio il segnale che può cambiare ritmo al servizio.";
+  return "";
 }
 
 function buildCriticalLine(args: {
@@ -118,6 +136,12 @@ function buildCriticalLine(args: {
   const grounding = args.grounding;
   const riskLine = ensureSentence(grounding.riskLine);
   const reasonLine = ensureSentence(grounding.reasonLine);
+
+  if (grounding.priorityLevel === "stable") {
+    if (reasonLine) return reasonLine;
+    if (riskLine) return riskLine;
+    return "";
+  }
 
   if (riskLine) {
     if (
@@ -160,6 +184,27 @@ function buildImmediateActionLine(args: {
   const grounding = args.grounding;
   const actionFrame = ensureSentence(grounding.voiceActionFrameLine);
   const nextAction = ensureSentence(grounding.nextActionLine);
+
+  if (grounding.priorityLevel === "stable") {
+    if (nextAction) {
+      if (
+        startsWithAny(nextAction, [
+          "il primo controllo utile",
+          "dal cockpit il primo controllo utile",
+        ])
+      ) {
+        return nextAction;
+      }
+
+      return `Il primo controllo utile adesso è ${nextAction}`;
+    }
+
+    if (actionFrame) {
+      return `Fai così: ${actionFrame}`;
+    }
+
+    return "";
+  }
 
   if (actionFrame && nextAction) {
     return `Fai così: ${actionFrame} ${nextAction}`;
@@ -266,7 +311,8 @@ function looksWeakForGroundedOperationalAnswer(args: {
   const mentionsImmediateAction =
     normalized.includes("fai subito") ||
     normalized.includes("fai così") ||
-    normalized.includes("impostazione immediata");
+    normalized.includes("impostazione immediata") ||
+    normalized.includes("il primo controllo utile");
   const mentionsVerificationStep =
     normalized.includes("subito dopo") ||
     normalized.includes("dopo questo") ||
@@ -342,15 +388,15 @@ export function buildGroundedOperationalNaturalAnswer(args: {
   } else {
     if (moduleKey === "cockpit_live" || pageKey === "cockpit_live") {
       openingLine =
-        "Il quadro per ora è gestibile. Dal cockpit terrei una regia pulita sul primo segnale che può cambiare direzione al turno.";
+        "Il quadro per ora è gestibile. Dal cockpit partirei dal primo controllo che può cambiare ritmo al turno.";
     } else if (moduleKey === "service_start" || pageKey === "service_start") {
       openingLine =
-        "Il quadro per ora è regolare. In apertura conviene partire dal primo collo di bottiglia probabile e non disperdere i controlli.";
+        "Il quadro per ora è regolare. In apertura conviene partire dal primo controllo davvero utile, senza aprire tutto insieme.";
     } else if (primaryFocus) {
-      openingLine = `Il quadro per ora è sotto controllo, ma terrei ${primaryFocus} come primo punto di presidio.`;
+      openingLine = `Il quadro per ora è sotto controllo. Terrei ${primaryFocus} come primo punto di verifica utile.`;
     } else {
       openingLine =
-        "Il quadro per ora è sotto controllo, ma conviene restare ordinati sul primo punto che può cambiare passo al servizio.";
+        "In questo momento non vedo una criticità forte aperta. Partirei dal primo controllo utile vero, senza inventare urgenze.";
     }
   }
 
@@ -422,7 +468,8 @@ export function shapeGroundedOperationalFinalAnswer(args: {
     !textIncludesLooseTerm(modelAnswer, grounding.voiceActionFrameLine) &&
     !normalizedModelAnswer.includes("impostazione di regia") &&
     !normalizedModelAnswer.includes("regia") &&
-    !normalizedModelAnswer.includes("fai così");
+    !normalizedModelAnswer.includes("fai così") &&
+    grounding.priorityLevel !== "stable";
 
   if (shouldAppendVoiceFrame) {
     return {
