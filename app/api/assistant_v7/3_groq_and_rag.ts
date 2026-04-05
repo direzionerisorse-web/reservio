@@ -68,6 +68,12 @@ import {
   getDirectorContextDate,
   type DirectorContextSnapshot,
 } from "./assistant_director_context";
+
+import {
+  fetchRagContext,
+  type RagChunk,
+} from "./assistant_rag_runtime";
+
 import {
   buildOperationalFallbackReply,
   buildReservationContextAction,
@@ -173,17 +179,6 @@ const GROQ_EMBEDDINGS_ENABLED =
 const DEFAULT_GROQ_EMBEDDINGS_MODEL =
   process.env.GROQ_EMBEDDINGS_MODEL || ""; // vuoto = disabilitato
 
-const RAG_RPC_FUNCTION =
-  process.env.RAG_RPC_FUNCTION || "match_assistant_knowledge";
-
-/**
- * fallback “testuale” (se presente nel DB)
- * Se non esiste, fail-soft e RAG = vuoto
- */
-const RAG_RPC_FUNCTION_TEXT =
-  process.env.RAG_RPC_FUNCTION_TEXT || "match_assistant_knowledge_text";
-
-const RAG_MAX_CHUNKS = Number(process.env.RAG_MAX_CHUNKS || 6);
 
 // Supabase service role (server)
 const SUPABASE_URL =
@@ -287,123 +282,6 @@ async function createGroqEmbedding(input: string): Promise<number[] | null> {
   } catch (err) {
     console.error("createGroqEmbedding error:", err);
     return null;
-  }
-}
-
-// ============================================================
-// RAG: Recupero contesto (tenant-aware) + fallback text
-// ============================================================
-
-interface RagChunk {
-  id?: string;
-  content: string;
-  source?: string | null;
-  metadata?: any;
-  score?: number;
-}
-
-function buildContextText(chunks: RagChunk[]): string {
-  return chunks.map((c, idx) => `[[DOC_${idx + 1}]]\n${c.content}`).join("\n\n");
-}
-
-function normalizeRagRowsToChunks(data: any): RagChunk[] {
-  const chunks: RagChunk[] = [];
-  if (!Array.isArray(data)) return chunks;
-
-  for (const row of data) {
-    chunks.push({
-      id: row.id ?? row.doc_id ?? undefined,
-      content: row.content ?? row.chunk ?? "",
-      source: row.source ?? row.path ?? null,
-      metadata: row.metadata ?? null,
-      score: row.score ?? row.similarity ?? undefined,
-    });
-  }
-
-  return chunks.filter((c) => String(c.content || "").trim().length > 0);
-}
-
-async function tryRagRpcEmbedding(opts: {
-  sb: ReturnType<typeof sbAdmin>;
-  embedding: number[];
-  restaurantId?: string | null;
-}): Promise<RagChunk[]> {
-  const rpcArgs: any = {
-    query_embedding: opts.embedding,
-    match_count: RAG_MAX_CHUNKS,
-    match_threshold: 0.75,
-  };
-  if (opts.restaurantId) rpcArgs.restaurant_id = opts.restaurantId;
-
-  const { data, error } = await opts.sb.rpc(RAG_RPC_FUNCTION, rpcArgs);
-  if (error) {
-    console.warn("RAG RPC embedding error (ignored):", error.message);
-    return [];
-  }
-  return normalizeRagRowsToChunks(data);
-}
-
-/**
- * Fallback testuale:
- * 1) prova RAG_RPC_FUNCTION_TEXT (se la hai creata)
- * 2) altrimenti prova la stessa RAG_RPC_FUNCTION ma con query_text (se la funzione lo supporta)
- * 3) se fallisce, ritorna vuoto (fail-soft)
- */
-async function tryRagRpcText(opts: {
-  sb: ReturnType<typeof sbAdmin>;
-  query: string;
-  restaurantId?: string | null;
-}): Promise<RagChunk[]> {
-  const rpcArgsText: any = {
-    query_text: opts.query,
-    match_count: RAG_MAX_CHUNKS,
-    match_threshold: 0.0,
-  };
-  if (opts.restaurantId) rpcArgsText.restaurant_id = opts.restaurantId;
-
-  try {
-    const { data, error } = await opts.sb.rpc(
-      RAG_RPC_FUNCTION_TEXT,
-      rpcArgsText,
-    );
-    if (!error) return normalizeRagRowsToChunks(data);
-    console.warn("RAG RPC text error (ignored):", error.message);
-  } catch (e) {
-    console.warn("RAG RPC text call failed (ignored):", e);
-  }
-
-  try {
-    const { data, error } = await opts.sb.rpc(RAG_RPC_FUNCTION, rpcArgsText);
-    if (!error) return normalizeRagRowsToChunks(data);
-    console.warn("RAG RPC fallback query_text error (ignored):", error.message);
-  } catch (e) {
-    console.warn("RAG RPC fallback query_text call failed (ignored):", e);
-  }
-
-  return [];
-}
-
-export async function fetchRagContext(
-  query: string,
-  opts?: { restaurantId?: string | null },
-): Promise<{ contextText: string; chunks: RagChunk[] }> {
-  try {
-    const sb = sbAdmin();
-    const restaurantId = opts?.restaurantId ?? null;
-
-    const embedding = await createGroqEmbedding(query);
-    if (embedding && embedding.length) {
-      const chunks = await tryRagRpcEmbedding({ sb, embedding, restaurantId });
-      const contextText = chunks.length ? buildContextText(chunks) : "";
-      return { contextText, chunks };
-    }
-
-    const chunksText = await tryRagRpcText({ sb, query, restaurantId });
-    const contextText = chunksText.length ? buildContextText(chunksText) : "";
-    return { contextText, chunks: chunksText };
-  } catch (err) {
-    console.warn("fetchRagContext error (ignored):", err);
-    return { contextText: "", chunks: [] };
   }
 }
 
@@ -2683,8 +2561,10 @@ async function fetchUnifiedTutorContext(opts: {
 
   if (routingDecision.useRag) {
     ragAttempted = true;
-    const ragResult = await fetchRagContext(opts.userMessage, {
+    const ragResult = await fetchRagContext({
+      query: opts.userMessage,
       restaurantId,
+      createEmbedding: createGroqEmbedding,
     });
     ragContextText = ragResult.contextText || "";
     ragChunks = ragResult.chunks || [];
