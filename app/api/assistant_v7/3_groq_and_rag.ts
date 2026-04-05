@@ -1068,31 +1068,176 @@ function isReservationFlowCandidate(
 // ============================================================
 
 function answerWithoutLLM(parsed: ParsedIntent): AssistantReply | null {
-  if (parsed.type === "help") {
+  const parsedType = String(parsed?.type || "").trim().toLowerCase();
+
+  if (parsedType === "help") {
     const answer = [
-      "Posso aiutarti a capire la situazione del locale e a portarti nel punto giusto del gestionale.",
+      "Posso darti una mano sulla gestione del locale in modo pratico e veloce.",
       "",
       "Richieste utili:",
-      '• "oggi" → fotografia operativa della giornata',
-      '• "domani 20:30 ristorante 4 pax a nome Luca 333..." → preparo una prenotazione',
+      '• "oggi" → lettura operativa della giornata',
+      '• "domani 20:30 ristorante 4 pax a nome Luca 333..." → preparo la prenotazione',
       '• "/tavoli" → apro la gestione tavoli',
-      '• "inizio servizio" → apro il flusso di apertura',
+      '• "inizio servizio" → apro l’apertura del turno',
       '• "passaggio consegne" → ti porto nel punto giusto per chiudere bene il turno',
-      '• "ordini di servizio reparti" → apro il flusso staff per invii e link',
+      '• "ordini di servizio reparti" → apro il lavoro dei reparti',
     ].join("\n");
 
     return buildReply(answer, { type: "none" }, { intent: parsed });
   }
 
-  if (parsed.type === "smalltalk") {
+  if (parsedType === "smalltalk") {
     return buildReply(
-      "Ciao. Dimmi cosa ti serve: situazione di oggi, nuova prenotazione, tavoli, ordini di servizio, inizio servizio o fine servizio.",
+      "Ciao. Dimmi pure se vuoi controllare la giornata, preparare una prenotazione, sistemare i tavoli, aprire il turno o chiudere il servizio.",
       { type: "none" },
       { intent: parsed },
     );
   }
 
   return null;
+}
+
+type NoraMetaCapabilityIntent =
+  | "meta_learning"
+  | "meta_identity"
+  | "capability_general"
+  | "capability_staffing"
+  | "capability_guidance";
+
+function detectNoraMetaCapabilityIntent(
+  userMessage: string,
+): NoraMetaCapabilityIntent | null {
+  const text = normalizeLookupText(userMessage);
+
+  if (!text) return null;
+
+  const matchesAny = (patterns: RegExp[]) =>
+    patterns.some((pattern) => pattern.test(text));
+
+  if (
+    matchesAny([
+      /\bstai imparando\b/,
+      /\bnoti miglioramenti\b/,
+      /\bmi stai seguendo\b/,
+      /\bstai migliorando\b/,
+      /\bsei migliorata\b/,
+      /\bapprendimento\b/,
+    ])
+  ) {
+    return "meta_learning";
+  }
+
+  if (
+    matchesAny([
+      /\bchi sei\b/,
+      /\bche sei\b/,
+      /\bsei nora\b/,
+      /\bcome ti chiami\b/,
+    ])
+  ) {
+    return "meta_identity";
+  }
+
+  if (
+    matchesAny([
+      /\bcome puoi aiutarmi\b/,
+      /\bcosa sai fare\b/,
+      /\bmi puoi aiutare\b/,
+      /\bmi puoi guidare\b/,
+      /\bsei utile\b/,
+      /\bcome mi aiuti\b/,
+      /\bin cosa mi aiuti\b/,
+    ])
+  ) {
+    return "capability_general";
+  }
+
+  if (
+    matchesAny([
+      /\bturni\b/,
+      /\bturno\b/,
+      /\bsquadra\b/,
+      /\bpersonale\b/,
+      /\bstaff\b/,
+      /\bcopertura\b/,
+      /\bdisponibilita\b/,
+      /\bruoli\b/,
+    ])
+  ) {
+    return "capability_staffing";
+  }
+
+  if (
+    matchesAny([
+      /\bmi puoi guidare\b/,
+      /\bmi guidi\b/,
+      /\bcome mi consigli di muovermi\b/,
+      /\bda dove partiamo\b/,
+      /\bda dove vuoi partire\b/,
+      /\bcome mi conviene procedere\b/,
+    ])
+  ) {
+    return "capability_guidance";
+  }
+
+  return null;
+}
+
+function buildNoraMetaCapabilityAnswer(
+  intent: NoraMetaCapabilityIntent,
+): string {
+  switch (intent) {
+    case "meta_learning":
+      return [
+        "Sì, noto miglioramenti quando riesco a leggere meglio il locale e a risponderti in modo più utile.",
+        "Il punto non è parlare in modo elegante, ma aiutarti meglio su servizio, prenotazioni, squadra, reparti e priorità del turno.",
+      ].join("\n\n");
+
+    case "meta_identity":
+      return [
+        "Sono Nora, la tua assistente operativa per il locale.",
+        "Ti aiuto a leggere la situazione del servizio, mettere ordine nelle priorità e usare bene il gestionale senza perdere tempo.",
+      ].join("\n\n");
+
+    case "capability_staffing":
+      return [
+        "Sì, posso aiutarti anche sui turni.",
+        "Posso costruire una base partendo da coperti, reparti, fasce forti, ruoli e disponibilità della squadra.",
+        "Posso aiutarti a distribuire meglio sala, cucina, accoglienza e passaggi scoperti.",
+        "Dimmi solo se vuoi partire da oggi, domani o dalla prossima settimana.",
+      ].join("\n\n");
+
+    case "capability_guidance":
+      return [
+        "Sì, posso guidarti passo passo nelle priorità del locale.",
+        "Ti aiuto a capire da dove conviene partire, cosa stringe davvero adesso e quale passaggio conviene chiudere prima per tenere bene il servizio.",
+      ].join("\n\n");
+
+    case "capability_general":
+    default:
+      return [
+        "Posso aiutarti a tenere in ordine il servizio e a muoverti bene nel locale durante il turno.",
+        "Ti posso dare una lettura pratica della giornata, aiutarti su prenotazioni, tavoli, accoglienza, reparti, squadra, priorità operative e passaggi da chiudere.",
+        "Posso anche guidarti nella costruzione dei turni e nell'uso del gestionale con un linguaggio da sala, non da software.",
+      ].join("\n\n");
+  }
+}
+
+function buildNoraMetaCapabilityReply(args: {
+  intent: NoraMetaCapabilityIntent;
+  parsed: ParsedIntent;
+  uiContext?: AssistantUiContext | null;
+}): AssistantReply {
+  return buildReply(
+    buildNoraMetaCapabilityAnswer(args.intent),
+    { type: "none" },
+    {
+      parsedIntent: args.parsed,
+      uiContext: compactUiContextForMeta(args.uiContext ?? null),
+      metaCapabilityGuard: true,
+      metaCapabilityIntent: args.intent,
+    },
+  );
 }
 
 // ============================================================
@@ -1291,7 +1436,6 @@ function buildContextAwareAdvancedMotorFailureAnswer(args: {
     "Riprova tra poco oppure usa uno dei comandi rapidi per entrare nel flusso giusto.",
   ].join("\n");
 }
-
 // ============================================================
 // ENTRYPOINT: MOTORE COMPLETO
 // ============================================================
@@ -1369,7 +1513,8 @@ export async function processUserMessageWithGroqBrain(
 
   let operationalSituationalQuestion =
     brainDecision.operationalSituationalQuestion;
-      const shouldPreferOperationalReplyFromBrain =
+
+  const shouldPreferOperationalReplyFromBrain =
     brainDecision.shouldPreferOperationalReply &&
     (brainDecision.decisionType === "operational_situational" ||
       brainDecision.decisionType === "director_overview" ||
@@ -1450,7 +1595,8 @@ export async function processUserMessageWithGroqBrain(
       : null;
 
   const followUpDraftPatch = cleanReservationMergePatch(
-    ((parsed.reservationDraft as Record<string, any>) || {}) as Record<string, any>,
+    ((parsed.reservationDraft as Record<string, any>) ||
+      {}) as Record<string, any>,
   );
 
   const hasFollowUpDraftPatch = Object.keys(followUpDraftPatch).length > 0;
@@ -1467,7 +1613,8 @@ export async function processUserMessageWithGroqBrain(
     const tenantAreas = await fetchAreasFromDB(restaurantId);
 
     const existingDraft = cleanReservationMergePatch(
-      ((activeReservationFlowAtStart?.data as Record<string, any>) || {}) as Record<string, any>,
+      ((activeReservationFlowAtStart?.data as Record<string, any>) ||
+        {}) as Record<string, any>,
     );
 
     const mergedDraftBase = mergeReservationDraftSafe([
@@ -1545,6 +1692,45 @@ export async function processUserMessageWithGroqBrain(
         restaurantId,
         ui_context: compactUiContextForMeta(uiContext),
         deterministic_reservation_followup: true,
+        latency_ms: Date.now() - t0,
+      },
+      {
+        restaurant_id: rid,
+        session_id: sid,
+        latency_ms: Date.now() - t0,
+      },
+    );
+
+    return {
+      reply,
+      parsedIntent: parsed,
+      usedLLM: false,
+      rawModelResponse: null,
+    };
+  }
+
+  const metaCapabilityIntent = detectNoraMetaCapabilityIntent(
+    normalizedUserMessage,
+  );
+
+  if (metaCapabilityIntent) {
+    const reply = buildNoraMetaCapabilityReply({
+      intent: metaCapabilityIntent,
+      parsed,
+      uiContext,
+    });
+
+    await safeLogInteraction(
+      normalizedUserMessage,
+      reply.answer,
+      {
+        source: "groq_brain",
+        usedLLM: false,
+        parsedIntent: parsed,
+        meta_capability_guard: true,
+        meta_capability_intent: metaCapabilityIntent,
+        restaurantId,
+        ui_context: compactUiContextForMeta(uiContext),
         latency_ms: Date.now() - t0,
       },
       {
@@ -1691,7 +1877,7 @@ export async function processUserMessageWithGroqBrain(
       uiContext: compactUiContextForMeta(uiContext),
     });
     return { reply: r, parsedIntent: parsed, usedLLM: false };
-  }
+    }
 
   if (!GROQ_API_KEY) {
     const msg = isReservationIntentNow
@@ -1900,7 +2086,8 @@ export async function processUserMessageWithGroqBrain(
         memoryContextUsed: unified.memoryContextUsed,
         memoryContextCount: unified.memoryContextItems.length,
         operationalSignalsUsed: unified.operationalSignalsUsed,
-        operationalSignalsSummary: unified.operationalSignals?.shortSummary || null,
+        operationalSignalsSummary:
+          unified.operationalSignals?.shortSummary || null,
         operationalSignalsFlags: unified.operationalSignals?.summaryFlags || [],
         operationalServiceLoad: unified.operationalSignals?.serviceLoad || null,
         operationalAreaPressure: unified.operationalSignals?.areaPressure || [],
@@ -1939,8 +2126,10 @@ export async function processUserMessageWithGroqBrain(
         operationalPriorityReason: unified.operationalPriorityReason,
         operationalResponseLane: unified.responseLaneDecision.lane,
         operationalResponseLaneReason: unified.responseLaneDecision.reason,
-                brainActiveFlowType: activeFlowAtStart?.type || null,
-        brainHasReservationFlowContext: isReservationFlowType(activeFlowAtStart?.type),
+        brainActiveFlowType: activeFlowAtStart?.type || null,
+        brainHasReservationFlowContext: isReservationFlowType(
+          activeFlowAtStart?.type,
+        ),
         shouldPreferOperationalReplyFromBrain,
         ragAttempted: routingLogMeta.ragAttempted,
         ragUsed: routingLogMeta.ragUsed,
@@ -1955,7 +2144,8 @@ export async function processUserMessageWithGroqBrain(
         totalLatencyMs: routingLogMeta.totalLatencyMs,
         laneLatencyMs: routingLogMeta.laneLatencyMs,
         localDeterministicMode: isReservationIntentNow,
-        forcedGroundedOperationalAnswer: shouldForceGroundedOperationalAnswer,
+        forcedGroundedOperationalAnswer:
+          shouldForceGroundedOperationalAnswer,
       },
     );
 
@@ -1992,13 +2182,20 @@ export async function processUserMessageWithGroqBrain(
         memory_context_used: unified.memoryContextUsed,
         memory_context_count: unified.memoryContextItems.length,
         operational_signals_used: unified.operationalSignalsUsed,
-        operational_signals_summary: unified.operationalSignals?.shortSummary || null,
-        operational_signals_flags: unified.operationalSignals?.summaryFlags || [],
-        operational_service_load: unified.operationalSignals?.serviceLoad || null,
-        operational_answer_grounding_used: operationalAnswerGrounding.shouldUse,
-        operational_grounding_priority: operationalAnswerGrounding.priorityLevel,
-        operational_grounding_label: operationalAnswerGrounding.priorityLabel,
-        operational_grounding_focus: operationalAnswerGrounding.primaryFocus,
+        operational_signals_summary:
+          unified.operationalSignals?.shortSummary || null,
+        operational_signals_flags:
+          unified.operationalSignals?.summaryFlags || [],
+        operational_service_load:
+          unified.operationalSignals?.serviceLoad || null,
+        operational_answer_grounding_used:
+          operationalAnswerGrounding.shouldUse,
+        operational_grounding_priority:
+          operationalAnswerGrounding.priorityLevel,
+        operational_grounding_label:
+          operationalAnswerGrounding.priorityLabel,
+        operational_grounding_focus:
+          operationalAnswerGrounding.primaryFocus,
         operational_grounding_reason:
           operationalAnswerGrounding.reasonLine || null,
         operational_grounding_risk:
@@ -2098,19 +2295,19 @@ export async function processUserMessageWithGroqBrain(
     operationalPriorityReason: unified.operationalPriorityReason,
     operationalResponseLane: unified.responseLaneDecision.lane,
     operationalResponseLaneReason: unified.responseLaneDecision.reason,
-            brain_active_flow_type: activeFlowAtStart?.type || null,
-        brain_has_reservation_flow_context: isReservationFlowType(
-          activeFlowAtStart?.type,
-        ),
     operationalSituationalQuestion,
     shouldPreferOperationalReplyFromBrain,
+    metaCapabilityIntent: metaCapabilityIntent || null,
+    metaCapabilityGuardTriggered: !!metaCapabilityIntent,
     brainDecisionType: brainDecision.decisionType,
     brainLane: brainDecision.lane,
     brainPrimaryReason: brainDecision.primaryReason,
     brainReasonFlags: brainDecision.reasonFlags,
     brainShouldRespectActiveFlow: brainDecision.shouldRespectActiveFlow,
-        brainActiveFlowType: activeFlowAtStart?.type || null,
-    brainHasReservationFlowContext: isReservationFlowType(activeFlowAtStart?.type),
+    brainActiveFlowType: activeFlowAtStart?.type || null,
+    brainHasReservationFlowContext: isReservationFlowType(
+      activeFlowAtStart?.type,
+    ),
     brainShouldSuppressReservationDominance:
       brainDecision.shouldSuppressReservationDominance,
     brainShouldPreferOperationalReply:
@@ -2125,7 +2322,8 @@ export async function processUserMessageWithGroqBrain(
     memoryContextUsed: unified.memoryContextUsed,
     memoryContextCount: unified.memoryContextItems.length,
     operationalSignalsUsed: unified.operationalSignalsUsed,
-    operationalSignalsSummary: unified.operationalSignals?.shortSummary || null,
+    operationalSignalsSummary:
+      unified.operationalSignals?.shortSummary || null,
     operationalSignalsFlags: unified.operationalSignals?.summaryFlags || [],
     operationalServiceLoad: unified.operationalSignals?.serviceLoad || null,
     operationalAreaPressure: unified.operationalSignals?.areaPressure || [],
@@ -2159,9 +2357,10 @@ export async function processUserMessageWithGroqBrain(
       operationalAnswerGrounding.leadRotationApplied,
     operationalGroundingLeadRotationReason:
       operationalAnswerGrounding.leadRotationReason || null,
-    forcedGroundedOperationalAnswer: shouldForceGroundedOperationalAnswer,
-          should_prefer_operational_reply_from_brain:
-        shouldPreferOperationalReplyFromBrain,
+    forcedGroundedOperationalAnswer:
+      shouldForceGroundedOperationalAnswer,
+    should_prefer_operational_reply_from_brain:
+      shouldPreferOperationalReplyFromBrain,
     operationalAnswerShapedLocally:
       operationalAnswerShapingState.shapedLocally,
     operationalAnswerShapingMode: operationalAnswerShapingState.mode,
@@ -2180,7 +2379,7 @@ export async function processUserMessageWithGroqBrain(
     laneLatencyMs: routingLogMeta.laneLatencyMs,
   };
 
-    const activeReservationFlow =
+  const activeReservationFlow =
     activeFlowAtStart?.type === "create_reservation"
       ? activeFlowAtStart
       : null;
@@ -2247,7 +2446,8 @@ export async function processUserMessageWithGroqBrain(
 
       const mergedDraft: ReservationDraft = {
         ...(mergeReservationDraftSafe([
-          ((flowToPersist?.data as Record<string, any>) || {}) as Record<string, any>,
+          ((flowToPersist?.data as Record<string, any>) ||
+            {}) as Record<string, any>,
           reservationHardening.normalizedPatch as Record<string, any>,
         ]) as ReservationDraft),
         source: "chat",
@@ -2436,8 +2636,8 @@ export async function processUserMessageWithGroqBrain(
         operationalAnswerGrounding.leadRotationReason || null,
       forced_grounded_operational_answer:
         shouldForceGroundedOperationalAnswer,
-                should_prefer_operational_reply_from_brain:
-          shouldPreferOperationalReplyFromBrain,
+      should_prefer_operational_reply_from_brain:
+        shouldPreferOperationalReplyFromBrain,
       operational_answer_shaped_locally:
         operationalAnswerShapingState.shapedLocally,
       operational_answer_shaping_mode:
@@ -2447,7 +2647,7 @@ export async function processUserMessageWithGroqBrain(
       operational_response_lane: unified.responseLaneDecision.lane,
       operational_response_lane_reason:
         unified.responseLaneDecision.reason,
-              brain_active_flow_type: activeFlowAtStart?.type || null,
+      brain_active_flow_type: activeFlowAtStart?.type || null,
       brain_has_reservation_flow_context: isReservationFlowType(
         activeFlowAtStart?.type,
       ),
