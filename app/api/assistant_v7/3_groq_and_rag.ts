@@ -1,3 +1,4 @@
+
 // app/api/assistant_v7/3_groq_and_rag.ts
 // Cervello AI avanzato + RAG per WePax ULTRA OPERATOR v7
 // SERVER-ONLY: usa service role, niente supabase client-side.
@@ -143,6 +144,21 @@ function getLocalISODate(d: Date = new Date()): string {
   return local.toISOString().slice(0, 10);
 }
 
+function isReservationFlowType(flowType: unknown): boolean {
+  const value = String(flowType || "")
+    .trim()
+    .toLowerCase();
+
+  return (
+    value === "create_reservation" ||
+    value === "confirm_reservation_update" ||
+    value === "confirm_reservation_cancel" ||
+    value === "select_reservation_to_modify" ||
+    value === "select_reservation_to_cancel" ||
+    value === "confirm_duplicate_reservation_create" ||
+    value.includes("reservation")
+  );
+}
 
 // ============================================================
 // AREE REALI DA SUPABASE (tenant-aware)
@@ -1315,7 +1331,8 @@ export async function processUserMessageWithGroqBrain(
   });
 
   if (
-    activeFlowAtStart?.type === "create_reservation" &&
+    isReservationFlowType(activeFlowAtStart?.type) &&
+    probeBrainDecision.shouldRespectActiveFlow &&
     !probeBrainDecision.shouldSuppressReservationDominance
   ) {
     const followUpParsed = parseReservationFollowUpLikeMessage(
@@ -1352,6 +1369,11 @@ export async function processUserMessageWithGroqBrain(
 
   let operationalSituationalQuestion =
     brainDecision.operationalSituationalQuestion;
+      const shouldPreferOperationalReplyFromBrain =
+    brainDecision.shouldPreferOperationalReply &&
+    (brainDecision.decisionType === "operational_situational" ||
+      brainDecision.decisionType === "director_overview" ||
+      brainDecision.operationalSituationalQuestion);
 
   const operationalDecision = resolveOperationalNextAction({
     parsed,
@@ -1420,8 +1442,11 @@ export async function processUserMessageWithGroqBrain(
   }
 
   const activeReservationFlowAtStart =
-    activeFlowAtStart?.type === "create_reservation"
-      ? activeFlowAtStart
+    activeFlowAtStart?.type === "create_reservation" ||
+    brainDecision.decisionType === "reservation_flow_continuation"
+      ? activeFlowAtStart?.type === "create_reservation"
+        ? activeFlowAtStart
+        : null
       : null;
 
   const followUpDraftPatch = cleanReservationMergePatch(
@@ -1578,7 +1603,8 @@ export async function processUserMessageWithGroqBrain(
 
   if (
     !isReservationIntentNow &&
-    operationalDecision.mode === "operational_fallback"
+    operationalDecision.mode === "operational_fallback" &&
+    !shouldPreferOperationalReplyFromBrain
   ) {
     const operationalFallback = buildOperationalFallbackReply(parsed, uiContext);
     if (operationalFallback) {
@@ -1590,6 +1616,7 @@ export async function processUserMessageWithGroqBrain(
           usedLLM: false,
           parsedIntent: parsed,
           operational_fallback: true,
+          operational_fallback_suppressed_by_brain: false,
           restaurantId,
           ui_context: compactUiContextForMeta(uiContext),
           latency_ms: Date.now() - t0,
@@ -1608,7 +1635,10 @@ export async function processUserMessageWithGroqBrain(
 
   if (
     parsed.type === "area_query" &&
-    activeFlowAtStart?.type !== "create_reservation"
+    !(
+      isReservationFlowType(activeFlowAtStart?.type) &&
+      brainDecision.shouldRespectActiveFlow
+    )
   ) {
     const areas = await fetchAreasFromDB(restaurantId);
     const customerFacingAreas = getCustomerFacingAreaNames(areas);
@@ -1635,7 +1665,10 @@ export async function processUserMessageWithGroqBrain(
   if (
     parsed.type === "area_status" &&
     parsed.targetArea &&
-    activeFlowAtStart?.type !== "create_reservation"
+    !(
+      isReservationFlowType(activeFlowAtStart?.type) &&
+      brainDecision.shouldRespectActiveFlow
+    )
   ) {
     const areas = await fetchAreasFromDB(restaurantId);
     const names = getCustomerFacingAreaNames(areas);
@@ -1745,8 +1778,10 @@ export async function processUserMessageWithGroqBrain(
 
   const shouldForceGroundedOperationalAnswer =
     operationalAnswerGrounding.shouldUse &&
-    operationalSituationalQuestion &&
     !isReservationIntentNow &&
+    shouldPreferOperationalReplyFromBrain &&
+    (operationalSituationalQuestion ||
+      brainDecision.shouldPreferOperationalReply) &&
     (unified.responseLaneDecision.lane === "local_operational_reply" ||
       unified.responseLaneDecision.lane === "director_operational_reply");
 
@@ -1904,6 +1939,9 @@ export async function processUserMessageWithGroqBrain(
         operationalPriorityReason: unified.operationalPriorityReason,
         operationalResponseLane: unified.responseLaneDecision.lane,
         operationalResponseLaneReason: unified.responseLaneDecision.reason,
+                brainActiveFlowType: activeFlowAtStart?.type || null,
+        brainHasReservationFlowContext: isReservationFlowType(activeFlowAtStart?.type),
+        shouldPreferOperationalReplyFromBrain,
         ragAttempted: routingLogMeta.ragAttempted,
         ragUsed: routingLogMeta.ragUsed,
         ragSkippedReason: routingLogMeta.ragSkippedReason,
@@ -2060,12 +2098,19 @@ export async function processUserMessageWithGroqBrain(
     operationalPriorityReason: unified.operationalPriorityReason,
     operationalResponseLane: unified.responseLaneDecision.lane,
     operationalResponseLaneReason: unified.responseLaneDecision.reason,
+            brain_active_flow_type: activeFlowAtStart?.type || null,
+        brain_has_reservation_flow_context: isReservationFlowType(
+          activeFlowAtStart?.type,
+        ),
     operationalSituationalQuestion,
+    shouldPreferOperationalReplyFromBrain,
     brainDecisionType: brainDecision.decisionType,
     brainLane: brainDecision.lane,
     brainPrimaryReason: brainDecision.primaryReason,
     brainReasonFlags: brainDecision.reasonFlags,
     brainShouldRespectActiveFlow: brainDecision.shouldRespectActiveFlow,
+        brainActiveFlowType: activeFlowAtStart?.type || null,
+    brainHasReservationFlowContext: isReservationFlowType(activeFlowAtStart?.type),
     brainShouldSuppressReservationDominance:
       brainDecision.shouldSuppressReservationDominance,
     brainShouldPreferOperationalReply:
@@ -2115,6 +2160,8 @@ export async function processUserMessageWithGroqBrain(
     operationalGroundingLeadRotationReason:
       operationalAnswerGrounding.leadRotationReason || null,
     forcedGroundedOperationalAnswer: shouldForceGroundedOperationalAnswer,
+          should_prefer_operational_reply_from_brain:
+        shouldPreferOperationalReplyFromBrain,
     operationalAnswerShapedLocally:
       operationalAnswerShapingState.shapedLocally,
     operationalAnswerShapingMode: operationalAnswerShapingState.mode,
@@ -2151,6 +2198,7 @@ export async function processUserMessageWithGroqBrain(
 
   const shouldForceReservationContinuation =
     !!activeReservationFlow &&
+    brainDecision.shouldRespectActiveFlow &&
     !brainDecision.shouldSuppressReservationDominance &&
     (hasParsedReservationPatch ||
       hasModelReservationPatch ||
@@ -2388,6 +2436,8 @@ export async function processUserMessageWithGroqBrain(
         operationalAnswerGrounding.leadRotationReason || null,
       forced_grounded_operational_answer:
         shouldForceGroundedOperationalAnswer,
+                should_prefer_operational_reply_from_brain:
+          shouldPreferOperationalReplyFromBrain,
       operational_answer_shaped_locally:
         operationalAnswerShapingState.shapedLocally,
       operational_answer_shaping_mode:
@@ -2397,6 +2447,10 @@ export async function processUserMessageWithGroqBrain(
       operational_response_lane: unified.responseLaneDecision.lane,
       operational_response_lane_reason:
         unified.responseLaneDecision.reason,
+              brain_active_flow_type: activeFlowAtStart?.type || null,
+      brain_has_reservation_flow_context: isReservationFlowType(
+        activeFlowAtStart?.type,
+      ),
       rag_attempted: routingLogMeta.ragAttempted,
       operational_priority: unified.operationalPriority,
       operational_priority_reason:
