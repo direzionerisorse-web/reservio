@@ -19,10 +19,8 @@ import {
 
 import { ParsedIntent, parseUserMessageHeuristics } from "./2_nlp_and_parsing";
 
-import {
-  GroqBrainResult,
-  processUserMessageWithGroqBrain,
-} from "./3_groq_and_rag";
+import type { GroqBrainResult } from "./assistant_groq_brain_types";
+import { processUserMessageWithGroqBrain } from "./3_groq_and_rag";
 
 import { buildReservationCreatedAnswer } from "./reservations/formatters";
 import { createReservationFromDraft } from "./reservations/db";

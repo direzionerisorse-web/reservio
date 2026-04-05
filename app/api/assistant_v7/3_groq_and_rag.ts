@@ -94,34 +94,11 @@ import {
 } from "./assistant_operational_answer_shaping";
 
 import { normalizeUserMessageForBrain } from "./assistant_brain_message_utils";
+import type {
+  GroqBrainResult,
+  TutorContextMeta,
+} from "./assistant_groq_brain_types";
 
-// ============================================================
-// EXPORT: TIPI PRINCIPALI
-// ============================================================
-
-export interface GroqBrainResult {
-  reply: AssistantReply;
-  parsedIntent: ParsedIntent;
-  usedLLM: boolean;
-  ragContext?: string;
-  rawModelResponse?: any;
-}
-
-
-type TutorContextMeta = {
-  contextLayersUsed: Array<"director" | "memory" | "docs" | "rag">;
-  ragAttempted?: boolean;
-  ragUsed?: boolean;
-  ragSkippedReason?: string | null;
-  docsAttempted?: boolean;
-  docsUsed?: boolean;
-  routingReason?: string | null;
-  contextSufficiencyScore?: number | null;
-  selectedProvider?: "groq" | "gemini" | null;
-  selectedModel?: string | null;
-  operationalResponseLane?: string | null;
-  operationalResponseLaneReason?: string | null;
-};
 
 // ============================================================
 // CONFIG
