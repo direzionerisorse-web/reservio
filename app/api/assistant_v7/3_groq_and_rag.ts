@@ -93,6 +93,8 @@ import {
   shapeGroundedOperationalFinalAnswer,
 } from "./assistant_operational_answer_shaping";
 
+import { normalizeUserMessageForBrain } from "./assistant_brain_message_utils";
+
 // ============================================================
 // EXPORT: TIPI PRINCIPALI
 // ============================================================
@@ -152,13 +154,6 @@ function sbAdminOrNull() {
   } catch {
     return null;
   }
-}
-
-function normalizeUserMessageForBrain(input: string) {
-  return String(input || "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 4000);
 }
 
 // ============================================================
