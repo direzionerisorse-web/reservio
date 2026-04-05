@@ -80,10 +80,13 @@ import {
 
 import {
   GROQ_API_KEY,
-  GROQ_BASE_URL,
   DEFAULT_GROQ_CHAT_MODEL,
   createGroqEmbedding,
 } from "./assistant_groq_runtime";
+
+import {
+  callGroqChat,
+} from "./assistant_groq_chat";
 
 // ============================================================
 // EXPORT: TIPI PRINCIPALI
@@ -97,26 +100,6 @@ export interface GroqBrainResult {
   rawModelResponse?: any;
 }
 
-interface GroqChatMessage {
-  role: "system" | "user" | "assistant";
-  content: string;
-}
-
-interface GroqChatCompletionResponse {
-  id: string;
-  object: string;
-  created: number;
-  model: string;
-  choices: Array<{
-    index: number;
-    message: {
-      role: "assistant";
-      content: string | null;
-    };
-    finish_reason: string | null;
-  }>;
-  usage?: Record<string, any>;
-}
 
 type TutorContextMeta = {
   contextLayersUsed: Array<"director" | "memory" | "docs" | "rag">;
@@ -1569,44 +1552,6 @@ function shapeGroundedOperationalFinalAnswer(args: {
     shapingMode: "llm" as const,
     shapedLocally: false,
   };
-}
-
-// ============================================================
-// CHIAMATA CHAT GROQ
-// ============================================================
-
-async function callGroqChat(
-  messages: GroqChatMessage[],
-  options?: { temperature?: number; model?: string },
-): Promise<GroqChatCompletionResponse> {
-  if (!GROQ_API_KEY) {
-    throw new Error("GROQ_API_KEY mancante: configurala nel file .env");
-  }
-
-  const model = options?.model || DEFAULT_GROQ_CHAT_MODEL;
-  const temperature = options?.temperature ?? 0.4;
-
-  const res = await fetch(`${GROQ_BASE_URL}/chat/completions`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${GROQ_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model,
-      temperature,
-      messages,
-    }),
-  });
-
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(
-      `Groq Chat API error: ${res.status} ${res.statusText} — ${text}`,
-    );
-  }
-
-  return (await res.json()) as GroqChatCompletionResponse;
 }
 
 // ============================================================
