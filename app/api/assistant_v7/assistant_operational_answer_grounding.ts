@@ -273,16 +273,30 @@ function buildSpecialNotesReason(todayStatus?: TodayOperationalStatusLike) {
 function buildStableReason(
   serviceLoad: NoraServiceLoad,
   area: NoraOperationalAreaPressure | null,
+  todayStatus?: TodayOperationalStatusLike,
 ) {
+  const waitingCount = asNumber(todayStatus?.waitingCount);
+  const specialNotesCount = Array.isArray(todayStatus?.specialNotes)
+    ? todayStatus?.specialNotes.length
+    : 0;
+
   if (serviceLoad === "steady" && area) {
-    return `${area.area} è il punto più vivo del momento, ma il quadro resta gestibile.`;
+    return `Non vedo una criticità forte aperta adesso. Il punto più vivo resta ${area.area}, ma il quadro è ancora gestibile.`;
+  }
+
+  if (waitingCount > 0) {
+    return `Non vedo una criticità forte aperta adesso. Il primo controllo utile è capire se la lista d'attesa resta davvero fluida su ${waitingCount} richieste ancora presenti.`;
+  }
+
+  if (specialNotesCount > 0) {
+    return `Non vedo una criticità forte aperta adesso. Il punto più delicato da non perdere sono le note sensibili ancora vive nel turno.`;
   }
 
   if (serviceLoad === "steady") {
-    return "Il turno è regolare e non emergono criticità forti, ma conviene tenere ordine sui controlli di base.";
+    return "Non vedo una criticità forte aperta adesso. Il turno è regolare, ma va tenuto pulito sui primi controlli utili.";
   }
 
-  return "Al momento non vedo una criticità dominante: il quadro sembra sotto controllo.";
+  return "In questo momento non emerge una criticità dominante. Il quadro è sotto controllo, ma conviene restare presenti sul primo segnale che cambia ritmo al servizio.";
 }
 
 function buildNextActionForArea(area: NoraOperationalAreaPressure) {
@@ -321,31 +335,82 @@ function buildNextActionForSpecialNotes(todayStatus?: TodayOperationalStatusLike
   return "Passa prima sulle prenotazioni con note sensibili e verifica che richieste speciali e accoglienza siano coperte bene.";
 }
 
-function buildStableNextAction(
-  serviceLoad: NoraServiceLoad,
-  primaryArea: NoraOperationalAreaPressure | null,
-  uiContext?: AssistantUiContext | null,
-) {
+function buildStableConcreteCheck(args: {
+  serviceLoad: NoraServiceLoad;
+  primaryArea: NoraOperationalAreaPressure | null;
+  todayStatus?: TodayOperationalStatusLike;
+  uiContext?: AssistantUiContext | null;
+}) {
+  const { serviceLoad, primaryArea, todayStatus, uiContext } = args;
+
+  const waitingCount = asNumber(todayStatus?.waitingCount);
+  const specialNotes = Array.isArray(todayStatus?.specialNotes)
+    ? todayStatus?.specialNotes || []
+    : [];
+  const specialNotesCount = specialNotes.length;
+
   const moduleKey = safeLower(uiContext?.moduleKey);
   const pageKey = safeLower(uiContext?.pageKey);
 
-  if (primaryArea) {
-    return `Tieni d'occhio ${primaryArea.area} come primo punto di controllo e poi continua con il monitoraggio ordinato del servizio.`;
+  if (waitingCount > 0) {
+    return waitingCount >= 3
+      ? "verificare se la lista d'attesa sta ancora scorrendo bene e se conviene alleggerire gli ingressi"
+      : "verificare che la lista d'attesa resti fluida senza iniziare a sporcare gli ingressi";
+  }
+
+  if (specialNotesCount > 0) {
+    const noteWithArea = specialNotes.find((x) => String(x?.area || "").trim());
+    if (noteWithArea?.area) {
+      return `ricontrollare le note sensibili ancora vive, soprattutto in ${noteWithArea.area}`;
+    }
+
+    return "ricontrollare le note sensibili ancora vive prima che si trasformino in errore operativo";
+  }
+
+  if (primaryArea?.area) {
+    return `fare un passaggio rapido su ${primaryArea.area} per capire se resta davvero sotto controllo`;
   }
 
   if (moduleKey === "service_start" || pageKey === "service_start") {
-    return "Parti dai controlli base di apertura e verifica il primo punto che può rallentare il servizio.";
+    return "chiudere bene i controlli base di apertura e vedere se c'è un collo di bottiglia che si sta formando";
   }
 
   if (moduleKey === "cockpit_live" || pageKey === "cockpit_live") {
-    return "Continua dal quadro generale e presidia il primo segnale che cambia direzione al turno.";
+    return "guardare se ci sono attese, note sensibili o aree che stanno cambiando equilibrio nel turno";
   }
 
   if (serviceLoad === "steady") {
-    return "Tieni ordinati i controlli principali e monitora se una fascia o un'area iniziano a salire di pressione.";
+    return "verificare se ci sono attese, note sensibili o aree che stanno iniziando a salire di pressione";
   }
 
-  return "Continua con il presidio ordinato del turno, senza aprire controlli inutili finché il quadro resta stabile.";
+  return "fare un giro rapido su attese, note sensibili e area più viva per confermare che il quadro regga davvero";
+}
+
+function buildStableNextAction(
+  serviceLoad: NoraServiceLoad,
+  primaryArea: NoraOperationalAreaPressure | null,
+  todayStatus?: TodayOperationalStatusLike,
+  uiContext?: AssistantUiContext | null,
+) {
+  const concreteCheck = buildStableConcreteCheck({
+    serviceLoad,
+    primaryArea,
+    todayStatus,
+    uiContext,
+  });
+
+  const moduleKey = safeLower(uiContext?.moduleKey);
+  const pageKey = safeLower(uiContext?.pageKey);
+
+  if (moduleKey === "service_start" || pageKey === "service_start") {
+    return `Il primo controllo utile adesso è ${concreteCheck}.`;
+  }
+
+  if (moduleKey === "cockpit_live" || pageKey === "cockpit_live") {
+    return `Dal cockpit il primo controllo utile è ${concreteCheck}.`;
+  }
+
+  return `Il primo controllo utile adesso è ${concreteCheck}.`;
 }
 
 function buildRiskLine(args: {
@@ -364,7 +429,24 @@ function buildRiskLine(args: {
   } = args;
 
   if (priorityLevel === "stable") {
-    return "Il rischio immediato resta contenuto, ma va evitato che il turno si sporchi per accumulo o ritardi non presidiati.";
+    const waitingCount = asNumber(todayStatus?.waitingCount);
+    const specialNotesCount = Array.isArray(todayStatus?.specialNotes)
+      ? todayStatus?.specialNotes.length
+      : 0;
+
+    if (waitingCount > 0) {
+      return "Il rischio non è una criticità aperta forte, ma lasciar sporcare gli ingressi da attese che sembrano piccole e poi si accumulano.";
+    }
+
+    if (specialNotesCount > 0) {
+      return "Il rischio non è il volume del turno, ma perdere un dettaglio sensibile e accorgersene tardi.";
+    }
+
+    if (primaryArea?.area) {
+      return `Il rischio adesso è abbassare troppo presto l'attenzione su ${primaryArea.area} e vedere il carico salire quando il turno sembra ancora tranquillo.`;
+    }
+
+    return "Il rischio adesso non è una criticità forte aperta, ma accorgersi tardi del primo segnale che cambia ritmo al servizio.";
   }
 
   switch (focusKind) {
@@ -400,9 +482,10 @@ function buildAfterThisLine(args: {
   focusKind: NoraOperationalGroundingFocusKind;
   serviceLoad: NoraServiceLoad;
   primaryArea: NoraOperationalAreaPressure | null;
+  todayStatus?: TodayOperationalStatusLike;
   uiContext?: AssistantUiContext | null;
 }) {
-  const { focusKind, serviceLoad, primaryArea, uiContext } = args;
+  const { focusKind, serviceLoad, primaryArea, todayStatus, uiContext } = args;
   const moduleKey = safeLower(uiContext?.moduleKey);
   const pageKey = safeLower(uiContext?.pageKey);
 
@@ -423,22 +506,31 @@ function buildAfterThisLine(args: {
   }
 
   if (moduleKey === "service_start" || pageKey === "service_start") {
-    return "Dopo questo, passa ai controlli successivi di apertura senza perdere il ritmo del pre-servizio.";
+    return "Subito dopo, passa al controllo successivo di apertura e verifica se il quadro resta pulito anche sul resto del pre-servizio.";
   }
 
   if (moduleKey === "cockpit_live" || pageKey === "cockpit_live") {
-    return "Dopo questo, torna sul cockpit e verifica se il segnale dominante resta lo stesso o si sta spostando.";
+    return "Subito dopo, torna sul cockpit e verifica se il segnale dominante resta lo stesso o se si stanno muovendo attese, note sensibili o aree vive.";
   }
 
   if (moduleKey === "service_end" || pageKey === "service_end") {
-    return "Dopo questo, chiudi il giro sui punti rimasti aperti e lascia il turno senza strascichi inutili.";
+    return "Subito dopo, chiudi il giro sui punti rimasti aperti e lascia il turno senza strascichi inutili.";
   }
 
   if (serviceLoad === "critical" || serviceLoad === "busy") {
-    return "Dopo questo, fai un nuovo passaggio rapido sul quadro generale per capire dove si sta spostando la pressione.";
+    return "Subito dopo, fai un nuovo passaggio rapido sul quadro generale per capire dove si sta spostando la pressione.";
   }
 
-  return "Dopo questo, continua con il monitoraggio ordinato dei punti base senza aprire controlli inutili.";
+  const waitingCount = asNumber(todayStatus?.waitingCount);
+  const specialNotesCount = Array.isArray(todayStatus?.specialNotes)
+    ? todayStatus?.specialNotes.length
+    : 0;
+
+  if (waitingCount > 0 || specialNotesCount > 0 || primaryArea?.area) {
+    return "Subito dopo, ricontrolla se il primo controllo utile ha davvero confermato un quadro pulito oppure se sta emergendo un punto da presidiare meglio.";
+  }
+
+  return "Subito dopo, resta in monitoraggio normale e ricontrolla se compaiono attese, note sensibili o un'area che cambia passo.";
 }
 
 function buildModuleContextLine(uiContext?: AssistantUiContext | null) {
@@ -530,7 +622,7 @@ function buildPriorityLabel(
       }
 
     default:
-      return "Quadro stabile: presidio ordinato";
+      return "Quadro stabile: nessuna criticità forte aperta";
   }
 }
 
@@ -618,9 +710,9 @@ function buildServiceOpeningLeadCandidates(
 ) {
   return priorityLevel === "stable"
     ? [
-        "In apertura conviene partire ordinati dal primo collo di bottiglia probabile.",
-        "In apertura terrei il passo: prima il collo di bottiglia più plausibile, poi il resto.",
-        "In apertura lavorerei subito sul primo punto che può farti perdere ritmo.",
+        "In apertura conviene partire dal primo controllo che può davvero rallentarti.",
+        "In apertura terrei il passo sui controlli utili, senza aprire fronti inutili.",
+        "In apertura lavorerei subito sul primo passaggio che può sporcare la partenza.",
       ]
     : [
         "In apertura non disperderei il controllo: partirei dal punto che può rallentarti subito.",
@@ -655,9 +747,9 @@ function buildLiveCoordinationLeadCandidates(
         "Dal cockpit stringerei subito sul segnale che sta guidando davvero il turno.",
       ]
     : [
-        "Dal cockpit terrei la regia sul primo segnale che sta spostando pressione.",
-        "Dal cockpit presidiererei il segnale che adesso sta cambiando equilibrio al turno.",
-        "Dal cockpit terrei l'occhio operativo sul punto che sta muovendo la pressione.",
+        "Dal cockpit partirei dal primo controllo che può cambiare il ritmo del turno.",
+        "Dal cockpit terrei la regia sul segnale che può smuoverti il quadro prima degli altri.",
+        "Dal cockpit controllerei prima il punto che può trasformarsi nella prossima criticità.",
       ];
 }
 
@@ -690,9 +782,9 @@ function buildGeneralLeadCandidates(
         "Qui la mossa giusta è una regia rapida e concreta sul primo punto utile.",
       ]
     : [
-        "Qui conviene una regia ordinata, senza disperdere l'attenzione.",
-        "Qui terrei una regia pulita e ben focalizzata sul primo passaggio utile.",
-        "Qui lavorerei con ordine, senza aprire troppi fronti insieme.",
+        "Qui non vedo una criticità forte aperta, quindi partirei dal primo controllo utile vero.",
+        "Qui il quadro regge, quindi conviene verificare subito il primo punto che può cambiare ritmo.",
+        "Qui lavorerei con ordine sul primo controllo concreto, senza inventare urgenze che adesso non vedo.",
       ];
 }
 
@@ -802,7 +894,7 @@ function deriveOperationalVoiceProfile(args: {
     leadLine: leadCandidates[0] || null,
     leadCandidates,
     actionFrameLine:
-      "Prendi il primo punto utile, sistemalo bene e poi continua con un controllo pulito del servizio.",
+      "Fai un primo controllo concreto, chiudilo bene e solo dopo riallarga lo sguardo sul resto del turno.",
   } satisfies NoraOperationalVoiceProfile;
 }
 
@@ -1011,6 +1103,14 @@ function buildGroundingFacts(args: {
     facts.push(`special_notes_count=${todayStatus?.specialNotes.length}`);
   }
 
+  if (asNumber(todayStatus?.waitingCount) > 0) {
+    facts.push(`waiting_count=${asNumber(todayStatus?.waitingCount)}`);
+  }
+
+  if (asNumber(todayStatus?.waitingGuests) > 0) {
+    facts.push(`waiting_guests=${asNumber(todayStatus?.waitingGuests)}`);
+  }
+
   if (operationalSignals.openIssues.length > 0) {
     facts.push(`open_issues_count=${operationalSignals.openIssues.length}`);
     facts.push(`first_issue=${operationalSignals.openIssues[0]}`);
@@ -1067,6 +1167,9 @@ function buildPromptBlock(args: {
   );
   lines.push(
     "- Se il contesto operativo è molto vicino al messaggio precedente, evita di riaprire con lo stesso lead quando hai alternative equivalenti.",
+  );
+  lines.push(
+    "- Se il quadro è stabile, non inventare urgenze: dichiara che non vedi una criticità forte aperta e proponi il primo controllo utile concreto.",
   );
 
   lines.push(`PRIORITA_BASE: ${args.priorityLabel}`);
@@ -1134,7 +1237,7 @@ export function buildOperationalAnswerGrounding(args: {
   const fallback: NoraOperationalAnswerGrounding = {
     shouldUse: false,
     priorityLevel: "stable",
-    priorityLabel: "Quadro stabile: presidio ordinato",
+    priorityLabel: "Quadro stabile: nessuna criticità forte aperta",
     focusKind: "stability",
     primaryFocus: null,
     reasonLine: null,
@@ -1193,6 +1296,7 @@ export function buildOperationalAnswerGrounding(args: {
         : buildStableNextAction(
             operationalSignals.serviceLoad,
             primaryArea,
+            todayStatus,
             uiContext,
           );
       break;
@@ -1226,16 +1330,22 @@ export function buildOperationalAnswerGrounding(args: {
         : buildStableNextAction(
             operationalSignals.serviceLoad,
             primaryArea,
+            todayStatus,
             uiContext,
           );
       break;
 
     default:
       primaryFocus = primaryArea?.area || null;
-      reasonLine = buildStableReason(operationalSignals.serviceLoad, primaryArea);
+      reasonLine = buildStableReason(
+        operationalSignals.serviceLoad,
+        primaryArea,
+        todayStatus,
+      );
       nextActionLine = buildStableNextAction(
         operationalSignals.serviceLoad,
         primaryArea,
+        todayStatus,
         uiContext,
       );
       break;
@@ -1253,6 +1363,7 @@ export function buildOperationalAnswerGrounding(args: {
     focusKind,
     serviceLoad: operationalSignals.serviceLoad,
     primaryArea,
+    todayStatus,
     uiContext,
   });
 
