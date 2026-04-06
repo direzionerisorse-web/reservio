@@ -5,6 +5,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { buildHospitalityContextBlock } from "./assistant_hospitality_router";
+import { buildHospitalityFewShotsText } from "./assistant_hospitality_few_shots";
 
 import {
   AssistantReply,
@@ -1994,11 +1995,16 @@ const hospitalityContextBlock = buildHospitalityContextBlock(
   normalizedUserMessage,
 );
 
+const hospitalityFewShotsBlock = buildHospitalityFewShotsText(
+  normalizedUserMessage,
+  3,
+);
 
  const promptRagPayload = [
   unified.responseLanePromptDirective,
   operationalAnswerGrounding.promptBlock,
   hospitalityContextBlock,
+  hospitalityFewShotsBlock,
   promptRagContextText,
 ]
   .filter(Boolean)
