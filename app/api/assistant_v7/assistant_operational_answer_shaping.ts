@@ -45,7 +45,9 @@ function ensureSentence(value: string | null | undefined) {
 
 function startsWithAny(text: string, prefixes: string[]) {
   const normalized = normalizeOperationalAnswerText(text);
-  return prefixes.some((prefix) => normalized.startsWith(normalizeOperationalAnswerText(prefix)));
+  return prefixes.some((prefix) =>
+    normalized.startsWith(normalizeOperationalAnswerText(prefix)),
+  );
 }
 
 function isStableNoCriticalityLabel(value: string | null | undefined) {
@@ -81,14 +83,16 @@ function buildPriorityFrameLine(args: {
     }
 
     if (focusKind === "special_notes") {
-      return "La priorità adesso è presidiare le note sensibili che possono creare errore operativo.";
+      return "La priorità adesso è presidiare le note sensibili che possono crearti errore operativo.";
     }
 
     if (priorityLabel) {
-      return ensureSentence(`La priorità adesso è tenere ${priorityLabel} come primo presidio`);
+      return ensureSentence(
+        `La priorità adesso è tenere ${priorityLabel} come primo presidio`,
+      );
     }
 
-    return "La priorità adesso è presidiare il punto che può sporcarti il servizio per primo.";
+    return "La priorità adesso è presidiare il punto che può metterti in difficoltà per primo.";
   }
 
   if (priorityLevel === "attention") {
@@ -211,7 +215,16 @@ function buildImmediateActionLine(args: {
   }
 
   if (nextAction) {
-    if (startsWithAny(nextAction, ["fai", "vai", "apri", "verifica", "controlla", "presidia"])) {
+    if (
+      startsWithAny(nextAction, [
+        "fai",
+        "vai",
+        "apri",
+        "verifica",
+        "controlla",
+        "presidia",
+      ])
+    ) {
       return nextAction;
     }
 
@@ -361,16 +374,16 @@ export function buildGroundedOperationalNaturalAnswer(args: {
       openingLine = `Adesso partirei da ${primaryFocus}. È il punto che chiede presidio vero in questo momento.`;
     } else if (focusKind === "waiting") {
       openingLine =
-        "Adesso partirei dalla lista d'attesa. È il punto che può sporcarti il ritmo più in fretta.";
+        "Adesso partirei dalla lista d'attesa. È il punto che può metterti pressione più in fretta.";
     } else if (focusKind === "issues") {
       openingLine =
-        "Adesso partirei dalla criticità aperta più pesante. È lì che rischi di perdere pulizia operativa.";
+        "Adesso partirei dalla criticità aperta più pesante. È lì che rischi di perdere mano sul turno.";
     } else if (focusKind === "special_notes") {
       openingLine =
         "Adesso darei priorità alle note sensibili. Sono quelle che possono crearti errore operativo se le lasci scorrere.";
     } else {
       openingLine =
-        "Adesso la priorità è tenere il servizio in mano con un presidio chiaro, senza disperdere l'attenzione.";
+        "Adesso la priorità è tenere il turno in mano con un presidio chiaro, senza disperdere l'attenzione.";
     }
   } else if (priorityLevel === "attention") {
     if (focusKind === "area" && primaryFocus) {
@@ -380,7 +393,7 @@ export function buildGroundedOperationalNaturalAnswer(args: {
         "Io partirei dalla lista d'attesa, perché è il punto che può alzare pressione senza farsi notare subito.";
     } else if (focusKind === "issues") {
       openingLine =
-        "Io partirei dalle criticità aperte, così rimetti ordine dove il turno può perdere pulizia.";
+        "Io partirei dalle criticità aperte, così rimetti ordine dove il turno può complicarsi.";
     } else {
       openingLine =
         "Io partirei dal punto più sensibile del turno, tenendo la regia stretta e senza aprire controlli inutili.";
@@ -388,7 +401,7 @@ export function buildGroundedOperationalNaturalAnswer(args: {
   } else {
     if (moduleKey === "cockpit_live" || pageKey === "cockpit_live") {
       openingLine =
-        "Il quadro per ora è gestibile. Dal cockpit partirei dal primo controllo che può cambiare ritmo al turno.";
+        "Il quadro per ora è gestibile. Dal cockpit partirei dal primo controllo che può cambiare il ritmo del turno.";
     } else if (moduleKey === "service_start" || pageKey === "service_start") {
       openingLine =
         "Il quadro per ora è regolare. In apertura conviene partire dal primo controllo davvero utile, senza aprire tutto insieme.";
