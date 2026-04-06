@@ -84,6 +84,7 @@ import {
   buildRestaurantStandardsContext,
   type RestaurantStandardsContext,
 } from "./assistant_restaurant_standards_context";
+import { buildHospitalityCanonPromptBlock } from "./assistant_hospitality_canon";
 
 import { fetchUnifiedTutorContext } from "./assistant_unified_tutor_context";
 
@@ -2120,6 +2121,9 @@ export async function processUserMessageWithGroqBrain(
     restaurantStandardsContext,
   );
 
+  const hospitalityCanonPromptBlock = buildHospitalityCanonPromptBlock({
+    maxEntries: 8,
+  });
 
   if (unified.operationalSignals) {
     brainDecision = decideNoraBrainDecision({
@@ -2220,6 +2224,7 @@ export async function processUserMessageWithGroqBrain(
       interlocutorAdaptation,
       restaurantStandardsPromptHintBlock:
         restaurantStandardsContext.promptHint?.line || "",
+      hospitalityCanonPromptBlock,
     },
   );
 
@@ -2293,6 +2298,8 @@ export async function processUserMessageWithGroqBrain(
         docsAssistSources: unified.docsSources,
                 restaurantStandardsUsed: restaurantStandardsContext.hasStandards,
         restaurantStandards: restaurantStandardsMeta,
+        hospitalityCanonUsed: !!hospitalityCanonPromptBlock,
+        hospitalityCanonSummary: hospitalityCanonPromptBlock?.summary || null,
         directorContextUsed: unified.directorContextUsed,
         directorContextDate: unified.directorContextDate,
         directorContext: compactDirectorContextForMeta(unified.directorSnapshot),
@@ -2547,6 +2554,8 @@ export async function processUserMessageWithGroqBrain(
     docsAssistSources: unified.docsSources,
         restaurantStandardsUsed: restaurantStandardsContext.hasStandards,
     restaurantStandards: restaurantStandardsMeta,
+    hospitalityCanonUsed: !!hospitalityCanonPromptBlock,
+    hospitalityCanonSummary: hospitalityCanonPromptBlock?.summary || null,
     directorContextUsed: unified.directorContextUsed,
     directorContextDate: unified.directorContextDate,
     memoryContextUsed: unified.memoryContextUsed,
@@ -2832,6 +2841,8 @@ export async function processUserMessageWithGroqBrain(
       docs_assist_sources: unified.docsSources,
             restaurant_standards_used: restaurantStandardsContext.hasStandards,
       restaurant_standards: restaurantStandardsMeta,
+      hospitality_canon_used: !!hospitalityCanonPromptBlock,
+      hospitality_canon_summary: hospitalityCanonPromptBlock?.summary || null,
       director_context_used: unified.directorContextUsed,
       director_context_date: unified.directorContextDate,
       director_context: compactDirectorContextForMeta(unified.directorSnapshot),
