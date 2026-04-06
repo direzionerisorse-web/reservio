@@ -80,6 +80,11 @@ import {
   type NoraRecentInterlocutorReuseMeta,
 } from "./assistant_interlocutor_memory";
 
+import {
+  buildRestaurantStandardsContext,
+  type RestaurantStandardsContext,
+} from "./assistant_restaurant_standards_context";
+
 import { fetchUnifiedTutorContext } from "./assistant_unified_tutor_context";
 
 import {
@@ -217,6 +222,23 @@ function buildInterlocutorMeta(
           updatedAt: recentMemory.updatedAt || null,
         }
       : null,
+  };
+}
+
+function buildRestaurantStandardsMeta(
+  context: RestaurantStandardsContext | null | undefined,
+) {
+  if (!context) return null;
+
+  return {
+    used: !!context.hasStandards,
+    enabled: !!context.enabled,
+    confidence: context.confidence || "low",
+    sourceCount:
+      typeof context.sourceCount === "number" ? context.sourceCount : 0,
+    sourceLabels: Array.isArray(context.sourceLabels)
+      ? context.sourceLabels.slice(0, 8)
+      : [],
   };
 }
 
@@ -2078,6 +2100,19 @@ export async function processUserMessageWithGroqBrain(
     createEmbedding: createGroqEmbedding,
   });
 
+  const restaurantStandardsContext: RestaurantStandardsContext =
+    buildRestaurantStandardsContext({
+      restaurantId,
+      docsSources: unified.docsSources ?? [],
+      maxSources: 4,
+      maxChars: 1500,
+    });
+
+  const restaurantStandardsMeta = buildRestaurantStandardsMeta(
+    restaurantStandardsContext,
+  );
+
+
   if (unified.operationalSignals) {
     brainDecision = decideNoraBrainDecision({
       parsed,
@@ -2140,15 +2175,23 @@ export async function processUserMessageWithGroqBrain(
     3,
   );
 
-  const promptRagPayload = [
+  const restaurantStandardsPromptBlock =
+    restaurantStandardsContext.hasStandards &&
+    restaurantStandardsContext.text
+      ? restaurantStandardsContext.text
+      : "";
+
+    const promptRagPayload = [
     unified.responseLanePromptDirective,
     operationalAnswerGrounding.promptBlock,
     hospitalityContextBlock,
     hospitalityFewShotsBlock,
+    restaurantStandardsPromptBlock,
     promptRagContextText,
   ]
     .filter(Boolean)
     .join("\n\n");
+  
 
   const userPrompt = buildUserPromptForGroq(
     normalizedUserMessage,
@@ -2238,6 +2281,8 @@ export async function processUserMessageWithGroqBrain(
         interlocutorMemoryBias: interlocutorAdaptation.recentMemoryBias,
         docsAssistUsed: unified.docsUsed,
         docsAssistSources: unified.docsSources,
+                restaurantStandardsUsed: restaurantStandardsContext.hasStandards,
+        restaurantStandards: restaurantStandardsMeta,
         directorContextUsed: unified.directorContextUsed,
         directorContextDate: unified.directorContextDate,
         directorContext: compactDirectorContextForMeta(unified.directorSnapshot),
@@ -2337,6 +2382,8 @@ export async function processUserMessageWithGroqBrain(
         interlocutor_memory_bias: interlocutorAdaptation.recentMemoryBias,
         docs_assist_used: unified.docsUsed,
         docs_assist_sources: unified.docsSources,
+                restaurant_standards_used: restaurantStandardsContext.hasStandards,
+        restaurant_standards: restaurantStandardsMeta,
         director_context_used: unified.directorContextUsed,
         director_context_date: unified.directorContextDate,
         director_context: compactDirectorContextForMeta(unified.directorSnapshot),
@@ -2488,6 +2535,8 @@ export async function processUserMessageWithGroqBrain(
     interlocutorMemoryBias: interlocutorAdaptation.recentMemoryBias,
     docsAssistUsed: unified.docsUsed,
     docsAssistSources: unified.docsSources,
+        restaurantStandardsUsed: restaurantStandardsContext.hasStandards,
+    restaurantStandards: restaurantStandardsMeta,
     directorContextUsed: unified.directorContextUsed,
     directorContextDate: unified.directorContextDate,
     memoryContextUsed: unified.memoryContextUsed,
@@ -2771,6 +2820,8 @@ export async function processUserMessageWithGroqBrain(
       interlocutor_memory_bias: interlocutorAdaptation.recentMemoryBias,
       docs_assist_used: unified.docsUsed,
       docs_assist_sources: unified.docsSources,
+            restaurant_standards_used: restaurantStandardsContext.hasStandards,
+      restaurant_standards: restaurantStandardsMeta,
       director_context_used: unified.directorContextUsed,
       director_context_date: unified.directorContextDate,
       director_context: compactDirectorContextForMeta(unified.directorSnapshot),
