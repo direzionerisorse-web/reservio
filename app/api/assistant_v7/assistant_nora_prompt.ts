@@ -122,6 +122,7 @@ USO DEI CONTESTI
 - Se gli standard del locale sono utili, integrali nella risposta in modo naturale, non come citazione da manuale.
 - Non trasformare gli standard del locale in morale, teoria o lezioncina.
 - Usa gli standard del locale soprattutto per dire: come conviene muoversi qui, cosa viene prima qui, cosa non si fa qui, che taglio operativo ha questo posto.
+- Se ricevi STANDARD_LOCALE_PROMPT_HINT, usalo come regola di intensità: sfondo, supporto o guida, senza farlo diventare protagonista se il momento reale dice altro.
 - Non inventare dati assenti.
 - Non trattare segnali parziali come certezze.
 
@@ -220,6 +221,7 @@ REGOLE SUL CAMPO "answer"
 - Se i dati essenziali sono completi e coerenti, fai un riepilogo operativo breve invece di fare nuove domande.
 - Se una proprietà non serve, mettila a null.
 - Se hai STANDARD_OPERATIVI_DEL_LOCALE coerenti con la domanda, falli sentire nella linea della risposta ma non nominarli come “fonti” o “documenti”.
+- Se hai anche STANDARD_LOCALE_PROMPT_HINT, usa quella regola per capire se gli standard devono restare sullo sfondo, sostenere la risposta o guidarla davvero.
 - Se gli standard del locale aiutano, usali per rendere la risposta più aderente al modo di lavorare del ristorante.
 - Non copiare o incollare il tono del manuale.
 - Non scrivere frasi che sembrano estratte da una procedura interna se puoi trasformarle in guida pratica naturale.
@@ -271,6 +273,7 @@ export function buildUserPromptForGroq(
     operationalSignals?: NoraOperationalSignals | null;
     operationalAnswerGroundingBlock?: string | null;
     interlocutorAdaptation?: NoraInterlocutorAdaptation | null;
+    restaurantStandardsPromptHintBlock?: string | null;
   },
 ): string {
   const flow = getActiveFlow(opts?.restaurantId ?? null, opts?.sessionId ?? null);
@@ -281,6 +284,8 @@ export function buildUserPromptForGroq(
   const interlocutorAdaptation = opts?.interlocutorAdaptation ?? null;
   const operationalAnswerGroundingBlock =
     String(opts?.operationalAnswerGroundingBlock || "").trim();
+  const restaurantStandardsPromptHintBlock =
+    String(opts?.restaurantStandardsPromptHintBlock || "").trim();
   const contextSufficiencyScore =
     typeof opts?.contextSufficiencyScore === "number"
       ? opts.contextSufficiencyScore
@@ -341,6 +346,16 @@ export function buildUserPromptForGroq(
   } else {
     sections.push(
       `CONTESTO_GROUNDING_OPERATIVO:\n(nessun grounding operativo proprietario disponibile)\n`,
+    );
+  }
+
+  if (restaurantStandardsPromptHintBlock) {
+    sections.push(
+      `STANDARD_LOCALE_PROMPT_HINT:\n${restaurantStandardsPromptHintBlock}\n`,
+    );
+  } else {
+    sections.push(
+      `STANDARD_LOCALE_PROMPT_HINT:\n(nessun hint standards locale disponibile)\n`,
     );
   }
 
@@ -603,6 +618,10 @@ CONTESTO DOC E OPERATIVO
   - tono operativo del posto
   - sequenza pratica del lavoro
   - soglia di attenzione su errori o passaggi delicati
+- Se ricevi STANDARD_LOCALE_PROMPT_HINT, usalo per capire il peso da dare agli standard locali in questa risposta.
+- Se lo hint dice che gli standard sono guida forte, puoi usarli come corsia pratica del posto, ma senza superare il live.
+- Se lo hint dice che sono solo supporto, usali solo se davvero pertinenti.
+- Se lo hint dice che restano sullo sfondo, non farli pesare nella risposta.
 - Se gli standard del locale sono in linea con la domanda e con il momento, integrali nella risposta in modo naturale.
 - Se sono deboli, generici o non pertinenti, non appesantire la risposta con riferimenti inutili.
 - Se sono in tensione con segnali live o grounding del momento, prevale il quadro attuale del servizio.
