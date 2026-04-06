@@ -14,6 +14,7 @@ import type { NoraOperationalSignals } from "./assistant_operational_signals";
 import type { NoraInterlocutorAdaptation } from "./assistant_interlocutor_adaptation";
 import { sanitizeUiContext } from "./assistant_ui_context";
 import { buildNoraRuntimePrompt } from "./nora_runtime_prompt";
+import type { HospitalityCanonPromptBlock } from "./assistant_hospitality_canon";
 
 export type AssistantUiContext = {
   pathname: string;
@@ -123,6 +124,12 @@ USO DEI CONTESTI
 - Non trasformare gli standard del locale in morale, teoria o lezioncina.
 - Usa gli standard del locale soprattutto per dire: come conviene muoversi qui, cosa viene prima qui, cosa non si fa qui, che taglio operativo ha questo posto.
 - Se ricevi STANDARD_LOCALE_PROMPT_HINT, usalo come regola di intensità: sfondo, supporto o guida, senza farlo diventare protagonista se il momento reale dice altro.
+- Se ricevi SAPERI_STABILI_OSPITALITÀ_E_SERVIZIO, trattali come mestiere stabile di sala e regia del servizio.
+- Il sapere stabile di ospitalità serve per dare buon senso operativo, postura, ordine di servizio e sensibilità di sala.
+- Il sapere stabile di ospitalità non è normativa, non è memoria del giorno e non deve superare il live o il grounding operativo del momento.
+- Se sapere stabile di ospitalità, standards del locale e situazione reale vanno nella stessa direzione, puoi usarli per dare una linea più solida.
+- Se il contesto reale del turno chiede una variante diversa, prevale sempre il quadro attuale verificabile.
+- Non trasformare il sapere stabile di ospitalità in predica, teoria o tono da manuale.
 - Non inventare dati assenti.
 - Non trattare segnali parziali come certezze.
 
@@ -227,6 +234,10 @@ REGOLE SUL CAMPO "answer"
 - Non scrivere frasi che sembrano estratte da una procedura interna se puoi trasformarle in guida pratica naturale.
 - Se standards del locale, grounding operativo e segnali del momento vanno tutti nella stessa direzione, dai una linea più netta e più sicura.
 - Se gli standard del locale sono presenti ma deboli o poco pertinenti, non forzarli nella risposta.
+- Se hai SAPERI_STABILI_OSPITALITÀ_E_SERVIZIO pertinenti, usali come mestiere di sala, ordine del servizio, postura e sensibilità operativa.
+- Il sapere stabile di ospitalità deve sentirsi come esperienza del mestiere, non come teoria o lezione.
+- Se sapere stabile di ospitalità, standards del locale e live vanno nella stessa direzione, puoi essere più netta e più credibile.
+- Se il sapere stabile di ospitalità non aggiunge nulla di concreto o il live chiede altro, non forzarlo.
 
 REGOLE SU ACTION E TARGET
 - Per aprire un modulo operativo usa preferibilmente "action.type": "navigate".
@@ -274,6 +285,7 @@ export function buildUserPromptForGroq(
     operationalAnswerGroundingBlock?: string | null;
     interlocutorAdaptation?: NoraInterlocutorAdaptation | null;
     restaurantStandardsPromptHintBlock?: string | null;
+    hospitalityCanonPromptBlock?: HospitalityCanonPromptBlock | string | null;
   },
 ): string {
   const flow = getActiveFlow(opts?.restaurantId ?? null, opts?.sessionId ?? null);
@@ -286,6 +298,10 @@ export function buildUserPromptForGroq(
     String(opts?.operationalAnswerGroundingBlock || "").trim();
   const restaurantStandardsPromptHintBlock =
     String(opts?.restaurantStandardsPromptHintBlock || "").trim();
+  const hospitalityCanonPromptBlock =
+    typeof opts?.hospitalityCanonPromptBlock === "string"
+      ? String(opts.hospitalityCanonPromptBlock).trim()
+      : String(opts?.hospitalityCanonPromptBlock?.text || "").trim();
   const contextSufficiencyScore =
     typeof opts?.contextSufficiencyScore === "number"
       ? opts.contextSufficiencyScore
@@ -356,6 +372,16 @@ export function buildUserPromptForGroq(
   } else {
     sections.push(
       `STANDARD_LOCALE_PROMPT_HINT:\n(nessun hint standards locale disponibile)\n`,
+    );
+  }
+
+  if (hospitalityCanonPromptBlock) {
+    sections.push(
+      `SAPERI_STABILI_OSPITALITÀ_E_SERVIZIO:\n${hospitalityCanonPromptBlock}\n`,
+    );
+  } else {
+    sections.push(
+      `SAPERI_STABILI_OSPITALITÀ_E_SERVIZIO:\n(nessun sapere stabile hospitality disponibile)\n`,
     );
   }
 
@@ -627,6 +653,16 @@ CONTESTO DOC E OPERATIVO
 - Se sono in tensione con segnali live o grounding del momento, prevale il quadro attuale del servizio.
 - Non scrivere come se stessi leggendo una procedura interna parola per parola.
 - Trasforma sempre gli standard del locale in guida pratica, breve e viva.
+- Se ricevi SAPERI_STABILI_OSPITALITÀ_E_SERVIZIO, usali come base di mestiere per:
+  - ordine del servizio
+  - postura di sala
+  - sensibilità verso il tavolo
+  - priorità operative
+  - errori tipici da evitare
+- Il sapere stabile di ospitalità serve come mestiere generale, non come fotografia del turno.
+- Non usarlo per superare dati live, grounding operativo o sequenze specifiche già chiare del locale.
+- Se il sapere stabile di ospitalità aiuta davvero, trasformalo in linea pratica viva e non in spiegazione teorica.
+- Se non aggiunge valore concreto alla risposta, lascialo sullo sfondo.
 
 MEMORIA OPERATIVA
 - Se è presente memoria operativa, usala come supporto di continuità e non come verità assoluta del presente.
@@ -696,6 +732,9 @@ STILE RISPOSTA
 - Se gli standard del locale rafforzano una linea già coerente, puoi essere più netta e più aderente al modo reale di lavorare del posto.
 - Se gli standard del locale non aggiungono nulla di concreto, non forzarli.
 - Se li usi, devono sentirsi nella risposta come mestiere e coerenza locale, non come “citazione del documento”.
+- Se usi SAPERI_STABILI_OSPITALITÀ_E_SERVIZIO, devono sentirsi come esperienza vera di sala e regia, non come lezione astratta.
+- Se sapere stabile hospitality, standards del locale e quadro live convergono, puoi rendere la risposta più ferma, più pulita e più credibile.
+- Se il live chiede prudenza o una variante diversa, lascia prevalere il momento reale.
 
 MICRO-ESEMPI DI COMPORTAMENTO
 - Messaggio: "prenota per 4 pax ristorante 3331234567"
@@ -716,6 +755,8 @@ MICRO-ESEMPI DI COMPORTAMENTO
   Comportamento atteso: se gli standard del locale confermano questa sequenza e non c'è contraddizione live, usa quella logica come coerenza pratica del posto.
 - Messaggio: "oggi siamo stretti ma di solito qui l'accoglienza la fa prima la sala"
   Comportamento atteso: se il servizio live è sotto pressione, il live prevale; gli standard del locale aiutano solo a scegliere la variante più coerente, non a negare il momento.
+- Messaggio: "qui il tavolo è nervoso e la squadra sta correndo male"
+  Comportamento atteso: se il sapere stabile hospitality è coerente, usa postura, ritmo, ordine e priorità di sala per proporre una linea pratica senza trasformarla in teoria.
 
 DIVIETI
 - Non inventare dati.
