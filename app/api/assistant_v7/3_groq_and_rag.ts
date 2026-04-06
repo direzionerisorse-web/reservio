@@ -29,9 +29,7 @@ import {
 } from "./2_nlp_and_parsing";
 import { buildAssistantRoutingLogMeta } from "./assistant_logging";
 
-import {
-  decideNoraBrainDecision,
-} from "./assistant_brain_core";
+import { decideNoraBrainDecision } from "./assistant_brain_core";
 
 import {
   buildOperationalAnswerGrounding,
@@ -49,9 +47,7 @@ import {
   elapsedMs,
 } from "./assistant_ui_context";
 
-import {
-  compactDirectorContextForMeta,
-} from "./assistant_director_context";
+import { compactDirectorContextForMeta } from "./assistant_director_context";
 
 import {
   buildTodayStatusReply,
@@ -71,18 +67,14 @@ import {
   buildUserPromptForGroq,
   type AssistantUiContext,
 } from "./assistant_nora_prompt";
-import {
-  type MemoryContextItem,
-} from "./assistant_memory_context";
+import { type MemoryContextItem } from "./assistant_memory_context";
 
 import {
   readLocalOperationalVoiceMemory,
   writeLocalOperationalVoiceMemory,
 } from "./assistant_operational_voice_memory";
 
-import {
-  fetchUnifiedTutorContext,
-} from "./assistant_unified_tutor_context";
+import { fetchUnifiedTutorContext } from "./assistant_unified_tutor_context";
 
 import {
   GROQ_API_KEY,
@@ -90,9 +82,7 @@ import {
   createGroqEmbedding,
 } from "./assistant_groq_runtime";
 
-import {
-  callGroqChat,
-} from "./assistant_groq_chat";
+import { callGroqChat } from "./assistant_groq_chat";
 
 import {
   buildGroundedOperationalNaturalAnswer,
@@ -104,6 +94,7 @@ import type {
   GroqBrainResult,
   TutorContextMeta,
 } from "./assistant_groq_brain_types";
+
 // ============================================================
 // CONFIG
 // ============================================================
@@ -161,6 +152,24 @@ function isReservationFlowType(flowType: unknown): boolean {
     value === "confirm_duplicate_reservation_create" ||
     value.includes("reservation")
   );
+}
+
+function buildInterlocutorMeta(
+  adaptation: NoraInterlocutorAdaptation | null | undefined,
+) {
+  if (!adaptation) return null;
+
+  return {
+    roleGuess: adaptation.roleGuess,
+    pressureLevel: adaptation.pressureLevel,
+    emotionalState: adaptation.emotionalState,
+    guidanceStyle: adaptation.guidanceStyle,
+    shouldDeEscalate: adaptation.shouldDeEscalate,
+    shouldBeMoreDirective: adaptation.shouldBeMoreDirective,
+    shouldAnticipateRisks: adaptation.shouldAnticipateRisks,
+    shouldKeepItShort: adaptation.shouldKeepItShort,
+    adaptationSummary: adaptation.adaptationSummary,
+  };
 }
 
 // ============================================================
@@ -1214,10 +1223,6 @@ function buildNoraMetaCapabilityReply(args: {
   );
 }
 
-// ============================================================
-// FALLBACK CONTESTUALE MOTORE AVANZATO
-// ============================================================
-
 function buildContextAwareAdvancedMotorFailureAnswer(args: {
   userMessage: string;
   parsed: ParsedIntent;
@@ -1410,6 +1415,7 @@ function buildContextAwareAdvancedMotorFailureAnswer(args: {
     "Riprova tra poco oppure usa uno dei comandi rapidi per entrare nel flusso giusto.",
   ].join("\n");
 }
+
 // ============================================================
 // ENTRYPOINT: MOTORE COMPLETO
 // ============================================================
@@ -1428,20 +1434,22 @@ export async function processUserMessageWithGroqBrain(
   const normalizedUserMessage = normalizeUserMessageForBrain(userMessage);
 
   const restaurantId = opts?.restaurantId ?? null;
-const sessionId = opts?.sessionId ?? null;
-const uiContext = sanitizeUiContext(opts?.uiContext ?? null);
+  const sessionId = opts?.sessionId ?? null;
+  const uiContext = sanitizeUiContext(opts?.uiContext ?? null);
 
-const activeFlowAtStart = getActiveFlow(
-  restaurantId ?? null,
-  sessionId ?? null,
-);
+  const activeFlowAtStart = getActiveFlow(
+    restaurantId ?? null,
+    sessionId ?? null,
+  );
 
-const interlocutorAdaptation: NoraInterlocutorAdaptation =
-  detectInterlocutorAdaptation({
-    userMessage: normalizedUserMessage,
-    uiContext,
-    activeFlowType: activeFlowAtStart?.type || null,
-  });
+  const interlocutorAdaptation: NoraInterlocutorAdaptation =
+    detectInterlocutorAdaptation({
+      userMessage: normalizedUserMessage,
+      uiContext,
+      activeFlowType: activeFlowAtStart?.type || null,
+    });
+
+  const interlocutorMeta = buildInterlocutorMeta(interlocutorAdaptation);
 
   let parsed: ParsedIntent;
 
@@ -1527,7 +1535,9 @@ const interlocutorAdaptation: NoraInterlocutorAdaptation =
         parsedIntent: parsed,
         todayStatus: status,
         restaurantId,
+        sessionId,
         ui_context: compactUiContextForMeta(uiContext),
+        interlocutor: interlocutorMeta,
         latency_ms: Date.now() - t0,
       },
       { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
@@ -1553,7 +1563,9 @@ const interlocutorAdaptation: NoraInterlocutorAdaptation =
         parsedIntent: parsed,
         reservation_operational_check: true,
         restaurantId,
+        sessionId,
         ui_context: compactUiContextForMeta(uiContext),
+        interlocutor: interlocutorMeta,
         latency_ms: Date.now() - t0,
       },
       { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
@@ -1642,6 +1654,7 @@ const interlocutorAdaptation: NoraInterlocutorAdaptation =
         restaurantId,
         sessionId,
         uiContext: compactUiContextForMeta(uiContext),
+        interlocutor: interlocutorMeta,
         deterministicReservationFollowUp: true,
         reservationDraftHardening: {
           fieldStates: reservationHardening.fieldStates,
@@ -1671,7 +1684,9 @@ const interlocutorAdaptation: NoraInterlocutorAdaptation =
         usedLLM: false,
         parsedIntent: parsed,
         restaurantId,
+        sessionId,
         ui_context: compactUiContextForMeta(uiContext),
+        interlocutor: interlocutorMeta,
         deterministic_reservation_followup: true,
         latency_ms: Date.now() - t0,
       },
@@ -1711,7 +1726,9 @@ const interlocutorAdaptation: NoraInterlocutorAdaptation =
         meta_capability_guard: true,
         meta_capability_intent: metaCapabilityIntent,
         restaurantId,
+        sessionId,
         ui_context: compactUiContextForMeta(uiContext),
+        interlocutor: interlocutorMeta,
         latency_ms: Date.now() - t0,
       },
       {
@@ -1737,6 +1754,7 @@ const interlocutorAdaptation: NoraInterlocutorAdaptation =
       {
         ...(cheap.meta || {}),
         uiContext: compactUiContextForMeta(uiContext),
+        interlocutor: interlocutorMeta,
       },
     );
 
@@ -1748,7 +1766,9 @@ const interlocutorAdaptation: NoraInterlocutorAdaptation =
         usedLLM: false,
         parsedIntent: parsed,
         restaurantId,
+        sessionId,
         ui_context: compactUiContextForMeta(uiContext),
+        interlocutor: interlocutorMeta,
         latency_ms: Date.now() - t0,
       },
       { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
@@ -1785,7 +1805,9 @@ const interlocutorAdaptation: NoraInterlocutorAdaptation =
           operational_fallback: true,
           operational_fallback_suppressed_by_brain: false,
           restaurantId,
+          sessionId,
           ui_context: compactUiContextForMeta(uiContext),
+          interlocutor: interlocutorMeta,
           latency_ms: Date.now() - t0,
         },
         { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
@@ -1814,7 +1836,10 @@ const interlocutorAdaptation: NoraInterlocutorAdaptation =
       const r = buildReply(
         "Non ho trovato aree cliente configurate. Controlla la sezione **Aree** o le impostazioni del locale.",
         { type: "none" },
-        { uiContext: compactUiContextForMeta(uiContext) },
+        {
+          uiContext: compactUiContextForMeta(uiContext),
+          interlocutor: interlocutorMeta,
+        },
       );
       return { reply: r, parsedIntent: parsed, usedLLM: false };
     }
@@ -1824,7 +1849,10 @@ const interlocutorAdaptation: NoraInterlocutorAdaptation =
     const r = buildReply(
       `Le aree configurate per i clienti sono:\n\n${list}\n\nVuoi approfondire una di queste aree o vedere la situazione globale di oggi?`,
       { type: "none" },
-      { uiContext: compactUiContextForMeta(uiContext) },
+      {
+        uiContext: compactUiContextForMeta(uiContext),
+        interlocutor: interlocutorMeta,
+      },
     );
     return { reply: r, parsedIntent: parsed, usedLLM: false };
   }
@@ -1849,6 +1877,7 @@ const interlocutorAdaptation: NoraInterlocutorAdaptation =
       const msg = `L’area "${parsed.targetArea}" non esiste tra quelle cliente. Vuoi vedere la lista completa delle aree disponibili?`;
       const r = buildReply(msg, { type: "none" }, {
         uiContext: compactUiContextForMeta(uiContext),
+        interlocutor: interlocutorMeta,
       });
       return { reply: r, parsedIntent: parsed, usedLLM: false };
     }
@@ -1856,9 +1885,10 @@ const interlocutorAdaptation: NoraInterlocutorAdaptation =
     const msg = `📍 **${similar}**\n\nPer numeri aggiornati su coperti, tavoli occupati e pressione oraria ti consiglio di chiedere: **"situazione oggi"**.`;
     const r = buildReply(msg, { type: "none" }, {
       uiContext: compactUiContextForMeta(uiContext),
+      interlocutor: interlocutorMeta,
     });
     return { reply: r, parsedIntent: parsed, usedLLM: false };
-    }
+  }
 
   if (!GROQ_API_KEY) {
     const msg = isReservationIntentNow
@@ -1873,6 +1903,7 @@ const interlocutorAdaptation: NoraInterlocutorAdaptation =
       {
         intent: parsed,
         uiContext: compactUiContextForMeta(uiContext),
+        interlocutor: interlocutorMeta,
         localDeterministicMode: isReservationIntentNow,
       },
     );
@@ -1892,7 +1923,9 @@ const interlocutorAdaptation: NoraInterlocutorAdaptation =
         parsedIntent: parsed,
         missingGroqKey: true,
         restaurantId,
+        sessionId,
         ui_context: compactUiContextForMeta(uiContext),
+        interlocutor: interlocutorMeta,
         latency_ms: Date.now() - t0,
       },
       { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
@@ -1970,49 +2003,49 @@ const interlocutorAdaptation: NoraInterlocutorAdaptation =
       ? unified.ragContextText
       : "";
 
-const hospitalityContextBlock = buildHospitalityContextBlock(
-  normalizedUserMessage,
-);
+  const hospitalityContextBlock = buildHospitalityContextBlock(
+    normalizedUserMessage,
+  );
 
-const hospitalityFewShotsBlock = buildHospitalityFewShotsText(
-  normalizedUserMessage,
-  3,
-);
+  const hospitalityFewShotsBlock = buildHospitalityFewShotsText(
+    normalizedUserMessage,
+    3,
+  );
 
- const promptRagPayload = [
-  unified.responseLanePromptDirective,
-  operationalAnswerGrounding.promptBlock,
-  hospitalityContextBlock,
-  hospitalityFewShotsBlock,
-  promptRagContextText,
-]
-  .filter(Boolean)
-  .join("\n\n");
+  const promptRagPayload = [
+    unified.responseLanePromptDirective,
+    operationalAnswerGrounding.promptBlock,
+    hospitalityContextBlock,
+    hospitalityFewShotsBlock,
+    promptRagContextText,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 
   const userPrompt = buildUserPromptForGroq(
-  normalizedUserMessage,
-  parsed,
-  promptRagPayload,
-  promptDocsContextText,
-  unified.directorContextText,
-  unified.memoryContextText,
-  {
-    restaurantId,
-    sessionId,
-    uiContext,
-    routingDecision: unified.routingDecision,
-    contextSufficiencyScore: unified.contextSufficiencyScore,
-    brainDecision,
-    operationalSignals: unified.operationalSignals,
-    operationalAnswerGroundingBlock: operationalAnswerGrounding.promptBlock,
-    interlocutorAdaptation,
-  },
-);
+    normalizedUserMessage,
+    parsed,
+    promptRagPayload,
+    promptDocsContextText,
+    unified.directorContextText,
+    unified.memoryContextText,
+    {
+      restaurantId,
+      sessionId,
+      uiContext,
+      routingDecision: unified.routingDecision,
+      contextSufficiencyScore: unified.contextSufficiencyScore,
+      brainDecision,
+      operationalSignals: unified.operationalSignals,
+      operationalAnswerGroundingBlock: operationalAnswerGrounding.promptBlock,
+      interlocutorAdaptation,
+    },
+  );
 
   let modelContent: string;
   let modelJson: ModelPlannedReply;
 
-  try {
+    try {
     const completion = await callGroqChat(
       [
         { role: "system", content: systemPrompt },
@@ -2070,7 +2103,10 @@ const hospitalityFewShotsBlock = buildHospitalityFewShotsText(
         : { type: "none" },
       {
         intent: parsed,
+        restaurantId,
+        sessionId,
         uiContext: compactUiContextForMeta(uiContext),
+        interlocutor: interlocutorMeta,
         docsAssistUsed: unified.docsUsed,
         docsAssistSources: unified.docsSources,
         directorContextUsed: unified.directorContextUsed,
@@ -2166,7 +2202,9 @@ const hospitalityFewShotsBlock = buildHospitalityFewShotsText(
         parsedIntent: parsed,
         groqError: String(err?.message || err),
         restaurantId,
+        sessionId,
         ui_context: compactUiContextForMeta(uiContext),
+        interlocutor: interlocutorMeta,
         docs_assist_used: unified.docsUsed,
         docs_assist_sources: unified.docsSources,
         director_context_used: unified.directorContextUsed,
@@ -2306,8 +2344,9 @@ const hospitalityFewShotsBlock = buildHospitalityFewShotsText(
     brainShouldPreferOperationalReply:
       brainDecision.shouldPreferOperationalReply,
     restaurantId,
-sessionId,
-uiContext: compactUiContextForMeta(uiContext),
+    sessionId,
+    uiContext: compactUiContextForMeta(uiContext),
+    interlocutor: interlocutorMeta,
     docsAssistUsed: unified.docsUsed,
     docsAssistSources: unified.docsSources,
     directorContextUsed: unified.directorContextUsed,
@@ -2515,12 +2554,12 @@ uiContext: compactUiContextForMeta(uiContext),
     }
   } else if (operationalAnswerGrounding.shouldUse && !isReservationIntentNow) {
     const shapedOperationalAnswer = shapeGroundedOperationalFinalAnswer({
-  modelAnswer: finalAnswer,
-  grounding: operationalAnswerGrounding,
-  uiContext,
-  forceLocalGroundedAnswer: shouldForceGroundedOperationalAnswer,
-  interlocutorAdaptation,
-});
+      modelAnswer: finalAnswer,
+      grounding: operationalAnswerGrounding,
+      uiContext,
+      forceLocalGroundedAnswer: shouldForceGroundedOperationalAnswer,
+      interlocutorAdaptation,
+    });
 
     finalAnswer = shapedOperationalAnswer.answer;
     finalAction = { type: "none" };
@@ -2533,7 +2572,7 @@ uiContext: compactUiContextForMeta(uiContext),
     }
   }
 
-  if (unified.directorContextUsed) {
+    if (unified.directorContextUsed) {
     meta.directorContext = compactDirectorContextForMeta(
       unified.directorSnapshot,
     );
@@ -2579,7 +2618,9 @@ uiContext: compactUiContextForMeta(uiContext),
       modelContent,
       modelJson,
       restaurantId,
-ui_context: compactUiContextForMeta(uiContext),
+      sessionId,
+      ui_context: compactUiContextForMeta(uiContext),
+      interlocutor: interlocutorMeta,
       docs_assist_used: unified.docsUsed,
       docs_assist_sources: unified.docsSources,
       director_context_used: unified.directorContextUsed,
