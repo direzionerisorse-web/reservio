@@ -4,6 +4,7 @@
 // senza mischiare questa corsia con il grounding operativo del servizio.
 
 import type { AssistantUiContext } from "./assistant_nora_prompt";
+import type { NoraInterlocutorMemory } from "./assistant_interlocutor_memory";
 
 export type NoraInterlocutorRole =
   | "direction"
@@ -58,11 +59,16 @@ function guessRole(args: {
   text: string;
   uiContext?: AssistantUiContext | null;
   activeFlowType?: string | null;
+  recentMemory?: NoraInterlocutorMemory | null;
 }) {
   const text = args.text;
   const moduleKey = normalizeText(args.uiContext?.moduleKey);
   const pageKey = normalizeText(args.uiContext?.pageKey);
   const activeFlowType = normalizeText(args.activeFlowType);
+  const recentMemory = args.recentMemory ?? null;
+const recentRoleGuess = recentMemory?.lastRoleGuess || null;
+const recentModuleKey = normalizeText(recentMemory?.lastModuleKey);
+const recentPageKey = normalizeText(recentMemory?.lastPageKey);
 
   const directionSignals = [
     /\bpriorit[aà]\b/,
@@ -121,6 +127,20 @@ function guessRole(args: {
   if (directionHits > 0 && staffHits > 0) return "mixed" as const;
   if (directionHits > staffHits) return "direction" as const;
   if (staffHits > directionHits) return "staff" as const;
+    if (
+    recentRoleGuess &&
+    recentRoleGuess !== "unknown" &&
+    directionHits === 0 &&
+    staffHits === 0
+  ) {
+    const sameModuleFamily =
+      (!!moduleKey && moduleKey === recentModuleKey) ||
+      (!!pageKey && pageKey === recentPageKey);
+
+    if (sameModuleFamily || activeFlowType.includes("reservation")) {
+      return recentRoleGuess;
+    }
+  }
 
   return "unknown" as const;
 }
@@ -340,16 +360,34 @@ export function detectInterlocutorAdaptation(args: {
   userMessage: string;
   uiContext?: AssistantUiContext | null;
   activeFlowType?: string | null;
+  recentMemory?: NoraInterlocutorMemory | null;
 }): NoraInterlocutorAdaptation {
   const text = normalizeText(args.userMessage);
   const roleGuess = guessRole({
     text,
     uiContext: args.uiContext ?? null,
     activeFlowType: args.activeFlowType ?? null,
+    recentMemory: args.recentMemory ?? null,
   });
 
-  const pressureLevel = detectPressureLevel(text);
-  const emotionalState = detectEmotionalState(text);
+  const rawPressureLevel = detectPressureLevel(text);
+  const rawEmotionalState = detectEmotionalState(text);
+
+  const recentMemory = args.recentMemory ?? null;
+
+  const pressureLevel =
+    rawPressureLevel === "low" &&
+    recentMemory?.lastPressureLevel &&
+    recentMemory.lastPressureLevel !== "low"
+      ? recentMemory.lastPressureLevel
+      : rawPressureLevel;
+
+  const emotionalState =
+    rawEmotionalState === "neutral" &&
+    recentMemory?.lastEmotionalState &&
+    recentMemory.lastEmotionalState !== "neutral"
+      ? recentMemory.lastEmotionalState
+      : rawEmotionalState;
   const guidanceStyle = deriveGuidanceStyle({
     pressureLevel,
     emotionalState,

@@ -74,6 +74,11 @@ import {
   writeLocalOperationalVoiceMemory,
 } from "./assistant_operational_voice_memory";
 
+import {
+  readLocalInterlocutorMemory,
+  writeLocalInterlocutorMemory,
+} from "./assistant_interlocutor_memory";
+
 import { fetchUnifiedTutorContext } from "./assistant_unified_tutor_context";
 
 import {
@@ -156,6 +161,13 @@ function isReservationFlowType(flowType: unknown): boolean {
 
 function buildInterlocutorMeta(
   adaptation: NoraInterlocutorAdaptation | null | undefined,
+  recentMemory?: {
+    lastRoleGuess?: string | null;
+    lastPressureLevel?: string | null;
+    lastEmotionalState?: string | null;
+    lastGuidanceStyle?: string | null;
+    updatedAt?: number;
+  } | null,
 ) {
   if (!adaptation) return null;
 
@@ -169,6 +181,15 @@ function buildInterlocutorMeta(
     shouldAnticipateRisks: adaptation.shouldAnticipateRisks,
     shouldKeepItShort: adaptation.shouldKeepItShort,
     adaptationSummary: adaptation.adaptationSummary,
+    recentMemory: recentMemory
+      ? {
+          lastRoleGuess: recentMemory.lastRoleGuess || null,
+          lastPressureLevel: recentMemory.lastPressureLevel || null,
+          lastEmotionalState: recentMemory.lastEmotionalState || null,
+          lastGuidanceStyle: recentMemory.lastGuidanceStyle || null,
+          updatedAt: recentMemory.updatedAt || null,
+        }
+      : null,
   };
 }
 
@@ -1442,14 +1463,23 @@ export async function processUserMessageWithGroqBrain(
     sessionId ?? null,
   );
 
+    const recentInterlocutorMemory = readLocalInterlocutorMemory({
+    restaurantId,
+    sessionId,
+  });
+
   const interlocutorAdaptation: NoraInterlocutorAdaptation =
     detectInterlocutorAdaptation({
       userMessage: normalizedUserMessage,
       uiContext,
       activeFlowType: activeFlowAtStart?.type || null,
+      recentMemory: recentInterlocutorMemory,
     });
 
-  const interlocutorMeta = buildInterlocutorMeta(interlocutorAdaptation);
+  const interlocutorMeta = buildInterlocutorMeta(
+    interlocutorAdaptation,
+    recentInterlocutorMemory,
+  );
 
   let parsed: ParsedIntent;
 
@@ -1543,6 +1573,14 @@ export async function processUserMessageWithGroqBrain(
       { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
     );
 
+    writeLocalInterlocutorMemory({
+      restaurantId,
+      sessionId,
+      uiContext,
+      activeFlowType: activeFlowAtStart?.type || null,
+      adaptation: interlocutorAdaptation,
+    });
+
     return {
       reply,
       parsedIntent: parsed,
@@ -1570,6 +1608,14 @@ export async function processUserMessageWithGroqBrain(
       },
       { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
     );
+
+    writeLocalInterlocutorMemory({
+      restaurantId,
+      sessionId,
+      uiContext,
+      activeFlowType: activeFlowAtStart?.type || null,
+      adaptation: interlocutorAdaptation,
+    });
 
     return {
       reply,
@@ -1697,6 +1743,14 @@ export async function processUserMessageWithGroqBrain(
       },
     );
 
+    writeLocalInterlocutorMemory({
+      restaurantId,
+      sessionId,
+      uiContext,
+      activeFlowType: activeFlowAtStart?.type || null,
+      adaptation: interlocutorAdaptation,
+    });
+
     return {
       reply,
       parsedIntent: parsed,
@@ -1738,6 +1792,14 @@ export async function processUserMessageWithGroqBrain(
       },
     );
 
+    writeLocalInterlocutorMemory({
+      restaurantId,
+      sessionId,
+      uiContext,
+      activeFlowType: activeFlowAtStart?.type || null,
+      adaptation: interlocutorAdaptation,
+    });
+
     return {
       reply,
       parsedIntent: parsed,
@@ -1773,6 +1835,14 @@ export async function processUserMessageWithGroqBrain(
       },
       { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
     );
+
+    writeLocalInterlocutorMemory({
+      restaurantId,
+      sessionId,
+      uiContext,
+      activeFlowType: activeFlowAtStart?.type || null,
+      adaptation: interlocutorAdaptation,
+    });
 
     return {
       reply: cheapWithContext,
@@ -1812,6 +1882,14 @@ export async function processUserMessageWithGroqBrain(
         },
         { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
       );
+
+      writeLocalInterlocutorMemory({
+        restaurantId,
+        sessionId,
+        uiContext,
+        activeFlowType: activeFlowAtStart?.type || null,
+        adaptation: interlocutorAdaptation,
+      });
 
       return {
         reply: operationalFallback,
@@ -1930,6 +2008,14 @@ export async function processUserMessageWithGroqBrain(
       },
       { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
     );
+
+    writeLocalInterlocutorMemory({
+      restaurantId,
+      sessionId,
+      uiContext,
+      activeFlowType: activeFlowAtStart?.type || null,
+      adaptation: interlocutorAdaptation,
+    });
 
     return {
       reply,
@@ -2278,6 +2364,14 @@ export async function processUserMessageWithGroqBrain(
       },
     );
 
+    writeLocalInterlocutorMemory({
+      restaurantId,
+      sessionId,
+      uiContext,
+      activeFlowType: activeFlowAtStart?.type || null,
+      adaptation: interlocutorAdaptation,
+    });
+
     return {
       reply,
       parsedIntent: parsed,
@@ -2597,6 +2691,13 @@ export async function processUserMessageWithGroqBrain(
   }
 
   const reply = buildReply(finalAnswer, finalAction, meta);
+    writeLocalInterlocutorMemory({
+    restaurantId,
+    sessionId,
+    uiContext,
+    activeFlowType: activeFlowAtStart?.type || null,
+    adaptation: interlocutorAdaptation,
+  });
 
   if (operationalAnswerGrounding.shouldUse && !isReservationIntentNow) {
     writeLocalOperationalVoiceMemory({
