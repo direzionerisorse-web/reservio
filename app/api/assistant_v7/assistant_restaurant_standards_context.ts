@@ -9,6 +9,7 @@ import {
   restaurantStandardTypeLabel,
   scoreRestaurantStandardSource,
   selectDiverseRankedRestaurantStandards,
+  summarizeRankedRestaurantStandards,
   type RankedStandardSource,
   type RestaurantStandardType,
 } from "./assistant_restaurant_standards_scoring";
@@ -21,6 +22,9 @@ export type RestaurantStandardsContext = {
   confidence: RestaurantStandardsConfidence;
   sourceCount: number;
   sourceLabels: string[];
+  topTypes: RestaurantStandardType[];
+  dominantType: RestaurantStandardType | null;
+  typedSourceCount: number;
   text: string;
 };
 
@@ -224,9 +228,14 @@ export function buildRestaurantStandardsContext(
       confidence: "low",
       sourceCount: 0,
       sourceLabels: [],
+      topTypes: [],
+      dominantType: null,
+      typedSourceCount: 0,
       text: "",
     };
   }
+
+  const summary = summarizeRankedRestaurantStandards(ranked);
 
   const perSourceMaxChars = Math.max(
     180,
@@ -256,6 +265,9 @@ export function buildRestaurantStandardsContext(
     confidence: confidenceFromRankedSources(ranked),
     sourceCount: ranked.length,
     sourceLabels: ranked.map((item) => item.label),
+    topTypes: summary.topTypes,
+    dominantType: summary.dominantType,
+    typedSourceCount: summary.typedCount,
     text,
   };
 }
