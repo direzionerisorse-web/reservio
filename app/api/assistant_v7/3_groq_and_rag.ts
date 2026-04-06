@@ -77,6 +77,7 @@ import {
 import {
   readLocalInterlocutorMemory,
   writeLocalInterlocutorMemory,
+  type NoraRecentInterlocutorReuseMeta,
 } from "./assistant_interlocutor_memory";
 
 import { fetchUnifiedTutorContext } from "./assistant_unified_tutor_context";
@@ -168,6 +169,7 @@ function buildInterlocutorMeta(
     lastGuidanceStyle?: string | null;
     updatedAt?: number;
   } | null,
+  recentMemoryBias?: NoraRecentInterlocutorReuseMeta | null,
 ) {
   if (!adaptation) return null;
 
@@ -181,6 +183,31 @@ function buildInterlocutorMeta(
     shouldAnticipateRisks: adaptation.shouldAnticipateRisks,
     shouldKeepItShort: adaptation.shouldKeepItShort,
     adaptationSummary: adaptation.adaptationSummary,
+    recentMemoryBias: recentMemoryBias
+      ? {
+          reused: !!recentMemoryBias.reused,
+          confidence: recentMemoryBias.confidence || "low",
+          reason: recentMemoryBias.reason || "not_reused",
+          ageMs:
+            typeof recentMemoryBias.ageMs === "number"
+              ? recentMemoryBias.ageMs
+              : null,
+          sameSession: !!recentMemoryBias.sameSession,
+          degraded: !!recentMemoryBias.degraded,
+        }
+      : adaptation.recentMemoryBias
+        ? {
+            reused: !!adaptation.recentMemoryBias.reused,
+            confidence: adaptation.recentMemoryBias.confidence || "low",
+            reason: adaptation.recentMemoryBias.reason || "not_reused",
+            ageMs:
+              typeof adaptation.recentMemoryBias.ageMs === "number"
+                ? adaptation.recentMemoryBias.ageMs
+                : null,
+            sameSession: !!adaptation.recentMemoryBias.sameSession,
+            degraded: !!adaptation.recentMemoryBias.degraded,
+          }
+        : null,
     recentMemory: recentMemory
       ? {
           lastRoleGuess: recentMemory.lastRoleGuess || null,
@@ -1463,7 +1490,7 @@ export async function processUserMessageWithGroqBrain(
     sessionId ?? null,
   );
 
-    const recentInterlocutorMemory = readLocalInterlocutorMemory({
+  const recentInterlocutorMemory = readLocalInterlocutorMemory({
     restaurantId,
     sessionId,
   });
@@ -1479,6 +1506,7 @@ export async function processUserMessageWithGroqBrain(
   const interlocutorMeta = buildInterlocutorMeta(
     interlocutorAdaptation,
     recentInterlocutorMemory,
+    interlocutorAdaptation.recentMemoryBias,
   );
 
   let parsed: ParsedIntent;
@@ -1568,6 +1596,7 @@ export async function processUserMessageWithGroqBrain(
         sessionId,
         ui_context: compactUiContextForMeta(uiContext),
         interlocutor: interlocutorMeta,
+        interlocutor_memory_bias: interlocutorAdaptation.recentMemoryBias,
         latency_ms: Date.now() - t0,
       },
       { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
@@ -1604,6 +1633,7 @@ export async function processUserMessageWithGroqBrain(
         sessionId,
         ui_context: compactUiContextForMeta(uiContext),
         interlocutor: interlocutorMeta,
+        interlocutor_memory_bias: interlocutorAdaptation.recentMemoryBias,
         latency_ms: Date.now() - t0,
       },
       { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
@@ -1701,6 +1731,7 @@ export async function processUserMessageWithGroqBrain(
         sessionId,
         uiContext: compactUiContextForMeta(uiContext),
         interlocutor: interlocutorMeta,
+        interlocutorMemoryBias: interlocutorAdaptation.recentMemoryBias,
         deterministicReservationFollowUp: true,
         reservationDraftHardening: {
           fieldStates: reservationHardening.fieldStates,
@@ -1733,6 +1764,7 @@ export async function processUserMessageWithGroqBrain(
         sessionId,
         ui_context: compactUiContextForMeta(uiContext),
         interlocutor: interlocutorMeta,
+        interlocutor_memory_bias: interlocutorAdaptation.recentMemoryBias,
         deterministic_reservation_followup: true,
         latency_ms: Date.now() - t0,
       },
@@ -1783,6 +1815,7 @@ export async function processUserMessageWithGroqBrain(
         sessionId,
         ui_context: compactUiContextForMeta(uiContext),
         interlocutor: interlocutorMeta,
+        interlocutor_memory_bias: interlocutorAdaptation.recentMemoryBias,
         latency_ms: Date.now() - t0,
       },
       {
@@ -1817,6 +1850,7 @@ export async function processUserMessageWithGroqBrain(
         ...(cheap.meta || {}),
         uiContext: compactUiContextForMeta(uiContext),
         interlocutor: interlocutorMeta,
+        interlocutorMemoryBias: interlocutorAdaptation.recentMemoryBias,
       },
     );
 
@@ -1831,6 +1865,7 @@ export async function processUserMessageWithGroqBrain(
         sessionId,
         ui_context: compactUiContextForMeta(uiContext),
         interlocutor: interlocutorMeta,
+        interlocutor_memory_bias: interlocutorAdaptation.recentMemoryBias,
         latency_ms: Date.now() - t0,
       },
       { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
@@ -1878,6 +1913,7 @@ export async function processUserMessageWithGroqBrain(
           sessionId,
           ui_context: compactUiContextForMeta(uiContext),
           interlocutor: interlocutorMeta,
+          interlocutor_memory_bias: interlocutorAdaptation.recentMemoryBias,
           latency_ms: Date.now() - t0,
         },
         { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
@@ -1917,6 +1953,7 @@ export async function processUserMessageWithGroqBrain(
         {
           uiContext: compactUiContextForMeta(uiContext),
           interlocutor: interlocutorMeta,
+          interlocutorMemoryBias: interlocutorAdaptation.recentMemoryBias,
         },
       );
       return { reply: r, parsedIntent: parsed, usedLLM: false };
@@ -1930,6 +1967,7 @@ export async function processUserMessageWithGroqBrain(
       {
         uiContext: compactUiContextForMeta(uiContext),
         interlocutor: interlocutorMeta,
+        interlocutorMemoryBias: interlocutorAdaptation.recentMemoryBias,
       },
     );
     return { reply: r, parsedIntent: parsed, usedLLM: false };
@@ -1956,6 +1994,7 @@ export async function processUserMessageWithGroqBrain(
       const r = buildReply(msg, { type: "none" }, {
         uiContext: compactUiContextForMeta(uiContext),
         interlocutor: interlocutorMeta,
+        interlocutorMemoryBias: interlocutorAdaptation.recentMemoryBias,
       });
       return { reply: r, parsedIntent: parsed, usedLLM: false };
     }
@@ -1964,6 +2003,7 @@ export async function processUserMessageWithGroqBrain(
     const r = buildReply(msg, { type: "none" }, {
       uiContext: compactUiContextForMeta(uiContext),
       interlocutor: interlocutorMeta,
+      interlocutorMemoryBias: interlocutorAdaptation.recentMemoryBias,
     });
     return { reply: r, parsedIntent: parsed, usedLLM: false };
   }
@@ -1982,6 +2022,7 @@ export async function processUserMessageWithGroqBrain(
         intent: parsed,
         uiContext: compactUiContextForMeta(uiContext),
         interlocutor: interlocutorMeta,
+        interlocutorMemoryBias: interlocutorAdaptation.recentMemoryBias,
         localDeterministicMode: isReservationIntentNow,
       },
     );
@@ -2004,6 +2045,7 @@ export async function processUserMessageWithGroqBrain(
         sessionId,
         ui_context: compactUiContextForMeta(uiContext),
         interlocutor: interlocutorMeta,
+        interlocutor_memory_bias: interlocutorAdaptation.recentMemoryBias,
         latency_ms: Date.now() - t0,
       },
       { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
@@ -2131,7 +2173,7 @@ export async function processUserMessageWithGroqBrain(
   let modelContent: string;
   let modelJson: ModelPlannedReply;
 
-    try {
+  try {
     const completion = await callGroqChat(
       [
         { role: "system", content: systemPrompt },
@@ -2193,6 +2235,7 @@ export async function processUserMessageWithGroqBrain(
         sessionId,
         uiContext: compactUiContextForMeta(uiContext),
         interlocutor: interlocutorMeta,
+        interlocutorMemoryBias: interlocutorAdaptation.recentMemoryBias,
         docsAssistUsed: unified.docsUsed,
         docsAssistSources: unified.docsSources,
         directorContextUsed: unified.directorContextUsed,
@@ -2291,6 +2334,7 @@ export async function processUserMessageWithGroqBrain(
         sessionId,
         ui_context: compactUiContextForMeta(uiContext),
         interlocutor: interlocutorMeta,
+        interlocutor_memory_bias: interlocutorAdaptation.recentMemoryBias,
         docs_assist_used: unified.docsUsed,
         docs_assist_sources: unified.docsSources,
         director_context_used: unified.directorContextUsed,
@@ -2380,7 +2424,7 @@ export async function processUserMessageWithGroqBrain(
     };
   }
 
-  let finalAnswer =
+    let finalAnswer =
     modelJson.answer ||
     modelContent ||
     "Non ho ricevuto alcuna risposta dal modello.";
@@ -2441,6 +2485,7 @@ export async function processUserMessageWithGroqBrain(
     sessionId,
     uiContext: compactUiContextForMeta(uiContext),
     interlocutor: interlocutorMeta,
+    interlocutorMemoryBias: interlocutorAdaptation.recentMemoryBias,
     docsAssistUsed: unified.docsUsed,
     docsAssistSources: unified.docsSources,
     directorContextUsed: unified.directorContextUsed,
@@ -2666,7 +2711,7 @@ export async function processUserMessageWithGroqBrain(
     }
   }
 
-    if (unified.directorContextUsed) {
+  if (unified.directorContextUsed) {
     meta.directorContext = compactDirectorContextForMeta(
       unified.directorSnapshot,
     );
@@ -2691,7 +2736,8 @@ export async function processUserMessageWithGroqBrain(
   }
 
   const reply = buildReply(finalAnswer, finalAction, meta);
-    writeLocalInterlocutorMemory({
+
+  writeLocalInterlocutorMemory({
     restaurantId,
     sessionId,
     uiContext,
@@ -2722,6 +2768,7 @@ export async function processUserMessageWithGroqBrain(
       sessionId,
       ui_context: compactUiContextForMeta(uiContext),
       interlocutor: interlocutorMeta,
+      interlocutor_memory_bias: interlocutorAdaptation.recentMemoryBias,
       docs_assist_used: unified.docsUsed,
       docs_assist_sources: unified.docsSources,
       director_context_used: unified.directorContextUsed,
