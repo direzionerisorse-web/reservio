@@ -13,6 +13,10 @@ import {
   type RankedStandardSource,
   type RestaurantStandardType,
 } from "./assistant_restaurant_standards_scoring";
+import {
+  buildRestaurantStandardsPromptHint,
+  type RestaurantStandardsPromptHint,
+} from "./assistant_restaurant_standards_prompting";
 
 export type RestaurantStandardsConfidence = "low" | "medium" | "high";
 
@@ -25,6 +29,7 @@ export type RestaurantStandardsContext = {
   topTypes: RestaurantStandardType[];
   dominantType: RestaurantStandardType | null;
   typedSourceCount: number;
+  promptHint: RestaurantStandardsPromptHint;
   text: string;
 };
 
@@ -231,11 +236,19 @@ export function buildRestaurantStandardsContext(
       topTypes: [],
       dominantType: null,
       typedSourceCount: 0,
+      promptHint: buildRestaurantStandardsPromptHint({
+        hasStandards: false,
+        confidence: "low",
+        typedSourceCount: 0,
+        dominantType: null,
+        topTypes: [],
+      }),
       text: "",
     };
   }
 
   const summary = summarizeRankedRestaurantStandards(ranked);
+  const confidence = confidenceFromRankedSources(ranked);
 
   const perSourceMaxChars = Math.max(
     180,
@@ -262,12 +275,19 @@ export function buildRestaurantStandardsContext(
   return {
     enabled: true,
     hasStandards: true,
-    confidence: confidenceFromRankedSources(ranked),
+    confidence,
     sourceCount: ranked.length,
     sourceLabels: ranked.map((item) => item.label),
     topTypes: summary.topTypes,
     dominantType: summary.dominantType,
     typedSourceCount: summary.typedCount,
+    promptHint: buildRestaurantStandardsPromptHint({
+      hasStandards: true,
+      confidence,
+      typedSourceCount: summary.typedCount,
+      dominantType: summary.dominantType,
+      topTypes: summary.topTypes,
+    }),
     text,
   };
 }
