@@ -23,6 +23,24 @@ type BuildRestaurantStandardsContextArgs = {
   maxChars?: number;
 };
 
+type RestaurantStandardType =
+  | "service_sequence"
+  | "opening"
+  | "closing"
+  | "haccp"
+  | "cleaning"
+  | "mise_en_place"
+  | "hospitality"
+  | "roles"
+  | "generic";
+
+type RankedStandardSource = {
+  source: unknown;
+  score: number;
+  label: string;
+  standardType: RestaurantStandardType;
+};
+
 const STANDARDS_KEYWORDS = [
   "standard",
   "standards",
@@ -58,6 +76,121 @@ const STANDARDS_KEYWORDS = [
   "sequenza di servizio",
 ];
 
+const GENERIC_DOC_KEYWORDS = [
+  "policy",
+  "policies",
+  "privacy",
+  "cookie",
+  "cookies",
+  "marketing",
+  "brand",
+  "commerciale",
+  "commerciali",
+  "contratto",
+  "contratti",
+  "ccnl",
+  "busta paga",
+  "paghe",
+  "assunzione",
+  "assunzioni",
+  "licenziamento",
+  "licenziamenti",
+  "gdpr",
+  "legale",
+  "normativa",
+  "normative",
+  "manuale utente",
+  "guida utente",
+  "software",
+  "dashboard",
+  "roadmap",
+  "release notes",
+  "changelog",
+  "bug",
+  "ticket",
+  "prompt",
+  "ai",
+];
+
+const SERVICE_SEQUENCE_KEYWORDS = [
+  "sequenza di servizio",
+  "ordine di servizio",
+  "presa comanda",
+  "comande",
+  "pass",
+  "servizio al tavolo",
+  "sbarazzo",
+  "conto",
+];
+
+const OPENING_KEYWORDS = [
+  "apertura",
+  "inizio servizio",
+  "pre servizio",
+  "pre-servizio",
+  "prima del servizio",
+];
+
+const CLOSING_KEYWORDS = [
+  "chiusura",
+  "fine servizio",
+  "post servizio",
+  "post-servizio",
+  "chiusura turno",
+];
+
+const HACCP_KEYWORDS = [
+  "haccp",
+  "temperatura",
+  "temperature",
+  "tracciabilità",
+  "sanificazione",
+  "frigorifero",
+  "abbattitore",
+  "allergeni",
+];
+
+const CLEANING_KEYWORDS = [
+  "pulizia",
+  "sanificazione",
+  "detersione",
+  "igiene",
+  "lavaggio",
+];
+
+const MISE_EN_PLACE_KEYWORDS = [
+  "mise en place",
+  "mise-en-place",
+  "apparecchiatura",
+  "apparecchiare",
+  "coperti",
+  "posateria",
+  "bicchieri",
+  "tovagliato",
+];
+
+const HOSPITALITY_KEYWORDS = [
+  "accoglienza",
+  "ospitalità",
+  "bon ton",
+  "galateo",
+  "cliente",
+  "guest experience",
+  "benvenuto",
+];
+
+const ROLE_KEYWORDS = [
+  "responsabile",
+  "caposala",
+  "chef de rang",
+  "commis",
+  "turno",
+  "ruolo",
+  "ruoli",
+  "mansione",
+  "mansioni",
+];
+
 function asRecord(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   return value as Record<string, unknown>;
@@ -86,15 +219,23 @@ function safeLower(value: string): string {
   return value.toLocaleLowerCase("it-IT");
 }
 
-function keywordScore(text: string): number {
+function countKeywordHits(text: string, keywords: string[]): number {
   const lower = safeLower(text);
-  let score = 0;
+  let hits = 0;
 
-  for (const keyword of STANDARDS_KEYWORDS) {
-    if (lower.includes(keyword)) score += 1;
+  for (const keyword of keywords) {
+    if (lower.includes(keyword)) hits += 1;
   }
 
-  return score;
+  return hits;
+}
+
+function keywordScore(text: string): number {
+  return countKeywordHits(text, STANDARDS_KEYWORDS);
+}
+
+function genericDocPenalty(text: string): number {
+  return countKeywordHits(text, GENERIC_DOC_KEYWORDS);
 }
 
 function extractMetadata(source: unknown): Record<string, unknown> | null {
@@ -181,12 +322,13 @@ function extractKind(source: unknown): string {
   );
 }
 
-function buildSourceLabel(source: unknown): string {
+function buildSourceLabel(source: unknown, standardType: RestaurantStandardType): string {
   const title = extractTitle(source);
   const kind = extractKind(source);
+  const typeLabel = standardTypeLabel(standardType);
 
-  if (!kind) return title;
-  return `${title} · ${kind}`;
+  if (!kind) return `${title} · ${typeLabel}`;
+  return `${title} · ${kind} · ${typeLabel}`;
 }
 
 function isRestaurantScoped(
@@ -201,45 +343,175 @@ function isRestaurantScoped(
   return sourceRestaurantId === restaurantId;
 }
 
-function scoreSource(source: unknown): number {
+function detectStandardType(text: string): RestaurantStandardType {
+  const lower = safeLower(text);
+
+  const scoredTypes: Array<{
+    type: RestaurantStandardType;
+    hits: number;
+  }> = [
+    {
+      type: "service_sequence",
+      hits: countKeywordHits(lower, SERVICE_SEQUENCE_KEYWORDS),
+    },
+    {
+      type: "opening",
+      hits: countKeywordHits(lower, OPENING_KEYWORDS),
+    },
+    {
+      type: "closing",
+      hits: countKeywordHits(lower, CLOSING_KEYWORDS),
+    },
+    {
+      type: "haccp",
+      hits: countKeywordHits(lower, HACCP_KEYWORDS),
+    },
+    {
+      type: "cleaning",
+      hits: countKeywordHits(lower, CLEANING_KEYWORDS),
+    },
+    {
+      type: "mise_en_place",
+      hits: countKeywordHits(lower, MISE_EN_PLACE_KEYWORDS),
+    },
+    {
+      type: "hospitality",
+      hits: countKeywordHits(lower, HOSPITALITY_KEYWORDS),
+    },
+    {
+      type: "roles",
+      hits: countKeywordHits(lower, ROLE_KEYWORDS),
+    },
+  ];
+
+  scoredTypes.sort((a, b) => b.hits - a.hits);
+
+  if ((scoredTypes[0]?.hits ?? 0) <= 0) return "generic";
+  return scoredTypes[0]?.type ?? "generic";
+}
+
+function standardTypeLabel(type: RestaurantStandardType): string {
+  switch (type) {
+    case "service_sequence":
+      return "sequenza servizio";
+    case "opening":
+      return "apertura";
+    case "closing":
+      return "chiusura";
+    case "haccp":
+      return "haccp";
+    case "cleaning":
+      return "pulizia";
+    case "mise_en_place":
+      return "mise en place";
+    case "hospitality":
+      return "accoglienza";
+    case "roles":
+      return "ruoli";
+    default:
+      return "standard locale";
+  }
+}
+
+function hasMeaningfulStandardSignal(
+  title: string,
+  body: string,
+  kind: string,
+): boolean {
+  const haystack = normalizeText(`${title}\n${body}\n${kind}`);
+  const baseHits = keywordScore(haystack);
+  const strongTitleHits =
+    countKeywordHits(title, STANDARDS_KEYWORDS) +
+    countKeywordHits(kind, ["manual", "standard", "procedure", "checklist"]);
+
+  if (baseHits >= 2) return true;
+  if (strongTitleHits >= 1 && baseHits >= 1) return true;
+  if (body.length >= 120 && baseHits >= 1) return true;
+
+  return false;
+}
+
+function scoreSource(source: unknown): RankedStandardSource | null {
   const title = extractTitle(source);
   const body = extractBody(source);
   const kind = extractKind(source);
 
   const haystack = normalizeText(`${title}\n${body}\n${kind}`);
-  if (!haystack) return 0;
+  if (!haystack) return null;
+
+  if (!hasMeaningfulStandardSignal(title, body, kind)) return null;
 
   let score = keywordScore(haystack);
+  const lowerTitle = safeLower(title);
 
   if (kind.includes("manual")) score += 2;
   if (kind.includes("standard")) score += 3;
   if (kind.includes("procedure")) score += 2;
   if (kind.includes("guide")) score += 1;
+  if (kind.includes("checklist")) score += 2;
 
-  const lowerTitle = safeLower(title);
   if (lowerTitle.includes("standard")) score += 3;
   if (lowerTitle.includes("proced")) score += 2;
   if (lowerTitle.includes("servizio")) score += 2;
   if (lowerTitle.includes("haccp")) score += 2;
+  if (lowerTitle.includes("checklist")) score += 2;
+  if (lowerTitle.includes("apertura")) score += 2;
+  if (lowerTitle.includes("chiusura")) score += 2;
 
-  return score;
+  if (body.length >= 200) score += 1;
+  if (body.length >= 500) score += 1;
+
+  const genericPenalty = genericDocPenalty(haystack);
+  score -= genericPenalty * 2;
+
+  const standardType = detectStandardType(haystack);
+  if (standardType !== "generic") score += 2;
+
+  if (genericPenalty >= 3 && standardType === "generic") {
+    score -= 3;
+  }
+
+  if (score <= 1) return null;
+
+  return {
+    source,
+    score,
+    label: buildSourceLabel(source, standardType),
+    standardType,
+  };
 }
 
-function buildSnippet(source: unknown, maxChars: number): string {
+function buildSnippet(
+  source: unknown,
+  standardType: RestaurantStandardType,
+  maxChars: number,
+): string {
   const title = extractTitle(source);
   const body = extractBody(source);
   const shortBody = truncateText(body, maxChars);
+  const typeLabel = standardTypeLabel(standardType);
 
-  if (!shortBody) return `- ${title}`;
-  return `- ${title}: ${shortBody}`;
+  if (!shortBody) return `- [${typeLabel}] ${title}`;
+  return `- [${typeLabel}] ${title}: ${shortBody}`;
 }
 
-function confidenceFromSourceCount(
-  sourceCount: number,
-  strongestScore: number,
+function confidenceFromRankedSources(
+  ranked: RankedStandardSource[],
 ): RestaurantStandardsConfidence {
-  if (sourceCount >= 3 && strongestScore >= 5) return "high";
-  if (sourceCount >= 1 && strongestScore >= 3) return "medium";
+  const sourceCount = ranked.length;
+  const strongestScore = ranked[0]?.score ?? 0;
+  const typedCount = ranked.filter(
+    (item) => item.standardType !== "generic",
+  ).length;
+
+  if (sourceCount >= 3 && strongestScore >= 7 && typedCount >= 2) {
+    return "high";
+  }
+
+  if (sourceCount >= 1 && strongestScore >= 4) {
+    return "medium";
+  }
+
   return "low";
 }
 
@@ -255,12 +527,8 @@ export function buildRestaurantStandardsContext(
 
   const ranked = (docsSources ?? [])
     .filter((source) => isRestaurantScoped(source, restaurantId))
-    .map((source) => ({
-      source,
-      score: scoreSource(source),
-      label: buildSourceLabel(source),
-    }))
-    .filter((item) => item.score > 0)
+    .map((source) => scoreSource(source))
+    .filter((item): item is RankedStandardSource => Boolean(item))
     .sort((a, b) => b.score - a.score)
     .slice(0, Math.max(1, maxSources));
 
@@ -275,14 +543,13 @@ export function buildRestaurantStandardsContext(
     };
   }
 
-  const strongestScore = ranked[0]?.score ?? 0;
   const perSourceMaxChars = Math.max(
     180,
     Math.floor(maxChars / Math.max(1, ranked.length)),
   );
 
   const snippets = ranked.map((item) =>
-    buildSnippet(item.source, perSourceMaxChars),
+    buildSnippet(item.source, item.standardType, perSourceMaxChars),
   );
 
   const text = truncateText(
@@ -291,6 +558,7 @@ export function buildRestaurantStandardsContext(
       "Usa questi standard come riferimento di coerenza operativa e stile del locale.",
       "Non devono superare il contesto reale del momento.",
       "Se il servizio live o i dati attuali dicono altro, prevale il contesto attuale.",
+      "Considera più affidabili i contenuti che descrivono procedure, checklist e modo di lavorare concreto del locale.",
       "",
       ...snippets,
     ].join("\n"),
@@ -300,7 +568,7 @@ export function buildRestaurantStandardsContext(
   return {
     enabled: true,
     hasStandards: true,
-    confidence: confidenceFromSourceCount(ranked.length, strongestScore),
+    confidence: confidenceFromRankedSources(ranked),
     sourceCount: ranked.length,
     sourceLabels: ranked.map((item) => item.label),
     text,
