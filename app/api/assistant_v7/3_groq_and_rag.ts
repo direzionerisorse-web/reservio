@@ -4,6 +4,7 @@
 // SERVER-ONLY: usa service role, niente supabase client-side.
 
 import { createClient } from "@supabase/supabase-js";
+import { buildHospitalityContextBlock } from "./assistant_hospitality_router";
 
 import {
   AssistantReply,
@@ -1989,13 +1990,19 @@ export async function processUserMessageWithGroqBrain(
       ? unified.ragContextText
       : "";
 
-  const promptRagPayload = [
-    unified.responseLanePromptDirective,
-    operationalAnswerGrounding.promptBlock,
-    promptRagContextText,
-  ]
-    .filter(Boolean)
-    .join("\n\n");
+const hospitalityContextBlock = buildHospitalityContextBlock(
+  normalizedUserMessage,
+);
+
+
+ const promptRagPayload = [
+  unified.responseLanePromptDirective,
+  operationalAnswerGrounding.promptBlock,
+  hospitalityContextBlock,
+  promptRagContextText,
+]
+  .filter(Boolean)
+  .join("\n\n");
 
   const userPrompt = buildUserPromptForGroq(
     normalizedUserMessage,
