@@ -2218,6 +2218,8 @@ export async function processUserMessageWithGroqBrain(
       operationalSignals: unified.operationalSignals,
       operationalAnswerGroundingBlock: operationalAnswerGrounding.promptBlock,
       interlocutorAdaptation,
+      restaurantStandardsPromptHintBlock:
+        restaurantStandardsContext.promptHint?.line || "",
     },
   );
 
