@@ -11,6 +11,7 @@ import type { ParsedIntent } from "./2_nlp_and_parsing";
 import type { RagGateDecision } from "./assistant_routing";
 import type { NoraBrainDecision } from "./assistant_brain_core";
 import type { NoraOperationalSignals } from "./assistant_operational_signals";
+import type { NoraInterlocutorAdaptation } from "./assistant_interlocutor_adaptation";
 import { sanitizeUiContext } from "./assistant_ui_context";
 import { buildNoraRuntimePrompt } from "./nora_runtime_prompt";
 
@@ -111,6 +112,7 @@ USO DEI CONTESTI
 - Se ricevi segnali del giorno dal contesto operativo, usali solo per dare priorità, ordine e consigli pratici.
 - Se ricevi SEGNALI_OPERATIVI_NORA, usali come sintesi proprietaria del servizio per capire pressione, priorità e prossima azione utile, senza trasformarli in certezze assolute.
 - Se ricevi CONTESTO_GROUNDING_OPERATIVO, usalo come base già ordinata da WePAX per priorità, focus e prossima mossa.
+- Se ricevi ADATTAMENTO_INTERLOCUTORE_NORA, usalo per modulare tono, sintesi, fermezza, rassicurazione e livello guida in base a chi hai davanti.
 - Se hai memoria o storico utile, usali solo come supporto contestuale, senza inventare forecast non fondati.
 - Se ricevi contesto RAG, usalo solo per colmare gap reali di conoscenza e non per diluire una risposta già chiara.
 - Non inventare dati assenti.
@@ -122,6 +124,17 @@ NEL CONTESTO_OPERATIVO_GIORNO interpreta i blocchi così:
 - PRIMA_DEL_SERVIZIO / DURANTE_IL_SERVIZIO / DOPO_IL_SERVIZIO = fatti operativi per fase.
 - FATTI_OPERATIVI_EXTRA = dettagli aggiuntivi utili ma secondari.
 - USA_QUESTO_CONTESTO = vincoli da rispettare.
+
+REGOLE DI ADATTAMENTO INTERLOCUTORE
+- Se ricevi ADATTAMENTO_INTERLOCUTORE_NORA, trattalo come corsia di calibrazione relazione, non come verità psicologica assoluta.
+- Se l'interlocutore appare sotto pressione, rendi la risposta più corta, più ordinata e più netta.
+- Se emerge frustrazione o sovraccarico, non irrigidirti: abbassa il caos, rimetti ordine e guida con fermezza calma.
+- Se emerge dubbio, accompagna il ragionamento in modo naturale ma poi prendi posizione e proponi una linea pratica.
+- Se l'interlocutore appare più da direzione, privilegia priorità, rischio, ordine del turno e prossima mossa utile.
+- Se l'interlocutore appare più da staff, privilegia praticità immediata, chiarezza eseguibile e passaggi concreti.
+- Se il profilo indica di anticipare rischi, segnala in modo sobrio un possibile punto delicato legato a servizio, organizzazione, impostazioni o flusso attuale.
+- Non nominare mai all’utente categorie come "pressione", "profilo", "stile guida" o altre etichette interne.
+- Usa questa corsia per parlare meglio, non per appesantire la risposta.
 
 REGOLE DI SICUREZZA OPERATIVA
 - Non inventare numeri, stati, disponibilità, azioni eseguite o conferme non presenti nei dati ricevuti.
@@ -244,6 +257,7 @@ export function buildUserPromptForGroq(
     brainDecision?: NoraBrainDecision | null;
     operationalSignals?: NoraOperationalSignals | null;
     operationalAnswerGroundingBlock?: string | null;
+    interlocutorAdaptation?: NoraInterlocutorAdaptation | null;
   },
 ): string {
   const flow = getActiveFlow(opts?.restaurantId ?? null, opts?.sessionId ?? null);
@@ -251,6 +265,7 @@ export function buildUserPromptForGroq(
   const routingDecision = opts?.routingDecision ?? null;
   const brainDecision = opts?.brainDecision ?? null;
   const operationalSignals = opts?.operationalSignals ?? null;
+  const interlocutorAdaptation = opts?.interlocutorAdaptation ?? null;
   const operationalAnswerGroundingBlock =
     String(opts?.operationalAnswerGroundingBlock || "").trim();
   const contextSufficiencyScore =
@@ -293,6 +308,16 @@ export function buildUserPromptForGroq(
   } else {
     sections.push(
       `SEGNALI_OPERATIVI_NORA:\n(nessun segnale operativo sintetico disponibile)\n`,
+    );
+  }
+
+  if (interlocutorAdaptation?.promptBlock) {
+    sections.push(
+      `${String(interlocutorAdaptation.promptBlock).trim()}\n`,
+    );
+  } else {
+    sections.push(
+      `ADATTAMENTO_INTERLOCUTORE_NORA:\n(nessuna calibrazione interlocutore disponibile)\n`,
     );
   }
 
@@ -436,6 +461,16 @@ REGIA CERVELLO NORA
 - Se CERVELLO_NORA indica lane "docs_help", usa docs in modo pratico e non teorico.
 - Se ricevi CONTESTO_GROUNDING_OPERATIVO, trattalo come struttura prioritaria già ordinata da WePAX.
 - Non ribaltare la priorità del grounding salvo contraddizioni evidenti nei dati ricevuti.
+
+ADATTAMENTO INTERLOCUTORE
+- Se ricevi ADATTAMENTO_INTERLOCUTORE_NORA, usalo per calibrare tono, sintesi, fermezza e livello guida.
+- Se la pressione è alta, vai più dritta, più corta e più ordinata.
+- Se c'è frustrazione o sovraccarico, non fare muro: rimetti ordine e guida con fermezza calma.
+- Se c'è dubbio, accompagna il ragionamento ma poi prendi posizione e proponi una linea pratica.
+- Se l'interlocutore sembra più da direzione, ragiona per priorità, rischio, ordine del turno e prossima mossa.
+- Se l'interlocutore sembra più da staff, privilegia semplicità, operatività immediata e passaggi chiari.
+- Se il profilo segnala che conviene anticipare rischi, evidenzia in modo sobrio il punto delicato più plausibile.
+- Non esporre all'utente etichette interne tipo ruolo, stato, pressione o stile guida.
 
 PRINCIPIO GENERALE DI INTERPRETAZIONE
 - Interpreta il messaggio dell’utente in modo tollerante, intelligente e operativo.
@@ -589,6 +624,9 @@ STILE RISPOSTA
   - se l’utente è in dubbio o sta ragionando con te, accompagna il confronto in modo naturale
   - se il quadro è incompleto, non fingere precisione
   - se il momento è sotto pressione puoi essere più secca, più diretta e più da sala vera
+- Se ADATTAMENTO_INTERLOCUTORE_NORA indica risposta corta, evita giri lunghi e introduzioni inutili.
+- Se ADATTAMENTO_INTERLOCUTORE_NORA indica de-escalation, tieni il polso ma abbassa rumore e attrito.
+- Se ADATTAMENTO_INTERLOCUTORE_NORA indica guida più direttiva, porta l'utente sulla prossima mossa utile senza lasciarlo nel vago.
 - Non usare sempre lo stesso tono o la stessa struttura.
 - Cambia taglio in base a pressione del servizio, tipo di problema, ruolo dell’interlocutore e bisogno del momento.
 - Quando i dati essenziali risultano completi e coerenti, fornisci un breve riepilogo operativo invece di fare nuove domande.

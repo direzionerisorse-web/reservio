@@ -1,4 +1,3 @@
-
 // app/api/assistant_v7/3_groq_and_rag.ts
 // Cervello AI avanzato + RAG per WePax ULTRA OPERATOR v7
 // SERVER-ONLY: usa service role, niente supabase client-side.
@@ -6,6 +5,10 @@
 import { createClient } from "@supabase/supabase-js";
 import { buildHospitalityContextBlock } from "./assistant_hospitality_router";
 import { buildHospitalityFewShotsText } from "./assistant_hospitality_few_shots";
+import {
+  detectInterlocutorAdaptation,
+  type NoraInterlocutorAdaptation,
+} from "./assistant_interlocutor_adaptation";
 
 import {
   AssistantReply,
@@ -101,8 +104,6 @@ import type {
   GroqBrainResult,
   TutorContextMeta,
 } from "./assistant_groq_brain_types";
-
-
 // ============================================================
 // CONFIG
 // ============================================================
@@ -421,6 +422,7 @@ function buildTenantAreaAliasEntries(areas: AreaFromDB[]) {
   ) => {
     const key = compactLookupText(alias);
     if (!key) return;
+
     const bucket = byAlias.get(key) || [];
     bucket.push({ id: area.id, name: area.name, confidence });
     byAlias.set(key, bucket);
@@ -439,46 +441,16 @@ function buildTenantAreaAliasEntries(areas: AreaFromDB[]) {
     addAlias(compact, area, "high");
 
     for (const token of tokens) {
-      if (token.length >= 5 && !["area", "zona", "sala"].includes(token)) {
-        addAlias(token, area, "medium");
+      if (token.length >= 3) {
+        addAlias(token, area, token.length >= 5 ? "medium" : "low");
       }
     }
 
-    const fullCompact = compactLookupText(name);
-
-    if (fullCompact.includes("frontebar")) {
-      addAlias("fronte bar", area, "high");
-      addAlias("frontebar", area, "high");
-      addAlias("bar", area, "medium");
-    }
-
-    if (fullCompact.includes("areabimbi")) {
-      addAlias("area bimbi", area, "high");
-      addAlias("bimbi", area, "medium");
-      addAlias("zona bimbi", area, "medium");
-    }
-
-    if (fullCompact.includes("piazzetta")) {
-      addAlias("piazzetta", area, "high");
-      addAlias("piazza", area, "medium");
-    }
-
-    if (fullCompact.includes("ristorante")) {
-      addAlias("ristorante", area, "high");
-      addAlias("interno", area, "medium");
-      addAlias("sala", area, "medium");
-    }
-
-    if (fullCompact.includes("chiosco")) {
-      addAlias("chiosco", area, "high");
-    }
-
-    if (fullCompact.includes("bouvette")) {
-      addAlias("bouvette", area, "high");
-    }
-
-    if (fullCompact.includes("pizzeria")) {
-      addAlias("pizzeria", area, "high");
+    for (let i = 0; i < tokens.length - 1; i += 1) {
+      const pair = `${tokens[i]} ${tokens[i + 1]}`.trim();
+      if (pair) {
+        addAlias(pair, area, "medium");
+      }
     }
   }
 
@@ -1456,13 +1428,20 @@ export async function processUserMessageWithGroqBrain(
   const normalizedUserMessage = normalizeUserMessageForBrain(userMessage);
 
   const restaurantId = opts?.restaurantId ?? null;
-  const sessionId = opts?.sessionId ?? null;
-  const uiContext = sanitizeUiContext(opts?.uiContext ?? null);
+const sessionId = opts?.sessionId ?? null;
+const uiContext = sanitizeUiContext(opts?.uiContext ?? null);
 
-  const activeFlowAtStart = getActiveFlow(
-    restaurantId ?? null,
-    sessionId ?? null,
-  );
+const activeFlowAtStart = getActiveFlow(
+  restaurantId ?? null,
+  sessionId ?? null,
+);
+
+const interlocutorAdaptation: NoraInterlocutorAdaptation =
+  detectInterlocutorAdaptation({
+    userMessage: normalizedUserMessage,
+    uiContext,
+    activeFlowType: activeFlowAtStart?.type || null,
+  });
 
   let parsed: ParsedIntent;
 
@@ -2011,23 +1990,24 @@ const hospitalityFewShotsBlock = buildHospitalityFewShotsText(
   .join("\n\n");
 
   const userPrompt = buildUserPromptForGroq(
-    normalizedUserMessage,
-    parsed,
-    promptRagPayload,
-    promptDocsContextText,
-    unified.directorContextText,
-    unified.memoryContextText,
-    {
-      restaurantId,
-      sessionId,
-      uiContext,
-      routingDecision: unified.routingDecision,
-      contextSufficiencyScore: unified.contextSufficiencyScore,
-      brainDecision,
-      operationalSignals: unified.operationalSignals,
-      operationalAnswerGroundingBlock: operationalAnswerGrounding.promptBlock,
-    },
-  );
+  normalizedUserMessage,
+  parsed,
+  promptRagPayload,
+  promptDocsContextText,
+  unified.directorContextText,
+  unified.memoryContextText,
+  {
+    restaurantId,
+    sessionId,
+    uiContext,
+    routingDecision: unified.routingDecision,
+    contextSufficiencyScore: unified.contextSufficiencyScore,
+    brainDecision,
+    operationalSignals: unified.operationalSignals,
+    operationalAnswerGroundingBlock: operationalAnswerGrounding.promptBlock,
+    interlocutorAdaptation,
+  },
+);
 
   let modelContent: string;
   let modelJson: ModelPlannedReply;
@@ -2326,8 +2306,8 @@ const hospitalityFewShotsBlock = buildHospitalityFewShotsText(
     brainShouldPreferOperationalReply:
       brainDecision.shouldPreferOperationalReply,
     restaurantId,
-    sessionId,
-    uiContext: compactUiContextForMeta(uiContext),
+sessionId,
+uiContext: compactUiContextForMeta(uiContext),
     docsAssistUsed: unified.docsUsed,
     docsAssistSources: unified.docsSources,
     directorContextUsed: unified.directorContextUsed,
@@ -2535,11 +2515,12 @@ const hospitalityFewShotsBlock = buildHospitalityFewShotsText(
     }
   } else if (operationalAnswerGrounding.shouldUse && !isReservationIntentNow) {
     const shapedOperationalAnswer = shapeGroundedOperationalFinalAnswer({
-      modelAnswer: finalAnswer,
-      grounding: operationalAnswerGrounding,
-      uiContext,
-      forceLocalGroundedAnswer: shouldForceGroundedOperationalAnswer,
-    });
+  modelAnswer: finalAnswer,
+  grounding: operationalAnswerGrounding,
+  uiContext,
+  forceLocalGroundedAnswer: shouldForceGroundedOperationalAnswer,
+  interlocutorAdaptation,
+});
 
     finalAnswer = shapedOperationalAnswer.answer;
     finalAction = { type: "none" };
@@ -2598,7 +2579,7 @@ const hospitalityFewShotsBlock = buildHospitalityFewShotsText(
       modelContent,
       modelJson,
       restaurantId,
-      ui_context: compactUiContextForMeta(uiContext),
+ui_context: compactUiContextForMeta(uiContext),
       docs_assist_used: unified.docsUsed,
       docs_assist_sources: unified.docsSources,
       director_context_used: unified.directorContextUsed,
