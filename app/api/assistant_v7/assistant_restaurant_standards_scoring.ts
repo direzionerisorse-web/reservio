@@ -22,6 +22,14 @@ export type RankedStandardSource = {
   dedupKey: string;
 };
 
+export type RestaurantStandardsSummary = {
+  total: number;
+  typedCount: number;
+  dominantType: RestaurantStandardType | null;
+  topTypes: RestaurantStandardType[];
+  countsByType: Partial<Record<RestaurantStandardType, number>>;
+};
+
 type ScoreRestaurantStandardSourceArgs = {
   source: unknown;
   extractTitle: (source: unknown) => string;
@@ -438,4 +446,58 @@ export function selectDiverseRankedRestaurantStandards(
   }
 
   return selected;
+}
+
+export function summarizeRankedRestaurantStandards(
+  ranked: RankedStandardSource[],
+): RestaurantStandardsSummary {
+  const countsByType: Partial<Record<RestaurantStandardType, number>> = {};
+  let typedCount = 0;
+
+  for (const item of ranked) {
+    countsByType[item.standardType] =
+      (countsByType[item.standardType] ?? 0) + 1;
+
+    if (item.standardType !== "generic") {
+      typedCount += 1;
+    }
+  }
+
+  const sortedTypes = (Object.entries(countsByType) as Array<
+    [RestaurantStandardType, number]
+  >).sort((a, b) => {
+    if (b[1] !== a[1]) return b[1] - a[1];
+    return a[0].localeCompare(b[0], "it-IT");
+  });
+
+  const topTypes = sortedTypes
+    .filter(([type]) => type !== "generic")
+    .map(([type]) => type)
+    .slice(0, 3);
+
+  const dominantCandidate = sortedTypes[0];
+  const secondCandidate = sortedTypes[1];
+
+  let dominantType: RestaurantStandardType | null = null;
+
+  if (dominantCandidate) {
+    const [dominantCandidateType, dominantCandidateCount] = dominantCandidate;
+    const secondCount = secondCandidate?.[1] ?? 0;
+
+    if (
+      dominantCandidateType !== "generic" &&
+      dominantCandidateCount >= 2 &&
+      dominantCandidateCount > secondCount
+    ) {
+      dominantType = dominantCandidateType;
+    }
+  }
+
+  return {
+    total: ranked.length,
+    typedCount,
+    dominantType,
+    topTypes,
+    countsByType,
+  };
 }
