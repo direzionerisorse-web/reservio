@@ -236,6 +236,14 @@ function buildRestaurantStandardsMeta(
     confidence: context.confidence || "low",
     sourceCount:
       typeof context.sourceCount === "number" ? context.sourceCount : 0,
+    typedSourceCount:
+      typeof context.typedSourceCount === "number"
+        ? context.typedSourceCount
+        : 0,
+    dominantType: context.dominantType || null,
+    topTypes: Array.isArray(context.topTypes)
+      ? context.topTypes.slice(0, 3)
+      : [],
     sourceLabels: Array.isArray(context.sourceLabels)
       ? context.sourceLabels.slice(0, 8)
       : [],
