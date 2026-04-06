@@ -39,6 +39,7 @@ type RankedStandardSource = {
   score: number;
   label: string;
   standardType: RestaurantStandardType;
+  dedupKey: string;
 };
 
 const STANDARDS_KEYWORDS = [
@@ -322,7 +323,33 @@ function extractKind(source: unknown): string {
   );
 }
 
-function buildSourceLabel(source: unknown, standardType: RestaurantStandardType): string {
+function normalizeDedupFragment(value: string): string {
+  return safeLower(value)
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function buildBodyFingerprint(body: string): string {
+  const normalized = normalizeDedupFragment(body);
+  if (!normalized) return "";
+  return normalized.slice(0, 220);
+}
+
+function buildDedupKey(source: unknown, standardType: RestaurantStandardType): string {
+  const title = normalizeDedupFragment(extractTitle(source));
+  const body = buildBodyFingerprint(extractBody(source));
+
+  if (title && body) return `${standardType}::${title}::${body}`;
+  if (title) return `${standardType}::${title}`;
+  if (body) return `${standardType}::${body}`;
+  return `${standardType}::fonte-locale`;
+}
+
+function buildSourceLabel(
+  source: unknown,
+  standardType: RestaurantStandardType,
+): string {
   const title = extractTitle(source);
   const kind = extractKind(source);
   const typeLabel = standardTypeLabel(standardType);
@@ -478,7 +505,55 @@ function scoreSource(source: unknown): RankedStandardSource | null {
     score,
     label: buildSourceLabel(source, standardType),
     standardType,
+    dedupKey: buildDedupKey(source, standardType),
   };
+}
+
+function dedupeRankedSources(
+  ranked: RankedStandardSource[],
+): RankedStandardSource[] {
+  const seen = new Set<string>();
+  const deduped: RankedStandardSource[] = [];
+
+  for (const item of ranked) {
+    if (seen.has(item.dedupKey)) continue;
+    seen.add(item.dedupKey);
+    deduped.push(item);
+  }
+
+  return deduped;
+}
+
+function selectDiverseRankedSources(
+  ranked: RankedStandardSource[],
+  maxSources: number,
+): RankedStandardSource[] {
+  const limit = Math.max(1, maxSources);
+  const byTypeCount = new Map<RestaurantStandardType, number>();
+  const selected: RankedStandardSource[] = [];
+
+  for (const item of ranked) {
+    if (selected.length >= limit) break;
+
+    const currentTypeCount = byTypeCount.get(item.standardType) ?? 0;
+    const sameTypeCap =
+      item.standardType === "generic" ? 1 : Math.min(2, limit);
+
+    if (currentTypeCount >= sameTypeCap) continue;
+
+    selected.push(item);
+    byTypeCount.set(item.standardType, currentTypeCount + 1);
+  }
+
+  if (selected.length >= limit) return selected;
+
+  for (const item of ranked) {
+    if (selected.length >= limit) break;
+    if (selected.includes(item)) continue;
+    selected.push(item);
+  }
+
+  return selected;
 }
 
 function buildSnippet(
@@ -525,12 +600,16 @@ export function buildRestaurantStandardsContext(
     maxChars = 1500,
   } = args;
 
-  const ranked = (docsSources ?? [])
+  const rankedAll = (docsSources ?? [])
     .filter((source) => isRestaurantScoped(source, restaurantId))
     .map((source) => scoreSource(source))
     .filter((item): item is RankedStandardSource => Boolean(item))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, Math.max(1, maxSources));
+    .sort((a, b) => b.score - a.score);
+
+  const ranked = selectDiverseRankedSources(
+    dedupeRankedSources(rankedAll),
+    maxSources,
+  );
 
   if (!ranked.length) {
     return {
