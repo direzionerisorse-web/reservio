@@ -4,7 +4,11 @@
 // senza mischiare questa corsia con il grounding operativo del servizio.
 
 import type { AssistantUiContext } from "./assistant_nora_prompt";
-import type { NoraInterlocutorMemory } from "./assistant_interlocutor_memory";
+import {
+  evaluateRecentInterlocutorReuse,
+  type NoraInterlocutorMemory,
+  type NoraRecentInterlocutorReuseMeta,
+} from "./assistant_interlocutor_memory";
 
 export type NoraInterlocutorRole =
   | "direction"
@@ -42,6 +46,7 @@ export type NoraInterlocutorAdaptation = {
   shouldKeepItShort: boolean;
   adaptationSummary: string;
   promptBlock: string;
+  recentMemoryBias: NoraRecentInterlocutorReuseMeta;
 };
 
 function normalizeText(input: unknown) {
@@ -60,15 +65,18 @@ function guessRole(args: {
   uiContext?: AssistantUiContext | null;
   activeFlowType?: string | null;
   recentMemory?: NoraInterlocutorMemory | null;
+  recentMemoryBias?: NoraRecentInterlocutorReuseMeta | null;
 }) {
   const text = args.text;
   const moduleKey = normalizeText(args.uiContext?.moduleKey);
   const pageKey = normalizeText(args.uiContext?.pageKey);
   const activeFlowType = normalizeText(args.activeFlowType);
   const recentMemory = args.recentMemory ?? null;
-const recentRoleGuess = recentMemory?.lastRoleGuess || null;
-const recentModuleKey = normalizeText(recentMemory?.lastModuleKey);
-const recentPageKey = normalizeText(recentMemory?.lastPageKey);
+  const recentMemoryBias = args.recentMemoryBias ?? null;
+
+  const recentRoleGuess = recentMemory?.lastRoleGuess || null;
+  const recentModuleKey = normalizeText(recentMemory?.lastModuleKey);
+  const recentPageKey = normalizeText(recentMemory?.lastPageKey);
 
   const directionSignals = [
     /\bpriorit[aà]\b/,
@@ -127,11 +135,14 @@ const recentPageKey = normalizeText(recentMemory?.lastPageKey);
   if (directionHits > 0 && staffHits > 0) return "mixed" as const;
   if (directionHits > staffHits) return "direction" as const;
   if (staffHits > directionHits) return "staff" as const;
-    if (
+
+  if (
     recentRoleGuess &&
     recentRoleGuess !== "unknown" &&
     directionHits === 0 &&
-    staffHits === 0
+    staffHits === 0 &&
+    recentMemoryBias?.reused &&
+    recentMemoryBias.confidence !== "low"
   ) {
     const sameModuleFamily =
       (!!moduleKey && moduleKey === recentModuleKey) ||
@@ -284,6 +295,7 @@ function buildAdaptationSummary(args: {
   shouldDeEscalate: boolean;
   shouldBeMoreDirective: boolean;
   shouldAnticipateRisks: boolean;
+  recentMemoryBias: NoraRecentInterlocutorReuseMeta;
 }) {
   const {
     roleGuess,
@@ -293,6 +305,7 @@ function buildAdaptationSummary(args: {
     shouldDeEscalate,
     shouldBeMoreDirective,
     shouldAnticipateRisks,
+    recentMemoryBias,
   } = args;
 
   return [
@@ -303,6 +316,10 @@ function buildAdaptationSummary(args: {
     `de_escalate=${shouldDeEscalate ? "si" : "no"}`,
     `piu_direttiva=${shouldBeMoreDirective ? "si" : "no"}`,
     `anticipa_rischi=${shouldAnticipateRisks ? "si" : "no"}`,
+    `memoria_riusata=${recentMemoryBias.reused ? "si" : "no"}`,
+    `memoria_confidenza=${recentMemoryBias.confidence}`,
+    `memoria_motivo=${recentMemoryBias.reason}`,
+    `memoria_degradata=${recentMemoryBias.degraded ? "si" : "no"}`,
   ].join(" | ");
 }
 
@@ -315,6 +332,7 @@ function buildPromptBlock(args: {
   shouldBeMoreDirective: boolean;
   shouldAnticipateRisks: boolean;
   shouldKeepItShort: boolean;
+  recentMemoryBias: NoraRecentInterlocutorReuseMeta;
 }) {
   const lines: string[] = [];
 
@@ -343,6 +361,9 @@ function buildPromptBlock(args: {
   lines.push(
     "- Se emerge un rischio plausibile legato a impostazioni, flusso o sistema, anticipalo in modo sobrio.",
   );
+  lines.push(
+    "- La memoria ravvicinata vale solo come bias leggero: il messaggio attuale comanda, il contesto recente accompagna.",
+  );
 
   lines.push(`INTERLOCUTORE: ${args.roleGuess}`);
   lines.push(`PRESSIONE: ${args.pressureLevel}`);
@@ -352,6 +373,10 @@ function buildPromptBlock(args: {
   lines.push(`PIU_DIRETTIVA: ${args.shouldBeMoreDirective ? "yes" : "no"}`);
   lines.push(`ANTICIPA_RISCHI: ${args.shouldAnticipateRisks ? "yes" : "no"}`);
   lines.push(`RISPOSTA_CORTA: ${args.shouldKeepItShort ? "yes" : "no"}`);
+  lines.push(`MEMORIA_RIUSATA: ${args.recentMemoryBias.reused ? "yes" : "no"}`);
+  lines.push(`MEMORIA_CONFIDENZA: ${args.recentMemoryBias.confidence}`);
+  lines.push(`MEMORIA_MOTIVO: ${args.recentMemoryBias.reason}`);
+  lines.push(`MEMORIA_DEGRADATA: ${args.recentMemoryBias.degraded ? "yes" : "no"}`);
 
   return lines.join("\n");
 }
@@ -363,20 +388,31 @@ export function detectInterlocutorAdaptation(args: {
   recentMemory?: NoraInterlocutorMemory | null;
 }): NoraInterlocutorAdaptation {
   const text = normalizeText(args.userMessage);
+  const rawPressureLevel = detectPressureLevel(text);
+  const rawEmotionalState = detectEmotionalState(text);
+  const recentMemory = args.recentMemory ?? null;
+
+  const recentMemoryBias = evaluateRecentInterlocutorReuse({
+    currentPressureLevel: rawPressureLevel,
+    currentEmotionalState: rawEmotionalState,
+    activeFlowType: args.activeFlowType ?? null,
+    uiContext: args.uiContext ?? null,
+    recentMemory,
+    nowTs: Date.now(),
+  });
+
   const roleGuess = guessRole({
     text,
     uiContext: args.uiContext ?? null,
     activeFlowType: args.activeFlowType ?? null,
-    recentMemory: args.recentMemory ?? null,
+    recentMemory,
+    recentMemoryBias,
   });
-
-  const rawPressureLevel = detectPressureLevel(text);
-  const rawEmotionalState = detectEmotionalState(text);
-
-  const recentMemory = args.recentMemory ?? null;
 
   const pressureLevel =
     rawPressureLevel === "low" &&
+    recentMemoryBias.reused &&
+    recentMemoryBias.confidence !== "low" &&
     recentMemory?.lastPressureLevel &&
     recentMemory.lastPressureLevel !== "low"
       ? recentMemory.lastPressureLevel
@@ -384,15 +420,25 @@ export function detectInterlocutorAdaptation(args: {
 
   const emotionalState =
     rawEmotionalState === "neutral" &&
+    recentMemoryBias.reused &&
+    recentMemoryBias.confidence === "high" &&
     recentMemory?.lastEmotionalState &&
     recentMemory.lastEmotionalState !== "neutral"
       ? recentMemory.lastEmotionalState
       : rawEmotionalState;
-  const guidanceStyle = deriveGuidanceStyle({
-    pressureLevel,
-    emotionalState,
-    roleGuess,
-  });
+
+  const guidanceStyle =
+    recentMemoryBias.reused &&
+    recentMemoryBias.confidence === "high" &&
+    rawPressureLevel === "low" &&
+    rawEmotionalState === "neutral" &&
+    recentMemory?.lastGuidanceStyle
+      ? recentMemory.lastGuidanceStyle
+      : deriveGuidanceStyle({
+          pressureLevel,
+          emotionalState,
+          roleGuess,
+        });
 
   const shouldDeEscalate =
     emotionalState === "frustrated" || emotionalState === "overloaded";
@@ -421,6 +467,7 @@ export function detectInterlocutorAdaptation(args: {
     shouldDeEscalate,
     shouldBeMoreDirective,
     shouldAnticipateRisks,
+    recentMemoryBias,
   });
 
   const promptBlock = buildPromptBlock({
@@ -432,6 +479,7 @@ export function detectInterlocutorAdaptation(args: {
     shouldBeMoreDirective,
     shouldAnticipateRisks,
     shouldKeepItShort,
+    recentMemoryBias,
   });
 
   return {
@@ -445,5 +493,6 @@ export function detectInterlocutorAdaptation(args: {
     shouldKeepItShort,
     adaptationSummary,
     promptBlock,
+    recentMemoryBias,
   };
 }
