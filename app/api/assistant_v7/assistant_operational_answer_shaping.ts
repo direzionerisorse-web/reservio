@@ -64,18 +64,64 @@ function isStableNoCriticalityLabel(value: string | null | undefined) {
   );
 }
 
+function buildGroundedNextRiskHint(args: {
+  grounding: NoraOperationalAnswerGrounding;
+  currentAnswer: string;
+  interlocutorAdaptation?: NoraInterlocutorAdaptation | null;
+}) {
+  const grounding = args.grounding;
+  const adaptation = args.interlocutorAdaptation ?? null;
+  const currentAnswer = String(args.currentAnswer || "").trim();
+  const normalizedAnswer = normalizeOperationalAnswerText(currentAnswer);
+
+  if (!adaptation?.shouldAnticipateRisks) return "";
+  if (!grounding.shouldUse) return "";
+
+  const riskLine = ensureSentence(grounding.riskLine);
+  const afterThisLine = ensureSentence(grounding.afterThisLine);
+
+  const alreadyMentionsRisk =
+    !!riskLine &&
+    (textIncludesLooseTerm(currentAnswer, riskLine) ||
+      normalizedAnswer.includes("risch") ||
+      normalizedAnswer.includes("criticità"));
+
+  const alreadyMentionsAfterThis =
+    !!afterThisLine &&
+    (textIncludesLooseTerm(currentAnswer, afterThisLine) ||
+      normalizedAnswer.includes("subito dopo") ||
+      normalizedAnswer.includes("dopo questo") ||
+      normalizedAnswer.includes("poi"));
+
+  if (alreadyMentionsRisk || alreadyMentionsAfterThis) return "";
+
+  if (afterThisLine) {
+    const cleanAfterThis = afterThisLine.replace(/^[A-ZÀ-Ý]/, (x) => x.toLowerCase());
+    return `Occhio solo al passaggio subito dopo: ${cleanAfterThis}`;
+  }
+
+  if (riskLine) {
+    const cleanRisk = riskLine.replace(/^[A-ZÀ-Ý]/, (x) => x.toLowerCase());
+    return `Occhio solo al rischio che ti può uscire subito dopo: ${cleanRisk}`;
+  }
+
+  return "";
+}
+
 function applyInterlocutorAdaptationToText(args: {
   answer: string;
   interlocutorAdaptation?: NoraInterlocutorAdaptation | null;
+  grounding?: NoraOperationalAnswerGrounding | null;
 }) {
   const answer = String(args.answer || "").trim();
   const adaptation = args.interlocutorAdaptation ?? null;
+  const grounding = args.grounding ?? null;
 
-  if (!answer || !adaptation) return answer;
+  if (!answer) return answer;
 
   let out = answer;
 
-  if (adaptation.shouldKeepItShort) {
+  if (adaptation?.shouldKeepItShort) {
     const paragraphs = out
       .split(/\n\s*\n/)
       .map((x) => x.trim())
@@ -87,7 +133,7 @@ function applyInterlocutorAdaptationToText(args: {
   }
 
   if (
-    adaptation.guidanceStyle === "assertive_calm" &&
+    adaptation?.guidanceStyle === "assertive_calm" &&
     adaptation.shouldDeEscalate
   ) {
     const normalized = normalizeOperationalAnswerText(out);
@@ -102,29 +148,27 @@ function applyInterlocutorAdaptationToText(args: {
     }
   }
 
-  if (adaptation.guidanceStyle === "direct" && adaptation.shouldKeepItShort) {
+  if (adaptation?.guidanceStyle === "direct" && adaptation.shouldKeepItShort) {
     out = out.replace(/\n{3,}/g, "\n\n").trim();
   }
 
-  if (
-    adaptation.shouldAnticipateRisks &&
-    !normalizeOperationalAnswerText(out).includes("risch")
-  ) {
+  const riskHint =
+    adaptation && grounding
+      ? buildGroundedNextRiskHint({
+          grounding,
+          currentAnswer: out,
+          interlocutorAdaptation: adaptation,
+        })
+      : "";
+
+  if (riskHint && !textIncludesLooseTerm(out, riskHint)) {
     const paragraphs = out
       .split(/\n\s*\n/)
       .map((x) => x.trim())
       .filter(Boolean);
 
-    if (paragraphs.length >= 2) {
-      const tail = paragraphs[paragraphs.length - 1] || "";
-      const riskLine =
-        "Tieni solo d'occhio che, se questo punto resta scoperto, ti sporca il passo subito dopo.";
-
-      if (!textIncludesLooseTerm(tail, riskLine)) {
-        paragraphs.push(riskLine);
-        out = paragraphs.join("\n\n");
-      }
-    }
+    paragraphs.push(riskHint);
+    out = paragraphs.join("\n\n");
   }
 
   return out.trim();
@@ -509,6 +553,7 @@ export function buildGroundedOperationalNaturalAnswer(args: {
   return applyInterlocutorAdaptationToText({
     answer: baseAnswer,
     interlocutorAdaptation: args.interlocutorAdaptation ?? null,
+    grounding,
   });
 }
 
@@ -527,6 +572,7 @@ export function shapeGroundedOperationalFinalAnswer(args: {
       answer: applyInterlocutorAdaptationToText({
         answer: modelAnswer,
         interlocutorAdaptation: args.interlocutorAdaptation ?? null,
+        grounding,
       }),
       shapingMode: "llm" as const,
       shapedLocally: false,
@@ -570,6 +616,7 @@ export function shapeGroundedOperationalFinalAnswer(args: {
       answer: applyInterlocutorAdaptationToText({
         answer: `${modelAnswer}\n\nFai così: ${ensureSentence(grounding.voiceActionFrameLine)}`,
         interlocutorAdaptation: args.interlocutorAdaptation ?? null,
+        grounding,
       }),
       shapingMode: "hybrid" as const,
       shapedLocally: true,
@@ -588,6 +635,7 @@ export function shapeGroundedOperationalFinalAnswer(args: {
       answer: applyInterlocutorAdaptationToText({
         answer: `${modelAnswer}\n\n${buildAfterThisLine({ grounding })}`,
         interlocutorAdaptation: args.interlocutorAdaptation ?? null,
+        grounding,
       }),
       shapingMode: "hybrid" as const,
       shapedLocally: true,
@@ -598,6 +646,7 @@ export function shapeGroundedOperationalFinalAnswer(args: {
     answer: applyInterlocutorAdaptationToText({
       answer: modelAnswer,
       interlocutorAdaptation: args.interlocutorAdaptation ?? null,
+      grounding,
     }),
     shapingMode: "llm" as const,
     shapedLocally: false,
