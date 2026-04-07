@@ -57,6 +57,32 @@ function ensureSentence(value: string | null | undefined) {
   return `${text}.`;
 }
 
+function sanitizeNonDocsTechnicalWording(answer: string) {
+  let out = String(answer || "").trim();
+  if (!out) return out;
+
+  const replacements: Array<[RegExp, string]> = [
+    [
+      /sto leggendo il contesto di[^.!?\n]*[.!?]?/gi,
+      "Ti rispondo in modo operativo su questo punto.",
+    ],
+    [
+      /non trovo una sezione del manuale[^.!?\n]*[.!?]?/gi,
+      "Su questo punto non ho un passaggio utile da richiamare adesso.",
+    ],
+    [
+      /hai gia del contesto manuale collegato[.!?]?/gi,
+      "Ho gi\u00E0 abbastanza contesto per aiutarti su questo punto.",
+    ],
+  ];
+
+  for (const [pattern, replacement] of replacements) {
+    out = out.replace(pattern, replacement);
+  }
+
+  return out.replace(/\n{3,}/g, "\n\n").trim();
+}
+
 function startsWithAny(text: string, prefixes: string[]) {
   const normalized = normalizeOperationalAnswerText(text);
   return prefixes.some((prefix) =>
@@ -122,14 +148,16 @@ function applyInterlocutorAdaptationToText(args: {
   answer: string;
   interlocutorAdaptation?: NoraInterlocutorAdaptation | null;
   grounding?: NoraOperationalAnswerGrounding | null;
+  allowDocsStyle?: boolean;
 }) {
   const answer = String(args.answer || "").trim();
   const adaptation = args.interlocutorAdaptation ?? null;
   const grounding = args.grounding ?? null;
+  const allowDocsStyle = !!args.allowDocsStyle;
 
   if (!answer) return answer;
 
-  let out = answer;
+  let out = allowDocsStyle ? answer : sanitizeNonDocsTechnicalWording(answer);
 
   if (adaptation?.shouldKeepItShort) {
     const paragraphs = out
@@ -617,6 +645,7 @@ export function shapeGroundedOperationalFinalAnswer(args: {
   forceLocalGroundedAnswer?: boolean;
   interlocutorAdaptation?: NoraInterlocutorAdaptation | null;
   postClarificationConsume?: StrongConsumedOperationalClarificationForShaping | null;
+  allowDocsStyle?: boolean;
 }) {
   const modelAnswer = String(args.modelAnswer || "").trim();
   const grounding = args.grounding;
@@ -627,6 +656,7 @@ export function shapeGroundedOperationalFinalAnswer(args: {
         answer: modelAnswer,
         interlocutorAdaptation: args.interlocutorAdaptation ?? null,
         grounding,
+        allowDocsStyle: args.allowDocsStyle,
       }),
       shapingMode: "llm" as const,
       shapedLocally: false,
@@ -675,9 +705,10 @@ export function shapeGroundedOperationalFinalAnswer(args: {
   if (shouldAppendVoiceFrame) {
     return {
       answer: applyInterlocutorAdaptationToText({
-        answer: `${modelAnswer}\n\nFai così: ${ensureSentence(grounding.voiceActionFrameLine)}`,
+      answer: `${modelAnswer}\n\nFai così: ${ensureSentence(grounding.voiceActionFrameLine)}`,
         interlocutorAdaptation: args.interlocutorAdaptation ?? null,
         grounding,
+        allowDocsStyle: args.allowDocsStyle,
       }),
       shapingMode: "hybrid" as const,
       shapedLocally: true,
@@ -697,6 +728,7 @@ export function shapeGroundedOperationalFinalAnswer(args: {
         answer: `${modelAnswer}\n\n${buildAfterThisLine({ grounding })}`,
         interlocutorAdaptation: args.interlocutorAdaptation ?? null,
         grounding,
+        allowDocsStyle: args.allowDocsStyle,
       }),
       shapingMode: "hybrid" as const,
       shapedLocally: true,
@@ -708,8 +740,18 @@ export function shapeGroundedOperationalFinalAnswer(args: {
       answer: modelAnswer,
       interlocutorAdaptation: args.interlocutorAdaptation ?? null,
       grounding,
+      allowDocsStyle: args.allowDocsStyle,
     }),
     shapingMode: "llm" as const,
     shapedLocally: false,
   };
+}
+
+export function sanitizeFinalOperationalWording(args: {
+  answer: string;
+  allowDocsStyle?: boolean;
+}) {
+  return args.allowDocsStyle
+    ? String(args.answer || "").trim()
+    : sanitizeNonDocsTechnicalWording(args.answer);
 }

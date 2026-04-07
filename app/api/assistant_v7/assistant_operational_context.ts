@@ -247,6 +247,21 @@ function looksLikeOperationalPlanningRequest(s: OperationalContextSignals) {
   );
 }
 
+function looksLikeDocsDependenceMetaQuestion(s: OperationalContextSignals) {
+  return includesAny(s.message, [
+    "perché cerchi sempre sul manuale",
+    "perche cerchi sempre sul manuale",
+    "perché vai sempre sul manuale",
+    "perche vai sempre sul manuale",
+    "perché usi sempre il manuale",
+    "perche usi sempre il manuale",
+    "perché cerchi sempre nei docs",
+    "perche cerchi sempre nei docs",
+    "perché vai sempre nei docs",
+    "perche vai sempre nei docs",
+  ]);
+}
+
 function looksLikeNormativeOrExplicitProcedureRequest(s: OperationalContextSignals) {
   const explicitProcedureHints = [
     "manuale",
@@ -291,6 +306,7 @@ function looksLikeNormativeOrExplicitProcedureRequest(s: OperationalContextSigna
     "debrief",
   ];
 
+  if (looksLikeDocsDependenceMetaQuestion(s)) return false;
   if (includesAny(s.message, explicitProcedureHints)) return true;
   if (includesAny(s.message, normativeHints)) return true;
 
@@ -334,6 +350,9 @@ export function isOperationalSituationalQuestion(
   const onOperationalPage = isOperationalPageContext(s);
 
   const explicitSituationalPhrases = [
+    "come stiamo procedendo",
+    "come stiamo andando",
+    "come siamo messi",
     "qual è la prossima cosa utile",
     "qual e la prossima cosa utile",
     "cosa devo controllare adesso",
@@ -356,6 +375,7 @@ export function isOperationalSituationalQuestion(
     "come mi organizzo ora",
     "cosa faccio adesso",
     "cosa faccio ora",
+    "che devo controllare adesso",
   ];
 
   const situationalHints = [
@@ -382,9 +402,18 @@ export function isOperationalSituationalQuestion(
     "pressione del servizio",
     "picco",
     "copertura",
+    "come siamo messi",
+    "come stiamo andando",
+    "come stiamo procedendo",
   ];
 
   const timingHints = ["oggi", "adesso", "ora", "qui", "subito", "stasera"];
+  const shortOperationalHelpPrompts = [
+    "mi aiuti",
+    "mi aiuti?",
+    "aiutami",
+    "dammi una mano",
+  ];
 
   const reservationHeavyHints = [
     "prenotazione",
@@ -457,6 +486,10 @@ export function isOperationalSituationalQuestion(
   if (hasReservationHeavyHint && !hasServiceAnchor) return false;
 
   if (hasSituationalHint && (hasTimingHint || onOperationalPage)) return true;
+
+  if (onOperationalPage && shortOperationalHelpPrompts.includes(s.message)) {
+    return true;
+  }
 
   if (
     onOperationalPage &&

@@ -17,6 +17,7 @@ import {
   type OperationalKnowledgePriority,
 } from "./assistant_operational_priority";
 import { isReservationIntentForDeterministicRouting } from "./assistant_operational_router";
+import { detectReservationHardOverride } from "./assistant_reservation_hard_override";
 
 export type NoraBrainLane =
   | "reservation"
@@ -217,6 +218,10 @@ export function decideNoraBrainDecision(args: {
     parsed,
     userMessage,
   );
+  const reservationHardOverride = detectReservationHardOverride({
+    userMessage,
+    parsed,
+  });
 
   const hasActiveReservationFlow = isReservationFlowType(activeFlowType);
   const reservationFollowUpLike = looksLikeReservationCorrectionOrFollowUp(
@@ -322,6 +327,26 @@ export function decideNoraBrainDecision(args: {
       shouldSuppressReservationDominance: false,
       shouldPreferOperationalReply: false,
       primaryReason: "active_reservation_flow_should_continue",
+      reasonFlags,
+    };
+  }
+
+  if (reservationHardOverride.shouldOverride) {
+    reasonFlags.push("reservation_hard_override");
+    reasonFlags.push(`reservation_hard_override_reason:${reservationHardOverride.reason}`);
+    if (reservationHardOverride.kind) {
+      reasonFlags.push(`reservation_hard_override_kind:${reservationHardOverride.kind}`);
+    }
+
+    return {
+      decisionType: "reservation_intent",
+      lane: "reservation",
+      operationalPriority: operationalPriorityDecision.priority,
+      operationalSituationalQuestion: false,
+      shouldRespectActiveFlow: false,
+      shouldSuppressReservationDominance: false,
+      shouldPreferOperationalReply: false,
+      primaryReason: "explicit_reservation_intent_overrides_situational_lane",
       reasonFlags,
     };
   }

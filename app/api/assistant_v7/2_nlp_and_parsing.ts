@@ -2,6 +2,7 @@
 // NLP & parsing heuristics v7 (enterprise-safe types)
 
 import { ReservationDraft, normalizeDateInput, normalizeTime } from "./1_core";
+import { hasExplicitReservationCreateIntent } from "./assistant_reservation_hard_override";
 
 export type ParsedIntent = {
   type:
@@ -206,10 +207,14 @@ function hasReservationSignals(msg: string) {
 }
 
 function hasExplicitCreateReservationIntent(msg: string) {
-  return /\b(aggiungi|inserisci|crea|prenota|prenotami|segnami|metti)\b/.test(
-    msg,
-  ) && /\b(prenotazione|prenotazione nuova|booking|tavolo|pax|persone|coperti|posti|a nome|telefono|domani|oggi|dopodomani|alle\s+\d{1,2})\b/.test(
-    msg,
+  return (
+    hasExplicitReservationCreateIntent(msg) ||
+    (/\b(aggiungi|inserisci|crea|prenota|prenotami|segnami|metti)\b/.test(
+      msg,
+    ) &&
+      /\b(prenotazione|prenotazione nuova|booking|tavolo|pax|persone|coperti|posti|a nome|telefono|domani|oggi|dopodomani|alle\s+\d{1,2})\b/.test(
+        msg,
+      ))
   );
 }
 

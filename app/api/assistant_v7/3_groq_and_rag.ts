@@ -100,6 +100,7 @@ import { callGroqChat } from "./assistant_groq_chat";
 import {
   buildGroundedOperationalNaturalAnswer,
   shapeGroundedOperationalFinalAnswer,
+  sanitizeFinalOperationalWording,
 } from "./assistant_operational_answer_shaping";
 
 import { normalizeUserMessageForBrain } from "./assistant_brain_message_utils";
@@ -114,6 +115,10 @@ import {
 } from "./assistant_light_operational_flow";
 import { detectTargetedOperationalClarification } from "./assistant_operational_clarification";
 import { consumePendingOperationalClarification } from "./assistant_operational_clarification_consume";
+import {
+  buildNoraMetaCapabilityReply,
+  detectNoraMetaCapabilityIntent,
+} from "./assistant_meta_capability";
 
 // ============================================================
 // CONFIG
@@ -1167,149 +1172,6 @@ function answerWithoutLLM(parsed: ParsedIntent): AssistantReply | null {
   }
 
   return null;
-}
-
-type NoraMetaCapabilityIntent =
-  | "meta_learning"
-  | "meta_identity"
-  | "capability_general"
-  | "capability_staffing"
-  | "capability_guidance";
-
-function detectNoraMetaCapabilityIntent(
-  userMessage: string,
-): NoraMetaCapabilityIntent | null {
-  const text = normalizeLookupText(userMessage);
-
-  if (!text) return null;
-
-  const matchesAny = (patterns: RegExp[]) =>
-    patterns.some((pattern) => pattern.test(text));
-
-  if (
-    matchesAny([
-      /\bstai imparando\b/,
-      /\bnoti miglioramenti\b/,
-      /\bmi stai seguendo\b/,
-      /\bstai migliorando\b/,
-      /\bsei migliorata\b/,
-      /\bapprendimento\b/,
-    ])
-  ) {
-    return "meta_learning";
-  }
-
-  if (
-    matchesAny([
-      /\bchi sei\b/,
-      /\bche sei\b/,
-      /\bsei nora\b/,
-      /\bcome ti chiami\b/,
-    ])
-  ) {
-    return "meta_identity";
-  }
-
-  if (
-    matchesAny([
-      /\bcome puoi aiutarmi\b/,
-      /\bcosa sai fare\b/,
-      /\bmi puoi aiutare\b/,
-      /\bmi puoi guidare\b/,
-      /\bsei utile\b/,
-      /\bcome mi aiuti\b/,
-      /\bin cosa mi aiuti\b/,
-    ])
-  ) {
-    return "capability_general";
-  }
-
-  if (
-    matchesAny([
-      /\bturni\b/,
-      /\bturno\b/,
-      /\bsquadra\b/,
-      /\bpersonale\b/,
-      /\bstaff\b/,
-      /\bcopertura\b/,
-      /\bdisponibilita\b/,
-      /\bruoli\b/,
-    ])
-  ) {
-    return "capability_staffing";
-  }
-
-  if (
-    matchesAny([
-      /\bmi puoi guidare\b/,
-      /\bmi guidi\b/,
-      /\bcome mi consigli di muovermi\b/,
-      /\bda dove partiamo\b/,
-      /\bda dove vuoi partire\b/,
-      /\bcome mi conviene procedere\b/,
-    ])
-  ) {
-    return "capability_guidance";
-  }
-
-  return null;
-}
-
-function buildNoraMetaCapabilityAnswer(
-  intent: NoraMetaCapabilityIntent,
-): string {
-  switch (intent) {
-    case "meta_learning":
-      return [
-        "Sì, noto miglioramenti quando riesco a leggere meglio il locale e a risponderti in modo più utile.",
-        "Il punto non è parlare in modo elegante, ma aiutarti meglio su servizio, prenotazioni, squadra, reparti e priorità del turno.",
-      ].join("\n\n");
-
-    case "meta_identity":
-      return [
-        "Sono Nora, la tua assistente operativa per il locale.",
-        "Ti aiuto a leggere la situazione del servizio, mettere ordine nelle priorità e usare bene il gestionale senza perdere tempo.",
-      ].join("\n\n");
-
-    case "capability_staffing":
-      return [
-        "Sì, posso aiutarti anche sui turni.",
-        "Posso costruire una base partendo da coperti, reparti, fasce forti, ruoli e disponibilità della squadra.",
-        "Posso aiutarti a distribuire meglio sala, cucina, accoglienza e passaggi scoperti.",
-        "Dimmi solo se vuoi partire da oggi, domani o dalla prossima settimana.",
-      ].join("\n\n");
-
-    case "capability_guidance":
-      return [
-        "Sì, posso guidarti passo passo nelle priorità del locale.",
-        "Ti aiuto a capire da dove conviene partire, cosa stringe davvero adesso e quale passaggio conviene chiudere prima per tenere bene il servizio.",
-      ].join("\n\n");
-
-    case "capability_general":
-    default:
-      return [
-        "Posso aiutarti a tenere in ordine il servizio e a muoverti bene nel locale durante il turno.",
-        "Ti posso dare una lettura pratica della giornata, aiutarti su prenotazioni, tavoli, accoglienza, reparti, squadra, priorità operative e passaggi da chiudere.",
-        "Posso anche guidarti nella costruzione dei turni e nell'uso del gestionale con un linguaggio da sala, non da software.",
-      ].join("\n\n");
-  }
-}
-
-function buildNoraMetaCapabilityReply(args: {
-  intent: NoraMetaCapabilityIntent;
-  parsed: ParsedIntent;
-  uiContext?: AssistantUiContext | null;
-}): AssistantReply {
-  return buildReply(
-    buildNoraMetaCapabilityAnswer(args.intent),
-    { type: "none" },
-    {
-      parsedIntent: args.parsed,
-      uiContext: compactUiContextForMeta(args.uiContext ?? null),
-      metaCapabilityGuard: true,
-      metaCapabilityIntent: args.intent,
-    },
-  );
 }
 
 function buildContextAwareAdvancedMotorFailureAnswer(args: {
@@ -3032,6 +2894,7 @@ export async function processUserMessageWithGroqBrain(
       uiContext,
       forceLocalGroundedAnswer: shouldForceGroundedOperationalAnswer,
       interlocutorAdaptation,
+      allowDocsStyle: effectiveOperationalResponseLane === "docs_help_reply",
       postClarificationConsume:
         consumedOperationalClarification?.consumed &&
         !isReservationIntentNow &&
@@ -3060,6 +2923,11 @@ export async function processUserMessageWithGroqBrain(
       meta.operationalAnswerGroundedLocally = true;
     }
   }
+
+  finalAnswer = sanitizeFinalOperationalWording({
+    answer: finalAnswer,
+    allowDocsStyle: effectiveOperationalResponseLane === "docs_help_reply",
+  });
 
   if (unified.directorContextUsed) {
     meta.directorContext = compactDirectorContextForMeta(
