@@ -229,6 +229,9 @@ export function decideNoraBrainDecision(args: {
   const strongSituationalOperationalRequest =
     looksLikeStrongSituationalOperationalRequest(userMessage);
 
+  const shouldForceOperationalOverProcedural =
+    isOperationalLocal || operationalSituationalQuestion;
+
   pushOperationalSignalReasonFlags(reasonFlags, operationalSignals);
 
   if (hasActiveReservationFlow) {
@@ -241,6 +244,18 @@ export function decideNoraBrainDecision(args: {
 
   if (strongSituationalOperationalRequest) {
     reasonFlags.push("strong_situational_operational_request");
+  }
+
+  if (isOperationalLocal) {
+    reasonFlags.push("operational_local_detected");
+  }
+
+  if (isProcedural) {
+    reasonFlags.push("procedural_detected");
+  }
+
+  if (shouldForceOperationalOverProcedural && isProcedural) {
+    reasonFlags.push("procedural_subordinated_to_operational_context");
   }
 
   const shouldSituationallyOverrideReservationFlow =
@@ -372,21 +387,6 @@ export function decideNoraBrainDecision(args: {
     };
   }
 
-  if (isProcedural) {
-    reasonFlags.push("procedural_docs");
-    return {
-      decisionType: "procedural_docs",
-      lane: "docs_help",
-      operationalPriority: operationalPriorityDecision.priority,
-      operationalSituationalQuestion: false,
-      shouldRespectActiveFlow: false,
-      shouldSuppressReservationDominance: false,
-      shouldPreferOperationalReply: false,
-      primaryReason: "procedural_or_docs_request",
-      reasonFlags,
-    };
-  }
-
   if (operationalPriorityDecision.priority === "memory_first") {
     reasonFlags.push("memory_continuity");
     return {
@@ -430,6 +430,21 @@ export function decideNoraBrainDecision(args: {
       primaryReason: operationalSignals
         ? "local_operational_context_is_enough_with_live_signals"
         : "local_operational_context_is_enough",
+      reasonFlags,
+    };
+  }
+
+  if (isProcedural) {
+    reasonFlags.push("procedural_docs");
+    return {
+      decisionType: "procedural_docs",
+      lane: "docs_help",
+      operationalPriority: operationalPriorityDecision.priority,
+      operationalSituationalQuestion: false,
+      shouldRespectActiveFlow: false,
+      shouldSuppressReservationDominance: false,
+      shouldPreferOperationalReply: false,
+      primaryReason: "procedural_or_docs_request",
       reasonFlags,
     };
   }
