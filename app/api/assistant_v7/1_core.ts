@@ -32,6 +32,11 @@ export type FlowType =
   | "confirm_reservation_update"
   | "select_reservation_to_modify"
   | "confirm_reservation_duplicate_create"
+  | "staff_planning"
+  | "event_operational_support"
+  | "service_orders_operational_support"
+  | "operational_followup_timeframe"
+  | "generic_operational_support"
   | "generic";
 
 export type ActiveFlow = null | {
@@ -784,6 +789,74 @@ function mergeDraftsBestEffort(
   return sanitizeReservationDraft(merged);
 }
 
+function sanitizeOperationalFlowData(input: unknown): Record<string, any> | null {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+
+  const raw = input as Record<string, any>;
+  const next: Record<string, any> = {};
+
+  for (const [key, value] of Object.entries(raw)) {
+    if (value == null) continue;
+
+    if (typeof value === "string") {
+      const safe = safeShortText(value, 1000);
+      if (safe) next[key] = safe;
+      continue;
+    }
+
+    if (typeof value === "number" || typeof value === "boolean") {
+      next[key] = value;
+      continue;
+    }
+
+    if (Array.isArray(value)) {
+      const compact = value
+        .filter((item) => item != null)
+        .slice(0, 20)
+        .map((item) =>
+          typeof item === "string" ? safeShortText(item, 200) : item,
+        );
+      if (compact.length) next[key] = compact;
+      continue;
+    }
+
+    if (typeof value === "object") {
+      next[key] = value;
+    }
+  }
+
+  return Object.keys(next).length ? next : null;
+}
+
+function mergeOperationalFlowDataBestEffort(
+  base?: Record<string, any> | null,
+  incoming?: Record<string, any> | null,
+): Record<string, any> | null {
+  const a = sanitizeOperationalFlowData(base);
+  const b = sanitizeOperationalFlowData(incoming);
+
+  if (!a && !b) return null;
+  if (!a) return b;
+  if (!b) return a;
+
+  return {
+    ...a,
+    ...b,
+  };
+}
+
+function isLightOperationalFlowType(flowType: unknown) {
+  const value = String(flowType || "").trim().toLowerCase();
+
+  return (
+    value === "staff_planning" ||
+    value === "event_operational_support" ||
+    value === "service_orders_operational_support" ||
+    value === "operational_followup_timeframe" ||
+    value === "generic_operational_support"
+  );
+}
+
 function resolveMetaConversationScope(meta?: Record<string, any>) {
   const rid = normalizeRestaurantId(
     meta?.restaurantId ??
@@ -823,10 +896,10 @@ function buildImplicitCreateReservationFlow(
   const fallbackDraft = sanitizeReservationDraft(meta.reservationDraft);
   const finalDraft = sanitizeReservationDraft(meta.reservationDraftFinal);
 
- const currentFlow = getActiveFlow(
-  scope?.restaurant_id ?? conversationState.restaurant_id ?? null,
-  scope?.session_id ?? conversationState.session_id ?? null,
-);
+  const currentFlow = getActiveFlow(
+    scope?.restaurant_id ?? conversationState.restaurant_id ?? null,
+    scope?.session_id ?? conversationState.session_id ?? null,
+  );
 
   const currentCreateDraft =
     currentFlow &&
@@ -854,6 +927,70 @@ function buildImplicitCreateReservationFlow(
         ? currentFlow.step
         : 1,
     data: mergedDraft || {},
+  };
+}
+
+function buildImplicitOperationalSupportFlow(
+  meta?: Record<string, any>,
+  scope?: {
+    restaurant_id?: string | null;
+    session_id?: string | null;
+  },
+): ActiveFlow {
+  if (!meta || typeof meta !== "object") return null;
+
+  const parsedIntent =
+    meta.parsedIntent && typeof meta.parsedIntent === "object"
+      ? (meta.parsedIntent as Record<string, any>)
+      : null;
+
+  const parsedFlowType = safeShortText(parsedIntent?.flowType, 120);
+  if (!isLightOperationalFlowType(parsedFlowType)) return null;
+
+  const currentFlow = getActiveFlow(
+    scope?.restaurant_id ?? conversationState.restaurant_id ?? null,
+    scope?.session_id ?? conversationState.session_id ?? null,
+  );
+
+  const currentOperationalData =
+    currentFlow && String(currentFlow.type || "").trim().toLowerCase() === parsedFlowType
+      ? sanitizeOperationalFlowData(currentFlow.data)
+      : null;
+
+  const incomingData = sanitizeOperationalFlowData({
+    flowType: parsedFlowType,
+    parsedType: parsedIntent?.type || null,
+    targetSection: parsedIntent?.targetSection || null,
+    rawDate: parsedIntent?.rawDate || null,
+    rawTime: parsedIntent?.rawTime || null,
+    targetArea: parsedIntent?.targetArea || null,
+    uiContext: meta.uiContext || null,
+    operationalResponseLane: meta.operationalResponseLane || null,
+    operationalResponseLaneReason: meta.operationalResponseLaneReason || null,
+    brainDecisionType: meta.brainDecisionType || null,
+    brainLane: meta.brainLane || null,
+    lastTopicHint:
+      parsedFlowType === "staff_planning"
+        ? "staff_planning"
+        : parsedFlowType === "event_operational_support"
+          ? "events"
+          : parsedFlowType === "service_orders_operational_support"
+            ? "service_orders"
+            : "operational_support",
+  });
+
+  const mergedData = mergeOperationalFlowDataBestEffort(
+    currentOperationalData,
+    incomingData,
+  );
+
+  return {
+    type: parsedFlowType,
+    step:
+      typeof currentFlow?.step === "number" && Number.isFinite(currentFlow.step)
+        ? currentFlow.step
+        : 1,
+    data: mergedData || {},
   };
 }
 
@@ -886,7 +1023,10 @@ function buildActiveFlowFromMeta(
     };
   }
 
-  return buildImplicitCreateReservationFlow(meta, scope);
+  const implicitReservationFlow = buildImplicitCreateReservationFlow(meta, scope);
+  if (implicitReservationFlow) return implicitReservationFlow;
+
+  return buildImplicitOperationalSupportFlow(meta, scope);
 }
 
 // ============================================================
@@ -904,15 +1044,15 @@ export function buildReply(
 
   const scope = resolveMetaConversationScope(safeMeta);
 
-setConversationContext({
-  restaurant_id: scope.restaurant_id ?? null,
-  session_id: scope.session_id ?? null,
-});
+  setConversationContext({
+    restaurant_id: scope.restaurant_id ?? null,
+    session_id: scope.session_id ?? null,
+  });
 
-const scopedState = getScopedState(
-  scope.restaurant_id ?? null,
-  scope.session_id ?? null,
-) as ScopedState;
+  const scopedState = getScopedState(
+    scope.restaurant_id ?? null,
+    scope.session_id ?? null,
+  ) as ScopedState;
 
   // aggiorna lo stato "corrente" scoped + legacy
   scopedState.lastAIMessage = safeAnswer;
@@ -921,31 +1061,41 @@ const scopedState = getScopedState(
 
   touchLegacyConversationState(scopedState);
 
+  const parsedIntent =
+    safeMeta.parsedIntent && typeof safeMeta.parsedIntent === "object"
+      ? (safeMeta.parsedIntent as Record<string, any>)
+      : null;
+
+  const hasImplicitOperationalFlow =
+    !!parsedIntent?.flowType && isLightOperationalFlowType(parsedIntent.flowType);
+
   const hasFlowInstruction =
     Object.prototype.hasOwnProperty.call(safeMeta, "flowSuggested") ||
     !!safeMeta.reservationDraftNormalized ||
     !!safeMeta.reservationDraft ||
     !!safeMeta.reservationDraftFinal ||
     !!safeMeta.reservationNeedsClarification ||
+    hasImplicitOperationalFlow ||
     (Array.isArray(safeMeta.reservationMissingFields) &&
       safeMeta.reservationMissingFields.length > 0);
 
   // Persistenza flow attivo scoped:
   // se il chiamante passa meta.flowSuggested lo usiamo,
-  // altrimenti proviamo a ricostruire un create_reservation implicito.
+  // altrimenti proviamo a ricostruire flow impliciti utili
+  // (prenotazione oppure supporto operativo leggero).
   if (hasFlowInstruction) {
     const nextFlow = buildActiveFlowFromMeta(safeMeta, scope);
 
-setActiveFlow(
-  nextFlow,
-  scope.restaurant_id ?? null,
-  scope.session_id ?? null,
-);
+    setActiveFlow(
+      nextFlow,
+      scope.restaurant_id ?? null,
+      scope.session_id ?? null,
+    );
 
-const refreshed = getScopedState(
-  scope.restaurant_id ?? null,
-  scope.session_id ?? null,
-) as ScopedState;
+    const refreshed = getScopedState(
+      scope.restaurant_id ?? null,
+      scope.session_id ?? null,
+    ) as ScopedState;
 
     refreshed.lastAIMessage = safeAnswer;
     refreshed.lastUpdated = new Date().toISOString();
