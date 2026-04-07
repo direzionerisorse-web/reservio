@@ -1,6 +1,7 @@
 import type { ParsedIntent } from "./2_nlp_and_parsing";
 import type { AssistantUiContext } from "./assistant_nora_prompt";
 import { sanitizeUiContext } from "./assistant_ui_context";
+import { detectGuidanceDistressIntent } from "./assistant_guidance_distress";
 
 export type OperationalContextSignals = {
   message: string;
@@ -454,6 +455,7 @@ export function isOperationalSituationalQuestion(
     "evento",
     "ordini di servizio",
   ];
+  const guidanceDistress = detectGuidanceDistressIntent(userMessage);
 
   if (
     type === "check_status" ||
@@ -469,6 +471,8 @@ export function isOperationalSituationalQuestion(
   ) {
     return true;
   }
+
+  if (guidanceDistress.detected) return true;
 
   const hasExplicitSituationalPhrase = explicitSituationalPhrases.some((x) =>
     s.message.includes(x),

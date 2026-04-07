@@ -119,6 +119,10 @@ import {
   buildRightHemispherePromptOptions,
   buildRightHemispherePromptPayload,
 } from "./assistant_right_hemisphere_runtime";
+import {
+  buildGuidanceDistressStarter,
+  shouldOverrideDocsForGuidanceDistress,
+} from "./assistant_guidance_distress";
 
 // ============================================================
 // CONFIG
@@ -2357,11 +2361,22 @@ export async function processUserMessageWithGroqBrain(
           uiContext,
         })
       : "";
+    const guidanceDistressStarter = buildGuidanceDistressStarter({
+      userMessage: normalizedUserMessage,
+      uiContext,
+    });
+    const shouldGuidanceDistressOverrideDocs =
+      shouldOverrideDocsForGuidanceDistress({
+        userMessage: normalizedUserMessage,
+        hasDocsContext: !!String(unified.docsContextText || "").trim(),
+      });
 
-    const msg = shouldForceGroundedOperationalAnswer
+    const msg = shouldGuidanceDistressOverrideDocs && guidanceDistressStarter
+      ? guidanceDistressStarter.answer
+      : shouldForceGroundedOperationalAnswer
       ? groundedCatchAnswer || operationalAnswerGrounding.groundedAnswer
       : isReservationIntentNow
-        ? "Procedo con la richiesta in modalità operativa locale."
+        ? "Va bene, partiamo subito sulla richiesta."
         : buildContextAwareAdvancedMotorFailureAnswer({
             userMessage: normalizedUserMessage,
             parsed,
@@ -2906,6 +2921,7 @@ export async function processUserMessageWithGroqBrain(
             }
           : null,
       isReservationIntentNow,
+      userMessage: normalizedUserMessage,
     });
 
     finalAnswer = rightHemisphereRefinement.answer;
@@ -2931,6 +2947,7 @@ export async function processUserMessageWithGroqBrain(
       allowDocsStyle: effectiveOperationalResponseLane === "docs_help_reply",
       postClarificationConsume: null,
       isReservationIntentNow,
+      userMessage: normalizedUserMessage,
     }).answer;
   }
 

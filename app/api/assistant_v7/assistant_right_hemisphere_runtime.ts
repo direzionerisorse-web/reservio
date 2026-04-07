@@ -1,5 +1,6 @@
 import { buildHospitalityCanonPromptBlock } from "./assistant_hospitality_canon";
 import { buildHospitalityFewShotsText } from "./assistant_hospitality_few_shots";
+import { buildGuidanceDistressStarter, detectGuidanceDistressIntent } from "./assistant_guidance_distress";
 import { buildHospitalityContextBlock } from "./assistant_hospitality_router";
 import type { NoraInterlocutorAdaptation } from "./assistant_interlocutor_adaptation";
 import {
@@ -117,8 +118,30 @@ export function applyRightHemisphereRefinement(args: {
   allowDocsStyle?: boolean;
   postClarificationConsume?: PostClarificationConsumeLike | null;
   isReservationIntentNow?: boolean;
+  userMessage?: string;
 }) {
   const isReservationIntentNow = !!args.isReservationIntentNow;
+  const guidanceDistressStarter =
+    detectGuidanceDistressIntent(args.userMessage || "").detected &&
+    !isReservationIntentNow
+      ? buildGuidanceDistressStarter({
+          userMessage: args.userMessage || "",
+          uiContext: args.uiContext,
+        })
+      : null;
+
+  if (guidanceDistressStarter) {
+    return {
+      answer: sanitizeFinalOperationalWording({
+        answer: guidanceDistressStarter.answer,
+        allowDocsStyle: false,
+      }),
+      shapingMode: "hybrid" as const,
+      shapedLocally: true,
+      shouldSetFinalActionNone: true,
+      operationalAnswerGroundedLocally: false,
+    };
+  }
 
   if (args.operationalAnswerGrounding.shouldUse && !isReservationIntentNow) {
     const shapedOperationalAnswer = shapeGroundedOperationalFinalAnswer({

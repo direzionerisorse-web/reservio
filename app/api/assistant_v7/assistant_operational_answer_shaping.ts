@@ -74,6 +74,14 @@ function sanitizeNonDocsTechnicalWording(answer: string) {
       /hai gia del contesto manuale collegato[.!?]?/gi,
       "Ho gi\u00E0 abbastanza contesto per aiutarti su questo punto.",
     ],
+    [
+      /procedo con la richiesta in modalita operativa locale[.!?]?/gi,
+      "Va bene, partiamo subito in modo operativo.",
+    ],
+    [
+      /procedo con la richiesta in modalità operativa locale[.!?]?/gi,
+      "Va bene, partiamo subito in modo operativo.",
+    ],
   ];
 
   for (const [pattern, replacement] of replacements) {
