@@ -17,6 +17,7 @@ import {
   buildReply,
   conversationState,
   getActiveFlow,
+  isLightOperationalFlowType,
   setActiveFlow,
   notificationManager,
   safeLogInteraction,
@@ -2980,7 +2981,13 @@ export async function processUserMessageWithGroqBrain(
   }
 
   if (modelJson.flow?.type) {
-    meta.flowSuggested = modelJson.flow;
+    if (isLightOperationalFlowType(modelJson.flow.type)) {
+      meta.lightOperationalFlowSuggestionIgnored = true;
+      meta.lightOperationalFlowSuggestionIgnoredReason =
+        "requires_real_targeted_operational_clarification";
+    } else {
+      meta.flowSuggested = modelJson.flow;
+    }
   }
 
   if (modelJson.meta) {

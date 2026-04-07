@@ -845,7 +845,7 @@ function mergeOperationalFlowDataBestEffort(
   };
 }
 
-function isLightOperationalFlowType(flowType: unknown) {
+export function isLightOperationalFlowType(flowType: unknown) {
   const value = String(flowType || "").trim().toLowerCase();
 
   return (
@@ -930,7 +930,31 @@ function buildImplicitCreateReservationFlow(
   };
 }
 
-function buildImplicitOperationalSupportFlow(
+function looksLikeTargetedCarryForwardQuestion(answer: unknown): boolean {
+  const text = safeShortText(answer, 1000);
+  if (!text) return false;
+
+  const trimmed = text.trim();
+  if (!trimmed.includes("?")) return false;
+  if (trimmed.length > 280) return false;
+
+  const normalized = trimmed
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+  return (
+    normalized.startsWith("perfetto.") ||
+    normalized.startsWith("chiaro.") ||
+    normalized.startsWith("va bene.") ||
+    normalized.startsWith("restiamo ") ||
+    normalized.startsWith("mi dici ") ||
+    normalized.startsWith("mi confermi ")
+  );
+}
+
+function buildImplicitTargetedOperationalCarryForwardFlow(
+  answer: string,
   meta?: Record<string, any>,
   scope?: {
     restaurant_id?: string | null;
@@ -939,13 +963,23 @@ function buildImplicitOperationalSupportFlow(
 ): ActiveFlow {
   if (!meta || typeof meta !== "object") return null;
 
-  const parsedIntent =
-    meta.parsedIntent && typeof meta.parsedIntent === "object"
-      ? (meta.parsedIntent as Record<string, any>)
-      : null;
+  const detected =
+    meta.targetedOperationalClarification === true ||
+    meta.targetedOperationalClarificationDetected === true;
 
-  const parsedFlowType = safeShortText(parsedIntent?.flowType, 120);
-  if (!isLightOperationalFlowType(parsedFlowType)) return null;
+  if (!detected) return null;
+  if (!looksLikeTargetedCarryForwardQuestion(answer)) return null;
+
+  const flowType = safeShortText(
+    meta.targetedOperationalClarificationFlowType,
+    120,
+  );
+  if (!isLightOperationalFlowType(flowType)) return null;
+
+  const clarificationKind = safeShortText(
+    meta.targetedOperationalClarificationKind,
+    120,
+  );
 
   const currentFlow = getActiveFlow(
     scope?.restaurant_id ?? conversationState.restaurant_id ?? null,
@@ -953,30 +987,22 @@ function buildImplicitOperationalSupportFlow(
   );
 
   const currentOperationalData =
-    currentFlow && String(currentFlow.type || "").trim().toLowerCase() === parsedFlowType
+    currentFlow && String(currentFlow.type || "").trim().toLowerCase() === flowType
       ? sanitizeOperationalFlowData(currentFlow.data)
       : null;
 
   const incomingData = sanitizeOperationalFlowData({
-    flowType: parsedFlowType,
-    parsedType: parsedIntent?.type || null,
-    targetSection: parsedIntent?.targetSection || null,
-    rawDate: parsedIntent?.rawDate || null,
-    rawTime: parsedIntent?.rawTime || null,
-    targetArea: parsedIntent?.targetArea || null,
+    flowType,
+    parsedType:
+      meta.parsedIntent && typeof meta.parsedIntent === "object"
+        ? meta.parsedIntent.type || null
+        : null,
     uiContext: meta.uiContext || null,
-    operationalResponseLane: meta.operationalResponseLane || null,
-    operationalResponseLaneReason: meta.operationalResponseLaneReason || null,
-    brainDecisionType: meta.brainDecisionType || null,
-    brainLane: meta.brainLane || null,
-    lastTopicHint:
-      parsedFlowType === "staff_planning"
-        ? "staff_planning"
-        : parsedFlowType === "event_operational_support"
-          ? "events"
-          : parsedFlowType === "service_orders_operational_support"
-            ? "service_orders"
-            : "operational_support",
+    lastQuestion: answer,
+    expectedClarificationKind: clarificationKind || null,
+    targetedOperationalClarification: true,
+    targetedOperationalClarificationReason:
+      safeShortText(meta.targetedOperationalClarificationReason, 240) || null,
   });
 
   const mergedData = mergeOperationalFlowDataBestEffort(
@@ -985,7 +1011,7 @@ function buildImplicitOperationalSupportFlow(
   );
 
   return {
-    type: parsedFlowType,
+    type: flowType,
     step:
       typeof currentFlow?.step === "number" && Number.isFinite(currentFlow.step)
         ? currentFlow.step
@@ -995,6 +1021,7 @@ function buildImplicitOperationalSupportFlow(
 }
 
 function buildActiveFlowFromMeta(
+  answer: string,
   meta?: Record<string, any>,
   scope?: {
     restaurant_id?: string | null;
@@ -1026,7 +1053,11 @@ function buildActiveFlowFromMeta(
   const implicitReservationFlow = buildImplicitCreateReservationFlow(meta, scope);
   if (implicitReservationFlow) return implicitReservationFlow;
 
-  return buildImplicitOperationalSupportFlow(meta, scope);
+  return buildImplicitTargetedOperationalCarryForwardFlow(
+    answer,
+    meta,
+    scope,
+  );
 }
 
 // ============================================================
@@ -1061,13 +1092,13 @@ export function buildReply(
 
   touchLegacyConversationState(scopedState);
 
-  const parsedIntent =
-    safeMeta.parsedIntent && typeof safeMeta.parsedIntent === "object"
-      ? (safeMeta.parsedIntent as Record<string, any>)
-      : null;
-
-  const hasImplicitOperationalFlow =
-    !!parsedIntent?.flowType && isLightOperationalFlowType(parsedIntent.flowType);
+  const hasImplicitOperationalCarryForward =
+    (safeMeta.targetedOperationalClarification === true ||
+      safeMeta.targetedOperationalClarificationDetected === true) &&
+    isLightOperationalFlowType(
+      safeMeta.targetedOperationalClarificationFlowType,
+    ) &&
+    looksLikeTargetedCarryForwardQuestion(safeAnswer);
 
   const hasFlowInstruction =
     Object.prototype.hasOwnProperty.call(safeMeta, "flowSuggested") ||
@@ -1075,7 +1106,7 @@ export function buildReply(
     !!safeMeta.reservationDraft ||
     !!safeMeta.reservationDraftFinal ||
     !!safeMeta.reservationNeedsClarification ||
-    hasImplicitOperationalFlow ||
+    hasImplicitOperationalCarryForward ||
     (Array.isArray(safeMeta.reservationMissingFields) &&
       safeMeta.reservationMissingFields.length > 0);
 
@@ -1084,7 +1115,7 @@ export function buildReply(
   // altrimenti proviamo a ricostruire flow impliciti utili
   // (prenotazione oppure supporto operativo leggero).
   if (hasFlowInstruction) {
-    const nextFlow = buildActiveFlowFromMeta(safeMeta, scope);
+    const nextFlow = buildActiveFlowFromMeta(safeAnswer, safeMeta, scope);
 
     setActiveFlow(
       nextFlow,
