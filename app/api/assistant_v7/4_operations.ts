@@ -1058,6 +1058,7 @@ export async function runAssistantOperatorV7(
         ? buildRepairRecoveryReply({
             userMessage: normalizedUserMessage,
             uiContext: effective.uiContext ?? null,
+            previousUserMessage,
           })
         : responseStrategy.kind === "local_howto"
           ? buildLocalHowToBlockerReply({
@@ -1065,10 +1066,11 @@ export async function runAssistantOperatorV7(
               uiContext: effective.uiContext ?? null,
             })
           : buildUnderstandingClarifier({
-                userMessage: normalizedUserMessage,
-                parsed: localParsed,
-                uiContext: effective.uiContext ?? null,
-              })?.answer ||
+              userMessage: normalizedUserMessage,
+              parsed: localParsed,
+              uiContext: effective.uiContext ?? null,
+              previousUserMessage,
+            })?.answer ||
             buildGuidanceDistressStarter({
               userMessage: normalizedUserMessage,
               uiContext: effective.uiContext ?? null,

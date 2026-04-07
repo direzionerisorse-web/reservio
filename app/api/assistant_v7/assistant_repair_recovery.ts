@@ -24,6 +24,41 @@ function normUi(value?: string | null) {
   return String(value || "").trim().toLowerCase();
 }
 
+function inferRecoveryTopic(args: {
+  userMessage?: string;
+  previousUserMessage?: string | null;
+  uiContext?: AssistantUiContext | null;
+}) {
+  const text = normalizeRecoveryText(
+    [args.previousUserMessage, args.userMessage].filter(Boolean).join(" "),
+  );
+  const pageKey = normUi(args.uiContext?.pageKey);
+  const moduleKey = normUi(args.uiContext?.moduleKey);
+  const pathname = normUi(args.uiContext?.pathname);
+
+  if (
+    /\bcamerier/i.test(text) ||
+    /\bdipendent/i.test(text) ||
+    /\bstaff\b/.test(text) ||
+    /\bsquadra\b/.test(text) ||
+    pageKey === "staff" ||
+    moduleKey === "staff" ||
+    pathname.includes("/admin/staff")
+  ) {
+    return "staff";
+  }
+
+  if (/\bprenot/i.test(text) || /\btavol/i.test(text) || /\bcliente\b/.test(text)) {
+    return "reservations";
+  }
+
+  if (/\bservizio\b|\bsala\b|\bcucina\b/.test(text)) {
+    return "service";
+  }
+
+  return "unknown";
+}
+
 export function detectRepairRecoveryIntent(
   userMessage: string,
 ): RepairRecoveryIntent {
@@ -53,17 +88,37 @@ export function detectRepairRecoveryIntent(
 export function buildRepairRecoveryReply(args?: {
   userMessage?: string;
   uiContext?: AssistantUiContext | null;
+  previousUserMessage?: string | null;
 }) {
   const clarifier = args?.userMessage
     ? buildUnderstandingClarifier({
         userMessage: args.userMessage,
         uiContext: args.uiContext,
+        previousUserMessage: args.previousUserMessage,
       })
     : null;
 
   if (clarifier) return clarifier.answer;
 
-  return "Va bene, riallineamoci subito. Dimmi solo in quale area vuoi che ti aiuti adesso: staff, prenotazioni, servizio o altro blocco operativo.";
+  const topic = inferRecoveryTopic({
+    userMessage: args?.userMessage,
+    previousUserMessage: args?.previousUserMessage,
+    uiContext: args?.uiContext,
+  });
+
+  if (topic === "staff") {
+    return "Hai ragione, restiamo sullo staff. Dimmi solo se vuoi inserire il nuovo membro oppure se ti si blocca in un punto preciso della scheda.";
+  }
+
+  if (topic === "reservations") {
+    return "Hai ragione, resto sulle prenotazioni. Dimmi solo se vuoi creare, modificare oppure sbloccare un passaggio preciso.";
+  }
+
+  if (topic === "service") {
+    return "Hai ragione, resto sul servizio. Dimmi solo il punto operativo su cui vuoi che ti guidi adesso.";
+  }
+
+  return "Hai ragione, qui non ti ho seguito bene. Dimmi in una riga il punto operativo corretto e ci resto sopra.";
 }
 
 export function detectLocalHowToBlocker(
@@ -105,8 +160,9 @@ export function buildLocalHowToBlockerReply(args: {
       buildUnderstandingClarifier({
         userMessage: args.userMessage,
         uiContext: args.uiContext,
+        previousUserMessage: args.userMessage,
       })?.answer ||
-      "Va bene. Ti aiuto sullo staff. Dimmi solo se vuoi aggiungere un nuovo cameriere oppure completare una scheda gia aperta."
+      "Certo. Per inserire il nuovo membro nello staff, il primo passo e aprire la scheda dipendente. Dimmi solo se ti manca l'apertura, la compilazione oppure il salvataggio finale."
     );
   }
 
@@ -126,12 +182,12 @@ export function buildLocalHowToBlockerReply(args: {
     /\bdipendent|staff|squadra|nuovo dipendente\b/.test(text) || onStaff;
 
   if (mentionsStaff) {
-    return "Va bene, andiamo sul blocco giusto. Dimmi solo dove si ferma: apertura scheda, compilazione dati o salvataggio finale del dipendente.";
+    return "Va bene, restiamo sullo staff. Dimmi solo dove si blocca: quando apri la scheda, mentre compili i dati oppure al salvataggio finale del dipendente.";
   }
 
   if (/\bprenot|cliente|tavol\b/.test(text)) {
-    return "Va bene, partiamo dal blocco vero. Dimmi solo dove si ferma: apertura scheda, compilazione dati o conferma finale.";
+    return "Va bene, restiamo su quel punto. Dimmi solo se si blocca all'apertura della scheda, nella compilazione oppure alla conferma finale.";
   }
 
-  return "Va bene, andiamo sul punto che ti blocca. Dimmi solo dove si ferma: apertura schermata, compilazione oppure salvataggio finale.";
+  return "Va bene, andiamo sul punto che ti blocca. Dimmi solo se si ferma all'apertura, mentre compili oppure al salvataggio finale.";
 }

@@ -25,6 +25,41 @@ function normUi(value?: string | null) {
   return String(value || "").trim().toLowerCase();
 }
 
+function inferStickyTopic(args: {
+  userMessage: string;
+  previousUserMessage?: string | null;
+  uiContext?: AssistantUiContext | null;
+}) {
+  const merged = normalizeUnderstandingText(
+    [args.previousUserMessage, args.userMessage].filter(Boolean).join(" "),
+  );
+  const pageKey = normUi(args.uiContext?.pageKey);
+  const moduleKey = normUi(args.uiContext?.moduleKey);
+  const pathname = normUi(args.uiContext?.pathname);
+
+  if (
+    /\bcamerier/i.test(merged) ||
+    /\bdipendent/i.test(merged) ||
+    /\bstaff\b/.test(merged) ||
+    /\bsquadra\b/.test(merged) ||
+    pageKey === "staff" ||
+    moduleKey === "staff" ||
+    pathname.includes("/admin/staff")
+  ) {
+    return "staff";
+  }
+
+  if (/\bprenot/i.test(merged) || /\btavol/i.test(merged)) {
+    return "reservations";
+  }
+
+  if (/\bservizio\b|\bsala\b|\bcucina\b/.test(merged)) {
+    return "service";
+  }
+
+  return "unknown";
+}
+
 function isRepairClarification(text: string) {
   return [
     /\bnon mi capisci\b/,
@@ -129,8 +164,10 @@ export function buildUnderstandingClarifier(args: {
   userMessage: string;
   parsed?: ParsedIntent | null;
   uiContext?: AssistantUiContext | null;
+  previousUserMessage?: string | null;
 }) {
   const decision = detectUnderstandingGap(args);
+  const stickyTopic = inferStickyTopic(args);
   const pageKey = normUi(args.uiContext?.pageKey);
   const moduleKey = normUi(args.uiContext?.moduleKey);
   const pathname = normUi(args.uiContext?.pathname);
@@ -147,15 +184,19 @@ export function buildUnderstandingClarifier(args: {
     case "repair_clarification":
       return {
         answer:
-          "Va bene, qui non ti ho letto bene. Dimmi solo cosa vuoi fare adesso: staff, prenotazioni, servizio o altro blocco operativo.",
+          stickyTopic === "staff"
+            ? "Hai ragione, resto sullo staff. Dimmi solo se vuoi aggiungere il nuovo membro oppure se ti si blocca in un passaggio preciso."
+            : stickyTopic === "reservations"
+              ? "Hai ragione, resto sulle prenotazioni. Dimmi solo se vuoi creare, modificare oppure sbloccare un passaggio preciso."
+              : "Hai ragione, qui non ti ho seguito bene. Rimettiamoci sul punto giusto: dimmi in una riga cosa vuoi fare adesso e ci resto sopra.",
         reason: decision.reason,
       };
 
     case "staff_add_clarification":
       return {
         answer: onStaff
-          ? "Va bene. Ti aiuto ad aggiungere il cameriere nello staff. Dimmi solo se devi creare una nuova scheda oppure completare un profilo gi\u00E0 aperto."
-          : "Va bene. Ti aiuto sullo staff. Dimmi solo se vuoi aggiungere un nuovo cameriere oppure completare una scheda gi\u00E0 aperta.",
+          ? "Certo. Per aggiungere un membro nello staff, parti dalla nuova scheda dipendente. Dimmi solo se sei gi\u00E0 dentro quella schermata oppure se devo guidarti dal primo passaggio."
+          : "Certo. Ti aiuto ad aggiungere il membro nello staff. Il primo passo \u00E8 aprire la scheda nuovo dipendente. Dimmi solo se sei gi\u00E0 l\u00EC oppure se devo guidarti dal primo click.",
         reason: decision.reason,
       };
 

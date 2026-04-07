@@ -161,6 +161,7 @@ export function applyRightHemisphereRefinement(args: {
     const clarifier = buildUnderstandingClarifier({
       userMessage: args.userMessage || "",
       uiContext: args.uiContext,
+      previousUserMessage: null,
     });
 
     if (clarifier) {
@@ -183,6 +184,7 @@ export function applyRightHemisphereRefinement(args: {
         answer: buildRepairRecoveryReply({
           userMessage: args.userMessage,
           uiContext: args.uiContext,
+          previousUserMessage: null,
         }),
         allowDocsStyle: false,
       }),

@@ -1615,6 +1615,7 @@ export async function processUserMessageWithGroqBrain(
             answer: buildRepairRecoveryReply({
               userMessage: normalizedUserMessage,
               uiContext,
+              previousUserMessage,
             }),
             reason: responseStrategy.reason,
           }
@@ -1631,6 +1632,7 @@ export async function processUserMessageWithGroqBrain(
                 userMessage: normalizedUserMessage,
                 parsed,
                 uiContext,
+                previousUserMessage,
               });
 
               if (understandingClarifier) {
@@ -2504,6 +2506,7 @@ export async function processUserMessageWithGroqBrain(
             userMessage: normalizedUserMessage,
             parsed,
             uiContext,
+            previousUserMessage,
           })?.answer || ""
         : "";
     const msg =
@@ -2511,6 +2514,7 @@ export async function processUserMessageWithGroqBrain(
         ? buildRepairRecoveryReply({
             userMessage: normalizedUserMessage,
             uiContext,
+            previousUserMessage,
           })
         : responseStrategy.kind === "local_howto"
           ? buildLocalHowToBlockerReply({
