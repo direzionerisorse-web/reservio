@@ -36,6 +36,7 @@ import {
   buildPendingFollowUpReply,
   detectPendingFollowUpContract,
 } from "./assistant_pending_followup_contract";
+import { buildThreadLockDecision } from "./assistant_thread_lock";
 
 import { buildReservationCreatedAnswer } from "./reservations/formatters";
 import { createReservationFromDraft } from "./reservations/db";
@@ -959,12 +960,20 @@ export async function runAssistantOperatorV7(
     effective.sessionId ?? null,
   );
   const localParsed = parseUserMessageHeuristics(normalizedUserMessage);
+  const threadLock = buildThreadLockDecision({
+    userMessage: normalizedUserMessage,
+    previousUserMessage,
+    parsed: localParsed,
+    uiContext: effective.uiContext ?? null,
+    activeFlow: currentActiveFlow,
+  });
   const understandingState = buildUnderstandingState({
     userMessage: normalizedUserMessage,
     previousUserMessage,
     parsed: localParsed,
     uiContext: effective.uiContext ?? null,
     activeFlowType: currentActiveFlow?.type || null,
+    activeFlow: currentActiveFlow,
   });
   const pendingFollowUpDecision = detectPendingFollowUpContract({
     userMessage: normalizedUserMessage,
@@ -1063,7 +1072,8 @@ export async function runAssistantOperatorV7(
 
   if (
     pendingFollowUpDecision.detected &&
-    pendingFollowUpDecision.contract?.kind === "staff_add_from_first_click"
+    (pendingFollowUpDecision.contract?.kind === "staff_add_from_first_click" ||
+      threadLock.kind === "topic_locked_staff_howto")
   ) {
     const pendingReply = buildPendingFollowUpReply({
       decision: pendingFollowUpDecision,

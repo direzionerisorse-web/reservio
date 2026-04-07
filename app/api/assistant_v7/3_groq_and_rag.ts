@@ -137,6 +137,7 @@ import {
   buildPendingFollowUpReply,
   detectPendingFollowUpContract,
 } from "./assistant_pending_followup_contract";
+import { buildThreadLockDecision } from "./assistant_thread_lock";
 
 // ============================================================
 // CONFIG
@@ -1445,11 +1446,19 @@ export async function processUserMessageWithGroqBrain(
     userMessage: normalizedUserMessage,
     activeFlow: activeFlowAtStart,
   });
+  const threadLock = buildThreadLockDecision({
+    userMessage: normalizedUserMessage,
+    previousUserMessage: conversationState.lastUserMessage || "",
+    parsed: heuristicParsedForSituationalProbe,
+    uiContext,
+    activeFlow: activeFlowAtStart,
+  });
 
   if (
     isReservationFlowType(activeFlowAtStart?.type) &&
     (probeBrainDecision.shouldRespectActiveFlow ||
-      pendingFollowUpDecision.contract?.kind === "reservation_missing_fields") &&
+      pendingFollowUpDecision.contract?.kind === "reservation_missing_fields" ||
+      threadLock.kind === "draft_locked_reservation_followup") &&
     !probeBrainDecision.shouldSuppressReservationDominance
   ) {
     const followUpParsed = parseReservationFollowUpLikeMessage(
@@ -1606,6 +1615,7 @@ export async function processUserMessageWithGroqBrain(
     parsed,
     uiContext,
     activeFlowType: activeFlowAtStart?.type || null,
+    activeFlow: activeFlowAtStart,
   });
   const recoveryPolicy = buildRecoveryPolicy(understandingState);
   const responseStrategy = buildResponseStrategy({
