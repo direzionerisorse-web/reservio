@@ -48,6 +48,9 @@ const SECTION_KEYWORDS: Record<string, string> = {
   statistiche: "analytics",
   director: "director",
   staff: "staff",
+  squadra: "staff",
+  turni: "staff",
+  turno: "staff",
   "service orders": "service_orders",
   ordini: "service_orders",
   "ordine di servizio": "service_orders",
@@ -178,6 +181,10 @@ function includesWholeWord(haystack: string, needle: string) {
   return new RegExp(`(?:^|\\s|\\b)${escaped}(?:\\b|\\s|$)`, "i").test(haystack);
 }
 
+function includesAnyWholeWord(haystack: string, needles: string[]) {
+  return needles.some((needle) => includesWholeWord(haystack, needle));
+}
+
 function isLikelyNavigationRequest(msg: string) {
   return (
     /\b(apri|aprimi|vai|portami|entra|fammi vedere|mostrami)\b/.test(msg) ||
@@ -187,7 +194,7 @@ function isLikelyNavigationRequest(msg: string) {
 }
 
 function hasOperationalContext(msg: string) {
-  return /\b(servizio|turno|haccp|briefing|debrief|consegne|reparti|sala|cucina|ordine|ordini|evento|eventi)\b/.test(
+  return /\b(servizio|turno|turni|staff|squadra|haccp|briefing|debrief|consegne|reparti|sala|cucina|ordine|ordini|evento|eventi|preventivo|preventivi)\b/.test(
     msg,
   );
 }
@@ -204,6 +211,22 @@ function hasExplicitCreateReservationIntent(msg: string) {
   ) && /\b(prenotazione|prenotazione nuova|booking|tavolo|pax|persone|coperti|posti|a nome|telefono|domani|oggi|dopodomani|alle\s+\d{1,2})\b/.test(
     msg,
   );
+}
+
+function isShortOperationalTemporalFollowUp(msg: string) {
+  return /^(per\s+)?(oggi|domani|dopodomani|stasera|questa settimana|prossima settimana|settimana prossima)$/.test(
+    msg,
+  );
+}
+
+function normalizeLooseServiceDate(raw: string): string | null {
+  const msg = normalizeText(raw);
+
+  if (msg.includes("oggi")) return normalizeDateInput("oggi");
+  if (msg.includes("domani")) return normalizeDateInput("domani");
+  if (msg.includes("dopodomani")) return normalizeDateInput("dopodomani");
+
+  return null;
 }
 
 function canonicalizeAreaCandidate(raw: string | null | undefined): string | undefined {
@@ -392,6 +415,16 @@ export function detectSectionShortcut(rawMessage: string): ParsedIntent | null {
       };
     }
 
+    if (["staff", "turni", "squadra"].includes(cmd)) {
+      return {
+        type: "open_section",
+        targetSection: "staff",
+        flowType: "staff_planning",
+        confidence: 1,
+        debug: ["slash:staff"],
+      };
+    }
+
     if (["haccp-apertura", "haccp_apertura", "opening-haccp"].includes(cmd)) {
       return {
         type: "service_checklist",
@@ -456,17 +489,19 @@ export function detectSectionShortcut(rawMessage: string): ParsedIntent | null {
               ? "service_orders"
               : section === "events"
                 ? "events"
-                : section === "service_start"
-                  ? "service_start"
-                  : section === "service_end"
-                    ? "service_end"
-                    : section === "handover"
-                      ? "handover"
-                      : section === "ops_briefing"
-                        ? "briefing"
-                        : section === "ops_debrief"
-                          ? "debrief"
-                          : "generic",
+                : section === "staff"
+                  ? "staff_planning"
+                  : section === "service_start"
+                    ? "service_start"
+                    : section === "service_end"
+                      ? "service_end"
+                      : section === "handover"
+                        ? "handover"
+                        : section === "ops_briefing"
+                          ? "briefing"
+                          : section === "ops_debrief"
+                            ? "debrief"
+                            : "generic",
       confidence: 0.85,
       debug: [`keyword:${key}`],
     };
@@ -551,6 +586,159 @@ function detectTodayStatusIntent(raw: string): ParsedIntent | null {
       flowType: "generic",
       confidence: 0.98,
       debug: ["today_status"],
+    };
+  }
+
+  return null;
+}
+
+// ============================================================
+// OPERATIONAL PLANNING / STAFF / FORECAST / SUPPORT
+// ============================================================
+
+function detectOperationalPlanningIntent(raw: string): ParsedIntent | null {
+  const msg = normalizeText(raw);
+  const debug: string[] = [];
+
+  if (hasReservationSignals(msg) || hasExplicitCreateReservationIntent(msg)) {
+    return null;
+  }
+
+  const rawDate =
+    normalizeLooseServiceDate(msg) ||
+    (isShortOperationalTemporalFollowUp(msg) ? normalizeLooseServiceDate(msg) : null);
+
+  const isTemporalOnlyFollowUp = isShortOperationalTemporalFollowUp(msg);
+
+  const staffingHints = [
+    "turni",
+    "fare i turni",
+    "turno staff",
+    "staff",
+    "squadra",
+    "copertura staff",
+    "staff giusto",
+    "aggiungere staff",
+    "mettere staff",
+    "rinforzo",
+    "extra staff",
+    "organizzare la squadra",
+    "organizzare lo staff",
+    "distribuire la squadra",
+    "copertura squadra",
+  ];
+
+  const forecastHints = [
+    "prevedere domani",
+    "previsione domani",
+    "domani come siamo messi",
+    "domani siamo coperti",
+    "domani siamo scoperti",
+    "domani che succede",
+    "domani come ci organizziamo",
+    "per domani",
+    "prossima settimana",
+    "settimana prossima",
+    "questa settimana",
+  ];
+
+  const eventSupportHints = [
+    "preparare un evento",
+    "gestire un evento",
+    "aiutarmi con un evento",
+    "organizzare un evento",
+    "evento di domani",
+    "evento di sabato",
+    "preventivo evento",
+    "scheda evento",
+    "menu evento",
+  ];
+
+  const serviceOrderSupportHints = [
+    "preparare un ordine di servizio",
+    "gestire un ordine di servizio",
+    "ordine di servizio",
+    "ordini di servizio",
+    "ordini reparti",
+    "reparti del giorno",
+    "invio link reparti",
+    "link reparti",
+  ];
+
+  const genericOperationalSupportHints = [
+    "mi aiuti a fare",
+    "mi aiuti con",
+    "mi aiuti a preparare",
+    "come mi organizzo",
+    "come organizzo",
+    "come conviene organizzare",
+    "mi dai una mano a organizzare",
+    "come la imposteresti",
+    "come lo imposteresti",
+  ];
+
+  const hasStaffingHint = includesAnyWholeWord(msg, staffingHints);
+  const hasForecastHint = includesAnyWholeWord(msg, forecastHints);
+  const hasEventSupportHint = includesAnyWholeWord(msg, eventSupportHints);
+  const hasServiceOrderSupportHint = includesAnyWholeWord(msg, serviceOrderSupportHints);
+  const hasGenericOperationalSupportHint = includesAnyWholeWord(
+    msg,
+    genericOperationalSupportHints,
+  );
+
+  if (hasEventSupportHint) {
+    debug.push("operational_planning:events");
+    return {
+      type: "events",
+      targetSection: "events",
+      flowType: "event_operational_support",
+      confidence: isTemporalOnlyFollowUp ? 0.72 : 0.9,
+      rawDate,
+      debug,
+    };
+  }
+
+  if (hasServiceOrderSupportHint) {
+    debug.push("operational_planning:service_orders");
+    return {
+      type: "service_orders",
+      targetSection: "service_orders",
+      flowType: "service_orders_operational_support",
+      confidence: isTemporalOnlyFollowUp ? 0.72 : 0.9,
+      rawDate,
+      debug,
+    };
+  }
+
+  if (
+    hasStaffingHint ||
+    hasForecastHint ||
+    (hasGenericOperationalSupportHint &&
+      (msg.includes("staff") ||
+        msg.includes("squadra") ||
+        msg.includes("turni") ||
+        msg.includes("domani") ||
+        msg.includes("prossima settimana")))
+  ) {
+    debug.push("operational_planning:staffing");
+    return {
+      type: "check_status",
+      targetSection: "staff",
+      flowType: "staff_planning",
+      confidence: isTemporalOnlyFollowUp ? 0.74 : 0.88,
+      rawDate,
+      debug,
+    };
+  }
+
+  if (isTemporalOnlyFollowUp && rawDate) {
+    debug.push("operational_planning:temporal_followup");
+    return {
+      type: "check_status",
+      flowType: "operational_followup_timeframe",
+      confidence: 0.66,
+      rawDate,
+      debug,
     };
   }
 
@@ -1392,6 +1580,9 @@ export function parseUserMessageHeuristics(message: string): ParsedIntent {
 
   const booking = parseReservationLikeMessage(message);
   if (booking) return booking;
+
+  const operationalPlanning = detectOperationalPlanningIntent(message);
+  if (operationalPlanning) return operationalPlanning;
 
   const operational = detectOperationalFlows(message);
   if (operational) return operational;
