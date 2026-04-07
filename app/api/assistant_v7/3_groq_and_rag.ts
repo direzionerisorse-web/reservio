@@ -132,6 +132,11 @@ import {
 import { buildUnderstandingState } from "./assistant_understanding_core";
 import { buildRecoveryPolicy } from "./assistant_recovery_policy";
 import { buildResponseStrategy } from "./assistant_response_strategy";
+import {
+  buildPendingFollowUpFlowSuggested,
+  buildPendingFollowUpReply,
+  detectPendingFollowUpContract,
+} from "./assistant_pending_followup_contract";
 
 // ============================================================
 // CONFIG
@@ -1436,10 +1441,15 @@ export async function processUserMessageWithGroqBrain(
     uiContext,
     activeFlowType: activeFlowAtStart?.type || null,
   });
+  const pendingFollowUpDecision = detectPendingFollowUpContract({
+    userMessage: normalizedUserMessage,
+    activeFlow: activeFlowAtStart,
+  });
 
   if (
     isReservationFlowType(activeFlowAtStart?.type) &&
-    probeBrainDecision.shouldRespectActiveFlow &&
+    (probeBrainDecision.shouldRespectActiveFlow ||
+      pendingFollowUpDecision.contract?.kind === "reservation_missing_fields") &&
     !probeBrainDecision.shouldSuppressReservationDominance
   ) {
     const followUpParsed = parseReservationFollowUpLikeMessage(
@@ -1605,6 +1615,59 @@ export async function processUserMessageWithGroqBrain(
   });
 
   if (
+    pendingFollowUpDecision.detected &&
+    pendingFollowUpDecision.contract?.kind === "staff_add_from_first_click"
+  ) {
+    const pendingReply = buildPendingFollowUpReply({
+      decision: pendingFollowUpDecision,
+      uiContext,
+    });
+
+    if (pendingReply) {
+      const reply = buildReply(pendingReply.answer, { type: "none" }, {
+        intent: parsed,
+        restaurantId,
+        sessionId,
+        uiContext: compactUiContextForMeta(uiContext),
+        flowSuggested: buildPendingFollowUpFlowSuggested({
+          activeFlowType: activeFlowAtStart?.type || "generic_operational_support",
+          existingData:
+            activeFlowAtStart?.data && typeof activeFlowAtStart.data === "object"
+              ? (activeFlowAtStart.data as Record<string, unknown>)
+              : {},
+          contract: {
+            kind: "staff_add_from_first_click",
+            topic: "staff",
+          },
+        }),
+      });
+
+      await safeLogInteraction(
+        normalizedUserMessage,
+        reply.answer,
+        {
+          source: "groq_brain",
+          usedLLM: false,
+          parsedIntent: parsed,
+          pending_followup_contract: pendingFollowUpDecision.contract.kind,
+          restaurantId,
+          sessionId,
+          ui_context: compactUiContextForMeta(uiContext),
+          latency_ms: Date.now() - t0,
+        },
+        { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
+      );
+
+      return {
+        reply,
+        parsedIntent: parsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      };
+    }
+  }
+
+  if (
     responseStrategy.kind === "guided_question" ||
     responseStrategy.kind === "guided_menu" ||
     responseStrategy.kind === "repair_reply" ||
@@ -1669,6 +1732,20 @@ export async function processUserMessageWithGroqBrain(
         understandingState: understandingState.kind,
         recoveryPolicy,
         responseStrategy: responseStrategy.kind,
+        flowSuggested:
+          understandingState.topic === "staff"
+            ? buildPendingFollowUpFlowSuggested({
+                activeFlowType: "generic_operational_support",
+                existingData: {
+                  topic: "staff",
+                  uiContext: compactUiContextForMeta(uiContext),
+                },
+                contract: {
+                  kind: "staff_add_from_first_click",
+                  topic: "staff",
+                },
+              })
+            : undefined,
       });
 
       await safeLogInteraction(
@@ -1866,10 +1943,15 @@ export async function processUserMessageWithGroqBrain(
         interlocutor: interlocutorMeta,
         interlocutorMemoryBias: interlocutorAdaptation.recentMemoryBias,
         deterministicReservationFollowUp: true,
-        flowSuggested: {
-          type: "create_reservation",
-          data: mergedDraft,
-        },
+        flowSuggested: buildPendingFollowUpFlowSuggested({
+          activeFlowType: "create_reservation",
+          existingData: mergedDraft as Record<string, unknown>,
+          contract: {
+            kind: "reservation_missing_fields",
+            topic: "reservations",
+            missingFields: reservationHardening.missingFields,
+          },
+        }),
         reservationDraftHardening: {
           fieldStates: reservationHardening.fieldStates,
           missingFields: reservationHardening.missingFields,

@@ -31,6 +31,11 @@ import { buildUnderstandingClarifier } from "./assistant_understanding_clarifica
 import { buildUnderstandingState } from "./assistant_understanding_core";
 import { buildRecoveryPolicy } from "./assistant_recovery_policy";
 import { buildResponseStrategy } from "./assistant_response_strategy";
+import {
+  buildPendingFollowUpFlowSuggested,
+  buildPendingFollowUpReply,
+  detectPendingFollowUpContract,
+} from "./assistant_pending_followup_contract";
 
 import { buildReservationCreatedAnswer } from "./reservations/formatters";
 import { createReservationFromDraft } from "./reservations/db";
@@ -949,16 +954,21 @@ export async function runAssistantOperatorV7(
   conversationState.lastUserMessage = normalizedUserMessage;
   conversationState.lastUpdated = new Date().toISOString();
 
+  const currentActiveFlow = getActiveFlow(
+    effective.restaurantId ?? null,
+    effective.sessionId ?? null,
+  );
   const localParsed = parseUserMessageHeuristics(normalizedUserMessage);
   const understandingState = buildUnderstandingState({
     userMessage: normalizedUserMessage,
     previousUserMessage,
     parsed: localParsed,
     uiContext: effective.uiContext ?? null,
-    activeFlowType: getActiveFlow(
-      effective.restaurantId ?? null,
-      effective.sessionId ?? null,
-    )?.type || null,
+    activeFlowType: currentActiveFlow?.type || null,
+  });
+  const pendingFollowUpDecision = detectPendingFollowUpContract({
+    userMessage: normalizedUserMessage,
+    activeFlow: currentActiveFlow,
   });
   const recoveryPolicy = buildRecoveryPolicy(understandingState);
   const responseStrategy = buildResponseStrategy({
@@ -1052,6 +1062,55 @@ export async function runAssistantOperatorV7(
   }
 
   if (
+    pendingFollowUpDecision.detected &&
+    pendingFollowUpDecision.contract?.kind === "staff_add_from_first_click"
+  ) {
+    const pendingReply = buildPendingFollowUpReply({
+      decision: pendingFollowUpDecision,
+      uiContext: effective.uiContext ?? null,
+    });
+
+    if (pendingReply) {
+      const reply = buildReply(pendingReply.answer, { type: "none" }, {
+        intent: localParsed,
+        uiContext: effective.uiContext
+          ? {
+              pathname: effective.uiContext.pathname,
+              pageKey: effective.uiContext.pageKey,
+              moduleKey: effective.uiContext.moduleKey,
+              source: effective.uiContext.source,
+              inputMode: effective.uiContext.inputMode,
+              docTitle: effective.uiContext.doc?.title || null,
+              docSection: effective.uiContext.doc?.section || null,
+            }
+          : null,
+        flowSuggested: buildPendingFollowUpFlowSuggested({
+          activeFlowType: currentActiveFlow?.type || "generic_operational_support",
+          existingData:
+            currentActiveFlow?.data && typeof currentActiveFlow.data === "object"
+              ? (currentActiveFlow.data as Record<string, unknown>)
+              : {},
+          contract: {
+            kind: "staff_add_from_first_click",
+            topic: "staff",
+          },
+        }),
+      });
+
+      return {
+        reply,
+        brain: {
+          reply,
+          parsedIntent: localParsed,
+          usedLLM: false,
+          rawModelResponse: null,
+        },
+        operations,
+      };
+    }
+  }
+
+  if (
     responseStrategy.kind === "repair_reply" ||
     responseStrategy.kind === "local_howto" ||
     responseStrategy.kind === "guided_question" ||
@@ -1098,6 +1157,19 @@ export async function runAssistantOperatorV7(
       understandingState: understandingState.kind,
       recoveryPolicy,
       responseStrategy: responseStrategy.kind,
+      flowSuggested:
+        understandingState.topic === "staff"
+          ? buildPendingFollowUpFlowSuggested({
+              activeFlowType: "generic_operational_support",
+              existingData: {
+                topic: "staff",
+              },
+              contract: {
+                kind: "staff_add_from_first_click",
+                topic: "staff",
+              },
+            })
+          : undefined,
     });
 
     return {
@@ -1292,20 +1364,30 @@ export async function runAssistantOperatorV7(
           {
             ...(reply.meta || {}),
             reservationMissingFields: createResult.missing,
-            flowSuggested: {
-              type: "create_reservation",
-              data: draft,
-            },
+            flowSuggested: buildPendingFollowUpFlowSuggested({
+              activeFlowType: "create_reservation",
+              existingData: draft as Record<string, unknown>,
+              contract: {
+                kind: "reservation_missing_fields",
+                topic: "reservations",
+                missingFields: createResult.missing,
+              },
+            }),
           },
         );
       } else {
         reply = buildReply(reply.answer, reply.action || { type: "none" }, {
           ...(reply.meta || {}),
           reservationMissingFields: createResult.missing,
-          flowSuggested: {
-            type: "create_reservation",
-            data: draft,
-          },
+          flowSuggested: buildPendingFollowUpFlowSuggested({
+            activeFlowType: "create_reservation",
+            existingData: draft as Record<string, unknown>,
+            contract: {
+              kind: "reservation_missing_fields",
+              topic: "reservations",
+              missingFields: createResult.missing,
+            },
+          }),
         });
       }
     } else if (createResult.error) {
