@@ -111,6 +111,7 @@ import {
   buildLightOperationalLaneBias,
   buildLightOperationalContinuationPromptBlock,
 } from "./assistant_light_operational_flow";
+import { detectTargetedOperationalClarification } from "./assistant_operational_clarification";
 
 // ============================================================
 // CONFIG
@@ -1595,6 +1596,15 @@ export async function processUserMessageWithGroqBrain(
     parsed,
   });
 
+  const targetedOperationalClarification =
+    detectTargetedOperationalClarification({
+      userMessage: normalizedUserMessage,
+      activeFlowType: activeFlowAtStart?.type || null,
+      parsed,
+      lightOperationalFollowUpShouldForceContinuity:
+        lightOperationalFollowUpContext?.shouldForceContinuity,
+    });
+
   let brainDecision = decideNoraBrainDecision({
     parsed,
     userMessage: normalizedUserMessage,
@@ -1949,6 +1959,83 @@ export async function processUserMessageWithGroqBrain(
     };
   }
 
+  if (targetedOperationalClarification.shouldClarify) {
+    const clarificationReply = buildReply(
+      targetedOperationalClarification.clarificationQuestion,
+      { type: "none" },
+      {
+        parsedIntent: parsed,
+        restaurantId,
+        sessionId,
+        uiContext: compactUiContextForMeta(uiContext),
+        interlocutor: interlocutorMeta,
+        interlocutorMemoryBias: interlocutorAdaptation.recentMemoryBias,
+        targetedOperationalClarification: true,
+        targetedOperationalClarificationFlowType:
+          targetedOperationalClarification.activeFlowType,
+        targetedOperationalClarificationKind:
+          targetedOperationalClarification.clarificationKind,
+        targetedOperationalClarificationReason:
+          targetedOperationalClarification.reason,
+        targetedOperationalClarificationSignals:
+          targetedOperationalClarification.matchedSignals,
+        lightOperationalFollowUpContinuity:
+          !!lightOperationalFollowUpContext?.shouldForceContinuity,
+        lightOperationalFollowUpFlowType:
+          lightOperationalFollowUpContext?.activeFlowType || null,
+        lightOperationalFollowUpReason:
+          lightOperationalFollowUpContext?.reason || null,
+      },
+    );
+
+    await safeLogInteraction(
+      normalizedUserMessage,
+      clarificationReply.answer,
+      {
+        source: "groq_brain",
+        usedLLM: false,
+        parsedIntent: parsed,
+        restaurantId,
+        sessionId,
+        targeted_operational_clarification: true,
+        targeted_operational_clarification_flow_type:
+          targetedOperationalClarification.activeFlowType,
+        targeted_operational_clarification_kind:
+          targetedOperationalClarification.clarificationKind,
+        targeted_operational_clarification_reason:
+          targetedOperationalClarification.reason,
+        targeted_operational_clarification_signals:
+          targetedOperationalClarification.matchedSignals,
+        light_operational_followup_continuity:
+          !!lightOperationalFollowUpContext?.shouldForceContinuity,
+        light_operational_followup_flow_type:
+          lightOperationalFollowUpContext?.activeFlowType || null,
+        light_operational_followup_reason:
+          lightOperationalFollowUpContext?.reason || null,
+        ui_context: compactUiContextForMeta(uiContext),
+        interlocutor: interlocutorMeta,
+        interlocutor_memory_bias: interlocutorAdaptation.recentMemoryBias,
+        latency_ms: Date.now() - t0,
+      },
+      { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
+    );
+
+    writeLocalInterlocutorMemory({
+      restaurantId,
+      sessionId,
+      uiContext,
+      activeFlowType: activeFlowAtStart?.type || null,
+      adaptation: interlocutorAdaptation,
+    });
+
+    return {
+      reply: clarificationReply,
+      parsedIntent: parsed,
+      usedLLM: false,
+      rawModelResponse: null,
+    };
+  }
+
   const isReservationIntentNow =
     brainDecision.lane === "reservation" ||
     isReservationIntentForDeterministicRouting(
@@ -2255,9 +2342,13 @@ export async function processUserMessageWithGroqBrain(
       laneBias: lightOperationalLaneBias,
     });
 
+  const targetedOperationalClarificationPromptBlock =
+    targetedOperationalClarification.promptBlock || "";
+
   const promptRagPayload = [
     unified.responseLanePromptDirective,
     lightOperationalFollowUpContext?.promptBlock || "",
+    targetedOperationalClarificationPromptBlock,
     lightOperationalContinuationPromptBlock,
     operationalAnswerGrounding.promptBlock,
     hospitalityContextBlock,
@@ -2608,6 +2699,16 @@ export async function processUserMessageWithGroqBrain(
       lightOperationalFollowUpContext?.reason || null,
     lightOperationalFollowUpSignals:
       lightOperationalFollowUpContext?.matchedSignals || [],
+    targetedOperationalClarificationDetected:
+      !!targetedOperationalClarification.shouldClarify,
+    targetedOperationalClarificationFlowType:
+      targetedOperationalClarification.activeFlowType || null,
+    targetedOperationalClarificationKind:
+      targetedOperationalClarification.clarificationKind || null,
+    targetedOperationalClarificationReason:
+      targetedOperationalClarification.reason || null,
+    targetedOperationalClarificationSignals:
+      targetedOperationalClarification.matchedSignals || [],
     metaCapabilityIntent: metaCapabilityIntent || null,
     metaCapabilityGuardTriggered: !!metaCapabilityIntent,
     brainDecisionType: brainDecision.decisionType,
