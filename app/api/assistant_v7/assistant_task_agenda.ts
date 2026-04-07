@@ -1,0 +1,410 @@
+import type { ActiveFlow } from "./1_core";
+
+export type TaskAgendaKind =
+  | "staff_add_member"
+  | "staff_planning"
+  | "restaurant_setup";
+
+export type TaskAgendaStep =
+  | "awaiting_open"
+  | "awaiting_form_presence"
+  | "awaiting_form_fill"
+  | "awaiting_post_save_check"
+  | "awaiting_visibility_resolution"
+  | "awaiting_time_scope"
+  | "awaiting_service_moment"
+  | "awaiting_planning_basis"
+  | "awaiting_setup_scope";
+
+export type TaskAgenda = {
+  kind: TaskAgendaKind;
+  step: TaskAgendaStep;
+  topic: "staff" | "reservations" | "operations";
+  timeframe?: "today" | "tomorrow" | "week";
+  planningBasis?: "booked" | "standard";
+};
+
+export type TaskAgendaDecision = {
+  detected: boolean;
+  agenda: TaskAgenda | null;
+  answer: string | null;
+  activeFlowType: string | null;
+  reason: string;
+};
+
+function normalizeAgendaText(input: unknown) {
+  return String(input || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function getTaskAgenda(activeFlow?: ActiveFlow | null): TaskAgenda | null {
+  const raw = activeFlow?.data?.taskAgenda;
+  if (!raw || typeof raw !== "object") return null;
+
+  const kind = String((raw as any).kind || "").trim();
+  const step = String((raw as any).step || "").trim();
+  const topic = String((raw as any).topic || "").trim();
+  const timeframe = String((raw as any).timeframe || "").trim();
+  const planningBasis = String((raw as any).planningBasis || "").trim();
+
+  if (
+    !["staff_add_member", "staff_planning", "restaurant_setup"].includes(kind) ||
+    ![
+      "awaiting_open",
+      "awaiting_form_presence",
+      "awaiting_form_fill",
+      "awaiting_post_save_check",
+      "awaiting_visibility_resolution",
+      "awaiting_time_scope",
+      "awaiting_service_moment",
+      "awaiting_planning_basis",
+      "awaiting_setup_scope",
+    ].includes(step) ||
+    !["staff", "reservations", "operations"].includes(topic)
+  ) {
+    return null;
+  }
+
+  return {
+    kind: kind as TaskAgendaKind,
+    step: step as TaskAgendaStep,
+    topic: topic as TaskAgenda["topic"],
+    timeframe:
+      timeframe === "today" || timeframe === "tomorrow" || timeframe === "week"
+        ? timeframe
+        : undefined,
+    planningBasis:
+      planningBasis === "booked" || planningBasis === "standard"
+        ? planningBasis
+        : undefined,
+  };
+}
+
+function inferAgendaFromPendingContract(activeFlow?: ActiveFlow | null): TaskAgenda | null {
+  const raw = activeFlow?.data?.pendingFollowUpContract;
+  if (!raw || typeof raw !== "object") return null;
+
+  if (String((raw as any).kind || "").trim() !== "staff_add_from_first_click") {
+    return null;
+  }
+
+  const stage = String((raw as any).stage || "").trim();
+  const mappedStep: TaskAgendaStep =
+    stage === "inside_form"
+      ? "awaiting_form_fill"
+      : stage === "after_save"
+        ? "awaiting_post_save_check"
+        : "awaiting_open";
+
+  return {
+    kind: "staff_add_member",
+    step: mappedStep,
+    topic: "staff",
+  };
+}
+
+function isStaffAddInitial(text: string) {
+  return (
+    (/\b(aggiunger|aggiungere|inserire|caricare|creare)\b/.test(text) &&
+      /\b(staff|dipendent|camerier|membro)\b/.test(text)) ||
+    /\bnuovo dipendente\b/.test(text) ||
+    /\bmembro nello staff\b/.test(text)
+  );
+}
+
+function isStaffFirstClickFollowUp(text: string) {
+  return [
+    /^\bguidami tu\b$/,
+    /^\bguidami dal primo click\b$/,
+    /^\baiutami tu\b$/,
+    /^\baiutami\b$/,
+    /^\bguidami\b$/,
+    /^\bda li\b$/,
+    /^\bvai avanti\b$/,
+  ].some((pattern) => pattern.test(text));
+}
+
+function isStaffPresenceFollowUp(text: string) {
+  return [
+    /^\bci sono\b$/,
+    /^\beccomi\b$/,
+    /^\bsono dentro\b$/,
+    /^\bsono qui\b$/,
+    /^ok$/i,
+    /^okay$/i,
+  ].some((pattern) => pattern.test(text));
+}
+
+function isStaffSaveFollowUp(text: string) {
+  return [
+    /^\bho salvato\b/,
+    /^\bsalvato\b$/,
+    /^\bho fatto\b$/,
+    /^\bfatto\b$/,
+    /^\bok salvato\b$/,
+    /^\be adesso\b$/,
+    /^\bora\b$/,
+  ].some((pattern) => pattern.test(text));
+}
+
+function isStaffVisibilityBlocker(text: string) {
+  return [
+    /\bnon compare\b/,
+    /\bnon si vede\b/,
+    /\bnon lo vedo\b/,
+    /\bnon la vedo\b/,
+    /\bnon me lo trova\b/,
+  ].some((pattern) => pattern.test(text));
+}
+
+function isStaffPlanningInitial(text: string) {
+  return (
+    /\b(turni|fare i turni|preparare i turni|creare i turni)\b/.test(text) &&
+    /\b(staff|squadra|copertura|prenotat|settimana|domani|oggi)\b/.test(text)
+  );
+}
+
+function isRestaurantSetupInitial(text: string) {
+  return (
+    /\bimpostazioni iniziali\b/.test(text) ||
+    (/\bconfigur/i.test(text) && /\bristorant/i.test(text))
+  );
+}
+
+function readTimeframe(text: string): TaskAgenda["timeframe"] | null {
+  if (/\btutta la settimana\b|\bprossima settimana\b/.test(text)) return "week";
+  if (/\bdomani\b/.test(text)) return "tomorrow";
+  if (/\boggi\b/.test(text)) return "today";
+  return null;
+}
+
+function hasPlanningBasisBooked(text: string) {
+  return /\bprenotat/i.test(text) || /\bcoperti\b/.test(text);
+}
+
+function hasPlanningScopeAll(text: string) {
+  return (
+    /\bper tutti\b/.test(text) ||
+    /\btutta la squadra\b/.test(text) ||
+    /\btutto lo staff\b/.test(text)
+  );
+}
+
+function buildStaffAddOpenReply() {
+  return "Certo. Ti aiuto ad aggiungere il membro nello staff. Il primo passo e aprire la scheda nuovo dipendente. Dimmi solo se vuoi che ti guidi dal primo click.";
+}
+
+function buildStaffAddFirstClickReply() {
+  return 'Va bene, ti guido io dal primo click. Apri la sezione staff e usa il pulsante per aggiungere un nuovo dipendente. Quando hai la scheda davanti, scrivimi solo "ci sono".';
+}
+
+function buildStaffAddFormReply() {
+  return "Perfetto. Adesso inserisci i dati essenziali del nuovo membro: nome, ruolo e contatto. Quando arrivi al salvataggio, scrivimi pure \"ho salvato\" oppure dimmi subito se qualcosa si blocca.";
+}
+
+function buildStaffAddPostSaveReply() {
+  return 'Perfetto. Adesso torna all\'elenco staff e controlla se il nuovo membro compare con ruolo e contatto corretti. Se non lo vedi, scrivimi solo "non compare".';
+}
+
+function buildStaffAddVisibilityReply() {
+  return "Va bene, restiamo li. Prima cosa: aggiorna l'elenco staff oppure torna alla lista se sei ancora dentro la scheda. Se ancora non compare, controlliamo subito filtro, ruolo e stato del nuovo membro.";
+}
+
+function buildStaffPlanningInitialReply() {
+  return "Sì, ti aiuto a preparare i turni. Partiamo da una cosa sola: li vuoi costruire per oggi, per domani oppure per tutta la settimana?";
+}
+
+function buildStaffPlanningTimeframeReply(timeframe: TaskAgenda["timeframe"]) {
+  if (timeframe === "week") {
+    return "Perfetto. Restiamo su tutta la settimana. Mi dici se vuoi costruirli sui prenotati già presenti oppure su una copertura standard dove manca ancora domanda?";
+  }
+
+  return "Perfetto. Restiamo su questo giorno. Mi dici se vuoi ragionare solo sul pranzo, solo sulla sera oppure su tutta la giornata?";
+}
+
+function buildStaffPlanningBasisReply(timeframe?: TaskAgenda["timeframe"]) {
+  if (timeframe === "week") {
+    return "Perfetto. Li impostiamo sui prenotati reali della settimana. Mi dici solo se vuoi una copertura unica per tutta la giornata oppure distinta tra pranzo e sera?";
+  }
+
+  return "Perfetto. Li impostiamo sui prenotati reali. Mi dici solo se vuoi costruirli per pranzo, per la sera oppure per tutta la giornata?";
+}
+
+function buildRestaurantSetupInitialReply() {
+  return "Sì, ti aiuto a impostare la base del ristorante. Partiamo da una cosa sola: vuoi sistemare prima anagrafica del locale, sale e tavoli, orari e prenotazioni oppure staff?";
+}
+
+export function buildTaskAgendaFlowSuggested(args: {
+  activeFlowType?: string | null;
+  existingData?: Record<string, unknown> | null;
+  agenda: TaskAgenda;
+}) {
+  return {
+    type: String(args.activeFlowType || "generic_operational_support"),
+    data: {
+      ...(args.existingData && typeof args.existingData === "object"
+        ? args.existingData
+        : {}),
+      taskAgenda: args.agenda,
+    },
+  };
+}
+
+export function detectTaskAgendaDecision(args: {
+  userMessage: string;
+  activeFlow?: ActiveFlow | null;
+}): TaskAgendaDecision {
+  const text = normalizeAgendaText(args.userMessage);
+  const existingAgenda =
+    getTaskAgenda(args.activeFlow) || inferAgendaFromPendingContract(args.activeFlow);
+
+  if (existingAgenda?.kind === "staff_add_member") {
+    if (existingAgenda.step === "awaiting_open" && isStaffFirstClickFollowUp(text)) {
+      return {
+        detected: true,
+        agenda: { ...existingAgenda, step: "awaiting_form_presence" },
+        answer: buildStaffAddFirstClickReply(),
+        activeFlowType: "generic_operational_support",
+        reason: "staff_add_member_first_click_agenda_consumed",
+      };
+    }
+
+    if (
+      existingAgenda.step === "awaiting_form_presence" &&
+      isStaffPresenceFollowUp(text)
+    ) {
+      return {
+        detected: true,
+        agenda: { ...existingAgenda, step: "awaiting_form_fill" },
+        answer: buildStaffAddFormReply(),
+        activeFlowType: "generic_operational_support",
+        reason: "staff_add_member_form_presence_agenda_consumed",
+      };
+    }
+
+    if (
+      existingAgenda.step === "awaiting_form_fill" &&
+      isStaffSaveFollowUp(text)
+    ) {
+      return {
+        detected: true,
+        agenda: { ...existingAgenda, step: "awaiting_post_save_check" },
+        answer: buildStaffAddPostSaveReply(),
+        activeFlowType: "generic_operational_support",
+        reason: "staff_add_member_post_save_agenda_consumed",
+      };
+    }
+
+    if (
+      existingAgenda.step === "awaiting_post_save_check" &&
+      isStaffVisibilityBlocker(text)
+    ) {
+      return {
+        detected: true,
+        agenda: { ...existingAgenda, step: "awaiting_visibility_resolution" },
+        answer: buildStaffAddVisibilityReply(),
+        activeFlowType: "generic_operational_support",
+        reason: "staff_add_member_visibility_blocker_agenda_consumed",
+      };
+    }
+  }
+
+  if (existingAgenda?.kind === "staff_planning") {
+    const timeframe = readTimeframe(text);
+    if (timeframe) {
+      return {
+        detected: true,
+        agenda: {
+          ...existingAgenda,
+          step: timeframe === "week" ? "awaiting_planning_basis" : "awaiting_service_moment",
+          timeframe,
+        },
+        answer: buildStaffPlanningTimeframeReply(timeframe),
+        activeFlowType: "staff_planning",
+        reason: "staff_planning_timeframe_agenda_consumed",
+      };
+    }
+
+    if (hasPlanningBasisBooked(text)) {
+      return {
+        detected: true,
+        agenda: {
+          ...existingAgenda,
+          step: "awaiting_service_moment",
+          planningBasis: "booked",
+        },
+        answer: buildStaffPlanningBasisReply(existingAgenda.timeframe),
+        activeFlowType: "staff_planning",
+        reason: "staff_planning_booked_basis_agenda_consumed",
+      };
+    }
+
+    if (hasPlanningScopeAll(text)) {
+      return {
+        detected: true,
+        agenda: {
+          ...existingAgenda,
+          step: "awaiting_planning_basis",
+        },
+        answer:
+          "Va bene, lavoriamo su tutta la squadra. Mi dici solo se vuoi costruire i turni sui prenotati gia presenti oppure su una copertura standard?",
+        activeFlowType: "staff_planning",
+        reason: "staff_planning_full_team_scope_agenda_consumed",
+      };
+    }
+  }
+
+  if (isStaffAddInitial(text)) {
+    return {
+      detected: true,
+      agenda: {
+        kind: "staff_add_member",
+        step: "awaiting_open",
+        topic: "staff",
+      },
+      answer: buildStaffAddOpenReply(),
+      activeFlowType: "generic_operational_support",
+      reason: "staff_add_member_initial_task_detected",
+    };
+  }
+
+  if (isStaffPlanningInitial(text)) {
+    return {
+      detected: true,
+      agenda: {
+        kind: "staff_planning",
+        step: "awaiting_time_scope",
+        topic: "staff",
+      },
+      answer: buildStaffPlanningInitialReply(),
+      activeFlowType: "staff_planning",
+      reason: "staff_planning_initial_task_detected",
+    };
+  }
+
+  if (isRestaurantSetupInitial(text)) {
+    return {
+      detected: true,
+      agenda: {
+        kind: "restaurant_setup",
+        step: "awaiting_setup_scope",
+        topic: "operations",
+      },
+      answer: buildRestaurantSetupInitialReply(),
+      activeFlowType: "generic_operational_support",
+      reason: "restaurant_setup_initial_task_detected",
+    };
+  }
+
+  return {
+    detected: false,
+    agenda: existingAgenda,
+    answer: null,
+    activeFlowType: args.activeFlow?.type || null,
+    reason: existingAgenda ? "task_agenda_not_matched" : "no_task_agenda",
+  };
+}

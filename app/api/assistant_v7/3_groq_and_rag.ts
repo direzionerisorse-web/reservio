@@ -137,6 +137,10 @@ import {
   buildPendingFollowUpReply,
   detectPendingFollowUpContract,
 } from "./assistant_pending_followup_contract";
+import {
+  buildTaskAgendaFlowSuggested,
+  detectTaskAgendaDecision,
+} from "./assistant_task_agenda";
 import { buildThreadLockDecision } from "./assistant_thread_lock";
 
 // ============================================================
@@ -1623,6 +1627,55 @@ export async function processUserMessageWithGroqBrain(
     recoveryPolicy,
     parsed,
   });
+  const taskAgendaDecision = detectTaskAgendaDecision({
+    userMessage: normalizedUserMessage,
+    activeFlow: activeFlowAtStart,
+  });
+
+  if (taskAgendaDecision.detected && taskAgendaDecision.answer && taskAgendaDecision.agenda) {
+    const reply = buildReply(taskAgendaDecision.answer, { type: "none" }, {
+      intent: parsed,
+      restaurantId,
+      sessionId,
+      uiContext: compactUiContextForMeta(uiContext),
+      flowSuggested: buildTaskAgendaFlowSuggested({
+        activeFlowType:
+          taskAgendaDecision.activeFlowType ||
+          activeFlowAtStart?.type ||
+          "generic_operational_support",
+        existingData:
+          activeFlowAtStart?.data && typeof activeFlowAtStart.data === "object"
+            ? (activeFlowAtStart.data as Record<string, unknown>)
+            : {},
+        agenda: taskAgendaDecision.agenda,
+      }),
+    });
+
+    await safeLogInteraction(
+      normalizedUserMessage,
+      reply.answer,
+      {
+        source: "groq_brain",
+        usedLLM: false,
+        parsedIntent: parsed,
+        task_agenda: taskAgendaDecision.agenda.kind,
+        task_agenda_step: taskAgendaDecision.agenda.step,
+        task_agenda_reason: taskAgendaDecision.reason,
+        restaurantId,
+        sessionId,
+        ui_context: compactUiContextForMeta(uiContext),
+        latency_ms: Date.now() - t0,
+      },
+      { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
+    );
+
+    return {
+      reply,
+      parsedIntent: parsed,
+      usedLLM: false,
+      rawModelResponse: null,
+    };
+  }
 
   if (
     pendingFollowUpDecision.detected &&

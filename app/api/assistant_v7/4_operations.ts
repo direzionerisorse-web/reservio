@@ -37,6 +37,10 @@ import {
   buildPendingFollowUpReply,
   detectPendingFollowUpContract,
 } from "./assistant_pending_followup_contract";
+import {
+  buildTaskAgendaFlowSuggested,
+  detectTaskAgendaDecision,
+} from "./assistant_task_agenda";
 import { buildThreadLockDecision } from "./assistant_thread_lock";
 
 import { buildReservationCreatedAnswer } from "./reservations/formatters";
@@ -1028,6 +1032,10 @@ export async function runAssistantOperatorV7(
     recoveryPolicy,
     parsed: localParsed,
   });
+  const taskAgendaDecision = detectTaskAgendaDecision({
+    userMessage: normalizedUserMessage,
+    activeFlow: currentActiveFlow,
+  });
   const localReservationOpsMode = detectReservationOperationalIntentLocally({
     userMessage: normalizedUserMessage,
     parsed: localParsed,
@@ -1106,6 +1114,49 @@ export async function runAssistantOperatorV7(
       brain: {
         reply: localReply,
         parsedIntent: forcedParsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      },
+      operations,
+    };
+  }
+
+  if (
+    taskAgendaDecision.detected &&
+    taskAgendaDecision.answer &&
+    taskAgendaDecision.agenda
+  ) {
+    const reply = buildReply(taskAgendaDecision.answer, { type: "none" }, {
+      intent: localParsed,
+      uiContext: effective.uiContext
+        ? {
+            pathname: effective.uiContext.pathname,
+            pageKey: effective.uiContext.pageKey,
+            moduleKey: effective.uiContext.moduleKey,
+            source: effective.uiContext.source,
+            inputMode: effective.uiContext.inputMode,
+            docTitle: effective.uiContext.doc?.title || null,
+            docSection: effective.uiContext.doc?.section || null,
+          }
+        : null,
+      flowSuggested: buildTaskAgendaFlowSuggested({
+        activeFlowType:
+          taskAgendaDecision.activeFlowType ||
+          currentActiveFlow?.type ||
+          "generic_operational_support",
+        existingData:
+          currentActiveFlow?.data && typeof currentActiveFlow.data === "object"
+            ? (currentActiveFlow.data as Record<string, unknown>)
+            : {},
+        agenda: taskAgendaDecision.agenda,
+      }),
+    });
+
+    return {
+      reply,
+      brain: {
+        reply,
+        parsedIntent: localParsed,
         usedLLM: false,
         rawModelResponse: null,
       },
