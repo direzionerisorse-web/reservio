@@ -2339,6 +2339,19 @@ export async function processUserMessageWithGroqBrain(
     currentLane: unified.responseLaneDecision.lane,
     shouldPreferOperationalReplyFromBrain,
     isReservationIntentNow,
+    consumedClarification:
+      consumedOperationalClarification?.consumed &&
+      !isReservationIntentNow
+        ? {
+            activeFlowType:
+              consumedOperationalClarification.continuityContext.activeFlowType,
+            consumedKind: consumedOperationalClarification.consumedKind,
+            matchedSignals:
+              consumedOperationalClarification.continuityContext
+                .matchedSignals || [],
+            sameTurn: true,
+          }
+        : null,
   });
 
   const effectiveOperationalResponseLane =
@@ -3019,6 +3032,22 @@ export async function processUserMessageWithGroqBrain(
       uiContext,
       forceLocalGroundedAnswer: shouldForceGroundedOperationalAnswer,
       interlocutorAdaptation,
+      postClarificationConsume:
+        consumedOperationalClarification?.consumed &&
+        !isReservationIntentNow &&
+        lightOperationalLaneBias?.meta.biasReason ===
+          "strong_consumed_operational_clarification_bias"
+          ? {
+              activeFlowType:
+                consumedOperationalClarification.continuityContext
+                  .activeFlowType,
+              consumedKind: consumedOperationalClarification.consumedKind,
+              matchedSignals:
+                consumedOperationalClarification.continuityContext
+                  .matchedSignals || [],
+              strongMatch: true,
+            }
+          : null,
     });
 
     finalAnswer = shapedOperationalAnswer.answer;

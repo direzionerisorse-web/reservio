@@ -32,6 +32,13 @@ export type LightOperationalLaneBias = {
   };
 };
 
+export type StrongConsumedOperationalClarificationForBias = {
+  activeFlowType: LightOperationalFlowType;
+  consumedKind: string;
+  matchedSignals: string[];
+  sameTurn: boolean;
+};
+
 function normalizeLookupText(input: unknown): string {
   return String(input || "")
     .normalize("NFD")
@@ -235,6 +242,7 @@ export function buildLightOperationalLaneBias(args: {
   currentLane?: string | null;
   shouldPreferOperationalReplyFromBrain?: boolean;
   isReservationIntentNow?: boolean;
+  consumedClarification?: StrongConsumedOperationalClarificationForBias | null;
 }) {
   const activeFlowType = String(args.activeFlowType || "")
     .trim()
@@ -243,10 +251,21 @@ export function buildLightOperationalLaneBias(args: {
   const currentLane = String(args.currentLane || "")
     .trim()
     .toLowerCase();
+  const consumedClarification = args.consumedClarification ?? null;
+  const hasStrongConsumedClarification =
+    !!consumedClarification &&
+    consumedClarification.sameTurn &&
+    consumedClarification.activeFlowType === activeFlowType &&
+    isLightOperationalFlowType(consumedClarification.activeFlowType) &&
+    consumedClarification.matchedSignals.some(
+      (signal) =>
+        signal.startsWith("canonical:") || signal.startsWith("numeric:"),
+    );
 
   if (
     args.isReservationIntentNow ||
-    !args.followUpContext?.shouldForceContinuity ||
+    (!args.followUpContext?.shouldForceContinuity &&
+      !hasStrongConsumedClarification) ||
     !isLightOperationalFlowType(activeFlowType)
   ) {
     return null;
@@ -255,10 +274,13 @@ export function buildLightOperationalLaneBias(args: {
   const laneLooksTooGeneric =
     !currentLane ||
     currentLane === "docs_help_reply" ||
-    currentLane === "llm_general_reply";
+    currentLane === "llm_general_reply" ||
+    (hasStrongConsumedClarification && currentLane === "memory_continuity_reply");
 
   const shouldBiasLane =
-    laneLooksTooGeneric || !!args.shouldPreferOperationalReplyFromBrain;
+    laneLooksTooGeneric ||
+    !!args.shouldPreferOperationalReplyFromBrain ||
+    hasStrongConsumedClarification;
 
   if (!shouldBiasLane) {
     return null;
@@ -277,7 +299,9 @@ export function buildLightOperationalLaneBias(args: {
     preferredShapingMode: "operational_followup_continuation",
     meta: {
       biasApplied: true,
-      biasReason: "light_operational_followup_bias",
+      biasReason: hasStrongConsumedClarification
+        ? "strong_consumed_operational_clarification_bias"
+        : "light_operational_followup_bias",
       biasKind: activeFlowType,
     },
   } satisfies LightOperationalLaneBias;

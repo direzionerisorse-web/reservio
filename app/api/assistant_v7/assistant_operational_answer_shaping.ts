@@ -18,6 +18,16 @@ import type {
 import type {
   NoraInterlocutorAdaptation,
 } from "./assistant_interlocutor_adaptation";
+import type {
+  LightOperationalFlowType,
+} from "./assistant_light_operational_flow";
+
+type StrongConsumedOperationalClarificationForShaping = {
+  activeFlowType: LightOperationalFlowType;
+  consumedKind: string;
+  matchedSignals: string[];
+  strongMatch: boolean;
+};
 
 function normalizeOperationalAnswerText(input: unknown) {
   return String(input || "")
@@ -376,15 +386,18 @@ function buildAfterThisLine(args: {
 function looksWeakForGroundedOperationalAnswer(args: {
   answer: string;
   grounding: NoraOperationalAnswerGrounding;
+  postClarificationConsume?: StrongConsumedOperationalClarificationForShaping | null;
 }) {
   const answer = String(args.answer || "").trim();
   const grounding = args.grounding;
+  const postClarificationConsume = args.postClarificationConsume ?? null;
 
   if (!answer) return true;
 
   const normalized = normalizeOperationalAnswerText(answer);
+  const hasStrongConsumedClarification = !!postClarificationConsume?.strongMatch;
 
-  if (answer.length < 110) return true;
+  if (answer.length < (hasStrongConsumedClarification ? 140 : 110)) return true;
 
   const genericSignals = [
     "controlla prima",
@@ -444,6 +457,13 @@ function looksWeakForGroundedOperationalAnswer(args: {
     normalized.includes("subito dopo") ||
     normalized.includes("dopo questo") ||
     normalized.includes("poi");
+  const mentionsOperationalContinuation =
+    normalized.includes("restando su") ||
+    normalized.includes("su questo tema operativo") ||
+    normalized.includes("su questo perimetro operativo") ||
+    normalized.includes("su questo momento del servizio") ||
+    normalized.includes("su questa copertura") ||
+    normalized.includes("su questo evento");
 
   const structuredCoverage = [
     mentionsPriority,
@@ -462,17 +482,49 @@ function looksWeakForGroundedOperationalAnswer(args: {
   if (!mentionsRisk && !mentionsReason) return true;
   if (!mentionsNextAction && !mentionsImmediateAction) return true;
   if (structuredCoverage <= 4 && genericHits >= 2) return true;
+  if (
+    hasStrongConsumedClarification &&
+    structuredCoverage <= 5 &&
+    !mentionsOperationalContinuation
+  ) {
+    return true;
+  }
 
   return false;
+}
+
+function buildShortPostClarificationLead(
+  consume?: StrongConsumedOperationalClarificationForShaping | null,
+) {
+  if (!consume?.strongMatch) return "";
+
+  switch (consume.activeFlowType) {
+    case "staff_planning":
+      return "Restando su questa copertura.";
+    case "event_operational_support":
+      return "Restando su questo evento.";
+    case "service_orders_operational_support":
+      return "Restando su questo perimetro operativo.";
+    case "operational_followup_timeframe":
+      return "Restando su questo momento del servizio.";
+    case "generic_operational_support":
+      return "Restando su questo tema operativo.";
+    default:
+      return "";
+  }
 }
 
 export function buildGroundedOperationalNaturalAnswer(args: {
   grounding: NoraOperationalAnswerGrounding;
   uiContext?: AssistantUiContext | null;
   interlocutorAdaptation?: NoraInterlocutorAdaptation | null;
+  postClarificationConsume?: StrongConsumedOperationalClarificationForShaping | null;
 }) {
   const grounding = args.grounding;
   const uiContext = sanitizeUiContext(args.uiContext ?? null);
+  const postClarificationLead = buildShortPostClarificationLead(
+    args.postClarificationConsume ?? null,
+  );
 
   const priorityLevel = grounding.priorityLevel;
   const focusKind = grounding.focusKind;
@@ -540,6 +592,7 @@ export function buildGroundedOperationalNaturalAnswer(args: {
   const afterThisLine = buildAfterThisLine({ grounding });
 
   const baseAnswer = [
+    postClarificationLead,
     openingLine,
     priorityFrameLine,
     contextLine,
@@ -563,6 +616,7 @@ export function shapeGroundedOperationalFinalAnswer(args: {
   uiContext?: AssistantUiContext | null;
   forceLocalGroundedAnswer?: boolean;
   interlocutorAdaptation?: NoraInterlocutorAdaptation | null;
+  postClarificationConsume?: StrongConsumedOperationalClarificationForShaping | null;
 }) {
   const modelAnswer = String(args.modelAnswer || "").trim();
   const grounding = args.grounding;
@@ -583,6 +637,7 @@ export function shapeGroundedOperationalFinalAnswer(args: {
     grounding,
     uiContext: args.uiContext,
     interlocutorAdaptation: args.interlocutorAdaptation ?? null,
+    postClarificationConsume: args.postClarificationConsume ?? null,
   });
 
   if (args.forceLocalGroundedAnswer) {
@@ -593,7 +648,13 @@ export function shapeGroundedOperationalFinalAnswer(args: {
     };
   }
 
-  if (looksWeakForGroundedOperationalAnswer({ answer: modelAnswer, grounding })) {
+  if (
+    looksWeakForGroundedOperationalAnswer({
+      answer: modelAnswer,
+      grounding,
+      postClarificationConsume: args.postClarificationConsume ?? null,
+    })
+  ) {
     return {
       answer: localNaturalAnswer,
       shapingMode: "local_natural_grounded" as const,
