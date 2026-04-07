@@ -2,6 +2,7 @@ import type { ParsedIntent } from "./2_nlp_and_parsing";
 import type { AssistantUiContext } from "./assistant_nora_prompt";
 import { sanitizeUiContext } from "./assistant_ui_context";
 import { detectGuidanceDistressIntent } from "./assistant_guidance_distress";
+import { detectLocalHowToBlocker, detectRepairRecoveryIntent } from "./assistant_repair_recovery";
 
 export type OperationalContextSignals = {
   message: string;
@@ -160,10 +161,12 @@ function looksLikeLocalScreenHowTo(s: OperationalContextSignals) {
   const hasHowToVerb = includesAny(s.message, localHowToVerbs);
   const hasLocalObject = includesAny(s.message, localObjects);
   const hasScreenReference = includesAny(s.message, screenRefs);
+  const hasLocalBlocker = detectLocalHowToBlocker(s.message).detected;
 
   if (hasHowToVerb && hasLocalObject) return true;
   if (hasHowToVerb && hasScreenReference) return true;
   if (hasHowToVerb && hasUiContextSignals(s)) return true;
+  if (hasLocalBlocker && (hasLocalObject || hasUiContextSignals(s))) return true;
 
   if (
     isTablesContext(s) &&
@@ -456,6 +459,8 @@ export function isOperationalSituationalQuestion(
     "ordini di servizio",
   ];
   const guidanceDistress = detectGuidanceDistressIntent(userMessage);
+  const repairRecovery = detectRepairRecoveryIntent(userMessage);
+  const localHowToBlocker = detectLocalHowToBlocker(userMessage);
 
   if (
     type === "check_status" ||
@@ -473,6 +478,8 @@ export function isOperationalSituationalQuestion(
   }
 
   if (guidanceDistress.detected) return true;
+  if (repairRecovery.detected) return true;
+  if (localHowToBlocker.detected && onOperationalPage) return true;
 
   const hasExplicitSituationalPhrase = explicitSituationalPhrases.some((x) =>
     s.message.includes(x),
@@ -658,6 +665,8 @@ export function isOperationalLocalIntent(
     userMessage: message,
     uiContext: ui,
   });
+  const repairRecovery = detectRepairRecoveryIntent(message);
+  const localHowToBlocker = detectLocalHowToBlocker(message);
 
   const type = norm(parsed?.type);
 
@@ -678,6 +687,8 @@ export function isOperationalLocalIntent(
   ];
 
   if (typeHits.includes(type)) return true;
+  if (repairRecovery.detected) return true;
+  if (localHowToBlocker.detected) return true;
 
   if (isOperationalSituationalQuestion(parsed, message, ui)) return true;
 
@@ -762,6 +773,12 @@ export function isProceduralIntent(
   const type = norm(parsed?.type);
 
   if (looksLikeLocalScreenHowTo(s)) {
+    return false;
+  }
+  if (detectRepairRecoveryIntent(message).detected) {
+    return false;
+  }
+  if (detectLocalHowToBlocker(message).detected) {
     return false;
   }
 

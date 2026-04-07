@@ -110,6 +110,7 @@ export function buildGuidanceDistressStarter(args: {
   uiContext?: AssistantUiContext | null;
 }) {
   const detected = detectGuidanceDistressIntent(args.userMessage);
+  const text = normalizeGuidanceText(args.userMessage);
   const pageKey = normUi(args.uiContext?.pageKey);
   const moduleKey = normUi(args.uiContext?.moduleKey);
   const pathname = normUi(args.uiContext?.pathname);
@@ -131,10 +132,12 @@ export function buildGuidanceDistressStarter(args: {
     moduleKey === "prenotazioni" ||
     pathname.includes("/admin/reservations") ||
     pathname.includes("/admin/prenotazioni");
+  const hasReservationFocus =
+    /\bprenot|cliente|annull|modific|tavol\b/.test(text);
 
   if (!detected.detected) return null;
 
-  if (onReservations) {
+  if (onReservations && hasReservationFocus) {
     return {
       answer:
         "Va bene, ci penso io a metterti ordine. Partiamo da una cosa sola: dimmi se stiamo parlando di nuova prenotazione, modifica o annullo.",
@@ -161,7 +164,7 @@ export function buildGuidanceDistressStarter(args: {
   if (detected.kind === "distress_guidance") {
     return {
       answer:
-        "Va bene, andiamo in ordine. Partiamo da una cosa sola: dimmi qual è il punto che ti sta stringendo di più adesso tra sala, prenotazioni, squadra o servizio.",
+        "Va bene, andiamo in ordine. Partiamo da una cosa sola: dimmi qual è il punto che ti sta stringendo di più adesso tra prenotazioni, squadra, servizio o altro blocco operativo.",
       reason: detected.reason,
     };
   }
@@ -169,14 +172,14 @@ export function buildGuidanceDistressStarter(args: {
   if (detected.kind === "guided_start_request") {
     return {
       answer:
-        "Partiamo dal punto che ti fa perdere mano per primo. Dimmi solo se vuoi partire da prenotazioni, squadra, servizio o criticità del turno.",
+        "Partiamo dal punto che ti fa perdere mano per primo. Dimmi solo se vuoi partire da prenotazioni, squadra, servizio o altro blocco operativo.",
       reason: detected.reason,
     };
   }
 
   return {
     answer:
-      "Sì, ti aiuto. Dimmi solo da quale punto vuoi che partiamo: prenotazioni, sala, squadra o servizio in corso.",
+      "Sì, ti aiuto. Dimmi solo da quale punto vuoi che partiamo: prenotazioni, squadra, servizio o altro blocco operativo.",
     reason: detected.reason,
   };
 }

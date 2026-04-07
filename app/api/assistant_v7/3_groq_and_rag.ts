@@ -123,6 +123,12 @@ import {
   buildGuidanceDistressStarter,
   shouldOverrideDocsForGuidanceDistress,
 } from "./assistant_guidance_distress";
+import {
+  buildLocalHowToBlockerReply,
+  buildRepairRecoveryReply,
+  detectLocalHowToBlocker,
+  detectRepairRecoveryIntent,
+} from "./assistant_repair_recovery";
 
 // ============================================================
 // CONFIG
@@ -2361,6 +2367,12 @@ export async function processUserMessageWithGroqBrain(
           uiContext,
         })
       : "";
+    const repairRecoveryDetected = detectRepairRecoveryIntent(
+      normalizedUserMessage,
+    );
+    const localHowToBlockerDetected = detectLocalHowToBlocker(
+      normalizedUserMessage,
+    );
     const guidanceDistressStarter = buildGuidanceDistressStarter({
       userMessage: normalizedUserMessage,
       uiContext,
@@ -2371,7 +2383,14 @@ export async function processUserMessageWithGroqBrain(
         hasDocsContext: !!String(unified.docsContextText || "").trim(),
       });
 
-    const msg = shouldGuidanceDistressOverrideDocs && guidanceDistressStarter
+    const msg = repairRecoveryDetected.detected
+      ? buildRepairRecoveryReply()
+      : localHowToBlockerDetected.detected
+        ? buildLocalHowToBlockerReply({
+            userMessage: normalizedUserMessage,
+            uiContext,
+          })
+      : shouldGuidanceDistressOverrideDocs && guidanceDistressStarter
       ? guidanceDistressStarter.answer
       : shouldForceGroundedOperationalAnswer
       ? groundedCatchAnswer || operationalAnswerGrounding.groundedAnswer

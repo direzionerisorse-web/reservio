@@ -4,6 +4,12 @@ import { buildGuidanceDistressStarter, detectGuidanceDistressIntent } from "./as
 import { buildHospitalityContextBlock } from "./assistant_hospitality_router";
 import type { NoraInterlocutorAdaptation } from "./assistant_interlocutor_adaptation";
 import {
+  buildLocalHowToBlockerReply,
+  buildRepairRecoveryReply,
+  detectLocalHowToBlocker,
+  detectRepairRecoveryIntent,
+} from "./assistant_repair_recovery";
+import {
   sanitizeFinalOperationalWording,
   shapeGroundedOperationalFinalAnswer,
 } from "./assistant_operational_answer_shaping";
@@ -121,6 +127,12 @@ export function applyRightHemisphereRefinement(args: {
   userMessage?: string;
 }) {
   const isReservationIntentNow = !!args.isReservationIntentNow;
+  const repairRecoveryDetected = detectRepairRecoveryIntent(
+    args.userMessage || "",
+  );
+  const localHowToBlockerDetected = detectLocalHowToBlocker(
+    args.userMessage || "",
+  );
   const guidanceDistressStarter =
     detectGuidanceDistressIntent(args.userMessage || "").detected &&
     !isReservationIntentNow
@@ -129,6 +141,35 @@ export function applyRightHemisphereRefinement(args: {
           uiContext: args.uiContext,
         })
       : null;
+
+  if (repairRecoveryDetected.detected) {
+    return {
+      answer: sanitizeFinalOperationalWording({
+        answer: buildRepairRecoveryReply(),
+        allowDocsStyle: false,
+      }),
+      shapingMode: "hybrid" as const,
+      shapedLocally: true,
+      shouldSetFinalActionNone: true,
+      operationalAnswerGroundedLocally: false,
+    };
+  }
+
+  if (localHowToBlockerDetected.detected && !isReservationIntentNow) {
+    return {
+      answer: sanitizeFinalOperationalWording({
+        answer: buildLocalHowToBlockerReply({
+          userMessage: args.userMessage || "",
+          uiContext: args.uiContext,
+        }),
+        allowDocsStyle: false,
+      }),
+      shapingMode: "hybrid" as const,
+      shapedLocally: true,
+      shouldSetFinalActionNone: true,
+      operationalAnswerGroundedLocally: false,
+    };
+  }
 
   if (guidanceDistressStarter) {
     return {
