@@ -9,6 +9,7 @@ export type PendingFollowUpContract = {
   kind: PendingFollowUpContractKind;
   topic?: "staff" | "reservations";
   missingFields?: string[];
+  stage?: "awaiting_open" | "inside_form";
 };
 
 export type PendingFollowUpDecision = {
@@ -44,6 +45,10 @@ function getContract(activeFlow?: ActiveFlow | null): PendingFollowUpContract | 
     missingFields: Array.isArray((raw as any).missingFields)
       ? (raw as any).missingFields.map((x: unknown) => String(x || "").trim()).filter(Boolean)
       : undefined,
+    stage:
+      (raw as any).stage === "awaiting_open" || (raw as any).stage === "inside_form"
+        ? (raw as any).stage
+        : undefined,
   };
 }
 
@@ -57,6 +62,17 @@ function isStaffFirstClickFollowUp(text: string) {
     /^\bvai avanti\b$/,
     /^\bsolo questo\b$/,
     /\bte l ho gia detto\b.*\baiutami\b/,
+  ].some((pattern) => pattern.test(text));
+}
+
+function isStaffPresenceFollowUp(text: string) {
+  return [
+    /^\bci sono\b$/,
+    /^\beccomi\b$/,
+    /^\bsono dentro\b$/,
+    /^\bsono qui\b$/,
+    /^ok$/i,
+    /^okay$/i,
   ].some((pattern) => pattern.test(text));
 }
 
@@ -93,8 +109,25 @@ export function detectPendingFollowUpContract(args: {
   ) {
     return {
       detected: true,
-      contract,
+      contract: {
+        ...contract,
+        stage: "awaiting_open",
+      },
       reason: "staff_first_click_followup_consumed",
+    };
+  }
+
+  if (
+    contract.kind === "staff_add_from_first_click" &&
+    isStaffPresenceFollowUp(text)
+  ) {
+    return {
+      detected: true,
+      contract: {
+        ...contract,
+        stage: "inside_form",
+      },
+      reason: "staff_presence_followup_consumed",
     };
   }
 
@@ -140,6 +173,14 @@ export function buildPendingFollowUpReply(args: {
   if (!contract) return null;
 
   if (contract.kind === "staff_add_from_first_click") {
+    if (args.decision.reason === "staff_presence_followup_consumed") {
+      return {
+        answer:
+          "Perfetto. Adesso compila i dati essenziali del nuovo membro: nome, ruolo e contatto. Quando arrivi al salvataggio, se qualcosa si blocca dimmelo e ti porto al passaggio giusto.",
+        reason: args.decision.reason,
+      };
+    }
+
     return {
       answer:
         "Va bene, ti guido io dal primo click. Apri la sezione staff e cerca il pulsante per aggiungere un nuovo dipendente. Appena sei davanti a quella scheda, scrivimi solo \"ci sono\" e ti porto al passaggio dopo.",

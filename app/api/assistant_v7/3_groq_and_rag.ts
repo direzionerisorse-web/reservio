@@ -1645,10 +1645,12 @@ export async function processUserMessageWithGroqBrain(
             activeFlowAtStart?.data && typeof activeFlowAtStart.data === "object"
               ? (activeFlowAtStart.data as Record<string, unknown>)
               : {},
-          contract: {
-            kind: "staff_add_from_first_click",
-            topic: "staff",
-          },
+          contract:
+            pendingFollowUpDecision.contract || {
+              kind: "staff_add_from_first_click",
+              topic: "staff",
+              stage: "awaiting_open",
+            },
         }),
       });
 
@@ -1753,6 +1755,7 @@ export async function processUserMessageWithGroqBrain(
                 contract: {
                   kind: "staff_add_from_first_click",
                   topic: "staff",
+                  stage: "awaiting_open",
                 },
               })
             : undefined,

@@ -1143,10 +1143,12 @@ export async function runAssistantOperatorV7(
             currentActiveFlow?.data && typeof currentActiveFlow.data === "object"
               ? (currentActiveFlow.data as Record<string, unknown>)
               : {},
-          contract: {
-            kind: "staff_add_from_first_click",
-            topic: "staff",
-          },
+          contract:
+            pendingFollowUpDecision.contract || {
+              kind: "staff_add_from_first_click",
+              topic: "staff",
+              stage: "awaiting_open",
+            },
         }),
       });
 
@@ -1220,6 +1222,7 @@ export async function runAssistantOperatorV7(
               contract: {
                 kind: "staff_add_from_first_click",
                 topic: "staff",
+                stage: "awaiting_open",
               },
             })
           : undefined,
