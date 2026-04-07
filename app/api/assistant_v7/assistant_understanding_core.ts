@@ -1,11 +1,12 @@
 import type { ParsedIntent } from "./2_nlp_and_parsing";
+import type { ActiveFlow } from "./1_core";
 import type { AssistantUiContext } from "./assistant_nora_prompt";
-import { detectActiveTopicFollowUp } from "./assistant_active_topic_lock";
 import { detectGuidanceDistressIntent } from "./assistant_guidance_distress";
 import {
   detectLocalHowToBlocker,
   detectRepairRecoveryIntent,
 } from "./assistant_repair_recovery";
+import { buildThreadLockDecision } from "./assistant_thread_lock";
 import { detectUnderstandingGap } from "./assistant_understanding_clarification";
 import { isReservationIntentForDeterministicRouting } from "./assistant_operational_router";
 
@@ -90,6 +91,7 @@ export function buildUnderstandingState(args: {
   parsed?: ParsedIntent | null;
   uiContext?: AssistantUiContext | null;
   activeFlowType?: string | null;
+  activeFlow?: ActiveFlow | null;
 }): UnderstandingState {
   const currentText = normalizeUnderstandingCoreText(args.userMessage);
   const previousText = normalizeUnderstandingCoreText(args.previousUserMessage);
@@ -105,12 +107,16 @@ export function buildUnderstandingState(args: {
     parsed: args.parsed,
     uiContext: args.uiContext,
   });
-  const activeTopicFollowUp = detectActiveTopicFollowUp({
+  const threadLock = buildThreadLockDecision({
     userMessage: currentText,
     previousUserMessage: previousText,
     parsed: args.parsed,
     uiContext: args.uiContext,
-    activeFlowType: args.activeFlowType,
+    activeFlow:
+      args.activeFlow ||
+      (args.activeFlowType
+        ? ({ type: args.activeFlowType, step: 1, data: {} } as ActiveFlow)
+        : null),
   });
 
   const metaRelationalRepair =
@@ -154,19 +160,19 @@ export function buildUnderstandingState(args: {
     };
   }
 
-  if (activeTopicFollowUp.detected) {
+  if (threadLock.detected) {
     return {
       kind:
-        activeTopicFollowUp.kind === "reservation_followup"
+        threadLock.kind === "draft_locked_reservation_followup"
           ? "reservation_action"
-          : activeTopicFollowUp.kind === "staff_howto_followup"
+          : threadLock.kind === "topic_locked_staff_howto"
             ? "local_howto"
             : "repair_needed",
       confidence: "medium",
       topic,
-      needsClarification: activeTopicFollowUp.kind !== "reservation_followup",
+      needsClarification: threadLock.kind !== "draft_locked_reservation_followup",
       keepTopicSticky: true,
-      reason: activeTopicFollowUp.reason,
+      reason: threadLock.reason,
     };
   }
 
