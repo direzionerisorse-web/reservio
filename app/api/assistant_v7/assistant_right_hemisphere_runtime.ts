@@ -150,6 +150,7 @@ export function applyRightHemisphereRefinement(args: {
       ? buildGuidanceDistressStarter({
           userMessage: args.userMessage || "",
           uiContext: args.uiContext,
+          previousUserMessage: null,
         })
       : null;
 

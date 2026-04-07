@@ -24,6 +24,41 @@ function normUi(value?: string | null) {
   return String(value || "").trim().toLowerCase();
 }
 
+function inferGuidanceTopic(args: {
+  userMessage: string;
+  previousUserMessage?: string | null;
+  uiContext?: AssistantUiContext | null;
+}) {
+  const text = normalizeGuidanceText(
+    [args.previousUserMessage, args.userMessage].filter(Boolean).join(" "),
+  );
+  const pageKey = normUi(args.uiContext?.pageKey);
+  const moduleKey = normUi(args.uiContext?.moduleKey);
+  const pathname = normUi(args.uiContext?.pathname);
+
+  if (
+    /\bcamerier/i.test(text) ||
+    /\bdipendent/i.test(text) ||
+    /\bstaff\b/.test(text) ||
+    /\bsquadra\b/.test(text) ||
+    pageKey === "staff" ||
+    moduleKey === "staff" ||
+    pathname.includes("/admin/staff")
+  ) {
+    return "staff";
+  }
+
+  if (/\bprenot/i.test(text) || /\btavol/i.test(text) || /\bcliente\b/.test(text)) {
+    return "reservations";
+  }
+
+  if (/\bservizio\b|\bsala\b|\bcucina\b/.test(text)) {
+    return "service";
+  }
+
+  return "unknown";
+}
+
 export function detectGuidanceDistressIntent(
   userMessage: string,
 ): GuidanceDistressIntent {
@@ -59,10 +94,15 @@ export function detectGuidanceDistressIntent(
   if (
     [
       /\bguidami tu\b/,
+      /\bguidami\b/,
+      /\bmi guidi\b/,
+      /\baiutami tu\b/,
+      /\baiutami\b/,
       /\bdimmi tu da dove partire\b/,
       /\bda dove parto\b/,
       /\bcome mi muovo\b/,
       /\bcome mi conviene partire\b/,
+      /\bdal primo click\b/,
     ].some((pattern) => pattern.test(text))
   ) {
     return {
@@ -108,9 +148,11 @@ export function shouldOverrideDocsForGuidanceDistress(args: {
 export function buildGuidanceDistressStarter(args: {
   userMessage: string;
   uiContext?: AssistantUiContext | null;
+  previousUserMessage?: string | null;
 }) {
   const detected = detectGuidanceDistressIntent(args.userMessage);
   const text = normalizeGuidanceText(args.userMessage);
+  const stickyTopic = inferGuidanceTopic(args);
   const pageKey = normUi(args.uiContext?.pageKey);
   const moduleKey = normUi(args.uiContext?.moduleKey);
   const pathname = normUi(args.uiContext?.pathname);
@@ -141,6 +183,24 @@ export function buildGuidanceDistressStarter(args: {
     return {
       answer:
         "Va bene, ci penso io a metterti ordine. Partiamo da una cosa sola: dimmi se stiamo parlando di nuova prenotazione, modifica o annullo.",
+      reason: detected.reason,
+    };
+  }
+
+  if (stickyTopic === "staff") {
+    return {
+      answer:
+        detected.kind === "distress_guidance"
+          ? "Va bene, resto io sullo staff. Partiamo dal primo click: apri la sezione staff e dimmi appena vedi il pulsante per creare il nuovo dipendente."
+          : "Va bene, ti guido io sullo staff. Partiamo dal primo click: apri la sezione staff e dimmi appena vedi dove creare il nuovo dipendente.",
+      reason: detected.reason,
+    };
+  }
+
+  if (stickyTopic === "reservations") {
+    return {
+      answer:
+        "Va bene, resto sulle prenotazioni. Dimmi solo il punto in cui sei fermo adesso e ti porto avanti da lì.",
       reason: detected.reason,
     };
   }

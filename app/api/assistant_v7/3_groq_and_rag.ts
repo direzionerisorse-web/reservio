@@ -1642,6 +1642,7 @@ export async function processUserMessageWithGroqBrain(
               const guidanceStarter = buildGuidanceDistressStarter({
                 userMessage: normalizedUserMessage,
                 uiContext,
+                previousUserMessage,
               });
 
               return guidanceStarter
@@ -1864,6 +1865,10 @@ export async function processUserMessageWithGroqBrain(
         interlocutor: interlocutorMeta,
         interlocutorMemoryBias: interlocutorAdaptation.recentMemoryBias,
         deterministicReservationFollowUp: true,
+        flowSuggested: {
+          type: "create_reservation",
+          data: mergedDraft,
+        },
         reservationDraftHardening: {
           fieldStates: reservationHardening.fieldStates,
           missingFields: reservationHardening.missingFields,
@@ -2497,6 +2502,7 @@ export async function processUserMessageWithGroqBrain(
         ? buildGuidanceDistressStarter({
             userMessage: normalizedUserMessage,
             uiContext,
+            previousUserMessage,
           })
         : null;
     const understandingClarifierAnswer =

@@ -1074,6 +1074,7 @@ export async function runAssistantOperatorV7(
             buildGuidanceDistressStarter({
               userMessage: normalizedUserMessage,
               uiContext: effective.uiContext ?? null,
+              previousUserMessage,
             })?.answer ||
             "Va bene, riallineamoci da qui. Dimmi solo il punto operativo su cui vuoi che ti guidi adesso.";
 
@@ -1287,12 +1288,20 @@ export async function runAssistantOperatorV7(
           {
             ...(reply.meta || {}),
             reservationMissingFields: createResult.missing,
+            flowSuggested: {
+              type: "create_reservation",
+              data: draft,
+            },
           },
         );
       } else {
         reply = buildReply(reply.answer, reply.action || { type: "none" }, {
           ...(reply.meta || {}),
           reservationMissingFields: createResult.missing,
+          flowSuggested: {
+            type: "create_reservation",
+            data: draft,
+          },
         });
       }
     } else if (createResult.error) {

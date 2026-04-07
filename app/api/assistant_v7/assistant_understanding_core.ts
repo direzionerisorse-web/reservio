@@ -70,6 +70,19 @@ function inferTopic(text: string): UnderstandingTopic {
   return "unknown";
 }
 
+function isStickyLocalHowToFollowUp(text: string, topic: UnderstandingTopic) {
+  if (topic === "unknown") return false;
+
+  return (
+    /\bguidami\b/.test(text) ||
+    /\baiutami\b/.test(text) ||
+    /\bmi guidi\b/.test(text) ||
+    /\bdal primo click\b/.test(text) ||
+    /\bte l ho gia detto\b/.test(text) ||
+    /\bda li\b/.test(text)
+  );
+}
+
 export function buildUnderstandingState(args: {
   userMessage: string;
   previousUserMessage?: string | null;
@@ -129,6 +142,17 @@ export function buildUnderstandingState(args: {
       reason: repairNeeded.detected
         ? repairNeeded.reason
         : "meta_relational_repair_signal_detected",
+    };
+  }
+
+  if (isStickyLocalHowToFollowUp(currentText, topic)) {
+    return {
+      kind: topic === "staff" || topic === "reservations" ? "local_howto" : "guided_help",
+      confidence: "medium",
+      topic,
+      needsClarification: true,
+      keepTopicSticky: true,
+      reason: "sticky_local_howto_followup_detected",
     };
   }
 
