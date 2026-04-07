@@ -17,6 +17,10 @@ import type { NoraOperationalAnswerGrounding } from "./assistant_operational_ans
 import type { AssistantUiContext } from "./assistant_nora_prompt";
 import type { RestaurantStandardsContext } from "./assistant_restaurant_standards_context";
 import type { LightOperationalFlowType } from "./assistant_light_operational_flow";
+import {
+  buildUnderstandingClarifier,
+  detectUnderstandingGap,
+} from "./assistant_understanding_clarification";
 
 type PostClarificationConsumeLike = {
   activeFlowType: LightOperationalFlowType;
@@ -127,6 +131,10 @@ export function applyRightHemisphereRefinement(args: {
   userMessage?: string;
 }) {
   const isReservationIntentNow = !!args.isReservationIntentNow;
+  const understandingGap = detectUnderstandingGap({
+    userMessage: args.userMessage || "",
+    uiContext: args.uiContext,
+  });
   const repairRecoveryDetected = detectRepairRecoveryIntent(
     args.userMessage || "",
   );
@@ -142,10 +150,33 @@ export function applyRightHemisphereRefinement(args: {
         })
       : null;
 
+  if (understandingGap.detected && !isReservationIntentNow) {
+    const clarifier = buildUnderstandingClarifier({
+      userMessage: args.userMessage || "",
+      uiContext: args.uiContext,
+    });
+
+    if (clarifier) {
+      return {
+        answer: sanitizeFinalOperationalWording({
+          answer: clarifier.answer,
+          allowDocsStyle: false,
+        }),
+        shapingMode: "hybrid" as const,
+        shapedLocally: true,
+        shouldSetFinalActionNone: true,
+        operationalAnswerGroundedLocally: false,
+      };
+    }
+  }
+
   if (repairRecoveryDetected.detected) {
     return {
       answer: sanitizeFinalOperationalWording({
-        answer: buildRepairRecoveryReply(),
+        answer: buildRepairRecoveryReply({
+          userMessage: args.userMessage,
+          uiContext: args.uiContext,
+        }),
         allowDocsStyle: false,
       }),
       shapingMode: "hybrid" as const,

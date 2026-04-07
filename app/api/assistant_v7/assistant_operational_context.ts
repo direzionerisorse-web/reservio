@@ -3,6 +3,7 @@ import type { AssistantUiContext } from "./assistant_nora_prompt";
 import { sanitizeUiContext } from "./assistant_ui_context";
 import { detectGuidanceDistressIntent } from "./assistant_guidance_distress";
 import { detectLocalHowToBlocker, detectRepairRecoveryIntent } from "./assistant_repair_recovery";
+import { detectUnderstandingGap } from "./assistant_understanding_clarification";
 
 export type OperationalContextSignals = {
   message: string;
@@ -461,6 +462,11 @@ export function isOperationalSituationalQuestion(
   const guidanceDistress = detectGuidanceDistressIntent(userMessage);
   const repairRecovery = detectRepairRecoveryIntent(userMessage);
   const localHowToBlocker = detectLocalHowToBlocker(userMessage);
+  const understandingGap = detectUnderstandingGap({
+    userMessage,
+    parsed,
+    uiContext,
+  });
 
   if (
     type === "check_status" ||
@@ -480,6 +486,7 @@ export function isOperationalSituationalQuestion(
   if (guidanceDistress.detected) return true;
   if (repairRecovery.detected) return true;
   if (localHowToBlocker.detected && onOperationalPage) return true;
+  if (understandingGap.detected) return true;
 
   const hasExplicitSituationalPhrase = explicitSituationalPhrases.some((x) =>
     s.message.includes(x),
@@ -667,6 +674,11 @@ export function isOperationalLocalIntent(
   });
   const repairRecovery = detectRepairRecoveryIntent(message);
   const localHowToBlocker = detectLocalHowToBlocker(message);
+  const understandingGap = detectUnderstandingGap({
+    userMessage: message,
+    parsed,
+    uiContext: ui,
+  });
 
   const type = norm(parsed?.type);
 
@@ -689,6 +701,7 @@ export function isOperationalLocalIntent(
   if (typeHits.includes(type)) return true;
   if (repairRecovery.detected) return true;
   if (localHowToBlocker.detected) return true;
+  if (understandingGap.detected) return true;
 
   if (isOperationalSituationalQuestion(parsed, message, ui)) return true;
 
@@ -779,6 +792,15 @@ export function isProceduralIntent(
     return false;
   }
   if (detectLocalHowToBlocker(message).detected) {
+    return false;
+  }
+  if (
+    detectUnderstandingGap({
+      userMessage: message,
+      parsed,
+      uiContext: ui,
+    }).detected
+  ) {
     return false;
   }
 

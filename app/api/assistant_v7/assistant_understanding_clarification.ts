@@ -1,0 +1,172 @@
+import type { ParsedIntent } from "./2_nlp_and_parsing";
+import type { AssistantUiContext } from "./assistant_nora_prompt";
+
+export type UnderstandingGapKind =
+  | "repair_clarification"
+  | "staff_add_clarification"
+  | "local_action_clarification";
+
+export type UnderstandingGapDecision = {
+  detected: boolean;
+  kind: UnderstandingGapKind | null;
+  reason: string;
+};
+
+function normalizeUnderstandingText(input: unknown) {
+  return String(input || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function normUi(value?: string | null) {
+  return String(value || "").trim().toLowerCase();
+}
+
+function isRepairClarification(text: string) {
+  return [
+    /\bnon mi capisci\b/,
+    /\bnon capisci quello che chiedo\b/,
+    /\bnon e quello che ti ho chiesto\b/,
+    /\bti ho chiesto un altra cosa\b/,
+    /\bti ho chiesto altro\b/,
+    /\bnon hai capito\b/,
+    /\bnon intendevo questo\b/,
+    /\bti stavo chiedendo altro\b/,
+  ].some((pattern) => pattern.test(text));
+}
+
+function isStaffAddRequest(text: string) {
+  const action =
+    /\b(aggiungere|aggiungi|inserire|inserisci|caricare|carica|creare|crea)\b/.test(
+      text,
+    ) || /\bnuovo dipendente\b/.test(text);
+  const staffObject =
+    /\bcamerier/i.test(text) ||
+    /\bdipendent/i.test(text) ||
+    /\bstaff\b/.test(text) ||
+    /\bsquadra\b/.test(text);
+
+  return action && staffObject;
+}
+
+function isGenericLocalActionRequest(text: string) {
+  const action =
+    /\b(aggiungere|aggiungi|inserire|inserisci|caricare|carica|salvare|salva|aprire|apri|modificare|modifica)\b/.test(
+      text,
+    );
+  const localObject =
+    /\bstaff\b/.test(text) ||
+    /\bsquadra\b/.test(text) ||
+    /\bprenot/i.test(text) ||
+    /\btavol/i.test(text) ||
+    /\bcliente\b/.test(text) ||
+    /\bevento\b/.test(text);
+
+  return action && localObject;
+}
+
+export function detectUnderstandingGap(args: {
+  userMessage: string;
+  parsed?: ParsedIntent | null;
+  uiContext?: AssistantUiContext | null;
+}): UnderstandingGapDecision {
+  const text = normalizeUnderstandingText(args.userMessage);
+  const parsedType = String(args.parsed?.type || "").trim().toLowerCase();
+
+  if (!text) {
+    return { detected: false, kind: null, reason: "empty_message" };
+  }
+
+  if (isRepairClarification(text)) {
+    return {
+      detected: true,
+      kind: "repair_clarification",
+      reason: "repair_clarification_signal_detected",
+    };
+  }
+
+  if (
+    isStaffAddRequest(text) &&
+    (parsedType === "check_status" || parsedType === "help" || !parsedType)
+  ) {
+    return {
+      detected: true,
+      kind: "staff_add_clarification",
+      reason: "staff_add_request_should_not_fall_back_to_status",
+    };
+  }
+
+  if (
+    isGenericLocalActionRequest(text) &&
+    (parsedType === "check_status" || parsedType === "help" || !parsedType)
+  ) {
+    return {
+      detected: true,
+      kind: "local_action_clarification",
+      reason: "generic_local_action_request_needs_clarifier",
+    };
+  }
+
+  return {
+    detected: false,
+    kind: null,
+    reason: "no_understanding_gap",
+  };
+}
+
+export function shouldAskClarifyingQuestion(args: {
+  userMessage: string;
+  parsed?: ParsedIntent | null;
+  uiContext?: AssistantUiContext | null;
+}) {
+  return detectUnderstandingGap(args).detected;
+}
+
+export function buildUnderstandingClarifier(args: {
+  userMessage: string;
+  parsed?: ParsedIntent | null;
+  uiContext?: AssistantUiContext | null;
+}) {
+  const decision = detectUnderstandingGap(args);
+  const pageKey = normUi(args.uiContext?.pageKey);
+  const moduleKey = normUi(args.uiContext?.moduleKey);
+  const pathname = normUi(args.uiContext?.pathname);
+  const onStaff =
+    pageKey === "staff" ||
+    pageKey === "staff_hub" ||
+    moduleKey === "staff" ||
+    moduleKey === "staff_hub" ||
+    pathname.includes("/admin/staff");
+
+  if (!decision.detected) return null;
+
+  switch (decision.kind) {
+    case "repair_clarification":
+      return {
+        answer:
+          "Va bene, qui non ti ho letto bene. Dimmi solo cosa vuoi fare adesso: staff, prenotazioni, servizio o altro blocco operativo.",
+        reason: decision.reason,
+      };
+
+    case "staff_add_clarification":
+      return {
+        answer: onStaff
+          ? "Va bene. Ti aiuto ad aggiungere il cameriere nello staff. Dimmi solo se devi creare una nuova scheda oppure completare un profilo gi\u00E0 aperto."
+          : "Va bene. Ti aiuto sullo staff. Dimmi solo se vuoi aggiungere un nuovo cameriere oppure completare una scheda gi\u00E0 aperta.",
+        reason: decision.reason,
+      };
+
+    case "local_action_clarification":
+      return {
+        answer:
+          "Va bene. Per aiutarti bene su questo punto mi serve solo capire il passaggio: stai cercando di aprire la scheda, compilare i dati o salvare alla fine?",
+        reason: decision.reason,
+      };
+
+    default:
+      return null;
+  }
+}

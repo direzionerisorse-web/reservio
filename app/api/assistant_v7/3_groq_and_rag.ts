@@ -129,6 +129,10 @@ import {
   detectLocalHowToBlocker,
   detectRepairRecoveryIntent,
 } from "./assistant_repair_recovery";
+import {
+  buildUnderstandingClarifier,
+  shouldAskClarifyingQuestion,
+} from "./assistant_understanding_clarification";
 
 // ============================================================
 // CONFIG
@@ -1586,6 +1590,66 @@ export async function processUserMessageWithGroqBrain(
 
   const rid = restaurantId || (conversationState as any).restaurant_id || null;
   const sid = sessionId || (conversationState as any).session_id || null;
+  const shouldAskUnderstandingClarifier = shouldAskClarifyingQuestion({
+    userMessage: normalizedUserMessage,
+    parsed,
+    uiContext,
+  });
+
+  if (shouldAskUnderstandingClarifier) {
+    const clarifier = buildUnderstandingClarifier({
+      userMessage: normalizedUserMessage,
+      parsed,
+      uiContext,
+    });
+
+    if (clarifier) {
+      const reply = buildReply(clarifier.answer, { type: "none" }, {
+        intent: parsed,
+        restaurantId,
+        sessionId,
+        uiContext: compactUiContextForMeta(uiContext),
+        interlocutor: interlocutorMeta,
+        interlocutor_memory_bias: interlocutorAdaptation.recentMemoryBias,
+        understandingClarifier: true,
+        understandingClarifierReason: clarifier.reason,
+      });
+
+      await safeLogInteraction(
+        normalizedUserMessage,
+        reply.answer,
+        {
+          source: "groq_brain",
+          usedLLM: false,
+          parsedIntent: parsed,
+          understanding_clarifier: true,
+          understanding_clarifier_reason: clarifier.reason,
+          restaurantId,
+          sessionId,
+          ui_context: compactUiContextForMeta(uiContext),
+          interlocutor: interlocutorMeta,
+          interlocutor_memory_bias: interlocutorAdaptation.recentMemoryBias,
+          latency_ms: Date.now() - t0,
+        },
+        { restaurant_id: rid, session_id: sid, latency_ms: Date.now() - t0 },
+      );
+
+      writeLocalInterlocutorMemory({
+        restaurantId,
+        sessionId,
+        uiContext,
+        activeFlowType: activeFlowAtStart?.type || null,
+        adaptation: interlocutorAdaptation,
+      });
+
+      return {
+        reply,
+        parsedIntent: parsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      };
+    }
+  }
 
   if (parsed.type === "check_status" || parsed.type === "check_today_status") {
     const status = await getTodayOperationalStatus(restaurantId);

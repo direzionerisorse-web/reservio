@@ -1,4 +1,5 @@
 import type { AssistantUiContext } from "./assistant_nora_prompt";
+import { buildUnderstandingClarifier, detectUnderstandingGap } from "./assistant_understanding_clarification";
 
 export type RepairRecoveryIntent = {
   detected: boolean;
@@ -37,6 +38,11 @@ export function detectRepairRecoveryIntent(
     /\bnon era questo\b/,
     /\bhai capito male\b/,
     /\bnon e questo che volevo\b/,
+    /\bnon mi capisci\b/,
+    /\bnon capisci quello che chiedo\b/,
+    /\bnon e quello che ti ho chiesto\b/,
+    /\bti ho chiesto un altra cosa\b/,
+    /\bti ho chiesto altro\b/,
   ];
 
   return patterns.some((pattern) => pattern.test(text))
@@ -44,7 +50,19 @@ export function detectRepairRecoveryIntent(
     : { detected: false, reason: "no_repair_recovery_signal" };
 }
 
-export function buildRepairRecoveryReply() {
+export function buildRepairRecoveryReply(args?: {
+  userMessage?: string;
+  uiContext?: AssistantUiContext | null;
+}) {
+  const clarifier = args?.userMessage
+    ? buildUnderstandingClarifier({
+        userMessage: args.userMessage,
+        uiContext: args.uiContext,
+      })
+    : null;
+
+  if (clarifier) return clarifier.answer;
+
   return "Va bene, riallineamoci subito. Dimmi solo in quale area vuoi che ti aiuti adesso: staff, prenotazioni, servizio o altro blocco operativo.";
 }
 
@@ -78,6 +96,20 @@ export function buildLocalHowToBlockerReply(args: {
   userMessage: string;
   uiContext?: AssistantUiContext | null;
 }) {
+  const understandingGap = detectUnderstandingGap({
+    userMessage: args.userMessage,
+    uiContext: args.uiContext,
+  });
+  if (understandingGap.kind === "staff_add_clarification") {
+    return (
+      buildUnderstandingClarifier({
+        userMessage: args.userMessage,
+        uiContext: args.uiContext,
+      })?.answer ||
+      "Va bene. Ti aiuto sullo staff. Dimmi solo se vuoi aggiungere un nuovo cameriere oppure completare una scheda gia aperta."
+    );
+  }
+
   const text = normalizeRecoveryText(args.userMessage);
   const pageKey = normUi(args.uiContext?.pageKey);
   const moduleKey = normUi(args.uiContext?.moduleKey);
