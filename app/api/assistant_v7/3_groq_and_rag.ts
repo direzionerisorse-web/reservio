@@ -3,8 +3,6 @@
 // SERVER-ONLY: usa service role, niente supabase client-side.
 
 import { createClient } from "@supabase/supabase-js";
-import { buildHospitalityContextBlock } from "./assistant_hospitality_router";
-import { buildHospitalityFewShotsText } from "./assistant_hospitality_few_shots";
 import {
   detectInterlocutorAdaptation,
   type NoraInterlocutorAdaptation,
@@ -85,7 +83,6 @@ import {
   buildRestaurantStandardsContext,
   type RestaurantStandardsContext,
 } from "./assistant_restaurant_standards_context";
-import { buildHospitalityCanonPromptBlock } from "./assistant_hospitality_canon";
 
 import { fetchUnifiedTutorContext } from "./assistant_unified_tutor_context";
 
@@ -99,8 +96,6 @@ import { callGroqChat } from "./assistant_groq_chat";
 
 import {
   buildGroundedOperationalNaturalAnswer,
-  shapeGroundedOperationalFinalAnswer,
-  sanitizeFinalOperationalWording,
 } from "./assistant_operational_answer_shaping";
 
 import { normalizeUserMessageForBrain } from "./assistant_brain_message_utils";
@@ -119,6 +114,11 @@ import {
   buildNoraMetaCapabilityReply,
   detectNoraMetaCapabilityIntent,
 } from "./assistant_meta_capability";
+import {
+  applyRightHemisphereRefinement,
+  buildRightHemispherePromptOptions,
+  buildRightHemispherePromptPayload,
+} from "./assistant_right_hemisphere_runtime";
 
 // ============================================================
 // CONFIG
@@ -2165,9 +2165,12 @@ export async function processUserMessageWithGroqBrain(
     restaurantStandardsContext,
   );
 
-  const hospitalityCanonPromptBlock = buildHospitalityCanonPromptBlock({
-    maxEntries: 8,
+  const rightHemispherePromptOptions = buildRightHemispherePromptOptions({
+    restaurantStandardsContext,
+    interlocutorAdaptation,
   });
+  const hospitalityCanonPromptBlock =
+    rightHemispherePromptOptions.hospitalityCanonPromptBlock;
 
   if (unified.operationalSignals) {
     brainDecision = decideNoraBrainDecision({
@@ -2260,20 +2263,11 @@ export async function processUserMessageWithGroqBrain(
       ? unified.ragContextText
       : "";
 
-  const hospitalityContextBlock = buildHospitalityContextBlock(
-    normalizedUserMessage,
-  );
-
-  const hospitalityFewShotsBlock = buildHospitalityFewShotsText(
-    normalizedUserMessage,
-    3,
-  );
-
-  const restaurantStandardsPromptBlock =
-    restaurantStandardsContext.hasStandards &&
-    restaurantStandardsContext.text
-      ? restaurantStandardsContext.text
-      : "";
+  const rightHemispherePromptPayload = buildRightHemispherePromptPayload({
+    userMessage: normalizedUserMessage,
+    restaurantStandardsContext,
+    interlocutorAdaptation,
+  });
 
   const lightOperationalContinuationPromptBlock =
     buildLightOperationalContinuationPromptBlock({
@@ -2289,9 +2283,7 @@ export async function processUserMessageWithGroqBrain(
     targetedOperationalClarificationPromptBlock,
     lightOperationalContinuationPromptBlock,
     operationalAnswerGrounding.promptBlock,
-    hospitalityContextBlock,
-    hospitalityFewShotsBlock,
-    restaurantStandardsPromptBlock,
+    ...rightHemispherePromptPayload.promptRagBlocks,
     promptRagContextText,
   ]
     .filter(Boolean)
@@ -2318,6 +2310,8 @@ export async function processUserMessageWithGroqBrain(
       restaurantStandardsPromptHintBlock:
         restaurantStandardsContext.promptHint?.line || "",
       hospitalityCanonPromptBlock,
+      rightHemisphereRuntimeBlock:
+        rightHemispherePromptOptions.rightHemisphereRuntimeBlock,
     },
   );
 
@@ -2883,14 +2877,14 @@ export async function processUserMessageWithGroqBrain(
       meta.reservationSaved = false;
     }
   } else if (operationalAnswerGrounding.shouldUse && !isReservationIntentNow) {
-    const shapedOperationalAnswer = shapeGroundedOperationalFinalAnswer({
+    const rightHemisphereRefinement = applyRightHemisphereRefinement({
       modelAnswer: lightOperationalLaneBias?.shouldBiasShaping
         ? [
             "PROSECUZIONE_OPERATIVA_ATTIVA:",
             finalAnswer,
           ].join("\n\n")
         : finalAnswer,
-      grounding: operationalAnswerGrounding,
+      operationalAnswerGrounding,
       uiContext,
       forceLocalGroundedAnswer: shouldForceGroundedOperationalAnswer,
       interlocutorAdaptation,
@@ -2911,23 +2905,34 @@ export async function processUserMessageWithGroqBrain(
               strongMatch: true,
             }
           : null,
+      isReservationIntentNow,
     });
 
-    finalAnswer = shapedOperationalAnswer.answer;
-    finalAction = { type: "none" };
-    operationalAnswerShapingState.mode = shapedOperationalAnswer.shapingMode;
+    finalAnswer = rightHemisphereRefinement.answer;
+    if (rightHemisphereRefinement.shouldSetFinalActionNone) {
+      finalAction = { type: "none" };
+    }
+    operationalAnswerShapingState.mode = rightHemisphereRefinement.shapingMode;
     operationalAnswerShapingState.shapedLocally =
-      shapedOperationalAnswer.shapedLocally;
+      rightHemisphereRefinement.shapedLocally;
 
-    if (shouldForceGroundedOperationalAnswer) {
+    if (rightHemisphereRefinement.operationalAnswerGroundedLocally) {
       meta.operationalAnswerGroundedLocally = true;
     }
   }
 
-  finalAnswer = sanitizeFinalOperationalWording({
-    answer: finalAnswer,
-    allowDocsStyle: effectiveOperationalResponseLane === "docs_help_reply",
-  });
+  if (!(operationalAnswerGrounding.shouldUse && !isReservationIntentNow)) {
+    finalAnswer = applyRightHemisphereRefinement({
+      modelAnswer: finalAnswer,
+      operationalAnswerGrounding,
+      uiContext,
+      forceLocalGroundedAnswer: false,
+      interlocutorAdaptation,
+      allowDocsStyle: effectiveOperationalResponseLane === "docs_help_reply",
+      postClarificationConsume: null,
+      isReservationIntentNow,
+    }).answer;
+  }
 
   if (unified.directorContextUsed) {
     meta.directorContext = compactDirectorContextForMeta(

@@ -753,5 +753,5 @@ export function sanitizeFinalOperationalWording(args: {
 }) {
   return args.allowDocsStyle
     ? String(args.answer || "").trim()
-    : sanitizeNonDocsTechnicalWording(args.answer);
+    : sanitizeNonDocsTechnicalWording(String(args.answer || "").trim());
 }

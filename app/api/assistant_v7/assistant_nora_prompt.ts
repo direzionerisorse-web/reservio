@@ -286,6 +286,7 @@ export function buildUserPromptForGroq(
     interlocutorAdaptation?: NoraInterlocutorAdaptation | null;
     restaurantStandardsPromptHintBlock?: string | null;
     hospitalityCanonPromptBlock?: HospitalityCanonPromptBlock | string | null;
+    rightHemisphereRuntimeBlock?: string | null;
   },
 ): string {
   const flow = getActiveFlow(opts?.restaurantId ?? null, opts?.sessionId ?? null);
@@ -302,6 +303,9 @@ export function buildUserPromptForGroq(
     typeof opts?.hospitalityCanonPromptBlock === "string"
       ? String(opts.hospitalityCanonPromptBlock).trim()
       : String(opts?.hospitalityCanonPromptBlock?.text || "").trim();
+  const rightHemisphereRuntimeBlock = String(
+    opts?.rightHemisphereRuntimeBlock || "",
+  ).trim();
   const contextSufficiencyScore =
     typeof opts?.contextSufficiencyScore === "number"
       ? opts.contextSufficiencyScore
@@ -345,7 +349,9 @@ export function buildUserPromptForGroq(
     );
   }
 
-  if (interlocutorAdaptation?.promptBlock) {
+  if (rightHemisphereRuntimeBlock) {
+    sections.push(`${rightHemisphereRuntimeBlock}\n`);
+  } else if (interlocutorAdaptation?.promptBlock) {
     sections.push(
       `${String(interlocutorAdaptation.promptBlock).trim()}\n`,
     );
@@ -365,21 +371,21 @@ export function buildUserPromptForGroq(
     );
   }
 
-  if (restaurantStandardsPromptHintBlock) {
+  if (!rightHemisphereRuntimeBlock && restaurantStandardsPromptHintBlock) {
     sections.push(
       `STANDARD_LOCALE_PROMPT_HINT:\n${restaurantStandardsPromptHintBlock}\n`,
     );
-  } else {
+  } else if (!rightHemisphereRuntimeBlock) {
     sections.push(
       `STANDARD_LOCALE_PROMPT_HINT:\n(nessun hint standards locale disponibile)\n`,
     );
   }
 
-  if (hospitalityCanonPromptBlock) {
+  if (!rightHemisphereRuntimeBlock && hospitalityCanonPromptBlock) {
     sections.push(
       `SAPERI_STABILI_OSPITALITÀ_E_SERVIZIO:\n${hospitalityCanonPromptBlock}\n`,
     );
-  } else {
+  } else if (!rightHemisphereRuntimeBlock) {
     sections.push(
       `SAPERI_STABILI_OSPITALITÀ_E_SERVIZIO:\n(nessun sapere stabile hospitality disponibile)\n`,
     );

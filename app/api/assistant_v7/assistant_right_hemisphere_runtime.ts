@@ -1,0 +1,158 @@
+import { buildHospitalityCanonPromptBlock } from "./assistant_hospitality_canon";
+import { buildHospitalityFewShotsText } from "./assistant_hospitality_few_shots";
+import { buildHospitalityContextBlock } from "./assistant_hospitality_router";
+import type { NoraInterlocutorAdaptation } from "./assistant_interlocutor_adaptation";
+import {
+  sanitizeFinalOperationalWording,
+  shapeGroundedOperationalFinalAnswer,
+} from "./assistant_operational_answer_shaping";
+import type { NoraOperationalAnswerGrounding } from "./assistant_operational_answer_grounding";
+import type { AssistantUiContext } from "./assistant_nora_prompt";
+import type { RestaurantStandardsContext } from "./assistant_restaurant_standards_context";
+import type { LightOperationalFlowType } from "./assistant_light_operational_flow";
+
+type PostClarificationConsumeLike = {
+  activeFlowType: LightOperationalFlowType;
+  consumedKind: string;
+  matchedSignals: string[];
+  strongMatch: boolean;
+};
+
+export type RightHemisphereMode =
+  | "direct_operational"
+  | "calm_guidance"
+  | "hospitality_support";
+
+export function resolveRightHemisphereMode(args: {
+  interlocutorAdaptation?: NoraInterlocutorAdaptation | null;
+}): RightHemisphereMode {
+  const adaptation = args.interlocutorAdaptation ?? null;
+
+  if (adaptation?.shouldDeEscalate) return "calm_guidance";
+  if (adaptation?.shouldBeMoreDirective || adaptation?.shouldKeepItShort) {
+    return "direct_operational";
+  }
+
+  return "hospitality_support";
+}
+
+export function buildRightHemispherePromptPayload(args: {
+  userMessage: string;
+  restaurantStandardsContext?: RestaurantStandardsContext | null;
+  interlocutorAdaptation?: NoraInterlocutorAdaptation | null;
+}) {
+  const rightHemisphereMode = resolveRightHemisphereMode({
+    interlocutorAdaptation: args.interlocutorAdaptation,
+  });
+
+  const rightHemisphereRuntimeBlock = [
+    "RIGHT_HEMISPHERE_RUNTIME:",
+    `- mode_relazionale: ${rightHemisphereMode}`,
+    "- Governa tono, accompagnamento, ordine espositivo, riduzione attrito e naturalezza hospitality-first.",
+    "- Puoi scegliere come accompagnare meglio la decisione gia presa dal cervello operativo.",
+    "- Non alterare fatti, lane, flow, priorita di sicurezza, vincoli operativi o verita dei dati.",
+    "- Non rimuovere warning, next step o domande necessarie gia fissate dal lato operativo.",
+  ].join("\n");
+
+  const restaurantStandardsPromptBlock =
+    args.restaurantStandardsContext?.hasStandards &&
+    args.restaurantStandardsContext.text
+      ? args.restaurantStandardsContext.text
+      : "";
+
+  return {
+    rightHemisphereMode,
+    promptRagBlocks: [
+      rightHemisphereRuntimeBlock,
+      buildHospitalityContextBlock(args.userMessage),
+      buildHospitalityFewShotsText(args.userMessage, 3),
+      restaurantStandardsPromptBlock,
+    ].filter(Boolean),
+  };
+}
+
+export function buildRightHemispherePromptOptions(args: {
+  restaurantStandardsContext?: RestaurantStandardsContext | null;
+  interlocutorAdaptation?: NoraInterlocutorAdaptation | null;
+}) {
+  const rightHemisphereMode = resolveRightHemisphereMode({
+    interlocutorAdaptation: args.interlocutorAdaptation,
+  });
+
+  const hospitalityCanonPromptBlock = buildHospitalityCanonPromptBlock({
+    maxEntries: 8,
+  });
+
+  const rightHemisphereRuntimeBlock = [
+    "EMISFERO_DESTRO_NORA:",
+    `- strategia_relazionale: ${rightHemisphereMode}`,
+    "- Il cervello operativo decide cosa e corretto fare.",
+    "- Questo layer decide come accompagnare al meglio quella decisione.",
+    "- Migliora chiarezza, ordine espositivo, naturalezza, empatia operativa e tono.",
+    "- Non cambiare fatti, lane, flow, warning, next step o vincoli gia stabiliti.",
+    args.interlocutorAdaptation?.promptBlock
+      ? String(args.interlocutorAdaptation.promptBlock).trim()
+      : "ADATTAMENTO_INTERLOCUTORE_NORA:\n(nessuna calibrazione interlocutore disponibile)",
+    args.restaurantStandardsContext?.promptHint?.line
+      ? `STANDARD_LOCALE_PROMPT_HINT:\n${String(args.restaurantStandardsContext.promptHint.line).trim()}`
+      : "STANDARD_LOCALE_PROMPT_HINT:\n(nessun hint standards locale disponibile)",
+    hospitalityCanonPromptBlock?.text
+      ? `SAPERI_STABILI_OSPITALITA_E_SERVIZIO:\n${String(hospitalityCanonPromptBlock.text).trim()}`
+      : "SAPERI_STABILI_OSPITALITA_E_SERVIZIO:\n(nessun sapere stabile hospitality disponibile)",
+  ].join("\n\n");
+
+  return {
+    rightHemisphereMode,
+    hospitalityCanonPromptBlock,
+    rightHemisphereRuntimeBlock,
+  };
+}
+
+export function applyRightHemisphereRefinement(args: {
+  modelAnswer: string;
+  operationalAnswerGrounding: NoraOperationalAnswerGrounding;
+  uiContext?: AssistantUiContext | null;
+  forceLocalGroundedAnswer?: boolean;
+  interlocutorAdaptation?: NoraInterlocutorAdaptation | null;
+  allowDocsStyle?: boolean;
+  postClarificationConsume?: PostClarificationConsumeLike | null;
+  isReservationIntentNow?: boolean;
+}) {
+  const isReservationIntentNow = !!args.isReservationIntentNow;
+
+  if (args.operationalAnswerGrounding.shouldUse && !isReservationIntentNow) {
+    const shapedOperationalAnswer = shapeGroundedOperationalFinalAnswer({
+      modelAnswer: args.modelAnswer,
+      grounding: args.operationalAnswerGrounding,
+      uiContext: args.uiContext,
+      forceLocalGroundedAnswer: args.forceLocalGroundedAnswer,
+      interlocutorAdaptation: args.interlocutorAdaptation,
+      allowDocsStyle: args.allowDocsStyle,
+      postClarificationConsume: args.postClarificationConsume,
+    });
+
+    return {
+      answer: sanitizeFinalOperationalWording({
+        answer: shapedOperationalAnswer.answer,
+        allowDocsStyle: args.allowDocsStyle,
+      }),
+      shapingMode: shapedOperationalAnswer.shapingMode,
+      shapedLocally: shapedOperationalAnswer.shapedLocally,
+      shouldSetFinalActionNone: true,
+      operationalAnswerGroundedLocally:
+        !!args.forceLocalGroundedAnswer &&
+        shapedOperationalAnswer.shapedLocally,
+    };
+  }
+
+  return {
+    answer: sanitizeFinalOperationalWording({
+      answer: args.modelAnswer,
+      allowDocsStyle: args.allowDocsStyle,
+    }),
+    shapingMode: "llm" as const,
+    shapedLocally: false,
+    shouldSetFinalActionNone: false,
+    operationalAnswerGroundedLocally: false,
+  };
+}
