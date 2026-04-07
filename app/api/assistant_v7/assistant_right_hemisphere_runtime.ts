@@ -6,8 +6,6 @@ import type { NoraInterlocutorAdaptation } from "./assistant_interlocutor_adapta
 import {
   buildLocalHowToBlockerReply,
   buildRepairRecoveryReply,
-  detectLocalHowToBlocker,
-  detectRepairRecoveryIntent,
 } from "./assistant_repair_recovery";
 import {
   sanitizeFinalOperationalWording,
@@ -19,8 +17,10 @@ import type { RestaurantStandardsContext } from "./assistant_restaurant_standard
 import type { LightOperationalFlowType } from "./assistant_light_operational_flow";
 import {
   buildUnderstandingClarifier,
-  detectUnderstandingGap,
 } from "./assistant_understanding_clarification";
+import { buildUnderstandingState } from "./assistant_understanding_core";
+import { buildRecoveryPolicy } from "./assistant_recovery_policy";
+import { buildResponseStrategy } from "./assistant_response_strategy";
 
 type PostClarificationConsumeLike = {
   activeFlowType: LightOperationalFlowType;
@@ -131,18 +131,21 @@ export function applyRightHemisphereRefinement(args: {
   userMessage?: string;
 }) {
   const isReservationIntentNow = !!args.isReservationIntentNow;
-  const understandingGap = detectUnderstandingGap({
+  const understandingState = buildUnderstandingState({
     userMessage: args.userMessage || "",
+    parsed: null,
     uiContext: args.uiContext,
   });
-  const repairRecoveryDetected = detectRepairRecoveryIntent(
-    args.userMessage || "",
-  );
-  const localHowToBlockerDetected = detectLocalHowToBlocker(
-    args.userMessage || "",
-  );
+  const recoveryPolicy = buildRecoveryPolicy(understandingState);
+  const responseStrategy = buildResponseStrategy({
+    understandingState,
+    recoveryPolicy,
+    parsed: null,
+  });
   const guidanceDistressStarter =
-    detectGuidanceDistressIntent(args.userMessage || "").detected &&
+    (responseStrategy.kind === "guided_question" ||
+      responseStrategy.kind === "guided_menu" ||
+      detectGuidanceDistressIntent(args.userMessage || "").detected) &&
     !isReservationIntentNow
       ? buildGuidanceDistressStarter({
           userMessage: args.userMessage || "",
@@ -150,7 +153,11 @@ export function applyRightHemisphereRefinement(args: {
         })
       : null;
 
-  if (understandingGap.detected && !isReservationIntentNow) {
+  if (
+    (responseStrategy.kind === "guided_question" ||
+      responseStrategy.kind === "guided_menu") &&
+    !isReservationIntentNow
+  ) {
     const clarifier = buildUnderstandingClarifier({
       userMessage: args.userMessage || "",
       uiContext: args.uiContext,
@@ -170,7 +177,7 @@ export function applyRightHemisphereRefinement(args: {
     }
   }
 
-  if (repairRecoveryDetected.detected) {
+  if (responseStrategy.kind === "repair_reply") {
     return {
       answer: sanitizeFinalOperationalWording({
         answer: buildRepairRecoveryReply({
@@ -186,7 +193,7 @@ export function applyRightHemisphereRefinement(args: {
     };
   }
 
-  if (localHowToBlockerDetected.detected && !isReservationIntentNow) {
+  if (responseStrategy.kind === "local_howto" && !isReservationIntentNow) {
     return {
       answer: sanitizeFinalOperationalWording({
         answer: buildLocalHowToBlockerReply({

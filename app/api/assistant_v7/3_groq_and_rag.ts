@@ -121,18 +121,17 @@ import {
 } from "./assistant_right_hemisphere_runtime";
 import {
   buildGuidanceDistressStarter,
-  shouldOverrideDocsForGuidanceDistress,
 } from "./assistant_guidance_distress";
 import {
   buildLocalHowToBlockerReply,
   buildRepairRecoveryReply,
-  detectLocalHowToBlocker,
-  detectRepairRecoveryIntent,
 } from "./assistant_repair_recovery";
 import {
   buildUnderstandingClarifier,
-  shouldAskClarifyingQuestion,
 } from "./assistant_understanding_clarification";
+import { buildUnderstandingState } from "./assistant_understanding_core";
+import { buildRecoveryPolicy } from "./assistant_recovery_policy";
+import { buildResponseStrategy } from "./assistant_response_strategy";
 
 // ============================================================
 // CONFIG
@@ -1585,23 +1584,71 @@ export async function processUserMessageWithGroqBrain(
     activeFlowType: activeFlowAtStart?.type || null,
   });
 
+  const previousUserMessage = conversationState.lastUserMessage || "";
   conversationState.lastUserMessage = normalizedUserMessage;
   conversationState.lastUpdated = new Date().toISOString();
 
   const rid = restaurantId || (conversationState as any).restaurant_id || null;
   const sid = sessionId || (conversationState as any).session_id || null;
-  const shouldAskUnderstandingClarifier = shouldAskClarifyingQuestion({
+  const understandingState = buildUnderstandingState({
     userMessage: normalizedUserMessage,
+    previousUserMessage,
     parsed,
     uiContext,
   });
+  const recoveryPolicy = buildRecoveryPolicy(understandingState);
+  const responseStrategy = buildResponseStrategy({
+    understandingState,
+    recoveryPolicy,
+    parsed,
+  });
 
-  if (shouldAskUnderstandingClarifier) {
-    const clarifier = buildUnderstandingClarifier({
-      userMessage: normalizedUserMessage,
-      parsed,
-      uiContext,
-    });
+  if (
+    responseStrategy.kind === "guided_question" ||
+    responseStrategy.kind === "guided_menu" ||
+    responseStrategy.kind === "repair_reply" ||
+    responseStrategy.kind === "local_howto"
+  ) {
+    const clarifier =
+      responseStrategy.kind === "repair_reply"
+        ? {
+            answer: buildRepairRecoveryReply({
+              userMessage: normalizedUserMessage,
+              uiContext,
+            }),
+            reason: responseStrategy.reason,
+          }
+        : responseStrategy.kind === "local_howto"
+          ? {
+              answer: buildLocalHowToBlockerReply({
+                userMessage: normalizedUserMessage,
+                uiContext,
+              }),
+              reason: responseStrategy.reason,
+            }
+          : (() => {
+              const understandingClarifier = buildUnderstandingClarifier({
+                userMessage: normalizedUserMessage,
+                parsed,
+                uiContext,
+              });
+
+              if (understandingClarifier) {
+                return understandingClarifier;
+              }
+
+              const guidanceStarter = buildGuidanceDistressStarter({
+                userMessage: normalizedUserMessage,
+                uiContext,
+              });
+
+              return guidanceStarter
+                ? {
+                    answer: guidanceStarter.answer,
+                    reason: responseStrategy.reason,
+                  }
+                : null;
+            })();
 
     if (clarifier) {
       const reply = buildReply(clarifier.answer, { type: "none" }, {
@@ -1611,8 +1658,13 @@ export async function processUserMessageWithGroqBrain(
         uiContext: compactUiContextForMeta(uiContext),
         interlocutor: interlocutorMeta,
         interlocutor_memory_bias: interlocutorAdaptation.recentMemoryBias,
-        understandingClarifier: true,
+        understandingClarifier:
+          responseStrategy.kind === "guided_question" ||
+          responseStrategy.kind === "guided_menu",
         understandingClarifierReason: clarifier.reason,
+        understandingState: understandingState.kind,
+        recoveryPolicy,
+        responseStrategy: responseStrategy.kind,
       });
 
       await safeLogInteraction(
@@ -1624,6 +1676,9 @@ export async function processUserMessageWithGroqBrain(
           parsedIntent: parsed,
           understanding_clarifier: true,
           understanding_clarifier_reason: clarifier.reason,
+          understanding_state: understandingState.kind,
+          recovery_policy: recoveryPolicy,
+          response_strategy: responseStrategy.kind,
           restaurantId,
           sessionId,
           ui_context: compactUiContextForMeta(uiContext),
@@ -1651,7 +1706,10 @@ export async function processUserMessageWithGroqBrain(
     }
   }
 
-  if (parsed.type === "check_status" || parsed.type === "check_today_status") {
+  if (
+    responseStrategy.kind === "overview" &&
+    (parsed.type === "check_status" || parsed.type === "check_today_status")
+  ) {
     const status = await getTodayOperationalStatus(restaurantId);
     const reply = buildTodayStatusReply(status, uiContext);
 
@@ -2431,41 +2489,52 @@ export async function processUserMessageWithGroqBrain(
           uiContext,
         })
       : "";
-    const repairRecoveryDetected = detectRepairRecoveryIntent(
-      normalizedUserMessage,
-    );
-    const localHowToBlockerDetected = detectLocalHowToBlocker(
-      normalizedUserMessage,
-    );
-    const guidanceDistressStarter = buildGuidanceDistressStarter({
-      userMessage: normalizedUserMessage,
-      uiContext,
-    });
-    const shouldGuidanceDistressOverrideDocs =
-      shouldOverrideDocsForGuidanceDistress({
-        userMessage: normalizedUserMessage,
-        hasDocsContext: !!String(unified.docsContextText || "").trim(),
-      });
-
-    const msg = repairRecoveryDetected.detected
-      ? buildRepairRecoveryReply()
-      : localHowToBlockerDetected.detected
-        ? buildLocalHowToBlockerReply({
+    const guidanceDistressStarter =
+      responseStrategy.kind === "guided_question" ||
+      responseStrategy.kind === "guided_menu"
+        ? buildGuidanceDistressStarter({
             userMessage: normalizedUserMessage,
             uiContext,
           })
-      : shouldGuidanceDistressOverrideDocs && guidanceDistressStarter
-      ? guidanceDistressStarter.answer
-      : shouldForceGroundedOperationalAnswer
-      ? groundedCatchAnswer || operationalAnswerGrounding.groundedAnswer
-      : isReservationIntentNow
-        ? "Va bene, partiamo subito sulla richiesta."
-        : buildContextAwareAdvancedMotorFailureAnswer({
+        : null;
+    const understandingClarifierAnswer =
+      responseStrategy.kind === "guided_question" ||
+      responseStrategy.kind === "guided_menu"
+        ? buildUnderstandingClarifier({
             userMessage: normalizedUserMessage,
             parsed,
             uiContext,
-            docsContextText: unified.docsContextText,
-          });
+          })?.answer || ""
+        : "";
+    const msg =
+      responseStrategy.kind === "repair_reply"
+        ? buildRepairRecoveryReply({
+            userMessage: normalizedUserMessage,
+            uiContext,
+          })
+        : responseStrategy.kind === "local_howto"
+          ? buildLocalHowToBlockerReply({
+              userMessage: normalizedUserMessage,
+              uiContext,
+            })
+          : understandingClarifierAnswer
+            ? understandingClarifierAnswer
+            : (responseStrategy.kind === "guided_question" ||
+                  responseStrategy.kind === "guided_menu") &&
+                guidanceDistressStarter
+              ? guidanceDistressStarter.answer
+              : shouldForceGroundedOperationalAnswer
+                ? groundedCatchAnswer || operationalAnswerGrounding.groundedAnswer
+                : isReservationIntentNow
+                  ? "Va bene, partiamo subito sulla richiesta."
+                  : buildContextAwareAdvancedMotorFailureAnswer({
+                      userMessage: normalizedUserMessage,
+                      parsed,
+                      uiContext,
+                      docsContextText: recoveryPolicy.forbidDocsFallback
+                        ? ""
+                        : unified.docsContextText,
+                    });
 
     const reply = buildReply(
       msg,
@@ -2520,6 +2589,10 @@ export async function processUserMessageWithGroqBrain(
           operationalAnswerGrounding.voiceLeadLine || null,
         operationalGroundingVoiceActionFrame:
           operationalAnswerGrounding.voiceActionFrameLine || null,
+        understandingState: understandingState.kind,
+        understandingTopic: understandingState.topic,
+        recoveryPolicy,
+        responseStrategy: responseStrategy.kind,
         operationalGroundingVoiceMemoryHit:
           operationalAnswerGrounding.voiceMemoryHit,
         operationalGroundingLeadRotationApplied:
