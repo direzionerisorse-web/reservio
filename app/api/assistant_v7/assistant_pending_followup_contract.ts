@@ -9,7 +9,7 @@ export type PendingFollowUpContract = {
   kind: PendingFollowUpContractKind;
   topic?: "staff" | "reservations";
   missingFields?: string[];
-  stage?: "awaiting_open" | "inside_form";
+  stage?: "awaiting_open" | "inside_form" | "after_save";
 };
 
 export type PendingFollowUpDecision = {
@@ -46,7 +46,9 @@ function getContract(activeFlow?: ActiveFlow | null): PendingFollowUpContract | 
       ? (raw as any).missingFields.map((x: unknown) => String(x || "").trim()).filter(Boolean)
       : undefined,
     stage:
-      (raw as any).stage === "awaiting_open" || (raw as any).stage === "inside_form"
+      (raw as any).stage === "awaiting_open" ||
+      (raw as any).stage === "inside_form" ||
+      (raw as any).stage === "after_save"
         ? (raw as any).stage
         : undefined,
   };
@@ -73,6 +75,18 @@ function isStaffPresenceFollowUp(text: string) {
     /^\bsono qui\b$/,
     /^ok$/i,
     /^okay$/i,
+  ].some((pattern) => pattern.test(text));
+}
+
+function isStaffSaveFollowUp(text: string) {
+  return [
+    /^\bho salvato\b/,
+    /^\bsalvato\b$/,
+    /^\bho fatto\b$/,
+    /^\bfatto\b$/,
+    /^\bok salvato\b$/,
+    /^\be adesso\b$/,
+    /^\bora\b$/,
   ].some((pattern) => pattern.test(text));
 }
 
@@ -132,6 +146,21 @@ export function detectPendingFollowUpContract(args: {
   }
 
   if (
+    contract.kind === "staff_add_from_first_click" &&
+    contract.stage === "inside_form" &&
+    isStaffSaveFollowUp(text)
+  ) {
+    return {
+      detected: true,
+      contract: {
+        ...contract,
+        stage: "after_save",
+      },
+      reason: "staff_save_followup_consumed",
+    };
+  }
+
+  if (
     contract.kind === "reservation_missing_fields" &&
     isReservationMissingFollowUp(text)
   ) {
@@ -173,6 +202,14 @@ export function buildPendingFollowUpReply(args: {
   if (!contract) return null;
 
   if (contract.kind === "staff_add_from_first_click") {
+    if (args.decision.reason === "staff_save_followup_consumed") {
+      return {
+        answer:
+          "Perfetto. Adesso controlla che il nuovo membro compaia nell'elenco staff e che ruolo, contatto e stato siano corretti. Se vedi un punto che non torna, dimmelo e lo sistemiamo da lì.",
+        reason: args.decision.reason,
+      };
+    }
+
     if (args.decision.reason === "staff_presence_followup_consumed") {
       return {
         answer:
