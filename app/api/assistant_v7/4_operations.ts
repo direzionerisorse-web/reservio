@@ -12,6 +12,7 @@ import {
   AssistantReply,
   ReservationDraft,
   buildReply,
+  conversationState,
   getActiveFlow,
   notificationManager,
   setConversationContext,
@@ -21,6 +22,15 @@ import { ParsedIntent, parseUserMessageHeuristics } from "./2_nlp_and_parsing";
 
 import type { GroqBrainResult } from "./assistant_groq_brain_types";
 import { processUserMessageWithGroqBrain } from "./3_groq_and_rag";
+import { buildGuidanceDistressStarter } from "./assistant_guidance_distress";
+import {
+  buildLocalHowToBlockerReply,
+  buildRepairRecoveryReply,
+} from "./assistant_repair_recovery";
+import { buildUnderstandingClarifier } from "./assistant_understanding_clarification";
+import { buildUnderstandingState } from "./assistant_understanding_core";
+import { buildRecoveryPolicy } from "./assistant_recovery_policy";
+import { buildResponseStrategy } from "./assistant_response_strategy";
 
 import { buildReservationCreatedAnswer } from "./reservations/formatters";
 import { createReservationFromDraft } from "./reservations/db";
@@ -935,7 +945,23 @@ export async function runAssistantOperatorV7(
     errors: [],
   };
 
+  const previousUserMessage = conversationState.lastUserMessage || "";
+  conversationState.lastUserMessage = normalizedUserMessage;
+  conversationState.lastUpdated = new Date().toISOString();
+
   const localParsed = parseUserMessageHeuristics(normalizedUserMessage);
+  const understandingState = buildUnderstandingState({
+    userMessage: normalizedUserMessage,
+    previousUserMessage,
+    parsed: localParsed,
+    uiContext: effective.uiContext ?? null,
+  });
+  const recoveryPolicy = buildRecoveryPolicy(understandingState);
+  const responseStrategy = buildResponseStrategy({
+    understandingState,
+    recoveryPolicy,
+    parsed: localParsed,
+  });
   const localReservationOpsMode = detectReservationOperationalIntentLocally({
     userMessage: normalizedUserMessage,
     parsed: localParsed,
@@ -1021,13 +1047,73 @@ export async function runAssistantOperatorV7(
     };
   }
 
+  if (
+    responseStrategy.kind === "repair_reply" ||
+    responseStrategy.kind === "local_howto" ||
+    responseStrategy.kind === "guided_question" ||
+    responseStrategy.kind === "guided_menu"
+  ) {
+    const answer =
+      responseStrategy.kind === "repair_reply"
+        ? buildRepairRecoveryReply({
+            userMessage: normalizedUserMessage,
+            uiContext: effective.uiContext ?? null,
+          })
+        : responseStrategy.kind === "local_howto"
+          ? buildLocalHowToBlockerReply({
+              userMessage: normalizedUserMessage,
+              uiContext: effective.uiContext ?? null,
+            })
+          : buildUnderstandingClarifier({
+                userMessage: normalizedUserMessage,
+                parsed: localParsed,
+                uiContext: effective.uiContext ?? null,
+              })?.answer ||
+            buildGuidanceDistressStarter({
+              userMessage: normalizedUserMessage,
+              uiContext: effective.uiContext ?? null,
+            })?.answer ||
+            "Va bene, riallineamoci da qui. Dimmi solo il punto operativo su cui vuoi che ti guidi adesso.";
+
+    const reply = buildReply(answer, { type: "none" }, {
+      intent: localParsed,
+      uiContext: effective.uiContext
+        ? {
+            pathname: effective.uiContext.pathname,
+            pageKey: effective.uiContext.pageKey,
+            moduleKey: effective.uiContext.moduleKey,
+            source: effective.uiContext.source,
+            inputMode: effective.uiContext.inputMode,
+            docTitle: effective.uiContext.doc?.title || null,
+            docSection: effective.uiContext.doc?.section || null,
+          }
+        : null,
+      understandingState: understandingState.kind,
+      recoveryPolicy,
+      responseStrategy: responseStrategy.kind,
+    });
+
+    return {
+      reply,
+      brain: {
+        reply,
+        parsedIntent: localParsed,
+        usedLLM: false,
+        rawModelResponse: null,
+      },
+      operations,
+    };
+  }
+
   // ==========================================================
   // CORSIA LOCALE PRIORITARIA: situazione oggi / status
   // ==========================================================
 
   if (
+    responseStrategy.kind === "overview" &&
     localParsed.type === "check_status" ||
-    localParsed.type === "check_today_status"
+    (responseStrategy.kind === "overview" &&
+      localParsed.type === "check_today_status")
   ) {
     try {
       const status = await getTodayOperationalStatus(effective.restaurantId);
