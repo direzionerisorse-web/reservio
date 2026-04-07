@@ -113,6 +113,7 @@ import {
   buildLightOperationalContinuationPromptBlock,
 } from "./assistant_light_operational_flow";
 import { detectTargetedOperationalClarification } from "./assistant_operational_clarification";
+import { consumePendingOperationalClarification } from "./assistant_operational_clarification_consume";
 
 // ============================================================
 // CONFIG
@@ -1525,7 +1526,7 @@ export async function processUserMessageWithGroqBrain(
   const sessionId = opts?.sessionId ?? null;
   const uiContext = sanitizeUiContext(opts?.uiContext ?? null);
 
-  const activeFlowAtStart = getActiveFlow(
+  let activeFlowAtStart = getActiveFlow(
     restaurantId ?? null,
     sessionId ?? null,
   );
@@ -1591,20 +1592,74 @@ export async function processUserMessageWithGroqBrain(
     parsed = heuristicParsedForSituationalProbe;
   }
 
-  const lightOperationalFollowUpContext = detectLightOperationalFollowUpContext({
-    userMessage: normalizedUserMessage,
-    activeFlowType: activeFlowAtStart?.type || null,
-    parsed,
-  });
+  const consumedOperationalClarification =
+    consumePendingOperationalClarification({
+      userMessage: normalizedUserMessage,
+      activeFlow: activeFlowAtStart,
+      parsed,
+    });
 
-  const targetedOperationalClarification =
-    detectTargetedOperationalClarification({
+  if (consumedOperationalClarification?.consumed) {
+    setActiveFlow(
+      consumedOperationalClarification.updatedFlow,
+      restaurantId ?? null,
+      sessionId ?? null,
+    );
+
+    activeFlowAtStart = consumedOperationalClarification.updatedFlow;
+    parsed = {
+      ...parsed,
+      type:
+        parsed.type === "check_status" || parsed.type === "check_today_status"
+          ? "unknown"
+          : parsed.type,
+      flowType: String(activeFlowAtStart?.type || parsed.flowType || "generic"),
+      confidence: Math.max(Number(parsed.confidence || 0), 0.92),
+      debug: Array.from(
+        new Set([
+          ...(Array.isArray(parsed.debug) ? parsed.debug : []),
+          "consumed_pending_targeted_operational_clarification",
+          `consumed_kind:${consumedOperationalClarification.consumedKind}`,
+        ]),
+      ),
+    };
+  }
+
+  const detectedLightOperationalFollowUpContext =
+    detectLightOperationalFollowUpContext({
       userMessage: normalizedUserMessage,
       activeFlowType: activeFlowAtStart?.type || null,
       parsed,
-      lightOperationalFollowUpShouldForceContinuity:
-        lightOperationalFollowUpContext?.shouldForceContinuity,
     });
+
+  const lightOperationalFollowUpContext =
+    consumedOperationalClarification?.continuityContext ||
+    detectedLightOperationalFollowUpContext;
+
+  const targetedOperationalClarification = consumedOperationalClarification
+    ? {
+        shouldClarify: false,
+        activeFlowType: null,
+        clarificationKind: null,
+        clarificationQuestion: "",
+        reason: "pending_targeted_operational_clarification_consumed",
+        matchedSignals: [],
+        promptBlock: "",
+        meta: {
+          detected: false,
+          shortFollowUp: false,
+          continuityConfirmed: true,
+          reason: "pending_targeted_operational_clarification_consumed",
+          clarificationKind: null,
+        },
+      }
+    : detectTargetedOperationalClarification({
+        userMessage: normalizedUserMessage,
+        activeFlowType: activeFlowAtStart?.type || null,
+        parsed,
+        lightOperationalFollowUpShouldForceContinuity:
+          lightOperationalFollowUpContext?.shouldForceContinuity,
+      });
 
   let brainDecision = decideNoraBrainDecision({
     parsed,
@@ -1626,6 +1681,12 @@ export async function processUserMessageWithGroqBrain(
             : []),
           "light_operational_followup_continuity",
           `active_flow:${lightOperationalFollowUpContext.activeFlowType}`,
+          ...(consumedOperationalClarification?.consumed
+            ? [
+                "operational_clarification_consumed",
+                `operational_clarification_kind:${consumedOperationalClarification.consumedKind}`,
+              ]
+            : []),
         ]),
       ),
     };
@@ -2307,7 +2368,8 @@ export async function processUserMessageWithGroqBrain(
   const selectedModel = DEFAULT_GROQ_CHAT_MODEL;
 
   const shouldDeEmphasizeDocsForLightOperationalFollowUp =
-    !!lightOperationalFollowUpContext?.shouldForceContinuity;
+    !!lightOperationalFollowUpContext?.shouldForceContinuity ||
+    !!consumedOperationalClarification?.consumed;
 
   const promptDocsContextText =
     !shouldDeEmphasizeDocsForLightOperationalFollowUp &&
@@ -2692,7 +2754,7 @@ export async function processUserMessageWithGroqBrain(
       lightOperationalLaneBias?.meta.biasKind || null,
     operationalSituationalQuestion,
     shouldPreferOperationalReplyFromBrain,
-        lightOperationalFollowUpContinuity:
+    lightOperationalFollowUpContinuity:
       !!lightOperationalFollowUpContext?.shouldForceContinuity,
     lightOperationalFollowUpFlowType:
       lightOperationalFollowUpContext?.activeFlowType || null,
@@ -2700,6 +2762,12 @@ export async function processUserMessageWithGroqBrain(
       lightOperationalFollowUpContext?.reason || null,
     lightOperationalFollowUpSignals:
       lightOperationalFollowUpContext?.matchedSignals || [],
+    operationalClarificationConsumed:
+      !!consumedOperationalClarification?.consumed,
+    operationalClarificationConsumedKind:
+      consumedOperationalClarification?.consumedKind || null,
+    operationalClarificationConsumeReason:
+      consumedOperationalClarification?.reason || null,
     targetedOperationalClarificationDetected:
       !!targetedOperationalClarification.shouldClarify,
     targetedOperationalClarificationFlowType:
@@ -3099,7 +3167,7 @@ export async function processUserMessageWithGroqBrain(
         lightOperationalLaneBias?.meta.biasReason || null,
       light_operational_lane_bias_kind:
         lightOperationalLaneBias?.meta.biasKind || null,
-              light_operational_followup_continuity:
+      light_operational_followup_continuity:
         !!lightOperationalFollowUpContext?.shouldForceContinuity,
       light_operational_followup_flow_type:
         lightOperationalFollowUpContext?.activeFlowType || null,
@@ -3107,6 +3175,12 @@ export async function processUserMessageWithGroqBrain(
         lightOperationalFollowUpContext?.reason || null,
       light_operational_followup_signals:
         lightOperationalFollowUpContext?.matchedSignals || [],
+      operational_clarification_consumed:
+        !!consumedOperationalClarification?.consumed,
+      operational_clarification_consumed_kind:
+        consumedOperationalClarification?.consumedKind || null,
+      operational_clarification_consume_reason:
+        consumedOperationalClarification?.reason || null,
       brain_active_flow_type: activeFlowAtStart?.type || null,
       brain_has_reservation_flow_context: isReservationFlowType(
         activeFlowAtStart?.type,
