@@ -106,6 +106,11 @@ import type {
   GroqBrainResult,
   TutorContextMeta,
 } from "./assistant_groq_brain_types";
+import {
+  detectLightOperationalFollowUpContext,
+  buildLightOperationalLaneBias,
+  buildLightOperationalContinuationPromptBlock,
+} from "./assistant_light_operational_flow";
 
 // ============================================================
 // CONFIG
@@ -166,207 +171,6 @@ function isReservationFlowType(flowType: unknown): boolean {
   );
 }
 
-type LightOperationalFlowType =
-  | "staff_planning"
-  | "event_operational_support"
-  | "service_orders_operational_support"
-  | "operational_followup_timeframe"
-  | "generic_operational_support";
-
-type LightOperationalFollowUpContext = {
-  activeFlowType: LightOperationalFlowType;
-  shouldForceContinuity: boolean;
-  reason: string;
-  matchedSignals: string[];
-  promptBlock: string;
-};
-
-function isLightOperationalFlowType(
-  flowType: unknown,
-): flowType is LightOperationalFlowType {
-  const value = String(flowType || "")
-    .trim()
-    .toLowerCase();
-
-  return (
-    value === "staff_planning" ||
-    value === "event_operational_support" ||
-    value === "service_orders_operational_support" ||
-    value === "operational_followup_timeframe" ||
-    value === "generic_operational_support"
-  );
-}
-
-function countWords(input: string) {
-  return String(input || "")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean).length;
-}
-
-function detectLightOperationalFollowUpContext(args: {
-  userMessage: string;
-  activeFlowType?: string | null;
-  parsed?: ParsedIntent | null;
-}): LightOperationalFollowUpContext | null {
-  const activeFlowType = String(args.activeFlowType || "")
-    .trim()
-    .toLowerCase();
-
-  if (!isLightOperationalFlowType(activeFlowType)) return null;
-
-  const rawMessage = String(args.userMessage || "").trim();
-  const normalized = normalizeLookupText(rawMessage);
-  if (!normalized) return null;
-
-  const parsedType = String(args.parsed?.type || "")
-    .trim()
-    .toLowerCase();
-
-  const isShortFollowUp =
-    rawMessage.length <= 90 || countWords(rawMessage) <= 10;
-
-  const temporalSignals = [
-    "oggi",
-    "domani",
-    "dopodomani",
-    "stasera",
-    "stanotte",
-    "pranzo",
-    "cena",
-    "serale",
-    "mattina",
-    "pomeriggio",
-    "sabato",
-    "domenica",
-    "lunedi",
-    "martedi",
-    "mercoledi",
-    "giovedi",
-    "venerdi",
-  ].filter((x) => normalized.includes(x));
-
-  const staffingSignals = [
-    "persona",
-    "persone",
-    "sala",
-    "cucina",
-    "bar",
-    "accoglienza",
-    "turno",
-    "turni",
-    "staff",
-    "squadra",
-    "copertura",
-    "reparti",
-    "ruoli",
-  ].filter((x) => normalized.includes(x));
-
-  const serviceOrderSignals = [
-    "ordine",
-    "ordini",
-    "reparto",
-    "reparti",
-    "consegna",
-    "consegne",
-    "preparazione",
-    "passaggio",
-    "supporto",
-  ].filter((x) => normalized.includes(x));
-
-  const eventSignals = [
-    "evento",
-    "eventi",
-    "festa",
-    "feste",
-    "compleanno",
-    "torta",
-    "menu",
-    "aperitivo",
-    "serale",
-    "sabato",
-  ].filter((x) => normalized.includes(x));
-
-  const quantitySignals = /\b(uno|una|due|tre|quattro|cinque|\d+)\b/.test(
-    normalized,
-  )
-    ? ["quantity_hint"]
-    : [];
-
-  const genericShortSignals = [
-    ...temporalSignals,
-    ...staffingSignals,
-    ...serviceOrderSignals,
-    ...eventSignals,
-    ...quantitySignals,
-  ];
-
-  const parsedAlreadyAligned =
-    parsedType === activeFlowType ||
-    (activeFlowType === "staff_planning" && parsedType === "staff_planning") ||
-    (activeFlowType === "event_operational_support" &&
-      parsedType === "event_operational_support") ||
-    (activeFlowType === "service_orders_operational_support" &&
-      parsedType === "service_orders_operational_support");
-
-  let matchedSignals: string[] = [];
-  let reason = "light_operational_followup_not_detected";
-
-  if (activeFlowType === "operational_followup_timeframe") {
-    matchedSignals = temporalSignals;
-    reason = matchedSignals.length
-      ? "temporal_followup_on_active_operational_flow"
-      : reason;
-  } else if (activeFlowType === "staff_planning") {
-    matchedSignals = [...temporalSignals, ...staffingSignals, ...quantitySignals];
-    reason = matchedSignals.length
-      ? "staff_followup_on_active_flow"
-      : reason;
-  } else if (activeFlowType === "event_operational_support") {
-    matchedSignals = [...temporalSignals, ...eventSignals, ...quantitySignals];
-    reason = matchedSignals.length
-      ? "event_followup_on_active_flow"
-      : reason;
-  } else if (activeFlowType === "service_orders_operational_support") {
-    matchedSignals = [
-      ...temporalSignals,
-      ...serviceOrderSignals,
-      ...staffingSignals,
-    ];
-    reason = matchedSignals.length
-      ? "service_orders_followup_on_active_flow"
-      : reason;
-  } else if (activeFlowType === "generic_operational_support") {
-    matchedSignals = genericShortSignals;
-    reason = matchedSignals.length
-      ? "generic_operational_followup_on_active_flow"
-      : reason;
-  }
-
-  const shouldForceContinuity =
-    parsedAlreadyAligned || (isShortFollowUp && matchedSignals.length > 0);
-
-  if (!shouldForceContinuity) return null;
-
-  const promptBlock = [
-    "CONTINUITA_FLOW_OPERATIVO_ATTIVO:",
-    `- flow_attivo: ${activeFlowType}`,
-    `- motivo_continuita: ${reason}`,
-    `- segnali_followup: ${matchedSignals.length ? matchedSignals.join(", ") : "parsed_alignment"}`,
-    "- Tratta questo messaggio come seguito del tema operativo già aperto.",
-    "- Non rileggerlo come nuova richiesta schiacciata solo dalla pagina aperta.",
-    "- Non far vincere la corsia docs/manuale se il follow-up è breve ma coerente col flow attivo.",
-    "- Integra il nuovo dettaglio dentro il tema operativo già in corso.",
-  ].join("\n");
-
-  return {
-    activeFlowType,
-    shouldForceContinuity,
-    reason,
-    matchedSignals,
-    promptBlock,
-  };
-}
 
 
 function buildInterlocutorMeta(
@@ -1824,6 +1628,7 @@ export async function processUserMessageWithGroqBrain(
     (brainDecision.decisionType === "operational_situational" ||
       brainDecision.decisionType === "director_overview" ||
       brainDecision.operationalSituationalQuestion);
+    
 
   const operationalDecision = resolveOperationalNextAction({
     parsed,
@@ -2379,14 +2184,33 @@ export async function processUserMessageWithGroqBrain(
       voiceMemory: localOperationalVoiceMemory,
     });
 
+  const lightOperationalLaneBias = buildLightOperationalLaneBias({
+    activeFlowType: activeFlowAtStart?.type || null,
+    followUpContext: lightOperationalFollowUpContext,
+    currentLane: unified.responseLaneDecision.lane,
+    shouldPreferOperationalReplyFromBrain,
+    isReservationIntentNow,
+  });
+
+  const effectiveOperationalResponseLane =
+    lightOperationalLaneBias?.preferredLane ||
+    unified.responseLaneDecision.lane;
+
+  const effectiveOperationalResponseLaneReason =
+    lightOperationalLaneBias?.meta.biasApplied
+      ? `${unified.responseLaneDecision.reason} + ${lightOperationalLaneBias.meta.biasReason}`
+      : unified.responseLaneDecision.reason;
+
   const shouldForceGroundedOperationalAnswer =
     operationalAnswerGrounding.shouldUse &&
     !isReservationIntentNow &&
-    shouldPreferOperationalReplyFromBrain &&
+    (shouldPreferOperationalReplyFromBrain ||
+      !!lightOperationalLaneBias?.shouldBiasLane) &&
     (operationalSituationalQuestion ||
-      brainDecision.shouldPreferOperationalReply) &&
-    (unified.responseLaneDecision.lane === "local_operational_reply" ||
-      unified.responseLaneDecision.lane === "director_operational_reply");
+      brainDecision.shouldPreferOperationalReply ||
+      !!lightOperationalLaneBias?.shouldBiasShaping) &&
+    (effectiveOperationalResponseLane === "local_operational_reply" ||
+      effectiveOperationalResponseLane === "director_operational_reply");
 
   const contextPhaseLatencyMs = elapsedMs(contextPhaseStartedAt);
 
@@ -2426,9 +2250,15 @@ export async function processUserMessageWithGroqBrain(
       ? restaurantStandardsContext.text
       : "";
 
+  const lightOperationalContinuationPromptBlock =
+    buildLightOperationalContinuationPromptBlock({
+      laneBias: lightOperationalLaneBias,
+    });
+
   const promptRagPayload = [
     unified.responseLanePromptDirective,
     lightOperationalFollowUpContext?.promptBlock || "",
+    lightOperationalContinuationPromptBlock,
     operationalAnswerGrounding.promptBlock,
     hospitalityContextBlock,
     hospitalityFewShotsBlock,
@@ -2760,8 +2590,14 @@ export async function processUserMessageWithGroqBrain(
     ragChunksUsed: unified.ragChunks.length,
     operationalPriority: unified.operationalPriority,
     operationalPriorityReason: unified.operationalPriorityReason,
-    operationalResponseLane: unified.responseLaneDecision.lane,
-    operationalResponseLaneReason: unified.responseLaneDecision.reason,
+    operationalResponseLane: effectiveOperationalResponseLane,
+    operationalResponseLaneReason: effectiveOperationalResponseLaneReason,
+    lightOperationalLaneBiasApplied:
+      !!lightOperationalLaneBias?.meta.biasApplied,
+    lightOperationalLaneBiasReason:
+      lightOperationalLaneBias?.meta.biasReason || null,
+    lightOperationalLaneBiasKind:
+      lightOperationalLaneBias?.meta.biasKind || null,
     operationalSituationalQuestion,
     shouldPreferOperationalReplyFromBrain,
         lightOperationalFollowUpContinuity:
@@ -3003,7 +2839,12 @@ export async function processUserMessageWithGroqBrain(
     }
   } else if (operationalAnswerGrounding.shouldUse && !isReservationIntentNow) {
     const shapedOperationalAnswer = shapeGroundedOperationalFinalAnswer({
-      modelAnswer: finalAnswer,
+      modelAnswer: lightOperationalLaneBias?.shouldBiasShaping
+        ? [
+            "PROSECUZIONE_OPERATIVA_ATTIVA:",
+            finalAnswer,
+          ].join("\n\n")
+        : finalAnswer,
       grounding: operationalAnswerGrounding,
       uiContext,
       forceLocalGroundedAnswer: shouldForceGroundedOperationalAnswer,
@@ -3141,9 +2982,15 @@ export async function processUserMessageWithGroqBrain(
         operationalAnswerShapingState.mode,
       context_layers_used: routingLogMeta.contextLayersUsed,
       knowledge_lane: routingLogMeta.knowledgeLane,
-      operational_response_lane: unified.responseLaneDecision.lane,
+      operational_response_lane: effectiveOperationalResponseLane,
       operational_response_lane_reason:
-        unified.responseLaneDecision.reason,
+        effectiveOperationalResponseLaneReason,
+      light_operational_lane_bias_applied:
+        !!lightOperationalLaneBias?.meta.biasApplied,
+      light_operational_lane_bias_reason:
+        lightOperationalLaneBias?.meta.biasReason || null,
+      light_operational_lane_bias_kind:
+        lightOperationalLaneBias?.meta.biasKind || null,
               light_operational_followup_continuity:
         !!lightOperationalFollowUpContext?.shouldForceContinuity,
       light_operational_followup_flow_type:
@@ -3186,6 +3033,8 @@ export async function processUserMessageWithGroqBrain(
     usedLLM: true,
     ragContext: [
       unified.responseLanePromptDirective,
+      lightOperationalFollowUpContext?.promptBlock || "",
+      lightOperationalContinuationPromptBlock,
       operationalAnswerGrounding.promptBlock,
       operationalAnswerGrounding.voiceLeadLine
         ? `VOICE_LEAD_RUNTIME: ${operationalAnswerGrounding.voiceLeadLine}`
