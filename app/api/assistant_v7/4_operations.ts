@@ -955,6 +955,10 @@ export async function runAssistantOperatorV7(
     previousUserMessage,
     parsed: localParsed,
     uiContext: effective.uiContext ?? null,
+    activeFlowType: getActiveFlow(
+      effective.restaurantId ?? null,
+      effective.sessionId ?? null,
+    )?.type || null,
   });
   const recoveryPolicy = buildRecoveryPolicy(understandingState);
   const responseStrategy = buildResponseStrategy({

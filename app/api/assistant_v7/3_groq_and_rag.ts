@@ -1595,6 +1595,7 @@ export async function processUserMessageWithGroqBrain(
     previousUserMessage,
     parsed,
     uiContext,
+    activeFlowType: activeFlowAtStart?.type || null,
   });
   const recoveryPolicy = buildRecoveryPolicy(understandingState);
   const responseStrategy = buildResponseStrategy({

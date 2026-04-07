@@ -1,5 +1,6 @@
 import type { ParsedIntent } from "./2_nlp_and_parsing";
 import type { AssistantUiContext } from "./assistant_nora_prompt";
+import { detectActiveTopicFollowUp } from "./assistant_active_topic_lock";
 import { detectGuidanceDistressIntent } from "./assistant_guidance_distress";
 import {
   detectLocalHowToBlocker,
@@ -88,6 +89,7 @@ export function buildUnderstandingState(args: {
   previousUserMessage?: string | null;
   parsed?: ParsedIntent | null;
   uiContext?: AssistantUiContext | null;
+  activeFlowType?: string | null;
 }): UnderstandingState {
   const currentText = normalizeUnderstandingCoreText(args.userMessage);
   const previousText = normalizeUnderstandingCoreText(args.previousUserMessage);
@@ -102,6 +104,13 @@ export function buildUnderstandingState(args: {
     userMessage: currentText,
     parsed: args.parsed,
     uiContext: args.uiContext,
+  });
+  const activeTopicFollowUp = detectActiveTopicFollowUp({
+    userMessage: currentText,
+    previousUserMessage: previousText,
+    parsed: args.parsed,
+    uiContext: args.uiContext,
+    activeFlowType: args.activeFlowType,
   });
 
   const metaRelationalRepair =
@@ -142,6 +151,22 @@ export function buildUnderstandingState(args: {
       reason: repairNeeded.detected
         ? repairNeeded.reason
         : "meta_relational_repair_signal_detected",
+    };
+  }
+
+  if (activeTopicFollowUp.detected) {
+    return {
+      kind:
+        activeTopicFollowUp.kind === "reservation_followup"
+          ? "reservation_action"
+          : activeTopicFollowUp.kind === "staff_howto_followup"
+            ? "local_howto"
+            : "repair_needed",
+      confidence: "medium",
+      topic,
+      needsClarification: activeTopicFollowUp.kind !== "reservation_followup",
+      keepTopicSticky: true,
+      reason: activeTopicFollowUp.reason,
     };
   }
 
