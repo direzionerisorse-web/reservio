@@ -653,6 +653,11 @@ export async function POST(req: NextRequest) {
       restaurantId,
       sessionId,
       uiContext,
+      clientThreadState:
+        body?.options?.clientThreadState &&
+        typeof body.options.clientThreadState === "object"
+          ? body.options.clientThreadState
+          : null,
     } as any);
 
     const { reply, brain, operations } = result;

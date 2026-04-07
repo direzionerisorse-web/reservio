@@ -160,6 +160,11 @@ type AssistantApiResponse = {
     confidence?: number;
     latencyMs?: number;
     whatsappManualUrl?: string | null;
+    flowSuggested?: {
+      type?: string;
+      step?: number;
+      data?: Record<string, unknown>;
+    };
   };
   error?: string;
 };
@@ -897,6 +902,13 @@ export default function AssistantWidget() {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const threadStateRef = useRef<{
+    flowSuggested?: {
+      type?: string;
+      step?: number;
+      data?: Record<string, unknown>;
+    };
+  }>({});
   const autoListenRef = useRef(false);
   const loadingRef = useRef(false);
   const lastVoiceTranscriptRef = useRef<string>("");
@@ -1671,6 +1683,7 @@ export default function AssistantWidget() {
               includeOperationalContext: true,
               restaurantId: rid,
               tenantId: rid,
+              clientThreadState: threadStateRef.current,
             },
           }),
           signal: abortController.signal,
@@ -1698,6 +1711,14 @@ export default function AssistantWidget() {
             aiContent = docsAnswer;
           }
         }
+
+        threadStateRef.current = {
+          flowSuggested:
+            data?.meta?.flowSuggested &&
+            typeof data.meta.flowSuggested === "object"
+              ? data.meta.flowSuggested
+              : undefined,
+        };
 
         replaceAssistantPlaceholder(aiContent, {
           action: sanitizeMessageActionForChat(data.action),

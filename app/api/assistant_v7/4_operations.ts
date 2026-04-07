@@ -16,6 +16,7 @@ import {
   getActiveFlow,
   notificationManager,
   setConversationContext,
+  setActiveFlow,
 } from "./1_core";
 
 import { ParsedIntent, parseUserMessageHeuristics } from "./2_nlp_and_parsing";
@@ -81,6 +82,13 @@ export interface OperatorExecutionOptions {
   restaurantId?: string | null;
   sessionId?: string | null;
   uiContext?: AssistantUiContext | null;
+  clientThreadState?: {
+    flowSuggested?: {
+      type?: string;
+      step?: number;
+      data?: Record<string, unknown>;
+    } | null;
+  } | null;
 }
 
 export interface OperatorOperationsMeta {
@@ -110,6 +118,34 @@ function getLocalHHMM(d: Date = new Date()): string {
   const hh = String(d.getHours()).padStart(2, "0");
   const mm = String(d.getMinutes()).padStart(2, "0");
   return `${hh}:${mm}`;
+}
+
+function hydrateClientThreadState(args: {
+  restaurantId?: string | null;
+  sessionId?: string | null;
+  clientThreadState?: OperatorExecutionOptions["clientThreadState"];
+}) {
+  const flowSuggested = args.clientThreadState?.flowSuggested;
+  if (!flowSuggested || typeof flowSuggested !== "object") return;
+
+  const type = String(flowSuggested.type || "").trim();
+  if (!type || type === "none") return;
+
+  setActiveFlow(
+    {
+      type,
+      step:
+        typeof flowSuggested.step === "number" && Number.isFinite(flowSuggested.step)
+          ? flowSuggested.step
+          : 1,
+      data:
+        flowSuggested.data && typeof flowSuggested.data === "object"
+          ? flowSuggested.data
+          : {},
+    },
+    args.restaurantId ?? null,
+    args.sessionId ?? null,
+  );
 }
 
 // ============================================================
@@ -940,11 +976,18 @@ export async function runAssistantOperatorV7(
     restaurantId: options.restaurantId ?? null,
     sessionId: options.sessionId ?? null,
     uiContext: options.uiContext ?? null,
+    clientThreadState: options.clientThreadState ?? null,
   };
 
   setConversationContext({
     restaurant_id: effective.restaurantId ?? null,
     session_id: effective.sessionId ?? null,
+  });
+
+  hydrateClientThreadState({
+    restaurantId: effective.restaurantId ?? null,
+    sessionId: effective.sessionId ?? null,
+    clientThreadState: effective.clientThreadState ?? null,
   });
 
   const operations: OperatorOperationsMeta = {
