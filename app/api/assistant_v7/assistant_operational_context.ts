@@ -14,6 +14,300 @@ function norm(v?: string | null) {
   return String(v || "").trim().toLowerCase();
 }
 
+function includesAny(text: string, values: string[]) {
+  return values.some((value) => text.includes(value));
+}
+
+function hasUiContextSignals(s: OperationalContextSignals) {
+  return !!s.pageKey || !!s.moduleKey || !!s.pathname;
+}
+
+function isTablesContext(s: OperationalContextSignals) {
+  return (
+    s.pageKey === "tables" ||
+    s.pageKey === "gestione_tavoli" ||
+    s.pageKey === "admintablesadvanced-page" ||
+    s.moduleKey === "tables" ||
+    s.moduleKey === "gestione_tavoli" ||
+    s.moduleKey === "floorplan" ||
+    s.moduleKey === "table_management" ||
+    s.pathname.includes("/admin/tables") ||
+    s.pathname.includes("/advanced-page") ||
+    s.pathname.includes("/floor") ||
+    s.pathname.includes("/piantina")
+  );
+}
+
+function isReservationContext(s: OperationalContextSignals) {
+  return (
+    s.pageKey === "reservations" ||
+    s.pageKey === "prenotazioni" ||
+    s.pageKey === "reservation_form" ||
+    s.moduleKey === "reservations" ||
+    s.moduleKey === "prenotazioni" ||
+    s.moduleKey === "reservation_form" ||
+    s.pathname.includes("/admin/reservations") ||
+    s.pathname.includes("/admin/prenotazioni") ||
+    s.pathname.includes("/admin/calendar") ||
+    s.pathname.includes("/admin/checkin")
+  );
+}
+
+function isOperationalPageContext(s: OperationalContextSignals) {
+  const operationalPages = [
+    "cockpit_live",
+    "service_start",
+    "service_end",
+    "reorders",
+    "ops_briefing",
+    "ops_debrief",
+    "service_orders",
+    "staff_service_orders",
+    "events",
+    "haccp",
+    "tables",
+    "gestione_tavoli",
+    "staff",
+    "staff_hub",
+    "turni",
+    "turni_presenze",
+    "analytics",
+    "calendar",
+    "reservations",
+    "prenotazioni",
+  ];
+
+  return (
+    operationalPages.includes(s.pageKey) ||
+    operationalPages.includes(s.moduleKey) ||
+    s.pathname.includes("/cockpit-live") ||
+    s.pathname.includes("/service/start") ||
+    s.pathname.includes("/service/end") ||
+    s.pathname.includes("/service-orders") ||
+    s.pathname.includes("/staff/service-orders") ||
+    s.pathname.includes("/events") ||
+    s.pathname.includes("/haccp") ||
+    s.pathname.includes("/ops/briefing") ||
+    s.pathname.includes("/ops/debrief") ||
+    s.pathname.includes("/admin/tables") ||
+    s.pathname.includes("/admin/calendar") ||
+    s.pathname.includes("/admin/reservations") ||
+    s.pathname.includes("/admin/staff") ||
+    s.pathname.includes("/turni")
+  );
+}
+
+function looksLikeLocalScreenHowTo(s: OperationalContextSignals) {
+  const localHowToVerbs = [
+    "come faccio",
+    "come posso",
+    "come si fa",
+    "come assegno",
+    "come collego",
+    "come apro",
+    "come chiudo",
+    "come sposto",
+    "come modifico",
+    "come libero",
+    "come imposto",
+    "dove clicco",
+    "dove devo cliccare",
+    "dove lo trovo",
+    "che passaggio devo fare",
+    "che passaggio faccio",
+    "cosa devo fare qui",
+    "cosa faccio qui",
+    "come si usa qui",
+    "come lo uso qui",
+    "in questa schermata",
+    "su questa schermata",
+    "qui dentro",
+  ];
+
+  const localObjects = [
+    "tavolo",
+    "tavoli",
+    "prenotazione",
+    "prenotazioni",
+    "assegnare un tavolo",
+    "assegnare il tavolo",
+    "collegare il tavolo",
+    "spostare il tavolo",
+    "liberare il tavolo",
+    "ordine di servizio",
+    "ordini di servizio",
+    "evento",
+    "eventi",
+    "turni",
+    "staff",
+    "squadra",
+    "servizio",
+    "checklist",
+    "haccp",
+  ];
+
+  const screenRefs = [
+    "qui",
+    "questa pagina",
+    "questa schermata",
+    "schermata aperta",
+    "modulo aperto",
+    "pagina aperta",
+    "da qui",
+  ];
+
+  const hasHowToVerb = includesAny(s.message, localHowToVerbs);
+  const hasLocalObject = includesAny(s.message, localObjects);
+  const hasScreenReference = includesAny(s.message, screenRefs);
+
+  if (hasHowToVerb && hasLocalObject) return true;
+  if (hasHowToVerb && hasScreenReference) return true;
+  if (hasHowToVerb && hasUiContextSignals(s)) return true;
+
+  if (
+    isTablesContext(s) &&
+    hasHowToVerb &&
+    includesAny(s.message, [
+      "assegno",
+      "assegnare",
+      "tavolo",
+      "prenotazione",
+      "sposto",
+      "libero",
+      "collego",
+    ])
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+function looksLikeOperationalPlanningRequest(s: OperationalContextSignals) {
+  const planningHints = [
+    "turni",
+    "turno staff",
+    "staff",
+    "squadra",
+    "copertura staff",
+    "staff giusto",
+    "aggiungere staff",
+    "mettere staff",
+    "organizzare la squadra",
+    "fare i turni",
+    "prevedere domani",
+    "previsione domani",
+    "domani",
+    "prossima settimana",
+    "settimana prossima",
+    "evento",
+    "eventi",
+    "preventivo",
+    "preventivi",
+    "ordine di servizio",
+    "ordini di servizio",
+    "reparti",
+    "copertura",
+    "quanti siamo",
+    "siamo scoperti",
+    "serve più staff",
+    "serve rinforzo",
+    "come mi organizzo",
+  ];
+
+  const planningAnchors = [
+    "turni",
+    "staff",
+    "squadra",
+    "evento",
+    "eventi",
+    "preventivo",
+    "preventivi",
+    "ordine di servizio",
+    "ordini di servizio",
+    "copertura",
+    "reparti",
+  ];
+
+  const temporalHints = [
+    "oggi",
+    "domani",
+    "dopodomani",
+    "stasera",
+    "questa settimana",
+    "prossima settimana",
+    "settimana prossima",
+    "domani sera",
+    "domani a pranzo",
+  ];
+
+  return (
+    includesAny(s.message, planningHints) ||
+    (includesAny(s.message, planningAnchors) && includesAny(s.message, temporalHints))
+  );
+}
+
+function looksLikeNormativeOrExplicitProcedureRequest(s: OperationalContextSignals) {
+  const explicitProcedureHints = [
+    "manuale",
+    "procedura",
+    "procedimento",
+    "istruzioni",
+    "passaggi ufficiali",
+    "step ufficiali",
+    "linea guida",
+    "linee guida",
+    "protocollo",
+    "policy",
+  ];
+
+  const normativeHints = [
+    "ccnl",
+    "contratto collettivo",
+    "diritto del lavoro",
+    "normativa",
+    "normative",
+    "assunzione",
+    "assumere",
+    "inquadramento",
+    "livello",
+    "livelli",
+    "mansione",
+    "mansioni",
+    "permessi",
+    "straordinari",
+    "riposi",
+    "licenziamento",
+  ];
+
+  const proceduralDomainHints = [
+    "haccp",
+    "apertura sala",
+    "chiusura sala",
+    "passaggio consegne",
+    "inizio servizio",
+    "fine servizio",
+    "briefing",
+    "debrief",
+  ];
+
+  if (includesAny(s.message, explicitProcedureHints)) return true;
+  if (includesAny(s.message, normativeHints)) return true;
+
+  return (
+    includesAny(s.message, proceduralDomainHints) &&
+    includesAny(s.message, [
+      "procedura",
+      "istruzioni",
+      "manuale",
+      "come va fatto",
+      "come si fa correttamente",
+      "passaggi",
+      "step",
+    ])
+  );
+}
+
 export function buildOperationalContextSignals(args: {
   userMessage: string;
   uiContext?: AssistantUiContext | null;
@@ -37,30 +331,7 @@ export function isOperationalSituationalQuestion(
   const s = buildOperationalContextSignals({ userMessage, uiContext });
   const type = norm(parsed?.type);
 
-  const operationalPages = [
-    "cockpit_live",
-    "service_start",
-    "service_end",
-    "reorders",
-    "ops_briefing",
-    "ops_debrief",
-    "service_orders",
-    "staff_service_orders",
-    "events",
-    "haccp",
-  ];
-
-  const onOperationalPage =
-    operationalPages.includes(s.pageKey) ||
-    operationalPages.includes(s.moduleKey) ||
-    s.pathname.includes("/cockpit-live") ||
-    s.pathname.includes("/service/start") ||
-    s.pathname.includes("/service/end") ||
-    s.pathname.includes("/service-orders") ||
-    s.pathname.includes("/events") ||
-    s.pathname.includes("/haccp") ||
-    s.pathname.includes("/ops/briefing") ||
-    s.pathname.includes("/ops/debrief");
+  const onOperationalPage = isOperationalPageContext(s);
 
   const explicitSituationalPhrases = [
     "qual è la prossima cosa utile",
@@ -149,6 +420,10 @@ export function isOperationalSituationalQuestion(
     "inizio servizio",
     "fine servizio",
     "haccp",
+    "staff",
+    "squadra",
+    "evento",
+    "ordini di servizio",
   ];
 
   if (
@@ -233,9 +508,17 @@ export function shouldUseDirectorContext(
     "cosa faccio prima",
     "cosa faccio adesso",
     "cosa faccio ora",
+    "turni staff",
+    "fare i turni",
+    "staff giusto",
+    "aggiungere staff",
+    "evento di domani",
+    "prevedere domani",
+    "ordine di servizio",
+    "ordini di servizio",
   ];
 
-  const timingHints = ["oggi", "adesso", "ora", "stasera", "tra poco", "subito"];
+  const timingHints = ["oggi", "adesso", "ora", "stasera", "tra poco", "subito", "domani", "prossima settimana"];
 
   const bookingOnlyHints = [
     "prenotazione",
@@ -262,6 +545,12 @@ export function shouldUseDirectorContext(
     "reorders",
     "ops_briefing",
     "ops_debrief",
+    "staff",
+    "staff_hub",
+    "turni",
+    "events",
+    "service_orders",
+    "staff_service_orders",
   ];
 
   const pathHints = [
@@ -271,6 +560,10 @@ export function shouldUseDirectorContext(
     "/reorders",
     "/ops/briefing",
     "/ops/debrief",
+    "/admin/staff",
+    "/turni",
+    "/admin/events",
+    "/service-orders",
   ];
 
   const isOperationalPage =
@@ -285,6 +578,10 @@ export function shouldUseDirectorContext(
   const cameFromDocs = s.source === "docs";
 
   if (isOperationalSituationalQuestion(parsed, userMessage, uiContext)) {
+    return true;
+  }
+
+  if (looksLikeOperationalPlanningRequest(s)) {
     return true;
   }
 
@@ -306,7 +603,8 @@ export function shouldUseDirectorContext(
     !hasBookingOnlyHint &&
     (s.message.includes("oggi") ||
       s.message.includes("adesso") ||
-      s.message.includes("ora"))
+      s.message.includes("ora") ||
+      s.message.includes("domani"))
   ) {
     return true;
   }
@@ -346,6 +644,10 @@ export function isOperationalLocalIntent(
 
   if (isOperationalSituationalQuestion(parsed, message, ui)) return true;
 
+  if (looksLikeLocalScreenHowTo(s)) return true;
+
+  if (looksLikeOperationalPlanningRequest(s)) return true;
+
   const hints = [
     "come siamo messi oggi",
     "quanti coperti abbiamo",
@@ -362,33 +664,47 @@ export function isOperationalLocalIntent(
     "fine servizio",
     "ordini di servizio",
     "eventi",
-    "oggi",
-    "adesso",
-    "ora",
+    "turni",
+    "staff",
+    "squadra",
+    "copertura staff",
+    "evento di domani",
+    "prevedere domani",
   ];
 
   if (hints.some((x) => s.message.includes(x))) return true;
 
-  const operationalPages = [
-    "cockpit_live",
-    "service_start",
-    "service_end",
-    "reorders",
-    "ops_briefing",
-    "ops_debrief",
-    "service_orders",
-    "staff_service_orders",
-    "events",
-  ];
+  if (
+    isTablesContext(s) &&
+    includesAny(s.message, [
+      "tavolo",
+      "tavoli",
+      "assegna",
+      "assegnare",
+      "prenotazione",
+      "prenotazioni",
+      "sposta",
+      "libera",
+      "collega",
+      "check-in",
+      "reception",
+    ])
+  ) {
+    return true;
+  }
 
   if (
-    operationalPages.includes(s.pageKey) ||
-    operationalPages.includes(s.moduleKey) ||
-    s.pathname.includes("/cockpit-live") ||
-    s.pathname.includes("/service/start") ||
-    s.pathname.includes("/service/end") ||
-    s.pathname.includes("/service-orders") ||
-    s.pathname.includes("/events")
+    isReservationContext(s) &&
+    includesAny(s.message, [
+      "prenotazione",
+      "prenotazioni",
+      "cliente",
+      "check-in",
+      "modifica",
+      "sposta",
+      "cancella",
+      "conferma",
+    ])
   ) {
     return true;
   }
@@ -408,10 +724,17 @@ export function isProceduralIntent(
 
   const type = norm(parsed?.type);
 
-  if (s.source === "docs") return true;
+  if (looksLikeLocalScreenHowTo(s)) {
+    return false;
+  }
+
+  if (looksLikeOperationalPlanningRequest(s)) {
+    return false;
+  }
+
+  if (s.source === "docs" && !looksLikeLocalScreenHowTo(s)) return true;
 
   const typeHits = [
-    "help",
     "service_start",
     "service_end",
     "handover",
@@ -421,27 +744,5 @@ export function isProceduralIntent(
   ];
   if (typeHits.includes(type)) return true;
 
-  const hints = [
-    "come si fa",
-    "come faccio",
-    "procedura",
-    "spiegami",
-    "spiega",
-    "manuale",
-    "istruzioni",
-    "passaggi",
-    "step",
-    "come uso",
-    "haccp",
-    "apertura sala",
-    "chiusura sala",
-    "come gestiamo",
-    "passaggio consegne",
-    "inizio servizio",
-    "fine servizio",
-    "briefing",
-    "debrief",
-  ];
-
-  return hints.some((x) => s.message.includes(x));
+  return looksLikeNormativeOrExplicitProcedureRequest(s);
 }
