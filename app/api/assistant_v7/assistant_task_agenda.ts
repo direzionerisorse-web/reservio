@@ -25,6 +25,8 @@ export type TaskAgenda = {
   timeframe?: "today" | "tomorrow" | "week";
   planningBasis?: "booked" | "standard";
   serviceMoment?: "lunch" | "dinner" | "full_day";
+  department?: "kitchen" | "dining_room" | "bar" | "hosting";
+  timeRange?: string;
 };
 
 export type TaskAgendaDecision = {
@@ -59,6 +61,8 @@ function getTaskAgenda(activeFlow?: ActiveFlow | null): TaskAgenda | null {
   const timeframe = String((raw as any).timeframe || "").trim();
   const planningBasis = String((raw as any).planningBasis || "").trim();
   const serviceMoment = String((raw as any).serviceMoment || "").trim();
+  const department = String((raw as any).department || "").trim();
+  const timeRange = String((raw as any).timeRange || "").trim();
 
   if (
     !["staff_add_member", "staff_planning", "restaurant_setup"].includes(kind) ||
@@ -97,6 +101,14 @@ function getTaskAgenda(activeFlow?: ActiveFlow | null): TaskAgenda | null {
       serviceMoment === "full_day"
         ? serviceMoment
         : undefined,
+    department:
+      department === "kitchen" ||
+      department === "dining_room" ||
+      department === "bar" ||
+      department === "hosting"
+        ? department
+        : undefined,
+    timeRange: timeRange || undefined,
   };
 }
 
@@ -258,6 +270,24 @@ function readStaffPlanningDepartment(text: string): "kitchen" | "dining_room" | 
   return null;
 }
 
+function readStaffPlanningTimeRange(text: string): string | null {
+  const compactMatch = text.match(/\b(\d{1,2})\s*-\s*(\d{1,2})\b/);
+  if (compactMatch?.[1] && compactMatch?.[2]) {
+    return `${compactMatch[1].padStart(2, "0")}:00 - ${compactMatch[2].padStart(2, "0")}:00`;
+  }
+
+  const verbalMatch = text.match(/\bdalle?\s+(\d{1,2})(?::(\d{2}))?\s+(?:alle?|a)\s+(\d{1,2})(?::(\d{2}))?\b/);
+  if (verbalMatch?.[1] && verbalMatch?.[3]) {
+    const startHour = verbalMatch[1].padStart(2, "0");
+    const startMin = String(verbalMatch[2] || "00").padStart(2, "0");
+    const endHour = verbalMatch[3].padStart(2, "0");
+    const endMin = String(verbalMatch[4] || "00").padStart(2, "0");
+    return `${startHour}:${startMin} - ${endHour}:${endMin}`;
+  }
+
+  return null;
+}
+
 function isStaffPlanningExecuteFollowUp(text: string) {
   return [
     /^\bok\b$/,
@@ -265,6 +295,7 @@ function isStaffPlanningExecuteFollowUp(text: string) {
     /^\bok fai i turni\b$/,
     /^\bpreparali\b$/,
     /^\bfai i turni\b$/,
+    /^\bpreparali per\b/,
     /^\bvai\b$/,
     /^\bvai pure\b$/,
     /^\bprocedi\b$/,
@@ -299,9 +330,12 @@ function isStaffPlanningDepartmentFollowUp(text: string) {
     /\bper reparto\b/.test(text) ||
     /\bcambia(re|mo)? reparto\b/.test(text) ||
     /\bfalli per\b/.test(text) ||
+    /\bpreparali per\b/.test(text) ||
+    /\btu non puoi farlo\b/.test(text) ||
     /\bturni\b/.test(text) ||
     /\b\d{1,2}\s*-\s*\d{1,2}\b/.test(text) ||
-    !!readStaffPlanningDepartment(text)
+    !!readStaffPlanningDepartment(text) ||
+    !!readStaffPlanningTimeRange(text)
   );
 }
 
@@ -494,11 +528,7 @@ function buildStaffPlanningOnScheduleReply(args: {
 
 function buildStaffPlanningDepartmentDraftReply(text: string) {
   const department = readStaffPlanningDepartment(text);
-  const hourMatch = text.match(/\b(\d{1,2})\s*-\s*(\d{1,2})\b/);
-  const slot =
-    hourMatch && hourMatch[1] && hourMatch[2]
-      ? `${hourMatch[1].padStart(2, "0")}:00 - ${hourMatch[2].padStart(2, "0")}:00`
-      : null;
+  const slot = readStaffPlanningTimeRange(text);
 
   const dept =
     department === "kitchen"
@@ -528,6 +558,45 @@ function buildStaffPlanningDepartmentDraftReply(text: string) {
   }
 
   return `Perfetto, allora partiamo dal reparto ${dept}. Restiamo dentro i turni e costruiamo la base da li. Dimmi solo la fascia oraria che vuoi tenere su ${dept}.`;
+}
+
+function buildStaffPlanningDepartmentStateReply(args: {
+  department?: TaskAgenda["department"];
+  timeRange?: string;
+  corrected?: boolean;
+}) {
+  const dept =
+    args.department === "kitchen"
+      ? "cucina"
+      : args.department === "dining_room"
+        ? "sala"
+        : args.department === "bar"
+          ? "bar"
+          : args.department === "hosting"
+            ? "accoglienza"
+            : "reparto";
+
+  if (args.department && args.timeRange && args.corrected) {
+    return `Va bene, cambiamo e restiamo su ${dept}. Come fascia teniamo ${args.timeRange}. Da qui continuiamo sui turni senza uscire dal piano. Se vuoi, adesso chiudiamo quante persone servono su ${dept}.`;
+  }
+
+  if (args.department && args.timeRange) {
+    return `Perfetto. Su ${dept} teniamo ${args.timeRange}. Da qui continuiamo sui turni e chiudiamo la base del servizio. Se vuoi, nel messaggio dopo definiamo persone e ruoli.`;
+  }
+
+  if (args.department) {
+    return `Va bene, allora spostiamoci su ${dept}. Restiamo sui turni. Dimmi solo la fascia oraria che vuoi tenere su ${dept}.`;
+  }
+
+  if (args.timeRange) {
+    return `Perfetto. Come fascia teniamo ${args.timeRange}. Mi dici solo su quale reparto la vuoi applicare?`;
+  }
+
+  return "Va bene, restiamo sui turni. Dimmi solo reparto e fascia oraria e chiudiamo la base.";
+}
+
+function buildStaffPlanningAutomationBoundaryReply() {
+  return "Posso ragionarlo con te e portarti fino alla base giusta, ma al momento non sto ancora compilando i turni da sola dentro la pagina. Qui ti guido passo per passo, senza farti perdere il filo.";
 }
 
 function buildRestaurantSetupInitialReply() {
@@ -566,6 +635,8 @@ export function detectTaskAgendaDecision(args: {
   const planningBasisBooked = hasPlanningBasisBooked(text);
   const planningBasisStandard = hasPlanningBasisStandard(text);
   const serviceMomentFromMessage = readServiceMoment(text);
+  const departmentFromMessage = readStaffPlanningDepartment(text);
+  const timeRangeFromMessage = readStaffPlanningTimeRange(text);
 
   if (existingAgenda?.kind === "staff_add_member") {
     if (existingAgenda.step === "awaiting_open" && isStaffFirstClickFollowUp(text)) {
@@ -630,15 +701,39 @@ export function detectTaskAgendaDecision(args: {
       (isOnStaffSchedule(args.uiContext) || isStaffPlanningDepartmentFollowUp(text)) &&
       (isStaffPlanningPageArrivalFollowUp(text) || isStaffPlanningDepartmentFollowUp(text))
     ) {
+      if (/\btu non puoi farlo\b/.test(text)) {
+        return {
+          detected: true,
+          agenda: {
+            ...existingAgenda,
+            step: "ready_to_prepare",
+          },
+          answer: buildStaffPlanningAutomationBoundaryReply(),
+          activeFlowType: "staff_planning",
+          reason: "staff_planning_automation_boundary_consumed",
+        };
+      }
+
       return {
         detected: true,
         agenda: {
           ...existingAgenda,
           step: "ready_to_prepare",
+          department: departmentFromMessage || existingAgenda.department,
+          timeRange: timeRangeFromMessage || existingAgenda.timeRange,
         },
         answer:
-          /\bper reparto\b|\bcucina\b|\bsala\b|\b\d{1,2}\s*-\s*\d{1,2}\b/.test(text)
-            ? buildStaffPlanningDepartmentDraftReply(text)
+          departmentFromMessage || timeRangeFromMessage
+            ? buildStaffPlanningDepartmentStateReply({
+                department: departmentFromMessage || existingAgenda.department,
+                timeRange: timeRangeFromMessage || existingAgenda.timeRange,
+                corrected:
+                  /\banzi no\b/.test(text) ||
+                  /\bcambia(re|mo)? reparto\b/.test(text) ||
+                  /\bfalli per\b/.test(text),
+              })
+            : /\bper reparto\b|\bcucina\b|\bsala\b|\bbar\b|\b\d{1,2}\s*-\s*\d{1,2}\b/.test(text)
+              ? buildStaffPlanningDepartmentDraftReply(text)
             : buildStaffPlanningOnScheduleReply({
                 timeframe: existingAgenda.timeframe,
                 planningBasis: existingAgenda.planningBasis,
@@ -680,6 +775,8 @@ export function detectTaskAgendaDecision(args: {
             ? "standard"
             : existingAgenda.planningBasis,
         serviceMoment: serviceMomentFromMessage || existingAgenda.serviceMoment,
+        department: departmentFromMessage || existingAgenda.department,
+        timeRange: timeRangeFromMessage || existingAgenda.timeRange,
         step:
           (planningBasisBooked || planningBasisStandard || existingAgenda.planningBasis) &&
           (serviceMomentFromMessage || existingAgenda.serviceMoment)
@@ -741,6 +838,8 @@ export function detectTaskAgendaDecision(args: {
                 ? "standard"
                 : existingAgenda.planningBasis,
             timeframe: timeframeFromMessage || existingAgenda.timeframe,
+            department: departmentFromMessage || existingAgenda.department,
+            timeRange: timeRangeFromMessage || existingAgenda.timeRange,
           },
           answer: buildStaffPlanningServiceMomentReply({
             timeframe: timeframeFromMessage || existingAgenda.timeframe,
@@ -831,6 +930,8 @@ export function detectTaskAgendaDecision(args: {
           timeframe,
           planningBasis,
           serviceMoment,
+          department: departmentFromMessage || undefined,
+          timeRange: timeRangeFromMessage || undefined,
         },
         answer: buildStaffPlanningServiceMomentReply({
           timeframe,
