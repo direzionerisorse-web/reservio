@@ -1035,6 +1035,7 @@ export async function runAssistantOperatorV7(
   const taskAgendaDecision = detectTaskAgendaDecision({
     userMessage: normalizedUserMessage,
     activeFlow: currentActiveFlow,
+    uiContext: effective.uiContext,
   });
   const localReservationOpsMode = detectReservationOperationalIntentLocally({
     userMessage: normalizedUserMessage,

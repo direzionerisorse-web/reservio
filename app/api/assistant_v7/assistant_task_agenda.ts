@@ -1,4 +1,5 @@
 import type { ActiveFlow, AssistantAction } from "./1_core";
+import type { AssistantUiContext } from "./assistant_nora_prompt";
 
 export type TaskAgendaKind =
   | "staff_add_member"
@@ -42,6 +43,10 @@ function normalizeAgendaText(input: unknown) {
     .toLowerCase()
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function normalizeAgendaUi(value?: string | null) {
+  return String(value || "").trim().toLowerCase();
 }
 
 function getTaskAgenda(activeFlow?: ActiveFlow | null): TaskAgenda | null {
@@ -249,6 +254,32 @@ function isStaffPlanningExecuteFollowUp(text: string) {
   ].some((pattern) => pattern.test(text));
 }
 
+function isStaffPlanningPageArrivalFollowUp(text: string) {
+  return [
+    /\bnon hai scritto nulla\b/,
+    /\bnon hai ancora scritto nulla\b/,
+    /\bmi hai portato nella pagina\b/,
+    /\bsiamo nella pagina\b/,
+    /^\be adesso\b$/,
+    /^\bora\b$/,
+    /^\bok e ora\b$/,
+    /\bcosa faccio adesso\b/,
+    /\bche faccio adesso\b/,
+  ].some((pattern) => pattern.test(text));
+}
+
+function isOnStaffSchedule(uiContext?: AssistantUiContext | null) {
+  const pathname = normalizeAgendaUi(uiContext?.pathname);
+  const pageKey = normalizeAgendaUi(uiContext?.pageKey);
+  const moduleKey = normalizeAgendaUi(uiContext?.moduleKey);
+
+  return (
+    pathname.includes("/admin/staff/schedule") ||
+    pageKey === "admin__staff__schedule" ||
+    moduleKey === "staff_schedule"
+  );
+}
+
 function getLocalIsoDate(base: Date = new Date()) {
   const y = base.getFullYear();
   const m = String(base.getMonth() + 1).padStart(2, "0");
@@ -389,6 +420,41 @@ function buildStaffPlanningExecutionReply(args: {
   return `Perfetto. Restiamo su ${when} ${moment} ${basis}. Ti porto nella schermata turni, che qui è il posto giusto per costruirli davvero. La chat ci serve per ragionare, la pagina turni per metterli a terra.`;
 }
 
+function buildStaffPlanningOnScheduleReply(args: {
+  timeframe?: TaskAgenda["timeframe"];
+  planningBasis?: TaskAgenda["planningBasis"];
+  serviceMoment?: TaskAgenda["serviceMoment"];
+}) {
+  const when =
+    args.timeframe === "week"
+      ? "questa settimana"
+      : args.timeframe === "today"
+        ? "oggi"
+        : args.timeframe === "tomorrow"
+          ? "domani"
+          : "questo periodo";
+
+  const moment =
+    args.serviceMoment === "dinner"
+      ? "sera"
+      : args.serviceMoment === "lunch"
+        ? "pranzo"
+        : "servizio";
+
+  const basis =
+    args.planningBasis === "standard"
+      ? "copertura standard"
+      : args.planningBasis === "booked"
+        ? "prenotati reali"
+        : "base che hai scelto";
+
+  if (args.timeframe === "week") {
+    return `Hai ragione, siamo nella schermata giusta ma non devo fermarmi qui. Per ${when} ${moment} su ${basis}, il primo passo e aprire il primo giorno utile e stendere la base sera. Poi la replichi sugli altri giorni e aggiusti solo le serate piu forti. Se vuoi, restiamo qui e ti guido giorno per giorno senza uscire dai turni.`;
+  }
+
+  return `Hai ragione, siamo nella schermata giusta ma non devo fermarmi qui. Per ${when} ${moment} su ${basis}, il primo passo e aprire il giorno e stendere la base del turno. Se vuoi, restiamo qui e ti guido dentro la schermata senza uscire dai turni.`;
+}
+
 function buildRestaurantSetupInitialReply() {
   return "Sì, ti aiuto a impostare la base del ristorante. Partiamo da una cosa sola: vuoi sistemare prima anagrafica del locale, sale e tavoli, orari e prenotazioni oppure staff?";
 }
@@ -412,6 +478,7 @@ export function buildTaskAgendaFlowSuggested(args: {
 export function detectTaskAgendaDecision(args: {
   userMessage: string;
   activeFlow?: ActiveFlow | null;
+  uiContext?: AssistantUiContext | null;
 }): TaskAgendaDecision {
   const text = normalizeAgendaText(args.userMessage);
   const existingAgenda =
@@ -475,6 +542,28 @@ export function detectTaskAgendaDecision(args: {
       !!existingAgenda.timeframe &&
       !!existingAgenda.planningBasis &&
       !!existingAgenda.serviceMoment;
+
+    if (
+      canExecutePlanning &&
+      existingAgenda.step === "ready_to_prepare" &&
+      isOnStaffSchedule(args.uiContext) &&
+      isStaffPlanningPageArrivalFollowUp(text)
+    ) {
+      return {
+        detected: true,
+        agenda: {
+          ...existingAgenda,
+          step: "ready_to_prepare",
+        },
+        answer: buildStaffPlanningOnScheduleReply({
+          timeframe: existingAgenda.timeframe,
+          planningBasis: existingAgenda.planningBasis,
+          serviceMoment: existingAgenda.serviceMoment,
+        }),
+        activeFlowType: "staff_planning",
+        reason: "staff_planning_schedule_arrival_followup_consumed",
+      };
+    }
 
     if (canExecutePlanning && isStaffPlanningExecuteFollowUp(text)) {
       return {

@@ -1630,6 +1630,7 @@ export async function processUserMessageWithGroqBrain(
   const taskAgendaDecision = detectTaskAgendaDecision({
     userMessage: normalizedUserMessage,
     activeFlow: activeFlowAtStart,
+    uiContext,
   });
 
   if (taskAgendaDecision.detected && taskAgendaDecision.answer && taskAgendaDecision.agenda) {

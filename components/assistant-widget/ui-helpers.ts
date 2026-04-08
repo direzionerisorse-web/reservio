@@ -125,6 +125,7 @@ function isPathSelected(
 function labelForSuggestedNav(target: string) {
   const t = String(target || "").trim().toLowerCase();
 
+  if (t.includes("staff/schedule")) return "Vai ai turni";
   if (t.includes("tables") || t.includes("tavol")) return "Vai ai tavoli";
   if (t.includes("calendar") || t.includes("calend")) return "Apri calendario";
   if (t.includes("haccp")) return "Vai a HACCP";
