@@ -54,6 +54,7 @@ type StaffPlanningLiveDemandSnapshot = {
       coverage: "full_block" | "opening" | "peak" | "closing";
     }>;
     suggestedAssignments?: Array<{
+      staffId?: string;
       fullName: string;
       role: string;
       blockLabel: string;
@@ -80,6 +81,7 @@ type StaffPlanningLiveDemandSnapshot = {
       ready: boolean;
       summary: string;
       entries: Array<{
+        staffId?: string;
         fullName: string;
         role: string;
         startTime: string;
@@ -709,6 +711,7 @@ function selectSuggestedAssignments(args: {
     else matchedAvailableIds.add(best.member.id);
 
     suggestions.push({
+      staffId: best.member.id,
       fullName: best.member.fullName,
       role: roleLine.role || best.member.role || "supporto servizio",
       blockLabel: getCoverageLabel(roleLine.coverage),
@@ -842,6 +845,7 @@ function buildStaffingDraft(args: {
         const timing = blockByCoverage.get(item.coverage);
         if (!timing) return null;
         return {
+          staffId: item.staffId,
           fullName: item.fullName,
           role: item.role,
           startTime: timing.start,

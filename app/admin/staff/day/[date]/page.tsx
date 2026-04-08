@@ -108,6 +108,7 @@ type NoraBackendDraft = {
   department: "kitchen" | "dining_room" | "bar" | "hosting" | null;
   serviceDate: string;
   entries: Array<{
+    staffId: string | null;
     fullName: string;
     role: string;
     startTime: string;
@@ -994,6 +995,7 @@ export default function StaffDayPlannerPage() {
           toHHMM(assignment.end_time ?? "00:00"),
         ) > 0,
     );
+    const staffById = new Map(staff.map((person) => [person.id, person]));
     const staffByNormalizedName = new Map(
       staff.map((person) => [normalizePersonKey(person.display_name), person]),
     );
@@ -1126,9 +1128,9 @@ export default function StaffDayPlannerPage() {
         backendNoraDraft.serviceDate === dateStr
           ? backendNoraDraft.entries
               .map((entry) => {
-                const matched = staffByNormalizedName.get(
-                  normalizePersonKey(entry.fullName),
-                );
+                const matched =
+                  (entry.staffId ? staffById.get(entry.staffId) : null) ??
+                  staffByNormalizedName.get(normalizePersonKey(entry.fullName));
                 if (!matched) return null;
                 const belongsToDept =
                   matched.department_id === deptId ||

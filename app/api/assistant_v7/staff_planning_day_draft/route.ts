@@ -103,6 +103,7 @@ export async function GET(req: NextRequest) {
         .map((item) => {
           const row = safeRecord(item);
           if (!row) return null;
+          const staffId = safeText(row.staffId, 160);
           const fullName = safeText(row.fullName, 160);
           const role = safeText(row.role, 120);
           const startTime = safeText(row.startTime, 10);
@@ -110,6 +111,7 @@ export async function GET(req: NextRequest) {
           const source = safeText(row.source, 40);
           if (!fullName || !role || !startTime || !endTime) return null;
           return {
+            staffId: staffId || null,
             fullName,
             role,
             startTime,
