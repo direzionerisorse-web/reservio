@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
@@ -469,6 +469,18 @@ export default function StaffSchedulePage() {
     return m;
   }, [absences]);
 
+  const isAbsentOnDay = useCallback((staffId: string, dayISO: string): string | null => {
+    const list = absencesByStaff.get(staffId) ?? [];
+    for (const r of list) {
+      const from = r.date_from;
+      const to = r.date_to;
+      if (from && to && from <= dayISO && dayISO <= to) {
+        return r.kind || "ASSENZA";
+      }
+    }
+    return null;
+  }, [absencesByStaff]);
+
   const noraWeeklyInsight = useMemo<NoraScheduleInsight | null>(() => {
     if (!dayKeys.length || !staff.length) return null;
 
@@ -571,19 +583,7 @@ export default function StaffSchedulePage() {
           status: item.status,
         })),
     };
-  }, [assignments, dayKeys, paxByDate, shiftIdByDate, staff, absencesByStaff]);
-
-  function isAbsentOnDay(staffId: string, dayISO: string): string | null {
-    const list = absencesByStaff.get(staffId) ?? [];
-    for (const r of list) {
-      const from = r.date_from;
-      const to = r.date_to;
-      if (from && to && from <= dayISO && dayISO <= to) {
-        return r.kind || "ASSENZA";
-      }
-    }
-    return null;
-  }
+  }, [assignments, dayKeys, paxByDate, shiftIdByDate, staff, isAbsentOnDay]);
 
   function goDay(dayISO: string) {
     router.push(`/admin/staff/day/${dayISO}`);

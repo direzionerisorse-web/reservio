@@ -444,19 +444,19 @@ export default function StaffDayPlannerPage() {
     return m;
   }, [assignments]);
 
-  function findAssignment(
+  const findAssignment = React.useCallback((
     staffId: string,
     priority: number,
-  ): AssignmentRow | undefined {
+  ): AssignmentRow | undefined => {
     const list = assignmentsByStaff.get(staffId) ?? [];
     return list.find((x) => x.priority === priority);
-  }
+  }, [assignmentsByStaff]);
 
-  function roleNameFromStaffBase(p: Staff): string {
+  const roleNameFromStaffBase = React.useCallback((p: Staff): string => {
     const rid = p.role_id ? String(p.role_id) : "";
     if (rid) return byRole.get(rid)?.name ?? "Staff";
     return "Staff";
-  }
+  }, [byRole]);
 
   function normalizeRoleName(roleText: unknown, fallback: string) {
     const s = String(roleText ?? "").trim();
@@ -796,7 +796,7 @@ export default function StaffDayPlannerPage() {
     }
   }
 
-  function ensureShiftDefaultsForStaff(st: Staff, preset?: DayPreset) {
+  const ensureShiftDefaultsForStaff = React.useCallback((st: Staff, preset?: DayPreset) => {
     const baseRole = roleNameFromStaffBase(st);
     const start_time = preset?.default_start
       ? toHHMM(preset.default_start)
@@ -804,7 +804,7 @@ export default function StaffDayPlannerPage() {
     const end_time = preset?.default_end ? toHHMM(preset.default_end) : "00:00";
     const area_id = preset?.default_area_id ?? null;
     return { baseRole, start_time, end_time, area_id };
-  }
+  }, [roleNameFromStaffBase]);
 
   async function addShift(staffId: string, priority: number, deptId?: string) {
     const st = staff.find((s) => s.id === staffId);
@@ -1348,12 +1348,13 @@ export default function StaffDayPlannerPage() {
     deptIds,
     dateStr,
     expectedPax,
+    ensureShiftDefaultsForStaff,
     findAssignment,
-    minutesBetween,
     presentByStaff,
     presetsByDept,
     roles,
     roleNameFromStaffBase,
+    staff,
     staffByDept,
   ]);
 
