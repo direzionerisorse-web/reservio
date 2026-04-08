@@ -79,6 +79,28 @@ type NoraDeptAssist = {
   }>;
 };
 
+type NoraApplyPreview = {
+  deptId: string;
+  deptName: string;
+  willApplyCount: number;
+  skippedCount: number;
+  fallbackCount: number;
+  strongCount: number;
+  uncoveredCount: number;
+  lines: Array<{
+    staffId: string;
+    fullName: string;
+    role: string;
+    startTime: string;
+    endTime: string;
+    source: "dept_staff" | "role_fallback";
+    confidence: "strong" | "medium";
+    reason: string;
+    status: "apply" | "skip_existing";
+  }>;
+  blockers: string[];
+};
+
 const sb: any = supabase;
 
 function cx(...parts: Array<string | false | null | undefined | 0>) {
@@ -248,6 +270,9 @@ export default function StaffDayPlannerPage() {
   const [advancedOpen, setAdvancedOpen] = useState<Set<string>>(new Set());
   const [openNoraPreview, setOpenNoraPreview] = useState<Record<string, boolean>>(
     {},
+  );
+  const [pendingNoraApply, setPendingNoraApply] = useState<NoraApplyPreview | null>(
+    null,
   );
 
   // “salvataggio” feedback soft
@@ -809,6 +834,52 @@ export default function StaffDayPlannerPage() {
     }
   }
 
+  function buildNoraApplyPreview(deptId: string): NoraApplyPreview | null {
+    const assist = noraAssistByDept.get(deptId);
+    if (!assist) return null;
+
+    const deptName =
+      deptId === "NO_DEPT"
+        ? "Senza reparto"
+        : (byDept.get(deptId)?.name ?? "Reparto");
+    const lines = assist.entries.map((entry) => {
+      const existing = findAssignment(entry.staffId, 0);
+      const status =
+        safeApply && existing ? ("skip_existing" as const) : ("apply" as const);
+      return {
+        staffId: entry.staffId,
+        fullName: entry.fullName,
+        role: entry.role,
+        startTime: entry.startTime,
+        endTime: entry.endTime,
+        source: entry.source,
+        confidence: entry.confidence,
+        reason: entry.reason,
+        status,
+      };
+    });
+    const willApplyCount = lines.filter((line) => line.status === "apply").length;
+    const skippedCount = lines.length - willApplyCount;
+    const fallbackCount = lines.filter(
+      (line) => line.source === "role_fallback" && line.status === "apply",
+    ).length;
+    const strongCount = lines.filter(
+      (line) => line.confidence === "strong" && line.status === "apply",
+    ).length;
+
+    return {
+      deptId,
+      deptName,
+      willApplyCount,
+      skippedCount,
+      fallbackCount,
+      strongCount,
+      uncoveredCount: Math.max(0, assist.needed - assist.entries.length),
+      lines,
+      blockers: assist.blockers,
+    };
+  }
+
   // se arrivi da schedule con ?preset=... applico UNA VOLTA (solo su chi è vuoto, rispettando toggle)
   const appliedUrlPresetRef = useRef<string | null>(null);
   useEffect(() => {
@@ -1302,6 +1373,121 @@ export default function StaffDayPlannerPage() {
           </div>
         )}
 
+        {pendingNoraApply ? (
+          <div className="mt-4 rounded-2xl border border-cyan-400/20 bg-cyan-500/10 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-cyan-100/80">
+                  Conferma Applicazione Nora
+                </div>
+                <div className="mt-1 text-sm font-semibold text-white">
+                  {pendingNoraApply.deptName}
+                </div>
+                <div className="mt-1 text-sm text-cyan-50/90">
+                  {pendingNoraApply.willApplyCount} righe da scrivere ·{" "}
+                  {pendingNoraApply.skippedCount} saltate ·{" "}
+                  {pendingNoraApply.fallbackCount} fallback ·{" "}
+                  {pendingNoraApply.uncoveredCount} buchi residui
+                </div>
+                <div className="mt-1 text-xs text-cyan-100/70">
+                  {pendingNoraApply.strongCount} match forti applicabili
+                  {safeApply
+                    ? " · safe apply attivo"
+                    : " · safe apply disattivato"}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={() => setPendingNoraApply(null)}
+                  className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
+                >
+                  Annulla
+                </button>
+                <button
+                  onClick={() => {
+                    const deptId = pendingNoraApply.deptId;
+                    setPendingNoraApply(null);
+                    applyNoraAssistToDept(deptId);
+                  }}
+                  disabled={busyKey != null || pendingNoraApply.willApplyCount === 0}
+                  className={cx(
+                    "rounded-xl border px-3 py-2 text-sm inline-flex items-center gap-2",
+                    "border-cyan-400/30 bg-cyan-500/15 hover:bg-cyan-500/20",
+                    (busyKey != null || pendingNoraApply.willApplyCount === 0) &&
+                      "opacity-60 cursor-not-allowed",
+                  )}
+                >
+                  <Zap className="h-4 w-4" />
+                  Conferma e applica
+                </button>
+              </div>
+            </div>
+
+            {pendingNoraApply.lines.length ? (
+              <div className="mt-3 grid gap-2">
+                {pendingNoraApply.lines.map((line) => (
+                  <div
+                    key={`confirm:${line.staffId}`}
+                    className="rounded-xl border border-white/10 bg-black/10 px-3 py-2"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-sm font-medium text-white">
+                        {line.fullName}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                        <div
+                          className={cx(
+                            "rounded-full border px-2 py-0.5",
+                            line.status === "apply"
+                              ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-100"
+                              : "border-slate-400/20 bg-white/5 text-slate-300",
+                          )}
+                        >
+                          {line.status === "apply" ? "scrive" : "salta"}
+                        </div>
+                        <div
+                          className={cx(
+                            "rounded-full border px-2 py-0.5",
+                            line.confidence === "strong"
+                              ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-100"
+                              : "border-amber-400/30 bg-amber-500/10 text-amber-100",
+                          )}
+                        >
+                          {line.confidence === "strong"
+                            ? "match forte"
+                            : "fallback controllato"}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="mt-1 text-xs text-slate-300">
+                      {line.role} · {line.startTime} - {line.endTime}
+                    </div>
+                    <div className="mt-1 text-xs text-slate-400">
+                      {line.status === "skip_existing"
+                        ? "Saltato per safe apply: turno gia presente."
+                        : line.reason}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            {pendingNoraApply.blockers.length ? (
+              <div className="mt-3 grid gap-2">
+                {pendingNoraApply.blockers.map((blocker) => (
+                  <div
+                    key={`confirm:blocker:${blocker}`}
+                    className="rounded-xl border border-amber-400/20 bg-amber-500/10 px-3 py-2 text-xs text-amber-50/90"
+                  >
+                    {blocker}
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
         <div className="mt-4 grid gap-4">
           {loading ? (
             <div className={cx(cardClass, "p-6 text-sm text-slate-300")}>
@@ -1371,7 +1557,9 @@ export default function StaffDayPlannerPage() {
 
                       {noraAssist?.entries.length ? (
                         <button
-                          onClick={() => applyNoraAssistToDept(deptId)}
+                          onClick={() =>
+                            setPendingNoraApply(buildNoraApplyPreview(deptId))
+                          }
                           disabled={busyKey != null}
                           className={cx(
                             "rounded-xl border px-3 py-2 text-sm inline-flex items-center gap-2",
