@@ -1126,7 +1126,7 @@ export async function runAssistantOperatorV7(
     taskAgendaDecision.answer &&
     taskAgendaDecision.agenda
   ) {
-    const reply = buildReply(taskAgendaDecision.answer, { type: "none" }, {
+    const reply = buildReply(taskAgendaDecision.answer, taskAgendaDecision.action || { type: "none" }, {
       intent: localParsed,
       uiContext: effective.uiContext
         ? {

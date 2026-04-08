@@ -1,4 +1,4 @@
-import type { ActiveFlow } from "./1_core";
+import type { ActiveFlow, AssistantAction } from "./1_core";
 
 export type TaskAgendaKind =
   | "staff_add_member"
@@ -14,6 +14,7 @@ export type TaskAgendaStep =
   | "awaiting_time_scope"
   | "awaiting_service_moment"
   | "awaiting_planning_basis"
+  | "ready_to_prepare"
   | "awaiting_setup_scope";
 
 export type TaskAgenda = {
@@ -29,6 +30,7 @@ export type TaskAgendaDecision = {
   detected: boolean;
   agenda: TaskAgenda | null;
   answer: string | null;
+  action?: AssistantAction;
   activeFlowType: string | null;
   reason: string;
 };
@@ -64,6 +66,7 @@ function getTaskAgenda(activeFlow?: ActiveFlow | null): TaskAgenda | null {
       "awaiting_time_scope",
       "awaiting_service_moment",
       "awaiting_planning_basis",
+      "ready_to_prepare",
       "awaiting_setup_scope",
     ].includes(step) ||
     !["staff", "reservations", "operations"].includes(topic)
@@ -232,6 +235,47 @@ function readServiceMoment(text: string): TaskAgenda["serviceMoment"] | null {
   return null;
 }
 
+function isStaffPlanningExecuteFollowUp(text: string) {
+  return [
+    /^\bok\b$/,
+    /^\bok preparali\b$/,
+    /^\bpreparali\b$/,
+    /^\bvai\b$/,
+    /^\bvai pure\b$/,
+    /^\bprocedi\b$/,
+    /^\bprocedi pure\b$/,
+    /^\bfalli\b$/,
+    /^\bcreali\b$/,
+  ].some((pattern) => pattern.test(text));
+}
+
+function getLocalIsoDate(base: Date = new Date()) {
+  const y = base.getFullYear();
+  const m = String(base.getMonth() + 1).padStart(2, "0");
+  const d = String(base.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function addLocalDays(baseIso: string, deltaDays: number) {
+  const [y, m, d] = baseIso.split("-").map((value) => Number(value));
+  if (!y || !m || !d) return baseIso;
+  const dt = new Date(y, m - 1, d);
+  dt.setDate(dt.getDate() + deltaDays);
+  return getLocalIsoDate(dt);
+}
+
+function buildStaffPlanningNavigateTarget(timeframe?: TaskAgenda["timeframe"]) {
+  if (timeframe === "today") {
+    return `/admin/staff/schedule?date=${encodeURIComponent(getLocalIsoDate())}`;
+  }
+
+  if (timeframe === "tomorrow") {
+    return `/admin/staff/schedule?date=${encodeURIComponent(addLocalDays(getLocalIsoDate(), 1))}`;
+  }
+
+  return "/admin/staff/schedule";
+}
+
 function buildStaffAddOpenReply() {
   return "Certo. Ti aiuto ad aggiungere il membro nello staff. Il primo passo e aprire la scheda nuovo dipendente. Dimmi solo se vuoi che ti guidi dal primo click.";
 }
@@ -310,6 +354,39 @@ function buildStaffPlanningServiceMomentReply(args: {
   }
 
   return `Perfetto. Restiamo su ${when} ${moment}. Mi dici solo se vuoi costruire i turni sui prenotati gia presenti oppure su una copertura standard?`;
+}
+
+function buildStaffPlanningExecutionReply(args: {
+  timeframe?: TaskAgenda["timeframe"];
+  planningBasis?: TaskAgenda["planningBasis"];
+  serviceMoment?: TaskAgenda["serviceMoment"];
+}) {
+  const when =
+    args.timeframe === "tomorrow"
+      ? "domani"
+      : args.timeframe === "today"
+        ? "oggi"
+        : args.timeframe === "week"
+          ? "questa settimana"
+          : "questo periodo";
+
+  const moment =
+    args.serviceMoment === "lunch"
+      ? "pranzo"
+      : args.serviceMoment === "dinner"
+        ? "sera"
+        : args.serviceMoment === "full_day"
+          ? "tutta la giornata"
+          : "servizio";
+
+  const basis =
+    args.planningBasis === "booked"
+      ? "sui prenotati reali"
+      : args.planningBasis === "standard"
+        ? "su una copertura standard"
+        : "sulla base che hai impostato";
+
+  return `Perfetto. Restiamo su ${when} ${moment} ${basis}. Ti porto nella schermata turni, che qui è il posto giusto per costruirli davvero. La chat ci serve per ragionare, la pagina turni per metterli a terra.`;
 }
 
 function buildRestaurantSetupInitialReply() {
@@ -394,6 +471,32 @@ export function detectTaskAgendaDecision(args: {
   }
 
   if (existingAgenda?.kind === "staff_planning") {
+    const canExecutePlanning =
+      !!existingAgenda.timeframe &&
+      !!existingAgenda.planningBasis &&
+      !!existingAgenda.serviceMoment;
+
+    if (canExecutePlanning && isStaffPlanningExecuteFollowUp(text)) {
+      return {
+        detected: true,
+        agenda: {
+          ...existingAgenda,
+          step: "ready_to_prepare",
+        },
+        answer: buildStaffPlanningExecutionReply({
+          timeframe: existingAgenda.timeframe,
+          planningBasis: existingAgenda.planningBasis,
+          serviceMoment: existingAgenda.serviceMoment,
+        }),
+        action: {
+          type: "navigate",
+          target: buildStaffPlanningNavigateTarget(existingAgenda.timeframe),
+        },
+        activeFlowType: "staff_planning",
+        reason: "staff_planning_execution_agenda_consumed",
+      };
+    }
+
     const timeframe = readTimeframe(text);
     if (timeframe) {
       return {
@@ -420,7 +523,7 @@ export function detectTaskAgendaDecision(args: {
             step:
               existingAgenda.planningBasis === "booked" ||
               existingAgenda.planningBasis === "standard"
-                ? "awaiting_service_moment"
+                ? "ready_to_prepare"
                 : "awaiting_planning_basis",
           },
           answer: buildStaffPlanningServiceMomentReply({

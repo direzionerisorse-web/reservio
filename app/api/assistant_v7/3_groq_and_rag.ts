@@ -1633,7 +1633,7 @@ export async function processUserMessageWithGroqBrain(
   });
 
   if (taskAgendaDecision.detected && taskAgendaDecision.answer && taskAgendaDecision.agenda) {
-    const reply = buildReply(taskAgendaDecision.answer, { type: "none" }, {
+    const reply = buildReply(taskAgendaDecision.answer, taskAgendaDecision.action || { type: "none" }, {
       intent: parsed,
       restaurantId,
       sessionId,
