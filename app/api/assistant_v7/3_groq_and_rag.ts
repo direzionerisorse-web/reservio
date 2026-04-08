@@ -146,6 +146,7 @@ import {
   readTaskState,
   shouldProtectTaskStateFromDetours,
 } from "./assistant_task_state";
+import { enrichStaffPlanningTaskStateWithLiveDemand } from "./assistant_staff_planning_task_bridge";
 import { buildThreadLockDecision } from "./assistant_thread_lock";
 
 // ============================================================
@@ -1611,7 +1612,13 @@ export async function processUserMessageWithGroqBrain(
     uiContext,
     activeFlowType: activeFlowAtStart?.type || null,
   });
-  const activeTaskState = readTaskState(activeFlowAtStart);
+  const initialTaskState = readTaskState(activeFlowAtStart);
+  const activeTaskState = initialTaskState
+    ? await enrichStaffPlanningTaskStateWithLiveDemand({
+        taskState: initialTaskState,
+        restaurantId,
+      })
+    : null;
   const taskStateDetourShieldActive = shouldProtectTaskStateFromDetours({
     taskState: activeTaskState,
     userMessage: normalizedUserMessage,

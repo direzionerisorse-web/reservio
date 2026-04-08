@@ -806,21 +806,60 @@ function buildStaffPlanningStateSummary(taskState: NoraTaskStateV1): string {
   return pieces.join(", ");
 }
 
+function buildStaffPlanningLiveDemandLine(taskState: NoraTaskStateV1): string {
+  const liveDemand =
+    taskState.collectedFacts.liveDemand &&
+    typeof taskState.collectedFacts.liveDemand === "object"
+      ? (taskState.collectedFacts.liveDemand as Record<string, unknown>)
+      : null;
+
+  if (!liveDemand) return "";
+
+  const busiestSlots = Array.isArray(liveDemand.busiestSlots)
+    ? (liveDemand.busiestSlots as Array<Record<string, unknown>>)
+    : [];
+  const topSlot = busiestSlots[0] || null;
+  const topTime =
+    topSlot && typeof topSlot.time === "string" ? topSlot.time.trim() : "";
+  const topGuests =
+    topSlot && typeof topSlot.guests === "number" ? topSlot.guests : null;
+  const pressure =
+    typeof liveDemand.pressure === "string" ? liveDemand.pressure.trim() : "";
+
+  if (topTime && typeof topGuests === "number") {
+    return `Dai prenotati reali di oggi il picco piu forte e alle ${topTime} con ${topGuests} ospiti${pressure ? `, pressione ${pressure}` : ""}.`;
+  }
+
+  const recommendation =
+    typeof liveDemand.recommendation === "string"
+      ? liveDemand.recommendation.trim()
+      : "";
+
+  return recommendation || "";
+}
+
 function buildStaffPlanningContinuationAnswer(taskState: NoraTaskStateV1): string {
   const summary = buildStaffPlanningStateSummary(taskState);
+  const liveDemandLine = buildStaffPlanningLiveDemandLine(taskState);
   const lead = summary
     ? `Restiamo sui turni: ho gia in mano ${summary}.`
     : "Restiamo sui turni.";
 
   if (taskState.pendingQuestions.length > 0) {
-    return `${lead} ${taskState.pendingQuestions[0].question}`;
+    return [lead, liveDemandLine, taskState.pendingQuestions[0].question]
+      .filter(Boolean)
+      .join(" ");
   }
 
   if (taskState.nextUsefulAction.kind === "navigate") {
-    return `${lead} ${taskState.nextUsefulAction.label}`;
+    return [lead, liveDemandLine, taskState.nextUsefulAction.label]
+      .filter(Boolean)
+      .join(" ");
   }
 
-  return `${lead} ${taskState.nextUsefulAction.label}`;
+  return [lead, liveDemandLine, taskState.nextUsefulAction.label]
+    .filter(Boolean)
+    .join(" ");
 }
 
 function buildRestaurantSetupStateSummary(taskState: NoraTaskStateV1): string {
