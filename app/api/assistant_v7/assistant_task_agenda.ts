@@ -331,6 +331,7 @@ function isStaffPlanningPageArrivalFollowUp(text: string) {
 
 function isStaffPlanningDepartmentFollowUp(text: string) {
   return (
+    /\bpartiamo dal reparto\b/.test(text) ||
     /\bper reparto\b/.test(text) ||
     /\bper tutti quell[io] della\b/.test(text) ||
     /\bcambia(re|mo)? reparto\b/.test(text) ||
@@ -685,6 +686,32 @@ function buildStaffPlanningPeopleReply(args: {
   return "Va bene. Teniamo tutta la squadra del blocco. Dimmi solo reparto e fascia e chiudiamo la base.";
 }
 
+function buildStaffPlanningRestartFromDepartmentReply(args: {
+  department?: TaskAgenda["department"];
+  timeRange?: string;
+}) {
+  const dept =
+    args.department === "kitchen"
+      ? "cucina"
+      : args.department === "dining_room"
+        ? "sala"
+        : args.department === "bar"
+          ? "bar"
+          : args.department === "hosting"
+            ? "accoglienza"
+            : "reparto";
+
+  if (args.department && args.timeRange) {
+    return `Va bene, ripartiamo da ${dept}. Al momento la base che abbiamo e ${args.timeRange}. Da qui possiamo distribuire aperture, chiusure e appoggi senza uscire dai turni.`;
+  }
+
+  if (args.department) {
+    return `Va bene, ripartiamo da ${dept}. Dimmi la fascia oraria che vuoi tenere e chiudiamo la base del blocco.`;
+  }
+
+  return "Va bene, ripartiamo dal reparto. Dimmi quale vuoi impostare e poi chiudiamo fascia, persone e ruoli.";
+}
+
 function buildRestaurantSetupInitialReply() {
   return "Sì, ti aiuto a impostare la base del ristorante. Partiamo da una cosa sola: vuoi sistemare prima anagrafica del locale, sale e tavoli, orari e prenotazioni oppure staff?";
 }
@@ -780,6 +807,25 @@ export function detectTaskAgendaDecision(args: {
       !!existingAgenda.timeframe &&
       !!existingAgenda.planningBasis &&
       !!existingAgenda.serviceMoment;
+
+    if (/\bpartiamo dal reparto\b/.test(text)) {
+      return {
+        detected: true,
+        agenda: {
+          ...existingAgenda,
+          step:
+            canExecutePlanning || existingAgenda.step === "ready_to_prepare"
+              ? "ready_to_prepare"
+              : existingAgenda.step,
+        },
+        answer: buildStaffPlanningRestartFromDepartmentReply({
+          department: departmentFromMessage || existingAgenda.department,
+          timeRange: timeRangeFromMessage || existingAgenda.timeRange,
+        }),
+        activeFlowType: "staff_planning",
+        reason: "staff_planning_restart_from_department_consumed",
+      };
+    }
 
     if (/^\btutte\b$|^\btutti\b$|^\btutti loro\b$|^\btutta la squadra\b$/.test(text)) {
       return {
