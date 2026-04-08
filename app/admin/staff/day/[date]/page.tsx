@@ -58,6 +58,22 @@ type DayPreset = {
   default_area_id: string | null;
 };
 
+type NoraDeptAssist = {
+  targetTeamSize: number;
+  alreadyAssigned: number;
+  movableAvailable: number;
+  needed: number;
+  summary: string;
+  entries: Array<{
+    staffId: string;
+    fullName: string;
+    role: string;
+    startTime: string;
+    endTime: string;
+    areaId: string | null;
+  }>;
+};
+
 const sb: any = supabase;
 
 function cx(...parts: Array<string | false | null | undefined | 0>) {
@@ -123,6 +139,25 @@ function formatItDay(iso: string) {
   } catch {
     return iso;
   }
+}
+
+function suggestDeptHeadcount(deptName: string, expectedPax: number) {
+  const text = deptName.trim().toLowerCase();
+  if (text.includes("sala") || text.includes("dining")) {
+    if (expectedPax >= 50) return 4;
+    if (expectedPax >= 25) return 3;
+    return 2;
+  }
+  if (text.includes("cucina") || text.includes("kitchen")) {
+    if (expectedPax >= 50) return 3;
+    if (expectedPax >= 25) return 2;
+    return 1;
+  }
+  if (text.includes("bar") || text.includes("accoglienza") || text.includes("host")) {
+    if (expectedPax >= 35) return 2;
+    return 1;
+  }
+  return expectedPax >= 30 ? 2 : 1;
 }
 
 async function probeFirstWorkingColumn(
@@ -701,6 +736,40 @@ export default function StaffDayPlannerPage() {
     }
   }
 
+  async function applyNoraAssistToDept(deptId: string) {
+    if (!restaurantId || !shiftId) return;
+
+    const assist = noraAssistByDept.get(deptId);
+    if (!assist || assist.entries.length === 0) {
+      setErr("Nora non vede ancora una bozza applicabile su questo reparto.");
+      return;
+    }
+
+    setBusyKey(`nora:${deptId}`);
+    setErr(null);
+
+    try {
+      for (const entry of assist.entries) {
+        const existing = findAssignment(entry.staffId, 0);
+        if (safeApply && existing) continue;
+
+        await upsertAssignment(entry.staffId, 0, {
+          role: entry.role,
+          start_time: entry.startTime,
+          end_time: entry.endTime,
+          area_id: entry.areaId,
+          notes: "Bozza Nora",
+        });
+      }
+    } catch (e: any) {
+      if (process.env.NODE_ENV !== "production") console.error(e);
+      setErr("Non sono riuscito ad applicare la bozza Nora. Riprova.");
+    } finally {
+      setBusyKey(null);
+      scheduleQuietRefresh();
+    }
+  }
+
   // se arrivi da schedule con ?preset=... applico UNA VOLTA (solo su chi è vuoto, rispettando toggle)
   const appliedUrlPresetRef = useRef<string | null>(null);
   useEffect(() => {
@@ -742,6 +811,80 @@ export default function StaffDayPlannerPage() {
       plannedHours: plannedMinutes / 60,
     };
   }, [assignments, presentByStaff, expectedPax]);
+
+  const noraAssistByDept = useMemo(() => {
+    const result = new Map<string, NoraDeptAssist>();
+
+    for (const deptId of deptIds) {
+      const deptName =
+        deptId === "NO_DEPT"
+          ? "Senza reparto"
+          : (byDept.get(deptId)?.name ?? "Reparto");
+      const people = staffByDept.get(deptId) ?? [];
+      const preset = presetsByDept.get(deptId)?.[0];
+      const targetTeamSize = suggestDeptHeadcount(deptName, expectedPax);
+
+      const assignedPeople = people.filter((person) => {
+        const a0 = findAssignment(person.id, 0);
+        const a1 = findAssignment(person.id, 1);
+        const ok0 = a0
+          ? minutesBetween(
+              toHHMM(a0.start_time ?? "00:00"),
+              toHHMM(a0.end_time ?? "00:00"),
+            ) > 0
+          : false;
+        const ok1 = a1
+          ? minutesBetween(
+              toHHMM(a1.start_time ?? "00:00"),
+              toHHMM(a1.end_time ?? "00:00"),
+            ) > 0
+          : false;
+        return ok0 || ok1;
+      });
+
+      const movablePeople = people.filter(
+        (person) =>
+          !absencesByStaff.has(person.id) &&
+          !assignedPeople.some((assigned) => assigned.id === person.id),
+      );
+
+      const needed = Math.max(0, targetTeamSize - assignedPeople.length);
+      const entries = movablePeople.slice(0, needed).map((person) => {
+        const def = ensureShiftDefaultsForStaff(person, preset);
+        return {
+          staffId: person.id,
+          fullName: person.display_name,
+          role: def.baseRole,
+          startTime: def.start_time,
+          endTime: def.end_time,
+          areaId: def.area_id,
+        };
+      });
+
+      result.set(deptId, {
+        targetTeamSize,
+        alreadyAssigned: assignedPeople.length,
+        movableAvailable: movablePeople.length,
+        needed,
+        summary:
+          needed > 0
+            ? `Nora chiuderebbe ${deptName} a ${targetTeamSize} persone: ${assignedPeople.length} gia coperte, ${Math.min(movablePeople.length, needed)} applicabili ora.`
+            : `${deptName} e gia in tenuta per la base Nora di ${targetTeamSize} persone.`,
+        entries,
+      });
+    }
+
+    return result;
+  }, [
+    absencesByStaff,
+    byDept,
+    deptIds,
+    expectedPax,
+    findAssignment,
+    minutesBetween,
+    presetsByDept,
+    staffByDept,
+  ]);
 
   const containerClass =
     "min-h-screen bg-slate-950 text-slate-50 selection:bg-emerald-400/30";
@@ -989,6 +1132,7 @@ export default function StaffDayPlannerPage() {
                   : (byDept.get(deptId)?.name ?? "Reparto");
               const people = staffByDept.get(deptId) ?? [];
               const presets = presetsByDept.get(deptId) ?? [];
+              const noraAssist = noraAssistByDept.get(deptId) ?? null;
 
               // mini stats reparto
               const headcount = people.length;
@@ -1031,6 +1175,33 @@ export default function StaffDayPlannerPage() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                      {noraAssist ? (
+                        <div className="rounded-xl border border-cyan-400/20 bg-cyan-500/10 px-3 py-2">
+                          <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-cyan-100/80">
+                            Nora
+                          </div>
+                          <div className="mt-1 text-xs text-cyan-50/90">
+                            {noraAssist.summary}
+                          </div>
+                        </div>
+                      ) : null}
+
+                      {noraAssist?.entries.length ? (
+                        <button
+                          onClick={() => applyNoraAssistToDept(deptId)}
+                          disabled={busyKey != null}
+                          className={cx(
+                            "rounded-xl border px-3 py-2 text-sm inline-flex items-center gap-2",
+                            "border-cyan-400/30 bg-cyan-500/10 hover:bg-cyan-500/15",
+                            busyKey != null && "opacity-60 cursor-not-allowed",
+                          )}
+                          title="Applica solo la bozza Nora suggerita per questo reparto"
+                        >
+                          <Zap className="h-4 w-4" />
+                          Applica bozza Nora
+                        </button>
+                      ) : null}
+
                       {presets.length > 0 ? (
                         presets.map((p) => (
                           <button
