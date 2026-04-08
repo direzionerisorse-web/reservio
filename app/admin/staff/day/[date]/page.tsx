@@ -63,6 +63,7 @@ type NoraDeptAssist = {
   alreadyAssigned: number;
   movableAvailable: number;
   needed: number;
+  sourceMode: "backend_first" | "local_fallback" | "local_only";
   summary: string;
   previewSummary: string;
   blockers: string[];
@@ -1235,6 +1236,12 @@ export default function StaffDayPlannerPage() {
       });
       const entries =
         backendMatches.length > 0 ? backendMatches.slice(0, needed) : localEntries;
+      const sourceMode =
+        backendMatches.length > 0
+          ? ("backend_first" as const)
+          : backendNoraDraft?.ready && backendNoraDraft.department === deptKind
+            ? ("local_fallback" as const)
+            : ("local_only" as const);
       const strongCount = entries.filter((entry) => entry.confidence === "strong").length;
       const mediumCount = entries.length - strongCount;
       const blockers: string[] = [];
@@ -1260,6 +1267,7 @@ export default function StaffDayPlannerPage() {
         alreadyAssigned: assignedPeople.length,
         movableAvailable: candidatePool.length,
         needed,
+        sourceMode,
         summary:
           needed > 0
             ? `Nora chiuderebbe ${deptName} a ${targetTeamSize} persone: ${assignedPeople.length} gia coperte, ${entries.length} applicabili ora e ${Math.max(0, needed - entries.length)} ancora da coprire.`
@@ -1291,6 +1299,42 @@ export default function StaffDayPlannerPage() {
     roleNameFromStaffBase,
     staffByDept,
   ]);
+
+  const noraTelemetry = useMemo(() => {
+    const assists = deptIds
+      .map((deptId) => noraAssistByDept.get(deptId))
+      .filter((assist): assist is NoraDeptAssist => !!assist);
+
+    const backendFirst = assists.filter(
+      (assist) => assist.sourceMode === "backend_first",
+    ).length;
+    const localFallback = assists.filter(
+      (assist) => assist.sourceMode === "local_fallback",
+    ).length;
+    const localOnly = assists.filter(
+      (assist) => assist.sourceMode === "local_only",
+    ).length;
+    const withBlockers = assists.filter((assist) => {
+      const blockerLines = assist.blockers.filter(
+        (line) =>
+          !line.startsWith("Fonte: flow attivo Nora strutturale.") &&
+          !line.startsWith(
+            "Flow Nora presente ma non risolto completamente sul planner:",
+          ),
+      );
+      return blockerLines.length > 0;
+    }).length;
+    const readyToApply = assists.filter((assist) => assist.entries.length > 0).length;
+
+    return {
+      totalDepts: assists.length,
+      backendFirst,
+      localFallback,
+      localOnly,
+      withBlockers,
+      readyToApply,
+    };
+  }, [deptIds, noraAssistByDept]);
 
   const containerClass =
     "min-h-screen bg-slate-950 text-slate-50 selection:bg-emerald-400/30";
@@ -1516,6 +1560,51 @@ export default function StaffDayPlannerPage() {
             <div className="text-xs text-slate-400">
               {kpi.plannedHours.toFixed(1)}h pianificate
             </div>
+          </div>
+        </div>
+
+        <div className="mt-4 rounded-2xl border border-cyan-400/20 bg-cyan-500/10 p-4">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-cyan-100/80">
+            Nora Telemetry
+          </div>
+          <div className="mt-2 grid grid-cols-1 gap-3 md:grid-cols-5">
+            <div className="rounded-xl border border-white/10 bg-black/10 px-3 py-2">
+              <div className="text-[11px] text-cyan-100/70">Backend-first</div>
+              <div className="mt-1 text-lg font-semibold text-white">
+                {noraTelemetry.backendFirst}
+                <span className="ml-1 text-xs font-normal text-cyan-100/60">
+                  / {noraTelemetry.totalDepts}
+                </span>
+              </div>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-black/10 px-3 py-2">
+              <div className="text-[11px] text-cyan-100/70">Fallback locale</div>
+              <div className="mt-1 text-lg font-semibold text-white">
+                {noraTelemetry.localFallback}
+              </div>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-black/10 px-3 py-2">
+              <div className="text-[11px] text-cyan-100/70">Solo locale</div>
+              <div className="mt-1 text-lg font-semibold text-white">
+                {noraTelemetry.localOnly}
+              </div>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-black/10 px-3 py-2">
+              <div className="text-[11px] text-cyan-100/70">Con blocker</div>
+              <div className="mt-1 text-lg font-semibold text-white">
+                {noraTelemetry.withBlockers}
+              </div>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-black/10 px-3 py-2">
+              <div className="text-[11px] text-cyan-100/70">Bozze applicabili</div>
+              <div className="mt-1 text-lg font-semibold text-white">
+                {noraTelemetry.readyToApply}
+              </div>
+            </div>
+          </div>
+          <div className="mt-2 text-xs text-cyan-50/75">
+            Lettura rapida del giorno: quanto Nora usa il flow strutturale, dove
+            cade in fallback locale e quanti reparti restano ancora con vincoli aperti.
           </div>
         </div>
 
