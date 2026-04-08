@@ -1026,12 +1026,30 @@ function buildStaffPlanningDraftLine(taskState: NoraTaskStateV1): string {
     .filter(Boolean)
     .slice(0, 2)
     .join("; ");
+  const assignmentStatus =
+    draft.assignmentStatus && typeof draft.assignmentStatus === "object"
+      ? (draft.assignmentStatus as Record<string, unknown>)
+      : null;
+  const statusSummary =
+    assignmentStatus && typeof assignmentStatus.summary === "string"
+      ? assignmentStatus.summary.trim()
+      : "";
+  const uncoveredRoles =
+    assignmentStatus && Array.isArray(assignmentStatus.uncoveredRoles)
+      ? (assignmentStatus.uncoveredRoles as unknown[])
+          .filter((item) => typeof item === "string" && item.trim())
+          .map((item) => String(item).trim())
+          .slice(0, 2)
+          .join(", ")
+      : "";
 
   return [
     summary,
     blockSentence,
     rolePreview ? `Ruoli base: ${rolePreview}.` : "",
     assignmentPreview ? `Pre-assegnazione: ${assignmentPreview}.` : "",
+    statusSummary,
+    uncoveredRoles ? `Buchi aperti: ${uncoveredRoles}.` : "",
   ]
     .filter(Boolean)
     .join(" ");

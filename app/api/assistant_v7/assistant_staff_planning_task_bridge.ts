@@ -60,6 +60,15 @@ type StaffPlanningLiveDemandSnapshot = {
       coverage: "full_block" | "opening" | "peak" | "closing";
       source: "existing_assignment" | "available_staff";
     }>;
+    assignmentStatus?: {
+      alreadyAssignedCount: number;
+      movableCount: number;
+      uncoveredCount: number;
+      preservedAssignments: string[];
+      movableCandidates: string[];
+      uncoveredRoles: string[];
+      summary: string;
+    };
   };
   staffingReality?: {
     serviceDate: string;
@@ -593,6 +602,32 @@ function buildStaffingDraft(args: {
                 : ("full_block" as const),
             source: "available_staff" as const,
           }));
+  const alreadyAssignedCount = existingAssigned.length;
+  const movableCandidates = (args.staffingReality?.unassignedAvailableStaffMembers || [])
+    .slice(0, 3)
+    .map((item) => item.fullName)
+    .filter(Boolean);
+  const movableCount = movableCandidates.length;
+  const uncoveredCount = Math.max(0, peakHeadcount - alreadyAssignedCount - movableCount);
+  const uncoveredRoles = roles
+    .flatMap((item) => Array.from({ length: item.count }).map(() => item.role))
+    .slice(alreadyAssignedCount + movableCount, alreadyAssignedCount + movableCount + uncoveredCount);
+  const assignmentStatus = {
+    alreadyAssignedCount,
+    movableCount,
+    uncoveredCount,
+    preservedAssignments: existingAssigned.map((item) => item.fullName),
+    movableCandidates,
+    uncoveredRoles,
+    summary:
+      uncoveredCount > 0
+        ? `Terrei ${alreadyAssignedCount} gia assegnati, posso muovere ${movableCount} persone e resta un buco di ${uncoveredCount}.`
+        : movableCount > 0
+          ? `Terrei ${alreadyAssignedCount} gia assegnati e posso completare la base con ${movableCount} persone libere.`
+          : alreadyAssignedCount > 0
+            ? `La base poggia gia su ${alreadyAssignedCount} persone assegnate.`
+            : "Non vedo ancora persone gia agganciate su questo blocco.",
+  };
 
   if (useSplit) {
     return {
@@ -626,6 +661,7 @@ function buildStaffingDraft(args: {
       ],
       roles,
       suggestedAssignments,
+      assignmentStatus,
     } satisfies NonNullable<StaffPlanningLiveDemandSnapshot["staffingDraft"]>;
   }
 
@@ -644,6 +680,7 @@ function buildStaffingDraft(args: {
     ],
     roles,
     suggestedAssignments,
+    assignmentStatus,
   } satisfies NonNullable<StaffPlanningLiveDemandSnapshot["staffingDraft"]>;
 }
 
