@@ -14,6 +14,8 @@ jobs:
     runs-on: ubuntu-22.04
 
     env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
       # Supabase (serve in build/prerender su GitHub Actions)
       NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
@@ -24,15 +26,15 @@ jobs:
       NEXT_TELEMETRY_DISABLED: "1"
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 1
           submodules: false
           lfs: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
 
       # IMPORTANT: installa anche devDependencies (eslint ecc.)
