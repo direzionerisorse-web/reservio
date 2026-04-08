@@ -53,6 +53,13 @@ type StaffPlanningLiveDemandSnapshot = {
       department: string;
       coverage: "full_block" | "opening" | "peak" | "closing";
     }>;
+    suggestedAssignments?: Array<{
+      fullName: string;
+      role: string;
+      blockLabel: string;
+      coverage: "full_block" | "opening" | "peak" | "closing";
+      source: "existing_assignment" | "available_staff";
+    }>;
   };
   staffingReality?: {
     serviceDate: string;
@@ -64,6 +71,26 @@ type StaffPlanningLiveDemandSnapshot = {
     departmentAvailableStaff?: number;
     departmentAssignedStaff?: number;
     shortageAgainstProposal: number;
+    availableStaffMembers: Array<{
+      id: string;
+      fullName: string;
+      department?: string;
+      role?: string;
+    }>;
+    assignedStaffMembers: Array<{
+      id: string;
+      fullName: string;
+      role?: string;
+      startTime?: string;
+      endTime?: string;
+      priority?: number;
+    }>;
+    unassignedAvailableStaffMembers: Array<{
+      id: string;
+      fullName: string;
+      department?: string;
+      role?: string;
+    }>;
   };
   directorAlert: {
     shouldEscalate: boolean;
@@ -509,6 +536,7 @@ function buildStaffingDraft(args: {
   department?: string;
   proposedCoverage: StaffPlanningLiveDemandSnapshot["proposedCoverage"];
   correctiveAdjustment?: StaffPlanningLiveDemandSnapshot["correctiveAdjustment"];
+  staffingReality?: StaffPlanningLiveDemandSnapshot["staffingReality"];
 }) {
   const parsedRange = parseTimeRange(args.timeRange);
   const fallbackRange = defaultTimeRangeForServiceMoment(args.serviceMoment);
@@ -528,6 +556,43 @@ function buildStaffingDraft(args: {
     teamSize: peakHeadcount,
     strategy,
   });
+  const existingAssigned =
+    args.staffingReality?.assignedStaffMembers
+      .filter((item) => item.fullName)
+      .slice(0, Math.min(peakHeadcount, 3))
+      .map((item) => ({
+        fullName: item.fullName,
+        role: item.role || "presidio turno",
+        blockLabel: "presidio gia assegnato",
+        coverage: "full_block" as const,
+        source: "existing_assignment" as const,
+      })) || [];
+  const suggestedAssignments =
+    existingAssigned.length > 0
+      ? existingAssigned
+      : (args.staffingReality?.unassignedAvailableStaffMembers || [])
+          .slice(0, Math.min(peakHeadcount, 3))
+          .map((item, index) => ({
+            fullName: item.fullName,
+            role: roles[index]?.role || item.role || "supporto servizio",
+            blockLabel:
+              strategy === "split_shift_blocks"
+                ? index === 0
+                  ? "apertura"
+                  : index === 1
+                    ? "picco"
+                    : "chiusura"
+                : "blocco unico",
+            coverage:
+              strategy === "split_shift_blocks"
+                ? index === 0
+                  ? ("opening" as const)
+                  : index === 1
+                    ? ("peak" as const)
+                    : ("closing" as const)
+                : ("full_block" as const),
+            source: "available_staff" as const,
+          }));
 
   if (useSplit) {
     return {
@@ -560,6 +625,7 @@ function buildStaffingDraft(args: {
         },
       ],
       roles,
+      suggestedAssignments,
     } satisfies NonNullable<StaffPlanningLiveDemandSnapshot["staffingDraft"]>;
   }
 
@@ -577,6 +643,7 @@ function buildStaffingDraft(args: {
       },
     ],
     roles,
+    suggestedAssignments,
   } satisfies NonNullable<StaffPlanningLiveDemandSnapshot["staffingDraft"]>;
 }
 
@@ -589,10 +656,10 @@ async function fetchStaffingReality(args: {
   const sb = sbAdminOrNull();
   if (!sb) return null;
 
-  const [staffRes, absRes, assignRes, deptRes] = await Promise.all([
+  const [staffRes, absRes, assignRes, deptRes, rolesRes] = await Promise.all([
     sb
       .from("staff_people")
-      .select("id, department_id, is_active")
+      .select("id, full_name, department_id, role_id, job_title, is_active")
       .eq("restaurant_id", args.restaurantId)
       .eq("is_active", true),
     sb
@@ -603,11 +670,15 @@ async function fetchStaffingReality(args: {
       .gte("date_to", args.serviceDate),
     sb
       .from("service_shift_assignments")
-      .select("staff_id")
+      .select("staff_id, role, start_time, end_time, priority")
       .eq("restaurant_id", args.restaurantId)
       .eq("service_date", args.serviceDate),
     sb
       .from("ops_departments")
+      .select("id, name")
+      .eq("restaurant_id", args.restaurantId),
+    sb
+      .from("ops_roles")
       .select("id, name")
       .eq("restaurant_id", args.restaurantId),
   ]);
@@ -616,6 +687,7 @@ async function fetchStaffingReality(args: {
   const absenceRows = Array.isArray(absRes.data) ? absRes.data : [];
   const assignmentRows = Array.isArray(assignRes.data) ? assignRes.data : [];
   const departmentRows = Array.isArray(deptRes.data) ? deptRes.data : [];
+  const roleRows = Array.isArray(rolesRes.data) ? rolesRes.data : [];
 
   const absentIds = new Set(
     absenceRows.map((row: any) => String(row?.staff_id || "").trim()).filter(Boolean),
@@ -624,11 +696,15 @@ async function fetchStaffingReality(args: {
     assignmentRows.map((row: any) => String(row?.staff_id || "").trim()).filter(Boolean),
   );
   const deptIdByKind = new Map<string, string>();
+  const departmentNameById = new Map<string, string>();
+  const roleNameById = new Map<string, string>();
+  const assignmentByStaffId = new Map<string, any>();
 
   for (const row of departmentRows as any[]) {
     const id = String(row?.id || "").trim();
     const name = String(row?.name || "").trim();
     if (!id || !name) continue;
+    departmentNameById.set(id, name);
     for (const kind of ["dining_room", "kitchen", "bar", "hosting"]) {
       if (matchesDepartmentKind(name, kind) && !deptIdByKind.has(kind)) {
         deptIdByKind.set(kind, id);
@@ -636,10 +712,65 @@ async function fetchStaffingReality(args: {
     }
   }
 
+  for (const row of roleRows as any[]) {
+    const id = String(row?.id || "").trim();
+    const name = String(row?.name || "").trim();
+    if (!id || !name) continue;
+    roleNameById.set(id, name);
+  }
+
+  for (const row of assignmentRows as any[]) {
+    const staffId = String(row?.staff_id || "").trim();
+    if (!staffId || assignmentByStaffId.has(staffId)) continue;
+    assignmentByStaffId.set(staffId, row);
+  }
+
   const departmentKind = normalizeDepartmentKind(args.department);
   const departmentId = deptIdByKind.get(departmentKind);
   const activeStaff = staffRows.length;
   const availableRows = staffRows.filter((row: any) => !absentIds.has(String(row?.id || "")));
+  const availableStaffMembers = availableRows
+    .map((row: any) => ({
+      id: String(row?.id || "").trim(),
+      fullName: String(row?.full_name || "").trim() || "Persona staff",
+      department: departmentNameById.get(String(row?.department_id || "").trim()) || undefined,
+      role:
+        String(row?.job_title || "").trim() ||
+        roleNameById.get(String(row?.role_id || "").trim()) ||
+        undefined,
+    }))
+    .filter((row) => row.id);
+  const assignedStaffMembers = availableRows
+    .filter((row: any) => assignedIds.has(String(row?.id || "")))
+    .map((row: any) => {
+      const assignment = assignmentByStaffId.get(String(row?.id || "").trim());
+      return {
+        id: String(row?.id || "").trim(),
+        fullName: String(row?.full_name || "").trim() || "Persona staff",
+        role:
+          String(assignment?.role || "").trim() ||
+          String(row?.job_title || "").trim() ||
+          roleNameById.get(String(row?.role_id || "").trim()) ||
+          undefined,
+        startTime: String(assignment?.start_time || "").trim() || undefined,
+        endTime: String(assignment?.end_time || "").trim() || undefined,
+        priority:
+          typeof assignment?.priority === "number" ? assignment.priority : undefined,
+      };
+    })
+    .filter((row) => row.id);
+  const unassignedAvailableStaffMembers = availableRows
+    .filter((row: any) => !assignedIds.has(String(row?.id || "")))
+    .map((row: any) => ({
+      id: String(row?.id || "").trim(),
+      fullName: String(row?.full_name || "").trim() || "Persona staff",
+      department: departmentNameById.get(String(row?.department_id || "").trim()) || undefined,
+      role:
+        String(row?.job_title || "").trim() ||
+        roleNameById.get(String(row?.role_id || "").trim()) ||
+        undefined,
+    }))
+    .filter((row) => row.id);
   const departmentAvailableStaff =
     departmentId
       ? availableRows.filter((row: any) => String(row?.department_id || "") === departmentId).length
@@ -668,6 +799,9 @@ async function fetchStaffingReality(args: {
       0,
       args.proposedCoverageTeamSize - availableRows.length,
     ),
+    availableStaffMembers,
+    assignedStaffMembers,
+    unassignedAvailableStaffMembers,
   };
 }
 
@@ -755,6 +889,7 @@ export async function enrichStaffPlanningTaskStateWithLiveDemand(args: {
         department,
         proposedCoverage,
         correctiveAdjustment,
+        staffingReality: staffingReality || undefined,
       }),
       staffingReality: staffingReality || undefined,
       directorAlert: buildDirectorAlert({
@@ -886,6 +1021,7 @@ export async function enrichStaffPlanningTaskStateWithLiveDemand(args: {
       department,
       proposedCoverage,
       correctiveAdjustment,
+      staffingReality: staffingReality || undefined,
     }),
     staffingReality: staffingReality || undefined,
     directorAlert: buildDirectorAlert({

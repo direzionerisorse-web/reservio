@@ -1010,8 +1010,29 @@ function buildStaffPlanningDraftLine(taskState: NoraTaskStateV1): string {
     blockLabel && blockStart && blockEnd && headcount !== null
       ? `${blockLabel}: ${blockStart} - ${blockEnd} con ${headcount} persone.`
       : "";
+  const suggestedAssignments = Array.isArray(draft.suggestedAssignments)
+    ? (draft.suggestedAssignments as Array<Record<string, unknown>>)
+    : [];
+  const assignmentPreview = suggestedAssignments
+    .map((item) => {
+      const fullName =
+        typeof item.fullName === "string" ? item.fullName.trim() : "";
+      const role = typeof item.role === "string" ? item.role.trim() : "";
+      const block =
+        typeof item.blockLabel === "string" ? item.blockLabel.trim() : "";
+      if (!fullName) return "";
+      return `${fullName}${role ? ` come ${role}` : ""}${block ? ` su ${block}` : ""}`;
+    })
+    .filter(Boolean)
+    .slice(0, 2)
+    .join("; ");
 
-  return [summary, blockSentence, rolePreview ? `Ruoli base: ${rolePreview}.` : ""]
+  return [
+    summary,
+    blockSentence,
+    rolePreview ? `Ruoli base: ${rolePreview}.` : "",
+    assignmentPreview ? `Pre-assegnazione: ${assignmentPreview}.` : "",
+  ]
     .filter(Boolean)
     .join(" ");
 }
