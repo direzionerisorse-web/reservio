@@ -137,6 +137,16 @@ function inferAgendaFromActiveFlow(activeFlow?: ActiveFlow | null): TaskAgenda |
   return null;
 }
 
+function inferAgendaFromUiContext(uiContext?: AssistantUiContext | null): TaskAgenda | null {
+  if (!isOnStaffSchedule(uiContext)) return null;
+
+  return {
+    kind: "staff_planning",
+    step: "awaiting_time_scope",
+    topic: "staff",
+  };
+}
+
 function isStaffAddInitial(text: string) {
   return (
     (/\b(aggiunger|aggiungere|inserire|caricare|creare)\b/.test(text) &&
@@ -236,7 +246,7 @@ function hasPlanningScopeAll(text: string) {
 function readServiceMoment(text: string): TaskAgenda["serviceMoment"] | null {
   if (/\btutta la giornata\b|\bgiornata intera\b/.test(text)) return "full_day";
   if (/\bpranzo\b/.test(text)) return "lunch";
-  if (/\bsera\b/.test(text) || /\bcena\b/.test(text)) return "dinner";
+  if (/\bsera\b/.test(text) || /\bcena\b/.test(text) || /\bserale\b/.test(text)) return "dinner";
   return null;
 }
 
@@ -260,6 +270,7 @@ function isStaffPlanningPageArrivalFollowUp(text: string) {
     /\bnon hai ancora scritto nulla\b/,
     /\bmi hai portato nella pagina\b/,
     /\bsiamo nella pagina\b/,
+    /\bti ho gia scritto\b/,
     /^\be adesso\b$/,
     /^\bora\b$/,
     /^\bok e ora\b$/,
@@ -484,7 +495,13 @@ export function detectTaskAgendaDecision(args: {
   const existingAgenda =
     getTaskAgenda(args.activeFlow) ||
     inferAgendaFromPendingContract(args.activeFlow) ||
-    inferAgendaFromActiveFlow(args.activeFlow);
+    inferAgendaFromActiveFlow(args.activeFlow) ||
+    inferAgendaFromUiContext(args.uiContext);
+
+  const timeframeFromMessage = readTimeframe(text);
+  const planningBasisBooked = hasPlanningBasisBooked(text);
+  const planningBasisStandard = hasPlanningBasisStandard(text);
+  const serviceMomentFromMessage = readServiceMoment(text);
 
   if (existingAgenda?.kind === "staff_add_member") {
     if (existingAgenda.step === "awaiting_open" && isStaffFirstClickFollowUp(text)) {
@@ -586,23 +603,56 @@ export function detectTaskAgendaDecision(args: {
       };
     }
 
-    const timeframe = readTimeframe(text);
-    if (timeframe) {
+    if (timeframeFromMessage) {
+      const maybeAgenda: TaskAgenda = {
+        ...existingAgenda,
+        timeframe: timeframeFromMessage,
+        planningBasis: planningBasisBooked
+          ? "booked"
+          : planningBasisStandard
+            ? "standard"
+            : existingAgenda.planningBasis,
+        serviceMoment: serviceMomentFromMessage || existingAgenda.serviceMoment,
+        step:
+          (planningBasisBooked || planningBasisStandard || existingAgenda.planningBasis) &&
+          (serviceMomentFromMessage || existingAgenda.serviceMoment)
+            ? "ready_to_prepare"
+            : (planningBasisBooked || planningBasisStandard || existingAgenda.planningBasis)
+              ? "awaiting_service_moment"
+              : timeframeFromMessage === "week"
+                ? "awaiting_planning_basis"
+                : "awaiting_service_moment",
+      };
+
+      if (maybeAgenda.planningBasis && maybeAgenda.serviceMoment) {
+        return {
+          detected: true,
+          agenda: maybeAgenda,
+          answer: buildStaffPlanningServiceMomentReply({
+            timeframe: maybeAgenda.timeframe,
+            planningBasis: maybeAgenda.planningBasis,
+            serviceMoment: maybeAgenda.serviceMoment,
+          }),
+          activeFlowType: "staff_planning",
+          reason: "staff_planning_compound_timeframe_agenda_consumed",
+        };
+      }
+
       return {
         detected: true,
-        agenda: {
-          ...existingAgenda,
-          step: timeframe === "week" ? "awaiting_planning_basis" : "awaiting_service_moment",
-          timeframe,
-        },
-        answer: buildStaffPlanningTimeframeReply(timeframe),
+        agenda: maybeAgenda,
+        answer: buildStaffPlanningTimeframeReply(timeframeFromMessage),
         activeFlowType: "staff_planning",
         reason: "staff_planning_timeframe_agenda_consumed",
       };
     }
 
-    if (existingAgenda.step === "awaiting_service_moment") {
-      const serviceMoment = readServiceMoment(text);
+    if (
+      existingAgenda.step === "awaiting_service_moment" ||
+      existingAgenda.step === "awaiting_time_scope" ||
+      existingAgenda.step === "awaiting_planning_basis"
+    ) {
+      const serviceMoment = serviceMomentFromMessage;
       if (serviceMoment) {
         return {
           detected: true,
@@ -610,14 +660,29 @@ export function detectTaskAgendaDecision(args: {
             ...existingAgenda,
             serviceMoment,
             step:
+              planningBasisBooked ||
+              planningBasisStandard ||
               existingAgenda.planningBasis === "booked" ||
               existingAgenda.planningBasis === "standard"
                 ? "ready_to_prepare"
-                : "awaiting_planning_basis",
+                : existingAgenda.timeframe === "week"
+                  ? "awaiting_planning_basis"
+                  : "awaiting_time_scope",
+            planningBasis: planningBasisBooked
+              ? "booked"
+              : planningBasisStandard
+                ? "standard"
+                : existingAgenda.planningBasis,
+            timeframe: timeframeFromMessage || existingAgenda.timeframe,
           },
           answer: buildStaffPlanningServiceMomentReply({
-            timeframe: existingAgenda.timeframe,
-            planningBasis: existingAgenda.planningBasis,
+            timeframe: timeframeFromMessage || existingAgenda.timeframe,
+            planningBasis:
+              planningBasisBooked
+                ? "booked"
+                : planningBasisStandard
+                  ? "standard"
+                  : existingAgenda.planningBasis,
             serviceMoment,
           }),
           activeFlowType: "staff_planning",
@@ -626,7 +691,7 @@ export function detectTaskAgendaDecision(args: {
       }
     }
 
-    if (hasPlanningBasisBooked(text)) {
+    if (planningBasisBooked) {
       return {
         detected: true,
         agenda: {
@@ -640,7 +705,7 @@ export function detectTaskAgendaDecision(args: {
       };
     }
 
-    if (hasPlanningBasisStandard(text)) {
+    if (planningBasisStandard) {
       return {
         detected: true,
         agenda: {
@@ -684,6 +749,51 @@ export function detectTaskAgendaDecision(args: {
   }
 
   if (isStaffPlanningInitial(text)) {
+    const timeframe = timeframeFromMessage;
+    const planningBasis =
+      planningBasisBooked ? "booked" : planningBasisStandard ? "standard" : undefined;
+    const serviceMoment = serviceMomentFromMessage;
+
+    if (timeframe && planningBasis && serviceMoment) {
+      return {
+        detected: true,
+        agenda: {
+          kind: "staff_planning",
+          step: "ready_to_prepare",
+          topic: "staff",
+          timeframe,
+          planningBasis,
+          serviceMoment,
+        },
+        answer: buildStaffPlanningServiceMomentReply({
+          timeframe,
+          planningBasis,
+          serviceMoment,
+        }),
+        activeFlowType: "staff_planning",
+        reason: "staff_planning_compound_initial_task_detected",
+      };
+    }
+
+    if (timeframe && planningBasis) {
+      return {
+        detected: true,
+        agenda: {
+          kind: "staff_planning",
+          step: "awaiting_service_moment",
+          topic: "staff",
+          timeframe,
+          planningBasis,
+        },
+        answer:
+          planningBasis === "standard"
+            ? buildStaffPlanningStandardBasisReply(timeframe)
+            : buildStaffPlanningBasisReply(timeframe),
+        activeFlowType: "staff_planning",
+        reason: "staff_planning_compound_initial_missing_service_moment",
+      };
+    }
+
     return {
       detected: true,
       agenda: {
