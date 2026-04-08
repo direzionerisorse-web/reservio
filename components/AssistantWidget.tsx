@@ -192,6 +192,7 @@ const VOICE_AUTO_SEND_DELAY_MS = 2000;
 const SPEECH_RESUME_GUARD_MS = 1100;
 const WAKE_WORD_VARIANTS = ["nora", "norah"];
 const ASSISTANT_WIDGET_SESSION_KEY = "wepax:assistant-widget:session";
+const ASSISTANT_WIDGET_SESSION_FALLBACK_KEY = "wepax:assistant-widget:session:last";
 
 function escapeRegExp(input: string) {
   return String(input).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -1007,22 +1008,43 @@ export default function AssistantWidget() {
     }
   }, [pathname]);
 
-  const persistAssistantSession = useCallback(() => {
+  const persistAssistantSession = useCallback((snapshot?: {
+    open?: boolean;
+    widthMode?: PanelWidthMode;
+    viewMode?: WidgetViewMode;
+    showUtilityBar?: boolean;
+    messages?: ChatMessage[];
+    threadState?: {
+      flowSuggested?: {
+        type?: string;
+        step?: number;
+        data?: Record<string, unknown>;
+      };
+    };
+  }) => {
     if (typeof window === "undefined") return;
 
     try {
       const payload = {
-        open: openRef.current,
-        widthMode: widthModeRef.current,
-        viewMode: viewModeRef.current,
-        showUtilityBar: showUtilityBarRef.current,
-        messages: messagesRef.current.slice(-40),
-        threadState: threadStateRef.current,
+        open:
+          typeof snapshot?.open === "boolean" ? snapshot.open : openRef.current,
+        widthMode: snapshot?.widthMode || widthModeRef.current,
+        viewMode: snapshot?.viewMode || viewModeRef.current,
+        showUtilityBar:
+          typeof snapshot?.showUtilityBar === "boolean"
+            ? snapshot.showUtilityBar
+            : showUtilityBarRef.current,
+        messages: (snapshot?.messages || messagesRef.current).slice(-40),
+        threadState: snapshot?.threadState || threadStateRef.current,
         savedAt: Date.now(),
       };
 
       window.sessionStorage.setItem(
         assistantSessionStorageKey,
+        JSON.stringify(payload),
+      );
+      window.sessionStorage.setItem(
+        ASSISTANT_WIDGET_SESSION_FALLBACK_KEY,
         JSON.stringify(payload),
       );
     } catch {
@@ -1037,7 +1059,9 @@ export default function AssistantWidget() {
     restoredAssistantStateKeyRef.current = assistantSessionStorageKey;
 
     try {
-      const raw = window.sessionStorage.getItem(assistantSessionStorageKey);
+      const raw =
+        window.sessionStorage.getItem(assistantSessionStorageKey) ||
+        window.sessionStorage.getItem(ASSISTANT_WIDGET_SESSION_FALLBACK_KEY);
       if (!raw) return;
 
       const parsed = JSON.parse(raw) as {
@@ -1288,7 +1312,14 @@ export default function AssistantWidget() {
       if (!targetRaw) return;
 
       const target = canonicalizeAdminDashboardPath(targetRaw);
-      persistAssistantSession();
+      persistAssistantSession({
+        open: openRef.current,
+        widthMode: widthModeRef.current,
+        viewMode: viewModeRef.current,
+        showUtilityBar: showUtilityBarRef.current,
+        messages: messagesRef.current,
+        threadState: threadStateRef.current,
+      });
 
       if (typeof window !== "undefined") {
         window.dispatchEvent(
@@ -1792,6 +1823,15 @@ export default function AssistantWidget() {
             content,
             ...patch,
           };
+          messagesRef.current = updated;
+          persistAssistantSession({
+            open: openRef.current,
+            widthMode: widthModeRef.current,
+            viewMode: viewModeRef.current,
+            showUtilityBar: showUtilityBarRef.current,
+            messages: updated,
+            threadState: threadStateRef.current,
+          });
           return updated;
         });
       };
