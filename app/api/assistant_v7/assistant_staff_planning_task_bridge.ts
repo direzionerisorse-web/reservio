@@ -1,5 +1,6 @@
 import { getTodayOperationalStatus } from "./assistant_today_status";
 import type { NoraTaskStateV1 } from "./assistant_task_state";
+import { createClient } from "@supabase/supabase-js";
 
 type StaffPlanningDemandPressure = "low" | "medium" | "high";
 
@@ -21,6 +22,17 @@ type StaffPlanningLiveDemandSnapshot = {
     focusDepartments: string[];
     rationale: string[];
   };
+  staffingReality?: {
+    serviceDate: string;
+    activeStaff: number;
+    absentStaff: number;
+    availableStaff: number;
+    assignedStaff: number;
+    unassignedAvailableStaff: number;
+    departmentAvailableStaff?: number;
+    departmentAssignedStaff?: number;
+    shortageAgainstProposal: number;
+  };
   directorAlert: {
     shouldEscalate: boolean;
     severity: "info" | "warning" | "critical";
@@ -29,6 +41,63 @@ type StaffPlanningLiveDemandSnapshot = {
     facts: string[];
   };
 };
+
+const SUPABASE_URL =
+  process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+
+const SUPABASE_SERVICE =
+  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+  process.env.SUPABASE_SERVICE_ROLE ||
+  "";
+
+function sbAdminOrNull() {
+  try {
+    if (!SUPABASE_URL || !SUPABASE_SERVICE) return null;
+    return createClient(SUPABASE_URL, SUPABASE_SERVICE, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
+    });
+  } catch {
+    return null;
+  }
+}
+
+function getLocalISODate(d: Date = new Date()): string {
+  const tzOffsetMs = d.getTimezoneOffset() * 60_000;
+  const local = new Date(d.getTime() - tzOffsetMs);
+  return local.toISOString().slice(0, 10);
+}
+
+function addDaysISO(base: string, days: number): string {
+  const [y, m, d] = base.split("-").map(Number);
+  if (!y || !m || !d) return base;
+  const next = new Date(y, m - 1, d);
+  next.setDate(next.getDate() + days);
+  return getLocalISODate(next);
+}
+
+function normalizeDepartmentKind(input?: string | null) {
+  const value = String(input || "").trim().toLowerCase();
+  if (!value) return "";
+  if (value === "dining_room") return "dining_room";
+  if (value === "kitchen") return "kitchen";
+  if (value === "bar") return "bar";
+  if (value === "hosting") return "hosting";
+  return value;
+}
+
+function matchesDepartmentKind(departmentName: string, kind: string) {
+  const text = String(departmentName || "").trim().toLowerCase();
+  if (!text || !kind) return false;
+  if (kind === "dining_room") return /\bsala\b|\bdining\b/.test(text);
+  if (kind === "kitchen") return /\bcucina\b|\bkitchen\b/.test(text);
+  if (kind === "bar") return /\bbar\b/.test(text);
+  if (kind === "hosting") return /\baccoglienza\b|\bhost\b|\breception\b/.test(text);
+  return text === kind;
+}
 
 function parseTimeRangeHours(timeRange?: string | null): number | null {
   const match = String(timeRange || "")
@@ -153,6 +222,7 @@ function buildDirectorAlert(args: {
     focusDepartments: string[];
     rationale: string[];
   };
+  staffingReality?: StaffPlanningLiveDemandSnapshot["staffingReality"];
 }) {
   const topSlot = args.busiestSlots[0];
   const serviceLabel =
@@ -174,6 +244,9 @@ function buildDirectorAlert(args: {
         `pressione=${args.pressure}`,
         `team_size=${args.proposedCoverage.teamSize}`,
         `focus=${args.proposedCoverage.focusDepartments.join(",")}`,
+        ...(args.staffingReality
+          ? [`available_staff=${args.staffingReality.availableStaff}`, `assigned_staff=${args.staffingReality.assignedStaff}`, `shortage=${args.staffingReality.shortageAgainstProposal}`]
+          : []),
         ...(topSlot ? [`peak_slot=${topSlot.time}`, `peak_guests=${topSlot.guests}`] : []),
       ],
     };
@@ -191,6 +264,9 @@ function buildDirectorAlert(args: {
         `pressione=${args.pressure}`,
         `team_size=${args.proposedCoverage.teamSize}`,
         `focus=${args.proposedCoverage.focusDepartments.join(",")}`,
+        ...(args.staffingReality
+          ? [`available_staff=${args.staffingReality.availableStaff}`, `assigned_staff=${args.staffingReality.assignedStaff}`, `shortage=${args.staffingReality.shortageAgainstProposal}`]
+          : []),
       ],
     };
   }
@@ -204,7 +280,101 @@ function buildDirectorAlert(args: {
       `pressione=${args.pressure}`,
       `team_size=${args.proposedCoverage.teamSize}`,
       `focus=${args.proposedCoverage.focusDepartments.join(",")}`,
+      ...(args.staffingReality
+        ? [`available_staff=${args.staffingReality.availableStaff}`, `assigned_staff=${args.staffingReality.assignedStaff}`, `shortage=${args.staffingReality.shortageAgainstProposal}`]
+        : []),
     ],
+  };
+}
+
+async function fetchStaffingReality(args: {
+  restaurantId: string;
+  serviceDate: string;
+  department?: string;
+  proposedCoverageTeamSize: number;
+}) {
+  const sb = sbAdminOrNull();
+  if (!sb) return null;
+
+  const [staffRes, absRes, assignRes, deptRes] = await Promise.all([
+    sb
+      .from("staff_people")
+      .select("id, department_id, is_active")
+      .eq("restaurant_id", args.restaurantId)
+      .eq("is_active", true),
+    sb
+      .from("staff_absences")
+      .select("staff_id, date_from, date_to")
+      .eq("restaurant_id", args.restaurantId)
+      .lte("date_from", args.serviceDate)
+      .gte("date_to", args.serviceDate),
+    sb
+      .from("service_shift_assignments")
+      .select("staff_id")
+      .eq("restaurant_id", args.restaurantId)
+      .eq("service_date", args.serviceDate),
+    sb
+      .from("ops_departments")
+      .select("id, name")
+      .eq("restaurant_id", args.restaurantId),
+  ]);
+
+  const staffRows = Array.isArray(staffRes.data) ? staffRes.data : [];
+  const absenceRows = Array.isArray(absRes.data) ? absRes.data : [];
+  const assignmentRows = Array.isArray(assignRes.data) ? assignRes.data : [];
+  const departmentRows = Array.isArray(deptRes.data) ? deptRes.data : [];
+
+  const absentIds = new Set(
+    absenceRows.map((row: any) => String(row?.staff_id || "").trim()).filter(Boolean),
+  );
+  const assignedIds = new Set(
+    assignmentRows.map((row: any) => String(row?.staff_id || "").trim()).filter(Boolean),
+  );
+  const deptIdByKind = new Map<string, string>();
+
+  for (const row of departmentRows as any[]) {
+    const id = String(row?.id || "").trim();
+    const name = String(row?.name || "").trim();
+    if (!id || !name) continue;
+    for (const kind of ["dining_room", "kitchen", "bar", "hosting"]) {
+      if (matchesDepartmentKind(name, kind) && !deptIdByKind.has(kind)) {
+        deptIdByKind.set(kind, id);
+      }
+    }
+  }
+
+  const departmentKind = normalizeDepartmentKind(args.department);
+  const departmentId = deptIdByKind.get(departmentKind);
+  const activeStaff = staffRows.length;
+  const availableRows = staffRows.filter((row: any) => !absentIds.has(String(row?.id || "")));
+  const departmentAvailableStaff =
+    departmentId
+      ? availableRows.filter((row: any) => String(row?.department_id || "") === departmentId).length
+      : undefined;
+  const departmentAssignedStaff =
+    departmentId
+      ? availableRows.filter(
+          (row: any) =>
+            String(row?.department_id || "") === departmentId &&
+            assignedIds.has(String(row?.id || "")),
+        ).length
+      : undefined;
+
+  return {
+    serviceDate: args.serviceDate,
+    activeStaff,
+    absentStaff: absentIds.size,
+    availableStaff: availableRows.length,
+    assignedStaff: assignedIds.size,
+    unassignedAvailableStaff: availableRows.filter(
+      (row: any) => !assignedIds.has(String(row?.id || "")),
+    ).length,
+    departmentAvailableStaff,
+    departmentAssignedStaff,
+    shortageAgainstProposal: Math.max(
+      0,
+      args.proposedCoverageTeamSize - availableRows.length,
+    ),
   };
 }
 
@@ -258,6 +428,12 @@ export async function enrichStaffPlanningTaskStateWithLiveDemand(args: {
       serviceMoment,
       department,
     });
+    const staffingReality = await fetchStaffingReality({
+      restaurantId,
+      serviceDate: getLocalISODate(),
+      department,
+      proposedCoverageTeamSize: proposedCoverage.teamSize,
+    });
 
     const liveDemand: StaffPlanningLiveDemandSnapshot = {
       basis: "today_bookings",
@@ -269,11 +445,13 @@ export async function enrichStaffPlanningTaskStateWithLiveDemand(args: {
       pressure,
       recommendation,
       proposedCoverage,
+      staffingReality: staffingReality || undefined,
       directorAlert: buildDirectorAlert({
         pressure,
         serviceMoment,
         busiestSlots,
         proposedCoverage,
+        staffingReality: staffingReality || undefined,
       }),
     };
 
@@ -307,8 +485,15 @@ export async function enrichStaffPlanningTaskStateWithLiveDemand(args: {
       nextUsefulAction:
         taskState.currentStep === "ready_to_prepare"
           ? {
-              kind: liveDemand.directorAlert.shouldEscalate ? "hold" : "prepare",
-              label: liveDemand.directorAlert.shouldEscalate
+              kind:
+                liveDemand.directorAlert.shouldEscalate ||
+                (staffingReality?.shortageAgainstProposal ?? 0) > 0
+                  ? "hold"
+                  : "prepare",
+              label:
+                (staffingReality?.shortageAgainstProposal ?? 0) > 0
+                  ? `La base proposta richiede ${proposedCoverage.teamSize} persone ma ne vedo ${staffingReality?.availableStaff ?? 0} disponibili per ${staffingReality?.serviceDate || "quel servizio"}.`
+                  : liveDemand.directorAlert.shouldEscalate
                 ? `${liveDemand.directorAlert.summary} Base proposta: ${proposedCoverage.teamSize} persone su ${proposedCoverage.focusDepartments.join(", ")}.`
                 : `${recommendation} Base proposta: ${proposedCoverage.teamSize} persone su ${proposedCoverage.focusDepartments.join(", ")}.`,
               payload: {
@@ -348,6 +533,21 @@ export async function enrichStaffPlanningTaskStateWithLiveDemand(args: {
     serviceMoment,
     department,
   });
+  const serviceDate =
+    timeframe === "today"
+      ? getLocalISODate()
+      : timeframe === "tomorrow"
+        ? addDaysISO(getLocalISODate(), 1)
+        : "";
+  const staffingReality =
+    restaurantId && serviceDate
+      ? await fetchStaffingReality({
+          restaurantId,
+          serviceDate,
+          department,
+          proposedCoverageTeamSize: proposedCoverage.teamSize,
+        })
+      : null;
 
   const liveDemand: StaffPlanningLiveDemandSnapshot = {
     basis: "standard_baseline",
@@ -362,11 +562,13 @@ export async function enrichStaffPlanningTaskStateWithLiveDemand(args: {
     pressure: standardPressure,
     recommendation,
     proposedCoverage,
+    staffingReality: staffingReality || undefined,
     directorAlert: buildDirectorAlert({
       pressure: standardPressure,
       serviceMoment,
       busiestSlots: [],
       proposedCoverage,
+      staffingReality: staffingReality || undefined,
     }),
   };
 
@@ -403,8 +605,15 @@ export async function enrichStaffPlanningTaskStateWithLiveDemand(args: {
     nextUsefulAction:
       taskState.currentStep === "ready_to_prepare"
         ? {
-            kind: liveDemand.directorAlert.shouldEscalate ? "hold" : "prepare",
-            label: liveDemand.directorAlert.shouldEscalate
+            kind:
+              liveDemand.directorAlert.shouldEscalate ||
+              (staffingReality?.shortageAgainstProposal ?? 0) > 0
+                ? "hold"
+                : "prepare",
+            label:
+              (staffingReality?.shortageAgainstProposal ?? 0) > 0
+                ? `La baseline proposta richiede ${proposedCoverage.teamSize} persone ma ne vedo ${staffingReality?.availableStaff ?? 0} disponibili per ${staffingReality?.serviceDate || "quel servizio"}.`
+                : liveDemand.directorAlert.shouldEscalate
               ? `${liveDemand.directorAlert.summary} Base proposta: ${proposedCoverage.teamSize} persone su ${proposedCoverage.focusDepartments.join(", ")}.`
               : `${recommendation} Base proposta: ${proposedCoverage.teamSize} persone su ${proposedCoverage.focusDepartments.join(", ")}.`,
             payload: {

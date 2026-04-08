@@ -867,6 +867,54 @@ function buildStaffPlanningLiveDemandLine(taskState: NoraTaskStateV1): string {
   return recommendation || "";
 }
 
+function buildStaffPlanningRealityLine(taskState: NoraTaskStateV1): string {
+  const liveDemand =
+    taskState.collectedFacts.liveDemand &&
+    typeof taskState.collectedFacts.liveDemand === "object"
+      ? (taskState.collectedFacts.liveDemand as Record<string, unknown>)
+      : null;
+  const staffingReality =
+    liveDemand?.staffingReality && typeof liveDemand.staffingReality === "object"
+      ? (liveDemand.staffingReality as Record<string, unknown>)
+      : null;
+
+  if (!staffingReality) return "";
+
+  const availableStaff =
+    typeof staffingReality.availableStaff === "number"
+      ? staffingReality.availableStaff
+      : null;
+  const assignedStaff =
+    typeof staffingReality.assignedStaff === "number"
+      ? staffingReality.assignedStaff
+      : null;
+  const absentStaff =
+    typeof staffingReality.absentStaff === "number"
+      ? staffingReality.absentStaff
+      : null;
+  const shortage =
+    typeof staffingReality.shortageAgainstProposal === "number"
+      ? staffingReality.shortageAgainstProposal
+      : null;
+
+  if (
+    availableStaff === null &&
+    assignedStaff === null &&
+    absentStaff === null &&
+    shortage === null
+  ) {
+    return "";
+  }
+
+  const parts: string[] = [];
+  if (availableStaff !== null) parts.push(`${availableStaff} disponibili`);
+  if (assignedStaff !== null) parts.push(`${assignedStaff} gia assegnati`);
+  if (absentStaff !== null && absentStaff > 0) parts.push(`${absentStaff} assenti`);
+  if (shortage !== null && shortage > 0) parts.push(`mancano almeno ${shortage}`);
+
+  return parts.length ? `Organico reale: ${parts.join(", ")}.` : "";
+}
+
 function buildStaffPlanningDirectorRiskLine(taskState: NoraTaskStateV1): string {
   const risk =
     taskState.collectedFacts.directorStaffingRisk &&
@@ -893,6 +941,7 @@ function buildStaffPlanningDirectorRiskLine(taskState: NoraTaskStateV1): string 
 function buildStaffPlanningContinuationAnswer(taskState: NoraTaskStateV1): string {
   const summary = buildStaffPlanningStateSummary(taskState);
   const liveDemandLine = buildStaffPlanningLiveDemandLine(taskState);
+  const realityLine = buildStaffPlanningRealityLine(taskState);
   const directorRiskLine = buildStaffPlanningDirectorRiskLine(taskState);
   const lead = summary
     ? `Restiamo sui turni: ho gia in mano ${summary}.`
@@ -902,6 +951,7 @@ function buildStaffPlanningContinuationAnswer(taskState: NoraTaskStateV1): strin
     return [
       lead,
       liveDemandLine,
+      realityLine,
       directorRiskLine,
       taskState.pendingQuestions[0].question,
     ]
@@ -910,12 +960,12 @@ function buildStaffPlanningContinuationAnswer(taskState: NoraTaskStateV1): strin
   }
 
   if (taskState.nextUsefulAction.kind === "navigate") {
-    return [lead, liveDemandLine, directorRiskLine, taskState.nextUsefulAction.label]
+    return [lead, liveDemandLine, realityLine, directorRiskLine, taskState.nextUsefulAction.label]
       .filter(Boolean)
       .join(" ");
   }
 
-  return [lead, liveDemandLine, directorRiskLine, taskState.nextUsefulAction.label]
+  return [lead, liveDemandLine, realityLine, directorRiskLine, taskState.nextUsefulAction.label]
     .filter(Boolean)
     .join(" ");
 }
