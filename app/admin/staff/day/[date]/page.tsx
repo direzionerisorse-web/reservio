@@ -208,6 +208,14 @@ function formatItDay(iso: string) {
 
 function suggestDeptHeadcount(deptName: string, expectedPax: number) {
   const text = deptName.trim().toLowerCase();
+  if (
+    text.includes("direzione") ||
+    text.includes("amministraz") ||
+    text.includes("office") ||
+    text.includes("backoffice")
+  ) {
+    return 0;
+  }
   if (text.includes("sala") || text.includes("dining")) {
     if (expectedPax >= 50) return 4;
     if (expectedPax >= 25) return 3;
@@ -228,10 +236,26 @@ function suggestDeptHeadcount(deptName: string, expectedPax: number) {
 function inferDeptKind(deptName: string) {
   const text = deptName.trim().toLowerCase();
   if (text.includes("sala") || text.includes("dining")) return "dining_room";
-  if (text.includes("cucina") || text.includes("kitchen")) return "kitchen";
-  if (text.includes("bar")) return "bar";
+  if (
+    text.includes("cucina") ||
+    text.includes("kitchen") ||
+    text.includes("pizzeria")
+  ) {
+    return "kitchen";
+  }
+  if (text.includes("bar") || text.includes("chiosco")) return "bar";
   if (text.includes("accoglienza") || text.includes("host")) return "hosting";
   return "generic";
+}
+
+function isServicePlanningExcludedDept(deptName: string) {
+  const text = deptName.trim().toLowerCase();
+  return (
+    text.includes("direzione") ||
+    text.includes("amministraz") ||
+    text.includes("office") ||
+    text.includes("backoffice")
+  );
 }
 
 function roleFitsDept(roleName: string, deptName: string) {
@@ -1038,6 +1062,26 @@ export default function StaffDayPlannerPage() {
       const preset = presetsByDept.get(deptId)?.[0];
       const targetTeamSize = suggestDeptHeadcount(deptName, expectedPax);
       const deptKind = inferDeptKind(deptName);
+      const excludedDept = isServicePlanningExcludedDept(deptName);
+
+      if (excludedDept) {
+        result.set(deptId, {
+          targetTeamSize: 0,
+          alreadyAssigned: 0,
+          movableAvailable: 0,
+          needed: 0,
+          sourceMode: "local_only",
+          summary:
+            `${deptName} non entra nella chiusura automatica del servizio: Nora lo lascia fuori dal piano operativo standard.`,
+          previewSummary:
+            "Nora non propone una bozza automatica su questo reparto per il servizio.",
+          blockers: [
+            "Reparto non operativo per la chiusura servizio standard.",
+          ],
+          entries: [],
+        });
+        continue;
+      }
 
       const assignedPeople = people.filter((person) => {
         const a0 = findAssignment(person.id, 0);
