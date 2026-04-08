@@ -36,6 +36,24 @@ type StaffPlanningLiveDemandSnapshot = {
     escalationNeeded: boolean;
     reason: string;
   };
+  staffingDraft?: {
+    strategy: "uniform_shift" | "split_shift_blocks";
+    summary: string;
+    blocks: Array<{
+      label: string;
+      start: string;
+      end: string;
+      headcount: number;
+      focus: string[];
+      coverage: "full_block" | "opening" | "peak" | "closing";
+    }>;
+    roles: Array<{
+      role: string;
+      count: number;
+      department: string;
+      coverage: "full_block" | "opening" | "peak" | "closing";
+    }>;
+  };
   staffingReality?: {
     serviceDate: string;
     activeStaff: number;
@@ -126,6 +144,21 @@ function parseTimeRangeHours(timeRange?: string | null): number | null {
 
   const duration = end >= start ? end - start : 24 - start + end;
   return duration > 0 ? duration : null;
+}
+
+function parseTimeRange(timeRange?: string | null) {
+  const match = String(timeRange || "")
+    .trim()
+    .match(/^(\d{2}):(\d{2})\s*-\s*(\d{2}):(\d{2})$/);
+
+  if (!match) return null;
+
+  return {
+    start: `${match[1]}:${match[2]}`,
+    end: `${match[3]}:${match[4]}`,
+    startHour: Number(match[1]) + Number(match[2]) / 60,
+    endHour: Number(match[3]) + Number(match[4]) / 60,
+  };
 }
 
 function pickRelevantSlots(
@@ -225,6 +258,20 @@ function buildCoverageProposal(args: {
       "Conviene partire essenziali e aggiungere solo se il ritmo sale.",
     ],
   };
+}
+
+function defaultTimeRangeForServiceMoment(
+  serviceMoment?: "lunch" | "dinner" | "full_day",
+) {
+  if (serviceMoment === "lunch") {
+    return { start: "10:30", end: "16:00" };
+  }
+
+  if (serviceMoment === "dinner") {
+    return { start: "17:00", end: "01:00" };
+  }
+
+  return { start: "10:30", end: "01:00" };
 }
 
 function buildDirectorAlert(args: {
@@ -387,6 +434,152 @@ function buildCorrectiveAdjustment(args: {
   };
 }
 
+function buildDraftRoles(args: {
+  department?: string;
+  teamSize: number;
+  strategy: "uniform_shift" | "split_shift_blocks";
+}) {
+  const primaryDepartment = normalizeDepartmentKind(args.department) || "dining_room";
+
+  if (primaryDepartment === "kitchen") {
+    if (args.teamSize <= 2) {
+      return [
+        { role: "linea cucina", count: 1, department: "kitchen", coverage: "full_block" as const },
+        { role: "supporto cucina", count: 1, department: "kitchen", coverage: args.strategy === "split_shift_blocks" ? ("peak" as const) : ("full_block" as const) },
+      ];
+    }
+
+    return [
+      { role: "linea cucina", count: Math.max(1, args.teamSize - 1), department: "kitchen", coverage: "full_block" as const },
+      { role: "pass o supporto", count: 1, department: "kitchen", coverage: args.strategy === "split_shift_blocks" ? ("peak" as const) : ("full_block" as const) },
+    ];
+  }
+
+  if (primaryDepartment === "bar") {
+    if (args.teamSize <= 2) {
+      return [
+        { role: "banco bar", count: 1, department: "bar", coverage: "full_block" as const },
+        { role: "appoggio bar", count: 1, department: "bar", coverage: args.strategy === "split_shift_blocks" ? ("peak" as const) : ("full_block" as const) },
+      ];
+    }
+
+    return [
+      { role: "banco bar", count: Math.max(1, args.teamSize - 1), department: "bar", coverage: "full_block" as const },
+      { role: "appoggio bar", count: 1, department: "bar", coverage: args.strategy === "split_shift_blocks" ? ("peak" as const) : ("full_block" as const) },
+    ];
+  }
+
+  if (primaryDepartment === "hosting") {
+    return [
+      { role: "accoglienza", count: 1, department: "hosting", coverage: "opening" as const },
+      {
+        role: "supporto accoglienza",
+        count: Math.max(1, args.teamSize - 1),
+        department: "hosting",
+        coverage: args.strategy === "split_shift_blocks" ? ("peak" as const) : ("full_block" as const),
+      },
+    ];
+  }
+
+  if (args.teamSize <= 2) {
+    return [
+      { role: "responsabile sala", count: 1, department: "dining_room", coverage: "full_block" as const },
+      { role: "servizio sala", count: 1, department: "dining_room", coverage: args.strategy === "split_shift_blocks" ? ("peak" as const) : ("full_block" as const) },
+    ];
+  }
+
+  if (args.teamSize === 3) {
+    return [
+      { role: "responsabile sala", count: 1, department: "dining_room", coverage: "full_block" as const },
+      { role: "servizio sala", count: 1, department: "dining_room", coverage: "full_block" as const },
+      { role: "runner o appoggio", count: 1, department: "dining_room", coverage: args.strategy === "split_shift_blocks" ? ("peak" as const) : ("full_block" as const) },
+    ];
+  }
+
+  return [
+    { role: "responsabile sala", count: 1, department: "dining_room", coverage: "full_block" as const },
+    { role: "servizio sala", count: Math.max(1, args.teamSize - 2), department: "dining_room", coverage: "full_block" as const },
+    { role: "runner o appoggio", count: 1, department: "dining_room", coverage: args.strategy === "split_shift_blocks" ? ("peak" as const) : ("full_block" as const) },
+  ];
+}
+
+function buildStaffingDraft(args: {
+  serviceMoment?: "lunch" | "dinner" | "full_day";
+  timeRange?: string;
+  department?: string;
+  proposedCoverage: StaffPlanningLiveDemandSnapshot["proposedCoverage"];
+  correctiveAdjustment?: StaffPlanningLiveDemandSnapshot["correctiveAdjustment"];
+}) {
+  const parsedRange = parseTimeRange(args.timeRange);
+  const fallbackRange = defaultTimeRangeForServiceMoment(args.serviceMoment);
+  const start = parsedRange?.start || fallbackRange.start;
+  const end = parsedRange?.end || fallbackRange.end;
+  const useSplit =
+    args.correctiveAdjustment?.strategy === "split_shift_blocks" ||
+    args.serviceMoment === "full_day";
+  const strategy = useSplit ? "split_shift_blocks" : "uniform_shift";
+  const peakHeadcount = args.proposedCoverage.teamSize;
+  const baseHeadcount = Math.max(1, peakHeadcount - 1);
+  const focus = args.correctiveAdjustment?.protectedDepartments?.length
+    ? args.correctiveAdjustment.protectedDepartments
+    : args.proposedCoverage.focusDepartments;
+  const roles = buildDraftRoles({
+    department: args.department,
+    teamSize: peakHeadcount,
+    strategy,
+  });
+
+  if (useSplit) {
+    return {
+      strategy,
+      summary: `Bozza operativa: base a ${baseHeadcount} persone in apertura e rinforzo a ${peakHeadcount} sul blocco forte.`,
+      blocks: [
+        {
+          label: "apertura",
+          start,
+          end: args.serviceMoment === "full_day" ? "15:30" : "20:00",
+          headcount: baseHeadcount,
+          focus,
+          coverage: "opening",
+        },
+        {
+          label: "picco",
+          start: args.serviceMoment === "full_day" ? "12:00" : "20:00",
+          end: args.serviceMoment === "full_day" ? "15:00" : "23:00",
+          headcount: peakHeadcount,
+          focus,
+          coverage: "peak",
+        },
+        {
+          label: "chiusura",
+          start: args.serviceMoment === "full_day" ? "19:00" : "23:00",
+          end,
+          headcount: baseHeadcount,
+          focus,
+          coverage: "closing",
+        },
+      ],
+      roles,
+    } satisfies NonNullable<StaffPlanningLiveDemandSnapshot["staffingDraft"]>;
+  }
+
+  return {
+    strategy,
+    summary: `Bozza operativa: blocco unico ${start} - ${end} con ${peakHeadcount} persone sulla fascia principale.`,
+    blocks: [
+      {
+        label: "blocco unico",
+        start,
+        end,
+        headcount: peakHeadcount,
+        focus,
+        coverage: "full_block",
+      },
+    ],
+    roles,
+  } satisfies NonNullable<StaffPlanningLiveDemandSnapshot["staffingDraft"]>;
+}
+
 async function fetchStaffingReality(args: {
   restaurantId: string;
   serviceDate: string;
@@ -495,6 +688,10 @@ export async function enrichStaffPlanningTaskStateWithLiveDemand(args: {
     typeof taskState.collectedFacts.department === "string"
       ? taskState.collectedFacts.department
       : undefined;
+  const timeRange =
+    typeof taskState.collectedFacts.timeRange === "string"
+      ? taskState.collectedFacts.timeRange
+      : undefined;
 
   if (planningBasis === "booked" && timeframe === "today" && restaurantId) {
     const todayStatus = await getTodayOperationalStatus(restaurantId);
@@ -534,6 +731,12 @@ export async function enrichStaffPlanningTaskStateWithLiveDemand(args: {
       department,
       proposedCoverageTeamSize: proposedCoverage.teamSize,
     });
+    const correctiveAdjustment = buildCorrectiveAdjustment({
+      pressure,
+      serviceMoment,
+      proposedCoverage,
+      staffingReality: staffingReality || undefined,
+    });
 
     const liveDemand: StaffPlanningLiveDemandSnapshot = {
       basis: "today_bookings",
@@ -545,11 +748,13 @@ export async function enrichStaffPlanningTaskStateWithLiveDemand(args: {
       pressure,
       recommendation,
       proposedCoverage,
-      correctiveAdjustment: buildCorrectiveAdjustment({
-        pressure,
+      correctiveAdjustment,
+      staffingDraft: buildStaffingDraft({
         serviceMoment,
+        timeRange,
+        department,
         proposedCoverage,
-        staffingReality: staffingReality || undefined,
+        correctiveAdjustment,
       }),
       staffingReality: staffingReality || undefined,
       directorAlert: buildDirectorAlert({
@@ -654,30 +859,38 @@ export async function enrichStaffPlanningTaskStateWithLiveDemand(args: {
           proposedCoverageTeamSize: proposedCoverage.teamSize,
         })
       : null;
+  const correctiveAdjustment = buildCorrectiveAdjustment({
+    pressure: standardPressure,
+    serviceMoment,
+    proposedCoverage,
+    staffingReality: staffingReality || undefined,
+  });
 
-    const liveDemand: StaffPlanningLiveDemandSnapshot = {
-      basis: "standard_baseline",
-      timeframe:
-        timeframe === "today" || timeframe === "tomorrow" || timeframe === "week"
-          ? timeframe
-          : "generic",
+  const liveDemand: StaffPlanningLiveDemandSnapshot = {
+    basis: "standard_baseline",
+    timeframe:
+      timeframe === "today" || timeframe === "tomorrow" || timeframe === "week"
+        ? timeframe
+        : "generic",
+    serviceMoment,
+    totalGuests: 0,
+    totalReservations: 0,
+    busiestSlots: [],
+    pressure: standardPressure,
+    recommendation,
+    proposedCoverage,
+    correctiveAdjustment,
+    staffingDraft: buildStaffingDraft({
       serviceMoment,
-      totalGuests: 0,
-      totalReservations: 0,
-      busiestSlots: [],
-      pressure: standardPressure,
-      recommendation,
+      timeRange,
+      department,
       proposedCoverage,
-      correctiveAdjustment: buildCorrectiveAdjustment({
-        pressure: standardPressure,
-        serviceMoment,
-        proposedCoverage,
-        staffingReality: staffingReality || undefined,
-      }),
-      staffingReality: staffingReality || undefined,
-      directorAlert: buildDirectorAlert({
-        pressure: standardPressure,
-        serviceMoment,
+      correctiveAdjustment,
+    }),
+    staffingReality: staffingReality || undefined,
+    directorAlert: buildDirectorAlert({
+      pressure: standardPressure,
+      serviceMoment,
       busiestSlots: [],
       proposedCoverage,
       staffingReality: staffingReality || undefined,

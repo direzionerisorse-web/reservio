@@ -965,12 +965,64 @@ function buildStaffPlanningAdjustmentLine(taskState: NoraTaskStateV1): string {
   return [summary, actions[0] || ""].filter(Boolean).join(" ");
 }
 
+function buildStaffPlanningDraftLine(taskState: NoraTaskStateV1): string {
+  const liveDemand =
+    taskState.collectedFacts.liveDemand &&
+    typeof taskState.collectedFacts.liveDemand === "object"
+      ? (taskState.collectedFacts.liveDemand as Record<string, unknown>)
+      : null;
+  const draft =
+    liveDemand?.staffingDraft && typeof liveDemand.staffingDraft === "object"
+      ? (liveDemand.staffingDraft as Record<string, unknown>)
+      : null;
+
+  if (!draft) return "";
+
+  const summary = typeof draft.summary === "string" ? draft.summary.trim() : "";
+  const blocks = Array.isArray(draft.blocks)
+    ? (draft.blocks as Array<Record<string, unknown>>)
+    : [];
+  const firstBlock = blocks[0] || null;
+  const blockLabel =
+    firstBlock && typeof firstBlock.label === "string" ? firstBlock.label.trim() : "";
+  const blockStart =
+    firstBlock && typeof firstBlock.start === "string" ? firstBlock.start.trim() : "";
+  const blockEnd =
+    firstBlock && typeof firstBlock.end === "string" ? firstBlock.end.trim() : "";
+  const headcount =
+    firstBlock && typeof firstBlock.headcount === "number" ? firstBlock.headcount : null;
+
+  const roles = Array.isArray(draft.roles)
+    ? (draft.roles as Array<Record<string, unknown>>)
+    : [];
+  const rolePreview = roles
+    .map((item) => {
+      const role = typeof item.role === "string" ? item.role.trim() : "";
+      const count = typeof item.count === "number" ? item.count : null;
+      if (!role || count === null || count <= 0) return "";
+      return `${count} ${role}`;
+    })
+    .filter(Boolean)
+    .slice(0, 2)
+    .join(", ");
+
+  const blockSentence =
+    blockLabel && blockStart && blockEnd && headcount !== null
+      ? `${blockLabel}: ${blockStart} - ${blockEnd} con ${headcount} persone.`
+      : "";
+
+  return [summary, blockSentence, rolePreview ? `Ruoli base: ${rolePreview}.` : ""]
+    .filter(Boolean)
+    .join(" ");
+}
+
 function buildStaffPlanningContinuationAnswer(taskState: NoraTaskStateV1): string {
   const summary = buildStaffPlanningStateSummary(taskState);
   const liveDemandLine = buildStaffPlanningLiveDemandLine(taskState);
   const realityLine = buildStaffPlanningRealityLine(taskState);
   const directorRiskLine = buildStaffPlanningDirectorRiskLine(taskState);
   const adjustmentLine = buildStaffPlanningAdjustmentLine(taskState);
+  const draftLine = buildStaffPlanningDraftLine(taskState);
   const lead = summary
     ? `Restiamo sui turni: ho gia in mano ${summary}.`
     : "Restiamo sui turni.";
@@ -982,6 +1034,7 @@ function buildStaffPlanningContinuationAnswer(taskState: NoraTaskStateV1): strin
       realityLine,
       directorRiskLine,
       adjustmentLine,
+      draftLine,
       taskState.pendingQuestions[0].question,
     ]
       .filter(Boolean)
@@ -989,12 +1042,12 @@ function buildStaffPlanningContinuationAnswer(taskState: NoraTaskStateV1): strin
   }
 
   if (taskState.nextUsefulAction.kind === "navigate") {
-    return [lead, liveDemandLine, realityLine, directorRiskLine, adjustmentLine, taskState.nextUsefulAction.label]
+    return [lead, liveDemandLine, realityLine, directorRiskLine, adjustmentLine, draftLine, taskState.nextUsefulAction.label]
       .filter(Boolean)
       .join(" ");
   }
 
-  return [lead, liveDemandLine, realityLine, directorRiskLine, adjustmentLine, taskState.nextUsefulAction.label]
+  return [lead, liveDemandLine, realityLine, directorRiskLine, adjustmentLine, draftLine, taskState.nextUsefulAction.label]
     .filter(Boolean)
     .join(" ");
 }
