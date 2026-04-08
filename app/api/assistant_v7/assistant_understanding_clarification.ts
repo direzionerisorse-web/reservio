@@ -177,6 +177,18 @@ export function buildUnderstandingClarifier(args: {
     moduleKey === "staff" ||
     moduleKey === "staff_hub" ||
     pathname.includes("/admin/staff");
+  const onStaffSchedule =
+    moduleKey === "staff_schedule" || pathname.includes("/admin/staff/schedule");
+  const looksLikeStaffPlanning =
+    /\bturni\b/.test(normalizeUnderstandingText(args.userMessage)) ||
+    /\breparto\b/.test(normalizeUnderstandingText(args.userMessage)) ||
+    /\bsala\b/.test(normalizeUnderstandingText(args.userMessage)) ||
+    /\bcucina\b/.test(normalizeUnderstandingText(args.userMessage)) ||
+    /\bbar\b/.test(normalizeUnderstandingText(args.userMessage)) ||
+    /\bfascia\b/.test(normalizeUnderstandingText(args.userMessage)) ||
+    /\bruoli\b/.test(normalizeUnderstandingText(args.userMessage)) ||
+    /\bcopertura\b/.test(normalizeUnderstandingText(args.userMessage)) ||
+    onStaffSchedule;
 
   if (!decision.detected) return null;
 
@@ -184,8 +196,10 @@ export function buildUnderstandingClarifier(args: {
     case "repair_clarification":
       return {
         answer:
-          stickyTopic === "staff"
-            ? "Hai ragione, resto sullo staff. Dimmi solo se vuoi aggiungere il nuovo membro oppure se ti si blocca in un passaggio preciso."
+          stickyTopic === "staff" && looksLikeStaffPlanning
+            ? "Hai ragione, resto sui turni. Riprendiamo da reparto, fascia, persone e ruoli senza uscire dal piano."
+            : stickyTopic === "staff"
+              ? "Hai ragione, resto sullo staff. Dimmi solo il passaggio giusto e ci resto sopra."
             : stickyTopic === "reservations"
               ? "Hai ragione, resto sulle prenotazioni. Dimmi solo se vuoi creare, modificare oppure sbloccare un passaggio preciso."
               : "Hai ragione, qui non ti ho seguito bene. Rimettiamoci sul punto giusto: dimmi in una riga cosa vuoi fare adesso e ci resto sopra.",

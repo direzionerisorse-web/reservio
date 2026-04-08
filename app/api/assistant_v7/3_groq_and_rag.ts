@@ -1799,20 +1799,25 @@ export async function processUserMessageWithGroqBrain(
         recoveryPolicy,
         responseStrategy: responseStrategy.kind,
         flowSuggested:
-          understandingState.topic === "staff"
-            ? buildPendingFollowUpFlowSuggested({
-                activeFlowType: "generic_operational_support",
-                existingData: {
-                  topic: "staff",
-                  uiContext: compactUiContextForMeta(uiContext),
-                },
-                contract: {
-                  kind: "staff_add_from_first_click",
-                  topic: "staff",
-                  stage: "awaiting_open",
-                },
-              })
-            : undefined,
+          activeFlowAtStart?.type === "staff_planning" && activeFlowAtStart?.data
+            ? {
+                type: "staff_planning",
+                data: activeFlowAtStart.data,
+              }
+            : understandingState.topic === "staff"
+              ? buildPendingFollowUpFlowSuggested({
+                  activeFlowType: "generic_operational_support",
+                  existingData: {
+                    topic: "staff",
+                    uiContext: compactUiContextForMeta(uiContext),
+                  },
+                  contract: {
+                    kind: "staff_add_from_first_click",
+                    topic: "staff",
+                    stage: "awaiting_open",
+                  },
+                })
+              : undefined,
       });
 
       await safeLogInteraction(

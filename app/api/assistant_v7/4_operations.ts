@@ -1265,19 +1265,24 @@ export async function runAssistantOperatorV7(
       recoveryPolicy,
       responseStrategy: responseStrategy.kind,
       flowSuggested:
-        understandingState.topic === "staff"
-          ? buildPendingFollowUpFlowSuggested({
-              activeFlowType: "generic_operational_support",
-              existingData: {
-                topic: "staff",
-              },
-              contract: {
-                kind: "staff_add_from_first_click",
-                topic: "staff",
-                stage: "awaiting_open",
-              },
-            })
-          : undefined,
+        currentActiveFlow?.type === "staff_planning" && currentActiveFlow?.data
+          ? {
+              type: "staff_planning",
+              data: currentActiveFlow.data,
+            }
+          : understandingState.topic === "staff"
+            ? buildPendingFollowUpFlowSuggested({
+                activeFlowType: "generic_operational_support",
+                existingData: {
+                  topic: "staff",
+                },
+                contract: {
+                  kind: "staff_add_from_first_click",
+                  topic: "staff",
+                  stage: "awaiting_open",
+                },
+              })
+            : undefined,
     });
 
     return {

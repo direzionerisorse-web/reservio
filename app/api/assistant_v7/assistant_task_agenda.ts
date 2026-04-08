@@ -332,6 +332,7 @@ function isStaffPlanningPageArrivalFollowUp(text: string) {
 function isStaffPlanningDepartmentFollowUp(text: string) {
   return (
     /\bpartiamo dal reparto\b/.test(text) ||
+    /\breparto\s+(sala|cucina|bar|accoglienza)\b/.test(text) ||
     /\bper reparto\b/.test(text) ||
     /\bper tutti quell[io] della\b/.test(text) ||
     /\bcambia(re|mo)? reparto\b/.test(text) ||
@@ -827,7 +828,11 @@ export function detectTaskAgendaDecision(args: {
       };
     }
 
-    if (/^\btutte\b$|^\btutti\b$|^\btutti loro\b$|^\btutta la squadra\b$/.test(text)) {
+    if (
+      /^\btutte\b$|^\btutti\b$|^\btutti loro\b$|^\btutta la squadra\b$/.test(text) ||
+      /\bmettile tutte\b/.test(text) ||
+      /\bmettile tutte\b/.test(text)
+    ) {
       return {
         detected: true,
         agenda: {

@@ -731,14 +731,14 @@ function buildNoSourcesAnswer(context: AskDocsContext | null) {
   const pageLabel = safeText(context?.pageKey, 120) || "pagina corrente";
 
   return [
-    "Non trovo ancora una sezione del manuale abbastanza vicina a questa richiesta.",
+    "Su questo punto non ho ancora abbastanza elementi utili per risponderti bene da qui.",
     "",
-    `Sto leggendo il contesto di ${moduleLabel}${pageLabel ? ` (${pageLabel})` : ""}.`,
+    `Sto usando il contesto di ${moduleLabel}${pageLabel ? ` (${pageLabel})` : ""}.`,
     "",
-    "Prova a chiedermi il punto preciso che vuoi chiarire, per esempio:",
-    "1. cosa controllare prima",
-    "2. quale passaggio fare adesso",
-    "3. dove trovare quel blocco nella schermata aperta",
+    "Se vuoi, stringiamo su una di queste cose:",
+    "1. cosa fare adesso",
+    "2. cosa controllare prima",
+    "3. dove intervenire nella schermata aperta",
   ].join("\n");
 }
 
