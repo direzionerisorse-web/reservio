@@ -22,6 +22,7 @@ export type TaskAgenda = {
   topic: "staff" | "reservations" | "operations";
   timeframe?: "today" | "tomorrow" | "week";
   planningBasis?: "booked" | "standard";
+  serviceMoment?: "lunch" | "dinner" | "full_day";
 };
 
 export type TaskAgendaDecision = {
@@ -50,6 +51,7 @@ function getTaskAgenda(activeFlow?: ActiveFlow | null): TaskAgenda | null {
   const topic = String((raw as any).topic || "").trim();
   const timeframe = String((raw as any).timeframe || "").trim();
   const planningBasis = String((raw as any).planningBasis || "").trim();
+  const serviceMoment = String((raw as any).serviceMoment || "").trim();
 
   if (
     !["staff_add_member", "staff_planning", "restaurant_setup"].includes(kind) ||
@@ -80,6 +82,12 @@ function getTaskAgenda(activeFlow?: ActiveFlow | null): TaskAgenda | null {
     planningBasis:
       planningBasis === "booked" || planningBasis === "standard"
         ? planningBasis
+        : undefined,
+    serviceMoment:
+      serviceMoment === "lunch" ||
+      serviceMoment === "dinner" ||
+      serviceMoment === "full_day"
+        ? serviceMoment
         : undefined,
   };
 }
@@ -205,12 +213,23 @@ function hasPlanningBasisBooked(text: string) {
   return /\bprenotat/i.test(text) || /\bcoperti\b/.test(text);
 }
 
+function hasPlanningBasisStandard(text: string) {
+  return /\bcopertura standard\b/.test(text) || /\bstandard\b/.test(text);
+}
+
 function hasPlanningScopeAll(text: string) {
   return (
     /\bper tutti\b/.test(text) ||
     /\btutta la squadra\b/.test(text) ||
     /\btutto lo staff\b/.test(text)
   );
+}
+
+function readServiceMoment(text: string): TaskAgenda["serviceMoment"] | null {
+  if (/\btutta la giornata\b|\bgiornata intera\b/.test(text)) return "full_day";
+  if (/\bpranzo\b/.test(text)) return "lunch";
+  if (/\bsera\b/.test(text) || /\bcena\b/.test(text)) return "dinner";
+  return null;
 }
 
 function buildStaffAddOpenReply() {
@@ -251,6 +270,46 @@ function buildStaffPlanningBasisReply(timeframe?: TaskAgenda["timeframe"]) {
   }
 
   return "Perfetto. Li impostiamo sui prenotati reali. Mi dici solo se vuoi costruirli per pranzo, per la sera oppure per tutta la giornata?";
+}
+
+function buildStaffPlanningStandardBasisReply(timeframe?: TaskAgenda["timeframe"]) {
+  if (timeframe === "week") {
+    return "Perfetto. Restiamo su una copertura standard per la settimana. Mi dici solo se vuoi una copertura unica per tutta la giornata oppure distinta tra pranzo e sera?";
+  }
+
+  return "Perfetto. Restiamo su una copertura standard. Mi dici solo se vuoi costruirli per pranzo, per la sera oppure per tutta la giornata?";
+}
+
+function buildStaffPlanningServiceMomentReply(args: {
+  timeframe?: TaskAgenda["timeframe"];
+  planningBasis?: TaskAgenda["planningBasis"];
+  serviceMoment: NonNullable<TaskAgenda["serviceMoment"]>;
+}) {
+  const when =
+    args.timeframe === "tomorrow"
+      ? "domani"
+      : args.timeframe === "today"
+        ? "oggi"
+        : args.timeframe === "week"
+          ? "questa settimana"
+          : "in questo momento";
+
+  const moment =
+    args.serviceMoment === "lunch"
+      ? "pranzo"
+      : args.serviceMoment === "dinner"
+        ? "sera"
+        : "tutta la giornata";
+
+  if (args.planningBasis === "booked") {
+    return `Perfetto. Restiamo su ${when} ${moment} e lavoriamo sui prenotati reali. Da qui posso aiutarti a distribuire la squadra senza uscire dal piano turni.`;
+  }
+
+  if (args.planningBasis === "standard") {
+    return `Perfetto. Restiamo su ${when} ${moment} con copertura standard. Da qui posso aiutarti a costruire una base squadra senza uscire dal piano turni.`;
+  }
+
+  return `Perfetto. Restiamo su ${when} ${moment}. Mi dici solo se vuoi costruire i turni sui prenotati gia presenti oppure su una copertura standard?`;
 }
 
 function buildRestaurantSetupInitialReply() {
@@ -350,6 +409,31 @@ export function detectTaskAgendaDecision(args: {
       };
     }
 
+    if (existingAgenda.step === "awaiting_service_moment") {
+      const serviceMoment = readServiceMoment(text);
+      if (serviceMoment) {
+        return {
+          detected: true,
+          agenda: {
+            ...existingAgenda,
+            serviceMoment,
+            step:
+              existingAgenda.planningBasis === "booked" ||
+              existingAgenda.planningBasis === "standard"
+                ? "awaiting_service_moment"
+                : "awaiting_planning_basis",
+          },
+          answer: buildStaffPlanningServiceMomentReply({
+            timeframe: existingAgenda.timeframe,
+            planningBasis: existingAgenda.planningBasis,
+            serviceMoment,
+          }),
+          activeFlowType: "staff_planning",
+          reason: "staff_planning_service_moment_agenda_consumed",
+        };
+      }
+    }
+
     if (hasPlanningBasisBooked(text)) {
       return {
         detected: true,
@@ -361,6 +445,20 @@ export function detectTaskAgendaDecision(args: {
         answer: buildStaffPlanningBasisReply(existingAgenda.timeframe),
         activeFlowType: "staff_planning",
         reason: "staff_planning_booked_basis_agenda_consumed",
+      };
+    }
+
+    if (hasPlanningBasisStandard(text)) {
+      return {
+        detected: true,
+        agenda: {
+          ...existingAgenda,
+          step: "awaiting_service_moment",
+          planningBasis: "standard",
+        },
+        answer: buildStaffPlanningStandardBasisReply(existingAgenda.timeframe),
+        activeFlowType: "staff_planning",
+        reason: "staff_planning_standard_basis_agenda_consumed",
       };
     }
 
