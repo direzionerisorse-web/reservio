@@ -109,6 +109,8 @@ type NoraBackendDraft = {
   serviceDate: string;
   entries: Array<{
     staffId: string | null;
+    departmentId: string | null;
+    areaId: string | null;
     fullName: string;
     role: string;
     startTime: string;
@@ -1133,6 +1135,7 @@ export default function StaffDayPlannerPage() {
                   staffByNormalizedName.get(normalizePersonKey(entry.fullName));
                 if (!matched) return null;
                 const belongsToDept =
+                  (entry.departmentId && entry.departmentId === deptId) ||
                   matched.department_id === deptId ||
                   (matched.department_id == null &&
                     deptId === "NO_DEPT") ||
@@ -1146,7 +1149,7 @@ export default function StaffDayPlannerPage() {
                   role: entry.role,
                   startTime: toHHMM(entry.startTime),
                   endTime: toHHMM(entry.endTime),
-                  areaId: preset?.default_area_id ?? deptAreaId,
+                  areaId: entry.areaId ?? preset?.default_area_id ?? deptAreaId,
                   confidence:
                     entry.source === "existing_assignment"
                       ? ("strong" as const)

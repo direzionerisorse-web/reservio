@@ -55,6 +55,8 @@ type StaffPlanningLiveDemandSnapshot = {
     }>;
     suggestedAssignments?: Array<{
       staffId?: string;
+      departmentId?: string;
+      areaId?: string;
       fullName: string;
       role: string;
       blockLabel: string;
@@ -82,6 +84,8 @@ type StaffPlanningLiveDemandSnapshot = {
       summary: string;
       entries: Array<{
         staffId?: string;
+        departmentId?: string;
+        areaId?: string;
         fullName: string;
         role: string;
         startTime: string;
@@ -93,6 +97,7 @@ type StaffPlanningLiveDemandSnapshot = {
   };
   staffingReality?: {
     serviceDate: string;
+    departmentId?: string;
     activeStaff: number;
     absentStaff: number;
     availableStaff: number;
@@ -103,23 +108,30 @@ type StaffPlanningLiveDemandSnapshot = {
     shortageAgainstProposal: number;
     availableStaffMembers: Array<{
       id: string;
+      departmentId?: string;
       fullName: string;
       department?: string;
+      roleId?: string;
       role?: string;
     }>;
     assignedStaffMembers: Array<{
       id: string;
+      departmentId?: string;
       fullName: string;
       department?: string;
+      roleId?: string;
       role?: string;
       startTime?: string;
       endTime?: string;
       priority?: number;
+      areaId?: string;
     }>;
     unassignedAvailableStaffMembers: Array<{
       id: string;
+      departmentId?: string;
       fullName: string;
       department?: string;
+      roleId?: string;
       role?: string;
     }>;
   };
@@ -567,12 +579,15 @@ type StaffingDraftRoleLine = NonNullable<
 
 type StaffingRealityMember = {
   id: string;
+  departmentId?: string;
   fullName: string;
   department?: string;
+  roleId?: string;
   role?: string;
   startTime?: string;
   endTime?: string;
   priority?: number;
+  areaId?: string;
 };
 
 function normalizeMatchingText(input?: string | null) {
@@ -645,6 +660,7 @@ function scoreDraftCandidate(args: {
 function selectSuggestedAssignments(args: {
   roles: StaffingDraftRoleLine[];
   staffingReality?: StaffPlanningLiveDemandSnapshot["staffingReality"];
+  requestedDepartmentId?: string;
 }) {
   const roleLines = buildDraftRoleLines(args.roles);
   const assignedPool: StaffingRealityMember[] =
@@ -712,6 +728,8 @@ function selectSuggestedAssignments(args: {
 
     suggestions.push({
       staffId: best.member.id,
+      departmentId: best.member.departmentId || args.requestedDepartmentId,
+      areaId: best.member.areaId,
       fullName: best.member.fullName,
       role: roleLine.role || best.member.role || "supporto servizio",
       blockLabel: getCoverageLabel(roleLine.coverage),
@@ -757,6 +775,7 @@ function buildStaffingDraft(args: {
   const selectedAssignments = selectSuggestedAssignments({
     roles,
     staffingReality: args.staffingReality,
+    requestedDepartmentId: args.staffingReality?.departmentId,
   });
   const suggestedAssignments = selectedAssignments.suggestions;
   const alreadyAssignedCount = suggestedAssignments.filter(
@@ -846,6 +865,8 @@ function buildStaffingDraft(args: {
         if (!timing) return null;
         return {
           staffId: item.staffId,
+          departmentId: item.departmentId,
+          areaId: item.areaId,
           fullName: item.fullName,
           role: item.role,
           startTime: timing.start,
@@ -939,7 +960,7 @@ async function fetchStaffingReality(args: {
       .gte("date_to", args.serviceDate),
     sb
       .from("service_shift_assignments")
-      .select("staff_id, role, start_time, end_time, priority")
+      .select("staff_id, role, area_id, start_time, end_time, priority")
       .eq("restaurant_id", args.restaurantId)
       .eq("service_date", args.serviceDate),
     sb
@@ -951,12 +972,17 @@ async function fetchStaffingReality(args: {
       .select("id, name")
       .eq("restaurant_id", args.restaurantId),
   ]);
+  const areaRuleRes = await sb
+    .from("ops_role_area_rules")
+    .select("role_id, mode, allowed_area_ids")
+    .eq("restaurant_id", args.restaurantId);
 
   const staffRows = Array.isArray(staffRes.data) ? staffRes.data : [];
   const absenceRows = Array.isArray(absRes.data) ? absRes.data : [];
   const assignmentRows = Array.isArray(assignRes.data) ? assignRes.data : [];
   const departmentRows = Array.isArray(deptRes.data) ? deptRes.data : [];
   const roleRows = Array.isArray(rolesRes.data) ? rolesRes.data : [];
+  const areaRuleRows = Array.isArray(areaRuleRes.data) ? areaRuleRes.data : [];
 
   const absentIds = new Set(
     absenceRows.map((row: any) => String(row?.staff_id || "").trim()).filter(Boolean),
@@ -968,6 +994,7 @@ async function fetchStaffingReality(args: {
   const departmentNameById = new Map<string, string>();
   const roleNameById = new Map<string, string>();
   const assignmentByStaffId = new Map<string, any>();
+  const singleAreaIdByRoleId = new Map<string, string>();
 
   for (const row of departmentRows as any[]) {
     const id = String(row?.id || "").trim();
@@ -994,6 +1021,18 @@ async function fetchStaffingReality(args: {
     assignmentByStaffId.set(staffId, row);
   }
 
+  for (const row of areaRuleRows as any[]) {
+    const roleId = String(row?.role_id || "").trim();
+    const mode = String(row?.mode || "").trim();
+    const allowedAreaIds = Array.isArray(row?.allowed_area_ids)
+      ? row.allowed_area_ids
+          .map((item: unknown) => String(item || "").trim())
+          .filter(Boolean)
+      : [];
+    if (!roleId || mode !== "ONLY_LIST" || allowedAreaIds.length !== 1) continue;
+    singleAreaIdByRoleId.set(roleId, allowedAreaIds[0]);
+  }
+
   const departmentKind = normalizeDepartmentKind(args.department);
   const departmentId = deptIdByKind.get(departmentKind);
   const activeStaff = staffRows.length;
@@ -1001,8 +1040,10 @@ async function fetchStaffingReality(args: {
   const availableStaffMembers = availableRows
     .map((row: any) => ({
       id: String(row?.id || "").trim(),
+      departmentId: String(row?.department_id || "").trim() || undefined,
       fullName: String(row?.full_name || "").trim() || "Persona staff",
       department: departmentNameById.get(String(row?.department_id || "").trim()) || undefined,
+      roleId: String(row?.role_id || "").trim() || undefined,
       role:
         String(row?.job_title || "").trim() ||
         roleNameById.get(String(row?.role_id || "").trim()) ||
@@ -1015,6 +1056,7 @@ async function fetchStaffingReality(args: {
       const assignment = assignmentByStaffId.get(String(row?.id || "").trim());
       return {
         id: String(row?.id || "").trim(),
+        departmentId: String(row?.department_id || "").trim() || undefined,
         fullName: String(row?.full_name || "").trim() || "Persona staff",
         role:
           String(assignment?.role || "").trim() ||
@@ -1022,8 +1064,13 @@ async function fetchStaffingReality(args: {
           roleNameById.get(String(row?.role_id || "").trim()) ||
           undefined,
         department: departmentNameById.get(String(row?.department_id || "").trim()) || undefined,
+        roleId: String(row?.role_id || "").trim() || undefined,
         startTime: String(assignment?.start_time || "").trim() || undefined,
         endTime: String(assignment?.end_time || "").trim() || undefined,
+        areaId:
+          String(assignment?.area_id || "").trim() ||
+          singleAreaIdByRoleId.get(String(row?.role_id || "").trim()) ||
+          undefined,
         priority:
           typeof assignment?.priority === "number" ? assignment.priority : undefined,
       };
@@ -1033,8 +1080,10 @@ async function fetchStaffingReality(args: {
     .filter((row: any) => !assignedIds.has(String(row?.id || "")))
     .map((row: any) => ({
       id: String(row?.id || "").trim(),
+      departmentId: String(row?.department_id || "").trim() || undefined,
       fullName: String(row?.full_name || "").trim() || "Persona staff",
       department: departmentNameById.get(String(row?.department_id || "").trim()) || undefined,
+      roleId: String(row?.role_id || "").trim() || undefined,
       role:
         String(row?.job_title || "").trim() ||
         roleNameById.get(String(row?.role_id || "").trim()) ||
@@ -1056,6 +1105,7 @@ async function fetchStaffingReality(args: {
 
   return {
     serviceDate: args.serviceDate,
+    departmentId,
     activeStaff,
     absentStaff: absentIds.size,
     availableStaff: availableRows.length,

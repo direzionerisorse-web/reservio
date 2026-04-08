@@ -104,6 +104,8 @@ export async function GET(req: NextRequest) {
           const row = safeRecord(item);
           if (!row) return null;
           const staffId = safeText(row.staffId, 160);
+          const departmentId = safeText(row.departmentId, 160);
+          const areaId = safeText(row.areaId, 160);
           const fullName = safeText(row.fullName, 160);
           const role = safeText(row.role, 120);
           const startTime = safeText(row.startTime, 10);
@@ -112,6 +114,8 @@ export async function GET(req: NextRequest) {
           if (!fullName || !role || !startTime || !endTime) return null;
           return {
             staffId: staffId || null,
+            departmentId: departmentId || null,
+            areaId: areaId || null,
             fullName,
             role,
             startTime,
