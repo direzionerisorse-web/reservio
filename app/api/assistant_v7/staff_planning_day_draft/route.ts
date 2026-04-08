@@ -108,9 +108,12 @@ export async function GET(req: NextRequest) {
           const areaId = safeText(row.areaId, 160);
           const fullName = safeText(row.fullName, 160);
           const role = safeText(row.role, 120);
+          const blockLabel = safeText(row.blockLabel, 80);
+          const coverage = safeText(row.coverage, 40);
           const startTime = safeText(row.startTime, 10);
           const endTime = safeText(row.endTime, 10);
           const source = safeText(row.source, 40);
+          const sourceDetail = safeText(row.sourceDetail, 60);
           if (!fullName || !role || !startTime || !endTime) return null;
           return {
             staffId: staffId || null,
@@ -118,12 +121,26 @@ export async function GET(req: NextRequest) {
             areaId: areaId || null,
             fullName,
             role,
+            blockLabel: blockLabel || "",
+            coverage:
+              coverage === "opening" ||
+              coverage === "peak" ||
+              coverage === "closing" ||
+              coverage === "full_block"
+                ? coverage
+                : "full_block",
             startTime,
             endTime,
             source:
               source === "existing_assignment" || source === "available_staff"
                 ? source
                 : "available_staff",
+            sourceDetail:
+              sourceDetail === "preserved_assignment" ||
+              sourceDetail === "matched_available_staff" ||
+              sourceDetail === "role_area_inferred"
+                ? sourceDetail
+                : "matched_available_staff",
           };
         })
         .filter((item): item is NonNullable<typeof item> => !!item)

@@ -70,11 +70,17 @@ type NoraDeptAssist = {
     staffId: string;
     fullName: string;
     role: string;
+    blockLabel?: string;
+    coverage?: "full_block" | "opening" | "peak" | "closing";
     startTime: string;
     endTime: string;
     areaId: string | null;
     confidence: "strong" | "medium";
     source: "dept_staff" | "role_fallback";
+    sourceDetail?:
+      | "preserved_assignment"
+      | "matched_available_staff"
+      | "role_area_inferred";
     reason: string;
   }>;
 };
@@ -91,10 +97,16 @@ type NoraApplyPreview = {
     staffId: string;
     fullName: string;
     role: string;
+    blockLabel?: string;
+    coverage?: "full_block" | "opening" | "peak" | "closing";
     startTime: string;
     endTime: string;
     source: "dept_staff" | "role_fallback";
     confidence: "strong" | "medium";
+    sourceDetail?:
+      | "preserved_assignment"
+      | "matched_available_staff"
+      | "role_area_inferred";
     reason: string;
     status: "apply" | "skip_existing";
   }>;
@@ -113,9 +125,15 @@ type NoraBackendDraft = {
     areaId: string | null;
     fullName: string;
     role: string;
+    blockLabel: string;
+    coverage: "full_block" | "opening" | "peak" | "closing";
     startTime: string;
     endTime: string;
     source: "existing_assignment" | "available_staff";
+    sourceDetail:
+      | "preserved_assignment"
+      | "matched_available_staff"
+      | "role_area_inferred";
   }>;
   blockers: string[];
 } | null;
@@ -916,10 +934,13 @@ export default function StaffDayPlannerPage() {
         staffId: entry.staffId,
         fullName: entry.fullName,
         role: entry.role,
+        blockLabel: entry.blockLabel,
+        coverage: entry.coverage,
         startTime: entry.startTime,
         endTime: entry.endTime,
         source: entry.source,
         confidence: entry.confidence,
+        sourceDetail: entry.sourceDetail,
         reason: entry.reason,
         status,
       };
@@ -1147,6 +1168,8 @@ export default function StaffDayPlannerPage() {
                   staffId: matched.id,
                   fullName: matched.display_name,
                   role: entry.role,
+                  blockLabel: entry.blockLabel,
+                  coverage: entry.coverage,
                   startTime: toHHMM(entry.startTime),
                   endTime: toHHMM(entry.endTime),
                   areaId: entry.areaId ?? preset?.default_area_id ?? deptAreaId,
@@ -1158,6 +1181,7 @@ export default function StaffDayPlannerPage() {
                     matched.department_id === deptId
                       ? ("dept_staff" as const)
                       : ("role_fallback" as const),
+                  sourceDetail: entry.sourceDetail,
                   reason:
                     entry.source === "existing_assignment"
                       ? "bozza strutturale Nora dal flow attivo"
@@ -1189,12 +1213,18 @@ export default function StaffDayPlannerPage() {
           staffId: person.id,
           fullName: person.display_name,
           role,
+          blockLabel: "blocco unico",
+          coverage: "full_block" as const,
           startTime:
             def.start_time !== "00:00" ? def.start_time : deptStart,
           endTime: def.end_time !== "00:00" ? def.end_time : deptEnd,
           areaId: def.area_id ?? deptAreaId,
           confidence,
           source,
+          sourceDetail:
+            def.area_id ?? deptAreaId
+              ? ("role_area_inferred" as const)
+              : ("matched_available_staff" as const),
           reason:
             source === "dept_staff"
               ? confidence === "strong"
@@ -1583,12 +1613,16 @@ export default function StaffDayPlannerPage() {
                       </div>
                     </div>
                     <div className="mt-1 text-xs text-slate-300">
-                      {line.role} · {line.startTime} - {line.endTime}
+                      {line.role}
+                      {line.blockLabel ? ` · ${line.blockLabel}` : ""}
+                      {line.coverage ? ` · ${line.coverage}` : ""}
+                      {" · "}
+                      {line.startTime} - {line.endTime}
                     </div>
                     <div className="mt-1 text-xs text-slate-400">
                       {line.status === "skip_existing"
                         ? "Saltato per safe apply: turno gia presente."
-                        : line.reason}
+                        : `${line.reason}${line.sourceDetail ? ` · ${line.sourceDetail}` : ""}`}
                     </div>
                   </div>
                 ))}
@@ -1785,11 +1819,18 @@ export default function StaffDayPlannerPage() {
                                 </div>
                               </div>
                               <div className="mt-1 text-xs text-slate-300">
-                                {entry.role} · {entry.startTime} - {entry.endTime}
+                                {entry.role}
+                                {entry.blockLabel ? ` · ${entry.blockLabel}` : ""}
+                                {entry.coverage ? ` · ${entry.coverage}` : ""}
+                                {" · "}
+                                {entry.startTime} - {entry.endTime}
                                 {entry.areaId ? " · area preset" : ""}
                               </div>
                               <div className="mt-1 text-xs text-slate-400">
                                 {entry.reason}
+                                {entry.sourceDetail
+                                  ? ` · ${entry.sourceDetail}`
+                                  : ""}
                               </div>
                             </div>
                           ))}

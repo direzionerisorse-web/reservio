@@ -88,10 +88,16 @@ type StaffPlanningLiveDemandSnapshot = {
         areaId?: string;
         fullName: string;
         role: string;
+        blockLabel: string;
+        coverage: "full_block" | "opening" | "peak" | "closing";
         startTime: string;
         endTime: string;
         priority: number;
         source: "existing_assignment" | "available_staff";
+        sourceDetail:
+          | "preserved_assignment"
+          | "matched_available_staff"
+          | "role_area_inferred";
       }>;
     };
   };
@@ -869,10 +875,18 @@ function buildStaffingDraft(args: {
           areaId: item.areaId,
           fullName: item.fullName,
           role: item.role,
+          blockLabel: item.blockLabel,
+          coverage: item.coverage,
           startTime: timing.start,
           endTime: timing.end,
           priority: index === 0 ? 0 : 1,
           source: item.source,
+          sourceDetail:
+            item.source === "existing_assignment"
+              ? ("preserved_assignment" as const)
+              : item.areaId
+                ? ("role_area_inferred" as const)
+                : ("matched_available_staff" as const),
         };
       })
       .filter((item): item is NonNullable<typeof item> => !!item),
