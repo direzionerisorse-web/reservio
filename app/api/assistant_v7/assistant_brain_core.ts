@@ -72,6 +72,55 @@ function isReservationFlowType(activeFlowType: string) {
   );
 }
 
+function isStaffPlanningFlowType(activeFlowType: string) {
+  return activeFlowType === "staff_planning";
+}
+
+function isOnStaffSchedule(uiContext?: AssistantUiContext | null) {
+  const pathname = String(uiContext?.pathname || "").trim().toLowerCase();
+  const pageKey = String(uiContext?.pageKey || "").trim().toLowerCase();
+  const moduleKey = String(uiContext?.moduleKey || "").trim().toLowerCase();
+
+  return (
+    pathname.includes("/admin/staff/schedule") ||
+    pageKey === "admin__staff__schedule" ||
+    moduleKey === "staff_schedule"
+  );
+}
+
+function looksLikeStrongStaffPlanningContinuation(args: {
+  userMessage: string;
+  activeFlowType: string;
+  uiContext?: AssistantUiContext | null;
+}) {
+  const msg = normalizeUserMessage(args.userMessage);
+  if (!msg) return false;
+
+  const hasStaffingContext =
+    isStaffPlanningFlowType(args.activeFlowType) || isOnStaffSchedule(args.uiContext);
+
+  if (!hasStaffingContext) return false;
+
+  const staffingDomain =
+    /\b(turni|turno|staff|squadra|copertura|reparto|cucina|sala|bar|accoglienza|ruoli|persone)\b/.test(
+      msg,
+    ) ||
+    /\b\d{1,2}\s*-\s*\d{1,2}\b/.test(msg) ||
+    /\bdalle?\s+\d{1,2}(?::\d{2})?\s+(?:alle?|a)\s+\d{1,2}(?::\d{2})?\b/.test(msg);
+
+  const repairOrExecution =
+    /^\s*(anzi\b|no intendevo\b|non\b|ok\b|vai\b|procedi\b|preparali\b|impostali\b|falli\b)/i.test(
+      msg,
+    ) ||
+    /\bcambia(re|mo)? reparto\b/.test(msg) ||
+    /\bper tutti quell[io] della\b/.test(msg) ||
+    /\bpreparali per\b/.test(msg) ||
+    /\bcrea i turni\b/.test(msg) ||
+    /\bfai i turni\b/.test(msg);
+
+  return staffingDomain || repairOrExecution;
+}
+
 function looksLikeReservationCorrectionOrFollowUp(
   parsed: ParsedIntent,
   userMessage: string,
@@ -233,6 +282,11 @@ export function decideNoraBrainDecision(args: {
   );
   const strongSituationalOperationalRequest =
     looksLikeStrongSituationalOperationalRequest(userMessage);
+  const strongStaffPlanningContinuation = looksLikeStrongStaffPlanningContinuation({
+    userMessage,
+    activeFlowType,
+    uiContext,
+  });
 
   const shouldForceOperationalOverProcedural =
     isOperationalLocal || operationalSituationalQuestion;
@@ -251,6 +305,10 @@ export function decideNoraBrainDecision(args: {
     reasonFlags.push("strong_situational_operational_request");
   }
 
+  if (strongStaffPlanningContinuation) {
+    reasonFlags.push("strong_staff_planning_continuation");
+  }
+
   if (isOperationalLocal) {
     reasonFlags.push("operational_local_detected");
   }
@@ -261,6 +319,24 @@ export function decideNoraBrainDecision(args: {
 
   if (shouldForceOperationalOverProcedural && isProcedural) {
     reasonFlags.push("procedural_subordinated_to_operational_context");
+  }
+
+  if (strongStaffPlanningContinuation) {
+    if (hasActiveReservationFlow) {
+      reasonFlags.push("suppresses_active_reservation_dominance");
+    }
+
+    return {
+      decisionType: "memory_continuity",
+      lane: "memory_continuity",
+      operationalPriority: operationalPriorityDecision.priority,
+      operationalSituationalQuestion: false,
+      shouldRespectActiveFlow: isStaffPlanningFlowType(activeFlowType),
+      shouldSuppressReservationDominance: true,
+      shouldPreferOperationalReply: true,
+      primaryReason: "staff_planning_task_shield",
+      reasonFlags,
+    };
   }
 
   const shouldSituationallyOverrideReservationFlow =

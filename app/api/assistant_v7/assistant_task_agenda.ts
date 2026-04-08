@@ -291,6 +291,7 @@ function readStaffPlanningTimeRange(text: string): string | null {
 function isStaffPlanningExecuteFollowUp(text: string) {
   return [
     /^\bok\b$/,
+    /^\bok vai\b$/,
     /^\bok preparali\b$/,
     /^\bok fai i turni\b$/,
     /^\bpreparali\b$/,
@@ -298,6 +299,8 @@ function isStaffPlanningExecuteFollowUp(text: string) {
     /^\bpreparali per\b/,
     /^\bvai\b$/,
     /^\bvai pure\b$/,
+    /^\bvai impostali\b$/,
+    /^\bimpostali\b$/,
     /^\bprocedi\b$/,
     /^\bprocedi pure\b$/,
     /^\bfalli\b$/,
@@ -328,6 +331,7 @@ function isStaffPlanningPageArrivalFollowUp(text: string) {
 function isStaffPlanningDepartmentFollowUp(text: string) {
   return (
     /\bper reparto\b/.test(text) ||
+    /\bper tutti quell[io] della\b/.test(text) ||
     /\bcambia(re|mo)? reparto\b/.test(text) ||
     /\bfalli per\b/.test(text) ||
     /\bpreparali per\b/.test(text) ||
@@ -599,6 +603,32 @@ function buildStaffPlanningAutomationBoundaryReply() {
   return "Posso ragionarlo con te e portarti fino alla base giusta, ma al momento non sto ancora compilando i turni da sola dentro la pagina. Qui ti guido passo per passo, senza farti perdere il filo.";
 }
 
+function buildStaffPlanningTeamScopeReply(args: {
+  department?: TaskAgenda["department"];
+  timeRange?: string;
+}) {
+  const dept =
+    args.department === "kitchen"
+      ? "cucina"
+      : args.department === "dining_room"
+        ? "sala"
+        : args.department === "bar"
+          ? "bar"
+          : args.department === "hosting"
+            ? "accoglienza"
+            : "reparto";
+
+  if (args.department && args.timeRange) {
+    return `Chiaro. Teniamo tutta la squadra su ${dept} nella fascia ${args.timeRange}. Adesso il passo utile e chiudere quante persone servono davvero e chi apre o chi chiude.`;
+  }
+
+  if (args.department) {
+    return `Chiaro. Restiamo su tutta la squadra del reparto ${dept}. Dimmi solo la fascia oraria che vuoi tenere e chiudiamo la base.`;
+  }
+
+  return "Va bene. Restiamo su tutta la squadra. Dimmi reparto e fascia oraria e chiudiamo la base del turno.";
+}
+
 function buildRestaurantSetupInitialReply() {
   return "Sì, ti aiuto a impostare la base del ristorante. Partiamo da una cosa sola: vuoi sistemare prima anagrafica del locale, sale e tavoli, orari e prenotazioni oppure staff?";
 }
@@ -695,6 +725,19 @@ export function detectTaskAgendaDecision(args: {
       !!existingAgenda.planningBasis &&
       !!existingAgenda.serviceMoment;
 
+    if (isOnStaffSchedule(args.uiContext) && isStaffPlanningExecuteFollowUp(text)) {
+      return {
+        detected: true,
+        agenda: {
+          ...existingAgenda,
+          step: existingAgenda.step || "ready_to_prepare",
+        },
+        answer: buildStaffPlanningAutomationBoundaryReply(),
+        activeFlowType: "staff_planning",
+        reason: "staff_planning_schedule_execute_boundary_consumed",
+      };
+    }
+
     if (
       canExecutePlanning &&
       existingAgenda.step === "ready_to_prepare" &&
@@ -762,6 +805,29 @@ export function detectTaskAgendaDecision(args: {
         },
         activeFlowType: "staff_planning",
         reason: "staff_planning_execution_agenda_consumed",
+      };
+    }
+
+    if (hasPlanningScopeAll(text) || /\bper tutti quell[io] della\b/.test(text)) {
+      return {
+        detected: true,
+        agenda: {
+          ...existingAgenda,
+          step:
+            existingAgenda.timeframe &&
+            existingAgenda.planningBasis &&
+            existingAgenda.serviceMoment
+              ? "ready_to_prepare"
+              : existingAgenda.step,
+          department: departmentFromMessage || existingAgenda.department,
+          timeRange: timeRangeFromMessage || existingAgenda.timeRange,
+        },
+        answer: buildStaffPlanningTeamScopeReply({
+          department: departmentFromMessage || existingAgenda.department,
+          timeRange: timeRangeFromMessage || existingAgenda.timeRange,
+        }),
+        activeFlowType: "staff_planning",
+        reason: "staff_planning_team_scope_agenda_consumed",
       };
     }
 
