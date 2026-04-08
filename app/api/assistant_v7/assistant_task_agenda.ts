@@ -349,6 +349,15 @@ function isStaffPlanningDepartmentFollowUp(text: string) {
   );
 }
 
+function isStaffPlanningExplanationFollowUp(text: string) {
+  return (
+    /\bcosa intendi\b/.test(text) ||
+    /\bche intendi\b/.test(text) ||
+    /\bcosa vuol dire\b/.test(text) ||
+    /\bche vuol dire\b/.test(text)
+  );
+}
+
 function isOnStaffSchedule(uiContext?: AssistantUiContext | null) {
   const pathname = normalizeAgendaUi(uiContext?.pathname);
   const pageKey = normalizeAgendaUi(uiContext?.pageKey);
@@ -713,6 +722,29 @@ function buildStaffPlanningRestartFromDepartmentReply(args: {
   return "Va bene, ripartiamo dal reparto. Dimmi quale vuoi impostare e poi chiudiamo fascia, persone e ruoli.";
 }
 
+function buildStaffPlanningTermExplanationReply(args: {
+  department?: TaskAgenda["department"];
+  timeRange?: string;
+  text: string;
+}) {
+  const dept =
+    args.department === "kitchen"
+      ? "cucina"
+      : args.department === "dining_room"
+        ? "sala"
+        : args.department === "bar"
+          ? "bar"
+          : args.department === "hosting"
+            ? "accoglienza"
+            : "reparto";
+
+  if (/\baperture\b/.test(args.text) || /\bchiusure\b/.test(args.text) || /\bappoggi\b/.test(args.text)) {
+    return `Intendo questo: su ${dept}, nella fascia ${args.timeRange || "che hai impostato"}, devi decidere chi apre il blocco delle 17, chi resta fino alla chiusura dell'01 e chi entra come supporto nelle ore piu forti senza coprire tutto il turno.`;
+  }
+
+  return `Restiamo su ${dept}. Se qualcosa non ti torna, lo spacchiamo in tre pezzi semplici: fascia, persone e ruoli.`;
+}
+
 function buildRestaurantSetupInitialReply() {
   return "Sì, ti aiuto a impostare la base del ristorante. Partiamo da una cosa sola: vuoi sistemare prima anagrafica del locale, sale e tavoli, orari e prenotazioni oppure staff?";
 }
@@ -808,6 +840,28 @@ export function detectTaskAgendaDecision(args: {
       !!existingAgenda.timeframe &&
       !!existingAgenda.planningBasis &&
       !!existingAgenda.serviceMoment;
+
+    if (isStaffPlanningExplanationFollowUp(text)) {
+      return {
+        detected: true,
+        agenda: {
+          ...existingAgenda,
+          step:
+            canExecutePlanning || existingAgenda.step === "ready_to_prepare"
+              ? "ready_to_prepare"
+              : existingAgenda.step,
+          department: departmentFromMessage || existingAgenda.department,
+          timeRange: timeRangeFromMessage || existingAgenda.timeRange,
+        },
+        answer: buildStaffPlanningTermExplanationReply({
+          department: departmentFromMessage || existingAgenda.department,
+          timeRange: timeRangeFromMessage || existingAgenda.timeRange,
+          text,
+        }),
+        activeFlowType: "staff_planning",
+        reason: "staff_planning_term_explanation_consumed",
+      };
+    }
 
     if (/\bpartiamo dal reparto\b/.test(text)) {
       return {
