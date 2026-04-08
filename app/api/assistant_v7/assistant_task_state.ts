@@ -337,11 +337,55 @@ function buildPendingQuestionsFromAgenda(agenda: TaskAgenda): NoraTaskQuestion[]
   }
 
   if (agenda.kind === "restaurant_setup") {
+    if (agenda.step === "awaiting_setup_scope") {
+      return [
+        {
+          key: "setup_scope",
+          question:
+            "Da dove vuoi partire: anagrafica locale, sale e tavoli, orari e prenotazioni oppure staff?",
+          required: true,
+        },
+      ];
+    }
+
+    if (agenda.step === "awaiting_setup_identity") {
+      return [
+        {
+          key: "setup_identity",
+          question:
+            "Mi servono nome visibile del locale, contatti operativi e indirizzo completo.",
+          required: true,
+        },
+      ];
+    }
+
+    if (agenda.step === "awaiting_setup_areas_tables") {
+      return [
+        {
+          key: "setup_areas_tables",
+          question:
+            "Quante aree vuoi tenere separate e la numerazione tavoli esiste gia oppure la impostiamo da zero?",
+          required: true,
+        },
+      ];
+    }
+
+    if (agenda.step === "awaiting_setup_booking_rules") {
+      return [
+        {
+          key: "setup_booking_rules",
+          question:
+            "Quali fasce vuoi aprire alle prenotazioni e ci sono regole base su durata tavolo, capienza o chiusure?",
+          required: true,
+        },
+      ];
+    }
+
     return [
       {
-        key: "setup_scope",
+        key: "setup_next_block",
         question:
-          "Da dove vuoi partire: anagrafica locale, sale e tavoli, orari e prenotazioni oppure staff?",
+          "Quale blocco vuoi chiudere adesso: anagrafica locale, sale e tavoli oppure orari e prenotazioni?",
         required: true,
       },
     ];
@@ -413,6 +457,26 @@ function buildNextUsefulActionFromAgenda(
       label: "Porta l'utente nella schermata turni e prepara la base del turno.",
       payload: {
         target: agenda.timeframe === "tomorrow" ? "staff?day=tomorrow" : "staff",
+      },
+    };
+  }
+
+  if (agenda.kind === "restaurant_setup") {
+    if (pendingQuestions.length > 0) {
+      return {
+        kind: "ask",
+        label: pendingQuestions[0].question,
+        payload: {
+          questionKey: pendingQuestions[0].key,
+        },
+      };
+    }
+
+    return {
+      kind: "prepare",
+      label: "Consolida il blocco setup corrente e scegli il prossimo blocco strutturale.",
+      payload: {
+        domain: "restaurant_setup",
       },
     };
   }
@@ -506,9 +570,22 @@ export function inferAgendaFromTaskState(
     taskState.taskKind === "restaurant_setup" &&
     taskState.domain === "setup"
   ) {
+    const setupScope =
+      typeof taskState.collectedFacts.setupScope === "string"
+        ? taskState.collectedFacts.setupScope
+        : null;
+
     return {
       kind: "restaurant_setup",
-      step: "awaiting_setup_scope",
+      step:
+        setupScope === "identity"
+          ? "awaiting_setup_identity"
+          : setupScope === "areas_tables"
+            ? "awaiting_setup_areas_tables"
+            : setupScope === "booking_rules"
+              ? "awaiting_setup_booking_rules"
+              : (safeText(taskState.currentStep, 120) as TaskAgenda["step"]) ||
+                "awaiting_setup_scope",
       topic: "operations",
     };
   }
@@ -548,6 +625,16 @@ export function buildTaskStateFromAgenda(args: {
     serviceMoment: agenda.serviceMoment,
     department: agenda.department,
     timeRange: agenda.timeRange,
+    setupScope:
+      agenda.kind === "restaurant_setup"
+        ? agenda.step === "awaiting_setup_identity"
+          ? "identity"
+          : agenda.step === "awaiting_setup_areas_tables"
+            ? "areas_tables"
+            : agenda.step === "awaiting_setup_booking_rules"
+              ? "booking_rules"
+              : existingFacts.setupScope
+        : existingFacts.setupScope,
     activeFlowType: safeText(args.activeFlowType, 80) || undefined,
   };
 
@@ -736,6 +823,29 @@ function buildStaffPlanningContinuationAnswer(taskState: NoraTaskStateV1): strin
   return `${lead} ${taskState.nextUsefulAction.label}`;
 }
 
+function buildRestaurantSetupStateSummary(taskState: NoraTaskStateV1): string {
+  const scope =
+    typeof taskState.collectedFacts.setupScope === "string"
+      ? taskState.collectedFacts.setupScope
+      : "";
+
+  if (scope === "identity") return "anagrafica locale";
+  if (scope === "areas_tables") return "sale e tavoli";
+  if (scope === "booking_rules") return "orari e prenotazioni";
+  return "impostazioni iniziali";
+}
+
+function buildRestaurantSetupContinuationAnswer(taskState: NoraTaskStateV1): string {
+  const summary = buildRestaurantSetupStateSummary(taskState);
+  const lead = `Restiamo sul setup del ristorante: il blocco aperto e ${summary}.`;
+
+  if (taskState.pendingQuestions.length > 0) {
+    return `${lead} ${taskState.pendingQuestions[0].question}`;
+  }
+
+  return `${lead} ${taskState.nextUsefulAction.label}`;
+}
+
 export function shouldProtectTaskStateFromDetours(args: {
   taskState?: NoraTaskStateV1 | null;
   userMessage: string;
@@ -819,6 +929,35 @@ export function buildTaskStateContinuationDecision(args: {
         }),
       },
       reason: "task_state_staff_planning_continuation",
+    };
+  }
+
+  if (taskState.taskKind === "restaurant_setup") {
+    const refreshedTaskState: NoraTaskStateV1 = {
+      ...taskState,
+      sourceContext: {
+        origin: "followup",
+        ui: normalizeUiContext(args.uiContext),
+        lastUserMessage: safeText(args.userMessage, 320) || undefined,
+      },
+      updatedAt: new Date().toISOString(),
+    };
+
+    const inferredAgenda = inferAgendaFromTaskState(refreshedTaskState);
+    if (!inferredAgenda) return null;
+
+    return {
+      answer: buildRestaurantSetupContinuationAnswer(refreshedTaskState),
+      action: { type: "none" },
+      flowSuggested: {
+        type: safeText(args.activeFlowType, 80) || "generic_operational_support",
+        data: buildTaskStateFlowData({
+          existingData: args.existingData,
+          agenda: inferredAgenda,
+          taskState: refreshedTaskState,
+        }),
+      },
+      reason: "task_state_restaurant_setup_continuation",
     };
   }
 

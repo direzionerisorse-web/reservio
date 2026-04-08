@@ -22,7 +22,11 @@ export type TaskAgendaStep =
   | "awaiting_service_moment"
   | "awaiting_planning_basis"
   | "ready_to_prepare"
-  | "awaiting_setup_scope";
+  | "awaiting_setup_scope"
+  | "awaiting_setup_identity"
+  | "awaiting_setup_areas_tables"
+  | "awaiting_setup_booking_rules"
+  | "ready_to_configure_setup";
 
 export type TaskAgenda = {
   kind: TaskAgendaKind;
@@ -83,6 +87,10 @@ function getTaskAgenda(activeFlow?: ActiveFlow | null): TaskAgenda | null {
       "awaiting_planning_basis",
       "ready_to_prepare",
       "awaiting_setup_scope",
+      "awaiting_setup_identity",
+      "awaiting_setup_areas_tables",
+      "awaiting_setup_booking_rules",
+      "ready_to_configure_setup",
     ].includes(step) ||
     !["staff", "reservations", "operations"].includes(topic)
   ) {
@@ -236,6 +244,85 @@ function isRestaurantSetupInitial(text: string) {
     /\bimpostazioni iniziali\b/.test(text) ||
     (/\bconfigur/i.test(text) && /\bristorant/i.test(text))
   );
+}
+
+function readRestaurantSetupScope(
+  text: string,
+): "identity" | "areas_tables" | "booking_rules" | "staff" | null {
+  if (
+    /\b(anagrafica|locale|ristorante|dati del locale|dati locale|informazioni del locale)\b/.test(
+      text,
+    )
+  ) {
+    return "identity";
+  }
+
+  if (
+    /\b(sale e tavoli|sala e tavoli|sale|tavoli|mappa tavoli|aree|zone)\b/.test(
+      text,
+    )
+  ) {
+    return "areas_tables";
+  }
+
+  if (
+    /\b(orari e prenotazioni|orari|slot|fasce orarie|regole prenotazioni|prenotazioni)\b/.test(
+      text,
+    )
+  ) {
+    return "booking_rules";
+  }
+
+  if (/\bstaff\b/.test(text)) {
+    return "staff";
+  }
+
+  return null;
+}
+
+function buildRestaurantSetupScopeReply(
+  scope: "identity" | "areas_tables" | "booking_rules" | "staff",
+) {
+  switch (scope) {
+    case "identity":
+      return "Perfetto. Partiamo dall'anagrafica del locale. Mi servono solo nome visibile del ristorante, contatti operativi e indirizzo completo da esporre.";
+    case "areas_tables":
+      return "Perfetto. Partiamo da sale e tavoli. Mi serve capire quante aree vuoi tenere separate e se dentro ogni area vuoi una numerazione tavoli gia definita oppure la costruiamo insieme.";
+    case "booking_rules":
+      return "Perfetto. Partiamo da orari e prenotazioni. Mi serve capire prima in quali fasce vuoi accettare prenotazioni e se ci sono regole base su durata tavolo, capienza o chiusure.";
+    case "staff":
+      return "Va bene. Se vuoi lavorare sul setup staff ti porto sui turni e sull'organizzazione squadra, non sulle impostazioni iniziali del locale. Dimmi se vuoi aprire quel ramo.";
+    default:
+      return "Va bene. Scegliamo un solo blocco di setup da chiudere per primo.";
+  }
+}
+
+function buildRestaurantSetupIdentityReply() {
+  return "Perfetto. Restiamo sull'anagrafica del locale. Se nome, contatti e indirizzo sono chiari, il passo dopo sono sale e tavoli.";
+}
+
+function buildRestaurantSetupAreasTablesReply() {
+  return "Perfetto. Restiamo su sale e tavoli. Mi serve solo capire quante aree vuoi tenere distinte e se la numerazione tavoli esiste gia oppure la impostiamo da zero.";
+}
+
+function buildRestaurantSetupBookingRulesReply() {
+  return "Perfetto. Restiamo su orari e prenotazioni. Mi dici solo fasce prenotabili, eventuale chiusura e se vuoi regole standard o piu rigide su durata e capienza.";
+}
+
+function buildRestaurantSetupReadyReply(scope?: string | null) {
+  if (scope === "identity") {
+    return "Perfetto. La base anagrafica e chiara. Il prossimo blocco utile e chiudere sale e tavoli oppure passare agli orari prenotabili.";
+  }
+
+  if (scope === "areas_tables") {
+    return "Perfetto. La struttura di sale e tavoli e abbastanza chiara. Il prossimo blocco utile e definire orari e regole prenotazioni.";
+  }
+
+  if (scope === "booking_rules") {
+    return "Perfetto. Le regole base di orari e prenotazioni sono impostate. Se vuoi, dopo chiudiamo sale e tavoli o rifiniamo l'anagrafica.";
+  }
+
+  return "Perfetto. Questo blocco base di setup e chiaro. Dimmi quale pezzo vuoi chiudere subito dopo.";
 }
 
 function readTimeframe(text: string): TaskAgenda["timeframe"] | null {
@@ -1253,6 +1340,119 @@ export function detectTaskAgendaDecision(args: {
           "Va bene, lavoriamo su tutta la squadra. Mi dici solo se vuoi costruire i turni sui prenotati gia presenti oppure su una copertura standard?",
         activeFlowType: "staff_planning",
         reason: "staff_planning_full_team_scope_agenda_consumed",
+      };
+    }
+  }
+
+  if (existingAgenda?.kind === "restaurant_setup") {
+    const setupScope = readRestaurantSetupScope(text);
+
+    if (existingAgenda.step === "awaiting_setup_scope" && setupScope) {
+      if (setupScope === "staff") {
+        return {
+          detected: true,
+          agenda: existingAgenda,
+          answer: buildRestaurantSetupScopeReply(setupScope),
+          activeFlowType: "generic_operational_support",
+          reason: "restaurant_setup_staff_redirect_consumed",
+        };
+      }
+
+      return {
+        detected: true,
+        agenda: {
+          ...existingAgenda,
+          step:
+            setupScope === "identity"
+              ? "awaiting_setup_identity"
+              : setupScope === "areas_tables"
+                ? "awaiting_setup_areas_tables"
+                : "awaiting_setup_booking_rules",
+          topic: "operations",
+        },
+        answer: buildRestaurantSetupScopeReply(setupScope),
+        activeFlowType: "generic_operational_support",
+        reason: "restaurant_setup_scope_consumed",
+      };
+    }
+
+    if (
+      existingAgenda.step === "awaiting_setup_identity" &&
+      (/\b(nome|indirizzo|contatti|telefono|email|locale)\b/.test(text) ||
+        /^\bok\b$/.test(text) ||
+        /^\bperfetto\b$/.test(text))
+    ) {
+      return {
+        detected: true,
+        agenda: {
+          ...existingAgenda,
+          step: "ready_to_configure_setup",
+        },
+        answer: buildRestaurantSetupIdentityReply(),
+        activeFlowType: "generic_operational_support",
+        reason: "restaurant_setup_identity_consumed",
+      };
+    }
+
+    if (
+      existingAgenda.step === "awaiting_setup_areas_tables" &&
+      (/\b(area|aree|sala|sale|tavoli|numerazione|mappa)\b/.test(text) ||
+        /^\bok\b$/.test(text) ||
+        /^\bperfetto\b$/.test(text))
+    ) {
+      return {
+        detected: true,
+        agenda: {
+          ...existingAgenda,
+          step: "ready_to_configure_setup",
+        },
+        answer: buildRestaurantSetupAreasTablesReply(),
+        activeFlowType: "generic_operational_support",
+        reason: "restaurant_setup_areas_tables_consumed",
+      };
+    }
+
+    if (
+      existingAgenda.step === "awaiting_setup_booking_rules" &&
+      (/\b(orari|slot|prenotazioni|durata|capienza|chiusura|regole)\b/.test(text) ||
+        /^\bok\b$/.test(text) ||
+        /^\bperfetto\b$/.test(text))
+    ) {
+      return {
+        detected: true,
+        agenda: {
+          ...existingAgenda,
+          step: "ready_to_configure_setup",
+        },
+        answer: buildRestaurantSetupBookingRulesReply(),
+        activeFlowType: "generic_operational_support",
+        reason: "restaurant_setup_booking_rules_consumed",
+      };
+    }
+
+    if (
+      existingAgenda.step === "ready_to_configure_setup" &&
+      (setupScope || /\b(adesso|poi|dopo|passiamo|prossimo)\b/.test(text))
+    ) {
+      return {
+        detected: true,
+        agenda:
+          setupScope && setupScope !== "staff"
+            ? {
+                ...existingAgenda,
+                step:
+                  setupScope === "identity"
+                    ? "awaiting_setup_identity"
+                    : setupScope === "areas_tables"
+                      ? "awaiting_setup_areas_tables"
+                      : "awaiting_setup_booking_rules",
+              }
+            : existingAgenda,
+        answer: buildRestaurantSetupReadyReply(
+          typeof text === "string" ? String(readRestaurantSetupScope(text) || "") : "",
+        ),
+        activeFlowType: "generic_operational_support",
+        reason: "restaurant_setup_ready_followup_consumed",
       };
     }
   }
