@@ -834,6 +834,28 @@ function buildStaffPlanningLiveDemandLine(taskState: NoraTaskStateV1): string {
     typeof liveDemand.recommendation === "string"
       ? liveDemand.recommendation.trim()
       : "";
+  const proposedCoverage =
+    liveDemand.proposedCoverage &&
+    typeof liveDemand.proposedCoverage === "object"
+      ? (liveDemand.proposedCoverage as Record<string, unknown>)
+      : null;
+
+  if (
+    proposedCoverage &&
+    typeof proposedCoverage.teamSize === "number" &&
+    Array.isArray(proposedCoverage.focusDepartments)
+  ) {
+    const deptLabel = proposedCoverage.focusDepartments
+      .filter((item) => typeof item === "string" && item.trim())
+      .join(", ");
+
+    return [
+      recommendation,
+      `Base proposta: ${proposedCoverage.teamSize} persone${deptLabel ? ` su ${deptLabel}` : ""}.`,
+    ]
+      .filter(Boolean)
+      .join(" ");
+  }
 
   return recommendation || "";
 }

@@ -16,6 +16,11 @@ type StaffPlanningLiveDemandSnapshot = {
   }>;
   pressure: StaffPlanningDemandPressure;
   recommendation: string;
+  proposedCoverage: {
+    teamSize: number;
+    focusDepartments: string[];
+    rationale: string[];
+  };
 };
 
 function pickRelevantSlots(
@@ -71,6 +76,52 @@ function buildRecommendation(args: {
   return `La domanda prenotata sul ${serviceLabel} e ancora leggera. Parti con una base essenziale e concentrati soprattutto su ${slotLabel}.`;
 }
 
+function buildCoverageProposal(args: {
+  pressure: StaffPlanningDemandPressure;
+  serviceMoment?: "lunch" | "dinner" | "full_day";
+  department?: string;
+}) {
+  const focusDepartments =
+    args.department === "kitchen"
+      ? ["kitchen", "dining_room"]
+      : args.department === "bar"
+        ? ["bar", "dining_room"]
+        : args.department === "hosting"
+          ? ["hosting", "dining_room"]
+          : ["dining_room", "kitchen", "hosting"];
+
+  if (args.pressure === "high") {
+    return {
+      teamSize: args.serviceMoment === "full_day" ? 7 : 4,
+      focusDepartments,
+      rationale: [
+        "Picco prenotato alto sul blocco principale del servizio.",
+        "Serve proteggere sala e punti di passaggio prima di rifinire il resto.",
+      ],
+    };
+  }
+
+  if (args.pressure === "medium") {
+    return {
+      teamSize: args.serviceMoment === "full_day" ? 5 : 3,
+      focusDepartments,
+      rationale: [
+        "Domanda presente ma non estrema.",
+        "Meglio una base solida sul blocco forte e flessibilita sugli estremi.",
+      ],
+    };
+  }
+
+  return {
+    teamSize: args.serviceMoment === "full_day" ? 4 : 2,
+    focusDepartments,
+    rationale: [
+      "Domanda prenotata leggera.",
+      "Conviene partire essenziali e aggiungere solo se il ritmo sale.",
+    ],
+  };
+}
+
 export async function enrichStaffPlanningTaskStateWithLiveDemand(args: {
   taskState: NoraTaskStateV1;
   restaurantId?: string | null;
@@ -113,6 +164,14 @@ export async function enrichStaffPlanningTaskStateWithLiveDemand(args: {
     busiestSlots,
     serviceMoment: taskState.entityRef?.serviceMoment,
   });
+  const proposedCoverage = buildCoverageProposal({
+    pressure,
+    serviceMoment: taskState.entityRef?.serviceMoment,
+    department:
+      typeof taskState.collectedFacts.department === "string"
+        ? taskState.collectedFacts.department
+        : undefined,
+  });
 
   const liveDemand: StaffPlanningLiveDemandSnapshot = {
     basis: "today_bookings",
@@ -123,6 +182,7 @@ export async function enrichStaffPlanningTaskStateWithLiveDemand(args: {
     busiestSlots,
     pressure,
     recommendation,
+    proposedCoverage,
   };
 
   return {
@@ -143,7 +203,7 @@ export async function enrichStaffPlanningTaskStateWithLiveDemand(args: {
       taskState.currentStep === "ready_to_prepare"
         ? {
             kind: "prepare",
-            label: recommendation,
+            label: `${recommendation} Base proposta: ${proposedCoverage.teamSize} persone su ${proposedCoverage.focusDepartments.join(", ")}.`,
             payload: {
               liveDemand,
             },
