@@ -1565,11 +1565,11 @@ export default function StaffDayPlannerPage() {
 
         <div className="mt-4 rounded-2xl border border-cyan-400/20 bg-cyan-500/10 p-4">
           <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-cyan-100/80">
-            Nora Telemetry
+            Quadro Nora
           </div>
           <div className="mt-2 grid grid-cols-1 gap-3 md:grid-cols-5">
             <div className="rounded-xl border border-white/10 bg-black/10 px-3 py-2">
-              <div className="text-[11px] text-cyan-100/70">Backend-first</div>
+              <div className="text-[11px] text-cyan-100/70">Piano gia pronto</div>
               <div className="mt-1 text-lg font-semibold text-white">
                 {noraTelemetry.backendFirst}
                 <span className="ml-1 text-xs font-normal text-cyan-100/60">
@@ -1578,33 +1578,34 @@ export default function StaffDayPlannerPage() {
               </div>
             </div>
             <div className="rounded-xl border border-white/10 bg-black/10 px-3 py-2">
-              <div className="text-[11px] text-cyan-100/70">Fallback locale</div>
+              <div className="text-[11px] text-cyan-100/70">Da rifinire qui</div>
               <div className="mt-1 text-lg font-semibold text-white">
                 {noraTelemetry.localFallback}
               </div>
             </div>
             <div className="rounded-xl border border-white/10 bg-black/10 px-3 py-2">
-              <div className="text-[11px] text-cyan-100/70">Solo locale</div>
+              <div className="text-[11px] text-cyan-100/70">Base solo interna</div>
               <div className="mt-1 text-lg font-semibold text-white">
                 {noraTelemetry.localOnly}
               </div>
             </div>
             <div className="rounded-xl border border-white/10 bg-black/10 px-3 py-2">
-              <div className="text-[11px] text-cyan-100/70">Con blocker</div>
+              <div className="text-[11px] text-cyan-100/70">Con nodi aperti</div>
               <div className="mt-1 text-lg font-semibold text-white">
                 {noraTelemetry.withBlockers}
               </div>
             </div>
             <div className="rounded-xl border border-white/10 bg-black/10 px-3 py-2">
-              <div className="text-[11px] text-cyan-100/70">Bozze applicabili</div>
+              <div className="text-[11px] text-cyan-100/70">Pronti da chiudere</div>
               <div className="mt-1 text-lg font-semibold text-white">
                 {noraTelemetry.readyToApply}
               </div>
             </div>
           </div>
           <div className="mt-2 text-xs text-cyan-50/75">
-            Lettura rapida del giorno: quanto Nora usa il flow strutturale, dove
-            cade in fallback locale e quanti reparti restano ancora con vincoli aperti.
+            Lettura rapida del giorno: dove Nora ha gia una proposta solida,
+            dove serve ancora rifinitura sul planner e quanti reparti restano
+            con punti aperti prima di chiudere il piano.
           </div>
         </div>
 
