@@ -101,6 +101,22 @@ type NoraApplyPreview = {
   blockers: string[];
 };
 
+type NoraBackendDraft = {
+  summary: string;
+  writeSummary: string;
+  ready: boolean;
+  department: "kitchen" | "dining_room" | "bar" | "hosting" | null;
+  serviceDate: string;
+  entries: Array<{
+    fullName: string;
+    role: string;
+    startTime: string;
+    endTime: string;
+    source: "existing_assignment" | "available_staff";
+  }>;
+  blockers: string[];
+} | null;
+
 const sb: any = supabase;
 
 function cx(...parts: Array<string | false | null | undefined | 0>) {
@@ -215,6 +231,10 @@ function defaultDeptShiftWindow(deptName: string) {
   return { start: "18:00", end: "23:00" };
 }
 
+function normalizePersonKey(input: string) {
+  return input.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
 async function probeFirstWorkingColumn(
   table: string,
   candidates: string[],
@@ -274,6 +294,7 @@ export default function StaffDayPlannerPage() {
   const [pendingNoraApply, setPendingNoraApply] = useState<NoraApplyPreview | null>(
     null,
   );
+  const [backendNoraDraft, setBackendNoraDraft] = useState<NoraBackendDraft>(null);
 
   // “salvataggio” feedback soft
   const [savePulse, setSavePulse] = useState<
@@ -562,6 +583,48 @@ export default function StaffDayPlannerPage() {
   useEffect(() => {
     loadAll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restaurantId, dateStr]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadBackendNoraDraft() {
+      if (!restaurantId || !isISODate(dateStr)) {
+        if (!cancelled) setBackendNoraDraft(null);
+        return;
+      }
+
+      try {
+        const qs = new URLSearchParams({
+          restaurantId,
+          date: dateStr,
+        });
+        const res = await fetch(
+          `/api/assistant_v7/staff_planning_day_draft?${qs.toString()}`,
+          { cache: "no-store" },
+        );
+        if (!res.ok) {
+          if (!cancelled) setBackendNoraDraft(null);
+          return;
+        }
+
+        const data = (await res.json()) as {
+          ok?: boolean;
+          draft?: NoraBackendDraft;
+        };
+
+        if (!cancelled) {
+          setBackendNoraDraft(data?.ok ? data.draft ?? null : null);
+        }
+      } catch {
+        if (!cancelled) setBackendNoraDraft(null);
+      }
+    }
+
+    void loadBackendNoraDraft();
+    return () => {
+      cancelled = true;
+    };
   }, [restaurantId, dateStr]);
 
   // refresh quiet: evita flicker
@@ -931,6 +994,9 @@ export default function StaffDayPlannerPage() {
           toHHMM(assignment.end_time ?? "00:00"),
         ) > 0,
     );
+    const staffByNormalizedName = new Map(
+      staff.map((person) => [normalizePersonKey(person.display_name), person]),
+    );
 
     for (const deptId of deptIds) {
       const deptName =
@@ -940,6 +1006,7 @@ export default function StaffDayPlannerPage() {
       const people = staffByDept.get(deptId) ?? [];
       const preset = presetsByDept.get(deptId)?.[0];
       const targetTeamSize = suggestDeptHeadcount(deptName, expectedPax);
+      const deptKind = inferDeptKind(deptName);
 
       const assignedPeople = people.filter((person) => {
         const a0 = findAssignment(person.id, 0);
@@ -1052,9 +1119,51 @@ export default function StaffDayPlannerPage() {
         if (scoreDelta !== 0) return scoreDelta;
         return a.display_name.localeCompare(b.display_name);
       });
+      const backendMatches =
+        backendNoraDraft &&
+        backendNoraDraft.ready &&
+        backendNoraDraft.department === deptKind &&
+        backendNoraDraft.serviceDate === dateStr
+          ? backendNoraDraft.entries
+              .map((entry) => {
+                const matched = staffByNormalizedName.get(
+                  normalizePersonKey(entry.fullName),
+                );
+                if (!matched) return null;
+                const belongsToDept =
+                  matched.department_id === deptId ||
+                  (matched.department_id == null &&
+                    deptId === "NO_DEPT") ||
+                  (matched.department_id == null &&
+                    roleFitsDept(entry.role, deptName));
+                if (!belongsToDept) return null;
+                if (absencesByStaff.has(matched.id)) return null;
+                return {
+                  staffId: matched.id,
+                  fullName: matched.display_name,
+                  role: entry.role,
+                  startTime: toHHMM(entry.startTime),
+                  endTime: toHHMM(entry.endTime),
+                  areaId: preset?.default_area_id ?? deptAreaId,
+                  confidence:
+                    entry.source === "existing_assignment"
+                      ? ("strong" as const)
+                      : ("medium" as const),
+                  source:
+                    matched.department_id === deptId
+                      ? ("dept_staff" as const)
+                      : ("role_fallback" as const),
+                  reason:
+                    entry.source === "existing_assignment"
+                      ? "bozza strutturale Nora dal flow attivo"
+                      : "bozza strutturale Nora risolta sul planner",
+                };
+              })
+              .filter((item): item is NonNullable<typeof item> => !!item)
+          : [];
 
       const needed = Math.max(0, targetTeamSize - assignedPeople.length);
-      const entries = candidatePool.slice(0, needed).map((person) => {
+      const localEntries = candidatePool.slice(0, needed).map((person) => {
         const def = ensureShiftDefaultsForStaff(person, preset);
         const baseRole = roleNameFromStaffBase(person);
         const useDeptRole =
@@ -1067,11 +1176,10 @@ export default function StaffDayPlannerPage() {
             : ("role_fallback" as const);
         const confidence =
           source === "dept_staff" &&
-          (roleFitsDept(baseRole, deptName) || configuredDeptRoles.some((r) => r.id === person.role_id))
+          (roleFitsDept(baseRole, deptName) ||
+            configuredDeptRoles.some((r) => r.id === person.role_id))
             ? ("strong" as const)
-            : source === "dept_staff"
-              ? ("medium" as const)
-              : ("medium" as const);
+            : ("medium" as const);
         return {
           staffId: person.id,
           fullName: person.display_name,
@@ -1090,6 +1198,8 @@ export default function StaffDayPlannerPage() {
               : "fallback senza reparto ma ruolo compatibile",
         };
       });
+      const entries =
+        backendMatches.length > 0 ? backendMatches.slice(0, needed) : localEntries;
       const strongCount = entries.filter((entry) => entry.confidence === "strong").length;
       const mediumCount = entries.length - strongCount;
       const blockers: string[] = [];
@@ -1103,6 +1213,11 @@ export default function StaffDayPlannerPage() {
       }
       if (!preset?.default_area_id && deptAreaId == null) {
         blockers.push("Nessuna area preset: la bozza scrive solo ruolo e orario.");
+      }
+      if (backendMatches.length > 0) {
+        blockers.unshift("Fonte: flow attivo Nora strutturale.");
+      } else if (backendNoraDraft?.ready && backendNoraDraft.department === deptKind) {
+        blockers.unshift("Flow Nora presente ma non risolto completamente sul planner: fallback locale.");
       }
 
       result.set(deptId, {
@@ -1128,8 +1243,10 @@ export default function StaffDayPlannerPage() {
     absencesByStaff,
     assignments,
     assignmentsByStaff,
+    backendNoraDraft,
     byDept,
     deptIds,
+    dateStr,
     expectedPax,
     findAssignment,
     minutesBetween,
