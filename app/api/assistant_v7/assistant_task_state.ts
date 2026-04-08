@@ -825,8 +825,9 @@ function buildStaffPlanningLiveDemandLine(taskState: NoraTaskStateV1): string {
     topSlot && typeof topSlot.guests === "number" ? topSlot.guests : null;
   const pressure =
     typeof liveDemand.pressure === "string" ? liveDemand.pressure.trim() : "";
+  const basis = typeof liveDemand.basis === "string" ? liveDemand.basis.trim() : "";
 
-  if (topTime && typeof topGuests === "number") {
+  if (basis === "today_bookings" && topTime && typeof topGuests === "number") {
     return `Dai prenotati reali di oggi il picco piu forte e alle ${topTime} con ${topGuests} ospiti${pressure ? `, pressione ${pressure}` : ""}.`;
   }
 
@@ -849,8 +850,14 @@ function buildStaffPlanningLiveDemandLine(taskState: NoraTaskStateV1): string {
       .filter((item) => typeof item === "string" && item.trim())
       .join(", ");
 
+    const lead =
+      basis === "standard_baseline"
+        ? "Su baseline standard."
+        : recommendation;
+
     return [
-      recommendation,
+      lead,
+      basis === "standard_baseline" ? recommendation : "",
       `Base proposta: ${proposedCoverage.teamSize} persone${deptLabel ? ` su ${deptLabel}` : ""}.`,
     ]
       .filter(Boolean)
@@ -911,6 +918,18 @@ function buildStaffPlanningContinuationAnswer(taskState: NoraTaskStateV1): strin
   return [lead, liveDemandLine, directorRiskLine, taskState.nextUsefulAction.label]
     .filter(Boolean)
     .join(" ");
+}
+
+function isOnStaffSchedule(uiContext?: AssistantUiContext | null) {
+  const pathname = String(uiContext?.pathname || "").trim().toLowerCase();
+  const pageKey = String(uiContext?.pageKey || "").trim().toLowerCase();
+  const moduleKey = String(uiContext?.moduleKey || "").trim().toLowerCase();
+
+  return (
+    pathname.includes("/admin/staff/schedule") ||
+    pageKey === "admin__staff__schedule" ||
+    moduleKey === "staff_schedule"
+  );
 }
 
 function buildRestaurantSetupStateSummary(taskState: NoraTaskStateV1): string {
@@ -1001,10 +1020,22 @@ export function buildTaskStateContinuationDecision(args: {
       typeof refreshedTaskState.nextUsefulAction.payload?.target === "string"
         ? String(refreshedTaskState.nextUsefulAction.payload.target)
         : null;
+    const alreadyOnStaffSchedule = isOnStaffSchedule(args.uiContext);
+    const answer =
+      alreadyOnStaffSchedule && refreshedTaskState.nextUsefulAction.kind === "navigate"
+        ? buildStaffPlanningContinuationAnswer({
+            ...refreshedTaskState,
+            nextUsefulAction: {
+              kind: "prepare",
+              label: "Siamo gia nella schermata turni: adesso chiudiamo la base squadra sul blocco aperto.",
+              payload: refreshedTaskState.nextUsefulAction.payload,
+            },
+          })
+        : buildStaffPlanningContinuationAnswer(refreshedTaskState);
 
     return {
-      answer: buildStaffPlanningContinuationAnswer(refreshedTaskState),
-      action: target
+      answer,
+      action: target && !alreadyOnStaffSchedule
         ? {
             type: "navigate",
             target,
