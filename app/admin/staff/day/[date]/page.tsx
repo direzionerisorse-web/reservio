@@ -257,6 +257,11 @@ function normalizePersonKey(input: string) {
   return input.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
+function nonZeroTimeOrNull(value: unknown) {
+  const hhmm = toHHMM(value);
+  return hhmm && hhmm !== "00:00" ? hhmm : null;
+}
+
 async function probeFirstWorkingColumn(
   table: string,
   candidates: string[],
@@ -1106,18 +1111,17 @@ export default function StaffDayPlannerPage() {
         pickTopValue(deptRoleCounts) ??
         configuredDeptRoles[0]?.name ??
         null;
+      const fallbackWindow = defaultDeptShiftWindow(deptName);
       const deptStart =
-        preset?.default_start
-          ? toHHMM(preset.default_start)
-          : pickTopValue(deptStartCounts) ??
-            toHHMM(globalTimedAssignments[0]?.start_time ?? "") ??
-            defaultDeptShiftWindow(deptName).start;
+        nonZeroTimeOrNull(preset?.default_start) ??
+        pickTopValue(deptStartCounts) ??
+        nonZeroTimeOrNull(globalTimedAssignments[0]?.start_time) ??
+        fallbackWindow.start;
       const deptEnd =
-        preset?.default_end
-          ? toHHMM(preset.default_end)
-          : pickTopValue(deptEndCounts) ??
-            toHHMM(globalTimedAssignments[0]?.end_time ?? "") ??
-            defaultDeptShiftWindow(deptName).end;
+        nonZeroTimeOrNull(preset?.default_end) ??
+        pickTopValue(deptEndCounts) ??
+        nonZeroTimeOrNull(globalTimedAssignments[0]?.end_time) ??
+        fallbackWindow.end;
       const deptAreaId =
         preset?.default_area_id ??
         pickTopValue(deptAreaCounts) ??
