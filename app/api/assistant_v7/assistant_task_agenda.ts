@@ -363,7 +363,11 @@ function isStaffPlanningUniformShiftFollowUp(text: string) {
     /\bstesso orario\b/.test(text) ||
     /\btutti entrano\b/.test(text) ||
     /\btutti escono\b/.test(text) ||
-    /\bentrano ed escono allo stesso orario\b/.test(text)
+    /\bentrano ed escono allo stesso orario\b/.test(text) ||
+    /\bdall inizio alla fine\b/.test(text) ||
+    /\bdall'inizio alla fine\b/.test(text) ||
+    /\btutto lo staff e presente\b/.test(text) ||
+    /\btutto lo staff è presente\b/.test(text)
   );
 }
 

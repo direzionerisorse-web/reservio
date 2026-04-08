@@ -461,6 +461,22 @@ function detectReservationOperationalIntentLocally(args: {
   const text = normalizeOperationalCheckText(args.userMessage);
   if (!text) return null;
 
+  if (
+    textHasAny(text, [
+      "turni",
+      "turno",
+      "staff",
+      "squadra",
+      "reparto",
+      "copertura",
+      "ruoli",
+      "entrano",
+      "escono",
+    ])
+  ) {
+    return null;
+  }
+
   const hasVerb = textHasAny(text, [
     "hai notato",
     "notato",

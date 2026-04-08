@@ -330,6 +330,22 @@ function detectLocalReservationOperationalCheckMode(args: {
     "critic",
   ]);
 
+  if (
+    textIncludesAny(text, [
+      "turni",
+      "turno",
+      "staff",
+      "squadra",
+      "reparto",
+      "copertura",
+      "ruoli",
+      "entrano",
+      "escono",
+    ])
+  ) {
+    return null;
+  }
+
   const hasReservationScope =
     textIncludesAny(text, [
       "prenotaz",
