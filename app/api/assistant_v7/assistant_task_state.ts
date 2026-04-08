@@ -1099,6 +1099,41 @@ function buildStaffPlanningPlanDecisionLine(taskState: NoraTaskStateV1): string 
     .join(" ");
 }
 
+function buildStaffPlanningWriteAssistLine(taskState: NoraTaskStateV1): string {
+  const liveDemand =
+    taskState.collectedFacts.liveDemand &&
+    typeof taskState.collectedFacts.liveDemand === "object"
+      ? (taskState.collectedFacts.liveDemand as Record<string, unknown>)
+      : null;
+  const draft =
+    liveDemand?.staffingDraft && typeof liveDemand.staffingDraft === "object"
+      ? (liveDemand.staffingDraft as Record<string, unknown>)
+      : null;
+  const writeAssist =
+    draft?.writeAssistPlan && typeof draft.writeAssistPlan === "object"
+      ? (draft.writeAssistPlan as Record<string, unknown>)
+      : null;
+
+  if (!writeAssist) return "";
+
+  const summary =
+    typeof writeAssist.summary === "string" ? writeAssist.summary.trim() : "";
+  const entries = Array.isArray(writeAssist.entries)
+    ? (writeAssist.entries as Array<Record<string, unknown>>)
+    : [];
+  const firstEntry = entries[0] || null;
+  const firstLine =
+    firstEntry &&
+    typeof firstEntry.fullName === "string" &&
+    typeof firstEntry.role === "string" &&
+    typeof firstEntry.startTime === "string" &&
+    typeof firstEntry.endTime === "string"
+      ? `${firstEntry.fullName.trim()} come ${firstEntry.role.trim()} ${firstEntry.startTime.trim()}-${firstEntry.endTime.trim()}.`
+      : "";
+
+  return [summary, firstLine].filter(Boolean).join(" ");
+}
+
 function buildStaffPlanningContinuationAnswer(taskState: NoraTaskStateV1): string {
   const summary = buildStaffPlanningStateSummary(taskState);
   const liveDemandLine = buildStaffPlanningLiveDemandLine(taskState);
@@ -1107,6 +1142,7 @@ function buildStaffPlanningContinuationAnswer(taskState: NoraTaskStateV1): strin
   const adjustmentLine = buildStaffPlanningAdjustmentLine(taskState);
   const draftLine = buildStaffPlanningDraftLine(taskState);
   const planDecisionLine = buildStaffPlanningPlanDecisionLine(taskState);
+  const writeAssistLine = buildStaffPlanningWriteAssistLine(taskState);
   const lead = summary
     ? `Restiamo sui turni: ho gia in mano ${summary}.`
     : "Restiamo sui turni.";
@@ -1120,6 +1156,7 @@ function buildStaffPlanningContinuationAnswer(taskState: NoraTaskStateV1): strin
       adjustmentLine,
       draftLine,
       planDecisionLine,
+      writeAssistLine,
       taskState.pendingQuestions[0].question,
     ]
       .filter(Boolean)
@@ -1127,12 +1164,12 @@ function buildStaffPlanningContinuationAnswer(taskState: NoraTaskStateV1): strin
   }
 
   if (taskState.nextUsefulAction.kind === "navigate") {
-    return [lead, liveDemandLine, realityLine, directorRiskLine, adjustmentLine, draftLine, planDecisionLine, taskState.nextUsefulAction.label]
+    return [lead, liveDemandLine, realityLine, directorRiskLine, adjustmentLine, draftLine, planDecisionLine, writeAssistLine, taskState.nextUsefulAction.label]
       .filter(Boolean)
       .join(" ");
   }
 
-  return [lead, liveDemandLine, realityLine, directorRiskLine, adjustmentLine, draftLine, planDecisionLine, taskState.nextUsefulAction.label]
+  return [lead, liveDemandLine, realityLine, directorRiskLine, adjustmentLine, draftLine, planDecisionLine, writeAssistLine, taskState.nextUsefulAction.label]
     .filter(Boolean)
     .join(" ");
 }

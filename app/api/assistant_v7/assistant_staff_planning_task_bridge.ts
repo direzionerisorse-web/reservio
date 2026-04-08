@@ -76,6 +76,18 @@ type StaffPlanningLiveDemandSnapshot = {
       keepFlexible: string[];
       blockers: string[];
     };
+    writeAssistPlan?: {
+      ready: boolean;
+      summary: string;
+      entries: Array<{
+        fullName: string;
+        role: string;
+        startTime: string;
+        endTime: string;
+        priority: number;
+        source: "existing_assignment" | "available_staff";
+      }>;
+    };
   };
   staffingReality?: {
     serviceDate: string;
@@ -673,6 +685,36 @@ function buildStaffingDraft(args: {
         : []),
     ],
   };
+  const blockByCoverage = new Map(
+    (useSplit
+      ? [
+          { coverage: "opening", start, end: args.serviceMoment === "full_day" ? "15:30" : "20:00" },
+          { coverage: "peak", start: args.serviceMoment === "full_day" ? "12:00" : "20:00", end: args.serviceMoment === "full_day" ? "15:00" : "23:00" },
+          { coverage: "closing", start: args.serviceMoment === "full_day" ? "19:00" : "23:00", end },
+        ]
+      : [{ coverage: "full_block", start, end }]).map((item) => [item.coverage, item]),
+  );
+  const writeAssistPlan = {
+    ready: suggestedAssignments.length > 0,
+    summary:
+      suggestedAssignments.length > 0
+        ? "Bozza pronta da riportare nel day planner senza scrittura automatica."
+        : "Non ho ancora abbastanza persone agganciate per preparare una bozza applicabile.",
+    entries: suggestedAssignments
+      .map((item, index) => {
+        const timing = blockByCoverage.get(item.coverage);
+        if (!timing) return null;
+        return {
+          fullName: item.fullName,
+          role: item.role,
+          startTime: timing.start,
+          endTime: timing.end,
+          priority: index === 0 ? 0 : 1,
+          source: item.source,
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => !!item),
+  };
 
   if (useSplit) {
     return {
@@ -708,6 +750,7 @@ function buildStaffingDraft(args: {
       suggestedAssignments,
       assignmentStatus,
       finalPlanDecision,
+      writeAssistPlan,
     } satisfies NonNullable<StaffPlanningLiveDemandSnapshot["staffingDraft"]>;
   }
 
@@ -728,6 +771,7 @@ function buildStaffingDraft(args: {
     suggestedAssignments,
     assignmentStatus,
     finalPlanDecision,
+    writeAssistPlan,
   } satisfies NonNullable<StaffPlanningLiveDemandSnapshot["staffingDraft"]>;
 }
 
