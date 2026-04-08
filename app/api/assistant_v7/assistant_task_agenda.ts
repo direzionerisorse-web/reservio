@@ -221,7 +221,7 @@ function isRestaurantSetupInitial(text: string) {
 }
 
 function readTimeframe(text: string): TaskAgenda["timeframe"] | null {
-  if (/\btutta la settimana\b|\bprossima settimana\b/.test(text)) return "week";
+  if (/\btutta la settimana\b|\bprossima settimana\b|\bdella settimana\b|\bsettimana\b/.test(text)) return "week";
   if (/\bdomani\b/.test(text)) return "tomorrow";
   if (/\boggi\b/.test(text)) return "today";
   return null;
@@ -254,7 +254,9 @@ function isStaffPlanningExecuteFollowUp(text: string) {
   return [
     /^\bok\b$/,
     /^\bok preparali\b$/,
+    /^\bok fai i turni\b$/,
     /^\bpreparali\b$/,
+    /^\bfai i turni\b$/,
     /^\bvai\b$/,
     /^\bvai pure\b$/,
     /^\bprocedi\b$/,
@@ -276,6 +278,10 @@ function isStaffPlanningPageArrivalFollowUp(text: string) {
     /^\bok e ora\b$/,
     /\bcosa faccio adesso\b/,
     /\bche faccio adesso\b/,
+    /\bper reparto\b/,
+    /\bcucina\b/,
+    /\bsala\b/,
+    /\b\d{1,2}\s*-\s*\d{1,2}\b/,
   ].some((pattern) => pattern.test(text));
 }
 
@@ -466,6 +472,24 @@ function buildStaffPlanningOnScheduleReply(args: {
   return `Hai ragione, siamo nella schermata giusta ma non devo fermarmi qui. Per ${when} ${moment} su ${basis}, il primo passo e aprire il giorno e stendere la base del turno. Se vuoi, restiamo qui e ti guido dentro la schermata senza uscire dai turni.`;
 }
 
+function buildStaffPlanningDepartmentDraftReply(text: string) {
+  const onKitchen = /\bcucina\b/.test(text);
+  const onDiningRoom = /\bsala\b/.test(text);
+  const hourMatch = text.match(/\b(\d{1,2})\s*-\s*(\d{1,2})\b/);
+  const slot =
+    hourMatch && hourMatch[1] && hourMatch[2]
+      ? `${hourMatch[1].padStart(2, "0")}:00 - ${hourMatch[2].padStart(2, "0")}:00`
+      : null;
+
+  const dept = onKitchen ? "cucina" : onDiningRoom ? "sala" : "reparto";
+
+  if (slot) {
+    return `Perfetto, restiamo sui turni. Per ${dept} la base che mi stai dando e ${slot}. Nella schermata turni apri il giorno che vuoi costruire, entra sul reparto ${dept} e imposta questa fascia come prima base del servizio. Se vuoi, il prossimo messaggio lo usiamo per chiudere quante persone mettere e con quali ruoli.`;
+  }
+
+  return `Perfetto, restiamo sui turni. Partiamo dal reparto ${dept} e costruiamo la base direttamente da qui, senza uscire dal piano turni. Se vuoi, il prossimo messaggio lo usiamo per chiudere fascia oraria, persone e ruoli.`;
+}
+
 function buildRestaurantSetupInitialReply() {
   return "Sì, ti aiuto a impostare la base del ristorante. Partiamo da una cosa sola: vuoi sistemare prima anagrafica del locale, sale e tavoli, orari e prenotazioni oppure staff?";
 }
@@ -572,11 +596,14 @@ export function detectTaskAgendaDecision(args: {
           ...existingAgenda,
           step: "ready_to_prepare",
         },
-        answer: buildStaffPlanningOnScheduleReply({
-          timeframe: existingAgenda.timeframe,
-          planningBasis: existingAgenda.planningBasis,
-          serviceMoment: existingAgenda.serviceMoment,
-        }),
+        answer:
+          /\bper reparto\b|\bcucina\b|\bsala\b|\b\d{1,2}\s*-\s*\d{1,2}\b/.test(text)
+            ? buildStaffPlanningDepartmentDraftReply(text)
+            : buildStaffPlanningOnScheduleReply({
+                timeframe: existingAgenda.timeframe,
+                planningBasis: existingAgenda.planningBasis,
+                serviceMoment: existingAgenda.serviceMoment,
+              }),
         activeFlowType: "staff_planning",
         reason: "staff_planning_schedule_arrival_followup_consumed",
       };
