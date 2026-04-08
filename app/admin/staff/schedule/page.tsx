@@ -60,6 +60,27 @@ type AbsenceRow = {
   kind: string;
 };
 
+type NoraScheduleInsight = {
+  focusDayIso: string;
+  focusLabel: string;
+  pax: number;
+  assigned: number;
+  available: number;
+  movable: number;
+  absent: number;
+  status: "light" | "watch" | "critical";
+  summary: string;
+  action: string;
+  supportDays: Array<{
+    dayIso: string;
+    label: string;
+    pax: number;
+    assigned: number;
+    available: number;
+    status: "light" | "watch" | "critical";
+  }>;
+};
+
 const sb: any = supabase as any;
 
 // ==========================
@@ -275,6 +296,18 @@ function formatRange(start: unknown, end: unknown): string {
   return `${ss}-${ee}`;
 }
 
+function formatShortWeekday(iso: string) {
+  try {
+    return new Date(`${iso}T00:00:00`).toLocaleDateString("it-IT", {
+      weekday: "short",
+      day: "2-digit",
+      month: "2-digit",
+    });
+  } catch {
+    return iso;
+  }
+}
+
 function hashStr(s: string) {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = (h ^ s.charCodeAt(i)) * 16777619;
@@ -433,6 +466,96 @@ export default function StaffSchedulePage() {
     }
     return m;
   }, [absences]);
+
+  const noraWeeklyInsight = useMemo<NoraScheduleInsight | null>(() => {
+    if (!dayKeys.length || !staff.length) return null;
+
+    const daysSummary = dayKeys.map((dayIso) => {
+      const shiftId = shiftIdByDate.get(dayIso);
+      const assignedIds = new Set<string>();
+      if (shiftId) {
+        for (const assignment of assignments) {
+          if (assignment.shift_id === shiftId) assignedIds.add(assignment.staff_id);
+        }
+      }
+
+      let absentCount = 0;
+      for (const person of staff) {
+        if (isAbsentOnDay(person.id, dayIso)) absentCount += 1;
+      }
+
+      const assigned = assignedIds.size;
+      const pax = paxByDate.get(dayIso) ?? 0;
+      const available = Math.max(0, staff.length - absentCount);
+      const movable = Math.max(0, available - assigned);
+      const loadRatio = pax / Math.max(1, assigned || 1);
+      const status: NoraScheduleInsight["status"] =
+        pax >= 55 || (assigned > 0 && loadRatio >= 18) || movable === 0
+          ? "critical"
+          : pax >= 30 || (assigned > 0 && loadRatio >= 12)
+            ? "watch"
+            : "light";
+
+      return {
+        dayIso,
+        label: formatShortWeekday(dayIso),
+        pax,
+        assigned,
+        available,
+        movable,
+        absent: absentCount,
+        loadRatio,
+        status,
+      };
+    });
+
+    const focusDay = [...daysSummary].sort((a, b) => {
+      if (b.pax !== a.pax) return b.pax - a.pax;
+      if (b.loadRatio !== a.loadRatio) return b.loadRatio - a.loadRatio;
+      return a.dayIso.localeCompare(b.dayIso);
+    })[0];
+
+    if (!focusDay) return null;
+
+    const summary =
+      focusDay.status === "critical"
+        ? `Settimana con punto caldo su ${focusDay.label}: ${focusDay.pax} pax, ${focusDay.assigned} gia in turno, ${focusDay.absent} assenze e margine quasi nullo.`
+        : focusDay.status === "watch"
+          ? `Punto da sorvegliare su ${focusDay.label}: ${focusDay.pax} pax con ${focusDay.assigned} gia in turno e ${focusDay.movable} persone ancora muovibili.`
+          : `Settimana regolare: il giorno piu carico e ${focusDay.label} con ${focusDay.pax} pax e margine staff ancora gestibile.`;
+
+    const action =
+      focusDay.status === "critical"
+        ? "Proteggi subito il giorno forte: tieni ferme le assegnazioni gia buone, usa i liberi solo sul blocco centrale e non allargare il perimetro."
+        : focusDay.status === "watch"
+          ? "Chiudi prima il blocco principale del giorno forte e tieni il resto flessibile finche non hai conferma del ritmo."
+          : "Puoi partire con una base pulita e rifinire solo i giorni che salgono davvero.";
+
+    return {
+      focusDayIso: focusDay.dayIso,
+      focusLabel: focusDay.label,
+      pax: focusDay.pax,
+      assigned: focusDay.assigned,
+      available: focusDay.available,
+      movable: focusDay.movable,
+      absent: focusDay.absent,
+      status: focusDay.status,
+      summary,
+      action,
+      supportDays: daysSummary
+        .filter((item) => item.dayIso !== focusDay.dayIso)
+        .sort((a, b) => b.pax - a.pax)
+        .slice(0, 2)
+        .map((item) => ({
+          dayIso: item.dayIso,
+          label: item.label,
+          pax: item.pax,
+          assigned: item.assigned,
+          available: item.available,
+          status: item.status,
+        })),
+    };
+  }, [assignments, dayKeys, paxByDate, shiftIdByDate, staff, absencesByStaff]);
 
   function isAbsentOnDay(staffId: string, dayISO: string): string | null {
     const list = absencesByStaff.get(staffId) ?? [];
@@ -980,6 +1103,64 @@ th, td { padding: 6px 8px !important; }
             </div>
           )}
         </div>
+
+        {!isPrint && noraWeeklyInsight ? (
+          <div
+            className={cx(
+              "mt-4 rounded-2xl border p-4",
+              noraWeeklyInsight.status === "critical"
+                ? "border-amber-400/30 bg-amber-500/10"
+                : noraWeeklyInsight.status === "watch"
+                  ? "border-cyan-400/20 bg-cyan-500/10"
+                  : "border-emerald-400/20 bg-emerald-500/10",
+            )}
+          >
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+              <div>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/70">
+                  Nora · Lettura Operativa
+                </div>
+                <div className="mt-1 text-sm font-semibold text-white">
+                  {noraWeeklyInsight.summary}
+                </div>
+                <div className="mt-2 text-sm text-white/80">
+                  {noraWeeklyInsight.action}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2 text-xs">
+                <div className="rounded-full border border-white/10 bg-white/10 px-3 py-1 text-white">
+                  {noraWeeklyInsight.focusLabel} · {noraWeeklyInsight.pax} pax
+                </div>
+                <div className="rounded-full border border-white/10 bg-white/10 px-3 py-1 text-white/90">
+                  {noraWeeklyInsight.assigned} gia assegnati
+                </div>
+                <div className="rounded-full border border-white/10 bg-white/10 px-3 py-1 text-white/90">
+                  {noraWeeklyInsight.movable} muovibili
+                </div>
+                <div className="rounded-full border border-white/10 bg-white/10 px-3 py-1 text-white/90">
+                  {noraWeeklyInsight.absent} assenze
+                </div>
+              </div>
+            </div>
+
+            {noraWeeklyInsight.supportDays.length > 0 ? (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {noraWeeklyInsight.supportDays.map((day) => (
+                  <button
+                    key={day.dayIso}
+                    type="button"
+                    onClick={() => goDay(day.dayIso)}
+                    className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-left text-xs text-white/85 transition hover:bg-white/10"
+                    title={`Apri Day Planner · ${day.dayIso}`}
+                  >
+                    {day.label} · {day.pax} pax · {day.assigned}/{day.available} coperti
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
 
         <div className="mt-4 grid gap-4">
           {loading ? (
