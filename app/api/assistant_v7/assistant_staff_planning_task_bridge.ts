@@ -108,6 +108,7 @@ type StaffPlanningLiveDemandSnapshot = {
     assignedStaffMembers: Array<{
       id: string;
       fullName: string;
+      department?: string;
       role?: string;
       startTime?: string;
       endTime?: string;
@@ -558,6 +559,172 @@ function buildDraftRoles(args: {
   ];
 }
 
+type StaffingDraftRoleLine = NonNullable<
+  NonNullable<StaffPlanningLiveDemandSnapshot["staffingDraft"]>["roles"]
+>[number];
+
+type StaffingRealityMember = {
+  id: string;
+  fullName: string;
+  department?: string;
+  role?: string;
+  startTime?: string;
+  endTime?: string;
+  priority?: number;
+};
+
+function normalizeMatchingText(input?: string | null) {
+  return String(input || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+}
+
+function buildDraftRoleLines(roles: StaffingDraftRoleLine[]) {
+  return roles.flatMap((item) =>
+    Array.from({ length: Math.max(0, item.count) }).map(() => ({
+      role: item.role,
+      department: item.department,
+      coverage: item.coverage,
+    })),
+  );
+}
+
+function getCoverageLabel(
+  coverage: "full_block" | "opening" | "peak" | "closing",
+) {
+  if (coverage === "opening") return "apertura";
+  if (coverage === "peak") return "picco";
+  if (coverage === "closing") return "chiusura";
+  return "blocco unico";
+}
+
+function scoreDraftCandidate(args: {
+  candidate: StaffingRealityMember;
+  roleLine: {
+    role: string;
+    department: string;
+    coverage: "full_block" | "opening" | "peak" | "closing";
+  };
+  source: "existing_assignment" | "available_staff";
+}) {
+  const candidateRole = normalizeMatchingText(args.candidate.role);
+  const targetRole = normalizeMatchingText(args.roleLine.role);
+  const targetDepartment = normalizeDepartmentKind(args.roleLine.department);
+  const sameDepartment =
+    !!targetDepartment &&
+    !!args.candidate.department &&
+    matchesDepartmentKind(args.candidate.department, targetDepartment);
+  const exactRole = candidateRole && candidateRole === targetRole;
+  const partialRole =
+    !exactRole &&
+    !!candidateRole &&
+    !!targetRole &&
+    (candidateRole.includes(targetRole) || targetRole.includes(candidateRole));
+
+  let score = args.source === "existing_assignment" ? 12 : 0;
+  if (sameDepartment) score += 6;
+  if (exactRole) score += 5;
+  else if (partialRole) score += 3;
+  if (args.source === "existing_assignment" && args.candidate.startTime && args.candidate.endTime) {
+    score += 1;
+  }
+
+  return {
+    score,
+    strongMatch:
+      args.source === "existing_assignment" ||
+      sameDepartment ||
+      exactRole ||
+      partialRole,
+  };
+}
+
+function selectSuggestedAssignments(args: {
+  roles: StaffingDraftRoleLine[];
+  staffingReality?: StaffPlanningLiveDemandSnapshot["staffingReality"];
+}) {
+  const roleLines = buildDraftRoleLines(args.roles);
+  const assignedPool: StaffingRealityMember[] =
+    args.staffingReality?.assignedStaffMembers || [];
+  const availablePool: StaffingRealityMember[] =
+    args.staffingReality?.unassignedAvailableStaffMembers || [];
+  const suggestions: NonNullable<
+    NonNullable<StaffPlanningLiveDemandSnapshot["staffingDraft"]>["suggestedAssignments"]
+  > = [];
+  const matchedAssignedIds = new Set<string>();
+  const matchedAvailableIds = new Set<string>();
+  const uncoveredRoleLines: string[] = [];
+
+  for (const roleLine of roleLines) {
+    let best:
+      | {
+          member: StaffingRealityMember;
+          source: "existing_assignment" | "available_staff";
+          score: number;
+          strongMatch: boolean;
+        }
+      | null = null;
+
+    for (const member of assignedPool) {
+      if (!member.id || matchedAssignedIds.has(member.id)) continue;
+      const scored = scoreDraftCandidate({
+        candidate: member,
+        roleLine,
+        source: "existing_assignment",
+      });
+      if (!best || scored.score > best.score) {
+        best = {
+          member,
+          source: "existing_assignment",
+          score: scored.score,
+          strongMatch: scored.strongMatch,
+        };
+      }
+    }
+
+    for (const member of availablePool) {
+      if (!member.id || matchedAvailableIds.has(member.id)) continue;
+      const scored = scoreDraftCandidate({
+        candidate: member,
+        roleLine,
+        source: "available_staff",
+      });
+      if (!best || scored.score > best.score) {
+        best = {
+          member,
+          source: "available_staff",
+          score: scored.score,
+          strongMatch: scored.strongMatch,
+        };
+      }
+    }
+
+    if (!best || !best.strongMatch) {
+      uncoveredRoleLines.push(roleLine.role);
+      continue;
+    }
+
+    if (best.source === "existing_assignment") matchedAssignedIds.add(best.member.id);
+    else matchedAvailableIds.add(best.member.id);
+
+    suggestions.push({
+      fullName: best.member.fullName,
+      role: roleLine.role || best.member.role || "supporto servizio",
+      blockLabel: getCoverageLabel(roleLine.coverage),
+      coverage: roleLine.coverage,
+      source: best.source,
+    });
+  }
+
+  return {
+    suggestions,
+    matchedAssignedIds,
+    matchedAvailableIds,
+    uncoveredRoleLines,
+  };
+}
+
 function buildStaffingDraft(args: {
   serviceMoment?: "lunch" | "dinner" | "full_day";
   timeRange?: string;
@@ -584,68 +751,38 @@ function buildStaffingDraft(args: {
     teamSize: peakHeadcount,
     strategy,
   });
-  const existingAssigned =
-    args.staffingReality?.assignedStaffMembers
-      .filter((item) => item.fullName)
-      .slice(0, Math.min(peakHeadcount, 3))
-      .map((item) => ({
-        fullName: item.fullName,
-        role: item.role || "presidio turno",
-        blockLabel: "presidio gia assegnato",
-        coverage: "full_block" as const,
-        source: "existing_assignment" as const,
-      })) || [];
-  const suggestedAssignments =
-    existingAssigned.length > 0
-      ? existingAssigned
-      : (args.staffingReality?.unassignedAvailableStaffMembers || [])
-          .slice(0, Math.min(peakHeadcount, 3))
-          .map((item, index) => ({
-            fullName: item.fullName,
-            role: roles[index]?.role || item.role || "supporto servizio",
-            blockLabel:
-              strategy === "split_shift_blocks"
-                ? index === 0
-                  ? "apertura"
-                  : index === 1
-                    ? "picco"
-                    : "chiusura"
-                : "blocco unico",
-            coverage:
-              strategy === "split_shift_blocks"
-                ? index === 0
-                  ? ("opening" as const)
-                  : index === 1
-                    ? ("peak" as const)
-                    : ("closing" as const)
-                : ("full_block" as const),
-            source: "available_staff" as const,
-          }));
-  const alreadyAssignedCount = existingAssigned.length;
-  const movableCandidates = (args.staffingReality?.unassignedAvailableStaffMembers || [])
-    .slice(0, 3)
+  const selectedAssignments = selectSuggestedAssignments({
+    roles,
+    staffingReality: args.staffingReality,
+  });
+  const suggestedAssignments = selectedAssignments.suggestions;
+  const alreadyAssignedCount = suggestedAssignments.filter(
+    (item) => item.source === "existing_assignment",
+  ).length;
+  const movableCandidates = suggestedAssignments
+    .filter((item) => item.source === "available_staff")
     .map((item) => item.fullName)
     .filter(Boolean);
   const movableCount = movableCandidates.length;
-  const uncoveredCount = Math.max(0, peakHeadcount - alreadyAssignedCount - movableCount);
-  const uncoveredRoles = roles
-    .flatMap((item) => Array.from({ length: item.count }).map(() => item.role))
-    .slice(alreadyAssignedCount + movableCount, alreadyAssignedCount + movableCount + uncoveredCount);
+  const uncoveredRoles = selectedAssignments.uncoveredRoleLines;
+  const uncoveredCount = uncoveredRoles.length;
   const assignmentStatus = {
     alreadyAssignedCount,
     movableCount,
     uncoveredCount,
-    preservedAssignments: existingAssigned.map((item) => item.fullName),
+    preservedAssignments: suggestedAssignments
+      .filter((item) => item.source === "existing_assignment")
+      .map((item) => item.fullName),
     movableCandidates,
     uncoveredRoles,
     summary:
       uncoveredCount > 0
-        ? `Terrei ${alreadyAssignedCount} gia assegnati, posso muovere ${movableCount} persone e resta un buco di ${uncoveredCount}.`
+        ? `Terrei ${alreadyAssignedCount} gia assegnati, posso muovere ${movableCount} persone coerenti e resta un buco di ${uncoveredCount}.`
         : movableCount > 0
-          ? `Terrei ${alreadyAssignedCount} gia assegnati e posso completare la base con ${movableCount} persone libere.`
+          ? `Terrei ${alreadyAssignedCount} gia assegnati e posso completare la base con ${movableCount} persone libere coerenti.`
           : alreadyAssignedCount > 0
             ? `La base poggia gia su ${alreadyAssignedCount} persone assegnate.`
-            : "Non vedo ancora persone gia agganciate su questo blocco.",
+            : "Non vedo ancora persone forti gia agganciate su questo blocco.",
   };
   const finalPlanDecision = {
     mode:
@@ -880,6 +1017,7 @@ async function fetchStaffingReality(args: {
           String(row?.job_title || "").trim() ||
           roleNameById.get(String(row?.role_id || "").trim()) ||
           undefined,
+        department: departmentNameById.get(String(row?.department_id || "").trim()) || undefined,
         startTime: String(assignment?.start_time || "").trim() || undefined,
         endTime: String(assignment?.end_time || "").trim() || undefined,
         priority:

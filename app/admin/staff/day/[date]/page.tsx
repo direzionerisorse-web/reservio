@@ -64,6 +64,8 @@ type NoraDeptAssist = {
   movableAvailable: number;
   needed: number;
   summary: string;
+  previewSummary: string;
+  blockers: string[];
   entries: Array<{
     staffId: string;
     fullName: string;
@@ -71,6 +73,9 @@ type NoraDeptAssist = {
     startTime: string;
     endTime: string;
     areaId: string | null;
+    confidence: "strong" | "medium";
+    source: "dept_staff" | "role_fallback";
+    reason: string;
   }>;
 };
 
@@ -160,6 +165,34 @@ function suggestDeptHeadcount(deptName: string, expectedPax: number) {
   return expectedPax >= 30 ? 2 : 1;
 }
 
+function inferDeptKind(deptName: string) {
+  const text = deptName.trim().toLowerCase();
+  if (text.includes("sala") || text.includes("dining")) return "dining_room";
+  if (text.includes("cucina") || text.includes("kitchen")) return "kitchen";
+  if (text.includes("bar")) return "bar";
+  if (text.includes("accoglienza") || text.includes("host")) return "hosting";
+  return "generic";
+}
+
+function roleFitsDept(roleName: string, deptName: string) {
+  const role = roleName.trim().toLowerCase();
+  const kind = inferDeptKind(deptName);
+  if (!role) return false;
+  if (kind === "dining_room") return /sala|runner|rang|camer|servizio/.test(role);
+  if (kind === "kitchen") return /cucin|chef|pass|partita|lavapiatti/.test(role);
+  if (kind === "bar") return /bar|banco|cocktail|bevande/.test(role);
+  if (kind === "hosting") return /host|accogl|reception/.test(role);
+  return false;
+}
+
+function defaultDeptShiftWindow(deptName: string) {
+  const kind = inferDeptKind(deptName);
+  if (kind === "kitchen") return { start: "17:00", end: "23:00" };
+  if (kind === "bar") return { start: "18:00", end: "23:30" };
+  if (kind === "hosting") return { start: "18:30", end: "22:30" };
+  return { start: "18:00", end: "23:00" };
+}
+
 async function probeFirstWorkingColumn(
   table: string,
   candidates: string[],
@@ -213,6 +246,9 @@ export default function StaffDayPlannerPage() {
   const [templateDate, setTemplateDate] = useState<string>("");
   const [safeApply, setSafeApply] = useState<boolean>(true); // non sovrascrivere
   const [advancedOpen, setAdvancedOpen] = useState<Set<string>>(new Set());
+  const [openNoraPreview, setOpenNoraPreview] = useState<Record<string, boolean>>(
+    {},
+  );
 
   // “salvataggio” feedback soft
   const [savePulse, setSavePulse] = useState<
@@ -758,7 +794,10 @@ export default function StaffDayPlannerPage() {
           start_time: entry.startTime,
           end_time: entry.endTime,
           area_id: entry.areaId,
-          notes: "Bozza Nora",
+          notes:
+            entry.source === "role_fallback"
+              ? "Bozza Nora - fallback ruolo compatibile"
+              : "Bozza Nora reparto-first",
         });
       }
     } catch (e: any) {
@@ -814,6 +853,13 @@ export default function StaffDayPlannerPage() {
 
   const noraAssistByDept = useMemo(() => {
     const result = new Map<string, NoraDeptAssist>();
+    const globalTimedAssignments = assignments.filter(
+      (assignment) =>
+        minutesBetween(
+          toHHMM(assignment.start_time ?? "00:00"),
+          toHHMM(assignment.end_time ?? "00:00"),
+        ) > 0,
+    );
 
     for (const deptId of deptIds) {
       const deptName =
@@ -847,29 +893,161 @@ export default function StaffDayPlannerPage() {
           !absencesByStaff.has(person.id) &&
           !assignedPeople.some((assigned) => assigned.id === person.id),
       );
+      const fallbackPeople = (staffByDept.get("NO_DEPT") ?? []).filter(
+        (person) =>
+          deptId !== "NO_DEPT" &&
+          !absencesByStaff.has(person.id) &&
+          !assignedPeople.some((assigned) => assigned.id === person.id) &&
+          !movablePeople.some((candidate) => candidate.id === person.id) &&
+          roleFitsDept(roleNameFromStaffBase(person), deptName),
+      );
+      const deptAssignments = people.flatMap(
+        (person) => assignmentsByStaff.get(person.id) ?? [],
+      );
+      const timedDeptAssignments = deptAssignments.filter(
+        (assignment) =>
+          minutesBetween(
+            toHHMM(assignment.start_time ?? "00:00"),
+            toHHMM(assignment.end_time ?? "00:00"),
+          ) > 0,
+      );
+      const configuredDeptRoles = roles.filter(
+        (role) => String(role.department_id ?? "") === deptId,
+      );
+      const deptRoleCounts = new Map<string, number>();
+      const deptStartCounts = new Map<string, number>();
+      const deptEndCounts = new Map<string, number>();
+      const deptAreaCounts = new Map<string, number>();
+
+      for (const assignment of timedDeptAssignments) {
+        const role = normalizeRoleName(assignment.role, "").trim();
+        const start = toHHMM(assignment.start_time ?? "00:00");
+        const end = toHHMM(assignment.end_time ?? "00:00");
+        const areaId = assignment.area_id ? String(assignment.area_id) : "";
+        if (role) deptRoleCounts.set(role, (deptRoleCounts.get(role) ?? 0) + 1);
+        if (start !== "00:00") {
+          deptStartCounts.set(start, (deptStartCounts.get(start) ?? 0) + 1);
+        }
+        if (end !== "00:00") {
+          deptEndCounts.set(end, (deptEndCounts.get(end) ?? 0) + 1);
+        }
+        if (areaId) deptAreaCounts.set(areaId, (deptAreaCounts.get(areaId) ?? 0) + 1);
+      }
+
+      const pickTopValue = (counts: Map<string, number>) =>
+        [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ??
+        null;
+
+      const deptSuggestedRole =
+        pickTopValue(deptRoleCounts) ??
+        configuredDeptRoles[0]?.name ??
+        null;
+      const deptStart =
+        preset?.default_start
+          ? toHHMM(preset.default_start)
+          : pickTopValue(deptStartCounts) ??
+            toHHMM(globalTimedAssignments[0]?.start_time ?? "") ??
+            defaultDeptShiftWindow(deptName).start;
+      const deptEnd =
+        preset?.default_end
+          ? toHHMM(preset.default_end)
+          : pickTopValue(deptEndCounts) ??
+            toHHMM(globalTimedAssignments[0]?.end_time ?? "") ??
+            defaultDeptShiftWindow(deptName).end;
+      const deptAreaId =
+        preset?.default_area_id ??
+        pickTopValue(deptAreaCounts) ??
+        null;
+
+      const scoreCandidate = (person: Staff) => {
+        const baseRole = roleNameFromStaffBase(person);
+        let score = 0;
+        if (presentByStaff.has(person.id)) score += 20;
+        if (person.department_id === deptId) score += 15;
+        if (
+          deptSuggestedRole &&
+          baseRole.trim().toLowerCase() === deptSuggestedRole.trim().toLowerCase()
+        ) {
+          score += 12;
+        } else if (roleFitsDept(baseRole, deptName)) {
+          score += 8;
+        }
+        if (configuredDeptRoles.some((role) => role.id === person.role_id)) score += 6;
+        return score;
+      };
+
+      const candidatePool = [...movablePeople, ...fallbackPeople].sort((a, b) => {
+        const scoreDelta = scoreCandidate(b) - scoreCandidate(a);
+        if (scoreDelta !== 0) return scoreDelta;
+        return a.display_name.localeCompare(b.display_name);
+      });
 
       const needed = Math.max(0, targetTeamSize - assignedPeople.length);
-      const entries = movablePeople.slice(0, needed).map((person) => {
+      const entries = candidatePool.slice(0, needed).map((person) => {
         const def = ensureShiftDefaultsForStaff(person, preset);
+        const baseRole = roleNameFromStaffBase(person);
+        const useDeptRole =
+          deptSuggestedRole &&
+          (!baseRole || baseRole === "Staff" || !roleFitsDept(baseRole, deptName));
+        const role = useDeptRole ? deptSuggestedRole : def.baseRole;
+        const source =
+          person.department_id === deptId
+            ? ("dept_staff" as const)
+            : ("role_fallback" as const);
+        const confidence =
+          source === "dept_staff" &&
+          (roleFitsDept(baseRole, deptName) || configuredDeptRoles.some((r) => r.id === person.role_id))
+            ? ("strong" as const)
+            : source === "dept_staff"
+              ? ("medium" as const)
+              : ("medium" as const);
         return {
           staffId: person.id,
           fullName: person.display_name,
-          role: def.baseRole,
-          startTime: def.start_time,
-          endTime: def.end_time,
-          areaId: def.area_id,
+          role,
+          startTime:
+            def.start_time !== "00:00" ? def.start_time : deptStart,
+          endTime: def.end_time !== "00:00" ? def.end_time : deptEnd,
+          areaId: def.area_id ?? deptAreaId,
+          confidence,
+          source,
+          reason:
+            source === "dept_staff"
+              ? confidence === "strong"
+                ? "stessa squadra e ruolo coerente"
+                : "stessa squadra con default reparto"
+              : "fallback senza reparto ma ruolo compatibile",
         };
       });
+      const strongCount = entries.filter((entry) => entry.confidence === "strong").length;
+      const mediumCount = entries.length - strongCount;
+      const blockers: string[] = [];
+      if (needed > entries.length) {
+        blockers.push(
+          `Mancano ${needed - entries.length} persone coerenti per chiudere ${deptName}.`,
+        );
+      }
+      if (!preset?.default_start || !preset?.default_end) {
+        blockers.push("Orario inferito dal reparto corrente: verifica prima di applicare.");
+      }
+      if (!preset?.default_area_id && deptAreaId == null) {
+        blockers.push("Nessuna area preset: la bozza scrive solo ruolo e orario.");
+      }
 
       result.set(deptId, {
         targetTeamSize,
         alreadyAssigned: assignedPeople.length,
-        movableAvailable: movablePeople.length,
+        movableAvailable: candidatePool.length,
         needed,
         summary:
           needed > 0
-            ? `Nora chiuderebbe ${deptName} a ${targetTeamSize} persone: ${assignedPeople.length} gia coperte, ${Math.min(movablePeople.length, needed)} applicabili ora.`
+            ? `Nora chiuderebbe ${deptName} a ${targetTeamSize} persone: ${assignedPeople.length} gia coperte, ${entries.length} applicabili ora e ${Math.max(0, needed - entries.length)} ancora da coprire.`
             : `${deptName} e gia in tenuta per la base Nora di ${targetTeamSize} persone.`,
+        previewSummary:
+          entries.length > 0
+            ? `${strongCount} forti, ${mediumCount} fallback controllati · fascia ${deptStart}-${deptEnd}.`
+            : `Nessuna bozza pronta: Nora non vede ancora persone coerenti da scrivere su ${deptName}.`,
+        blockers,
         entries,
       });
     }
@@ -877,12 +1055,17 @@ export default function StaffDayPlannerPage() {
     return result;
   }, [
     absencesByStaff,
+    assignments,
+    assignmentsByStaff,
     byDept,
     deptIds,
     expectedPax,
     findAssignment,
     minutesBetween,
+    presentByStaff,
     presetsByDept,
+    roles,
+    roleNameFromStaffBase,
     staffByDept,
   ]);
 
@@ -1202,6 +1385,27 @@ export default function StaffDayPlannerPage() {
                         </button>
                       ) : null}
 
+                      {noraAssist ? (
+                        <button
+                          onClick={() =>
+                            setOpenNoraPreview((prev) => ({
+                              ...prev,
+                              [deptId]: !prev[deptId],
+                            }))
+                          }
+                          className="rounded-xl border px-3 py-2 text-sm inline-flex items-center gap-2 border-white/10 bg-white/5 hover:bg-white/10"
+                          title="Mostra la preview esplicita della bozza Nora"
+                        >
+                          <ChevronRight
+                            className={cx(
+                              "h-4 w-4 transition-transform",
+                              openNoraPreview[deptId] && "rotate-90",
+                            )}
+                          />
+                          Preview Nora
+                        </button>
+                      ) : null}
+
                       {presets.length > 0 ? (
                         presets.map((p) => (
                           <button
@@ -1236,6 +1440,66 @@ export default function StaffDayPlannerPage() {
                       )}
                     </div>
                   </div>
+
+                  {noraAssist && openNoraPreview[deptId] ? (
+                    <div className="border-b border-white/10 bg-white/[0.03] px-4 py-3">
+                      <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/55">
+                        Preview Bozza Nora
+                      </div>
+                      <div className="mt-1 text-sm text-white/85">
+                        {noraAssist.previewSummary}
+                      </div>
+
+                      {noraAssist.entries.length ? (
+                        <div className="mt-3 grid gap-2">
+                          {noraAssist.entries.map((entry) => (
+                            <div
+                              key={`${deptId}:${entry.staffId}`}
+                              className="rounded-xl border border-white/10 bg-black/10 px-3 py-2"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="text-sm font-medium text-white">
+                                  {entry.fullName}
+                                </div>
+                                <div
+                                  className={cx(
+                                    "rounded-full border px-2 py-0.5 text-[11px]",
+                                    entry.confidence === "strong"
+                                      ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-100"
+                                      : "border-amber-400/30 bg-amber-500/10 text-amber-100",
+                                  )}
+                                >
+                                  {entry.confidence === "strong"
+                                    ? "match forte"
+                                    : "fallback controllato"}
+                                </div>
+                              </div>
+                              <div className="mt-1 text-xs text-slate-300">
+                                {entry.role} · {entry.startTime} - {entry.endTime}
+                                {entry.areaId ? " · area preset" : ""}
+                              </div>
+                              <div className="mt-1 text-xs text-slate-400">
+                                {entry.reason}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : null}
+
+                      {noraAssist.blockers.length ? (
+                        <div className="mt-3 grid gap-2">
+                          {noraAssist.blockers.map((blocker) => (
+                            <div
+                              key={`${deptId}:${blocker}`}
+                              className="rounded-xl border border-amber-400/20 bg-amber-500/10 px-3 py-2 text-xs text-amber-50/90"
+                            >
+                              {blocker}
+                            </div>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
 
                   <div className="divide-y divide-white/10">
                     {people.map((p) => {
