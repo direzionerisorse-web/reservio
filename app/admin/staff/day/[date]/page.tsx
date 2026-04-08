@@ -66,6 +66,8 @@ type NoraDeptAssist = {
   sourceMode: "backend_first" | "local_fallback" | "local_only";
   summary: string;
   previewSummary: string;
+  targetWindowLabel: string;
+  targetRoleLabel: string;
   blockers: string[];
   entries: Array<{
     staffId: string;
@@ -1075,6 +1077,8 @@ export default function StaffDayPlannerPage() {
             `${deptName} non entra nella chiusura automatica del servizio: Nora lo lascia fuori dal piano operativo standard.`,
           previewSummary:
             "Nora non propone una bozza automatica su questo reparto per il servizio.",
+          targetWindowLabel: "Non applicabile",
+          targetRoleLabel: "Fuori piano servizio",
           blockers: [
             "Reparto non operativo per la chiusura servizio standard.",
           ],
@@ -1324,6 +1328,11 @@ export default function StaffDayPlannerPage() {
           entries.length > 0
             ? `${strongCount} forti, ${mediumCount} fallback controllati · fascia ${deptStart}-${deptEnd}.`
             : `Nessuna bozza pronta: Nora non vede ancora persone coerenti da scrivere su ${deptName}.`,
+        targetWindowLabel: `${deptStart}-${deptEnd}`,
+        targetRoleLabel:
+          targetTeamSize > 0
+            ? `${targetTeamSize} ${targetTeamSize === 1 ? "persona" : "persone"} · ${deptSuggestedRole || "base reparto"}`
+            : "Nessuna base proposta",
         blockers,
         entries,
       });
@@ -1930,6 +1939,24 @@ export default function StaffDayPlannerPage() {
                       </div>
                       <div className="mt-1 text-sm text-white/85">
                         {noraAssist.previewSummary}
+                      </div>
+                      <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
+                        <div className="rounded-xl border border-white/10 bg-black/10 px-3 py-2">
+                          <div className="text-[11px] uppercase tracking-[0.14em] text-slate-400">
+                            Fascia Obiettivo
+                          </div>
+                          <div className="mt-1 text-sm text-white">
+                            {noraAssist.targetWindowLabel}
+                          </div>
+                        </div>
+                        <div className="rounded-xl border border-white/10 bg-black/10 px-3 py-2">
+                          <div className="text-[11px] uppercase tracking-[0.14em] text-slate-400">
+                            Base Nora
+                          </div>
+                          <div className="mt-1 text-sm text-white">
+                            {noraAssist.targetRoleLabel}
+                          </div>
+                        </div>
                       </div>
 
                       {noraAssist.entries.length ? (
