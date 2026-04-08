@@ -1166,6 +1166,9 @@ export async function runAssistantOperatorV7(
             ? (currentActiveFlow.data as Record<string, unknown>)
             : {},
         agenda: taskAgendaDecision.agenda,
+        uiContext: effective.uiContext ?? null,
+        userMessage: normalizedUserMessage,
+        restaurantId: effective.restaurantId ?? null,
       }),
     });
 

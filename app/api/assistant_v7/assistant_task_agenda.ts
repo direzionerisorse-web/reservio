@@ -1,5 +1,11 @@
 import type { ActiveFlow, AssistantAction } from "./1_core";
 import type { AssistantUiContext } from "./assistant_nora_prompt";
+import {
+  buildTaskStateFlowData,
+  buildTaskStateFromAgenda,
+  inferAgendaFromTaskState,
+  readTaskState,
+} from "./assistant_task_state";
 
 export type TaskAgendaKind =
   | "staff_add_member"
@@ -789,15 +795,36 @@ export function buildTaskAgendaFlowSuggested(args: {
   activeFlowType?: string | null;
   existingData?: Record<string, unknown> | null;
   agenda: TaskAgenda;
+  uiContext?: AssistantUiContext | null;
+  userMessage?: string | null;
+  restaurantId?: string | null;
 }) {
+  const existingTaskState = readTaskState({
+    type: String(args.activeFlowType || "generic_operational_support"),
+    step: 1,
+    data:
+      args.existingData && typeof args.existingData === "object"
+        ? args.existingData
+        : {},
+  });
+
+  const taskState = buildTaskStateFromAgenda({
+    agenda: args.agenda,
+    activeFlowType: args.activeFlowType,
+    existingTaskState,
+    uiContext: args.uiContext,
+    userMessage: args.userMessage,
+    restaurantId: args.restaurantId,
+    sourceOrigin: "task_agenda",
+  });
+
   return {
     type: String(args.activeFlowType || "generic_operational_support"),
-    data: {
-      ...(args.existingData && typeof args.existingData === "object"
-        ? args.existingData
-        : {}),
-      taskAgenda: args.agenda,
-    },
+    data: buildTaskStateFlowData({
+      existingData: args.existingData,
+      agenda: args.agenda,
+      taskState,
+    }),
   };
 }
 
@@ -807,8 +834,10 @@ export function detectTaskAgendaDecision(args: {
   uiContext?: AssistantUiContext | null;
 }): TaskAgendaDecision {
   const text = normalizeAgendaText(args.userMessage);
+  const existingTaskState = readTaskState(args.activeFlow);
   const existingAgenda =
     getTaskAgenda(args.activeFlow) ||
+    inferAgendaFromTaskState(existingTaskState) ||
     inferAgendaFromPendingContract(args.activeFlow) ||
     inferAgendaFromActiveFlow(args.activeFlow) ||
     inferAgendaFromUiContext(args.uiContext);

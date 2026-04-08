@@ -1,0 +1,620 @@
+import type { ActiveFlow } from "./1_core";
+import type { AssistantUiContext } from "./assistant_nora_prompt";
+import type { TaskAgenda } from "./assistant_task_agenda";
+
+export type NoraTaskStateVersion = "v1";
+
+export type NoraTaskDomain = "staff" | "setup" | "reservations" | "operations";
+
+export type NoraTaskKind =
+  | "staff_planning"
+  | "restaurant_setup"
+  | "staff_add_member"
+  | "generic_operational";
+
+export type NoraTaskEntityKind =
+  | "schedule"
+  | "restaurant"
+  | "staff_member"
+  | "area"
+  | "table"
+  | "slot";
+
+export type NoraTaskQuestion = {
+  key: string;
+  question: string;
+  required: boolean;
+};
+
+export type NoraTaskConstraint = {
+  key: string;
+  value: string;
+  source?: "user" | "ui" | "system";
+};
+
+export type NoraTaskNextUsefulAction = {
+  kind: "ask" | "prepare" | "navigate" | "hold";
+  label: string;
+  payload?: Record<string, unknown>;
+};
+
+export type NoraTaskAntiCollisionHints = {
+  protectedDomains: string[];
+  blockedInterpretations: string[];
+  why: string[];
+};
+
+export type NoraTaskStateV1 = {
+  version: NoraTaskStateVersion;
+  taskKind: NoraTaskKind;
+  domain: NoraTaskDomain;
+  entityKind?: NoraTaskEntityKind;
+  entityRef?: {
+    restaurantId?: string;
+    date?: string;
+    timeframe?: "today" | "tomorrow" | "week";
+    serviceMoment?: "lunch" | "dinner" | "full_day";
+    department?: "kitchen" | "dining_room" | "bar" | "hosting";
+  };
+  currentStep: string;
+  collectedFacts: Record<string, unknown>;
+  pendingQuestions: NoraTaskQuestion[];
+  constraints: NoraTaskConstraint[];
+  nextUsefulAction: NoraTaskNextUsefulAction;
+  antiCollisionHints: NoraTaskAntiCollisionHints;
+  sourceContext: {
+    origin: "task_agenda" | "ui_context" | "followup" | "orchestrator";
+    ui?: Record<string, unknown>;
+    lastUserMessage?: string;
+  };
+  updatedAt: string;
+};
+
+type NoraTaskEntityRef = NonNullable<NoraTaskStateV1["entityRef"]>;
+
+function safeText(input: unknown, max = 160): string {
+  return String(input ?? "").trim().slice(0, Math.max(0, max));
+}
+
+function normalizeUiContext(
+  uiContext?: AssistantUiContext | null,
+): Record<string, unknown> | undefined {
+  if (!uiContext) return undefined;
+
+  return {
+    pathname: safeText(uiContext.pathname, 240) || undefined,
+    pageKey: safeText(uiContext.pageKey, 120) || undefined,
+    moduleKey: safeText(uiContext.moduleKey, 120) || undefined,
+    source: safeText(uiContext.source, 60) || undefined,
+    inputMode: safeText(uiContext.inputMode, 60) || undefined,
+    docTitle: safeText(uiContext.doc?.title, 160) || undefined,
+    docSection: safeText(uiContext.doc?.section, 160) || undefined,
+  };
+}
+
+function safeRecord(input: unknown): Record<string, unknown> {
+  return input && typeof input === "object" && !Array.isArray(input)
+    ? ({ ...(input as Record<string, unknown>) } as Record<string, unknown>)
+    : {};
+}
+
+function isSupportedTaskKind(value: unknown): value is NoraTaskKind {
+  const text = safeText(value, 80);
+  return (
+    text === "staff_planning" ||
+    text === "restaurant_setup" ||
+    text === "staff_add_member" ||
+    text === "generic_operational"
+  );
+}
+
+function isSupportedDomain(value: unknown): value is NoraTaskDomain {
+  const text = safeText(value, 80);
+  return (
+    text === "staff" ||
+    text === "setup" ||
+    text === "reservations" ||
+    text === "operations"
+  );
+}
+
+function isSupportedEntityKind(value: unknown): value is NoraTaskEntityKind {
+  const text = safeText(value, 80);
+  return (
+    text === "schedule" ||
+    text === "restaurant" ||
+    text === "staff_member" ||
+    text === "area" ||
+    text === "table" ||
+    text === "slot"
+  );
+}
+
+function sanitizeQuestions(input: unknown): NoraTaskQuestion[] {
+  if (!Array.isArray(input)) return [];
+
+  return input
+    .map((item) => {
+      if (!item || typeof item !== "object") return null;
+      const key = safeText((item as Record<string, unknown>).key, 80);
+      const question = safeText((item as Record<string, unknown>).question, 240);
+      if (!key || !question) return null;
+      return {
+        key,
+        question,
+        required: (item as Record<string, unknown>).required !== false,
+      } satisfies NoraTaskQuestion;
+    })
+    .filter((item): item is NoraTaskQuestion => !!item);
+}
+
+function sanitizeConstraints(input: unknown): NoraTaskConstraint[] {
+  if (!Array.isArray(input)) return [];
+
+  const sanitized: NoraTaskConstraint[] = [];
+
+  for (const item of input) {
+    if (!item || typeof item !== "object") continue;
+    const key = safeText((item as Record<string, unknown>).key, 80);
+    const value = safeText((item as Record<string, unknown>).value, 240);
+    const source = safeText((item as Record<string, unknown>).source, 20);
+    if (!key || !value) continue;
+
+    sanitized.push({
+      key,
+      value,
+      source:
+        source === "user" || source === "ui" || source === "system"
+          ? (source as NoraTaskConstraint["source"])
+          : undefined,
+    });
+  }
+
+  return sanitized;
+}
+
+function sanitizeNextUsefulAction(
+  input: unknown,
+): NoraTaskNextUsefulAction | null {
+  if (!input || typeof input !== "object") return null;
+  const kind = safeText((input as Record<string, unknown>).kind, 40);
+  const label = safeText((input as Record<string, unknown>).label, 240);
+  if (
+    !["ask", "prepare", "navigate", "hold"].includes(kind) ||
+    !label
+  ) {
+    return null;
+  }
+
+  return {
+    kind: kind as NoraTaskNextUsefulAction["kind"],
+    label,
+    payload: safeRecord((input as Record<string, unknown>).payload),
+  };
+}
+
+function sanitizeAntiCollisionHints(
+  input: unknown,
+): NoraTaskAntiCollisionHints {
+  const raw =
+    input && typeof input === "object" && !Array.isArray(input)
+      ? (input as Record<string, unknown>)
+      : {};
+
+  const toTextArray = (value: unknown, maxPerItem = 120) =>
+    Array.isArray(value)
+      ? value
+          .map((item) => safeText(item, maxPerItem))
+          .filter(Boolean)
+          .slice(0, 12)
+      : [];
+
+  return {
+    protectedDomains: toTextArray(raw.protectedDomains, 80),
+    blockedInterpretations: toTextArray(raw.blockedInterpretations, 120),
+    why: toTextArray(raw.why, 200),
+  };
+}
+
+export function readTaskState(activeFlow?: ActiveFlow | null): NoraTaskStateV1 | null {
+  const raw = activeFlow?.data?.taskState;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+
+  const version = safeText((raw as Record<string, unknown>).version, 20);
+  const taskKind = safeText((raw as Record<string, unknown>).taskKind, 80);
+  const domain = safeText((raw as Record<string, unknown>).domain, 80);
+  const entityKind = safeText((raw as Record<string, unknown>).entityKind, 80);
+  const currentStep = safeText((raw as Record<string, unknown>).currentStep, 120);
+
+  if (
+    version !== "v1" ||
+    !isSupportedTaskKind(taskKind) ||
+    !isSupportedDomain(domain) ||
+    !currentStep
+  ) {
+    return null;
+  }
+
+  const entityRefRaw = safeRecord((raw as Record<string, unknown>).entityRef);
+  const sourceContextRaw = safeRecord((raw as Record<string, unknown>).sourceContext);
+
+  return {
+    version: "v1",
+    taskKind,
+    domain,
+    entityKind: isSupportedEntityKind(entityKind) ? entityKind : undefined,
+    entityRef: {
+      restaurantId: safeText(entityRefRaw.restaurantId, 120) || undefined,
+      date: safeText(entityRefRaw.date, 40) || undefined,
+      timeframe:
+        entityRefRaw.timeframe === "today" ||
+        entityRefRaw.timeframe === "tomorrow" ||
+        entityRefRaw.timeframe === "week"
+          ? (entityRefRaw.timeframe as NoraTaskEntityRef["timeframe"])
+          : undefined,
+      serviceMoment:
+        entityRefRaw.serviceMoment === "lunch" ||
+        entityRefRaw.serviceMoment === "dinner" ||
+        entityRefRaw.serviceMoment === "full_day"
+          ? (entityRefRaw.serviceMoment as NoraTaskEntityRef["serviceMoment"])
+          : undefined,
+      department:
+        entityRefRaw.department === "kitchen" ||
+        entityRefRaw.department === "dining_room" ||
+        entityRefRaw.department === "bar" ||
+        entityRefRaw.department === "hosting"
+          ? (entityRefRaw.department as NoraTaskEntityRef["department"])
+          : undefined,
+    },
+    currentStep,
+    collectedFacts: safeRecord((raw as Record<string, unknown>).collectedFacts),
+    pendingQuestions: sanitizeQuestions((raw as Record<string, unknown>).pendingQuestions),
+    constraints: sanitizeConstraints((raw as Record<string, unknown>).constraints),
+    nextUsefulAction:
+      sanitizeNextUsefulAction((raw as Record<string, unknown>).nextUsefulAction) || {
+        kind: "hold",
+        label: "Mantieni il task aperto senza fare switch di dominio.",
+        payload: {},
+      },
+    antiCollisionHints: sanitizeAntiCollisionHints(
+      (raw as Record<string, unknown>).antiCollisionHints,
+    ),
+    sourceContext: {
+      origin:
+        sourceContextRaw.origin === "task_agenda" ||
+        sourceContextRaw.origin === "ui_context" ||
+        sourceContextRaw.origin === "followup" ||
+        sourceContextRaw.origin === "orchestrator"
+          ? (sourceContextRaw.origin as NoraTaskStateV1["sourceContext"]["origin"])
+          : "orchestrator",
+      ui: safeRecord(sourceContextRaw.ui),
+      lastUserMessage: safeText(sourceContextRaw.lastUserMessage, 320) || undefined,
+    },
+    updatedAt:
+      safeText((raw as Record<string, unknown>).updatedAt, 80) ||
+      new Date().toISOString(),
+  };
+}
+
+function buildPendingQuestionsFromAgenda(agenda: TaskAgenda): NoraTaskQuestion[] {
+  if (agenda.kind === "staff_planning") {
+    const questions: NoraTaskQuestion[] = [];
+
+    if (!agenda.timeframe) {
+      questions.push({
+        key: "timeframe",
+        question: "Per quale giorno o periodo vuoi preparare i turni?",
+        required: true,
+      });
+    }
+
+    if (!agenda.planningBasis) {
+      questions.push({
+        key: "planning_basis",
+        question: "Vuoi costruire la copertura sui prenotati o su base standard?",
+        required: true,
+      });
+    }
+
+    if (!agenda.serviceMoment) {
+      questions.push({
+        key: "service_moment",
+        question: "Parliamo di pranzo, cena o giornata intera?",
+        required: true,
+      });
+    }
+
+    if (!agenda.department && agenda.step === "ready_to_prepare") {
+      questions.push({
+        key: "department_optional",
+        question: "Vuoi ragionare su un reparto specifico o su tutta la squadra?",
+        required: false,
+      });
+    }
+
+    return questions;
+  }
+
+  if (agenda.kind === "restaurant_setup") {
+    return [
+      {
+        key: "setup_scope",
+        question:
+          "Da dove vuoi partire: anagrafica locale, sale e tavoli, orari e prenotazioni oppure staff?",
+        required: true,
+      },
+    ];
+  }
+
+  if (agenda.kind === "staff_add_member") {
+    return [
+      {
+        key: "staff_add_progress",
+        question: "A che punto sei nel flusso di inserimento del membro staff?",
+        required: true,
+      },
+    ];
+  }
+
+  return [];
+}
+
+function buildConstraintsFromAgenda(
+  agenda: TaskAgenda,
+  uiContext?: AssistantUiContext | null,
+): NoraTaskConstraint[] {
+  const constraints: NoraTaskConstraint[] = [];
+
+  if (agenda.kind === "staff_planning") {
+    constraints.push({
+      key: "stay_in_domain",
+      value: "Mantieni il focus su turni e copertura staff.",
+      source: "system",
+    });
+  }
+
+  if (uiContext?.moduleKey) {
+    constraints.push({
+      key: "ui_module",
+      value: safeText(uiContext.moduleKey, 80),
+      source: "ui",
+    });
+  }
+
+  if (uiContext?.pathname) {
+    constraints.push({
+      key: "ui_pathname",
+      value: safeText(uiContext.pathname, 200),
+      source: "ui",
+    });
+  }
+
+  return constraints;
+}
+
+function buildNextUsefulActionFromAgenda(
+  agenda: TaskAgenda,
+  pendingQuestions: NoraTaskQuestion[],
+): NoraTaskNextUsefulAction {
+  if (pendingQuestions.length > 0) {
+    return {
+      kind: "ask",
+      label: pendingQuestions[0].question,
+      payload: {
+        questionKey: pendingQuestions[0].key,
+      },
+    };
+  }
+
+  if (agenda.kind === "staff_planning" && agenda.step === "ready_to_prepare") {
+    return {
+      kind: "navigate",
+      label: "Porta l'utente nella schermata turni e prepara la base del turno.",
+      payload: {
+        target: agenda.timeframe === "tomorrow" ? "staff?day=tomorrow" : "staff",
+      },
+    };
+  }
+
+  return {
+    kind: "hold",
+    label: "Mantieni il task aperto senza cambiare dominio operativo.",
+    payload: {},
+  };
+}
+
+function buildAntiCollisionHints(taskKind: NoraTaskKind): NoraTaskAntiCollisionHints {
+  if (taskKind === "staff_planning") {
+    return {
+      protectedDomains: ["staff_planning"],
+      blockedInterpretations: [
+        "docs_lookup",
+        "manual_capability_answer",
+        "generic_booking_flow",
+        "meta_capability_detour",
+      ],
+      why: [
+        "Il task aperto richiede continuita operativa sui turni.",
+        "Un follow-up breve coerente non deve deviare su docs o prenotazioni.",
+      ],
+    };
+  }
+
+  if (taskKind === "restaurant_setup") {
+    return {
+      protectedDomains: ["restaurant_setup"],
+      blockedInterpretations: ["docs_lookup", "generic_booking_flow"],
+      why: ["Il task aperto riguarda la configurazione strutturale del locale."],
+    };
+  }
+
+  return {
+    protectedDomains: [taskKind],
+    blockedInterpretations: [],
+    why: [],
+  };
+}
+
+export function inferAgendaFromTaskState(
+  taskState?: NoraTaskStateV1 | null,
+): TaskAgenda | null {
+  if (!taskState) return null;
+
+  if (
+    taskState.taskKind === "staff_planning" &&
+    taskState.domain === "staff"
+  ) {
+    const entityRef = taskState.entityRef ?? {};
+
+    return {
+      kind: "staff_planning",
+      step: (safeText(taskState.currentStep, 120) as TaskAgenda["step"]) || "awaiting_time_scope",
+      topic: "staff",
+      timeframe:
+        entityRef.timeframe === "today" ||
+        entityRef.timeframe === "tomorrow" ||
+        entityRef.timeframe === "week"
+          ? entityRef.timeframe
+          : undefined,
+      planningBasis:
+        taskState.collectedFacts.planningBasis === "booked" ||
+        taskState.collectedFacts.planningBasis === "standard"
+          ? (taskState.collectedFacts.planningBasis as TaskAgenda["planningBasis"])
+          : undefined,
+      serviceMoment:
+        entityRef.serviceMoment === "lunch" ||
+        entityRef.serviceMoment === "dinner" ||
+        entityRef.serviceMoment === "full_day"
+          ? entityRef.serviceMoment
+          : undefined,
+      department:
+        entityRef.department === "kitchen" ||
+        entityRef.department === "dining_room" ||
+        entityRef.department === "bar" ||
+        entityRef.department === "hosting"
+          ? entityRef.department
+          : undefined,
+      timeRange:
+        typeof taskState.collectedFacts.timeRange === "string"
+          ? taskState.collectedFacts.timeRange
+          : undefined,
+    };
+  }
+
+  if (
+    taskState.taskKind === "restaurant_setup" &&
+    taskState.domain === "setup"
+  ) {
+    return {
+      kind: "restaurant_setup",
+      step: "awaiting_setup_scope",
+      topic: "operations",
+    };
+  }
+
+  if (
+    taskState.taskKind === "staff_add_member" &&
+    taskState.domain === "staff"
+  ) {
+    return {
+      kind: "staff_add_member",
+      step: (safeText(taskState.currentStep, 120) as TaskAgenda["step"]) || "awaiting_open",
+      topic: "staff",
+    };
+  }
+
+  return null;
+}
+
+export function buildTaskStateFromAgenda(args: {
+  agenda: TaskAgenda;
+  activeFlowType?: string | null;
+  existingTaskState?: NoraTaskStateV1 | null;
+  uiContext?: AssistantUiContext | null;
+  userMessage?: string | null;
+  restaurantId?: string | null;
+  sourceOrigin?: NoraTaskStateV1["sourceContext"]["origin"];
+}): NoraTaskStateV1 {
+  const agenda = args.agenda;
+  const pendingQuestions = buildPendingQuestionsFromAgenda(agenda);
+  const existingFacts = safeRecord(args.existingTaskState?.collectedFacts);
+  const collectedFacts: Record<string, unknown> = {
+    ...existingFacts,
+    agendaKind: agenda.kind,
+    topic: agenda.topic,
+    timeframe: agenda.timeframe,
+    planningBasis: agenda.planningBasis,
+    serviceMoment: agenda.serviceMoment,
+    department: agenda.department,
+    timeRange: agenda.timeRange,
+    activeFlowType: safeText(args.activeFlowType, 80) || undefined,
+  };
+
+  const taskKind: NoraTaskKind =
+    agenda.kind === "staff_planning"
+      ? "staff_planning"
+      : agenda.kind === "restaurant_setup"
+        ? "restaurant_setup"
+        : agenda.kind === "staff_add_member"
+          ? "staff_add_member"
+          : "generic_operational";
+
+  const domain: NoraTaskDomain =
+    agenda.kind === "staff_planning" || agenda.kind === "staff_add_member"
+      ? "staff"
+      : agenda.kind === "restaurant_setup"
+        ? "setup"
+        : "operations";
+
+  const entityKind: NoraTaskEntityKind | undefined =
+    agenda.kind === "staff_planning"
+      ? "schedule"
+      : agenda.kind === "restaurant_setup"
+        ? "restaurant"
+        : agenda.kind === "staff_add_member"
+          ? "staff_member"
+          : undefined;
+
+  const constraints = buildConstraintsFromAgenda(agenda, args.uiContext);
+  const nextUsefulAction = buildNextUsefulActionFromAgenda(agenda, pendingQuestions);
+
+  return {
+    version: "v1",
+    taskKind,
+    domain,
+    entityKind,
+    entityRef: {
+      restaurantId: safeText(args.restaurantId, 120) || undefined,
+      timeframe: agenda.timeframe,
+      serviceMoment: agenda.serviceMoment,
+      department: agenda.department,
+    },
+    currentStep: agenda.step,
+    collectedFacts,
+    pendingQuestions,
+    constraints,
+    nextUsefulAction,
+    antiCollisionHints: buildAntiCollisionHints(taskKind),
+    sourceContext: {
+      origin: args.sourceOrigin || "task_agenda",
+      ui: normalizeUiContext(args.uiContext),
+      lastUserMessage: safeText(args.userMessage, 320) || undefined,
+    },
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export function buildTaskStateFlowData(args: {
+  existingData?: Record<string, unknown> | null;
+  agenda: TaskAgenda;
+  taskState?: NoraTaskStateV1 | null;
+}): Record<string, unknown> {
+  const existingData =
+    args.existingData && typeof args.existingData === "object" ? args.existingData : {};
+
+  return {
+    ...existingData,
+    taskAgenda: args.agenda,
+    taskState: args.taskState || undefined,
+  };
+}

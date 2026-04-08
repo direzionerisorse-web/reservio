@@ -2,6 +2,7 @@
 // Core condiviso per WePax AI ULTRA OPERATOR v7
 
 import { createClient } from "@supabase/supabase-js";
+import { readTaskState } from "./assistant_task_state";
 
 // ============================================================
 // TIPI BASE CONDIVISI
@@ -1040,13 +1041,31 @@ function buildActiveFlowFromMeta(
         ? flowSuggested.data
         : {};
 
+    const normalizedData: Record<string, unknown> = { ...rawData };
+    if (Object.prototype.hasOwnProperty.call(normalizedData, "taskState")) {
+      const validatedTaskState = readTaskState({
+        type,
+        step:
+          typeof flowSuggested.step === "number" && Number.isFinite(flowSuggested.step)
+            ? flowSuggested.step
+            : 1,
+        data: normalizedData,
+      });
+
+      if (validatedTaskState) {
+        normalizedData.taskState = validatedTaskState;
+      } else {
+        delete normalizedData.taskState;
+      }
+    }
+
     return {
       type,
       step:
         typeof flowSuggested.step === "number" && Number.isFinite(flowSuggested.step)
           ? flowSuggested.step
           : 1,
-      data: rawData,
+      data: normalizedData,
     };
   }
 

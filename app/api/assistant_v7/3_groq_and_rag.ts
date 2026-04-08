@@ -1649,6 +1649,9 @@ export async function processUserMessageWithGroqBrain(
             ? (activeFlowAtStart.data as Record<string, unknown>)
             : {},
         agenda: taskAgendaDecision.agenda,
+        uiContext,
+        userMessage: normalizedUserMessage,
+        restaurantId,
       }),
     });
 
