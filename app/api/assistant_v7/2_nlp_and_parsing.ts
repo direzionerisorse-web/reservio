@@ -962,6 +962,14 @@ function detectAreaQuery(raw: string): ParsedIntent | null {
   }
 
   if (
+    /\b(turni|turno|staff|squadra|reparto|copertura|ruoli)\b/.test(msg) ||
+    /\bdalle?\s+\d{1,2}(?::\d{2})?\s+(?:alle?|a)\s+\d{1,2}(?::\d{2})?\b/.test(msg) ||
+    /\b\d{1,2}\s*-\s*\d{1,2}\b/.test(msg)
+  ) {
+    return null;
+  }
+
+  if (
     msg.includes("quali aree") ||
     msg.includes("che aree") ||
     msg.includes("aree disponibili") ||

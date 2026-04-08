@@ -818,6 +818,8 @@ export function detectTaskAgendaDecision(args: {
             canExecutePlanning || existingAgenda.step === "ready_to_prepare"
               ? "ready_to_prepare"
               : existingAgenda.step,
+          department: departmentFromMessage || existingAgenda.department,
+          timeRange: timeRangeFromMessage || existingAgenda.timeRange,
         },
         answer: buildStaffPlanningRestartFromDepartmentReply({
           department: departmentFromMessage || existingAgenda.department,
@@ -841,6 +843,8 @@ export function detectTaskAgendaDecision(args: {
             canExecutePlanning || existingAgenda.step === "ready_to_prepare"
               ? "ready_to_prepare"
               : existingAgenda.step,
+          department: departmentFromMessage || existingAgenda.department,
+          timeRange: timeRangeFromMessage || existingAgenda.timeRange,
         },
         answer: buildStaffPlanningPeopleReply({
           department: departmentFromMessage || existingAgenda.department,
@@ -860,6 +864,8 @@ export function detectTaskAgendaDecision(args: {
             canExecutePlanning || existingAgenda.step === "ready_to_prepare"
               ? "ready_to_prepare"
               : existingAgenda.step,
+          department: departmentFromMessage || existingAgenda.department,
+          timeRange: timeRangeFromMessage || existingAgenda.timeRange,
         },
         answer: buildStaffPlanningRolesReply({
           department: departmentFromMessage || existingAgenda.department,
