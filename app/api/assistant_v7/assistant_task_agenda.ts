@@ -296,7 +296,6 @@ function isStaffPlanningExecuteFollowUp(text: string) {
     /^\bok fai i turni\b$/,
     /^\bpreparali\b$/,
     /^\bfai i turni\b$/,
-    /^\bpreparali per\b/,
     /^\bvai\b$/,
     /^\bvai pure\b$/,
     /^\bvai impostali\b$/,
@@ -335,6 +334,9 @@ function isStaffPlanningDepartmentFollowUp(text: string) {
     /\bcambia(re|mo)? reparto\b/.test(text) ||
     /\bfalli per\b/.test(text) ||
     /\bpreparali per\b/.test(text) ||
+    /\btutti i ruoli\b/.test(text) ||
+    /\bquali ruoli\b/.test(text) ||
+    /\bcon quali ruoli\b/.test(text) ||
     /\btu non puoi farlo\b/.test(text) ||
     /\bturni\b/.test(text) ||
     /\b\d{1,2}\s*-\s*\d{1,2}\b/.test(text) ||
@@ -524,10 +526,10 @@ function buildStaffPlanningOnScheduleReply(args: {
         : "base che hai scelto";
 
   if (args.timeframe === "week") {
-    return `Hai ragione, qui non devo fermarmi. Per ${when}, ${moment}, su ${basis}, il primo passo e aprire il primo giorno e stendere una base serale pulita. Poi la replichiamo sugli altri giorni e ritocchiamo solo le serate piu pesanti. Se vuoi, ti guido qui dentro passo per passo.`;
+    return `Per ${when}, ${moment}, su ${basis}, partirei dal primo giorno e stenderei una base serale pulita. Poi la replichiamo sugli altri giorni e correggiamo solo le serate piu pesanti.`;
   }
 
-  return `Hai ragione, qui non devo fermarmi. Per ${when}, ${moment}, su ${basis}, il primo passo e aprire il giorno e stendere la base del turno. Se vuoi, restiamo qui e lo chiudiamo dentro la schermata turni.`;
+  return `Per ${when}, ${moment}, su ${basis}, il passo utile e stendere la base del turno dentro la schermata. Se vuoi restiamo qui e la chiudiamo senza uscire dai turni.`;
 }
 
 function buildStaffPlanningDepartmentDraftReply(text: string) {
@@ -600,7 +602,7 @@ function buildStaffPlanningDepartmentStateReply(args: {
 }
 
 function buildStaffPlanningAutomationBoundaryReply() {
-  return "Posso ragionarlo con te e portarti fino alla base giusta, ma al momento non sto ancora compilando i turni da sola dentro la pagina. Qui ti guido passo per passo, senza farti perdere il filo.";
+  return "Per ora dentro la pagina non li sto ancora compilando io in automatico. Qui pero possiamo chiudere reparto, fascia, persone e ruoli senza perdere il filo.";
 }
 
 function buildStaffPlanningTeamScopeReply(args: {
@@ -627,6 +629,32 @@ function buildStaffPlanningTeamScopeReply(args: {
   }
 
   return "Va bene. Restiamo su tutta la squadra. Dimmi reparto e fascia oraria e chiudiamo la base del turno.";
+}
+
+function buildStaffPlanningRolesReply(args: {
+  department?: TaskAgenda["department"];
+  timeRange?: string;
+}) {
+  const dept =
+    args.department === "kitchen"
+      ? "cucina"
+      : args.department === "dining_room"
+        ? "sala"
+        : args.department === "bar"
+          ? "bar"
+          : args.department === "hosting"
+            ? "accoglienza"
+            : "reparto";
+
+  if (args.department && args.timeRange) {
+    return `Va bene. Su ${dept} nella fascia ${args.timeRange} possiamo tenere tutti i ruoli del servizio. Il passo dopo e decidere quante persone servono davvero su quel blocco.`;
+  }
+
+  if (args.department) {
+    return `Va bene. Su ${dept} possiamo tenere tutti i ruoli. Dimmi solo la fascia oraria e chiudiamo la base del blocco.`;
+  }
+
+  return "Va bene. Possiamo tenere tutti i ruoli, ma prima chiudiamo reparto e fascia oraria.";
 }
 
 function buildRestaurantSetupInitialReply() {
@@ -724,6 +752,25 @@ export function detectTaskAgendaDecision(args: {
       !!existingAgenda.timeframe &&
       !!existingAgenda.planningBasis &&
       !!existingAgenda.serviceMoment;
+
+    if (/\btutti i ruoli\b|\bquali ruoli\b|\bcon quali ruoli\b/.test(text)) {
+      return {
+        detected: true,
+        agenda: {
+          ...existingAgenda,
+          step:
+            canExecutePlanning || existingAgenda.step === "ready_to_prepare"
+              ? "ready_to_prepare"
+              : existingAgenda.step,
+        },
+        answer: buildStaffPlanningRolesReply({
+          department: departmentFromMessage || existingAgenda.department,
+          timeRange: timeRangeFromMessage || existingAgenda.timeRange,
+        }),
+        activeFlowType: "staff_planning",
+        reason: "staff_planning_roles_agenda_consumed",
+      };
+    }
 
     if (isOnStaffSchedule(args.uiContext) && isStaffPlanningExecuteFollowUp(text)) {
       return {

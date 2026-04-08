@@ -118,7 +118,6 @@ export function detectNoraMetaCapabilityIntent(
       /\bturni\b/,
       /\bcopertura\b/,
       /\bdisponibilita\b/,
-      /\bruoli\b/,
     ])
   ) {
     return "capability_staffing";
