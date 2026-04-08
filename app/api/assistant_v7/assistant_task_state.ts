@@ -860,26 +860,55 @@ function buildStaffPlanningLiveDemandLine(taskState: NoraTaskStateV1): string {
   return recommendation || "";
 }
 
+function buildStaffPlanningDirectorRiskLine(taskState: NoraTaskStateV1): string {
+  const risk =
+    taskState.collectedFacts.directorStaffingRisk &&
+    typeof taskState.collectedFacts.directorStaffingRisk === "object"
+      ? (taskState.collectedFacts.directorStaffingRisk as Record<string, unknown>)
+      : null;
+
+  if (!risk || risk.shouldEscalate !== true) return "";
+
+  const severity =
+    typeof risk.severity === "string" ? risk.severity.trim().toLowerCase() : "";
+  const summary =
+    typeof risk.summary === "string" ? risk.summary.trim() : "";
+
+  if (!summary) return "";
+
+  if (severity === "critical") {
+    return `Segnale Director: ${summary}`;
+  }
+
+  return `Attenzione: ${summary}`;
+}
+
 function buildStaffPlanningContinuationAnswer(taskState: NoraTaskStateV1): string {
   const summary = buildStaffPlanningStateSummary(taskState);
   const liveDemandLine = buildStaffPlanningLiveDemandLine(taskState);
+  const directorRiskLine = buildStaffPlanningDirectorRiskLine(taskState);
   const lead = summary
     ? `Restiamo sui turni: ho gia in mano ${summary}.`
     : "Restiamo sui turni.";
 
   if (taskState.pendingQuestions.length > 0) {
-    return [lead, liveDemandLine, taskState.pendingQuestions[0].question]
+    return [
+      lead,
+      liveDemandLine,
+      directorRiskLine,
+      taskState.pendingQuestions[0].question,
+    ]
       .filter(Boolean)
       .join(" ");
   }
 
   if (taskState.nextUsefulAction.kind === "navigate") {
-    return [lead, liveDemandLine, taskState.nextUsefulAction.label]
+    return [lead, liveDemandLine, directorRiskLine, taskState.nextUsefulAction.label]
       .filter(Boolean)
       .join(" ");
   }
 
-  return [lead, liveDemandLine, taskState.nextUsefulAction.label]
+  return [lead, liveDemandLine, directorRiskLine, taskState.nextUsefulAction.label]
     .filter(Boolean)
     .join(" ");
 }

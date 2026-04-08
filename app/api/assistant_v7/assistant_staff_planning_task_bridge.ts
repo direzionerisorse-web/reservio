@@ -21,6 +21,13 @@ type StaffPlanningLiveDemandSnapshot = {
     focusDepartments: string[];
     rationale: string[];
   };
+  directorAlert: {
+    shouldEscalate: boolean;
+    severity: "info" | "warning" | "critical";
+    title: string;
+    summary: string;
+    facts: string[];
+  };
 };
 
 function pickRelevantSlots(
@@ -122,6 +129,70 @@ function buildCoverageProposal(args: {
   };
 }
 
+function buildDirectorAlert(args: {
+  pressure: StaffPlanningDemandPressure;
+  serviceMoment?: "lunch" | "dinner" | "full_day";
+  busiestSlots: Array<{ time: string; guests: number; reservations: number }>;
+  proposedCoverage: {
+    teamSize: number;
+    focusDepartments: string[];
+    rationale: string[];
+  };
+}) {
+  const topSlot = args.busiestSlots[0];
+  const serviceLabel =
+    args.serviceMoment === "lunch"
+      ? "pranzo"
+      : args.serviceMoment === "dinner"
+        ? "sera"
+        : "servizio";
+
+  if (args.pressure === "high") {
+    return {
+      shouldEscalate: true,
+      severity: "critical" as const,
+      title: "Rischio carenza staff sul picco",
+      summary: topSlot
+        ? `Possibile carenza sul ${serviceLabel} attorno alle ${topSlot.time}: ${topSlot.guests} ospiti attesi con base proposta di ${args.proposedCoverage.teamSize} persone.`
+        : `Possibile carenza sul ${serviceLabel}: pressione alta con base proposta di ${args.proposedCoverage.teamSize} persone.`,
+      facts: [
+        `pressione=${args.pressure}`,
+        `team_size=${args.proposedCoverage.teamSize}`,
+        `focus=${args.proposedCoverage.focusDepartments.join(",")}`,
+        ...(topSlot ? [`peak_slot=${topSlot.time}`, `peak_guests=${topSlot.guests}`] : []),
+      ],
+    };
+  }
+
+  if (args.pressure === "medium") {
+    return {
+      shouldEscalate: true,
+      severity: "warning" as const,
+      title: "Copertura da confermare sul blocco forte",
+      summary: topSlot
+        ? `Blocco piu sensibile sul ${serviceLabel} alle ${topSlot.time}. Conviene verificare se la base proposta di ${args.proposedCoverage.teamSize} persone basta davvero.`
+        : `Copertura da verificare sul ${serviceLabel}.`,
+      facts: [
+        `pressione=${args.pressure}`,
+        `team_size=${args.proposedCoverage.teamSize}`,
+        `focus=${args.proposedCoverage.focusDepartments.join(",")}`,
+      ],
+    };
+  }
+
+  return {
+    shouldEscalate: false,
+    severity: "info" as const,
+    title: "Copertura base sostenibile",
+    summary: `Domanda leggera sul ${serviceLabel}. Nessun segnale forte di carenza staff al momento.`,
+    facts: [
+      `pressione=${args.pressure}`,
+      `team_size=${args.proposedCoverage.teamSize}`,
+      `focus=${args.proposedCoverage.focusDepartments.join(",")}`,
+    ],
+  };
+}
+
 export async function enrichStaffPlanningTaskStateWithLiveDemand(args: {
   taskState: NoraTaskStateV1;
   restaurantId?: string | null;
@@ -183,6 +254,12 @@ export async function enrichStaffPlanningTaskStateWithLiveDemand(args: {
     pressure,
     recommendation,
     proposedCoverage,
+    directorAlert: buildDirectorAlert({
+      pressure,
+      serviceMoment: taskState.entityRef?.serviceMoment,
+      busiestSlots,
+      proposedCoverage,
+    }),
   };
 
   return {
@@ -190,6 +267,7 @@ export async function enrichStaffPlanningTaskStateWithLiveDemand(args: {
     collectedFacts: {
       ...taskState.collectedFacts,
       liveDemand,
+      directorStaffingRisk: liveDemand.directorAlert,
     },
     constraints: [
       ...taskState.constraints.filter((item) => item.key !== "live_demand_basis"),
@@ -198,12 +276,23 @@ export async function enrichStaffPlanningTaskStateWithLiveDemand(args: {
         value: "Usa le prenotazioni reali di oggi come base di copertura.",
         source: "system",
       },
+      ...(liveDemand.directorAlert.shouldEscalate
+        ? [
+            {
+              key: "director_staffing_risk",
+              value: liveDemand.directorAlert.summary,
+              source: "system" as const,
+            },
+          ]
+        : []),
     ],
     nextUsefulAction:
       taskState.currentStep === "ready_to_prepare"
         ? {
-            kind: "prepare",
-            label: `${recommendation} Base proposta: ${proposedCoverage.teamSize} persone su ${proposedCoverage.focusDepartments.join(", ")}.`,
+            kind: liveDemand.directorAlert.shouldEscalate ? "hold" : "prepare",
+            label: liveDemand.directorAlert.shouldEscalate
+              ? `${liveDemand.directorAlert.summary} Base proposta: ${proposedCoverage.teamSize} persone su ${proposedCoverage.focusDepartments.join(", ")}.`
+              : `${recommendation} Base proposta: ${proposedCoverage.teamSize} persone su ${proposedCoverage.focusDepartments.join(", ")}.`,
             payload: {
               liveDemand,
             },
