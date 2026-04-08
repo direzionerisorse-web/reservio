@@ -107,6 +107,20 @@ function inferAgendaFromPendingContract(activeFlow?: ActiveFlow | null): TaskAge
   };
 }
 
+function inferAgendaFromActiveFlow(activeFlow?: ActiveFlow | null): TaskAgenda | null {
+  if (!activeFlow?.type) return null;
+
+  if (String(activeFlow.type) === "staff_planning") {
+    return {
+      kind: "staff_planning",
+      step: "awaiting_time_scope",
+      topic: "staff",
+    };
+  }
+
+  return null;
+}
+
 function isStaffAddInitial(text: string) {
   return (
     (/\b(aggiunger|aggiungere|inserire|caricare|creare)\b/.test(text) &&
@@ -163,8 +177,13 @@ function isStaffVisibilityBlocker(text: string) {
 
 function isStaffPlanningInitial(text: string) {
   return (
-    /\b(turni|fare i turni|preparare i turni|creare i turni)\b/.test(text) &&
-    /\b(staff|squadra|copertura|prenotat|settimana|domani|oggi)\b/.test(text)
+    ((/\b(turni|fare i turni|preparare i turni|creare i turni)\b/.test(text) &&
+      /\b(staff|squadra|copertura|prenotat|settimana|domani|oggi|tutti)\b/.test(
+        text,
+      )) ||
+      (/\bturni\b/.test(text) &&
+        /\b(per tutti|prenotat|coperti|settimana|domani|oggi)\b/.test(text)) ||
+      (/\bprenotat/i.test(text) && /\b(preparami|costruisci|crea|organizza)\b/.test(text)))
   );
 }
 
@@ -260,7 +279,9 @@ export function detectTaskAgendaDecision(args: {
 }): TaskAgendaDecision {
   const text = normalizeAgendaText(args.userMessage);
   const existingAgenda =
-    getTaskAgenda(args.activeFlow) || inferAgendaFromPendingContract(args.activeFlow);
+    getTaskAgenda(args.activeFlow) ||
+    inferAgendaFromPendingContract(args.activeFlow) ||
+    inferAgendaFromActiveFlow(args.activeFlow);
 
   if (existingAgenda?.kind === "staff_add_member") {
     if (existingAgenda.step === "awaiting_open" && isStaffFirstClickFollowUp(text)) {

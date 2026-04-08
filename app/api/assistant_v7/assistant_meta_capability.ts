@@ -33,6 +33,14 @@ export function detectNoraMetaCapabilityIntent(
   const matchesAny = (patterns: RegExp[]) =>
     patterns.some((pattern) => pattern.test(text));
 
+  const looksOperationalStaffingRequest =
+    (/\b(turni|turno|staff|squadra|personale)\b/.test(text) &&
+      (/\b(voglio|preparami|preparare|preparo|crea|creare|costruisci|costruire|fare|impostare|organizzare|organizza|in base ai|per tutti|domani|oggi|settimana)\b/.test(
+        text,
+      ) ||
+        /\bprenotat/i.test(text))) ||
+    /\bconfigurare le impostazioni iniziali\b/.test(text);
+
   if (
     matchesAny([
       /\bperche cerchi sempre sul manuale\b/,
@@ -99,12 +107,15 @@ export function detectNoraMetaCapabilityIntent(
   }
 
   if (
+    !looksOperationalStaffingRequest &&
     matchesAny([
+      /\bmi aiuti con i turni\b/,
+      /\bpuoi aiutarmi con i turni\b/,
+      /\bsai aiutarmi sui turni\b/,
+      /\bpuoi aiutarmi sullo staff\b/,
+      /\bcosa sai fare sui turni\b/,
+      /\bmi puoi aiutare sul personale\b/,
       /\bturni\b/,
-      /\bturno\b/,
-      /\bsquadra\b/,
-      /\bpersonale\b/,
-      /\bstaff\b/,
       /\bcopertura\b/,
       /\bdisponibilita\b/,
       /\bruoli\b/,
