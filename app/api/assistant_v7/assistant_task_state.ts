@@ -938,11 +938,39 @@ function buildStaffPlanningDirectorRiskLine(taskState: NoraTaskStateV1): string 
   return `Attenzione: ${summary}`;
 }
 
+function buildStaffPlanningAdjustmentLine(taskState: NoraTaskStateV1): string {
+  const liveDemand =
+    taskState.collectedFacts.liveDemand &&
+    typeof taskState.collectedFacts.liveDemand === "object"
+      ? (taskState.collectedFacts.liveDemand as Record<string, unknown>)
+      : null;
+  const adjustment =
+    liveDemand?.correctiveAdjustment &&
+    typeof liveDemand.correctiveAdjustment === "object"
+      ? (liveDemand.correctiveAdjustment as Record<string, unknown>)
+      : null;
+
+  if (!adjustment) return "";
+
+  const summary =
+    typeof adjustment.summary === "string" ? adjustment.summary.trim() : "";
+  const actions = Array.isArray(adjustment.actions)
+    ? adjustment.actions
+        .filter((item) => typeof item === "string" && item.trim())
+        .map((item) => String(item).trim())
+    : [];
+
+  if (!summary && !actions.length) return "";
+
+  return [summary, actions[0] || ""].filter(Boolean).join(" ");
+}
+
 function buildStaffPlanningContinuationAnswer(taskState: NoraTaskStateV1): string {
   const summary = buildStaffPlanningStateSummary(taskState);
   const liveDemandLine = buildStaffPlanningLiveDemandLine(taskState);
   const realityLine = buildStaffPlanningRealityLine(taskState);
   const directorRiskLine = buildStaffPlanningDirectorRiskLine(taskState);
+  const adjustmentLine = buildStaffPlanningAdjustmentLine(taskState);
   const lead = summary
     ? `Restiamo sui turni: ho gia in mano ${summary}.`
     : "Restiamo sui turni.";
@@ -953,6 +981,7 @@ function buildStaffPlanningContinuationAnswer(taskState: NoraTaskStateV1): strin
       liveDemandLine,
       realityLine,
       directorRiskLine,
+      adjustmentLine,
       taskState.pendingQuestions[0].question,
     ]
       .filter(Boolean)
@@ -960,12 +989,12 @@ function buildStaffPlanningContinuationAnswer(taskState: NoraTaskStateV1): strin
   }
 
   if (taskState.nextUsefulAction.kind === "navigate") {
-    return [lead, liveDemandLine, realityLine, directorRiskLine, taskState.nextUsefulAction.label]
+    return [lead, liveDemandLine, realityLine, directorRiskLine, adjustmentLine, taskState.nextUsefulAction.label]
       .filter(Boolean)
       .join(" ");
   }
 
-  return [lead, liveDemandLine, realityLine, directorRiskLine, taskState.nextUsefulAction.label]
+  return [lead, liveDemandLine, realityLine, directorRiskLine, adjustmentLine, taskState.nextUsefulAction.label]
     .filter(Boolean)
     .join(" ");
 }

@@ -22,6 +22,20 @@ type StaffPlanningLiveDemandSnapshot = {
     focusDepartments: string[];
     rationale: string[];
   };
+  correctiveAdjustment?: {
+    strategy:
+      | "keep_baseline"
+      | "protect_priority_departments"
+      | "split_shift_blocks"
+      | "defer_secondary_departments"
+      | "director_confirmation_required";
+    summary: string;
+    actions: string[];
+    protectedDepartments: string[];
+    deferredDepartments: string[];
+    escalationNeeded: boolean;
+    reason: string;
+  };
   staffingReality?: {
     serviceDate: string;
     activeStaff: number;
@@ -287,6 +301,92 @@ function buildDirectorAlert(args: {
   };
 }
 
+function buildCorrectiveAdjustment(args: {
+  pressure: StaffPlanningDemandPressure;
+  serviceMoment?: "lunch" | "dinner" | "full_day";
+  proposedCoverage: {
+    teamSize: number;
+    focusDepartments: string[];
+    rationale: string[];
+  };
+  staffingReality?: StaffPlanningLiveDemandSnapshot["staffingReality"];
+}): NonNullable<StaffPlanningLiveDemandSnapshot["correctiveAdjustment"]> {
+  const shortage = Number(args.staffingReality?.shortageAgainstProposal || 0);
+  const protectedDepartments = [...args.proposedCoverage.focusDepartments].slice(0, 2);
+  const deferredDepartments = args.proposedCoverage.focusDepartments.slice(2);
+
+  if (shortage > 0) {
+    const splitShift =
+      args.serviceMoment === "dinner" || args.serviceMoment === "full_day";
+
+    return {
+      strategy: splitShift
+        ? "split_shift_blocks"
+        : "protect_priority_departments",
+      summary: splitShift
+        ? `Con questo organico non chiuderei una fascia unica: proteggi il blocco centrale e separa pre-servizio e picco.`
+        : `Con questo organico conviene proteggere prima i reparti prioritari e alleggerire il resto.`,
+      actions: splitShift
+        ? [
+            "Stringi il blocco iniziale sul necessario.",
+            "Proteggi sala e passaggi critici sul picco.",
+            "Valuta un secondo blocco o un rinforzo solo sulla fascia forte.",
+          ]
+        : [
+            "Tieni coperti prima i reparti prioritari.",
+            "Riduci la base sui reparti secondari.",
+            "Conferma con direzione prima di chiudere il piano definitivo.",
+          ],
+      protectedDepartments,
+      deferredDepartments,
+      escalationNeeded: true,
+      reason: `shortage_vs_proposal:${shortage}`,
+    };
+  }
+
+  if (args.pressure === "high") {
+    return {
+      strategy: "protect_priority_departments",
+      summary:
+        "Anche se il numero regge, qui conviene proteggere prima i reparti critici e rifinire il resto dopo.",
+      actions: [
+        "Metti la base migliore su sala e passaggi chiave.",
+        "Evita di distribuire troppo presto le persone su tutto il perimetro.",
+      ],
+      protectedDepartments,
+      deferredDepartments,
+      escalationNeeded: false,
+      reason: "high_pressure_priority_protection",
+    };
+  }
+
+  if (args.pressure === "medium") {
+    return {
+      strategy: "defer_secondary_departments",
+      summary:
+        "Conviene partire con una base pulita sui reparti forti e aprire i secondari solo se il ritmo sale davvero.",
+      actions: [
+        "Chiudi prima il blocco principale del servizio.",
+        "Lascia i reparti secondari in standby finche non hai conferma del carico.",
+      ],
+      protectedDepartments,
+      deferredDepartments,
+      escalationNeeded: false,
+      reason: "medium_pressure_defer_secondary",
+    };
+  }
+
+  return {
+    strategy: "keep_baseline",
+    summary: "La base proposta puo reggere senza correzioni forti per ora.",
+    actions: ["Parti con la base proposta e monitora il ritmo sul blocco principale."],
+    protectedDepartments,
+    deferredDepartments: [],
+    escalationNeeded: false,
+    reason: "baseline_is_enough",
+  };
+}
+
 async function fetchStaffingReality(args: {
   restaurantId: string;
   serviceDate: string;
@@ -445,6 +545,12 @@ export async function enrichStaffPlanningTaskStateWithLiveDemand(args: {
       pressure,
       recommendation,
       proposedCoverage,
+      correctiveAdjustment: buildCorrectiveAdjustment({
+        pressure,
+        serviceMoment,
+        proposedCoverage,
+        staffingReality: staffingReality || undefined,
+      }),
       staffingReality: staffingReality || undefined,
       directorAlert: buildDirectorAlert({
         pressure,
@@ -549,23 +655,29 @@ export async function enrichStaffPlanningTaskStateWithLiveDemand(args: {
         })
       : null;
 
-  const liveDemand: StaffPlanningLiveDemandSnapshot = {
-    basis: "standard_baseline",
-    timeframe:
-      timeframe === "today" || timeframe === "tomorrow" || timeframe === "week"
-        ? timeframe
-        : "generic",
-    serviceMoment,
-    totalGuests: 0,
-    totalReservations: 0,
-    busiestSlots: [],
-    pressure: standardPressure,
-    recommendation,
-    proposedCoverage,
-    staffingReality: staffingReality || undefined,
-    directorAlert: buildDirectorAlert({
-      pressure: standardPressure,
+    const liveDemand: StaffPlanningLiveDemandSnapshot = {
+      basis: "standard_baseline",
+      timeframe:
+        timeframe === "today" || timeframe === "tomorrow" || timeframe === "week"
+          ? timeframe
+          : "generic",
       serviceMoment,
+      totalGuests: 0,
+      totalReservations: 0,
+      busiestSlots: [],
+      pressure: standardPressure,
+      recommendation,
+      proposedCoverage,
+      correctiveAdjustment: buildCorrectiveAdjustment({
+        pressure: standardPressure,
+        serviceMoment,
+        proposedCoverage,
+        staffingReality: staffingReality || undefined,
+      }),
+      staffingReality: staffingReality || undefined,
+      directorAlert: buildDirectorAlert({
+        pressure: standardPressure,
+        serviceMoment,
       busiestSlots: [],
       proposedCoverage,
       staffingReality: staffingReality || undefined,
