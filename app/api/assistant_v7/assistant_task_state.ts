@@ -1,4 +1,5 @@
-import type { ActiveFlow } from "./1_core";
+import type { ActiveFlow, AssistantAction } from "./1_core";
+import type { ParsedIntent } from "./2_nlp_and_parsing";
 import type { AssistantUiContext } from "./assistant_nora_prompt";
 import type { TaskAgenda } from "./assistant_task_agenda";
 
@@ -617,4 +618,209 @@ export function buildTaskStateFlowData(args: {
     taskAgenda: args.agenda,
     taskState: args.taskState || undefined,
   };
+}
+
+function normalizeTaskStateText(input: unknown): string {
+  return String(input || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isShortTaskFollowUp(text: string): boolean {
+  if (!text) return false;
+  const tokens = text.split(" ").filter(Boolean);
+  return text.length <= 48 || tokens.length <= 8;
+}
+
+function isStaffPlanningCoherentFollowUp(text: string): boolean {
+  if (!text) return false;
+
+  return (
+    /\b(turni|turno|staff|squadra|copertura|coperti|prenotat|standard|pranzo|cena|servizio|reparto|sala|cucina|bar|accoglienza|hosting|ruoli|persone|oggi|domani|settimana)\b/.test(
+      text,
+    ) ||
+    /\b(ok|vai|procedi|falli|preparali|impostali|tutti|tutte|solo|anzi|no)\b/.test(
+      text,
+    ) ||
+    /\b\d{1,2}\s*-\s*\d{1,2}\b/.test(text) ||
+    /\bdalle?\s+\d{1,2}(?::\d{2})?\s+(?:alle?|a)\s+\d{1,2}(?::\d{2})?\b/.test(
+      text,
+    )
+  );
+}
+
+function isExplicitDomainSwitch(text: string, parsed?: ParsedIntent | null): boolean {
+  const parsedType = safeText(parsed?.type, 80).toLowerCase();
+
+  if (
+    parsedType.includes("reservation") ||
+    parsedType === "create_reservation" ||
+    parsedType === "modify_reservation" ||
+    parsedType === "cancel_reservation" ||
+    parsedType === "check_status" ||
+    parsedType === "check_today_status" ||
+    parsedType === "smalltalk" ||
+    parsedType === "help"
+  ) {
+    return true;
+  }
+
+  return (
+    /\b(prenotazione|prenotazioni|tavoli|evento|eventi|briefing|debrief|ordini|manuale|docs|documentazione)\b/.test(
+      text,
+    ) ||
+    /\b(chi sei|cosa sai fare|come puoi aiutarmi|stai imparando)\b/.test(text)
+  );
+}
+
+function buildStaffPlanningStateSummary(taskState: NoraTaskStateV1): string {
+  const facts = taskState.collectedFacts;
+  const pieces: string[] = [];
+
+  if (
+    facts.timeframe === "today" ||
+    facts.timeframe === "tomorrow" ||
+    facts.timeframe === "week"
+  ) {
+    pieces.push(
+      facts.timeframe === "today"
+        ? "oggi"
+        : facts.timeframe === "tomorrow"
+          ? "domani"
+          : "settimana",
+    );
+  }
+
+  if (facts.serviceMoment === "lunch") {
+    pieces.push("pranzo");
+  } else if (facts.serviceMoment === "dinner") {
+    pieces.push("cena");
+  } else if (facts.serviceMoment === "full_day") {
+    pieces.push("giornata intera");
+  }
+
+  if (facts.planningBasis === "booked") {
+    pieces.push("base prenotati");
+  } else if (facts.planningBasis === "standard") {
+    pieces.push("base standard");
+  }
+
+  if (typeof facts.department === "string" && facts.department.trim()) {
+    pieces.push(`reparto ${facts.department.trim()}`);
+  }
+
+  if (typeof facts.timeRange === "string" && facts.timeRange.trim()) {
+    pieces.push(`fascia ${facts.timeRange.trim()}`);
+  }
+
+  return pieces.join(", ");
+}
+
+function buildStaffPlanningContinuationAnswer(taskState: NoraTaskStateV1): string {
+  const summary = buildStaffPlanningStateSummary(taskState);
+  const lead = summary
+    ? `Restiamo sui turni: ho gia in mano ${summary}.`
+    : "Restiamo sui turni.";
+
+  if (taskState.pendingQuestions.length > 0) {
+    return `${lead} ${taskState.pendingQuestions[0].question}`;
+  }
+
+  if (taskState.nextUsefulAction.kind === "navigate") {
+    return `${lead} ${taskState.nextUsefulAction.label}`;
+  }
+
+  return `${lead} ${taskState.nextUsefulAction.label}`;
+}
+
+export function shouldProtectTaskStateFromDetours(args: {
+  taskState?: NoraTaskStateV1 | null;
+  userMessage: string;
+  parsed?: ParsedIntent | null;
+  uiContext?: AssistantUiContext | null;
+}): boolean {
+  const taskState = args.taskState ?? null;
+  if (!taskState) return false;
+
+  const text = normalizeTaskStateText(args.userMessage);
+  if (!text) return false;
+  if (isExplicitDomainSwitch(text, args.parsed)) return false;
+
+  if (taskState.taskKind === "staff_planning") {
+    return isShortTaskFollowUp(text) || isStaffPlanningCoherentFollowUp(text);
+  }
+
+  if (taskState.taskKind === "restaurant_setup") {
+    return isShortTaskFollowUp(text);
+  }
+
+  return false;
+}
+
+export function buildTaskStateContinuationDecision(args: {
+  taskState?: NoraTaskStateV1 | null;
+  activeFlowType?: string | null;
+  existingData?: Record<string, unknown> | null;
+  userMessage: string;
+  parsed?: ParsedIntent | null;
+  uiContext?: AssistantUiContext | null;
+}):
+  | {
+      answer: string;
+      action: AssistantAction;
+      flowSuggested: {
+        type: string;
+        data: Record<string, unknown>;
+      };
+      reason: string;
+    }
+  | null {
+  const taskState = args.taskState ?? null;
+  if (!taskState) return null;
+  if (!shouldProtectTaskStateFromDetours(args)) return null;
+
+  if (taskState.taskKind === "staff_planning") {
+    const refreshedTaskState: NoraTaskStateV1 = {
+      ...taskState,
+      sourceContext: {
+        origin: "followup",
+        ui: normalizeUiContext(args.uiContext),
+        lastUserMessage: safeText(args.userMessage, 320) || undefined,
+      },
+      updatedAt: new Date().toISOString(),
+    };
+
+    const inferredAgenda = inferAgendaFromTaskState(refreshedTaskState);
+    if (!inferredAgenda) return null;
+
+    const target =
+      refreshedTaskState.nextUsefulAction.kind === "navigate" &&
+      typeof refreshedTaskState.nextUsefulAction.payload?.target === "string"
+        ? String(refreshedTaskState.nextUsefulAction.payload.target)
+        : null;
+
+    return {
+      answer: buildStaffPlanningContinuationAnswer(refreshedTaskState),
+      action: target
+        ? {
+            type: "navigate",
+            target,
+          }
+        : { type: "none" },
+      flowSuggested: {
+        type: safeText(args.activeFlowType, 80) || "staff_planning",
+        data: buildTaskStateFlowData({
+          existingData: args.existingData,
+          agenda: inferredAgenda,
+          taskState: refreshedTaskState,
+        }),
+      },
+      reason: "task_state_staff_planning_continuation",
+    };
+  }
+
+  return null;
 }

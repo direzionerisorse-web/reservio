@@ -141,6 +141,11 @@ import {
   buildTaskAgendaFlowSuggested,
   detectTaskAgendaDecision,
 } from "./assistant_task_agenda";
+import {
+  buildTaskStateContinuationDecision,
+  readTaskState,
+  shouldProtectTaskStateFromDetours,
+} from "./assistant_task_state";
 import { buildThreadLockDecision } from "./assistant_thread_lock";
 
 // ============================================================
@@ -1606,6 +1611,13 @@ export async function processUserMessageWithGroqBrain(
     uiContext,
     activeFlowType: activeFlowAtStart?.type || null,
   });
+  const activeTaskState = readTaskState(activeFlowAtStart);
+  const taskStateDetourShieldActive = shouldProtectTaskStateFromDetours({
+    taskState: activeTaskState,
+    userMessage: normalizedUserMessage,
+    parsed,
+    uiContext,
+  });
 
   const previousUserMessage = conversationState.lastUserMessage || "";
   conversationState.lastUserMessage = normalizedUserMessage;
@@ -2089,7 +2101,71 @@ export async function processUserMessageWithGroqBrain(
     normalizedUserMessage,
   );
 
-  if (metaCapabilityIntent) {
+  const taskStateContinuationDecision = buildTaskStateContinuationDecision({
+    taskState: activeTaskState,
+    activeFlowType: activeFlowAtStart?.type || null,
+    existingData:
+      activeFlowAtStart?.data && typeof activeFlowAtStart.data === "object"
+        ? (activeFlowAtStart.data as Record<string, unknown>)
+        : {},
+    userMessage: normalizedUserMessage,
+    parsed,
+    uiContext,
+  });
+
+  if (taskStateContinuationDecision) {
+    const reply = buildReply(
+      taskStateContinuationDecision.answer,
+      taskStateContinuationDecision.action,
+      {
+        intent: parsed,
+        restaurantId,
+        sessionId,
+        uiContext: compactUiContextForMeta(uiContext),
+        flowSuggested: taskStateContinuationDecision.flowSuggested,
+      },
+    );
+
+    await safeLogInteraction(
+      normalizedUserMessage,
+      reply.answer,
+      {
+        source: "groq_brain",
+        usedLLM: false,
+        parsedIntent: parsed,
+        task_state_continuation: true,
+        task_state_reason: taskStateContinuationDecision.reason,
+        restaurantId,
+        sessionId,
+        ui_context: compactUiContextForMeta(uiContext),
+        interlocutor: interlocutorMeta,
+        interlocutor_memory_bias: interlocutorAdaptation.recentMemoryBias,
+        latency_ms: Date.now() - t0,
+      },
+      {
+        restaurant_id: rid,
+        session_id: sid,
+        latency_ms: Date.now() - t0,
+      },
+    );
+
+    writeLocalInterlocutorMemory({
+      restaurantId,
+      sessionId,
+      uiContext,
+      activeFlowType: activeFlowAtStart?.type || null,
+      adaptation: interlocutorAdaptation,
+    });
+
+    return {
+      reply,
+      parsedIntent: parsed,
+      usedLLM: false,
+      rawModelResponse: null,
+    };
+  }
+
+  if (metaCapabilityIntent && !taskStateDetourShieldActive) {
     const reply = buildNoraMetaCapabilityReply({
       intent: metaCapabilityIntent,
       parsed,
@@ -2544,7 +2620,8 @@ export async function processUserMessageWithGroqBrain(
 
   const shouldDeEmphasizeDocsForLightOperationalFollowUp =
     !!lightOperationalFollowUpContext?.shouldForceContinuity ||
-    !!consumedOperationalClarification?.consumed;
+    !!consumedOperationalClarification?.consumed ||
+    taskStateDetourShieldActive;
 
   const promptDocsContextText =
     !shouldDeEmphasizeDocsForLightOperationalFollowUp &&
