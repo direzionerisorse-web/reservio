@@ -191,6 +191,7 @@ const ASSISTANT_NAME = "Nora";
 const VOICE_AUTO_SEND_DELAY_MS = 2000;
 const SPEECH_RESUME_GUARD_MS = 1100;
 const WAKE_WORD_VARIANTS = ["nora", "norah"];
+const ASSISTANT_WIDGET_SESSION_KEY = "wepax:assistant-widget:session";
 
 function escapeRegExp(input: string) {
   return String(input).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -348,6 +349,11 @@ function buildWelcomeMessage(): ChatMessage {
     content: "Benissimo, sono pronta. Da dove vuoi partire?",
     timestamp: Date.now(),
   };
+}
+
+function buildAssistantWidgetSessionStorageKey(restaurantId?: string | null) {
+  const rid = String(restaurantId || "").trim() || "none";
+  return `${ASSISTANT_WIDGET_SESSION_KEY}:${rid}`;
 }
 
 function buildGuidedAssistantNote(opts: {
@@ -865,6 +871,10 @@ export default function AssistantWidget() {
     [pathname, currentModuleKey],
   );
   const accent = useMemo(() => moduleAccent(currentModuleKey), [currentModuleKey]);
+  const assistantSessionStorageKey = useMemo(
+    () => buildAssistantWidgetSessionStorageKey(restaurantId),
+    [restaurantId],
+  );
 
   const [open, setOpen] = useState(false);
   const [widthMode, setWidthMode] = useState<PanelWidthMode>("default");
@@ -909,6 +919,12 @@ export default function AssistantWidget() {
       data?: Record<string, unknown>;
     };
   }>({});
+  const openRef = useRef(open);
+  const widthModeRef = useRef(widthMode);
+  const viewModeRef = useRef(viewMode);
+  const showUtilityBarRef = useRef(showUtilityBar);
+  const messagesRef = useRef<ChatMessage[]>(messages);
+  const restoredAssistantStateKeyRef = useRef<string | null>(null);
   const autoListenRef = useRef(false);
   const loadingRef = useRef(false);
   const lastVoiceTranscriptRef = useRef<string>("");
@@ -947,6 +963,26 @@ export default function AssistantWidget() {
   }, [autoListen]);
 
   useEffect(() => {
+    openRef.current = open;
+  }, [open]);
+
+  useEffect(() => {
+    widthModeRef.current = widthMode;
+  }, [widthMode]);
+
+  useEffect(() => {
+    viewModeRef.current = viewMode;
+  }, [viewMode]);
+
+  useEffect(() => {
+    showUtilityBarRef.current = showUtilityBar;
+  }, [showUtilityBar]);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  useEffect(() => {
     loadingRef.current = loading;
   }, [loading]);
 
@@ -970,6 +1006,130 @@ export default function AssistantWidget() {
       setLastQuickActionTo(matchingAction.to);
     }
   }, [pathname]);
+
+  const persistAssistantSession = useCallback(() => {
+    if (typeof window === "undefined") return;
+
+    try {
+      const payload = {
+        open: openRef.current,
+        widthMode: widthModeRef.current,
+        viewMode: viewModeRef.current,
+        showUtilityBar: showUtilityBarRef.current,
+        messages: messagesRef.current.slice(-40),
+        threadState: threadStateRef.current,
+        savedAt: Date.now(),
+      };
+
+      window.sessionStorage.setItem(
+        assistantSessionStorageKey,
+        JSON.stringify(payload),
+      );
+    } catch {
+      //
+    }
+  }, [assistantSessionStorageKey]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (restoredAssistantStateKeyRef.current === assistantSessionStorageKey) return;
+
+    restoredAssistantStateKeyRef.current = assistantSessionStorageKey;
+
+    try {
+      const raw = window.sessionStorage.getItem(assistantSessionStorageKey);
+      if (!raw) return;
+
+      const parsed = JSON.parse(raw) as {
+        open?: boolean;
+        widthMode?: PanelWidthMode;
+        viewMode?: WidgetViewMode;
+        showUtilityBar?: boolean;
+        messages?: ChatMessage[];
+        threadState?: {
+          flowSuggested?: {
+            type?: string;
+            step?: number;
+            data?: Record<string, unknown>;
+          };
+        };
+      };
+
+      if (typeof parsed.open === "boolean") setOpen(parsed.open);
+      if (parsed.widthMode === "default" || parsed.widthMode === "wide") {
+        setWidthMode(parsed.widthMode);
+      }
+      if (parsed.viewMode === "dock" || parsed.viewMode === "focus") {
+        setViewMode(parsed.viewMode);
+      }
+      if (typeof parsed.showUtilityBar === "boolean") {
+        setShowUtilityBar(parsed.showUtilityBar);
+      }
+      if (Array.isArray(parsed.messages) && parsed.messages.length > 0) {
+        const safeMessages = parsed.messages
+          .filter((msg) => msg && typeof msg === "object")
+          .map((msg): ChatMessage => {
+            const safeRole: ChatMessage["role"] =
+              msg.role === "user" ? "user" : "assistant";
+            const safeKind: ChatMessage["kind"] =
+              msg.kind === "welcome" || msg.kind === "help" || msg.kind === "normal"
+                ? msg.kind
+                : "normal";
+
+            return {
+              id:
+                typeof msg.id === "string" && msg.id.trim()
+                  ? msg.id
+                  : generateId(),
+              role: safeRole,
+              kind: safeKind,
+              content: String(msg.content || ""),
+              timestamp:
+                typeof msg.timestamp === "number" && Number.isFinite(msg.timestamp)
+                  ? msg.timestamp
+                  : Date.now(),
+              action: sanitizeMessageActionForChat(msg.action),
+              navigateTo:
+                typeof msg.navigateTo === "string" ? msg.navigateTo : null,
+              meta:
+                msg.meta && typeof msg.meta === "object"
+                  ? {
+                      usedLLM: !!msg.meta.usedLLM,
+                      usedRAG: !!msg.meta.usedRAG,
+                      parsedIntent:
+                        typeof msg.meta.parsedIntent === "string"
+                          ? msg.meta.parsedIntent
+                          : undefined,
+                      confidence:
+                        typeof msg.meta.confidence === "number"
+                          ? msg.meta.confidence
+                          : undefined,
+                      latencyMs:
+                        typeof msg.meta.latencyMs === "number"
+                          ? msg.meta.latencyMs
+                          : undefined,
+                    }
+                  : undefined,
+            };
+          })
+          .slice(-40);
+
+        if (safeMessages.length > 0) {
+          setMessages(safeMessages);
+        }
+      }
+
+      if (parsed.threadState && typeof parsed.threadState === "object") {
+        threadStateRef.current = parsed.threadState;
+      }
+    } catch {
+      //
+    }
+  }, [assistantSessionStorageKey]);
+
+  useEffect(() => {
+    persistAssistantSession();
+  }, [persistAssistantSession, open, widthMode, viewMode, showUtilityBar, messages]);
 
   useEffect(() => {
     setMessages((prev) => {
@@ -1128,6 +1288,7 @@ export default function AssistantWidget() {
       if (!targetRaw) return;
 
       const target = canonicalizeAdminDashboardPath(targetRaw);
+      persistAssistantSession();
 
       if (typeof window !== "undefined") {
         window.dispatchEvent(
@@ -1146,7 +1307,7 @@ export default function AssistantWidget() {
       if (replace) router.replace(target);
       else router.push(target);
     },
-    [router],
+    [persistAssistantSession, router],
   );
 
   const stopVoiceListening = useCallback(async () => {
