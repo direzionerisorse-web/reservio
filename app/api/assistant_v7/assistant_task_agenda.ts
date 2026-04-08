@@ -358,6 +358,15 @@ function isStaffPlanningExplanationFollowUp(text: string) {
   );
 }
 
+function isStaffPlanningUniformShiftFollowUp(text: string) {
+  return (
+    /\bstesso orario\b/.test(text) ||
+    /\btutti entrano\b/.test(text) ||
+    /\btutti escono\b/.test(text) ||
+    /\bentrano ed escono allo stesso orario\b/.test(text)
+  );
+}
+
 function isOnStaffSchedule(uiContext?: AssistantUiContext | null) {
   const pathname = normalizeAgendaUi(uiContext?.pathname);
   const pageKey = normalizeAgendaUi(uiContext?.pageKey);
@@ -745,6 +754,28 @@ function buildStaffPlanningTermExplanationReply(args: {
   return `Restiamo su ${dept}. Se qualcosa non ti torna, lo spacchiamo in tre pezzi semplici: fascia, persone e ruoli.`;
 }
 
+function buildStaffPlanningUniformShiftReply(args: {
+  department?: TaskAgenda["department"];
+  timeRange?: string;
+}) {
+  const dept =
+    args.department === "kitchen"
+      ? "cucina"
+      : args.department === "dining_room"
+        ? "sala"
+        : args.department === "bar"
+          ? "bar"
+          : args.department === "hosting"
+            ? "accoglienza"
+            : "reparto";
+
+  if (args.department && args.timeRange) {
+    return `Va bene. Su ${dept} teniamo tutti con la stessa fascia ${args.timeRange}, quindi niente aperture o chiusure separate. Da qui il passo dopo e solo capire se questa base ti basta anche nei giorni piu pesanti.`;
+  }
+
+  return "Va bene. Teniamo tutti sullo stesso orario. Dimmi solo reparto e fascia e chiudiamo la base.";
+}
+
 function buildRestaurantSetupInitialReply() {
   return "Sì, ti aiuto a impostare la base del ristorante. Partiamo da una cosa sola: vuoi sistemare prima anagrafica del locale, sale e tavoli, orari e prenotazioni oppure staff?";
 }
@@ -840,6 +871,27 @@ export function detectTaskAgendaDecision(args: {
       !!existingAgenda.timeframe &&
       !!existingAgenda.planningBasis &&
       !!existingAgenda.serviceMoment;
+
+    if (isStaffPlanningUniformShiftFollowUp(text)) {
+      return {
+        detected: true,
+        agenda: {
+          ...existingAgenda,
+          step:
+            canExecutePlanning || existingAgenda.step === "ready_to_prepare"
+              ? "ready_to_prepare"
+              : existingAgenda.step,
+          department: departmentFromMessage || existingAgenda.department,
+          timeRange: timeRangeFromMessage || existingAgenda.timeRange,
+        },
+        answer: buildStaffPlanningUniformShiftReply({
+          department: departmentFromMessage || existingAgenda.department,
+          timeRange: timeRangeFromMessage || existingAgenda.timeRange,
+        }),
+        activeFlowType: "staff_planning",
+        reason: "staff_planning_uniform_shift_consumed",
+      };
+    }
 
     if (isStaffPlanningExplanationFollowUp(text)) {
       return {

@@ -1332,6 +1332,14 @@ function buildReservationDraftFromLooseContext(rawMessage: string, debug: string
 function detectReservationDuplicateOrAnomalyIntent(raw: string): ParsedIntent | null {
   const msg = normalizeText(raw);
 
+  if (
+    /\b(turni|turno|staff|squadra|reparto|copertura|ruoli)\b/.test(msg) ||
+    /\bentrano\b/.test(msg) ||
+    /\bescono\b/.test(msg)
+  ) {
+    return null;
+  }
+
   const hasReservationWord =
     /\b(prenot|booking|tavol[oi]|coperti|pax|clienti?)\b/.test(msg);
 
