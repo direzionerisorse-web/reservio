@@ -69,6 +69,13 @@ type StaffPlanningLiveDemandSnapshot = {
       uncoveredRoles: string[];
       summary: string;
     };
+    finalPlanDecision?: {
+      mode: "close_now" | "close_with_hold" | "needs_director_confirmation";
+      summary: string;
+      closeNow: string[];
+      keepFlexible: string[];
+      blockers: string[];
+    };
   };
   staffingReality?: {
     serviceDate: string;
@@ -628,6 +635,44 @@ function buildStaffingDraft(args: {
             ? `La base poggia gia su ${alreadyAssignedCount} persone assegnate.`
             : "Non vedo ancora persone gia agganciate su questo blocco.",
   };
+  const finalPlanDecision = {
+    mode:
+      args.correctiveAdjustment?.escalationNeeded === true || uncoveredCount > 0
+        ? ("needs_director_confirmation" as const)
+        : strategy === "split_shift_blocks" || movableCount > 0
+          ? ("close_with_hold" as const)
+          : ("close_now" as const),
+    summary:
+      args.correctiveAdjustment?.escalationNeeded === true || uncoveredCount > 0
+        ? "Chiuderei subito solo il presidio minimo e lascerei il resto in conferma direzione."
+        : strategy === "split_shift_blocks"
+          ? "Chiuderei subito il blocco centrale e lascerei flessibili apertura o chiusura."
+          : "Questa base si puo chiudere subito senza forzare altri aggiustamenti.",
+    closeNow:
+      strategy === "split_shift_blocks"
+        ? [
+            "Chiudi subito il blocco di picco con i ruoli chiave.",
+            "Tieni fermi i presidi gia assegnati che reggono il servizio.",
+          ]
+        : [
+            `Chiudi subito il blocco principale con ${peakHeadcount} persone.`,
+            "Fissa subito i ruoli base che reggono il servizio.",
+          ],
+    keepFlexible:
+      strategy === "split_shift_blocks"
+        ? ["Apertura", "Chiusura"]
+        : movableCount > 0
+          ? ["Supporti secondari", "Eventuali rinforzi"]
+          : [],
+    blockers: [
+      ...(uncoveredRoles.length > 0
+        ? uncoveredRoles.map((role) => `Ruolo scoperto: ${role}`)
+        : []),
+      ...(args.correctiveAdjustment?.escalationNeeded === true
+        ? ["Serve conferma direzione prima di chiudere tutto il piano."]
+        : []),
+    ],
+  };
 
   if (useSplit) {
     return {
@@ -662,6 +707,7 @@ function buildStaffingDraft(args: {
       roles,
       suggestedAssignments,
       assignmentStatus,
+      finalPlanDecision,
     } satisfies NonNullable<StaffPlanningLiveDemandSnapshot["staffingDraft"]>;
   }
 
@@ -681,6 +727,7 @@ function buildStaffingDraft(args: {
     roles,
     suggestedAssignments,
     assignmentStatus,
+    finalPlanDecision,
   } satisfies NonNullable<StaffPlanningLiveDemandSnapshot["staffingDraft"]>;
 }
 

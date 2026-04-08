@@ -1055,6 +1055,50 @@ function buildStaffPlanningDraftLine(taskState: NoraTaskStateV1): string {
     .join(" ");
 }
 
+function buildStaffPlanningPlanDecisionLine(taskState: NoraTaskStateV1): string {
+  const liveDemand =
+    taskState.collectedFacts.liveDemand &&
+    typeof taskState.collectedFacts.liveDemand === "object"
+      ? (taskState.collectedFacts.liveDemand as Record<string, unknown>)
+      : null;
+  const draft =
+    liveDemand?.staffingDraft && typeof liveDemand.staffingDraft === "object"
+      ? (liveDemand.staffingDraft as Record<string, unknown>)
+      : null;
+  const decision =
+    draft?.finalPlanDecision && typeof draft.finalPlanDecision === "object"
+      ? (draft.finalPlanDecision as Record<string, unknown>)
+      : null;
+
+  if (!decision) return "";
+
+  const summary = typeof decision.summary === "string" ? decision.summary.trim() : "";
+  const closeNow = Array.isArray(decision.closeNow)
+    ? (decision.closeNow as unknown[])
+        .filter((item) => typeof item === "string" && item.trim())
+        .map((item) => String(item).trim())
+    : [];
+  const keepFlexible = Array.isArray(decision.keepFlexible)
+    ? (decision.keepFlexible as unknown[])
+        .filter((item) => typeof item === "string" && item.trim())
+        .map((item) => String(item).trim())
+    : [];
+  const blockers = Array.isArray(decision.blockers)
+    ? (decision.blockers as unknown[])
+        .filter((item) => typeof item === "string" && item.trim())
+        .map((item) => String(item).trim())
+    : [];
+
+  return [
+    summary,
+    closeNow[0] ? `Chiudi ora: ${closeNow[0]}.` : "",
+    keepFlexible[0] ? `Lascia flessibile: ${keepFlexible[0]}.` : "",
+    blockers[0] ? `Blocco: ${blockers[0]}.` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 function buildStaffPlanningContinuationAnswer(taskState: NoraTaskStateV1): string {
   const summary = buildStaffPlanningStateSummary(taskState);
   const liveDemandLine = buildStaffPlanningLiveDemandLine(taskState);
@@ -1062,6 +1106,7 @@ function buildStaffPlanningContinuationAnswer(taskState: NoraTaskStateV1): strin
   const directorRiskLine = buildStaffPlanningDirectorRiskLine(taskState);
   const adjustmentLine = buildStaffPlanningAdjustmentLine(taskState);
   const draftLine = buildStaffPlanningDraftLine(taskState);
+  const planDecisionLine = buildStaffPlanningPlanDecisionLine(taskState);
   const lead = summary
     ? `Restiamo sui turni: ho gia in mano ${summary}.`
     : "Restiamo sui turni.";
@@ -1074,6 +1119,7 @@ function buildStaffPlanningContinuationAnswer(taskState: NoraTaskStateV1): strin
       directorRiskLine,
       adjustmentLine,
       draftLine,
+      planDecisionLine,
       taskState.pendingQuestions[0].question,
     ]
       .filter(Boolean)
@@ -1081,12 +1127,12 @@ function buildStaffPlanningContinuationAnswer(taskState: NoraTaskStateV1): strin
   }
 
   if (taskState.nextUsefulAction.kind === "navigate") {
-    return [lead, liveDemandLine, realityLine, directorRiskLine, adjustmentLine, draftLine, taskState.nextUsefulAction.label]
+    return [lead, liveDemandLine, realityLine, directorRiskLine, adjustmentLine, draftLine, planDecisionLine, taskState.nextUsefulAction.label]
       .filter(Boolean)
       .join(" ");
   }
 
-  return [lead, liveDemandLine, realityLine, directorRiskLine, adjustmentLine, draftLine, taskState.nextUsefulAction.label]
+  return [lead, liveDemandLine, realityLine, directorRiskLine, adjustmentLine, draftLine, planDecisionLine, taskState.nextUsefulAction.label]
     .filter(Boolean)
     .join(" ");
 }

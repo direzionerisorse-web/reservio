@@ -71,6 +71,8 @@ type NoraScheduleInsight = {
   status: "light" | "watch" | "critical";
   summary: string;
   action: string;
+  decisionMode: "close_now" | "close_with_hold" | "needs_director_confirmation";
+  decisionSummary: string;
   supportDays: Array<{
     dayIso: string;
     label: string;
@@ -530,6 +532,18 @@ export default function StaffSchedulePage() {
         : focusDay.status === "watch"
           ? "Chiudi prima il blocco principale del giorno forte e tieni il resto flessibile finche non hai conferma del ritmo."
           : "Puoi partire con una base pulita e rifinire solo i giorni che salgono davvero.";
+    const decisionMode: NoraScheduleInsight["decisionMode"] =
+      focusDay.status === "critical"
+        ? "needs_director_confirmation"
+        : focusDay.status === "watch"
+          ? "close_with_hold"
+          : "close_now";
+    const decisionSummary =
+      decisionMode === "needs_director_confirmation"
+        ? "Chiudi solo il minimo che regge il servizio e tieni il resto in conferma."
+        : decisionMode === "close_with_hold"
+          ? "Chiudi il blocco forte e lascia flessibili i supporti."
+          : "La settimana puo essere chiusa subito sui giorni gia stabili.";
 
     return {
       focusDayIso: focusDay.dayIso,
@@ -542,6 +556,8 @@ export default function StaffSchedulePage() {
       status: focusDay.status,
       summary,
       action,
+      decisionMode,
+      decisionSummary,
       supportDays: daysSummary
         .filter((item) => item.dayIso !== focusDay.dayIso)
         .sort((a, b) => b.pax - a.pax)
@@ -1125,6 +1141,9 @@ th, td { padding: 6px 8px !important; }
                 </div>
                 <div className="mt-2 text-sm text-white/80">
                   {noraWeeklyInsight.action}
+                </div>
+                <div className="mt-2 text-xs font-semibold text-white/70">
+                  Decisione Nora: {noraWeeklyInsight.decisionSummary}
                 </div>
               </div>
 
