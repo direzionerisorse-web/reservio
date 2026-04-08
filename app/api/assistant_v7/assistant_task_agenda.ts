@@ -292,6 +292,7 @@ function isStaffPlanningExecuteFollowUp(text: string) {
   return [
     /^\bok\b$/,
     /^\bok fallo\b$/,
+    /^\bfallo tu\b$/,
     /^\bok vai\b$/,
     /^\bok preparali\b$/,
     /^\bok fai i turni\b$/,
