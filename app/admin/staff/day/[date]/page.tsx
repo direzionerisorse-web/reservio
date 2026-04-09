@@ -1190,6 +1190,16 @@ export default function StaffDayPlannerPage() {
       if (!plannedStaff.has(staffId)) extraPresent += 1;
     }
 
+    const allPresentOutsidePlan =
+      presentStaff.size > 0 &&
+      extraPresent === presentStaff.size &&
+      plannedStaff.size === 0;
+
+    const presentButPlanNotActive =
+      presentStaff.size > 0 &&
+      extraPresent === presentStaff.size &&
+      plannedStaff.size > 0;
+
     const status: StaffPlannedActualInsight["status"] =
       missingPlanned >= 2
         ? "critical"
@@ -1198,19 +1208,23 @@ export default function StaffDayPlannerPage() {
           : "aligned";
 
     const summary =
-      status === "critical"
-        ? `Piano sotto pressione: ${missingPlanned} persone previste non risultano presenti.`
-        : status === "watch"
-          ? [
-              missingPlanned > 0
-                ? `${missingPlanned} previste non presenti`
-                : "",
-              plannedAbsent > 0 ? `${plannedAbsent} previste ma assenti` : "",
-              extraPresent > 0 ? `${extraPresent} presenti fuori piano` : "",
-            ]
-              .filter(Boolean)
-              .join(" · ") || "Serve una verifica operativa tra piano e presenza."
-          : "Piano e presenza reale sono allineati sul servizio.";
+      allPresentOutsidePlan
+        ? "Le presenze registrate oggi risultano tutte fuori piano."
+        : presentButPlanNotActive
+          ? "Le presenze registrate oggi non risultano agganciate a turni attivi."
+          : status === "critical"
+            ? `Piano sotto pressione: ${missingPlanned} persone previste non risultano presenti.`
+            : status === "watch"
+              ? [
+                  missingPlanned > 0
+                    ? `${missingPlanned} previste non presenti`
+                    : "",
+                  plannedAbsent > 0 ? `${plannedAbsent} previste ma assenti` : "",
+                  extraPresent > 0 ? `${extraPresent} presenti fuori piano` : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || "Serve una verifica operativa tra piano e presenza."
+              : "Piano e presenza reale sono allineati sul servizio.";
 
     return {
       planned: plannedStaff.size,
@@ -1787,9 +1801,12 @@ export default function StaffDayPlannerPage() {
           <div className={cx(cardClass, "p-4")}>
             <div className="text-xs text-slate-300 flex items-center gap-2">
               <Users className="h-4 w-4 text-cyan-200" />
-              Staff in turno
+              Con turno attivo
             </div>
             <div className="mt-1 text-xl font-semibold">{kpi.staffInTurno}</div>
+            <div className="text-xs text-slate-400">
+              Persone con almeno una fascia oraria valida
+            </div>
           </div>
 
           <div className={cx(cardClass, "p-4")}>
@@ -1869,7 +1886,7 @@ export default function StaffDayPlannerPage() {
                 {plannedActualInsight.summary}
               </div>
               <div className="mt-2 text-xs text-white/75">
-                Leggi prima i mancanti sul piano, poi gli assenti previsti e solo dopo i presenti fuori piano.
+                I presenti fuori piano contano solo quando la persona non ha un turno attivo nella giornata.
               </div>
             </div>
 
@@ -2082,7 +2099,7 @@ export default function StaffDayPlannerPage() {
                       </div>
                       <div className="text-xs text-slate-300 mt-0.5">
                         {headcount} persone · {presentCount} presenti ·{" "}
-                        {inTurnoCount} in turno
+                        {inTurnoCount} con turno attivo
                       </div>
                       {noraAssist ? (
                         <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
@@ -2307,6 +2324,7 @@ export default function StaffDayPlannerPage() {
 
                       const a0 = findAssignment(p.id, 0);
                       const a1 = findAssignment(p.id, 1);
+                      const hasAnyAssignmentRow = !!a0 || !!a1;
                       const hasTurno0 =
                         !!a0 &&
                         minutesBetween(
@@ -2552,7 +2570,7 @@ export default function StaffDayPlannerPage() {
                                   </div>
                                 )}
 
-                                {isPresent && !hasAssignedShift && (
+                                {isPresent && !hasAssignedShift && !hasAnyAssignmentRow && (
                                   <div className="inline-flex items-center gap-1 rounded-full border border-cyan-400/25 bg-cyan-500/10 px-2 py-0.5 text-xs text-cyan-100">
                                     Presente fuori piano
                                   </div>
