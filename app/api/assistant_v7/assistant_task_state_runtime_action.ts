@@ -95,11 +95,37 @@ export function resolveTaskStateRuntimeAction(args: {
 }): {
   effectiveTaskState: NoraTaskStateV1;
   action: AssistantAction;
+  flowDataPatch: Record<string, unknown>;
   reason: string;
 } {
   const taskState = args.taskState;
   const alreadyOnStaffSchedule = isOnStaffSchedule(args.uiContext);
   const firstBlockingQuestion = getFirstBlockingQuestion(taskState);
+  const protectedDomains = taskState.antiCollisionHints.protectedDomains;
+  const blockedInterpretations =
+    taskState.antiCollisionHints.blockedInterpretations;
+  const uiConstraint = taskState.constraints.find(
+    (constraint) => constraint.key === "ui_module" || constraint.key === "ui_pathname",
+  );
+
+  const buildFlowDataPatch = (input: {
+    effectiveTaskState: NoraTaskStateV1;
+    action: AssistantAction;
+    reason: string;
+    questionKey?: string;
+    target?: string;
+  }) => ({
+    taskRuntimeAction: {
+      kind: input.effectiveTaskState.nextUsefulAction.kind,
+      label: input.effectiveTaskState.nextUsefulAction.label,
+      reason: input.reason,
+      questionKey: input.questionKey || null,
+      target: input.target || null,
+      protectedDomains,
+      blockedInterpretations,
+      uiConstraint: uiConstraint?.value || null,
+    },
+  });
 
   if (firstBlockingQuestion) {
     const ensuredAskAction: NoraTaskNextUsefulAction = {
@@ -116,6 +142,15 @@ export function resolveTaskStateRuntimeAction(args: {
         nextUsefulAction: ensuredAskAction,
       },
       action: { type: "none" },
+      flowDataPatch: buildFlowDataPatch({
+        effectiveTaskState: {
+          ...taskState,
+          nextUsefulAction: ensuredAskAction,
+        },
+        action: { type: "none" },
+        reason: `runtime_ask_${firstBlockingQuestion.key}`,
+        questionKey: firstBlockingQuestion.key,
+      }),
       reason: `runtime_ask_${firstBlockingQuestion.key}`,
     };
   }
@@ -140,47 +175,83 @@ export function resolveTaskStateRuntimeAction(args: {
             },
           },
           action: { type: "none" },
+          flowDataPatch: buildFlowDataPatch({
+            effectiveTaskState: {
+              ...taskState,
+              nextUsefulAction: {
+                kind: "prepare",
+                label: "Siamo gia nei turni: adesso chiudiamo la base squadra sul blocco aperto.",
+                payload: {
+                  target,
+                },
+              },
+            },
+            action: { type: "none" },
+            reason: "runtime_prepare_on_staff_schedule",
+            target,
+          }),
           reason: "runtime_prepare_on_staff_schedule",
         };
       }
 
-      return {
-        effectiveTaskState: {
-          ...taskState,
-          nextUsefulAction: {
-            ...taskState.nextUsefulAction,
-            payload: {
-              ...(taskState.nextUsefulAction.payload || {}),
-              target,
-            },
+      const navigatedTaskState = {
+        ...taskState,
+        nextUsefulAction: {
+          ...taskState.nextUsefulAction,
+          payload: {
+            ...(taskState.nextUsefulAction.payload || {}),
+            target,
           },
         },
+      } satisfies NoraTaskStateV1;
+
+      return {
+        effectiveTaskState: navigatedTaskState,
         action: {
           type: "navigate",
           target,
         },
+        flowDataPatch: buildFlowDataPatch({
+          effectiveTaskState: navigatedTaskState,
+          action: {
+            type: "navigate",
+            target,
+          },
+          reason: "runtime_navigate_to_staff_schedule",
+          target,
+        }),
         reason: "runtime_navigate_to_staff_schedule",
       };
     }
 
     if (taskState.nextUsefulAction.kind === "prepare" && !alreadyOnStaffSchedule) {
       const target = buildStaffPlanningTarget(taskState);
-
-      return {
-        effectiveTaskState: {
-          ...taskState,
-          nextUsefulAction: {
-            kind: "navigate",
-            label: "Ti porto nei turni e chiudiamo subito la base squadra del blocco aperto.",
-            payload: {
-              target,
-            },
+      const upgradedTaskState = {
+        ...taskState,
+        nextUsefulAction: {
+          kind: "navigate",
+          label: "Ti porto nei turni e chiudiamo subito la base squadra del blocco aperto.",
+          payload: {
+            target,
           },
         },
+      } satisfies NoraTaskStateV1;
+
+      return {
+        effectiveTaskState: upgradedTaskState,
         action: {
           type: "navigate",
           target,
         },
+        flowDataPatch: buildFlowDataPatch({
+          effectiveTaskState: upgradedTaskState,
+          action: {
+            type: "navigate",
+            target,
+          },
+          reason: "runtime_upgrade_prepare_to_navigate",
+          target,
+        }),
         reason: "runtime_upgrade_prepare_to_navigate",
       };
     }
@@ -189,6 +260,19 @@ export function resolveTaskStateRuntimeAction(args: {
   return {
     effectiveTaskState: taskState,
     action: { type: "none" },
+    flowDataPatch: buildFlowDataPatch({
+      effectiveTaskState: taskState,
+      action: { type: "none" },
+      reason: `runtime_${taskState.nextUsefulAction.kind}`,
+      questionKey:
+        typeof taskState.nextUsefulAction.payload?.questionKey === "string"
+          ? String(taskState.nextUsefulAction.payload.questionKey)
+          : undefined,
+      target:
+        typeof taskState.nextUsefulAction.payload?.target === "string"
+          ? String(taskState.nextUsefulAction.payload.target)
+          : undefined,
+    }),
     reason: `runtime_${taskState.nextUsefulAction.kind}`,
   };
 }

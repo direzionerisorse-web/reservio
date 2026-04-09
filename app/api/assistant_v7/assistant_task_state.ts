@@ -1272,11 +1272,14 @@ export function buildTaskStateContinuationDecision(args: {
       action: runtimeAction.action,
       flowSuggested: {
         type: safeText(args.activeFlowType, 80) || "staff_planning",
-        data: buildTaskStateFlowData({
-          existingData: args.existingData,
-          agenda: inferredAgenda,
-          taskState: refreshedTaskState,
-        }),
+        data: {
+          ...buildTaskStateFlowData({
+            existingData: args.existingData,
+            agenda: inferredAgenda,
+            taskState: runtimeAction.effectiveTaskState,
+          }),
+          ...runtimeAction.flowDataPatch,
+        },
       },
       reason:
         args.decisionReason ||
@@ -1309,11 +1312,14 @@ export function buildTaskStateContinuationDecision(args: {
       action: runtimeAction.action,
       flowSuggested: {
         type: safeText(args.activeFlowType, 80) || "generic_operational_support",
-        data: buildTaskStateFlowData({
-          existingData: args.existingData,
-          agenda: inferredAgenda,
-          taskState: refreshedTaskState,
-        }),
+        data: {
+          ...buildTaskStateFlowData({
+            existingData: args.existingData,
+            agenda: inferredAgenda,
+            taskState: runtimeAction.effectiveTaskState,
+          }),
+          ...runtimeAction.flowDataPatch,
+        },
       },
       reason:
         args.decisionReason ||
