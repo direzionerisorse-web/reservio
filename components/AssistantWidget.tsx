@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
-import type { KeyboardEventHandler } from "react";
+import type { KeyboardEventHandler, PointerEventHandler } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { usePathname, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
@@ -193,6 +193,11 @@ const SPEECH_RESUME_GUARD_MS = 1100;
 const WAKE_WORD_VARIANTS = ["nora", "norah"];
 const ASSISTANT_WIDGET_SESSION_KEY = "wepax:assistant-widget:session";
 const ASSISTANT_WIDGET_SESSION_FALLBACK_KEY = "wepax:assistant-widget:session:last";
+const ASSISTANT_WIDGET_FLOATING_POSITION_KEY =
+  "wepax:assistant-widget:floating-position:v1";
+const ASSISTANT_WIDGET_TRIGGER_WIDTH = 152;
+const ASSISTANT_WIDGET_TRIGGER_HEIGHT = 190;
+const ASSISTANT_WIDGET_TRIGGER_MARGIN = 12;
 
 function escapeRegExp(input: string) {
   return String(input).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -372,6 +377,49 @@ function buildGuidedAssistantNote(opts: {
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+function getAssistantDefaultFloatingPosition() {
+  if (typeof window === "undefined") {
+    return { x: 10, y: 8 };
+  }
+
+  return {
+    x: Math.max(
+      ASSISTANT_WIDGET_TRIGGER_MARGIN,
+      window.innerWidth -
+        ASSISTANT_WIDGET_TRIGGER_WIDTH -
+        ASSISTANT_WIDGET_TRIGGER_MARGIN,
+    ),
+    y: Math.max(
+      ASSISTANT_WIDGET_TRIGGER_MARGIN,
+      window.innerHeight -
+        ASSISTANT_WIDGET_TRIGGER_HEIGHT -
+        ASSISTANT_WIDGET_TRIGGER_MARGIN,
+    ),
+  };
+}
+
+function clampAssistantFloatingPosition(input: { x: number; y: number }) {
+  if (typeof window === "undefined") return input;
+
+  const maxX = Math.max(
+    ASSISTANT_WIDGET_TRIGGER_MARGIN,
+    window.innerWidth -
+      ASSISTANT_WIDGET_TRIGGER_WIDTH -
+      ASSISTANT_WIDGET_TRIGGER_MARGIN,
+  );
+  const maxY = Math.max(
+    ASSISTANT_WIDGET_TRIGGER_MARGIN,
+    window.innerHeight -
+      ASSISTANT_WIDGET_TRIGGER_HEIGHT -
+      ASSISTANT_WIDGET_TRIGGER_MARGIN,
+  );
+
+  return {
+    x: Math.min(maxX, Math.max(ASSISTANT_WIDGET_TRIGGER_MARGIN, input.x)),
+    y: Math.min(maxY, Math.max(ASSISTANT_WIDGET_TRIGGER_MARGIN, input.y)),
+  };
 }
 
 function buildQuickActionAssistantCopy(action: QuickAction) {
@@ -878,6 +926,9 @@ export default function AssistantWidget() {
   );
 
   const [open, setOpen] = useState(false);
+  const [floatingPosition, setFloatingPosition] = useState(() =>
+    getAssistantDefaultFloatingPosition(),
+  );
   const [widthMode, setWidthMode] = useState<PanelWidthMode>("default");
   const [viewMode, setViewMode] = useState<WidgetViewMode>("dock");
   const [messages, setMessages] = useState<ChatMessage[]>(() => [welcomeMessage]);
@@ -930,6 +981,15 @@ export default function AssistantWidget() {
   const loadingRef = useRef(false);
   const lastVoiceTranscriptRef = useRef<string>("");
   const lastVoiceTranscriptAtRef = useRef<number>(0);
+  const assistantDragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    originX: number;
+    originY: number;
+    moved: boolean;
+  } | null>(null);
+  const suppressAssistantOpenClickRef = useRef(false);
   const voiceSessionActiveRef = useRef(false);
   const voiceDraftRef = useRef("");
   const inputValueRef = useRef("");
@@ -2314,6 +2374,45 @@ export default function AssistantWidget() {
     };
   }, [clearVoiceAutoSendTimer]);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    try {
+      const saved = window.localStorage.getItem(
+        ASSISTANT_WIDGET_FLOATING_POSITION_KEY,
+      );
+      if (saved) {
+        const parsed = JSON.parse(saved) as Partial<{ x: number; y: number }>;
+        if (
+          typeof parsed?.x === "number" &&
+          Number.isFinite(parsed.x) &&
+          typeof parsed?.y === "number" &&
+          Number.isFinite(parsed.y)
+        ) {
+          setFloatingPosition(
+            clampAssistantFloatingPosition({ x: parsed.x, y: parsed.y }),
+          );
+          return;
+        }
+      }
+    } catch {
+      //
+    }
+
+    setFloatingPosition(getAssistantDefaultFloatingPosition());
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const handleResize = () => {
+      setFloatingPosition((prev) => clampAssistantFloatingPosition(prev));
+    };
+
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
+
   const toggleVoiceOutput = () => {
     setVoiceOutputEnabled((prev: boolean) => {
       const next = !prev;
@@ -2574,20 +2673,101 @@ export default function AssistantWidget() {
     ? "Chiudi scorciatoie"
     : "Apri scorciatoie";
 
+  const closedAssistantStyle = {
+    left: `${floatingPosition.x}px`,
+    top: `${floatingPosition.y}px`,
+  } as const;
+
+  const handleAssistantTriggerPointerDown: PointerEventHandler<HTMLDivElement> =
+    (event) => {
+      if (open) return;
+
+      const origin = clampAssistantFloatingPosition(floatingPosition);
+      assistantDragRef.current = {
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        originX: origin.x,
+        originY: origin.y,
+        moved: false,
+      };
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+    };
+
+  const handleAssistantTriggerPointerMove: PointerEventHandler<HTMLDivElement> =
+    (event) => {
+      const drag = assistantDragRef.current;
+      if (!drag || drag.pointerId !== event.pointerId) return;
+
+      const deltaX = event.clientX - drag.startX;
+      const deltaY = event.clientY - drag.startY;
+      const nextPosition = clampAssistantFloatingPosition({
+        x: drag.originX + deltaX,
+        y: drag.originY + deltaY,
+      });
+
+      if (Math.abs(deltaX) > 6 || Math.abs(deltaY) > 6) {
+        drag.moved = true;
+        suppressAssistantOpenClickRef.current = true;
+      }
+
+      setFloatingPosition(nextPosition);
+    };
+
+  const handleAssistantTriggerPointerEnd: PointerEventHandler<HTMLDivElement> = (
+    event,
+  ) => {
+    const drag = assistantDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    assistantDragRef.current = null;
+
+    try {
+      window.localStorage.setItem(
+        ASSISTANT_WIDGET_FLOATING_POSITION_KEY,
+        JSON.stringify(clampAssistantFloatingPosition(floatingPosition)),
+      );
+    } catch {
+      //
+    }
+
+    try {
+      event.currentTarget.releasePointerCapture?.(event.pointerId);
+    } catch {
+      //
+    }
+  };
+
+  const handleAssistantTriggerOpen = () => {
+    if (suppressAssistantOpenClickRef.current) {
+      suppressAssistantOpenClickRef.current = false;
+      return;
+    }
+
+    setOpen(true);
+  };
+
   return (
     <>
       {!open && (
-        <div className="fixed bottom-[8px] right-[10px] z-[9999]">
+        <div
+          data-wepax-assistant-trigger="true"
+          className="fixed z-[9999] touch-none select-none"
+          style={closedAssistantStyle}
+          onPointerDown={handleAssistantTriggerPointerDown}
+          onPointerMove={handleAssistantTriggerPointerMove}
+          onPointerUp={handleAssistantTriggerPointerEnd}
+          onPointerCancel={handleAssistantTriggerPointerEnd}
+        >
           <button
             type="button"
-            onClick={() => setOpen(true)}
+            onClick={handleAssistantTriggerOpen}
             aria-label={`Apri ${ASSISTANT_NAME}`}
             title={
               restaurantId
                 ? `Apri ${ASSISTANT_NAME}`
                 : "Seleziona un ristorante per iniziare"
             }
-            className="group relative block border-0 bg-transparent p-0 shadow-none"
+            className="group relative block cursor-grab active:cursor-grabbing border-0 bg-transparent p-0 shadow-none"
           >
             <div className="relative h-[190px] w-[152px]">
               <Image
@@ -2611,6 +2791,7 @@ export default function AssistantWidget() {
       <AnimatePresence>
         {open && (
           <motion.div
+            data-wepax-assistant="true"
             className={rootWrapClass}
             initial={{
               opacity: 0,

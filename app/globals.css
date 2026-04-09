@@ -244,3 +244,23 @@ body {
 .admin-shell-sidebar nav {
   scroll-behavior: smooth;
 }
+
+body.wepax-export-mode [data-wepax-assistant],
+body.wepax-export-mode [data-wepax-assistant-trigger],
+body.wepax-export-mode [aria-label="Apri Nora"],
+body.wepax-export-mode [aria-label*="Nora"],
+body.wepax-export-mode [title*="Nora"] {
+  display: none !important;
+  visibility: hidden !important;
+}
+
+@media print {
+  [data-wepax-assistant],
+  [data-wepax-assistant-trigger],
+  [aria-label="Apri Nora"],
+  [aria-label*="Nora"],
+  [title*="Nora"] {
+    display: none !important;
+    visibility: hidden !important;
+  }
+}

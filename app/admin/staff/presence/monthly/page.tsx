@@ -85,7 +85,7 @@ function cellStyle(status: MonthlyPresenceCell["status"]) {
   if (status === "missing_presence") {
     return "border-amber-200 bg-amber-200/90 text-amber-950";
   }
-  return "border-white/15 bg-white/5 text-transparent print:border-slate-200 print:bg-slate-50";
+  return "border-white/20 bg-slate-950/45 text-transparent print:border-slate-300 print:bg-white";
 }
 
 function totalCellClass(side: "hours" | "presence") {
@@ -147,23 +147,51 @@ function downloadCsv(data: MonthlyPresenceResponse) {
   URL.revokeObjectURL(url);
 }
 
+async function withExportMode<T>(run: () => Promise<T> | T) {
+  document.body.classList.add("wepax-export-mode");
+  await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+
+  try {
+    return await run();
+  } finally {
+    document.body.classList.remove("wepax-export-mode");
+  }
+}
+
+function printWithExportMode() {
+  document.body.classList.add("wepax-export-mode");
+
+  const cleanup = () => {
+    document.body.classList.remove("wepax-export-mode");
+    window.removeEventListener("afterprint", cleanup);
+  };
+
+  window.addEventListener("afterprint", cleanup, { once: true });
+  window.print();
+  window.setTimeout(cleanup, 1200);
+}
+
 async function buildPdfBlob(node: HTMLElement) {
-  const canvas = await html2canvas(node, {
-    backgroundColor: "#ffffff",
-    scale: 2,
-    useCORS: true,
-    ignoreElements: (element) => {
-      const el = element as HTMLElement;
-      const aria = el.getAttribute("aria-label") || "";
-      const title = el.getAttribute("title") || "";
-      return (
-        aria.includes("Nora") ||
-        aria.includes("Apri Nora") ||
-        title.includes("Nora") ||
-        !!el.closest('[aria-label="Apri Nora"]')
-      );
-    },
-  });
+  const canvas = await withExportMode(() =>
+    html2canvas(node, {
+      backgroundColor: "#ffffff",
+      scale: 2,
+      useCORS: true,
+      ignoreElements: (element) => {
+        const el = element as HTMLElement;
+        const aria = el.getAttribute("aria-label") || "";
+        const title = el.getAttribute("title") || "";
+        return (
+          aria.includes("Nora") ||
+          aria.includes("Apri Nora") ||
+          title.includes("Nora") ||
+          !!el.closest('[aria-label="Apri Nora"]') ||
+          !!el.closest("[data-wepax-assistant]") ||
+          !!el.closest("[data-wepax-assistant-trigger]")
+        );
+      },
+    }),
+  );
   const pdf = new jsPDF({
     orientation: "landscape",
     unit: "mm",
@@ -262,11 +290,6 @@ export default function StaffPresenceMonthlyPage() {
   }, [storeRestaurantId]);
 
   useEffect(() => {
-    document.body.classList.add("wepax-hide-assistant-on-monthly");
-    return () => document.body.classList.remove("wepax-hide-assistant-on-monthly");
-  }, []);
-
-  useEffect(() => {
     if (!tenantId || !month) {
       setLoading(false);
       return;
@@ -310,17 +333,10 @@ export default function StaffPresenceMonthlyPage() {
         .monthly-export-print {
           display: none;
         }
-        body.wepax-hide-assistant-on-monthly [aria-label="Apri Nora"] {
-          display: none !important;
-        }
         @media print {
           @page {
             size: A4 landscape;
             margin: 8mm;
-          }
-          [aria-label*="Nora"],
-          [title*="Nora"] {
-            display: none !important;
           }
           .monthly-live {
             display: none !important;
@@ -362,7 +378,7 @@ export default function StaffPresenceMonthlyPage() {
               Aggiorna
             </button>
             <button
-              onClick={() => window.print()}
+              onClick={printWithExportMode}
               className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-2 text-sm text-slate-200 hover:bg-white/10"
             >
               <Printer className="h-4 w-4" />
