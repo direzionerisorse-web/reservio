@@ -1,5 +1,6 @@
 import type { ParsedIntent } from "./2_nlp_and_parsing";
 import type { AssistantUiContext } from "./assistant_nora_prompt";
+import type { TaskRuntimeActionHint } from "./assistant_task_runtime_clarification";
 
 export type UnderstandingGapKind =
   | "repair_clarification"
@@ -165,6 +166,7 @@ export function buildUnderstandingClarifier(args: {
   parsed?: ParsedIntent | null;
   uiContext?: AssistantUiContext | null;
   previousUserMessage?: string | null;
+  taskRuntimeAction?: TaskRuntimeActionHint | null;
 }) {
   const decision = detectUnderstandingGap(args);
   const stickyTopic = inferStickyTopic(args);
@@ -217,7 +219,10 @@ export function buildUnderstandingClarifier(args: {
     case "local_action_clarification":
       return {
         answer:
-          "Va bene. Per aiutarti bene su questo punto mi serve solo capire il passaggio: stai cercando di aprire la scheda, compilare i dati o salvare alla fine?",
+          args.taskRuntimeAction?.kind === "ask" &&
+          args.taskRuntimeAction.label
+            ? args.taskRuntimeAction.label
+            : "Va bene. Per aiutarti bene su questo punto mi serve solo capire il passaggio: stai cercando di aprire la scheda, compilare i dati o salvare alla fine?",
         reason: decision.reason,
       };
 

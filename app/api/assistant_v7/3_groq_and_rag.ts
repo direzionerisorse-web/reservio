@@ -153,6 +153,9 @@ import {
   buildTaskStateDecisionBias,
 } from "./assistant_task_state_decision_bias";
 import {
+  readTaskRuntimeActionHint,
+} from "./assistant_task_runtime_clarification";
+import {
   buildTaskStateContinuationBias,
 } from "./assistant_task_state_continuation";
 import { enrichStaffPlanningTaskStateWithLiveDemand } from "./assistant_staff_planning_task_bridge";
@@ -1544,6 +1547,11 @@ export async function processUserMessageWithGroqBrain(
       activeFlowType: activeFlowAtStart?.type || null,
       parsed,
     });
+  const taskRuntimeActionHint = readTaskRuntimeActionHint(
+    activeFlowAtStart?.data && typeof activeFlowAtStart.data === "object"
+      ? (activeFlowAtStart.data as Record<string, unknown>)
+      : null,
+  );
 
   const lightOperationalFollowUpContext =
     consumedOperationalClarification?.continuityContext ||
@@ -1572,6 +1580,7 @@ export async function processUserMessageWithGroqBrain(
         parsed,
         lightOperationalFollowUpShouldForceContinuity:
           lightOperationalFollowUpContext?.shouldForceContinuity,
+        taskRuntimeAction: taskRuntimeActionHint,
       });
 
   let brainDecision = decideNoraBrainDecision({
@@ -1803,6 +1812,7 @@ export async function processUserMessageWithGroqBrain(
                 parsed,
                 uiContext,
                 previousUserMessage,
+                taskRuntimeAction: taskRuntimeActionHint,
               });
 
               if (understandingClarifier) {
@@ -2777,6 +2787,7 @@ export async function processUserMessageWithGroqBrain(
             parsed,
             uiContext,
             previousUserMessage,
+            taskRuntimeAction: taskRuntimeActionHint,
           })?.answer || ""
         : "";
     const msg =

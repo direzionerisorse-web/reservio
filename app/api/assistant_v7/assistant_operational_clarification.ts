@@ -4,6 +4,10 @@
 // ma ancora troppo corto per chiudere bene il ragionamento.
 
 import type { ParsedIntent } from "./2_nlp_and_parsing";
+import {
+  buildRuntimeClarificationOverride,
+  type TaskRuntimeActionHint,
+} from "./assistant_task_runtime_clarification";
 
 export type TargetedOperationalClarificationFlow =
   | "staff_planning"
@@ -290,19 +294,33 @@ function pickClarificationKind(args: {
 function buildClarificationQuestion(args: {
   activeFlowType: TargetedOperationalClarificationFlow;
   clarificationKind: TargetedOperationalClarificationKind;
+  taskRuntimeAction?: TaskRuntimeActionHint | null;
 }): string {
   const { activeFlowType, clarificationKind } = args;
+  const applyRuntimeOverride = (fallbackQuestion: string) =>
+    buildRuntimeClarificationOverride({
+      taskRuntimeAction: args.taskRuntimeAction,
+      fallbackQuestion,
+    });
 
   if (activeFlowType === "staff_planning") {
     switch (clarificationKind) {
       case "timeframe":
-        return "Perfetto. Mi serve solo capire se parli del pranzo o della sera.";
+        return applyRuntimeOverride(
+          "Perfetto. Mi serve solo capire se parli del pranzo o della sera.",
+        );
       case "department_scope":
-        return "Chiaro. Mi confermi se vuoi ragionare solo su quel reparto o su tutta la squadra collegata?";
+        return applyRuntimeOverride(
+          "Chiaro. Mi confermi se vuoi ragionare solo su quel reparto o su tutta la squadra collegata?",
+        );
       case "headcount_scope":
-        return "Va bene. Mi dici solo se parli di persone presenti in turno o di persone da aggiungere in copertura?";
+        return applyRuntimeOverride(
+          "Va bene. Mi dici solo se parli di persone presenti in turno o di persone da aggiungere in copertura?",
+        );
       default:
-        return "Restiamo su questo punto. Mi dici solo su quale turno o reparto vuoi che ragioniamo?";
+        return applyRuntimeOverride(
+          "Restiamo su questo punto. Mi dici solo su quale turno o reparto vuoi che ragioniamo?",
+        );
     }
   }
 
@@ -377,6 +395,7 @@ export function detectTargetedOperationalClarification(args: {
   activeFlowType?: string | null;
   parsed?: ParsedIntent | null;
   lightOperationalFollowUpShouldForceContinuity?: boolean;
+  taskRuntimeAction?: TaskRuntimeActionHint | null;
 }) : TargetedOperationalClarificationResult {
   const userMessage = String(args.userMessage || "");
   const activeFlowType = args.activeFlowType || null;
@@ -491,6 +510,7 @@ export function detectTargetedOperationalClarification(args: {
   const clarificationQuestion = buildClarificationQuestion({
     activeFlowType,
     clarificationKind,
+    taskRuntimeAction: args.taskRuntimeAction,
   });
 
   return {
