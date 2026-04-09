@@ -34,7 +34,6 @@ import {
   PanelRightOpen,
   Minimize2,
   Maximize2,
-  Move,
 } from "lucide-react";
 import AssistantWidgetChatBody from "./assistant-widget/AssistantWidgetChatBody";
 import AssistantWidgetHeader, {
@@ -2749,20 +2748,23 @@ export default function AssistantWidget() {
           style={closedAssistantStyle}
         >
           <div
-            className="absolute left-3 top-3 z-10 touch-none"
+            className="absolute left-3 top-4 z-10 touch-none"
             onPointerDown={handleAssistantTriggerPointerDown}
             onPointerMove={handleAssistantTriggerPointerMove}
             onPointerUp={handleAssistantTriggerPointerEnd}
             onPointerCancel={handleAssistantTriggerPointerEnd}
           >
-            <button
-              type="button"
+            <div
               aria-label={`Sposta ${ASSISTANT_NAME}`}
               title={`Sposta ${ASSISTANT_NAME}`}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/12 bg-black/50 text-slate-200 shadow-[0_10px_24px_rgba(0,0,0,0.34)] backdrop-blur-md"
+              className="h-7 w-10 rounded-full border border-white/10 bg-black/18 shadow-[0_8px_18px_rgba(0,0,0,0.18)] backdrop-blur-sm transition-colors duration-150 hover:border-white/20 hover:bg-black/28"
             >
-              <Move className="h-4 w-4" />
-            </button>
+              <div className="flex h-full items-center justify-center gap-1.5">
+                <span className="h-1 w-1 rounded-full bg-white/55" />
+                <span className="h-1 w-1 rounded-full bg-white/55" />
+                <span className="h-1 w-1 rounded-full bg-white/55" />
+              </div>
+            </div>
           </div>
           <button
             type="button"
