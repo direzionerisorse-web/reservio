@@ -39,6 +39,25 @@ export type StrongConsumedOperationalClarificationForBias = {
   sameTurn: boolean;
 };
 
+function isStrongConsumedClarificationKind(kind: string) {
+  const normalized = String(kind || "").trim().toLowerCase();
+  if (!normalized) return false;
+
+  return (
+    normalized.includes("timeframe") ||
+    normalized.includes("service_moment") ||
+    normalized.includes("department") ||
+    normalized.includes("team_scope") ||
+    normalized.includes("people_scope") ||
+    normalized.includes("roles") ||
+    normalized.includes("generic_scope") ||
+    normalized.includes("booked_basis") ||
+    normalized.includes("standard_basis") ||
+    normalized.includes("execution") ||
+    normalized.includes("arrival")
+  );
+}
+
 function normalizeLookupText(input: unknown): string {
   return String(input || "")
     .normalize("NFD")
@@ -252,15 +271,22 @@ export function buildLightOperationalLaneBias(args: {
     .trim()
     .toLowerCase();
   const consumedClarification = args.consumedClarification ?? null;
+  const consumedKind = String(consumedClarification?.consumedKind || "")
+    .trim()
+    .toLowerCase();
   const hasStrongConsumedClarification =
     !!consumedClarification &&
     consumedClarification.sameTurn &&
     consumedClarification.activeFlowType === activeFlowType &&
     isLightOperationalFlowType(consumedClarification.activeFlowType) &&
-    consumedClarification.matchedSignals.some(
+    (consumedClarification.matchedSignals.some(
       (signal) =>
-        signal.startsWith("canonical:") || signal.startsWith("numeric:"),
-    );
+        signal.startsWith("canonical:") ||
+        signal.startsWith("numeric:") ||
+        signal.startsWith("expected_"),
+    ) ||
+      isStrongConsumedClarificationKind(consumedKind) ||
+      consumedClarification.matchedSignals.length >= 2);
 
   if (
     args.isReservationIntentNow ||
@@ -289,6 +315,9 @@ export function buildLightOperationalLaneBias(args: {
   const preferredLane =
     currentLane === "director_operational_reply"
       ? "director_operational_reply"
+      : hasStrongConsumedClarification &&
+          activeFlowType === "generic_operational_support"
+        ? "local_operational_reply"
       : "local_operational_reply";
 
   return {

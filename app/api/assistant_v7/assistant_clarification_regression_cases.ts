@@ -59,4 +59,20 @@ export const NORA_CLARIFICATION_REGRESSION_CASES: NoraClarificationRegressionCas
       expectedFocus: "restare sul tema operativo vivo e stringere il prossimo passo utile su stasera",
       mustAvoid: ["risposta vaga", "partire da zero", "spiegazione non operativa"],
     },
+    {
+      id: "generic_operational_department_like",
+      activeFlowType: "generic_operational_support",
+      consumedKind: "expected_department_matched",
+      userFollowUp: "solo bar",
+      expectedFocus: "restare sul filo operativo aperto e stringere il passo utile sul bar",
+      mustAvoid: ["risposta panoramica", "manuale", "ritorno generico alla pagina"],
+    },
+    {
+      id: "generic_operational_timeframe_like",
+      activeFlowType: "generic_operational_support",
+      consumedKind: "expected_timeframe_matched",
+      userFollowUp: "domani sera",
+      expectedFocus: "ancorare il follow-up al momento chiarito e proporre il prossimo passo concreto",
+      mustAvoid: ["serve capire meglio", "spiegazione larga", "docs"],
+    },
   ];
