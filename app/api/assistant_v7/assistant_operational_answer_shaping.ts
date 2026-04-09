@@ -21,6 +21,9 @@ import type {
 import type {
   StrongConsumedOperationalClarificationForShaping,
 } from "./assistant_clarification_continuation";
+import {
+  buildPostClarificationResolvedLead,
+} from "./assistant_clarification_continuation";
 
 function normalizeOperationalAnswerText(input: unknown) {
   return String(input || "")
@@ -437,6 +440,10 @@ function looksWeakForGroundedOperationalAnswer(args: {
     "in questo momento",
     "parti da qui",
     "controlla il quadro",
+    "ti aiuto volentieri",
+    "dipende dal contesto",
+    "serve capire meglio",
+    "posso guidarti",
   ];
 
   const genericHits = genericSignals.filter((x) => normalized.includes(x)).length;
@@ -525,22 +532,7 @@ function looksWeakForGroundedOperationalAnswer(args: {
 function buildShortPostClarificationLead(
   consume?: StrongConsumedOperationalClarificationForShaping | null,
 ) {
-  if (!consume?.strongMatch) return "";
-
-  switch (consume.activeFlowType) {
-    case "staff_planning":
-      return "Restando su questa copertura.";
-    case "event_operational_support":
-      return "Restando su questo evento.";
-    case "service_orders_operational_support":
-      return "Restando su questo perimetro operativo.";
-    case "operational_followup_timeframe":
-      return "Restando su questo momento del servizio.";
-    case "generic_operational_support":
-      return "Restando su questo tema operativo.";
-    default:
-      return "";
-  }
+  return buildPostClarificationResolvedLead(consume);
 }
 
 export function buildGroundedOperationalNaturalAnswer(args: {

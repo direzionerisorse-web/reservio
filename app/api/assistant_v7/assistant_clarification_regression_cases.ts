@@ -1,0 +1,62 @@
+import type { LightOperationalFlowType } from "./assistant_light_operational_flow";
+
+export type NoraClarificationRegressionCase = {
+  id: string;
+  activeFlowType: LightOperationalFlowType;
+  consumedKind: string;
+  userFollowUp: string;
+  expectedFocus: string;
+  mustAvoid: string[];
+};
+
+export const NORA_CLARIFICATION_REGRESSION_CASES: NoraClarificationRegressionCase[] =
+  [
+    {
+      id: "staff_planning_service_moment",
+      activeFlowType: "staff_planning",
+      consumedKind: "staff_planning_service_moment_agenda_consumed",
+      userFollowUp: "cena",
+      expectedFocus: "proseguire sulla copertura staff del servizio cena, senza tornare generica",
+      mustAvoid: ["manuale", "docs", "spiegazione piatta"],
+    },
+    {
+      id: "staff_planning_department",
+      activeFlowType: "staff_planning",
+      consumedKind: "expected_department_matched",
+      userFollowUp: "solo sala",
+      expectedFocus: "restringere la proposta sul reparto sala e sul prossimo passo operativo",
+      mustAvoid: ["tutta la squadra", "risposta astratta", "teoria sui turni"],
+    },
+    {
+      id: "staff_planning_timeframe",
+      activeFlowType: "staff_planning",
+      consumedKind: "staff_planning_timeframe_agenda_consumed",
+      userFollowUp: "domani",
+      expectedFocus: "ancorare il ragionamento al giorno chiarito e chiudere la base squadra",
+      mustAvoid: ["periodo indefinito", "serve capire meglio", "docs"],
+    },
+    {
+      id: "service_orders_scope",
+      activeFlowType: "service_orders_operational_support",
+      consumedKind: "expected_generic_scope_matched",
+      userFollowUp: "solo bar",
+      expectedFocus: "restare sugli ordini di servizio del bar e sulla prossima azione concreta",
+      mustAvoid: ["panoramica generica", "manuale", "cambio dominio"],
+    },
+    {
+      id: "event_support_scope",
+      activeFlowType: "event_operational_support",
+      consumedKind: "expected_generic_scope_matched",
+      userFollowUp: "solo aperitivo",
+      expectedFocus: "restare sull'evento aperto e sul blocco aperitivo",
+      mustAvoid: ["risposta generica eventi", "docs", "nuovo task scollegato"],
+    },
+    {
+      id: "generic_operational_scope",
+      activeFlowType: "generic_operational_support",
+      consumedKind: "expected_generic_scope_matched",
+      userFollowUp: "solo stasera",
+      expectedFocus: "restare sul tema operativo vivo e stringere il prossimo passo utile su stasera",
+      mustAvoid: ["risposta vaga", "partire da zero", "spiegazione non operativa"],
+    },
+  ];

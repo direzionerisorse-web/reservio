@@ -87,6 +87,39 @@ function buildPostClarificationPromptBlock(args: {
   ].join("\n");
 }
 
+export function buildPostClarificationResolvedLead(
+  consume?: StrongConsumedOperationalClarificationForShaping | null,
+) {
+  if (!consume?.strongMatch) return "";
+
+  const kind = String(consume.consumedKind || "").trim().toLowerCase();
+
+  if (consume.activeFlowType === "staff_planning") {
+    if (kind.includes("timeframe")) return "Chiarito il periodo, chiudiamo la copertura giusta.";
+    if (kind.includes("service_moment")) return "Chiarito il servizio, stringiamo la copertura su quel momento.";
+    if (kind.includes("department")) return "Chiarito il reparto, restiamo lì e chiudiamo il passo utile.";
+    if (kind.includes("roles")) return "Chiariti i ruoli, passiamo alla copertura concreta.";
+    if (kind.includes("team_scope") || kind.includes("people_scope")) {
+      return "Chiarito il perimetro squadra, chiudiamo la manovra operativa giusta.";
+    }
+    return "Restando su questa copertura, andiamo al passo operativo successivo.";
+  }
+
+  if (consume.activeFlowType === "event_operational_support") {
+    return "Chiarito il punto evento, andiamo subito al prossimo passo operativo.";
+  }
+
+  if (consume.activeFlowType === "service_orders_operational_support") {
+    return "Chiarito il punto ordini, stringiamo adesso chi deve fare cosa.";
+  }
+
+  if (consume.activeFlowType === "operational_followup_timeframe") {
+    return "Chiarito il momento operativo, chiudiamo adesso la priorità giusta.";
+  }
+
+  return "Chiarito il punto, restiamo su questo filo operativo e chiudiamo il passo utile.";
+}
+
 export function buildClarificationContinuationBias(args: {
   consumedClarification?: ConsumedOperationalClarificationLike | null;
   isReservationIntentNow?: boolean;
