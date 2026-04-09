@@ -198,6 +198,7 @@ const ASSISTANT_WIDGET_FLOATING_POSITION_KEY =
 const ASSISTANT_WIDGET_TRIGGER_WIDTH = 152;
 const ASSISTANT_WIDGET_TRIGGER_HEIGHT = 190;
 const ASSISTANT_WIDGET_TRIGGER_MARGIN = 12;
+const ASSISTANT_WIDGET_LONG_PRESS_MS = 420;
 
 function escapeRegExp(input: string) {
   return String(input).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -989,6 +990,13 @@ export default function AssistantWidget() {
     originY: number;
     moved: boolean;
   } | null>(null);
+  const assistantLongPressStartRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+  } | null>(null);
+  const assistantLongPressTimerRef = useRef<number | null>(null);
+  const suppressAssistantOpenClickRef = useRef(false);
   const voiceSessionActiveRef = useRef(false);
   const voiceDraftRef = useRef("");
   const inputValueRef = useRef("");
@@ -2412,6 +2420,14 @@ export default function AssistantWidget() {
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
+  useEffect(() => {
+    return () => {
+      if (assistantLongPressTimerRef.current != null) {
+        window.clearTimeout(assistantLongPressTimerRef.current);
+      }
+    };
+  }, []);
+
   const toggleVoiceOutput = () => {
     setVoiceOutputEnabled((prev: boolean) => {
       const next = !prev;
@@ -2680,21 +2696,52 @@ export default function AssistantWidget() {
   const handleAssistantTriggerPointerDown: PointerEventHandler<HTMLDivElement> =
     (event) => {
       if (open) return;
+      if (event.pointerType === "mouse") return;
+
+      suppressAssistantOpenClickRef.current = false;
+      if (assistantLongPressTimerRef.current != null) {
+        window.clearTimeout(assistantLongPressTimerRef.current);
+      }
 
       const origin = clampAssistantFloatingPosition(floatingPosition);
-      assistantDragRef.current = {
-        pointerId: event.pointerId,
-        startX: event.clientX,
-        startY: event.clientY,
-        originX: origin.x,
-        originY: origin.y,
-        moved: false,
+      const pointerId = event.pointerId;
+      const startX = event.clientX;
+      const startY = event.clientY;
+      assistantLongPressStartRef.current = {
+        pointerId,
+        startX,
+        startY,
       };
-      event.currentTarget.setPointerCapture?.(event.pointerId);
+
+      assistantLongPressTimerRef.current = window.setTimeout(() => {
+        assistantLongPressTimerRef.current = null;
+        assistantLongPressStartRef.current = null;
+        assistantDragRef.current = {
+          pointerId,
+          startX,
+          startY,
+          originX: origin.x,
+          originY: origin.y,
+          moved: false,
+        };
+        suppressAssistantOpenClickRef.current = true;
+        event.currentTarget.setPointerCapture?.(pointerId);
+      }, ASSISTANT_WIDGET_LONG_PRESS_MS);
     };
 
   const handleAssistantTriggerPointerMove: PointerEventHandler<HTMLDivElement> =
     (event) => {
+      if (assistantLongPressTimerRef.current != null && !assistantDragRef.current) {
+        const pending = assistantLongPressStartRef.current;
+        const deltaX = pending ? Math.abs(event.clientX - pending.startX) : 0;
+        const deltaY = pending ? Math.abs(event.clientY - pending.startY) : 0;
+        if (deltaX > 10 || deltaY > 10) {
+          window.clearTimeout(assistantLongPressTimerRef.current);
+          assistantLongPressTimerRef.current = null;
+          assistantLongPressStartRef.current = null;
+        }
+      }
+
       const drag = assistantDragRef.current;
       if (!drag || drag.pointerId !== event.pointerId) return;
 
@@ -2715,6 +2762,12 @@ export default function AssistantWidget() {
   const handleAssistantTriggerPointerEnd: PointerEventHandler<HTMLDivElement> = (
     event,
   ) => {
+    if (assistantLongPressTimerRef.current != null) {
+      window.clearTimeout(assistantLongPressTimerRef.current);
+      assistantLongPressTimerRef.current = null;
+    }
+    assistantLongPressStartRef.current = null;
+
     const drag = assistantDragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     assistantDragRef.current = null;
@@ -2736,6 +2789,11 @@ export default function AssistantWidget() {
   };
 
   const handleAssistantTriggerOpen = () => {
+    if (suppressAssistantOpenClickRef.current) {
+      suppressAssistantOpenClickRef.current = false;
+      return;
+    }
+
     setOpen(true);
   };
 
@@ -2744,28 +2802,13 @@ export default function AssistantWidget() {
       {!open && (
         <div
           data-wepax-assistant-trigger="true"
-          className="fixed z-[9999] select-none"
+          className="fixed z-[9999] touch-none select-none"
           style={closedAssistantStyle}
+          onPointerDown={handleAssistantTriggerPointerDown}
+          onPointerMove={handleAssistantTriggerPointerMove}
+          onPointerUp={handleAssistantTriggerPointerEnd}
+          onPointerCancel={handleAssistantTriggerPointerEnd}
         >
-          <div
-            className="absolute left-3 top-4 z-10 touch-none"
-            onPointerDown={handleAssistantTriggerPointerDown}
-            onPointerMove={handleAssistantTriggerPointerMove}
-            onPointerUp={handleAssistantTriggerPointerEnd}
-            onPointerCancel={handleAssistantTriggerPointerEnd}
-          >
-            <div
-              aria-label={`Sposta ${ASSISTANT_NAME}`}
-              title={`Sposta ${ASSISTANT_NAME}`}
-              className="h-7 w-10 rounded-full border border-white/10 bg-black/18 shadow-[0_8px_18px_rgba(0,0,0,0.18)] backdrop-blur-sm transition-colors duration-150 hover:border-white/20 hover:bg-black/28"
-            >
-              <div className="flex h-full items-center justify-center gap-1.5">
-                <span className="h-1 w-1 rounded-full bg-white/55" />
-                <span className="h-1 w-1 rounded-full bg-white/55" />
-                <span className="h-1 w-1 rounded-full bg-white/55" />
-              </div>
-            </div>
-          </div>
           <button
             type="button"
             onClick={handleAssistantTriggerOpen}
