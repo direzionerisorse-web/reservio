@@ -1055,32 +1055,43 @@ th, td { padding: 6px 8px !important; }
           </div>
 
           {!isPrint && (
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                onClick={prevWeek}
-                className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
-              >
-                ← Settimana
-              </button>
-              <button
-                onClick={thisWeek}
-                className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
-              >
-                Oggi
-              </button>
-              <button
-                onClick={nextWeek}
-                className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
-              >
-                Settimana →
-              </button>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <div className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-2 py-2">
+                <button
+                  onClick={prevWeek}
+                  className="rounded-lg px-3 py-2 text-sm hover:bg-white/10"
+                >
+                  ← Settimana
+                </button>
+                <button
+                  onClick={thisWeek}
+                  className="rounded-lg bg-white/10 px-3 py-2 text-sm hover:bg-white/15"
+                >
+                  Oggi
+                </button>
+                <button
+                  onClick={nextWeek}
+                  className="rounded-lg px-3 py-2 text-sm hover:bg-white/10"
+                >
+                  Settimana →
+                </button>
+              </div>
 
-              <button
-                onClick={loadAll}
-                className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10 inline-flex items-center gap-2"
-              >
-                <RefreshCw className="h-4 w-4" /> Refresh
-              </button>
+              <div className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-2 py-2">
+                <button
+                  onClick={loadAll}
+                  className="rounded-lg px-3 py-2 text-sm hover:bg-white/10 inline-flex items-center gap-2"
+                >
+                  <RefreshCw className="h-4 w-4" /> Refresh
+                </button>
+                <Link
+                  href="/admin/staff/schedule?print=1"
+                  className="rounded-lg px-3 py-2 text-sm hover:bg-white/10 inline-flex items-center gap-2"
+                  title="Stampa (A4 Landscape)"
+                >
+                  <Printer className="h-4 w-4" /> Stampa
+                </Link>
+              </div>
 
               <Link
                 href="/admin/staff/presets"
@@ -1088,14 +1099,6 @@ th, td { padding: 6px 8px !important; }
                 title="Gestisci preset turni (multi-tenant)"
               >
                 <Zap className="h-4 w-4" /> Preset
-              </Link>
-
-              <Link
-                href="/admin/staff/schedule?print=1"
-                className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10 inline-flex items-center gap-2"
-                title="Stampa (A4 Landscape)"
-              >
-                <Printer className="h-4 w-4" /> Stampa
               </Link>
 
               <Link
@@ -1236,7 +1239,7 @@ th, td { padding: 6px 8px !important; }
                   Nora · Lettura Operativa
                 </div>
                 <div className="mt-2 flex flex-wrap gap-2 text-xs">
-                  <div className="rounded-full border border-white/10 bg-black/10 px-3 py-1 text-white">
+                  <div className="rounded-full border border-amber-300/25 bg-amber-500/15 px-3 py-1 font-semibold text-amber-50">
                     Giorno forte · {noraWeeklyInsight.focusLabel}
                   </div>
                   <div className="rounded-full border border-white/10 bg-black/10 px-3 py-1 text-white/90">
@@ -1417,7 +1420,7 @@ th, td { padding: 6px 8px !important; }
                             {strongDays} coperti
                           </span>
                           {watchDays > 0 ? (
-                            <span className="rounded-full border border-amber-400/20 bg-amber-500/10 px-2 py-0.5 text-amber-100">
+                            <span className="rounded-full border border-amber-300/30 bg-amber-500/20 px-2 py-0.5 font-semibold text-amber-50">
                               {watchDays} fragili
                             </span>
                           ) : null}
@@ -1467,7 +1470,7 @@ th, td { padding: 6px 8px !important; }
                                   month: "2-digit",
                                 })}
                                 {!isPrint && dayIso === focusOnDept ? (
-                                  <div className="mt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-200">
+                                  <div className="mt-1 inline-flex rounded-full border border-amber-300/25 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-50">
                                     Giorno forte
                                   </div>
                                 ) : null}
@@ -1536,7 +1539,7 @@ th, td { padding: 6px 8px !important; }
                                 ) : has ? (
                                   <div className="space-y-1">
                                     {!isPrint ? (
-                                      <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-white/60">
+                                      <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-100">
                                         {cellState}
                                       </div>
                                     ) : null}
