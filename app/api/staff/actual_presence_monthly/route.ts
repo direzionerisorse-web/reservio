@@ -242,23 +242,40 @@ export async function GET(req: NextRequest) {
           0,
         );
         const dayCells = monthDays.map((day) => {
-          const planned = bucket.planned.has(day.date);
           const present = bucket.present.has(day.date);
           const absent = bucket.absent.has(day.date);
           const plannedMinutesForDay = bucket.plannedMinutesByDate.get(day.date) ?? 0;
+          const absenceRow = (absencesRes.data ?? []).find(
+            (row) =>
+              row.staff_id === staff.id &&
+              row.date_from <= day.date &&
+              row.date_to >= day.date,
+          );
+          const rawKind = safeText(absenceRow?.kind, 40).toLowerCase();
+          const absenceCode =
+            rawKind.includes("ferie") ||
+            rawKind.includes("rol") ||
+            rawKind.includes("perm")
+              ? "F"
+              : rawKind.includes("mal") ||
+                  rawKind.includes("infort") ||
+                  rawKind.includes("matern") ||
+                  rawKind.includes("mat")
+                ? "M"
+                : absent
+                  ? "A"
+                  : "";
 
           const status =
-            present && absent
-              ? "conflict"
-              : present && planned
-                ? "present"
-                : present
-                  ? "outside_plan"
-                  : absent
+            present
+              ? "present"
+              : absenceCode === "F"
+                ? "outside_plan"
+                : absenceCode === "M"
+                  ? "missing_presence"
+                  : absenceCode === "A"
                     ? "absent"
-                    : planned
-                      ? "missing_presence"
-                      : "empty";
+                    : "empty";
 
           return {
             date: day.date,
@@ -266,16 +283,14 @@ export async function GET(req: NextRequest) {
             plannedMinutes: plannedMinutesForDay,
             code:
               status === "present"
-                ? "PR"
+                ? "P"
                 : status === "outside_plan"
-                  ? "FP"
-                  : status === "absent"
-                    ? "AS"
-                    : status === "missing_presence"
-                      ? "MP"
-                      : status === "conflict"
-                        ? "CF"
-                        : "",
+                  ? "F"
+                  : status === "missing_presence"
+                    ? "M"
+                    : status === "absent"
+                      ? "A"
+                      : "",
           };
         });
 
