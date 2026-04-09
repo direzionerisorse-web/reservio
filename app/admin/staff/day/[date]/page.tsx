@@ -739,6 +739,62 @@ export default function StaffDayPlannerPage() {
     );
   }
 
+  async function toggleStaffPresence(staffId: string, makePresent: boolean) {
+    if (!restaurantId || !shiftId) return;
+
+    const key = `presence:${staffId}`;
+    setBusyKey(key);
+    setErr(null);
+    pulse("saving");
+
+    try {
+      if (makePresent) {
+        const payload = {
+          restaurant_id: restaurantId,
+          shift_id: shiftId,
+          staff_id: staffId,
+          service_date: dateStr,
+          status: "present",
+          check_in_at: new Date().toISOString(),
+          check_out_at: null,
+        };
+
+        setCheckins((prev) => {
+          const next = prev.filter(
+            (row) => String((row as AnyRow).staff_id ?? "") !== staffId,
+          );
+          return [...next, payload];
+        });
+
+        const { error } = await sb
+          .from("service_shift_checkins")
+          .upsert([payload], { onConflict: "shift_id,staff_id" });
+        if (error) throw error;
+      } else {
+        setCheckins((prev) =>
+          prev.filter((row) => String((row as AnyRow).staff_id ?? "") !== staffId),
+        );
+
+        const { error } = await sb
+          .from("service_shift_checkins")
+          .delete()
+          .eq("restaurant_id", restaurantId)
+          .eq("shift_id", shiftId)
+          .eq("staff_id", staffId);
+        if (error) throw error;
+      }
+
+      pulse("saved");
+    } catch (e: any) {
+      if (process.env.NODE_ENV !== "production") console.error(e);
+      setErr("Non sono riuscito ad aggiornare la presenza. Riprova.");
+      pulse("error");
+      scheduleQuietRefresh();
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
   // ===== CRUD Turni (auto-save) =====
   async function upsertAssignment(
     staffId: string,
@@ -2258,6 +2314,7 @@ export default function StaffDayPlannerPage() {
                       const isBusy1 =
                         busyKey === `${p.id}:1` ||
                         (a1?.id ? busyKey === `del:${a1.id}` : false);
+                      const isBusyPresence = busyKey === `presence:${p.id}`;
 
                       const showAdv = advancedOpen.has(p.id);
                       const shouldExpandEditors =
@@ -2471,6 +2528,12 @@ export default function StaffDayPlannerPage() {
                                   </div>
                                 )}
 
+                                {isPresent && !hasAssignedShift && (
+                                  <div className="inline-flex items-center gap-1 rounded-full border border-cyan-400/25 bg-cyan-500/10 px-2 py-0.5 text-xs text-cyan-100">
+                                    Presente fuori piano
+                                  </div>
+                                )}
+
                                 {absence && (
                                   <div className="inline-flex items-center gap-1 rounded-full border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-xs text-red-100">
                                     Assente
@@ -2493,6 +2556,29 @@ export default function StaffDayPlannerPage() {
                             </div>
 
                             <div className="flex items-center gap-2">
+                              <button
+                                onClick={() =>
+                                  toggleStaffPresence(p.id, !isPresent)
+                                }
+                                disabled={!!absence || isBusyPresence || busyKey != null}
+                                className={cx(
+                                  "rounded-xl border px-3 py-2 text-sm inline-flex items-center gap-2",
+                                  isPresent
+                                    ? "border-rose-400/25 bg-rose-500/10 text-rose-100 hover:bg-rose-500/15"
+                                    : "border-emerald-400/25 bg-emerald-500/10 text-emerald-100 hover:bg-emerald-500/15",
+                                  (!!absence || isBusyPresence || busyKey != null) &&
+                                    "opacity-60 cursor-not-allowed",
+                                )}
+                                title={
+                                  isPresent
+                                    ? "Annulla la presenza registrata"
+                                    : "Segna la presenza reale di questa persona"
+                                }
+                              >
+                                <CheckCircle2 className="h-4 w-4" />
+                                {isPresent ? "Togli presenza" : "Segna presente"}
+                              </button>
+
                               <button
                                 onClick={() => toggleAdvanced(p.id)}
                                 className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10 inline-flex items-center gap-2"
