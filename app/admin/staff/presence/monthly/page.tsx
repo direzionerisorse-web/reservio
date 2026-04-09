@@ -58,10 +58,6 @@ function currentMonthISO() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }
 
-function cardClass() {
-  return "rounded-2xl border border-slate-200 bg-white";
-}
-
 function chipClass(kind: "neutral" | "warn" | "crit" | "ok" | "info") {
   const base =
     "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] whitespace-nowrap";
@@ -239,6 +235,7 @@ export default function StaffPresenceMonthlyPage() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [busyAction, setBusyAction] = useState<"pdf" | "whatsapp" | null>(null);
   const reportRef = useRef<HTMLDivElement | null>(null);
+  const exportRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const localRid = getTenantId() ?? null;
@@ -292,32 +289,41 @@ export default function StaffPresenceMonthlyPage() {
   }, [data]);
 
   return (
-    <div className="min-h-screen bg-[#f6f7f3] text-slate-900 print:bg-white print:text-slate-900">
+    <div className="min-h-screen bg-[#06131b] text-white print:bg-white print:text-slate-900">
       <style jsx global>{`
+        .monthly-export-print {
+          display: none;
+        }
         @media print {
           @page {
             size: A4 landscape;
             margin: 8mm;
           }
+          .monthly-live {
+            display: none !important;
+          }
+          .monthly-export-print {
+            display: block !important;
+          }
         }
       `}</style>
       <div className="mx-auto max-w-[1880px] px-4 py-6 print:max-w-none print:px-0">
-        <div className="flex flex-wrap items-start justify-between gap-4 print:hidden">
+        <div className="monthly-live flex flex-wrap items-start justify-between gap-4 print:hidden">
           <div>
             <Link
               href="/admin/staff/hub"
-              className="inline-flex items-center gap-2 text-sm text-slate-500 hover:text-slate-900"
+              className="inline-flex items-center gap-2 text-sm text-slate-300 hover:text-white"
             >
               <ArrowLeft className="h-4 w-4" />
               Staff Hub
             </Link>
             <h1 className="mt-1 text-2xl font-semibold">Report presenze staff</h1>
-            <p className="mt-2 max-w-4xl text-sm text-slate-600">{headline}</p>
+            <p className="mt-2 max-w-4xl text-sm text-slate-300/80">{headline}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <label className="rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
-              <span className="mr-2 text-slate-500">Mese</span>
+            <label className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-200">
+              <span className="mr-2 text-slate-400">Mese</span>
               <input
                 type="month"
                 value={month}
@@ -327,30 +333,30 @@ export default function StaffPresenceMonthlyPage() {
             </label>
             <button
               onClick={() => setRefreshKey((value) => value + 1)}
-              className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-2 text-sm text-slate-200 hover:bg-white/10"
             >
               <RefreshCw className="h-4 w-4" />
               Aggiorna
             </button>
             <button
               onClick={() => window.print()}
-              className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-2 text-sm text-slate-200 hover:bg-white/10"
             >
               <Printer className="h-4 w-4" />
               Stampa
             </button>
             <button
               onClick={async () => {
-                if (!reportRef.current || !data) return;
+                if (!exportRef.current || !data) return;
                 setBusyAction("pdf");
                 try {
-                  await downloadPdf(reportRef.current, data.month);
+                  await downloadPdf(exportRef.current, data.month);
                 } finally {
                   setBusyAction(null);
                 }
               }}
               disabled={!data || busyAction != null}
-              className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-2 text-sm text-slate-200 hover:bg-white/10 disabled:opacity-50"
             >
               <Download className="h-4 w-4" />
               PDF
@@ -358,17 +364,17 @@ export default function StaffPresenceMonthlyPage() {
             <button
               onClick={() => data && downloadCsv(data)}
               disabled={!data}
-              className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-2 text-sm text-slate-200 hover:bg-white/10 disabled:opacity-50"
             >
               <Download className="h-4 w-4" />
               Export CSV
             </button>
             <button
               onClick={async () => {
-                if (!reportRef.current || !data) return;
+                if (!exportRef.current || !data) return;
                 setBusyAction("whatsapp");
                 try {
-                  await shareWhatsappFromPdf(reportRef.current, data.month);
+                  await shareWhatsappFromPdf(exportRef.current, data.month);
                 } finally {
                   setBusyAction(null);
                 }
@@ -383,22 +389,22 @@ export default function StaffPresenceMonthlyPage() {
         </div>
 
         {tenantId ? null : (
-          <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <div className="monthly-live mt-4 rounded-2xl border border-amber-400/25 bg-amber-500/10 p-4 text-sm text-amber-50">
             Nessun tenant attivo: apri prima il contesto ristorante corretto.
           </div>
         )}
 
         {err ? (
-          <div className="mt-4 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+          <div className="monthly-live mt-4 rounded-2xl border border-rose-400/25 bg-rose-500/10 p-4 text-sm text-rose-100">
             {err}
           </div>
         ) : null}
 
-        <div className={`${cardClass()} mt-4 p-4 print:mt-0`}>
+        <div className="monthly-live mt-4 rounded-2xl border border-white/10 bg-white/5 p-4 print:mt-0">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="text-sm font-semibold">Legenda</div>
-              <div className="mt-1 text-xs text-slate-500">
+              <div className="mt-1 text-xs text-slate-400">
                 Sigle semplici per il foglio mensile del consulente.
               </div>
             </div>
@@ -409,65 +415,65 @@ export default function StaffPresenceMonthlyPage() {
               <span className={chipClass("warn")}>M malattia</span>
             </div>
           </div>
-          <div className="mt-3 text-xs text-slate-500">
+          <div className="mt-3 text-xs text-slate-400">
             Totale ore = ore pianificate del mese. Il PDF e ottimizzato per A4 orizzontale.
           </div>
         </div>
 
         <div
           ref={reportRef}
-          className={`${cardClass()} mt-4 overflow-visible print:rounded-none print:border-0`}
+          className="monthly-live mt-4 overflow-visible rounded-2xl border border-white/10 bg-white/5 print:hidden"
         >
-          <div className="border-b border-slate-200 px-4 py-3">
+          <div className="border-b border-white/10 px-4 py-3">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <div className="text-base font-semibold">Report presenze staff</div>
-                <div className="mt-1 text-xs text-slate-500">
+                <div className="mt-1 text-xs text-slate-400">
                   {month} · Totale presenze {data?.summary.presentDays ?? "—"} · Totale ore{" "}
                   {data ? formatHours(data.summary.plannedHours) : "—"}
                 </div>
               </div>
-              <div className="text-right text-xs text-slate-500">
+              <div className="text-right text-xs text-slate-400">
                 <div>Mese</div>
-                <div className="mt-1 font-semibold text-slate-700">{month}</div>
+                <div className="mt-1 font-semibold text-white">{month}</div>
               </div>
             </div>
           </div>
 
           {loading ? (
-            <div className="p-6 text-sm text-slate-600">Caricamento report…</div>
+            <div className="p-6 text-sm text-slate-300">Caricamento report…</div>
           ) : !data?.rows.length ? (
-            <div className="p-6 text-sm text-slate-600">
+            <div className="p-6 text-sm text-slate-300">
               Nessun dato mensile utile da mostrare per questo mese.
             </div>
           ) : (
             <div className="overflow-visible">
               <table className="w-full table-fixed border-separate border-spacing-0 text-sm">
                 <thead>
-                  <tr className="bg-slate-50 text-xs text-slate-600 print:bg-slate-100 print:text-slate-700">
-                    <th className="sticky left-0 z-20 w-[220px] border-b border-slate-200 bg-white px-3 py-3 text-left print:static print:bg-slate-100">
+                  <tr className="bg-white/5 text-xs text-slate-300">
+                    <th className="sticky left-0 z-20 w-[220px] border-b border-white/10 bg-[#08141c] px-3 py-3 text-left">
                       Persona
                     </th>
-                    <th className="sticky left-[220px] z-20 w-[110px] border-b border-slate-200 bg-white px-3 py-3 text-left print:static print:bg-slate-100">
+                    <th className="sticky left-[220px] z-20 w-[110px] border-b border-white/10 bg-[#08141c] px-3 py-3 text-left">
                       Reparto
                     </th>
                     {data.monthDays.map((day) => (
                       <th
                         key={day.date}
-                        className="w-[28px] border-b border-slate-200 px-0 py-2 text-center print:w-[24px]"
+                        className="w-[28px] border-b border-white/10 px-0 py-2 text-center"
                       >
-                        <div className="font-semibold text-slate-700 print:text-slate-800">
+                        <div className="font-semibold text-white">
                           {String(day.dayNumber).padStart(2, "0")}
                         </div>
-                        <div className="mt-0.5 lowercase text-[9px] text-slate-400 print:text-slate-500">
+                        <div className="mt-0.5 lowercase text-[9px] text-slate-400">
                           {day.weekday.slice(0, 1)}
                         </div>
                       </th>
                     ))}
-                    <th className="sticky right-[48px] z-20 w-[72px] border-b border-slate-200 bg-white px-2 py-3 text-center print:static print:bg-slate-100">
+                    <th className="sticky right-[48px] z-20 w-[72px] border-b border-white/10 bg-[#08141c] px-2 py-3 text-center">
                       Tot. ore
                     </th>
-                    <th className="sticky right-0 z-20 w-[48px] border-b border-slate-200 bg-white px-2 py-3 text-center print:static print:bg-slate-100">
+                    <th className="sticky right-0 z-20 w-[48px] border-b border-white/10 bg-[#08141c] px-2 py-3 text-center">
                       Tot. P
                     </th>
                   </tr>
@@ -476,38 +482,38 @@ export default function StaffPresenceMonthlyPage() {
                   {data.rows.map((row) => (
                     <tr
                       key={row.staffId}
-                      className="odd:bg-slate-50/40 print:odd:bg-transparent"
+                      className="odd:bg-white/[0.03]"
                     >
-                      <td className="sticky left-0 z-10 border-b border-slate-200 bg-white px-3 py-3 align-top print:static print:bg-white">
-                        <div className="font-medium text-slate-900 print:text-slate-900">
+                      <td className="sticky left-0 z-10 border-b border-white/10 bg-[#08141c] px-3 py-3 align-top">
+                        <div className="font-medium text-white">
                           {row.fullName}
                         </div>
-                        <div className="mt-1 text-xs text-slate-500">
+                        <div className="mt-1 text-xs text-slate-400">
                           {row.jobTitle || "Staff"}
                         </div>
                       </td>
-                      <td className="sticky left-[220px] z-10 border-b border-slate-200 bg-white px-3 py-3 align-top text-slate-600 print:static print:bg-white print:text-slate-700">
+                      <td className="sticky left-[220px] z-10 border-b border-white/10 bg-[#08141c] px-3 py-3 align-top text-slate-300">
                         <div>{row.departmentName || "Senza reparto"}</div>
                       </td>
                       {row.dayCells.map((cell) => (
                         <td
                           key={`${row.staffId}:${cell.date}`}
                           title={cellTitle(cell)}
-                          className="border-b border-slate-200 px-0 py-1.5 text-center align-top"
+                          className="border-b border-white/10 px-0 py-1.5 text-center align-top"
                         >
                           <div
                             className={`mx-auto flex min-h-[24px] w-[22px] items-center justify-center rounded-[6px] border text-[10px] font-semibold leading-none ${cellStyle(
                               cell.status,
-                            )} print:min-h-[20px] print:w-[18px]`}
+                            )}`}
                           >
                             <span>{cell.code || "·"}</span>
                           </div>
                         </td>
                       ))}
-                      <td className={totalCellClass("hours")}>
+                      <td className="sticky right-[48px] z-10 border-b border-white/10 bg-[#08141c] px-2 py-3 text-center">
                         {formatHours(row.plannedHours)}
                       </td>
-                      <td className={totalCellClass("presence")}>
+                      <td className="sticky right-0 z-10 border-b border-white/10 bg-[#08141c] px-2 py-3 text-center">
                         {row.presentDays}
                       </td>
                     </tr>
@@ -516,6 +522,130 @@ export default function StaffPresenceMonthlyPage() {
               </table>
             </div>
           )}
+        </div>
+        <div
+          ref={exportRef}
+          className="monthly-export-print fixed -left-[200vw] top-0 w-[1600px] bg-white p-6 text-slate-900 print:static print:left-auto print:top-auto print:w-auto print:p-0"
+        >
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 print:mt-0">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="text-sm font-semibold">Legenda</div>
+                <div className="mt-1 text-xs text-slate-500">
+                  Sigle semplici per il foglio mensile del consulente.
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2 text-xs">
+                <span className={chipClass("ok")}>P presenza</span>
+                <span className={chipClass("info")}>F ferie</span>
+                <span className={chipClass("crit")}>A assente</span>
+                <span className={chipClass("warn")}>M malattia</span>
+              </div>
+            </div>
+            <div className="mt-3 text-xs text-slate-500">
+              Totale ore = ore pianificate del mese. Il PDF e ottimizzato per A4 orizzontale.
+            </div>
+          </div>
+          <div className="mt-4 overflow-visible rounded-2xl border border-slate-200 bg-white print:mt-0 print:rounded-none print:border-0">
+            <div className="border-b border-slate-200 px-4 py-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-base font-semibold">Report presenze staff</div>
+                  <div className="mt-1 text-xs text-slate-500">
+                    {month} · Totale presenze {data?.summary.presentDays ?? "—"} · Totale ore{" "}
+                    {data ? formatHours(data.summary.plannedHours) : "—"}
+                  </div>
+                </div>
+                <div className="text-right text-xs text-slate-500">
+                  <div>Mese</div>
+                  <div className="mt-1 font-semibold text-slate-700">{month}</div>
+                </div>
+              </div>
+            </div>
+
+            {loading ? (
+              <div className="p-6 text-sm text-slate-600">Caricamento report…</div>
+            ) : !data?.rows.length ? (
+              <div className="p-6 text-sm text-slate-600">
+                Nessun dato mensile utile da mostrare per questo mese.
+              </div>
+            ) : (
+              <div className="overflow-visible">
+                <table className="w-full table-fixed border-separate border-spacing-0 text-sm">
+                  <thead>
+                    <tr className="bg-slate-50 text-xs text-slate-600 print:bg-slate-100 print:text-slate-700">
+                      <th className="sticky left-0 z-20 w-[220px] border-b border-slate-200 bg-white px-3 py-3 text-left print:static print:bg-slate-100">
+                        Persona
+                      </th>
+                      <th className="sticky left-[220px] z-20 w-[110px] border-b border-slate-200 bg-white px-3 py-3 text-left print:static print:bg-slate-100">
+                        Reparto
+                      </th>
+                      {data.monthDays.map((day) => (
+                        <th
+                          key={`print:${day.date}`}
+                          className="w-[28px] border-b border-slate-200 px-0 py-2 text-center print:w-[24px]"
+                        >
+                          <div className="font-semibold text-slate-700 print:text-slate-800">
+                            {String(day.dayNumber).padStart(2, "0")}
+                          </div>
+                          <div className="mt-0.5 lowercase text-[9px] text-slate-400 print:text-slate-500">
+                            {day.weekday.slice(0, 1)}
+                          </div>
+                        </th>
+                      ))}
+                      <th className="sticky right-[48px] z-20 w-[72px] border-b border-slate-200 bg-white px-2 py-3 text-center print:static print:bg-slate-100">
+                        Tot. ore
+                      </th>
+                      <th className="sticky right-0 z-20 w-[48px] border-b border-slate-200 bg-white px-2 py-3 text-center print:static print:bg-slate-100">
+                        Tot. P
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.rows.map((row) => (
+                      <tr
+                        key={`print:${row.staffId}`}
+                        className="odd:bg-slate-50/40 print:odd:bg-transparent"
+                      >
+                        <td className="sticky left-0 z-10 border-b border-slate-200 bg-white px-3 py-3 align-top print:static print:bg-white">
+                          <div className="font-medium text-slate-900 print:text-slate-900">
+                            {row.fullName}
+                          </div>
+                          <div className="mt-1 text-xs text-slate-500">
+                            {row.jobTitle || "Staff"}
+                          </div>
+                        </td>
+                        <td className="sticky left-[220px] z-10 border-b border-slate-200 bg-white px-3 py-3 align-top text-slate-600 print:static print:bg-white print:text-slate-700">
+                          <div>{row.departmentName || "Senza reparto"}</div>
+                        </td>
+                        {row.dayCells.map((cell) => (
+                          <td
+                            key={`print:${row.staffId}:${cell.date}`}
+                            title={cellTitle(cell)}
+                            className="border-b border-slate-200 px-0 py-1.5 text-center align-top"
+                          >
+                            <div
+                              className={`mx-auto flex min-h-[24px] w-[22px] items-center justify-center rounded-[6px] border text-[10px] font-semibold leading-none ${cellStyle(
+                                cell.status,
+                              )} print:min-h-[20px] print:w-[18px]`}
+                            >
+                              <span>{cell.code || "·"}</span>
+                            </div>
+                          </td>
+                        ))}
+                        <td className={totalCellClass("hours")}>
+                          {formatHours(row.plannedHours)}
+                        </td>
+                        <td className={totalCellClass("presence")}>
+                          {row.presentDays}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>
