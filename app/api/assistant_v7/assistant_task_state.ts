@@ -1240,6 +1240,8 @@ export function buildTaskStateContinuationDecision(args: {
   userMessage: string;
   parsed?: ParsedIntent | null;
   uiContext?: AssistantUiContext | null;
+  forceDecision?: boolean;
+  decisionReason?: string | null;
 }):
   | {
       answer: string;
@@ -1253,7 +1255,7 @@ export function buildTaskStateContinuationDecision(args: {
   | null {
   const taskState = args.taskState ?? null;
   if (!taskState) return null;
-  if (!shouldProtectTaskStateFromDetours(args)) return null;
+  if (!args.forceDecision && !shouldProtectTaskStateFromDetours(args)) return null;
 
   if (taskState.taskKind === "staff_planning") {
     const refreshedTaskState: NoraTaskStateV1 = {
@@ -1303,7 +1305,8 @@ export function buildTaskStateContinuationDecision(args: {
           taskState: refreshedTaskState,
         }),
       },
-      reason: "task_state_staff_planning_continuation",
+      reason:
+        args.decisionReason || "task_state_staff_planning_continuation",
     };
   }
 
@@ -1332,7 +1335,8 @@ export function buildTaskStateContinuationDecision(args: {
           taskState: refreshedTaskState,
         }),
       },
-      reason: "task_state_restaurant_setup_continuation",
+      reason:
+        args.decisionReason || "task_state_restaurant_setup_continuation",
     };
   }
 

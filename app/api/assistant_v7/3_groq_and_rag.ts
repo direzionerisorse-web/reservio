@@ -150,6 +150,9 @@ import {
   shouldProtectTaskStateFromDetours,
 } from "./assistant_task_state";
 import {
+  buildTaskStateDecisionBias,
+} from "./assistant_task_state_decision_bias";
+import {
   buildTaskStateContinuationBias,
 } from "./assistant_task_state_continuation";
 import { enrichStaffPlanningTaskStateWithLiveDemand } from "./assistant_staff_planning_task_bridge";
@@ -1631,6 +1634,11 @@ export async function processUserMessageWithGroqBrain(
     parsed,
     uiContext,
   });
+  const taskStateDecisionBias = buildTaskStateDecisionBias({
+    taskState: activeTaskState,
+    detourShieldActive: taskStateDetourShieldActive,
+    userMessage: normalizedUserMessage,
+  });
   const taskStateContinuationBias = buildTaskStateContinuationBias({
     taskState: activeTaskState,
     detourShieldActive: taskStateDetourShieldActive,
@@ -2128,6 +2136,8 @@ export async function processUserMessageWithGroqBrain(
     userMessage: normalizedUserMessage,
     parsed,
     uiContext,
+    forceDecision: !!taskStateDecisionBias?.shouldForceContinuationDecision,
+    decisionReason: taskStateDecisionBias?.reason || null,
   });
 
   if (taskStateContinuationDecision) {
@@ -2672,6 +2682,7 @@ export async function processUserMessageWithGroqBrain(
     lightOperationalFollowUpContext?.promptBlock || "",
     targetedOperationalClarificationPromptBlock,
     clarificationContinuationBias.promptBlock,
+    taskStateDecisionBias?.promptBlock || "",
     taskStateContinuationBias?.promptBlock || "",
     lightOperationalContinuationPromptBlock,
     operationalAnswerGrounding.promptBlock,
