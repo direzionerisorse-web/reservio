@@ -641,7 +641,7 @@ export default function StaffHubPage() {
         </div>
 
         {/* Actions: 3 cards (top) */}
-        <div className="mt-5 grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="mt-5 grid grid-cols-1 lg:grid-cols-4 gap-4">
           {/* Staff */}
           <div className="rounded-3xl border border-white/10 bg-white/4 p-5 shadow-[0_0_40px_rgba(0,0,0,0.35)]">
             <div className="flex items-start justify-between gap-3">
@@ -693,6 +693,28 @@ export default function StaffHubPage() {
               >
                 <BadgeCheck className="w-4 h-4" />
                 Stampa
+              </Link>
+            </div>
+          </div>
+
+          <div className="rounded-3xl border border-white/10 bg-white/4 p-5 shadow-[0_0_40px_rgba(0,0,0,0.35)]">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="text-xs text-slate-400/80">Presenze</div>
+                <div className="text-lg font-semibold">Mese consulente</div>
+                <p className="mt-1 text-sm text-slate-300/75">
+                  Base mensile staff tra piano, presenza e assenze.
+                </p>
+              </div>
+              <ClipboardList className="w-6 h-6 text-slate-200/80" />
+            </div>
+
+            <div className="mt-4 flex gap-2">
+              <Link
+                href="/admin/staff/presence/monthly"
+                className="inline-flex items-center gap-2 rounded-2xl bg-white/10 hover:bg-white/14 border border-white/10 px-4 py-2 text-sm font-semibold"
+              >
+                Apri <ArrowRight className="w-4 h-4" />
               </Link>
             </div>
           </div>
