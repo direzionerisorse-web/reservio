@@ -325,6 +325,19 @@ function sourceDetailLabel(
   return "persona coerente disponibile";
 }
 
+function formatShiftCompact(
+  start?: string | null,
+  end?: string | null,
+  role?: string | null,
+) {
+  const startTime = toHHMM(start ?? "00:00");
+  const endTime = toHHMM(end ?? "00:00");
+  const hasWindow = minutesBetween(startTime, endTime) > 0;
+  const roleLabel = String(role ?? "").trim();
+  if (!hasWindow) return roleLabel || "Da impostare";
+  return `${startTime}-${endTime}${roleLabel ? ` · ${roleLabel}` : ""}`;
+}
+
 export default function StaffDayPlannerPage() {
   const params = useParams();
   const router = useRouter();
@@ -1489,7 +1502,7 @@ export default function StaffDayPlannerPage() {
     <div className={containerClass}>
       <div className="mx-auto max-w-7xl px-4 py-5">
         {/* HEADER operativo */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="h-10 w-10 rounded-2xl bg-white/10 border border-white/10 grid place-items-center">
               <Users className="h-5 w-5" />
@@ -1504,7 +1517,7 @@ export default function StaffDayPlannerPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <SavePill />
 
             <button
@@ -1593,19 +1606,20 @@ export default function StaffDayPlannerPage() {
               <RefreshCw className="h-4 w-4" /> Refresh
             </button>
 
-            <Link
-              href="/admin/staff/schedule"
-              className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
-            >
-              Schedule
-            </Link>
-
-            <Link
-              href="/admin/staff/hub"
-              className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
-            >
-              Hub
-            </Link>
+            <div className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-2 py-2">
+              <Link
+                href="/admin/staff/schedule"
+                className="rounded-lg px-2 py-1 text-sm text-slate-200 hover:bg-white/10"
+              >
+                Schedule
+              </Link>
+              <Link
+                href="/admin/staff/hub"
+                className="rounded-lg px-2 py-1 text-sm text-slate-200 hover:bg-white/10"
+              >
+                Hub
+              </Link>
+            </div>
           </div>
         </div>
 
@@ -1895,9 +1909,9 @@ export default function StaffDayPlannerPage() {
                       ) : null}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
                       {noraAssist ? (
-                        <div className="rounded-xl border border-cyan-400/20 bg-cyan-500/10 px-3 py-2">
+                        <div className="max-w-[420px] rounded-xl border border-cyan-400/20 bg-cyan-500/10 px-3 py-2">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-cyan-100/80">
                               Nora
@@ -1934,7 +1948,9 @@ export default function StaffDayPlannerPage() {
                           title="Applica solo la bozza Nora suggerita per questo reparto"
                         >
                           <Zap className="h-4 w-4" />
-                          Applica bozza Nora
+                          {noraAssist.needed > noraAssist.entries.length
+                            ? "Conferma base Nora"
+                            : "Chiudi con Nora"}
                         </button>
                       ) : null}
 
@@ -1955,32 +1971,30 @@ export default function StaffDayPlannerPage() {
                               openNoraPreview[deptId] && "rotate-90",
                             )}
                           />
-                          Preview Nora
+                          Apri preview
                         </button>
                       ) : null}
 
                       {presets.length > 0 ? (
-                        presets.map((p) => (
-                          <button
-                            key={p.id}
-                            onClick={() => applyPresetToDept(deptId, p)}
-                            disabled={busyKey != null}
-                            className={cx(
-                              "rounded-xl border px-3 py-2 text-sm inline-flex items-center gap-2",
-                              "border-amber-400/30 bg-amber-500/10 hover:bg-amber-500/15",
-                              busyKey != null &&
-                                "opacity-60 cursor-not-allowed",
-                            )}
-                            title={
-                              safeApply
-                                ? "Applica solo a chi è vuoto"
-                                : "Applica e sovrascrive Turno 1"
-                            }
-                          >
-                            <Zap className="h-4 w-4" />
-                            {p.name}
-                          </button>
-                        ))
+                        <button
+                          onClick={() => applyPresetToDept(deptId, presets[0])}
+                          disabled={busyKey != null}
+                          className={cx(
+                            "rounded-xl border px-3 py-2 text-sm inline-flex items-center gap-2",
+                            "border-amber-400/30 bg-amber-500/10 hover:bg-amber-500/15",
+                            busyKey != null &&
+                              "opacity-60 cursor-not-allowed",
+                          )}
+                          title={
+                            safeApply
+                              ? "Applica solo a chi è vuoto"
+                              : "Applica e sovrascrive Turno 1"
+                          }
+                        >
+                          <Zap className="h-4 w-4" />
+                          {presets[0].name}
+                          {presets.length > 1 ? ` +${presets.length - 1}` : ""}
+                        </button>
                       ) : (
                         <button
                           onClick={goPresets}
@@ -2126,6 +2140,8 @@ export default function StaffDayPlannerPage() {
                         (a1?.id ? busyKey === `del:${a1.id}` : false);
 
                       const showAdv = advancedOpen.has(p.id);
+                      const shouldExpandEditors =
+                        showAdv || !!absence || hasAssignedShift || isNoraSuggested;
 
                       const baseRole = p.role_id
                         ? (byRole.get(String(p.role_id))?.name ?? "—")
@@ -2383,36 +2399,79 @@ export default function StaffDayPlannerPage() {
                             </div>
                           </div>
 
-                          <div className="mt-3 space-y-3">
-                            <div className="rounded-2xl border border-white/10 bg-slate-950/40 p-3">
-                              <div className="text-xs text-slate-300 mb-2 font-semibold">
-                                Turno 1
+                          {shouldExpandEditors ? (
+                            <div className="mt-3 space-y-3">
+                              <div className="flex flex-wrap gap-2 text-[11px]">
+                                <div className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-slate-200">
+                                  Turno 1 · {formatShiftCompact(a0?.start_time, a0?.end_time, a0?.role ?? roleNameFromStaffBase(p))}
+                                </div>
+                                {(a1 || showAdv) && (
+                                  <div className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-slate-200">
+                                    Turno 2 · {formatShiftCompact(a1?.start_time, a1?.end_time, a1?.role ?? roleNameFromStaffBase(p))}
+                                  </div>
+                                )}
                               </div>
-                              <ShiftEditor
-                                row={a0}
-                                priority={0}
-                                deptId={deptId}
-                                disabled={!!absence}
-                              />
-                            </div>
 
-                            <div
-                              className={cx(
-                                "rounded-2xl border border-white/10 bg-slate-950/40 p-3",
-                                !a1 && "hidden",
-                              )}
-                            >
-                              <div className="text-xs text-slate-300 mb-2 font-semibold">
-                                Turno 2
+                              <div className="rounded-2xl border border-white/10 bg-slate-950/40 p-3">
+                                <div className="text-xs text-slate-300 mb-2 font-semibold">
+                                  Turno 1
+                                </div>
+                                <ShiftEditor
+                                  row={a0}
+                                  priority={0}
+                                  deptId={deptId}
+                                  disabled={!!absence}
+                                />
                               </div>
-                              <ShiftEditor
-                                row={a1}
-                                priority={1}
-                                deptId={deptId}
-                                disabled={!!absence}
-                              />
+
+                              <div
+                                className={cx(
+                                  "rounded-2xl border border-white/10 bg-slate-950/40 p-3",
+                                  !a1 && !showAdv && "hidden",
+                                )}
+                              >
+                                <div className="text-xs text-slate-300 mb-2 font-semibold">
+                                  Turno 2
+                                </div>
+                                <ShiftEditor
+                                  row={a1}
+                                  priority={1}
+                                  deptId={deptId}
+                                  disabled={!!absence}
+                                />
+                              </div>
                             </div>
-                          </div>
+                          ) : (
+                            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-slate-950/30 px-3 py-3">
+                              <div>
+                                <div className="text-xs font-semibold text-slate-200">
+                                  Nessun turno ancora impostato
+                                </div>
+                                <div className="mt-1 text-xs text-slate-400">
+                                  Riga compatta finche non assegni un turno o apri i dettagli.
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  onClick={() => addShift(p.id, 0, deptId)}
+                                  disabled={busyKey != null}
+                                  className={cx(
+                                    "rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10 inline-flex items-center gap-2",
+                                    busyKey != null && "opacity-60 cursor-not-allowed",
+                                  )}
+                                >
+                                  <Plus className="h-4 w-4" />
+                                  Apri turno
+                                </button>
+                                <button
+                                  onClick={() => toggleAdvanced(p.id)}
+                                  className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
+                                >
+                                  Dettagli
+                                </button>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       );
                     })}
