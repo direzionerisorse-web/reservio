@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getActiveFlow } from "../1_core";
+import { getActiveFlow, getLatestStaffPlanningFlow } from "../1_core";
 import { readTaskState } from "../assistant_task_state";
 
 function safeText(input: unknown, max = 160) {
@@ -64,11 +64,19 @@ export async function GET(req: NextRequest) {
   }
 
   const activeFlow = getActiveFlow(restaurantId, sessionId);
-  if (!activeFlow || String(activeFlow.type || "").trim() !== "staff_planning") {
+  const staffPlanningFlow =
+    activeFlow && String(activeFlow.type || "").trim() === "staff_planning"
+      ? activeFlow
+      : getLatestStaffPlanningFlow(restaurantId, sessionId);
+
+  if (
+    !staffPlanningFlow ||
+    String(staffPlanningFlow.type || "").trim() !== "staff_planning"
+  ) {
     return NextResponse.json({ ok: true, draft: null });
   }
 
-  const taskState = readTaskState(activeFlow);
+  const taskState = readTaskState(staffPlanningFlow);
   if (!taskState || taskState.taskKind !== "staff_planning" || taskState.domain !== "staff") {
     return NextResponse.json({ ok: true, draft: null });
   }

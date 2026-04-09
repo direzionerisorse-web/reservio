@@ -64,6 +64,7 @@ export interface ReservationDraft {
 
 export interface ConversationState {
   activeFlow: ActiveFlow;
+  lastStaffPlanningFlow?: ActiveFlow;
   lastUserMessage?: string;
   lastAIMessage?: string;
   lastCommandType?: string;
@@ -91,6 +92,7 @@ export interface AlertNotification {
 
 const initialState: ConversationState = {
   activeFlow: null,
+  lastStaffPlanningFlow: null,
   lastUserMessage: undefined,
   lastAIMessage: undefined,
   lastCommandType: undefined,
@@ -273,6 +275,7 @@ export function resetConversationState(
 
   const st = getScopedState(rid, sid) as ScopedState;
   st.activeFlow = null;
+  st.lastStaffPlanningFlow = null;
   st.lastUserMessage = undefined;
   st.lastAIMessage = undefined;
   st.lastCommandType = undefined;
@@ -302,6 +305,9 @@ export function setActiveFlow(
 
   const st = getScopedState(rid, sid) as ScopedState;
   st.activeFlow = flow;
+  if (flow && String(flow.type || "").trim() === "staff_planning") {
+    st.lastStaffPlanningFlow = flow;
+  }
   st.lastUpdated = new Date().toISOString();
   st._touchedAt = nowMs();
 
@@ -317,6 +323,17 @@ export function setActiveFlow(
   }
 
   touchLegacyConversationState(st);
+}
+
+export function getLatestStaffPlanningFlow(
+  restaurant_id?: string | null,
+  session_id?: string | null,
+): ActiveFlow {
+  const existing = getExistingScopedState(restaurant_id, session_id);
+  if (existing?.lastStaffPlanningFlow) return existing.lastStaffPlanningFlow;
+
+  const st = getScopedState(restaurant_id, session_id) as ScopedState;
+  return st.lastStaffPlanningFlow ?? null;
 }
 
 export function getActiveFlow(
