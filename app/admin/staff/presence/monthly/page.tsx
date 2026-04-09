@@ -74,18 +74,18 @@ function formatHours(hours: number) {
 
 function cellStyle(status: MonthlyPresenceCell["status"]) {
   if (status === "present") {
-    return "border-emerald-200 bg-emerald-50 text-emerald-700";
+    return "border-emerald-200 bg-emerald-200/90 text-emerald-950";
   }
   if (status === "outside_plan") {
-    return "border-sky-200 bg-sky-50 text-sky-700";
+    return "border-sky-200 bg-sky-200/90 text-sky-950";
   }
   if (status === "absent") {
-    return "border-rose-200 bg-rose-50 text-rose-700";
+    return "border-rose-200 bg-rose-200/90 text-rose-950";
   }
   if (status === "missing_presence") {
-    return "border-amber-200 bg-amber-50 text-amber-700";
+    return "border-amber-200 bg-amber-200/90 text-amber-950";
   }
-  return "border-slate-200 bg-white text-slate-300";
+  return "border-white/10 bg-transparent text-slate-500";
 }
 
 function totalCellClass(side: "hours" | "presence") {
