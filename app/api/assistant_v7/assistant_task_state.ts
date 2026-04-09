@@ -2,6 +2,7 @@ import type { ActiveFlow, AssistantAction } from "./1_core";
 import type { ParsedIntent } from "./2_nlp_and_parsing";
 import type { AssistantUiContext } from "./assistant_nora_prompt";
 import type { TaskAgenda } from "./assistant_task_agenda";
+import { resolveTaskStateRuntimeAction } from "./assistant_task_state_runtime_action";
 
 export type NoraTaskStateVersion = "v1";
 
@@ -1174,18 +1175,6 @@ function buildStaffPlanningContinuationAnswer(taskState: NoraTaskStateV1): strin
     .join(" ");
 }
 
-function isOnStaffSchedule(uiContext?: AssistantUiContext | null) {
-  const pathname = String(uiContext?.pathname || "").trim().toLowerCase();
-  const pageKey = String(uiContext?.pageKey || "").trim().toLowerCase();
-  const moduleKey = String(uiContext?.moduleKey || "").trim().toLowerCase();
-
-  return (
-    pathname.includes("/admin/staff/schedule") ||
-    pageKey === "admin__staff__schedule" ||
-    moduleKey === "staff_schedule"
-  );
-}
-
 function buildRestaurantSetupStateSummary(taskState: NoraTaskStateV1): string {
   const scope =
     typeof taskState.collectedFacts.setupScope === "string"
@@ -1270,33 +1259,17 @@ export function buildTaskStateContinuationDecision(args: {
 
     const inferredAgenda = inferAgendaFromTaskState(refreshedTaskState);
     if (!inferredAgenda) return null;
-
-    const target =
-      refreshedTaskState.nextUsefulAction.kind === "navigate" &&
-      typeof refreshedTaskState.nextUsefulAction.payload?.target === "string"
-        ? String(refreshedTaskState.nextUsefulAction.payload.target)
-        : null;
-    const alreadyOnStaffSchedule = isOnStaffSchedule(args.uiContext);
-    const answer =
-      alreadyOnStaffSchedule && refreshedTaskState.nextUsefulAction.kind === "navigate"
-        ? buildStaffPlanningContinuationAnswer({
-            ...refreshedTaskState,
-            nextUsefulAction: {
-              kind: "prepare",
-              label: "Siamo gia nella schermata turni: adesso chiudiamo la base squadra sul blocco aperto.",
-              payload: refreshedTaskState.nextUsefulAction.payload,
-            },
-          })
-        : buildStaffPlanningContinuationAnswer(refreshedTaskState);
+    const runtimeAction = resolveTaskStateRuntimeAction({
+      taskState: refreshedTaskState,
+      uiContext: args.uiContext,
+    });
+    const answer = buildStaffPlanningContinuationAnswer(
+      runtimeAction.effectiveTaskState,
+    );
 
     return {
       answer,
-      action: target && !alreadyOnStaffSchedule
-        ? {
-            type: "navigate",
-            target,
-          }
-        : { type: "none" },
+      action: runtimeAction.action,
       flowSuggested: {
         type: safeText(args.activeFlowType, 80) || "staff_planning",
         data: buildTaskStateFlowData({
@@ -1306,7 +1279,8 @@ export function buildTaskStateContinuationDecision(args: {
         }),
       },
       reason:
-        args.decisionReason || "task_state_staff_planning_continuation",
+        args.decisionReason ||
+        `task_state_staff_planning_continuation_${runtimeAction.reason}`,
     };
   }
 
@@ -1323,10 +1297,16 @@ export function buildTaskStateContinuationDecision(args: {
 
     const inferredAgenda = inferAgendaFromTaskState(refreshedTaskState);
     if (!inferredAgenda) return null;
+    const runtimeAction = resolveTaskStateRuntimeAction({
+      taskState: refreshedTaskState,
+      uiContext: args.uiContext,
+    });
 
     return {
-      answer: buildRestaurantSetupContinuationAnswer(refreshedTaskState),
-      action: { type: "none" },
+      answer: buildRestaurantSetupContinuationAnswer(
+        runtimeAction.effectiveTaskState,
+      ),
+      action: runtimeAction.action,
       flowSuggested: {
         type: safeText(args.activeFlowType, 80) || "generic_operational_support",
         data: buildTaskStateFlowData({
@@ -1336,7 +1316,8 @@ export function buildTaskStateContinuationDecision(args: {
         }),
       },
       reason:
-        args.decisionReason || "task_state_restaurant_setup_continuation",
+        args.decisionReason ||
+        `task_state_restaurant_setup_continuation_${runtimeAction.reason}`,
     };
   }
 
