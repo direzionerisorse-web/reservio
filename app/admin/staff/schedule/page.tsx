@@ -83,6 +83,20 @@ type NoraScheduleInsight = {
   }>;
 };
 
+type NoraBackendScheduleInsight = {
+  focusDayIso: string;
+  pax: number;
+  assigned: number;
+  available: number;
+  movable: number;
+  absent: number;
+  status: "light" | "watch" | "critical";
+  summary: string;
+  action: string;
+  decisionMode: "close_now" | "close_with_hold" | "needs_director_confirmation";
+  decisionSummary: string;
+} | null;
+
 const sb: any = supabase as any;
 
 // ==========================
@@ -401,6 +415,8 @@ export default function StaffSchedulePage() {
   const [assignments, setAssignments] = useState<AssignmentRow[]>([]);
   const [absences, setAbsences] = useState<AbsenceRow[]>([]);
   const [presets, setPresets] = useState<StaffDayPreset[]>([]);
+  const [backendNoraInsight, setBackendNoraInsight] =
+    useState<NoraBackendScheduleInsight>(null);
 
   const byDept = useMemo(() => new Map(depts.map((d) => [d.id, d])), [depts]);
   const byRole = useMemo(() => new Map(roles.map((r) => [r.id, r])), [roles]);
@@ -481,10 +497,10 @@ export default function StaffSchedulePage() {
     return null;
   }, [absencesByStaff]);
 
-  const noraWeeklyInsight = useMemo<NoraScheduleInsight | null>(() => {
+  const noraDaySummaries = useMemo(() => {
     if (!dayKeys.length || !staff.length) return null;
 
-    const daysSummary = dayKeys.map((dayIso) => {
+    return dayKeys.map((dayIso) => {
       const shiftId = shiftIdByDate.get(dayIso);
       const assignedIds = new Set<string>();
       if (shiftId) {
@@ -522,8 +538,12 @@ export default function StaffSchedulePage() {
         status,
       };
     });
+  }, [assignments, dayKeys, paxByDate, shiftIdByDate, staff, isAbsentOnDay]);
 
-    const focusDay = [...daysSummary].sort((a, b) => {
+  const localNoraWeeklyInsight = useMemo<NoraScheduleInsight | null>(() => {
+    if (!noraDaySummaries?.length) return null;
+
+    const focusDay = [...noraDaySummaries].sort((a, b) => {
       if (b.pax !== a.pax) return b.pax - a.pax;
       if (b.loadRatio !== a.loadRatio) return b.loadRatio - a.loadRatio;
       return a.dayIso.localeCompare(b.dayIso);
@@ -570,7 +590,7 @@ export default function StaffSchedulePage() {
       action,
       decisionMode,
       decisionSummary,
-      supportDays: daysSummary
+      supportDays: noraDaySummaries
         .filter((item) => item.dayIso !== focusDay.dayIso)
         .sort((a, b) => b.pax - a.pax)
         .slice(0, 2)
@@ -583,7 +603,37 @@ export default function StaffSchedulePage() {
           status: item.status,
         })),
     };
-  }, [assignments, dayKeys, paxByDate, shiftIdByDate, staff, isAbsentOnDay]);
+  }, [noraDaySummaries]);
+
+  const noraWeeklyInsight = useMemo<NoraScheduleInsight | null>(() => {
+    if (
+      backendNoraInsight &&
+      dayKeys.includes(backendNoraInsight.focusDayIso)
+    ) {
+      const focusLabel = formatShortWeekday(backendNoraInsight.focusDayIso);
+      const supportDays =
+        (noraDaySummaries ?? [])
+          .filter((item) => item.dayIso !== backendNoraInsight.focusDayIso)
+          .sort((a, b) => b.pax - a.pax)
+          .slice(0, 2)
+          .map((item) => ({
+            dayIso: item.dayIso,
+            label: item.label,
+            pax: item.pax,
+            assigned: item.assigned,
+            available: item.available,
+            status: item.status,
+          })) ?? [];
+
+      return {
+        ...backendNoraInsight,
+        focusLabel,
+        supportDays,
+      };
+    }
+
+    return localNoraWeeklyInsight;
+  }, [backendNoraInsight, dayKeys, localNoraWeeklyInsight, noraDaySummaries]);
 
   function goDay(dayISO: string) {
     router.push(`/admin/staff/day/${dayISO}`);
@@ -760,6 +810,45 @@ export default function StaffSchedulePage() {
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadBackendNoraInsight() {
+      if (!restaurantId) {
+        if (!cancelled) setBackendNoraInsight(null);
+        return;
+      }
+
+      try {
+        const qs = new URLSearchParams({ restaurantId });
+        const res = await fetch(
+          `/api/assistant_v7/staff_planning_schedule_insight?${qs.toString()}`,
+          { cache: "no-store" },
+        );
+        if (!res.ok) {
+          if (!cancelled) setBackendNoraInsight(null);
+          return;
+        }
+
+        const data = (await res.json()) as {
+          ok?: boolean;
+          insight?: NoraBackendScheduleInsight;
+        };
+
+        if (!cancelled) {
+          setBackendNoraInsight(data?.ok ? data.insight ?? null : null);
+        }
+      } catch {
+        if (!cancelled) setBackendNoraInsight(null);
+      }
+    }
+
+    void loadBackendNoraInsight();
+    return () => {
+      cancelled = true;
+    };
+  }, [restaurantId]);
 
   useEffect(() => {
     loadAll();
