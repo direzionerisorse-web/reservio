@@ -34,6 +34,7 @@ import {
   PanelRightOpen,
   Minimize2,
   Maximize2,
+  Move,
 } from "lucide-react";
 import AssistantWidgetChatBody from "./assistant-widget/AssistantWidgetChatBody";
 import AssistantWidgetHeader, {
@@ -989,7 +990,6 @@ export default function AssistantWidget() {
     originY: number;
     moved: boolean;
   } | null>(null);
-  const suppressAssistantOpenClickRef = useRef(false);
   const voiceSessionActiveRef = useRef(false);
   const voiceDraftRef = useRef("");
   const inputValueRef = useRef("");
@@ -2682,7 +2682,6 @@ export default function AssistantWidget() {
     (event) => {
       if (open) return;
 
-      suppressAssistantOpenClickRef.current = false;
       const origin = clampAssistantFloatingPosition(floatingPosition);
       assistantDragRef.current = {
         pointerId: event.pointerId,
@@ -2709,7 +2708,6 @@ export default function AssistantWidget() {
 
       if (Math.abs(deltaX) > 6 || Math.abs(deltaY) > 6) {
         drag.moved = true;
-        suppressAssistantOpenClickRef.current = true;
       }
 
       setFloatingPosition(nextPosition);
@@ -2739,11 +2737,6 @@ export default function AssistantWidget() {
   };
 
   const handleAssistantTriggerOpen = () => {
-    if (suppressAssistantOpenClickRef.current) {
-      suppressAssistantOpenClickRef.current = false;
-      return;
-    }
-
     setOpen(true);
   };
 
@@ -2752,13 +2745,25 @@ export default function AssistantWidget() {
       {!open && (
         <div
           data-wepax-assistant-trigger="true"
-          className="fixed z-[9999] touch-none select-none"
+          className="fixed z-[9999] select-none"
           style={closedAssistantStyle}
-          onPointerDown={handleAssistantTriggerPointerDown}
-          onPointerMove={handleAssistantTriggerPointerMove}
-          onPointerUp={handleAssistantTriggerPointerEnd}
-          onPointerCancel={handleAssistantTriggerPointerEnd}
         >
+          <div
+            className="absolute left-3 top-3 z-10 touch-none"
+            onPointerDown={handleAssistantTriggerPointerDown}
+            onPointerMove={handleAssistantTriggerPointerMove}
+            onPointerUp={handleAssistantTriggerPointerEnd}
+            onPointerCancel={handleAssistantTriggerPointerEnd}
+          >
+            <button
+              type="button"
+              aria-label={`Sposta ${ASSISTANT_NAME}`}
+              title={`Sposta ${ASSISTANT_NAME}`}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/12 bg-black/50 text-slate-200 shadow-[0_10px_24px_rgba(0,0,0,0.34)] backdrop-blur-md"
+            >
+              <Move className="h-4 w-4" />
+            </button>
+          </div>
           <button
             type="button"
             onClick={handleAssistantTriggerOpen}
@@ -2768,7 +2773,7 @@ export default function AssistantWidget() {
                 ? `Apri ${ASSISTANT_NAME}`
                 : "Seleziona un ristorante per iniziare"
             }
-            className="group relative block cursor-grab active:cursor-grabbing border-0 bg-transparent p-0 shadow-none"
+            className="group relative block border-0 bg-transparent p-0 shadow-none"
           >
             <div className="relative h-[190px] w-[152px]">
               <Image
