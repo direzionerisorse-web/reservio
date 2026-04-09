@@ -141,6 +141,16 @@ type NoraBackendDraft = {
   blockers: string[];
 } | null;
 
+type StaffPlannedActualInsight = {
+  planned: number;
+  present: number;
+  missingPlanned: number;
+  extraPresent: number;
+  plannedAbsent: number;
+  status: "aligned" | "watch" | "critical";
+  summary: string;
+};
+
 const sb: any = supabase;
 
 function cx(...parts: Array<string | false | null | undefined | 0>) {
@@ -1080,6 +1090,70 @@ export default function StaffDayPlannerPage() {
     };
   }, [assignments, presentByStaff, expectedPax]);
 
+  const plannedActualInsight = useMemo<StaffPlannedActualInsight>(() => {
+    const plannedStaff = new Set<string>();
+    for (const assignment of assignments) {
+      if (
+        minutesBetween(
+          toHHMM(assignment.start_time ?? "00:00"),
+          toHHMM(assignment.end_time ?? "00:00"),
+        ) > 0
+      ) {
+        plannedStaff.add(assignment.staff_id);
+      }
+    }
+
+    const presentStaff = presentByStaff;
+    let missingPlanned = 0;
+    let plannedAbsent = 0;
+
+    for (const staffId of plannedStaff) {
+      if (presentStaff.has(staffId)) continue;
+      if (absencesByStaff.has(staffId)) {
+        plannedAbsent += 1;
+      } else {
+        missingPlanned += 1;
+      }
+    }
+
+    let extraPresent = 0;
+    for (const staffId of presentStaff) {
+      if (!plannedStaff.has(staffId)) extraPresent += 1;
+    }
+
+    const status: StaffPlannedActualInsight["status"] =
+      missingPlanned >= 2
+        ? "critical"
+        : missingPlanned === 1 || extraPresent > 0 || plannedAbsent > 0
+          ? "watch"
+          : "aligned";
+
+    const summary =
+      status === "critical"
+        ? `Piano sotto pressione: ${missingPlanned} persone previste non risultano presenti.`
+        : status === "watch"
+          ? [
+              missingPlanned > 0
+                ? `${missingPlanned} previste non presenti`
+                : "",
+              plannedAbsent > 0 ? `${plannedAbsent} previste ma assenti` : "",
+              extraPresent > 0 ? `${extraPresent} presenti fuori piano` : "",
+            ]
+              .filter(Boolean)
+              .join(" · ") || "Serve una verifica operativa tra piano e presenza."
+          : "Piano e presenza reale sono allineati sul servizio.";
+
+    return {
+      planned: plannedStaff.size,
+      present: presentStaff.size,
+      missingPlanned,
+      extraPresent,
+      plannedAbsent,
+      status,
+      summary,
+    };
+  }, [assignments, presentByStaff, absencesByStaff]);
+
   const noraAssistByDept = useMemo(() => {
     const result = new Map<string, NoraDeptAssist>();
     const globalTimedAssignments = assignments.filter(
@@ -1704,6 +1778,52 @@ export default function StaffDayPlannerPage() {
             Lettura rapida del giorno: dove Nora ha gia una proposta solida,
             dove serve ancora rifinitura sul planner e quanti reparti restano
             con punti aperti prima di chiudere il piano.
+          </div>
+        </div>
+
+        <div
+          className={cx(
+            "mt-4 rounded-2xl border p-4",
+            plannedActualInsight.status === "critical"
+              ? "border-rose-400/25 bg-rose-500/10"
+              : plannedActualInsight.status === "watch"
+                ? "border-amber-400/25 bg-amber-500/10"
+                : "border-emerald-400/20 bg-emerald-500/10",
+          )}
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/70">
+                Planned vs Actual
+              </div>
+              <div className="mt-1 text-sm font-semibold text-white">
+                {plannedActualInsight.summary}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2 text-xs">
+              <div className="rounded-full border border-white/10 bg-black/10 px-3 py-1 text-white">
+                {plannedActualInsight.planned} pianificati
+              </div>
+              <div className="rounded-full border border-white/10 bg-black/10 px-3 py-1 text-white">
+                {plannedActualInsight.present} presenti
+              </div>
+              {plannedActualInsight.missingPlanned > 0 ? (
+                <div className="rounded-full border border-rose-400/25 bg-rose-500/10 px-3 py-1 text-rose-100">
+                  {plannedActualInsight.missingPlanned} mancanti sul piano
+                </div>
+              ) : null}
+              {plannedActualInsight.plannedAbsent > 0 ? (
+                <div className="rounded-full border border-amber-400/25 bg-amber-500/10 px-3 py-1 text-amber-100">
+                  {plannedActualInsight.plannedAbsent} assenti previsti
+                </div>
+              ) : null}
+              {plannedActualInsight.extraPresent > 0 ? (
+                <div className="rounded-full border border-cyan-400/25 bg-cyan-500/10 px-3 py-1 text-cyan-100">
+                  {plannedActualInsight.extraPresent} presenti fuori piano
+                </div>
+              ) : null}
+            </div>
           </div>
         </div>
 
