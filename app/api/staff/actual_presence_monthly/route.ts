@@ -6,6 +6,7 @@ type StaffMonthBucket = {
   planned: Set<string>;
   present: Set<string>;
   absent: Set<string>;
+  plannedMinutesByDate: Map<string, number>;
 };
 
 function safeText(input: unknown, max = 160) {
@@ -82,6 +83,7 @@ function ensureBucket(map: Map<string, StaffMonthBucket>, staffId: string) {
     planned: new Set<string>(),
     present: new Set<string>(),
     absent: new Set<string>(),
+    plannedMinutesByDate: new Map<string, number>(),
   };
   map.set(staffId, next);
   return next;
@@ -174,10 +176,16 @@ export async function GET(req: NextRequest) {
     for (const row of assignmentsRes.data ?? []) {
       const start = safeText(row.start_time || "00:00", 5);
       const end = safeText(row.end_time || "00:00", 5);
-      if (minutesBetween(start, end) <= 0) continue;
+      const minutes = minutesBetween(start, end);
+      if (minutes <= 0) continue;
       const serviceDate = shiftDateById.get(row.shift_id);
       if (!serviceDate) continue;
-      ensureBucket(buckets, row.staff_id).planned.add(serviceDate);
+      const bucket = ensureBucket(buckets, row.staff_id);
+      bucket.planned.add(serviceDate);
+      bucket.plannedMinutesByDate.set(
+        serviceDate,
+        (bucket.plannedMinutesByDate.get(serviceDate) ?? 0) + minutes,
+      );
     }
 
     for (const row of checkinsRes.data ?? []) {
@@ -202,12 +210,21 @@ export async function GET(req: NextRequest) {
       (departmentsRes.data ?? []).map((row) => [row.id, row.name]),
     );
 
+    const monthDays = eachDate(range.start, range.end).map((date) => ({
+      date,
+      dayNumber: Number(date.slice(8, 10)),
+      weekday: new Date(`${date}T00:00:00`).toLocaleDateString("it-IT", {
+        weekday: "short",
+      }),
+    }));
+
     const rows = (staffRes.data ?? [])
       .map((staff) => {
         const bucket = buckets.get(staff.id) ?? {
           planned: new Set<string>(),
           present: new Set<string>(),
           absent: new Set<string>(),
+          plannedMinutesByDate: new Map<string, number>(),
         };
 
         const plannedDates = sortedDates(bucket.planned);
@@ -220,6 +237,47 @@ export async function GET(req: NextRequest) {
           (date) => !bucket.planned.has(date),
         );
         const conflictDates = presentDates.filter((date) => bucket.absent.has(date));
+        const plannedMinutes = Array.from(bucket.plannedMinutesByDate.values()).reduce(
+          (sum, value) => sum + value,
+          0,
+        );
+        const dayCells = monthDays.map((day) => {
+          const planned = bucket.planned.has(day.date);
+          const present = bucket.present.has(day.date);
+          const absent = bucket.absent.has(day.date);
+          const plannedMinutesForDay = bucket.plannedMinutesByDate.get(day.date) ?? 0;
+
+          const status =
+            present && absent
+              ? "conflict"
+              : present && planned
+                ? "present"
+                : present
+                  ? "outside_plan"
+                  : absent
+                    ? "absent"
+                    : planned
+                      ? "missing_presence"
+                      : "empty";
+
+          return {
+            date: day.date,
+            status,
+            plannedMinutes: plannedMinutesForDay,
+            code:
+              status === "present"
+                ? "PR"
+                : status === "outside_plan"
+                  ? "FP"
+                  : status === "absent"
+                    ? "AS"
+                    : status === "missing_presence"
+                      ? "MP"
+                      : status === "conflict"
+                        ? "CF"
+                        : "",
+          };
+        });
 
         return {
           staffId: staff.id,
@@ -233,6 +291,7 @@ export async function GET(req: NextRequest) {
           plannedDays: plannedDates.length,
           presentDays: presentDates.length,
           absenceDays: absentDates.length,
+          plannedHours: Number((plannedMinutes / 60).toFixed(2)),
           missingPresenceDays: missingPresenceDates.length,
           extraPresenceDays: extraPresenceDates.length,
           conflictDays: conflictDates.length,
@@ -242,6 +301,7 @@ export async function GET(req: NextRequest) {
           missingPresenceDates,
           extraPresenceDates,
           conflictDates,
+          dayCells,
         };
       })
       .filter(
@@ -270,6 +330,7 @@ export async function GET(req: NextRequest) {
         acc.plannedDays += row.plannedDays;
         acc.presentDays += row.presentDays;
         acc.absenceDays += row.absenceDays;
+        acc.plannedHours += row.plannedHours;
         acc.missingPresenceDays += row.missingPresenceDays;
         acc.extraPresenceDays += row.extraPresenceDays;
         acc.conflictDays += row.conflictDays;
@@ -281,6 +342,7 @@ export async function GET(req: NextRequest) {
         plannedDays: 0,
         presentDays: 0,
         absenceDays: 0,
+        plannedHours: 0,
         missingPresenceDays: 0,
         extraPresenceDays: 0,
         conflictDays: 0,
@@ -291,6 +353,7 @@ export async function GET(req: NextRequest) {
       ok: true,
       month,
       range,
+      monthDays,
       summary,
       rows,
     });

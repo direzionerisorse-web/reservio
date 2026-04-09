@@ -10,10 +10,26 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock3,
+  Download,
+  MessageCircle,
+  Printer,
   RefreshCw,
   TriangleAlert,
   Users,
 } from "lucide-react";
+
+type MonthlyPresenceCell = {
+  date: string;
+  status:
+    | "present"
+    | "outside_plan"
+    | "absent"
+    | "missing_presence"
+    | "conflict"
+    | "empty";
+  plannedMinutes: number;
+  code: string;
+};
 
 type MonthlyPresenceRow = {
   staffId: string;
@@ -25,6 +41,7 @@ type MonthlyPresenceRow = {
   plannedDays: number;
   presentDays: number;
   absenceDays: number;
+  plannedHours: number;
   missingPresenceDays: number;
   extraPresenceDays: number;
   conflictDays: number;
@@ -34,18 +51,21 @@ type MonthlyPresenceRow = {
   missingPresenceDates: string[];
   extraPresenceDates: string[];
   conflictDates: string[];
+  dayCells: MonthlyPresenceCell[];
 };
 
 type MonthlyPresenceResponse = {
   ok: boolean;
   month: string;
   range: { start: string; end: string };
+  monthDays: Array<{ date: string; dayNumber: number; weekday: string }>;
   summary: {
     staffCount: number;
     activeStaffCount: number;
     plannedDays: number;
     presentDays: number;
     absenceDays: number;
+    plannedHours: number;
     missingPresenceDays: number;
     extraPresenceDays: number;
     conflictDays: number;
@@ -58,12 +78,17 @@ function currentMonthISO() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }
 
-function chipClass(kind: "neutral" | "warn" | "crit" | "ok") {
+function cardClass() {
+  return "rounded-2xl border border-white/10 bg-white/5";
+}
+
+function chipClass(kind: "neutral" | "warn" | "crit" | "ok" | "info") {
   const base =
-    "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px]";
+    "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] whitespace-nowrap";
   if (kind === "crit") return `${base} border-rose-400/25 bg-rose-500/10 text-rose-100`;
   if (kind === "warn") return `${base} border-amber-400/25 bg-amber-500/10 text-amber-100`;
   if (kind === "ok") return `${base} border-emerald-400/25 bg-emerald-500/10 text-emerald-100`;
+  if (kind === "info") return `${base} border-cyan-400/25 bg-cyan-500/10 text-cyan-100`;
   return `${base} border-white/10 bg-white/5 text-slate-200/85`;
 }
 
@@ -74,6 +99,139 @@ function formatDateList(values: string[]) {
     .map((value) => value.slice(8, 10))
     .join(", ");
   return values.length > 4 ? `${first} +${values.length - 4}` : first;
+}
+
+function formatHours(hours: number) {
+  return Number.isFinite(hours) ? hours.toFixed(1) : "0.0";
+}
+
+function cellStyle(status: MonthlyPresenceCell["status"]) {
+  if (status === "present") {
+    return "border-emerald-400/30 bg-emerald-500/15 text-emerald-50";
+  }
+  if (status === "outside_plan") {
+    return "border-cyan-400/30 bg-cyan-500/15 text-cyan-50";
+  }
+  if (status === "absent") {
+    return "border-slate-400/20 bg-slate-500/15 text-slate-200";
+  }
+  if (status === "missing_presence") {
+    return "border-amber-400/30 bg-amber-500/15 text-amber-50";
+  }
+  if (status === "conflict") {
+    return "border-rose-400/30 bg-rose-500/15 text-rose-50";
+  }
+  return "border-white/8 bg-black/10 text-slate-500";
+}
+
+function cellTitle(cell: MonthlyPresenceCell) {
+  if (cell.status === "present") {
+    return `Presente su turno attivo${cell.plannedMinutes > 0 ? ` · ${formatHours(cell.plannedMinutes / 60)}h pianificate` : ""}`;
+  }
+  if (cell.status === "outside_plan") {
+    return "Presenza registrata senza turno attivo";
+  }
+  if (cell.status === "absent") {
+    return "Assenza registrata";
+  }
+  if (cell.status === "missing_presence") {
+    return `Turno attivo senza presenza registrata${cell.plannedMinutes > 0 ? ` · ${formatHours(cell.plannedMinutes / 60)}h pianificate` : ""}`;
+  }
+  if (cell.status === "conflict") {
+    return "Conflitto tra presenza e assenza registrata";
+  }
+  return "Nessun dato operativo per questo giorno";
+}
+
+function buildCsv(data: MonthlyPresenceResponse) {
+  const header = [
+    "Persona",
+    "Reparto",
+    "Ore pianificate",
+    "Giorni pianificati",
+    "Giorni presenti",
+    "Giorni assenza",
+    "Giorni mancanti",
+    "Giorni fuori piano",
+    "Conflitti",
+    ...data.monthDays.map((day) => `${day.dayNumber} ${day.weekday}`),
+  ];
+
+  const rows = data.rows.map((row) => [
+    row.fullName,
+    row.departmentName || "Senza reparto",
+    formatHours(row.plannedHours),
+    String(row.plannedDays),
+    String(row.presentDays),
+    String(row.absenceDays),
+    String(row.missingPresenceDays),
+    String(row.extraPresenceDays),
+    String(row.conflictDays),
+    ...row.dayCells.map((cell) =>
+      cell.code
+        ? `${cell.code}${cell.plannedMinutes > 0 ? ` ${formatHours(cell.plannedMinutes / 60)}h` : ""}`
+        : "",
+    ),
+  ]);
+
+  return [header, ...rows]
+    .map((line) =>
+      line
+        .map((value) => `"${String(value ?? "").replaceAll('"', '""')}"`)
+        .join(","),
+    )
+    .join("\n");
+}
+
+function downloadCsv(data: MonthlyPresenceResponse) {
+  const blob = new Blob([buildCsv(data)], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `presenze-staff-${data.month}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function buildWhatsappText(data: MonthlyPresenceResponse) {
+  const criticalRows = data.rows
+    .filter(
+      (row) =>
+        row.missingPresenceDays > 0 ||
+        row.extraPresenceDays > 0 ||
+        row.conflictDays > 0,
+    )
+    .slice(0, 8)
+    .map((row) => {
+      const parts = [
+        row.fullName,
+        row.missingPresenceDays > 0 ? `${row.missingPresenceDays} mancanti` : "",
+        row.extraPresenceDays > 0 ? `${row.extraPresenceDays} fuori piano` : "",
+        row.conflictDays > 0 ? `${row.conflictDays} conflitti` : "",
+      ].filter(Boolean);
+      return `- ${parts.join(" · ")}`;
+    });
+
+  return [
+    `Report presenze staff ${data.month}`,
+    `Staff: ${data.summary.staffCount}`,
+    `Ore pianificate: ${formatHours(data.summary.plannedHours)}`,
+    `Presenti: ${data.summary.presentDays}`,
+    `Assenze: ${data.summary.absenceDays}`,
+    `Mancanti: ${data.summary.missingPresenceDays}`,
+    `Fuori piano: ${data.summary.extraPresenceDays}`,
+    `Conflitti: ${data.summary.conflictDays}`,
+    criticalRows.length ? "" : null,
+    criticalRows.length ? "Punti da verificare:" : null,
+    ...criticalRows,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+function openWhatsapp(data: MonthlyPresenceResponse) {
+  const text = encodeURIComponent(buildWhatsappText(data));
+  window.open(`https://wa.me/?text=${text}`, "_blank", "noopener,noreferrer");
 }
 
 export default function StaffPresenceMonthlyPage() {
@@ -140,23 +298,23 @@ export default function StaffPresenceMonthlyPage() {
   }, [tenantId, month, refreshKey]);
 
   const headline = useMemo(() => {
-    if (!data) return "Base mensile presenze staff per consulente e controllo interno.";
+    if (!data) return "Giornaliera mensile staff pronta per controllo, stampa ed export.";
     if (data.summary.conflictDays > 0) {
-      return `Nel mese ci sono ${data.summary.conflictDays} giorni da verificare tra presenza e assenza registrata.`;
+      return `Nel mese ci sono ${data.summary.conflictDays} giornate da verificare tra presenza e assenza registrata.`;
     }
     if (data.summary.missingPresenceDays > 0) {
-      return `Nel mese restano ${data.summary.missingPresenceDays} giorni pianificati senza presenza registrata.`;
+      return `Nel mese restano ${data.summary.missingPresenceDays} giornate con turno attivo senza presenza registrata.`;
     }
     if (data.summary.extraPresenceDays > 0) {
       return `Nel mese ci sono ${data.summary.extraPresenceDays} giornate di presenza fuori piano.`;
     }
-    return "Presenze, assenze e piano mese risultano allineati sui dati registrati.";
+    return "Presenze, assenze e piano del mese risultano allineati sui dati registrati.";
   }, [data]);
 
   return (
-    <div className="min-h-screen bg-[#06131b] text-white">
-      <div className="mx-auto max-w-7xl px-4 py-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="min-h-screen bg-[#06131b] text-white print:bg-white print:text-slate-900">
+      <div className="mx-auto max-w-[1900px] px-4 py-6 print:max-w-none print:px-0">
+        <div className="flex flex-wrap items-start justify-between gap-4 print:hidden">
           <div>
             <Link
               href="/admin/staff/hub"
@@ -169,9 +327,9 @@ export default function StaffPresenceMonthlyPage() {
               Actual Presence Monthly
             </div>
             <h1 className="mt-1 text-2xl font-semibold">
-              Presenze mese staff
+              Giornaliera mensile staff
             </h1>
-            <p className="mt-2 max-w-3xl text-sm text-slate-300/80">
+            <p className="mt-2 max-w-4xl text-sm text-slate-300/80">
               {headline}
             </p>
           </div>
@@ -193,6 +351,29 @@ export default function StaffPresenceMonthlyPage() {
               <RefreshCw className="h-4 w-4" />
               Aggiorna
             </button>
+            <button
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-2 text-sm text-slate-200 hover:bg-white/10"
+            >
+              <Printer className="h-4 w-4" />
+              Stampa
+            </button>
+            <button
+              onClick={() => data && downloadCsv(data)}
+              disabled={!data}
+              className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-2 text-sm text-slate-200 hover:bg-white/10 disabled:opacity-50"
+            >
+              <Download className="h-4 w-4" />
+              Export
+            </button>
+            <button
+              onClick={() => data && openWhatsapp(data)}
+              disabled={!data}
+              className="inline-flex items-center gap-2 rounded-2xl border border-emerald-400/20 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-50 hover:bg-emerald-500/15 disabled:opacity-50"
+            >
+              <MessageCircle className="h-4 w-4" />
+              WhatsApp
+            </button>
           </div>
         </div>
 
@@ -208,8 +389,8 @@ export default function StaffPresenceMonthlyPage() {
           </div>
         ) : null}
 
-        <div className="mt-4 grid gap-3 md:grid-cols-4">
-          <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+        <div className="mt-4 grid gap-3 md:grid-cols-5 print:grid-cols-5">
+          <div className={`${cardClass()} p-4`}>
             <div className="flex items-center gap-2 text-xs text-slate-300">
               <Users className="h-4 w-4 text-cyan-200" />
               Staff letti
@@ -218,7 +399,7 @@ export default function StaffPresenceMonthlyPage() {
               {data?.summary.staffCount ?? "—"}
             </div>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+          <div className={`${cardClass()} p-4`}>
             <div className="flex items-center gap-2 text-xs text-slate-300">
               <CheckCircle2 className="h-4 w-4 text-emerald-200" />
               Giorni presenza
@@ -227,18 +408,27 @@ export default function StaffPresenceMonthlyPage() {
               {data?.summary.presentDays ?? "—"}
             </div>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+          <div className={`${cardClass()} p-4`}>
             <div className="flex items-center gap-2 text-xs text-slate-300">
-              <Clock3 className="h-4 w-4 text-amber-200" />
+              <Clock3 className="h-4 w-4 text-cyan-200" />
+              Ore pianificate
+            </div>
+            <div className="mt-1 text-xl font-semibold">
+              {data ? formatHours(data.summary.plannedHours) : "—"}
+            </div>
+          </div>
+          <div className={`${cardClass()} p-4`}>
+            <div className="flex items-center gap-2 text-xs text-slate-300">
+              <TriangleAlert className="h-4 w-4 text-amber-200" />
               Giorni mancanti
             </div>
             <div className="mt-1 text-xl font-semibold">
               {data?.summary.missingPresenceDays ?? "—"}
             </div>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+          <div className={`${cardClass()} p-4`}>
             <div className="flex items-center gap-2 text-xs text-slate-300">
-              <TriangleAlert className="h-4 w-4 text-rose-200" />
+              <CalendarDays className="h-4 w-4 text-rose-200" />
               Fuori piano / conflitti
             </div>
             <div className="mt-1 text-xl font-semibold">
@@ -247,17 +437,32 @@ export default function StaffPresenceMonthlyPage() {
           </div>
         </div>
 
-        <div className="mt-4 rounded-3xl border border-white/10 bg-white/4 shadow-[0_0_40px_rgba(0,0,0,0.35)]">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
+        <div className={`${cardClass()} mt-4 p-4 print:mt-3`}>
+          <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <div className="text-sm font-semibold">Base mensile per consulente</div>
+              <div className="text-sm font-semibold">Legenda giornaliera</div>
               <div className="mt-1 text-xs text-slate-400">
-                Per persona: giorni pianificati, presenti, assenti, mancanti e fuori piano.
+                Riprende la logica del foglio giornaliera: una persona per riga, un giorno per colonna, totali a destra.
               </div>
             </div>
-            <div className={chipClass("neutral")}>
-              <CalendarDays className="h-3.5 w-3.5" />
-              {data ? `${data.range.start} → ${data.range.end}` : month}
+            <div className="flex flex-wrap gap-2 text-xs">
+              <span className={chipClass("ok")}>PR presente su turno</span>
+              <span className={chipClass("warn")}>MP turno senza presenza</span>
+              <span className={chipClass("info")}>FP presente fuori piano</span>
+              <span className={chipClass("neutral")}>AS assenza</span>
+              <span className={chipClass("crit")}>CF conflitto</span>
+            </div>
+          </div>
+          <div className="mt-3 text-xs text-slate-400">
+            Le ore esposte sono ore pianificate da turno attivo. Le ore effettive non vengono ancora calcolate perché il dominio presenze non gestisce ancora l’uscita.
+          </div>
+        </div>
+
+        <div className={`${cardClass()} mt-4 overflow-hidden print:overflow-visible`}>
+          <div className="border-b border-white/10 px-4 py-3 print:hidden">
+            <div className="text-sm font-semibold">Tabellino mese</div>
+            <div className="mt-1 text-xs text-slate-400">
+              Vista pensata per controllo consulente, stampa rapida ed export.
             </div>
           </div>
 
@@ -268,72 +473,120 @@ export default function StaffPresenceMonthlyPage() {
               Nessun dato mensile utile da mostrare per questo mese.
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full text-sm">
-                <thead className="bg-white/5 text-left text-xs text-slate-300">
-                  <tr>
-                    <th className="px-4 py-3 font-medium">Persona</th>
-                    <th className="px-4 py-3 font-medium">Reparto</th>
-                    <th className="px-4 py-3 font-medium">Pianificati</th>
-                    <th className="px-4 py-3 font-medium">Presenti</th>
-                    <th className="px-4 py-3 font-medium">Assenze</th>
-                    <th className="px-4 py-3 font-medium">Mancanti</th>
-                    <th className="px-4 py-3 font-medium">Fuori piano</th>
-                    <th className="px-4 py-3 font-medium">Dettaglio rapido</th>
+            <div className="overflow-x-auto print:overflow-visible">
+              <table className="min-w-full border-separate border-spacing-0 text-sm">
+                <thead>
+                  <tr className="bg-white/5 text-xs text-slate-300 print:bg-slate-100 print:text-slate-700">
+                    <th className="sticky left-0 z-20 min-w-[240px] border-b border-white/10 bg-[#0b1821] px-3 py-3 text-left print:static print:bg-slate-100">
+                      Persona
+                    </th>
+                    <th className="sticky left-[240px] z-20 min-w-[120px] border-b border-white/10 bg-[#0b1821] px-3 py-3 text-left print:static print:bg-slate-100">
+                      Reparto
+                    </th>
+                    {data.monthDays.map((day) => (
+                      <th
+                        key={day.date}
+                        className="min-w-[54px] border-b border-white/10 px-1 py-2 text-center print:min-w-[34px]"
+                      >
+                        <div className="font-semibold text-white print:text-slate-800">
+                          {String(day.dayNumber).padStart(2, "0")}
+                        </div>
+                        <div className="mt-0.5 lowercase text-[10px] text-slate-400 print:text-slate-500">
+                          {day.weekday.slice(0, 3)}
+                        </div>
+                      </th>
+                    ))}
+                    <th className="min-w-[86px] border-b border-white/10 px-3 py-3 text-center">
+                      Ore
+                    </th>
+                    <th className="min-w-[70px] border-b border-white/10 px-3 py-3 text-center">
+                      Pres.
+                    </th>
+                    <th className="min-w-[70px] border-b border-white/10 px-3 py-3 text-center">
+                      Ass.
+                    </th>
+                    <th className="min-w-[70px] border-b border-white/10 px-3 py-3 text-center">
+                      Manc.
+                    </th>
+                    <th className="min-w-[70px] border-b border-white/10 px-3 py-3 text-center">
+                      F.P.
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.rows.map((row) => (
-                    <tr key={row.staffId} className="border-t border-white/10 align-top">
-                      <td className="px-4 py-3">
-                        <div className="font-medium text-white">{row.fullName}</div>
-                        <div className="mt-1 flex flex-wrap gap-2">
-                          {row.isActive ? (
-                            <span className={chipClass("ok")}>Attivo</span>
-                          ) : (
-                            <span className={chipClass("neutral")}>Non attivo</span>
-                          )}
+                    <tr
+                      key={row.staffId}
+                      className="odd:bg-white/[0.03] print:odd:bg-transparent"
+                    >
+                      <td className="sticky left-0 z-10 border-b border-white/10 bg-[#08141c] px-3 py-3 align-top print:static print:bg-white">
+                        <div className="font-medium text-white print:text-slate-900">
+                          {row.fullName}
+                        </div>
+                        <div className="mt-1 text-xs text-slate-400">
+                          {row.jobTitle || "Staff"}
+                        </div>
+                        <div className="mt-2 flex flex-wrap gap-1 print:hidden">
                           {row.conflictDays > 0 ? (
                             <span className={chipClass("crit")}>
                               {row.conflictDays} conflitti
                             </span>
                           ) : null}
+                          {row.missingPresenceDays > 0 ? (
+                            <span className={chipClass("warn")}>
+                              {row.missingPresenceDays} mancanti
+                            </span>
+                          ) : null}
+                          {row.extraPresenceDays > 0 ? (
+                            <span className={chipClass("info")}>
+                              {row.extraPresenceDays} fuori piano
+                            </span>
+                          ) : null}
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-slate-300">
-                        {row.departmentName || "Senza reparto"}
-                      </td>
-                      <td className="px-4 py-3">{row.plannedDays}</td>
-                      <td className="px-4 py-3">{row.presentDays}</td>
-                      <td className="px-4 py-3">{row.absenceDays}</td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={
-                            row.missingPresenceDays > 0
-                              ? chipClass("warn")
-                              : "text-white"
-                          }
-                        >
-                          {row.missingPresenceDays}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={
-                            row.extraPresenceDays > 0
-                              ? chipClass("neutral")
-                              : "text-white"
-                          }
-                        >
-                          {row.extraPresenceDays}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-xs text-slate-300">
-                        <div>Mancanti: {formatDateList(row.missingPresenceDates)}</div>
-                        <div className="mt-1">
-                          Fuori piano: {formatDateList(row.extraPresenceDates)}
+                      <td className="sticky left-[240px] z-10 border-b border-white/10 bg-[#08141c] px-3 py-3 align-top text-slate-300 print:static print:bg-white print:text-slate-700">
+                        <div>{row.departmentName || "Senza reparto"}</div>
+                        <div className="mt-2 text-[11px] text-slate-400 print:text-slate-500">
+                          Manc: {formatDateList(row.missingPresenceDates)}
                         </div>
-                        <div className="mt-1">Assenze: {formatDateList(row.absentDates)}</div>
+                        <div className="mt-1 text-[11px] text-slate-400 print:text-slate-500">
+                          F.P.: {formatDateList(row.extraPresenceDates)}
+                        </div>
+                      </td>
+                      {row.dayCells.map((cell) => (
+                        <td
+                          key={`${row.staffId}:${cell.date}`}
+                          title={cellTitle(cell)}
+                          className="border-b border-white/10 px-1 py-2 text-center align-top"
+                        >
+                          <div
+                            className={`mx-auto flex min-h-[38px] w-[46px] flex-col items-center justify-center rounded-lg border text-[10px] font-semibold ${cellStyle(
+                              cell.status,
+                            )} print:min-h-[30px] print:w-[32px]`}
+                          >
+                            <span>{cell.code || "·"}</span>
+                            {cell.plannedMinutes > 0 ? (
+                              <span className="text-[9px] font-normal opacity-80">
+                                {formatHours(cell.plannedMinutes / 60)}
+                              </span>
+                            ) : null}
+                          </div>
+                        </td>
+                      ))}
+                      <td className="border-b border-white/10 px-3 py-3 text-center font-medium">
+                        {formatHours(row.plannedHours)}
+                      </td>
+                      <td className="border-b border-white/10 px-3 py-3 text-center">
+                        {row.presentDays}
+                      </td>
+                      <td className="border-b border-white/10 px-3 py-3 text-center">
+                        {row.absenceDays}
+                      </td>
+                      <td className="border-b border-white/10 px-3 py-3 text-center">
+                        {row.missingPresenceDays}
+                      </td>
+                      <td className="border-b border-white/10 px-3 py-3 text-center">
+                        {row.extraPresenceDays}
                       </td>
                     </tr>
                   ))}
