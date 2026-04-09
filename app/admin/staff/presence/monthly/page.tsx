@@ -107,21 +107,30 @@ function formatHours(hours: number) {
 
 function cellStyle(status: MonthlyPresenceCell["status"]) {
   if (status === "present") {
-    return "border-emerald-400/30 bg-emerald-500/15 text-emerald-50";
+    return "border-emerald-300/35 bg-emerald-500/18 text-emerald-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]";
   }
   if (status === "outside_plan") {
-    return "border-cyan-400/30 bg-cyan-500/15 text-cyan-50";
+    return "border-cyan-300/35 bg-cyan-500/18 text-cyan-50";
   }
   if (status === "absent") {
-    return "border-slate-400/20 bg-slate-500/15 text-slate-200";
+    return "border-slate-300/20 bg-slate-500/12 text-slate-200";
   }
   if (status === "missing_presence") {
-    return "border-amber-400/30 bg-amber-500/15 text-amber-50";
+    return "border-amber-300/40 bg-amber-500/18 text-amber-50";
   }
   if (status === "conflict") {
-    return "border-rose-400/30 bg-rose-500/15 text-rose-50";
+    return "border-rose-300/40 bg-rose-500/18 text-rose-50";
   }
-  return "border-white/8 bg-black/10 text-slate-500";
+  return "border-white/6 bg-black/5 text-slate-500";
+}
+
+function totalCellClass(side: "pres" | "ass" | "manc" | "fp") {
+  const base =
+    "sticky z-10 border-b border-white/10 bg-[#08141c] px-2 py-3 text-center print:static print:bg-white";
+  if (side === "fp") return `${base} right-0`;
+  if (side === "manc") return `${base} right-[56px]`;
+  if (side === "ass") return `${base} right-[112px]`;
+  return `${base} right-[168px]`;
 }
 
 function cellTitle(cell: MonthlyPresenceCell) {
@@ -458,7 +467,7 @@ export default function StaffPresenceMonthlyPage() {
           </div>
         </div>
 
-        <div className={`${cardClass()} mt-4 overflow-hidden print:overflow-visible`}>
+        <div className={`${cardClass()} mt-4 overflow-visible`}>
           <div className="border-b border-white/10 px-4 py-3 print:hidden">
             <div className="text-sm font-semibold">Tabellino mese</div>
             <div className="mt-1 text-xs text-slate-400">
@@ -473,20 +482,20 @@ export default function StaffPresenceMonthlyPage() {
               Nessun dato mensile utile da mostrare per questo mese.
             </div>
           ) : (
-            <div className="overflow-x-auto print:overflow-visible">
-              <table className="min-w-full border-separate border-spacing-0 text-sm">
+            <div className="overflow-visible">
+              <table className="w-full table-fixed border-separate border-spacing-0 text-sm">
                 <thead>
                   <tr className="bg-white/5 text-xs text-slate-300 print:bg-slate-100 print:text-slate-700">
-                    <th className="sticky left-0 z-20 min-w-[240px] border-b border-white/10 bg-[#0b1821] px-3 py-3 text-left print:static print:bg-slate-100">
+                    <th className="sticky left-0 z-20 w-[208px] border-b border-white/10 bg-[#0b1821] px-3 py-3 text-left print:static print:bg-slate-100">
                       Persona
                     </th>
-                    <th className="sticky left-[240px] z-20 min-w-[120px] border-b border-white/10 bg-[#0b1821] px-3 py-3 text-left print:static print:bg-slate-100">
+                    <th className="sticky left-[208px] z-20 w-[116px] border-b border-white/10 bg-[#0b1821] px-3 py-3 text-left print:static print:bg-slate-100">
                       Reparto
                     </th>
                     {data.monthDays.map((day) => (
                       <th
                         key={day.date}
-                        className="min-w-[54px] border-b border-white/10 px-1 py-2 text-center print:min-w-[34px]"
+                        className="w-[38px] border-b border-white/10 px-0.5 py-2 text-center print:w-[26px]"
                       >
                         <div className="font-semibold text-white print:text-slate-800">
                           {String(day.dayNumber).padStart(2, "0")}
@@ -496,19 +505,19 @@ export default function StaffPresenceMonthlyPage() {
                         </div>
                       </th>
                     ))}
-                    <th className="min-w-[86px] border-b border-white/10 px-3 py-3 text-center">
+                    <th className="sticky right-[224px] z-20 w-[72px] border-b border-white/10 bg-[#0b1821] px-2 py-3 text-center print:static print:bg-slate-100">
                       Ore
                     </th>
-                    <th className="min-w-[70px] border-b border-white/10 px-3 py-3 text-center">
+                    <th className="sticky right-[168px] z-20 w-[56px] border-b border-white/10 bg-[#0b1821] px-2 py-3 text-center print:static print:bg-slate-100">
                       Pres.
                     </th>
-                    <th className="min-w-[70px] border-b border-white/10 px-3 py-3 text-center">
+                    <th className="sticky right-[112px] z-20 w-[56px] border-b border-white/10 bg-[#0b1821] px-2 py-3 text-center print:static print:bg-slate-100">
                       Ass.
                     </th>
-                    <th className="min-w-[70px] border-b border-white/10 px-3 py-3 text-center">
+                    <th className="sticky right-[56px] z-20 w-[56px] border-b border-white/10 bg-[#0b1821] px-2 py-3 text-center print:static print:bg-slate-100">
                       Manc.
                     </th>
-                    <th className="min-w-[70px] border-b border-white/10 px-3 py-3 text-center">
+                    <th className="sticky right-0 z-20 w-[56px] border-b border-white/10 bg-[#0b1821] px-2 py-3 text-center print:static print:bg-slate-100">
                       F.P.
                     </th>
                   </tr>
@@ -544,7 +553,7 @@ export default function StaffPresenceMonthlyPage() {
                           ) : null}
                         </div>
                       </td>
-                      <td className="sticky left-[240px] z-10 border-b border-white/10 bg-[#08141c] px-3 py-3 align-top text-slate-300 print:static print:bg-white print:text-slate-700">
+                      <td className="sticky left-[208px] z-10 border-b border-white/10 bg-[#08141c] px-3 py-3 align-top text-slate-300 print:static print:bg-white print:text-slate-700">
                         <div>{row.departmentName || "Senza reparto"}</div>
                         <div className="mt-2 text-[11px] text-slate-400 print:text-slate-500">
                           Manc: {formatDateList(row.missingPresenceDates)}
@@ -557,35 +566,35 @@ export default function StaffPresenceMonthlyPage() {
                         <td
                           key={`${row.staffId}:${cell.date}`}
                           title={cellTitle(cell)}
-                          className="border-b border-white/10 px-1 py-2 text-center align-top"
+                          className="border-b border-white/10 px-0.5 py-2 text-center align-top"
                         >
                           <div
-                            className={`mx-auto flex min-h-[38px] w-[46px] flex-col items-center justify-center rounded-lg border text-[10px] font-semibold ${cellStyle(
+                            className={`mx-auto flex min-h-[32px] w-[34px] flex-col items-center justify-center rounded-md border text-[9px] font-semibold leading-none ${cellStyle(
                               cell.status,
-                            )} print:min-h-[30px] print:w-[32px]`}
+                            )} print:min-h-[24px] print:w-[22px]`}
                           >
                             <span>{cell.code || "·"}</span>
                             {cell.plannedMinutes > 0 ? (
-                              <span className="text-[9px] font-normal opacity-80">
+                              <span className="mt-0.5 text-[8px] font-normal opacity-75">
                                 {formatHours(cell.plannedMinutes / 60)}
                               </span>
                             ) : null}
                           </div>
                         </td>
                       ))}
-                      <td className="border-b border-white/10 px-3 py-3 text-center font-medium">
+                      <td className="sticky right-[224px] z-10 border-b border-white/10 bg-[#08141c] px-2 py-3 text-center font-medium print:static print:bg-white">
                         {formatHours(row.plannedHours)}
                       </td>
-                      <td className="border-b border-white/10 px-3 py-3 text-center">
+                      <td className={totalCellClass("pres")}>
                         {row.presentDays}
                       </td>
-                      <td className="border-b border-white/10 px-3 py-3 text-center">
+                      <td className={totalCellClass("ass")}>
                         {row.absenceDays}
                       </td>
-                      <td className="border-b border-white/10 px-3 py-3 text-center">
+                      <td className={totalCellClass("manc")}>
                         {row.missingPresenceDays}
                       </td>
-                      <td className="border-b border-white/10 px-3 py-3 text-center">
+                      <td className={totalCellClass("fp")}>
                         {row.extraPresenceDays}
                       </td>
                     </tr>
