@@ -2696,7 +2696,6 @@ export default function AssistantWidget() {
   const handleAssistantTriggerPointerDown: PointerEventHandler<HTMLDivElement> =
     (event) => {
       if (open) return;
-      if (event.pointerType === "mouse") return;
 
       suppressAssistantOpenClickRef.current = false;
       if (assistantLongPressTimerRef.current != null) {
