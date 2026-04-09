@@ -2682,6 +2682,7 @@ export default function AssistantWidget() {
     (event) => {
       if (open) return;
 
+      suppressAssistantOpenClickRef.current = false;
       const origin = clampAssistantFloatingPosition(floatingPosition);
       assistantDragRef.current = {
         pointerId: event.pointerId,
