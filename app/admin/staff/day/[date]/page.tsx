@@ -218,6 +218,19 @@ function formatItDay(iso: string) {
   }
 }
 
+function formatPresenceTime(value: unknown) {
+  const raw = String(value ?? "").trim();
+  if (!raw) return "";
+  try {
+    return new Date(raw).toLocaleTimeString("it-IT", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return "";
+  }
+}
+
 function suggestDeptHeadcount(deptName: string, expectedPax: number) {
   const text = deptName.trim().toLowerCase();
   if (
@@ -1855,6 +1868,9 @@ export default function StaffDayPlannerPage() {
               <div className="mt-1 text-sm font-semibold text-white">
                 {plannedActualInsight.summary}
               </div>
+              <div className="mt-2 text-xs text-white/75">
+                Leggi prima i mancanti sul piano, poi gli assenti previsti e solo dopo i presenti fuori piano.
+              </div>
             </div>
 
             <div className="flex flex-wrap gap-2 text-xs">
@@ -2307,6 +2323,14 @@ export default function StaffDayPlannerPage() {
                       const noraEntryForPerson =
                         noraAssist?.entries.find((entry) => entry.staffId === p.id) ?? null;
                       const isNoraSuggested = !!noraEntryForPerson && !hasAssignedShift;
+                      const presenceRow =
+                        checkins.find(
+                          (row) => String((row as AnyRow).staff_id ?? "") === p.id,
+                        ) ?? null;
+                      const presentAt = formatPresenceTime(
+                        (presenceRow as AnyRow | null)?.check_in_at,
+                      );
+                      const hasPresenceConflict = !!absence && isPresent;
 
                       const isBusy0 =
                         busyKey === `${p.id}:0` ||
@@ -2522,7 +2546,7 @@ export default function StaffDayPlannerPage() {
                                 )}
 
                                 {isPresent && (
-                                  <div className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-100">
+                                  <div className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-100">
                                     <CheckCircle2 className="h-3.5 w-3.5" />{" "}
                                     Presente
                                   </div>
@@ -2539,11 +2563,22 @@ export default function StaffDayPlannerPage() {
                                     Assente
                                   </div>
                                 )}
+
+                                {hasPresenceConflict && (
+                                  <div className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-500/10 px-2 py-0.5 text-xs text-amber-100">
+                                    Verifica presenza vs assenza
+                                  </div>
+                                )}
                               </div>
 
                               <div className="text-xs text-slate-400">
                                 Ruolo base: {baseRole}
                               </div>
+                              {isPresent && presentAt ? (
+                                <div className="mt-1 text-xs text-emerald-100/85">
+                                  Segnata alle {presentAt}
+                                </div>
+                              ) : null}
                               {noraEntryForPerson ? (
                                 <div className="mt-1 text-xs text-slate-300">
                                   Nora: {noraEntryForPerson.role} ·{" "}
@@ -2560,13 +2595,17 @@ export default function StaffDayPlannerPage() {
                                 onClick={() =>
                                   toggleStaffPresence(p.id, !isPresent)
                                 }
-                                disabled={!!absence || isBusyPresence || busyKey != null}
+                                disabled={
+                                  (!isPresent && !!absence) ||
+                                  isBusyPresence ||
+                                  busyKey != null
+                                }
                                 className={cx(
                                   "rounded-xl border px-3 py-2 text-sm inline-flex items-center gap-2",
                                   isPresent
                                     ? "border-rose-400/25 bg-rose-500/10 text-rose-100 hover:bg-rose-500/15"
                                     : "border-emerald-400/25 bg-emerald-500/10 text-emerald-100 hover:bg-emerald-500/15",
-                                  (!!absence || isBusyPresence || busyKey != null) &&
+                                  (((!isPresent && !!absence) || isBusyPresence || busyKey != null)) &&
                                     "opacity-60 cursor-not-allowed",
                                 )}
                                 title={
@@ -2576,7 +2615,7 @@ export default function StaffDayPlannerPage() {
                                 }
                               >
                                 <CheckCircle2 className="h-4 w-4" />
-                                {isPresent ? "Togli presenza" : "Segna presente"}
+                                {isPresent ? "Annulla presenza" : "Segna presente"}
                               </button>
 
                               <button
