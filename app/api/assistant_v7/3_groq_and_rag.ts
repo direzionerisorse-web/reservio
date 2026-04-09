@@ -97,6 +97,9 @@ import { callGroqChat } from "./assistant_groq_chat";
 import {
   buildGroundedOperationalNaturalAnswer,
 } from "./assistant_operational_answer_shaping";
+import {
+  buildClarificationContinuationBias,
+} from "./assistant_clarification_continuation";
 
 import { normalizeUserMessageForBrain } from "./assistant_brain_message_utils";
 import type {
@@ -2578,25 +2581,18 @@ export async function processUserMessageWithGroqBrain(
       voiceMemory: localOperationalVoiceMemory,
     });
 
+  const clarificationContinuationBias = buildClarificationContinuationBias({
+    consumedClarification: consumedOperationalClarification,
+    isReservationIntentNow,
+  });
+
   const lightOperationalLaneBias = buildLightOperationalLaneBias({
     activeFlowType: activeFlowAtStart?.type || null,
     followUpContext: lightOperationalFollowUpContext,
     currentLane: unified.responseLaneDecision.lane,
     shouldPreferOperationalReplyFromBrain,
     isReservationIntentNow,
-    consumedClarification:
-      consumedOperationalClarification?.consumed &&
-      !isReservationIntentNow
-        ? {
-            activeFlowType:
-              consumedOperationalClarification.continuityContext.activeFlowType,
-            consumedKind: consumedOperationalClarification.consumedKind,
-            matchedSignals:
-              consumedOperationalClarification.continuityContext
-                .matchedSignals || [],
-            sameTurn: true,
-          }
-        : null,
+    consumedClarification: clarificationContinuationBias.laneBiasInput,
   });
 
   const effectiveOperationalResponseLane =
@@ -2627,7 +2623,7 @@ export async function processUserMessageWithGroqBrain(
 
   const shouldDeEmphasizeDocsForLightOperationalFollowUp =
     !!lightOperationalFollowUpContext?.shouldForceContinuity ||
-    !!consumedOperationalClarification?.consumed ||
+    clarificationContinuationBias.shouldDeEmphasizeDocs ||
     taskStateDetourShieldActive;
 
   const promptDocsContextText =
@@ -2662,6 +2658,7 @@ export async function processUserMessageWithGroqBrain(
     unified.responseLanePromptDirective,
     lightOperationalFollowUpContext?.promptBlock || "",
     targetedOperationalClarificationPromptBlock,
+    clarificationContinuationBias.promptBlock,
     lightOperationalContinuationPromptBlock,
     operationalAnswerGrounding.promptBlock,
     ...rightHemispherePromptPayload.promptRagBlocks,
@@ -3313,20 +3310,9 @@ export async function processUserMessageWithGroqBrain(
       interlocutorAdaptation,
       allowDocsStyle: effectiveOperationalResponseLane === "docs_help_reply",
       postClarificationConsume:
-        consumedOperationalClarification?.consumed &&
-        !isReservationIntentNow &&
-        lightOperationalLaneBias?.meta.biasReason ===
-          "strong_consumed_operational_clarification_bias"
-          ? {
-              activeFlowType:
-                consumedOperationalClarification.continuityContext
-                  .activeFlowType,
-              consumedKind: consumedOperationalClarification.consumedKind,
-              matchedSignals:
-                consumedOperationalClarification.continuityContext
-                  .matchedSignals || [],
-              strongMatch: true,
-            }
+        clarificationContinuationBias.shapingInput &&
+        lightOperationalLaneBias?.meta.biasApplied
+          ? clarificationContinuationBias.shapingInput
           : null,
       isReservationIntentNow,
       userMessage: normalizedUserMessage,
@@ -3561,4 +3547,5 @@ export async function processUserMessageWithGroqBrain(
       .join("\n\n"),
     rawModelResponse: modelJson ?? modelContent,
   };
-}
+} 
+

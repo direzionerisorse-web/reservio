@@ -19,15 +19,8 @@ import type {
   NoraInterlocutorAdaptation,
 } from "./assistant_interlocutor_adaptation";
 import type {
-  LightOperationalFlowType,
-} from "./assistant_light_operational_flow";
-
-type StrongConsumedOperationalClarificationForShaping = {
-  activeFlowType: LightOperationalFlowType;
-  consumedKind: string;
-  matchedSignals: string[];
-  strongMatch: boolean;
-};
+  StrongConsumedOperationalClarificationForShaping,
+} from "./assistant_clarification_continuation";
 
 function normalizeOperationalAnswerText(input: unknown) {
   return String(input || "")
