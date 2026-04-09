@@ -32,9 +32,64 @@ function isAffirmativeContinuation(text: string): boolean {
   );
 }
 
+function hasStaffPlanningOperationalDraft(taskState: NoraTaskStateV1) {
+  const liveDemand =
+    taskState.collectedFacts.liveDemand &&
+    typeof taskState.collectedFacts.liveDemand === "object"
+      ? (taskState.collectedFacts.liveDemand as Record<string, unknown>)
+      : null;
+  if (!liveDemand) return false;
+
+  return !!(
+    (liveDemand.staffingDraft && typeof liveDemand.staffingDraft === "object") ||
+    (liveDemand.writeAssistPlan &&
+      typeof liveDemand.writeAssistPlan === "object") ||
+    (liveDemand.finalPlanDecision &&
+      typeof liveDemand.finalPlanDecision === "object")
+  );
+}
+
+function isBlockingPendingQuestion(taskState: NoraTaskStateV1, questionKey: string) {
+  if (taskState.taskKind === "staff_planning") {
+    if (questionKey === "department_optional") return false;
+
+    if (questionKey === "service_moment") {
+      return !(
+        taskState.entityRef?.serviceMoment === "lunch" ||
+        taskState.entityRef?.serviceMoment === "dinner" ||
+        taskState.entityRef?.serviceMoment === "full_day" ||
+        hasStaffPlanningOperationalDraft(taskState)
+      );
+    }
+
+    if (questionKey === "planning_basis") {
+      return !(
+        taskState.collectedFacts.planningBasis === "booked" ||
+        taskState.collectedFacts.planningBasis === "standard" ||
+        hasStaffPlanningOperationalDraft(taskState)
+      );
+    }
+
+    if (questionKey === "timeframe") {
+      return !(
+        taskState.entityRef?.timeframe === "today" ||
+        taskState.entityRef?.timeframe === "tomorrow" ||
+        taskState.entityRef?.timeframe === "week" ||
+        typeof taskState.entityRef?.date === "string"
+      );
+    }
+  }
+
+  if (taskState.taskKind === "restaurant_setup" && questionKey === "setup_next_block") {
+    return false;
+  }
+
+  return true;
+}
+
 function buildPromptBlock(taskState: NoraTaskStateV1) {
   const primaryPendingQuestion = taskState.pendingQuestions.find(
-    (question) => question.required,
+    (question) => question.required && isBlockingPendingQuestion(taskState, question.key),
   );
   const missingSignalLine = primaryPendingQuestion
     ? `- segnale_mancante_prioritario: ${primaryPendingQuestion.key}`
@@ -65,7 +120,8 @@ export function buildTaskStateDecisionBias(args: {
   if (!text) return null;
 
   const requiredPendingQuestion = taskState.pendingQuestions.find(
-    (question) => question.required,
+    (question) =>
+      question.required && isBlockingPendingQuestion(taskState, question.key),
   );
 
   const shouldForce =

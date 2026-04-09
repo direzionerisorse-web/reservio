@@ -1148,7 +1148,7 @@ function buildStaffPlanningContinuationAnswer(taskState: NoraTaskStateV1): strin
     ? `Restiamo sui turni: ho gia in mano ${summary}.`
     : "Restiamo sui turni.";
 
-  if (taskState.pendingQuestions.length > 0) {
+  if (taskState.nextUsefulAction.kind === "ask") {
     return [
       lead,
       liveDemandLine,
@@ -1158,7 +1158,7 @@ function buildStaffPlanningContinuationAnswer(taskState: NoraTaskStateV1): strin
       draftLine,
       planDecisionLine,
       writeAssistLine,
-      taskState.pendingQuestions[0].question,
+      taskState.nextUsefulAction.label,
     ]
       .filter(Boolean)
       .join(" ");
@@ -1191,8 +1191,8 @@ function buildRestaurantSetupContinuationAnswer(taskState: NoraTaskStateV1): str
   const summary = buildRestaurantSetupStateSummary(taskState);
   const lead = `Restiamo sul setup del ristorante: il blocco aperto e ${summary}.`;
 
-  if (taskState.pendingQuestions.length > 0) {
-    return `${lead} ${taskState.pendingQuestions[0].question}`;
+  if (taskState.nextUsefulAction.kind === "ask") {
+    return `${lead} ${taskState.nextUsefulAction.label}`;
   }
 
   return `${lead} ${taskState.nextUsefulAction.label}`;

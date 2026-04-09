@@ -18,6 +18,77 @@ function buildStaffPlanningTarget(taskState: NoraTaskStateV1) {
   return taskState.entityRef?.timeframe === "tomorrow" ? "staff?day=tomorrow" : "staff";
 }
 
+function hasStaffPlanningOperationalDraft(taskState: NoraTaskStateV1) {
+  const liveDemand =
+    taskState.collectedFacts.liveDemand &&
+    typeof taskState.collectedFacts.liveDemand === "object"
+      ? (taskState.collectedFacts.liveDemand as Record<string, unknown>)
+      : null;
+  if (!liveDemand) return false;
+
+  const staffingDraft =
+    liveDemand.staffingDraft && typeof liveDemand.staffingDraft === "object"
+      ? (liveDemand.staffingDraft as Record<string, unknown>)
+      : null;
+  const writeAssistPlan =
+    liveDemand.writeAssistPlan && typeof liveDemand.writeAssistPlan === "object"
+      ? (liveDemand.writeAssistPlan as Record<string, unknown>)
+      : null;
+  const finalPlanDecision =
+    liveDemand.finalPlanDecision && typeof liveDemand.finalPlanDecision === "object"
+      ? (liveDemand.finalPlanDecision as Record<string, unknown>)
+      : null;
+
+  return !!(staffingDraft || writeAssistPlan || finalPlanDecision);
+}
+
+function canAbsorbPendingQuestion(taskState: NoraTaskStateV1, questionKey: string) {
+  if (taskState.taskKind === "staff_planning") {
+    if (questionKey === "department_optional") return true;
+
+    if (questionKey === "service_moment") {
+      return (
+        taskState.entityRef?.serviceMoment === "lunch" ||
+        taskState.entityRef?.serviceMoment === "dinner" ||
+        taskState.entityRef?.serviceMoment === "full_day" ||
+        hasStaffPlanningOperationalDraft(taskState)
+      );
+    }
+
+    if (questionKey === "planning_basis") {
+      return (
+        taskState.collectedFacts.planningBasis === "booked" ||
+        taskState.collectedFacts.planningBasis === "standard" ||
+        hasStaffPlanningOperationalDraft(taskState)
+      );
+    }
+
+    if (questionKey === "timeframe") {
+      return (
+        taskState.entityRef?.timeframe === "today" ||
+        taskState.entityRef?.timeframe === "tomorrow" ||
+        taskState.entityRef?.timeframe === "week" ||
+        typeof taskState.entityRef?.date === "string"
+      );
+    }
+  }
+
+  if (taskState.taskKind === "restaurant_setup") {
+    if (questionKey === "setup_next_block") return true;
+  }
+
+  return false;
+}
+
+function getFirstBlockingQuestion(taskState: NoraTaskStateV1) {
+  return (
+    taskState.pendingQuestions.find(
+      (question) =>
+        question.required && !canAbsorbPendingQuestion(taskState, question.key),
+    ) || null
+  );
+}
+
 export function resolveTaskStateRuntimeAction(args: {
   taskState: NoraTaskStateV1;
   uiContext?: AssistantUiContext | null;
@@ -28,14 +99,14 @@ export function resolveTaskStateRuntimeAction(args: {
 } {
   const taskState = args.taskState;
   const alreadyOnStaffSchedule = isOnStaffSchedule(args.uiContext);
-  const firstRequiredQuestion = taskState.pendingQuestions.find((question) => question.required);
+  const firstBlockingQuestion = getFirstBlockingQuestion(taskState);
 
-  if (firstRequiredQuestion) {
+  if (firstBlockingQuestion) {
     const ensuredAskAction: NoraTaskNextUsefulAction = {
       kind: "ask",
-      label: firstRequiredQuestion.question,
+      label: firstBlockingQuestion.question,
       payload: {
-        questionKey: firstRequiredQuestion.key,
+        questionKey: firstBlockingQuestion.key,
       },
     };
 
@@ -45,7 +116,7 @@ export function resolveTaskStateRuntimeAction(args: {
         nextUsefulAction: ensuredAskAction,
       },
       action: { type: "none" },
-      reason: `runtime_ask_${firstRequiredQuestion.key}`,
+      reason: `runtime_ask_${firstBlockingQuestion.key}`,
     };
   }
 
