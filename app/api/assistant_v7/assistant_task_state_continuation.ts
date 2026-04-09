@@ -1,0 +1,73 @@
+import type { NoraTaskStateV1 } from "./assistant_task_state";
+
+export type TaskStateContinuationBias = {
+  shouldBiasLane: boolean;
+  shouldDeEmphasizeDocs: boolean;
+  preferredLane: "local_operational_reply" | "director_operational_reply";
+  promptBlock: string;
+  shapingLead: string;
+  reason: string;
+};
+
+function buildTaskStatePromptBlock(taskState: NoraTaskStateV1) {
+  const taskSummary =
+    taskState.taskKind === "staff_planning"
+      ? "task turni e copertura staff"
+      : taskState.taskKind === "restaurant_setup"
+        ? "task setup ristorante"
+        : taskState.taskKind === "staff_add_member"
+          ? "task inserimento membro staff"
+          : "task operativo aperto";
+
+  const currentStep = String(taskState.currentStep || "").trim();
+  const nextAction = String(taskState.nextUsefulAction.label || "").trim();
+
+  return [
+    "CONTINUITA_TASK_STATE_ATTIVO:",
+    `- task_aperto: ${taskSummary}`,
+    currentStep ? `- step_corrente: ${currentStep}` : "",
+    nextAction ? `- prossimo_passo_utile: ${nextAction}` : "",
+    "- Il task state aperto va trattato come vincolo forte di continuità.",
+    "- Non tornare a risposta generica, docs o panoramica piatta se il task è ancora vivo.",
+    "- Rispondi come prosecuzione del task operativo già aperto.",
+    "- Mantieni priorità e prossima azione coerenti con il task state attivo.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+function buildTaskStateShapingLead(taskState: NoraTaskStateV1) {
+  if (taskState.taskKind === "staff_planning") {
+    return "Restando sul piano staff già aperto, chiudiamo il passo utile adesso.";
+  }
+
+  if (taskState.taskKind === "restaurant_setup") {
+    return "Restando sul setup già aperto, chiudiamo il blocco operativo giusto.";
+  }
+
+  if (taskState.taskKind === "staff_add_member") {
+    return "Restando sull'inserimento staff già aperto, chiudiamo il prossimo passo utile.";
+  }
+
+  return "Restando sul task operativo già aperto, chiudiamo il prossimo passo utile.";
+}
+
+export function buildTaskStateContinuationBias(args: {
+  taskState?: NoraTaskStateV1 | null;
+  detourShieldActive?: boolean;
+}): TaskStateContinuationBias | null {
+  const taskState = args.taskState ?? null;
+  if (!taskState || !args.detourShieldActive) return null;
+
+  return {
+    shouldBiasLane: true,
+    shouldDeEmphasizeDocs: true,
+    preferredLane:
+      taskState.taskKind === "staff_planning"
+        ? "local_operational_reply"
+        : "local_operational_reply",
+    promptBlock: buildTaskStatePromptBlock(taskState),
+    shapingLead: buildTaskStateShapingLead(taskState),
+    reason: `task_state_${taskState.taskKind}_continuation_bias`,
+  };
+}

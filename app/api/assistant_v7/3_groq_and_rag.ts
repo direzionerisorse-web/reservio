@@ -149,6 +149,9 @@ import {
   readTaskState,
   shouldProtectTaskStateFromDetours,
 } from "./assistant_task_state";
+import {
+  buildTaskStateContinuationBias,
+} from "./assistant_task_state_continuation";
 import { enrichStaffPlanningTaskStateWithLiveDemand } from "./assistant_staff_planning_task_bridge";
 import { buildThreadLockDecision } from "./assistant_thread_lock";
 
@@ -1628,6 +1631,10 @@ export async function processUserMessageWithGroqBrain(
     parsed,
     uiContext,
   });
+  const taskStateContinuationBias = buildTaskStateContinuationBias({
+    taskState: activeTaskState,
+    detourShieldActive: taskStateDetourShieldActive,
+  });
 
   const previousUserMessage = conversationState.lastUserMessage || "";
   conversationState.lastUserMessage = normalizedUserMessage;
@@ -2596,21 +2603,26 @@ export async function processUserMessageWithGroqBrain(
   });
 
   const effectiveOperationalResponseLane =
+    taskStateContinuationBias?.preferredLane ||
     lightOperationalLaneBias?.preferredLane ||
     unified.responseLaneDecision.lane;
 
   const effectiveOperationalResponseLaneReason =
-    lightOperationalLaneBias?.meta.biasApplied
-      ? `${unified.responseLaneDecision.reason} + ${lightOperationalLaneBias.meta.biasReason}`
+    taskStateContinuationBias?.shouldBiasLane
+      ? `${unified.responseLaneDecision.reason} + ${taskStateContinuationBias.reason}`
+      : lightOperationalLaneBias?.meta.biasApplied
+        ? `${unified.responseLaneDecision.reason} + ${lightOperationalLaneBias.meta.biasReason}`
       : unified.responseLaneDecision.reason;
 
   const shouldForceGroundedOperationalAnswer =
     operationalAnswerGrounding.shouldUse &&
     !isReservationIntentNow &&
     (shouldPreferOperationalReplyFromBrain ||
+      !!taskStateContinuationBias?.shouldBiasLane ||
       !!lightOperationalLaneBias?.shouldBiasLane) &&
     (operationalSituationalQuestion ||
       brainDecision.shouldPreferOperationalReply ||
+      !!taskStateContinuationBias?.shouldBiasLane ||
       !!lightOperationalLaneBias?.shouldBiasShaping) &&
     (effectiveOperationalResponseLane === "local_operational_reply" ||
       effectiveOperationalResponseLane === "director_operational_reply");
@@ -2624,6 +2636,7 @@ export async function processUserMessageWithGroqBrain(
   const shouldDeEmphasizeDocsForLightOperationalFollowUp =
     !!lightOperationalFollowUpContext?.shouldForceContinuity ||
     clarificationContinuationBias.shouldDeEmphasizeDocs ||
+    !!taskStateContinuationBias?.shouldDeEmphasizeDocs ||
     taskStateDetourShieldActive;
 
   const promptDocsContextText =
@@ -2659,6 +2672,7 @@ export async function processUserMessageWithGroqBrain(
     lightOperationalFollowUpContext?.promptBlock || "",
     targetedOperationalClarificationPromptBlock,
     clarificationContinuationBias.promptBlock,
+    taskStateContinuationBias?.promptBlock || "",
     lightOperationalContinuationPromptBlock,
     operationalAnswerGrounding.promptBlock,
     ...rightHemispherePromptPayload.promptRagBlocks,
@@ -3314,6 +3328,7 @@ export async function processUserMessageWithGroqBrain(
         lightOperationalLaneBias?.meta.biasApplied
           ? clarificationContinuationBias.shapingInput
           : null,
+      taskStateLead: taskStateContinuationBias?.shapingLead || null,
       isReservationIntentNow,
       userMessage: normalizedUserMessage,
     });
@@ -3340,6 +3355,7 @@ export async function processUserMessageWithGroqBrain(
       interlocutorAdaptation,
       allowDocsStyle: effectiveOperationalResponseLane === "docs_help_reply",
       postClarificationConsume: null,
+      taskStateLead: taskStateContinuationBias?.shapingLead || null,
       isReservationIntentNow,
       userMessage: normalizedUserMessage,
     }).answer;

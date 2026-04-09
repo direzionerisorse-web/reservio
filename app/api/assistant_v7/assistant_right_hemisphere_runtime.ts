@@ -127,6 +127,7 @@ export function applyRightHemisphereRefinement(args: {
   interlocutorAdaptation?: NoraInterlocutorAdaptation | null;
   allowDocsStyle?: boolean;
   postClarificationConsume?: PostClarificationConsumeLike | null;
+  taskStateLead?: string | null;
   isReservationIntentNow?: boolean;
   userMessage?: string;
 }) {
@@ -234,6 +235,7 @@ export function applyRightHemisphereRefinement(args: {
       interlocutorAdaptation: args.interlocutorAdaptation,
       allowDocsStyle: args.allowDocsStyle,
       postClarificationConsume: args.postClarificationConsume,
+      taskStateLead: args.taskStateLead ?? null,
     });
 
     return {

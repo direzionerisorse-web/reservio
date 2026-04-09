@@ -540,12 +540,14 @@ export function buildGroundedOperationalNaturalAnswer(args: {
   uiContext?: AssistantUiContext | null;
   interlocutorAdaptation?: NoraInterlocutorAdaptation | null;
   postClarificationConsume?: StrongConsumedOperationalClarificationForShaping | null;
+  taskStateLead?: string | null;
 }) {
   const grounding = args.grounding;
   const uiContext = sanitizeUiContext(args.uiContext ?? null);
   const postClarificationLead = buildShortPostClarificationLead(
     args.postClarificationConsume ?? null,
   );
+  const taskStateLead = ensureSentence(args.taskStateLead);
 
   const priorityLevel = grounding.priorityLevel;
   const focusKind = grounding.focusKind;
@@ -613,7 +615,7 @@ export function buildGroundedOperationalNaturalAnswer(args: {
   const afterThisLine = buildAfterThisLine({ grounding });
 
   const baseAnswer = [
-    postClarificationLead,
+    taskStateLead || postClarificationLead,
     openingLine,
     priorityFrameLine,
     contextLine,
@@ -638,6 +640,7 @@ export function shapeGroundedOperationalFinalAnswer(args: {
   forceLocalGroundedAnswer?: boolean;
   interlocutorAdaptation?: NoraInterlocutorAdaptation | null;
   postClarificationConsume?: StrongConsumedOperationalClarificationForShaping | null;
+  taskStateLead?: string | null;
   allowDocsStyle?: boolean;
 }) {
   const modelAnswer = String(args.modelAnswer || "").trim();
@@ -661,6 +664,7 @@ export function shapeGroundedOperationalFinalAnswer(args: {
     uiContext: args.uiContext,
     interlocutorAdaptation: args.interlocutorAdaptation ?? null,
     postClarificationConsume: args.postClarificationConsume ?? null,
+    taskStateLead: args.taskStateLead ?? null,
   });
 
   if (args.forceLocalGroundedAnswer) {
