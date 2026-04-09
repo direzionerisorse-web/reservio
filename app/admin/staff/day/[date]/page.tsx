@@ -305,6 +305,26 @@ function noraSourceModeLabel(mode: NoraDeptAssist["sourceMode"]) {
   return "Base interna";
 }
 
+function coverageLabel(
+  coverage?: "full_block" | "opening" | "peak" | "closing",
+) {
+  if (coverage === "opening") return "apertura";
+  if (coverage === "peak") return "picco";
+  if (coverage === "closing") return "chiusura";
+  return "blocco unico";
+}
+
+function sourceDetailLabel(
+  sourceDetail?:
+    | "preserved_assignment"
+    | "matched_available_staff"
+    | "role_area_inferred",
+) {
+  if (sourceDetail === "preserved_assignment") return "gia coerente nel piano";
+  if (sourceDetail === "role_area_inferred") return "area gia coerente";
+  return "persona coerente disponibile";
+}
+
 export default function StaffDayPlannerPage() {
   const params = useParams();
   const router = useRouter();
@@ -1689,17 +1709,25 @@ export default function StaffDayPlannerPage() {
                 <div className="mt-1 text-sm font-semibold text-white">
                   {pendingNoraApply.deptName}
                 </div>
-                <div className="mt-1 text-sm text-cyan-50/90">
-                  {pendingNoraApply.willApplyCount} righe da scrivere ·{" "}
-                  {pendingNoraApply.skippedCount} saltate ·{" "}
-                  {pendingNoraApply.fallbackCount} fallback ·{" "}
-                  {pendingNoraApply.uncoveredCount} buchi residui
-                </div>
                 <div className="mt-1 text-xs text-cyan-100/70">
                   {pendingNoraApply.strongCount} match forti applicabili
                   {safeApply
                     ? " · safe apply attivo"
                     : " · safe apply disattivato"}
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2 text-xs">
+                  <div className="rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-emerald-100">
+                    {pendingNoraApply.willApplyCount} da scrivere
+                  </div>
+                  <div className="rounded-full border border-slate-400/20 bg-white/5 px-3 py-1 text-slate-200">
+                    {pendingNoraApply.skippedCount} gia coperti
+                  </div>
+                  <div className="rounded-full border border-amber-400/30 bg-amber-500/10 px-3 py-1 text-amber-100">
+                    {pendingNoraApply.fallbackCount} da confermare
+                  </div>
+                  <div className="rounded-full border border-rose-400/25 bg-rose-500/10 px-3 py-1 text-rose-100">
+                    {pendingNoraApply.uncoveredCount} scoperti
+                  </div>
                 </div>
               </div>
 
@@ -1768,15 +1796,14 @@ export default function StaffDayPlannerPage() {
                     </div>
                     <div className="mt-1 text-xs text-slate-300">
                       {line.role}
-                      {line.blockLabel ? ` · ${line.blockLabel}` : ""}
-                      {line.coverage ? ` · ${line.coverage}` : ""}
+                      {line.coverage ? ` · ${coverageLabel(line.coverage)}` : ""}
                       {" · "}
                       {line.startTime} - {line.endTime}
                     </div>
                     <div className="mt-1 text-xs text-slate-400">
                       {line.status === "skip_existing"
                         ? "Saltato per safe apply: turno gia presente."
-                        : `${line.reason}${line.sourceDetail ? ` · ${line.sourceDetail}` : ""}`}
+                        : `${line.reason}${line.sourceDetail ? ` · ${sourceDetailLabel(line.sourceDetail)}` : ""}`}
                     </div>
                   </div>
                 ))}
@@ -1851,6 +1878,21 @@ export default function StaffDayPlannerPage() {
                         {headcount} persone · {presentCount} presenti ·{" "}
                         {inTurnoCount} in turno
                       </div>
+                      {noraAssist ? (
+                        <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
+                          <span className="rounded-full border border-emerald-400/20 bg-emerald-500/10 px-2 py-0.5 text-emerald-100">
+                            {noraAssist.alreadyAssigned} gia assegnati
+                          </span>
+                          <span className="rounded-full border border-cyan-400/20 bg-cyan-500/10 px-2 py-0.5 text-cyan-100">
+                            {noraAssist.entries.length} pronti Nora
+                          </span>
+                          {noraAssist.needed > noraAssist.entries.length ? (
+                            <span className="rounded-full border border-amber-400/20 bg-amber-500/10 px-2 py-0.5 text-amber-100">
+                              {noraAssist.needed - noraAssist.entries.length} scoperti
+                            </span>
+                          ) : null}
+                        </div>
+                      ) : null}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
@@ -1960,7 +2002,7 @@ export default function StaffDayPlannerPage() {
                       <div className="mt-1 text-sm text-white/85">
                         {noraAssist.previewSummary}
                       </div>
-                      <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
+                      <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-4">
                         <div className="rounded-xl border border-white/10 bg-black/10 px-3 py-2">
                           <div className="text-[11px] uppercase tracking-[0.14em] text-slate-400">
                             Fascia Obiettivo
@@ -1975,6 +2017,22 @@ export default function StaffDayPlannerPage() {
                           </div>
                           <div className="mt-1 text-sm text-white">
                             {noraAssist.targetRoleLabel}
+                          </div>
+                        </div>
+                        <div className="rounded-xl border border-white/10 bg-black/10 px-3 py-2">
+                          <div className="text-[11px] uppercase tracking-[0.14em] text-slate-400">
+                            Pronti Ora
+                          </div>
+                          <div className="mt-1 text-sm text-white">
+                            {noraAssist.entries.length}
+                          </div>
+                        </div>
+                        <div className="rounded-xl border border-white/10 bg-black/10 px-3 py-2">
+                          <div className="text-[11px] uppercase tracking-[0.14em] text-slate-400">
+                            Scoperti
+                          </div>
+                          <div className="mt-1 text-sm text-white">
+                            {Math.max(0, noraAssist.needed - noraAssist.entries.length)}
                           </div>
                         </div>
                       </div>
@@ -2005,8 +2063,7 @@ export default function StaffDayPlannerPage() {
                               </div>
                               <div className="mt-1 text-xs text-slate-300">
                                 {entry.role}
-                                {entry.blockLabel ? ` · ${entry.blockLabel}` : ""}
-                                {entry.coverage ? ` · ${entry.coverage}` : ""}
+                                {entry.coverage ? ` · ${coverageLabel(entry.coverage)}` : ""}
                                 {" · "}
                                 {entry.startTime} - {entry.endTime}
                                 {entry.areaId ? " · area preset" : ""}
@@ -2014,7 +2071,7 @@ export default function StaffDayPlannerPage() {
                               <div className="mt-1 text-xs text-slate-400">
                                 {entry.reason}
                                 {entry.sourceDetail
-                                  ? ` · ${entry.sourceDetail}`
+                                  ? ` · ${sourceDetailLabel(entry.sourceDetail)}`
                                   : ""}
                               </div>
                             </div>
@@ -2044,6 +2101,22 @@ export default function StaffDayPlannerPage() {
 
                       const a0 = findAssignment(p.id, 0);
                       const a1 = findAssignment(p.id, 1);
+                      const hasTurno0 =
+                        !!a0 &&
+                        minutesBetween(
+                          toHHMM(a0.start_time ?? "00:00"),
+                          toHHMM(a0.end_time ?? "00:00"),
+                        ) > 0;
+                      const hasTurno1 =
+                        !!a1 &&
+                        minutesBetween(
+                          toHHMM(a1.start_time ?? "00:00"),
+                          toHHMM(a1.end_time ?? "00:00"),
+                        ) > 0;
+                      const hasAssignedShift = hasTurno0 || hasTurno1;
+                      const noraEntryForPerson =
+                        noraAssist?.entries.find((entry) => entry.staffId === p.id) ?? null;
+                      const isNoraSuggested = !!noraEntryForPerson && !hasAssignedShift;
 
                       const isBusy0 =
                         busyKey === `${p.id}:0` ||
@@ -2243,6 +2316,18 @@ export default function StaffDayPlannerPage() {
                                   {p.display_name}
                                 </div>
 
+                                {hasAssignedShift && (
+                                  <div className="inline-flex items-center gap-1 rounded-full border border-cyan-400/25 bg-cyan-500/10 px-2 py-0.5 text-xs text-cyan-100">
+                                    Gia assegnato
+                                  </div>
+                                )}
+
+                                {isNoraSuggested && (
+                                  <div className="inline-flex items-center gap-1 rounded-full border border-amber-400/25 bg-amber-500/10 px-2 py-0.5 text-xs text-amber-100">
+                                    Bozza Nora
+                                  </div>
+                                )}
+
                                 {isPresent && (
                                   <div className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-100">
                                     <CheckCircle2 className="h-3.5 w-3.5" />{" "}
@@ -2260,6 +2345,15 @@ export default function StaffDayPlannerPage() {
                               <div className="text-xs text-slate-400">
                                 Ruolo base: {baseRole}
                               </div>
+                              {noraEntryForPerson ? (
+                                <div className="mt-1 text-xs text-slate-300">
+                                  Nora: {noraEntryForPerson.role} ·{" "}
+                                  {noraEntryForPerson.startTime} - {noraEntryForPerson.endTime}
+                                  {noraEntryForPerson.coverage
+                                    ? ` · ${coverageLabel(noraEntryForPerson.coverage)}`
+                                    : ""}
+                                </div>
+                              ) : null}
                             </div>
 
                             <div className="flex items-center gap-2">
