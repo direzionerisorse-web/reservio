@@ -367,6 +367,16 @@ function deptTintClasses(name: string) {
   return picks[h % picks.length];
 }
 
+function weekCellStateLabel(args: {
+  absentKind?: string | null;
+  ranges: string[];
+}) {
+  if (args.absentKind) return "assente";
+  if (args.ranges.length >= 2) return "coperto";
+  if (args.ranges.length === 1) return "presidio";
+  return "scoperto";
+}
+
 async function probeFirstWorkingColumn(
   table: string,
   candidates: string[],
@@ -1225,6 +1235,18 @@ th, td { padding: 6px 8px !important; }
                 <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/70">
                   Nora · Lettura Operativa
                 </div>
+                <div className="mt-2 flex flex-wrap gap-2 text-xs">
+                  <div className="rounded-full border border-white/10 bg-black/10 px-3 py-1 text-white">
+                    Giorno forte · {noraWeeklyInsight.focusLabel}
+                  </div>
+                  <div className="rounded-full border border-white/10 bg-black/10 px-3 py-1 text-white/90">
+                    {noraWeeklyInsight.decisionMode === "needs_director_confirmation"
+                      ? "Richiede conferma"
+                      : noraWeeklyInsight.decisionMode === "close_with_hold"
+                        ? "Chiudi con margine"
+                        : "Chiudibile ora"}
+                  </div>
+                </div>
                 <div className="mt-1 text-sm font-semibold text-white">
                   {noraWeeklyInsight.summary}
                 </div>
@@ -1297,6 +1319,42 @@ th, td { padding: 6px 8px !important; }
               const people = staffByDept.get(deptId) ?? [];
               const open = expandedDepts[deptId] ?? true;
               const tint = deptTintClasses(deptName);
+              const deptDayStates = dayKeys.map((dk) => {
+                let covered = 0;
+                let absent = 0;
+                for (const p of people) {
+                  const absentKind = isAbsentOnDay(p.id, dk);
+                  if (absentKind) {
+                    absent += 1;
+                    continue;
+                  }
+                  const sid = shiftIdByDate.get(dk);
+                  const list = sid
+                    ? (assignmentsByStaffShift.get(`${p.id}::${sid}`) ?? [])
+                    : [];
+                  const a0 = list.find((x) => x.priority === 0);
+                  const a1 = list.find((x) => x.priority === 1);
+                  const hasRange =
+                    !!formatRange(a0?.start_time, a0?.end_time) ||
+                    !!formatRange(a1?.start_time, a1?.end_time);
+                  if (hasRange) covered += 1;
+                }
+                return {
+                  dayIso: dk,
+                  covered,
+                  absent,
+                  state:
+                    covered >= Math.max(2, Math.ceil(people.length / 2))
+                      ? "covered"
+                      : covered > 0
+                        ? "watch"
+                        : "open",
+                };
+              });
+              const strongDays = deptDayStates.filter((d) => d.state === "covered").length;
+              const watchDays = deptDayStates.filter((d) => d.state === "watch").length;
+              const openDays = deptDayStates.filter((d) => d.state === "open").length;
+              const focusOnDept = noraWeeklyInsight?.focusDayIso;
 
               return (
                 <div
@@ -1353,6 +1411,23 @@ th, td { padding: 6px 8px !important; }
                       >
                         ({people.length})
                       </div>
+                      {!isPrint ? (
+                        <div className="ml-3 flex flex-wrap gap-2 text-[11px]">
+                          <span className="rounded-full border border-emerald-400/20 bg-emerald-500/10 px-2 py-0.5 text-emerald-100">
+                            {strongDays} coperti
+                          </span>
+                          {watchDays > 0 ? (
+                            <span className="rounded-full border border-amber-400/20 bg-amber-500/10 px-2 py-0.5 text-amber-100">
+                              {watchDays} fragili
+                            </span>
+                          ) : null}
+                          {openDays > 0 ? (
+                            <span className="rounded-full border border-rose-400/20 bg-rose-500/10 px-2 py-0.5 text-rose-100">
+                              {openDays} aperti
+                            </span>
+                          ) : null}
+                        </div>
+                      ) : null}
                     </button>
                   </div>
 
@@ -1376,7 +1451,9 @@ th, td { padding: 6px 8px !important; }
                             >
                               Staff
                             </th>
-                            {days.map((d, i) => (
+                            {days.map((d, i) => {
+                              const dayIso = toISO(d);
+                              return (
                               <th
                                 key={i}
                                 className={cx(
@@ -1389,8 +1466,14 @@ th, td { padding: 6px 8px !important; }
                                   day: "2-digit",
                                   month: "2-digit",
                                 })}
+                                {!isPrint && dayIso === focusOnDept ? (
+                                  <div className="mt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-200">
+                                    Giorno forte
+                                  </div>
+                                ) : null}
                               </th>
-                            ))}
+                              );
+                            })}
                           </tr>
                         </thead>
 
@@ -1428,8 +1511,13 @@ th, td { padding: 6px 8px !important; }
 
                                 const r0 = a0 ? formatRange(a0.start_time, a0.end_time) : "";
                                 const r1 = a1 ? formatRange(a1.start_time, a1.end_time) : "";
+                                const ranges = [r0, r1].filter(Boolean);
 
                                 const has = !!(r0 || r1);
+                                const cellState = weekCellStateLabel({
+                                  absentKind,
+                                  ranges,
+                                });
 
                                 const cellInner = absentKind ? (
                                   <div
@@ -1438,10 +1526,20 @@ th, td { padding: 6px 8px !important; }
                                       "font-semibold",
                                     )}
                                   >
-                                    ❌ {absentKind}
+                                    <div>{absentKind}</div>
+                                    {!isPrint ? (
+                                      <div className="mt-1 text-[10px] font-normal uppercase tracking-[0.12em] text-red-100/80">
+                                        assente
+                                      </div>
+                                    ) : null}
                                   </div>
                                 ) : has ? (
                                   <div className="space-y-1">
+                                    {!isPrint ? (
+                                      <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-white/60">
+                                        {cellState}
+                                      </div>
+                                    ) : null}
                                     {r0 && (
                                       <div
                                         className={cx(
@@ -1475,7 +1573,12 @@ th, td { padding: 6px 8px !important; }
                                       isPrint ? "text-slate-500" : "text-slate-400",
                                     )}
                                   >
-                                    Vuoto
+                                    {!isPrint ? (
+                                      <div className="font-semibold uppercase tracking-[0.12em] text-rose-200/80">
+                                        scoperto
+                                      </div>
+                                    ) : null}
+                                    <div className="mt-1">Vuoto</div>
                                   </div>
                                 );
 
@@ -1491,7 +1594,17 @@ th, td { padding: 6px 8px !important; }
                                       "border-white/10",
                                       "hover:bg-white/10",
                                       absentKind && "bg-red-500/10 border-red-500/30",
-                                      has && !absentKind && "bg-emerald-500/10 border-emerald-400/20",
+                                      has &&
+                                        !absentKind &&
+                                        list.length >= 2 &&
+                                        "bg-emerald-500/10 border-emerald-400/20",
+                                      has &&
+                                        !absentKind &&
+                                        list.length < 2 &&
+                                        "bg-amber-500/10 border-amber-400/20",
+                                      !has &&
+                                        !absentKind &&
+                                        "bg-white/5 border-white/10",
                                     );
 
                                 return (
