@@ -299,6 +299,12 @@ async function probeFirstWorkingColumn(
   return null;
 }
 
+function noraSourceModeLabel(mode: NoraDeptAssist["sourceMode"]) {
+  if (mode === "backend_first") return "Piano Nora gia pronto";
+  if (mode === "local_fallback") return "Bozza rifinita qui";
+  return "Base interna";
+}
+
 export default function StaffDayPlannerPage() {
   const params = useParams();
   const router = useRouter();
@@ -1850,11 +1856,24 @@ export default function StaffDayPlannerPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       {noraAssist ? (
                         <div className="rounded-xl border border-cyan-400/20 bg-cyan-500/10 px-3 py-2">
-                          <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-cyan-100/80">
-                            Nora
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-cyan-100/80">
+                              Nora
+                            </div>
+                            <div className="rounded-full border border-cyan-300/20 bg-black/10 px-2 py-0.5 text-[10px] text-cyan-50/80">
+                              {noraSourceModeLabel(noraAssist.sourceMode)}
+                            </div>
                           </div>
                           <div className="mt-1 text-xs text-cyan-50/90">
                             {noraAssist.summary}
+                          </div>
+                          <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-cyan-50/80">
+                            <span className="rounded-full border border-cyan-300/15 bg-black/10 px-2 py-0.5">
+                              Fascia {noraAssist.targetWindowLabel}
+                            </span>
+                            <span className="rounded-full border border-cyan-300/15 bg-black/10 px-2 py-0.5">
+                              {noraAssist.targetRoleLabel}
+                            </span>
                           </div>
                         </div>
                       ) : null}

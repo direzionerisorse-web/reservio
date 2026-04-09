@@ -124,3 +124,10 @@ Se venerdi `2026-04-10` e sabato `2026-04-11` mostrano:
 allora `staff_planning` e abbastanza consolidato da non richiedere altro hardening immediato.
 
 Se invece sabato resta molto in `Base solo interna` o `Da rifinire qui`, conviene fare ancora un ultimo giro sul dominio prima di aprire `planned vs actual`.
+
+## Chiusura tecnica del blocco
+
+Prima di considerare chiuso il consolidamento, eseguire sempre:
+
+- `npm run lint`
+- `npm run typecheck`

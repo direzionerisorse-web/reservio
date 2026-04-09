@@ -15,6 +15,13 @@ Validare il consolidamento del dominio `staff_planning` dopo:
 
 Questo test pack serve a verificare affidabilita reale, non solo typecheck.
 
+## Controlli finali tecnici
+
+Prima di chiudere un blocco di consolidamento eseguire sempre:
+
+- `npm run lint`
+- `npm run typecheck`
+
 ## Scope
 
 Pagine da usare:
