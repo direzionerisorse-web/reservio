@@ -119,7 +119,7 @@ type NoraApplyPreview = {
       | "matched_available_staff"
       | "role_area_inferred";
     reason: string;
-    status: "apply" | "skip_existing";
+    status: "apply" | "confirm" | "skip_existing";
   }>;
   blockers: string[];
 };
@@ -369,6 +369,19 @@ function classifyNoraPlannerBlockers(blockers: string[]) {
   );
 
   return { hardBlockers, warnings };
+}
+
+function isNoraEntryDirectlyApplicable(entry: {
+  confidence: "strong" | "medium";
+  sourceDetail?:
+    | "preserved_assignment"
+    | "matched_available_staff"
+    | "role_area_inferred";
+}) {
+  return (
+    entry.confidence === "strong" ||
+    entry.sourceDetail === "preserved_assignment"
+  );
 }
 
 function sourceDetailLabel(
@@ -1115,7 +1128,11 @@ export default function StaffDayPlannerPage() {
       const assignmentPriority = entry.priority === 1 ? 1 : 0;
       const existing = findAssignment(entry.staffId, assignmentPriority);
       const status =
-        safeApply && existing ? ("skip_existing" as const) : ("apply" as const);
+        safeApply && existing
+          ? ("skip_existing" as const)
+          : isNoraEntryDirectlyApplicable(entry)
+            ? ("apply" as const)
+            : ("confirm" as const);
       return {
         staffId: entry.staffId,
         fullName: entry.fullName,
@@ -1133,9 +1150,10 @@ export default function StaffDayPlannerPage() {
       };
     });
     const willApplyCount = lines.filter((line) => line.status === "apply").length;
-    const skippedCount = lines.length - willApplyCount;
+    const confirmCount = lines.filter((line) => line.status === "confirm").length;
+    const skippedCount = lines.filter((line) => line.status === "skip_existing").length;
     const fallbackCount = lines.filter(
-      (line) => line.source === "role_fallback" && line.status === "apply",
+      (line) => line.source === "role_fallback" && line.status !== "skip_existing",
     ).length;
     const strongCount = lines.filter(
       (line) => line.confidence === "strong" && line.status === "apply",
@@ -1151,7 +1169,13 @@ export default function StaffDayPlannerPage() {
       strongCount,
       uncoveredCount: Math.max(0, assist.needed - assist.entries.length),
       hardBlockers: assist.hardBlockers,
-      warnings: assist.warnings,
+      warnings:
+        confirmCount > 0
+          ? [
+              ...assist.warnings,
+              `${confirmCount} righe restano proposta Nora da confermare sul planner prima di scrivere.`,
+            ]
+          : assist.warnings,
       lines,
       blockers: assist.blockers,
     };
@@ -2068,10 +2092,16 @@ export default function StaffDayPlannerPage() {
                             "rounded-full border px-2 py-0.5",
                             line.status === "apply"
                               ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-100"
+                              : line.status === "confirm"
+                                ? "border-amber-400/30 bg-amber-500/10 text-amber-100"
                               : "border-slate-400/20 bg-white/5 text-slate-300",
                           )}
                         >
-                          {line.status === "apply" ? "scrive" : "salta"}
+                          {line.status === "apply"
+                            ? "scrive"
+                            : line.status === "confirm"
+                              ? "conferma"
+                              : "salta"}
                         </div>
                         <div
                           className={cx(
@@ -2098,6 +2128,8 @@ export default function StaffDayPlannerPage() {
                     <div className="mt-1 text-xs text-slate-400">
                       {line.status === "skip_existing"
                         ? "Saltato per safe apply: turno gia presente."
+                        : line.status === "confirm"
+                          ? `${line.reason}${line.sourceDetail ? ` · ${sourceDetailLabel(line.sourceDetail)}` : ""} · da confermare sul planner prima di scrivere.`
                         : `${line.reason}${line.sourceDetail ? ` · ${sourceDetailLabel(line.sourceDetail)}` : ""}`}
                     </div>
                   </div>
