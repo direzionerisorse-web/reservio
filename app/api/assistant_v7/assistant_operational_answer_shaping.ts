@@ -54,6 +54,25 @@ function ensureSentence(value: string | null | undefined) {
   return `${text}.`;
 }
 
+function noraPlannerDeptLabelFromId(input: unknown) {
+  const deptId = String(input || "").trim().toLowerCase();
+  if (!deptId) return "";
+  if (deptId === "no_dept") return "senza reparto";
+  if (deptId.includes("kitchen") || deptId.includes("cucina") || deptId.includes("pizzeria")) {
+    return "cucina";
+  }
+  if (
+    deptId.includes("dining") ||
+    deptId.includes("sala") ||
+    deptId.includes("restaurant")
+  ) {
+    return "sala";
+  }
+  if (deptId.includes("bar")) return "bar";
+  if (deptId.includes("host") || deptId.includes("accoglienza")) return "accoglienza";
+  return "";
+}
+
 function sanitizeNonDocsTechnicalWording(answer: string) {
   let out = String(answer || "").trim();
   if (!out) return out;
@@ -540,34 +559,43 @@ function buildTaskRuntimeShapingLead(
   taskRuntimeAction?: TaskRuntimeActionHint | null,
 ) {
   if (!taskRuntimeAction?.label) return "";
+  const reviewDeptLabel = noraPlannerDeptLabelFromId(taskRuntimeAction.payload?.reviewDeptId);
   const reviewDeptFocused =
     typeof taskRuntimeAction.payload?.reviewDeptId === "string" &&
     taskRuntimeAction.payload.reviewDeptId.trim().length > 0;
 
   if (taskRuntimeAction.plannerReviewStage === "partial_apply_pending_confirm") {
     if (taskRuntimeAction.kind === "prepare") {
-      return reviewDeptFocused
-        ? "Siamo gia dentro la bozza Nora del reparto aperto: rifiniamo solo le righe rimaste da confermare."
+      return reviewDeptLabel
+        ? `Siamo gia dentro la bozza Nora su ${reviewDeptLabel}: rifiniamo solo le righe rimaste da confermare.`
+        : reviewDeptFocused
+          ? "Siamo gia dentro la bozza Nora del reparto aperto: rifiniamo solo le righe rimaste da confermare."
         : "Siamo gia dentro la bozza Nora: rifiniamo solo le righe rimaste da confermare.";
     }
 
     if (taskRuntimeAction.kind === "navigate") {
-      return reviewDeptFocused
-        ? "Torniamo sul planner Nora del reparto aperto e chiudiamo solo le righe rimaste da confermare."
+      return reviewDeptLabel
+        ? `Torniamo sul planner Nora di ${reviewDeptLabel} e chiudiamo solo le righe rimaste da confermare.`
+        : reviewDeptFocused
+          ? "Torniamo sul planner Nora del reparto aperto e chiudiamo solo le righe rimaste da confermare."
         : "Torniamo sul planner Nora e chiudiamo solo le righe rimaste da confermare.";
     }
   }
 
   if (taskRuntimeAction.plannerReviewStage === "review_in_progress") {
     if (taskRuntimeAction.kind === "prepare") {
-      return reviewDeptFocused
-        ? "La bozza Nora del reparto aperto e gia in revisione: chiudiamo solo la parte pronta."
+      return reviewDeptLabel
+        ? `La bozza Nora su ${reviewDeptLabel} e gia in revisione: chiudiamo solo la parte pronta.`
+        : reviewDeptFocused
+          ? "La bozza Nora del reparto aperto e gia in revisione: chiudiamo solo la parte pronta."
         : "La bozza Nora e gia in revisione: chiudiamo solo la parte pronta.";
     }
 
     if (taskRuntimeAction.kind === "navigate") {
-      return reviewDeptFocused
-        ? "Torniamo sul planner Nora del reparto aperto: chiudiamo la revisione e applichiamo solo la parte pronta."
+      return reviewDeptLabel
+        ? `Torniamo sul planner Nora di ${reviewDeptLabel}: chiudiamo la revisione e applichiamo solo la parte pronta.`
+        : reviewDeptFocused
+          ? "Torniamo sul planner Nora del reparto aperto: chiudiamo la revisione e applichiamo solo la parte pronta."
         : "Torniamo sul planner Nora: chiudiamo la revisione e applichiamo solo la parte pronta.";
     }
   }

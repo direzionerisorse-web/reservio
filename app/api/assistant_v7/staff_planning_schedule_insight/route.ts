@@ -33,6 +33,16 @@ function normalizeDepartmentFromPlannerReview(input?: string | null) {
   return null;
 }
 
+function plannerReviewDepartmentLabel(input?: string | null) {
+  const normalized = normalizeDepartmentFromPlannerReview(input);
+  if (normalized === "dining_room") return "sala";
+  if (normalized === "kitchen") return "cucina";
+  if (normalized === "bar") return "bar";
+  if (normalized === "hosting") return "accoglienza";
+  if (normalized === "unassigned") return "senza reparto";
+  return "";
+}
+
 function getLocalISODate(d: Date = new Date()) {
   const year = d.getFullYear();
   const month = String(d.getMonth() + 1).padStart(2, "0");
@@ -162,6 +172,7 @@ export async function GET(req: NextRequest) {
     Number.isFinite(plannerMetrics.excludedCount)
       ? Math.max(0, plannerMetrics.excludedCount)
       : 0;
+  const plannerDepartmentLabel = plannerReviewDepartmentLabel(plannerDeptId);
   const status =
     severity === "critical" || decisionMode === "needs_director_confirmation"
       ? "critical"
@@ -178,16 +189,22 @@ export async function GET(req: NextRequest) {
 
   const action =
     plannerLastEvent === "apply_executed" && plannerConfirm > 0
-      ? plannerDeptId
-        ? "Controlla sul planner le righe Nora rimaste da confermare sul reparto gia aperto."
+      ? plannerDepartmentLabel
+        ? `Controlla sul planner le righe Nora rimaste da confermare su ${plannerDepartmentLabel}.`
+        : plannerDeptId
+          ? "Controlla sul planner le righe Nora rimaste da confermare sul reparto gia aperto."
         : "Controlla sul planner le righe Nora rimaste da confermare."
       : plannerLastEvent === "line_promoted" || plannerLastEvent === "line_excluded"
-        ? plannerDeptId
-          ? "Chiudi la revisione Nora sul reparto gia aperto e applica solo la parte pronta."
+        ? plannerDepartmentLabel
+          ? `Chiudi la revisione Nora su ${plannerDepartmentLabel} e applica solo la parte pronta.`
+          : plannerDeptId
+            ? "Chiudi la revisione Nora sul reparto gia aperto e applica solo la parte pronta."
           : "Chiudi la revisione Nora sul planner e applica solo la parte pronta."
         : plannerLastEvent === "preview_opened"
-          ? plannerDeptId
-            ? "La bozza Nora del reparto gia aperto e gia sul planner: rifinisci e applica la parte pronta."
+          ? plannerDepartmentLabel
+            ? `La bozza Nora su ${plannerDepartmentLabel} e gia sul planner: rifinisci e applica la parte pronta.`
+            : plannerDeptId
+              ? "La bozza Nora del reparto gia aperto e gia sul planner: rifinisci e applica la parte pronta."
             : "La bozza Nora e gia aperta sul planner: rifinisci e applica la parte pronta."
           :
     safeText(taskState.nextUsefulAction.label, 240) ||
@@ -197,20 +214,28 @@ export async function GET(req: NextRequest) {
 
   const decisionSummary =
     plannerLastEvent === "apply_executed" && plannerConfirm > 0
-      ? plannerDeptId
-        ? "Una parte della bozza Nora del reparto gia aperto e gia sul planner, il resto e ancora da confermare."
+      ? plannerDepartmentLabel
+        ? `Una parte della bozza Nora su ${plannerDepartmentLabel} e gia sul planner, il resto e ancora da confermare.`
+        : plannerDeptId
+          ? "Una parte della bozza Nora del reparto gia aperto e gia sul planner, il resto e ancora da confermare."
         : "Una parte della bozza Nora e gia sul planner, il resto e ancora da confermare."
       : plannerLastEvent === "apply_executed" && plannerWillApply > 0
-        ? plannerDeptId
-          ? "La parte pronta della bozza Nora del reparto gia aperto e gia stata riportata sul planner."
+        ? plannerDepartmentLabel
+          ? `La parte pronta della bozza Nora su ${plannerDepartmentLabel} e gia stata riportata sul planner.`
+          : plannerDeptId
+            ? "La parte pronta della bozza Nora del reparto gia aperto e gia stata riportata sul planner."
           : "La parte pronta della bozza Nora e gia stata riportata sul planner."
         : plannerLastEvent === "line_promoted" || plannerLastEvent === "line_excluded"
-          ? plannerDeptId
-            ? "La bozza Nora del reparto gia aperto e gia in revisione sul planner."
+          ? plannerDepartmentLabel
+            ? `La bozza Nora su ${plannerDepartmentLabel} e gia in revisione sul planner.`
+            : plannerDeptId
+              ? "La bozza Nora del reparto gia aperto e gia in revisione sul planner."
             : "La bozza Nora e gia in revisione sul planner."
           : plannerLastEvent === "preview_opened"
-            ? plannerDeptId
-              ? "La bozza Nora del reparto gia aperto e gia aperta sul planner."
+            ? plannerDepartmentLabel
+              ? `La bozza Nora su ${plannerDepartmentLabel} e gia aperta sul planner.`
+              : plannerDeptId
+                ? "La bozza Nora del reparto gia aperto e gia aperta sul planner."
               : "La bozza Nora e gia aperta sul planner."
             :
     safeText(finalPlanDecision?.summary, 240) ||
