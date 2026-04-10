@@ -4,6 +4,9 @@ export type TaskRuntimeActionHint = {
   reason?: string | null;
   questionKey?: string | null;
   target?: string | null;
+  targetPage?: "staff_day" | "staff_schedule" | null;
+  targetDate?: string | null;
+  targetNoraFocus?: "review" | null;
   reviewDeptId?: string | null;
   plannerReviewStage?:
     | "review_in_progress"
@@ -28,6 +31,42 @@ function safeText(input: unknown, max = 240) {
   return String(input ?? "").trim().slice(0, Math.max(0, max));
 }
 
+function parseTaskRuntimeTarget(target: string | null) {
+  const raw = safeText(target, 240);
+  if (!raw) {
+    return {
+      targetPage: null,
+      targetDate: null,
+      targetNoraFocus: null,
+    } as const;
+  }
+
+  const dayMatch = raw.match(/\/admin\/staff\/day\/(\d{4}-\d{2}-\d{2})/i);
+  const hasReviewFocus = /[?&]noraFocus=review(?:&|$)/i.test(raw);
+
+  if (dayMatch) {
+    return {
+      targetPage: "staff_day",
+      targetDate: dayMatch[1] || null,
+      targetNoraFocus: hasReviewFocus ? "review" : null,
+    } as const;
+  }
+
+  if (/\/admin\/staff\/schedule(?:[/?]|$)/i.test(raw)) {
+    return {
+      targetPage: "staff_schedule",
+      targetDate: null,
+      targetNoraFocus: null,
+    } as const;
+  }
+
+  return {
+    targetPage: null,
+    targetDate: null,
+    targetNoraFocus: null,
+  } as const;
+}
+
 export function readTaskRuntimeActionHint(
   input?: Record<string, unknown> | null,
 ): TaskRuntimeActionHint | null {
@@ -43,13 +82,18 @@ export function readTaskRuntimeActionHint(
   const label = safeText(raw.label, 240);
   if (!label) return null;
   if (!["ask", "prepare", "navigate", "hold"].includes(kind)) return null;
+  const target = safeText(raw.target, 240) || null;
+  const parsedTarget = parseTaskRuntimeTarget(target);
 
   return {
     kind: kind as TaskRuntimeActionHint["kind"],
     label,
     reason: safeText(raw.reason, 160) || null,
     questionKey: safeText(raw.questionKey, 80) || null,
-    target: safeText(raw.target, 120) || null,
+    target,
+    targetPage: parsedTarget.targetPage,
+    targetDate: parsedTarget.targetDate,
+    targetNoraFocus: parsedTarget.targetNoraFocus,
     reviewDeptId:
       safeText(
         raw.reviewDeptId ||

@@ -73,6 +73,13 @@ function noraPlannerDeptLabelFromId(input: unknown) {
   return "";
 }
 
+function noraPlannerTargetDayLabel(input: unknown) {
+  const iso = String(input || "").trim();
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return "";
+  return `${m[3]}/${m[2]}`;
+}
+
 function sanitizeNonDocsTechnicalWording(answer: string) {
   let out = String(answer || "").trim();
   if (!out) return out;
@@ -574,8 +581,11 @@ function buildTaskRuntimeShapingLead(
     }
 
     if (taskRuntimeAction.kind === "navigate") {
+      const targetDayLabel = noraPlannerTargetDayLabel(taskRuntimeAction.targetDate);
       return reviewDeptLabel
-        ? `Torniamo sul planner Nora di ${reviewDeptLabel} e chiudiamo solo le righe rimaste da confermare.`
+        ? targetDayLabel
+          ? `Ti riporto nel planner del ${targetDayLabel} su ${reviewDeptLabel}: chiudiamo solo le righe Nora rimaste da confermare.`
+          : `Torniamo sul planner Nora di ${reviewDeptLabel} e chiudiamo solo le righe rimaste da confermare.`
         : reviewDeptFocused
           ? "Torniamo sul planner Nora del reparto aperto e chiudiamo solo le righe rimaste da confermare."
         : "Torniamo sul planner Nora e chiudiamo solo le righe rimaste da confermare.";
@@ -592,8 +602,11 @@ function buildTaskRuntimeShapingLead(
     }
 
     if (taskRuntimeAction.kind === "navigate") {
+      const targetDayLabel = noraPlannerTargetDayLabel(taskRuntimeAction.targetDate);
       return reviewDeptLabel
-        ? `Torniamo sul planner Nora di ${reviewDeptLabel}: chiudiamo la revisione e applichiamo solo la parte pronta.`
+        ? targetDayLabel
+          ? `Ti riporto nel planner del ${targetDayLabel} su ${reviewDeptLabel}: chiudiamo la review Nora e applichiamo solo la parte pronta.`
+          : `Torniamo sul planner Nora di ${reviewDeptLabel}: chiudiamo la revisione e applichiamo solo la parte pronta.`
         : reviewDeptFocused
           ? "Torniamo sul planner Nora del reparto aperto: chiudiamo la revisione e applichiamo solo la parte pronta."
         : "Torniamo sul planner Nora: chiudiamo la revisione e applichiamo solo la parte pronta.";
