@@ -12,6 +12,27 @@ function safeRecord(input: unknown): Record<string, unknown> | null {
     : null;
 }
 
+function normalizeDepartmentFromPlannerReview(input?: string | null) {
+  const deptId = safeText(input, 160).toLowerCase();
+  if (!deptId) return null;
+
+  if (deptId === "no_dept") return "unassigned";
+  if (deptId.includes("kitchen") || deptId.includes("cucina") || deptId.includes("pizzeria")) {
+    return "kitchen";
+  }
+  if (
+    deptId.includes("dining") ||
+    deptId.includes("sala") ||
+    deptId.includes("restaurant")
+  ) {
+    return "dining_room";
+  }
+  if (deptId.includes("bar")) return "bar";
+  if (deptId.includes("host") || deptId.includes("accoglienza")) return "hosting";
+
+  return null;
+}
+
 function getLocalISODate(d: Date = new Date()) {
   const year = d.getFullYear();
   const month = String(d.getMonth() + 1).padStart(2, "0");
@@ -96,6 +117,7 @@ export async function GET(req: NextRequest) {
   );
   const plannerMetrics = safeRecord(plannerReview?.metrics);
   const plannerDeptId = safeText(plannerReview?.deptId, 160) || null;
+  const plannerDepartment = normalizeDepartmentFromPlannerReview(plannerDeptId);
   const busiestSlots = Array.isArray(liveDemand?.busiestSlots)
     ? liveDemand?.busiestSlots
     : [];
@@ -227,6 +249,7 @@ export async function GET(req: NextRequest) {
             confirmCount: plannerConfirm,
             excludedCount: plannerExcluded,
             deptId: plannerDeptId,
+            department: plannerDepartment,
           }
         : null,
     },

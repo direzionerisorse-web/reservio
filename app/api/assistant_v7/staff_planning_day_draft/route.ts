@@ -12,6 +12,27 @@ function safeRecord(input: unknown): Record<string, unknown> | null {
     : null;
 }
 
+function normalizeDepartmentFromPlannerReview(input?: string | null) {
+  const deptId = safeText(input, 160).toLowerCase();
+  if (!deptId) return null;
+
+  if (deptId === "no_dept") return "unassigned";
+  if (deptId.includes("kitchen") || deptId.includes("cucina") || deptId.includes("pizzeria")) {
+    return "kitchen";
+  }
+  if (
+    deptId.includes("dining") ||
+    deptId.includes("sala") ||
+    deptId.includes("restaurant")
+  ) {
+    return "dining_room";
+  }
+  if (deptId.includes("bar")) return "bar";
+  if (deptId.includes("host") || deptId.includes("accoglienza")) return "hosting";
+
+  return null;
+}
+
 function getLocalISODate(d: Date = new Date()) {
   const year = d.getFullYear();
   const month = String(d.getMonth() + 1).padStart(2, "0");
@@ -166,6 +187,14 @@ export async function GET(req: NextRequest) {
         .filter(Boolean)
         .slice(0, 6)
     : [];
+  const plannerReview = safeRecord(
+    staffPlanningFlow.data && typeof staffPlanningFlow.data === "object"
+      ? (staffPlanningFlow.data as Record<string, unknown>).noraPlannerReview
+      : null,
+  );
+  const reviewDepartment =
+    normalizeDepartmentFromPlannerReview(safeText(plannerReview?.deptId, 160) || null) ||
+    null;
 
   return NextResponse.json({
     ok: true,
@@ -174,6 +203,7 @@ export async function GET(req: NextRequest) {
       ready: writeAssistPlan.ready === true,
       writeSummary: safeText(writeAssistPlan.summary, 240),
       department: safeText(taskState.entityRef?.department, 40) || null,
+      reviewDepartment,
       serviceDate,
       entries,
       blockers: blockerLines,
