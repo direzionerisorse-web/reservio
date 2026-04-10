@@ -4,6 +4,7 @@ export type TaskRuntimeActionHint = {
   reason?: string | null;
   questionKey?: string | null;
   target?: string | null;
+  reviewDeptId?: string | null;
   plannerReviewStage?:
     | "review_in_progress"
     | "partial_apply_pending_confirm"
@@ -49,6 +50,16 @@ export function readTaskRuntimeActionHint(
     reason: safeText(raw.reason, 160) || null,
     questionKey: safeText(raw.questionKey, 80) || null,
     target: safeText(raw.target, 120) || null,
+    reviewDeptId:
+      safeText(
+        raw.reviewDeptId ||
+          (raw.payload &&
+          typeof raw.payload === "object" &&
+          !Array.isArray(raw.payload)
+            ? (raw.payload as Record<string, unknown>).reviewDeptId
+            : null),
+        120,
+      ) || null,
     plannerReviewStage:
       safeText(
         safeText(
