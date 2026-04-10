@@ -101,6 +101,25 @@ function safeRecord(input: unknown): Record<string, unknown> {
     : {};
 }
 
+function noraPlannerDeptLabelFromId(input: unknown): string {
+  const deptId = safeText(input, 160).toLowerCase();
+  if (!deptId) return "";
+  if (deptId === "no_dept") return "senza reparto";
+  if (deptId.includes("kitchen") || deptId.includes("cucina") || deptId.includes("pizzeria")) {
+    return "cucina";
+  }
+  if (
+    deptId.includes("dining") ||
+    deptId.includes("sala") ||
+    deptId.includes("restaurant")
+  ) {
+    return "sala";
+  }
+  if (deptId.includes("bar")) return "bar";
+  if (deptId.includes("host") || deptId.includes("accoglienza")) return "accoglienza";
+  return "";
+}
+
 function isSupportedTaskKind(value: unknown): value is NoraTaskKind {
   const text = safeText(value, 80);
   return (
@@ -1160,32 +1179,41 @@ function buildStaffPlanningPlannerReviewLine(existingData?: Record<string, unkno
     typeof metrics?.excludedCount === "number" && Number.isFinite(metrics.excludedCount)
       ? Math.max(0, metrics.excludedCount)
       : 0;
+  const deptLabel = noraPlannerDeptLabelFromId(review?.deptId);
   const deptScoped =
     typeof review?.deptId === "string" && review.deptId.trim().length > 0;
 
   if (lastEvent === "apply_executed") {
     if (confirmCount > 0 || excludedCount > 0) {
-      return deptScoped
-        ? "Una parte della bozza Nora del reparto gia aperto e gia riportata sul planner, il resto e ancora in revisione."
+      return deptLabel
+        ? `Una parte della bozza Nora su ${deptLabel} e gia riportata sul planner, il resto e ancora in revisione.`
+        : deptScoped
+          ? "Una parte della bozza Nora del reparto gia aperto e gia riportata sul planner, il resto e ancora in revisione."
         : "Una parte della bozza Nora e gia riportata sul planner, il resto e ancora in revisione.";
     }
     if (willApplyCount > 0) {
-      return deptScoped
-        ? "La parte pronta della bozza Nora del reparto gia aperto e gia stata riportata sul planner."
+      return deptLabel
+        ? `La parte pronta della bozza Nora su ${deptLabel} e gia stata riportata sul planner.`
+        : deptScoped
+          ? "La parte pronta della bozza Nora del reparto gia aperto e gia stata riportata sul planner."
         : "La parte pronta della bozza Nora e gia stata riportata sul planner.";
     }
     return "La bozza Nora e gia passata dal planner.";
   }
 
   if (lastEvent === "line_promoted" || lastEvent === "line_excluded") {
-    return deptScoped
-      ? "La bozza Nora del reparto gia aperto e gia in revisione sul planner."
+    return deptLabel
+      ? `La bozza Nora su ${deptLabel} e gia in revisione sul planner.`
+      : deptScoped
+        ? "La bozza Nora del reparto gia aperto e gia in revisione sul planner."
       : "La bozza Nora e gia in revisione sul planner.";
   }
 
   if (lastEvent === "preview_opened") {
-    return deptScoped
-      ? "La bozza Nora del reparto gia aperto e gia aperta sul planner."
+    return deptLabel
+      ? `La bozza Nora su ${deptLabel} e gia aperta sul planner.`
+      : deptScoped
+        ? "La bozza Nora del reparto gia aperto e gia aperta sul planner."
       : "La bozza Nora e gia aperta sul planner.";
   }
 

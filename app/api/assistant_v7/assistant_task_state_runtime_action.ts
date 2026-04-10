@@ -3,6 +3,25 @@ import type { AssistantUiContext } from "./assistant_nora_prompt";
 import { buildStaffPlanningNavigateTarget } from "./assistant_staff_schedule_target";
 import type { NoraTaskNextUsefulAction, NoraTaskStateV1 } from "./assistant_task_state";
 
+function noraPlannerDeptLabelFromId(input: unknown): string {
+  const deptId = String(input || "").trim().toLowerCase();
+  if (!deptId) return "";
+  if (deptId === "no_dept") return "senza reparto";
+  if (deptId.includes("kitchen") || deptId.includes("cucina") || deptId.includes("pizzeria")) {
+    return "cucina";
+  }
+  if (
+    deptId.includes("dining") ||
+    deptId.includes("sala") ||
+    deptId.includes("restaurant")
+  ) {
+    return "sala";
+  }
+  if (deptId.includes("bar")) return "bar";
+  if (deptId.includes("host") || deptId.includes("accoglienza")) return "accoglienza";
+  return "";
+}
+
 function isOnStaffSchedule(uiContext?: AssistantUiContext | null) {
   const pathname = String(uiContext?.pathname || "").trim().toLowerCase();
   const pageKey = String(uiContext?.pageKey || "").trim().toLowerCase();
@@ -187,6 +206,7 @@ function buildStaffPlanningPlannerReviewAction(args: {
   if (!plannerReview.lastEvent) return null;
 
   const target = buildStaffPlanningTarget(args.taskState);
+  const deptLabel = noraPlannerDeptLabelFromId(plannerReview.deptId);
 
   if (
     plannerReview.lastEvent === "apply_executed" &&
@@ -196,8 +216,10 @@ function buildStaffPlanningPlannerReviewAction(args: {
       ? {
           kind: "prepare",
           label:
-            plannerReview.deptId
-              ? "Siamo gia nei turni: rifiniamo solo le righe Nora rimaste da confermare sul reparto gia aperto."
+            deptLabel
+              ? `Siamo gia nei turni: rifiniamo solo le righe Nora rimaste da confermare su ${deptLabel}.`
+              : plannerReview.deptId
+                ? "Siamo gia nei turni: rifiniamo solo le righe Nora rimaste da confermare sul reparto gia aperto."
               : "Siamo gia nei turni: rifiniamo solo le righe Nora rimaste da confermare.",
           payload: {
             target,
@@ -208,8 +230,10 @@ function buildStaffPlanningPlannerReviewAction(args: {
       : {
           kind: "navigate",
           label:
-            plannerReview.deptId
-              ? "Ti porto nei turni: chiudiamo solo le righe Nora rimaste da confermare sul reparto gia aperto."
+            deptLabel
+              ? `Ti porto nei turni: chiudiamo solo le righe Nora rimaste da confermare su ${deptLabel}.`
+              : plannerReview.deptId
+                ? "Ti porto nei turni: chiudiamo solo le righe Nora rimaste da confermare sul reparto gia aperto."
               : "Ti porto nei turni: chiudiamo solo le righe Nora rimaste da confermare.",
           payload: {
             target,
@@ -229,8 +253,10 @@ function buildStaffPlanningPlannerReviewAction(args: {
       ? {
           kind: "prepare",
           label:
-            plannerReview.deptId
-              ? "Siamo gia nei turni: chiudiamo la revisione Nora sul reparto gia aperto e applichiamo solo la parte pronta."
+            deptLabel
+              ? `Siamo gia nei turni: chiudiamo la revisione Nora su ${deptLabel} e applichiamo solo la parte pronta.`
+              : plannerReview.deptId
+                ? "Siamo gia nei turni: chiudiamo la revisione Nora sul reparto gia aperto e applichiamo solo la parte pronta."
               : "Siamo gia nei turni: chiudiamo la revisione Nora e applichiamo solo la parte pronta.",
           payload: {
             target,
@@ -241,8 +267,10 @@ function buildStaffPlanningPlannerReviewAction(args: {
       : {
           kind: "navigate",
           label:
-            plannerReview.deptId
-              ? "Ti porto nei turni: chiudiamo la revisione Nora sul reparto gia aperto e applichiamo solo la parte pronta."
+            deptLabel
+              ? `Ti porto nei turni: chiudiamo la revisione Nora su ${deptLabel} e applichiamo solo la parte pronta.`
+              : plannerReview.deptId
+                ? "Ti porto nei turni: chiudiamo la revisione Nora sul reparto gia aperto e applichiamo solo la parte pronta."
               : "Ti porto nei turni: chiudiamo la revisione Nora e applichiamo solo la parte pronta.",
           payload: {
             target,
