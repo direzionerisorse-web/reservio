@@ -112,11 +112,23 @@ export function applyTaskRuntimeActionPrecision(args: {
           ...existingRuntimeAction,
           ...taskRuntimeAction,
           target: runtimeTarget || taskRuntimeAction.target || null,
+          targetPage: taskRuntimeAction.targetPage || null,
+          targetDate: taskRuntimeAction.targetDate || null,
+          targetNoraFocus: taskRuntimeAction.targetNoraFocus || null,
           reviewDeptId: taskRuntimeAction.reviewDeptId || null,
           payload: {
             ...safeRecord(existingRuntimeAction.payload),
             ...safeRecord(taskRuntimeAction.payload),
             ...(runtimeTarget ? { target: runtimeTarget } : {}),
+            ...(taskRuntimeAction.targetPage
+              ? { targetPage: taskRuntimeAction.targetPage }
+              : {}),
+            ...(taskRuntimeAction.targetDate
+              ? { targetDate: taskRuntimeAction.targetDate }
+              : {}),
+            ...(taskRuntimeAction.targetNoraFocus
+              ? { targetNoraFocus: taskRuntimeAction.targetNoraFocus }
+              : {}),
             ...(taskRuntimeAction.reviewDeptId
               ? { reviewDeptId: taskRuntimeAction.reviewDeptId }
               : {}),

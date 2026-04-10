@@ -3558,6 +3558,10 @@ export async function processUserMessageWithGroqBrain(
       task_runtime_action_kind: taskRuntimeActionHint?.kind || null,
       task_runtime_action_reason: taskRuntimeActionHint?.reason || null,
       task_runtime_action_target: taskRuntimeActionHint?.target || null,
+      task_runtime_action_target_page: taskRuntimeActionHint?.targetPage || null,
+      task_runtime_action_target_date: taskRuntimeActionHint?.targetDate || null,
+      task_runtime_action_target_nora_focus:
+        taskRuntimeActionHint?.targetNoraFocus || null,
       task_runtime_review_dept_id: taskRuntimeActionHint?.reviewDeptId || null,
       task_runtime_planner_review_stage: taskRuntimePlannerReviewStage,
       context_layers_used: routingLogMeta.contextLayersUsed,

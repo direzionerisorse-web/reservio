@@ -10,6 +10,9 @@ export function applyTaskRuntimeBrainBias(args: {
   if (!taskRuntimeAction) return args.brainDecision;
   const plannerReviewStage = taskRuntimeAction.plannerReviewStage || null;
   const reviewDeptId = taskRuntimeAction.reviewDeptId || null;
+  const targetPage = taskRuntimeAction.targetPage || null;
+  const targetDate = taskRuntimeAction.targetDate || null;
+  const targetNoraFocus = taskRuntimeAction.targetNoraFocus || null;
 
   const reasonFlags = Array.from(
     new Set([
@@ -24,6 +27,9 @@ export function applyTaskRuntimeBrainBias(args: {
       taskRuntimeAction.target
         ? `task_runtime_target:${taskRuntimeAction.target}`
         : "",
+      targetPage ? `task_runtime_target_page:${targetPage}` : "",
+      targetDate ? `task_runtime_target_date:${targetDate}` : "",
+      targetNoraFocus ? `task_runtime_target_nora_focus:${targetNoraFocus}` : "",
       reviewDeptId ? `task_runtime_review_dept:${reviewDeptId}` : "",
       plannerReviewStage
         ? `task_runtime_planner_review_stage:${plannerReviewStage}`
@@ -37,7 +43,10 @@ export function applyTaskRuntimeBrainBias(args: {
       ...args.brainDecision,
       shouldRespectActiveFlow: true,
       shouldPreferOperationalReply: true,
-      primaryReason: `${args.brainDecision.primaryReason || "operational"} + task_runtime_planner_review`,
+      primaryReason:
+        targetPage === "staff_day" && targetNoraFocus === "review"
+          ? `${args.brainDecision.primaryReason || "operational"} + task_runtime_day_review`
+          : `${args.brainDecision.primaryReason || "operational"} + task_runtime_planner_review`,
       reasonFlags,
     };
   }
