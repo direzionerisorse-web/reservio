@@ -84,6 +84,7 @@ type NoraScheduleInsight = {
     confirmCount: number;
     excludedCount: number;
     deptId?: string | null;
+    department?: "kitchen" | "dining_room" | "bar" | "hosting" | "unassigned" | null;
   } | null;
   supportDays: Array<{
     dayIso: string;
@@ -118,13 +119,26 @@ type NoraBackendScheduleInsight = {
     confirmCount: number;
     excludedCount: number;
     deptId?: string | null;
+    department?: "kitchen" | "dining_room" | "bar" | "hosting" | "unassigned" | null;
   } | null;
 } | null;
+
+function noraDepartmentLabel(
+  department?: "kitchen" | "dining_room" | "bar" | "hosting" | "unassigned" | null,
+) {
+  if (department === "kitchen") return "cucina";
+  if (department === "dining_room") return "sala";
+  if (department === "bar") return "bar";
+  if (department === "hosting") return "accoglienza";
+  if (department === "unassigned") return "senza reparto";
+  return "";
+}
 
 function readNoraPlannerReviewBadge(insight?: NoraScheduleInsight | null) {
   const review = insight?.plannerReview;
   if (!review?.lastEvent) return "";
-  const deptSuffix = review.deptId ? " reparto aperto" : "";
+  const deptLabel = noraDepartmentLabel(review.department);
+  const deptSuffix = deptLabel ? ` ${deptLabel}` : review.deptId ? " reparto aperto" : "";
 
   if (review.lastEvent === "apply_executed" && review.confirmCount > 0) {
     return `Review Nora${deptSuffix} · ${review.confirmCount} da confermare`;
@@ -148,7 +162,8 @@ function readNoraPlannerReviewBadge(insight?: NoraScheduleInsight | null) {
 function readNoraPlannerReviewCta(insight?: NoraScheduleInsight | null) {
   const review = insight?.plannerReview;
   if (!review?.lastEvent) return "";
-  const deptSuffix = review.deptId ? " reparto" : "";
+  const deptLabel = noraDepartmentLabel(review.department);
+  const deptSuffix = deptLabel ? ` ${deptLabel}` : review.deptId ? " reparto" : "";
 
   if (review.lastEvent === "apply_executed" && review.confirmCount > 0) {
     return `Chiudi review Nora${deptSuffix}`;
