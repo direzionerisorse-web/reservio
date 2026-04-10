@@ -393,6 +393,8 @@ function buildNoraPreviewLineKey(line: {
   return `${line.staffId}:${line.priority}:${line.startTime}:${line.endTime}`;
 }
 
+type NoraManualLineDecision = "apply" | "exclude";
+
 function sourceDetailLabel(
   sourceDetail?:
     | "preserved_assignment"
@@ -462,8 +464,10 @@ export default function StaffDayPlannerPage() {
   const [openNoraPreview, setOpenNoraPreview] = useState<Record<string, boolean>>(
     {},
   );
-  const [noraConfirmOverrides, setNoraConfirmOverrides] = useState<Set<string>>(
-    new Set(),
+  const [noraManualOverrides, setNoraManualOverrides] = useState<
+    Map<string, NoraManualLineDecision>
+  >(
+    new Map(),
   );
   const [pendingNoraApply, setPendingNoraApply] = useState<NoraApplyPreview | null>(
     null,
@@ -1144,7 +1148,7 @@ export default function StaffDayPlannerPage() {
 
   function buildNoraApplyPreview(
     deptId: string,
-    confirmOverrides?: Set<string>,
+    manualOverrides?: Map<string, NoraManualLineDecision>,
   ): NoraApplyPreview | null {
     const assist = noraAssistByDept.get(deptId);
     if (!assist) return null;
@@ -1153,7 +1157,7 @@ export default function StaffDayPlannerPage() {
       deptId === "NO_DEPT"
         ? "Senza reparto"
         : (byDept.get(deptId)?.name ?? "Reparto");
-    const activeOverrides = confirmOverrides ?? noraConfirmOverrides;
+    const activeOverrides = manualOverrides ?? noraManualOverrides;
     const lines = assist.entries.map((entry) => {
       const assignmentPriority = entry.priority === 1 ? 1 : 0;
       const existing = findAssignment(entry.staffId, assignmentPriority);
@@ -1163,10 +1167,13 @@ export default function StaffDayPlannerPage() {
         startTime: entry.startTime,
         endTime: entry.endTime,
       });
+      const manualDecision = activeOverrides.get(lineKey);
       const status =
         safeApply && existing
           ? ("skip_existing" as const)
-          : activeOverrides.has(lineKey)
+          : manualDecision === "exclude"
+            ? ("confirm" as const)
+          : manualDecision === "apply"
             ? ("apply" as const)
           : isNoraEntryDirectlyApplicable(entry)
             ? ("apply" as const)
@@ -1219,6 +1226,26 @@ export default function StaffDayPlannerPage() {
     };
   }
 
+  function setNoraLineDecision(
+    line: {
+      deptId: string;
+      staffId: string;
+      priority: number;
+      startTime: string;
+      endTime: string;
+    },
+    decision: NoraManualLineDecision | null,
+  ) {
+    const lineKey = buildNoraPreviewLineKey(line);
+    setNoraManualOverrides((prev) => {
+      const next = new Map(prev);
+      if (!decision) next.delete(lineKey);
+      else next.set(lineKey, decision);
+      setPendingNoraApply(buildNoraApplyPreview(line.deptId, next));
+      return next;
+    });
+  }
+
   function toggleNoraConfirmLine(line: {
     deptId: string;
     staffId: string;
@@ -1226,14 +1253,19 @@ export default function StaffDayPlannerPage() {
     startTime: string;
     endTime: string;
   }) {
+    setNoraLineDecision(line, "apply");
+  }
+
+  function toggleNoraApplyExclusion(line: {
+    deptId: string;
+    staffId: string;
+    priority: number;
+    startTime: string;
+    endTime: string;
+  }) {
     const lineKey = buildNoraPreviewLineKey(line);
-    setNoraConfirmOverrides((prev) => {
-      const next = new Set(prev);
-      if (next.has(lineKey)) next.delete(lineKey);
-      else next.add(lineKey);
-      setPendingNoraApply(buildNoraApplyPreview(line.deptId, next));
-      return next;
-    });
+    const currentDecision = noraManualOverrides.get(lineKey) || null;
+    setNoraLineDecision(line, currentDecision === "exclude" ? null : "exclude");
   }
 
   // se arrivi da schedule con ?preset=... applico UNA VOLTA (solo su chi è vuoto, rispettando toggle)
@@ -2097,7 +2129,7 @@ export default function StaffDayPlannerPage() {
                 <button
                   onClick={() => {
                     setPendingNoraApply(null);
-                    setNoraConfirmOverrides(new Set());
+                    setNoraManualOverrides(new Map());
                   }}
                   className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
                 >
@@ -2107,7 +2139,7 @@ export default function StaffDayPlannerPage() {
                   onClick={() => {
                     const deptId = pendingNoraApply.deptId;
                     setPendingNoraApply(null);
-                    setNoraConfirmOverrides(new Set());
+                    setNoraManualOverrides(new Map());
                     applyNoraAssistToDept(deptId);
                   }}
                   disabled={
@@ -2188,6 +2220,22 @@ export default function StaffDayPlannerPage() {
                             className="rounded-full border border-cyan-400/30 bg-cyan-500/10 px-2 py-0.5 text-cyan-100 hover:bg-cyan-500/20"
                           >
                             Segna pronta
+                          </button>
+                        ) : null}
+                        {line.status === "apply" ? (
+                          <button
+                            onClick={() =>
+                              toggleNoraApplyExclusion({
+                                deptId: pendingNoraApply.deptId,
+                                staffId: line.staffId,
+                                priority: line.priority,
+                                startTime: line.startTime,
+                                endTime: line.endTime,
+                              })
+                            }
+                            className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-slate-200 hover:bg-white/10"
+                          >
+                            Togli da apply
                           </button>
                         ) : null}
                       </div>
@@ -2338,8 +2386,11 @@ export default function StaffDayPlannerPage() {
                       {noraAssist?.entries.length ? (
                         <button
                           onClick={() => {
-                            const emptyOverrides = new Set<string>();
-                            setNoraConfirmOverrides(emptyOverrides);
+                            const emptyOverrides = new Map<
+                              string,
+                              NoraManualLineDecision
+                            >();
+                            setNoraManualOverrides(emptyOverrides);
                             setPendingNoraApply(
                               buildNoraApplyPreview(deptId, emptyOverrides),
                             );
