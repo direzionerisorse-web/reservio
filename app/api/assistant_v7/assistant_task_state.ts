@@ -129,6 +129,10 @@ function noraPlannerTargetDayLabel(input: unknown): string {
   return `${day}/${month}`;
 }
 
+function noraPlannerCountLabel(count: number, singular: string, plural: string) {
+  return count === 1 ? `1 ${singular}` : `${count} ${plural}`;
+}
+
 function isSupportedTaskKind(value: unknown): value is NoraTaskKind {
   const text = safeText(value, 80);
   return (
@@ -1203,7 +1207,7 @@ function buildStaffPlanningPlannerReviewLine(existingData?: Record<string, unkno
   if (lastEvent === "apply_executed") {
     if (confirmCount > 0 || excludedCount > 0) {
       return deptLabel
-        ? `Una parte della bozza Nora su ${deptLabel} e gia riportata sul planner, il resto e ancora in revisione.`
+        ? `Una parte della bozza Nora su ${deptLabel} e gia riportata sul planner, restano ${noraPlannerCountLabel(confirmCount, "riga da confermare", "righe da confermare")}.`
         : deptScoped
           ? "Una parte della bozza Nora del reparto gia aperto e gia riportata sul planner, il resto e ancora in revisione."
         : "Una parte della bozza Nora e gia riportata sul planner, il resto e ancora in revisione.";
@@ -1228,7 +1232,7 @@ function buildStaffPlanningPlannerReviewLine(existingData?: Record<string, unkno
     hardBlockers === 0
   ) {
     return deptLabel
-      ? `La review Nora su ${deptLabel} e ormai pronta da chiudere sul planner.`
+      ? `La review Nora su ${deptLabel} e ormai pronta da chiudere sul planner con ${noraPlannerCountLabel(willApplyCount, "riga pronta", "righe pronte")}.`
       : deptScoped
         ? "La review Nora sul reparto gia aperto e ormai pronta da chiudere sul planner."
         : "La review Nora e ormai pronta da chiudere sul planner.";

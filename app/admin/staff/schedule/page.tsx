@@ -147,7 +147,7 @@ function readNoraPlannerReviewBadge(insight?: NoraScheduleInsight | null) {
   const deptSuffix = deptLabel ? ` ${deptLabel}` : review.deptId ? " reparto aperto" : "";
 
   if (review.reviewState === "ready_to_close") {
-    return `Review Nora${deptSuffix} pronta da chiudere`;
+    return `Review Nora${deptSuffix} pronta da chiudere${review.willApplyCount > 0 ? ` · ${review.willApplyCount} pronte` : ""}`;
   }
 
   if (review.lastEvent === "apply_executed" && review.confirmCount > 0) {

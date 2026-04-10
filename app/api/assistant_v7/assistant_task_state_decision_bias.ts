@@ -110,6 +110,14 @@ function buildPromptBlock(taskState: NoraTaskStateV1) {
   const plannerReviewTargetDay = taskStateTargetDayLabel(
     taskState.nextUsefulAction.payload?.target,
   );
+  const plannerReviewWillApply =
+    typeof taskState.nextUsefulAction.payload?.reviewWillApplyCount === "number"
+      ? taskState.nextUsefulAction.payload.reviewWillApplyCount
+      : null;
+  const plannerReviewConfirm =
+    typeof taskState.nextUsefulAction.payload?.reviewConfirmCount === "number"
+      ? taskState.nextUsefulAction.payload.reviewConfirmCount
+      : null;
   const plannerReviewDeptLine =
     typeof taskState.nextUsefulAction.payload?.reviewDeptId === "string" &&
     taskState.nextUsefulAction.payload.reviewDeptId.trim()
@@ -118,6 +126,10 @@ function buildPromptBlock(taskState: NoraTaskStateV1) {
   const plannerReviewTargetLine = plannerReviewTargetDay
     ? `- review_planner_giorno: ${plannerReviewTargetDay}`
     : "";
+  const plannerReviewCountsLine =
+    plannerReviewWillApply != null || plannerReviewConfirm != null
+      ? `- review_planner_numeri: pronte=${plannerReviewWillApply ?? 0}, conferme=${plannerReviewConfirm ?? 0}`
+      : "";
   const plannerReviewStageLine =
     plannerReviewStage === "review_in_progress" ||
     plannerReviewStage === "review_ready_to_close" ||
@@ -131,6 +143,7 @@ function buildPromptBlock(taskState: NoraTaskStateV1) {
     missingSignalLine,
     plannerReviewStageLine,
     plannerReviewTargetLine,
+    plannerReviewCountsLine,
     plannerReviewDeptLine,
     `- prossima_azione_utile: ${String(taskState.nextUsefulAction.label || "").trim() || "mantieni il task aperto"}`,
     "- Il task state non e solo memoria: decide il prossimo passo operativo da chiudere adesso.",
