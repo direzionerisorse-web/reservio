@@ -1774,36 +1774,6 @@ export default function StaffDayPlannerPage() {
     };
   }, [byDept, findAssignment, noraAssistByDept, noraManualOverrides, safeApply]);
 
-  const noraTelemetry = useMemo(() => {
-    const assists = deptIds
-      .map((deptId) => noraAssistByDept.get(deptId))
-      .filter((assist): assist is NoraDeptAssist => !!assist);
-
-    const backendFirst = assists.filter(
-      (assist) => assist.sourceMode === "backend_first",
-    ).length;
-    const localFallback = assists.filter(
-      (assist) => assist.sourceMode === "local_fallback",
-    ).length;
-    const localOnly = assists.filter(
-      (assist) => assist.sourceMode === "local_only",
-    ).length;
-    const withBlockers = assists.filter((assist) => {
-      const blockerLines = filterOperationalBlockers(assist.blockers);
-      return blockerLines.length > 0;
-    }).length;
-    const readyToApply = assists.filter((assist) => assist.plannerReady).length;
-
-    return {
-      totalDepts: assists.length,
-      backendFirst,
-      localFallback,
-      localOnly,
-      withBlockers,
-      readyToApply,
-    };
-  }, [deptIds, noraAssistByDept]);
-
   const noraFocusDeptIds = useMemo(() => {
     if (!noraFocus) return [];
 
@@ -1833,6 +1803,60 @@ export default function StaffDayPlannerPage() {
       .map((item) => item.deptId);
   }, [deptIds, noraAssistByDept, noraFocus]);
   const noraFocusDeptId = noraFocusDeptIds[0] || null;
+
+  const noraTelemetry = useMemo(() => {
+    const assists = deptIds
+      .map((deptId) => ({
+        deptId,
+        assist: noraAssistByDept.get(deptId) || null,
+      }))
+      .filter(
+        (
+          item,
+        ): item is {
+          deptId: string;
+          assist: NoraDeptAssist;
+        } => !!item.assist,
+      );
+
+    const backendFirst = assists.filter(
+      (item) => item.assist.sourceMode === "backend_first",
+    ).length;
+    const localFallback = assists.filter(
+      (item) => item.assist.sourceMode === "local_fallback",
+    ).length;
+    const localOnly = assists.filter(
+      (item) => item.assist.sourceMode === "local_only",
+    ).length;
+    const withBlockers = assists.filter((item) => {
+      const blockerLines = filterOperationalBlockers(item.assist.blockers);
+      return blockerLines.length > 0;
+    }).length;
+    const readyToApply = assists.filter((item) => item.assist.plannerReady).length;
+    const focusAssist = noraFocusDeptId
+      ? noraAssistByDept.get(noraFocusDeptId) || null
+      : null;
+    const focusDeptName = noraFocusDeptId
+      ? noraFocusDeptId === "NO_DEPT"
+        ? "Senza reparto"
+        : (byDept.get(noraFocusDeptId)?.name ?? "Reparto")
+      : "";
+
+    return {
+      totalDepts: assists.length,
+      backendFirst,
+      localFallback,
+      localOnly,
+      withBlockers,
+      readyToApply,
+      focusDeptName,
+      focusReviewReady: !!focusAssist?.plannerReady,
+      focusReviewEntries: focusAssist?.entries.length || 0,
+      focusReviewMissing: focusAssist
+        ? Math.max(0, focusAssist.needed - focusAssist.entries.length)
+        : 0,
+    };
+  }, [byDept, deptIds, noraAssistByDept, noraFocusDeptId]);
 
   useEffect(() => {
     if (!noraFocus || noraFocusDeptIds.length === 0) return;
@@ -2158,6 +2182,17 @@ export default function StaffDayPlannerPage() {
             dove serve ancora rifinitura sul planner e quanti reparti restano
             con punti aperti prima di chiudere il piano.
           </div>
+          {noraTelemetry.focusDeptName ? (
+            <div className="mt-3 rounded-xl border border-cyan-300/20 bg-black/10 px-3 py-2 text-xs text-cyan-50/85">
+              Focus Nora attivo su {noraTelemetry.focusDeptName}:{" "}
+              {noraTelemetry.focusReviewReady
+                ? `${noraTelemetry.focusReviewEntries} righe gia pronte da chiudere`
+                : `${noraTelemetry.focusReviewEntries} righe in review`}
+              {noraTelemetry.focusReviewMissing > 0
+                ? ` · ${noraTelemetry.focusReviewMissing} ancora da coprire`
+                : ""}.
+            </div>
+          ) : null}
         </div>
 
         <div
