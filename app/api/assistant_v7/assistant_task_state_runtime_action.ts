@@ -22,6 +22,19 @@ function noraPlannerDeptLabelFromId(input: unknown): string {
   return "";
 }
 
+function noraPlannerLineCountLabel(
+  input: number | null | undefined,
+  singular: string,
+  plural?: string,
+  fallback?: string,
+) {
+  if (typeof input !== "number" || !Number.isFinite(input) || input <= 0) {
+    return fallback || singular;
+  }
+  const pluralLabel = plural || singular;
+  return input === 1 ? `1 ${singular}` : `${input} ${pluralLabel}`;
+}
+
 function isOnStaffSchedule(uiContext?: AssistantUiContext | null) {
   const pathname = String(uiContext?.pathname || "").trim().toLowerCase();
   const pageKey = String(uiContext?.pageKey || "").trim().toLowerCase();
@@ -282,10 +295,10 @@ function buildStaffPlanningPlannerReviewAction(args: {
           kind: "prepare",
           label:
             deptLabel
-              ? `Siamo gia nei turni: su ${deptLabel} la review Nora e pronta da chiudere adesso.`
+              ? `Siamo gia nei turni: su ${deptLabel} la review Nora e pronta, chiudiamo ${noraPlannerLineCountLabel(plannerReview.willApplyCount, "la riga pronta", "le righe pronte", "la parte pronta")} adesso.`
               : plannerReview.deptId
-                ? "Siamo gia nei turni: la review Nora sul reparto gia aperto e pronta da chiudere adesso."
-                : "Siamo gia nei turni: la review Nora e pronta da chiudere adesso.",
+                ? `Siamo gia nei turni: la review Nora sul reparto gia aperto e pronta, chiudiamo ${noraPlannerLineCountLabel(plannerReview.willApplyCount, "la riga pronta", "le righe pronte", "la parte pronta")} adesso.`
+                : `Siamo gia nei turni: la review Nora e pronta, chiudiamo ${noraPlannerLineCountLabel(plannerReview.willApplyCount, "la riga pronta", "le righe pronte", "la parte pronta")} adesso.`,
           payload: {
             target,
             plannerReviewStage: "review_ready_to_close",
@@ -299,10 +312,10 @@ function buildStaffPlanningPlannerReviewAction(args: {
           kind: "navigate",
           label:
             deptLabel
-              ? `Ti porto nei turni: su ${deptLabel} la review Nora e pronta da chiudere adesso.`
+              ? `Ti porto nei turni: su ${deptLabel} trovi ${noraPlannerLineCountLabel(plannerReview.willApplyCount, "la riga pronta", "le righe pronte", "la parte pronta")} da chiudere adesso.`
               : plannerReview.deptId
-                ? "Ti porto nei turni: la review Nora sul reparto gia aperto e pronta da chiudere adesso."
-                : "Ti porto nei turni: la review Nora e pronta da chiudere adesso.",
+                ? `Ti porto nei turni: la review Nora sul reparto gia aperto ha ${noraPlannerLineCountLabel(plannerReview.willApplyCount, "la riga pronta", "le righe pronte", "la parte pronta")} da chiudere adesso.`
+                : `Ti porto nei turni: la review Nora ha ${noraPlannerLineCountLabel(plannerReview.willApplyCount, "la riga pronta", "le righe pronte", "la parte pronta")} da chiudere adesso.`,
           payload: {
             target,
             plannerReviewStage: "review_ready_to_close",

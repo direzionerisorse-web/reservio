@@ -639,27 +639,34 @@ function buildTaskRuntimeShapingLead(
 
   if (taskRuntimeAction.plannerReviewStage === "review_ready_to_close") {
     if (taskRuntimeAction.kind === "prepare") {
+      const readyLabel = noraPlannerLineCountLabel(
+        reviewWillApplyCount,
+        "1 riga pronta",
+        "righe pronte",
+        "la parte pronta",
+      );
       return reviewDeptLabel
-        ? `Siamo gia dentro la review Nora su ${reviewDeptLabel}: qui puoi chiudere la parte pronta adesso.`
+        ? `Siamo gia dentro la review Nora su ${reviewDeptLabel}: hai ${readyLabel} da chiudere adesso.`
         : reviewDeptFocused
-          ? "Siamo gia dentro la review Nora del reparto aperto: qui puoi chiudere la parte pronta adesso."
-          : "Siamo gia dentro la review Nora: qui puoi chiudere la parte pronta adesso.";
+          ? `Siamo gia dentro la review Nora del reparto aperto: hai ${readyLabel} da chiudere adesso.`
+          : `Siamo gia dentro la review Nora: hai ${readyLabel} da chiudere adesso.`;
     }
 
     if (taskRuntimeAction.kind === "navigate") {
       const targetDayLabel = noraPlannerTargetDayLabel(taskRuntimeAction.targetDate);
       const readyLabel = noraPlannerLineCountLabel(
         reviewWillApplyCount,
+        "1 riga pronta",
+        "righe pronte",
         "la parte pronta",
-        "le parti pronte",
       );
       return reviewDeptLabel
         ? targetDayLabel
-          ? `Ti riporto nel planner del ${targetDayLabel} su ${reviewDeptLabel}: la review Nora e pronta da chiudere con ${readyLabel}.`
-          : `Ti riporto sul planner Nora di ${reviewDeptLabel}: la review e pronta da chiudere adesso.`
+          ? `Ti riporto nel planner del ${targetDayLabel} su ${reviewDeptLabel}: trovi ${readyLabel} da chiudere adesso.`
+          : `Ti riporto sul planner Nora di ${reviewDeptLabel}: trovi ${readyLabel} da chiudere adesso.`
         : reviewDeptFocused
-          ? "Ti riporto sul planner Nora del reparto aperto: la review e pronta da chiudere adesso."
-          : "Ti riporto sul planner Nora: la review e pronta da chiudere adesso.";
+          ? `Ti riporto sul planner Nora del reparto aperto: trovi ${readyLabel} da chiudere adesso.`
+          : `Ti riporto sul planner Nora: trovi ${readyLabel} da chiudere adesso.`;
     }
   }
 

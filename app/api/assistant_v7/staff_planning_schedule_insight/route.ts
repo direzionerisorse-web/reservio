@@ -43,6 +43,16 @@ function plannerReviewDepartmentLabel(input?: string | null) {
   return "";
 }
 
+function plannerReviewCountLabel(
+  input: number,
+  singular: string,
+  plural: string,
+  fallback: string,
+) {
+  if (!Number.isFinite(input) || input <= 0) return fallback;
+  return input === 1 ? `1 ${singular}` : `${input} ${plural}`;
+}
+
 function getLocalISODate(d: Date = new Date()) {
   const year = d.getFullYear();
   const month = String(d.getMonth() + 1).padStart(2, "0");
@@ -218,10 +228,10 @@ export async function GET(req: NextRequest) {
         : "Controlla sul planner le righe Nora rimaste da confermare."
       : plannerReviewState === "ready_to_close"
         ? plannerDepartmentLabel
-          ? `Su ${plannerDepartmentLabel} la review Nora e pronta da chiudere adesso.`
+          ? `Su ${plannerDepartmentLabel} la review Nora e pronta: chiudi ${plannerReviewCountLabel(plannerWillApply, "riga pronta", "righe pronte", "la parte pronta")} adesso.`
           : plannerDeptId
-            ? "La review Nora sul reparto gia aperto e pronta da chiudere adesso."
-            : "La review Nora e pronta da chiudere adesso."
+            ? `La review Nora sul reparto gia aperto e pronta: chiudi ${plannerReviewCountLabel(plannerWillApply, "riga pronta", "righe pronte", "la parte pronta")} adesso.`
+            : `La review Nora e pronta: chiudi ${plannerReviewCountLabel(plannerWillApply, "riga pronta", "righe pronte", "la parte pronta")} adesso.`
         : plannerLastEvent === "line_promoted" || plannerLastEvent === "line_excluded"
         ? plannerDepartmentLabel
           ? `Chiudi la revisione Nora su ${plannerDepartmentLabel} e applica solo la parte pronta.`
@@ -255,10 +265,10 @@ export async function GET(req: NextRequest) {
           : "La parte pronta della bozza Nora e gia stata riportata sul planner."
         : plannerReviewState === "ready_to_close"
           ? plannerDepartmentLabel
-            ? `La review Nora su ${plannerDepartmentLabel} e ormai pronta da chiudere sul planner.`
+            ? `La review Nora su ${plannerDepartmentLabel} e ormai pronta da chiudere sul planner con ${plannerReviewCountLabel(plannerWillApply, "1 riga pronta", "righe pronte", "la parte pronta")}.`
             : plannerDeptId
-              ? "La review Nora sul reparto gia aperto e ormai pronta da chiudere sul planner."
-              : "La review Nora e ormai pronta da chiudere sul planner."
+              ? `La review Nora sul reparto gia aperto e ormai pronta da chiudere sul planner con ${plannerReviewCountLabel(plannerWillApply, "1 riga pronta", "righe pronte", "la parte pronta")}.`
+              : `La review Nora e ormai pronta da chiudere sul planner con ${plannerReviewCountLabel(plannerWillApply, "1 riga pronta", "righe pronte", "la parte pronta")}.`
         : plannerLastEvent === "line_promoted" || plannerLastEvent === "line_excluded"
           ? plannerDepartmentLabel
             ? `La bozza Nora su ${plannerDepartmentLabel} e gia in revisione sul planner.`

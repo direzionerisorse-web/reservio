@@ -1234,8 +1234,8 @@ function buildStaffPlanningPlannerReviewLine(existingData?: Record<string, unkno
     return deptLabel
       ? `La review Nora su ${deptLabel} e ormai pronta da chiudere sul planner con ${noraPlannerCountLabel(willApplyCount, "riga pronta", "righe pronte")}.`
       : deptScoped
-        ? "La review Nora sul reparto gia aperto e ormai pronta da chiudere sul planner."
-        : "La review Nora e ormai pronta da chiudere sul planner.";
+        ? `La review Nora sul reparto gia aperto e ormai pronta da chiudere sul planner con ${noraPlannerCountLabel(willApplyCount, "riga pronta", "righe pronte")}.`
+        : `La review Nora e ormai pronta da chiudere sul planner con ${noraPlannerCountLabel(willApplyCount, "riga pronta", "righe pronte")}.`;
   }
 
   if (lastEvent === "line_promoted" || lastEvent === "line_excluded") {
@@ -1272,6 +1272,11 @@ function buildStaffPlanningContinuationAnswer(
   const plannerReviewLine = buildStaffPlanningPlannerReviewLine(existingData);
   const targetDayLabel = noraPlannerTargetDayLabel(taskState.nextUsefulAction.payload?.target);
   const deptLabel = noraPlannerDeptLabelFromId(taskState.nextUsefulAction.payload?.reviewDeptId);
+  const reviewWillApplyCount =
+    typeof taskState.nextUsefulAction.payload?.reviewWillApplyCount === "number" &&
+    Number.isFinite(taskState.nextUsefulAction.payload.reviewWillApplyCount)
+      ? Math.max(0, taskState.nextUsefulAction.payload.reviewWillApplyCount)
+      : 0;
   const lead = summary
     ? `Restiamo sui turni: ho gia in mano ${summary}.`
     : "Restiamo sui turni.";
@@ -1280,8 +1285,12 @@ function buildStaffPlanningContinuationAnswer(
     taskState.nextUsefulAction.payload?.plannerReviewStage &&
     targetDayLabel
       ? deptLabel
-        ? `Ti riporto sul planner del ${targetDayLabel} per chiudere Nora su ${deptLabel}.`
-        : `Ti riporto sul planner del ${targetDayLabel} per chiudere la review Nora gia aperta.`
+        ? taskState.nextUsefulAction.payload?.plannerReviewStage === "review_ready_to_close"
+          ? `Ti riporto sul planner del ${targetDayLabel} per chiudere Nora su ${deptLabel} con ${noraPlannerCountLabel(reviewWillApplyCount, "riga pronta", "righe pronte")}.`
+          : `Ti riporto sul planner del ${targetDayLabel} per chiudere Nora su ${deptLabel}.`
+        : taskState.nextUsefulAction.payload?.plannerReviewStage === "review_ready_to_close"
+          ? `Ti riporto sul planner del ${targetDayLabel} per chiudere la review Nora gia aperta con ${noraPlannerCountLabel(reviewWillApplyCount, "riga pronta", "righe pronte")}.`
+          : `Ti riporto sul planner del ${targetDayLabel} per chiudere la review Nora gia aperta.`
       : "";
 
   if (taskState.nextUsefulAction.kind === "ask") {
