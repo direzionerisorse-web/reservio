@@ -184,6 +184,29 @@ function readNoraPlannerReviewCta(insight?: NoraScheduleInsight | null) {
   return "";
 }
 
+function readNoraPlannerReviewState(insight?: NoraScheduleInsight | null) {
+  const review = insight?.plannerReview;
+  if (!review?.lastEvent) return "";
+
+  if (review.lastEvent === "apply_executed" && review.confirmCount > 0) {
+    return "Review da chiudere";
+  }
+
+  if (review.lastEvent === "apply_executed") {
+    return "Planner gia aggiornato";
+  }
+
+  if (
+    review.lastEvent === "line_promoted" ||
+    review.lastEvent === "line_excluded" ||
+    review.lastEvent === "preview_opened"
+  ) {
+    return "Review attiva";
+  }
+
+  return "";
+}
+
 const sb: any = supabase as any;
 
 // ==========================
@@ -1335,7 +1358,7 @@ th, td { padding: 6px 8px !important; }
                 <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/70">
                   Nora · Lettura Operativa
                 </div>
-            <div className="mt-2 flex flex-wrap gap-2 text-xs">
+                <div className="mt-2 flex flex-wrap gap-2 text-xs">
                   <div className="rounded-full border border-amber-300/25 bg-amber-500/15 px-3 py-1 font-semibold text-amber-50">
                     Giorno forte · {noraWeeklyInsight.focusLabel}
                   </div>
@@ -1346,6 +1369,11 @@ th, td { padding: 6px 8px !important; }
                         ? "Chiudi con margine"
                         : "Chiudibile ora"}
                   </div>
+                  {readNoraPlannerReviewState(noraWeeklyInsight) ? (
+                    <div className="rounded-full border border-cyan-400/20 bg-cyan-500/15 px-3 py-1 font-semibold text-cyan-50">
+                      {readNoraPlannerReviewState(noraWeeklyInsight)}
+                    </div>
+                  ) : null}
                   {readNoraPlannerReviewBadge(noraWeeklyInsight) ? (
                     <div className="rounded-full border border-cyan-400/20 bg-cyan-500/15 px-3 py-1 font-semibold text-cyan-50">
                       {readNoraPlannerReviewBadge(noraWeeklyInsight)}
