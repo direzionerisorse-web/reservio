@@ -120,6 +120,15 @@ function noraPlannerDeptLabelFromId(input: unknown): string {
   return "";
 }
 
+function noraPlannerTargetDayLabel(input: unknown): string {
+  const target = safeText(input, 240);
+  const match = target.match(/\/admin\/staff\/day\/(\d{4}-\d{2}-\d{2})/i);
+  if (!match?.[1]) return "";
+  const [, year, month, day] = match[1].match(/^(\d{4})-(\d{2})-(\d{2})$/) || [];
+  if (!year || !month || !day) return "";
+  return `${day}/${month}`;
+}
+
 function isSupportedTaskKind(value: unknown): value is NoraTaskKind {
   const text = safeText(value, 80);
   return (
@@ -1233,9 +1242,19 @@ function buildStaffPlanningContinuationAnswer(
   const planDecisionLine = buildStaffPlanningPlanDecisionLine(taskState);
   const writeAssistLine = buildStaffPlanningWriteAssistLine(taskState);
   const plannerReviewLine = buildStaffPlanningPlannerReviewLine(existingData);
+  const targetDayLabel = noraPlannerTargetDayLabel(taskState.nextUsefulAction.payload?.target);
+  const deptLabel = noraPlannerDeptLabelFromId(taskState.nextUsefulAction.payload?.reviewDeptId);
   const lead = summary
     ? `Restiamo sui turni: ho gia in mano ${summary}.`
     : "Restiamo sui turni.";
+  const navigateLead =
+    taskState.nextUsefulAction.kind === "navigate" &&
+    taskState.nextUsefulAction.payload?.plannerReviewStage &&
+    targetDayLabel
+      ? deptLabel
+        ? `Ti riporto sul planner del ${targetDayLabel} per chiudere Nora su ${deptLabel}.`
+        : `Ti riporto sul planner del ${targetDayLabel} per chiudere la review Nora gia aperta.`
+      : "";
 
   if (taskState.nextUsefulAction.kind === "ask") {
     return [
@@ -1255,7 +1274,7 @@ function buildStaffPlanningContinuationAnswer(
   }
 
   if (taskState.nextUsefulAction.kind === "navigate") {
-    return [lead, liveDemandLine, realityLine, directorRiskLine, adjustmentLine, draftLine, planDecisionLine, writeAssistLine, plannerReviewLine, taskState.nextUsefulAction.label]
+    return [lead, navigateLead, liveDemandLine, realityLine, directorRiskLine, adjustmentLine, draftLine, planDecisionLine, writeAssistLine, plannerReviewLine, taskState.nextUsefulAction.label]
       .filter(Boolean)
       .join(" ");
   }

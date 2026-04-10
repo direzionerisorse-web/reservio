@@ -10,6 +10,10 @@ export function applyTaskRuntimeResponseStrategyBias(args: {
   const taskRuntimeAction = args.taskRuntimeAction ?? null;
   if (!taskRuntimeAction) return args.responseStrategy;
   const plannerReviewStage = taskRuntimeAction.plannerReviewStage || null;
+  const reviewDeepLinkActive =
+    plannerReviewStage &&
+    taskRuntimeAction.targetPage === "staff_day" &&
+    taskRuntimeAction.targetNoraFocus === "review";
 
   if (
     taskRuntimeAction.kind === "ask" &&
@@ -20,6 +24,19 @@ export function applyTaskRuntimeResponseStrategyBias(args: {
     return {
       kind: "guided_question",
       reason: `task_runtime_requires_question:${taskRuntimeAction.questionKey || "unknown"}`,
+    };
+  }
+
+  if (
+    reviewDeepLinkActive &&
+    args.responseStrategy.kind !== "repair_reply" &&
+    args.responseStrategy.kind !== "reservation_flow" &&
+    args.responseStrategy.kind !== "local_howto" &&
+    args.responseStrategy.kind !== "direct_answer"
+  ) {
+    return {
+      kind: "direct_answer",
+      reason: `task_runtime_day_review_blocks_soft_strategy:${plannerReviewStage}`,
     };
   }
 

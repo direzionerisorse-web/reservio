@@ -15,6 +15,15 @@ function normalizeTaskStateDecisionText(input: unknown): string {
     .trim();
 }
 
+function taskStateTargetDayLabel(input: unknown): string {
+  const target = String(input || "").trim();
+  const match = target.match(/\/admin\/staff\/day\/(\d{4}-\d{2}-\d{2})/i);
+  if (!match?.[1]) return "";
+  const [, year, month, day] = match[1].match(/^(\d{4})-(\d{2})-(\d{2})$/) || [];
+  if (!year || !month || !day) return "";
+  return `${day}/${month}`;
+}
+
 function isShortContinuationSignal(text: string): boolean {
   if (!text) return false;
   const tokens = text.split(" ").filter(Boolean);
@@ -98,11 +107,17 @@ function buildPromptBlock(taskState: NoraTaskStateV1) {
     typeof taskState.nextUsefulAction.payload?.plannerReviewStage === "string"
       ? taskState.nextUsefulAction.payload.plannerReviewStage
       : "";
+  const plannerReviewTargetDay = taskStateTargetDayLabel(
+    taskState.nextUsefulAction.payload?.target,
+  );
   const plannerReviewDeptLine =
     typeof taskState.nextUsefulAction.payload?.reviewDeptId === "string" &&
     taskState.nextUsefulAction.payload.reviewDeptId.trim()
       ? "- review_planner_reparto_attivo: si"
       : "";
+  const plannerReviewTargetLine = plannerReviewTargetDay
+    ? `- review_planner_giorno: ${plannerReviewTargetDay}`
+    : "";
   const plannerReviewStageLine =
     plannerReviewStage === "review_in_progress" ||
     plannerReviewStage === "partial_apply_pending_confirm"
@@ -114,12 +129,15 @@ function buildPromptBlock(taskState: NoraTaskStateV1) {
     `- step_corrente: ${String(taskState.currentStep || "").trim() || "task_aperto"}`,
     missingSignalLine,
     plannerReviewStageLine,
+    plannerReviewTargetLine,
     plannerReviewDeptLine,
     `- prossima_azione_utile: ${String(taskState.nextUsefulAction.label || "").trim() || "mantieni il task aperto"}`,
     "- Il task state non e solo memoria: decide il prossimo passo operativo da chiudere adesso.",
     "- Se manca un segnale richiesto, chiedi quello e non allargare la risposta.",
     plannerReviewStageLine
-      ? "- Se la review Nora e gia aperta sul planner, resta su quel reparto e non riaprire orientamenti generici."
+      ? plannerReviewTargetDay
+        ? "- Se la review Nora e gia aperta sul planner, resta su quel giorno e su quel reparto senza riaprire orientamenti generici."
+        : "- Se la review Nora e gia aperta sul planner, resta su quel reparto e non riaprire orientamenti generici."
       : "",
     "- Se il segnale manca gia poco o il task e pronto, chiudi il prossimo passo utile invece di tornare generico.",
   ]
