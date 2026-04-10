@@ -2568,12 +2568,12 @@ export default function StaffDayPlannerPage() {
                         >
                           <Zap className="h-4 w-4" />
                           {noraFocusDeptId === deptId
-                            ? "Riprendi review Nora"
+                            ? "Vai alla review Nora"
                             : noraAssist.plannerReady
                             ? noraAssist.needed > noraAssist.entries.length
                               ? "Conferma base Nora"
-                              : "Chiudi con Nora"
-                            : "Rivedi bozza Nora"}
+                              : "Chiudi base Nora"
+                            : "Apri review Nora"}
                         </button>
                       ) : null}
 
@@ -2594,7 +2594,7 @@ export default function StaffDayPlannerPage() {
                               openNoraPreview[deptId] && "rotate-90",
                             )}
                           />
-                          {noraFocusDeptId === deptId ? "Apri review Nora" : "Apri preview"}
+                          {noraFocusDeptId === deptId ? "Mostra dettaglio" : "Apri dettaglio"}
                         </button>
                       ) : null}
 
