@@ -26,6 +26,21 @@ function normUi(value?: string | null) {
   return String(value || "").trim().toLowerCase();
 }
 
+function buildRuntimeContinuationLine(
+  taskRuntimeAction?: TaskRuntimeActionHint | null,
+) {
+  if (!taskRuntimeAction?.label) return "";
+  if (
+    taskRuntimeAction.kind !== "prepare" &&
+    taskRuntimeAction.kind !== "navigate" &&
+    taskRuntimeAction.kind !== "hold"
+  ) {
+    return "";
+  }
+
+  return taskRuntimeAction.label.trim();
+}
+
 function inferStickyTopic(args: {
   userMessage: string;
   previousUserMessage?: string | null;
@@ -181,6 +196,9 @@ export function buildUnderstandingClarifier(args: {
     pathname.includes("/admin/staff");
   const onStaffSchedule =
     moduleKey === "staff_schedule" || pathname.includes("/admin/staff/schedule");
+  const runtimeContinuationLine = buildRuntimeContinuationLine(
+    args.taskRuntimeAction,
+  );
   const looksLikeStaffPlanning =
     /\bturni\b/.test(normalizeUnderstandingText(args.userMessage)) ||
     /\breparto\b/.test(normalizeUnderstandingText(args.userMessage)) ||
@@ -198,7 +216,9 @@ export function buildUnderstandingClarifier(args: {
     case "repair_clarification":
       return {
         answer:
-          stickyTopic === "staff" && looksLikeStaffPlanning
+          runtimeContinuationLine
+            ? `Hai ragione, resto sul punto utile. ${runtimeContinuationLine}`
+            : stickyTopic === "staff" && looksLikeStaffPlanning
             ? "Hai ragione, resto sui turni. Riprendiamo da reparto, fascia, persone e ruoli senza uscire dal piano."
             : stickyTopic === "staff"
               ? "Hai ragione, resto sullo staff. Dimmi solo il passaggio giusto e ci resto sopra."
@@ -222,6 +242,8 @@ export function buildUnderstandingClarifier(args: {
           args.taskRuntimeAction?.kind === "ask" &&
           args.taskRuntimeAction.label
             ? args.taskRuntimeAction.label
+            : runtimeContinuationLine
+              ? `Va bene. Restiamo sul passo utile gia aperto. ${runtimeContinuationLine}`
             : "Va bene. Per aiutarti bene su questo punto mi serve solo capire il passaggio: stai cercando di aprire la scheda, compilare i dati o salvare alla fine?",
         reason: decision.reason,
       };
