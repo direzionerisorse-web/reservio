@@ -428,6 +428,7 @@ export default function StaffDayPlannerPage() {
 
   const dateStr = String((params as any)?.date ?? "");
   const urlPresetId = sp.get("preset");
+  const noraFocus = sp.get("noraFocus") === "review";
 
   // Multi-tenant puro: restaurant_id dallo store
 
@@ -1802,6 +1803,51 @@ export default function StaffDayPlannerPage() {
     };
   }, [deptIds, noraAssistByDept]);
 
+  const noraFocusDeptIds = useMemo(() => {
+    if (!noraFocus) return [];
+
+    return deptIds
+      .map((deptId) => ({
+        deptId,
+        assist: noraAssistByDept.get(deptId) || null,
+      }))
+      .filter(
+        (
+          item,
+        ): item is {
+          deptId: string;
+          assist: NoraDeptAssist;
+        } => !!item.assist,
+      )
+      .sort((a, b) => {
+        const score = (assist: NoraDeptAssist) => {
+          if (assist.sourceMode === "backend_first" && assist.plannerReady) return 0;
+          if (assist.sourceMode === "backend_first") return 1;
+          if (assist.sourceMode === "local_fallback") return 2;
+          return 3;
+        };
+        return score(a.assist) - score(b.assist);
+      })
+      .slice(0, 2)
+      .map((item) => item.deptId);
+  }, [deptIds, noraAssistByDept, noraFocus]);
+
+  useEffect(() => {
+    if (!noraFocus || noraFocusDeptIds.length === 0) return;
+
+    setOpenNoraPreview((prev) => {
+      const next = { ...prev };
+      let changed = false;
+      for (const deptId of noraFocusDeptIds) {
+        if (!next[deptId]) {
+          next[deptId] = true;
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [noraFocus, noraFocusDeptIds]);
+
   const containerClass =
     "min-h-screen bg-slate-950 text-slate-50 selection:bg-emerald-400/30";
   const cardClass =
@@ -2037,6 +2083,11 @@ export default function StaffDayPlannerPage() {
           <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-cyan-100/80">
             Quadro Nora
           </div>
+          {noraFocus ? (
+            <div className="mt-2 rounded-xl border border-cyan-300/20 bg-black/10 px-3 py-2 text-xs text-cyan-50/85">
+              Sei rientrato sulla review Nora: ti apro i reparti piu pronti da chiudere o da rifinire sul planner.
+            </div>
+          ) : null}
           <div className="mt-2 grid grid-cols-1 gap-3 md:grid-cols-5">
             <div className="rounded-xl border border-white/10 bg-black/10 px-3 py-2">
               <div className="text-[11px] text-cyan-100/70">Piano gia pronto</div>
