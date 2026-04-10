@@ -429,6 +429,7 @@ export default function StaffDayPlannerPage() {
   const dateStr = String((params as any)?.date ?? "");
   const urlPresetId = sp.get("preset");
   const noraFocus = sp.get("noraFocus") === "review";
+  const noraFocusDeptParam = String(sp.get("noraDeptId") || "").trim() || null;
 
   // Multi-tenant puro: restaurant_id dallo store
 
@@ -1777,7 +1778,12 @@ export default function StaffDayPlannerPage() {
   const noraFocusDeptIds = useMemo(() => {
     if (!noraFocus) return [];
 
-    return deptIds
+    const prioritizedDeptId =
+      noraFocusDeptParam && noraAssistByDept.get(noraFocusDeptParam)
+        ? noraFocusDeptParam
+        : null;
+
+    const rankedDeptIds = deptIds
       .map((deptId) => ({
         deptId,
         assist: noraAssistByDept.get(deptId) || null,
@@ -1801,7 +1807,14 @@ export default function StaffDayPlannerPage() {
       })
       .slice(0, 2)
       .map((item) => item.deptId);
-  }, [deptIds, noraAssistByDept, noraFocus]);
+
+    if (!prioritizedDeptId) return rankedDeptIds;
+
+    return [
+      prioritizedDeptId,
+      ...rankedDeptIds.filter((deptId) => deptId !== prioritizedDeptId),
+    ].slice(0, 2);
+  }, [deptIds, noraAssistByDept, noraFocus, noraFocusDeptParam]);
   const noraFocusDeptId = noraFocusDeptIds[0] || null;
 
   const noraTelemetry = useMemo(() => {

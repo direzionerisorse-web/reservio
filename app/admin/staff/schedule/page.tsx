@@ -718,10 +718,13 @@ export default function StaffSchedulePage() {
     return localNoraWeeklyInsight;
   }, [backendNoraInsight, dayKeys, localNoraWeeklyInsight, noraDaySummaries]);
 
-  function goDay(dayISO: string, opts?: { noraFocus?: "review" }) {
+  function goDay(dayISO: string, opts?: { noraFocus?: "review"; noraDeptId?: string | null }) {
     const qs = new URLSearchParams();
     if (opts?.noraFocus === "review") {
       qs.set("noraFocus", "review");
+    }
+    if (opts?.noraDeptId) {
+      qs.set("noraDeptId", opts.noraDeptId);
     }
     router.push(
       `/admin/staff/day/${dayISO}${qs.toString() ? `?${qs.toString()}` : ""}`,
@@ -1366,7 +1369,10 @@ th, td { padding: 6px 8px !important; }
               <button
                 type="button"
                 onClick={() =>
-                  goDay(noraWeeklyInsight.focusDayIso, { noraFocus: "review" })
+                  goDay(noraWeeklyInsight.focusDayIso, {
+                    noraFocus: "review",
+                    noraDeptId: noraWeeklyInsight.plannerReview?.deptId || null,
+                  })
                 }
                 className="rounded-xl border border-cyan-400/20 bg-cyan-500/10 px-3 py-2 text-left text-xs font-semibold text-cyan-50 transition hover:bg-cyan-500/15"
                 title={`Apri Day Planner · ${noraWeeklyInsight.focusDayIso}`}
