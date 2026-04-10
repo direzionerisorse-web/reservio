@@ -2295,7 +2295,7 @@ export default function StaffDayPlannerPage() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-cyan-100/80">
-                  Conferma Applicazione Nora
+                  Review Nora Sul Planner
                 </div>
                 <div className="mt-1 text-sm font-semibold text-white">
                   {pendingNoraApply.deptName}
@@ -2306,8 +2306,8 @@ export default function StaffDayPlannerPage() {
                     ? " · safe apply attivo"
                     : " · safe apply disattivato"}
                   {pendingNoraApply.plannerReady
-                    ? " · bozza pronta da applicare"
-                    : " · bozza da rifinire sul planner"}
+                    ? " · parte pronta da applicare adesso"
+                    : " · review ancora da chiudere sul planner"}
                 </div>
                 <div className="mt-2 text-xs text-cyan-50/80">
                   Delta finale: {pendingNoraApply.willApplyCount} righe in scrittura
@@ -2363,7 +2363,7 @@ export default function StaffDayPlannerPage() {
                   }}
                   className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
                 >
-                  Annulla
+                  Chiudi review
                 </button>
                 <button
                   onClick={() => {
@@ -2390,8 +2390,8 @@ export default function StaffDayPlannerPage() {
                 >
                   <Zap className="h-4 w-4" />
                   {pendingNoraApply.plannerReady
-                    ? "Conferma e applica"
-                    : "Bozza da rifinire"}
+                    ? "Applica parte pronta"
+                    : "Rivedi sul planner"}
                 </button>
               </div>
             </div>
