@@ -44,7 +44,9 @@ export function applyTaskRuntimeBrainBias(args: {
       shouldRespectActiveFlow: true,
       shouldPreferOperationalReply: true,
       primaryReason:
-        targetPage === "staff_day" && targetNoraFocus === "review"
+        plannerReviewStage === "review_ready_to_close"
+          ? `${args.brainDecision.primaryReason || "operational"} + task_runtime_ready_to_close`
+          : targetPage === "staff_day" && targetNoraFocus === "review"
           ? `${args.brainDecision.primaryReason || "operational"} + task_runtime_day_review`
           : `${args.brainDecision.primaryReason || "operational"} + task_runtime_planner_review`,
       reasonFlags,

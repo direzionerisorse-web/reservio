@@ -1188,6 +1188,14 @@ function buildStaffPlanningPlannerReviewLine(existingData?: Record<string, unkno
     typeof metrics?.excludedCount === "number" && Number.isFinite(metrics.excludedCount)
       ? Math.max(0, metrics.excludedCount)
       : 0;
+  const uncoveredCount =
+    typeof metrics?.uncoveredCount === "number" && Number.isFinite(metrics.uncoveredCount)
+      ? Math.max(0, metrics.uncoveredCount)
+      : 0;
+  const hardBlockers =
+    typeof metrics?.hardBlockers === "number" && Number.isFinite(metrics.hardBlockers)
+      ? Math.max(0, metrics.hardBlockers)
+      : 0;
   const deptLabel = noraPlannerDeptLabelFromId(review?.deptId);
   const deptScoped =
     typeof review?.deptId === "string" && review.deptId.trim().length > 0;
@@ -1208,6 +1216,22 @@ function buildStaffPlanningPlannerReviewLine(existingData?: Record<string, unkno
         : "La parte pronta della bozza Nora e gia stata riportata sul planner.";
     }
     return "La bozza Nora e gia passata dal planner.";
+  }
+
+  if (
+    (lastEvent === "line_promoted" ||
+      lastEvent === "line_excluded" ||
+      lastEvent === "preview_opened") &&
+    confirmCount === 0 &&
+    willApplyCount > 0 &&
+    uncoveredCount === 0 &&
+    hardBlockers === 0
+  ) {
+    return deptLabel
+      ? `La review Nora su ${deptLabel} e ormai pronta da chiudere sul planner.`
+      : deptScoped
+        ? "La review Nora sul reparto gia aperto e ormai pronta da chiudere sul planner."
+        : "La review Nora e ormai pronta da chiudere sul planner.";
   }
 
   if (lastEvent === "line_promoted" || lastEvent === "line_excluded") {

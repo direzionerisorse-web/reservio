@@ -120,6 +120,7 @@ function buildPromptBlock(taskState: NoraTaskStateV1) {
     : "";
   const plannerReviewStageLine =
     plannerReviewStage === "review_in_progress" ||
+    plannerReviewStage === "review_ready_to_close" ||
     plannerReviewStage === "partial_apply_pending_confirm"
       ? `- review_planner_stato: ${plannerReviewStage}`
       : "";
@@ -174,6 +175,7 @@ export function buildTaskStateDecisionBias(args: {
     reason:
       typeof taskState.nextUsefulAction.payload?.plannerReviewStage === "string" &&
       (taskState.nextUsefulAction.payload.plannerReviewStage === "review_in_progress" ||
+        taskState.nextUsefulAction.payload.plannerReviewStage === "review_ready_to_close" ||
         taskState.nextUsefulAction.payload.plannerReviewStage ===
           "partial_apply_pending_confirm")
         ? `task_state_planner_review_${taskState.nextUsefulAction.payload.plannerReviewStage}`
