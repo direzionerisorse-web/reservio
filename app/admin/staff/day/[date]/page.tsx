@@ -70,6 +70,8 @@ type NoraDeptAssist = {
   targetWindowLabel: string;
   targetRoleLabel: string;
   blockers: string[];
+  hardBlockers: string[];
+  warnings: string[];
   entries: Array<{
     staffId: string;
     fullName: string;
@@ -99,6 +101,8 @@ type NoraApplyPreview = {
   fallbackCount: number;
   strongCount: number;
   uncoveredCount: number;
+  hardBlockers: string[];
+  warnings: string[];
   lines: Array<{
     staffId: string;
     fullName: string;
@@ -354,6 +358,17 @@ function filterOperationalBlockers(blockers: string[]) {
         "Flow Nora presente ma non risolto completamente sul planner:",
       ),
   );
+}
+
+function classifyNoraPlannerBlockers(blockers: string[]) {
+  const hardBlockers = filterOperationalBlockers(blockers).filter((line) =>
+    /^mancano\b/i.test(line),
+  );
+  const warnings = filterOperationalBlockers(blockers).filter(
+    (line) => !hardBlockers.includes(line),
+  );
+
+  return { hardBlockers, warnings };
 }
 
 function sourceDetailLabel(
@@ -1135,6 +1150,8 @@ export default function StaffDayPlannerPage() {
       fallbackCount,
       strongCount,
       uncoveredCount: Math.max(0, assist.needed - assist.entries.length),
+      hardBlockers: assist.hardBlockers,
+      warnings: assist.warnings,
       lines,
       blockers: assist.blockers,
     };
@@ -1302,6 +1319,8 @@ export default function StaffDayPlannerPage() {
           blockers: [
             "Reparto non operativo per la chiusura servizio standard.",
           ],
+          hardBlockers: ["Reparto non operativo per la chiusura servizio standard."],
+          warnings: [],
           entries: [],
         });
         continue;
@@ -1535,10 +1554,11 @@ export default function StaffDayPlannerPage() {
       } else if (backendNoraDraft?.ready && backendNoraDraft.department === deptKind) {
         blockers.unshift("Flow Nora presente ma non risolto completamente sul planner: fallback locale.");
       }
+      const classifiedBlockers = classifyNoraPlannerBlockers(blockers);
       const plannerReady =
         backendMatches.length > 0 &&
         needed <= entries.length &&
-        filterOperationalBlockers(blockers).length === 0;
+        classifiedBlockers.hardBlockers.length === 0;
 
       result.set(deptId, {
         targetTeamSize,
@@ -1561,6 +1581,8 @@ export default function StaffDayPlannerPage() {
             ? `${targetTeamSize} ${targetTeamSize === 1 ? "persona" : "persone"} · ${deptSuggestedRole || "base reparto"}`
             : "Nessuna base proposta",
         blockers,
+        hardBlockers: classifiedBlockers.hardBlockers,
+        warnings: classifiedBlockers.warnings,
         entries,
       });
     }
@@ -1979,6 +2001,16 @@ export default function StaffDayPlannerPage() {
                   <div className="rounded-full border border-rose-400/25 bg-rose-500/10 px-3 py-1 text-rose-100">
                     {pendingNoraApply.uncoveredCount} scoperti
                   </div>
+                  {pendingNoraApply.hardBlockers.length ? (
+                    <div className="rounded-full border border-rose-400/25 bg-rose-500/10 px-3 py-1 text-rose-100">
+                      {pendingNoraApply.hardBlockers.length} blocchi veri
+                    </div>
+                  ) : null}
+                  {pendingNoraApply.warnings.length ? (
+                    <div className="rounded-full border border-amber-400/30 bg-amber-500/10 px-3 py-1 text-amber-100">
+                      {pendingNoraApply.warnings.length} warning
+                    </div>
+                  ) : null}
                 </div>
               </div>
 
@@ -2073,14 +2105,27 @@ export default function StaffDayPlannerPage() {
               </div>
             ) : null}
 
-            {pendingNoraApply.blockers.length ? (
+            {pendingNoraApply.hardBlockers.length ? (
               <div className="mt-3 grid gap-2">
-                {pendingNoraApply.blockers.map((blocker) => (
+                {pendingNoraApply.hardBlockers.map((blocker) => (
                   <div
-                    key={`confirm:blocker:${blocker}`}
-                    className="rounded-xl border border-amber-400/20 bg-amber-500/10 px-3 py-2 text-xs text-amber-50/90"
+                    key={`confirm:hard-blocker:${blocker}`}
+                    className="rounded-xl border border-rose-400/20 bg-rose-500/10 px-3 py-2 text-xs text-rose-50/90"
                   >
                     {blocker}
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            {pendingNoraApply.warnings.length ? (
+              <div className="mt-3 grid gap-2">
+                {pendingNoraApply.warnings.map((warning) => (
+                  <div
+                    key={`confirm:warning:${warning}`}
+                    className="rounded-xl border border-amber-400/20 bg-amber-500/10 px-3 py-2 text-xs text-amber-50/90"
+                  >
+                    {warning}
                   </div>
                 ))}
               </div>
