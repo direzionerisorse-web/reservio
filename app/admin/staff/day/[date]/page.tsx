@@ -1891,6 +1891,11 @@ export default function StaffDayPlannerPage() {
       readyToApply,
       focusDeptName,
       focusReviewReady: !!focusAssist?.plannerReady,
+      focusReviewState: focusAssist
+        ? focusAssist.plannerReady
+          ? "Pronta da chiudere"
+          : "Review attiva"
+        : "",
       focusReviewEntries: focusAssist?.entries.length || 0,
       focusReviewMissing: focusAssist
         ? Math.max(0, focusAssist.needed - focusAssist.entries.length)
@@ -2224,6 +2229,11 @@ export default function StaffDayPlannerPage() {
           </div>
           {noraTelemetry.focusDeptName ? (
             <div className="mt-3 rounded-xl border border-cyan-300/20 bg-black/10 px-3 py-2 text-xs text-cyan-50/85">
+              <div className="mb-1 flex flex-wrap items-center gap-2">
+                <span className="rounded-full border border-cyan-300/20 bg-cyan-500/10 px-2 py-0.5 text-[11px] text-cyan-100">
+                  {noraTelemetry.focusReviewState}
+                </span>
+              </div>
               Focus Nora attivo su {noraTelemetry.focusDeptName}:{" "}
               {noraTelemetry.focusReviewReady
                 ? `${noraTelemetry.focusReviewEntries} righe gia pronte da chiudere`
