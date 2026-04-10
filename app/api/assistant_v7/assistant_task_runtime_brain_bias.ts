@@ -9,6 +9,7 @@ export function applyTaskRuntimeBrainBias(args: {
   const taskRuntimeAction = args.taskRuntimeAction ?? null;
   if (!taskRuntimeAction) return args.brainDecision;
   const plannerReviewStage = taskRuntimeAction.plannerReviewStage || null;
+  const reviewDeptId = taskRuntimeAction.reviewDeptId || null;
 
   const reasonFlags = Array.from(
     new Set([
@@ -23,6 +24,7 @@ export function applyTaskRuntimeBrainBias(args: {
       taskRuntimeAction.target
         ? `task_runtime_target:${taskRuntimeAction.target}`
         : "",
+      reviewDeptId ? `task_runtime_review_dept:${reviewDeptId}` : "",
       plannerReviewStage
         ? `task_runtime_planner_review_stage:${plannerReviewStage}`
         : "",
