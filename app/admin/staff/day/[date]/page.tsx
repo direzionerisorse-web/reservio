@@ -131,6 +131,13 @@ type NoraBackendDraft = {
   writeSummary: string;
   ready: boolean;
   department: "kitchen" | "dining_room" | "bar" | "hosting" | null;
+  reviewDepartment:
+    | "kitchen"
+    | "dining_room"
+    | "bar"
+    | "hosting"
+    | "unassigned"
+    | null;
   serviceDate: string;
   entries: Array<{
     staffId: string | null;
@@ -331,6 +338,23 @@ async function probeFirstWorkingColumn(
     if (!error) return col;
   }
   return null;
+}
+
+function noraDepartmentLabel(
+  department?:
+    | "kitchen"
+    | "dining_room"
+    | "bar"
+    | "hosting"
+    | "unassigned"
+    | null,
+) {
+  if (department === "kitchen") return "cucina";
+  if (department === "dining_room") return "sala";
+  if (department === "bar") return "bar";
+  if (department === "hosting") return "accoglienza";
+  if (department === "unassigned") return "senza reparto";
+  return "";
 }
 
 function noraSourceModeLabel(mode: NoraDeptAssist["sourceMode"]) {
@@ -1849,11 +1873,14 @@ export default function StaffDayPlannerPage() {
     const focusAssist = noraFocusDeptId
       ? noraAssistByDept.get(noraFocusDeptId) || null
       : null;
+    const backendFocusDepartmentLabel = noraDepartmentLabel(
+      backendNoraDraft?.reviewDepartment || backendNoraDraft?.department || null,
+    );
     const focusDeptName = noraFocusDeptId
       ? noraFocusDeptId === "NO_DEPT"
         ? "Senza reparto"
         : (byDept.get(noraFocusDeptId)?.name ?? "Reparto")
-      : "";
+      : backendFocusDepartmentLabel;
 
     return {
       totalDepts: assists.length,
@@ -1869,7 +1896,7 @@ export default function StaffDayPlannerPage() {
         ? Math.max(0, focusAssist.needed - focusAssist.entries.length)
         : 0,
     };
-  }, [byDept, deptIds, noraAssistByDept, noraFocusDeptId]);
+  }, [backendNoraDraft, byDept, deptIds, noraAssistByDept, noraFocusDeptId]);
 
   useEffect(() => {
     if (!noraFocus || noraFocusDeptIds.length === 0) return;
