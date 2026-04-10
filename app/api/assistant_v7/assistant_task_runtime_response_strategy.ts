@@ -22,5 +22,18 @@ export function applyTaskRuntimeResponseStrategyBias(args: {
     };
   }
 
+  if (
+    (taskRuntimeAction.kind === "prepare" ||
+      taskRuntimeAction.kind === "navigate" ||
+      taskRuntimeAction.kind === "hold") &&
+    (args.responseStrategy.kind === "guided_question" ||
+      args.responseStrategy.kind === "guided_menu")
+  ) {
+    return {
+      kind: "direct_answer",
+      reason: `task_runtime_blocks_guided_question:${taskRuntimeAction.kind}`,
+    };
+  }
+
   return args.responseStrategy;
 }
