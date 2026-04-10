@@ -156,6 +156,9 @@ import {
   readTaskRuntimeActionHint,
 } from "./assistant_task_runtime_clarification";
 import {
+  applyTaskRuntimeBrainBias,
+} from "./assistant_task_runtime_brain_bias";
+import {
   buildTaskStateContinuationBias,
 } from "./assistant_task_state_continuation";
 import { enrichStaffPlanningTaskStateWithLiveDemand } from "./assistant_staff_planning_task_bridge";
@@ -1587,6 +1590,11 @@ export async function processUserMessageWithGroqBrain(
     parsed,
     userMessage: normalizedUserMessage,
     uiContext,
+    activeFlowType: activeFlowAtStart?.type || null,
+  });
+  brainDecision = applyTaskRuntimeBrainBias({
+    brainDecision,
+    taskRuntimeAction: taskRuntimeActionHint,
     activeFlowType: activeFlowAtStart?.type || null,
   });
 
