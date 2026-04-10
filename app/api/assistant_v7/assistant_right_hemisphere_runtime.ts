@@ -8,6 +8,7 @@ import {
   buildRepairRecoveryReply,
 } from "./assistant_repair_recovery";
 import {
+  refineFinalAnswerWithTaskRuntime,
   sanitizeFinalOperationalWording,
   shapeGroundedOperationalFinalAnswer,
 } from "./assistant_operational_answer_shaping";
@@ -261,8 +262,9 @@ export function applyRightHemisphereRefinement(args: {
   }
 
   return {
-    answer: sanitizeFinalOperationalWording({
+    answer: refineFinalAnswerWithTaskRuntime({
       answer: args.modelAnswer,
+      taskRuntimeAction: args.taskRuntimeAction ?? null,
       allowDocsStyle: args.allowDocsStyle,
     }),
     shapingMode: "llm" as const,

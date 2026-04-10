@@ -560,6 +560,19 @@ function buildTaskRuntimeShapingLead(
   return "";
 }
 
+function applyTaskRuntimeUserFacingLead(args: {
+  answer: string;
+  taskRuntimeAction?: TaskRuntimeActionHint | null;
+}) {
+  const answer = String(args.answer || "").trim();
+  const lead = buildTaskRuntimeShapingLead(args.taskRuntimeAction);
+
+  if (!answer || !lead) return answer;
+  if (textIncludesLooseTerm(answer, lead)) return answer;
+
+  return `${lead}\n\n${answer}`.trim();
+}
+
 export function buildGroundedOperationalNaturalAnswer(args: {
   grounding: NoraOperationalAnswerGrounding;
   uiContext?: AssistantUiContext | null;
@@ -780,4 +793,18 @@ export function sanitizeFinalOperationalWording(args: {
   return args.allowDocsStyle
     ? String(args.answer || "").trim()
     : sanitizeNonDocsTechnicalWording(String(args.answer || "").trim());
+}
+
+export function refineFinalAnswerWithTaskRuntime(args: {
+  answer: string;
+  taskRuntimeAction?: TaskRuntimeActionHint | null;
+  allowDocsStyle?: boolean;
+}) {
+  return sanitizeFinalOperationalWording({
+    answer: applyTaskRuntimeUserFacingLead({
+      answer: args.answer,
+      taskRuntimeAction: args.taskRuntimeAction,
+    }),
+    allowDocsStyle: args.allowDocsStyle,
+  });
 }
