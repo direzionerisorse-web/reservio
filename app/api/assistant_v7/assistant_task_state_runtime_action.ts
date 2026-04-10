@@ -134,6 +134,16 @@ function readStaffPlanningPlannerReview(existingData?: Record<string, unknown> |
     Number.isFinite(metrics.confirmCount)
       ? Math.max(0, metrics.confirmCount)
       : 0;
+  const uncoveredCount =
+    typeof metrics?.uncoveredCount === "number" &&
+    Number.isFinite(metrics.uncoveredCount)
+      ? Math.max(0, metrics.uncoveredCount)
+      : 0;
+  const hardBlockers =
+    typeof metrics?.hardBlockers === "number" &&
+    Number.isFinite(metrics.hardBlockers)
+      ? Math.max(0, metrics.hardBlockers)
+      : 0;
 
   return {
     lastEvent:
@@ -149,6 +159,8 @@ function readStaffPlanningPlannerReview(existingData?: Record<string, unknown> |
         : null,
     willApplyCount,
     confirmCount,
+    uncoveredCount,
+    hardBlockers,
   };
 }
 
@@ -245,6 +257,46 @@ function buildStaffPlanningPlannerReviewAction(args: {
           payload: {
             target,
             plannerReviewStage: "partial_apply_pending_confirm",
+            reviewDeptId: plannerReview.deptId,
+          },
+        };
+  }
+
+  if (
+    plannerReview.confirmCount === 0 &&
+    plannerReview.willApplyCount > 0 &&
+    plannerReview.uncoveredCount === 0 &&
+    plannerReview.hardBlockers === 0 &&
+    (plannerReview.lastEvent === "line_promoted" ||
+      plannerReview.lastEvent === "line_excluded" ||
+      plannerReview.lastEvent === "preview_opened")
+  ) {
+    return args.alreadyOnStaffSchedule
+      ? {
+          kind: "prepare",
+          label:
+            deptLabel
+              ? `Siamo gia nei turni: su ${deptLabel} la review Nora e pronta da chiudere adesso.`
+              : plannerReview.deptId
+                ? "Siamo gia nei turni: la review Nora sul reparto gia aperto e pronta da chiudere adesso."
+                : "Siamo gia nei turni: la review Nora e pronta da chiudere adesso.",
+          payload: {
+            target,
+            plannerReviewStage: "review_ready_to_close",
+            reviewDeptId: plannerReview.deptId,
+          },
+        }
+      : {
+          kind: "navigate",
+          label:
+            deptLabel
+              ? `Ti porto nei turni: su ${deptLabel} la review Nora e pronta da chiudere adesso.`
+              : plannerReview.deptId
+                ? "Ti porto nei turni: la review Nora sul reparto gia aperto e pronta da chiudere adesso."
+                : "Ti porto nei turni: la review Nora e pronta da chiudere adesso.",
+          payload: {
+            target,
+            plannerReviewStage: "review_ready_to_close",
             reviewDeptId: plannerReview.deptId,
           },
         };

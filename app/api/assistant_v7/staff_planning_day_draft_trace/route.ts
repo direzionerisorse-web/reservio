@@ -103,6 +103,7 @@ export async function POST(req: NextRequest) {
       willApplyCount: Math.max(0, safeNumber(body?.willApplyCount)),
       confirmCount: Math.max(0, safeNumber(body?.confirmCount)),
       excludedCount: Math.max(0, safeNumber(body?.excludedCount)),
+      uncoveredCount: Math.max(0, safeNumber(body?.uncoveredCount)),
       skippedCount: Math.max(0, safeNumber(body?.skippedCount)),
       hardBlockers: Math.max(0, safeNumber(body?.hardBlockers)),
       warnings: Math.max(0, safeNumber(body?.warnings)),

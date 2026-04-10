@@ -10,6 +10,7 @@ export type TaskRuntimeActionHint = {
   reviewDeptId?: string | null;
   plannerReviewStage?:
     | "review_in_progress"
+    | "review_ready_to_close"
     | "partial_apply_pending_confirm"
     | null;
   payload?: Record<string, unknown> | null;
@@ -117,6 +118,18 @@ export function readTaskRuntimeActionHint(
             : null),
         60,
       ) === "review_in_progress" ||
+      safeText(
+        safeText(
+          raw.plannerReviewStage,
+          60,
+        ) ||
+          (raw.payload &&
+          typeof raw.payload === "object" &&
+          !Array.isArray(raw.payload)
+            ? (raw.payload as Record<string, unknown>).plannerReviewStage
+            : null),
+        60,
+      ) === "review_ready_to_close" ||
       safeText(
         safeText(
           raw.plannerReviewStage,

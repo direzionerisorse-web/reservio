@@ -542,6 +542,7 @@ export default function StaffDayPlannerPage() {
           willApplyCount: args.preview.willApplyCount,
           confirmCount: args.preview.confirmCount,
           excludedCount: args.preview.excludedCount,
+          uncoveredCount: args.preview.uncoveredCount,
           skippedCount: args.preview.skippedCount,
           hardBlockers: args.preview.hardBlockers.length,
           warnings: args.preview.warnings.length,

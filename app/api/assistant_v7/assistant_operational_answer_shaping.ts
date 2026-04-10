@@ -613,6 +613,27 @@ function buildTaskRuntimeShapingLead(
     }
   }
 
+  if (taskRuntimeAction.plannerReviewStage === "review_ready_to_close") {
+    if (taskRuntimeAction.kind === "prepare") {
+      return reviewDeptLabel
+        ? `Siamo gia dentro la review Nora su ${reviewDeptLabel}: qui puoi chiudere la parte pronta adesso.`
+        : reviewDeptFocused
+          ? "Siamo gia dentro la review Nora del reparto aperto: qui puoi chiudere la parte pronta adesso."
+          : "Siamo gia dentro la review Nora: qui puoi chiudere la parte pronta adesso.";
+    }
+
+    if (taskRuntimeAction.kind === "navigate") {
+      const targetDayLabel = noraPlannerTargetDayLabel(taskRuntimeAction.targetDate);
+      return reviewDeptLabel
+        ? targetDayLabel
+          ? `Ti riporto nel planner del ${targetDayLabel} su ${reviewDeptLabel}: la review Nora e pronta da chiudere adesso.`
+          : `Ti riporto sul planner Nora di ${reviewDeptLabel}: la review e pronta da chiudere adesso.`
+        : reviewDeptFocused
+          ? "Ti riporto sul planner Nora del reparto aperto: la review e pronta da chiudere adesso."
+          : "Ti riporto sul planner Nora: la review e pronta da chiudere adesso.";
+    }
+  }
+
   if (taskRuntimeAction.kind === "ask") {
     return ensureSentence(taskRuntimeAction.label);
   }
