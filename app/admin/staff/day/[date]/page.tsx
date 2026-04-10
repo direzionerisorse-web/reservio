@@ -97,7 +97,9 @@ type NoraApplyPreview = {
   deptName: string;
   plannerReady: boolean;
   willApplyCount: number;
+  confirmCount: number;
   skippedCount: number;
+  excludedCount: number;
   fallbackCount: number;
   strongCount: number;
   uncoveredCount: number;
@@ -1197,6 +1199,15 @@ export default function StaffDayPlannerPage() {
     const willApplyCount = lines.filter((line) => line.status === "apply").length;
     const confirmCount = lines.filter((line) => line.status === "confirm").length;
     const skippedCount = lines.filter((line) => line.status === "skip_existing").length;
+    const excludedCount = lines.filter((line) => {
+      const lineKey = buildNoraPreviewLineKey({
+        staffId: line.staffId,
+        priority: line.priority,
+        startTime: line.startTime,
+        endTime: line.endTime,
+      });
+      return activeOverrides.get(lineKey) === "exclude" && line.status === "confirm";
+    }).length;
     const fallbackCount = lines.filter(
       (line) => line.source === "role_fallback" && line.status !== "skip_existing",
     ).length;
@@ -1209,7 +1220,9 @@ export default function StaffDayPlannerPage() {
       deptName,
       plannerReady: assist.plannerReady,
       willApplyCount,
+      confirmCount,
       skippedCount,
+      excludedCount,
       fallbackCount,
       strongCount,
       uncoveredCount: Math.max(0, assist.needed - assist.entries.length),
@@ -2099,13 +2112,33 @@ export default function StaffDayPlannerPage() {
                     ? " · bozza pronta da applicare"
                     : " · bozza da rifinire sul planner"}
                 </div>
+                <div className="mt-2 text-xs text-cyan-50/80">
+                  Delta finale: {pendingNoraApply.willApplyCount} righe in scrittura
+                  {pendingNoraApply.confirmCount > 0
+                    ? ` · ${pendingNoraApply.confirmCount} ancora da confermare`
+                    : ""}
+                  {pendingNoraApply.excludedCount > 0
+                    ? ` · ${pendingNoraApply.excludedCount} escluse a mano`
+                    : ""}
+                  {pendingNoraApply.skippedCount > 0
+                    ? ` · ${pendingNoraApply.skippedCount} saltate per safe apply`
+                    : ""}
+                </div>
                 <div className="mt-3 flex flex-wrap gap-2 text-xs">
                   <div className="rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-emerald-100">
                     {pendingNoraApply.willApplyCount} da scrivere
                   </div>
+                  <div className="rounded-full border border-cyan-400/25 bg-cyan-500/10 px-3 py-1 text-cyan-100">
+                    {pendingNoraApply.confirmCount} da confermare
+                  </div>
                   <div className="rounded-full border border-slate-400/20 bg-white/5 px-3 py-1 text-slate-200">
                     {pendingNoraApply.skippedCount} gia coperti
                   </div>
+                  {pendingNoraApply.excludedCount > 0 ? (
+                    <div className="rounded-full border border-slate-400/20 bg-white/5 px-3 py-1 text-slate-200">
+                      {pendingNoraApply.excludedCount} esclusi a mano
+                    </div>
+                  ) : null}
                   <div className="rounded-full border border-amber-400/30 bg-amber-500/10 px-3 py-1 text-amber-100">
                     {pendingNoraApply.fallbackCount} da confermare
                   </div>
