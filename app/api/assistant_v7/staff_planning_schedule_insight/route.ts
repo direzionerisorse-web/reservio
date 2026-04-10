@@ -172,7 +172,29 @@ export async function GET(req: NextRequest) {
     Number.isFinite(plannerMetrics.excludedCount)
       ? Math.max(0, plannerMetrics.excludedCount)
       : 0;
+  const plannerUncovered =
+    typeof plannerMetrics?.uncoveredCount === "number" &&
+    Number.isFinite(plannerMetrics.uncoveredCount)
+      ? Math.max(0, plannerMetrics.uncoveredCount)
+      : 0;
+  const plannerHardBlockers =
+    typeof plannerMetrics?.hardBlockers === "number" &&
+    Number.isFinite(plannerMetrics.hardBlockers)
+      ? Math.max(0, plannerMetrics.hardBlockers)
+      : 0;
   const plannerDepartmentLabel = plannerReviewDepartmentLabel(plannerDeptId);
+  const plannerReviewState =
+    plannerLastEvent === "apply_executed" && plannerConfirm > 0
+      ? "pending_confirm"
+      : plannerLastEvent === "apply_executed"
+        ? "applied"
+        : plannerWillApply > 0 && plannerConfirm === 0 && plannerUncovered === 0 && plannerHardBlockers === 0
+          ? "ready_to_close"
+          : plannerLastEvent === "line_promoted" ||
+              plannerLastEvent === "line_excluded" ||
+              plannerLastEvent === "preview_opened"
+            ? "in_review"
+            : null;
   const status =
     severity === "critical" || decisionMode === "needs_director_confirmation"
       ? "critical"
@@ -188,13 +210,19 @@ export async function GET(req: NextRequest) {
     "Nora ha una lettura operativa attiva su questo servizio.";
 
   const action =
-    plannerLastEvent === "apply_executed" && plannerConfirm > 0
+    plannerReviewState === "pending_confirm"
       ? plannerDepartmentLabel
         ? `Controlla sul planner le righe Nora rimaste da confermare su ${plannerDepartmentLabel}.`
         : plannerDeptId
           ? "Controlla sul planner le righe Nora rimaste da confermare sul reparto gia aperto."
         : "Controlla sul planner le righe Nora rimaste da confermare."
-      : plannerLastEvent === "line_promoted" || plannerLastEvent === "line_excluded"
+      : plannerReviewState === "ready_to_close"
+        ? plannerDepartmentLabel
+          ? `Su ${plannerDepartmentLabel} la review Nora e pronta da chiudere adesso.`
+          : plannerDeptId
+            ? "La review Nora sul reparto gia aperto e pronta da chiudere adesso."
+            : "La review Nora e pronta da chiudere adesso."
+        : plannerLastEvent === "line_promoted" || plannerLastEvent === "line_excluded"
         ? plannerDepartmentLabel
           ? `Chiudi la revisione Nora su ${plannerDepartmentLabel} e applica solo la parte pronta.`
           : plannerDeptId
@@ -213,18 +241,24 @@ export async function GET(req: NextRequest) {
     "Apri il giorno operativo e verifica la bozza Nora.";
 
   const decisionSummary =
-    plannerLastEvent === "apply_executed" && plannerConfirm > 0
+    plannerReviewState === "pending_confirm"
       ? plannerDepartmentLabel
         ? `Una parte della bozza Nora su ${plannerDepartmentLabel} e gia sul planner, il resto e ancora da confermare.`
         : plannerDeptId
           ? "Una parte della bozza Nora del reparto gia aperto e gia sul planner, il resto e ancora da confermare."
         : "Una parte della bozza Nora e gia sul planner, il resto e ancora da confermare."
-      : plannerLastEvent === "apply_executed" && plannerWillApply > 0
+      : plannerReviewState === "applied"
         ? plannerDepartmentLabel
           ? `La parte pronta della bozza Nora su ${plannerDepartmentLabel} e gia stata riportata sul planner.`
           : plannerDeptId
             ? "La parte pronta della bozza Nora del reparto gia aperto e gia stata riportata sul planner."
           : "La parte pronta della bozza Nora e gia stata riportata sul planner."
+        : plannerReviewState === "ready_to_close"
+          ? plannerDepartmentLabel
+            ? `La review Nora su ${plannerDepartmentLabel} e ormai pronta da chiudere sul planner.`
+            : plannerDeptId
+              ? "La review Nora sul reparto gia aperto e ormai pronta da chiudere sul planner."
+              : "La review Nora e ormai pronta da chiudere sul planner."
         : plannerLastEvent === "line_promoted" || plannerLastEvent === "line_excluded"
           ? plannerDepartmentLabel
             ? `La bozza Nora su ${plannerDepartmentLabel} e gia in revisione sul planner.`
@@ -273,6 +307,9 @@ export async function GET(req: NextRequest) {
             willApplyCount: plannerWillApply,
             confirmCount: plannerConfirm,
             excludedCount: plannerExcluded,
+            uncoveredCount: plannerUncovered,
+            hardBlockers: plannerHardBlockers,
+            reviewState: plannerReviewState,
             deptId: plannerDeptId,
             department: plannerDepartment,
           }

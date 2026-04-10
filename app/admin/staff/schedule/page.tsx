@@ -83,6 +83,9 @@ type NoraScheduleInsight = {
     willApplyCount: number;
     confirmCount: number;
     excludedCount: number;
+    uncoveredCount?: number;
+    hardBlockers?: number;
+    reviewState?: "in_review" | "ready_to_close" | "pending_confirm" | "applied" | null;
     deptId?: string | null;
     department?: "kitchen" | "dining_room" | "bar" | "hosting" | "unassigned" | null;
   } | null;
@@ -118,6 +121,9 @@ type NoraBackendScheduleInsight = {
     willApplyCount: number;
     confirmCount: number;
     excludedCount: number;
+    uncoveredCount?: number;
+    hardBlockers?: number;
+    reviewState?: "in_review" | "ready_to_close" | "pending_confirm" | "applied" | null;
     deptId?: string | null;
     department?: "kitchen" | "dining_room" | "bar" | "hosting" | "unassigned" | null;
   } | null;
@@ -139,6 +145,10 @@ function readNoraPlannerReviewBadge(insight?: NoraScheduleInsight | null) {
   if (!review?.lastEvent) return "";
   const deptLabel = noraDepartmentLabel(review.department);
   const deptSuffix = deptLabel ? ` ${deptLabel}` : review.deptId ? " reparto aperto" : "";
+
+  if (review.reviewState === "ready_to_close") {
+    return `Review Nora${deptSuffix} pronta da chiudere`;
+  }
 
   if (review.lastEvent === "apply_executed" && review.confirmCount > 0) {
     return `Review Nora${deptSuffix} · ${review.confirmCount} da confermare`;
@@ -165,6 +175,10 @@ function readNoraPlannerReviewCta(insight?: NoraScheduleInsight | null) {
   const deptLabel = noraDepartmentLabel(review.department);
   const deptSuffix = deptLabel ? ` ${deptLabel}` : review.deptId ? " reparto" : "";
 
+  if (review.reviewState === "ready_to_close") {
+    return `Chiudi review Nora${deptSuffix}`;
+  }
+
   if (review.lastEvent === "apply_executed" && review.confirmCount > 0) {
     return `Chiudi review Nora${deptSuffix}`;
   }
@@ -187,6 +201,10 @@ function readNoraPlannerReviewCta(insight?: NoraScheduleInsight | null) {
 function readNoraPlannerReviewState(insight?: NoraScheduleInsight | null) {
   const review = insight?.plannerReview;
   if (!review?.lastEvent) return "";
+
+  if (review.reviewState === "ready_to_close") {
+    return "Pronta da chiudere";
+  }
 
   if (review.lastEvent === "apply_executed" && review.confirmCount > 0) {
     return "Review da chiudere";

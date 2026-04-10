@@ -1898,6 +1898,8 @@ export default function StaffDayPlannerPage() {
         ? focusAssist.plannerReady
           ? "Pronta da chiudere"
           : "Review attiva"
+        : backendNoraDraft?.ready
+          ? "Pronta da chiudere"
         : "",
       focusReviewEntries: focusAssist?.entries.length || 0,
       focusReviewMissing: focusAssist
