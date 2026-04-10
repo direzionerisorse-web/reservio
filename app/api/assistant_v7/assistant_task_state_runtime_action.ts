@@ -94,6 +94,41 @@ function readStaffPlanningDraftDecision(taskState: NoraTaskStateV1) {
   };
 }
 
+function readStaffPlanningPlannerReview(existingData?: Record<string, unknown> | null) {
+  const review =
+    existingData?.noraPlannerReview &&
+    typeof existingData.noraPlannerReview === "object"
+      ? (existingData.noraPlannerReview as Record<string, unknown>)
+      : null;
+  const metrics =
+    review?.metrics && typeof review.metrics === "object"
+      ? (review.metrics as Record<string, unknown>)
+      : null;
+  const lastEvent = String(review?.lastEvent || "").trim();
+  const willApplyCount =
+    typeof metrics?.willApplyCount === "number" &&
+    Number.isFinite(metrics.willApplyCount)
+      ? Math.max(0, metrics.willApplyCount)
+      : 0;
+  const confirmCount =
+    typeof metrics?.confirmCount === "number" &&
+    Number.isFinite(metrics.confirmCount)
+      ? Math.max(0, metrics.confirmCount)
+      : 0;
+
+  return {
+    lastEvent:
+      lastEvent === "preview_opened" ||
+      lastEvent === "line_promoted" ||
+      lastEvent === "line_excluded" ||
+      lastEvent === "apply_executed"
+        ? lastEvent
+        : null,
+    willApplyCount,
+    confirmCount,
+  };
+}
+
 function buildStaffPlanningClosureAction(
   taskState: NoraTaskStateV1,
   alreadyOnStaffSchedule: boolean,
@@ -137,6 +172,71 @@ function buildStaffPlanningClosureAction(
       closureMode: decision.mode || (decision.writeAssistReady ? "close_now" : null),
     },
   };
+}
+
+function buildStaffPlanningPlannerReviewAction(args: {
+  taskState: NoraTaskStateV1;
+  existingData?: Record<string, unknown> | null;
+  alreadyOnStaffSchedule: boolean;
+}): NoraTaskNextUsefulAction | null {
+  const plannerReview = readStaffPlanningPlannerReview(args.existingData);
+  if (!plannerReview.lastEvent) return null;
+
+  const target = buildStaffPlanningTarget(args.taskState);
+
+  if (
+    plannerReview.lastEvent === "apply_executed" &&
+    plannerReview.confirmCount > 0
+  ) {
+    return args.alreadyOnStaffSchedule
+      ? {
+          kind: "prepare",
+          label:
+            "Siamo gia nei turni: rifiniamo solo le righe Nora rimaste da confermare.",
+          payload: {
+            target,
+            plannerReviewStage: "partial_apply_pending_confirm",
+          },
+        }
+      : {
+          kind: "navigate",
+          label:
+            "Ti porto nei turni: chiudiamo solo le righe Nora rimaste da confermare.",
+          payload: {
+            target,
+            plannerReviewStage: "partial_apply_pending_confirm",
+          },
+        };
+  }
+
+  if (
+    plannerReview.lastEvent === "line_promoted" ||
+    plannerReview.lastEvent === "line_excluded" ||
+    (plannerReview.lastEvent === "preview_opened" &&
+      (plannerReview.confirmCount > 0 || plannerReview.willApplyCount > 0))
+  ) {
+    return args.alreadyOnStaffSchedule
+      ? {
+          kind: "prepare",
+          label:
+            "Siamo gia nei turni: chiudiamo la revisione Nora e applichiamo solo la parte pronta.",
+          payload: {
+            target,
+            plannerReviewStage: "review_in_progress",
+          },
+        }
+      : {
+          kind: "navigate",
+          label:
+            "Ti porto nei turni: chiudiamo la revisione Nora e applichiamo solo la parte pronta.",
+          payload: {
+            target,
+            plannerReviewStage: "review_in_progress",
+          },
+        };
+  }
+
+  return null;
 }
 
 function canAbsorbPendingQuestion(taskState: NoraTaskStateV1, questionKey: string) {
@@ -190,6 +290,7 @@ function getFirstBlockingQuestion(taskState: NoraTaskStateV1) {
 export function resolveTaskStateRuntimeAction(args: {
   taskState: NoraTaskStateV1;
   uiContext?: AssistantUiContext | null;
+  existingData?: Record<string, unknown> | null;
 }): {
   effectiveTaskState: NoraTaskStateV1;
   action: AssistantAction;
@@ -208,6 +309,14 @@ export function resolveTaskStateRuntimeAction(args: {
   const promotedClosureAction =
     taskState.taskKind === "staff_planning" && !firstBlockingQuestion
       ? buildStaffPlanningClosureAction(taskState, alreadyOnStaffSchedule)
+      : null;
+  const plannerReviewAction =
+    taskState.taskKind === "staff_planning" && !firstBlockingQuestion
+      ? buildStaffPlanningPlannerReviewAction({
+          taskState,
+          existingData: args.existingData,
+          alreadyOnStaffSchedule,
+        })
       : null;
 
   const buildFlowDataPatch = (input: {
@@ -236,6 +345,10 @@ export function resolveTaskStateRuntimeAction(args: {
       protectedDomains,
       blockedInterpretations,
       uiConstraint: uiConstraint?.value || null,
+      plannerReview:
+        taskState.taskKind === "staff_planning"
+          ? readStaffPlanningPlannerReview(args.existingData)
+          : null,
     },
   });
 
@@ -268,6 +381,54 @@ export function resolveTaskStateRuntimeAction(args: {
   }
 
   if (taskState.taskKind === "staff_planning") {
+    if (
+      plannerReviewAction &&
+      (taskState.nextUsefulAction.kind === "ask" ||
+        taskState.nextUsefulAction.kind === "hold" ||
+        taskState.nextUsefulAction.kind === "prepare")
+    ) {
+      const promotedTaskState = {
+        ...taskState,
+        nextUsefulAction: plannerReviewAction,
+      } satisfies NoraTaskStateV1;
+      const promotedTarget =
+        typeof plannerReviewAction.payload?.target === "string"
+          ? plannerReviewAction.payload.target
+          : buildStaffPlanningTarget(taskState);
+
+      if (plannerReviewAction.kind === "prepare") {
+        return {
+          effectiveTaskState: promotedTaskState,
+          action: { type: "none" },
+          flowDataPatch: buildFlowDataPatch({
+            effectiveTaskState: promotedTaskState,
+            action: { type: "none" },
+            reason: "runtime_promote_to_prepare_planner_review",
+            target: promotedTarget,
+          }),
+          reason: "runtime_promote_to_prepare_planner_review",
+        };
+      }
+
+      return {
+        effectiveTaskState: promotedTaskState,
+        action: {
+          type: "navigate",
+          target: promotedTarget,
+        },
+        flowDataPatch: buildFlowDataPatch({
+          effectiveTaskState: promotedTaskState,
+          action: {
+            type: "navigate",
+            target: promotedTarget,
+          },
+          reason: "runtime_promote_to_navigate_planner_review",
+          target: promotedTarget,
+        }),
+        reason: "runtime_promote_to_navigate_planner_review",
+      };
+    }
+
     if (
       promotedClosureAction &&
       (taskState.nextUsefulAction.kind === "ask" || taskState.nextUsefulAction.kind === "hold")

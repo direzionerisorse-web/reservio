@@ -1314,6 +1314,7 @@ export function buildTaskStateContinuationDecision(args: {
     const runtimeAction = resolveTaskStateRuntimeAction({
       taskState: refreshedTaskState,
       uiContext: args.uiContext,
+      existingData: args.existingData,
     });
     const answer = buildStaffPlanningContinuationAnswer(
       runtimeAction.effectiveTaskState,
@@ -1356,6 +1357,7 @@ export function buildTaskStateContinuationDecision(args: {
     const runtimeAction = resolveTaskStateRuntimeAction({
       taskState: refreshedTaskState,
       uiContext: args.uiContext,
+      existingData: args.existingData,
     });
 
     return {
