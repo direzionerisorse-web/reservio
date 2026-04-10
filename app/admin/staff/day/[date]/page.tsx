@@ -384,6 +384,15 @@ function isNoraEntryDirectlyApplicable(entry: {
   );
 }
 
+function buildNoraPreviewLineKey(line: {
+  staffId: string;
+  priority: number;
+  startTime: string;
+  endTime: string;
+}) {
+  return `${line.staffId}:${line.priority}:${line.startTime}:${line.endTime}`;
+}
+
 function sourceDetailLabel(
   sourceDetail?:
     | "preserved_assignment"
@@ -452,6 +461,9 @@ export default function StaffDayPlannerPage() {
   const [advancedOpen, setAdvancedOpen] = useState<Set<string>>(new Set());
   const [openNoraPreview, setOpenNoraPreview] = useState<Record<string, boolean>>(
     {},
+  );
+  const [noraConfirmOverrides, setNoraConfirmOverrides] = useState<Set<string>>(
+    new Set(),
   );
   const [pendingNoraApply, setPendingNoraApply] = useState<NoraApplyPreview | null>(
     null,
@@ -1130,7 +1142,10 @@ export default function StaffDayPlannerPage() {
     }
   }
 
-  function buildNoraApplyPreview(deptId: string): NoraApplyPreview | null {
+  function buildNoraApplyPreview(
+    deptId: string,
+    confirmOverrides?: Set<string>,
+  ): NoraApplyPreview | null {
     const assist = noraAssistByDept.get(deptId);
     if (!assist) return null;
 
@@ -1138,12 +1153,21 @@ export default function StaffDayPlannerPage() {
       deptId === "NO_DEPT"
         ? "Senza reparto"
         : (byDept.get(deptId)?.name ?? "Reparto");
+    const activeOverrides = confirmOverrides ?? noraConfirmOverrides;
     const lines = assist.entries.map((entry) => {
       const assignmentPriority = entry.priority === 1 ? 1 : 0;
       const existing = findAssignment(entry.staffId, assignmentPriority);
+      const lineKey = buildNoraPreviewLineKey({
+        staffId: entry.staffId,
+        priority: assignmentPriority,
+        startTime: entry.startTime,
+        endTime: entry.endTime,
+      });
       const status =
         safeApply && existing
           ? ("skip_existing" as const)
+          : activeOverrides.has(lineKey)
+            ? ("apply" as const)
           : isNoraEntryDirectlyApplicable(entry)
             ? ("apply" as const)
             : ("confirm" as const);
@@ -1193,6 +1217,23 @@ export default function StaffDayPlannerPage() {
       lines,
       blockers: assist.blockers,
     };
+  }
+
+  function toggleNoraConfirmLine(line: {
+    deptId: string;
+    staffId: string;
+    priority: number;
+    startTime: string;
+    endTime: string;
+  }) {
+    const lineKey = buildNoraPreviewLineKey(line);
+    setNoraConfirmOverrides((prev) => {
+      const next = new Set(prev);
+      if (next.has(lineKey)) next.delete(lineKey);
+      else next.add(lineKey);
+      setPendingNoraApply(buildNoraApplyPreview(line.deptId, next));
+      return next;
+    });
   }
 
   // se arrivi da schedule con ?preset=... applico UNA VOLTA (solo su chi è vuoto, rispettando toggle)
@@ -2054,7 +2095,10 @@ export default function StaffDayPlannerPage() {
 
               <div className="flex flex-wrap items-center gap-2">
                 <button
-                  onClick={() => setPendingNoraApply(null)}
+                  onClick={() => {
+                    setPendingNoraApply(null);
+                    setNoraConfirmOverrides(new Set());
+                  }}
                   className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10"
                 >
                   Annulla
@@ -2063,6 +2107,7 @@ export default function StaffDayPlannerPage() {
                   onClick={() => {
                     const deptId = pendingNoraApply.deptId;
                     setPendingNoraApply(null);
+                    setNoraConfirmOverrides(new Set());
                     applyNoraAssistToDept(deptId);
                   }}
                   disabled={
@@ -2129,6 +2174,22 @@ export default function StaffDayPlannerPage() {
                             ? "match forte"
                             : "fallback controllato"}
                         </div>
+                        {line.status === "confirm" ? (
+                          <button
+                            onClick={() =>
+                              toggleNoraConfirmLine({
+                                deptId: pendingNoraApply.deptId,
+                                staffId: line.staffId,
+                                priority: line.priority,
+                                startTime: line.startTime,
+                                endTime: line.endTime,
+                              })
+                            }
+                            className="rounded-full border border-cyan-400/30 bg-cyan-500/10 px-2 py-0.5 text-cyan-100 hover:bg-cyan-500/20"
+                          >
+                            Segna pronta
+                          </button>
+                        ) : null}
                       </div>
                     </div>
                     <div className="mt-1 text-xs text-slate-300">
@@ -2276,9 +2337,13 @@ export default function StaffDayPlannerPage() {
 
                       {noraAssist?.entries.length ? (
                         <button
-                          onClick={() =>
-                            setPendingNoraApply(buildNoraApplyPreview(deptId))
-                          }
+                          onClick={() => {
+                            const emptyOverrides = new Set<string>();
+                            setNoraConfirmOverrides(emptyOverrides);
+                            setPendingNoraApply(
+                              buildNoraApplyPreview(deptId, emptyOverrides),
+                            );
+                          }}
                           disabled={busyKey != null}
                           className={cx(
                             "rounded-xl border px-3 py-2 text-sm inline-flex items-center gap-2",
