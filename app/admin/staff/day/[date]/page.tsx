@@ -493,6 +493,36 @@ export default function StaffDayPlannerPage() {
   const byDept = useMemo(() => new Map(depts.map((d) => [d.id, d])), [depts]);
   const byRole = useMemo(() => new Map(roles.map((r) => [r.id, r])), [roles]);
 
+  async function traceNoraPlannerReview(args: {
+    event: "preview_opened" | "line_promoted" | "line_excluded" | "apply_executed";
+    preview: NoraApplyPreview;
+  }) {
+    if (!restaurantId || !isISODate(dateStr)) return;
+
+    try {
+      await fetch("/api/assistant_v7/staff_planning_day_draft_trace", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          restaurantId,
+          serviceDate: dateStr,
+          deptId: args.preview.deptId,
+          event: args.event,
+          willApplyCount: args.preview.willApplyCount,
+          confirmCount: args.preview.confirmCount,
+          excludedCount: args.preview.excludedCount,
+          skippedCount: args.preview.skippedCount,
+          hardBlockers: args.preview.hardBlockers.length,
+          warnings: args.preview.warnings.length,
+        }),
+      });
+    } catch {
+      // best effort: la review locale non deve fermarsi per la traccia
+    }
+  }
+
   const rolesByName = useMemo(() => {
     const m = new Map<string, Role>();
     for (const r of roles) m.set(r.name.trim().toLowerCase(), r);
@@ -1139,6 +1169,10 @@ export default function StaffDayPlannerPage() {
               : "Bozza Nora reparto-first applicata",
         });
       }
+      void traceNoraPlannerReview({
+        event: "apply_executed",
+        preview,
+      });
     } catch (e: any) {
       if (process.env.NODE_ENV !== "production") console.error(e);
       setErr("Non sono riuscito ad applicare la bozza Nora. Riprova.");
@@ -1254,7 +1288,14 @@ export default function StaffDayPlannerPage() {
       const next = new Map(prev);
       if (!decision) next.delete(lineKey);
       else next.set(lineKey, decision);
-      setPendingNoraApply(buildNoraApplyPreview(line.deptId, next));
+      const nextPreview = buildNoraApplyPreview(line.deptId, next);
+      setPendingNoraApply(nextPreview);
+      if (nextPreview) {
+        void traceNoraPlannerReview({
+          event: decision === "exclude" ? "line_excluded" : "line_promoted",
+          preview: nextPreview,
+        });
+      }
       return next;
     });
   }
@@ -2424,9 +2465,17 @@ export default function StaffDayPlannerPage() {
                               NoraManualLineDecision
                             >();
                             setNoraManualOverrides(emptyOverrides);
-                            setPendingNoraApply(
-                              buildNoraApplyPreview(deptId, emptyOverrides),
+                            const preview = buildNoraApplyPreview(
+                              deptId,
+                              emptyOverrides,
                             );
+                            setPendingNoraApply(preview);
+                            if (preview) {
+                              void traceNoraPlannerReview({
+                                event: "preview_opened",
+                                preview,
+                              });
+                            }
                           }}
                           disabled={busyKey != null}
                           className={cx(
