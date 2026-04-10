@@ -1082,8 +1082,14 @@ export default function StaffDayPlannerPage() {
     if (!restaurantId || !shiftId) return;
 
     const assist = noraAssistByDept.get(deptId);
-    if (!assist || assist.entries.length === 0) {
+    const preview = buildNoraApplyPreview(deptId);
+    if (!assist || !preview || preview.lines.length === 0) {
       setErr("Nora non vede ancora una bozza applicabile su questo reparto.");
+      return;
+    }
+    const linesToApply = preview.lines.filter((line) => line.status === "apply");
+    if (linesToApply.length === 0) {
+      setErr("Nora vede solo proposte da confermare: niente scrittura automatica su questo reparto.");
       return;
     }
 
@@ -1091,20 +1097,28 @@ export default function StaffDayPlannerPage() {
     setErr(null);
 
     try {
-      for (const entry of assist.entries) {
-        const assignmentPriority = entry.priority === 1 ? 1 : 0;
-        const existing = findAssignment(entry.staffId, assignmentPriority);
-        if (safeApply && existing) continue;
+      const entriesByKey = new Map(
+        assist.entries.map((entry) => [
+          `${entry.staffId}:${entry.priority}:${entry.startTime}:${entry.endTime}`,
+          entry,
+        ]),
+      );
 
-        await upsertAssignment(entry.staffId, assignmentPriority, {
-          role: entry.role,
-          start_time: entry.startTime,
-          end_time: entry.endTime,
-          area_id: entry.areaId,
+      for (const line of linesToApply) {
+        const originalEntry =
+          entriesByKey.get(
+            `${line.staffId}:${line.priority}:${line.startTime}:${line.endTime}`,
+          ) || null;
+
+        await upsertAssignment(line.staffId, line.priority === 1 ? 1 : 0, {
+          role: line.role,
+          start_time: line.startTime,
+          end_time: line.endTime,
+          area_id: originalEntry?.areaId ?? null,
           notes:
-            entry.source === "role_fallback"
+            line.source === "role_fallback"
               ? "Bozza Nora - fallback ruolo compatibile"
-              : "Bozza Nora reparto-first",
+              : "Bozza Nora reparto-first applicata",
         });
       }
     } catch (e: any) {
