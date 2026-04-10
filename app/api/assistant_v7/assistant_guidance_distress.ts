@@ -1,4 +1,5 @@
 import type { AssistantUiContext } from "./assistant_nora_prompt";
+import type { TaskRuntimeActionHint } from "./assistant_task_runtime_clarification";
 
 export type GuidanceDistressIntentKind =
   | "help_seeking"
@@ -22,6 +23,21 @@ function normalizeGuidanceText(input: unknown) {
 
 function normUi(value?: string | null) {
   return String(value || "").trim().toLowerCase();
+}
+
+function buildRuntimeContinuationLine(
+  taskRuntimeAction?: TaskRuntimeActionHint | null,
+) {
+  if (!taskRuntimeAction?.label) return "";
+  if (
+    taskRuntimeAction.kind !== "prepare" &&
+    taskRuntimeAction.kind !== "navigate" &&
+    taskRuntimeAction.kind !== "hold"
+  ) {
+    return "";
+  }
+
+  return taskRuntimeAction.label.trim();
 }
 
 function inferGuidanceTopic(args: {
@@ -149,10 +165,14 @@ export function buildGuidanceDistressStarter(args: {
   userMessage: string;
   uiContext?: AssistantUiContext | null;
   previousUserMessage?: string | null;
+  taskRuntimeAction?: TaskRuntimeActionHint | null;
 }) {
   const detected = detectGuidanceDistressIntent(args.userMessage);
   const text = normalizeGuidanceText(args.userMessage);
   const stickyTopic = inferGuidanceTopic(args);
+  const runtimeContinuationLine = buildRuntimeContinuationLine(
+    args.taskRuntimeAction,
+  );
   const pageKey = normUi(args.uiContext?.pageKey);
   const moduleKey = normUi(args.uiContext?.moduleKey);
   const pathname = normUi(args.uiContext?.pathname);
@@ -178,6 +198,13 @@ export function buildGuidanceDistressStarter(args: {
     /\bprenot|cliente|annull|modific|tavol\b/.test(text);
 
   if (!detected.detected) return null;
+
+  if (runtimeContinuationLine) {
+    return {
+      answer: `Va bene, resto sul passo utile gia aperto. ${runtimeContinuationLine}`,
+      reason: detected.reason,
+    };
+  }
 
   if (onReservations && hasReservationFocus) {
     return {

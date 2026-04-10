@@ -1838,6 +1838,7 @@ export async function processUserMessageWithGroqBrain(
                 userMessage: normalizedUserMessage,
                 uiContext,
                 previousUserMessage,
+                taskRuntimeAction: taskRuntimeActionHint,
               });
 
               return guidanceStarter
@@ -2792,6 +2793,7 @@ export async function processUserMessageWithGroqBrain(
             userMessage: normalizedUserMessage,
             uiContext,
             previousUserMessage,
+            taskRuntimeAction: taskRuntimeActionHint,
           })
         : null;
     const understandingClarifierAnswer =
