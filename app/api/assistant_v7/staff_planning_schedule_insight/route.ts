@@ -89,6 +89,12 @@ export async function GET(req: NextRequest) {
   const directorAlert = safeRecord(liveDemand?.directorAlert);
   const staffingDraft = safeRecord(liveDemand?.staffingDraft);
   const finalPlanDecision = safeRecord(staffingDraft?.finalPlanDecision);
+  const plannerReview = safeRecord(
+    staffPlanningFlow.data && typeof staffPlanningFlow.data === "object"
+      ? (staffPlanningFlow.data as Record<string, unknown>).noraPlannerReview
+      : null,
+  );
+  const plannerMetrics = safeRecord(plannerReview?.metrics);
   const busiestSlots = Array.isArray(liveDemand?.busiestSlots)
     ? liveDemand?.busiestSlots
     : [];
@@ -117,6 +123,22 @@ export async function GET(req: NextRequest) {
 
   const severity = safeText(directorAlert?.severity, 40);
   const decisionMode = safeText(finalPlanDecision?.mode, 60);
+  const plannerLastEvent = safeText(plannerReview?.lastEvent, 60);
+  const plannerWillApply =
+    typeof plannerMetrics?.willApplyCount === "number" &&
+    Number.isFinite(plannerMetrics.willApplyCount)
+      ? Math.max(0, plannerMetrics.willApplyCount)
+      : 0;
+  const plannerConfirm =
+    typeof plannerMetrics?.confirmCount === "number" &&
+    Number.isFinite(plannerMetrics.confirmCount)
+      ? Math.max(0, plannerMetrics.confirmCount)
+      : 0;
+  const plannerExcluded =
+    typeof plannerMetrics?.excludedCount === "number" &&
+    Number.isFinite(plannerMetrics.excludedCount)
+      ? Math.max(0, plannerMetrics.excludedCount)
+      : 0;
   const status =
     severity === "critical" || decisionMode === "needs_director_confirmation"
       ? "critical"
@@ -132,12 +154,28 @@ export async function GET(req: NextRequest) {
     "Nora ha una lettura operativa attiva su questo servizio.";
 
   const action =
+    plannerLastEvent === "apply_executed" && plannerConfirm > 0
+      ? "Controlla sul planner le righe Nora rimaste da confermare."
+      : plannerLastEvent === "line_promoted" || plannerLastEvent === "line_excluded"
+        ? "Chiudi la revisione Nora sul planner e applica solo la parte pronta."
+        : plannerLastEvent === "preview_opened"
+          ? "La bozza Nora e gia aperta sul planner: rifinisci e applica la parte pronta."
+          :
     safeText(taskState.nextUsefulAction.label, 240) ||
     safeText(staffingDraft?.summary, 240) ||
     safeText(liveDemand?.recommendation, 240) ||
     "Apri il giorno operativo e verifica la bozza Nora.";
 
   const decisionSummary =
+    plannerLastEvent === "apply_executed" && plannerConfirm > 0
+      ? "Una parte della bozza Nora e gia sul planner, il resto e ancora da confermare."
+      : plannerLastEvent === "apply_executed" && plannerWillApply > 0
+        ? "La parte pronta della bozza Nora e gia stata riportata sul planner."
+        : plannerLastEvent === "line_promoted" || plannerLastEvent === "line_excluded"
+          ? "La bozza Nora e gia in revisione sul planner."
+          : plannerLastEvent === "preview_opened"
+            ? "La bozza Nora e gia aperta sul planner."
+            :
     safeText(finalPlanDecision?.summary, 240) ||
     safeText(staffingDraft?.summary, 240) ||
     "Bozza Nora disponibile per revisione operativa.";
@@ -161,6 +199,20 @@ export async function GET(req: NextRequest) {
           ? decisionMode
           : "close_with_hold",
       decisionSummary,
+      plannerReview: plannerReview
+        ? {
+            lastEvent:
+              plannerLastEvent === "preview_opened" ||
+              plannerLastEvent === "line_promoted" ||
+              plannerLastEvent === "line_excluded" ||
+              plannerLastEvent === "apply_executed"
+                ? plannerLastEvent
+                : null,
+            willApplyCount: plannerWillApply,
+            confirmCount: plannerConfirm,
+            excludedCount: plannerExcluded,
+          }
+        : null,
     },
   });
 }

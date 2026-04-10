@@ -1136,7 +1136,56 @@ function buildStaffPlanningWriteAssistLine(taskState: NoraTaskStateV1): string {
   return [summary, firstLine].filter(Boolean).join(" ");
 }
 
-function buildStaffPlanningContinuationAnswer(taskState: NoraTaskStateV1): string {
+function buildStaffPlanningPlannerReviewLine(existingData?: Record<string, unknown> | null): string {
+  const review =
+    existingData?.noraPlannerReview && typeof existingData.noraPlannerReview === "object"
+      ? (existingData.noraPlannerReview as Record<string, unknown>)
+      : null;
+  if (!review) return "";
+
+  const lastEvent = safeText(review.lastEvent, 60);
+  const metrics =
+    review.metrics && typeof review.metrics === "object"
+      ? (review.metrics as Record<string, unknown>)
+      : null;
+  const willApplyCount =
+    typeof metrics?.willApplyCount === "number" && Number.isFinite(metrics.willApplyCount)
+      ? Math.max(0, metrics.willApplyCount)
+      : 0;
+  const confirmCount =
+    typeof metrics?.confirmCount === "number" && Number.isFinite(metrics.confirmCount)
+      ? Math.max(0, metrics.confirmCount)
+      : 0;
+  const excludedCount =
+    typeof metrics?.excludedCount === "number" && Number.isFinite(metrics.excludedCount)
+      ? Math.max(0, metrics.excludedCount)
+      : 0;
+
+  if (lastEvent === "apply_executed") {
+    if (confirmCount > 0 || excludedCount > 0) {
+      return "Una parte della bozza Nora e gia riportata sul planner, il resto e ancora in revisione.";
+    }
+    if (willApplyCount > 0) {
+      return "La parte pronta della bozza Nora e gia stata riportata sul planner.";
+    }
+    return "La bozza Nora e gia passata dal planner.";
+  }
+
+  if (lastEvent === "line_promoted" || lastEvent === "line_excluded") {
+    return "La bozza Nora e gia in revisione sul planner.";
+  }
+
+  if (lastEvent === "preview_opened") {
+    return "La bozza Nora e gia aperta sul planner.";
+  }
+
+  return "";
+}
+
+function buildStaffPlanningContinuationAnswer(
+  taskState: NoraTaskStateV1,
+  existingData?: Record<string, unknown> | null,
+): string {
   const summary = buildStaffPlanningStateSummary(taskState);
   const liveDemandLine = buildStaffPlanningLiveDemandLine(taskState);
   const realityLine = buildStaffPlanningRealityLine(taskState);
@@ -1145,6 +1194,7 @@ function buildStaffPlanningContinuationAnswer(taskState: NoraTaskStateV1): strin
   const draftLine = buildStaffPlanningDraftLine(taskState);
   const planDecisionLine = buildStaffPlanningPlanDecisionLine(taskState);
   const writeAssistLine = buildStaffPlanningWriteAssistLine(taskState);
+  const plannerReviewLine = buildStaffPlanningPlannerReviewLine(existingData);
   const lead = summary
     ? `Restiamo sui turni: ho gia in mano ${summary}.`
     : "Restiamo sui turni.";
@@ -1159,6 +1209,7 @@ function buildStaffPlanningContinuationAnswer(taskState: NoraTaskStateV1): strin
       draftLine,
       planDecisionLine,
       writeAssistLine,
+      plannerReviewLine,
       taskState.nextUsefulAction.label,
     ]
       .filter(Boolean)
@@ -1166,12 +1217,12 @@ function buildStaffPlanningContinuationAnswer(taskState: NoraTaskStateV1): strin
   }
 
   if (taskState.nextUsefulAction.kind === "navigate") {
-    return [lead, liveDemandLine, realityLine, directorRiskLine, adjustmentLine, draftLine, planDecisionLine, writeAssistLine, taskState.nextUsefulAction.label]
+    return [lead, liveDemandLine, realityLine, directorRiskLine, adjustmentLine, draftLine, planDecisionLine, writeAssistLine, plannerReviewLine, taskState.nextUsefulAction.label]
       .filter(Boolean)
       .join(" ");
   }
 
-  return [lead, liveDemandLine, realityLine, directorRiskLine, adjustmentLine, draftLine, planDecisionLine, writeAssistLine, taskState.nextUsefulAction.label]
+  return [lead, liveDemandLine, realityLine, directorRiskLine, adjustmentLine, draftLine, planDecisionLine, writeAssistLine, plannerReviewLine, taskState.nextUsefulAction.label]
     .filter(Boolean)
     .join(" ");
 }
@@ -1266,6 +1317,7 @@ export function buildTaskStateContinuationDecision(args: {
     });
     const answer = buildStaffPlanningContinuationAnswer(
       runtimeAction.effectiveTaskState,
+      args.existingData,
     );
 
     return {
