@@ -8,6 +8,9 @@ export type TaskRuntimeActionHint = {
   targetDate?: string | null;
   targetNoraFocus?: "review" | null;
   reviewDeptId?: string | null;
+  reviewWillApplyCount?: number | null;
+  reviewConfirmCount?: number | null;
+  reviewUncoveredCount?: number | null;
   plannerReviewStage?:
     | "review_in_progress"
     | "review_ready_to_close"
@@ -30,6 +33,14 @@ type TaskRuntimeConstraintHint = NonNullable<TaskRuntimeActionHint["constraints"
 
 function safeText(input: unknown, max = 240) {
   return String(input ?? "").trim().slice(0, Math.max(0, max));
+}
+
+function safeCount(input: unknown) {
+  return typeof input === "number" && Number.isFinite(input)
+    ? Math.max(0, input)
+    : Number.isFinite(Number(input))
+      ? Math.max(0, Number(input))
+      : null;
 }
 
 function parseTaskRuntimeTarget(target: string | null) {
@@ -105,6 +116,30 @@ export function readTaskRuntimeActionHint(
             : null),
         120,
       ) || null,
+    reviewWillApplyCount: safeCount(
+      raw.reviewWillApplyCount ||
+        (raw.payload &&
+        typeof raw.payload === "object" &&
+        !Array.isArray(raw.payload)
+          ? (raw.payload as Record<string, unknown>).reviewWillApplyCount
+          : null),
+    ),
+    reviewConfirmCount: safeCount(
+      raw.reviewConfirmCount ||
+        (raw.payload &&
+        typeof raw.payload === "object" &&
+        !Array.isArray(raw.payload)
+          ? (raw.payload as Record<string, unknown>).reviewConfirmCount
+          : null),
+    ),
+    reviewUncoveredCount: safeCount(
+      raw.reviewUncoveredCount ||
+        (raw.payload &&
+        typeof raw.payload === "object" &&
+        !Array.isArray(raw.payload)
+          ? (raw.payload as Record<string, unknown>).reviewUncoveredCount
+          : null),
+    ),
     plannerReviewStage:
       safeText(
         safeText(

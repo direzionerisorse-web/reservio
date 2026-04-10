@@ -244,6 +244,9 @@ function buildStaffPlanningPlannerReviewAction(args: {
             target,
             plannerReviewStage: "partial_apply_pending_confirm",
             reviewDeptId: plannerReview.deptId,
+            reviewWillApplyCount: plannerReview.willApplyCount,
+            reviewConfirmCount: plannerReview.confirmCount,
+            reviewUncoveredCount: plannerReview.uncoveredCount,
           },
         }
       : {
@@ -258,6 +261,9 @@ function buildStaffPlanningPlannerReviewAction(args: {
             target,
             plannerReviewStage: "partial_apply_pending_confirm",
             reviewDeptId: plannerReview.deptId,
+            reviewWillApplyCount: plannerReview.willApplyCount,
+            reviewConfirmCount: plannerReview.confirmCount,
+            reviewUncoveredCount: plannerReview.uncoveredCount,
           },
         };
   }
@@ -284,6 +290,9 @@ function buildStaffPlanningPlannerReviewAction(args: {
             target,
             plannerReviewStage: "review_ready_to_close",
             reviewDeptId: plannerReview.deptId,
+            reviewWillApplyCount: plannerReview.willApplyCount,
+            reviewConfirmCount: plannerReview.confirmCount,
+            reviewUncoveredCount: plannerReview.uncoveredCount,
           },
         }
       : {
@@ -298,6 +307,9 @@ function buildStaffPlanningPlannerReviewAction(args: {
             target,
             plannerReviewStage: "review_ready_to_close",
             reviewDeptId: plannerReview.deptId,
+            reviewWillApplyCount: plannerReview.willApplyCount,
+            reviewConfirmCount: plannerReview.confirmCount,
+            reviewUncoveredCount: plannerReview.uncoveredCount,
           },
         };
   }
@@ -321,6 +333,9 @@ function buildStaffPlanningPlannerReviewAction(args: {
             target,
             plannerReviewStage: "review_in_progress",
             reviewDeptId: plannerReview.deptId,
+            reviewWillApplyCount: plannerReview.willApplyCount,
+            reviewConfirmCount: plannerReview.confirmCount,
+            reviewUncoveredCount: plannerReview.uncoveredCount,
           },
         }
       : {
@@ -335,6 +350,9 @@ function buildStaffPlanningPlannerReviewAction(args: {
             target,
             plannerReviewStage: "review_in_progress",
             reviewDeptId: plannerReview.deptId,
+            reviewWillApplyCount: plannerReview.willApplyCount,
+            reviewConfirmCount: plannerReview.confirmCount,
+            reviewUncoveredCount: plannerReview.uncoveredCount,
           },
         };
   }

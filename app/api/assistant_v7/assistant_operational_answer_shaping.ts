@@ -80,6 +80,11 @@ function noraPlannerTargetDayLabel(input: unknown) {
   return `${m[3]}/${m[2]}`;
 }
 
+function noraPlannerLineCountLabel(input: number | null | undefined, fallback: string) {
+  if (typeof input !== "number" || !Number.isFinite(input) || input <= 0) return fallback;
+  return input === 1 ? "1 riga" : `${input} righe`;
+}
+
 function sanitizeNonDocsTechnicalWording(answer: string) {
   let out = String(answer || "").trim();
   if (!out) return out;
@@ -567,6 +572,8 @@ function buildTaskRuntimeShapingLead(
 ) {
   if (!taskRuntimeAction?.label) return "";
   const reviewDeptLabel = noraPlannerDeptLabelFromId(taskRuntimeAction.payload?.reviewDeptId);
+  const reviewWillApplyCount = taskRuntimeAction.reviewWillApplyCount ?? null;
+  const reviewConfirmCount = taskRuntimeAction.reviewConfirmCount ?? null;
   const reviewDeptFocused =
     typeof taskRuntimeAction.payload?.reviewDeptId === "string" &&
     taskRuntimeAction.payload.reviewDeptId.trim().length > 0;
@@ -582,9 +589,13 @@ function buildTaskRuntimeShapingLead(
 
     if (taskRuntimeAction.kind === "navigate") {
       const targetDayLabel = noraPlannerTargetDayLabel(taskRuntimeAction.targetDate);
+      const confirmLabel = noraPlannerLineCountLabel(
+        reviewConfirmCount,
+        "le righe Nora rimaste",
+      );
       return reviewDeptLabel
         ? targetDayLabel
-          ? `Ti riporto nel planner del ${targetDayLabel} su ${reviewDeptLabel}: chiudiamo solo le righe Nora rimaste da confermare.`
+          ? `Ti riporto nel planner del ${targetDayLabel} su ${reviewDeptLabel}: chiudiamo solo ${confirmLabel} da confermare.`
           : `Torniamo sul planner Nora di ${reviewDeptLabel} e chiudiamo solo le righe rimaste da confermare.`
         : reviewDeptFocused
           ? "Torniamo sul planner Nora del reparto aperto e chiudiamo solo le righe rimaste da confermare."
@@ -624,9 +635,13 @@ function buildTaskRuntimeShapingLead(
 
     if (taskRuntimeAction.kind === "navigate") {
       const targetDayLabel = noraPlannerTargetDayLabel(taskRuntimeAction.targetDate);
+      const readyLabel = noraPlannerLineCountLabel(
+        reviewWillApplyCount,
+        "la parte pronta",
+      );
       return reviewDeptLabel
         ? targetDayLabel
-          ? `Ti riporto nel planner del ${targetDayLabel} su ${reviewDeptLabel}: la review Nora e pronta da chiudere adesso.`
+          ? `Ti riporto nel planner del ${targetDayLabel} su ${reviewDeptLabel}: la review Nora e pronta da chiudere con ${readyLabel}.`
           : `Ti riporto sul planner Nora di ${reviewDeptLabel}: la review e pronta da chiudere adesso.`
         : reviewDeptFocused
           ? "Ti riporto sul planner Nora del reparto aperto: la review e pronta da chiudere adesso."

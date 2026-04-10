@@ -3202,6 +3202,9 @@ export async function processUserMessageWithGroqBrain(
     taskRuntimeActionTargetDate: taskRuntimeActionHint?.targetDate || null,
     taskRuntimeActionTargetNoraFocus: taskRuntimeActionHint?.targetNoraFocus || null,
     taskRuntimeReviewDeptId: taskRuntimeActionHint?.reviewDeptId || null,
+    taskRuntimeReviewWillApplyCount: taskRuntimeActionHint?.reviewWillApplyCount ?? null,
+    taskRuntimeReviewConfirmCount: taskRuntimeActionHint?.reviewConfirmCount ?? null,
+    taskRuntimeReviewUncoveredCount: taskRuntimeActionHint?.reviewUncoveredCount ?? null,
     taskRuntimePlannerReviewStage,
     contextLayersUsed,
     ragAttempted: routingLogMeta.ragAttempted,
@@ -3563,6 +3566,12 @@ export async function processUserMessageWithGroqBrain(
       task_runtime_action_target_nora_focus:
         taskRuntimeActionHint?.targetNoraFocus || null,
       task_runtime_review_dept_id: taskRuntimeActionHint?.reviewDeptId || null,
+      task_runtime_review_will_apply_count:
+        taskRuntimeActionHint?.reviewWillApplyCount ?? null,
+      task_runtime_review_confirm_count:
+        taskRuntimeActionHint?.reviewConfirmCount ?? null,
+      task_runtime_review_uncovered_count:
+        taskRuntimeActionHint?.reviewUncoveredCount ?? null,
       task_runtime_planner_review_stage: taskRuntimePlannerReviewStage,
       context_layers_used: routingLogMeta.contextLayersUsed,
       knowledge_lane: routingLogMeta.knowledgeLane,
