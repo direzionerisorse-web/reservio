@@ -1832,6 +1832,7 @@ export default function StaffDayPlannerPage() {
       .slice(0, 2)
       .map((item) => item.deptId);
   }, [deptIds, noraAssistByDept, noraFocus]);
+  const noraFocusDeptId = noraFocusDeptIds[0] || null;
 
   useEffect(() => {
     if (!noraFocus || noraFocusDeptIds.length === 0) return;
@@ -2566,7 +2567,9 @@ export default function StaffDayPlannerPage() {
                           title="Applica solo la bozza Nora suggerita per questo reparto"
                         >
                           <Zap className="h-4 w-4" />
-                          {noraAssist.plannerReady
+                          {noraFocusDeptId === deptId
+                            ? "Riprendi review Nora"
+                            : noraAssist.plannerReady
                             ? noraAssist.needed > noraAssist.entries.length
                               ? "Conferma base Nora"
                               : "Chiudi con Nora"
@@ -2591,7 +2594,7 @@ export default function StaffDayPlannerPage() {
                               openNoraPreview[deptId] && "rotate-90",
                             )}
                           />
-                          Apri preview
+                          {noraFocusDeptId === deptId ? "Apri review Nora" : "Apri preview"}
                         </button>
                       ) : null}
 

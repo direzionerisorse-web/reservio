@@ -95,6 +95,7 @@ export async function GET(req: NextRequest) {
       : null,
   );
   const plannerMetrics = safeRecord(plannerReview?.metrics);
+  const plannerDeptId = safeText(plannerReview?.deptId, 160) || null;
   const busiestSlots = Array.isArray(liveDemand?.busiestSlots)
     ? liveDemand?.busiestSlots
     : [];
@@ -155,11 +156,17 @@ export async function GET(req: NextRequest) {
 
   const action =
     plannerLastEvent === "apply_executed" && plannerConfirm > 0
-      ? "Controlla sul planner le righe Nora rimaste da confermare."
+      ? plannerDeptId
+        ? "Controlla sul planner le righe Nora rimaste da confermare sul reparto gia aperto."
+        : "Controlla sul planner le righe Nora rimaste da confermare."
       : plannerLastEvent === "line_promoted" || plannerLastEvent === "line_excluded"
-        ? "Chiudi la revisione Nora sul planner e applica solo la parte pronta."
+        ? plannerDeptId
+          ? "Chiudi la revisione Nora sul reparto gia aperto e applica solo la parte pronta."
+          : "Chiudi la revisione Nora sul planner e applica solo la parte pronta."
         : plannerLastEvent === "preview_opened"
-          ? "La bozza Nora e gia aperta sul planner: rifinisci e applica la parte pronta."
+          ? plannerDeptId
+            ? "La bozza Nora del reparto gia aperto e gia sul planner: rifinisci e applica la parte pronta."
+            : "La bozza Nora e gia aperta sul planner: rifinisci e applica la parte pronta."
           :
     safeText(taskState.nextUsefulAction.label, 240) ||
     safeText(staffingDraft?.summary, 240) ||
@@ -168,13 +175,21 @@ export async function GET(req: NextRequest) {
 
   const decisionSummary =
     plannerLastEvent === "apply_executed" && plannerConfirm > 0
-      ? "Una parte della bozza Nora e gia sul planner, il resto e ancora da confermare."
+      ? plannerDeptId
+        ? "Una parte della bozza Nora del reparto gia aperto e gia sul planner, il resto e ancora da confermare."
+        : "Una parte della bozza Nora e gia sul planner, il resto e ancora da confermare."
       : plannerLastEvent === "apply_executed" && plannerWillApply > 0
-        ? "La parte pronta della bozza Nora e gia stata riportata sul planner."
+        ? plannerDeptId
+          ? "La parte pronta della bozza Nora del reparto gia aperto e gia stata riportata sul planner."
+          : "La parte pronta della bozza Nora e gia stata riportata sul planner."
         : plannerLastEvent === "line_promoted" || plannerLastEvent === "line_excluded"
-          ? "La bozza Nora e gia in revisione sul planner."
+          ? plannerDeptId
+            ? "La bozza Nora del reparto gia aperto e gia in revisione sul planner."
+            : "La bozza Nora e gia in revisione sul planner."
           : plannerLastEvent === "preview_opened"
-            ? "La bozza Nora e gia aperta sul planner."
+            ? plannerDeptId
+              ? "La bozza Nora del reparto gia aperto e gia aperta sul planner."
+              : "La bozza Nora e gia aperta sul planner."
             :
     safeText(finalPlanDecision?.summary, 240) ||
     safeText(staffingDraft?.summary, 240) ||
@@ -211,6 +226,7 @@ export async function GET(req: NextRequest) {
             willApplyCount: plannerWillApply,
             confirmCount: plannerConfirm,
             excludedCount: plannerExcluded,
+            deptId: plannerDeptId,
           }
         : null,
     },

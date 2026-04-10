@@ -83,6 +83,7 @@ type NoraScheduleInsight = {
     willApplyCount: number;
     confirmCount: number;
     excludedCount: number;
+    deptId?: string | null;
   } | null;
   supportDays: Array<{
     dayIso: string;
@@ -116,27 +117,29 @@ type NoraBackendScheduleInsight = {
     willApplyCount: number;
     confirmCount: number;
     excludedCount: number;
+    deptId?: string | null;
   } | null;
 } | null;
 
 function readNoraPlannerReviewBadge(insight?: NoraScheduleInsight | null) {
   const review = insight?.plannerReview;
   if (!review?.lastEvent) return "";
+  const deptSuffix = review.deptId ? " reparto aperto" : "";
 
   if (review.lastEvent === "apply_executed" && review.confirmCount > 0) {
-    return `Review Nora attiva · ${review.confirmCount} da confermare`;
+    return `Review Nora${deptSuffix} · ${review.confirmCount} da confermare`;
   }
 
   if (review.lastEvent === "apply_executed") {
-    return "Bozza Nora gia riportata";
+    return `Bozza Nora${deptSuffix} gia riportata`;
   }
 
   if (review.lastEvent === "line_promoted" || review.lastEvent === "line_excluded") {
-    return "Review Nora in corso";
+    return `Review Nora${deptSuffix} in corso`;
   }
 
   if (review.lastEvent === "preview_opened") {
-    return "Bozza Nora gia aperta";
+    return `Bozza Nora${deptSuffix} gia aperta`;
   }
 
   return "";
@@ -145,9 +148,10 @@ function readNoraPlannerReviewBadge(insight?: NoraScheduleInsight | null) {
 function readNoraPlannerReviewCta(insight?: NoraScheduleInsight | null) {
   const review = insight?.plannerReview;
   if (!review?.lastEvent) return "";
+  const deptSuffix = review.deptId ? " reparto" : "";
 
   if (review.lastEvent === "apply_executed" && review.confirmCount > 0) {
-    return "Chiudi review Nora";
+    return `Chiudi review Nora${deptSuffix}`;
   }
 
   if (
@@ -155,11 +159,11 @@ function readNoraPlannerReviewCta(insight?: NoraScheduleInsight | null) {
     review.lastEvent === "line_excluded" ||
     review.lastEvent === "preview_opened"
   ) {
-    return "Riprendi review Nora";
+    return `Riprendi review Nora${deptSuffix}`;
   }
 
   if (review.lastEvent === "apply_executed") {
-    return "Riapri planner Nora";
+    return `Riapri planner Nora${deptSuffix}`;
   }
 
   return "";
