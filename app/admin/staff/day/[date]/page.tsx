@@ -2573,6 +2573,18 @@ export default function StaffDayPlannerPage() {
                       </div>
                       {noraAssist ? (
                         <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
+                          <span
+                            className={cx(
+                              "rounded-full border px-2 py-0.5",
+                              noraAssist.plannerReady
+                                ? "border-emerald-300/20 bg-emerald-500/15 text-emerald-100"
+                                : "border-amber-400/20 bg-amber-500/10 text-amber-100",
+                            )}
+                          >
+                            {noraAssist.plannerReady
+                              ? "Nora pronta da chiudere"
+                              : "Nora in review"}
+                          </span>
                           <span className="rounded-full border border-emerald-400/20 bg-emerald-500/10 px-2 py-0.5 text-emerald-100">
                             {noraAssist.alreadyAssigned} gia assegnati
                           </span>
@@ -2643,11 +2655,13 @@ export default function StaffDayPlannerPage() {
                         >
                           <Zap className="h-4 w-4" />
                           {noraFocusDeptId === deptId
-                            ? "Vai alla review Nora"
+                            ? noraAssist.plannerReady
+                              ? "Chiudi review Nora"
+                              : "Riprendi review Nora"
                             : noraAssist.plannerReady
                             ? noraAssist.needed > noraAssist.entries.length
-                              ? "Conferma base Nora"
-                              : "Chiudi base Nora"
+                              ? "Chiudi parte pronta Nora"
+                              : "Chiudi review Nora"
                             : "Apri review Nora"}
                         </button>
                       ) : null}
