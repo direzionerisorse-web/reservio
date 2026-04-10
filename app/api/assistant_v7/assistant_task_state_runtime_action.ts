@@ -205,7 +205,14 @@ function buildStaffPlanningPlannerReviewAction(args: {
   const plannerReview = readStaffPlanningPlannerReview(args.existingData);
   if (!plannerReview.lastEvent) return null;
 
-  const target = buildStaffPlanningTarget(args.taskState);
+  const target = buildStaffPlanningNavigateTarget(args.taskState.entityRef?.timeframe, {
+    date:
+      typeof args.taskState.entityRef?.date === "string"
+        ? args.taskState.entityRef.date
+        : null,
+    noraFocus: "review",
+    noraDeptId: plannerReview.deptId,
+  });
   const deptLabel = noraPlannerDeptLabelFromId(plannerReview.deptId);
 
   if (

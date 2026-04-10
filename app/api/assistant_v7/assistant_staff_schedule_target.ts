@@ -17,7 +17,24 @@ function addLocalDays(baseIso: string, deltaDays: number) {
 
 export function buildStaffPlanningNavigateTarget(
   timeframe?: StaffPlanningTimeframe,
+  options?: {
+    date?: string | null;
+    noraFocus?: "review" | null;
+    noraDeptId?: string | null;
+  },
 ) {
+  const focusDate = String(options?.date || "").trim();
+  const isIsoDate = /^\d{4}-\d{2}-\d{2}$/.test(focusDate);
+  const noraFocus = options?.noraFocus === "review" ? "review" : null;
+  const noraDeptId = String(options?.noraDeptId || "").trim();
+
+  if (noraFocus && isIsoDate) {
+    const qs = new URLSearchParams();
+    qs.set("noraFocus", "review");
+    if (noraDeptId) qs.set("noraDeptId", noraDeptId);
+    return `/admin/staff/day/${encodeURIComponent(focusDate)}?${qs.toString()}`;
+  }
+
   if (timeframe === "today") {
     return `/admin/staff/schedule?date=${encodeURIComponent(getLocalIsoDate())}`;
   }
