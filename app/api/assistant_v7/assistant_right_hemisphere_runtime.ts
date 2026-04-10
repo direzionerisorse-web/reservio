@@ -21,6 +21,8 @@ import {
 import { buildUnderstandingState } from "./assistant_understanding_core";
 import { buildRecoveryPolicy } from "./assistant_recovery_policy";
 import { buildResponseStrategy } from "./assistant_response_strategy";
+import { applyTaskRuntimeResponseStrategyBias } from "./assistant_task_runtime_response_strategy";
+import type { TaskRuntimeActionHint } from "./assistant_task_runtime_clarification";
 
 type PostClarificationConsumeLike = {
   activeFlowType: LightOperationalFlowType;
@@ -128,6 +130,7 @@ export function applyRightHemisphereRefinement(args: {
   allowDocsStyle?: boolean;
   postClarificationConsume?: PostClarificationConsumeLike | null;
   taskStateLead?: string | null;
+  taskRuntimeAction?: TaskRuntimeActionHint | null;
   isReservationIntentNow?: boolean;
   userMessage?: string;
 }) {
@@ -138,10 +141,13 @@ export function applyRightHemisphereRefinement(args: {
     uiContext: args.uiContext,
   });
   const recoveryPolicy = buildRecoveryPolicy(understandingState);
-  const responseStrategy = buildResponseStrategy({
-    understandingState,
-    recoveryPolicy,
-    parsed: null,
+  const responseStrategy = applyTaskRuntimeResponseStrategyBias({
+    responseStrategy: buildResponseStrategy({
+      understandingState,
+      recoveryPolicy,
+      parsed: null,
+    }),
+    taskRuntimeAction: args.taskRuntimeAction ?? null,
   });
   const guidanceDistressStarter =
     (responseStrategy.kind === "guided_question" ||
@@ -164,6 +170,7 @@ export function applyRightHemisphereRefinement(args: {
       userMessage: args.userMessage || "",
       uiContext: args.uiContext,
       previousUserMessage: null,
+      taskRuntimeAction: args.taskRuntimeAction ?? null,
     });
 
     if (clarifier) {

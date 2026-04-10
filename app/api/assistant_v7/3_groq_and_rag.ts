@@ -159,6 +159,9 @@ import {
   applyTaskRuntimeBrainBias,
 } from "./assistant_task_runtime_brain_bias";
 import {
+  applyTaskRuntimeResponseStrategyBias,
+} from "./assistant_task_runtime_response_strategy";
+import {
   buildTaskStateContinuationBias,
 } from "./assistant_task_state_continuation";
 import { enrichStaffPlanningTaskStateWithLiveDemand } from "./assistant_staff_planning_task_bridge";
@@ -1676,10 +1679,13 @@ export async function processUserMessageWithGroqBrain(
     activeFlow: activeFlowAtStart,
   });
   const recoveryPolicy = buildRecoveryPolicy(understandingState);
-  const responseStrategy = buildResponseStrategy({
-    understandingState,
-    recoveryPolicy,
-    parsed,
+  const responseStrategy = applyTaskRuntimeResponseStrategyBias({
+    responseStrategy: buildResponseStrategy({
+      understandingState,
+      recoveryPolicy,
+      parsed,
+    }),
+    taskRuntimeAction: taskRuntimeActionHint,
   });
   const taskAgendaDecision = detectTaskAgendaDecision({
     userMessage: normalizedUserMessage,
@@ -3359,6 +3365,7 @@ export async function processUserMessageWithGroqBrain(
           ? clarificationContinuationBias.shapingInput
           : null,
       taskStateLead: taskStateContinuationBias?.shapingLead || null,
+      taskRuntimeAction: taskRuntimeActionHint,
       isReservationIntentNow,
       userMessage: normalizedUserMessage,
     });
@@ -3386,6 +3393,7 @@ export async function processUserMessageWithGroqBrain(
       allowDocsStyle: effectiveOperationalResponseLane === "docs_help_reply",
       postClarificationConsume: null,
       taskStateLead: taskStateContinuationBias?.shapingLead || null,
+      taskRuntimeAction: taskRuntimeActionHint,
       isReservationIntentNow,
       userMessage: normalizedUserMessage,
     }).answer;
