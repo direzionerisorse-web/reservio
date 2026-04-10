@@ -220,7 +220,9 @@ function minutesBetween(startHHMM: string, endHHMM: string) {
     return 0;
   const a = sh * 60 + sm;
   const b = eh * 60 + em;
-  return Math.max(0, b - a);
+  if (b === a) return 0;
+  if (b > a) return b - a;
+  return 24 * 60 - a + b;
 }
 
 function formatItDay(iso: string) {
