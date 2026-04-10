@@ -1422,6 +1422,16 @@ th, td { padding: 6px 8px !important; }
                 <div className="rounded-full border border-white/10 bg-white/10 px-3 py-1 text-white/90">
                   {noraWeeklyInsight.absent} assenze
                 </div>
+                {noraWeeklyInsight.plannerReview?.willApplyCount ? (
+                  <div className="rounded-full border border-cyan-400/20 bg-cyan-500/10 px-3 py-1 text-cyan-50">
+                    {noraWeeklyInsight.plannerReview.willApplyCount} pronte Nora
+                  </div>
+                ) : null}
+                {noraWeeklyInsight.plannerReview?.confirmCount ? (
+                  <div className="rounded-full border border-amber-400/20 bg-amber-500/10 px-3 py-1 text-amber-50">
+                    {noraWeeklyInsight.plannerReview.confirmCount} da confermare
+                  </div>
+                ) : null}
               </div>
             </div>
 

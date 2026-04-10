@@ -80,9 +80,17 @@ function noraPlannerTargetDayLabel(input: unknown) {
   return `${m[3]}/${m[2]}`;
 }
 
-function noraPlannerLineCountLabel(input: number | null | undefined, fallback: string) {
-  if (typeof input !== "number" || !Number.isFinite(input) || input <= 0) return fallback;
-  return input === 1 ? "1 riga" : `${input} righe`;
+function noraPlannerLineCountLabel(
+  input: number | null | undefined,
+  singular: string,
+  plural?: string,
+  fallback?: string,
+) {
+  if (typeof input !== "number" || !Number.isFinite(input) || input <= 0) {
+    return fallback || singular;
+  }
+  const pluralLabel = plural || singular;
+  return input === 1 ? `1 ${singular}` : `${input} ${pluralLabel}`;
 }
 
 function sanitizeNonDocsTechnicalWording(answer: string) {
@@ -606,7 +614,7 @@ function buildTaskRuntimeShapingLead(
   if (taskRuntimeAction.plannerReviewStage === "review_in_progress") {
     if (taskRuntimeAction.kind === "prepare") {
       return reviewDeptLabel
-        ? `La bozza Nora su ${reviewDeptLabel} e gia in revisione: chiudiamo solo la parte pronta.`
+        ? `La bozza Nora su ${reviewDeptLabel} e gia in revisione: chiudiamo ${noraPlannerLineCountLabel(reviewWillApplyCount, "la parte pronta", "le parti pronte")} e teniamo fermo il resto.`
         : reviewDeptFocused
           ? "La bozza Nora del reparto aperto e gia in revisione: chiudiamo solo la parte pronta."
         : "La bozza Nora e gia in revisione: chiudiamo solo la parte pronta.";
@@ -614,9 +622,14 @@ function buildTaskRuntimeShapingLead(
 
     if (taskRuntimeAction.kind === "navigate") {
       const targetDayLabel = noraPlannerTargetDayLabel(taskRuntimeAction.targetDate);
+      const readyLabel = noraPlannerLineCountLabel(
+        reviewWillApplyCount,
+        "la parte pronta",
+        "le parti pronte",
+      );
       return reviewDeptLabel
         ? targetDayLabel
-          ? `Ti riporto nel planner del ${targetDayLabel} su ${reviewDeptLabel}: chiudiamo la review Nora e applichiamo solo la parte pronta.`
+          ? `Ti riporto nel planner del ${targetDayLabel} su ${reviewDeptLabel}: chiudiamo la review Nora e applichiamo solo ${readyLabel}.`
           : `Torniamo sul planner Nora di ${reviewDeptLabel}: chiudiamo la revisione e applichiamo solo la parte pronta.`
         : reviewDeptFocused
           ? "Torniamo sul planner Nora del reparto aperto: chiudiamo la revisione e applichiamo solo la parte pronta."
@@ -638,6 +651,7 @@ function buildTaskRuntimeShapingLead(
       const readyLabel = noraPlannerLineCountLabel(
         reviewWillApplyCount,
         "la parte pronta",
+        "le parti pronte",
       );
       return reviewDeptLabel
         ? targetDayLabel

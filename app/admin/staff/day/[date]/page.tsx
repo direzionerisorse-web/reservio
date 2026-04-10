@@ -2243,6 +2243,9 @@ export default function StaffDayPlannerPage() {
               {noraTelemetry.focusReviewReady
                 ? `${noraTelemetry.focusReviewEntries} righe gia pronte da chiudere`
                 : `${noraTelemetry.focusReviewEntries} righe in review`}
+              {!noraTelemetry.focusReviewReady && noraTelemetry.focusReviewEntries > 0
+                ? ` · ${noraTelemetry.focusReviewEntries} gia leggibili sul planner`
+                : ""}
               {noraTelemetry.focusReviewMissing > 0
                 ? ` · ${noraTelemetry.focusReviewMissing} ancora da coprire`
                 : ""}.
