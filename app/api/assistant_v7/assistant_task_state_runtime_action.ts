@@ -43,6 +43,102 @@ function hasStaffPlanningOperationalDraft(taskState: NoraTaskStateV1) {
   return !!(staffingDraft || writeAssistPlan || finalPlanDecision);
 }
 
+function readStaffPlanningDraftDecision(taskState: NoraTaskStateV1) {
+  const liveDemand =
+    taskState.collectedFacts.liveDemand &&
+    typeof taskState.collectedFacts.liveDemand === "object"
+      ? (taskState.collectedFacts.liveDemand as Record<string, unknown>)
+      : null;
+  const staffingDraft =
+    liveDemand?.staffingDraft && typeof liveDemand.staffingDraft === "object"
+      ? (liveDemand.staffingDraft as Record<string, unknown>)
+      : null;
+  const finalPlanDecision =
+    staffingDraft?.finalPlanDecision &&
+    typeof staffingDraft.finalPlanDecision === "object"
+      ? (staffingDraft.finalPlanDecision as Record<string, unknown>)
+      : null;
+  const writeAssistPlan =
+    staffingDraft?.writeAssistPlan && typeof staffingDraft.writeAssistPlan === "object"
+      ? (staffingDraft.writeAssistPlan as Record<string, unknown>)
+      : null;
+
+  const mode =
+    finalPlanDecision?.mode === "close_now" ||
+    finalPlanDecision?.mode === "close_with_hold" ||
+    finalPlanDecision?.mode === "needs_director_confirmation"
+      ? finalPlanDecision.mode
+      : null;
+  const summary =
+    typeof finalPlanDecision?.summary === "string"
+      ? finalPlanDecision.summary.trim()
+      : "";
+  const closeNow = Array.isArray(finalPlanDecision?.closeNow)
+    ? (finalPlanDecision.closeNow as unknown[])
+        .filter((item) => typeof item === "string" && item.trim())
+        .map((item) => String(item).trim())
+    : [];
+  const blockers = Array.isArray(finalPlanDecision?.blockers)
+    ? (finalPlanDecision.blockers as unknown[])
+        .filter((item) => typeof item === "string" && item.trim())
+        .map((item) => String(item).trim())
+    : [];
+  const writeAssistReady = writeAssistPlan?.ready === true;
+
+  return {
+    mode,
+    summary,
+    closeNow,
+    blockers,
+    writeAssistReady,
+  };
+}
+
+function buildStaffPlanningClosureAction(
+  taskState: NoraTaskStateV1,
+  alreadyOnStaffSchedule: boolean,
+): NoraTaskNextUsefulAction | null {
+  const decision = readStaffPlanningDraftDecision(taskState);
+  const target = buildStaffPlanningTarget(taskState);
+  const closureLead = decision.closeNow[0] || decision.summary;
+
+  if (
+    !decision.writeAssistReady &&
+    decision.mode !== "close_now" &&
+    decision.mode !== "close_with_hold"
+  ) {
+    return null;
+  }
+
+  if (decision.blockers.length > 0 && !decision.writeAssistReady) {
+    return null;
+  }
+
+  if (alreadyOnStaffSchedule) {
+    return {
+      kind: "prepare",
+      label: closureLead
+        ? `Siamo gia nei turni: chiudi adesso ${closureLead}.`
+        : "Siamo gia nei turni: chiudi adesso il blocco operativo che ho gia preparato.",
+      payload: {
+        target,
+        closureMode: decision.mode || (decision.writeAssistReady ? "close_now" : null),
+      },
+    };
+  }
+
+  return {
+    kind: "navigate",
+    label: closureLead
+      ? `Ti porto nei turni e chiudiamo subito ${closureLead}.`
+      : "Ti porto nei turni e chiudiamo subito il blocco operativo gia maturo.",
+    payload: {
+      target,
+      closureMode: decision.mode || (decision.writeAssistReady ? "close_now" : null),
+    },
+  };
+}
+
 function canAbsorbPendingQuestion(taskState: NoraTaskStateV1, questionKey: string) {
   if (taskState.taskKind === "staff_planning") {
     if (questionKey === "department_optional") return true;
@@ -69,7 +165,8 @@ function canAbsorbPendingQuestion(taskState: NoraTaskStateV1, questionKey: strin
         taskState.entityRef?.timeframe === "today" ||
         taskState.entityRef?.timeframe === "tomorrow" ||
         taskState.entityRef?.timeframe === "week" ||
-        typeof taskState.entityRef?.date === "string"
+        typeof taskState.entityRef?.date === "string" ||
+        hasStaffPlanningOperationalDraft(taskState)
       );
     }
   }
@@ -108,6 +205,10 @@ export function resolveTaskStateRuntimeAction(args: {
   const uiConstraint = taskState.constraints.find(
     (constraint) => constraint.key === "ui_module" || constraint.key === "ui_pathname",
   );
+  const promotedClosureAction =
+    taskState.taskKind === "staff_planning" && !firstBlockingQuestion
+      ? buildStaffPlanningClosureAction(taskState, alreadyOnStaffSchedule)
+      : null;
 
   const buildFlowDataPatch = (input: {
     effectiveTaskState: NoraTaskStateV1;
@@ -167,6 +268,52 @@ export function resolveTaskStateRuntimeAction(args: {
   }
 
   if (taskState.taskKind === "staff_planning") {
+    if (
+      promotedClosureAction &&
+      (taskState.nextUsefulAction.kind === "ask" || taskState.nextUsefulAction.kind === "hold")
+    ) {
+      const promotedTaskState = {
+        ...taskState,
+        nextUsefulAction: promotedClosureAction,
+      } satisfies NoraTaskStateV1;
+      const promotedTarget =
+        typeof promotedClosureAction.payload?.target === "string"
+          ? promotedClosureAction.payload.target
+          : buildStaffPlanningTarget(taskState);
+
+      if (promotedClosureAction.kind === "prepare") {
+        return {
+          effectiveTaskState: promotedTaskState,
+          action: { type: "none" },
+          flowDataPatch: buildFlowDataPatch({
+            effectiveTaskState: promotedTaskState,
+            action: { type: "none" },
+            reason: "runtime_promote_to_prepare_closure",
+            target: promotedTarget,
+          }),
+          reason: "runtime_promote_to_prepare_closure",
+        };
+      }
+
+      return {
+        effectiveTaskState: promotedTaskState,
+        action: {
+          type: "navigate",
+          target: promotedTarget,
+        },
+        flowDataPatch: buildFlowDataPatch({
+          effectiveTaskState: promotedTaskState,
+          action: {
+            type: "navigate",
+            target: promotedTarget,
+          },
+          reason: "runtime_promote_to_navigate_closure",
+          target: promotedTarget,
+        }),
+        reason: "runtime_promote_to_navigate_closure",
+      };
+    }
+
     if (taskState.nextUsefulAction.kind === "navigate") {
       const target =
         typeof taskState.nextUsefulAction.payload?.target === "string"
