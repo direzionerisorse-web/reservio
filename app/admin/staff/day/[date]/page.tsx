@@ -64,6 +64,7 @@ type NoraDeptAssist = {
   movableAvailable: number;
   needed: number;
   sourceMode: "backend_first" | "local_fallback" | "local_only";
+  plannerReady: boolean;
   summary: string;
   previewSummary: string;
   targetWindowLabel: string;
@@ -92,6 +93,7 @@ type NoraDeptAssist = {
 type NoraApplyPreview = {
   deptId: string;
   deptName: string;
+  plannerReady: boolean;
   willApplyCount: number;
   skippedCount: number;
   fallbackCount: number;
@@ -342,6 +344,16 @@ function coverageLabel(
 
 function shiftPriorityLabel(priority: number) {
   return priority === 1 ? "Turno 2" : "Turno 1";
+}
+
+function filterOperationalBlockers(blockers: string[]) {
+  return blockers.filter(
+    (line) =>
+      !line.startsWith("Fonte: flow attivo Nora strutturale.") &&
+      !line.startsWith(
+        "Flow Nora presente ma non risolto completamente sul planner:",
+      ),
+  );
 }
 
 function sourceDetailLabel(
@@ -1117,6 +1129,7 @@ export default function StaffDayPlannerPage() {
     return {
       deptId,
       deptName,
+      plannerReady: assist.plannerReady,
       willApplyCount,
       skippedCount,
       fallbackCount,
@@ -1279,6 +1292,7 @@ export default function StaffDayPlannerPage() {
           movableAvailable: 0,
           needed: 0,
           sourceMode: "local_only",
+          plannerReady: false,
           summary:
             `${deptName} non entra nella chiusura automatica del servizio: Nora lo lascia fuori dal piano operativo standard.`,
           previewSummary:
@@ -1521,6 +1535,10 @@ export default function StaffDayPlannerPage() {
       } else if (backendNoraDraft?.ready && backendNoraDraft.department === deptKind) {
         blockers.unshift("Flow Nora presente ma non risolto completamente sul planner: fallback locale.");
       }
+      const plannerReady =
+        backendMatches.length > 0 &&
+        needed <= entries.length &&
+        filterOperationalBlockers(blockers).length === 0;
 
       result.set(deptId, {
         targetTeamSize,
@@ -1528,6 +1546,7 @@ export default function StaffDayPlannerPage() {
         movableAvailable: candidatePool.length,
         needed,
         sourceMode,
+        plannerReady,
         summary:
           needed > 0
             ? `Nora chiuderebbe ${deptName} a ${targetTeamSize} persone: ${assignedPeople.length} gia coperte, ${entries.length} applicabili ora e ${Math.max(0, needed - entries.length)} ancora da coprire.`
@@ -1581,16 +1600,10 @@ export default function StaffDayPlannerPage() {
       (assist) => assist.sourceMode === "local_only",
     ).length;
     const withBlockers = assists.filter((assist) => {
-      const blockerLines = assist.blockers.filter(
-        (line) =>
-          !line.startsWith("Fonte: flow attivo Nora strutturale.") &&
-          !line.startsWith(
-            "Flow Nora presente ma non risolto completamente sul planner:",
-          ),
-      );
+      const blockerLines = filterOperationalBlockers(assist.blockers);
       return blockerLines.length > 0;
     }).length;
-    const readyToApply = assists.filter((assist) => assist.entries.length > 0).length;
+    const readyToApply = assists.filter((assist) => assist.plannerReady).length;
 
     return {
       totalDepts: assists.length,
@@ -1949,6 +1962,9 @@ export default function StaffDayPlannerPage() {
                   {safeApply
                     ? " · safe apply attivo"
                     : " · safe apply disattivato"}
+                  {pendingNoraApply.plannerReady
+                    ? " · bozza pronta da applicare"
+                    : " · bozza da rifinire sul planner"}
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2 text-xs">
                   <div className="rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-emerald-100">
@@ -1979,16 +1995,26 @@ export default function StaffDayPlannerPage() {
                     setPendingNoraApply(null);
                     applyNoraAssistToDept(deptId);
                   }}
-                  disabled={busyKey != null || pendingNoraApply.willApplyCount === 0}
+                  disabled={
+                    busyKey != null ||
+                    pendingNoraApply.willApplyCount === 0 ||
+                    !pendingNoraApply.plannerReady
+                  }
                   className={cx(
                     "rounded-xl border px-3 py-2 text-sm inline-flex items-center gap-2",
                     "border-cyan-400/30 bg-cyan-500/15 hover:bg-cyan-500/20",
-                    (busyKey != null || pendingNoraApply.willApplyCount === 0) &&
+                    (
+                      busyKey != null ||
+                      pendingNoraApply.willApplyCount === 0 ||
+                      !pendingNoraApply.plannerReady
+                    ) &&
                       "opacity-60 cursor-not-allowed",
                   )}
                 >
                   <Zap className="h-4 w-4" />
-                  Conferma e applica
+                  {pendingNoraApply.plannerReady
+                    ? "Conferma e applica"
+                    : "Bozza da rifinire"}
                 </button>
               </div>
             </div>
@@ -2171,9 +2197,11 @@ export default function StaffDayPlannerPage() {
                           title="Applica solo la bozza Nora suggerita per questo reparto"
                         >
                           <Zap className="h-4 w-4" />
-                          {noraAssist.needed > noraAssist.entries.length
-                            ? "Conferma base Nora"
-                            : "Chiudi con Nora"}
+                          {noraAssist.plannerReady
+                            ? noraAssist.needed > noraAssist.entries.length
+                              ? "Conferma base Nora"
+                              : "Chiudi con Nora"
+                            : "Rivedi bozza Nora"}
                         </button>
                       ) : null}
 
