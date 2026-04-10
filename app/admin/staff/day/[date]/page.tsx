@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
@@ -476,6 +476,7 @@ export default function StaffDayPlannerPage() {
     null,
   );
   const [backendNoraDraft, setBackendNoraDraft] = useState<NoraBackendDraft>(null);
+  const noraFocusTraceSentRef = useRef<string | null>(null);
 
   // “salvataggio” feedback soft
   const [savePulse, setSavePulse] = useState<
@@ -494,10 +495,10 @@ export default function StaffDayPlannerPage() {
   const byDept = useMemo(() => new Map(depts.map((d) => [d.id, d])), [depts]);
   const byRole = useMemo(() => new Map(roles.map((r) => [r.id, r])), [roles]);
 
-  async function traceNoraPlannerReview(args: {
+  const traceNoraPlannerReview = useCallback(async (args: {
     event: "preview_opened" | "line_promoted" | "line_excluded" | "apply_executed";
     preview: NoraApplyPreview;
-  }) {
+  }) => {
     if (!restaurantId || !isISODate(dateStr)) return;
 
     try {
@@ -522,7 +523,7 @@ export default function StaffDayPlannerPage() {
     } catch {
       // best effort: la review locale non deve fermarsi per la traccia
     }
-  }
+  }, [dateStr, restaurantId]);
 
   const rolesByName = useMemo(() => {
     const m = new Map<string, Role>();
@@ -1183,97 +1184,6 @@ export default function StaffDayPlannerPage() {
     }
   }
 
-  function buildNoraApplyPreview(
-    deptId: string,
-    manualOverrides?: Map<string, NoraManualLineDecision>,
-  ): NoraApplyPreview | null {
-    const assist = noraAssistByDept.get(deptId);
-    if (!assist) return null;
-
-    const deptName =
-      deptId === "NO_DEPT"
-        ? "Senza reparto"
-        : (byDept.get(deptId)?.name ?? "Reparto");
-    const activeOverrides = manualOverrides ?? noraManualOverrides;
-    const lines = assist.entries.map((entry) => {
-      const assignmentPriority = entry.priority === 1 ? 1 : 0;
-      const existing = findAssignment(entry.staffId, assignmentPriority);
-      const lineKey = buildNoraPreviewLineKey({
-        staffId: entry.staffId,
-        priority: assignmentPriority,
-        startTime: entry.startTime,
-        endTime: entry.endTime,
-      });
-      const manualDecision = activeOverrides.get(lineKey);
-      const status =
-        safeApply && existing
-          ? ("skip_existing" as const)
-          : manualDecision === "exclude"
-            ? ("confirm" as const)
-          : manualDecision === "apply"
-            ? ("apply" as const)
-          : isNoraEntryDirectlyApplicable(entry)
-            ? ("apply" as const)
-            : ("confirm" as const);
-      return {
-        staffId: entry.staffId,
-        fullName: entry.fullName,
-        role: entry.role,
-        priority: assignmentPriority,
-        blockLabel: entry.blockLabel,
-        coverage: entry.coverage,
-        startTime: entry.startTime,
-        endTime: entry.endTime,
-        source: entry.source,
-        confidence: entry.confidence,
-        sourceDetail: entry.sourceDetail,
-        reason: entry.reason,
-        status,
-      };
-    });
-    const willApplyCount = lines.filter((line) => line.status === "apply").length;
-    const confirmCount = lines.filter((line) => line.status === "confirm").length;
-    const skippedCount = lines.filter((line) => line.status === "skip_existing").length;
-    const excludedCount = lines.filter((line) => {
-      const lineKey = buildNoraPreviewLineKey({
-        staffId: line.staffId,
-        priority: line.priority,
-        startTime: line.startTime,
-        endTime: line.endTime,
-      });
-      return activeOverrides.get(lineKey) === "exclude" && line.status === "confirm";
-    }).length;
-    const fallbackCount = lines.filter(
-      (line) => line.source === "role_fallback" && line.status !== "skip_existing",
-    ).length;
-    const strongCount = lines.filter(
-      (line) => line.confidence === "strong" && line.status === "apply",
-    ).length;
-
-    return {
-      deptId,
-      deptName,
-      plannerReady: assist.plannerReady,
-      willApplyCount,
-      confirmCount,
-      skippedCount,
-      excludedCount,
-      fallbackCount,
-      strongCount,
-      uncoveredCount: Math.max(0, assist.needed - assist.entries.length),
-      hardBlockers: assist.hardBlockers,
-      warnings:
-        confirmCount > 0
-          ? [
-              ...assist.warnings,
-              `${confirmCount} righe restano proposta Nora da confermare sul planner prima di scrivere.`,
-            ]
-          : assist.warnings,
-      lines,
-      blockers: assist.blockers,
-    };
-  }
-
   function setNoraLineDecision(
     line: {
       deptId: string;
@@ -1773,6 +1683,97 @@ export default function StaffDayPlannerPage() {
     staffByDept,
   ]);
 
+  const buildNoraApplyPreview = useCallback((
+    deptId: string,
+    manualOverrides?: Map<string, NoraManualLineDecision>,
+  ): NoraApplyPreview | null => {
+    const assist = noraAssistByDept.get(deptId);
+    if (!assist) return null;
+
+    const deptName =
+      deptId === "NO_DEPT"
+        ? "Senza reparto"
+        : (byDept.get(deptId)?.name ?? "Reparto");
+    const activeOverrides = manualOverrides ?? noraManualOverrides;
+    const lines = assist.entries.map((entry) => {
+      const assignmentPriority = entry.priority === 1 ? 1 : 0;
+      const existing = findAssignment(entry.staffId, assignmentPriority);
+      const lineKey = buildNoraPreviewLineKey({
+        staffId: entry.staffId,
+        priority: assignmentPriority,
+        startTime: entry.startTime,
+        endTime: entry.endTime,
+      });
+      const manualDecision = activeOverrides.get(lineKey);
+      const status =
+        safeApply && existing
+          ? ("skip_existing" as const)
+          : manualDecision === "exclude"
+            ? ("confirm" as const)
+            : manualDecision === "apply"
+              ? ("apply" as const)
+              : isNoraEntryDirectlyApplicable(entry)
+                ? ("apply" as const)
+                : ("confirm" as const);
+      return {
+        staffId: entry.staffId,
+        fullName: entry.fullName,
+        role: entry.role,
+        priority: assignmentPriority,
+        blockLabel: entry.blockLabel,
+        coverage: entry.coverage,
+        startTime: entry.startTime,
+        endTime: entry.endTime,
+        source: entry.source,
+        confidence: entry.confidence,
+        sourceDetail: entry.sourceDetail,
+        reason: entry.reason,
+        status,
+      };
+    });
+    const willApplyCount = lines.filter((line) => line.status === "apply").length;
+    const confirmCount = lines.filter((line) => line.status === "confirm").length;
+    const skippedCount = lines.filter((line) => line.status === "skip_existing").length;
+    const excludedCount = lines.filter((line) => {
+      const lineKey = buildNoraPreviewLineKey({
+        staffId: line.staffId,
+        priority: line.priority,
+        startTime: line.startTime,
+        endTime: line.endTime,
+      });
+      return activeOverrides.get(lineKey) === "exclude" && line.status === "confirm";
+    }).length;
+    const fallbackCount = lines.filter(
+      (line) => line.source === "role_fallback" && line.status !== "skip_existing",
+    ).length;
+    const strongCount = lines.filter(
+      (line) => line.confidence === "strong" && line.status === "apply",
+    ).length;
+
+    return {
+      deptId,
+      deptName,
+      plannerReady: assist.plannerReady,
+      willApplyCount,
+      confirmCount,
+      skippedCount,
+      excludedCount,
+      fallbackCount,
+      strongCount,
+      uncoveredCount: Math.max(0, assist.needed - assist.entries.length),
+      hardBlockers: assist.hardBlockers,
+      warnings:
+        confirmCount > 0
+          ? [
+              ...assist.warnings,
+              `${confirmCount} righe restano proposta Nora da confermare sul planner prima di scrivere.`,
+            ]
+          : assist.warnings,
+      lines,
+      blockers: assist.blockers,
+    };
+  }, [byDept, findAssignment, noraAssistByDept, noraManualOverrides, safeApply]);
+
   const noraTelemetry = useMemo(() => {
     const assists = deptIds
       .map((deptId) => noraAssistByDept.get(deptId))
@@ -1847,6 +1848,34 @@ export default function StaffDayPlannerPage() {
       return changed ? next : prev;
     });
   }, [noraFocus, noraFocusDeptIds]);
+
+  useEffect(() => {
+    if (!noraFocus || noraFocusDeptIds.length === 0) return;
+
+    const focusDeptId = noraFocusDeptIds[0];
+    if (!focusDeptId) return;
+
+    const traceKey = `${dateStr}:${focusDeptId}`;
+    if (noraFocusTraceSentRef.current === traceKey) return;
+
+    const preview = buildNoraApplyPreview(focusDeptId);
+    if (!preview) return;
+
+    noraFocusTraceSentRef.current = traceKey;
+    void traceNoraPlannerReview({
+      event: "preview_opened",
+      preview,
+    });
+  }, [
+    dateStr,
+    noraFocus,
+    noraFocusDeptIds,
+    noraAssistByDept,
+    noraManualOverrides,
+    safeApply,
+    buildNoraApplyPreview,
+    traceNoraPlannerReview,
+  ]);
 
   const containerClass =
     "min-h-screen bg-slate-950 text-slate-50 selection:bg-emerald-400/30";
