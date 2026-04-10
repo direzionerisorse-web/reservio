@@ -243,6 +243,7 @@ export function applyRightHemisphereRefinement(args: {
       allowDocsStyle: args.allowDocsStyle,
       postClarificationConsume: args.postClarificationConsume,
       taskStateLead: args.taskStateLead ?? null,
+      taskRuntimeAction: args.taskRuntimeAction ?? null,
     });
 
     return {
