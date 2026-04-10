@@ -124,6 +124,10 @@ function readStaffPlanningPlannerReview(existingData?: Record<string, unknown> |
       lastEvent === "apply_executed"
         ? lastEvent
         : null,
+    deptId:
+      typeof review?.deptId === "string" && review.deptId.trim()
+        ? review.deptId.trim()
+        : null,
     willApplyCount,
     confirmCount,
   };
@@ -192,19 +196,25 @@ function buildStaffPlanningPlannerReviewAction(args: {
       ? {
           kind: "prepare",
           label:
-            "Siamo gia nei turni: rifiniamo solo le righe Nora rimaste da confermare.",
+            plannerReview.deptId
+              ? "Siamo gia nei turni: rifiniamo solo le righe Nora rimaste da confermare sul reparto gia aperto."
+              : "Siamo gia nei turni: rifiniamo solo le righe Nora rimaste da confermare.",
           payload: {
             target,
             plannerReviewStage: "partial_apply_pending_confirm",
+            reviewDeptId: plannerReview.deptId,
           },
         }
       : {
           kind: "navigate",
           label:
-            "Ti porto nei turni: chiudiamo solo le righe Nora rimaste da confermare.",
+            plannerReview.deptId
+              ? "Ti porto nei turni: chiudiamo solo le righe Nora rimaste da confermare sul reparto gia aperto."
+              : "Ti porto nei turni: chiudiamo solo le righe Nora rimaste da confermare.",
           payload: {
             target,
             plannerReviewStage: "partial_apply_pending_confirm",
+            reviewDeptId: plannerReview.deptId,
           },
         };
   }
@@ -219,19 +229,25 @@ function buildStaffPlanningPlannerReviewAction(args: {
       ? {
           kind: "prepare",
           label:
-            "Siamo gia nei turni: chiudiamo la revisione Nora e applichiamo solo la parte pronta.",
+            plannerReview.deptId
+              ? "Siamo gia nei turni: chiudiamo la revisione Nora sul reparto gia aperto e applichiamo solo la parte pronta."
+              : "Siamo gia nei turni: chiudiamo la revisione Nora e applichiamo solo la parte pronta.",
           payload: {
             target,
             plannerReviewStage: "review_in_progress",
+            reviewDeptId: plannerReview.deptId,
           },
         }
       : {
           kind: "navigate",
           label:
-            "Ti porto nei turni: chiudiamo la revisione Nora e applichiamo solo la parte pronta.",
+            plannerReview.deptId
+              ? "Ti porto nei turni: chiudiamo la revisione Nora sul reparto gia aperto e applichiamo solo la parte pronta."
+              : "Ti porto nei turni: chiudiamo la revisione Nora e applichiamo solo la parte pronta.",
           payload: {
             target,
             plannerReviewStage: "review_in_progress",
+            reviewDeptId: plannerReview.deptId,
           },
         };
   }

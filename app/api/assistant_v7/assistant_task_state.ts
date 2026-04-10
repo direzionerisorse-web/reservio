@@ -1160,23 +1160,33 @@ function buildStaffPlanningPlannerReviewLine(existingData?: Record<string, unkno
     typeof metrics?.excludedCount === "number" && Number.isFinite(metrics.excludedCount)
       ? Math.max(0, metrics.excludedCount)
       : 0;
+  const deptScoped =
+    typeof review?.deptId === "string" && review.deptId.trim().length > 0;
 
   if (lastEvent === "apply_executed") {
     if (confirmCount > 0 || excludedCount > 0) {
-      return "Una parte della bozza Nora e gia riportata sul planner, il resto e ancora in revisione.";
+      return deptScoped
+        ? "Una parte della bozza Nora del reparto gia aperto e gia riportata sul planner, il resto e ancora in revisione."
+        : "Una parte della bozza Nora e gia riportata sul planner, il resto e ancora in revisione.";
     }
     if (willApplyCount > 0) {
-      return "La parte pronta della bozza Nora e gia stata riportata sul planner.";
+      return deptScoped
+        ? "La parte pronta della bozza Nora del reparto gia aperto e gia stata riportata sul planner."
+        : "La parte pronta della bozza Nora e gia stata riportata sul planner.";
     }
     return "La bozza Nora e gia passata dal planner.";
   }
 
   if (lastEvent === "line_promoted" || lastEvent === "line_excluded") {
-    return "La bozza Nora e gia in revisione sul planner.";
+    return deptScoped
+      ? "La bozza Nora del reparto gia aperto e gia in revisione sul planner."
+      : "La bozza Nora e gia in revisione sul planner.";
   }
 
   if (lastEvent === "preview_opened") {
-    return "La bozza Nora e gia aperta sul planner.";
+    return deptScoped
+      ? "La bozza Nora del reparto gia aperto e gia aperta sul planner."
+      : "La bozza Nora e gia aperta sul planner.";
   }
 
   return "";
