@@ -9,6 +9,7 @@ export function applyTaskRuntimeResponseStrategyBias(args: {
 }): ResponseStrategy {
   const taskRuntimeAction = args.taskRuntimeAction ?? null;
   if (!taskRuntimeAction) return args.responseStrategy;
+  const plannerReviewStage = taskRuntimeAction.plannerReviewStage || null;
 
   if (
     taskRuntimeAction.kind === "ask" &&
@@ -19,6 +20,19 @@ export function applyTaskRuntimeResponseStrategyBias(args: {
     return {
       kind: "guided_question",
       reason: `task_runtime_requires_question:${taskRuntimeAction.questionKey || "unknown"}`,
+    };
+  }
+
+  if (
+    plannerReviewStage &&
+    args.responseStrategy.kind !== "repair_reply" &&
+    args.responseStrategy.kind !== "reservation_flow" &&
+    args.responseStrategy.kind !== "local_howto" &&
+    args.responseStrategy.kind !== "direct_answer"
+  ) {
+    return {
+      kind: "direct_answer",
+      reason: `task_runtime_planner_review_blocks_soft_strategy:${plannerReviewStage}`,
     };
   }
 

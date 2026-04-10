@@ -8,6 +8,7 @@ export function applyTaskRuntimeBrainBias(args: {
 }): NoraBrainDecision {
   const taskRuntimeAction = args.taskRuntimeAction ?? null;
   if (!taskRuntimeAction) return args.brainDecision;
+  const plannerReviewStage = taskRuntimeAction.plannerReviewStage || null;
 
   const reasonFlags = Array.from(
     new Set([
@@ -22,9 +23,22 @@ export function applyTaskRuntimeBrainBias(args: {
       taskRuntimeAction.target
         ? `task_runtime_target:${taskRuntimeAction.target}`
         : "",
+      plannerReviewStage
+        ? `task_runtime_planner_review_stage:${plannerReviewStage}`
+        : "",
       args.activeFlowType ? `task_runtime_flow:${args.activeFlowType}` : "",
     ].filter(Boolean)),
   );
+
+  if (plannerReviewStage) {
+    return {
+      ...args.brainDecision,
+      shouldRespectActiveFlow: true,
+      shouldPreferOperationalReply: true,
+      primaryReason: `${args.brainDecision.primaryReason || "operational"} + task_runtime_planner_review`,
+      reasonFlags,
+    };
+  }
 
   if (taskRuntimeAction.kind === "ask") {
     return {
