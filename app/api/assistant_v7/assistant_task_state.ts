@@ -2,6 +2,7 @@ import type { ActiveFlow, AssistantAction } from "./1_core";
 import type { ParsedIntent } from "./2_nlp_and_parsing";
 import type { AssistantUiContext } from "./assistant_nora_prompt";
 import type { TaskAgenda } from "./assistant_task_agenda";
+import { buildStaffPlanningNavigateTarget } from "./assistant_staff_schedule_target";
 import { resolveTaskStateRuntimeAction } from "./assistant_task_state_runtime_action";
 
 export type NoraTaskStateVersion = "v1";
@@ -457,7 +458,7 @@ function buildNextUsefulActionFromAgenda(
       kind: "navigate",
       label: "Porta l'utente nella schermata turni e prepara la base del turno.",
       payload: {
-        target: agenda.timeframe === "tomorrow" ? "staff?day=tomorrow" : "staff",
+        target: buildStaffPlanningNavigateTarget(agenda.timeframe),
       },
     };
   }

@@ -155,6 +155,7 @@ import {
 import {
   readTaskRuntimeActionHint,
 } from "./assistant_task_runtime_clarification";
+import { applyTaskRuntimeActionPrecision } from "./assistant_task_runtime_action_precision";
 import {
   applyTaskRuntimeBrainBias,
 } from "./assistant_task_runtime_brain_bias";
@@ -3427,6 +3428,25 @@ export async function processUserMessageWithGroqBrain(
 
   if (modelJson.meta) {
     meta.modelMeta = modelJson.meta;
+  }
+
+  const taskRuntimeActionPrecision = applyTaskRuntimeActionPrecision({
+    action: finalAction,
+    flowSuggested:
+      meta.flowSuggested && typeof meta.flowSuggested === "object"
+        ? (meta.flowSuggested as {
+            type?: string;
+            step?: number;
+            data?: Record<string, unknown>;
+          })
+        : null,
+    activeFlow: activeFlowAtStart,
+    taskRuntimeAction: taskRuntimeActionHint,
+  });
+
+  finalAction = taskRuntimeActionPrecision.action;
+  if (taskRuntimeActionPrecision.flowSuggested) {
+    meta.flowSuggested = taskRuntimeActionPrecision.flowSuggested;
   }
 
   const reply = buildReply(finalAnswer, finalAction, meta);

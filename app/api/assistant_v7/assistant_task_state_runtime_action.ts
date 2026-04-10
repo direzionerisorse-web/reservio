@@ -1,5 +1,6 @@
 import type { AssistantAction } from "./1_core";
 import type { AssistantUiContext } from "./assistant_nora_prompt";
+import { buildStaffPlanningNavigateTarget } from "./assistant_staff_schedule_target";
 import type { NoraTaskNextUsefulAction, NoraTaskStateV1 } from "./assistant_task_state";
 
 function isOnStaffSchedule(uiContext?: AssistantUiContext | null) {
@@ -15,7 +16,7 @@ function isOnStaffSchedule(uiContext?: AssistantUiContext | null) {
 }
 
 function buildStaffPlanningTarget(taskState: NoraTaskStateV1) {
-  return taskState.entityRef?.timeframe === "tomorrow" ? "staff?day=tomorrow" : "staff";
+  return buildStaffPlanningNavigateTarget(taskState.entityRef?.timeframe);
 }
 
 function hasStaffPlanningOperationalDraft(taskState: NoraTaskStateV1) {
@@ -121,6 +122,16 @@ export function resolveTaskStateRuntimeAction(args: {
       reason: input.reason,
       questionKey: input.questionKey || null,
       target: input.target || null,
+      payload:
+        input.effectiveTaskState.nextUsefulAction.payload &&
+        typeof input.effectiveTaskState.nextUsefulAction.payload === "object"
+          ? { ...input.effectiveTaskState.nextUsefulAction.payload }
+          : {},
+      constraints: input.effectiveTaskState.constraints.map((constraint) => ({
+        key: constraint.key,
+        value: constraint.value,
+        source: constraint.source || null,
+      })),
       protectedDomains,
       blockedInterpretations,
       uiConstraint: uiConstraint?.value || null,

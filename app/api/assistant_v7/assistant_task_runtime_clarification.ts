@@ -4,7 +4,20 @@ export type TaskRuntimeActionHint = {
   reason?: string | null;
   questionKey?: string | null;
   target?: string | null;
+  payload?: Record<string, unknown> | null;
+  constraints?:
+    | Array<{
+        key: string;
+        value: string;
+        source?: string | null;
+      }>
+    | null;
+  protectedDomains?: string[] | null;
+  blockedInterpretations?: string[] | null;
+  uiConstraint?: string | null;
 };
+
+type TaskRuntimeConstraintHint = NonNullable<TaskRuntimeActionHint["constraints"]>[number];
 
 function safeText(input: unknown, max = 240) {
   return String(input ?? "").trim().slice(0, Math.max(0, max));
@@ -32,6 +45,33 @@ export function readTaskRuntimeActionHint(
     reason: safeText(raw.reason, 160) || null,
     questionKey: safeText(raw.questionKey, 80) || null,
     target: safeText(raw.target, 120) || null,
+    payload:
+      raw.payload && typeof raw.payload === "object" && !Array.isArray(raw.payload)
+        ? { ...(raw.payload as Record<string, unknown>) }
+        : null,
+    constraints: Array.isArray(raw.constraints)
+      ? raw.constraints.reduce<TaskRuntimeConstraintHint[]>((acc, item) => {
+          if (!item || typeof item !== "object") return acc;
+          const key = safeText((item as Record<string, unknown>).key, 80);
+          const value = safeText((item as Record<string, unknown>).value, 240);
+          if (!key || !value) return acc;
+          acc.push({
+            key,
+            value,
+            source: safeText((item as Record<string, unknown>).source, 40) || null,
+          });
+          return acc;
+        }, [])
+      : null,
+    protectedDomains: Array.isArray(raw.protectedDomains)
+      ? raw.protectedDomains.map((item) => safeText(item, 80)).filter(Boolean)
+      : null,
+    blockedInterpretations: Array.isArray(raw.blockedInterpretations)
+      ? raw.blockedInterpretations
+          .map((item) => safeText(item, 120))
+          .filter(Boolean)
+      : null,
+    uiConstraint: safeText(raw.uiConstraint, 240) || null,
   };
 }
 
