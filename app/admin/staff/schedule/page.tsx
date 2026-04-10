@@ -73,6 +73,17 @@ type NoraScheduleInsight = {
   action: string;
   decisionMode: "close_now" | "close_with_hold" | "needs_director_confirmation";
   decisionSummary: string;
+  plannerReview?: {
+    lastEvent:
+      | "preview_opened"
+      | "line_promoted"
+      | "line_excluded"
+      | "apply_executed"
+      | null;
+    willApplyCount: number;
+    confirmCount: number;
+    excludedCount: number;
+  } | null;
   supportDays: Array<{
     dayIso: string;
     label: string;
@@ -95,7 +106,64 @@ type NoraBackendScheduleInsight = {
   action: string;
   decisionMode: "close_now" | "close_with_hold" | "needs_director_confirmation";
   decisionSummary: string;
+  plannerReview?: {
+    lastEvent:
+      | "preview_opened"
+      | "line_promoted"
+      | "line_excluded"
+      | "apply_executed"
+      | null;
+    willApplyCount: number;
+    confirmCount: number;
+    excludedCount: number;
+  } | null;
 } | null;
+
+function readNoraPlannerReviewBadge(insight?: NoraScheduleInsight | null) {
+  const review = insight?.plannerReview;
+  if (!review?.lastEvent) return "";
+
+  if (review.lastEvent === "apply_executed" && review.confirmCount > 0) {
+    return `Review Nora attiva · ${review.confirmCount} da confermare`;
+  }
+
+  if (review.lastEvent === "apply_executed") {
+    return "Bozza Nora gia riportata";
+  }
+
+  if (review.lastEvent === "line_promoted" || review.lastEvent === "line_excluded") {
+    return "Review Nora in corso";
+  }
+
+  if (review.lastEvent === "preview_opened") {
+    return "Bozza Nora gia aperta";
+  }
+
+  return "";
+}
+
+function readNoraPlannerReviewCta(insight?: NoraScheduleInsight | null) {
+  const review = insight?.plannerReview;
+  if (!review?.lastEvent) return "";
+
+  if (review.lastEvent === "apply_executed" && review.confirmCount > 0) {
+    return "Chiudi review Nora";
+  }
+
+  if (
+    review.lastEvent === "line_promoted" ||
+    review.lastEvent === "line_excluded" ||
+    review.lastEvent === "preview_opened"
+  ) {
+    return "Riprendi review Nora";
+  }
+
+  if (review.lastEvent === "apply_executed") {
+    return "Riapri planner Nora";
+  }
+
+  return "";
+}
 
 const sb: any = supabase as any;
 
@@ -600,6 +668,7 @@ export default function StaffSchedulePage() {
       action,
       decisionMode,
       decisionSummary,
+      plannerReview: null,
       supportDays: noraDaySummaries
         .filter((item) => item.dayIso !== focusDay.dayIso)
         .sort((a, b) => b.pax - a.pax)
@@ -1238,7 +1307,7 @@ th, td { padding: 6px 8px !important; }
                 <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/70">
                   Nora · Lettura Operativa
                 </div>
-                <div className="mt-2 flex flex-wrap gap-2 text-xs">
+            <div className="mt-2 flex flex-wrap gap-2 text-xs">
                   <div className="rounded-full border border-amber-300/25 bg-amber-500/15 px-3 py-1 font-semibold text-amber-50">
                     Giorno forte · {noraWeeklyInsight.focusLabel}
                   </div>
@@ -1249,6 +1318,11 @@ th, td { padding: 6px 8px !important; }
                         ? "Chiudi con margine"
                         : "Chiudibile ora"}
                   </div>
+                  {readNoraPlannerReviewBadge(noraWeeklyInsight) ? (
+                    <div className="rounded-full border border-cyan-400/20 bg-cyan-500/15 px-3 py-1 font-semibold text-cyan-50">
+                      {readNoraPlannerReviewBadge(noraWeeklyInsight)}
+                    </div>
+                  ) : null}
                 </div>
                 <div className="mt-1 text-sm font-semibold text-white">
                   {noraWeeklyInsight.summary}
@@ -1285,7 +1359,7 @@ th, td { padding: 6px 8px !important; }
                 className="rounded-xl border border-cyan-400/20 bg-cyan-500/10 px-3 py-2 text-left text-xs font-semibold text-cyan-50 transition hover:bg-cyan-500/15"
                 title={`Apri Day Planner · ${noraWeeklyInsight.focusDayIso}`}
               >
-                Apri giorno forte · {noraWeeklyInsight.focusLabel}
+                {readNoraPlannerReviewCta(noraWeeklyInsight) || "Apri giorno forte"} · {noraWeeklyInsight.focusLabel}
               </button>
               {noraWeeklyInsight.supportDays.map((day) => (
                 <button
