@@ -73,6 +73,7 @@ type NoraDeptAssist = {
     staffId: string;
     fullName: string;
     role: string;
+    priority: number;
     blockLabel?: string;
     coverage?: "full_block" | "opening" | "peak" | "closing";
     startTime: string;
@@ -100,6 +101,7 @@ type NoraApplyPreview = {
     staffId: string;
     fullName: string;
     role: string;
+    priority: number;
     blockLabel?: string;
     coverage?: "full_block" | "opening" | "peak" | "closing";
     startTime: string;
@@ -128,6 +130,7 @@ type NoraBackendDraft = {
     areaId: string | null;
     fullName: string;
     role: string;
+    priority: number;
     blockLabel: string;
     coverage: "full_block" | "opening" | "peak" | "closing";
     startTime: string;
@@ -335,6 +338,10 @@ function coverageLabel(
   if (coverage === "peak") return "picco";
   if (coverage === "closing") return "chiusura";
   return "blocco unico";
+}
+
+function shiftPriorityLabel(priority: number) {
+  return priority === 1 ? "Turno 2" : "Turno 1";
 }
 
 function sourceDetailLabel(
@@ -1045,10 +1052,11 @@ export default function StaffDayPlannerPage() {
 
     try {
       for (const entry of assist.entries) {
-        const existing = findAssignment(entry.staffId, 0);
+        const assignmentPriority = entry.priority === 1 ? 1 : 0;
+        const existing = findAssignment(entry.staffId, assignmentPriority);
         if (safeApply && existing) continue;
 
-        await upsertAssignment(entry.staffId, 0, {
+        await upsertAssignment(entry.staffId, assignmentPriority, {
           role: entry.role,
           start_time: entry.startTime,
           end_time: entry.endTime,
@@ -1077,13 +1085,15 @@ export default function StaffDayPlannerPage() {
         ? "Senza reparto"
         : (byDept.get(deptId)?.name ?? "Reparto");
     const lines = assist.entries.map((entry) => {
-      const existing = findAssignment(entry.staffId, 0);
+      const assignmentPriority = entry.priority === 1 ? 1 : 0;
+      const existing = findAssignment(entry.staffId, assignmentPriority);
       const status =
         safeApply && existing ? ("skip_existing" as const) : ("apply" as const);
       return {
         staffId: entry.staffId,
         fullName: entry.fullName,
         role: entry.role,
+        priority: assignmentPriority,
         blockLabel: entry.blockLabel,
         coverage: entry.coverage,
         startTime: entry.startTime,
@@ -1417,6 +1427,7 @@ export default function StaffDayPlannerPage() {
                   staffId: matched.id,
                   fullName: matched.display_name,
                   role: entry.role,
+                  priority: entry.priority === 1 ? 1 : 0,
                   blockLabel: entry.blockLabel,
                   coverage: entry.coverage,
                   startTime: toHHMM(entry.startTime),
@@ -1462,6 +1473,7 @@ export default function StaffDayPlannerPage() {
           staffId: person.id,
           fullName: person.display_name,
           role,
+          priority: 0,
           blockLabel: "blocco unico",
           coverage: "full_block" as const,
           startTime:
@@ -1985,7 +1997,7 @@ export default function StaffDayPlannerPage() {
               <div className="mt-3 grid gap-2">
                 {pendingNoraApply.lines.map((line) => (
                   <div
-                    key={`confirm:${line.staffId}`}
+                    key={`confirm:${line.staffId}:${line.priority}:${line.startTime}:${line.endTime}`}
                     className="rounded-xl border border-white/10 bg-black/10 px-3 py-2"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2018,6 +2030,8 @@ export default function StaffDayPlannerPage() {
                       </div>
                     </div>
                     <div className="mt-1 text-xs text-slate-300">
+                      {shiftPriorityLabel(line.priority)}
+                      {" · "}
                       {line.role}
                       {line.coverage ? ` · ${coverageLabel(line.coverage)}` : ""}
                       {" · "}

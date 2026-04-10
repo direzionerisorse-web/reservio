@@ -120,6 +120,10 @@ export async function GET(req: NextRequest) {
           const coverage = safeText(row.coverage, 40);
           const startTime = safeText(row.startTime, 10);
           const endTime = safeText(row.endTime, 10);
+          const priorityRaw =
+            typeof row.priority === "number" && Number.isFinite(row.priority)
+              ? row.priority
+              : Number(row.priority);
           const source = safeText(row.source, 40);
           const sourceDetail = safeText(row.sourceDetail, 60);
           if (!fullName || !role || !startTime || !endTime) return null;
@@ -137,6 +141,7 @@ export async function GET(req: NextRequest) {
               coverage === "full_block"
                 ? coverage
                 : "full_block",
+            priority: priorityRaw === 1 ? 1 : 0,
             startTime,
             endTime,
             source:
