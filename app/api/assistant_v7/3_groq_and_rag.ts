@@ -1559,6 +1559,8 @@ export async function processUserMessageWithGroqBrain(
       ? (activeFlowAtStart.data as Record<string, unknown>)
       : null,
   );
+  const taskRuntimePlannerReviewStage =
+    taskRuntimeActionHint?.plannerReviewStage || null;
 
   const lightOperationalFollowUpContext =
     consumedOperationalClarification?.continuityContext ||
@@ -3193,6 +3195,10 @@ export async function processUserMessageWithGroqBrain(
     operationalAnswerShapedLocally:
       operationalAnswerShapingState.shapedLocally,
     operationalAnswerShapingMode: operationalAnswerShapingState.mode,
+    taskRuntimeActionKind: taskRuntimeActionHint?.kind || null,
+    taskRuntimeActionReason: taskRuntimeActionHint?.reason || null,
+    taskRuntimeActionTarget: taskRuntimeActionHint?.target || null,
+    taskRuntimePlannerReviewStage,
     contextLayersUsed,
     ragAttempted: routingLogMeta.ragAttempted,
     ragUsed: routingLogMeta.ragUsed,
@@ -3545,6 +3551,10 @@ export async function processUserMessageWithGroqBrain(
         operationalAnswerShapingState.shapedLocally,
       operational_answer_shaping_mode:
         operationalAnswerShapingState.mode,
+      task_runtime_action_kind: taskRuntimeActionHint?.kind || null,
+      task_runtime_action_reason: taskRuntimeActionHint?.reason || null,
+      task_runtime_action_target: taskRuntimeActionHint?.target || null,
+      task_runtime_planner_review_stage: taskRuntimePlannerReviewStage,
       context_layers_used: routingLogMeta.contextLayersUsed,
       knowledge_lane: routingLogMeta.knowledgeLane,
       operational_response_lane: effectiveOperationalResponseLane,

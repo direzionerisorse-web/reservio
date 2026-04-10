@@ -541,6 +541,26 @@ function buildTaskRuntimeShapingLead(
 ) {
   if (!taskRuntimeAction?.label) return "";
 
+  if (taskRuntimeAction.plannerReviewStage === "partial_apply_pending_confirm") {
+    if (taskRuntimeAction.kind === "prepare") {
+      return "Siamo gia dentro la bozza Nora: rifiniamo solo le righe rimaste da confermare.";
+    }
+
+    if (taskRuntimeAction.kind === "navigate") {
+      return "Torniamo sul planner Nora e chiudiamo solo le righe rimaste da confermare.";
+    }
+  }
+
+  if (taskRuntimeAction.plannerReviewStage === "review_in_progress") {
+    if (taskRuntimeAction.kind === "prepare") {
+      return "La bozza Nora e gia in revisione: chiudiamo solo la parte pronta.";
+    }
+
+    if (taskRuntimeAction.kind === "navigate") {
+      return "Torniamo sul planner Nora: chiudiamo la revisione e applichiamo solo la parte pronta.";
+    }
+  }
+
   if (taskRuntimeAction.kind === "ask") {
     return ensureSentence(taskRuntimeAction.label);
   }

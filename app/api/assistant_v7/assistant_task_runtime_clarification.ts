@@ -4,6 +4,10 @@ export type TaskRuntimeActionHint = {
   reason?: string | null;
   questionKey?: string | null;
   target?: string | null;
+  plannerReviewStage?:
+    | "review_in_progress"
+    | "partial_apply_pending_confirm"
+    | null;
   payload?: Record<string, unknown> | null;
   constraints?:
     | Array<{
@@ -45,6 +49,44 @@ export function readTaskRuntimeActionHint(
     reason: safeText(raw.reason, 160) || null,
     questionKey: safeText(raw.questionKey, 80) || null,
     target: safeText(raw.target, 120) || null,
+    plannerReviewStage:
+      safeText(
+        safeText(
+          raw.plannerReviewStage,
+          60,
+        ) ||
+          (raw.payload &&
+          typeof raw.payload === "object" &&
+          !Array.isArray(raw.payload)
+            ? (raw.payload as Record<string, unknown>).plannerReviewStage
+            : null),
+        60,
+      ) === "review_in_progress" ||
+      safeText(
+        safeText(
+          raw.plannerReviewStage,
+          60,
+        ) ||
+          (raw.payload &&
+          typeof raw.payload === "object" &&
+          !Array.isArray(raw.payload)
+            ? (raw.payload as Record<string, unknown>).plannerReviewStage
+            : null),
+        60,
+      ) === "partial_apply_pending_confirm"
+        ? (safeText(
+            safeText(
+              raw.plannerReviewStage,
+              60,
+            ) ||
+              (raw.payload &&
+              typeof raw.payload === "object" &&
+              !Array.isArray(raw.payload)
+                ? (raw.payload as Record<string, unknown>).plannerReviewStage
+                : null),
+            60,
+          ) as TaskRuntimeActionHint["plannerReviewStage"])
+        : null,
     payload:
       raw.payload && typeof raw.payload === "object" && !Array.isArray(raw.payload)
         ? { ...(raw.payload as Record<string, unknown>) }
