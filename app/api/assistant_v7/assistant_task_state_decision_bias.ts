@@ -94,14 +94,33 @@ function buildPromptBlock(taskState: NoraTaskStateV1) {
   const missingSignalLine = primaryPendingQuestion
     ? `- segnale_mancante_prioritario: ${primaryPendingQuestion.key}`
     : "";
+  const plannerReviewStage =
+    typeof taskState.nextUsefulAction.payload?.plannerReviewStage === "string"
+      ? taskState.nextUsefulAction.payload.plannerReviewStage
+      : "";
+  const plannerReviewDeptLine =
+    typeof taskState.nextUsefulAction.payload?.reviewDeptId === "string" &&
+    taskState.nextUsefulAction.payload.reviewDeptId.trim()
+      ? "- review_planner_reparto_attivo: si"
+      : "";
+  const plannerReviewStageLine =
+    plannerReviewStage === "review_in_progress" ||
+    plannerReviewStage === "partial_apply_pending_confirm"
+      ? `- review_planner_stato: ${plannerReviewStage}`
+      : "";
 
   return [
     "DECISIONE_TASK_STATE_ATTIVO:",
     `- step_corrente: ${String(taskState.currentStep || "").trim() || "task_aperto"}`,
     missingSignalLine,
+    plannerReviewStageLine,
+    plannerReviewDeptLine,
     `- prossima_azione_utile: ${String(taskState.nextUsefulAction.label || "").trim() || "mantieni il task aperto"}`,
     "- Il task state non e solo memoria: decide il prossimo passo operativo da chiudere adesso.",
     "- Se manca un segnale richiesto, chiedi quello e non allargare la risposta.",
+    plannerReviewStageLine
+      ? "- Se la review Nora e gia aperta sul planner, resta su quel reparto e non riaprire orientamenti generici."
+      : "",
     "- Se il segnale manca gia poco o il task e pronto, chiudi il prossimo passo utile invece di tornare generico.",
   ]
     .filter(Boolean)
@@ -134,8 +153,14 @@ export function buildTaskStateDecisionBias(args: {
   return {
     shouldForceContinuationDecision: true,
     promptBlock: buildPromptBlock(taskState),
-    reason: requiredPendingQuestion
-      ? `task_state_required_signal_${requiredPendingQuestion.key}`
-      : `task_state_next_action_${taskState.nextUsefulAction.kind}`,
+    reason:
+      typeof taskState.nextUsefulAction.payload?.plannerReviewStage === "string" &&
+      (taskState.nextUsefulAction.payload.plannerReviewStage === "review_in_progress" ||
+        taskState.nextUsefulAction.payload.plannerReviewStage ===
+          "partial_apply_pending_confirm")
+        ? `task_state_planner_review_${taskState.nextUsefulAction.payload.plannerReviewStage}`
+        : requiredPendingQuestion
+          ? `task_state_required_signal_${requiredPendingQuestion.key}`
+          : `task_state_next_action_${taskState.nextUsefulAction.kind}`,
   };
 }

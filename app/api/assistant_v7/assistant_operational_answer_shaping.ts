@@ -540,24 +540,35 @@ function buildTaskRuntimeShapingLead(
   taskRuntimeAction?: TaskRuntimeActionHint | null,
 ) {
   if (!taskRuntimeAction?.label) return "";
+  const reviewDeptFocused =
+    typeof taskRuntimeAction.payload?.reviewDeptId === "string" &&
+    taskRuntimeAction.payload.reviewDeptId.trim().length > 0;
 
   if (taskRuntimeAction.plannerReviewStage === "partial_apply_pending_confirm") {
     if (taskRuntimeAction.kind === "prepare") {
-      return "Siamo gia dentro la bozza Nora: rifiniamo solo le righe rimaste da confermare.";
+      return reviewDeptFocused
+        ? "Siamo gia dentro la bozza Nora del reparto aperto: rifiniamo solo le righe rimaste da confermare."
+        : "Siamo gia dentro la bozza Nora: rifiniamo solo le righe rimaste da confermare.";
     }
 
     if (taskRuntimeAction.kind === "navigate") {
-      return "Torniamo sul planner Nora e chiudiamo solo le righe rimaste da confermare.";
+      return reviewDeptFocused
+        ? "Torniamo sul planner Nora del reparto aperto e chiudiamo solo le righe rimaste da confermare."
+        : "Torniamo sul planner Nora e chiudiamo solo le righe rimaste da confermare.";
     }
   }
 
   if (taskRuntimeAction.plannerReviewStage === "review_in_progress") {
     if (taskRuntimeAction.kind === "prepare") {
-      return "La bozza Nora e gia in revisione: chiudiamo solo la parte pronta.";
+      return reviewDeptFocused
+        ? "La bozza Nora del reparto aperto e gia in revisione: chiudiamo solo la parte pronta."
+        : "La bozza Nora e gia in revisione: chiudiamo solo la parte pronta.";
     }
 
     if (taskRuntimeAction.kind === "navigate") {
-      return "Torniamo sul planner Nora: chiudiamo la revisione e applichiamo solo la parte pronta.";
+      return reviewDeptFocused
+        ? "Torniamo sul planner Nora del reparto aperto: chiudiamo la revisione e applichiamo solo la parte pronta."
+        : "Torniamo sul planner Nora: chiudiamo la revisione e applichiamo solo la parte pronta.";
     }
   }
 
