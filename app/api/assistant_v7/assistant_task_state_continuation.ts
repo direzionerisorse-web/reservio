@@ -37,19 +37,36 @@ function buildTaskStatePromptBlock(taskState: NoraTaskStateV1) {
 }
 
 function buildTaskStateShapingLead(taskState: NoraTaskStateV1) {
+  const nextAction = String(taskState.nextUsefulAction.label || "").trim();
+  const nextActionLead = nextAction
+    ? `Restiamo sul task gia aperto: ${nextAction}`
+    : "";
+
   if (taskState.taskKind === "staff_planning") {
-    return "Restando sul piano staff già aperto, chiudiamo il passo utile adesso.";
+    return (
+      nextActionLead ||
+      "Restando sul piano staff già aperto, chiudiamo il passo utile adesso."
+    );
   }
 
   if (taskState.taskKind === "restaurant_setup") {
-    return "Restando sul setup già aperto, chiudiamo il blocco operativo giusto.";
+    return (
+      nextActionLead ||
+      "Restando sul setup già aperto, chiudiamo il blocco operativo giusto."
+    );
   }
 
   if (taskState.taskKind === "staff_add_member") {
-    return "Restando sull'inserimento staff già aperto, chiudiamo il prossimo passo utile.";
+    return (
+      nextActionLead ||
+      "Restando sull'inserimento staff già aperto, chiudiamo il prossimo passo utile."
+    );
   }
 
-  return "Restando sul task operativo già aperto, chiudiamo il prossimo passo utile.";
+  return (
+    nextActionLead ||
+    "Restando sul task operativo già aperto, chiudiamo il prossimo passo utile."
+  );
 }
 
 export function buildTaskStateContinuationBias(args: {
