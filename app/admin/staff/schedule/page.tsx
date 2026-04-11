@@ -159,7 +159,7 @@ function readNoraPlannerReviewBadge(insight?: NoraScheduleInsight | null) {
   }
 
   if (review.lastEvent === "line_promoted" || review.lastEvent === "line_excluded") {
-    return `Review Nora${deptSuffix} in corso`;
+    return `Review Nora${deptSuffix} in corso${review.willApplyCount > 0 ? ` · ${review.willApplyCount} pronte` : ""}`;
   }
 
   if (review.lastEvent === "preview_opened") {
@@ -219,7 +219,7 @@ function readNoraPlannerReviewState(insight?: NoraScheduleInsight | null) {
     review.lastEvent === "line_excluded" ||
     review.lastEvent === "preview_opened"
   ) {
-    return "Review attiva";
+    return review.willApplyCount > 0 ? "Review attiva con parte pronta" : "Review attiva";
   }
 
   return "";
