@@ -323,8 +323,7 @@ export function buildLightOperationalLaneBias(args: {
   const preferredLane =
     currentLane === "director_operational_reply"
       ? "director_operational_reply"
-      : currentLane === "memory_continuity_reply" &&
-          !hasStrongConsumedClarification
+      : currentLane === "memory_continuity_reply"
         ? "memory_continuity_reply"
       : hasStrongConsumedClarification &&
           activeFlowType === "generic_operational_support"
