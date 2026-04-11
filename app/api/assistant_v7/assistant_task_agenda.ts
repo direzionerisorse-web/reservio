@@ -258,7 +258,7 @@ function readRestaurantSetupScope(
   }
 
   if (
-    /\b(sale e tavoli|sala e tavoli|sale|tavoli|mappa tavoli|aree|zone)\b/.test(
+    /\b(sale e tavoli|sala e tavoli|sale|tavoli|mappa tavoli|pianta tavoli|disposizione tavoli|numerazione tavoli|numeri tavoli|aree|zone)\b/.test(
       text,
     )
   ) {
@@ -266,7 +266,7 @@ function readRestaurantSetupScope(
   }
 
   if (
-    /\b(orari e prenotazioni|orari|slot|fasce orarie|regole prenotazioni|prenotazioni)\b/.test(
+    /\b(orari e prenotazioni|orari|slot|fasce orarie|regole prenotazioni|prenotazioni|calendario prenotazioni|giorni di chiusura|chiusure|durata tavolo|durata media|turni pranzo|turni cena)\b/.test(
       text,
     )
   ) {
