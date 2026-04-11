@@ -314,6 +314,44 @@ function buildRestaurantStandardsMeta(
   };
 }
 
+function buildMemoryContinuityPromptBlock(
+  lane: string | null | undefined,
+  items: MemoryContextItem[] | null | undefined,
+) {
+  if (lane !== "memory_continuity_reply" || !Array.isArray(items) || !items.length) {
+    return "";
+  }
+
+  const leads = items
+    .slice(0, 2)
+    .map((item) => {
+      const kind = String(item.kind || "").trim() || "memory";
+      const date =
+        typeof item.service_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item.service_date)
+          ? item.service_date.slice(5)
+          : "";
+      const title = String(item.title || "").trim();
+      const summary = String(item.summary || "").trim();
+      const merged =
+        title && summary && title.toLowerCase() !== summary.toLowerCase()
+          ? `${title} - ${summary}`
+          : title || summary;
+      const compact = merged.replace(/\s+/g, " ").trim();
+      if (!compact) return "";
+      return `- ${[kind, date, compact].filter(Boolean).join(": ")}`;
+    })
+    .filter(Boolean);
+
+  if (!leads.length) return "";
+
+  return [
+    "MEMORY_CONTINUITY_FOCUS",
+    "- Parti dal fatto recente piu utile prima di allargarti.",
+    "- Se la memoria basta, proponi subito il prossimo passo operativo coerente.",
+    ...leads,
+  ].join("\n");
+}
+
 // ============================================================
 // AREE REALI DA SUPABASE (tenant-aware)
 // ============================================================
@@ -2707,6 +2745,10 @@ export async function processUserMessageWithGroqBrain(
 
   const promptRagPayload = [
     unified.responseLanePromptDirective,
+    buildMemoryContinuityPromptBlock(
+      unified.responseLaneDecision.lane,
+      unified.memoryContextItems,
+    ),
     lightOperationalFollowUpContext?.promptBlock || "",
     targetedOperationalClarificationPromptBlock,
     clarificationContinuationBias.promptBlock,
