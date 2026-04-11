@@ -287,9 +287,9 @@ function buildRestaurantSetupScopeReply(
     case "identity":
       return "Perfetto. Partiamo dall'anagrafica del locale. Mi servono solo nome visibile del ristorante, contatti operativi e indirizzo completo da esporre.";
     case "areas_tables":
-      return "Perfetto. Partiamo da sale e tavoli. Mi serve capire quante aree vuoi tenere separate e se dentro ogni area vuoi una numerazione tavoli gia definita oppure la costruiamo insieme.";
+      return "Perfetto. Partiamo da sale e tavoli. Chiudiamo prima la struttura base che ti serve per lavorare: quante aree vuoi tenere separate e se dentro ogni area la numerazione tavoli esiste gia oppure la impostiamo da zero.";
     case "booking_rules":
-      return "Perfetto. Partiamo da orari e prenotazioni. Mi serve capire prima in quali fasce vuoi accettare prenotazioni e se ci sono regole base su durata tavolo, capienza o chiusure.";
+      return "Perfetto. Partiamo da orari e prenotazioni. Chiudiamo prima la base che ti rende operativo: fasce prenotabili, eventuale chiusura e regole semplici su durata tavolo, capienza o blocchi.";
     case "staff":
       return "Va bene. Se vuoi lavorare sul setup staff ti porto sui turni e sull'organizzazione squadra, non sulle impostazioni iniziali del locale. Dimmi se vuoi aprire quel ramo.";
     default:
@@ -302,11 +302,11 @@ function buildRestaurantSetupIdentityReply() {
 }
 
 function buildRestaurantSetupAreasTablesReply() {
-  return "Perfetto. Restiamo su sale e tavoli. Mi serve solo capire quante aree vuoi tenere distinte e se la numerazione tavoli esiste gia oppure la impostiamo da zero.";
+  return "Perfetto. Restiamo su sale e tavoli. Mi serve solo la struttura minima per aprire bene il servizio: quante aree tieni distinte e se la numerazione tavoli esiste gia oppure la impostiamo da zero.";
 }
 
 function buildRestaurantSetupBookingRulesReply() {
-  return "Perfetto. Restiamo su orari e prenotazioni. Mi dici solo fasce prenotabili, eventuale chiusura e se vuoi regole standard o piu rigide su durata e capienza.";
+  return "Perfetto. Restiamo su orari e prenotazioni. Mi dici solo la base che ti serve per aprire bene: fasce prenotabili, eventuale chiusura e se vuoi regole standard o piu rigide su durata e capienza.";
 }
 
 function buildRestaurantSetupReadyReply(scope?: string | null) {
@@ -315,11 +315,11 @@ function buildRestaurantSetupReadyReply(scope?: string | null) {
   }
 
   if (scope === "areas_tables") {
-    return "Perfetto. La struttura di sale e tavoli e abbastanza chiara. Il prossimo blocco utile e definire orari e regole prenotazioni.";
+    return "Perfetto. La struttura di sale e tavoli e abbastanza chiara. Il prossimo blocco utile per renderti operativo e definire orari e regole prenotazioni.";
   }
 
   if (scope === "booking_rules") {
-    return "Perfetto. Le regole base di orari e prenotazioni sono impostate. Se vuoi, dopo chiudiamo sale e tavoli o rifiniamo l'anagrafica.";
+    return "Perfetto. Le regole base di orari e prenotazioni sono impostate. Se vuoi rendere il locale davvero pronto, dopo chiudiamo sale e tavoli o rifiniamo l'anagrafica.";
   }
 
   return "Perfetto. Questo blocco base di setup e chiaro. Dimmi quale pezzo vuoi chiudere subito dopo.";
@@ -875,7 +875,7 @@ function buildStaffPlanningUniformShiftReply(args: {
 }
 
 function buildRestaurantSetupInitialReply() {
-  return "Sì, ti aiuto a impostare la base del ristorante. Partiamo da una cosa sola: vuoi sistemare prima anagrafica del locale, sale e tavoli, orari e prenotazioni oppure staff?";
+  return "Sì, ti aiuto a impostare la base del ristorante per renderlo operativo. Partiamo da una cosa sola: vuoi chiudere prima anagrafica del locale, sale e tavoli, orari e prenotazioni oppure staff?";
 }
 
 export function buildTaskAgendaFlowSuggested(args: {

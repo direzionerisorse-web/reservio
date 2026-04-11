@@ -1335,7 +1335,7 @@ function buildRestaurantSetupStateSummary(taskState: NoraTaskStateV1): string {
 
 function buildRestaurantSetupContinuationAnswer(taskState: NoraTaskStateV1): string {
   const summary = buildRestaurantSetupStateSummary(taskState);
-  const lead = `Restiamo sul setup del ristorante: il blocco aperto e ${summary}.`;
+  const lead = `Restiamo sul setup del ristorante: il blocco aperto e ${summary}, cosi chiudiamo la base operativa senza disperderci.`;
 
   if (taskState.nextUsefulAction.kind === "ask") {
     return `${lead} ${taskState.nextUsefulAction.label}`;
