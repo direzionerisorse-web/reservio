@@ -41,10 +41,26 @@ function inferTopic(text: string, uiContext?: AssistantUiContext | null) {
   if (
     /\bprenot/i.test(text) ||
     /\btavol/i.test(text) ||
-    /\bcliente\b/.test(text) ||
+    /\bclient/i.test(text) ||
     pageKey === "reservations" ||
+    pageKey === "prenotazioni" ||
+    pageKey === "calendar" ||
+    pageKey === "calendario" ||
+    pageKey === "tables" ||
+    pageKey === "tavoli" ||
+    pageKey === "checkin" ||
     moduleKey === "reservations" ||
-    pathname.includes("/admin/reservations")
+    moduleKey === "prenotazioni" ||
+    moduleKey === "calendar" ||
+    moduleKey === "calendario" ||
+    moduleKey === "tables" ||
+    moduleKey === "tavoli" ||
+    moduleKey === "checkin" ||
+    pathname.includes("/admin/reservations") ||
+    pathname.includes("/admin/prenotazioni") ||
+    pathname.includes("/admin/calendar") ||
+    pathname.includes("/admin/tables") ||
+    pathname.includes("/admin/checkin")
   ) {
     return "reservations";
   }
