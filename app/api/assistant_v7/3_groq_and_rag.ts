@@ -348,6 +348,8 @@ function buildMemoryContinuityPromptBlock(
     "MEMORY_CONTINUITY_FOCUS",
     "- Parti dal fatto recente piu utile prima di allargarti.",
     "- Se la memoria basta, proponi subito il prossimo passo operativo coerente.",
+    "- Se dalla memoria emerge un filo aperto che pesa anche dopo, dillo in modo concreto.",
+    "- Se serve, chiudi con cosa conviene ricordare per il turno dopo o per il prossimo passaggio operativo.",
     ...leads,
   ].join("\n");
 }
