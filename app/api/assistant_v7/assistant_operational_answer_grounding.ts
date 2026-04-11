@@ -514,7 +514,7 @@ function buildAfterThisLine(args: {
   }
 
   if (moduleKey === "service_end" || pageKey === "service_end") {
-    return "Subito dopo, chiudi il giro sui punti rimasti aperti e lascia il turno senza strascichi inutili.";
+    return "Subito dopo, chiudi il giro sui punti rimasti aperti e lascia chiaro cosa va ricordato o ripreso nel turno dopo, senza strascichi inutili.";
   }
 
   if (serviceLoad === "critical" || serviceLoad === "busy") {
@@ -527,10 +527,10 @@ function buildAfterThisLine(args: {
     : 0;
 
   if (waitingCount > 0 || specialNotesCount > 0 || primaryArea?.area) {
-    return "Subito dopo, ricontrolla se il primo controllo utile ha davvero confermato un quadro pulito oppure se sta emergendo un punto da presidiare meglio.";
+    return "Subito dopo, ricontrolla se il primo controllo utile ha davvero confermato un quadro pulito oppure se sta emergendo un punto da presidiare meglio anche nel passaggio successivo.";
   }
 
-  return "Subito dopo, resta in monitoraggio normale e ricontrolla se compaiono attese, note sensibili o un'area che cambia passo.";
+  return "Subito dopo, resta in monitoraggio normale e tieni chiaro cosa conviene ricordare se il quadro cambia nel passaggio o nel turno dopo.";
 }
 
 function buildModuleContextLine(uiContext?: AssistantUiContext | null) {
