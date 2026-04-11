@@ -773,6 +773,19 @@ function isStaffPlanningCoherentFollowUp(text: string): boolean {
   );
 }
 
+function isRestaurantSetupCoherentFollowUp(text: string): boolean {
+  if (!text) return false;
+
+  return (
+    /\b(setup|configur|impost|ristorante|locale|sala|sale|tavoli|mappa|pianta|numerazione|orari|prenotazioni|calendario|chiusur|slot|durata|turni|anagrafica|contatti|indirizzo)\b/.test(
+      text,
+    ) ||
+    /\b(ok|va bene|perfetto|continua|vai avanti|passiamo|partiamo|iniziamo|prima|dopo|adesso|poi)\b/.test(
+      text,
+    )
+  );
+}
+
 function isExplicitDomainSwitch(text: string, parsed?: ParsedIntent | null): boolean {
   const parsedType = safeText(parsed?.type, 80).toLowerCase();
 
@@ -1362,7 +1375,7 @@ export function shouldProtectTaskStateFromDetours(args: {
   }
 
   if (taskState.taskKind === "restaurant_setup") {
-    return isShortTaskFollowUp(text);
+    return isShortTaskFollowUp(text) || isRestaurantSetupCoherentFollowUp(text);
   }
 
   return false;

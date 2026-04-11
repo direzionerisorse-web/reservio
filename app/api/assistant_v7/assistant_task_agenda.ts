@@ -1433,7 +1433,9 @@ export function detectTaskAgendaDecision(args: {
     if (
       existingAgenda.step === "ready_to_configure_setup" &&
       (setupScope ||
-        /\b(adesso|poi|dopo|passiamo|prossimo|continua|vai avanti)\b/.test(text) ||
+        /\b(adesso|poi|dopo|passiamo|partiamo|iniziamo|apriamo|chiudiamo|prossimo|continua|vai avanti)\b/.test(
+          text,
+        ) ||
         /^\b(ok|va bene|perfetto|si|sì)\b$/.test(text))
     ) {
       return {
