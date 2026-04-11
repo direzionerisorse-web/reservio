@@ -126,6 +126,11 @@ function buildPromptBlock(taskState: NoraTaskStateV1) {
   const plannerReviewTargetLine = plannerReviewTargetDay
     ? `- review_planner_giorno: ${plannerReviewTargetDay}`
     : "";
+  const plannerReviewModeLine =
+    taskState.nextUsefulAction.kind === "prepare" ||
+    taskState.nextUsefulAction.kind === "navigate"
+      ? `- review_planner_modalita: ${taskState.nextUsefulAction.kind}`
+      : "";
   const plannerReviewCountsLine =
     plannerReviewWillApply != null || plannerReviewConfirm != null
       ? `- review_planner_numeri: pronte=${plannerReviewWillApply ?? 0}, conferme=${plannerReviewConfirm ?? 0}`
@@ -143,6 +148,7 @@ function buildPromptBlock(taskState: NoraTaskStateV1) {
     missingSignalLine,
     plannerReviewStageLine,
     plannerReviewTargetLine,
+    plannerReviewModeLine,
     plannerReviewCountsLine,
     plannerReviewDeptLine,
     `- prossima_azione_utile: ${String(taskState.nextUsefulAction.label || "").trim() || "mantieni il task aperto"}`,
@@ -152,6 +158,17 @@ function buildPromptBlock(taskState: NoraTaskStateV1) {
       ? plannerReviewTargetDay
         ? "- Se la review Nora e gia aperta sul planner, resta su quel giorno e su quel reparto senza riaprire orientamenti generici."
         : "- Se la review Nora e gia aperta sul planner, resta su quel reparto e non riaprire orientamenti generici."
+      : "",
+    plannerReviewStage === "review_ready_to_close" &&
+    taskState.nextUsefulAction.kind === "prepare"
+      ? "- Se review_planner_modalita e prepare, comportati come se fossi gia dentro il planner: non proporre navigate e nomina subito quante righe pronte si chiudono adesso."
+      : "",
+    plannerReviewStage === "review_ready_to_close" &&
+    taskState.nextUsefulAction.kind === "navigate"
+      ? "- Se review_planner_modalita e navigate, riporta subito al planner corretto con giorno/reparto e nomina quante righe pronte si chiudono appena arrivi."
+      : "",
+    plannerReviewStage === "partial_apply_pending_confirm"
+      ? "- Se ci sono conferme residue, parla solo delle righe da confermare e non mescolare questo stato con la chiusura finale."
       : "",
     "- Se il segnale manca gia poco o il task e pronto, chiudi il prossimo passo utile invece di tornare generico.",
   ]

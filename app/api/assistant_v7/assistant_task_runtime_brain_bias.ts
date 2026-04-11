@@ -10,6 +10,16 @@ export function applyTaskRuntimeBrainBias(args: {
   if (!taskRuntimeAction) return args.brainDecision;
   const plannerReviewStage = taskRuntimeAction.plannerReviewStage || null;
   const reviewDeptId = taskRuntimeAction.reviewDeptId || null;
+  const reviewWillApplyCount =
+    typeof taskRuntimeAction.reviewWillApplyCount === "number" &&
+    Number.isFinite(taskRuntimeAction.reviewWillApplyCount)
+      ? Math.max(0, taskRuntimeAction.reviewWillApplyCount)
+      : null;
+  const reviewConfirmCount =
+    typeof taskRuntimeAction.reviewConfirmCount === "number" &&
+    Number.isFinite(taskRuntimeAction.reviewConfirmCount)
+      ? Math.max(0, taskRuntimeAction.reviewConfirmCount)
+      : null;
   const targetPage = taskRuntimeAction.targetPage || null;
   const targetDate = taskRuntimeAction.targetDate || null;
   const targetNoraFocus = taskRuntimeAction.targetNoraFocus || null;
@@ -31,6 +41,12 @@ export function applyTaskRuntimeBrainBias(args: {
       targetDate ? `task_runtime_target_date:${targetDate}` : "",
       targetNoraFocus ? `task_runtime_target_nora_focus:${targetNoraFocus}` : "",
       reviewDeptId ? `task_runtime_review_dept:${reviewDeptId}` : "",
+      reviewWillApplyCount != null
+        ? `task_runtime_review_ready_lines:${reviewWillApplyCount}`
+        : "",
+      reviewConfirmCount != null
+        ? `task_runtime_review_confirm_lines:${reviewConfirmCount}`
+        : "",
       plannerReviewStage
         ? `task_runtime_planner_review_stage:${plannerReviewStage}`
         : "",
@@ -45,7 +61,11 @@ export function applyTaskRuntimeBrainBias(args: {
       shouldPreferOperationalReply: true,
       primaryReason:
         plannerReviewStage === "review_ready_to_close"
-          ? `${args.brainDecision.primaryReason || "operational"} + task_runtime_ready_to_close`
+          ? taskRuntimeAction.kind === "prepare"
+            ? `${args.brainDecision.primaryReason || "operational"} + task_runtime_ready_to_close_prepare`
+            : taskRuntimeAction.kind === "navigate"
+              ? `${args.brainDecision.primaryReason || "operational"} + task_runtime_ready_to_close_navigate`
+              : `${args.brainDecision.primaryReason || "operational"} + task_runtime_ready_to_close`
           : targetPage === "staff_day" && targetNoraFocus === "review"
           ? `${args.brainDecision.primaryReason || "operational"} + task_runtime_day_review`
           : `${args.brainDecision.primaryReason || "operational"} + task_runtime_planner_review`,
