@@ -1394,7 +1394,40 @@ function buildRestaurantSetupStateSummary(taskState: NoraTaskStateV1): string {
 
 function buildRestaurantSetupContinuationAnswer(taskState: NoraTaskStateV1): string {
   const summary = buildRestaurantSetupStateSummary(taskState);
+  const identityDraft =
+    taskState.collectedFacts.setupIdentityDraft &&
+    typeof taskState.collectedFacts.setupIdentityDraft === "object" &&
+    !Array.isArray(taskState.collectedFacts.setupIdentityDraft)
+      ? (taskState.collectedFacts.setupIdentityDraft as Record<string, unknown>)
+      : null;
   const lead = `Restiamo sul setup del ristorante: il blocco aperto e ${summary}, cosi chiudiamo la base operativa senza disperderci.`;
+
+  if (summary === "anagrafica locale" && identityDraft) {
+    const displayName = String(identityDraft.displayName || "").trim();
+    const phone = String(identityDraft.phone || "").trim();
+    const email = String(identityDraft.email || "").trim();
+    const address = String(identityDraft.address || "").trim();
+    const contactParts = [phone, email].filter(Boolean);
+    const draftLead = [
+      displayName ? `nome ${displayName}` : "",
+      contactParts.length
+        ? `contatti ${contactParts.join(" - ")}`
+        : "",
+      address ? `indirizzo ${address}` : "",
+    ]
+      .filter(Boolean)
+      .join(", ");
+
+    if (taskState.nextUsefulAction.kind === "ask") {
+      if (draftLead && !address) {
+        return `${lead} Per adesso ho gia ${draftLead}. ${taskState.nextUsefulAction.label}`;
+      }
+
+      if (draftLead) {
+        return `${lead} Per adesso ho gia ${draftLead}. ${taskState.nextUsefulAction.label}`;
+      }
+    }
+  }
 
   if (taskState.nextUsefulAction.kind === "ask") {
     return `${lead} ${taskState.nextUsefulAction.label}`;
