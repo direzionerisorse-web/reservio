@@ -2905,6 +2905,31 @@ export async function processUserMessageWithGroqBrain(
         directorContext: compactDirectorContextForMeta(unified.directorSnapshot),
         memoryContextUsed: unified.memoryContextUsed,
         memoryContextCount: unified.memoryContextItems.length,
+        memoryDriven:
+          unified.responseLaneDecision.lane === "memory_continuity_reply" &&
+          unified.memoryContextUsed,
+        memoryLead:
+          unified.memoryContextUsed && Array.isArray(unified.memoryContextItems)
+            ? unified.memoryContextItems
+                .slice(0, 2)
+                .map((item: MemoryContextItem) => {
+                  const kind = String(item.kind || "").trim() || "memory";
+                  const date =
+                    typeof item.service_date === "string" &&
+                    /^\d{4}-\d{2}-\d{2}$/.test(item.service_date)
+                      ? item.service_date.slice(5)
+                      : "";
+                  const title = String(item.title || "").trim();
+                  const summary = String(item.summary || "").trim();
+                  const merged =
+                    title && summary && title.toLowerCase() !== summary.toLowerCase()
+                      ? `${title} - ${summary}`
+                      : title || summary;
+                  const compact = merged.replace(/\s+/g, " ").trim();
+                  return compact ? [kind, date, compact].filter(Boolean).join(": ") : null;
+                })
+                .filter(Boolean)
+            : [],
         operationalSignalsUsed: unified.operationalSignalsUsed,
         operationalSignalsSummary:
           unified.operationalSignals?.shortSummary || null,
@@ -3010,6 +3035,31 @@ export async function processUserMessageWithGroqBrain(
         director_context: compactDirectorContextForMeta(unified.directorSnapshot),
         memory_context_used: unified.memoryContextUsed,
         memory_context_count: unified.memoryContextItems.length,
+        memory_driven:
+          unified.responseLaneDecision.lane === "memory_continuity_reply" &&
+          unified.memoryContextUsed,
+        memory_lead:
+          unified.memoryContextUsed && Array.isArray(unified.memoryContextItems)
+            ? unified.memoryContextItems
+                .slice(0, 2)
+                .map((item: MemoryContextItem) => {
+                  const kind = String(item.kind || "").trim() || "memory";
+                  const date =
+                    typeof item.service_date === "string" &&
+                    /^\d{4}-\d{2}-\d{2}$/.test(item.service_date)
+                      ? item.service_date.slice(5)
+                      : "";
+                  const title = String(item.title || "").trim();
+                  const summary = String(item.summary || "").trim();
+                  const merged =
+                    title && summary && title.toLowerCase() !== summary.toLowerCase()
+                      ? `${title} - ${summary}`
+                      : title || summary;
+                  const compact = merged.replace(/\s+/g, " ").trim();
+                  return compact ? [kind, date, compact].filter(Boolean).join(": ") : null;
+                })
+                .filter(Boolean)
+            : [],
         operational_signals_used: unified.operationalSignalsUsed,
         operational_signals_summary:
           unified.operationalSignals?.shortSummary || null,
