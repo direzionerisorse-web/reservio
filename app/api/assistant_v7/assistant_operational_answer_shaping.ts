@@ -459,10 +459,14 @@ function looksWeakForGroundedOperationalAnswer(args: {
   answer: string;
   grounding: NoraOperationalAnswerGrounding;
   postClarificationConsume?: StrongConsumedOperationalClarificationForShaping | null;
+  taskStateLead?: string | null;
+  taskRuntimeAction?: TaskRuntimeActionHint | null;
 }) {
   const answer = String(args.answer || "").trim();
   const grounding = args.grounding;
   const postClarificationConsume = args.postClarificationConsume ?? null;
+  const taskStateLead = String(args.taskStateLead || "").trim();
+  const taskRuntimeLead = buildTaskRuntimeShapingLead(args.taskRuntimeAction);
 
   if (!answer) return true;
 
@@ -540,6 +544,11 @@ function looksWeakForGroundedOperationalAnswer(args: {
     normalized.includes("su questo momento del servizio") ||
     normalized.includes("su questa copertura") ||
     normalized.includes("su questo evento");
+  const mentionsTaskStateLead =
+    !!taskStateLead && textIncludesLooseTerm(answer, taskStateLead);
+  const mentionsTaskRuntimeLead =
+    !!taskRuntimeLead && textIncludesLooseTerm(answer, taskRuntimeLead);
+  const hasConcreteTaskLead = mentionsTaskStateLead || mentionsTaskRuntimeLead;
 
   const structuredCoverage = [
     mentionsPriority,
@@ -552,11 +561,14 @@ function looksWeakForGroundedOperationalAnswer(args: {
     mentionsVoiceActionFrame,
     mentionsImmediateAction,
     mentionsVerificationStep,
+    hasConcreteTaskLead,
   ].filter(Boolean).length;
 
   if (structuredCoverage <= 2) return true;
   if (!mentionsRisk && !mentionsReason) return true;
-  if (!mentionsNextAction && !mentionsImmediateAction) return true;
+  if (!mentionsNextAction && !mentionsImmediateAction && !hasConcreteTaskLead) {
+    return true;
+  }
   if (structuredCoverage <= 4 && genericHits >= 2) return true;
   if (
     hasStrongConsumedClarification &&
@@ -851,6 +863,8 @@ export function shapeGroundedOperationalFinalAnswer(args: {
       answer: modelAnswer,
       grounding,
       postClarificationConsume: args.postClarificationConsume ?? null,
+      taskStateLead: args.taskStateLead ?? null,
+      taskRuntimeAction: args.taskRuntimeAction ?? null,
     })
   ) {
     return {
