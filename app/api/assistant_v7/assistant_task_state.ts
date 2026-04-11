@@ -331,7 +331,10 @@ export function readTaskState(activeFlow?: ActiveFlow | null): NoraTaskStateV1 |
   };
 }
 
-function buildPendingQuestionsFromAgenda(agenda: TaskAgenda): NoraTaskQuestion[] {
+function buildPendingQuestionsFromAgenda(
+  agenda: TaskAgenda,
+  collectedFacts?: Record<string, unknown>,
+): NoraTaskQuestion[] {
   if (agenda.kind === "staff_planning") {
     const questions: NoraTaskQuestion[] = [];
 
@@ -383,6 +386,47 @@ function buildPendingQuestionsFromAgenda(agenda: TaskAgenda): NoraTaskQuestion[]
     }
 
     if (agenda.step === "awaiting_setup_identity") {
+      const setupIdentityDraft =
+        collectedFacts?.setupIdentityDraft &&
+        typeof collectedFacts.setupIdentityDraft === "object" &&
+        !Array.isArray(collectedFacts.setupIdentityDraft)
+          ? (collectedFacts.setupIdentityDraft as Record<string, unknown>)
+          : null;
+      const displayName = String(setupIdentityDraft?.displayName || "").trim();
+      const phone = String(setupIdentityDraft?.phone || "").trim();
+      const email = String(setupIdentityDraft?.email || "").trim();
+      const address = String(setupIdentityDraft?.address || "").trim();
+
+      if (displayName && (phone || email) && !address) {
+        return [
+          {
+            key: "setup_identity",
+            question: "Mi manca solo l'indirizzo completo da esporre.",
+            required: true,
+          },
+        ];
+      }
+
+      if (!displayName && (phone || email || address)) {
+        return [
+          {
+            key: "setup_identity",
+            question: "Mi manca il nome visibile del locale.",
+            required: true,
+          },
+        ];
+      }
+
+      if (displayName && !phone && !email) {
+        return [
+          {
+            key: "setup_identity",
+            question: "Mi manca almeno un contatto operativo tra telefono ed email.",
+            required: true,
+          },
+        ];
+      }
+
       return [
         {
           key: "setup_identity",
@@ -648,7 +692,6 @@ export function buildTaskStateFromAgenda(args: {
   sourceOrigin?: NoraTaskStateV1["sourceContext"]["origin"];
 }): NoraTaskStateV1 {
   const agenda = args.agenda;
-  const pendingQuestions = buildPendingQuestionsFromAgenda(agenda);
   const existingFacts = safeRecord(args.existingTaskState?.collectedFacts);
   const currentMessage = safeText(args.userMessage, 320);
   const extractSetupIdentityDraft = (
@@ -753,6 +796,7 @@ export function buildTaskStateFromAgenda(args: {
         : existingFacts.setupIdentityDraft,
     activeFlowType: safeText(args.activeFlowType, 80) || undefined,
   };
+  const pendingQuestions = buildPendingQuestionsFromAgenda(agenda, collectedFacts);
 
   const taskKind: NoraTaskKind =
     agenda.kind === "staff_planning"
