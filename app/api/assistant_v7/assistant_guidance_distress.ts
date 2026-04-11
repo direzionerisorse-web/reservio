@@ -92,6 +92,20 @@ function inferGuidanceTopic(args: {
     return "reservations";
   }
 
+  if (
+    /\bevent/i.test(text) ||
+    /\bpreventiv/i.test(text) ||
+    /\bospit/i.test(text) ||
+    /\binvitat/i.test(text) ||
+    /\bmenu\b/.test(text) ||
+    /\baperitivo\b/.test(text) ||
+    pageKey === "events" ||
+    moduleKey === "events" ||
+    pathname.includes("/admin/events")
+  ) {
+    return "events";
+  }
+
   if (/\bservizio\b|\bsala\b|\bcucina\b/.test(text)) {
     return "service";
   }
@@ -257,6 +271,16 @@ export function buildGuidanceDistressStarter(args: {
         detected.kind === "distress_guidance"
           ? "Va bene, resto io sullo staff. Partiamo dal primo click: apri la sezione staff e dimmi appena vedi il pulsante per creare il nuovo dipendente."
           : "Va bene, ti guido io sullo staff. Partiamo dal primo click: apri la sezione staff e dimmi appena vedi dove creare il nuovo dipendente.",
+      reason: detected.reason,
+    };
+  }
+
+  if (stickyTopic === "events") {
+    return {
+      answer:
+        detected.kind === "distress_guidance"
+          ? "Va bene, resto io su eventi e preventivi. Partiamo da una cosa sola: dimmi se devi preparare un nuovo preventivo, sistemare una richiesta cliente oppure chiudere una scheda evento."
+          : "Va bene, ti guido io su eventi e preventivi. Dimmi solo se partiamo da nuovo preventivo, richiesta cliente o scheda evento gia aperta.",
       reason: detected.reason,
     };
   }

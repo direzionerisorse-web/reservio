@@ -65,6 +65,20 @@ function inferTopic(text: string, uiContext?: AssistantUiContext | null) {
     return "reservations";
   }
 
+  if (
+    /\bevent/i.test(text) ||
+    /\bpreventiv/i.test(text) ||
+    /\bospit/i.test(text) ||
+    /\binvitat/i.test(text) ||
+    /\bmenu\b/.test(text) ||
+    /\baperitivo\b/.test(text) ||
+    pageKey === "events" ||
+    moduleKey === "events" ||
+    pathname.includes("/admin/events")
+  ) {
+    return "events";
+  }
+
   return "unknown";
 }
 

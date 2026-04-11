@@ -76,6 +76,20 @@ function inferRecoveryTopic(args: {
     return "reservations";
   }
 
+  if (
+    /\bevent/i.test(text) ||
+    /\bpreventiv/i.test(text) ||
+    /\bospit/i.test(text) ||
+    /\binvitat/i.test(text) ||
+    /\bmenu\b/.test(text) ||
+    /\baperitivo\b/.test(text) ||
+    pageKey === "events" ||
+    moduleKey === "events" ||
+    pathname.includes("/admin/events")
+  ) {
+    return "events";
+  }
+
   if (/\bservizio\b|\bsala\b|\bcucina\b/.test(text)) {
     return "service";
   }
@@ -136,6 +150,10 @@ export function buildRepairRecoveryReply(args?: {
 
   if (topic === "reservations") {
     return "Hai ragione, resto sulle prenotazioni. Dimmi solo se vuoi creare, modificare oppure sbloccare un passaggio preciso.";
+  }
+
+  if (topic === "events") {
+    return "Hai ragione, resto su eventi e preventivi. Dimmi solo se dobbiamo preparare il preventivo, chiarire la richiesta cliente oppure sistemare la scheda evento.";
   }
 
   if (topic === "service") {

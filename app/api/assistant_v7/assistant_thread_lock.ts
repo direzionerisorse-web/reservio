@@ -13,7 +13,7 @@ export type ThreadLockKind =
 export type ThreadLockDecision = {
   detected: boolean;
   kind: ThreadLockKind;
-  topic: "staff" | "reservations" | "unknown";
+  topic: "staff" | "reservations" | "events" | "unknown";
   reason: string;
 };
 
@@ -60,6 +60,20 @@ function normalizeLockTopic(text: string, uiContext?: AssistantUiContext | null)
     pathname.includes("/admin/checkin")
   ) {
     return "reservations" as const;
+  }
+
+  if (
+    /\bevent/i.test(lower) ||
+    /\bpreventiv/i.test(lower) ||
+    /\bospit/i.test(lower) ||
+    /\binvitat/i.test(lower) ||
+    /\bmenu\b/.test(lower) ||
+    /\baperitivo\b/.test(lower) ||
+    pageKey === "events" ||
+    moduleKey === "events" ||
+    pathname.includes("/admin/events")
+  ) {
+    return "events" as const;
   }
 
   return "unknown" as const;
