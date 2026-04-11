@@ -20,7 +20,8 @@ export type LightOperationalLaneBias = {
   shouldBiasShaping: boolean;
   preferredLane:
     | "local_operational_reply"
-    | "director_operational_reply";
+    | "director_operational_reply"
+    | "memory_continuity_reply";
   preferredFlowType: LightOperationalFlowType;
   preferredShapingMode:
     | "operational_continuation"
@@ -315,6 +316,9 @@ export function buildLightOperationalLaneBias(args: {
   const preferredLane =
     currentLane === "director_operational_reply"
       ? "director_operational_reply"
+      : currentLane === "memory_continuity_reply" &&
+          !hasStrongConsumedClarification
+        ? "memory_continuity_reply"
       : hasStrongConsumedClarification &&
           activeFlowType === "generic_operational_support"
         ? "local_operational_reply"
