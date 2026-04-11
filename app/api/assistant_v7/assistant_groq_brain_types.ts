@@ -22,4 +22,6 @@ export type TutorContextMeta = {
   selectedModel?: string | null;
   operationalResponseLane?: string | null;
   operationalResponseLaneReason?: string | null;
+  memoryDriven?: boolean;
+  memoryLead?: string[] | null;
 };

@@ -3194,6 +3194,31 @@ export async function processUserMessageWithGroqBrain(
     directorContextDate: unified.directorContextDate,
     memoryContextUsed: unified.memoryContextUsed,
     memoryContextCount: unified.memoryContextItems.length,
+    memoryDriven:
+      effectiveOperationalResponseLane === "memory_continuity_reply" &&
+      unified.memoryContextUsed,
+    memoryLead:
+      unified.memoryContextUsed && Array.isArray(unified.memoryContextItems)
+        ? unified.memoryContextItems
+            .slice(0, 2)
+            .map((item: MemoryContextItem) => {
+              const kind = String(item.kind || "").trim() || "memory";
+              const date =
+                typeof item.service_date === "string" &&
+                /^\d{4}-\d{2}-\d{2}$/.test(item.service_date)
+                  ? item.service_date.slice(5)
+                  : "";
+              const title = String(item.title || "").trim();
+              const summary = String(item.summary || "").trim();
+              const merged =
+                title && summary && title.toLowerCase() !== summary.toLowerCase()
+                  ? `${title} - ${summary}`
+                  : title || summary;
+              const compact = merged.replace(/\s+/g, " ").trim();
+              return compact ? [kind, date, compact].filter(Boolean).join(": ") : null;
+            })
+            .filter(Boolean)
+        : [],
     operationalSignalsUsed: unified.operationalSignalsUsed,
     operationalSignalsSummary:
       unified.operationalSignals?.shortSummary || null,
