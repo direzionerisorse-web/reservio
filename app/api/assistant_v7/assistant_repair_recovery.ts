@@ -48,7 +48,31 @@ function inferRecoveryTopic(args: {
     return "staff";
   }
 
-  if (/\bprenot/i.test(text) || /\btavol/i.test(text) || /\bcliente\b/.test(text)) {
+  if (
+    /\bprenot/i.test(text) ||
+    /\btavol/i.test(text) ||
+    /\bclient/i.test(text) ||
+    /\bcheck-?in\b/.test(text) ||
+    pageKey === "reservations" ||
+    pageKey === "prenotazioni" ||
+    pageKey === "calendar" ||
+    pageKey === "calendario" ||
+    pageKey === "tables" ||
+    pageKey === "tavoli" ||
+    pageKey === "checkin" ||
+    moduleKey === "reservations" ||
+    moduleKey === "prenotazioni" ||
+    moduleKey === "calendar" ||
+    moduleKey === "calendario" ||
+    moduleKey === "tables" ||
+    moduleKey === "tavoli" ||
+    moduleKey === "checkin" ||
+    pathname.includes("/admin/reservations") ||
+    pathname.includes("/admin/prenotazioni") ||
+    pathname.includes("/admin/calendar") ||
+    pathname.includes("/admin/tables") ||
+    pathname.includes("/admin/checkin")
+  ) {
     return "reservations";
   }
 
@@ -138,7 +162,7 @@ export function detectLocalHowToBlocker(
     /\bnon mi fa salvare\b/.test(text);
 
   const localObject =
-    /\bdipendent|staff|squadra|prenot|tavol|servizio|evento|ordine|cliente|haccp|turni\b/.test(
+    /\bdipendent|staff|squadra|prenot|tavol|servizio|evento|ordine|client|check-?in|haccp|turni\b/.test(
       text,
     ) || /\bnuovo dipendente\b/.test(text);
 
@@ -185,7 +209,7 @@ export function buildLocalHowToBlockerReply(args: {
     return "Va bene, restiamo sullo staff. Dimmi solo dove si blocca: quando apri la scheda, mentre compili i dati oppure al salvataggio finale del dipendente.";
   }
 
-  if (/\bprenot|cliente|tavol\b/.test(text)) {
+  if (/\bprenot|client|tavol|check-?in\b/.test(text)) {
     return "Va bene, restiamo su quel punto. Dimmi solo se si blocca all'apertura della scheda, nella compilazione oppure alla conferma finale.";
   }
 

@@ -64,7 +64,31 @@ function inferGuidanceTopic(args: {
     return "staff";
   }
 
-  if (/\bprenot/i.test(text) || /\btavol/i.test(text) || /\bcliente\b/.test(text)) {
+  if (
+    /\bprenot/i.test(text) ||
+    /\btavol/i.test(text) ||
+    /\bclient/i.test(text) ||
+    /\bcheck-?in\b/.test(text) ||
+    pageKey === "reservations" ||
+    pageKey === "prenotazioni" ||
+    pageKey === "calendar" ||
+    pageKey === "calendario" ||
+    pageKey === "tables" ||
+    pageKey === "tavoli" ||
+    pageKey === "checkin" ||
+    moduleKey === "reservations" ||
+    moduleKey === "prenotazioni" ||
+    moduleKey === "calendar" ||
+    moduleKey === "calendario" ||
+    moduleKey === "tables" ||
+    moduleKey === "tavoli" ||
+    moduleKey === "checkin" ||
+    pathname.includes("/admin/reservations") ||
+    pathname.includes("/admin/prenotazioni") ||
+    pathname.includes("/admin/calendar") ||
+    pathname.includes("/admin/tables") ||
+    pathname.includes("/admin/checkin")
+  ) {
     return "reservations";
   }
 
@@ -190,12 +214,25 @@ export function buildGuidanceDistressStarter(args: {
   const onReservations =
     pageKey === "reservations" ||
     pageKey === "prenotazioni" ||
+    pageKey === "calendar" ||
+    pageKey === "calendario" ||
+    pageKey === "tables" ||
+    pageKey === "tavoli" ||
+    pageKey === "checkin" ||
     moduleKey === "reservations" ||
     moduleKey === "prenotazioni" ||
+    moduleKey === "calendar" ||
+    moduleKey === "calendario" ||
+    moduleKey === "tables" ||
+    moduleKey === "tavoli" ||
+    moduleKey === "checkin" ||
     pathname.includes("/admin/reservations") ||
-    pathname.includes("/admin/prenotazioni");
+    pathname.includes("/admin/prenotazioni") ||
+    pathname.includes("/admin/calendar") ||
+    pathname.includes("/admin/tables") ||
+    pathname.includes("/admin/checkin");
   const hasReservationFocus =
-    /\bprenot|cliente|annull|modific|tavol\b/.test(text);
+    /\bprenot|client|annull|modific|tavol|check-?in\b/.test(text);
 
   if (!detected.detected) return null;
 
