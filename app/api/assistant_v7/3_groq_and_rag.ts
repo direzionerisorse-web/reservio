@@ -3429,6 +3429,25 @@ export async function processUserMessageWithGroqBrain(
           .filter(Boolean),
       ),
     );
+    meta.memoryContextLead = unified.memoryContextItems
+      .slice(0, 2)
+      .map((x: MemoryContextItem) => {
+        const kind = String(x.kind || "").trim();
+        const date =
+          typeof x.service_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x.service_date)
+            ? x.service_date.slice(5)
+            : "";
+        const title = String(x.title || "").trim();
+        const summary = String(x.summary || "").trim();
+        const merged =
+          title && summary && title.toLowerCase() !== summary.toLowerCase()
+            ? `${title} - ${summary}`
+            : title || summary;
+        const compact = merged.replace(/\s+/g, " ").trim();
+        if (!compact) return null;
+        return [kind || "memory", date, compact].filter(Boolean).join(": ");
+      })
+      .filter(Boolean);
   }
 
   if (modelJson.flow?.type) {
