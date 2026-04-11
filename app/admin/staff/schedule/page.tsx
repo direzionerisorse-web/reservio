@@ -180,7 +180,7 @@ function readNoraPlannerReviewCta(insight?: NoraScheduleInsight | null) {
   }
 
   if (review.lastEvent === "apply_executed" && review.confirmCount > 0) {
-    return `Chiudi review Nora${deptSuffix}`;
+    return `Conferma righe Nora${deptSuffix}`;
   }
 
   if (
@@ -207,7 +207,7 @@ function readNoraPlannerReviewState(insight?: NoraScheduleInsight | null) {
   }
 
   if (review.lastEvent === "apply_executed" && review.confirmCount > 0) {
-    return "Review da chiudere";
+    return "Righe da confermare";
   }
 
   if (review.lastEvent === "apply_executed") {
