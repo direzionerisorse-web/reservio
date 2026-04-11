@@ -235,21 +235,23 @@ async function downloadPdf(node: HTMLElement, month: string) {
 }
 
 async function shareWhatsappFromPdf(node: HTMLElement, month: string) {
-  const popup =
-    typeof window !== "undefined" ? window.open("about:blank", "_blank") : null;
-  if (popup) {
-    try {
-      popup.opener = null;
-    } catch {
-      // ignore
-    }
-  }
-
-  const file = await downloadPdf(node, month);
   const nav = navigator as Navigator & {
     canShare?: (data: { files?: File[] }) => boolean;
     share?: (data: { files?: File[]; title?: string; text?: string }) => Promise<void>;
   };
+  const text = encodeURIComponent(
+    `Report presenze staff ${month} pronto. Il PDF e stato scaricato sul dispositivo per l'invio.`,
+  );
+  const shareUrl = `https://api.whatsapp.com/send?text=${text}`;
+  const canAttemptNativeShare =
+    typeof nav.share === "function" && typeof nav.canShare === "function";
+  const popup = canAttemptNativeShare
+    ? null
+    : typeof window !== "undefined"
+      ? window.open(shareUrl, "_blank", "noopener,noreferrer")
+      : null;
+
+  const file = await downloadPdf(node, month);
 
   if (nav.share && nav.canShare?.({ files: [file] })) {
     if (popup && !popup.closed) popup.close();
@@ -261,14 +263,7 @@ async function shareWhatsappFromPdf(node: HTMLElement, month: string) {
     return;
   }
 
-  const text = encodeURIComponent(
-    `Report presenze staff ${month} pronto. Il PDF e stato scaricato sul dispositivo per l'invio.`,
-  );
-  const shareUrl = `https://api.whatsapp.com/send?text=${text}`;
-  if (popup && !popup.closed) {
-    popup.location.href = shareUrl;
-    return;
-  }
+  if (popup && !popup.closed) return;
   window.open(shareUrl, "_blank", "noopener,noreferrer");
 }
 
