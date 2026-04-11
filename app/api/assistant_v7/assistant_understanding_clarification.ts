@@ -65,7 +65,32 @@ function inferStickyTopic(args: {
     return "staff";
   }
 
-  if (/\bprenot/i.test(merged) || /\btavol/i.test(merged)) {
+  if (
+    /\bprenot/i.test(merged) ||
+    /\btavol/i.test(merged) ||
+    /\bclient/i.test(merged) ||
+    /\bcheck-?in\b/.test(merged) ||
+    pageKey === "reservations" ||
+    pageKey === "prenotazioni" ||
+    pageKey === "calendar" ||
+    pageKey === "calendario" ||
+    pageKey === "tables" ||
+    pageKey === "tavoli" ||
+    pageKey === "checkin" ||
+    moduleKey === "reservations" ||
+    moduleKey === "prenotazioni" ||
+    moduleKey === "calendar" ||
+    moduleKey === "calendario" ||
+    moduleKey === "tables" ||
+    moduleKey === "tavoli" ||
+    moduleKey === "checkin" ||
+    pathname.includes("/admin/reservations") ||
+    pathname.includes("/admin/prenotazioni") ||
+    pathname.includes("/admin/calendar") ||
+    pathname.includes("/admin/tables") ||
+    pathname.includes("/admin/checkin") ||
+    pathname.includes("/admin/customers")
+  ) {
     return "reservations";
   }
 
@@ -223,7 +248,7 @@ export function buildUnderstandingClarifier(args: {
             : stickyTopic === "staff"
               ? "Hai ragione, resto sullo staff. Dimmi solo il passaggio giusto e ci resto sopra."
             : stickyTopic === "reservations"
-              ? "Hai ragione, resto sulle prenotazioni. Dimmi solo se vuoi creare, modificare oppure sbloccare un passaggio preciso."
+              ? "Hai ragione, resto sul fronte clienti e prenotazioni. Dimmi solo se dobbiamo creare o modificare una prenotazione, lavorare su tavoli o check-in, oppure sistemare un cliente."
               : "Hai ragione, qui non ti ho seguito bene. Rimettiamoci sul punto giusto: dimmi in una riga cosa vuoi fare adesso e ci resto sopra.",
         reason: decision.reason,
       };
@@ -244,6 +269,8 @@ export function buildUnderstandingClarifier(args: {
             ? args.taskRuntimeAction.label
             : runtimeContinuationLine
               ? `Va bene. Restiamo sul passo utile gia aperto. ${runtimeContinuationLine}`
+            : stickyTopic === "reservations"
+              ? "Va bene. Restiamo sul fronte clienti e prenotazioni. Mi serve solo capire il passaggio: devi aprire la scheda giusta, sistemare i dati, assegnare un tavolo oppure chiudere il check-in?"
             : "Va bene. Per aiutarti bene su questo punto mi serve solo capire il passaggio: stai cercando di aprire la scheda, compilare i dati o salvare alla fine?",
         reason: decision.reason,
       };

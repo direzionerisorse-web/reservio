@@ -228,7 +228,7 @@ export function buildLocalHowToBlockerReply(args: {
   }
 
   if (/\bprenot|client|tavol|check-?in\b/.test(text)) {
-    return "Va bene, restiamo su quel punto. Dimmi solo se si blocca all'apertura della scheda, nella compilazione oppure alla conferma finale.";
+    return "Va bene, restiamo sul fronte clienti e prenotazioni. Dimmi solo se si blocca nell'apertura della scheda, nei dati cliente o prenotazione, nell'assegnazione tavolo oppure nella conferma finale.";
   }
 
   return "Va bene, andiamo sul punto che ti blocca. Dimmi solo se si ferma all'apertura, mentre compili oppure al salvataggio finale.";
