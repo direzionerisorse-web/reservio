@@ -43,12 +43,23 @@ function makeSupabase() {
 }
 
 function minutesBetween(start: string, end: string) {
+  const toHHMM = (value: string) => {
+    const text = safeText(value, 16);
+    if (/^\d{2}:\d{2}:\d{2}$/.test(text)) return text.slice(0, 5);
+    if (/^\d{2}:\d{2}$/.test(text)) return text;
+    const match = text.match(/^(\d{2}:\d{2})/);
+    return match?.[1] ?? "00:00";
+  };
   const toMinutes = (value: string) => {
-    const match = value.match(/^(\d{2}):(\d{2})$/);
+    const match = toHHMM(value).match(/^(\d{2}):(\d{2})$/);
     if (!match) return 0;
     return Number(match[1]) * 60 + Number(match[2]);
   };
-  return toMinutes(end) - toMinutes(start);
+  const startMinutes = toMinutes(start);
+  const endMinutes = toMinutes(end);
+  if (endMinutes === startMinutes) return 0;
+  if (endMinutes > startMinutes) return endMinutes - startMinutes;
+  return 24 * 60 - startMinutes + endMinutes;
 }
 
 function eachDate(from: string, to: string) {
@@ -174,8 +185,8 @@ export async function GET(req: NextRequest) {
     const buckets = new Map<string, StaffMonthBucket>();
 
     for (const row of assignmentsRes.data ?? []) {
-      const start = safeText(row.start_time || "00:00", 5);
-      const end = safeText(row.end_time || "00:00", 5);
+      const start = safeText(row.start_time || "00:00", 16);
+      const end = safeText(row.end_time || "00:00", 16);
       const minutes = minutesBetween(start, end);
       if (minutes <= 0) continue;
       const serviceDate = shiftDateById.get(row.shift_id);
