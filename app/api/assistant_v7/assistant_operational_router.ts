@@ -88,12 +88,19 @@ export function isReservationUiContext(uiContext?: AssistantUiContext | null) {
     pageKey === "reservations" ||
     pageKey === "prenotazioni" ||
     pageKey === "reservation_form" ||
+    pageKey === "tables" ||
+    pageKey === "tavoli" ||
+    pageKey === "floorplan" ||
     moduleKey === "reservations" ||
     moduleKey === "prenotazioni" ||
     moduleKey === "reservation_form" ||
+    moduleKey === "tables" ||
+    moduleKey === "tavoli" ||
+    moduleKey === "floorplan" ||
     pathname.includes("/admin/reservations") ||
     pathname.includes("/admin/prenotazioni") ||
     pathname.includes("/admin/calendar") ||
+    pathname.includes("/admin/tables") ||
     pathname.includes("/admin/checkin")
   );
 }
