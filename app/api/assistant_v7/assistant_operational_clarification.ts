@@ -214,6 +214,12 @@ function extractMatchedSignals(text: string) {
     hasAny([
       "evento",
       "evento serale",
+      "scheda evento",
+      "evento confermato",
+      "preventivo",
+      "preventivi",
+      "richiesta",
+      "richiesta cliente",
       "aperitivo",
       "buffet",
       "menu",
@@ -331,7 +337,7 @@ function buildClarificationQuestion(args: {
       case "department_scope":
         return "Chiaro. Mi confermi se il punto è sala, cucina o coordinamento generale dell'evento?";
       case "event_scope":
-        return "Va bene. Mi manca solo capire se parliamo di servizio standard, buffet o menu concordato.";
+        return "Va bene. Mi manca solo capire se stiamo parlando di preventivo, richiesta cliente, scheda evento oppure del servizio da eseguire.";
       default:
         return "Restiamo sull'evento. Mi dici solo quale fase vuoi sistemare per prima?";
     }

@@ -172,6 +172,27 @@ function extractHeadcountNumber(normalized: string) {
   return null;
 }
 
+function extractEventScopeCanonical(normalized: string) {
+  if (/\b(preventivo|preventivi|quotazione)\b/.test(normalized)) {
+    return "preventivo";
+  }
+
+  if (/\b(richiesta cliente|richiesta|cliente)\b/.test(normalized)) {
+    return "richiesta_cliente";
+  }
+
+  if (/\b(scheda evento|evento confermato|scheda)\b/.test(normalized)) {
+    return "scheda_evento";
+  }
+
+  if (/\b(buffet)\b/.test(normalized)) return "buffet";
+  if (/\b(aperitivo)\b/.test(normalized)) return "aperitivo";
+  if (/\b(menu concordato|menu)\b/.test(normalized)) return "menu";
+  if (/\b(standard|servizio)\b/.test(normalized)) return "servizio";
+
+  return null;
+}
+
 function buildConsumedAnswer(args: {
   clarificationKind: TargetedOperationalClarificationKind;
   userMessage: string;
@@ -243,6 +264,7 @@ function buildConsumedAnswer(args: {
     }
 
     case "event_scope": {
+      const canonical = extractEventScopeCanonical(normalized);
       if (
         !/\b(evento|buffet|menu|concordato|festa|aperitivo|standard|servizio|preventivo|richiesta|cliente|ospiti|invitati|data)\b/.test(
           normalized,
@@ -252,10 +274,12 @@ function buildConsumedAnswer(args: {
       }
 
       return {
-        answerValue: { value: raw },
+        answerValue: canonical ? { value: raw, canonical } : { value: raw },
         fieldKey: "eventScope",
         reason: "expected_event_scope_matched",
-        matchedSignals: ["event_scope"],
+        matchedSignals: canonical
+          ? ["event_scope", `canonical:${canonical}`]
+          : ["event_scope"],
       };
     }
 

@@ -52,6 +52,14 @@ export const NORA_CLARIFICATION_REGRESSION_CASES: NoraClarificationRegressionCas
       mustAvoid: ["risposta generica eventi", "docs", "nuovo task scollegato"],
     },
     {
+      id: "event_support_quote_scope",
+      activeFlowType: "event_operational_support",
+      consumedKind: "expected_event_scope_matched",
+      userFollowUp: "preventivo",
+      expectedFocus: "restare sul preventivo evento e chiudere il prossimo passo utile verso il cliente",
+      mustAvoid: ["risposta generica eventi", "docs", "nuovo task scollegato"],
+    },
+    {
       id: "generic_operational_scope",
       activeFlowType: "generic_operational_support",
       consumedKind: "expected_generic_scope_matched",

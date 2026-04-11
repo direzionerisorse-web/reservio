@@ -93,6 +93,10 @@ export function buildPostClarificationResolvedLead(
   if (!consume?.strongMatch) return "";
 
   const kind = String(consume.consumedKind || "").trim().toLowerCase();
+  const hasSignal = (value: string) =>
+    consume.matchedSignals.some(
+      (signal) => String(signal || "").trim().toLowerCase() === value,
+    );
 
   if (consume.activeFlowType === "staff_planning") {
     if (kind.includes("timeframe")) return "Chiarito il periodo, chiudiamo la copertura giusta.";
@@ -106,6 +110,27 @@ export function buildPostClarificationResolvedLead(
   }
 
   if (consume.activeFlowType === "event_operational_support") {
+    if (hasSignal("canonical:preventivo")) {
+      return "Chiarito che siamo sul preventivo, chiudiamo adesso cosa proporre al cliente.";
+    }
+    if (hasSignal("canonical:richiesta_cliente")) {
+      return "Chiarita la richiesta cliente, stringiamo subito il prossimo passo operativo.";
+    }
+    if (hasSignal("canonical:scheda_evento")) {
+      return "Chiarito che siamo sulla scheda evento, sistemiamo adesso il punto aperto.";
+    }
+    if (hasSignal("canonical:buffet")) {
+      return "Chiarito che parliamo del buffet, chiudiamo il blocco operativo giusto.";
+    }
+    if (hasSignal("canonical:aperitivo")) {
+      return "Chiarito che parliamo dell'aperitivo, stringiamo subito il passaggio operativo utile.";
+    }
+    if (hasSignal("canonical:menu")) {
+      return "Chiarito che il punto e il menu, chiudiamo adesso la proposta utile.";
+    }
+    if (kind.includes("timeframe")) {
+      return "Chiarito il momento evento, andiamo subito al passaggio operativo giusto.";
+    }
     return "Chiarito il punto evento, andiamo subito al prossimo passo operativo.";
   }
 
