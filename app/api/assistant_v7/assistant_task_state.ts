@@ -672,19 +672,55 @@ export function buildTaskStateFromAgenda(args: {
     );
     if (addressMatch?.[0]) next.address = addressMatch[0].trim();
 
+    const normalizedText = text
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .trim();
+
     const parts = text
       .split(/[,;\n]+/)
       .map((part) => part.trim())
       .filter(Boolean);
     const firstPart = parts[0] || "";
+    const firstPartNormalized = firstPart
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .trim();
+    const isSetupNavigationPhrase =
+      firstPartNormalized === "anagrafica" ||
+      firstPartNormalized === "anagrafica locale" ||
+      firstPartNormalized === "blocco" ||
+      firstPartNormalized === "blocco aperto" ||
+      firstPartNormalized === "partiamo dall inizio" ||
+      firstPartNormalized === "partiamo dall'inizio" ||
+      firstPartNormalized === "dall inizio" ||
+      firstPartNormalized === "dall'inizio";
     if (
       firstPart &&
+      !isSetupNavigationPhrase &&
       !/\b(contatt|telefono|email|mail|indirizzo|via|viale|piazza|corso|largo|vicolo|strada)\b/i.test(
         firstPart,
       ) &&
       /[a-zàèéìòù]/i.test(firstPart)
     ) {
       next.displayName = firstPart.replace(/\s+/g, " ").trim();
+    }
+
+    if (
+      !next.address &&
+      !!(next.displayName || next.phone || next.email) &&
+      !/\b(nome|locale|contatt|telefono|email|mail|anagrafica|blocco|partiamo)\b/.test(
+        normalizedText,
+      ) &&
+      /[a-zàèéìòù]/i.test(text) &&
+      !emailMatch?.[0] &&
+      !phoneMatch?.[0]
+    ) {
+      next.address = text.replace(/[|]+/g, " ").replace(/\s+/g, " ").trim();
     }
 
     return Object.keys(next).length ? next : existing.setupIdentityDraft;
