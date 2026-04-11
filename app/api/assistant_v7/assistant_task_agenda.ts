@@ -1432,7 +1432,9 @@ export function detectTaskAgendaDecision(args: {
 
     if (
       existingAgenda.step === "ready_to_configure_setup" &&
-      (setupScope || /\b(adesso|poi|dopo|passiamo|prossimo)\b/.test(text))
+      (setupScope ||
+        /\b(adesso|poi|dopo|passiamo|prossimo|continua|vai avanti)\b/.test(text) ||
+        /^\b(ok|va bene|perfetto|si|sì)\b$/.test(text))
     ) {
       return {
         detected: true,
@@ -1448,9 +1450,7 @@ export function detectTaskAgendaDecision(args: {
                       : "awaiting_setup_booking_rules",
               }
             : existingAgenda,
-        answer: buildRestaurantSetupReadyReply(
-          typeof text === "string" ? String(readRestaurantSetupScope(text) || "") : "",
-        ),
+        answer: buildRestaurantSetupReadyReply(setupScope || null),
         activeFlowType: "generic_operational_support",
         reason: "restaurant_setup_ready_followup_consumed",
       };
