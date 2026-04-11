@@ -301,6 +301,105 @@ function buildRestaurantSetupIdentityReply() {
   return "Perfetto. Restiamo sull'anagrafica del locale. Se nome, contatti e indirizzo sono chiari, il passo dopo sono sale e tavoli.";
 }
 
+type SetupIdentityDraft = {
+  displayName?: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+};
+
+function safeSetupIdentityDraft(input?: Record<string, unknown> | null): SetupIdentityDraft {
+  const raw =
+    input?.setupIdentityDraft &&
+    typeof input.setupIdentityDraft === "object" &&
+    !Array.isArray(input.setupIdentityDraft)
+      ? (input.setupIdentityDraft as Record<string, unknown>)
+      : {};
+
+  const text = (value: unknown) => String(value || "").trim();
+
+  return {
+    displayName: text(raw.displayName) || undefined,
+    phone: text(raw.phone) || undefined,
+    email: text(raw.email) || undefined,
+    address: text(raw.address) || undefined,
+  };
+}
+
+function extractSetupIdentityDraft(
+  text: string,
+  existing?: SetupIdentityDraft | null,
+): SetupIdentityDraft {
+  const draft: SetupIdentityDraft = {
+    ...(existing || {}),
+  };
+
+  const emailMatch = text.match(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i);
+  if (emailMatch?.[0]) draft.email = emailMatch[0].trim();
+
+  const phoneMatch = text.match(/(?:\+?\d[\d\s-]{7,}\d)/);
+  if (phoneMatch?.[0]) {
+    draft.phone = phoneMatch[0].replace(/\s+/g, " ").trim();
+  }
+
+  const addressMatch = text.match(
+    /\b(via|viale|piazza|p.zza|corso|largo|vicolo|strada|lungomare)\b[^,;\n]*/i,
+  );
+  if (addressMatch?.[0]) draft.address = addressMatch[0].trim();
+
+  const parts = text
+    .split(/[,;\n]+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const firstPart = parts[0] || "";
+  if (
+    firstPart &&
+    !/\b(contatt|telefono|email|mail|indirizzo|via|viale|piazza|corso|largo|vicolo|strada)\b/i.test(
+      firstPart,
+    ) &&
+    /[a-zàèéìòù]/i.test(firstPart)
+  ) {
+    draft.displayName = firstPart.replace(/\s+/g, " ").trim();
+  }
+
+  return draft;
+}
+
+function hasAnySetupIdentityDraft(draft: SetupIdentityDraft) {
+  return !!(draft.displayName || draft.phone || draft.email || draft.address);
+}
+
+function hasCompleteSetupIdentityDraft(draft: SetupIdentityDraft) {
+  return !!(draft.displayName && (draft.phone || draft.email) && draft.address);
+}
+
+function buildRestaurantSetupIdentityDraftReply(draft: SetupIdentityDraft) {
+  const lines = ["Va bene. Per adesso te la scrivo cosi:"];
+
+  if (draft.displayName) {
+    lines.push(`- Nome locale: ${draft.displayName}`);
+  }
+
+  const contactParts = [draft.phone, draft.email].filter(Boolean);
+  if (contactParts.length) {
+    lines.push(`- Contatti operativi: ${contactParts.join(" - ")}`);
+  }
+
+  if (draft.address) {
+    lines.push(`- Indirizzo: ${draft.address}`);
+  }
+
+  if (!draft.address) {
+    lines.push("Mi manca solo l'indirizzo completo e chiudiamo l'anagrafica.");
+  } else if (!draft.displayName || (!draft.phone && !draft.email)) {
+    lines.push("Mi manca ancora un pezzo base tra nome locale e contatti operativi, poi chiudiamo l'anagrafica.");
+  } else {
+    lines.push("Così la base anagrafica è chiara. Il passo dopo sono sale e tavoli oppure orari e prenotazioni.");
+  }
+
+  return lines.join("\n");
+}
+
 function buildRestaurantSetupAreasTablesReply() {
   return "Perfetto. Restiamo su sale e tavoli. Mi serve solo la struttura minima per aprire bene il servizio: quante aree tieni distinte e se la numerazione tavoli esiste gia oppure la impostiamo da zero.";
 }
@@ -1345,6 +1444,16 @@ export function detectTaskAgendaDecision(args: {
   }
 
   if (existingAgenda?.kind === "restaurant_setup") {
+    const existingIdentityDraft =
+      existingTaskState && existingTaskState.collectedFacts
+        ? safeSetupIdentityDraft(
+            existingTaskState.collectedFacts as Record<string, unknown>,
+          )
+        : {};
+    const currentIdentityDraft = extractSetupIdentityDraft(
+      text,
+      existingIdentityDraft,
+    );
     const setupScope = readRestaurantSetupScope(text);
 
     if (existingAgenda.step === "awaiting_setup_scope" && setupScope) {
@@ -1379,16 +1488,25 @@ export function detectTaskAgendaDecision(args: {
     if (
       existingAgenda.step === "awaiting_setup_identity" &&
       (/\b(nome|indirizzo|contatti|telefono|email|locale)\b/.test(text) ||
+        /\b(scrivi|scrivimi|me li scrivi|mettili giu|mettimi giu)\b/.test(text) ||
         /^\bok\b$/.test(text) ||
         /^\bperfetto\b$/.test(text))
     ) {
+      const keepIdentityOpen =
+        !hasCompleteSetupIdentityDraft(currentIdentityDraft) ||
+        /\b(scrivi|scrivimi|me li scrivi|mettili giu|mettimi giu)\b/.test(text);
+
       return {
         detected: true,
         agenda: {
           ...existingAgenda,
-          step: "ready_to_configure_setup",
+          step: keepIdentityOpen
+            ? "awaiting_setup_identity"
+            : "ready_to_configure_setup",
         },
-        answer: buildRestaurantSetupIdentityReply(),
+        answer: hasAnySetupIdentityDraft(currentIdentityDraft)
+          ? buildRestaurantSetupIdentityDraftReply(currentIdentityDraft)
+          : buildRestaurantSetupIdentityReply(),
         activeFlowType: "generic_operational_support",
         reason: "restaurant_setup_identity_consumed",
       };

@@ -650,6 +650,45 @@ export function buildTaskStateFromAgenda(args: {
   const agenda = args.agenda;
   const pendingQuestions = buildPendingQuestionsFromAgenda(agenda);
   const existingFacts = safeRecord(args.existingTaskState?.collectedFacts);
+  const currentMessage = safeText(args.userMessage, 320);
+  const extractSetupIdentityDraft = (
+    text: string,
+    existing: Record<string, unknown>,
+  ) => {
+    const previous =
+      existing.setupIdentityDraft &&
+      typeof existing.setupIdentityDraft === "object" &&
+      !Array.isArray(existing.setupIdentityDraft)
+        ? { ...(existing.setupIdentityDraft as Record<string, unknown>) }
+        : {};
+
+    const next = { ...previous } as Record<string, unknown>;
+    const emailMatch = text.match(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i);
+    if (emailMatch?.[0]) next.email = emailMatch[0].trim();
+    const phoneMatch = text.match(/(?:\+?\d[\d\s-]{7,}\d)/);
+    if (phoneMatch?.[0]) next.phone = phoneMatch[0].replace(/\s+/g, " ").trim();
+    const addressMatch = text.match(
+      /\b(via|viale|piazza|p.zza|corso|largo|vicolo|strada|lungomare)\b[^,;\n]*/i,
+    );
+    if (addressMatch?.[0]) next.address = addressMatch[0].trim();
+
+    const parts = text
+      .split(/[,;\n]+/)
+      .map((part) => part.trim())
+      .filter(Boolean);
+    const firstPart = parts[0] || "";
+    if (
+      firstPart &&
+      !/\b(contatt|telefono|email|mail|indirizzo|via|viale|piazza|corso|largo|vicolo|strada)\b/i.test(
+        firstPart,
+      ) &&
+      /[a-zàèéìòù]/i.test(firstPart)
+    ) {
+      next.displayName = firstPart.replace(/\s+/g, " ").trim();
+    }
+
+    return Object.keys(next).length ? next : existing.setupIdentityDraft;
+  };
   const collectedFacts: Record<string, unknown> = {
     ...existingFacts,
     agendaKind: agenda.kind,
@@ -669,6 +708,13 @@ export function buildTaskStateFromAgenda(args: {
               ? "booking_rules"
               : existingFacts.setupScope
         : existingFacts.setupScope,
+    setupIdentityDraft:
+      agenda.kind === "restaurant_setup" &&
+      currentMessage &&
+      (agenda.step === "awaiting_setup_identity" ||
+        existingFacts.setupScope === "identity")
+        ? extractSetupIdentityDraft(currentMessage, existingFacts)
+        : existingFacts.setupIdentityDraft,
     activeFlowType: safeText(args.activeFlowType, 80) || undefined,
   };
 
