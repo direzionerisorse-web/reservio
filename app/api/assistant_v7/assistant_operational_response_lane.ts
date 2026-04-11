@@ -48,6 +48,10 @@ function hasRealLocalContext(input: OperationalResponseLaneInput) {
   );
 }
 
+function hasStrongLocalOperationalContext(input: OperationalResponseLaneInput) {
+  return Boolean(input.hasLocalOperationalContext);
+}
+
 export function isStrongOperationalFlowType(flowType?: string | null) {
   const v = String(flowType || "").trim().toLowerCase();
 
@@ -75,6 +79,7 @@ export function decideOperationalResponseLane(
   }
 
   const hasLocal = hasRealLocalContext(input);
+  const hasStrongLocal = hasStrongLocalOperationalContext(input);
   const hasDirector = Boolean(input.hasDirectorContext);
   const hasMemory = Boolean(input.hasMemoryContext);
   const hasDocs = Boolean(input.hasDocsContext);
@@ -122,6 +127,14 @@ export function decideOperationalResponseLane(
 
     case "memory_first":
       if (hasMemory) {
+        if (!hasStrongLocal) {
+          return {
+            lane: "memory_continuity_reply",
+            reason: "memory_priority_with_context",
+          };
+        }
+      }
+      if (hasMemory && !hasLocal) {
         return {
           lane: "memory_continuity_reply",
           reason: "memory_priority_with_context",
@@ -167,6 +180,12 @@ export function decideOperationalResponseLane(
   }
 
   if (hasLocal) {
+    if (hasMemory && !hasStrongLocal) {
+      return {
+        lane: "memory_continuity_reply",
+        reason: "memory_context_available",
+      };
+    }
     return {
       lane: "local_operational_reply",
       reason: "local_context_available",
@@ -240,6 +259,7 @@ export function buildOperationalResponseLanePromptDirective(
         "- Mantieni continuità con il passato recente utile.",
         "- Non ripartire da zero se la memoria del giorno basta a proseguire bene.",
         "- Usa la memoria come continuità operativa, non come prova assoluta.",
+        "- Non lasciare che il solo pathname o la sola pagina aperta schiaccino una continuità recente più utile.",
         "- Richiama prima il fatto recente piu utile e, se presente, il suo giorno.",
         "- Trasforma la memoria in prossimo passo concreto, non in riassunto storico.",
       );
