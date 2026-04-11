@@ -165,6 +165,13 @@ export function detectLightOperationalFollowUpContext(args: {
   const eventSignals = [
     "evento",
     "eventi",
+    "preventivo",
+    "preventivi",
+    "richiesta",
+    "cliente",
+    "ospiti",
+    "invitati",
+    "data",
     "festa",
     "feste",
     "compleanno",

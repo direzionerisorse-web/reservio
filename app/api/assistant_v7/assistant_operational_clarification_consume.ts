@@ -244,7 +244,7 @@ function buildConsumedAnswer(args: {
 
     case "event_scope": {
       if (
-        !/\b(evento|buffet|menu|concordato|festa|aperitivo|standard|servizio)\b/.test(
+        !/\b(evento|buffet|menu|concordato|festa|aperitivo|standard|servizio|preventivo|richiesta|cliente|ospiti|invitati|data)\b/.test(
           normalized,
         )
       ) {
