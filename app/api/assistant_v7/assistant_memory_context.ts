@@ -85,6 +85,10 @@ export function buildMemoryContextText(items: MemoryContextItem[]) {
 
   for (const row of rows.slice(0, 6)) {
     const label = normalizeMemoryKindLabel(row.kind);
+    const dateLabel =
+      row.service_date && /^\d{4}-\d{2}-\d{2}$/.test(row.service_date)
+        ? row.service_date.slice(5)
+        : "";
     const title = row.title;
     const summary = row.summary;
     const merged =
@@ -99,7 +103,7 @@ export function buildMemoryContextText(items: MemoryContextItem[]) {
     if (seen.has(dedupeKey)) continue;
     seen.add(dedupeKey);
 
-    lines.push(`- [${label}] ${clean}`);
+    lines.push(dateLabel ? `- [${label} ${dateLabel}] ${clean}` : `- [${label}] ${clean}`);
   }
 
   if (lines.length === 1) return "";
@@ -130,11 +134,12 @@ export async function fetchMemoryContextSoft(opts: {
       .from("ops_memory_items")
       .select("kind,title,summary,created_at,service_date")
       .eq("restaurant_id", restaurantId)
-      .eq("service_date", serviceDate)
+      .lte("service_date", serviceDate)
       .neq("kind", "briefing")
       .neq("kind", "debrief")
+      .order("service_date", { ascending: false })
       .order("created_at", { ascending: false })
-      .limit(8);
+      .limit(12);
 
     if (error) {
       console.warn("fetchMemoryContextSoft error (ignored):", error.message);
