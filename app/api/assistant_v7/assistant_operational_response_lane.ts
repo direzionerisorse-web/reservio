@@ -44,8 +44,7 @@ function hasRealLocalContext(input: OperationalResponseLaneInput) {
   return Boolean(
     input.hasLocalOperationalContext ||
       input.hasPageContext ||
-      input.hasModuleContext ||
-      (input.pathname && String(input.pathname).trim()),
+      input.hasModuleContext,
   );
 }
 
@@ -241,6 +240,8 @@ export function buildOperationalResponseLanePromptDirective(
         "- Mantieni continuità con il passato recente utile.",
         "- Non ripartire da zero se la memoria del giorno basta a proseguire bene.",
         "- Usa la memoria come continuità operativa, non come prova assoluta.",
+        "- Richiama prima il fatto recente piu utile e, se presente, il suo giorno.",
+        "- Trasforma la memoria in prossimo passo concreto, non in riassunto storico.",
       );
       break;
 
