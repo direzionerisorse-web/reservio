@@ -115,7 +115,23 @@ export function applyTaskRuntimeActionPrecision(args: {
           targetPage: taskRuntimeAction.targetPage || null,
           targetDate: taskRuntimeAction.targetDate || null,
           targetNoraFocus: taskRuntimeAction.targetNoraFocus || null,
+          plannerReviewStage: taskRuntimeAction.plannerReviewStage || null,
           reviewDeptId: taskRuntimeAction.reviewDeptId || null,
+          reviewWillApplyCount:
+            typeof taskRuntimeAction.reviewWillApplyCount === "number" &&
+            Number.isFinite(taskRuntimeAction.reviewWillApplyCount)
+              ? taskRuntimeAction.reviewWillApplyCount
+              : null,
+          reviewConfirmCount:
+            typeof taskRuntimeAction.reviewConfirmCount === "number" &&
+            Number.isFinite(taskRuntimeAction.reviewConfirmCount)
+              ? taskRuntimeAction.reviewConfirmCount
+              : null,
+          reviewUncoveredCount:
+            typeof taskRuntimeAction.reviewUncoveredCount === "number" &&
+            Number.isFinite(taskRuntimeAction.reviewUncoveredCount)
+              ? taskRuntimeAction.reviewUncoveredCount
+              : null,
           payload: {
             ...safeRecord(existingRuntimeAction.payload),
             ...safeRecord(taskRuntimeAction.payload),
@@ -129,8 +145,23 @@ export function applyTaskRuntimeActionPrecision(args: {
             ...(taskRuntimeAction.targetNoraFocus
               ? { targetNoraFocus: taskRuntimeAction.targetNoraFocus }
               : {}),
+            ...(taskRuntimeAction.plannerReviewStage
+              ? { plannerReviewStage: taskRuntimeAction.plannerReviewStage }
+              : {}),
             ...(taskRuntimeAction.reviewDeptId
               ? { reviewDeptId: taskRuntimeAction.reviewDeptId }
+              : {}),
+            ...(typeof taskRuntimeAction.reviewWillApplyCount === "number" &&
+            Number.isFinite(taskRuntimeAction.reviewWillApplyCount)
+              ? { reviewWillApplyCount: taskRuntimeAction.reviewWillApplyCount }
+              : {}),
+            ...(typeof taskRuntimeAction.reviewConfirmCount === "number" &&
+            Number.isFinite(taskRuntimeAction.reviewConfirmCount)
+              ? { reviewConfirmCount: taskRuntimeAction.reviewConfirmCount }
+              : {}),
+            ...(typeof taskRuntimeAction.reviewUncoveredCount === "number" &&
+            Number.isFinite(taskRuntimeAction.reviewUncoveredCount)
+              ? { reviewUncoveredCount: taskRuntimeAction.reviewUncoveredCount }
               : {}),
           },
         },
