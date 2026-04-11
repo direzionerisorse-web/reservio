@@ -38,10 +38,26 @@ function normalizeLockTopic(text: string, uiContext?: AssistantUiContext | null)
   if (
     /\bprenot/i.test(lower) ||
     /\btavol/i.test(lower) ||
-    /\bcliente\b/.test(lower) ||
+    /\bclient/i.test(lower) ||
     pageKey === "reservations" ||
+    pageKey === "prenotazioni" ||
+    pageKey === "calendar" ||
+    pageKey === "calendario" ||
+    pageKey === "tables" ||
+    pageKey === "tavoli" ||
+    pageKey === "checkin" ||
     moduleKey === "reservations" ||
-    pathname.includes("/admin/reservations")
+    moduleKey === "prenotazioni" ||
+    moduleKey === "calendar" ||
+    moduleKey === "calendario" ||
+    moduleKey === "tables" ||
+    moduleKey === "tavoli" ||
+    moduleKey === "checkin" ||
+    pathname.includes("/admin/reservations") ||
+    pathname.includes("/admin/prenotazioni") ||
+    pathname.includes("/admin/calendar") ||
+    pathname.includes("/admin/tables") ||
+    pathname.includes("/admin/checkin")
   ) {
     return "reservations" as const;
   }
