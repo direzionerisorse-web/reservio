@@ -83,7 +83,11 @@ export function applyTaskRuntimeBrainBias(args: {
     };
   }
 
-  if (taskRuntimeAction.kind === "navigate" || taskRuntimeAction.kind === "prepare") {
+  if (
+    taskRuntimeAction.kind === "navigate" ||
+    taskRuntimeAction.kind === "prepare" ||
+    taskRuntimeAction.kind === "hold"
+  ) {
     return {
       ...args.brainDecision,
       shouldRespectActiveFlow: true,
