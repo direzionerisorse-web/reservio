@@ -659,6 +659,14 @@ export function inferAgendaFromTaskState(
     taskState.taskKind === "restaurant_setup" &&
     taskState.domain === "setup"
   ) {
+    if (taskState.currentStep === "ready_to_configure_setup") {
+      return {
+        kind: "restaurant_setup",
+        step: "ready_to_configure_setup",
+        topic: "operations",
+      };
+    }
+
     const setupScope =
       typeof taskState.collectedFacts.setupScope === "string"
         ? taskState.collectedFacts.setupScope
