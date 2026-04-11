@@ -2672,15 +2672,25 @@ export default function StaffDayPlannerPage() {
                           title="Applica solo la bozza Nora suggerita per questo reparto"
                         >
                           <Zap className="h-4 w-4" />
-                          {noraFocusDeptId === deptId
-                            ? noraAssist.plannerReady
-                              ? "Chiudi review Nora"
-                              : "Riprendi review Nora"
-                            : noraAssist.plannerReady
-                            ? noraAssist.needed > noraAssist.entries.length
-                              ? "Chiudi parte pronta Nora"
-                              : "Chiudi review Nora"
-                            : "Apri review Nora"}
+                          {(() => {
+                            const preview = buildNoraApplyPreview(deptId);
+                            if (preview?.confirmCount) {
+                              return noraFocusDeptId === deptId
+                                ? "Conferma righe Nora"
+                                : "Apri conferme Nora";
+                            }
+                            if (noraFocusDeptId === deptId) {
+                              return noraAssist.plannerReady
+                                ? "Chiudi review Nora"
+                                : "Riprendi review Nora";
+                            }
+                            if (noraAssist.plannerReady) {
+                              return noraAssist.needed > noraAssist.entries.length
+                                ? "Chiudi parte pronta Nora"
+                                : "Chiudi review Nora";
+                            }
+                            return "Apri review Nora";
+                          })()}
                         </button>
                       ) : null}
 
