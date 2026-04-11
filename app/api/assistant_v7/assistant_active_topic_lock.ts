@@ -89,6 +89,11 @@ export function detectActiveTopicFollowUp(args: {
 
   if (
     activeFlowType === "create_reservation" ||
+    activeFlowType === "confirm_reservation_update" ||
+    activeFlowType === "select_reservation_to_modify" ||
+    activeFlowType === "confirm_reservation_cancel" ||
+    activeFlowType === "select_reservation_to_cancel" ||
+    activeFlowType === "confirm_reservation_duplicate_create" ||
     parsedType === "create_reservation" ||
     (topic === "reservations" &&
       (/^\bdomani\b$/i.test(currentText) || /^(si|sì)$/i.test(currentText)))
