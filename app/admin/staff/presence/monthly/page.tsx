@@ -253,7 +253,11 @@ async function shareWhatsappFromPdf(node: HTMLElement, month: string) {
   const text = encodeURIComponent(
     `Report presenze staff ${month} pronto. Il PDF e stato scaricato sul dispositivo per l'invio.`,
   );
-  window.open(`https://wa.me/?text=${text}`, "_blank", "noopener,noreferrer");
+  window.open(
+    `https://api.whatsapp.com/send?text=${text}`,
+    "_blank",
+    "noopener,noreferrer",
+  );
 }
 
 export default function StaffPresenceMonthlyPage() {
