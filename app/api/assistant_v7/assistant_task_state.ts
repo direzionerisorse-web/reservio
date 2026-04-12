@@ -1852,6 +1852,95 @@ function buildRestaurantSetupContinuationAnswer(taskState: NoraTaskStateV1): str
     }
   }
 
+  if (summary === "sale e tavoli") {
+    const areasTablesDraft =
+      taskState.collectedFacts.setupAreasTablesDraft &&
+      typeof taskState.collectedFacts.setupAreasTablesDraft === "object" &&
+      !Array.isArray(taskState.collectedFacts.setupAreasTablesDraft)
+        ? (taskState.collectedFacts.setupAreasTablesDraft as Record<string, unknown>)
+        : null;
+    const areaNames = Array.isArray(areasTablesDraft?.areaNames)
+      ? (areasTablesDraft.areaNames as unknown[]).map((x) => String(x || "").trim()).filter(Boolean)
+      : [];
+    const numberingMode = String(areasTablesDraft?.numberingMode || "").trim();
+    const draftLead = [
+      areaNames.length ? `aree ${areaNames.join(", ")}` : "",
+      numberingMode === "existing"
+        ? "numerazione gia esistente"
+        : numberingMode === "from_scratch"
+          ? "numerazione da impostare da zero"
+          : "",
+    ]
+      .filter(Boolean)
+      .join(", ");
+
+    if (taskState.nextUsefulAction.kind === "ask" && draftLead) {
+      return [lead, restaurantLead, pageLead, `Per ora ho gia ${draftLead}.`, taskState.nextUsefulAction.label]
+        .filter(Boolean)
+        .join(" ");
+    }
+  }
+
+  if (summary === "orari e prenotazioni") {
+    const bookingRulesDraft =
+      taskState.collectedFacts.setupBookingRulesDraft &&
+      typeof taskState.collectedFacts.setupBookingRulesDraft === "object" &&
+      !Array.isArray(taskState.collectedFacts.setupBookingRulesDraft)
+        ? (taskState.collectedFacts.setupBookingRulesDraft as Record<string, unknown>)
+        : null;
+    const lunchHours = String(bookingRulesDraft?.lunchHours || "").trim();
+    const dinnerHours = String(bookingRulesDraft?.dinnerHours || "").trim();
+    const slotMinutes =
+      typeof bookingRulesDraft?.slotMinutes === "number"
+        ? bookingRulesDraft.slotMinutes
+        : 0;
+    const durationMinutes =
+      typeof bookingRulesDraft?.durationMinutes === "number"
+        ? bookingRulesDraft.durationMinutes
+        : 0;
+    const draftLead = [
+      lunchHours ? `pranzo ${lunchHours}` : "",
+      dinnerHours ? `cena ${dinnerHours}` : "",
+      slotMinutes > 0 ? `slot ogni ${slotMinutes} minuti` : "",
+      durationMinutes > 0 ? `durata ${durationMinutes} minuti` : "",
+    ]
+      .filter(Boolean)
+      .join(", ");
+
+    if (taskState.nextUsefulAction.kind === "ask" && draftLead) {
+      return [lead, restaurantLead, pageLead, `Per ora ho gia ${draftLead}.`, taskState.nextUsefulAction.label]
+        .filter(Boolean)
+        .join(" ");
+    }
+  }
+
+  if (summary === "team e accessi") {
+    const teamAccessDraft =
+      taskState.collectedFacts.setupTeamAccessDraft &&
+      typeof taskState.collectedFacts.setupTeamAccessDraft === "object" &&
+      !Array.isArray(taskState.collectedFacts.setupTeamAccessDraft)
+        ? (taskState.collectedFacts.setupTeamAccessDraft as Record<string, unknown>)
+        : null;
+    const roles = Array.isArray(teamAccessDraft?.roles)
+      ? (teamAccessDraft.roles as unknown[]).map((x) => String(x || "").trim()).filter(Boolean)
+      : [];
+    const inviteChannels = Array.isArray(teamAccessDraft?.inviteChannels)
+      ? (teamAccessDraft.inviteChannels as unknown[]).map((x) => String(x || "").trim()).filter(Boolean)
+      : [];
+    const draftLead = [
+      roles.length ? `ruoli ${roles.join(", ")}` : "",
+      inviteChannels.length ? `inviti via ${inviteChannels.join(", ")}` : "",
+    ]
+      .filter(Boolean)
+      .join(", ");
+
+    if (taskState.nextUsefulAction.kind === "ask" && draftLead) {
+      return [lead, restaurantLead, pageLead, `Per ora ho gia ${draftLead}.`, taskState.nextUsefulAction.label]
+        .filter(Boolean)
+        .join(" ");
+    }
+  }
+
   if (taskState.nextUsefulAction.kind === "ask") {
     return [lead, restaurantLead, pageLead, taskState.nextUsefulAction.label]
       .filter(Boolean)
