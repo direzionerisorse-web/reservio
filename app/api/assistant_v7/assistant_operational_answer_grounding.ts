@@ -544,9 +544,16 @@ function buildModuleContextLine(uiContext?: AssistantUiContext | null) {
     if (value === "cockpit_live") return "Cockpit Live";
     if (value === "reservations" || value === "prenotazioni") return "Prenotazioni";
     if (value === "tables" || value === "tavoli") return "Tavoli";
+    if (value === "floorplan" || value === "table_management") return "Mappa tavoli";
     if (value === "calendar" || value === "calendario") return "Calendario";
     if (value === "checkin") return "Check-in";
     if (value === "events") return "Eventi";
+    if (value === "reservation_form") return "Scheda prenotazione";
+    if (value === "staff_hub") return "Hub staff";
+    if (value === "haccp") return "HACCP";
+    if (value === "director") return "Director";
+    if (value === "docs") return "Manuale operativo";
+    if (value === "setup") return "Impostazioni iniziali";
     return value.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
   };
 

@@ -10,11 +10,33 @@ export type TaskStateContinuationBias = {
 };
 
 function buildTaskStatePromptBlock(taskState: NoraTaskStateV1) {
-  const humanizeUi = (value: string) =>
-    String(value || "")
-      .replace(/[_-]+/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
+  const humanizeUi = (value: string) => {
+    const normalized = String(value || "").trim().toLowerCase();
+    if (!normalized) return "";
+    if (normalized === "staff_schedule" || normalized === "admin__staff__schedule") {
+      return "Turni staff";
+    }
+    if (normalized === "service_start") return "Inizio Servizio";
+    if (normalized === "service_end") return "Fine Servizio";
+    if (normalized === "cockpit_live") return "Cockpit Live";
+    if (normalized === "reservations" || normalized === "prenotazioni") {
+      return "Prenotazioni";
+    }
+    if (normalized === "tables" || normalized === "tavoli") return "Tavoli";
+    if (normalized === "floorplan" || normalized === "table_management") {
+      return "Mappa tavoli";
+    }
+    if (normalized === "calendar" || normalized === "calendario") return "Calendario";
+    if (normalized === "checkin") return "Check-in";
+    if (normalized === "events") return "Eventi";
+    if (normalized === "reservation_form") return "Scheda prenotazione";
+    if (normalized === "staff_hub") return "Hub staff";
+    if (normalized === "haccp") return "HACCP";
+    if (normalized === "director") return "Director";
+    if (normalized === "docs") return "Manuale operativo";
+    if (normalized === "setup") return "Impostazioni iniziali";
+    return normalized.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  };
   const taskSummary =
     taskState.taskKind === "staff_planning"
       ? "task turni e copertura staff"

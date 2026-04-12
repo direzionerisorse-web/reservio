@@ -135,9 +135,18 @@ function humanizeAssistantUiLabel(input: unknown): string {
     return "Prenotazioni";
   }
   if (normalized === "tables" || normalized === "tavoli") return "Tavoli";
+  if (normalized === "floorplan" || normalized === "table_management") {
+    return "Mappa tavoli";
+  }
   if (normalized === "calendar" || normalized === "calendario") return "Calendario";
   if (normalized === "checkin") return "Check-in";
   if (normalized === "events") return "Eventi";
+  if (normalized === "reservation_form") return "Scheda prenotazione";
+  if (normalized === "staff_hub") return "Hub staff";
+  if (normalized === "haccp") return "HACCP";
+  if (normalized === "director") return "Director";
+  if (normalized === "docs") return "Manuale operativo";
+  if (normalized === "setup") return "Impostazioni iniziali";
 
   return raw
     .replace(/[_-]+/g, " ")
