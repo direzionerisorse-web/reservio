@@ -342,7 +342,7 @@ export function readTaskState(activeFlow?: ActiveFlow | null): NoraTaskStateV1 |
     nextUsefulAction:
       sanitizeNextUsefulAction((raw as Record<string, unknown>).nextUsefulAction) || {
         kind: "hold",
-        label: "Mantieni il task aperto senza fare switch di dominio.",
+        label: "Mantieni il filo aperto senza cambiare argomento.",
         payload: {},
       },
     antiCollisionHints: sanitizeAntiCollisionHints(
@@ -646,8 +646,8 @@ function buildNextUsefulActionFromAgenda(
           : setupScope === "areas_tables"
             ? "Chiudi sale e tavoli e passa agli orari prenotabili, cosi il calendario apre su una base pulita. Se serve, rifinisci l'anagrafica."
             : setupScope === "booking_rules"
-              ? "Chiudi orari e prenotazioni e passa a sale e tavoli, cosi la prenotazione si appoggia a una sala gia leggibile. Se serve, rifinisci l'anagrafica."
-              : "Consolida il blocco setup corrente e porta il locale al prossimo blocco strutturale utile.",
+            ? "Chiudi orari e prenotazioni e passa a sale e tavoli, cosi la prenotazione si appoggia a una sala gia leggibile. Se serve, rifinisci l'anagrafica."
+              : "Chiudi bene questo pezzo di setup e porta il locale al passo utile dopo.",
       payload: {
         domain: "restaurant_setup",
         setupScope: setupScope || undefined,
@@ -657,7 +657,7 @@ function buildNextUsefulActionFromAgenda(
 
   return {
     kind: "hold",
-    label: "Mantieni il task aperto senza cambiare dominio operativo.",
+    label: "Mantieni il filo aperto senza cambiare argomento operativo.",
     payload: {},
   };
 }
@@ -673,7 +673,7 @@ function buildAntiCollisionHints(taskKind: NoraTaskKind): NoraTaskAntiCollisionH
         "meta_capability_detour",
       ],
       why: [
-        "Il task aperto richiede continuita operativa sui turni.",
+        "Il filo aperto richiede continuita operativa sui turni.",
         "Un follow-up breve coerente non deve deviare su docs o prenotazioni.",
       ],
     };
@@ -683,7 +683,7 @@ function buildAntiCollisionHints(taskKind: NoraTaskKind): NoraTaskAntiCollisionH
     return {
       protectedDomains: ["restaurant_setup"],
       blockedInterpretations: ["docs_lookup", "generic_booking_flow"],
-      why: ["Il task aperto riguarda la configurazione strutturale del locale."],
+      why: ["Il filo aperto riguarda la base del locale da rendere operativa."],
     };
   }
 

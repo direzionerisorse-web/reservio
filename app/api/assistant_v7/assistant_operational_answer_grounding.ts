@@ -570,11 +570,11 @@ function buildModuleContextLine(uiContext?: AssistantUiContext | null) {
   }
 
   if (moduleKey) {
-    return `Contesto attuale: ${humanize(moduleKey)}. La priorità va letta dentro questo modulo operativo.`;
+    return `Contesto attuale: ${humanize(moduleKey)}. La priorità va letta dentro questo punto di lavoro.`;
   }
 
   if (pageKey) {
-    return `Contesto attuale: ${humanize(pageKey)}. La priorità va letta dentro questo punto operativo.`;
+    return `Contesto attuale: ${humanize(pageKey)}. La priorità va letta dentro questo punto di lavoro.`;
   }
 
   return null;

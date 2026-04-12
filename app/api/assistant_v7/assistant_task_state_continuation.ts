@@ -39,12 +39,12 @@ function buildTaskStatePromptBlock(taskState: NoraTaskStateV1) {
   };
   const taskSummary =
     taskState.taskKind === "staff_planning"
-      ? "task turni e copertura staff"
+      ? "lavoro aperto su turni e copertura staff"
       : taskState.taskKind === "restaurant_setup"
-        ? "task setup ristorante"
+        ? "lavoro aperto su setup ristorante"
         : taskState.taskKind === "staff_add_member"
-          ? "task inserimento membro staff"
-          : "task operativo aperto";
+          ? "lavoro aperto su inserimento membro staff"
+          : "lavoro operativo aperto";
 
   const currentStep = String(taskState.currentStep || "").trim();
   const nextAction = String(taskState.nextUsefulAction.label || "").trim();
@@ -58,15 +58,15 @@ function buildTaskStatePromptBlock(taskState: NoraTaskStateV1) {
 
   return [
     "CONTINUITA_TASK_STATE_ATTIVO:",
-    `- task_aperto: ${taskSummary}`,
+    `- lavoro_aperto: ${taskSummary}`,
     currentStep ? `- step_corrente: ${currentStep}` : "",
     nextAction ? `- prossimo_passo_utile: ${nextAction}` : "",
     docTitle ? `- pagina_reale_aperta: ${docTitle}` : "",
     !docTitle && pageLabel ? `- pagina_reale_aperta: ${pageLabel}` : "",
-    "- Il task state aperto va trattato come vincolo forte di continuità.",
+    "- Il filo gia aperto va trattato come vincolo forte di continuità.",
     "- Non tornare a risposta generica, docs o panoramica piatta se il task è ancora vivo.",
-    "- Rispondi come prosecuzione del task operativo già aperto.",
-    "- Mantieni priorità e prossima azione coerenti con il task state attivo.",
+    "- Rispondi come prosecuzione del lavoro operativo gia aperto.",
+    "- Mantieni priorità e prossima azione coerenti con il filo attivo.",
     docTitle
       ? "- Se la pagina reale aperta basta gia a capire dove lavorare, usa quel nome e aiuta dentro quel punto."
       : "",
@@ -79,7 +79,7 @@ function buildTaskStatePromptBlock(taskState: NoraTaskStateV1) {
 function buildTaskStateShapingLead(taskState: NoraTaskStateV1) {
   const nextAction = String(taskState.nextUsefulAction.label || "").trim();
   const nextActionLead = nextAction
-    ? `Restiamo sul task gia aperto: ${nextAction}`
+    ? `Restiamo sul filo gia aperto: ${nextAction}`
     : "";
   const currentStep = String(taskState.currentStep || "").trim();
 
@@ -99,9 +99,9 @@ function buildTaskStateShapingLead(taskState: NoraTaskStateV1) {
       return "Restiamo sul setup gia avviato e accompagniamo il locale al blocco dopo.";
     }
 
-    return (
-      nextActionLead ||
-      "Restando sul setup già aperto, chiudiamo il blocco operativo giusto."
+      return (
+        nextActionLead ||
+      "Restando sul setup gia aperto, chiudiamo il pezzo giusto."
     );
   }
 
@@ -114,7 +114,7 @@ function buildTaskStateShapingLead(taskState: NoraTaskStateV1) {
 
   return (
     nextActionLead ||
-    "Restando sul task operativo già aperto, chiudiamo il prossimo passo utile."
+    "Restando sul lavoro operativo gia aperto, chiudiamo il prossimo passo utile."
   );
 }
 
