@@ -409,6 +409,22 @@ function hasCompleteSetupIdentityDraft(draft: SetupIdentityDraft) {
   return !!(draft.displayName && (draft.phone || draft.email) && draft.address);
 }
 
+function didSetupIdentityDraftProgress(args: {
+  previous: SetupIdentityDraft;
+  current: SetupIdentityDraft;
+}) {
+  return (
+    String(args.previous.displayName || "").trim() !==
+      String(args.current.displayName || "").trim() ||
+    String(args.previous.phone || "").trim() !==
+      String(args.current.phone || "").trim() ||
+    String(args.previous.email || "").trim() !==
+      String(args.current.email || "").trim() ||
+    String(args.previous.address || "").trim() !==
+      String(args.current.address || "").trim()
+  );
+}
+
 function buildRestaurantSetupIdentityDraftReply(draft: SetupIdentityDraft) {
   const lines = ["Va bene. Per adesso te la scrivo cosi:"];
 
@@ -1530,6 +1546,10 @@ export function detectTaskAgendaDecision(args: {
       existingAgenda.step === "awaiting_setup_identity" &&
       (/\b(nome|indirizzo|contatti|telefono|email|locale)\b/.test(text) ||
         /\b(scrivi|scrivimi|me li scrivi|mettili giu|mettimi giu)\b/.test(text) ||
+        didSetupIdentityDraftProgress({
+          previous: existingIdentityDraft,
+          current: currentIdentityDraft,
+        }) ||
         /^\bok\b$/.test(text) ||
         /^\bperfetto\b$/.test(text))
     ) {
