@@ -519,7 +519,18 @@ function buildPendingQuestionsFromAgenda(
         {
           key: "setup_booking_rules",
           question:
-            "Quali fasce vuoi aprire alle prenotazioni e ci sono regole base su durata tavolo, capienza, chiusure o blocchi?",
+            "Quali orari veri vuoi aprire alle prenotazioni, con quali slot, e ci sono regole base su durata tavolo, capienza, chiusure o blocchi?",
+          required: true,
+        },
+      ];
+    }
+
+    if (agenda.step === "awaiting_setup_team_access") {
+      return [
+        {
+          key: "setup_team_access",
+          question:
+            "Chi deve poter usare WePAX, con quale ruolo, e quali contatti usi per invitarlo? Qui parliamo di accessi al sistema, non dello staff del turno.",
           required: true,
         },
       ];
@@ -532,10 +543,12 @@ function buildPendingQuestionsFromAgenda(
       setupScope === "identity"
         ? "Adesso chiudiamo sale e tavoli oppure orari e prenotazioni? Se vuoi, partiamo dalla mappa sala."
         : setupScope === "areas_tables"
-          ? "Adesso chiudiamo orari e prenotazioni oppure rifiniamo l'anagrafica locale? Se vuoi, partiamo dalle fasce prenotabili."
+          ? "Adesso chiudiamo orari e prenotazioni oppure team e accessi? Se vuoi, partiamo dagli slot prenotabili."
           : setupScope === "booking_rules"
-            ? "Adesso chiudiamo sale e tavoli oppure rifiniamo l'anagrafica locale? Se vuoi, partiamo dalla mappa sala."
-            : "Quale blocco vuoi chiudere adesso: anagrafica locale, sale e tavoli oppure orari e prenotazioni?";
+            ? "Adesso chiudiamo team e accessi oppure sale e tavoli? Se vuoi, partiamo da chi deve usare il sistema."
+            : setupScope === "team_access"
+              ? "Adesso chiudiamo orari e prenotazioni oppure sale e tavoli? Se vuoi, partiamo dagli slot prenotabili."
+              : "Quale blocco vuoi chiudere adesso: anagrafica locale, sale e tavoli, orari e prenotazioni oppure team e accessi?";
 
     return [
       {
@@ -635,6 +648,8 @@ function buildNextUsefulActionFromAgenda(
           ? "areas_tables"
           : agenda.step === "awaiting_setup_booking_rules"
             ? "booking_rules"
+            : agenda.step === "awaiting_setup_team_access"
+              ? "team_access"
             : typeof collectedFacts?.setupScope === "string"
               ? collectedFacts.setupScope
               : null;
@@ -645,9 +660,11 @@ function buildNextUsefulActionFromAgenda(
         setupScope === "identity"
           ? "Chiudi l'anagrafica e passa subito a sale e tavoli, cosi la sala ha una base pronta da usare. In alternativa passa agli orari prenotabili."
           : setupScope === "areas_tables"
-            ? "Chiudi sale e tavoli e passa agli orari prenotabili, cosi il calendario apre su una base pulita. Se serve, rifinisci l'anagrafica."
+            ? "Chiudi sale e tavoli e passa agli orari prenotabili, cosi il calendario apre su una base pulita. Se serve, chiudi anche team e accessi."
             : setupScope === "booking_rules"
-            ? "Chiudi orari e prenotazioni e passa a sale e tavoli, cosi la prenotazione si appoggia a una sala gia leggibile. Se serve, rifinisci l'anagrafica."
+            ? "Chiudi orari e prenotazioni e passa a team e accessi oppure sale e tavoli, cosi il locale e pronto sia per lavorare sia per far entrare le persone giuste nel sistema."
+            : setupScope === "team_access"
+              ? "Chiudi team e accessi e passa a orari e prenotazioni oppure sale e tavoli. Qui stai decidendo chi puo usare WePAX, non lo staff operativo del turno."
               : "Chiudi bene questo pezzo di setup e porta il locale al passo utile dopo.",
       payload: {
         domain: "restaurant_setup",
@@ -767,6 +784,8 @@ export function inferAgendaFromTaskState(
             ? "awaiting_setup_areas_tables"
             : setupScope === "booking_rules"
               ? "awaiting_setup_booking_rules"
+              : setupScope === "team_access"
+                ? "awaiting_setup_team_access"
               : (safeText(taskState.currentStep, 120) as TaskAgenda["step"]) ||
                 "awaiting_setup_scope",
       topic: "operations",
@@ -816,6 +835,8 @@ export function buildTaskStateFromAgenda(args: {
             ? "areas_tables"
             : agenda.step === "awaiting_setup_booking_rules"
               ? "booking_rules"
+              : agenda.step === "awaiting_setup_team_access"
+                ? "team_access"
               : existingFacts.setupScope
         : existingFacts.setupScope,
     setupIdentityDraft:
@@ -1511,6 +1532,7 @@ function buildRestaurantSetupStateSummary(taskState: NoraTaskStateV1): string {
   if (scope === "identity") return "anagrafica locale";
   if (scope === "areas_tables") return "sale e tavoli";
   if (scope === "booking_rules") return "orari e prenotazioni";
+  if (scope === "team_access") return "team e accessi";
   return "impostazioni iniziali";
 }
 
@@ -1566,6 +1588,10 @@ function buildRestaurantSetupContinuationLead(args: {
       return "Orari e prenotazioni hanno gia una base chiara, quindi possiamo portare avanti il setup dal pezzo dopo.";
     }
 
+    if (args.summary === "team e accessi") {
+      return "Team e accessi hanno gia una base chiara, quindi possiamo portare avanti il setup dal pezzo dopo.";
+    }
+
     return "Questo pezzo del setup e gia a posto, quindi andiamo avanti dal passo dopo.";
   }
 
@@ -1579,6 +1605,10 @@ function buildRestaurantSetupContinuationLead(args: {
 
   if (args.summary === "orari e prenotazioni") {
     return "Siamo ancora su orari e prenotazioni, cosi chiudiamo bene la base del calendario.";
+  }
+
+  if (args.summary === "team e accessi") {
+    return "Siamo ancora su team e accessi, cosi chiudiamo bene chi puo usare WePAX senza confonderlo con lo staff del turno.";
   }
 
   return `Siamo ancora su ${args.summary}, cosi chiudiamo bene questo pezzo prima di spostarci.`;

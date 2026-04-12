@@ -37,6 +37,7 @@ export type TaskAgendaStep =
   | "awaiting_setup_identity"
   | "awaiting_setup_areas_tables"
   | "awaiting_setup_booking_rules"
+  | "awaiting_setup_team_access"
   | "ready_to_configure_setup";
 
 export type TaskAgenda = {
@@ -101,6 +102,7 @@ function getTaskAgenda(activeFlow?: ActiveFlow | null): TaskAgenda | null {
       "awaiting_setup_identity",
       "awaiting_setup_areas_tables",
       "awaiting_setup_booking_rules",
+      "awaiting_setup_team_access",
       "ready_to_configure_setup",
     ].includes(step) ||
     !["staff", "reservations", "operations"].includes(topic)
@@ -259,7 +261,7 @@ function isRestaurantSetupInitial(text: string) {
 
 function readRestaurantSetupScope(
   text: string,
-): "identity" | "areas_tables" | "booking_rules" | "staff" | null {
+): "identity" | "areas_tables" | "booking_rules" | "team_access" | "staff" | null {
   if (
     /\b(anagrafica|locale|ristorante|dati del locale|dati locale|informazioni del locale)\b/.test(
       text,
@@ -284,6 +286,14 @@ function readRestaurantSetupScope(
     return "booking_rules";
   }
 
+  if (
+    /\b(team|accessi|ruoli|permessi|inviti|invitati|chi puo usare|chi puo' usare|chi usa il sistema|utenti|account)\b/.test(
+      text,
+    )
+  ) {
+    return "team_access";
+  }
+
   if (/\bstaff\b/.test(text)) {
     return "staff";
   }
@@ -292,7 +302,7 @@ function readRestaurantSetupScope(
 }
 
 function buildRestaurantSetupScopeReply(
-  scope: "identity" | "areas_tables" | "booking_rules" | "staff",
+  scope: "identity" | "areas_tables" | "booking_rules" | "team_access" | "staff",
 ) {
   switch (scope) {
     case "identity":
@@ -300,7 +310,9 @@ function buildRestaurantSetupScopeReply(
     case "areas_tables":
       return 'Perfetto. Partiamo da sale e tavoli. Chiudiamo prima la struttura base che ti serve per lavorare: quante aree vuoi tenere separate, come le chiami e se dentro ogni area la numerazione tavoli esiste gia oppure la impostiamo da zero. Per esempio: "sala interna, veranda e dehors; tavoli numerati da zero".';
     case "booking_rules":
-      return 'Perfetto. Partiamo da orari e prenotazioni. Chiudiamo prima la base che ti rende operativo: fasce prenotabili, eventuale chiusura e regole semplici su durata tavolo, capienza o blocchi. Per esempio: "pranzo 12:30-14:30, cena 19:30-22:30, durata standard 2 ore".';
+      return 'Perfetto. Partiamo da orari e prenotazioni. Chiudiamo prima la base che ti rende operativo: orari reali, slot prenotabili e regole semplici su durata tavolo, capienza o blocchi. Per esempio: "pranzo 12:30-14:30 ogni 15 minuti, cena 19:30-22:30 ogni 30 minuti, durata standard 2 ore".';
+    case "team_access":
+      return 'Perfetto. Partiamo da team e accessi. Qui non parliamo dello staff di sala o cucina, ma di chi puo usare WePAX: chi inviti, con quale ruolo e quali contatti usi per farlo entrare. Per esempio: "titolare, manager di sala e amministrazione; inviti via mail".';
     case "staff":
       return "Va bene. Se vuoi lavorare sul setup staff ti porto sui turni e sull'organizzazione squadra, non sulle impostazioni iniziali del locale. Dimmi se vuoi aprire quel ramo.";
     default:
@@ -435,7 +447,11 @@ function buildRestaurantSetupAreasTablesReply() {
 }
 
 function buildRestaurantSetupBookingRulesReply() {
-  return 'Perfetto. Restiamo su orari e prenotazioni. Mi dici solo la base che ti serve per aprire bene: fasce prenotabili, eventuale chiusura e se vuoi regole standard o piu rigide su durata, capienza o blocchi. Se vuoi puoi scrivermela cosi: "pranzo 12-15, cena 19-23, durata 2 ore, max 6 per tavolo".';
+  return 'Perfetto. Restiamo su orari e prenotazioni. Mi dici solo la base che ti serve per aprire bene: orari veri, slot prenotabili e se vuoi regole standard o piu rigide su durata, capienza o blocchi. Se vuoi puoi scrivermela cosi: "pranzo 12-15 ogni 15 minuti, cena 19-23 ogni 30 minuti, durata 2 ore, max 6 per tavolo".';
+}
+
+function buildRestaurantSetupTeamAccessReply() {
+  return 'Perfetto. Restiamo su team e accessi. Qui chiudiamo chi puo usare WePAX, non lo staff operativo del turno. Mi servono i ruoli da invitare, i contatti da usare per l\'invito e se qualcuno deve vedere tutto oppure solo il suo pezzo. Se vuoi puoi scrivermelo cosi: "titolare e manager tutto; sala solo prenotazioni; amministrazione solo anagrafica e report".';
 }
 
 function buildRestaurantSetupReadyReply(
@@ -454,6 +470,10 @@ function buildRestaurantSetupReadyReply(
 
   if (effectiveScope === "booking_rules") {
     return "Perfetto. Le regole base di orari e prenotazioni sono impostate. Adesso il passo piu naturale e chiudere sale e tavoli, cosi la prenotazione si appoggia a una sala gia leggibile. Se serve, rifiniamo prima l'anagrafica.";
+  }
+
+  if (effectiveScope === "team_access") {
+    return "Perfetto. Team e accessi sono piu chiari. Adesso il passo piu naturale e chiudere orari e prenotazioni oppure sale e tavoli, cosi il locale diventa davvero operativo. Se serve, rifiniamo prima l'anagrafica.";
   }
 
   return "Perfetto. Questa base del setup e chiara. Dimmi quale pezzo vuoi chiudere subito dopo.";
@@ -1511,7 +1531,9 @@ export function detectTaskAgendaDecision(args: {
               ? "awaiting_setup_identity"
               : setupScope === "areas_tables"
                 ? "awaiting_setup_areas_tables"
-                : "awaiting_setup_booking_rules",
+                : setupScope === "booking_rules"
+                  ? "awaiting_setup_booking_rules"
+                  : "awaiting_setup_team_access",
           topic: "operations",
         },
         answer: buildRestaurantSetupScopeReply(setupScope),
@@ -1596,6 +1618,25 @@ export function detectTaskAgendaDecision(args: {
     }
 
     if (
+      existingAgenda.step === "awaiting_setup_team_access" &&
+      (/\b(team|accessi|ruoli|permessi|inviti|invitati|utenti|account|mail)\b/.test(text) ||
+        /\b(continua|vai avanti|passiamo|proseguiamo)\b/.test(text) ||
+        /^\bok\b$/.test(text) ||
+        /^\bperfetto\b$/.test(text))
+    ) {
+      return {
+        detected: true,
+        agenda: {
+          ...existingAgenda,
+          step: "ready_to_configure_setup",
+        },
+        answer: buildRestaurantSetupTeamAccessReply(),
+        activeFlowType: "generic_operational_support",
+        reason: "restaurant_setup_team_access_consumed",
+      };
+    }
+
+    if (
       existingAgenda.step === "ready_to_configure_setup" &&
       (setupScope ||
         /\b(adesso|poi|dopo|passiamo|partiamo|iniziamo|apriamo|chiudiamo|prossimo|continua|vai avanti)\b/.test(
@@ -1613,8 +1654,10 @@ export function detectTaskAgendaDecision(args: {
                   setupScope === "identity"
                     ? "awaiting_setup_identity"
                     : setupScope === "areas_tables"
-                      ? "awaiting_setup_areas_tables"
-                      : "awaiting_setup_booking_rules",
+                    ? "awaiting_setup_areas_tables"
+                    : setupScope === "booking_rules"
+                      ? "awaiting_setup_booking_rules"
+                      : "awaiting_setup_team_access",
               }
             : existingAgenda,
         answer: buildRestaurantSetupReadyReply(
