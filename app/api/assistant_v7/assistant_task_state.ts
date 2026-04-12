@@ -396,8 +396,9 @@ function buildPendingQuestionsFromAgenda(
       const phone = String(setupIdentityDraft?.phone || "").trim();
       const email = String(setupIdentityDraft?.email || "").trim();
       const address = String(setupIdentityDraft?.address || "").trim();
+      const hasContact = !!(phone || email);
 
-      if (displayName && (phone || email) && !address) {
+      if (displayName && hasContact && !address) {
         return [
           {
             key: "setup_identity",
@@ -407,7 +408,7 @@ function buildPendingQuestionsFromAgenda(
         ];
       }
 
-      if (!displayName && (phone || email || address)) {
+      if (!displayName && hasContact && address) {
         return [
           {
             key: "setup_identity",
@@ -417,11 +418,41 @@ function buildPendingQuestionsFromAgenda(
         ];
       }
 
-      if (displayName && !phone && !email) {
+      if (displayName && !hasContact && address) {
         return [
           {
             key: "setup_identity",
             question: "Mi manca almeno un contatto operativo tra telefono ed email.",
+            required: true,
+          },
+        ];
+      }
+
+      if (displayName && !hasContact && !address) {
+        return [
+          {
+            key: "setup_identity",
+            question: "Mi manca almeno un contatto operativo tra telefono ed email e l'indirizzo completo.",
+            required: true,
+          },
+        ];
+      }
+
+      if (!displayName && hasContact && !address) {
+        return [
+          {
+            key: "setup_identity",
+            question: "Mi mancano il nome visibile del locale e l'indirizzo completo.",
+            required: true,
+          },
+        ];
+      }
+
+      if (!displayName && !hasContact && address) {
+        return [
+          {
+            key: "setup_identity",
+            question: "Mi mancano il nome visibile del locale e almeno un contatto operativo.",
             required: true,
           },
         ];
@@ -1552,11 +1583,11 @@ function buildRestaurantSetupContinuationAnswer(taskState: NoraTaskStateV1): str
 
     if (taskState.nextUsefulAction.kind === "ask") {
       if (draftLead && !address) {
-        return `${lead} Per adesso ho gia ${draftLead}. ${taskState.nextUsefulAction.label}`;
+        return `${lead} Ho gia ${draftLead}. ${taskState.nextUsefulAction.label}`;
       }
 
       if (draftLead) {
-        return `${lead} Per adesso ho gia ${draftLead}. ${taskState.nextUsefulAction.label}`;
+        return `${lead} Ho gia ${draftLead}. ${taskState.nextUsefulAction.label}`;
       }
     }
   }

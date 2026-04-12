@@ -409,6 +409,43 @@ function hasCompleteSetupIdentityDraft(draft: SetupIdentityDraft) {
   return !!(draft.displayName && (draft.phone || draft.email) && draft.address);
 }
 
+function buildSetupIdentityMissingLine(draft: SetupIdentityDraft) {
+  const missingName = !String(draft.displayName || "").trim();
+  const missingContact =
+    !String(draft.phone || "").trim() && !String(draft.email || "").trim();
+  const missingAddress = !String(draft.address || "").trim();
+
+  if (missingName && missingContact && missingAddress) {
+    return "Mi servono nome visibile del locale, almeno un contatto operativo e indirizzo completo.";
+  }
+
+  if (!missingName && !missingContact && missingAddress) {
+    return "Mi manca solo l'indirizzo completo e chiudiamo l'anagrafica.";
+  }
+
+  if (!missingName && missingContact && !missingAddress) {
+    return "Mi manca solo almeno un contatto operativo tra telefono ed email.";
+  }
+
+  if (missingName && !missingContact && !missingAddress) {
+    return "Mi manca solo il nome visibile del locale.";
+  }
+
+  if (!missingName && missingContact && missingAddress) {
+    return "Mi manca almeno un contatto operativo e l'indirizzo completo.";
+  }
+
+  if (missingName && !missingContact && missingAddress) {
+    return "Mi mancano il nome visibile del locale e l'indirizzo completo.";
+  }
+
+  if (missingName && missingContact && !missingAddress) {
+    return "Mi mancano il nome visibile del locale e almeno un contatto operativo.";
+  }
+
+  return "Così la base anagrafica è chiara. Il passo dopo sono sale e tavoli oppure orari e prenotazioni.";
+}
+
 function didSetupIdentityDraftProgress(args: {
   previous: SetupIdentityDraft;
   current: SetupIdentityDraft;
@@ -426,7 +463,13 @@ function didSetupIdentityDraftProgress(args: {
 }
 
 function buildRestaurantSetupIdentityDraftReply(draft: SetupIdentityDraft) {
-  const lines = ["Va bene. Per adesso te la scrivo cosi:"];
+  const filledCount = [draft.displayName, draft.phone || draft.email, draft.address].filter(Boolean)
+    .length;
+  const lines = [
+    filledCount <= 1
+      ? "Va bene. Intanto mi segno questo:"
+      : "Va bene. Per adesso te la scrivo cosi:",
+  ];
 
   if (draft.displayName) {
     lines.push(`- Nome locale: ${draft.displayName}`);
@@ -441,13 +484,7 @@ function buildRestaurantSetupIdentityDraftReply(draft: SetupIdentityDraft) {
     lines.push(`- Indirizzo: ${draft.address}`);
   }
 
-  if (!draft.address) {
-    lines.push("Mi manca solo l'indirizzo completo e chiudiamo l'anagrafica.");
-  } else if (!draft.displayName || (!draft.phone && !draft.email)) {
-    lines.push("Mi manca ancora un pezzo base tra nome locale e contatti operativi, poi chiudiamo l'anagrafica.");
-  } else {
-    lines.push("Così la base anagrafica è chiara. Il passo dopo sono sale e tavoli oppure orari e prenotazioni.");
-  }
+  lines.push(buildSetupIdentityMissingLine(draft));
 
   return lines.join("\n");
 }
