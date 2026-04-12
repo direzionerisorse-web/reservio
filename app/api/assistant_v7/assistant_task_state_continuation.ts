@@ -94,17 +94,14 @@ function buildTaskStateShapingLead(taskState: NoraTaskStateV1) {
 
   if (taskState.taskKind === "restaurant_setup") {
     if (currentStep === "ready_to_configure_setup" && nextAction) {
-      return `Restiamo sul setup gia avviato: ${nextAction}`;
+      return `Il setup ha gia una base chiara: ${nextAction}`;
     }
 
     if (currentStep === "ready_to_configure_setup") {
-      return "Restiamo sul setup gia avviato e accompagniamo il locale al blocco dopo.";
+      return "Il setup ha gia una base chiara, quindi accompagniamo il locale al blocco dopo.";
     }
 
-      return (
-        nextActionLead ||
-      "Restando sul setup gia aperto, chiudiamo il pezzo giusto."
-    );
+    return nextActionLead || "Siamo gia nel setup giusto: chiudiamo il pezzo che manca senza ripartire da zero.";
   }
 
   if (taskState.taskKind === "staff_add_member") {

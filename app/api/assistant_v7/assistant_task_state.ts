@@ -1751,6 +1751,41 @@ function buildRestaurantSetupRestaurantLead(taskState: NoraTaskStateV1): string 
   return displayName ? `Per ${displayName},` : "";
 }
 
+function buildRestaurantSetupContinuationLead(args: {
+  currentStep: string;
+  summary: string;
+}) {
+  if (args.currentStep === "ready_to_configure_setup") {
+    if (args.summary === "anagrafica locale") {
+      return "L'anagrafica di base e gia chiara, quindi possiamo passare al pezzo dopo senza riaprire tutto.";
+    }
+
+    if (args.summary === "sale e tavoli") {
+      return "Sale e tavoli hanno gia una base leggibile, quindi possiamo portare avanti il setup dal pezzo dopo.";
+    }
+
+    if (args.summary === "orari e prenotazioni") {
+      return "Orari e prenotazioni hanno gia una base chiara, quindi possiamo portare avanti il setup dal pezzo dopo.";
+    }
+
+    return "Questo pezzo del setup e gia a posto, quindi andiamo avanti dal passo dopo.";
+  }
+
+  if (args.summary === "anagrafica locale") {
+    return "Siamo ancora sull'anagrafica del locale, cosi chiudiamo bene la base senza mescolare altri pezzi.";
+  }
+
+  if (args.summary === "sale e tavoli") {
+    return "Siamo ancora su sale e tavoli, cosi chiudiamo bene la struttura della sala.";
+  }
+
+  if (args.summary === "orari e prenotazioni") {
+    return "Siamo ancora su orari e prenotazioni, cosi chiudiamo bene la base del calendario.";
+  }
+
+  return `Siamo ancora su ${args.summary}, cosi chiudiamo bene questo pezzo prima di spostarci.`;
+}
+
 function buildRestaurantSetupContinuationAnswer(taskState: NoraTaskStateV1): string {
   const summary = buildRestaurantSetupStateSummary(taskState);
   const pageLead = buildRestaurantSetupPageLead(taskState);
@@ -1761,16 +1796,10 @@ function buildRestaurantSetupContinuationAnswer(taskState: NoraTaskStateV1): str
     !Array.isArray(taskState.collectedFacts.setupIdentityDraft)
       ? (taskState.collectedFacts.setupIdentityDraft as Record<string, unknown>)
       : null;
-  const lead =
-    taskState.currentStep === "ready_to_configure_setup"
-      ? summary === "anagrafica locale"
-        ? "Restiamo sul setup del ristorante: l'anagrafica di base e gia a posto, quindi portiamo il locale al blocco dopo senza riaprire da zero."
-        : summary === "sale e tavoli"
-          ? "Restiamo sul setup del ristorante: sale e tavoli sono gia impostati nella base, quindi portiamo avanti il locale col blocco dopo."
-          : summary === "orari e prenotazioni"
-            ? "Restiamo sul setup del ristorante: orari e prenotazioni hanno gia una base chiara, quindi portiamo avanti il locale col blocco dopo."
-            : "Restiamo sul setup del ristorante: questo pezzo base e gia chiuso, quindi portiamo avanti il locale col blocco dopo."
-      : `Restiamo sul setup del ristorante: il blocco aperto e ${summary}, cosi chiudiamo la base operativa senza disperderci.`;
+  const lead = buildRestaurantSetupContinuationLead({
+    currentStep: taskState.currentStep,
+    summary,
+  });
 
   if (summary === "anagrafica locale" && identityDraft) {
     const displayName = String(identityDraft.displayName || "").trim();
@@ -1790,13 +1819,13 @@ function buildRestaurantSetupContinuationAnswer(taskState: NoraTaskStateV1): str
 
     if (taskState.nextUsefulAction.kind === "ask") {
       if (draftLead && !address) {
-        return [lead, restaurantLead, pageLead, `Ho gia ${draftLead}.`, taskState.nextUsefulAction.label]
+        return [lead, restaurantLead, pageLead, `Per ora ho gia ${draftLead}.`, taskState.nextUsefulAction.label]
           .filter(Boolean)
           .join(" ");
       }
 
       if (draftLead) {
-        return [lead, restaurantLead, pageLead, `Ho gia ${draftLead}.`, taskState.nextUsefulAction.label]
+        return [lead, restaurantLead, pageLead, `Per ora ho gia ${draftLead}.`, taskState.nextUsefulAction.label]
           .filter(Boolean)
           .join(" ");
       }

@@ -358,6 +358,22 @@ function isSetupIdentityResetRequest(text: string) {
   );
 }
 
+function isSetupIdentityDraftingRequest(text: string) {
+  const normalized = normalizeSetupIdentityText(text);
+  return /\b(scrivi|scrivimi|scrivili|scrivimeli|metti|mettimi|mettili|mettili giu|mettimi giu|fammi una bozza|fammi la bozza)\b/.test(
+    normalized,
+  );
+}
+
+function isSetupIdentityCorrectionRequest(text: string) {
+  const normalized = normalizeSetupIdentityText(text);
+  return (
+    /\b(intendevo|correzione|correggo|non quello|non cosi|togli|senza|lascia stare|non mettere|non segnare|solo)\b/.test(
+      normalized,
+    ) || isSetupIdentityResetRequest(text)
+  );
+}
+
 function stripSetupIdentityLeadingControl(text: string) {
   return String(text || "")
     .replace(
@@ -579,6 +595,43 @@ function buildSetupIdentityMissingLine(draft: SetupIdentityDraft) {
   return "Così la base anagrafica è chiara. Il passo dopo sono sale e tavoli oppure orari e prenotazioni.";
 }
 
+function buildSetupIdentityHelpHint(draft: SetupIdentityDraft) {
+  const missingName = !String(draft.displayName || "").trim();
+  const missingContact =
+    !String(draft.phone || "").trim() && !String(draft.email || "").trim();
+  const missingAddress = !String(draft.address || "").trim();
+
+  if (missingName && missingContact && missingAddress) {
+    return 'Se vuoi, scrivimela anche in una riga sola: "Solstitium, 339..., direzione@..., via Roma 12".';
+  }
+
+  if (!missingName && !missingContact && missingAddress) {
+    return 'Se vuoi, basta anche solo l\'indirizzo in una riga: "via Roma 12, Napoli".';
+  }
+
+  if (!missingName && missingContact && !missingAddress) {
+    return "Se vuoi, basta anche solo un telefono oppure una mail.";
+  }
+
+  if (missingName && !missingContact && !missingAddress) {
+    return "Se vuoi, basta anche solo il nome visibile che vuoi far trovare ai clienti.";
+  }
+
+  if (!missingName && missingContact && missingAddress) {
+    return 'Se vuoi, puoi mandarmi contatto e indirizzo in una riga sola: "339..., via Roma 12".';
+  }
+
+  if (missingName && !missingContact && missingAddress) {
+    return 'Se vuoi, puoi mandarmi nome e indirizzo in una riga sola: "Solstitium, via Roma 12".';
+  }
+
+  if (missingName && missingContact && !missingAddress) {
+    return 'Se vuoi, puoi mandarmi nome e contatto in una riga sola: "Solstitium, 339...".';
+  }
+
+  return "";
+}
+
 function didSetupIdentityDraftProgress(args: {
   previous: SetupIdentityDraft;
   current: SetupIdentityDraft;
@@ -595,13 +648,24 @@ function didSetupIdentityDraftProgress(args: {
   );
 }
 
-function buildRestaurantSetupIdentityDraftReply(draft: SetupIdentityDraft) {
+function buildRestaurantSetupIdentityDraftReply(args: {
+  text?: string | null;
+  draft: SetupIdentityDraft;
+}) {
+  const draft = args.draft;
   const filledCount = [draft.displayName, draft.phone || draft.email, draft.address].filter(Boolean)
     .length;
+  const sourceText = String(args.text || "").trim();
   const lines = [
-    filledCount <= 1
-      ? "Va bene. Intanto mi segno questo:"
-      : "Va bene. Per adesso te la scrivo cosi:",
+    isSetupIdentityResetRequest(sourceText)
+      ? "Va bene, ripartiamo puliti sull'anagrafica:"
+      : isSetupIdentityCorrectionRequest(sourceText)
+        ? "Va bene, aggiorno l'anagrafica cosi:"
+        : isSetupIdentityDraftingRequest(sourceText)
+          ? "Certo, te la metto giu cosi:"
+          : filledCount <= 1
+            ? "Va bene, mi segno questo:"
+            : "Va bene, la base anagrafica per ora e questa:",
   ];
 
   if (draft.displayName) {
@@ -618,6 +682,8 @@ function buildRestaurantSetupIdentityDraftReply(draft: SetupIdentityDraft) {
   }
 
   lines.push(buildSetupIdentityMissingLine(draft));
+  const helpHint = buildSetupIdentityHelpHint(draft);
+  if (helpHint) lines.push(helpHint);
 
   return lines.join("\n");
 }
@@ -1743,7 +1809,10 @@ export function detectTaskAgendaDecision(args: {
         answer: isSetupIdentityResetRequest(text)
           ? buildRestaurantSetupIdentityResetReply()
           : hasAnySetupIdentityDraft(currentIdentityDraft)
-          ? buildRestaurantSetupIdentityDraftReply(currentIdentityDraft)
+          ? buildRestaurantSetupIdentityDraftReply({
+              text,
+              draft: currentIdentityDraft,
+            })
           : buildRestaurantSetupIdentityReply(),
         activeFlowType: "generic_operational_support",
         reason: "restaurant_setup_identity_consumed",
