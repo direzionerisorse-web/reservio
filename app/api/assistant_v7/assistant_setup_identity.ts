@@ -113,6 +113,13 @@ export function didSetupIdentityDraftProgress(args: {
   );
 }
 
+function splitSetupIdentityClauses(text: string) {
+  return String(text || "")
+    .split(/(?:[,;\n]+|\s+(?:e|ma|poi)\s+(?=(?:tieni|lascia|togli|senza|non mettere|non segnare|cambia|cambiamo|sostituisci|usa|metti|nome|nome visibile|nome insegna|insegna|indirizzo|telefono|cellulare|tel|email|mail|contatti)\b))/i)
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
 function stripSetupIdentityLeadingControl(text: string) {
   return String(text || "")
     .replace(
@@ -145,47 +152,52 @@ function applySetupIdentityExplicitCorrections(args: {
   text: string;
   draft: SetupIdentityDraft;
 }) {
-  const normalized = normalizeSetupIdentityText(args.text);
   const fieldResetVerb = "(togli|senza|lascia stare|non mettere|non segnare|cambia|cambiamo|sostituisci)";
+  const clauses = splitSetupIdentityClauses(args.text);
 
-  const clearAddress =
-    new RegExp(`\\b${fieldResetVerb}\\b.*\\b(indirizzo)\\b`).test(normalized) ||
-    /\bnon usare questo come indirizzo\b/.test(normalized) ||
-    /\b(indirizzo)\b.*\b(no|niente)\b/.test(normalized);
-  const clearName =
-    new RegExp(`\\b${fieldResetVerb}\\b.*\\b(nome|insegna)\\b`).test(
-      normalized,
-    ) ||
-    /\bnon usare questo come (nome|insegna)\b/.test(normalized) ||
-    /\b(nome|insegna)\b.*\b(no|niente)\b/.test(normalized);
-  const clearPhone =
-    new RegExp(`\\b${fieldResetVerb}\\b.*\\b(telefono|cellulare|tel)\\b`).test(normalized) ||
-    /\bnon usare questo come (telefono|cellulare|tel)\b/.test(normalized);
-  const clearEmail =
-    new RegExp(`\\b${fieldResetVerb}\\b.*\\b(email|mail)\\b`).test(normalized) ||
-    /\bnon usare questo come (email|mail)\b/.test(normalized);
-  const clearContacts =
-    new RegExp(`\\b${fieldResetVerb}\\b.*\\b(contatti)\\b`).test(normalized);
+  for (const clause of clauses) {
+    const normalized = normalizeSetupIdentityText(clause);
+    if (!normalized) continue;
 
-  if (clearAddress) delete args.draft.address;
-  if (clearName) delete args.draft.displayName;
-  if (clearPhone || clearContacts) delete args.draft.phone;
-  if (clearEmail || clearContacts) delete args.draft.email;
+    const clearAddress =
+      new RegExp(`\\b${fieldResetVerb}\\b.*\\b(indirizzo)\\b`).test(normalized) ||
+      /\bnon usare questo come indirizzo\b/.test(normalized) ||
+      /\b(indirizzo)\b.*\b(no|niente)\b/.test(normalized);
+    const clearName =
+      new RegExp(`\\b${fieldResetVerb}\\b.*\\b(nome|insegna)\\b`).test(
+        normalized,
+      ) ||
+      /\bnon usare questo come (nome|insegna)\b/.test(normalized) ||
+      /\b(nome|insegna)\b.*\b(no|niente)\b/.test(normalized);
+    const clearPhone =
+      new RegExp(`\\b${fieldResetVerb}\\b.*\\b(telefono|cellulare|tel)\\b`).test(normalized) ||
+      /\bnon usare questo come (telefono|cellulare|tel)\b/.test(normalized);
+    const clearEmail =
+      new RegExp(`\\b${fieldResetVerb}\\b.*\\b(email|mail)\\b`).test(normalized) ||
+      /\bnon usare questo come (email|mail)\b/.test(normalized);
+    const clearContacts =
+      new RegExp(`\\b${fieldResetVerb}\\b.*\\b(contatti)\\b`).test(normalized);
 
-  if (/\bsolo (il )?(nome|nome visibile|nome insegna|insegna)\b/.test(normalized)) {
-    delete args.draft.phone;
-    delete args.draft.email;
-    delete args.draft.address;
-  }
+    if (clearAddress) delete args.draft.address;
+    if (clearName) delete args.draft.displayName;
+    if (clearPhone || clearContacts) delete args.draft.phone;
+    if (clearEmail || clearContacts) delete args.draft.email;
 
-  if (/\bsolo (l )?indirizzo\b/.test(normalized)) {
-    delete args.draft.displayName;
-    delete args.draft.phone;
-    delete args.draft.email;
-  }
+    if (/\bsolo (il )?(nome|nome visibile|nome insegna|insegna)\b/.test(normalized)) {
+      delete args.draft.phone;
+      delete args.draft.email;
+      delete args.draft.address;
+    }
 
-  if (/\bsolo (i )?contatti\b/.test(normalized)) {
-    delete args.draft.address;
+    if (/\bsolo (l )?indirizzo\b/.test(normalized)) {
+      delete args.draft.displayName;
+      delete args.draft.phone;
+      delete args.draft.email;
+    }
+
+    if (/\bsolo (i )?contatti\b/.test(normalized)) {
+      delete args.draft.address;
+    }
   }
 }
 
@@ -234,56 +246,60 @@ function applyExplicitSetupIdentityFields(args: {
   text: string;
   draft: SetupIdentityDraft;
 }) {
-  const sourceText = String(args.text || "").trim();
-  if (!sourceText) return;
+  const clauses = splitSetupIdentityClauses(args.text);
 
-  const explicitName =
-    readTaggedSetupIdentityValue(sourceText, [
-      "nome",
-      "nome locale",
-      "nome visibile",
-      "nome insegna",
-      "insegna",
-    ]) ||
-    readAssignedSetupIdentityValue(sourceText, [
-      "nome",
-      "nome locale",
-      "nome visibile",
-      "nome insegna",
-      "insegna",
-    ]);
-  if (explicitName && looksLikeSetupDisplayNameCandidate(explicitName)) {
-    args.draft.displayName = explicitName.replace(/\s+/g, " ").trim();
-  }
+  for (const clause of clauses) {
+    const sourceText = String(clause || "").trim();
+    if (!sourceText) continue;
 
-  const explicitAddress =
-    readTaggedSetupIdentityValue(sourceText, [
-      "indirizzo",
-      "indirizzo completo",
-    ]) ||
-    readAssignedSetupIdentityValue(sourceText, ["indirizzo", "indirizzo completo"]);
-  if (explicitAddress) {
-    args.draft.address = explicitAddress.replace(/[|]+/g, " ").replace(/\s+/g, " ").trim();
-  }
+    const explicitName =
+      readTaggedSetupIdentityValue(sourceText, [
+        "nome",
+        "nome locale",
+        "nome visibile",
+        "nome insegna",
+        "insegna",
+      ]) ||
+      readAssignedSetupIdentityValue(sourceText, [
+        "nome",
+        "nome locale",
+        "nome visibile",
+        "nome insegna",
+        "insegna",
+      ]);
+    if (explicitName && looksLikeSetupDisplayNameCandidate(explicitName)) {
+      args.draft.displayName = explicitName.replace(/\s+/g, " ").trim();
+    }
 
-  const explicitPhone =
-    readTaggedSetupIdentityValue(sourceText, [
-      "telefono",
-      "cellulare",
-      "tel",
-    ]) ||
-    readAssignedSetupIdentityValue(sourceText, ["telefono", "cellulare", "tel"]);
-  const phoneFromExplicit = explicitPhone.match(/(?:\+?\d[\d\s-]{7,}\d)/);
-  if (phoneFromExplicit?.[0]) {
-    args.draft.phone = phoneFromExplicit[0].replace(/\s+/g, " ").trim();
-  }
+    const explicitAddress =
+      readTaggedSetupIdentityValue(sourceText, [
+        "indirizzo",
+        "indirizzo completo",
+      ]) ||
+      readAssignedSetupIdentityValue(sourceText, ["indirizzo", "indirizzo completo"]);
+    if (explicitAddress) {
+      args.draft.address = explicitAddress.replace(/[|]+/g, " ").replace(/\s+/g, " ").trim();
+    }
 
-  const explicitEmail =
-    readTaggedSetupIdentityValue(sourceText, ["email", "mail"]) ||
-    readAssignedSetupIdentityValue(sourceText, ["email", "mail"]);
-  const emailFromExplicit = explicitEmail.match(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i);
-  if (emailFromExplicit?.[0]) {
-    args.draft.email = emailFromExplicit[0].trim();
+    const explicitPhone =
+      readTaggedSetupIdentityValue(sourceText, [
+        "telefono",
+        "cellulare",
+        "tel",
+      ]) ||
+      readAssignedSetupIdentityValue(sourceText, ["telefono", "cellulare", "tel"]);
+    const phoneFromExplicit = explicitPhone.match(/(?:\+?\d[\d\s-]{7,}\d)/);
+    if (phoneFromExplicit?.[0]) {
+      args.draft.phone = phoneFromExplicit[0].replace(/\s+/g, " ").trim();
+    }
+
+    const explicitEmail =
+      readTaggedSetupIdentityValue(sourceText, ["email", "mail"]) ||
+      readAssignedSetupIdentityValue(sourceText, ["email", "mail"]);
+    const emailFromExplicit = explicitEmail.match(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i);
+    if (emailFromExplicit?.[0]) {
+      args.draft.email = emailFromExplicit[0].trim();
+    }
   }
 }
 
