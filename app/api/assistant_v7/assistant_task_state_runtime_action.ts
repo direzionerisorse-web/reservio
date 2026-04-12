@@ -56,14 +56,20 @@ function isOnReservationsModule(uiContext?: AssistantUiContext | null) {
     pathname.includes("/admin/reservations") ||
     pathname.includes("/admin/prenotazioni") ||
     pathname.includes("/admin/calendar") ||
+    pathname.includes("/admin/checkin") ||
+    pathname.includes("/admin/customers") ||
     pageKey === "reservations" ||
     pageKey === "prenotazioni" ||
     pageKey === "reservation_form" ||
     pageKey === "calendar" ||
     pageKey === "calendario" ||
+    pageKey === "checkin" ||
+    pageKey === "customers" ||
     moduleKey === "reservations" ||
     moduleKey === "prenotazioni" ||
-    moduleKey === "reservation_form"
+    moduleKey === "reservation_form" ||
+    moduleKey === "checkin" ||
+    moduleKey === "customers"
   );
 }
 
@@ -91,7 +97,12 @@ function buildStaffPlanningTarget(taskState: NoraTaskStateV1) {
   return buildStaffPlanningNavigateTarget(taskState.entityRef?.timeframe);
 }
 
-function buildReservationManagementTarget() {
+function buildReservationManagementTarget(taskState: NoraTaskStateV1) {
+  const focus = taskState.entityRef?.reservationFocus || taskState.collectedFacts.reservationFocus;
+
+  if (focus === "calendar") return "/admin/calendar";
+  if (focus === "checkin") return "/admin/checkin";
+  if (focus === "customers") return "/admin/customers";
   return "/admin/reservations/manage";
 }
 
@@ -776,7 +787,7 @@ export function resolveTaskStateRuntimeAction(args: {
       const target =
         typeof taskState.nextUsefulAction.payload?.target === "string"
           ? String(taskState.nextUsefulAction.payload.target)
-          : buildReservationManagementTarget();
+          : buildReservationManagementTarget(taskState);
 
       if (alreadyOnReservationsModule) {
         const preparedTaskState = {
@@ -834,7 +845,7 @@ export function resolveTaskStateRuntimeAction(args: {
     }
 
     if (taskState.nextUsefulAction.kind === "prepare" && !alreadyOnReservationsModule) {
-      const target = buildReservationManagementTarget();
+      const target = buildReservationManagementTarget(taskState);
       const upgradedTaskState = {
         ...taskState,
         nextUsefulAction: {

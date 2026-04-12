@@ -69,6 +69,7 @@ export type TaskAgenda = {
   step: TaskAgendaStep;
   topic: "staff" | "reservations" | "operations";
   timeframe?: "today" | "tomorrow" | "week";
+  reservationFocus?: "reservations" | "calendar" | "checkin" | "customers";
   planningBasis?: "booked" | "standard";
   serviceMoment?: "lunch" | "dinner" | "full_day";
   department?: "kitchen" | "dining_room" | "bar" | "hosting";
@@ -105,6 +106,7 @@ function getTaskAgenda(activeFlow?: ActiveFlow | null): TaskAgenda | null {
   const step = String((raw as any).step || "").trim();
   const topic = String((raw as any).topic || "").trim();
   const timeframe = String((raw as any).timeframe || "").trim();
+  const reservationFocus = String((raw as any).reservationFocus || "").trim();
   const planningBasis = String((raw as any).planningBasis || "").trim();
   const serviceMoment = String((raw as any).serviceMoment || "").trim();
   const department = String((raw as any).department || "").trim();
@@ -147,6 +149,13 @@ function getTaskAgenda(activeFlow?: ActiveFlow | null): TaskAgenda | null {
     timeframe:
       timeframe === "today" || timeframe === "tomorrow" || timeframe === "week"
         ? timeframe
+        : undefined,
+    reservationFocus:
+      reservationFocus === "reservations" ||
+      reservationFocus === "calendar" ||
+      reservationFocus === "checkin" ||
+      reservationFocus === "customers"
+        ? reservationFocus
         : undefined,
     planningBasis:
       planningBasis === "booked" || planningBasis === "standard"
@@ -331,7 +340,9 @@ function isOnTablesModule(uiContext?: AssistantUiContext | null) {
 
 function isReservationManagementInitial(text: string) {
   const hasReservationSurface =
-    /\b(prenotazioni|prenotazione|booking|calendario|agenda)\b/.test(text);
+    /\b(prenotazioni|prenotazione|booking|calendario|agenda|check-?in|clienti|cliente|rubrica clienti)\b/.test(
+      text,
+    );
   const hasOperationalVerb =
     /\b(controlla|controlliamo|vedi|vediamo|guarda|guardiamo|apri|apriamo|passiamo|torniamo|restiamo|organizza|gestisci|sistemiamo|lavoriamo)\b/.test(
       text,
@@ -342,6 +353,28 @@ function isReservationManagementInitial(text: string) {
     );
 
   return hasReservationSurface && hasOperationalVerb && !hasCrudVerb;
+}
+
+function readReservationManagementFocus(
+  text: string,
+): TaskAgenda["reservationFocus"] | undefined {
+  if (/\b(check-?in|arrivi|arrivo cliente|ingressi)\b/.test(text)) {
+    return "checkin";
+  }
+
+  if (/\b(clienti|cliente|rubrica clienti|anagrafica clienti)\b/.test(text)) {
+    return "customers";
+  }
+
+  if (/\b(calendario|agenda)\b/.test(text)) {
+    return "calendar";
+  }
+
+  if (/\b(prenotazioni|prenotazione|booking)\b/.test(text)) {
+    return "reservations";
+  }
+
+  return undefined;
 }
 
 function isTableManagementInitial(text: string) {
@@ -388,13 +421,22 @@ function isTablePageArrivalFollowUp(text: string) {
 }
 
 function buildReservationManagementInitialReply() {
-  return "Va bene. Restiamo sulle prenotazioni operative. Dimmi solo se guardiamo oggi, domani oppure la settimana. Se vuoi, restringiamo subito a pranzo o cena.";
+  return "Va bene. Restiamo sul fronte clienti e prenotazioni. Dimmi solo se guardiamo prenotazioni, calendario, check-in o clienti. Se vuoi, stringiamo subito anche su oggi, domani o settimana.";
 }
 
 function buildReservationManagementTimeframeReply(args: {
   timeframe?: TaskAgenda["timeframe"];
   serviceMoment?: TaskAgenda["serviceMoment"];
+  reservationFocus?: TaskAgenda["reservationFocus"];
 }) {
+  const focusLabel =
+    args.reservationFocus === "calendar"
+      ? "calendario"
+      : args.reservationFocus === "checkin"
+        ? "check-in"
+        : args.reservationFocus === "customers"
+          ? "clienti"
+          : "prenotazioni";
   const timeframeLabel =
     args.timeframe === "today"
       ? "oggi"
@@ -412,14 +454,23 @@ function buildReservationManagementTimeframeReply(args: {
           ? " sull'intera giornata"
           : "";
 
-  return `Perfetto. Restiamo sulle prenotazioni di ${timeframeLabel}${serviceLabel}. Se per te va bene, ti porto direttamente nel modulo prenotazioni e guardiamo il blocco giusto.`;
+  return `Perfetto. Restiamo su ${focusLabel} di ${timeframeLabel}${serviceLabel}. Se per te va bene, ti porto direttamente nel punto giusto e guardiamo quel blocco.`;
 }
 
 function buildReservationManagementStateReply(args: {
   timeframe?: TaskAgenda["timeframe"];
   serviceMoment?: TaskAgenda["serviceMoment"];
+  reservationFocus?: TaskAgenda["reservationFocus"];
   corrected?: boolean;
 }) {
+  const focusLabel =
+    args.reservationFocus === "calendar"
+      ? "calendario"
+      : args.reservationFocus === "checkin"
+        ? "check-in"
+        : args.reservationFocus === "customers"
+          ? "clienti"
+          : "prenotazioni";
   const timeframeLabel =
     args.timeframe === "today"
       ? "oggi"
@@ -438,14 +489,23 @@ function buildReservationManagementStateReply(args: {
           : "senza stringere ancora sul servizio";
 
   return args.corrected
-    ? `Va bene, correggo così: prenotazioni su ${timeframeLabel}, ${serviceLabel}.`
-    : `Perfetto. Prenotazioni su ${timeframeLabel}, ${serviceLabel}.`;
+    ? `Va bene, correggo così: ${focusLabel} su ${timeframeLabel}, ${serviceLabel}.`
+    : `Perfetto. ${focusLabel} su ${timeframeLabel}, ${serviceLabel}.`;
 }
 
 function buildReservationManagementOnModuleReply(args: {
   timeframe?: TaskAgenda["timeframe"];
   serviceMoment?: TaskAgenda["serviceMoment"];
+  reservationFocus?: TaskAgenda["reservationFocus"];
 }) {
+  const focusLabel =
+    args.reservationFocus === "calendar"
+      ? "calendario"
+      : args.reservationFocus === "checkin"
+        ? "check-in"
+        : args.reservationFocus === "customers"
+          ? "clienti"
+          : "prenotazioni";
   const timeframeLabel =
     args.timeframe === "today"
       ? "oggi"
@@ -461,7 +521,7 @@ function buildReservationManagementOnModuleReply(args: {
         ? " a cena"
         : "";
 
-  return `Perfetto. Siamo gia nelle prenotazioni: guardiamo ${timeframeLabel}${serviceLabel} e teniamo il focus su quel blocco.`;
+  return `Perfetto. Siamo gia su ${focusLabel}: guardiamo ${timeframeLabel}${serviceLabel} e teniamo il focus su quel blocco.`;
 }
 
 function buildTableManagementInitialReply() {
@@ -2041,9 +2101,14 @@ export function detectTaskAgendaDecision(args: {
 
   if (existingAgenda?.kind === "reservation_management") {
     const timeframe = timeframeFromMessage ?? existingAgenda.timeframe ?? undefined;
+    const reservationFocus =
+      readReservationManagementFocus(text) ??
+      existingAgenda.reservationFocus ??
+      undefined;
     const serviceMoment =
       serviceMomentFromMessage ?? existingAgenda.serviceMoment ?? undefined;
-    const canExecuteReservations = !!timeframe;
+    const canExecuteReservations =
+      !!timeframe || reservationFocus === "checkin" || reservationFocus === "customers";
 
     if (timeframeFromMessage) {
       return {
@@ -2051,12 +2116,14 @@ export function detectTaskAgendaDecision(args: {
         agenda: {
           ...existingAgenda,
           timeframe,
+          reservationFocus,
           serviceMoment,
           step: "ready_to_prepare",
           topic: "reservations",
         },
         answer: buildReservationManagementTimeframeReply({
           timeframe,
+          reservationFocus,
           serviceMoment,
         }),
         activeFlowType: "generic_operational_support",
@@ -2070,6 +2137,7 @@ export function detectTaskAgendaDecision(args: {
         agenda: {
           ...existingAgenda,
           timeframe,
+          reservationFocus,
           serviceMoment,
           step: canExecuteReservations ? "ready_to_prepare" : "awaiting_time_scope",
           topic: "reservations",
@@ -2077,6 +2145,7 @@ export function detectTaskAgendaDecision(args: {
         answer: canExecuteReservations
           ? buildReservationManagementStateReply({
               timeframe,
+              reservationFocus,
               serviceMoment,
               corrected:
                 /\banzi\b/.test(text) ||
@@ -2099,12 +2168,14 @@ export function detectTaskAgendaDecision(args: {
         agenda: {
           ...existingAgenda,
           timeframe,
+          reservationFocus,
           serviceMoment,
           step: "ready_to_prepare",
           topic: "reservations",
         },
         answer: buildReservationManagementOnModuleReply({
           timeframe,
+          reservationFocus,
           serviceMoment,
         }),
         activeFlowType: "generic_operational_support",
@@ -2118,17 +2189,26 @@ export function detectTaskAgendaDecision(args: {
         agenda: {
           ...existingAgenda,
           timeframe,
+          reservationFocus,
           serviceMoment,
           step: "ready_to_prepare",
           topic: "reservations",
         },
         answer: buildReservationManagementTimeframeReply({
           timeframe,
+          reservationFocus,
           serviceMoment,
         }),
         action: {
           type: "navigate",
-          target: "/admin/reservations/manage",
+          target:
+            reservationFocus === "calendar"
+              ? "/admin/calendar"
+              : reservationFocus === "checkin"
+                ? "/admin/checkin"
+                : reservationFocus === "customers"
+                  ? "/admin/customers"
+                  : "/admin/reservations/manage",
         },
         activeFlowType: "generic_operational_support",
         reason: "reservation_management_execution_agenda_consumed",
@@ -2264,20 +2344,26 @@ export function detectTaskAgendaDecision(args: {
 
   if (isReservationManagementInitial(text)) {
     const timeframe = timeframeFromMessage;
+    const reservationFocus = readReservationManagementFocus(text) ?? undefined;
     const serviceMoment = serviceMomentFromMessage ?? undefined;
 
     return {
       detected: true,
       agenda: {
         kind: "reservation_management",
-        step: timeframe ? "ready_to_prepare" : "awaiting_time_scope",
+        step:
+          timeframe || reservationFocus === "checkin" || reservationFocus === "customers"
+            ? "ready_to_prepare"
+            : "awaiting_time_scope",
         topic: "reservations",
         timeframe: timeframe ?? undefined,
+        reservationFocus,
         serviceMoment: serviceMoment ?? undefined,
       },
       answer: timeframe
         ? buildReservationManagementTimeframeReply({
             timeframe,
+            reservationFocus,
             serviceMoment,
           })
         : buildReservationManagementInitialReply(),

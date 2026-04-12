@@ -261,7 +261,12 @@ export function detectTaskRuntimeOperationalFocus(
     return "staff_planning";
   }
 
-  if (target.includes("/admin/reservations") || target.includes("/admin/calendar")) {
+  if (
+    target.includes("/admin/reservations") ||
+    target.includes("/admin/calendar") ||
+    target.includes("/admin/checkin") ||
+    target.includes("/admin/customers")
+  ) {
     return "reservation_management";
   }
 

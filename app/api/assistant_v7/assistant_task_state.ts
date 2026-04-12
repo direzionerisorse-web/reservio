@@ -67,6 +67,7 @@ export type NoraTaskStateV1 = {
     restaurantId?: string;
     date?: string;
     timeframe?: "today" | "tomorrow" | "week";
+    reservationFocus?: "reservations" | "calendar" | "checkin" | "customers";
     serviceMoment?: "lunch" | "dinner" | "full_day";
     department?: "kitchen" | "dining_room" | "bar" | "hosting";
   };
@@ -668,7 +669,11 @@ function buildPendingQuestionsFromAgenda(
   }
 
   if (agenda.kind === "reservation_management") {
-    if (!agenda.timeframe) {
+    if (
+      !agenda.timeframe &&
+      agenda.reservationFocus !== "checkin" &&
+      agenda.reservationFocus !== "customers"
+    ) {
       return [
         {
           key: "timeframe",
@@ -718,6 +723,14 @@ function buildConstraintsFromAgenda(
       value: "Mantieni il focus su prenotazioni operative e calendario.",
       source: "system",
     });
+
+    if (agenda.reservationFocus) {
+      constraints.push({
+        key: "reservation_focus",
+        value: agenda.reservationFocus,
+        source: "system",
+      });
+    }
   }
 
   if (agenda.kind === "table_management") {
@@ -816,11 +829,20 @@ function buildNextUsefulActionFromAgenda(
   }
 
   if (agenda.kind === "reservation_management" && agenda.step === "ready_to_prepare") {
+    const target =
+      agenda.reservationFocus === "calendar"
+        ? "/admin/calendar"
+        : agenda.reservationFocus === "checkin"
+          ? "/admin/checkin"
+          : agenda.reservationFocus === "customers"
+            ? "/admin/customers"
+            : "/admin/reservations/manage";
+
     return {
       kind: "navigate",
-      label: "Porta l'utente nel modulo prenotazioni e tieni aperto il blocco giusto.",
+      label: "Porta l'utente nel punto giusto del fronte clienti e tieni aperto il blocco operativo.",
       payload: {
-        target: "/admin/reservations/manage",
+        target,
       },
     };
   }
@@ -986,6 +1008,13 @@ export function inferAgendaFromTaskState(
         entityRef.timeframe === "week"
           ? entityRef.timeframe
           : undefined,
+      reservationFocus:
+        entityRef.reservationFocus === "reservations" ||
+        entityRef.reservationFocus === "calendar" ||
+        entityRef.reservationFocus === "checkin" ||
+        entityRef.reservationFocus === "customers"
+          ? entityRef.reservationFocus
+          : undefined,
       serviceMoment:
         entityRef.serviceMoment === "lunch" ||
         entityRef.serviceMoment === "dinner" ||
@@ -1037,6 +1066,7 @@ export function buildTaskStateFromAgenda(args: {
     agendaKind: agenda.kind,
     topic: agenda.topic,
     timeframe: agenda.timeframe,
+    reservationFocus: agenda.reservationFocus,
     planningBasis: agenda.planningBasis,
     serviceMoment: agenda.serviceMoment,
     department: agenda.department,
@@ -1165,6 +1195,7 @@ export function buildTaskStateFromAgenda(args: {
     entityRef: {
       restaurantId: safeText(args.restaurantId, 120) || undefined,
       timeframe: agenda.timeframe,
+      reservationFocus: agenda.reservationFocus,
       serviceMoment: agenda.serviceMoment,
       department: agenda.department,
     },
@@ -1246,7 +1277,7 @@ function isReservationManagementCoherentFollowUp(text: string): boolean {
   if (!text) return false;
 
   return (
-    /\b(prenotaz|booking|calendario|agenda|oggi|domani|settimana|pranzo|cena|servizio|coperti|pax|slot|sala|checkin|tavoli)\b/.test(
+    /\b(prenotaz|booking|calendario|agenda|oggi|domani|settimana|pranzo|cena|servizio|coperti|pax|slot|sala|checkin|check-in|tavoli|cliente|clienti)\b/.test(
       text,
     ) ||
     /\b(ok|vai|procedi|continua|passiamo|solo|anzi|no|apri|guarda|guardiamo)\b/.test(
@@ -2077,8 +2108,15 @@ function buildRestaurantSetupContinuationAnswer(taskState: NoraTaskStateV1): str
 function buildReservationManagementStateSummary(taskState: NoraTaskStateV1): string {
   const pieces: string[] = [];
   const timeframe = taskState.entityRef?.timeframe || taskState.collectedFacts.timeframe;
+  const reservationFocus =
+    taskState.entityRef?.reservationFocus || taskState.collectedFacts.reservationFocus;
   const serviceMoment =
     taskState.entityRef?.serviceMoment || taskState.collectedFacts.serviceMoment;
+
+  if (reservationFocus === "calendar") pieces.push("calendario");
+  if (reservationFocus === "checkin") pieces.push("check-in");
+  if (reservationFocus === "customers") pieces.push("clienti");
+  if (reservationFocus === "reservations") pieces.push("prenotazioni");
 
   if (timeframe === "today") pieces.push("oggi");
   if (timeframe === "tomorrow") pieces.push("domani");
