@@ -25,6 +25,7 @@ export type ConsumedOperationalClarification = {
     reason: string;
     matchedSignals: string[];
     promptBlock: string;
+    taskFocus: "reservation_management" | "table_management" | "staff_planning" | null;
   };
 };
 
@@ -394,6 +395,7 @@ export function consumePendingOperationalClarification(args: {
         "- prosegui il tema operativo gia aperto",
         "- non aprire una nuova richiesta e non rifugiarti nel manuale",
       ].join("\n"),
+      taskFocus: null,
     },
   };
 }

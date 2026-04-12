@@ -1588,17 +1588,18 @@ export async function processUserMessageWithGroqBrain(
     };
   }
 
-  const detectedLightOperationalFollowUpContext =
-    detectLightOperationalFollowUpContext({
-      userMessage: normalizedUserMessage,
-      activeFlowType: activeFlowAtStart?.type || null,
-      parsed,
-    });
   const taskRuntimeActionHint = readTaskRuntimeActionHint(
     activeFlowAtStart?.data && typeof activeFlowAtStart.data === "object"
       ? (activeFlowAtStart.data as Record<string, unknown>)
       : null,
   );
+  const detectedLightOperationalFollowUpContext =
+    detectLightOperationalFollowUpContext({
+      userMessage: normalizedUserMessage,
+      activeFlowType: activeFlowAtStart?.type || null,
+      parsed,
+      taskRuntimeAction: taskRuntimeActionHint,
+    });
   const taskRuntimePlannerReviewStage =
     taskRuntimeActionHint?.plannerReviewStage || null;
 

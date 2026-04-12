@@ -1,4 +1,8 @@
 import type { ParsedIntent } from "./2_nlp_and_parsing";
+import {
+  detectTaskRuntimeOperationalFocus,
+  type TaskRuntimeActionHint,
+} from "./assistant_task_runtime_clarification";
 
 export type LightOperationalFlowType =
   | "staff_planning"
@@ -13,6 +17,7 @@ export type LightOperationalFollowUpContext = {
   reason: string;
   matchedSignals: string[];
   promptBlock: string;
+  taskFocus: "reservation_management" | "table_management" | "staff_planning" | null;
 };
 
 export type LightOperationalLaneBias = {
@@ -96,6 +101,7 @@ export function detectLightOperationalFollowUpContext(args: {
   userMessage: string;
   activeFlowType?: string | null;
   parsed?: ParsedIntent | null;
+  taskRuntimeAction?: TaskRuntimeActionHint | null;
 }): LightOperationalFollowUpContext | null {
   const activeFlowType = String(args.activeFlowType || "")
     .trim()
@@ -110,6 +116,7 @@ export function detectLightOperationalFollowUpContext(args: {
   const parsedType = String(args.parsed?.type || "")
     .trim()
     .toLowerCase();
+  const taskFocus = detectTaskRuntimeOperationalFocus(args.taskRuntimeAction);
 
   const isShortFollowUp =
     rawMessage.length <= 90 || countWords(rawMessage) <= 10;
@@ -207,6 +214,29 @@ export function detectLightOperationalFollowUpContext(args: {
     "chiusura",
   ].filter((x) => normalized.includes(x));
 
+  const reservationSignals = [
+    "prenotazioni",
+    "prenotazione",
+    "booking",
+    "calendario",
+    "agenda",
+    "checkin",
+    "check in",
+    "cliente",
+    "clienti",
+  ].filter((x) => normalized.includes(x));
+
+  const tableSignals = [
+    "tavoli",
+    "tavolo",
+    "piantina",
+    "mappa",
+    "dehors",
+    "veranda",
+    "posti",
+    "coperti",
+  ].filter((x) => normalized.includes(x));
+
   const progressionSignals = [
     "continua",
     "vai avanti",
@@ -224,6 +254,8 @@ export function detectLightOperationalFollowUpContext(args: {
     ...serviceOrderSignals,
     ...eventSignals,
     ...setupSignals,
+    ...reservationSignals,
+    ...tableSignals,
     ...progressionSignals,
     ...quantitySignals,
   ];
@@ -264,10 +296,22 @@ export function detectLightOperationalFollowUpContext(args: {
       ? "service_orders_followup_on_active_flow"
       : reason;
   } else if (activeFlowType === "generic_operational_support") {
-    matchedSignals = genericShortSignals;
-    reason = matchedSignals.length
-      ? "generic_operational_followup_on_active_flow"
-      : reason;
+    if (taskFocus === "reservation_management") {
+      matchedSignals = [...temporalSignals, ...reservationSignals, ...quantitySignals];
+      reason = matchedSignals.length
+        ? "reservation_followup_on_generic_operational_flow"
+        : reason;
+    } else if (taskFocus === "table_management") {
+      matchedSignals = [...tableSignals, ...staffingSignals, ...quantitySignals];
+      reason = matchedSignals.length
+        ? "table_followup_on_generic_operational_flow"
+        : reason;
+    } else {
+      matchedSignals = genericShortSignals;
+      reason = matchedSignals.length
+        ? "generic_operational_followup_on_active_flow"
+        : reason;
+    }
   }
 
   const shouldForceContinuity =
@@ -278,6 +322,7 @@ export function detectLightOperationalFollowUpContext(args: {
   const promptBlock = [
     "CONTINUITA_FLOW_OPERATIVO_ATTIVO:",
     `- flow_attivo: ${activeFlowType}`,
+    taskFocus ? `- focus_task_runtime: ${taskFocus}` : "",
     `- motivo_continuita: ${reason}`,
     `- segnali_followup: ${matchedSignals.length ? matchedSignals.join(", ") : "parsed_alignment"}`,
     "- Tratta questo messaggio come seguito del tema operativo già aperto.",
@@ -292,6 +337,7 @@ export function detectLightOperationalFollowUpContext(args: {
     reason,
     matchedSignals,
     promptBlock,
+    taskFocus,
   };
 }
 

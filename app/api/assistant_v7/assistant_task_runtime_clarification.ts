@@ -233,3 +233,45 @@ export function buildRuntimeClarificationOverride(args: {
 
   return args.fallbackQuestion;
 }
+
+export function detectTaskRuntimeOperationalFocus(
+  taskRuntimeAction?: TaskRuntimeActionHint | null,
+):
+  | "reservation_management"
+  | "table_management"
+  | "staff_planning"
+  | null {
+  const hint = taskRuntimeAction ?? null;
+  if (!hint) return null;
+
+  const protectedDomains = Array.isArray(hint.protectedDomains)
+    ? hint.protectedDomains.map((item) => safeText(item, 80).toLowerCase())
+    : [];
+  const target = safeText(hint.target, 240).toLowerCase();
+
+  if (protectedDomains.includes("reservation_management")) {
+    return "reservation_management";
+  }
+
+  if (protectedDomains.includes("table_management")) {
+    return "table_management";
+  }
+
+  if (protectedDomains.includes("staff_planning")) {
+    return "staff_planning";
+  }
+
+  if (target.includes("/admin/reservations") || target.includes("/admin/calendar")) {
+    return "reservation_management";
+  }
+
+  if (target.includes("/admin/tables") || target.includes("/admin/floor")) {
+    return "table_management";
+  }
+
+  if (target.includes("/admin/staff")) {
+    return "staff_planning";
+  }
+
+  return null;
+}

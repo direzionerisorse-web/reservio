@@ -6,6 +6,7 @@
 import type { ParsedIntent } from "./2_nlp_and_parsing";
 import {
   buildRuntimeClarificationOverride,
+  detectTaskRuntimeOperationalFocus,
   type TaskRuntimeActionHint,
 } from "./assistant_task_runtime_clarification";
 
@@ -40,6 +41,7 @@ export type TargetedOperationalClarificationResult = {
     continuityConfirmed: boolean;
     reason: string;
     clarificationKind: TargetedOperationalClarificationKind | null;
+    taskFocus: "reservation_management" | "table_management" | "staff_planning" | null;
   };
 };
 
@@ -212,6 +214,38 @@ function extractMatchedSignals(text: string) {
 
   if (
     hasAny([
+      "prenotazione",
+      "prenotazioni",
+      "booking",
+      "calendario",
+      "agenda",
+      "checkin",
+      "check-in",
+      "cliente",
+      "clienti",
+    ])
+  ) {
+    matched.add("reservation_scope");
+  }
+
+  if (
+    hasAny([
+      "tavoli",
+      "tavolo",
+      "piantina",
+      "mappa",
+      "dehors",
+      "veranda",
+      "sala principale",
+      "sala esterna",
+      "assetto",
+    ])
+  ) {
+    matched.add("table_scope");
+  }
+
+  if (
+    hasAny([
       "evento",
       "evento serale",
       "scheda evento",
@@ -260,8 +294,9 @@ function extractMatchedSignals(text: string) {
 function pickClarificationKind(args: {
   activeFlowType: TargetedOperationalClarificationFlow;
   matchedSignals: string[];
+  taskFocus: "reservation_management" | "table_management" | "staff_planning" | null;
 }): TargetedOperationalClarificationKind {
-  const { activeFlowType, matchedSignals } = args;
+  const { activeFlowType, matchedSignals, taskFocus } = args;
   const has = (signal: string) => matchedSignals.includes(signal);
 
   if (activeFlowType === "staff_planning") {
@@ -290,6 +325,17 @@ function pickClarificationKind(args: {
     return "timeframe";
   }
 
+  if (taskFocus === "reservation_management") {
+    if (has("service_moment")) return "service_moment";
+    if (has("timeframe") || has("reservation_scope")) return "timeframe";
+    return "operational_scope";
+  }
+
+  if (taskFocus === "table_management") {
+    if (has("department_scope") || has("table_scope")) return "department_scope";
+    return "operational_scope";
+  }
+
   if (has("department_scope")) return "department_scope";
   if (has("timeframe")) return "timeframe";
   if (has("headcount_scope")) return "headcount_scope";
@@ -303,6 +349,7 @@ function buildClarificationQuestion(args: {
   taskRuntimeAction?: TaskRuntimeActionHint | null;
 }): string {
   const { activeFlowType, clarificationKind } = args;
+  const taskFocus = detectTaskRuntimeOperationalFocus(args.taskRuntimeAction);
   const applyRuntimeOverride = (fallbackQuestion: string) =>
     buildRuntimeClarificationOverride({
       taskRuntimeAction: args.taskRuntimeAction,
@@ -365,6 +412,38 @@ function buildClarificationQuestion(args: {
     }
   }
 
+  if (activeFlowType === "generic_operational_support") {
+    if (taskFocus === "reservation_management") {
+      switch (clarificationKind) {
+        case "timeframe":
+          return applyRuntimeOverride(
+            "Perfetto. Mi dici solo se guardiamo oggi, domani oppure la settimana?",
+          );
+        case "service_moment":
+          return applyRuntimeOverride(
+            "Chiaro. Vuoi stringere il controllo prenotazioni su pranzo o su cena?",
+          );
+        default:
+          return applyRuntimeOverride(
+            "Restiamo sulle prenotazioni aperte. Mi dici solo il blocco operativo da guardare adesso?",
+          );
+      }
+    }
+
+    if (taskFocus === "table_management") {
+      switch (clarificationKind) {
+        case "department_scope":
+          return applyRuntimeOverride(
+            "Perfetto. Mi dici solo quale pezzo della sala vuoi guardare adesso: area, tavoli o mappa?",
+          );
+        default:
+          return applyRuntimeOverride(
+            "Restiamo su sala e tavoli. Mi dici solo dove vuoi intervenire adesso?",
+          );
+      }
+    }
+  }
+
   switch (clarificationKind) {
     case "timeframe":
       return "Perfetto. Mi dici solo per quale momento del servizio vuoi ragionare?";
@@ -382,10 +461,12 @@ function buildPromptBlock(args: {
   clarificationKind: TargetedOperationalClarificationKind;
   clarificationQuestion: string;
   matchedSignals: string[];
+  taskFocus: "reservation_management" | "table_management" | "staff_planning" | null;
 }): string {
   return [
     "CONTINUITA_CHIARIMENTO_OPERATIVO_MIRATO:",
     `- flow_attivo: ${args.activeFlowType}`,
+    args.taskFocus ? `- focus_task_runtime: ${args.taskFocus}` : "",
     `- tipo_chiarimento: ${args.clarificationKind}`,
     `- segnali: ${args.matchedSignals.join(", ") || "none"}`,
     "- il follow-up è breve ma coerente col tema già aperto",
@@ -407,6 +488,7 @@ export function detectTargetedOperationalClarification(args: {
   const activeFlowType = args.activeFlowType || null;
   const parsed = args.parsed ?? null;
   const continuityConfirmed = !!args.lightOperationalFollowUpShouldForceContinuity;
+  const taskFocus = detectTaskRuntimeOperationalFocus(args.taskRuntimeAction);
 
   if (!isSupportedFlow(activeFlowType)) {
     return {
@@ -423,6 +505,7 @@ export function detectTargetedOperationalClarification(args: {
         continuityConfirmed: false,
         reason: "unsupported_flow",
         clarificationKind: null,
+        taskFocus,
       },
     };
   }
@@ -445,6 +528,7 @@ export function detectTargetedOperationalClarification(args: {
         continuityConfirmed,
         reason: "followup_not_short",
         clarificationKind: null,
+        taskFocus,
       },
     };
   }
@@ -464,6 +548,7 @@ export function detectTargetedOperationalClarification(args: {
         continuityConfirmed: false,
         reason: "continuity_not_confirmed",
         clarificationKind: null,
+        taskFocus,
       },
     };
   }
@@ -483,6 +568,7 @@ export function detectTargetedOperationalClarification(args: {
         continuityConfirmed: true,
         reason: "message_already_self_sufficient",
         clarificationKind: null,
+        taskFocus,
       },
     };
   }
@@ -504,6 +590,7 @@ export function detectTargetedOperationalClarification(args: {
         continuityConfirmed: true,
         reason: "no_operational_signal_detected",
         clarificationKind: null,
+        taskFocus,
       },
     };
   }
@@ -511,6 +598,7 @@ export function detectTargetedOperationalClarification(args: {
   const clarificationKind = pickClarificationKind({
     activeFlowType,
     matchedSignals,
+    taskFocus,
   });
 
   const clarificationQuestion = buildClarificationQuestion({
@@ -531,6 +619,7 @@ export function detectTargetedOperationalClarification(args: {
       clarificationKind,
       clarificationQuestion,
       matchedSignals,
+      taskFocus,
     }),
     meta: {
       detected: true,
@@ -539,6 +628,7 @@ export function detectTargetedOperationalClarification(args: {
       reason:
         "short_coherent_operational_followup_needs_targeted_clarification",
       clarificationKind,
+      taskFocus,
     },
   };
 }
