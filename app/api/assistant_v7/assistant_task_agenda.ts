@@ -395,7 +395,9 @@ function isTableManagementInitial(text: string) {
 function isReservationExecuteFollowUp(text: string) {
   return (
     isSetupShortAdvanceFollowUp(text) ||
-    /\b(apri|portami|portaci|andiamo|entra|entriamo|vai|vacci|passiamo|continua)\b/.test(text)
+    /\b(apri|portami|portaci|andiamo|entra|entriamo|vai|vacci|passiamo|continua|segna|registra|restiamo)\b/.test(
+      text,
+    )
   );
 }
 
@@ -409,7 +411,9 @@ function isTableExecuteFollowUp(text: string) {
 function isReservationPageArrivalFollowUp(text: string) {
   return (
     /^\b(eccomi|ci sono|sono dentro|sono qui|ok|perfetto)\b$/.test(text) ||
-    /\b(sono nelle prenotazioni|sono nel calendario|sono nella pagina prenotazioni)\b/.test(text)
+    /\b(sono nelle prenotazioni|sono nel calendario|sono nella pagina prenotazioni|sono nel check-?in|sono negli arrivi|sono nei clienti|sono nella scheda clienti)\b/.test(
+      text,
+    )
   );
 }
 
@@ -520,6 +524,14 @@ function buildReservationManagementOnModuleReply(args: {
       : args.serviceMoment === "dinner"
         ? " a cena"
         : "";
+
+  if (args.reservationFocus === "checkin") {
+    return `Perfetto. Siamo gia sul check-in: guardiamo ${timeframeLabel}${serviceLabel} e teniamo il focus sugli arrivi da gestire.`;
+  }
+
+  if (args.reservationFocus === "customers") {
+    return `Perfetto. Siamo gia sui clienti: guardiamo ${timeframeLabel}${serviceLabel} e teniamo il focus sulla scheda giusta.`;
+  }
 
   return `Perfetto. Siamo gia su ${focusLabel}: guardiamo ${timeframeLabel}${serviceLabel} e teniamo il focus su quel blocco.`;
 }

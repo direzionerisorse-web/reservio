@@ -2151,15 +2151,29 @@ function buildReservationManagementLead(taskState: NoraTaskStateV1): string {
 function buildReservationManagementContinuationAnswer(taskState: NoraTaskStateV1): string {
   const summary = buildReservationManagementStateSummary(taskState);
   const pageLead = buildRestaurantSetupPageLead(taskState);
+  const reservationFocus =
+    taskState.entityRef?.reservationFocus || taskState.collectedFacts.reservationFocus;
   const lead = summary
     ? `${buildReservationManagementLead(taskState).replace(/\.$/, "")}: ho gia in mano ${summary}.`
     : buildReservationManagementLead(taskState);
+  const checkinLead =
+    reservationFocus === "checkin"
+      ? "Gestiamo gli arrivi senza uscire da questo blocco."
+      : "";
+  const customersLead =
+    reservationFocus === "customers"
+      ? "Restiamo sulla scheda cliente e sullo storico utile."
+      : "";
 
   if (taskState.nextUsefulAction.kind === "ask") {
-    return [lead, pageLead, taskState.nextUsefulAction.label].filter(Boolean).join(" ");
+    return [lead, checkinLead, customersLead, pageLead, taskState.nextUsefulAction.label]
+      .filter(Boolean)
+      .join(" ");
   }
 
-  return [lead, pageLead, taskState.nextUsefulAction.label].filter(Boolean).join(" ");
+  return [lead, checkinLead, customersLead, pageLead, taskState.nextUsefulAction.label]
+    .filter(Boolean)
+    .join(" ");
 }
 
 function buildTableManagementContinuationAnswer(taskState: NoraTaskStateV1): string {
