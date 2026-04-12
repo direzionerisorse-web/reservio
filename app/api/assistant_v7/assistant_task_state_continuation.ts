@@ -21,6 +21,7 @@ function buildTaskStatePromptBlock(taskState: NoraTaskStateV1) {
 
   const currentStep = String(taskState.currentStep || "").trim();
   const nextAction = String(taskState.nextUsefulAction.label || "").trim();
+  const docTitle = String(taskState.sourceContext.ui?.docTitle || "").trim();
   const setupReadyLine =
     taskState.taskKind === "restaurant_setup" &&
     currentStep === "ready_to_configure_setup"
@@ -32,10 +33,14 @@ function buildTaskStatePromptBlock(taskState: NoraTaskStateV1) {
     `- task_aperto: ${taskSummary}`,
     currentStep ? `- step_corrente: ${currentStep}` : "",
     nextAction ? `- prossimo_passo_utile: ${nextAction}` : "",
+    docTitle ? `- pagina_reale_aperta: ${docTitle}` : "",
     "- Il task state aperto va trattato come vincolo forte di continuità.",
     "- Non tornare a risposta generica, docs o panoramica piatta se il task è ancora vivo.",
     "- Rispondi come prosecuzione del task operativo già aperto.",
     "- Mantieni priorità e prossima azione coerenti con il task state attivo.",
+    docTitle
+      ? "- Se la pagina reale aperta basta gia a capire dove lavorare, usa quel nome e aiuta dentro quel punto."
+      : "",
     setupReadyLine,
   ]
     .filter(Boolean)

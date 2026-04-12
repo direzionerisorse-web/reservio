@@ -285,11 +285,11 @@ function buildRestaurantSetupScopeReply(
 ) {
   switch (scope) {
     case "identity":
-      return "Perfetto. Partiamo dall'anagrafica del locale. Mi servono solo nome visibile del ristorante, contatti operativi e indirizzo completo da esporre.";
+      return 'Perfetto. Partiamo dall\'anagrafica del locale. Mi servono solo nome visibile del ristorante, contatti operativi e indirizzo completo da esporre. Per esempio: "Trattoria al Porto, 081..., info@..., via Roma 12".';
     case "areas_tables":
-      return "Perfetto. Partiamo da sale e tavoli. Chiudiamo prima la struttura base che ti serve per lavorare: quante aree vuoi tenere separate e se dentro ogni area la numerazione tavoli esiste gia oppure la impostiamo da zero.";
+      return 'Perfetto. Partiamo da sale e tavoli. Chiudiamo prima la struttura base che ti serve per lavorare: quante aree vuoi tenere separate, come le chiami e se dentro ogni area la numerazione tavoli esiste gia oppure la impostiamo da zero. Per esempio: "sala interna, veranda e dehors; tavoli numerati da zero".';
     case "booking_rules":
-      return "Perfetto. Partiamo da orari e prenotazioni. Chiudiamo prima la base che ti rende operativo: fasce prenotabili, eventuale chiusura e regole semplici su durata tavolo, capienza o blocchi.";
+      return 'Perfetto. Partiamo da orari e prenotazioni. Chiudiamo prima la base che ti rende operativo: fasce prenotabili, eventuale chiusura e regole semplici su durata tavolo, capienza o blocchi. Per esempio: "pranzo 12:30-14:30, cena 19:30-22:30, durata standard 2 ore".';
     case "staff":
       return "Va bene. Se vuoi lavorare sul setup staff ti porto sui turni e sull'organizzazione squadra, non sulle impostazioni iniziali del locale. Dimmi se vuoi aprire quel ramo.";
     default:
@@ -490,11 +490,11 @@ function buildRestaurantSetupIdentityDraftReply(draft: SetupIdentityDraft) {
 }
 
 function buildRestaurantSetupAreasTablesReply() {
-  return "Perfetto. Restiamo su sale e tavoli. Mi serve solo la struttura minima per aprire bene il servizio: quante aree tieni distinte, come le chiami e se la numerazione tavoli esiste gia oppure la impostiamo da zero.";
+  return 'Perfetto. Restiamo su sale e tavoli. Mi serve solo la struttura minima per aprire bene il servizio: quante aree tieni distinte, come le chiami e se la numerazione tavoli esiste gia oppure la impostiamo da zero. Se vuoi puoi scrivermela cosi: "sala principale, veranda, dehors; tavoli numerati".';
 }
 
 function buildRestaurantSetupBookingRulesReply() {
-  return "Perfetto. Restiamo su orari e prenotazioni. Mi dici solo la base che ti serve per aprire bene: fasce prenotabili, eventuale chiusura e se vuoi regole standard o piu rigide su durata, capienza o blocchi.";
+  return 'Perfetto. Restiamo su orari e prenotazioni. Mi dici solo la base che ti serve per aprire bene: fasce prenotabili, eventuale chiusura e se vuoi regole standard o piu rigide su durata, capienza o blocchi. Se vuoi puoi scrivermela cosi: "pranzo 12-15, cena 19-23, durata 2 ore, max 6 per tavolo".';
 }
 
 function buildRestaurantSetupReadyReply(

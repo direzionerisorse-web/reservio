@@ -1546,8 +1546,18 @@ function buildRestaurantSetupStateSummary(taskState: NoraTaskStateV1): string {
   return "impostazioni iniziali";
 }
 
+function buildRestaurantSetupPageLead(taskState: NoraTaskStateV1): string {
+  const docTitle = String(taskState.sourceContext.ui?.docTitle || "").trim();
+  if (docTitle) {
+    return `Se sei gia dentro "${docTitle}", lavoriamo direttamente li senza girarci intorno.`;
+  }
+
+  return "";
+}
+
 function buildRestaurantSetupContinuationAnswer(taskState: NoraTaskStateV1): string {
   const summary = buildRestaurantSetupStateSummary(taskState);
+  const pageLead = buildRestaurantSetupPageLead(taskState);
   const identityDraft =
     taskState.collectedFacts.setupIdentityDraft &&
     typeof taskState.collectedFacts.setupIdentityDraft === "object" &&
@@ -1583,20 +1593,28 @@ function buildRestaurantSetupContinuationAnswer(taskState: NoraTaskStateV1): str
 
     if (taskState.nextUsefulAction.kind === "ask") {
       if (draftLead && !address) {
-        return `${lead} Ho gia ${draftLead}. ${taskState.nextUsefulAction.label}`;
+        return [lead, pageLead, `Ho gia ${draftLead}.`, taskState.nextUsefulAction.label]
+          .filter(Boolean)
+          .join(" ");
       }
 
       if (draftLead) {
-        return `${lead} Ho gia ${draftLead}. ${taskState.nextUsefulAction.label}`;
+        return [lead, pageLead, `Ho gia ${draftLead}.`, taskState.nextUsefulAction.label]
+          .filter(Boolean)
+          .join(" ");
       }
     }
   }
 
   if (taskState.nextUsefulAction.kind === "ask") {
-    return `${lead} ${taskState.nextUsefulAction.label}`;
+    return [lead, pageLead, taskState.nextUsefulAction.label]
+      .filter(Boolean)
+      .join(" ");
   }
 
-  return `${lead} ${taskState.nextUsefulAction.label}`;
+  return [lead, pageLead, taskState.nextUsefulAction.label]
+    .filter(Boolean)
+    .join(" ");
 }
 
 export function shouldProtectTaskStateFromDetours(args: {
