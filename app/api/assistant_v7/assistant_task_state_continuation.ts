@@ -10,6 +10,11 @@ export type TaskStateContinuationBias = {
 };
 
 function buildTaskStatePromptBlock(taskState: NoraTaskStateV1) {
+  const humanizeUi = (value: string) =>
+    String(value || "")
+      .replace(/[_-]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
   const taskSummary =
     taskState.taskKind === "staff_planning"
       ? "task turni e copertura staff"
@@ -22,6 +27,7 @@ function buildTaskStatePromptBlock(taskState: NoraTaskStateV1) {
   const currentStep = String(taskState.currentStep || "").trim();
   const nextAction = String(taskState.nextUsefulAction.label || "").trim();
   const docTitle = String(taskState.sourceContext.ui?.docTitle || "").trim();
+  const pageLabel = humanizeUi(String(taskState.sourceContext.ui?.pageKey || ""));
   const setupReadyLine =
     taskState.taskKind === "restaurant_setup" &&
     currentStep === "ready_to_configure_setup"
@@ -34,6 +40,7 @@ function buildTaskStatePromptBlock(taskState: NoraTaskStateV1) {
     currentStep ? `- step_corrente: ${currentStep}` : "",
     nextAction ? `- prossimo_passo_utile: ${nextAction}` : "",
     docTitle ? `- pagina_reale_aperta: ${docTitle}` : "",
+    !docTitle && pageLabel ? `- pagina_reale_aperta: ${pageLabel}` : "",
     "- Il task state aperto va trattato come vincolo forte di continuità.",
     "- Non tornare a risposta generica, docs o panoramica piatta se il task è ancora vivo.",
     "- Rispondi come prosecuzione del task operativo già aperto.",

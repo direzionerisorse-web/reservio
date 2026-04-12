@@ -536,6 +536,19 @@ function buildAfterThisLine(args: {
 function buildModuleContextLine(uiContext?: AssistantUiContext | null) {
   const moduleKey = safeLower(uiContext?.moduleKey);
   const pageKey = safeLower(uiContext?.pageKey);
+  const humanize = (value: string) => {
+    if (!value) return "";
+    if (value === "staff_schedule" || value === "admin__staff__schedule") return "Turni staff";
+    if (value === "service_start") return "Inizio Servizio";
+    if (value === "service_end") return "Fine Servizio";
+    if (value === "cockpit_live") return "Cockpit Live";
+    if (value === "reservations" || value === "prenotazioni") return "Prenotazioni";
+    if (value === "tables" || value === "tavoli") return "Tavoli";
+    if (value === "calendar" || value === "calendario") return "Calendario";
+    if (value === "checkin") return "Check-in";
+    if (value === "events") return "Eventi";
+    return value.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  };
 
   if (moduleKey === "service_start" || pageKey === "service_start") {
     return "Sei in Inizio Servizio: qui conta partire dal collo di bottiglia più probabile, non aprire tutto insieme.";
@@ -550,11 +563,11 @@ function buildModuleContextLine(uiContext?: AssistantUiContext | null) {
   }
 
   if (moduleKey) {
-    return `Contesto attuale: ${moduleKey}. La priorità va letta dentro questo modulo operativo.`;
+    return `Contesto attuale: ${humanize(moduleKey)}. La priorità va letta dentro questo modulo operativo.`;
   }
 
   if (pageKey) {
-    return `Contesto attuale: ${pageKey}. La priorità va letta dentro questo punto operativo.`;
+    return `Contesto attuale: ${humanize(pageKey)}. La priorità va letta dentro questo punto operativo.`;
   }
 
   return null;

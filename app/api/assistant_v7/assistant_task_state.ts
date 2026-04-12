@@ -120,6 +120,31 @@ function noraPlannerDeptLabelFromId(input: unknown): string {
   return "";
 }
 
+function humanizeAssistantUiLabel(input: unknown): string {
+  const raw = safeText(input, 160);
+  if (!raw) return "";
+
+  const normalized = raw.toLowerCase();
+  if (normalized === "staff_schedule" || normalized === "admin__staff__schedule") {
+    return "Turni staff";
+  }
+  if (normalized === "service_start") return "Inizio Servizio";
+  if (normalized === "service_end") return "Fine Servizio";
+  if (normalized === "cockpit_live") return "Cockpit Live";
+  if (normalized === "reservations" || normalized === "prenotazioni") {
+    return "Prenotazioni";
+  }
+  if (normalized === "tables" || normalized === "tavoli") return "Tavoli";
+  if (normalized === "calendar" || normalized === "calendario") return "Calendario";
+  if (normalized === "checkin") return "Check-in";
+  if (normalized === "events") return "Eventi";
+
+  return raw
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function noraPlannerTargetDayLabel(input: unknown): string {
   const target = safeText(input, 240);
   const match = target.match(/\/admin\/staff\/day\/(\d{4}-\d{2}-\d{2})/i);
@@ -1550,6 +1575,16 @@ function buildRestaurantSetupPageLead(taskState: NoraTaskStateV1): string {
   const docTitle = String(taskState.sourceContext.ui?.docTitle || "").trim();
   if (docTitle) {
     return `Se sei gia dentro "${docTitle}", lavoriamo direttamente li senza girarci intorno.`;
+  }
+
+  const pageLabel = humanizeAssistantUiLabel(taskState.sourceContext.ui?.pageKey);
+  if (pageLabel) {
+    return `Se sei gia dentro ${pageLabel}, lavoriamo direttamente li senza girarci intorno.`;
+  }
+
+  const moduleLabel = humanizeAssistantUiLabel(taskState.sourceContext.ui?.moduleKey);
+  if (moduleLabel) {
+    return `Se sei gia dentro ${moduleLabel}, lavoriamo direttamente li senza girarci intorno.`;
   }
 
   return "";
