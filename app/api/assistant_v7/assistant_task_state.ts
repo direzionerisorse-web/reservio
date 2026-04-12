@@ -21,12 +21,15 @@ export type NoraTaskKind =
   | "staff_planning"
   | "restaurant_setup"
   | "staff_add_member"
+  | "reservation_management"
+  | "table_management"
   | "generic_operational";
 
 export type NoraTaskEntityKind =
   | "schedule"
   | "restaurant"
   | "staff_member"
+  | "reservation"
   | "area"
   | "table"
   | "slot";
@@ -181,6 +184,8 @@ function isSupportedTaskKind(value: unknown): value is NoraTaskKind {
     text === "staff_planning" ||
     text === "restaurant_setup" ||
     text === "staff_add_member" ||
+    text === "reservation_management" ||
+    text === "table_management" ||
     text === "generic_operational"
   );
 }
@@ -201,6 +206,7 @@ function isSupportedEntityKind(value: unknown): value is NoraTaskEntityKind {
     text === "schedule" ||
     text === "restaurant" ||
     text === "staff_member" ||
+    text === "reservation" ||
     text === "area" ||
     text === "table" ||
     text === "slot"
@@ -661,6 +667,24 @@ function buildPendingQuestionsFromAgenda(
     ];
   }
 
+  if (agenda.kind === "reservation_management") {
+    if (!agenda.timeframe) {
+      return [
+        {
+          key: "timeframe",
+          question: "Per quale giorno o periodo vuoi guardare le prenotazioni: oggi, domani oppure settimana?",
+          required: true,
+        },
+      ];
+    }
+
+    return [];
+  }
+
+  if (agenda.kind === "table_management") {
+    return [];
+  }
+
   if (agenda.kind === "staff_add_member") {
     return [
       {
@@ -684,6 +708,22 @@ function buildConstraintsFromAgenda(
     constraints.push({
       key: "stay_in_domain",
       value: "Mantieni il focus su turni e copertura staff.",
+      source: "system",
+    });
+  }
+
+  if (agenda.kind === "reservation_management") {
+    constraints.push({
+      key: "stay_in_domain",
+      value: "Mantieni il focus su prenotazioni operative e calendario.",
+      source: "system",
+    });
+  }
+
+  if (agenda.kind === "table_management") {
+    constraints.push({
+      key: "stay_in_domain",
+      value: "Mantieni il focus su tavoli, mappa sala e assetto operativo della sala.",
       source: "system",
     });
   }
@@ -775,6 +815,26 @@ function buildNextUsefulActionFromAgenda(
     };
   }
 
+  if (agenda.kind === "reservation_management" && agenda.step === "ready_to_prepare") {
+    return {
+      kind: "navigate",
+      label: "Porta l'utente nel modulo prenotazioni e tieni aperto il blocco giusto.",
+      payload: {
+        target: "/admin/reservations/manage",
+      },
+    };
+  }
+
+  if (agenda.kind === "table_management" && agenda.step === "ready_to_prepare") {
+    return {
+      kind: "navigate",
+      label: "Porta l'utente nella mappa tavoli e tieni il focus sulla sala.",
+      payload: {
+        target: "/admin/tables/advanced-page",
+      },
+    };
+  }
+
   return {
     kind: "hold",
     label: "Mantieni il filo aperto senza cambiare argomento operativo.",
@@ -804,6 +864,22 @@ function buildAntiCollisionHints(taskKind: NoraTaskKind): NoraTaskAntiCollisionH
       protectedDomains: ["restaurant_setup"],
       blockedInterpretations: ["docs_lookup", "generic_booking_flow"],
       why: ["Il filo aperto riguarda la base del locale da rendere operativa."],
+    };
+  }
+
+  if (taskKind === "reservation_management") {
+    return {
+      protectedDomains: ["reservation_management"],
+      blockedInterpretations: ["docs_lookup", "generic_booking_flow", "meta_capability_detour"],
+      why: ["Il filo aperto riguarda il controllo operativo delle prenotazioni."],
+    };
+  }
+
+  if (taskKind === "table_management") {
+    return {
+      protectedDomains: ["table_management"],
+      blockedInterpretations: ["docs_lookup", "generic_booking_flow", "generic_setup_flow"],
+      why: ["Il filo aperto riguarda tavoli, sala e piantina operativa."],
     };
   }
 
@@ -890,6 +966,42 @@ export function inferAgendaFromTaskState(
                 ? "awaiting_setup_team_access"
               : (safeText(taskState.currentStep, 120) as TaskAgenda["step"]) ||
                 "awaiting_setup_scope",
+      topic: "operations",
+    };
+  }
+
+  if (
+    taskState.taskKind === "reservation_management" &&
+    taskState.domain === "reservations"
+  ) {
+    const entityRef = taskState.entityRef ?? {};
+
+    return {
+      kind: "reservation_management",
+      step: (safeText(taskState.currentStep, 120) as TaskAgenda["step"]) || "awaiting_time_scope",
+      topic: "reservations",
+      timeframe:
+        entityRef.timeframe === "today" ||
+        entityRef.timeframe === "tomorrow" ||
+        entityRef.timeframe === "week"
+          ? entityRef.timeframe
+          : undefined,
+      serviceMoment:
+        entityRef.serviceMoment === "lunch" ||
+        entityRef.serviceMoment === "dinner" ||
+        entityRef.serviceMoment === "full_day"
+          ? entityRef.serviceMoment
+          : undefined,
+    };
+  }
+
+  if (
+    taskState.taskKind === "table_management" &&
+    taskState.domain === "operations"
+  ) {
+    return {
+      kind: "table_management",
+      step: (safeText(taskState.currentStep, 120) as TaskAgenda["step"]) || "ready_to_prepare",
       topic: "operations",
     };
   }
@@ -1006,6 +1118,10 @@ export function buildTaskStateFromAgenda(args: {
       ? "staff_planning"
       : agenda.kind === "restaurant_setup"
         ? "restaurant_setup"
+        : agenda.kind === "reservation_management"
+          ? "reservation_management"
+        : agenda.kind === "table_management"
+          ? "table_management"
         : agenda.kind === "staff_add_member"
           ? "staff_add_member"
           : "generic_operational";
@@ -1015,6 +1131,10 @@ export function buildTaskStateFromAgenda(args: {
       ? "staff"
       : agenda.kind === "restaurant_setup"
         ? "setup"
+        : agenda.kind === "reservation_management"
+          ? "reservations"
+        : agenda.kind === "table_management"
+          ? "operations"
         : "operations";
 
   const entityKind: NoraTaskEntityKind | undefined =
@@ -1022,6 +1142,10 @@ export function buildTaskStateFromAgenda(args: {
       ? "schedule"
       : agenda.kind === "restaurant_setup"
         ? "restaurant"
+        : agenda.kind === "reservation_management"
+          ? "reservation"
+        : agenda.kind === "table_management"
+          ? "table"
         : agenda.kind === "staff_add_member"
           ? "staff_member"
           : undefined;
@@ -1115,6 +1239,46 @@ function isRestaurantSetupCoherentFollowUp(text: string): boolean {
     ) ||
     isSetupShortAdvanceFollowUp(text) ||
     isSetupShortCorrectionFollowUp(text)
+  );
+}
+
+function isReservationManagementCoherentFollowUp(text: string): boolean {
+  if (!text) return false;
+
+  return (
+    /\b(prenotaz|booking|calendario|agenda|oggi|domani|settimana|pranzo|cena|servizio|coperti|pax|slot|sala|checkin|tavoli)\b/.test(
+      text,
+    ) ||
+    /\b(ok|vai|procedi|continua|passiamo|solo|anzi|no|apri|guarda|guardiamo)\b/.test(
+      text,
+    )
+  );
+}
+
+function isTableManagementCoherentFollowUp(text: string): boolean {
+  if (!text) return false;
+
+  return (
+    /\b(tavol|piantina|mappa|sala|sale|dehors|veranda|posti|coperti|assetto)\b/.test(
+      text,
+    ) ||
+    /\b(ok|vai|procedi|continua|passiamo|anzi|no|apri|guarda|guardiamo)\b/.test(
+      text,
+    )
+  );
+}
+
+function isReservationCrudIntent(parsed?: ParsedIntent | null): boolean {
+  const parsedType = safeText(parsed?.type, 80).toLowerCase();
+  return (
+    parsedType === "create_reservation" ||
+    parsedType === "modify_reservation" ||
+    parsedType === "cancel_reservation" ||
+    parsedType === "confirm_reservation_update" ||
+    parsedType === "confirm_reservation_cancel" ||
+    parsedType === "select_reservation_to_modify" ||
+    parsedType === "select_reservation_to_cancel" ||
+    parsedType === "confirm_duplicate_reservation_create"
   );
 }
 
@@ -1910,6 +2074,44 @@ function buildRestaurantSetupContinuationAnswer(taskState: NoraTaskStateV1): str
     .join(" ");
 }
 
+function buildReservationManagementStateSummary(taskState: NoraTaskStateV1): string {
+  const pieces: string[] = [];
+  const timeframe = taskState.entityRef?.timeframe || taskState.collectedFacts.timeframe;
+  const serviceMoment =
+    taskState.entityRef?.serviceMoment || taskState.collectedFacts.serviceMoment;
+
+  if (timeframe === "today") pieces.push("oggi");
+  if (timeframe === "tomorrow") pieces.push("domani");
+  if (timeframe === "week") pieces.push("settimana");
+
+  if (serviceMoment === "lunch") pieces.push("solo pranzo");
+  if (serviceMoment === "dinner") pieces.push("solo cena");
+  if (serviceMoment === "full_day") pieces.push("giornata intera");
+
+  return pieces.join(", ");
+}
+
+function buildReservationManagementContinuationAnswer(taskState: NoraTaskStateV1): string {
+  const summary = buildReservationManagementStateSummary(taskState);
+  const pageLead = buildRestaurantSetupPageLead(taskState);
+  const lead = summary
+    ? `Restiamo sulle prenotazioni: ho gia in mano ${summary}.`
+    : "Restiamo sulle prenotazioni.";
+
+  if (taskState.nextUsefulAction.kind === "ask") {
+    return [lead, pageLead, taskState.nextUsefulAction.label].filter(Boolean).join(" ");
+  }
+
+  return [lead, pageLead, taskState.nextUsefulAction.label].filter(Boolean).join(" ");
+}
+
+function buildTableManagementContinuationAnswer(taskState: NoraTaskStateV1): string {
+  const pageLead = buildRestaurantSetupPageLead(taskState);
+  const lead = "Restiamo su sala e tavoli.";
+
+  return [lead, pageLead, taskState.nextUsefulAction.label].filter(Boolean).join(" ");
+}
+
 export function shouldProtectTaskStateFromDetours(args: {
   taskState?: NoraTaskStateV1 | null;
   userMessage: string;
@@ -1921,6 +2123,17 @@ export function shouldProtectTaskStateFromDetours(args: {
 
   const text = normalizeTaskStateText(args.userMessage);
   if (!text) return false;
+
+  if (taskState.taskKind === "reservation_management") {
+    if (isReservationCrudIntent(args.parsed)) return false;
+    return isShortTaskFollowUp(text) || isReservationManagementCoherentFollowUp(text);
+  }
+
+  if (taskState.taskKind === "table_management") {
+    if (isReservationCrudIntent(args.parsed)) return false;
+    return isShortTaskFollowUp(text) || isTableManagementCoherentFollowUp(text);
+  }
+
   if (isExplicitDomainSwitch(text, args.parsed)) return false;
 
   if (taskState.taskKind === "staff_planning") {
@@ -2039,6 +2252,88 @@ export function buildTaskStateContinuationDecision(args: {
       reason:
         args.decisionReason ||
         `task_state_restaurant_setup_continuation_${runtimeAction.reason}`,
+    };
+  }
+
+  if (taskState.taskKind === "reservation_management") {
+    const refreshedTaskState: NoraTaskStateV1 = {
+      ...taskState,
+      sourceContext: {
+        origin: "followup",
+        ui: normalizeUiContext(args.uiContext),
+        lastUserMessage: safeText(args.userMessage, 320) || undefined,
+      },
+      updatedAt: new Date().toISOString(),
+    };
+
+    const inferredAgenda = inferAgendaFromTaskState(refreshedTaskState);
+    if (!inferredAgenda) return null;
+    const runtimeAction = resolveTaskStateRuntimeAction({
+      taskState: refreshedTaskState,
+      uiContext: args.uiContext,
+      existingData: args.existingData,
+    });
+
+    return {
+      answer: buildReservationManagementContinuationAnswer(
+        runtimeAction.effectiveTaskState,
+      ),
+      action: runtimeAction.action,
+      flowSuggested: {
+        type: safeText(args.activeFlowType, 80) || "generic_operational_support",
+        data: {
+          ...buildTaskStateFlowData({
+            existingData: args.existingData,
+            agenda: inferredAgenda,
+            taskState: runtimeAction.effectiveTaskState,
+          }),
+          ...runtimeAction.flowDataPatch,
+        },
+      },
+      reason:
+        args.decisionReason ||
+        `task_state_reservation_management_continuation_${runtimeAction.reason}`,
+    };
+  }
+
+  if (taskState.taskKind === "table_management") {
+    const refreshedTaskState: NoraTaskStateV1 = {
+      ...taskState,
+      sourceContext: {
+        origin: "followup",
+        ui: normalizeUiContext(args.uiContext),
+        lastUserMessage: safeText(args.userMessage, 320) || undefined,
+      },
+      updatedAt: new Date().toISOString(),
+    };
+
+    const inferredAgenda = inferAgendaFromTaskState(refreshedTaskState);
+    if (!inferredAgenda) return null;
+    const runtimeAction = resolveTaskStateRuntimeAction({
+      taskState: refreshedTaskState,
+      uiContext: args.uiContext,
+      existingData: args.existingData,
+    });
+
+    return {
+      answer: buildTableManagementContinuationAnswer(
+        runtimeAction.effectiveTaskState,
+      ),
+      action: runtimeAction.action,
+      flowSuggested: {
+        type: safeText(args.activeFlowType, 80) || "generic_operational_support",
+        data: {
+          ...buildTaskStateFlowData({
+            existingData: args.existingData,
+            agenda: inferredAgenda,
+            taskState: runtimeAction.effectiveTaskState,
+          }),
+          ...runtimeAction.flowDataPatch,
+        },
+      },
+      reason:
+        args.decisionReason ||
+        `task_state_table_management_continuation_${runtimeAction.reason}`,
     };
   }
 

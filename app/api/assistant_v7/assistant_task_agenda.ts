@@ -43,7 +43,9 @@ import {
 export type TaskAgendaKind =
   | "staff_add_member"
   | "staff_planning"
-  | "restaurant_setup";
+  | "restaurant_setup"
+  | "reservation_management"
+  | "table_management";
 
 export type TaskAgendaStep =
   | "awaiting_open"
@@ -109,7 +111,13 @@ function getTaskAgenda(activeFlow?: ActiveFlow | null): TaskAgenda | null {
   const timeRange = String((raw as any).timeRange || "").trim();
 
   if (
-    !["staff_add_member", "staff_planning", "restaurant_setup"].includes(kind) ||
+    ![
+      "staff_add_member",
+      "staff_planning",
+      "restaurant_setup",
+      "reservation_management",
+      "table_management",
+    ].includes(kind) ||
     ![
       "awaiting_open",
       "awaiting_form_presence",
@@ -279,6 +287,193 @@ function isRestaurantSetupInitial(text: string) {
     /\bimpostazioni iniziali\b/.test(text) ||
     (/\bconfigur/i.test(text) && /\bristorant/i.test(text))
   );
+}
+
+function isOnReservationsModule(uiContext?: AssistantUiContext | null) {
+  const pageKey = normalizeAgendaUi(uiContext?.pageKey);
+  const moduleKey = normalizeAgendaUi(uiContext?.moduleKey);
+  const pathname = normalizeAgendaUi(uiContext?.pathname);
+
+  return (
+    pageKey === "reservations" ||
+    pageKey === "prenotazioni" ||
+    pageKey === "reservation_form" ||
+    pageKey === "calendar" ||
+    pageKey === "calendario" ||
+    moduleKey === "reservations" ||
+    moduleKey === "prenotazioni" ||
+    moduleKey === "reservation_form" ||
+    pathname.includes("/admin/reservations") ||
+    pathname.includes("/admin/prenotazioni") ||
+    pathname.includes("/admin/calendar")
+  );
+}
+
+function isOnTablesModule(uiContext?: AssistantUiContext | null) {
+  const pageKey = normalizeAgendaUi(uiContext?.pageKey);
+  const moduleKey = normalizeAgendaUi(uiContext?.moduleKey);
+  const pathname = normalizeAgendaUi(uiContext?.pathname);
+
+  return (
+    pageKey === "tables" ||
+    pageKey === "tavoli" ||
+    pageKey === "floorplan" ||
+    pageKey === "table_management" ||
+    moduleKey === "tables" ||
+    moduleKey === "tavoli" ||
+    moduleKey === "floorplan" ||
+    moduleKey === "table_management" ||
+    pathname.includes("/admin/tables") ||
+    pathname.includes("/admin/piantina_tavoli") ||
+    pathname.includes("/admin/floor")
+  );
+}
+
+function isReservationManagementInitial(text: string) {
+  const hasReservationSurface =
+    /\b(prenotazioni|prenotazione|booking|calendario|agenda)\b/.test(text);
+  const hasOperationalVerb =
+    /\b(controlla|controlliamo|vedi|vediamo|guarda|guardiamo|apri|apriamo|passiamo|torniamo|restiamo|organizza|gestisci|sistemiamo|lavoriamo)\b/.test(
+      text,
+    );
+  const hasCrudVerb =
+    /\b(crea|aggiungi|inserisci|prenota|modifica|sposta|annulla|cancella|aggiorna)\b/.test(
+      text,
+    );
+
+  return hasReservationSurface && hasOperationalVerb && !hasCrudVerb;
+}
+
+function isTableManagementInitial(text: string) {
+  const hasTableSurface =
+    /\b(tavoli|tavolo|piantina|floorplan|mappa tavoli|disposizione tavoli)\b/.test(
+      text,
+    );
+  const hasOperationalVerb =
+    /\b(controlla|controlliamo|vedi|vediamo|guarda|guardiamo|apri|apriamo|passiamo|torniamo|restiamo|sistemiamo|organizziamo|lavoriamo)\b/.test(
+      text,
+    );
+  const hasSetupVerb =
+    /\b(configura|configuriamo|imposta|impostiamo|setup|numerazione)\b/.test(text);
+
+  return hasTableSurface && hasOperationalVerb && !hasSetupVerb;
+}
+
+function isReservationExecuteFollowUp(text: string) {
+  return (
+    isSetupShortAdvanceFollowUp(text) ||
+    /\b(apri|portami|portaci|andiamo|entra|entriamo|vai|vacci|passiamo|continua)\b/.test(text)
+  );
+}
+
+function isTableExecuteFollowUp(text: string) {
+  return (
+    isSetupShortAdvanceFollowUp(text) ||
+    /\b(apri|portami|portaci|andiamo|entra|entriamo|vai|vacci|passiamo|continua)\b/.test(text)
+  );
+}
+
+function isReservationPageArrivalFollowUp(text: string) {
+  return (
+    /^\b(eccomi|ci sono|sono dentro|sono qui|ok|perfetto)\b$/.test(text) ||
+    /\b(sono nelle prenotazioni|sono nel calendario|sono nella pagina prenotazioni)\b/.test(text)
+  );
+}
+
+function isTablePageArrivalFollowUp(text: string) {
+  return (
+    /^\b(eccomi|ci sono|sono dentro|sono qui|ok|perfetto)\b$/.test(text) ||
+    /\b(sono nei tavoli|sono nella mappa tavoli|sono nella piantina)\b/.test(text)
+  );
+}
+
+function buildReservationManagementInitialReply() {
+  return "Va bene. Restiamo sulle prenotazioni operative. Dimmi solo se guardiamo oggi, domani oppure la settimana. Se vuoi, restringiamo subito a pranzo o cena.";
+}
+
+function buildReservationManagementTimeframeReply(args: {
+  timeframe?: TaskAgenda["timeframe"];
+  serviceMoment?: TaskAgenda["serviceMoment"];
+}) {
+  const timeframeLabel =
+    args.timeframe === "today"
+      ? "oggi"
+      : args.timeframe === "tomorrow"
+        ? "domani"
+        : args.timeframe === "week"
+          ? "la settimana"
+          : "il periodo giusto";
+  const serviceLabel =
+    args.serviceMoment === "lunch"
+      ? " a pranzo"
+      : args.serviceMoment === "dinner"
+        ? " a cena"
+        : args.serviceMoment === "full_day"
+          ? " sull'intera giornata"
+          : "";
+
+  return `Perfetto. Restiamo sulle prenotazioni di ${timeframeLabel}${serviceLabel}. Se per te va bene, ti porto direttamente nel modulo prenotazioni e guardiamo il blocco giusto.`;
+}
+
+function buildReservationManagementStateReply(args: {
+  timeframe?: TaskAgenda["timeframe"];
+  serviceMoment?: TaskAgenda["serviceMoment"];
+  corrected?: boolean;
+}) {
+  const timeframeLabel =
+    args.timeframe === "today"
+      ? "oggi"
+      : args.timeframe === "tomorrow"
+        ? "domani"
+        : args.timeframe === "week"
+          ? "settimana"
+          : "il periodo giusto";
+  const serviceLabel =
+    args.serviceMoment === "lunch"
+      ? "solo pranzo"
+      : args.serviceMoment === "dinner"
+        ? "solo cena"
+        : args.serviceMoment === "full_day"
+          ? "giornata intera"
+          : "senza stringere ancora sul servizio";
+
+  return args.corrected
+    ? `Va bene, correggo così: prenotazioni su ${timeframeLabel}, ${serviceLabel}.`
+    : `Perfetto. Prenotazioni su ${timeframeLabel}, ${serviceLabel}.`;
+}
+
+function buildReservationManagementOnModuleReply(args: {
+  timeframe?: TaskAgenda["timeframe"];
+  serviceMoment?: TaskAgenda["serviceMoment"];
+}) {
+  const timeframeLabel =
+    args.timeframe === "today"
+      ? "oggi"
+      : args.timeframe === "tomorrow"
+        ? "domani"
+        : args.timeframe === "week"
+          ? "questa settimana"
+          : "il periodo giusto";
+  const serviceLabel =
+    args.serviceMoment === "lunch"
+      ? " a pranzo"
+      : args.serviceMoment === "dinner"
+        ? " a cena"
+        : "";
+
+  return `Perfetto. Siamo gia nelle prenotazioni: guardiamo ${timeframeLabel}${serviceLabel} e teniamo il focus su quel blocco.`;
+}
+
+function buildTableManagementInitialReply() {
+  return "Va bene. Restiamo su sala e tavoli. Se per te va bene ti porto direttamente nella mappa tavoli e lavoriamo da li, senza allargarci.";
+}
+
+function buildTableManagementExecutionReply() {
+  return "Perfetto. Restiamo su sala e tavoli. Ti porto nella mappa tavoli e guardiamo il blocco giusto.";
+}
+
+function buildTableManagementOnModuleReply() {
+  return "Perfetto. Siamo gia nella mappa tavoli: restiamo qui e lavoriamo sulla sala senza cambiare fronte.";
 }
 
 function readRestaurantSetupScope(
@@ -1844,6 +2039,140 @@ export function detectTaskAgendaDecision(args: {
     }
   }
 
+  if (existingAgenda?.kind === "reservation_management") {
+    const timeframe = timeframeFromMessage ?? existingAgenda.timeframe ?? undefined;
+    const serviceMoment =
+      serviceMomentFromMessage ?? existingAgenda.serviceMoment ?? undefined;
+    const canExecuteReservations = !!timeframe;
+
+    if (timeframeFromMessage) {
+      return {
+        detected: true,
+        agenda: {
+          ...existingAgenda,
+          timeframe,
+          serviceMoment,
+          step: "ready_to_prepare",
+          topic: "reservations",
+        },
+        answer: buildReservationManagementTimeframeReply({
+          timeframe,
+          serviceMoment,
+        }),
+        activeFlowType: "generic_operational_support",
+        reason: "reservation_management_timeframe_agenda_consumed",
+      };
+    }
+
+    if (serviceMomentFromMessage) {
+      return {
+        detected: true,
+        agenda: {
+          ...existingAgenda,
+          timeframe,
+          serviceMoment,
+          step: canExecuteReservations ? "ready_to_prepare" : "awaiting_time_scope",
+          topic: "reservations",
+        },
+        answer: canExecuteReservations
+          ? buildReservationManagementStateReply({
+              timeframe,
+              serviceMoment,
+              corrected:
+                /\banzi\b/.test(text) ||
+                /\bsolo\b/.test(text) ||
+                /\bcambia\b/.test(text),
+            })
+          : "Va bene. Teniamo solo quel servizio. Mi dici adesso se guardiamo oggi, domani oppure la settimana?",
+        activeFlowType: "generic_operational_support",
+        reason: "reservation_management_service_moment_agenda_consumed",
+      };
+    }
+
+    if (
+      canExecuteReservations &&
+      existingAgenda.step === "ready_to_prepare" &&
+      (isOnReservationsModule(args.uiContext) || isReservationPageArrivalFollowUp(text))
+    ) {
+      return {
+        detected: true,
+        agenda: {
+          ...existingAgenda,
+          timeframe,
+          serviceMoment,
+          step: "ready_to_prepare",
+          topic: "reservations",
+        },
+        answer: buildReservationManagementOnModuleReply({
+          timeframe,
+          serviceMoment,
+        }),
+        activeFlowType: "generic_operational_support",
+        reason: "reservation_management_module_arrival_consumed",
+      };
+    }
+
+    if (canExecuteReservations && isReservationExecuteFollowUp(text)) {
+      return {
+        detected: true,
+        agenda: {
+          ...existingAgenda,
+          timeframe,
+          serviceMoment,
+          step: "ready_to_prepare",
+          topic: "reservations",
+        },
+        answer: buildReservationManagementTimeframeReply({
+          timeframe,
+          serviceMoment,
+        }),
+        action: {
+          type: "navigate",
+          target: "/admin/reservations/manage",
+        },
+        activeFlowType: "generic_operational_support",
+        reason: "reservation_management_execution_agenda_consumed",
+      };
+    }
+  }
+
+  if (existingAgenda?.kind === "table_management") {
+    if (
+      existingAgenda.step === "ready_to_prepare" &&
+      (isOnTablesModule(args.uiContext) || isTablePageArrivalFollowUp(text))
+    ) {
+      return {
+        detected: true,
+        agenda: {
+          ...existingAgenda,
+          step: "ready_to_prepare",
+          topic: "operations",
+        },
+        answer: buildTableManagementOnModuleReply(),
+        activeFlowType: "generic_operational_support",
+        reason: "table_management_module_arrival_consumed",
+      };
+    }
+
+    if (isTableExecuteFollowUp(text)) {
+      return {
+        detected: true,
+        agenda: {
+          ...existingAgenda,
+          step: "ready_to_prepare",
+          topic: "operations",
+        },
+        answer: buildTableManagementExecutionReply(),
+        action: {
+          type: "navigate",
+          target: "/admin/tables/advanced-page",
+        },
+        activeFlowType: "generic_operational_support",
+        reason: "table_management_execution_agenda_consumed",
+      };
+    }
+  }
+
   if (isStaffAddInitial(text)) {
     return {
       detected: true,
@@ -1930,6 +2259,46 @@ export function detectTaskAgendaDecision(args: {
       answer: buildRestaurantSetupInitialReply(),
       activeFlowType: "generic_operational_support",
       reason: "restaurant_setup_initial_task_detected",
+    };
+  }
+
+  if (isReservationManagementInitial(text)) {
+    const timeframe = timeframeFromMessage;
+    const serviceMoment = serviceMomentFromMessage ?? undefined;
+
+    return {
+      detected: true,
+      agenda: {
+        kind: "reservation_management",
+        step: timeframe ? "ready_to_prepare" : "awaiting_time_scope",
+        topic: "reservations",
+        timeframe: timeframe ?? undefined,
+        serviceMoment: serviceMoment ?? undefined,
+      },
+      answer: timeframe
+        ? buildReservationManagementTimeframeReply({
+            timeframe,
+            serviceMoment,
+          })
+        : buildReservationManagementInitialReply(),
+      activeFlowType: "generic_operational_support",
+      reason: timeframe
+        ? "reservation_management_compound_initial_task_detected"
+        : "reservation_management_initial_task_detected",
+    };
+  }
+
+  if (isTableManagementInitial(text)) {
+    return {
+      detected: true,
+      agenda: {
+        kind: "table_management",
+        step: "ready_to_prepare",
+        topic: "operations",
+      },
+      answer: buildTableManagementInitialReply(),
+      activeFlowType: "generic_operational_support",
+      reason: "table_management_initial_task_detected",
     };
   }
 

@@ -47,8 +47,56 @@ function isOnStaffSchedule(uiContext?: AssistantUiContext | null) {
   );
 }
 
+function isOnReservationsModule(uiContext?: AssistantUiContext | null) {
+  const pathname = String(uiContext?.pathname || "").trim().toLowerCase();
+  const pageKey = String(uiContext?.pageKey || "").trim().toLowerCase();
+  const moduleKey = String(uiContext?.moduleKey || "").trim().toLowerCase();
+
+  return (
+    pathname.includes("/admin/reservations") ||
+    pathname.includes("/admin/prenotazioni") ||
+    pathname.includes("/admin/calendar") ||
+    pageKey === "reservations" ||
+    pageKey === "prenotazioni" ||
+    pageKey === "reservation_form" ||
+    pageKey === "calendar" ||
+    pageKey === "calendario" ||
+    moduleKey === "reservations" ||
+    moduleKey === "prenotazioni" ||
+    moduleKey === "reservation_form"
+  );
+}
+
+function isOnTablesModule(uiContext?: AssistantUiContext | null) {
+  const pathname = String(uiContext?.pathname || "").trim().toLowerCase();
+  const pageKey = String(uiContext?.pageKey || "").trim().toLowerCase();
+  const moduleKey = String(uiContext?.moduleKey || "").trim().toLowerCase();
+
+  return (
+    pathname.includes("/admin/tables") ||
+    pathname.includes("/admin/piantina_tavoli") ||
+    pathname.includes("/admin/floor") ||
+    pageKey === "tables" ||
+    pageKey === "tavoli" ||
+    pageKey === "floorplan" ||
+    pageKey === "table_management" ||
+    moduleKey === "tables" ||
+    moduleKey === "tavoli" ||
+    moduleKey === "floorplan" ||
+    moduleKey === "table_management"
+  );
+}
+
 function buildStaffPlanningTarget(taskState: NoraTaskStateV1) {
   return buildStaffPlanningNavigateTarget(taskState.entityRef?.timeframe);
+}
+
+function buildReservationManagementTarget() {
+  return "/admin/reservations/manage";
+}
+
+function buildTableManagementTarget() {
+  return "/admin/tables/advanced-page";
 }
 
 function hasStaffPlanningOperationalDraft(taskState: NoraTaskStateV1) {
@@ -409,6 +457,17 @@ function canAbsorbPendingQuestion(taskState: NoraTaskStateV1, questionKey: strin
     if (questionKey === "setup_next_block") return true;
   }
 
+  if (taskState.taskKind === "reservation_management") {
+    if (questionKey === "timeframe") {
+      return (
+        taskState.entityRef?.timeframe === "today" ||
+        taskState.entityRef?.timeframe === "tomorrow" ||
+        taskState.entityRef?.timeframe === "week" ||
+        typeof taskState.entityRef?.date === "string"
+      );
+    }
+  }
+
   return false;
 }
 
@@ -433,6 +492,8 @@ export function resolveTaskStateRuntimeAction(args: {
 } {
   const taskState = args.taskState;
   const alreadyOnStaffSchedule = isOnStaffSchedule(args.uiContext);
+  const alreadyOnReservationsModule = isOnReservationsModule(args.uiContext);
+  const alreadyOnTablesModule = isOnTablesModule(args.uiContext);
   const firstBlockingQuestion = getFirstBlockingQuestion(taskState);
   const protectedDomains = taskState.antiCollisionHints.protectedDomains;
   const blockedInterpretations =
@@ -706,6 +767,196 @@ export function resolveTaskStateRuntimeAction(args: {
           target,
         }),
         reason: "runtime_upgrade_prepare_to_navigate",
+      };
+    }
+  }
+
+  if (taskState.taskKind === "reservation_management") {
+    if (taskState.nextUsefulAction.kind === "navigate") {
+      const target =
+        typeof taskState.nextUsefulAction.payload?.target === "string"
+          ? String(taskState.nextUsefulAction.payload.target)
+          : buildReservationManagementTarget();
+
+      if (alreadyOnReservationsModule) {
+        const preparedTaskState = {
+          ...taskState,
+          nextUsefulAction: {
+            kind: "prepare",
+            label: "Siamo gia nelle prenotazioni: adesso guardiamo il blocco giusto senza cambiare argomento.",
+            payload: {
+              target,
+            },
+          },
+        } satisfies NoraTaskStateV1;
+
+        return {
+          effectiveTaskState: preparedTaskState,
+          action: { type: "none" },
+          flowDataPatch: buildFlowDataPatch({
+            effectiveTaskState: preparedTaskState,
+            action: { type: "none" },
+            reason: "runtime_prepare_on_reservations_module",
+            target,
+          }),
+          reason: "runtime_prepare_on_reservations_module",
+        };
+      }
+
+      const navigatedTaskState = {
+        ...taskState,
+        nextUsefulAction: {
+          ...taskState.nextUsefulAction,
+          payload: {
+            ...(taskState.nextUsefulAction.payload || {}),
+            target,
+          },
+        },
+      } satisfies NoraTaskStateV1;
+
+      return {
+        effectiveTaskState: navigatedTaskState,
+        action: {
+          type: "navigate",
+          target,
+        },
+        flowDataPatch: buildFlowDataPatch({
+          effectiveTaskState: navigatedTaskState,
+          action: {
+            type: "navigate",
+            target,
+          },
+          reason: "runtime_navigate_to_reservations_module",
+          target,
+        }),
+        reason: "runtime_navigate_to_reservations_module",
+      };
+    }
+
+    if (taskState.nextUsefulAction.kind === "prepare" && !alreadyOnReservationsModule) {
+      const target = buildReservationManagementTarget();
+      const upgradedTaskState = {
+        ...taskState,
+        nextUsefulAction: {
+          kind: "navigate",
+          label: "Ti porto nelle prenotazioni e guardiamo subito il blocco giusto.",
+          payload: {
+            target,
+          },
+        },
+      } satisfies NoraTaskStateV1;
+
+      return {
+        effectiveTaskState: upgradedTaskState,
+        action: {
+          type: "navigate",
+          target,
+        },
+        flowDataPatch: buildFlowDataPatch({
+          effectiveTaskState: upgradedTaskState,
+          action: {
+            type: "navigate",
+            target,
+          },
+          reason: "runtime_upgrade_reservations_prepare_to_navigate",
+          target,
+        }),
+        reason: "runtime_upgrade_reservations_prepare_to_navigate",
+      };
+    }
+  }
+
+  if (taskState.taskKind === "table_management") {
+    if (taskState.nextUsefulAction.kind === "navigate") {
+      const target =
+        typeof taskState.nextUsefulAction.payload?.target === "string"
+          ? String(taskState.nextUsefulAction.payload.target)
+          : buildTableManagementTarget();
+
+      if (alreadyOnTablesModule) {
+        const preparedTaskState = {
+          ...taskState,
+          nextUsefulAction: {
+            kind: "prepare",
+            label: "Siamo gia nella mappa tavoli: adesso lavoriamo sulla sala senza cambiare fronte.",
+            payload: {
+              target,
+            },
+          },
+        } satisfies NoraTaskStateV1;
+
+        return {
+          effectiveTaskState: preparedTaskState,
+          action: { type: "none" },
+          flowDataPatch: buildFlowDataPatch({
+            effectiveTaskState: preparedTaskState,
+            action: { type: "none" },
+            reason: "runtime_prepare_on_tables_module",
+            target,
+          }),
+          reason: "runtime_prepare_on_tables_module",
+        };
+      }
+
+      const navigatedTaskState = {
+        ...taskState,
+        nextUsefulAction: {
+          ...taskState.nextUsefulAction,
+          payload: {
+            ...(taskState.nextUsefulAction.payload || {}),
+            target,
+          },
+        },
+      } satisfies NoraTaskStateV1;
+
+      return {
+        effectiveTaskState: navigatedTaskState,
+        action: {
+          type: "navigate",
+          target,
+        },
+        flowDataPatch: buildFlowDataPatch({
+          effectiveTaskState: navigatedTaskState,
+          action: {
+            type: "navigate",
+            target,
+          },
+          reason: "runtime_navigate_to_tables_module",
+          target,
+        }),
+        reason: "runtime_navigate_to_tables_module",
+      };
+    }
+
+    if (taskState.nextUsefulAction.kind === "prepare" && !alreadyOnTablesModule) {
+      const target = buildTableManagementTarget();
+      const upgradedTaskState = {
+        ...taskState,
+        nextUsefulAction: {
+          kind: "navigate",
+          label: "Ti porto nella mappa tavoli e lavoriamo subito sulla sala.",
+          payload: {
+            target,
+          },
+        },
+      } satisfies NoraTaskStateV1;
+
+      return {
+        effectiveTaskState: upgradedTaskState,
+        action: {
+          type: "navigate",
+          target,
+        },
+        flowDataPatch: buildFlowDataPatch({
+          effectiveTaskState: upgradedTaskState,
+          action: {
+            type: "navigate",
+            target,
+          },
+          reason: "runtime_upgrade_tables_prepare_to_navigate",
+          target,
+        }),
+        reason: "runtime_upgrade_tables_prepare_to_navigate",
       };
     }
   }
