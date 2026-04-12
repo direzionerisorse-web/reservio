@@ -1733,20 +1733,20 @@ function buildRestaurantSetupPageLead(taskState: NoraTaskStateV1): string {
   const docSection = String(taskState.sourceContext.ui?.docSection || "").trim();
   if (docTitle) {
     if (docSection) {
-      return `Se sei gia dentro "${docTitle}" nella sezione "${docSection}", lavoriamo direttamente li senza girarci intorno.`;
+      return `Sei gia dentro "${docTitle}", sezione "${docSection}".`;
     }
 
-    return `Se sei gia dentro "${docTitle}", lavoriamo direttamente li senza girarci intorno.`;
+    return `Sei gia dentro "${docTitle}".`;
   }
 
   const pageLabel = humanizeAssistantUiLabel(taskState.sourceContext.ui?.pageKey);
   if (pageLabel) {
-    return `Se sei gia dentro ${pageLabel}, lavoriamo direttamente li senza girarci intorno.`;
+    return `Sei gia dentro ${pageLabel}.`;
   }
 
   const moduleLabel = humanizeAssistantUiLabel(taskState.sourceContext.ui?.moduleKey);
   if (moduleLabel) {
-    return `Se sei gia dentro ${moduleLabel}, lavoriamo direttamente li senza girarci intorno.`;
+    return `Sei gia dentro ${moduleLabel}.`;
   }
 
   return "";
@@ -1769,41 +1769,136 @@ function buildRestaurantSetupContinuationLead(args: {
 }) {
   if (args.currentStep === "ready_to_configure_setup") {
     if (args.summary === "anagrafica locale") {
-      return "L'anagrafica di base e gia chiara, quindi possiamo passare al pezzo dopo senza riaprire tutto.";
+      return "L'anagrafica di base e gia a posto, quindi possiamo andare al pezzo dopo.";
     }
 
     if (args.summary === "sale e tavoli") {
-      return "Sale e tavoli hanno gia una base leggibile, quindi possiamo portare avanti il setup dal pezzo dopo.";
+      return "Sale e tavoli hanno gia una base leggibile, quindi possiamo andare al pezzo dopo.";
     }
 
     if (args.summary === "orari e prenotazioni") {
-      return "Orari e prenotazioni hanno gia una base chiara, quindi possiamo portare avanti il setup dal pezzo dopo.";
+      return "Orari e prenotazioni hanno gia una base chiara, quindi possiamo andare al pezzo dopo.";
     }
 
     if (args.summary === "team e accessi") {
-      return "Team e accessi hanno gia una base chiara, quindi possiamo portare avanti il setup dal pezzo dopo.";
+      return "Team e accessi hanno gia una base chiara, quindi possiamo andare al pezzo dopo.";
     }
 
-    return "Questo pezzo del setup e gia a posto, quindi andiamo avanti dal passo dopo.";
+    return "Questo pezzo del setup e gia a posto, quindi andiamo avanti.";
   }
 
   if (args.summary === "anagrafica locale") {
-    return "Siamo ancora sull'anagrafica del locale, cosi chiudiamo bene la base senza mescolare altri pezzi.";
+    return "Chiudiamo prima l'anagrafica del locale, senza mescolare altri pezzi.";
   }
 
   if (args.summary === "sale e tavoli") {
-    return "Siamo ancora su sale e tavoli, cosi chiudiamo bene la struttura della sala.";
+    return "Chiudiamo prima sale e tavoli, cosi la sala resta leggibile.";
   }
 
   if (args.summary === "orari e prenotazioni") {
-    return "Siamo ancora su orari e prenotazioni, cosi chiudiamo bene la base del calendario.";
+    return "Chiudiamo prima orari e prenotazioni, cosi il calendario resta pulito.";
   }
 
   if (args.summary === "team e accessi") {
-    return "Siamo ancora su team e accessi, cosi chiudiamo bene chi puo usare WePAX senza confonderlo con lo staff del turno.";
+    return "Chiudiamo prima team e accessi, cosi resta chiaro chi puo usare WePAX e chi no.";
   }
 
-  return `Siamo ancora su ${args.summary}, cosi chiudiamo bene questo pezzo prima di spostarci.`;
+  return `Chiudiamo prima ${args.summary}, poi passiamo oltre.`;
+}
+
+function buildRestaurantSetupDraftLead(taskState: NoraTaskStateV1): string {
+  const summary = buildRestaurantSetupStateSummary(taskState);
+  if (summary === "anagrafica locale") {
+    const identityDraft =
+      taskState.collectedFacts.setupIdentityDraft &&
+      typeof taskState.collectedFacts.setupIdentityDraft === "object" &&
+      !Array.isArray(taskState.collectedFacts.setupIdentityDraft)
+        ? (taskState.collectedFacts.setupIdentityDraft as Record<string, unknown>)
+        : null;
+    if (!identityDraft) return "";
+    const displayName = String(identityDraft.displayName || "").trim();
+    const phone = String(identityDraft.phone || "").trim();
+    const email = String(identityDraft.email || "").trim();
+    const address = String(identityDraft.address || "").trim();
+    const contactParts = [phone, email].filter(Boolean);
+    return [
+      displayName ? `nome ${displayName}` : "",
+      contactParts.length ? `contatti ${contactParts.join(" - ")}` : "",
+      address ? `indirizzo ${address}` : "",
+    ]
+      .filter(Boolean)
+      .join(", ");
+  }
+
+  if (summary === "sale e tavoli") {
+    const draft =
+      taskState.collectedFacts.setupAreasTablesDraft &&
+      typeof taskState.collectedFacts.setupAreasTablesDraft === "object" &&
+      !Array.isArray(taskState.collectedFacts.setupAreasTablesDraft)
+        ? (taskState.collectedFacts.setupAreasTablesDraft as Record<string, unknown>)
+        : null;
+    if (!draft) return "";
+    const areaNames = Array.isArray(draft.areaNames)
+      ? (draft.areaNames as unknown[]).map((x) => String(x || "").trim()).filter(Boolean)
+      : [];
+    const numberingMode = String(draft.numberingMode || "").trim();
+    return [
+      areaNames.length ? `aree ${areaNames.join(", ")}` : "",
+      numberingMode === "existing"
+        ? "numerazione gia esistente"
+        : numberingMode === "from_scratch"
+          ? "numerazione da impostare da zero"
+          : "",
+    ]
+      .filter(Boolean)
+      .join(", ");
+  }
+
+  if (summary === "orari e prenotazioni") {
+    const draft =
+      taskState.collectedFacts.setupBookingRulesDraft &&
+      typeof taskState.collectedFacts.setupBookingRulesDraft === "object" &&
+      !Array.isArray(taskState.collectedFacts.setupBookingRulesDraft)
+        ? (taskState.collectedFacts.setupBookingRulesDraft as Record<string, unknown>)
+        : null;
+    if (!draft) return "";
+    const lunchHours = String(draft.lunchHours || "").trim();
+    const dinnerHours = String(draft.dinnerHours || "").trim();
+    const slotMinutes = typeof draft.slotMinutes === "number" ? draft.slotMinutes : 0;
+    const durationMinutes = typeof draft.durationMinutes === "number" ? draft.durationMinutes : 0;
+    return [
+      lunchHours ? `pranzo ${lunchHours}` : "",
+      dinnerHours ? `cena ${dinnerHours}` : "",
+      slotMinutes > 0 ? `slot ogni ${slotMinutes} minuti` : "",
+      durationMinutes > 0 ? `durata ${durationMinutes} minuti` : "",
+    ]
+      .filter(Boolean)
+      .join(", ");
+  }
+
+  if (summary === "team e accessi") {
+    const draft =
+      taskState.collectedFacts.setupTeamAccessDraft &&
+      typeof taskState.collectedFacts.setupTeamAccessDraft === "object" &&
+      !Array.isArray(taskState.collectedFacts.setupTeamAccessDraft)
+        ? (taskState.collectedFacts.setupTeamAccessDraft as Record<string, unknown>)
+        : null;
+    if (!draft) return "";
+    const roles = Array.isArray(draft.roles)
+      ? (draft.roles as unknown[]).map((x) => String(x || "").trim()).filter(Boolean)
+      : [];
+    const inviteChannels = Array.isArray(draft.inviteChannels)
+      ? (draft.inviteChannels as unknown[]).map((x) => String(x || "").trim()).filter(Boolean)
+      : [];
+    return [
+      roles.length ? `ruoli ${roles.join(", ")}` : "",
+      inviteChannels.length ? `inviti via ${inviteChannels.join(", ")}` : "",
+    ]
+      .filter(Boolean)
+      .join(", ");
+  }
+
+  return "";
 }
 
 function buildRestaurantSetupContinuationAnswer(taskState: NoraTaskStateV1): string {
@@ -1820,6 +1915,7 @@ function buildRestaurantSetupContinuationAnswer(taskState: NoraTaskStateV1): str
     currentStep: taskState.currentStep,
     summary,
   });
+  const draftLead = buildRestaurantSetupDraftLead(taskState);
 
   if (summary === "anagrafica locale" && identityDraft) {
     const displayName = String(identityDraft.displayName || "").trim();
@@ -1839,7 +1935,7 @@ function buildRestaurantSetupContinuationAnswer(taskState: NoraTaskStateV1): str
 
     if (taskState.nextUsefulAction.kind === "ask") {
       if (draftLead && !address) {
-        return [lead, restaurantLead, pageLead, `Per ora ho gia ${draftLead}.`, taskState.nextUsefulAction.label]
+        return [lead, restaurantLead, pageLead, draftLead ? `Per ora ho gia ${draftLead}.` : "", taskState.nextUsefulAction.label]
           .filter(Boolean)
           .join(" ");
       }
@@ -1852,97 +1948,8 @@ function buildRestaurantSetupContinuationAnswer(taskState: NoraTaskStateV1): str
     }
   }
 
-  if (summary === "sale e tavoli") {
-    const areasTablesDraft =
-      taskState.collectedFacts.setupAreasTablesDraft &&
-      typeof taskState.collectedFacts.setupAreasTablesDraft === "object" &&
-      !Array.isArray(taskState.collectedFacts.setupAreasTablesDraft)
-        ? (taskState.collectedFacts.setupAreasTablesDraft as Record<string, unknown>)
-        : null;
-    const areaNames = Array.isArray(areasTablesDraft?.areaNames)
-      ? (areasTablesDraft.areaNames as unknown[]).map((x) => String(x || "").trim()).filter(Boolean)
-      : [];
-    const numberingMode = String(areasTablesDraft?.numberingMode || "").trim();
-    const draftLead = [
-      areaNames.length ? `aree ${areaNames.join(", ")}` : "",
-      numberingMode === "existing"
-        ? "numerazione gia esistente"
-        : numberingMode === "from_scratch"
-          ? "numerazione da impostare da zero"
-          : "",
-    ]
-      .filter(Boolean)
-      .join(", ");
-
-    if (taskState.nextUsefulAction.kind === "ask" && draftLead) {
-      return [lead, restaurantLead, pageLead, `Per ora ho gia ${draftLead}.`, taskState.nextUsefulAction.label]
-        .filter(Boolean)
-        .join(" ");
-    }
-  }
-
-  if (summary === "orari e prenotazioni") {
-    const bookingRulesDraft =
-      taskState.collectedFacts.setupBookingRulesDraft &&
-      typeof taskState.collectedFacts.setupBookingRulesDraft === "object" &&
-      !Array.isArray(taskState.collectedFacts.setupBookingRulesDraft)
-        ? (taskState.collectedFacts.setupBookingRulesDraft as Record<string, unknown>)
-        : null;
-    const lunchHours = String(bookingRulesDraft?.lunchHours || "").trim();
-    const dinnerHours = String(bookingRulesDraft?.dinnerHours || "").trim();
-    const slotMinutes =
-      typeof bookingRulesDraft?.slotMinutes === "number"
-        ? bookingRulesDraft.slotMinutes
-        : 0;
-    const durationMinutes =
-      typeof bookingRulesDraft?.durationMinutes === "number"
-        ? bookingRulesDraft.durationMinutes
-        : 0;
-    const draftLead = [
-      lunchHours ? `pranzo ${lunchHours}` : "",
-      dinnerHours ? `cena ${dinnerHours}` : "",
-      slotMinutes > 0 ? `slot ogni ${slotMinutes} minuti` : "",
-      durationMinutes > 0 ? `durata ${durationMinutes} minuti` : "",
-    ]
-      .filter(Boolean)
-      .join(", ");
-
-    if (taskState.nextUsefulAction.kind === "ask" && draftLead) {
-      return [lead, restaurantLead, pageLead, `Per ora ho gia ${draftLead}.`, taskState.nextUsefulAction.label]
-        .filter(Boolean)
-        .join(" ");
-    }
-  }
-
-  if (summary === "team e accessi") {
-    const teamAccessDraft =
-      taskState.collectedFacts.setupTeamAccessDraft &&
-      typeof taskState.collectedFacts.setupTeamAccessDraft === "object" &&
-      !Array.isArray(taskState.collectedFacts.setupTeamAccessDraft)
-        ? (taskState.collectedFacts.setupTeamAccessDraft as Record<string, unknown>)
-        : null;
-    const roles = Array.isArray(teamAccessDraft?.roles)
-      ? (teamAccessDraft.roles as unknown[]).map((x) => String(x || "").trim()).filter(Boolean)
-      : [];
-    const inviteChannels = Array.isArray(teamAccessDraft?.inviteChannels)
-      ? (teamAccessDraft.inviteChannels as unknown[]).map((x) => String(x || "").trim()).filter(Boolean)
-      : [];
-    const draftLead = [
-      roles.length ? `ruoli ${roles.join(", ")}` : "",
-      inviteChannels.length ? `inviti via ${inviteChannels.join(", ")}` : "",
-    ]
-      .filter(Boolean)
-      .join(", ");
-
-    if (taskState.nextUsefulAction.kind === "ask" && draftLead) {
-      return [lead, restaurantLead, pageLead, `Per ora ho gia ${draftLead}.`, taskState.nextUsefulAction.label]
-        .filter(Boolean)
-        .join(" ");
-    }
-  }
-
   if (taskState.nextUsefulAction.kind === "ask") {
-    return [lead, restaurantLead, pageLead, taskState.nextUsefulAction.label]
+    return [lead, restaurantLead, pageLead, draftLead ? `Per ora ho gia ${draftLead}.` : "", taskState.nextUsefulAction.label]
       .filter(Boolean)
       .join(" ");
   }
