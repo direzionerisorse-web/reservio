@@ -3,6 +3,13 @@ import type { ParsedIntent } from "./2_nlp_and_parsing";
 import type { AssistantUiContext } from "./assistant_nora_prompt";
 import type { TaskAgenda } from "./assistant_task_agenda";
 import { extractSetupIdentityDraft } from "./assistant_setup_identity";
+import {
+  extractSetupAreasTablesDraft,
+  extractSetupBookingRulesDraft,
+  extractSetupTeamAccessDraft,
+  isSetupShortAdvanceFollowUp,
+  isSetupShortCorrectionFollowUp,
+} from "./assistant_setup_blocks";
 import { buildStaffPlanningNavigateTarget } from "./assistant_staff_schedule_target";
 import { resolveTaskStateRuntimeAction } from "./assistant_task_state_runtime_action";
 
@@ -953,97 +960,42 @@ export function buildTaskStateFromAgenda(args: {
       currentMessage &&
       (agenda.step === "awaiting_setup_areas_tables" ||
         existingFacts.setupScope === "areas_tables")
-        ? (() => {
-            const previous =
-              existingFacts.setupAreasTablesDraft &&
+        ? extractSetupAreasTablesDraft(
+            currentMessage,
+            existingFacts.setupAreasTablesDraft &&
               typeof existingFacts.setupAreasTablesDraft === "object" &&
               !Array.isArray(existingFacts.setupAreasTablesDraft)
-                ? (existingFacts.setupAreasTablesDraft as Record<string, unknown>)
-                : {};
-            const next = { ...previous } as Record<string, unknown>;
-            const source = currentMessage;
-            const areaLine = source.match(/\b(?:aree?|sale?)\b\s*[:=-]?\s*([^.;\n]+)/i);
-            const areaNames = (areaLine?.[1] || source)
-              .split(/[;,/]+/)
-              .map((part) => part.trim())
-              .filter((part) =>
-                /\b(sala|saletta|veranda|dehors|terrazza|giardino|interna|esterna|priv[eé]|bar)\b/i.test(
-                  part,
-                ),
-              )
-              .map((part) => part.replace(/^(aree?|sale?)\s*/i, "").trim())
-              .filter(Boolean);
-            if (areaNames.length) next.areaNames = Array.from(new Set(areaNames));
-            if (/\b(da zero|nuova numerazione|impostiamo da zero)\b/i.test(source)) {
-              next.numberingMode = "from_scratch";
-            } else if (/\b(gia numerati|già numerati|numerati|esiste gia|esiste già)\b/i.test(source)) {
-              next.numberingMode = "existing";
-            }
-            return Object.keys(next).length ? next : existingFacts.setupAreasTablesDraft;
-          })()
+              ? (existingFacts.setupAreasTablesDraft as Record<string, unknown>)
+              : null,
+          )
         : existingFacts.setupAreasTablesDraft,
     setupBookingRulesDraft:
       agenda.kind === "restaurant_setup" &&
       currentMessage &&
       (agenda.step === "awaiting_setup_booking_rules" ||
         existingFacts.setupScope === "booking_rules")
-        ? (() => {
-            const previous =
-              existingFacts.setupBookingRulesDraft &&
+        ? extractSetupBookingRulesDraft(
+            currentMessage,
+            existingFacts.setupBookingRulesDraft &&
               typeof existingFacts.setupBookingRulesDraft === "object" &&
               !Array.isArray(existingFacts.setupBookingRulesDraft)
-                ? (existingFacts.setupBookingRulesDraft as Record<string, unknown>)
-                : {};
-            const next = { ...previous } as Record<string, unknown>;
-            const lunchMatch = currentMessage.match(/\bpranzo\s*(\d{1,2}(?::\d{2})?\s*[-a]\s*\d{1,2}(?::\d{2})?)/i);
-            if (lunchMatch?.[1]) next.lunchHours = lunchMatch[1].replace(/\s+/g, " ").trim();
-            const dinnerMatch = currentMessage.match(/\b(?:cena|sera|serale)\s*(\d{1,2}(?::\d{2})?\s*[-a]\s*\d{1,2}(?::\d{2})?)/i);
-            if (dinnerMatch?.[1]) next.dinnerHours = dinnerMatch[1].replace(/\s+/g, " ").trim();
-            const slotMatch = currentMessage.match(/(?:ogni|slot)\s*(\d{1,3})\s*min/i);
-            if (slotMatch?.[1]) next.slotMinutes = Number(slotMatch[1]);
-            const durationMatch = currentMessage.match(/durata(?: standard)?\s*(\d{1,3})\s*(ore|min)/i);
-            if (durationMatch?.[1]) {
-              const raw = Number(durationMatch[1]);
-              next.durationMinutes = durationMatch[2].toLowerCase() === "ore" ? raw * 60 : raw;
-            }
-            const maxPartyMatch = currentMessage.match(/max\s*(\d{1,2})\s*(?:persone|coperti|per tavolo)?/i);
-            if (maxPartyMatch?.[1]) next.maxPartySize = Number(maxPartyMatch[1]);
-            const closureMatch = currentMessage.match(/\b(?:chius[oi]|chiusure|giorni di chiusura)\b\s*[:=-]?\s*([^.;\n]+)/i);
-            if (closureMatch?.[1]) next.closureNotes = closureMatch[1].trim();
-            return Object.keys(next).length ? next : existingFacts.setupBookingRulesDraft;
-          })()
+              ? (existingFacts.setupBookingRulesDraft as Record<string, unknown>)
+              : null,
+          )
         : existingFacts.setupBookingRulesDraft,
     setupTeamAccessDraft:
       agenda.kind === "restaurant_setup" &&
       currentMessage &&
       (agenda.step === "awaiting_setup_team_access" ||
         existingFacts.setupScope === "team_access")
-        ? (() => {
-            const previous =
-              existingFacts.setupTeamAccessDraft &&
+        ? extractSetupTeamAccessDraft(
+            currentMessage,
+            existingFacts.setupTeamAccessDraft &&
               typeof existingFacts.setupTeamAccessDraft === "object" &&
               !Array.isArray(existingFacts.setupTeamAccessDraft)
-                ? (existingFacts.setupTeamAccessDraft as Record<string, unknown>)
-                : {};
-            const next = { ...previous } as Record<string, unknown>;
-            const roles = Array.from(
-              new Set(
-                (currentMessage.match(/\b(titolare|manager|responsabile|sala|amministrazione|cassa|marketing|direzione)\b/gi) || [])
-                  .map((x) => x.toLowerCase()),
-              ),
-            );
-            if (roles.length) next.roles = roles;
-            const channels = Array.from(
-              new Set(
-                (currentMessage.match(/\b(mail|email|telefono|whatsapp)\b/gi) || [])
-                  .map((x) => (x.toLowerCase() === "mail" ? "email" : x.toLowerCase())),
-              ),
-            );
-            if (channels.length) next.inviteChannels = channels;
-            const scopeMatch = currentMessage.match(/\b(?:vede|vedono|accesso|permessi?)\b\s*[:=-]?\s*([^.;\n]+)/i);
-            if (scopeMatch?.[1]) next.scopeNotes = scopeMatch[1].trim();
-            return Object.keys(next).length ? next : existingFacts.setupTeamAccessDraft;
-          })()
+              ? (existingFacts.setupTeamAccessDraft as Record<string, unknown>)
+              : null,
+          )
         : existingFacts.setupTeamAccessDraft,
     activeFlowType: safeText(args.activeFlowType, 80) || undefined,
   };
@@ -1161,9 +1113,8 @@ function isRestaurantSetupCoherentFollowUp(text: string): boolean {
     /\b(setup|configur|impost|ristorante|locale|sala|sale|tavoli|mappa|pianta|numerazione|orari|prenotazioni|calendario|chiusur|slot|durata|turni|anagrafica|contatti|indirizzo)\b/.test(
       text,
     ) ||
-    /\b(ok|va bene|perfetto|continua|vai avanti|passiamo|partiamo|iniziamo|prima|dopo|adesso|poi)\b/.test(
-      text,
-    )
+    isSetupShortAdvanceFollowUp(text) ||
+    isSetupShortCorrectionFollowUp(text)
   );
 }
 
