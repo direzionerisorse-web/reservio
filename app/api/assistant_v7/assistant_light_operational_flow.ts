@@ -188,11 +188,43 @@ export function detectLightOperationalFollowUpContext(args: {
     ? ["quantity_hint"]
     : [];
 
+  const setupSignals = [
+    "anagrafica",
+    "locale",
+    "indirizzo",
+    "contatti",
+    "telefono",
+    "email",
+    "mail",
+    "sale",
+    "aree",
+    "tavoli",
+    "numerazione",
+    "mappa",
+    "orari",
+    "slot",
+    "capienza",
+    "chiusura",
+  ].filter((x) => normalized.includes(x));
+
+  const progressionSignals = [
+    "continua",
+    "vai avanti",
+    "passiamo",
+    "proseguiamo",
+    "adesso",
+    "poi",
+    "dopo",
+    "prossimo",
+  ].filter((x) => normalized.includes(x));
+
   const genericShortSignals = [
     ...temporalSignals,
     ...staffingSignals,
     ...serviceOrderSignals,
     ...eventSignals,
+    ...setupSignals,
+    ...progressionSignals,
     ...quantitySignals,
   ];
 

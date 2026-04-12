@@ -21,6 +21,11 @@ function buildTaskStatePromptBlock(taskState: NoraTaskStateV1) {
 
   const currentStep = String(taskState.currentStep || "").trim();
   const nextAction = String(taskState.nextUsefulAction.label || "").trim();
+  const setupReadyLine =
+    taskState.taskKind === "restaurant_setup" &&
+    currentStep === "ready_to_configure_setup"
+      ? "- Se un blocco setup e gia chiaro, non riaprire da zero tutti i blocchi: accompagna il locale al passo dopo."
+      : "";
 
   return [
     "CONTINUITA_TASK_STATE_ATTIVO:",
@@ -31,6 +36,7 @@ function buildTaskStatePromptBlock(taskState: NoraTaskStateV1) {
     "- Non tornare a risposta generica, docs o panoramica piatta se il task è ancora vivo.",
     "- Rispondi come prosecuzione del task operativo già aperto.",
     "- Mantieni priorità e prossima azione coerenti con il task state attivo.",
+    setupReadyLine,
   ]
     .filter(Boolean)
     .join("\n");
@@ -53,6 +59,10 @@ function buildTaskStateShapingLead(taskState: NoraTaskStateV1) {
   if (taskState.taskKind === "restaurant_setup") {
     if (currentStep === "ready_to_configure_setup" && nextAction) {
       return `Restiamo sul setup gia avviato: ${nextAction}`;
+    }
+
+    if (currentStep === "ready_to_configure_setup") {
+      return "Restiamo sul setup gia avviato e accompagniamo il locale al blocco dopo.";
     }
 
     return (
