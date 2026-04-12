@@ -2,6 +2,7 @@ import type { ActiveFlow, AssistantAction } from "./1_core";
 import type { ParsedIntent } from "./2_nlp_and_parsing";
 import type { AssistantUiContext } from "./assistant_nora_prompt";
 import type { TaskAgenda } from "./assistant_task_agenda";
+import { extractSetupIdentityDraft } from "./assistant_setup_identity";
 import { buildStaffPlanningNavigateTarget } from "./assistant_staff_schedule_target";
 import { resolveTaskStateRuntimeAction } from "./assistant_task_state_runtime_action";
 
@@ -77,156 +78,6 @@ type NoraTaskEntityRef = NonNullable<NoraTaskStateV1["entityRef"]>;
 
 function safeText(input: unknown, max = 160): string {
   return String(input ?? "").trim().slice(0, Math.max(0, max));
-}
-
-function normalizeSetupIdentityText(input: string) {
-  return String(input || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function isSetupIdentityControlPhrase(text: string) {
-  const normalized = normalizeSetupIdentityText(text);
-  if (!normalized) return true;
-
-  return [
-    "ok",
-    "vai",
-    "ok vai",
-    "va bene",
-    "perfetto",
-    "continua",
-    "vai avanti",
-    "proseguiamo",
-    "passiamo",
-    "partiamo",
-    "partiamo dall inizio",
-    "partiamo dall'inizio",
-    "dall inizio",
-    "dall'inizio",
-    "anagrafica",
-    "anagrafica locale",
-    "blocco",
-    "blocco aperto",
-    "me li scrivi tu",
-    "scrivi tu",
-    "scrivili tu",
-    "scrivimeli tu",
-  ].includes(normalized);
-}
-
-function isSetupIdentityResetRequest(text: string) {
-  const normalized = normalizeSetupIdentityText(text);
-  return (
-    normalized.includes("annulla quello che hai capito") ||
-    normalized.includes("annulla quello che hai segnato") ||
-    normalized.includes("cancella quello che hai capito") ||
-    normalized.includes("resetta quello che hai capito") ||
-    normalized.includes("dimentica quello che hai capito")
-  );
-}
-
-function stripSetupIdentityLeadingControl(text: string) {
-  return String(text || "")
-    .replace(
-      /^(?:intendevo|correzione|correggo|metti|scrivi|scrivimi|nome locale|nome|indirizzo|telefono|email|mail|contatti operativi|contatti)\s*[:,-]?\s*/i,
-      "",
-    )
-    .trim();
-}
-
-function looksLikeSetupDisplayNameCandidate(text: string) {
-  const raw = String(text || "").trim();
-  if (!raw) return false;
-  if (isSetupIdentityControlPhrase(raw) || isSetupIdentityResetRequest(raw)) return false;
-  if (!/[a-zàèéìòù]/i.test(raw)) return false;
-
-  const normalized = normalizeSetupIdentityText(raw);
-  if (
-    /\b(ok|vai|continua|annulla|cancella|resetta|dimentica|hai capito|intendevo|scrivi|scrivimi|metti|togli|lascia stare|solo|nome|indirizzo|contatti|telefono|email|mail)\b/.test(
-      normalized,
-    )
-  ) {
-    return false;
-  }
-
-  const tokens = raw.split(/\s+/).filter(Boolean);
-  return tokens.length >= 1 && tokens.length <= 6;
-}
-
-function applySetupIdentityExplicitCorrections(args: {
-  text: string;
-  next: Record<string, unknown>;
-}) {
-  const normalized = normalizeSetupIdentityText(args.text);
-
-  const clearAddress =
-    /\b(togli|senza|lascia stare|non mettere|non segnare)\b.*\b(indirizzo)\b/.test(normalized) ||
-    /\b(indirizzo)\b.*\b(no|niente)\b/.test(normalized);
-  const clearName =
-    /\b(togli|senza|lascia stare|non mettere|non segnare)\b.*\b(nome)\b/.test(normalized) ||
-    /\b(nome)\b.*\b(no|niente)\b/.test(normalized);
-  const clearPhone =
-    /\b(togli|senza|lascia stare|non mettere|non segnare)\b.*\b(telefono|cellulare)\b/.test(
-      normalized,
-    );
-  const clearEmail =
-    /\b(togli|senza|lascia stare|non mettere|non segnare)\b.*\b(email|mail)\b/.test(normalized);
-  const clearContacts =
-    /\b(togli|senza|lascia stare|non mettere|non segnare)\b.*\b(contatti)\b/.test(normalized);
-
-  if (clearAddress) delete args.next.address;
-  if (clearName) delete args.next.displayName;
-  if (clearPhone || clearContacts) delete args.next.phone;
-  if (clearEmail || clearContacts) delete args.next.email;
-
-  if (/\bsolo (il )?nome\b/.test(normalized)) {
-    delete args.next.phone;
-    delete args.next.email;
-    delete args.next.address;
-  }
-
-  if (/\bsolo (l )?indirizzo\b/.test(normalized)) {
-    delete args.next.displayName;
-    delete args.next.phone;
-    delete args.next.email;
-  }
-
-  if (/\bsolo (i )?contatti\b/.test(normalized)) {
-    delete args.next.address;
-  }
-}
-
-function looksLikeNaturalSetupAddressFallback(args: {
-  text: string;
-  normalizedText: string;
-  next: Record<string, unknown>;
-  emailMatch?: string | null;
-  phoneMatch?: string | null;
-}) {
-  const raw = String(args.text || "").trim();
-  if (!raw) return false;
-  if (isSetupIdentityControlPhrase(raw) || isSetupIdentityResetRequest(raw)) return false;
-  if (args.emailMatch || args.phoneMatch) return false;
-  if (
-    !String(args.next.displayName || "").trim() ||
-    (!String(args.next.phone || "").trim() && !String(args.next.email || "").trim()) ||
-    String(args.next.address || "").trim()
-  ) {
-    return false;
-  }
-
-  const tokens = raw.split(/\s+/).filter(Boolean);
-  if (tokens.length < 2 || tokens.length > 8) return false;
-  if (!/[a-zàèéìòù]/i.test(raw)) return false;
-  if (/\b(nome|locale|contatt|telefono|email|mail|anagrafica|blocco|partiamo|continua|vai|ok|perfetto|annulla|cancella|resetta)\b/.test(args.normalizedText)) {
-    return false;
-  }
-
-  return true;
 }
 
 function normalizeUiContext(
@@ -948,66 +799,6 @@ export function buildTaskStateFromAgenda(args: {
   const agenda = args.agenda;
   const existingFacts = safeRecord(args.existingTaskState?.collectedFacts);
   const currentMessage = safeText(args.userMessage, 320);
-  const extractSetupIdentityDraft = (
-    text: string,
-    existing: Record<string, unknown>,
-  ) => {
-    if (isSetupIdentityResetRequest(text)) {
-      return {};
-    }
-
-    const previous =
-      existing.setupIdentityDraft &&
-      typeof existing.setupIdentityDraft === "object" &&
-      !Array.isArray(existing.setupIdentityDraft)
-        ? { ...(existing.setupIdentityDraft as Record<string, unknown>) }
-        : {};
-
-    const next = { ...previous } as Record<string, unknown>;
-    applySetupIdentityExplicitCorrections({ text, next });
-    const emailMatch = text.match(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i);
-    if (emailMatch?.[0]) next.email = emailMatch[0].trim();
-    const phoneMatch = text.match(/(?:\+?\d[\d\s-]{7,}\d)/);
-    if (phoneMatch?.[0]) next.phone = phoneMatch[0].replace(/\s+/g, " ").trim();
-    const addressMatch = text.match(
-      /\b(via|viale|piazza|p.zza|corso|largo|vicolo|strada|lungomare)\b[^,;\n]*/i,
-    );
-    if (addressMatch?.[0]) next.address = addressMatch[0].trim();
-
-    const normalizedText = normalizeSetupIdentityText(text);
-
-    const strippedText = stripSetupIdentityLeadingControl(text);
-    const parts = strippedText
-      .split(/[,;\n]+/)
-      .map((part) => part.trim())
-      .filter(Boolean);
-    const firstPart = parts[0] || "";
-    const isSetupNavigationPhrase = isSetupIdentityControlPhrase(firstPart);
-    if (
-      firstPart &&
-      !isSetupNavigationPhrase &&
-      !/\b(contatt|telefono|email|mail|indirizzo|via|viale|piazza|corso|largo|vicolo|strada)\b/i.test(
-        firstPart,
-      ) &&
-      looksLikeSetupDisplayNameCandidate(firstPart)
-    ) {
-      next.displayName = firstPart.replace(/\s+/g, " ").trim();
-    }
-
-    if (
-      looksLikeNaturalSetupAddressFallback({
-        text,
-        normalizedText,
-        next,
-        emailMatch: emailMatch?.[0] || null,
-        phoneMatch: phoneMatch?.[0] || null,
-      })
-    ) {
-      next.address = text.replace(/[|]+/g, " ").replace(/\s+/g, " ").trim();
-    }
-
-    return Object.keys(next).length ? next : existing.setupIdentityDraft;
-  };
   const collectedFacts: Record<string, unknown> = {
     ...existingFacts,
     agendaKind: agenda.kind,
@@ -1032,7 +823,14 @@ export function buildTaskStateFromAgenda(args: {
       currentMessage &&
       (agenda.step === "awaiting_setup_identity" ||
         existingFacts.setupScope === "identity")
-        ? extractSetupIdentityDraft(currentMessage, existingFacts)
+        ? extractSetupIdentityDraft(
+            currentMessage,
+            existingFacts.setupIdentityDraft &&
+              typeof existingFacts.setupIdentityDraft === "object" &&
+              !Array.isArray(existingFacts.setupIdentityDraft)
+              ? (existingFacts.setupIdentityDraft as Record<string, unknown>)
+              : null,
+          )
         : existingFacts.setupIdentityDraft,
     activeFlowType: safeText(args.activeFlowType, 80) || undefined,
   };
