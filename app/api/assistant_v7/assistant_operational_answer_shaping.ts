@@ -54,6 +54,67 @@ function ensureSentence(value: string | null | undefined) {
   return `${text}.`;
 }
 
+function humanizeOperationalUiLabel(input: unknown) {
+  const raw = String(input || "").trim();
+  if (!raw) return "";
+
+  const normalized = raw.toLowerCase();
+  if (normalized === "staff_schedule" || normalized === "admin__staff__schedule") {
+    return "Turni staff";
+  }
+  if (normalized === "service_start") return "Inizio Servizio";
+  if (normalized === "service_end") return "Fine Servizio";
+  if (normalized === "cockpit_live") return "Cockpit Live";
+  if (normalized === "reservations" || normalized === "prenotazioni") {
+    return "Prenotazioni";
+  }
+  if (normalized === "reservation_form") return "Scheda prenotazione";
+  if (normalized === "tables" || normalized === "tavoli") return "Tavoli";
+  if (normalized === "floorplan" || normalized === "table_management") {
+    return "Mappa tavoli";
+  }
+  if (normalized === "calendar" || normalized === "calendario") return "Calendario";
+  if (normalized === "checkin") return "Check-in";
+  if (normalized === "events") return "Eventi";
+  if (normalized === "staff_hub") return "Hub staff";
+  if (normalized === "haccp") return "HACCP";
+  if (normalized === "director") return "Director";
+  if (normalized === "docs") return "Manuale operativo";
+  if (normalized === "setup") return "Impostazioni iniziali";
+
+  return raw.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function buildRealPageLead(args: {
+  uiContext?: AssistantUiContext | null;
+  taskStateLead?: string | null;
+  taskRuntimeLead?: string | null;
+}) {
+  const existingLead = `${String(args.taskStateLead || "")} ${String(args.taskRuntimeLead || "")}`.trim();
+  if (existingLead) return "";
+
+  const docTitle = String(args.uiContext?.doc?.title || "").trim();
+  const docSection = String(args.uiContext?.doc?.section || "").trim();
+  if (docTitle && docSection) {
+    return `Sei gia dentro "${docTitle}" nella sezione "${docSection}": lavoriamo direttamente li.`;
+  }
+  if (docTitle) {
+    return `Sei gia dentro "${docTitle}": lavoriamo direttamente li.`;
+  }
+
+  const pageLabel = humanizeOperationalUiLabel(args.uiContext?.pageKey);
+  if (pageLabel) {
+    return `Sei gia dentro ${pageLabel}: lavoriamo direttamente li.`;
+  }
+
+  const moduleLabel = humanizeOperationalUiLabel(args.uiContext?.moduleKey);
+  if (moduleLabel) {
+    return `Sei gia dentro ${moduleLabel}: lavoriamo direttamente li.`;
+  }
+
+  return "";
+}
+
 function noraPlannerDeptLabelFromId(input: unknown) {
   const deptId = String(input || "").trim().toLowerCase();
   if (!deptId) return "";
@@ -729,6 +790,11 @@ export function buildGroundedOperationalNaturalAnswer(args: {
   );
   const taskStateLead = ensureSentence(args.taskStateLead);
   const taskRuntimeLead = buildTaskRuntimeShapingLead(args.taskRuntimeAction);
+  const realPageLead = buildRealPageLead({
+    uiContext,
+    taskStateLead,
+    taskRuntimeLead,
+  });
 
   const priorityLevel = grounding.priorityLevel;
   const focusKind = grounding.focusKind;
@@ -796,7 +862,7 @@ export function buildGroundedOperationalNaturalAnswer(args: {
   const afterThisLine = buildAfterThisLine({ grounding });
 
   const baseAnswer = [
-    taskRuntimeLead || taskStateLead || postClarificationLead,
+    taskRuntimeLead || taskStateLead || postClarificationLead || realPageLead,
     openingLine,
     priorityFrameLine,
     contextLine,
