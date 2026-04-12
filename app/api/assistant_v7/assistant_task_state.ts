@@ -529,6 +529,7 @@ function buildConstraintsFromAgenda(
 function buildNextUsefulActionFromAgenda(
   agenda: TaskAgenda,
   pendingQuestions: NoraTaskQuestion[],
+  collectedFacts?: Record<string, unknown>,
 ): NoraTaskNextUsefulAction {
   if (pendingQuestions.length > 0) {
     return {
@@ -561,11 +562,30 @@ function buildNextUsefulActionFromAgenda(
       };
     }
 
+    const setupScope =
+      agenda.step === "awaiting_setup_identity"
+          ? "identity"
+        : agenda.step === "awaiting_setup_areas_tables"
+          ? "areas_tables"
+          : agenda.step === "awaiting_setup_booking_rules"
+            ? "booking_rules"
+            : typeof collectedFacts?.setupScope === "string"
+              ? collectedFacts.setupScope
+              : null;
+
     return {
       kind: "prepare",
-      label: "Consolida il blocco setup corrente e scegli il prossimo blocco strutturale.",
+      label:
+        setupScope === "identity"
+          ? "Chiudi l'anagrafica e passa subito a sale e tavoli oppure agli orari prenotabili."
+          : setupScope === "areas_tables"
+            ? "Chiudi sale e tavoli e passa agli orari prenotabili oppure rifinisci l'anagrafica."
+            : setupScope === "booking_rules"
+              ? "Chiudi orari e prenotazioni e passa a sale e tavoli oppure rifinisci l'anagrafica."
+              : "Consolida il blocco setup corrente e scegli il prossimo blocco strutturale.",
       payload: {
         domain: "restaurant_setup",
+        setupScope: setupScope || undefined,
       },
     };
   }
@@ -843,7 +863,11 @@ export function buildTaskStateFromAgenda(args: {
           : undefined;
 
   const constraints = buildConstraintsFromAgenda(agenda, args.uiContext);
-  const nextUsefulAction = buildNextUsefulActionFromAgenda(agenda, pendingQuestions);
+  const nextUsefulAction = buildNextUsefulActionFromAgenda(
+    agenda,
+    pendingQuestions,
+    collectedFacts,
+  );
 
   return {
     version: "v1",
