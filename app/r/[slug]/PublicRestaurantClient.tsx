@@ -57,7 +57,7 @@ const T: Record<Lang, Record<string, string>> = {
     phone: "Telefono",
     email: "Email",
     notes: "Note (opzionale)",
-    notesPh: "Allergie, preferenze, occasioni speciali…",
+    notesPh: "Allergie, preferenze, richieste speciali…",
     submit: "Conferma prenotazione",
     submitEvent: "Richiedi preventivo",
     submitting: "Invio…",
@@ -76,10 +76,10 @@ const T: Record<Lang, Record<string, string>> = {
     close: "Chiudi",
     recap: "Riepilogo prenotazione",
 
-    notifyTitle: "Ricevi anche una notifica (gratis)",
+    notifyTitle: "Ricevi anche una notifica ",
     notifyHint:
       "WhatsApp apre la chat del ristorante: premi “Invia”. Telegram apre il bot: premi “Start”.",
-    notifyTelegram: "Telegram (gratis)",
+    notifyTelegram: "Telegram ",
     notifyWhatsApp: "WhatsApp (apri e invia)",
     copyQrLink: "Copia link QR",
     openQrLink: "Apri QR",
