@@ -608,12 +608,12 @@ function buildNextUsefulActionFromAgenda(
       kind: "prepare",
       label:
         setupScope === "identity"
-          ? "Chiudi l'anagrafica e passa subito a sale e tavoli oppure agli orari prenotabili."
+          ? "Chiudi l'anagrafica e passa subito a sale e tavoli, cosi la sala ha una base pronta da usare. In alternativa passa agli orari prenotabili."
           : setupScope === "areas_tables"
-            ? "Chiudi sale e tavoli e passa agli orari prenotabili oppure rifinisci l'anagrafica."
+            ? "Chiudi sale e tavoli e passa agli orari prenotabili, cosi il calendario apre su una base pulita. Se serve, rifinisci l'anagrafica."
             : setupScope === "booking_rules"
-              ? "Chiudi orari e prenotazioni e passa a sale e tavoli oppure rifinisci l'anagrafica."
-              : "Consolida il blocco setup corrente e scegli il prossimo blocco strutturale.",
+              ? "Chiudi orari e prenotazioni e passa a sale e tavoli, cosi la prenotazione si appoggia a una sala gia leggibile. Se serve, rifinisci l'anagrafica."
+              : "Consolida il blocco setup corrente e porta il locale al prossimo blocco strutturale utile.",
       payload: {
         domain: "restaurant_setup",
         setupScope: setupScope || undefined,
@@ -1557,12 +1557,12 @@ function buildRestaurantSetupContinuationAnswer(taskState: NoraTaskStateV1): str
   const lead =
     taskState.currentStep === "ready_to_configure_setup"
       ? summary === "anagrafica locale"
-        ? "Restiamo sul setup del ristorante: l'anagrafica di base e gia a posto, quindi andiamo al blocco dopo senza riaprire da zero."
+        ? "Restiamo sul setup del ristorante: l'anagrafica di base e gia a posto, quindi portiamo il locale al blocco dopo senza riaprire da zero."
         : summary === "sale e tavoli"
-          ? "Restiamo sul setup del ristorante: sale e tavoli sono gia impostati nella base, quindi andiamo al blocco dopo."
+          ? "Restiamo sul setup del ristorante: sale e tavoli sono gia impostati nella base, quindi portiamo avanti il locale col blocco dopo."
           : summary === "orari e prenotazioni"
-            ? "Restiamo sul setup del ristorante: orari e prenotazioni hanno gia una base chiara, quindi andiamo al blocco dopo."
-            : "Restiamo sul setup del ristorante: questo pezzo base e gia chiuso, quindi andiamo al blocco dopo."
+            ? "Restiamo sul setup del ristorante: orari e prenotazioni hanno gia una base chiara, quindi portiamo avanti il locale col blocco dopo."
+            : "Restiamo sul setup del ristorante: questo pezzo base e gia chiuso, quindi portiamo avanti il locale col blocco dopo."
       : `Restiamo sul setup del ristorante: il blocco aperto e ${summary}, cosi chiudiamo la base operativa senza disperderci.`;
 
   if (summary === "anagrafica locale" && identityDraft) {

@@ -504,15 +504,15 @@ function buildRestaurantSetupReadyReply(
   const effectiveScope = scope || lastClosedScope || null;
 
   if (effectiveScope === "identity") {
-    return "Perfetto. La base anagrafica e chiara. Adesso il passo piu naturale e chiudere sale e tavoli. Se preferisci, passiamo subito agli orari prenotabili.";
+    return "Perfetto. La base anagrafica e chiara. Adesso il passo piu naturale e chiudere sale e tavoli, cosi la sala ha una struttura pronta da usare. Se preferisci, passiamo subito agli orari prenotabili.";
   }
 
   if (effectiveScope === "areas_tables") {
-    return "Perfetto. La struttura di sale e tavoli e abbastanza chiara. Adesso il passo piu naturale e definire orari e regole prenotazioni. Se serve, possiamo anche rifinire prima l'anagrafica.";
+    return "Perfetto. La struttura di sale e tavoli e abbastanza chiara. Adesso il passo piu naturale e definire orari e regole prenotazioni, cosi puoi aprire il calendario con una base pulita. Se serve, possiamo anche rifinire prima l'anagrafica.";
   }
 
   if (effectiveScope === "booking_rules") {
-    return "Perfetto. Le regole base di orari e prenotazioni sono impostate. Adesso il passo piu naturale e chiudere sale e tavoli. Se serve, rifiniamo prima l'anagrafica.";
+    return "Perfetto. Le regole base di orari e prenotazioni sono impostate. Adesso il passo piu naturale e chiudere sale e tavoli, cosi la prenotazione si appoggia a una sala gia leggibile. Se serve, rifiniamo prima l'anagrafica.";
   }
 
   return "Perfetto. Questo blocco base di setup e chiaro. Dimmi quale pezzo vuoi chiudere subito dopo.";
