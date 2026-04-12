@@ -41,6 +41,7 @@ function buildTaskStateShapingLead(taskState: NoraTaskStateV1) {
   const nextActionLead = nextAction
     ? `Restiamo sul task gia aperto: ${nextAction}`
     : "";
+  const currentStep = String(taskState.currentStep || "").trim();
 
   if (taskState.taskKind === "staff_planning") {
     return (
@@ -50,6 +51,10 @@ function buildTaskStateShapingLead(taskState: NoraTaskStateV1) {
   }
 
   if (taskState.taskKind === "restaurant_setup") {
+    if (currentStep === "ready_to_configure_setup" && nextAction) {
+      return `Restiamo sul setup gia avviato: ${nextAction}`;
+    }
+
     return (
       nextActionLead ||
       "Restando sul setup già aperto, chiudiamo il blocco operativo giusto."

@@ -1526,12 +1526,12 @@ function buildRestaurantSetupContinuationAnswer(taskState: NoraTaskStateV1): str
   const lead =
     taskState.currentStep === "ready_to_configure_setup"
       ? summary === "anagrafica locale"
-        ? "Restiamo sul setup del ristorante: la base anagrafica e gia chiara, quindi passiamo al blocco dopo senza riaprire da zero."
+        ? "Restiamo sul setup del ristorante: l'anagrafica di base e gia a posto, quindi andiamo al blocco dopo senza riaprire da zero."
         : summary === "sale e tavoli"
-          ? "Restiamo sul setup del ristorante: la struttura base di sale e tavoli e gia chiara, quindi passiamo al blocco dopo."
+          ? "Restiamo sul setup del ristorante: sale e tavoli sono gia impostati nella base, quindi andiamo al blocco dopo."
           : summary === "orari e prenotazioni"
-            ? "Restiamo sul setup del ristorante: la base di orari e prenotazioni e gia chiara, quindi passiamo al blocco dopo."
-            : "Restiamo sul setup del ristorante: questo pezzo base e gia chiaro, quindi andiamo al blocco dopo."
+            ? "Restiamo sul setup del ristorante: orari e prenotazioni hanno gia una base chiara, quindi andiamo al blocco dopo."
+            : "Restiamo sul setup del ristorante: questo pezzo base e gia chiuso, quindi andiamo al blocco dopo."
       : `Restiamo sul setup del ristorante: il blocco aperto e ${summary}, cosi chiudiamo la base operativa senza disperderci.`;
 
   if (summary === "anagrafica locale" && identityDraft) {

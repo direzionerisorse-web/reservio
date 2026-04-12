@@ -444,17 +444,22 @@ function buildRestaurantSetupBookingRulesReply() {
   return "Perfetto. Restiamo su orari e prenotazioni. Mi dici solo la base che ti serve per aprire bene: fasce prenotabili, eventuale chiusura e se vuoi regole standard o piu rigide su durata e capienza.";
 }
 
-function buildRestaurantSetupReadyReply(scope?: string | null) {
-  if (scope === "identity") {
-    return "Perfetto. La base anagrafica e chiara. Il prossimo blocco utile e chiudere sale e tavoli oppure passare agli orari prenotabili.";
+function buildRestaurantSetupReadyReply(
+  scope?: string | null,
+  lastClosedScope?: string | null,
+) {
+  const effectiveScope = scope || lastClosedScope || null;
+
+  if (effectiveScope === "identity") {
+    return "Perfetto. La base anagrafica e chiara. Adesso il passo piu naturale e chiudere sale e tavoli. Se preferisci, passiamo subito agli orari prenotabili.";
   }
 
-  if (scope === "areas_tables") {
-    return "Perfetto. La struttura di sale e tavoli e abbastanza chiara. Il prossimo blocco utile per renderti operativo e definire orari e regole prenotazioni.";
+  if (effectiveScope === "areas_tables") {
+    return "Perfetto. La struttura di sale e tavoli e abbastanza chiara. Adesso il passo piu naturale e definire orari e regole prenotazioni. Se serve, possiamo anche rifinire prima l'anagrafica.";
   }
 
-  if (scope === "booking_rules") {
-    return "Perfetto. Le regole base di orari e prenotazioni sono impostate. Se vuoi rendere il locale davvero pronto, dopo chiudiamo sale e tavoli o rifiniamo l'anagrafica.";
+  if (effectiveScope === "booking_rules") {
+    return "Perfetto. Le regole base di orari e prenotazioni sono impostate. Adesso il passo piu naturale e chiudere sale e tavoli. Se serve, rifiniamo prima l'anagrafica.";
   }
 
   return "Perfetto. Questo blocco base di setup e chiaro. Dimmi quale pezzo vuoi chiudere subito dopo.";
@@ -1551,6 +1556,7 @@ export function detectTaskAgendaDecision(args: {
     if (
       existingAgenda.step === "awaiting_setup_areas_tables" &&
       (/\b(area|aree|sala|sale|tavoli|numerazione|mappa)\b/.test(text) ||
+        /\b(continua|vai avanti|passiamo|proseguiamo)\b/.test(text) ||
         /^\bok\b$/.test(text) ||
         /^\bperfetto\b$/.test(text))
     ) {
@@ -1569,6 +1575,7 @@ export function detectTaskAgendaDecision(args: {
     if (
       existingAgenda.step === "awaiting_setup_booking_rules" &&
       (/\b(orari|slot|prenotazioni|durata|capienza|chiusura|regole)\b/.test(text) ||
+        /\b(continua|vai avanti|passiamo|proseguiamo)\b/.test(text) ||
         /^\bok\b$/.test(text) ||
         /^\bperfetto\b$/.test(text))
     ) {
@@ -1606,7 +1613,12 @@ export function detectTaskAgendaDecision(args: {
                       : "awaiting_setup_booking_rules",
               }
             : existingAgenda,
-        answer: buildRestaurantSetupReadyReply(setupScope || null),
+        answer: buildRestaurantSetupReadyReply(
+          setupScope || null,
+          typeof existingTaskState?.collectedFacts?.setupScope === "string"
+            ? String(existingTaskState.collectedFacts.setupScope)
+            : null,
+        ),
         activeFlowType: "generic_operational_support",
         reason: "restaurant_setup_ready_followup_consumed",
       };
