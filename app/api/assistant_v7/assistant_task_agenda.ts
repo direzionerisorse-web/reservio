@@ -308,6 +308,82 @@ type SetupIdentityDraft = {
   address?: string;
 };
 
+function normalizeSetupIdentityText(input: string) {
+  return String(input || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isSetupIdentityControlPhrase(text: string) {
+  const normalized = normalizeSetupIdentityText(text);
+  if (!normalized) return true;
+
+  return [
+    "ok",
+    "vai",
+    "ok vai",
+    "va bene",
+    "perfetto",
+    "continua",
+    "vai avanti",
+    "proseguiamo",
+    "passiamo",
+    "partiamo",
+    "partiamo dall inizio",
+    "partiamo dall'inizio",
+    "dall inizio",
+    "dall'inizio",
+    "anagrafica",
+    "anagrafica locale",
+    "blocco",
+    "blocco aperto",
+    "me li scrivi tu",
+    "scrivi tu",
+    "scrivili tu",
+    "scrivimeli tu",
+  ].includes(normalized);
+}
+
+function isSetupIdentityResetRequest(text: string) {
+  const normalized = normalizeSetupIdentityText(text);
+  return (
+    normalized.includes("annulla quello che hai capito") ||
+    normalized.includes("annulla quello che hai segnato") ||
+    normalized.includes("cancella quello che hai capito") ||
+    normalized.includes("resetta quello che hai capito") ||
+    normalized.includes("dimentica quello che hai capito")
+  );
+}
+
+function looksLikeNaturalSetupAddressFallback(args: {
+  text: string;
+  normalizedText: string;
+  draft: SetupIdentityDraft;
+  emailMatch?: string | null;
+  phoneMatch?: string | null;
+}) {
+  const raw = String(args.text || "").trim();
+  if (!raw) return false;
+  if (isSetupIdentityControlPhrase(raw) || isSetupIdentityResetRequest(raw)) return false;
+  if (args.emailMatch || args.phoneMatch) return false;
+  if (!args.draft.displayName || (!args.draft.phone && !args.draft.email) || args.draft.address) {
+    return false;
+  }
+
+  const tokens = raw.split(/\s+/).filter(Boolean);
+  if (tokens.length < 2) return false;
+  if (tokens.length > 8) return false;
+  if (!/[a-zàèéìòù]/i.test(raw)) return false;
+  if (/\b(nome|locale|contatt|telefono|email|mail|anagrafica|blocco|partiamo|continua|vai|ok|perfetto|annulla|cancella|resetta)\b/.test(args.normalizedText)) {
+    return false;
+  }
+
+  return true;
+}
+
 function safeSetupIdentityDraft(input?: Record<string, unknown> | null): SetupIdentityDraft {
   const raw =
     input?.setupIdentityDraft &&
@@ -330,6 +406,10 @@ function extractSetupIdentityDraft(
   text: string,
   existing?: SetupIdentityDraft | null,
 ): SetupIdentityDraft {
+  if (isSetupIdentityResetRequest(text)) {
+    return {};
+  }
+
   const draft: SetupIdentityDraft = {
     ...(existing || {}),
   };
@@ -347,53 +427,34 @@ function extractSetupIdentityDraft(
   );
   if (addressMatch?.[0]) draft.address = addressMatch[0].trim();
 
-  const normalizedText = text
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
+  const normalizedText = normalizeSetupIdentityText(text);
 
   const parts = text
     .split(/[,;\n]+/)
     .map((part) => part.trim())
     .filter(Boolean);
   const firstPart = parts[0] || "";
-  const firstPartNormalized = firstPart
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
-  const isSetupNavigationPhrase =
-    firstPartNormalized === "anagrafica" ||
-    firstPartNormalized === "anagrafica locale" ||
-    firstPartNormalized === "blocco" ||
-    firstPartNormalized === "blocco aperto" ||
-    firstPartNormalized === "partiamo dall inizio" ||
-    firstPartNormalized === "partiamo dall'inizio" ||
-    firstPartNormalized === "dall inizio" ||
-    firstPartNormalized === "dall'inizio";
+  const isSetupNavigationPhrase = isSetupIdentityControlPhrase(firstPart);
   if (
     firstPart &&
     !isSetupNavigationPhrase &&
     !/\b(contatt|telefono|email|mail|indirizzo|via|viale|piazza|corso|largo|vicolo|strada)\b/i.test(
       firstPart,
     ) &&
-    /[a-zàèéìòù]/i.test(firstPart)
+    /[a-zàèéìòù]/i.test(firstPart) &&
+    !/\b(annulla|cancella|resetta|dimentica|hai capito)\b/i.test(firstPart)
   ) {
     draft.displayName = firstPart.replace(/\s+/g, " ").trim();
   }
 
   if (
-    !draft.address &&
-    !!(draft.displayName || draft.phone || draft.email) &&
-    !/\b(nome|locale|contatt|telefono|email|mail|anagrafica|blocco|partiamo)\b/.test(
+    looksLikeNaturalSetupAddressFallback({
+      text,
       normalizedText,
-    ) &&
-    /[a-zàèéìòù]/i.test(text) &&
-    !emailMatch?.[0] &&
-    !phoneMatch?.[0]
+      draft,
+      emailMatch: emailMatch?.[0] || null,
+      phoneMatch: phoneMatch?.[0] || null,
+    })
   ) {
     draft.address = text.replace(/[|]+/g, " ").replace(/\s+/g, " ").trim();
   }
@@ -472,10 +533,6 @@ function buildRestaurantSetupIdentityDraftReply(draft: SetupIdentityDraft) {
   ];
 
   if (draft.displayName) {
-    lines.push(`Base locale: ${draft.displayName}`);
-  }
-
-  if (draft.displayName) {
     lines.push(`- Nome locale: ${draft.displayName}`);
   }
 
@@ -491,6 +548,10 @@ function buildRestaurantSetupIdentityDraftReply(draft: SetupIdentityDraft) {
   lines.push(buildSetupIdentityMissingLine(draft));
 
   return lines.join("\n");
+}
+
+function buildRestaurantSetupIdentityResetReply() {
+  return "Va bene, azzero quello che avevo capito sull'anagrafica. Ripartiamo puliti: mi servono nome visibile del locale, almeno un contatto operativo e indirizzo completo.";
 }
 
 function buildRestaurantSetupAreasTablesReply() {
@@ -1585,7 +1646,8 @@ export function detectTaskAgendaDecision(args: {
 
     if (
       existingAgenda.step === "awaiting_setup_identity" &&
-      (/\b(nome|indirizzo|contatti|telefono|email|locale)\b/.test(text) ||
+      (isSetupIdentityResetRequest(text) ||
+        /\b(nome|indirizzo|contatti|telefono|email|locale)\b/.test(text) ||
         /\b(scrivi|scrivimi|me li scrivi|mettili giu|mettimi giu)\b/.test(text) ||
         didSetupIdentityDraftProgress({
           previous: existingIdentityDraft,
@@ -1606,7 +1668,9 @@ export function detectTaskAgendaDecision(args: {
             ? "awaiting_setup_identity"
             : "ready_to_configure_setup",
         },
-        answer: hasAnySetupIdentityDraft(currentIdentityDraft)
+        answer: isSetupIdentityResetRequest(text)
+          ? buildRestaurantSetupIdentityResetReply()
+          : hasAnySetupIdentityDraft(currentIdentityDraft)
           ? buildRestaurantSetupIdentityDraftReply(currentIdentityDraft)
           : buildRestaurantSetupIdentityReply(),
         activeFlowType: "generic_operational_support",
