@@ -370,6 +370,24 @@ function buildPendingQuestionsFromAgenda(
   agenda: TaskAgenda,
   collectedFacts?: Record<string, unknown>,
 ): NoraTaskQuestion[] {
+  const setupAreasTablesDraft =
+    collectedFacts?.setupAreasTablesDraft &&
+    typeof collectedFacts.setupAreasTablesDraft === "object" &&
+    !Array.isArray(collectedFacts.setupAreasTablesDraft)
+      ? (collectedFacts.setupAreasTablesDraft as Record<string, unknown>)
+      : null;
+  const setupBookingRulesDraft =
+    collectedFacts?.setupBookingRulesDraft &&
+    typeof collectedFacts.setupBookingRulesDraft === "object" &&
+    !Array.isArray(collectedFacts.setupBookingRulesDraft)
+      ? (collectedFacts.setupBookingRulesDraft as Record<string, unknown>)
+      : null;
+  const setupTeamAccessDraft =
+    collectedFacts?.setupTeamAccessDraft &&
+    typeof collectedFacts.setupTeamAccessDraft === "object" &&
+    !Array.isArray(collectedFacts.setupTeamAccessDraft)
+      ? (collectedFacts.setupTeamAccessDraft as Record<string, unknown>)
+      : null;
   if (agenda.kind === "staff_planning") {
     const questions: NoraTaskQuestion[] = [];
 
@@ -414,7 +432,7 @@ function buildPendingQuestionsFromAgenda(
         {
           key: "setup_scope",
           question:
-            "Da dove vuoi partire: anagrafica locale, sale e tavoli, orari e prenotazioni oppure staff?",
+            "Da dove vuoi partire: anagrafica locale, sale e tavoli, orari e prenotazioni oppure team e accessi?",
           required: true,
         },
       ];
@@ -504,6 +522,31 @@ function buildPendingQuestionsFromAgenda(
     }
 
     if (agenda.step === "awaiting_setup_areas_tables") {
+      const areaNames = Array.isArray(setupAreasTablesDraft?.areaNames)
+        ? setupAreasTablesDraft?.areaNames
+        : [];
+      const numberingMode = String(setupAreasTablesDraft?.numberingMode || "").trim();
+      if (areaNames.length && !numberingMode) {
+        return [
+          {
+            key: "setup_areas_tables",
+            question:
+              "Mi manca solo capire se la numerazione tavoli esiste gia oppure la impostiamo da zero.",
+            required: true,
+          },
+        ];
+      }
+
+      if (!areaNames.length && numberingMode) {
+        return [
+          {
+            key: "setup_areas_tables",
+            question: "Mi mancano solo i nomi delle aree da tenere separate.",
+            required: true,
+          },
+        ];
+      }
+
       return [
         {
           key: "setup_areas_tables",
@@ -515,6 +558,32 @@ function buildPendingQuestionsFromAgenda(
     }
 
     if (agenda.step === "awaiting_setup_booking_rules") {
+      const lunchHours = String(setupBookingRulesDraft?.lunchHours || "").trim();
+      const dinnerHours = String(setupBookingRulesDraft?.dinnerHours || "").trim();
+      const slotMinutes =
+        typeof setupBookingRulesDraft?.slotMinutes === "number"
+          ? setupBookingRulesDraft.slotMinutes
+          : 0;
+      if ((lunchHours || dinnerHours) && !slotMinutes) {
+        return [
+          {
+            key: "setup_booking_rules",
+            question: "Mi manca solo ogni quanto vuoi aprire gli slot prenotabili.",
+            required: true,
+          },
+        ];
+      }
+
+      if (!(lunchHours || dinnerHours) && slotMinutes) {
+        return [
+          {
+            key: "setup_booking_rules",
+            question: "Mi mancano solo gli orari veri di pranzo, cena o entrambi.",
+            required: true,
+          },
+        ];
+      }
+
       return [
         {
           key: "setup_booking_rules",
@@ -526,6 +595,32 @@ function buildPendingQuestionsFromAgenda(
     }
 
     if (agenda.step === "awaiting_setup_team_access") {
+      const roles = Array.isArray(setupTeamAccessDraft?.roles)
+        ? setupTeamAccessDraft.roles
+        : [];
+      const inviteChannels = Array.isArray(setupTeamAccessDraft?.inviteChannels)
+        ? setupTeamAccessDraft.inviteChannels
+        : [];
+      if (roles.length && !inviteChannels.length) {
+        return [
+          {
+            key: "setup_team_access",
+            question: "Mi manca solo come vuoi invitarli: mail, telefono o WhatsApp.",
+            required: true,
+          },
+        ];
+      }
+
+      if (!roles.length && inviteChannels.length) {
+        return [
+          {
+            key: "setup_team_access",
+            question: "Mi mancano solo i ruoli che devono usare WePAX.",
+            required: true,
+          },
+        ];
+      }
+
       return [
         {
           key: "setup_team_access",
@@ -853,6 +948,103 @@ export function buildTaskStateFromAgenda(args: {
               : null,
           )
         : existingFacts.setupIdentityDraft,
+    setupAreasTablesDraft:
+      agenda.kind === "restaurant_setup" &&
+      currentMessage &&
+      (agenda.step === "awaiting_setup_areas_tables" ||
+        existingFacts.setupScope === "areas_tables")
+        ? (() => {
+            const previous =
+              existingFacts.setupAreasTablesDraft &&
+              typeof existingFacts.setupAreasTablesDraft === "object" &&
+              !Array.isArray(existingFacts.setupAreasTablesDraft)
+                ? (existingFacts.setupAreasTablesDraft as Record<string, unknown>)
+                : {};
+            const next = { ...previous } as Record<string, unknown>;
+            const source = currentMessage;
+            const areaLine = source.match(/\b(?:aree?|sale?)\b\s*[:=-]?\s*([^.;\n]+)/i);
+            const areaNames = (areaLine?.[1] || source)
+              .split(/[;,/]+/)
+              .map((part) => part.trim())
+              .filter((part) =>
+                /\b(sala|saletta|veranda|dehors|terrazza|giardino|interna|esterna|priv[eé]|bar)\b/i.test(
+                  part,
+                ),
+              )
+              .map((part) => part.replace(/^(aree?|sale?)\s*/i, "").trim())
+              .filter(Boolean);
+            if (areaNames.length) next.areaNames = Array.from(new Set(areaNames));
+            if (/\b(da zero|nuova numerazione|impostiamo da zero)\b/i.test(source)) {
+              next.numberingMode = "from_scratch";
+            } else if (/\b(gia numerati|già numerati|numerati|esiste gia|esiste già)\b/i.test(source)) {
+              next.numberingMode = "existing";
+            }
+            return Object.keys(next).length ? next : existingFacts.setupAreasTablesDraft;
+          })()
+        : existingFacts.setupAreasTablesDraft,
+    setupBookingRulesDraft:
+      agenda.kind === "restaurant_setup" &&
+      currentMessage &&
+      (agenda.step === "awaiting_setup_booking_rules" ||
+        existingFacts.setupScope === "booking_rules")
+        ? (() => {
+            const previous =
+              existingFacts.setupBookingRulesDraft &&
+              typeof existingFacts.setupBookingRulesDraft === "object" &&
+              !Array.isArray(existingFacts.setupBookingRulesDraft)
+                ? (existingFacts.setupBookingRulesDraft as Record<string, unknown>)
+                : {};
+            const next = { ...previous } as Record<string, unknown>;
+            const lunchMatch = currentMessage.match(/\bpranzo\s*(\d{1,2}(?::\d{2})?\s*[-a]\s*\d{1,2}(?::\d{2})?)/i);
+            if (lunchMatch?.[1]) next.lunchHours = lunchMatch[1].replace(/\s+/g, " ").trim();
+            const dinnerMatch = currentMessage.match(/\b(?:cena|sera|serale)\s*(\d{1,2}(?::\d{2})?\s*[-a]\s*\d{1,2}(?::\d{2})?)/i);
+            if (dinnerMatch?.[1]) next.dinnerHours = dinnerMatch[1].replace(/\s+/g, " ").trim();
+            const slotMatch = currentMessage.match(/(?:ogni|slot)\s*(\d{1,3})\s*min/i);
+            if (slotMatch?.[1]) next.slotMinutes = Number(slotMatch[1]);
+            const durationMatch = currentMessage.match(/durata(?: standard)?\s*(\d{1,3})\s*(ore|min)/i);
+            if (durationMatch?.[1]) {
+              const raw = Number(durationMatch[1]);
+              next.durationMinutes = durationMatch[2].toLowerCase() === "ore" ? raw * 60 : raw;
+            }
+            const maxPartyMatch = currentMessage.match(/max\s*(\d{1,2})\s*(?:persone|coperti|per tavolo)?/i);
+            if (maxPartyMatch?.[1]) next.maxPartySize = Number(maxPartyMatch[1]);
+            const closureMatch = currentMessage.match(/\b(?:chius[oi]|chiusure|giorni di chiusura)\b\s*[:=-]?\s*([^.;\n]+)/i);
+            if (closureMatch?.[1]) next.closureNotes = closureMatch[1].trim();
+            return Object.keys(next).length ? next : existingFacts.setupBookingRulesDraft;
+          })()
+        : existingFacts.setupBookingRulesDraft,
+    setupTeamAccessDraft:
+      agenda.kind === "restaurant_setup" &&
+      currentMessage &&
+      (agenda.step === "awaiting_setup_team_access" ||
+        existingFacts.setupScope === "team_access")
+        ? (() => {
+            const previous =
+              existingFacts.setupTeamAccessDraft &&
+              typeof existingFacts.setupTeamAccessDraft === "object" &&
+              !Array.isArray(existingFacts.setupTeamAccessDraft)
+                ? (existingFacts.setupTeamAccessDraft as Record<string, unknown>)
+                : {};
+            const next = { ...previous } as Record<string, unknown>;
+            const roles = Array.from(
+              new Set(
+                (currentMessage.match(/\b(titolare|manager|responsabile|sala|amministrazione|cassa|marketing|direzione)\b/gi) || [])
+                  .map((x) => x.toLowerCase()),
+              ),
+            );
+            if (roles.length) next.roles = roles;
+            const channels = Array.from(
+              new Set(
+                (currentMessage.match(/\b(mail|email|telefono|whatsapp)\b/gi) || [])
+                  .map((x) => (x.toLowerCase() === "mail" ? "email" : x.toLowerCase())),
+              ),
+            );
+            if (channels.length) next.inviteChannels = channels;
+            const scopeMatch = currentMessage.match(/\b(?:vede|vedono|accesso|permessi?)\b\s*[:=-]?\s*([^.;\n]+)/i);
+            if (scopeMatch?.[1]) next.scopeNotes = scopeMatch[1].trim();
+            return Object.keys(next).length ? next : existingFacts.setupTeamAccessDraft;
+          })()
+        : existingFacts.setupTeamAccessDraft,
     activeFlowType: safeText(args.activeFlowType, 80) || undefined,
   };
   const pendingQuestions = buildPendingQuestionsFromAgenda(agenda, collectedFacts);

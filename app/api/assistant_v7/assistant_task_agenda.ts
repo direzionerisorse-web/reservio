@@ -18,6 +18,26 @@ import {
   readTaskState,
 } from "./assistant_task_state";
 
+type SetupAreasTablesDraft = {
+  areaNames?: string[];
+  numberingMode?: "existing" | "from_scratch";
+};
+
+type SetupBookingRulesDraft = {
+  lunchHours?: string;
+  dinnerHours?: string;
+  slotMinutes?: number;
+  durationMinutes?: number;
+  maxPartySize?: number;
+  closureNotes?: string;
+};
+
+type SetupTeamAccessDraft = {
+  roles?: string[];
+  inviteChannels?: string[];
+  scopeNotes?: string;
+};
+
 export type TaskAgendaKind =
   | "staff_add_member"
   | "staff_planning"
@@ -442,16 +462,262 @@ function buildRestaurantSetupIdentityResetReply() {
   return "Va bene, azzero quello che avevo capito sull'anagrafica. Ripartiamo puliti: mi servono nome visibile del locale, almeno un contatto operativo e indirizzo completo.";
 }
 
-function buildRestaurantSetupAreasTablesReply() {
-  return 'Perfetto. Restiamo su sale e tavoli. Mi serve solo la struttura minima per aprire bene il servizio: quante aree tieni distinte, come le chiami e se la numerazione tavoli esiste gia oppure la impostiamo da zero. Se vuoi puoi scrivermela cosi: "sala principale, veranda, dehors; tavoli numerati".';
+function safeSetupAreasTablesDraft(input?: Record<string, unknown> | null): SetupAreasTablesDraft {
+  const raw =
+    input?.setupAreasTablesDraft &&
+    typeof input.setupAreasTablesDraft === "object" &&
+    !Array.isArray(input.setupAreasTablesDraft)
+      ? (input.setupAreasTablesDraft as Record<string, unknown>)
+      : {};
+
+  return {
+    areaNames: Array.isArray(raw.areaNames)
+      ? raw.areaNames.map((x) => String(x || "").trim()).filter(Boolean)
+      : undefined,
+    numberingMode:
+      raw.numberingMode === "existing" || raw.numberingMode === "from_scratch"
+        ? raw.numberingMode
+        : undefined,
+  };
 }
 
-function buildRestaurantSetupBookingRulesReply() {
-  return 'Perfetto. Restiamo su orari e prenotazioni. Mi dici solo la base che ti serve per aprire bene: orari veri, slot prenotabili e se vuoi regole standard o piu rigide su durata, capienza o blocchi. Se vuoi puoi scrivermela cosi: "pranzo 12-15 ogni 15 minuti, cena 19-23 ogni 30 minuti, durata 2 ore, max 6 per tavolo".';
+function extractSetupAreasTablesDraft(
+  text: string,
+  existing?: SetupAreasTablesDraft | null,
+): SetupAreasTablesDraft {
+  const draft: SetupAreasTablesDraft = {
+    areaNames: existing?.areaNames ? [...existing.areaNames] : undefined,
+    numberingMode: existing?.numberingMode,
+  };
+  const normalized = text.toLowerCase();
+
+  if (/\b(da zero|nuova numerazione|impostiamo da zero)\b/.test(normalized)) {
+    draft.numberingMode = "from_scratch";
+  } else if (/\b(gia numerati|già numerati|numerati|esiste gia|esiste già)\b/.test(normalized)) {
+    draft.numberingMode = "existing";
+  }
+
+  const areaLine = text.match(/\b(?:aree?|sale?)\b\s*[:=-]?\s*([^.;\n]+)/i);
+  const source = areaLine?.[1] || text;
+  const areaNames = source
+    .split(/[;,/]+/)
+    .map((part) => part.trim())
+    .filter((part) =>
+      /\b(sala|saletta|veranda|dehors|terrazza|giardino|interna|esterna|priv[eé]|bar)\b/i.test(
+        part,
+      ),
+    )
+    .map((part) => part.replace(/^(aree?|sale?)\s*/i, "").trim())
+    .filter(Boolean);
+  if (areaNames.length) draft.areaNames = Array.from(new Set(areaNames));
+
+  return draft;
 }
 
-function buildRestaurantSetupTeamAccessReply() {
-  return 'Perfetto. Restiamo su team e accessi. Qui chiudiamo chi puo usare WePAX, non lo staff operativo del turno. Mi servono i ruoli da invitare, i contatti da usare per l\'invito e se qualcuno deve vedere tutto oppure solo il suo pezzo. Se vuoi puoi scrivermelo cosi: "titolare e manager tutto; sala solo prenotazioni; amministrazione solo anagrafica e report".';
+function didSetupAreasTablesDraftProgress(args: {
+  previous: SetupAreasTablesDraft;
+  current: SetupAreasTablesDraft;
+}) {
+  return JSON.stringify(args.previous) !== JSON.stringify(args.current);
+}
+
+function hasCompleteSetupAreasTablesDraft(draft: SetupAreasTablesDraft) {
+  return !!((draft.areaNames || []).length && draft.numberingMode);
+}
+
+function buildRestaurantSetupAreasTablesReply(draft?: SetupAreasTablesDraft | null) {
+  if (!draft) {
+    return 'Perfetto. Restiamo su sale e tavoli. Mi serve solo la struttura minima per aprire bene il servizio: quante aree tieni distinte, come le chiami e se la numerazione tavoli esiste gia oppure la impostiamo da zero. Se vuoi puoi scrivermela cosi: "sala principale, veranda, dehors; tavoli numerati".';
+  }
+
+  const lines = ["Perfetto. Per ora su sale e tavoli mi segno questo:"];
+  if ((draft.areaNames || []).length) lines.push(`- Aree: ${(draft.areaNames || []).join(", ")}`);
+  if (draft.numberingMode === "existing") lines.push("- Tavoli: numerazione gia esistente");
+  if (draft.numberingMode === "from_scratch") lines.push("- Tavoli: numerazione da impostare da zero");
+
+  if (!(draft.areaNames || []).length && !draft.numberingMode) {
+    lines.push("Mi servono almeno i nomi delle aree e se la numerazione tavoli esiste gia oppure la impostiamo da zero.");
+  } else if (!(draft.areaNames || []).length) {
+    lines.push("Mi mancano solo i nomi delle aree da tenere separate.");
+  } else if (!draft.numberingMode) {
+    lines.push("Mi manca solo capire se la numerazione tavoli esiste gia oppure la impostiamo da zero.");
+  } else {
+    lines.push("Così la base di sale e tavoli è chiara. Il passo dopo naturale sono orari e prenotazioni oppure team e accessi.");
+  }
+
+  return lines.join("\n");
+}
+
+function safeSetupBookingRulesDraft(input?: Record<string, unknown> | null): SetupBookingRulesDraft {
+  const raw =
+    input?.setupBookingRulesDraft &&
+    typeof input.setupBookingRulesDraft === "object" &&
+    !Array.isArray(input.setupBookingRulesDraft)
+      ? (input.setupBookingRulesDraft as Record<string, unknown>)
+      : {};
+
+  const asNumber = (value: unknown) =>
+    typeof value === "number" && Number.isFinite(value) ? value : undefined;
+
+  return {
+    lunchHours: String(raw.lunchHours || "").trim() || undefined,
+    dinnerHours: String(raw.dinnerHours || "").trim() || undefined,
+    slotMinutes: asNumber(raw.slotMinutes),
+    durationMinutes: asNumber(raw.durationMinutes),
+    maxPartySize: asNumber(raw.maxPartySize),
+    closureNotes: String(raw.closureNotes || "").trim() || undefined,
+  };
+}
+
+function readSetupServiceWindow(text: string, service: "lunch" | "dinner") {
+  const lowered = text.toLowerCase();
+  const serviceLabel = service === "lunch" ? "(?:pranzo)" : "(?:cena|sera|serale)";
+  const explicit = lowered.match(
+    new RegExp(`${serviceLabel}\\s*(\\d{1,2}(?::\\d{2})?\\s*[-a]\\s*\\d{1,2}(?::\\d{2})?)`, "i"),
+  );
+  return explicit?.[1] ? explicit[1].replace(/\s+/g, " ").trim() : "";
+}
+
+function extractSetupBookingRulesDraft(
+  text: string,
+  existing?: SetupBookingRulesDraft | null,
+): SetupBookingRulesDraft {
+  const draft: SetupBookingRulesDraft = { ...(existing || {}) };
+  const normalized = text.toLowerCase();
+
+  const lunchHours = readSetupServiceWindow(text, "lunch");
+  if (lunchHours) draft.lunchHours = lunchHours;
+  const dinnerHours = readSetupServiceWindow(text, "dinner");
+  if (dinnerHours) draft.dinnerHours = dinnerHours;
+
+  const slotMatch = normalized.match(/(?:ogni|slot)\s*(\d{1,3})\s*min/);
+  if (slotMatch?.[1]) draft.slotMinutes = Number(slotMatch[1]);
+
+  const durationMatch = normalized.match(/durata(?: standard)?\s*(\d{1,3})\s*(ore|min)/);
+  if (durationMatch?.[1]) {
+    const raw = Number(durationMatch[1]);
+    draft.durationMinutes = durationMatch[2] === "ore" ? raw * 60 : raw;
+  }
+
+  const maxPartyMatch = normalized.match(/max\s*(\d{1,2})\s*(?:persone|coperti|per tavolo)?/);
+  if (maxPartyMatch?.[1]) draft.maxPartySize = Number(maxPartyMatch[1]);
+
+  const closureMatch = text.match(/\b(?:chius[oi]|chiusure|giorni di chiusura)\b\s*[:=-]?\s*([^.;\n]+)/i);
+  if (closureMatch?.[1]) draft.closureNotes = closureMatch[1].trim();
+
+  return draft;
+}
+
+function didSetupBookingRulesDraftProgress(args: {
+  previous: SetupBookingRulesDraft;
+  current: SetupBookingRulesDraft;
+}) {
+  return JSON.stringify(args.previous) !== JSON.stringify(args.current);
+}
+
+function hasCompleteSetupBookingRulesDraft(draft: SetupBookingRulesDraft) {
+  return !!((draft.lunchHours || draft.dinnerHours) && draft.slotMinutes);
+}
+
+function buildRestaurantSetupBookingRulesReply(draft?: SetupBookingRulesDraft | null) {
+  if (!draft) {
+    return 'Perfetto. Restiamo su orari e prenotazioni. Mi dici solo la base che ti serve per aprire bene: orari veri, slot prenotabili e se vuoi regole standard o piu rigide su durata, capienza o blocchi. Se vuoi puoi scrivermela cosi: "pranzo 12-15 ogni 15 minuti, cena 19-23 ogni 30 minuti, durata 2 ore, max 6 per tavolo".';
+  }
+
+  const lines = ["Perfetto. Per ora su orari e prenotazioni mi segno questo:"];
+  if (draft.lunchHours) lines.push(`- Pranzo: ${draft.lunchHours}`);
+  if (draft.dinnerHours) lines.push(`- Cena: ${draft.dinnerHours}`);
+  if (draft.slotMinutes) lines.push(`- Slot prenotabili: ogni ${draft.slotMinutes} minuti`);
+  if (draft.durationMinutes) lines.push(`- Durata tavolo: ${draft.durationMinutes} minuti`);
+  if (draft.maxPartySize) lines.push(`- Max per tavolo: ${draft.maxPartySize}`);
+  if (draft.closureNotes) lines.push(`- Chiusure o blocchi: ${draft.closureNotes}`);
+
+  if (!(draft.lunchHours || draft.dinnerHours) && !draft.slotMinutes) {
+    lines.push("Mi servono almeno gli orari veri di prenotazione e ogni quanto vuoi aprire gli slot.");
+  } else if (!(draft.lunchHours || draft.dinnerHours)) {
+    lines.push("Mi mancano solo gli orari veri di pranzo, cena o entrambi.");
+  } else if (!draft.slotMinutes) {
+    lines.push("Mi manca solo ogni quanto vuoi aprire gli slot prenotabili.");
+  } else {
+    lines.push("Così la base di orari e slot è già chiara. Il passo dopo naturale sono team e accessi oppure sale e tavoli.");
+  }
+
+  return lines.join("\n");
+}
+
+function safeSetupTeamAccessDraft(input?: Record<string, unknown> | null): SetupTeamAccessDraft {
+  const raw =
+    input?.setupTeamAccessDraft &&
+    typeof input.setupTeamAccessDraft === "object" &&
+    !Array.isArray(input.setupTeamAccessDraft)
+      ? (input.setupTeamAccessDraft as Record<string, unknown>)
+      : {};
+
+  return {
+    roles: Array.isArray(raw.roles)
+      ? raw.roles.map((x) => String(x || "").trim()).filter(Boolean)
+      : undefined,
+    inviteChannels: Array.isArray(raw.inviteChannels)
+      ? raw.inviteChannels.map((x) => String(x || "").trim()).filter(Boolean)
+      : undefined,
+    scopeNotes: String(raw.scopeNotes || "").trim() || undefined,
+  };
+}
+
+function extractSetupTeamAccessDraft(
+  text: string,
+  existing?: SetupTeamAccessDraft | null,
+): SetupTeamAccessDraft {
+  const draft: SetupTeamAccessDraft = {
+    roles: existing?.roles ? [...existing.roles] : undefined,
+    inviteChannels: existing?.inviteChannels ? [...existing.inviteChannels] : undefined,
+    scopeNotes: existing?.scopeNotes,
+  };
+
+  const roles = Array.from(new Set((text.match(/\b(titolare|manager|responsabile|sala|amministrazione|cassa|marketing|direzione)\b/gi) || []).map((x) => x.toLowerCase())));
+  if (roles.length) draft.roles = roles;
+
+  const channels = Array.from(new Set((text.match(/\b(mail|email|telefono|whatsapp)\b/gi) || []).map((x) => x.toLowerCase() === "mail" ? "email" : x.toLowerCase())));
+  if (channels.length) draft.inviteChannels = channels;
+
+  const scopeMatch = text.match(/\b(?:vede|vedono|accesso|permessi?)\b\s*[:=-]?\s*([^.;\n]+)/i);
+  if (scopeMatch?.[1]) draft.scopeNotes = scopeMatch[1].trim();
+
+  return draft;
+}
+
+function didSetupTeamAccessDraftProgress(args: {
+  previous: SetupTeamAccessDraft;
+  current: SetupTeamAccessDraft;
+}) {
+  return JSON.stringify(args.previous) !== JSON.stringify(args.current);
+}
+
+function hasCompleteSetupTeamAccessDraft(draft: SetupTeamAccessDraft) {
+  return !!((draft.roles || []).length && (draft.inviteChannels || []).length);
+}
+
+function buildRestaurantSetupTeamAccessReply(draft?: SetupTeamAccessDraft | null) {
+  if (!draft) {
+    return 'Perfetto. Restiamo su team e accessi. Qui chiudiamo chi puo usare WePAX, non lo staff operativo del turno. Mi servono i ruoli da invitare, i contatti da usare per l\'invito e se qualcuno deve vedere tutto oppure solo il suo pezzo. Se vuoi puoi scrivermelo cosi: "titolare e manager tutto; sala solo prenotazioni; amministrazione solo anagrafica e report".';
+  }
+
+  const lines = ["Perfetto. Per ora su team e accessi mi segno questo:"];
+  if ((draft.roles || []).length) lines.push(`- Ruoli da invitare: ${(draft.roles || []).join(", ")}`);
+  if ((draft.inviteChannels || []).length) lines.push(`- Inviti: ${(draft.inviteChannels || []).join(", ")}`);
+  if (draft.scopeNotes) lines.push(`- Permessi o visibilità: ${draft.scopeNotes}`);
+
+  if (!(draft.roles || []).length && !(draft.inviteChannels || []).length) {
+    lines.push("Mi servono almeno i ruoli che devono entrare in WePAX e come li vuoi invitare.");
+  } else if (!(draft.roles || []).length) {
+    lines.push("Mi mancano solo i ruoli che devono usare il sistema.");
+  } else if (!(draft.inviteChannels || []).length) {
+    lines.push("Mi manca solo come vuoi invitarli: mail, telefono o WhatsApp.");
+  } else {
+    lines.push("Così la base di team e accessi è chiara. Il passo dopo naturale sono orari e slot oppure sale e tavoli.");
+  }
+
+  return lines.join("\n");
 }
 
 function buildRestaurantSetupReadyReply(
@@ -1505,9 +1771,39 @@ export function detectTaskAgendaDecision(args: {
             existingTaskState.collectedFacts as Record<string, unknown>,
           )
         : {};
+    const existingAreasTablesDraft =
+      existingTaskState && existingTaskState.collectedFacts
+        ? safeSetupAreasTablesDraft(
+            existingTaskState.collectedFacts as Record<string, unknown>,
+          )
+        : {};
+    const existingBookingRulesDraft =
+      existingTaskState && existingTaskState.collectedFacts
+        ? safeSetupBookingRulesDraft(
+            existingTaskState.collectedFacts as Record<string, unknown>,
+          )
+        : {};
+    const existingTeamAccessDraft =
+      existingTaskState && existingTaskState.collectedFacts
+        ? safeSetupTeamAccessDraft(
+            existingTaskState.collectedFacts as Record<string, unknown>,
+          )
+        : {};
     const currentIdentityDraft = extractSetupIdentityDraft(
       text,
       existingIdentityDraft,
+    );
+    const currentAreasTablesDraft = extractSetupAreasTablesDraft(
+      text,
+      existingAreasTablesDraft,
+    );
+    const currentBookingRulesDraft = extractSetupBookingRulesDraft(
+      text,
+      existingBookingRulesDraft,
+    );
+    const currentTeamAccessDraft = extractSetupTeamAccessDraft(
+      text,
+      existingTeamAccessDraft,
     );
     const setupScope = readRestaurantSetupScope(text);
 
@@ -1582,6 +1878,10 @@ export function detectTaskAgendaDecision(args: {
     if (
       existingAgenda.step === "awaiting_setup_areas_tables" &&
       (/\b(area|aree|sala|sale|tavoli|numerazione|mappa)\b/.test(text) ||
+        didSetupAreasTablesDraftProgress({
+          previous: existingAreasTablesDraft,
+          current: currentAreasTablesDraft,
+        }) ||
         /\b(continua|vai avanti|passiamo|proseguiamo)\b/.test(text) ||
         /^\bok\b$/.test(text) ||
         /^\bperfetto\b$/.test(text))
@@ -1590,9 +1890,11 @@ export function detectTaskAgendaDecision(args: {
         detected: true,
         agenda: {
           ...existingAgenda,
-          step: "ready_to_configure_setup",
+          step: hasCompleteSetupAreasTablesDraft(currentAreasTablesDraft)
+            ? "ready_to_configure_setup"
+            : "awaiting_setup_areas_tables",
         },
-        answer: buildRestaurantSetupAreasTablesReply(),
+        answer: buildRestaurantSetupAreasTablesReply(currentAreasTablesDraft),
         activeFlowType: "generic_operational_support",
         reason: "restaurant_setup_areas_tables_consumed",
       };
@@ -1601,6 +1903,10 @@ export function detectTaskAgendaDecision(args: {
     if (
       existingAgenda.step === "awaiting_setup_booking_rules" &&
       (/\b(orari|slot|prenotazioni|durata|capienza|chiusura|regole)\b/.test(text) ||
+        didSetupBookingRulesDraftProgress({
+          previous: existingBookingRulesDraft,
+          current: currentBookingRulesDraft,
+        }) ||
         /\b(continua|vai avanti|passiamo|proseguiamo)\b/.test(text) ||
         /^\bok\b$/.test(text) ||
         /^\bperfetto\b$/.test(text))
@@ -1609,9 +1915,11 @@ export function detectTaskAgendaDecision(args: {
         detected: true,
         agenda: {
           ...existingAgenda,
-          step: "ready_to_configure_setup",
+          step: hasCompleteSetupBookingRulesDraft(currentBookingRulesDraft)
+            ? "ready_to_configure_setup"
+            : "awaiting_setup_booking_rules",
         },
-        answer: buildRestaurantSetupBookingRulesReply(),
+        answer: buildRestaurantSetupBookingRulesReply(currentBookingRulesDraft),
         activeFlowType: "generic_operational_support",
         reason: "restaurant_setup_booking_rules_consumed",
       };
@@ -1620,6 +1928,10 @@ export function detectTaskAgendaDecision(args: {
     if (
       existingAgenda.step === "awaiting_setup_team_access" &&
       (/\b(team|accessi|ruoli|permessi|inviti|invitati|utenti|account|mail)\b/.test(text) ||
+        didSetupTeamAccessDraftProgress({
+          previous: existingTeamAccessDraft,
+          current: currentTeamAccessDraft,
+        }) ||
         /\b(continua|vai avanti|passiamo|proseguiamo)\b/.test(text) ||
         /^\bok\b$/.test(text) ||
         /^\bperfetto\b$/.test(text))
@@ -1628,9 +1940,11 @@ export function detectTaskAgendaDecision(args: {
         detected: true,
         agenda: {
           ...existingAgenda,
-          step: "ready_to_configure_setup",
+          step: hasCompleteSetupTeamAccessDraft(currentTeamAccessDraft)
+            ? "ready_to_configure_setup"
+            : "awaiting_setup_team_access",
         },
-        answer: buildRestaurantSetupTeamAccessReply(),
+        answer: buildRestaurantSetupTeamAccessReply(currentTeamAccessDraft),
         activeFlowType: "generic_operational_support",
         reason: "restaurant_setup_team_access_consumed",
       };
