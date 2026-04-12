@@ -490,11 +490,11 @@ function buildRestaurantSetupIdentityDraftReply(draft: SetupIdentityDraft) {
 }
 
 function buildRestaurantSetupAreasTablesReply() {
-  return "Perfetto. Restiamo su sale e tavoli. Mi serve solo la struttura minima per aprire bene il servizio: quante aree tieni distinte e se la numerazione tavoli esiste gia oppure la impostiamo da zero.";
+  return "Perfetto. Restiamo su sale e tavoli. Mi serve solo la struttura minima per aprire bene il servizio: quante aree tieni distinte, come le chiami e se la numerazione tavoli esiste gia oppure la impostiamo da zero.";
 }
 
 function buildRestaurantSetupBookingRulesReply() {
-  return "Perfetto. Restiamo su orari e prenotazioni. Mi dici solo la base che ti serve per aprire bene: fasce prenotabili, eventuale chiusura e se vuoi regole standard o piu rigide su durata e capienza.";
+  return "Perfetto. Restiamo su orari e prenotazioni. Mi dici solo la base che ti serve per aprire bene: fasce prenotabili, eventuale chiusura e se vuoi regole standard o piu rigide su durata, capienza o blocchi.";
 }
 
 function buildRestaurantSetupReadyReply(

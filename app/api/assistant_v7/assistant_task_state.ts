@@ -473,7 +473,7 @@ function buildPendingQuestionsFromAgenda(
         {
           key: "setup_areas_tables",
           question:
-            "Quante aree vuoi tenere separate e la numerazione tavoli esiste gia oppure la impostiamo da zero?",
+            "Quante aree vuoi tenere separate, come le chiami e la numerazione tavoli esiste gia oppure la impostiamo da zero?",
           required: true,
         },
       ];
@@ -484,7 +484,7 @@ function buildPendingQuestionsFromAgenda(
         {
           key: "setup_booking_rules",
           question:
-            "Quali fasce vuoi aprire alle prenotazioni e ci sono regole base su durata tavolo, capienza o chiusure?",
+            "Quali fasce vuoi aprire alle prenotazioni e ci sono regole base su durata tavolo, capienza, chiusure o blocchi?",
           required: true,
         },
       ];
@@ -495,11 +495,11 @@ function buildPendingQuestionsFromAgenda(
 
     const nextBlockQuestion =
       setupScope === "identity"
-        ? "Adesso chiudiamo sale e tavoli oppure orari e prenotazioni?"
+        ? "Adesso chiudiamo sale e tavoli oppure orari e prenotazioni? Se vuoi, partiamo dalla mappa sala."
         : setupScope === "areas_tables"
-          ? "Adesso chiudiamo orari e prenotazioni oppure rifiniamo l'anagrafica locale?"
+          ? "Adesso chiudiamo orari e prenotazioni oppure rifiniamo l'anagrafica locale? Se vuoi, partiamo dalle fasce prenotabili."
           : setupScope === "booking_rules"
-            ? "Adesso chiudiamo sale e tavoli oppure rifiniamo l'anagrafica locale?"
+            ? "Adesso chiudiamo sale e tavoli oppure rifiniamo l'anagrafica locale? Se vuoi, partiamo dalla mappa sala."
             : "Quale blocco vuoi chiudere adesso: anagrafica locale, sale e tavoli oppure orari e prenotazioni?";
 
     return [
