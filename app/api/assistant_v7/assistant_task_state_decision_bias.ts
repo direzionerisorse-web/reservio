@@ -143,16 +143,16 @@ function buildPromptBlock(taskState: NoraTaskStateV1) {
       : "";
 
   return [
-    "DECISIONE_TASK_STATE_ATTIVO:",
-    `- step_corrente: ${String(taskState.currentStep || "").trim() || "task_aperto"}`,
+    "DECISIONE_LAVORO_APERTO:",
+    `- step_corrente: ${String(taskState.currentStep || "").trim() || "filo_aperto"}`,
     missingSignalLine,
     plannerReviewStageLine,
     plannerReviewTargetLine,
     plannerReviewModeLine,
     plannerReviewCountsLine,
     plannerReviewDeptLine,
-    `- prossima_azione_utile: ${String(taskState.nextUsefulAction.label || "").trim() || "mantieni il task aperto"}`,
-    "- Il task state non e solo memoria: decide il prossimo passo operativo da chiudere adesso.",
+    `- prossima_azione_utile: ${String(taskState.nextUsefulAction.label || "").trim() || "mantieni il filo aperto"}`,
+    "- Questo stato non e solo memoria: decide il prossimo passo utile da chiudere adesso.",
     "- Se manca un segnale richiesto, chiedi quello e non allargare la risposta.",
     plannerReviewStageLine
       ? plannerReviewTargetDay
@@ -170,7 +170,7 @@ function buildPromptBlock(taskState: NoraTaskStateV1) {
     plannerReviewStage === "partial_apply_pending_confirm"
       ? "- Se ci sono conferme residue, parla solo delle righe da confermare e non mescolare questo stato con la chiusura finale."
       : "",
-    "- Se il segnale manca gia poco o il task e pronto, chiudi il prossimo passo utile invece di tornare generico.",
+    "- Se il segnale manca gia poco o il lavoro e pronto, chiudi il prossimo passo utile invece di tornare generico.",
   ]
     .filter(Boolean)
     .join("\n");

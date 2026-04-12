@@ -515,7 +515,7 @@ function buildRestaurantSetupReadyReply(
     return "Perfetto. Le regole base di orari e prenotazioni sono impostate. Adesso il passo piu naturale e chiudere sale e tavoli, cosi la prenotazione si appoggia a una sala gia leggibile. Se serve, rifiniamo prima l'anagrafica.";
   }
 
-  return "Perfetto. Questo blocco base di setup e chiaro. Dimmi quale pezzo vuoi chiudere subito dopo.";
+  return "Perfetto. Questa base del setup e chiara. Dimmi quale pezzo vuoi chiudere subito dopo.";
 }
 
 function readTimeframe(text: string): TaskAgenda["timeframe"] | null {

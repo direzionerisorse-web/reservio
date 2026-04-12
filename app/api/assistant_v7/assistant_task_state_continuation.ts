@@ -57,14 +57,14 @@ function buildTaskStatePromptBlock(taskState: NoraTaskStateV1) {
       : "";
 
   return [
-    "CONTINUITA_TASK_STATE_ATTIVO:",
+    "CONTINUITA_LAVORO_APERTO:",
     `- lavoro_aperto: ${taskSummary}`,
     currentStep ? `- step_corrente: ${currentStep}` : "",
     nextAction ? `- prossimo_passo_utile: ${nextAction}` : "",
     docTitle ? `- pagina_reale_aperta: ${docTitle}` : "",
     !docTitle && pageLabel ? `- pagina_reale_aperta: ${pageLabel}` : "",
     "- Il filo gia aperto va trattato come vincolo forte di continuità.",
-    "- Non tornare a risposta generica, docs o panoramica piatta se il task è ancora vivo.",
+    "- Non tornare a risposta generica, manuale o panoramica piatta se il filo e ancora vivo.",
     "- Rispondi come prosecuzione del lavoro operativo gia aperto.",
     "- Mantieni priorità e prossima azione coerenti con il filo attivo.",
     docTitle
