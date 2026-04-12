@@ -1582,7 +1582,12 @@ function buildRestaurantSetupStateSummary(taskState: NoraTaskStateV1): string {
 
 function buildRestaurantSetupPageLead(taskState: NoraTaskStateV1): string {
   const docTitle = String(taskState.sourceContext.ui?.docTitle || "").trim();
+  const docSection = String(taskState.sourceContext.ui?.docSection || "").trim();
   if (docTitle) {
+    if (docSection) {
+      return `Se sei gia dentro "${docTitle}" nella sezione "${docSection}", lavoriamo direttamente li senza girarci intorno.`;
+    }
+
     return `Se sei gia dentro "${docTitle}", lavoriamo direttamente li senza girarci intorno.`;
   }
 
@@ -1599,9 +1604,21 @@ function buildRestaurantSetupPageLead(taskState: NoraTaskStateV1): string {
   return "";
 }
 
+function buildRestaurantSetupRestaurantLead(taskState: NoraTaskStateV1): string {
+  const identityDraft =
+    taskState.collectedFacts.setupIdentityDraft &&
+    typeof taskState.collectedFacts.setupIdentityDraft === "object" &&
+    !Array.isArray(taskState.collectedFacts.setupIdentityDraft)
+      ? (taskState.collectedFacts.setupIdentityDraft as Record<string, unknown>)
+      : null;
+  const displayName = String(identityDraft?.displayName || "").trim();
+  return displayName ? `Per ${displayName},` : "";
+}
+
 function buildRestaurantSetupContinuationAnswer(taskState: NoraTaskStateV1): string {
   const summary = buildRestaurantSetupStateSummary(taskState);
   const pageLead = buildRestaurantSetupPageLead(taskState);
+  const restaurantLead = buildRestaurantSetupRestaurantLead(taskState);
   const identityDraft =
     taskState.collectedFacts.setupIdentityDraft &&
     typeof taskState.collectedFacts.setupIdentityDraft === "object" &&
@@ -1637,13 +1654,13 @@ function buildRestaurantSetupContinuationAnswer(taskState: NoraTaskStateV1): str
 
     if (taskState.nextUsefulAction.kind === "ask") {
       if (draftLead && !address) {
-        return [lead, pageLead, `Ho gia ${draftLead}.`, taskState.nextUsefulAction.label]
+        return [lead, restaurantLead, pageLead, `Ho gia ${draftLead}.`, taskState.nextUsefulAction.label]
           .filter(Boolean)
           .join(" ");
       }
 
       if (draftLead) {
-        return [lead, pageLead, `Ho gia ${draftLead}.`, taskState.nextUsefulAction.label]
+        return [lead, restaurantLead, pageLead, `Ho gia ${draftLead}.`, taskState.nextUsefulAction.label]
           .filter(Boolean)
           .join(" ");
       }
@@ -1651,12 +1668,12 @@ function buildRestaurantSetupContinuationAnswer(taskState: NoraTaskStateV1): str
   }
 
   if (taskState.nextUsefulAction.kind === "ask") {
-    return [lead, pageLead, taskState.nextUsefulAction.label]
+    return [lead, restaurantLead, pageLead, taskState.nextUsefulAction.label]
       .filter(Boolean)
       .join(" ");
   }
 
-  return [lead, pageLead, taskState.nextUsefulAction.label]
+  return [lead, restaurantLead, pageLead, taskState.nextUsefulAction.label]
     .filter(Boolean)
     .join(" ");
 }

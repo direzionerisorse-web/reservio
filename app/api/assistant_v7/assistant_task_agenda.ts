@@ -472,6 +472,10 @@ function buildRestaurantSetupIdentityDraftReply(draft: SetupIdentityDraft) {
   ];
 
   if (draft.displayName) {
+    lines.push(`Base locale: ${draft.displayName}`);
+  }
+
+  if (draft.displayName) {
     lines.push(`- Nome locale: ${draft.displayName}`);
   }
 

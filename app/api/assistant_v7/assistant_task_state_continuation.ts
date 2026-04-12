@@ -49,6 +49,7 @@ function buildTaskStatePromptBlock(taskState: NoraTaskStateV1) {
   const currentStep = String(taskState.currentStep || "").trim();
   const nextAction = String(taskState.nextUsefulAction.label || "").trim();
   const docTitle = String(taskState.sourceContext.ui?.docTitle || "").trim();
+  const docSection = String(taskState.sourceContext.ui?.docSection || "").trim();
   const pageLabel = humanizeUi(String(taskState.sourceContext.ui?.pageKey || ""));
   const setupReadyLine =
     taskState.taskKind === "restaurant_setup" &&
@@ -62,6 +63,7 @@ function buildTaskStatePromptBlock(taskState: NoraTaskStateV1) {
     currentStep ? `- step_corrente: ${currentStep}` : "",
     nextAction ? `- prossimo_passo_utile: ${nextAction}` : "",
     docTitle ? `- pagina_reale_aperta: ${docTitle}` : "",
+    docTitle && docSection ? `- sezione_reale_aperta: ${docSection}` : "",
     !docTitle && pageLabel ? `- pagina_reale_aperta: ${pageLabel}` : "",
     "- Il filo gia aperto va trattato come vincolo forte di continuità.",
     "- Non tornare a risposta generica, manuale o panoramica piatta se il filo e ancora vivo.",
