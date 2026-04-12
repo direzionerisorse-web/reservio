@@ -43,7 +43,16 @@ function buildTaskStatePromptBlock(taskState: NoraTaskStateV1) {
       : taskState.taskKind === "restaurant_setup"
         ? "lavoro aperto su setup ristorante"
         : taskState.taskKind === "reservation_management"
-          ? "lavoro aperto su prenotazioni operative"
+          ? taskState.entityRef?.reservationFocus === "calendar" ||
+            taskState.collectedFacts.reservationFocus === "calendar"
+            ? "lavoro aperto su calendario prenotazioni"
+            : taskState.entityRef?.reservationFocus === "checkin" ||
+                taskState.collectedFacts.reservationFocus === "checkin"
+              ? "lavoro aperto su check-in"
+              : taskState.entityRef?.reservationFocus === "customers" ||
+                  taskState.collectedFacts.reservationFocus === "customers"
+                ? "lavoro aperto su clienti"
+                : "lavoro aperto su prenotazioni operative"
           : taskState.taskKind === "table_management"
             ? "lavoro aperto su sala e tavoli"
         : taskState.taskKind === "staff_add_member"
@@ -109,9 +118,18 @@ function buildTaskStateShapingLead(taskState: NoraTaskStateV1) {
   }
 
   if (taskState.taskKind === "reservation_management") {
+    const reservationFocus =
+      taskState.entityRef?.reservationFocus || taskState.collectedFacts.reservationFocus;
+
     return (
       nextActionLead ||
-      "Restando sulle prenotazioni aperte, chiudiamo il prossimo passo utile senza allargarci."
+      (reservationFocus === "calendar"
+        ? "Restando sul calendario prenotazioni, chiudiamo il prossimo passo utile senza allargarci."
+        : reservationFocus === "checkin"
+          ? "Restando sul check-in, chiudiamo il prossimo passo utile senza allargarci."
+          : reservationFocus === "customers"
+            ? "Restando sui clienti, chiudiamo il prossimo passo utile senza allargarci."
+            : "Restando sulle prenotazioni aperte, chiudiamo il prossimo passo utile senza allargarci.")
     );
   }
 

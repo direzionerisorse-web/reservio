@@ -669,6 +669,15 @@ function buildPendingQuestionsFromAgenda(
   }
 
   if (agenda.kind === "reservation_management") {
+    const focusLabel =
+      agenda.reservationFocus === "calendar"
+        ? "il calendario"
+        : agenda.reservationFocus === "checkin"
+          ? "il check-in"
+          : agenda.reservationFocus === "customers"
+            ? "i clienti"
+            : "le prenotazioni";
+
     if (
       !agenda.timeframe &&
       agenda.reservationFocus !== "checkin" &&
@@ -677,7 +686,7 @@ function buildPendingQuestionsFromAgenda(
       return [
         {
           key: "timeframe",
-          question: "Per quale giorno o periodo vuoi guardare le prenotazioni: oggi, domani oppure settimana?",
+          question: `Per quale giorno o periodo vuoi guardare ${focusLabel}: oggi, domani oppure settimana?`,
           required: true,
         },
       ];
@@ -2129,12 +2138,22 @@ function buildReservationManagementStateSummary(taskState: NoraTaskStateV1): str
   return pieces.join(", ");
 }
 
+function buildReservationManagementLead(taskState: NoraTaskStateV1): string {
+  const reservationFocus =
+    taskState.entityRef?.reservationFocus || taskState.collectedFacts.reservationFocus;
+
+  if (reservationFocus === "calendar") return "Restiamo sul calendario prenotazioni.";
+  if (reservationFocus === "checkin") return "Restiamo sul check-in.";
+  if (reservationFocus === "customers") return "Restiamo sui clienti.";
+  return "Restiamo sulle prenotazioni.";
+}
+
 function buildReservationManagementContinuationAnswer(taskState: NoraTaskStateV1): string {
   const summary = buildReservationManagementStateSummary(taskState);
   const pageLead = buildRestaurantSetupPageLead(taskState);
   const lead = summary
-    ? `Restiamo sulle prenotazioni: ho gia in mano ${summary}.`
-    : "Restiamo sulle prenotazioni.";
+    ? `${buildReservationManagementLead(taskState).replace(/\.$/, "")}: ho gia in mano ${summary}.`
+    : buildReservationManagementLead(taskState);
 
   if (taskState.nextUsefulAction.kind === "ask") {
     return [lead, pageLead, taskState.nextUsefulAction.label].filter(Boolean).join(" ");

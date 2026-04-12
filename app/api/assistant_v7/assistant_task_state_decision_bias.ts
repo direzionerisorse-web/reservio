@@ -164,6 +164,17 @@ function buildPromptBlock(taskState: NoraTaskStateV1) {
       taskState.entityRef?.serviceMoment === "full_day")
       ? String(taskState.entityRef?.serviceMoment)
       : "";
+  const reservationFocus =
+    taskState.taskKind === "reservation_management" &&
+    (taskState.entityRef?.reservationFocus === "reservations" ||
+      taskState.entityRef?.reservationFocus === "calendar" ||
+      taskState.entityRef?.reservationFocus === "checkin" ||
+      taskState.entityRef?.reservationFocus === "customers")
+      ? String(taskState.entityRef?.reservationFocus)
+      : "";
+  const reservationFocusDomainLine = reservationFocus
+    ? `- prenotazioni_focus_modulo: ${reservationFocus}`
+    : "";
   const reservationFocusLine = reservationTimeframe
     ? `- prenotazioni_focus_tempo: ${reservationTimeframe}`
     : "";
@@ -184,6 +195,7 @@ function buildPromptBlock(taskState: NoraTaskStateV1) {
     plannerReviewModeLine,
     plannerReviewCountsLine,
     plannerReviewDeptLine,
+    reservationFocusDomainLine,
     reservationFocusLine,
     reservationServiceLine,
     tableFocusLine,
@@ -208,6 +220,15 @@ function buildPromptBlock(taskState: NoraTaskStateV1) {
       : "",
     taskState.taskKind === "reservation_management" && reservationTimeframe
       ? "- Se il tempo prenotazioni e gia definito, resta ancorato a quel giorno o periodo e porta avanti solo quel blocco."
+      : "",
+    taskState.taskKind === "reservation_management" && reservationFocus === "calendar"
+      ? "- Se il filo aperto riguarda il calendario, parla come controllo calendario e non tornare alla prenotazione generica."
+      : "",
+    taskState.taskKind === "reservation_management" && reservationFocus === "checkin"
+      ? "- Se il filo aperto riguarda il check-in, parla come arrivi e ingressi da gestire adesso."
+      : "",
+    taskState.taskKind === "reservation_management" && reservationFocus === "customers"
+      ? "- Se il filo aperto riguarda i clienti, parla come scheda cliente e storico, non come prenotazione generica."
       : "",
     taskState.taskKind === "reservation_management" && reservationServiceMoment
       ? "- Se il servizio e gia definito, non riaprire orientamenti larghi: resta su quel servizio."
