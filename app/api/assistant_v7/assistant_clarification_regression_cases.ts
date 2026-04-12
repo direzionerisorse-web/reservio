@@ -83,4 +83,20 @@ export const NORA_CLARIFICATION_REGRESSION_CASES: NoraClarificationRegressionCas
       expectedFocus: "ancorare il follow-up al momento chiarito e proporre il prossimo passo concreto",
       mustAvoid: ["serve capire meglio", "spiegazione larga", "docs"],
     },
+    {
+      id: "generic_operational_reservation_followup",
+      activeFlowType: "generic_operational_support",
+      consumedKind: "reservation_management_timeframe_agenda_consumed",
+      userFollowUp: "solo cena",
+      expectedFocus: "restare sulle prenotazioni operative gia aperte e stringere il blocco sul servizio cena",
+      mustAvoid: ["nuova prenotazione da zero", "panoramica generica", "manuale"],
+    },
+    {
+      id: "generic_operational_tables_followup",
+      activeFlowType: "generic_operational_support",
+      consumedKind: "table_management_execution_agenda_consumed",
+      userFollowUp: "ok vai",
+      expectedFocus: "restare su sala e tavoli e portare avanti la mappa tavoli senza cambiare fronte",
+      mustAvoid: ["setup largo", "prenotazioni generiche", "docs"],
+    },
   ];

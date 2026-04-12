@@ -93,6 +93,15 @@ function isBlockingPendingQuestion(taskState: NoraTaskStateV1, questionKey: stri
     return false;
   }
 
+  if (taskState.taskKind === "reservation_management" && questionKey === "timeframe") {
+    return !(
+      taskState.entityRef?.timeframe === "today" ||
+      taskState.entityRef?.timeframe === "tomorrow" ||
+      taskState.entityRef?.timeframe === "week" ||
+      typeof taskState.entityRef?.date === "string"
+    );
+  }
+
   return true;
 }
 
@@ -141,6 +150,30 @@ function buildPromptBlock(taskState: NoraTaskStateV1) {
     plannerReviewStage === "partial_apply_pending_confirm"
       ? `- review_planner_stato: ${plannerReviewStage}`
       : "";
+  const reservationTimeframe =
+    taskState.taskKind === "reservation_management" &&
+    (taskState.entityRef?.timeframe === "today" ||
+      taskState.entityRef?.timeframe === "tomorrow" ||
+      taskState.entityRef?.timeframe === "week")
+      ? String(taskState.entityRef?.timeframe)
+      : "";
+  const reservationServiceMoment =
+    taskState.taskKind === "reservation_management" &&
+    (taskState.entityRef?.serviceMoment === "lunch" ||
+      taskState.entityRef?.serviceMoment === "dinner" ||
+      taskState.entityRef?.serviceMoment === "full_day")
+      ? String(taskState.entityRef?.serviceMoment)
+      : "";
+  const reservationFocusLine = reservationTimeframe
+    ? `- prenotazioni_focus_tempo: ${reservationTimeframe}`
+    : "";
+  const reservationServiceLine = reservationServiceMoment
+    ? `- prenotazioni_focus_servizio: ${reservationServiceMoment}`
+    : "";
+  const tableFocusLine =
+    taskState.taskKind === "table_management"
+      ? "- tavoli_focus_attivo: sala_e_mappa_tavoli"
+      : "";
 
   return [
     "DECISIONE_LAVORO_APERTO:",
@@ -151,6 +184,9 @@ function buildPromptBlock(taskState: NoraTaskStateV1) {
     plannerReviewModeLine,
     plannerReviewCountsLine,
     plannerReviewDeptLine,
+    reservationFocusLine,
+    reservationServiceLine,
+    tableFocusLine,
     `- prossima_azione_utile: ${String(taskState.nextUsefulAction.label || "").trim() || "mantieni il filo aperto"}`,
     "- Questo stato non e solo memoria: decide il prossimo passo utile da chiudere adesso.",
     "- Se manca un segnale richiesto, chiedi quello e non allargare la risposta.",
@@ -169,6 +205,15 @@ function buildPromptBlock(taskState: NoraTaskStateV1) {
       : "",
     plannerReviewStage === "partial_apply_pending_confirm"
       ? "- Se ci sono conferme residue, parla solo delle righe da confermare e non mescolare questo stato con la chiusura finale."
+      : "",
+    taskState.taskKind === "reservation_management" && reservationTimeframe
+      ? "- Se il tempo prenotazioni e gia definito, resta ancorato a quel giorno o periodo e porta avanti solo quel blocco."
+      : "",
+    taskState.taskKind === "reservation_management" && reservationServiceMoment
+      ? "- Se il servizio e gia definito, non riaprire orientamenti larghi: resta su quel servizio."
+      : "",
+    taskState.taskKind === "table_management"
+      ? "- Se il filo aperto riguarda tavoli o piantina, resta sulla sala e non deviare su setup largo o prenotazioni generiche."
       : "",
     "- Se il segnale manca gia poco o il lavoro e pronto, chiudi il prossimo passo utile invece di tornare generico.",
   ]

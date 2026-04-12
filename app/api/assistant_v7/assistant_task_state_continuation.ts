@@ -42,6 +42,10 @@ function buildTaskStatePromptBlock(taskState: NoraTaskStateV1) {
       ? "lavoro aperto su turni e copertura staff"
       : taskState.taskKind === "restaurant_setup"
         ? "lavoro aperto su setup ristorante"
+        : taskState.taskKind === "reservation_management"
+          ? "lavoro aperto su prenotazioni operative"
+          : taskState.taskKind === "table_management"
+            ? "lavoro aperto su sala e tavoli"
         : taskState.taskKind === "staff_add_member"
           ? "lavoro aperto su inserimento membro staff"
           : "lavoro operativo aperto";
@@ -102,6 +106,20 @@ function buildTaskStateShapingLead(taskState: NoraTaskStateV1) {
     }
 
     return nextActionLead || "Siamo nel pezzo giusto del setup: chiudiamo quello che manca senza ripartire da zero.";
+  }
+
+  if (taskState.taskKind === "reservation_management") {
+    return (
+      nextActionLead ||
+      "Restando sulle prenotazioni aperte, chiudiamo il prossimo passo utile senza allargarci."
+    );
+  }
+
+  if (taskState.taskKind === "table_management") {
+    return (
+      nextActionLead ||
+      "Restando su sala e tavoli, chiudiamo il prossimo passo utile senza perdere il filo."
+    );
   }
 
   if (taskState.taskKind === "staff_add_member") {
