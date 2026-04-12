@@ -65,7 +65,7 @@ export function isSetupIdentityDraftingRequest(text: string) {
 export function isSetupIdentityCorrectionRequest(text: string) {
   const normalized = normalizeSetupIdentityText(text);
   return (
-    /\b(intendevo|correzione|correggo|non quello|non cosi|togli|senza|lascia stare|non mettere|non segnare|solo)\b/.test(
+    /\b(intendevo|correzione|correggo|non quello|non cosi|togli|senza|lascia stare|non mettere|non segnare|solo|cambia|cambiamo|sostituisci|usa questo|non usare questo)\b/.test(
       normalized,
     ) || isSetupIdentityResetRequest(text)
   );
@@ -146,22 +146,26 @@ function applySetupIdentityExplicitCorrections(args: {
   draft: SetupIdentityDraft;
 }) {
   const normalized = normalizeSetupIdentityText(args.text);
+  const fieldResetVerb = "(togli|senza|lascia stare|non mettere|non segnare|cambia|cambiamo|sostituisci)";
 
   const clearAddress =
-    /\b(togli|senza|lascia stare|non mettere|non segnare)\b.*\b(indirizzo)\b/.test(normalized) ||
+    new RegExp(`\\b${fieldResetVerb}\\b.*\\b(indirizzo)\\b`).test(normalized) ||
+    /\bnon usare questo come indirizzo\b/.test(normalized) ||
     /\b(indirizzo)\b.*\b(no|niente)\b/.test(normalized);
   const clearName =
-    /\b(togli|senza|lascia stare|non mettere|non segnare)\b.*\b(nome|insegna)\b/.test(
+    new RegExp(`\\b${fieldResetVerb}\\b.*\\b(nome|insegna)\\b`).test(
       normalized,
-    ) || /\b(nome|insegna)\b.*\b(no|niente)\b/.test(normalized);
+    ) ||
+    /\bnon usare questo come (nome|insegna)\b/.test(normalized) ||
+    /\b(nome|insegna)\b.*\b(no|niente)\b/.test(normalized);
   const clearPhone =
-    /\b(togli|senza|lascia stare|non mettere|non segnare)\b.*\b(telefono|cellulare|tel)\b/.test(
-      normalized,
-    );
+    new RegExp(`\\b${fieldResetVerb}\\b.*\\b(telefono|cellulare|tel)\\b`).test(normalized) ||
+    /\bnon usare questo come (telefono|cellulare|tel)\b/.test(normalized);
   const clearEmail =
-    /\b(togli|senza|lascia stare|non mettere|non segnare)\b.*\b(email|mail)\b/.test(normalized);
+    new RegExp(`\\b${fieldResetVerb}\\b.*\\b(email|mail)\\b`).test(normalized) ||
+    /\bnon usare questo come (email|mail)\b/.test(normalized);
   const clearContacts =
-    /\b(togli|senza|lascia stare|non mettere|non segnare)\b.*\b(contatti)\b/.test(normalized);
+    new RegExp(`\\b${fieldResetVerb}\\b.*\\b(contatti)\\b`).test(normalized);
 
   if (clearAddress) delete args.draft.address;
   if (clearName) delete args.draft.displayName;
@@ -199,6 +203,33 @@ function readTaggedSetupIdentityValue(text: string, labels: string[]) {
   return "";
 }
 
+function readAssignedSetupIdentityValue(text: string, labels: string[]) {
+  for (const label of labels) {
+    const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const forward = text.match(
+      new RegExp(
+        `(?:^|[,;\\n])\\s*(.+?)\\s+(?:e|è|=|:)\\s+(?:il|lo|la|l')?\\s*${escaped}\\b`,
+        "i",
+      ),
+    );
+    if (forward?.[1]) {
+      return forward[1].trim().replace(/^["']|["']$/g, "");
+    }
+
+    const backward = text.match(
+      new RegExp(
+        `(?:^|[,;\\n])\\s*(?:usa questo come|usa come|metti come)\\s+(?:il|lo|la|l')?\\s*${escaped}\\b\\s*[:=-]?\\s*(.+)`,
+        "i",
+      ),
+    );
+    if (backward?.[1]) {
+      return backward[1].trim().replace(/^["']|["']$/g, "");
+    }
+  }
+
+  return "";
+}
+
 function applyExplicitSetupIdentityFields(args: {
   text: string;
   draft: SetupIdentityDraft;
@@ -206,40 +237,81 @@ function applyExplicitSetupIdentityFields(args: {
   const sourceText = String(args.text || "").trim();
   if (!sourceText) return;
 
-  const explicitName = readTaggedSetupIdentityValue(sourceText, [
-    "nome",
-    "nome locale",
-    "nome visibile",
-    "nome insegna",
-    "insegna",
-  ]);
+  const explicitName =
+    readTaggedSetupIdentityValue(sourceText, [
+      "nome",
+      "nome locale",
+      "nome visibile",
+      "nome insegna",
+      "insegna",
+    ]) ||
+    readAssignedSetupIdentityValue(sourceText, [
+      "nome",
+      "nome locale",
+      "nome visibile",
+      "nome insegna",
+      "insegna",
+    ]);
   if (explicitName && looksLikeSetupDisplayNameCandidate(explicitName)) {
     args.draft.displayName = explicitName.replace(/\s+/g, " ").trim();
   }
 
-  const explicitAddress = readTaggedSetupIdentityValue(sourceText, [
-    "indirizzo",
-    "indirizzo completo",
-  ]);
+  const explicitAddress =
+    readTaggedSetupIdentityValue(sourceText, [
+      "indirizzo",
+      "indirizzo completo",
+    ]) ||
+    readAssignedSetupIdentityValue(sourceText, ["indirizzo", "indirizzo completo"]);
   if (explicitAddress) {
     args.draft.address = explicitAddress.replace(/[|]+/g, " ").replace(/\s+/g, " ").trim();
   }
 
-  const explicitPhone = readTaggedSetupIdentityValue(sourceText, [
-    "telefono",
-    "cellulare",
-    "tel",
-  ]);
+  const explicitPhone =
+    readTaggedSetupIdentityValue(sourceText, [
+      "telefono",
+      "cellulare",
+      "tel",
+    ]) ||
+    readAssignedSetupIdentityValue(sourceText, ["telefono", "cellulare", "tel"]);
   const phoneFromExplicit = explicitPhone.match(/(?:\+?\d[\d\s-]{7,}\d)/);
   if (phoneFromExplicit?.[0]) {
     args.draft.phone = phoneFromExplicit[0].replace(/\s+/g, " ").trim();
   }
 
-  const explicitEmail = readTaggedSetupIdentityValue(sourceText, ["email", "mail"]);
+  const explicitEmail =
+    readTaggedSetupIdentityValue(sourceText, ["email", "mail"]) ||
+    readAssignedSetupIdentityValue(sourceText, ["email", "mail"]);
   const emailFromExplicit = explicitEmail.match(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i);
   if (emailFromExplicit?.[0]) {
     args.draft.email = emailFromExplicit[0].trim();
   }
+}
+
+function isFieldTargetedSetupMessage(text: string) {
+  const normalized = normalizeSetupIdentityText(text);
+  return /\b(nome|insegna|indirizzo|telefono|cellulare|tel|email|mail|contatti)\b/.test(
+    normalized,
+  );
+}
+
+function shouldApplyLooseDisplayNameFallback(args: {
+  text: string;
+  strippedText: string;
+  draft: SetupIdentityDraft;
+}) {
+  const raw = String(args.strippedText || "").trim();
+  if (!raw) return false;
+  if (isFieldTargetedSetupMessage(args.text)) return false;
+  if (args.draft.displayName) return false;
+  return true;
+}
+
+function shouldApplyLooseAddressFallback(args: {
+  text: string;
+  draft: SetupIdentityDraft;
+}) {
+  if (isFieldTargetedSetupMessage(args.text)) return false;
+  return !args.draft.address;
 }
 
 function looksLikeNaturalSetupAddressFallback(args: {
@@ -304,6 +376,11 @@ export function extractSetupIdentityDraft(
   const firstPart = parts[0] || "";
   const isSetupNavigationPhrase = isSetupIdentityControlPhrase(firstPart);
   if (
+    shouldApplyLooseDisplayNameFallback({
+      text,
+      strippedText,
+      draft,
+    }) &&
     firstPart &&
     !isSetupNavigationPhrase &&
     !/\b(contatt|telefono|cellulare|tel|email|mail|indirizzo|via|viale|piazza|corso|largo|vicolo|strada)\b/i.test(
@@ -315,6 +392,10 @@ export function extractSetupIdentityDraft(
   }
 
   if (
+    shouldApplyLooseAddressFallback({
+      text,
+      draft,
+    }) &&
     looksLikeNaturalSetupAddressFallback({
       text,
       normalizedText,
