@@ -1,6 +1,9 @@
 import type { ParsedIntent } from "./2_nlp_and_parsing";
 import type { AssistantUiContext } from "./assistant_nora_prompt";
-import type { TaskRuntimeActionHint } from "./assistant_task_runtime_clarification";
+import {
+  detectTaskRuntimeOperationalFocus,
+  type TaskRuntimeActionHint,
+} from "./assistant_task_runtime_clarification";
 
 export type UnderstandingGapKind =
   | "repair_clarification"
@@ -39,6 +42,44 @@ function buildRuntimeContinuationLine(
   }
 
   return taskRuntimeAction.label.trim();
+}
+
+function buildReservationFocusRecoveryLine(
+  taskRuntimeAction?: TaskRuntimeActionHint | null,
+) {
+  const focus = detectTaskRuntimeOperationalFocus(taskRuntimeAction);
+  const target = String(taskRuntimeAction?.target || "").trim().toLowerCase();
+
+  if (focus !== "reservation_management") return "";
+  if (target.includes("/admin/checkin")) {
+    return "Hai ragione, resto sul check-in. Dimmi solo il passaggio giusto e ci resto sopra.";
+  }
+  if (target.includes("/admin/customers")) {
+    return "Hai ragione, resto sui clienti. Dimmi solo il passaggio giusto e ci resto sopra.";
+  }
+  if (target.includes("/admin/calendar")) {
+    return "Hai ragione, resto sul calendario prenotazioni. Dimmi solo il passaggio giusto e ci resto sopra.";
+  }
+  return "Hai ragione, resto sulle prenotazioni. Dimmi solo il passaggio giusto e ci resto sopra.";
+}
+
+function buildReservationFocusActionLine(
+  taskRuntimeAction?: TaskRuntimeActionHint | null,
+) {
+  const focus = detectTaskRuntimeOperationalFocus(taskRuntimeAction);
+  const target = String(taskRuntimeAction?.target || "").trim().toLowerCase();
+
+  if (focus !== "reservation_management") return "";
+  if (target.includes("/admin/checkin")) {
+    return "Va bene. Restiamo sul check-in. Mi serve solo capire il passaggio: devi aprire la lista arrivi, segnare l'arrivo oppure chiudere un ingresso?";
+  }
+  if (target.includes("/admin/customers")) {
+    return "Va bene. Restiamo sui clienti. Mi serve solo capire il passaggio: devi aprire la scheda giusta, sistemare i dati oppure controllare lo storico?";
+  }
+  if (target.includes("/admin/calendar")) {
+    return "Va bene. Restiamo sul calendario prenotazioni. Mi serve solo capire il passaggio: devi guardare il giorno giusto, spostare una prenotazione oppure controllare il servizio?";
+  }
+  return "";
 }
 
 function inferStickyTopic(args: {
@@ -224,6 +265,12 @@ export function buildUnderstandingClarifier(args: {
   const runtimeContinuationLine = buildRuntimeContinuationLine(
     args.taskRuntimeAction,
   );
+  const reservationFocusRecoveryLine = buildReservationFocusRecoveryLine(
+    args.taskRuntimeAction,
+  );
+  const reservationFocusActionLine = buildReservationFocusActionLine(
+    args.taskRuntimeAction,
+  );
   const looksLikeStaffPlanning =
     /\bturni\b/.test(normalizeUnderstandingText(args.userMessage)) ||
     /\breparto\b/.test(normalizeUnderstandingText(args.userMessage)) ||
@@ -243,6 +290,8 @@ export function buildUnderstandingClarifier(args: {
         answer:
           runtimeContinuationLine
             ? `Hai ragione, resto sul punto utile. ${runtimeContinuationLine}`
+            : reservationFocusRecoveryLine
+              ? reservationFocusRecoveryLine
             : stickyTopic === "staff" && looksLikeStaffPlanning
             ? "Hai ragione, resto sui turni. Riprendiamo da reparto, fascia, persone e ruoli senza uscire dal piano."
             : stickyTopic === "staff"
@@ -269,6 +318,8 @@ export function buildUnderstandingClarifier(args: {
             ? args.taskRuntimeAction.label
             : runtimeContinuationLine
               ? `Va bene. Restiamo sul passo utile gia aperto. ${runtimeContinuationLine}`
+            : reservationFocusActionLine
+              ? reservationFocusActionLine
             : stickyTopic === "reservations"
               ? "Va bene. Restiamo sul fronte clienti e prenotazioni. Mi serve solo capire il passaggio: devi aprire la scheda giusta, sistemare i dati, assegnare un tavolo oppure chiudere il check-in?"
             : "Va bene. Per aiutarti bene su questo punto mi serve solo capire il passaggio: stai cercando di aprire la scheda, compilare i dati o salvare alla fine?",

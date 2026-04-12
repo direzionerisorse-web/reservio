@@ -1,5 +1,8 @@
 import type { AssistantUiContext } from "./assistant_nora_prompt";
-import type { TaskRuntimeActionHint } from "./assistant_task_runtime_clarification";
+import {
+  detectTaskRuntimeOperationalFocus,
+  type TaskRuntimeActionHint,
+} from "./assistant_task_runtime_clarification";
 
 export type GuidanceDistressIntentKind =
   | "help_seeking"
@@ -211,6 +214,8 @@ export function buildGuidanceDistressStarter(args: {
   const runtimeContinuationLine = buildRuntimeContinuationLine(
     args.taskRuntimeAction,
   );
+  const runtimeFocus = detectTaskRuntimeOperationalFocus(args.taskRuntimeAction);
+  const runtimeTarget = String(args.taskRuntimeAction?.target || "").trim().toLowerCase();
   const pageKey = normUi(args.uiContext?.pageKey);
   const moduleKey = normUi(args.uiContext?.moduleKey);
   const pathname = normUi(args.uiContext?.pathname);
@@ -258,6 +263,30 @@ export function buildGuidanceDistressStarter(args: {
   }
 
   if (onReservations && hasReservationFocus) {
+    if (runtimeFocus === "reservation_management" && runtimeTarget.includes("/admin/checkin")) {
+      return {
+        answer:
+          "Va bene, ci penso io a metterti ordine sul check-in. Partiamo da una cosa sola: dimmi se devi aprire gli arrivi, registrare una presenza oppure chiudere un ingresso.",
+        reason: detected.reason,
+      };
+    }
+
+    if (runtimeFocus === "reservation_management" && runtimeTarget.includes("/admin/customers")) {
+      return {
+        answer:
+          "Va bene, ci penso io a metterti ordine sui clienti. Partiamo da una cosa sola: dimmi se devi trovare la scheda giusta, sistemare i dati oppure controllare lo storico.",
+        reason: detected.reason,
+      };
+    }
+
+    if (runtimeFocus === "reservation_management" && runtimeTarget.includes("/admin/calendar")) {
+      return {
+        answer:
+          "Va bene, ci penso io a metterti ordine sul calendario. Partiamo da una cosa sola: dimmi se devi guardare il giorno giusto, spostare una prenotazione oppure stringere sul servizio.",
+        reason: detected.reason,
+      };
+    }
+
     return {
       answer:
         "Va bene, ci penso io a metterti ordine. Partiamo da una cosa sola: dimmi se stiamo parlando di nuova prenotazione, modifica o annullo.",

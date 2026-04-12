@@ -1,5 +1,9 @@
 import type { AssistantUiContext } from "./assistant_nora_prompt";
 import { buildUnderstandingClarifier, detectUnderstandingGap } from "./assistant_understanding_clarification";
+import {
+  detectTaskRuntimeOperationalFocus,
+  type TaskRuntimeActionHint,
+} from "./assistant_task_runtime_clarification";
 
 export type RepairRecoveryIntent = {
   detected: boolean;
@@ -127,12 +131,14 @@ export function buildRepairRecoveryReply(args?: {
   userMessage?: string;
   uiContext?: AssistantUiContext | null;
   previousUserMessage?: string | null;
+  taskRuntimeAction?: TaskRuntimeActionHint | null;
 }) {
   const clarifier = args?.userMessage
     ? buildUnderstandingClarifier({
         userMessage: args.userMessage,
         uiContext: args.uiContext,
         previousUserMessage: args.previousUserMessage,
+        taskRuntimeAction: args.taskRuntimeAction,
       })
     : null;
 
@@ -143,12 +149,26 @@ export function buildRepairRecoveryReply(args?: {
     previousUserMessage: args?.previousUserMessage,
     uiContext: args?.uiContext,
   });
+  const runtimeFocus = detectTaskRuntimeOperationalFocus(args?.taskRuntimeAction);
+  const runtimeTarget = String(args?.taskRuntimeAction?.target || "").trim().toLowerCase();
 
   if (topic === "staff") {
     return "Hai ragione, restiamo sullo staff. Dimmi solo se vuoi inserire il nuovo membro oppure se ti si blocca in un punto preciso della scheda.";
   }
 
   if (topic === "reservations") {
+    if (runtimeFocus === "reservation_management" && runtimeTarget.includes("/admin/checkin")) {
+      return "Hai ragione, resto sul check-in. Dimmi solo se dobbiamo aprire gli arrivi, segnare un ingresso oppure sbloccare un passaggio preciso.";
+    }
+
+    if (runtimeFocus === "reservation_management" && runtimeTarget.includes("/admin/customers")) {
+      return "Hai ragione, resto sui clienti. Dimmi solo se dobbiamo aprire la scheda giusta, sistemare i dati oppure controllare uno storico.";
+    }
+
+    if (runtimeFocus === "reservation_management" && runtimeTarget.includes("/admin/calendar")) {
+      return "Hai ragione, resto sul calendario prenotazioni. Dimmi solo se dobbiamo guardare il giorno giusto, spostare una prenotazione oppure stringere sul servizio.";
+    }
+
     return "Hai ragione, resto sulle prenotazioni. Dimmi solo se vuoi creare, modificare oppure sbloccare un passaggio preciso.";
   }
 
@@ -192,6 +212,7 @@ export function detectLocalHowToBlocker(
 export function buildLocalHowToBlockerReply(args: {
   userMessage: string;
   uiContext?: AssistantUiContext | null;
+  taskRuntimeAction?: TaskRuntimeActionHint | null;
 }) {
   const understandingGap = detectUnderstandingGap({
     userMessage: args.userMessage,
@@ -203,6 +224,7 @@ export function buildLocalHowToBlockerReply(args: {
         userMessage: args.userMessage,
         uiContext: args.uiContext,
         previousUserMessage: args.userMessage,
+        taskRuntimeAction: args.taskRuntimeAction,
       })?.answer ||
       "Certo. Per inserire il nuovo membro nello staff, il primo passo e aprire la scheda dipendente. Dimmi solo se ti manca l'apertura, la compilazione oppure il salvataggio finale."
     );
@@ -212,6 +234,8 @@ export function buildLocalHowToBlockerReply(args: {
   const pageKey = normUi(args.uiContext?.pageKey);
   const moduleKey = normUi(args.uiContext?.moduleKey);
   const pathname = normUi(args.uiContext?.pathname);
+  const runtimeFocus = detectTaskRuntimeOperationalFocus(args.taskRuntimeAction);
+  const runtimeTarget = String(args.taskRuntimeAction?.target || "").trim().toLowerCase();
 
   const onStaff =
     pageKey === "staff" ||
@@ -228,6 +252,18 @@ export function buildLocalHowToBlockerReply(args: {
   }
 
   if (/\bprenot|client|tavol|check-?in\b/.test(text)) {
+    if (runtimeFocus === "reservation_management" && runtimeTarget.includes("/admin/checkin")) {
+      return "Va bene, restiamo sul check-in. Dimmi solo se si blocca nell'apertura arrivi, nel segno presenza oppure nella chiusura dell'ingresso.";
+    }
+
+    if (runtimeFocus === "reservation_management" && runtimeTarget.includes("/admin/customers")) {
+      return "Va bene, restiamo sui clienti. Dimmi solo se si blocca nell'apertura della scheda, nei dati cliente oppure nello storico.";
+    }
+
+    if (runtimeFocus === "reservation_management" && runtimeTarget.includes("/admin/calendar")) {
+      return "Va bene, restiamo sul calendario prenotazioni. Dimmi solo se si blocca nel giorno giusto, nello spostamento oppure nel controllo del servizio.";
+    }
+
     return "Va bene, restiamo sul fronte clienti e prenotazioni. Dimmi solo se si blocca nell'apertura della scheda, nei dati cliente o prenotazione, nell'assegnazione tavolo oppure nella conferma finale.";
   }
 
