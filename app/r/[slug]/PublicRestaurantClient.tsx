@@ -1,11 +1,10 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties } from "react";
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 
 import {
-  CalendarDays,
   Loader2,
   CheckCircle2,
   AlertTriangle,
@@ -18,7 +17,6 @@ import {
   X,
   Sparkles,
   ChevronRight,
-  ChevronDown,
   Clock3,
 } from "lucide-react";
 
@@ -621,7 +619,9 @@ function WepaxWordmark({ compact = false }: { compact?: boolean }) {
         <div
           className={cn(
             "text-white/96",
-            compact ? "text-[12px] tracking-[0.16em]" : "text-[13px] tracking-[0.18em]",
+            compact
+              ? "text-[12px] tracking-[0.16em]"
+              : "text-[13px] tracking-[0.18em]",
           )}
           style={{
             fontFamily:
@@ -640,36 +640,6 @@ function WepaxWordmark({ compact = false }: { compact?: boolean }) {
         </div>
       </div>
     </div>
-  );
-}
-
-function MobileAccordion({
-  title,
-  subtitle,
-  defaultOpen = false,
-  children,
-}: {
-  title: string;
-  subtitle?: string;
-  defaultOpen?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <details
-      open={defaultOpen}
-      className="group rounded-[1rem] bg-white/[0.025]"
-    >
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-4 sm:px-5">
-        <div className="min-w-0">
-          <div className="text-sm font-semibold text-white/92">{title}</div>
-          {subtitle ? (
-            <div className="mt-1 text-xs text-white/48">{subtitle}</div>
-          ) : null}
-        </div>
-        <ChevronDown className="h-4 w-4 shrink-0 text-white/44 transition group-open:rotate-180" />
-      </summary>
-      <div className="border-t border-white/6 px-4 py-4 sm:px-5">{children}</div>
-    </details>
   );
 }
 
@@ -739,6 +709,7 @@ function safeCopyToClipboard(text: string) {
       return navigator.clipboard.writeText(text);
     }
   } catch {}
+
   try {
     const el = document.createElement("textarea");
     el.value = text;
@@ -774,39 +745,39 @@ function pickString(...vals: any[]): string {
 function areaAccent(index: number) {
   const presets = [
     {
-      ring: "ring-cyan-400/22",
-      border: "border-cyan-300/22",
-      bg: "bg-cyan-400/[0.10]",
-      text: "text-cyan-100",
+      ring: "ring-cyan-300/45",
+      border: "border-cyan-300/20",
+      bg: "bg-cyan-400/[0.12]",
+      text: "text-cyan-50",
       dot: "bg-cyan-300",
     },
     {
-      ring: "ring-violet-400/22",
-      border: "border-violet-300/22",
-      bg: "bg-violet-400/[0.10]",
-      text: "text-violet-100",
+      ring: "ring-violet-300/45",
+      border: "border-violet-300/20",
+      bg: "bg-violet-400/[0.12]",
+      text: "text-violet-50",
       dot: "bg-violet-300",
     },
     {
-      ring: "ring-amber-400/22",
-      border: "border-amber-300/22",
-      bg: "bg-amber-400/[0.10]",
-      text: "text-amber-100",
+      ring: "ring-amber-300/45",
+      border: "border-amber-300/20",
+      bg: "bg-amber-400/[0.12]",
+      text: "text-amber-50",
       dot: "bg-amber-300",
     },
     {
-      ring: "ring-emerald-400/22",
-      border: "border-emerald-300/22",
-      bg: "bg-emerald-400/[0.10]",
-      text: "text-emerald-100",
+      ring: "ring-emerald-300/45",
+      border: "border-emerald-300/20",
+      bg: "bg-emerald-400/[0.12]",
+      text: "text-emerald-50",
       dot: "bg-emerald-300",
     },
   ];
   return presets[index % presets.length];
 }
 
-function sectionTitleClass() {
-  return "text-[10px] font-semibold uppercase tracking-[0.28em] text-white/42";
+function sectionEyebrowClass() {
+  return "text-[10px] font-semibold uppercase tracking-[0.24em] text-white/40";
 }
 
 function formLabelClass() {
@@ -814,15 +785,67 @@ function formLabelClass() {
 }
 
 function inputClass() {
-  return "h-13 w-full rounded-[1rem] bg-white/[0.04] px-4 text-[15px] text-white/92 outline-none transition placeholder:text-white/28 focus:bg-white/[0.06] focus:ring-2 focus:ring-white/8 sm:h-14 sm:rounded-[1.1rem]";
+  return "h-13 w-full rounded-[1.05rem] border border-white/8 bg-white/[0.035] px-4 text-[15px] text-white/92 outline-none transition placeholder:text-white/28 focus:border-white/14 focus:bg-white/[0.05] focus:ring-2 focus:ring-white/8 sm:h-14";
 }
 
 function textareaClass() {
-  return "w-full resize-none rounded-[1rem] bg-white/[0.04] px-4 py-3 text-[15px] text-white/92 outline-none transition placeholder:text-white/28 focus:bg-white/[0.06] focus:ring-2 focus:ring-white/8 sm:rounded-[1.1rem]";
+  return "w-full resize-none rounded-[1.05rem] border border-white/8 bg-white/[0.035] px-4 py-3 text-[15px] text-white/92 outline-none transition placeholder:text-white/28 focus:border-white/14 focus:bg-white/[0.05] focus:ring-2 focus:ring-white/8";
 }
 
 function isPublicArea(area: PublicArea) {
   return area.public_visible !== false;
+}
+
+function StepShell({
+  number,
+  title,
+  subtitle,
+  children,
+}: {
+  number: string;
+  title: string;
+  subtitle?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="rounded-[1.35rem] border border-white/7 bg-[linear-gradient(180deg,rgba(255,255,255,0.045),rgba(255,255,255,0.02))] p-4 sm:p-5 lg:p-6">
+      <div className="flex items-start gap-4">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.05] text-[11px] font-semibold tracking-[0.18em] text-white/72">
+          {number}
+        </div>
+        <div className="min-w-0 flex-1">
+          <h3 className="text-[1.05rem] font-semibold tracking-tight text-white sm:text-[1.1rem]">
+            {title}
+          </h3>
+          {subtitle ? (
+            <p className="mt-1 text-sm leading-6 text-white/56">{subtitle}</p>
+          ) : null}
+          <div className="mt-4">{children}</div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function InfoCard({
+  icon,
+  title,
+  body,
+  action,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  body: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-[1.2rem] border border-white/6 bg-white/[0.025] p-4 sm:p-5">
+      <div className="flex items-center gap-2 text-white/72">{icon}</div>
+      <div className="mt-3 text-sm font-semibold text-white/92">{title}</div>
+      <div className="mt-2 text-sm leading-6 text-white/62">{body}</div>
+      {action ? <div className="mt-4">{action}</div> : null}
+    </div>
+  );
 }
 
 export default function PublicRestaurantClient({ slug }: { slug: string }) {
@@ -843,14 +866,12 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
 
   const [date, setDate] = useState(todayISO());
   const [time, setTime] = useState("");
-
   const [servicePeriod, setServicePeriod] = useState<"lunch" | "dinner">(
     "dinner",
   );
   const [bookingMode, setBookingMode] = useState<"service" | "event">("service");
 
   const [eventTypeText, setEventTypeText] = useState("");
-
   const [adults, setAdults] = useState(2);
   const [children, setChildren] = useState(0);
   const pax = useMemo(
@@ -864,7 +885,6 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
   const [notes, setNotes] = useState("");
   const [consentPrivacy, setConsentPrivacy] = useState(false);
   const [consentMarketing, setConsentMarketing] = useState(false);
-
   const [honeypot, setHoneypot] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
@@ -1301,24 +1321,17 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
   );
 
   const selectedSlot = useMemo(
-  () => availability?.slots?.find((s) => s.time === time) || null,
-  [availability, time],
-);
+    () => availability?.slots?.find((s) => s.time === time) || null,
+    [availability, time],
+  );
 
-const modeBadge =
-  bookingMode === "event" ? t.eventModeBadge : t.serviceModeBadge;
+  const modeBadge =
+    bookingMode === "event" ? t.eventModeBadge : t.serviceModeBadge;
 
-const eventRequestLabel = useMemo(() => {
-  const selected = (eventTypeText || "").trim();
-  return selected || t.quoteBannerTitle;
-}, [eventTypeText, t.quoteBannerTitle]);
-
-const activeUi = {
-  ring: "ring-1 ring-cyan-300/55",
-  bg: "bg-cyan-400/[0.14]",
-  text: "text-cyan-50",
-  subtext: "text-cyan-100/80",
-};
+  const eventRequestLabel = useMemo(() => {
+    const selected = (eventTypeText || "").trim();
+    return selected || t.quoteBannerTitle;
+  }, [eventTypeText, t.quoteBannerTitle]);
 
   const shareSubject = useMemo(
     () =>
@@ -1355,19 +1368,43 @@ const activeUi = {
     areaName,
   ]);
 
+  const summaryRows = [
+    {
+      label: t.bookingType,
+      value:
+        bookingMode === "event" ? t.bookingEvent : t.bookingReservation,
+    },
+    {
+      label: t.pickDate,
+      value: date || "—",
+    },
+    {
+      label: t.pickTime,
+      value: time || "—",
+    },
+    {
+      label: t.people,
+      value: String(pax),
+    },
+    {
+      label: t.area,
+      value: areaName || "—",
+    },
+  ];
+
   return (
     <div className="relative min-h-screen overflow-x-hidden bg-[#04070d] text-white">
       <div className="absolute inset-0">
         {restaurant?.cover_url ? (
-          <div className="absolute inset-0 opacity-[0.12]" style={coverStyle} />
+          <div className="absolute inset-0 opacity-[0.11]" style={coverStyle} />
         ) : null}
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(124,160,255,0.10),transparent_24%),linear-gradient(180deg,#03050a_0%,#06101a_44%,#04070d_100%)]" />
-        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(3,5,10,0.14),rgba(3,5,10,0.72)_28%,rgba(3,5,10,0.95)_100%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(111,180,255,0.12),transparent_22%),radial-gradient(circle_at_top_right,rgba(176,145,255,0.08),transparent_24%),linear-gradient(180deg,#03050a_0%,#07111a_45%,#04070d_100%)]" />
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(3,5,10,0.08),rgba(3,5,10,0.76)_28%,rgba(3,5,10,0.95)_100%)]" />
       </div>
 
-      {showRecap && (
+      {showRecap ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/72 px-4 backdrop-blur-md">
-          <div className="relative max-h-[90vh] w-full max-w-2xl overflow-auto rounded-[1.4rem] bg-[linear-gradient(180deg,rgba(18,22,31,0.96),rgba(9,12,20,0.98))] p-5 shadow-[0_34px_120px_rgba(0,0,0,0.58)] sm:rounded-[1.8rem] sm:p-8">
+          <div className="relative max-h-[90vh] w-full max-w-2xl overflow-auto rounded-[1.6rem] border border-white/10 bg-[linear-gradient(180deg,rgba(16,20,29,0.98),rgba(8,11,19,0.98))] p-5 shadow-[0_34px_120px_rgba(0,0,0,0.58)] sm:p-8">
             <button
               onClick={() => setShowRecap(false)}
               className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full bg-white/[0.05] transition hover:bg-white/[0.09]"
@@ -1376,7 +1413,7 @@ const activeUi = {
               <X className="h-4 w-4" />
             </button>
 
-            <div className="mb-7">
+            <div className="mb-6">
               <div className="inline-flex items-center gap-2 rounded-full bg-emerald-400/[0.10] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-100">
                 <CheckCircle2 className="h-4 w-4" />
                 {t.successTitle}
@@ -1389,9 +1426,9 @@ const activeUi = {
               </p>
             </div>
 
-            <div className="rounded-[1.2rem] bg-white/[0.03] p-4 sm:rounded-[1.5rem] sm:p-5">
-              <div className="grid gap-3 text-sm sm:grid-cols-2">
-                <div className="rounded-[0.95rem] bg-black/20 px-4 py-3">
+            <div className="rounded-[1.25rem] border border-white/7 bg-white/[0.03] p-4 sm:p-5">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-[1rem] bg-black/20 px-4 py-3">
                   <div className="text-[11px] uppercase tracking-[0.22em] text-white/42">
                     ID
                   </div>
@@ -1399,31 +1436,21 @@ const activeUi = {
                     {success?.id || "—"}
                   </div>
                 </div>
-                <div className="rounded-[0.95rem] bg-black/20 px-4 py-3">
-                  <div className="text-[11px] uppercase tracking-[0.22em] text-white/42">
-                    {t.bookingType}
+
+                {summaryRows.map((row) => (
+                  <div
+                    key={row.label}
+                    className="rounded-[1rem] bg-black/20 px-4 py-3"
+                  >
+                    <div className="text-[11px] uppercase tracking-[0.22em] text-white/42">
+                      {row.label}
+                    </div>
+                    <div className="mt-1 text-white/92">{row.value}</div>
                   </div>
-                  <div className="mt-1 text-white/92">
-                    {bookingMode === "event"
-                      ? t.bookingEvent
-                      : t.bookingReservation}
-                  </div>
-                </div>
-                <div className="rounded-[0.95rem] bg-black/20 px-4 py-3">
-                  <div className="text-[11px] uppercase tracking-[0.22em] text-white/42">
-                    {t.pickDate}
-                  </div>
-                  <div className="mt-1 text-white/92">{date}</div>
-                </div>
-                <div className="rounded-[0.95rem] bg-black/20 px-4 py-3">
-                  <div className="text-[11px] uppercase tracking-[0.22em] text-white/42">
-                    {t.pickTime}
-                  </div>
-                  <div className="mt-1 text-white/92">{time}</div>
-                </div>
+                ))}
 
                 {bookingMode === "service" ? (
-                  <div className="rounded-[0.95rem] bg-black/20 px-4 py-3">
+                  <div className="rounded-[1rem] bg-black/20 px-4 py-3">
                     <div className="text-[11px] uppercase tracking-[0.22em] text-white/42">
                       {t.servicePeriod}
                     </div>
@@ -1434,7 +1461,7 @@ const activeUi = {
                 ) : null}
 
                 {bookingMode === "event" ? (
-                  <div className="rounded-[0.95rem] bg-black/20 px-4 py-3">
+                  <div className="rounded-[1rem] bg-black/20 px-4 py-3">
                     <div className="text-[11px] uppercase tracking-[0.22em] text-white/42">
                       {t.eventType}
                     </div>
@@ -1444,25 +1471,14 @@ const activeUi = {
                   </div>
                 ) : null}
 
-                <div className="rounded-[0.95rem] bg-black/20 px-4 py-3">
-                  <div className="text-[11px] uppercase tracking-[0.22em] text-white/42">
-                    {t.people}
-                  </div>
-                  <div className="mt-1 text-white/92">{pax}</div>
-                </div>
-                <div className="rounded-[0.95rem] bg-black/20 px-4 py-3">
-                  <div className="text-[11px] uppercase tracking-[0.22em] text-white/42">
-                    {t.area}
-                  </div>
-                  <div className="mt-1 text-white/92">{areaName || "—"}</div>
-                </div>
-                <div className="rounded-[0.95rem] bg-black/20 px-4 py-3">
+                <div className="rounded-[1rem] bg-black/20 px-4 py-3">
                   <div className="text-[11px] uppercase tracking-[0.22em] text-white/42">
                     {t.name}
                   </div>
-                  <div className="mt-1 text-white/92">{name}</div>
+                  <div className="mt-1 text-white/92">{name || "—"}</div>
                 </div>
-                <div className="rounded-[0.95rem] bg-black/20 px-4 py-3">
+
+                <div className="rounded-[1rem] bg-black/20 px-4 py-3">
                   <div className="text-[11px] uppercase tracking-[0.22em] text-white/42">
                     {t.phone}
                   </div>
@@ -1473,7 +1489,7 @@ const activeUi = {
               </div>
             </div>
 
-            <div className="mt-5 rounded-[1.2rem] bg-white/[0.03] p-4 sm:rounded-[1.5rem] sm:p-5">
+            <div className="mt-5 rounded-[1.25rem] border border-white/7 bg-white/[0.03] p-4 sm:p-5">
               <div className="text-sm font-semibold text-white/92">
                 {t.notifyTitle}
               </div>
@@ -1495,7 +1511,7 @@ const activeUi = {
                     }
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex h-12 items-center justify-center gap-2 rounded-[0.95rem] bg-white/[0.05] px-4 text-sm font-semibold text-white/90 transition hover:bg-white/[0.08]"
+                    className="inline-flex h-12 items-center justify-center gap-2 rounded-[1rem] bg-white/[0.05] px-4 text-sm font-semibold text-white/90 transition hover:bg-white/[0.08]"
                     aria-disabled={!success?.id}
                     onClick={(e) => {
                       if (!success?.id) e.preventDefault();
@@ -1506,7 +1522,7 @@ const activeUi = {
                   </a>
                 ) : (
                   <button
-                    className="inline-flex h-12 cursor-not-allowed items-center justify-center gap-2 rounded-[0.95rem] bg-white/[0.03] px-4 text-sm font-semibold text-white/35"
+                    className="inline-flex h-12 cursor-not-allowed items-center justify-center gap-2 rounded-[1rem] bg-white/[0.03] px-4 text-sm font-semibold text-white/35"
                     title="Bot Telegram non configurato"
                     disabled
                   >
@@ -1525,7 +1541,7 @@ const activeUi = {
                   }
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex h-12 items-center justify-center gap-2 rounded-[0.95rem] bg-[linear-gradient(180deg,rgba(255,255,255,0.10),rgba(255,255,255,0.04))] px-4 text-sm font-semibold text-white transition hover:bg-[linear-gradient(180deg,rgba(255,255,255,0.14),rgba(255,255,255,0.06))]"
+                  className="inline-flex h-12 items-center justify-center gap-2 rounded-[1rem] bg-[linear-gradient(180deg,rgba(255,255,255,0.10),rgba(255,255,255,0.04))] px-4 text-sm font-semibold text-white transition hover:bg-[linear-gradient(180deg,rgba(255,255,255,0.14),rgba(255,255,255,0.06))]"
                   onClick={(e) => {
                     const hasPhone = !!(
                       restaurant?.phone &&
@@ -1548,7 +1564,7 @@ const activeUi = {
 
                 <a
                   href={buildEmailShareLink(shareSubject, shareBody)}
-                  className="inline-flex h-12 items-center justify-center gap-2 rounded-[0.95rem] bg-white/[0.05] px-4 text-sm font-semibold text-white/90 transition hover:bg-white/[0.08]"
+                  className="inline-flex h-12 items-center justify-center gap-2 rounded-[1rem] bg-white/[0.05] px-4 text-sm font-semibold text-white/90 transition hover:bg-white/[0.08]"
                 >
                   <Mail className="h-4 w-4" />
                   {t.notifyEmail}
@@ -1591,26 +1607,28 @@ const activeUi = {
                 </div>
               ) : null}
 
-              {!!toast && <div className="mt-3 text-xs text-white/68">{toast}</div>}
+              {!!toast ? (
+                <div className="mt-3 text-xs text-white/68">{toast}</div>
+              ) : null}
             </div>
 
             <button
               onClick={() => setShowRecap(false)}
-              className="mt-5 inline-flex h-12 w-full items-center justify-center rounded-[0.95rem] bg-white/[0.05] px-4 text-sm font-semibold text-white/92 transition hover:bg-white/[0.09]"
+              className="mt-5 inline-flex h-12 w-full items-center justify-center rounded-[1rem] bg-white/[0.05] px-4 text-sm font-semibold text-white/92 transition hover:bg-white/[0.09]"
             >
               {t.close}
             </button>
           </div>
         </div>
-      )}
+      ) : null}
 
       <header className="relative z-10 border-b border-white/8 bg-black/20 backdrop-blur-2xl">
-        <div className="mx-auto flex max-w-[1720px] items-center justify-between px-4 py-3 sm:px-6 lg:px-10 2xl:px-14">
+        <div className="mx-auto flex max-w-[1040px] items-center justify-between px-4 py-3 sm:px-6">
           <WepaxWordmark />
           <select
             value={lang}
             onChange={(e) => setLang(e.target.value as Lang)}
-            className="h-10 rounded-full bg-white/[0.04] px-3 text-xs text-white/90 outline-none transition hover:bg-white/[0.06] sm:h-11 sm:px-4 sm:text-sm"
+            className="h-10 rounded-full border border-white/8 bg-white/[0.04] px-3 text-xs text-white/90 outline-none transition hover:bg-white/[0.06] sm:h-11 sm:px-4 sm:text-sm"
           >
             {LANGS.map((l) => (
               <option key={l.key} value={l.key}>
@@ -1621,638 +1639,571 @@ const activeUi = {
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-[1120px] px-4 pb-12 pt-4 sm:px-6 sm:pt-6 lg:px-8 xl:px-10">
-        <div className="space-y-5 sm:space-y-6">
-          <section>
-            <div className="mb-4 overflow-hidden rounded-[1.2rem] bg-[linear-gradient(180deg,rgba(255,255,255,0.045),rgba(255,255,255,0.015))] sm:rounded-[1.45rem]">
-              <div className="relative">
-                {restaurant?.cover_url ? (
-                  <div
-                    className="absolute inset-0 opacity-[0.22]"
-                    style={coverStyle}
-                  />
-                ) : null}
-                <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(7,10,16,0.24),rgba(7,10,16,0.78))]" />
+      <main className="relative z-10 mx-auto max-w-[1040px] px-4 pb-14 pt-6 sm:px-6 sm:pt-8">
+        <section className="relative overflow-hidden rounded-[1.8rem] border border-white/8 bg-[linear-gradient(180deg,rgba(255,255,255,0.045),rgba(255,255,255,0.015))]">
+          {restaurant?.cover_url ? (
+            <div className="absolute inset-0 opacity-[0.18]" style={coverStyle} />
+          ) : null}
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,12,18,0.38),rgba(8,12,18,0.86))]" />
 
-                <div className="relative z-10 px-4 py-4 sm:px-6 sm:py-5">
-                  <div className="inline-flex items-center gap-2 rounded-full bg-black/24 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-white/68">
-                    <Sparkles className="h-3.5 w-3.5 text-white/60" />
-                    {t.heroEyebrow}
+          <div className="relative z-10 px-5 py-8 sm:px-8 sm:py-10 lg:px-10 lg:py-12">
+            <div className="mx-auto max-w-[760px] text-center">
+              <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/20 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-white/68">
+                <Sparkles className="h-3.5 w-3.5 text-white/60" />
+                {t.heroEyebrow}
+              </div>
+
+              {restaurant?.logo_url ? (
+                <div className="mx-auto mt-5 flex justify-center">
+                  <div className="relative h-[110px] w-full max-w-[360px] overflow-hidden rounded-[1.2rem] border border-white/10 bg-white/[0.04] sm:h-[130px]">
+                    <Image
+                      src={restaurant.logo_url}
+                      alt={`${restaurant.name} logo`}
+                      fill
+                      sizes="(max-width: 768px) 80vw, 360px"
+                      className="object-contain object-center p-4"
+                      priority
+                      unoptimized
+                    />
                   </div>
-
-                  <div className="mt-4">
-                    {restaurant?.logo_url ? (
-  <div className="relative h-[96px] w-full overflow-hidden rounded-[1.1rem] bg-white/[0.035] sm:h-[118px]">
-    <Image
-      src={restaurant.logo_url}
-      alt={`${restaurant.name} logo`}
-      fill
-      sizes="(max-width: 1024px) 100vw, 900px"
-      className="object-contain object-center p-3 sm:p-4"
-      priority
-      unoptimized
-    />
-  </div>
-) : (
-                      <>
-                        {venueType ? (
-                          <div className="text-[10px] uppercase tracking-[0.30em] text-white/46">
-                            {venueType}
-                          </div>
-                        ) : null}
-                        <h1
-                          className="mt-1 text-[2rem] font-semibold leading-[1.02] tracking-tight text-white sm:text-[2.4rem]"
-                          style={brandNameStyle}
-                        >
-                          {effectiveName}
-                        </h1>
-                      </>
-                    )}
-                  </div>
-
-                  {!restaurant?.logo_url ? null : publicDisplayName ? (
-  <div
-    className="mt-3 text-center text-[1.05rem] font-semibold text-white/92 sm:text-[1.2rem]"
-    style={brandNameStyle}
-  >
-    {publicDisplayName}
-  </div>
-) : null}
-
-                  <div className="mt-3 text-center text-sm text-white/68 sm:text-[15px]">
-  {restaurant?.public_hours_note || tagline || t.heroBody}
-</div>
                 </div>
+              ) : null}
+
+              {venueType && !restaurant?.logo_url ? (
+                <div className="mt-6 text-[10px] uppercase tracking-[0.30em] text-white/46">
+                  {venueType}
+                </div>
+              ) : null}
+
+              <h1
+                className="mt-5 text-[2.35rem] font-semibold leading-[0.98] tracking-tight text-white sm:text-[3rem] lg:text-[3.5rem]"
+                style={brandNameStyle}
+              >
+                {effectiveName}
+              </h1>
+
+              <p className="mt-4 text-[15px] leading-7 text-white/66 sm:text-[16px]">
+                {tagline || restaurant?.public_hours_note || t.heroBody}
+              </p>
+
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+                <span className="inline-flex items-center rounded-full border border-white/8 bg-white/[0.05] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/70">
+                  {modeBadge}
+                </span>
+                {venueType ? (
+                  <span className="inline-flex items-center rounded-full border border-white/8 bg-white/[0.05] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/58">
+                    {venueType}
+                  </span>
+                ) : null}
+                {restaurant?.public_hours_note ? (
+                  <span className="inline-flex items-center rounded-full border border-white/8 bg-white/[0.05] px-3 py-1.5 text-[11px] font-medium text-white/62">
+                    {restaurant.public_hours_note}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="mt-6 rounded-[1.8rem] border border-white/8 bg-[linear-gradient(180deg,rgba(255,255,255,0.055),rgba(255,255,255,0.02))] shadow-[0_28px_90px_rgba(0,0,0,0.34)]">
+          <div className="px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
+            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/6 pb-5 sm:pb-6">
+              <div className="max-w-3xl">
+                <div className={sectionEyebrowClass()}>{t.reservationFlow}</div>
+                <h2 className="mt-3 text-[2rem] font-semibold tracking-tight text-white sm:text-[2.4rem]">
+                  {bookingMode === "event" ? t.quoteBannerTitle : t.book}
+                </h2>
+                <p className="mt-3 max-w-2xl text-[15px] leading-7 text-white/60">
+                  {t.reservationFlowBody}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {loadingAvail ? (
+                  <div className="inline-flex items-center gap-2 rounded-full border border-white/8 bg-white/[0.045] px-3 py-2 text-xs text-white/56">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    {t.loadingTimes}
+                  </div>
+                ) : null}
+                {selectedSlot && bookingMode === "service" ? (
+                  <div className="inline-flex items-center gap-2 rounded-full border border-cyan-300/28 bg-cyan-400/[0.10] px-3 py-2 text-xs font-medium text-cyan-50">
+                    <Clock3 className="h-3.5 w-3.5" />
+                    {selectedSlot.remaining > 0
+                      ? `${selectedSlot.remaining} ${t.slotRemaining}`
+                      : t.slotFull}
+                  </div>
+                ) : null}
               </div>
             </div>
 
-            <section className="rounded-[1.2rem] bg-[linear-gradient(180deg,rgba(255,255,255,0.07),rgba(255,255,255,0.02))] shadow-[0_26px_90px_rgba(0,0,0,0.30)] sm:rounded-[1.7rem]">
-              <div className="px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
-                <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/6 pb-5 sm:pb-6">
-                  <div className="max-w-3xl">
-                    <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.045] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/68 sm:px-4 sm:text-[11px]">
-                      <CalendarDays className="h-3.5 w-3.5 text-white/64" />
-                      {modeBadge}
-                    </div>
+            {error ? (
+              <div className="mt-5 flex gap-3 rounded-[1rem] border border-red-400/18 bg-red-400/[0.08] p-4 text-sm text-red-100">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            ) : null}
 
-                    <h2 className="mt-4 text-[2.15rem] font-semibold tracking-tight text-white sm:text-[2.6rem] lg:text-[3rem]">
-                      {t.booking}
-                    </h2>
-
-                    <p className="mt-3 max-w-2xl text-[15px] leading-7 text-white/60">
-                      {t.reservationFlowBody}
-                    </p>
-                  </div>
-
-                  {loadingAvail ? (
-                    <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.045] px-3 py-2 text-xs text-white/56">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      Loading…
-                    </div>
-                  ) : null}
-                </div>
-
-                {error ? (
-                  <div className="mt-5 flex gap-3 rounded-[1rem] bg-red-400/[0.08] p-4 text-sm text-red-100 sm:rounded-[1.2rem]">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span>{error}</span>
-                  </div>
-                ) : null}
-
-                <div className="mt-7 space-y-6 sm:mt-8 sm:space-y-7 lg:space-y-8">
-                  <div className="grid gap-4 lg:grid-cols-2">
-                    <div>
-                      <div className={sectionTitleClass()}>{t.bookingType}</div>
-                      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-                        <button
-                          type="button"
-                          onClick={() => setBookingMode("service")}
-                          className={cn(
-                            "flex min-h-[66px] items-center justify-between rounded-[1rem] bg-white/[0.04] px-4 py-4 text-left transition sm:rounded-[1.1rem]",
-                            bookingMode === "service"
-  ? `${activeUi.bg} ${activeUi.text} ${activeUi.ring}`
-                              : "hover:bg-white/[0.055]",
-                          )}
-                        >
-                          <div>
-                            <div className="text-[15px] font-semibold">
-                              {t.bookingReservation}
-                            </div>
-                            <div className="mt-1 text-xs text-white/50">
-                              Tavolo confermabile in pochi passaggi
-                            </div>
-                          </div>
-                          <ChevronRight className="h-4 w-4 text-white/38" />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setBookingMode("event")}
-                          className={cn(
-                            "flex min-h-[66px] items-center justify-between rounded-[1rem] bg-white/[0.04] px-4 py-4 text-left transition sm:rounded-[1.1rem]",
-                            bookingMode === "event"
-                              ? "ring-1 ring-white/12"
-                              : "hover:bg-white/[0.055]",
-                          )}
-                        >
-                          <div>
-                            <div className="text-[15px] font-semibold">
-                              {t.bookingEvent}
-                            </div>
-                            <div className="mt-1 text-xs text-white/50">
-                              Richiesta personalizzata con conferma del locale
-                            </div>
-                          </div>
-                          <ChevronRight className="h-4 w-4 text-white/38" />
-                        </button>
-                      </div>
-                    </div>
-
-                    <div>
-  {bookingMode === "service" ? (
-    <>
-      <div className={sectionTitleClass()}>{t.servicePeriod}</div>
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        <button
-          type="button"
-          onClick={() => setServicePeriod("lunch")}
-          className={cn(
-            "h-12 rounded-full bg-white/[0.04] text-sm font-semibold transition sm:h-13",
-            servicePeriod === "lunch"
-              ? `${activeUi.bg} ${activeUi.text} ${activeUi.ring}`
-              : "text-white/74 hover:bg-white/[0.055]",
-          )}
-        >
-          {t.lunch}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setServicePeriod("dinner")}
-          className={cn(
-            "h-12 rounded-full bg-white/[0.04] text-sm font-semibold transition sm:h-13",
-            servicePeriod === "dinner"
-              ? `${activeUi.bg} ${activeUi.text} ${activeUi.ring}`
-              : "text-white/74 hover:bg-white/[0.055]",
-          )}
-        >
-          {t.dinner}
-        </button>
-      </div>
-    </>
-  ) : (
-    <>
-      <div className={sectionTitleClass()}>{t.quoteBannerTitle}</div>
-      <div className="mt-3 rounded-[1rem] bg-white/[0.04] px-4 py-4 sm:rounded-[1.1rem]">
-        <div className="text-sm font-semibold text-white">
-          {eventRequestLabel}
-        </div>
-        <div className="mt-1 text-xs text-white/56">
-          {eventTypeText?.trim() ? t.selected : t.quoteBannerHint}
-        </div>
-      </div>
-    </>
-  )}
-</div>
-                  </div>
-
-                  <div className="grid gap-4 lg:grid-cols-2">
-  <div>
-    <label className={formLabelClass()}>{t.pickDate}</label>
-    <input
-      type="date"
-      value={date}
-      onChange={(e) => setDate(e.target.value)}
-      className={inputClass()}
-    />
-  </div>
-
-  <div>
-    <label className={formLabelClass()}>{t.people}</label>
-    <div className="rounded-[1rem] bg-white/[0.04] p-3 sm:rounded-[1.1rem]">
-      <div className="mb-3 flex items-center justify-between">
-        <span className="text-xs text-white/56">{t.total}</span>
-        <span className="text-xl font-semibold text-white">{pax}</span>
-      </div>
-
-      <div className="space-y-3">
-        <div className="flex items-center gap-3">
-          <span className="flex-1 text-sm text-white/76">{t.adults}</span>
-          <button
-            type="button"
-            onClick={() => setAdults((v) => Math.max(1, (v || 0) - 1))}
-            className="grid h-9 w-9 place-items-center rounded-full bg-white/[0.06] transition hover:bg-white/[0.10]"
-          >
-            <Minus className="h-3.5 w-3.5" />
-          </button>
-          <div className="w-7 text-center text-sm font-semibold">{adults}</div>
-          <button
-            type="button"
-            onClick={() => setAdults((v) => Math.min(50, (v || 0) + 1))}
-            className="grid h-9 w-9 place-items-center rounded-full bg-white/[0.06] transition hover:bg-white/[0.10]"
-          >
-            <Plus className="h-3.5 w-3.5" />
-          </button>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <span className="flex-1 text-sm text-white/76">{t.children}</span>
-          <button
-            type="button"
-            onClick={() => setChildren((v) => Math.max(0, (v || 0) - 1))}
-            className="grid h-9 w-9 place-items-center rounded-full bg-white/[0.06] transition hover:bg-white/[0.10]"
-          >
-            <Minus className="h-3.5 w-3.5" />
-          </button>
-          <div className="w-7 text-center text-sm font-semibold">{children}</div>
-          <button
-            type="button"
-            onClick={() => setChildren((v) => Math.min(50, (v || 0) + 1))}
-            className="grid h-9 w-9 place-items-center rounded-full bg-white/[0.06] transition hover:bg-white/[0.10]"
-          >
-            <Plus className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<div>
-  <label className={formLabelClass()}>{t.pickTime}</label>
-
-  {availability?.closed ? (
-    <div className="rounded-[1rem] bg-orange-300/[0.09] p-4 text-sm text-orange-100/90 sm:rounded-[1.1rem]">
-      {t.closed}
-    </div>
-  ) : null}
-
-  {!availability?.closed &&
-  (availability?.slots?.length || 0) === 0 ? (
-    <div className="rounded-[1rem] bg-orange-300/[0.09] p-4 text-sm text-orange-100/90 sm:rounded-[1.1rem]">
-      {t.noSlots}
-    </div>
-  ) : null}
-
-  {!availability?.closed &&
-  (availability?.slots?.length || 0) > 0 ? (
-    <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6">
-      {(availability?.slots ?? []).map((s) => {
-        const disabled = s.remaining <= 0 || s.remaining < pax;
-        const active = time === s.time;
-
-        return (
-          <button
-            key={s.time}
-            type="button"
-            onClick={() => setTime(s.time)}
-            disabled={disabled}
-            className={cn(
-              "rounded-[0.95rem] px-2 py-2.5 text-left transition",
-              active
-                ? `${activeUi.bg} ${activeUi.text} ${activeUi.ring}`
-                : "bg-white/[0.04] text-white/82 hover:bg-white/[0.055]",
-              disabled && "cursor-not-allowed opacity-35",
-            )}
-            title={disabled ? t.notEnough : ""}
-          >
-            <div className="text-[13px] font-semibold leading-none">
-              {s.time}
-            </div>
-            <div
-              className={cn(
-                "mt-1 text-[10px]",
-                active ? activeUi.subtext : "text-white/52",
-              )}
-            >
-              {s.remaining > 0
-                ? `${s.remaining} ${t.slotRemaining}`
-                : t.slotFull}
-            </div>
-          </button>
-        );
-      })}
-    </div>
-  ) : null}
-
-  {selectedSlot && bookingMode === "service" ? (
-    <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-cyan-400/[0.14] px-3 py-1.5 text-xs text-cyan-50 ring-1 ring-cyan-300/55">
-      <Clock3 className="h-3.5 w-3.5" />
-      {selectedSlot.remaining > 0
-        ? `${selectedSlot.remaining} ${t.slotRemaining}`
-        : t.slotFull}
-    </div>
-  ) : null}
-
-  {!time ? (
-    <div className="mt-2 text-xs text-white/48">{t.pickTimeHint}</div>
-  ) : null}
-</div>
-
-                  <div className="grid gap-4 lg:grid-cols-2">
-                    {bookingMode === "event" ? (
-                      <>
-                        <div>
-                          <label className={formLabelClass()}>{t.eventType}</label>
-
-                          {(() => {
-                            const selected = (eventTypeText || "").trim();
-                            const isPreset =
-                              !!selected && eventTypePresets.includes(selected);
-                            const isCustom =
-                              !!selected && !eventTypePresets.includes(selected);
-
-                            return (
-                              <div className="space-y-4">
-                                <div className="flex flex-wrap gap-2.5">
-                                  {eventTypePresets.map((p) => {
-                                    const active =
-                                      (p !== "ALTRO" && selected === p) ||
-                                      (p === "ALTRO" && isCustom);
-
-                                    return (
-                                      <button
-                                        key={p}
-                                        type="button"
-                                        onClick={() => {
-                                          if (p === "ALTRO") {
-                                            if (isPreset) setEventTypeText("");
-                                            return;
-                                          }
-                                          setEventTypeText(p);
-                                        }}
-                                        className={cn(
-                                          "inline-flex min-h-[40px] items-center justify-center rounded-full bg-white/[0.04] px-4 py-2 text-xs font-semibold transition",
-                                          active
-  ? `${activeUi.bg} ${activeUi.text} ${activeUi.ring}`
-                                            : "text-white/76 hover:bg-white/[0.055]",
-                                        )}
-                                      >
-                                        {p}
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-
-                                {isCustom ? (
-                                  <div className="text-[12px] text-white/52">
-                                    {t.customType}:{" "}
-                                    <span className="font-semibold text-white/82">
-                                      {selected}
-                                    </span>
-                                  </div>
-                                ) : null}
-
-                                {!selected || isPreset ? (
-                                  <input
-                                    value={isPreset ? "" : selected}
-                                    onChange={(e) =>
-                                      setEventTypeText(e.target.value)
-                                    }
-                                    placeholder={t.eventTypePlaceholder}
-                                    className={inputClass()}
-                                  />
-                                ) : null}
-                              </div>
-                            );
-                          })()}
-                        </div>
-
-                        <div>
-                          <label className={formLabelClass()}>{t.area}</label>
-
-                          {loadingAreas ? (
-                            <div className="flex items-center gap-2 text-sm text-white/50">
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                              Loading…
-                            </div>
-                          ) : null}
-
-                          {selectableAreas.length === 0 ? (
-                            <div className="text-xs text-white/48">
-                              Nessuna area evento disponibile.
-                            </div>
-                          ) : (
-                            <div className="flex flex-wrap gap-2.5">
-                              {selectableAreas.map((a, idx) => {
-                                const acc = areaAccent(idx);
-                                const active = areaId === a.id;
-                                return (
-                                  <button
-                                    key={a.id}
-                                    type="button"
-                                    onClick={() => setAreaId(a.id)}
-                                    className={cn(
-                                      "inline-flex min-h-[40px] items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition",
-                                      active
-  ? `${acc.bg} ${acc.text} ring-2 ${acc.ring}`
-                                        : "bg-white/[0.04] text-white/76 hover:bg-white/[0.055]",
-                                    )}
-                                  >
-                                    <span
-                                      className={cn(
-                                        "h-2 w-2 rounded-full",
-                                        active ? acc.dot : "bg-white/28",
-                                      )}
-                                    />
-                                    {a.name}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </div>
-                      </>
-                    ) : (
-                      <div className="lg:col-span-2">
-                        <label className={formLabelClass()}>{t.area}</label>
-
-                        {loadingAreas ? (
-                          <div className="flex items-center gap-2 text-sm text-white/50">
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                            Loading…
-                          </div>
-                        ) : null}
-
-                        {selectableAreas.length === 0 ? (
-                          <div className="text-xs text-white/48">
-                            Nessuna area configurata.
-                          </div>
-                        ) : (
-                          <div className="flex flex-wrap gap-2.5">
-                            {selectableAreas.map((a, idx) => {
-                              const acc = areaAccent(idx);
-                              const active = areaId === a.id;
-                              return (
-                                <button
-                                  key={a.id}
-                                  type="button"
-                                  onClick={() => setAreaId(a.id)}
-                                  className={cn(
-                                    "inline-flex min-h-[40px] items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition",
-                                    active
-                                      ? `${acc.bg} ${acc.text} ring-1 ${acc.ring}`
-                                      : "bg-white/[0.04] text-white/76 hover:bg-white/[0.055]",
-                                  )}
-                                >
-                                  <span
-                                    className={cn(
-                                      "h-2 w-2 rounded-full",
-                                      active ? acc.dot : "bg-white/28",
-                                    )}
-                                  />
-                                  {a.name}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
-
-                        {selectableAreas.length > 0 && !areaId ? (
-                          <div className="mt-2 text-xs text-white/48">
-                            {t.pickArea}
-                          </div>
-                        ) : null}
-                      </div>
+            <div className="mt-6 space-y-5 sm:space-y-6">
+              <StepShell
+                number="01"
+                title={t.bookingType}
+                subtitle={t.booking === t.book ? t.reservationFlowBody : t.heroBody}
+              >
+                <div className="grid gap-3 md:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => setBookingMode("service")}
+                    className={cn(
+                      "group rounded-[1.15rem] border px-4 py-4 text-left transition sm:px-5 sm:py-5",
+                      bookingMode === "service"
+                        ? "border-cyan-300/28 bg-cyan-400/[0.12] text-cyan-50 ring-1 ring-cyan-300/35"
+                        : "border-white/8 bg-white/[0.03] text-white/86 hover:bg-white/[0.05]",
                     )}
-                  </div>
-
-                  <div className="space-y-4 lg:hidden">
-                    <MobileAccordion
-                      title={t.yourDetails}
-                      subtitle={t.heroBody}
-                      defaultOpen
-                    >
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <div>
-                          <label className={formLabelClass()}>{t.name}</label>
-                          <input
-                            type="text"
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                            className={inputClass()}
-                            placeholder="Mario Rossi"
-                            autoComplete="name"
-                          />
-                        </div>
-
-                        <div>
-                          <label className={formLabelClass()}>{t.phone}</label>
-                          <input
-                            type="tel"
-                            value={phone}
-                            onChange={(e) => setPhone(e.target.value)}
-                            className={inputClass()}
-                            placeholder="+39 333 111 2222"
-                            autoComplete="tel"
-                          />
-                        </div>
-
-                        <div className="sm:col-span-2">
-                          <label className={formLabelClass()}>{t.email}</label>
-                          <input
-                            type="email"
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                            className={inputClass()}
-                            placeholder="mario@mail.com"
-                            autoComplete="email"
-                          />
-                        </div>
-                      </div>
-                    </MobileAccordion>
-
-                    <MobileAccordion
-                      title={t.guestNotes}
-                      subtitle={t.notes}
-                    >
+                  >
+                    <div className="flex items-start justify-between gap-4">
                       <div>
-                        <label className={formLabelClass()}>{t.notes}</label>
-                        <textarea
-                          value={notes}
-                          onChange={(e) => setNotes(e.target.value)}
-                          rows={5}
-                          className={textareaClass()}
-                          placeholder={t.notesPh}
-                        />
+                        <div className="text-[1rem] font-semibold">
+                          {t.bookingReservation}
+                        </div>
+                        <div className="mt-1 text-sm leading-6 text-white/54">
+                          Tavolo confermabile in un flusso rapido e chiaro.
+                        </div>
                       </div>
-                    </MobileAccordion>
-                  </div>
-
-                  <div className="space-y-5 rounded-[1rem] bg-white/[0.025] p-4 sm:rounded-[1.2rem] sm:p-5 lg:p-6">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <div className={sectionTitleClass()}>{t.yourDetails}</div>
-                        <p className="mt-2 max-w-2xl text-sm leading-7 text-white/58">
-                          {t.heroBody}
-                        </p>
-                      </div>
-
-                      <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.04] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/58">
-                        {bookingMode === "event" ? t.eventModeBadge : t.serviceModeBadge}
-                      </div>
+                      <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-white/34 transition group-hover:text-white/58" />
                     </div>
+                  </button>
 
-                    <div className="grid gap-4 md:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => setBookingMode("event")}
+                    className={cn(
+                      "group rounded-[1.15rem] border px-4 py-4 text-left transition sm:px-5 sm:py-5",
+                      bookingMode === "event"
+                        ? "border-violet-300/28 bg-violet-400/[0.12] text-violet-50 ring-1 ring-violet-300/35"
+                        : "border-white/8 bg-white/[0.03] text-white/86 hover:bg-white/[0.05]",
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-4">
                       <div>
-                        <label className={formLabelClass()}>{t.name}</label>
-                        <input
-                          type="text"
-                          value={name}
-                          onChange={(e) => setName(e.target.value)}
-                          className={inputClass()}
-                          placeholder="Mario Rossi"
-                          autoComplete="name"
-                        />
+                        <div className="text-[1rem] font-semibold">
+                          {t.bookingEvent}
+                        </div>
+                        <div className="mt-1 text-sm leading-6 text-white/54">
+                          Richiesta dedicata con preventivo e conferma del locale.
+                        </div>
                       </div>
-
-                      <div>
-                        <label className={formLabelClass()}>{t.phone}</label>
-                        <input
-                          type="tel"
-                          value={phone}
-                          onChange={(e) => setPhone(e.target.value)}
-                          className={inputClass()}
-                          placeholder="+39 333 111 2222"
-                          autoComplete="tel"
-                        />
-                      </div>
-
-                      <div className="md:col-span-2">
-                        <label className={formLabelClass()}>{t.email}</label>
-                        <input
-                          type="email"
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          className={inputClass()}
-                          placeholder="mario@mail.com"
-                          autoComplete="email"
-                        />
-                      </div>
+                      <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-white/34 transition group-hover:text-white/58" />
                     </div>
+                  </button>
+                </div>
+              </StepShell>
 
+              <StepShell
+                number="02"
+                title={`${t.pickDate} · ${t.pickTime}`}
+                subtitle="Scegli prima il giorno, poi il momento del servizio e infine l'orario."
+              >
+                <div className="grid gap-4 lg:grid-cols-[1.05fr_0.95fr]">
+                  <div className="space-y-4">
                     <div>
-                      <label className={formLabelClass()}>{t.notes}</label>
-                      <textarea
-                        value={notes}
-                        onChange={(e) => setNotes(e.target.value)}
-                        rows={6}
-                        className={textareaClass()}
-                        placeholder={t.notesPh}
+                      <label className={formLabelClass()}>{t.pickDate}</label>
+                      <input
+                        type="date"
+                        value={date}
+                        onChange={(e) => setDate(e.target.value)}
+                        className={inputClass()}
                       />
                     </div>
+
+                    <div>
+                      <label className={formLabelClass()}>
+                        {bookingMode === "service"
+                          ? t.servicePeriod
+                          : t.quoteBannerTitle}
+                      </label>
+
+                      {bookingMode === "service" ? (
+                        <div className="grid grid-cols-2 gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setServicePeriod("lunch")}
+                            className={cn(
+                              "h-12 rounded-full border text-sm font-semibold transition",
+                              servicePeriod === "lunch"
+                                ? "border-cyan-300/28 bg-cyan-400/[0.12] text-cyan-50 ring-1 ring-cyan-300/35"
+                                : "border-white/8 bg-white/[0.03] text-white/74 hover:bg-white/[0.05]",
+                            )}
+                          >
+                            {t.lunch}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setServicePeriod("dinner")}
+                            className={cn(
+                              "h-12 rounded-full border text-sm font-semibold transition",
+                              servicePeriod === "dinner"
+                                ? "border-cyan-300/28 bg-cyan-400/[0.12] text-cyan-50 ring-1 ring-cyan-300/35"
+                                : "border-white/8 bg-white/[0.03] text-white/74 hover:bg-white/[0.05]",
+                            )}
+                          >
+                            {t.dinner}
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="rounded-[1.05rem] border border-white/8 bg-white/[0.03] px-4 py-4">
+                          <div className="text-sm font-semibold text-white/92">
+                            {eventRequestLabel}
+                          </div>
+                          <div className="mt-1 text-xs text-white/56">
+                            {eventTypeText?.trim() ? t.selected : t.quoteBannerHint}
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
 
-                  <input
-                    value={honeypot}
-                    onChange={(e) => setHoneypot(e.target.value)}
-                    tabIndex={-1}
-                    autoComplete="off"
-                    aria-hidden="true"
-                    className="pointer-events-none absolute left-[-10000px] top-auto h-0 w-0 overflow-hidden opacity-0"
-                  />
+                  <div>
+                    <label className={formLabelClass()}>{t.pickTime}</label>
 
-                  <div className="space-y-3 rounded-[0.95rem] bg-white/[0.035] px-4 py-3 sm:rounded-[1rem]">
+                    {availability?.closed ? (
+                      <div className="rounded-[1.05rem] border border-orange-300/16 bg-orange-300/[0.09] p-4 text-sm text-orange-100/90">
+                        {t.closed}
+                      </div>
+                    ) : null}
+
+                    {!availability?.closed &&
+                    (availability?.slots?.length || 0) === 0 ? (
+                      <div className="rounded-[1.05rem] border border-orange-300/16 bg-orange-300/[0.09] p-4 text-sm text-orange-100/90">
+                        {t.noSlots}
+                      </div>
+                    ) : null}
+
+                    {!availability?.closed &&
+                    (availability?.slots?.length || 0) > 0 ? (
+                      <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4">
+                        {(availability?.slots ?? []).map((s) => {
+                          const disabled = s.remaining <= 0 || s.remaining < pax;
+                          const active = time === s.time;
+
+                          return (
+                            <button
+                              key={s.time}
+                              type="button"
+                              onClick={() => setTime(s.time)}
+                              disabled={disabled}
+                              className={cn(
+                                "rounded-[1rem] border px-3 py-3 text-left transition",
+                                active
+                                  ? "border-cyan-300/28 bg-cyan-400/[0.12] text-cyan-50 ring-1 ring-cyan-300/35"
+                                  : "border-white/8 bg-white/[0.03] text-white/82 hover:bg-white/[0.05]",
+                                disabled && "cursor-not-allowed opacity-35",
+                              )}
+                              title={disabled ? t.notEnough : ""}
+                            >
+                              <div className="text-[13px] font-semibold leading-none">
+                                {s.time}
+                              </div>
+                              <div className="mt-1 text-[10px] text-white/56">
+                                {s.remaining > 0
+                                  ? `${s.remaining} ${t.slotRemaining}`
+                                  : t.slotFull}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : null}
+
+                    {!time ? (
+                      <div className="mt-2 text-xs text-white/48">
+                        {t.pickTimeHint}
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+              </StepShell>
+
+              <StepShell
+                number="03"
+                title={t.people}
+                subtitle="Un conteggio pulito, con adulti e bambini separati e totale sempre visibile."
+              >
+                <div className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
+                  <div className="grid gap-3">
+                    <div className="rounded-[1.15rem] border border-white/8 bg-white/[0.03] p-4 sm:p-5">
+                      <div className="flex items-center justify-between gap-4">
+                        <div>
+                          <div className="text-sm font-semibold text-white/92">
+                            {t.adults}
+                          </div>
+                          <div className="mt-1 text-xs text-white/52">
+                            {bookingMode === "event"
+                              ? "Partecipanti principali"
+                              : "Ospiti al tavolo"}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setAdults((v) => Math.max(1, (v || 0) - 1))}
+                            className="grid h-10 w-10 place-items-center rounded-full border border-white/8 bg-white/[0.05] transition hover:bg-white/[0.09]"
+                          >
+                            <Minus className="h-3.5 w-3.5" />
+                          </button>
+                          <div className="w-8 text-center text-lg font-semibold text-white">
+                            {adults}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setAdults((v) => Math.min(50, (v || 0) + 1))}
+                            className="grid h-10 w-10 place-items-center rounded-full border border-white/8 bg-white/[0.05] transition hover:bg-white/[0.09]"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="rounded-[1.15rem] border border-white/8 bg-white/[0.03] p-4 sm:p-5">
+                      <div className="flex items-center justify-between gap-4">
+                        <div>
+                          <div className="text-sm font-semibold text-white/92">
+                            {t.children}
+                          </div>
+                          <div className="mt-1 text-xs text-white/52">
+                            Bambini inclusi nella richiesta
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setChildren((v) => Math.max(0, (v || 0) - 1))
+                            }
+                            className="grid h-10 w-10 place-items-center rounded-full border border-white/8 bg-white/[0.05] transition hover:bg-white/[0.09]"
+                          >
+                            <Minus className="h-3.5 w-3.5" />
+                          </button>
+                          <div className="w-8 text-center text-lg font-semibold text-white">
+                            {children}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setChildren((v) => Math.min(50, (v || 0) + 1))
+                            }
+                            className="grid h-10 w-10 place-items-center rounded-full border border-white/8 bg-white/[0.05] transition hover:bg-white/[0.09]"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-[1.25rem] border border-white/8 bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.02))] p-5">
+                    <div className={sectionEyebrowClass()}>{t.total}</div>
+                    <div className="mt-3 text-5xl font-semibold tracking-tight text-white">
+                      {pax}
+                    </div>
+                    <div className="mt-3 text-sm leading-6 text-white/60">
+                      {bookingMode === "event"
+                        ? "Numero complessivo indicativo per la richiesta evento."
+                        : "Numero complessivo previsto per questa prenotazione."}
+                    </div>
+                  </div>
+                </div>
+              </StepShell>
+
+              <StepShell
+                number="04"
+                title={t.area}
+                subtitle="Mostriamo solo le aree pubbliche reali configurate dal locale."
+              >
+                {loadingAreas ? (
+                  <div className="flex items-center gap-2 text-sm text-white/50">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Loading…
+                  </div>
+                ) : selectableAreas.length === 0 ? (
+                  <div className="rounded-[1.05rem] border border-white/8 bg-white/[0.03] p-4 text-sm text-white/56">
+                    {bookingMode === "event"
+                      ? "Nessuna area pubblica disponibile."
+                      : "Nessuna area configurata."}
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap gap-2.5">
+                    {selectableAreas.map((a, idx) => {
+                      const acc = areaAccent(idx);
+                      const active = areaId === a.id;
+
+                      return (
+                        <button
+                          key={a.id}
+                          type="button"
+                          onClick={() => setAreaId(a.id)}
+                          className={cn(
+                            "inline-flex min-h-[42px] items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition",
+                            active
+                              ? `${acc.bg} ${acc.text} ${acc.border} ring-1 ${acc.ring}`
+                              : "border-white/8 bg-white/[0.03] text-white/76 hover:bg-white/[0.05]",
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              "h-2 w-2 rounded-full",
+                              active ? acc.dot : "bg-white/28",
+                            )}
+                          />
+                          {a.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {selectableAreas.length > 0 && !areaId ? (
+                  <div className="mt-2 text-xs text-white/48">{t.pickArea}</div>
+                ) : null}
+              </StepShell>
+
+              {bookingMode === "event" ? (
+                <StepShell
+                  number="05"
+                  title={t.eventType}
+                  subtitle="Seleziona una tipologia oppure scrivila liberamente."
+                >
+                  {(() => {
+                    const selected = (eventTypeText || "").trim();
+                    const isPreset =
+                      !!selected && eventTypePresets.includes(selected);
+                    const isCustom =
+                      !!selected && !eventTypePresets.includes(selected);
+
+                    return (
+                      <div className="space-y-4">
+                        <div className="flex flex-wrap gap-2.5">
+                          {eventTypePresets.map((p) => {
+                            const active =
+                              (p !== "ALTRO" && selected === p) ||
+                              (p === "ALTRO" && isCustom);
+
+                            return (
+                              <button
+                                key={p}
+                                type="button"
+                                onClick={() => {
+                                  if (p === "ALTRO") {
+                                    if (isPreset) setEventTypeText("");
+                                    return;
+                                  }
+                                  setEventTypeText(p);
+                                }}
+                                className={cn(
+                                  "inline-flex min-h-[42px] items-center justify-center rounded-full border px-4 py-2 text-xs font-semibold transition",
+                                  active
+                                    ? "border-violet-300/28 bg-violet-400/[0.12] text-violet-50 ring-1 ring-violet-300/35"
+                                    : "border-white/8 bg-white/[0.03] text-white/76 hover:bg-white/[0.05]",
+                                )}
+                              >
+                                {p}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {isCustom ? (
+                          <div className="text-[12px] text-white/52">
+                            {t.customType}:{" "}
+                            <span className="font-semibold text-white/82">
+                              {selected}
+                            </span>
+                          </div>
+                        ) : null}
+
+                        {!selected || isPreset ? (
+                          <input
+                            value={isPreset ? "" : selected}
+                            onChange={(e) => setEventTypeText(e.target.value)}
+                            placeholder={t.eventTypePlaceholder}
+                            className={inputClass()}
+                          />
+                        ) : null}
+                      </div>
+                    );
+                  })()}
+                </StepShell>
+              ) : null}
+
+              <StepShell
+                number={bookingMode === "event" ? "06" : "05"}
+                title={t.yourDetails}
+                subtitle="Qui raccogliamo i contatti necessari per richiamarti o confermare."
+              >
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div>
+                    <label className={formLabelClass()}>{t.name}</label>
+                    <input
+                      type="text"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      className={inputClass()}
+                      placeholder="Mario Rossi"
+                      autoComplete="name"
+                    />
+                  </div>
+
+                  <div>
+                    <label className={formLabelClass()}>{t.phone}</label>
+                    <input
+                      type="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      className={inputClass()}
+                      placeholder="+39 333 111 2222"
+                      autoComplete="tel"
+                    />
+                  </div>
+
+                  <div className="md:col-span-2">
+                    <label className={formLabelClass()}>{t.email}</label>
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className={inputClass()}
+                      placeholder="mario@mail.com"
+                      autoComplete="email"
+                    />
+                  </div>
+                </div>
+              </StepShell>
+
+              <StepShell
+                number={bookingMode === "event" ? "07" : "06"}
+                title={t.guestNotes}
+                subtitle="Aggiungi allergie, preferenze, ricorrenze o dettagli utili."
+              >
+                <div>
+                  <label className={formLabelClass()}>{t.notes}</label>
+                  <textarea
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    rows={5}
+                    className={textareaClass()}
+                    placeholder={t.notesPh}
+                  />
+                </div>
+              </StepShell>
+
+              <StepShell
+                number={bookingMode === "event" ? "08" : "07"}
+                title={t.privacyTitle}
+                subtitle="Un ultimo controllo, poi la richiesta parte."
+              >
+                <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
+                  <div className="space-y-3 rounded-[1.1rem] border border-white/7 bg-white/[0.025] p-4 sm:p-5">
                     <label className="flex cursor-pointer items-start gap-3">
                       <input
                         type="checkbox"
@@ -2286,181 +2237,193 @@ const activeUi = {
                     </label>
                   </div>
 
-                  <div className="rounded-[1.1rem] border border-white/7 bg-[linear-gradient(180deg,rgba(255,255,255,0.07),rgba(255,255,255,0.025))] p-4 sm:rounded-[1.3rem] sm:p-5 lg:p-6">
-                    <div className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
-                      <div>
-                        <div className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/42">
-                          {modeBadge}
-                        </div>
-                        <div className="mt-2 text-lg font-semibold tracking-tight text-white sm:text-xl">
-                          {t.finalStepTitle}
-                        </div>
-                        <div className="mt-2 max-w-2xl text-sm leading-7 text-white/62">
-                          {t.finalStepHint}
-                        </div>
-                      </div>
+                  <div className="rounded-[1.15rem] border border-white/7 bg-[linear-gradient(180deg,rgba(255,255,255,0.055),rgba(255,255,255,0.02))] p-4 sm:p-5">
+                    <div className={sectionEyebrowClass()}>{t.recap}</div>
 
-                      <button
-                        onClick={submit}
-                        disabled={!canSubmit || submitting}
-                        className={cn(
-                          "inline-flex h-13 w-full items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold transition lg:min-w-[280px]",
-                          canSubmit && !submitting
-                            ? "bg-white text-[#09101c] shadow-[0_20px_52px_rgba(255,255,255,0.16)] hover:brightness-105"
-                            : "cursor-not-allowed bg-white/[0.05] text-white/42",
-                        )}
-                      >
-                        {submitting ? (
-                          <>
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                            {t.submitting}
-                          </>
-                        ) : bookingMode === "event" ? (
-                          <>
-                            {t.submitEvent}
-                            <ChevronRight className="h-4 w-4" />
-                          </>
-                        ) : (
-                          <>
-                            {t.submit}
-                            <ChevronRight className="h-4 w-4" />
-                          </>
-                        )}
-                      </button>
+                    <div className="mt-4 space-y-3">
+                      {summaryRows.map((row) => (
+                        <div
+                          key={row.label}
+                          className="flex items-start justify-between gap-3 border-b border-white/6 pb-3 last:border-b-0 last:pb-0"
+                        >
+                          <span className="text-xs uppercase tracking-[0.18em] text-white/38">
+                            {row.label}
+                          </span>
+                          <span className="text-right text-sm font-medium text-white/88">
+                            {row.value}
+                          </span>
+                        </div>
+                      ))}
+
+                      {bookingMode === "service" ? (
+                        <div className="flex items-start justify-between gap-3 border-b border-white/6 pb-3">
+                          <span className="text-xs uppercase tracking-[0.18em] text-white/38">
+                            {t.servicePeriod}
+                          </span>
+                          <span className="text-right text-sm font-medium text-white/88">
+                            {servicePeriod === "lunch" ? t.lunch : t.dinner}
+                          </span>
+                        </div>
+                      ) : null}
+
+                      {bookingMode === "event" ? (
+                        <div className="flex items-start justify-between gap-3 border-b border-white/6 pb-3">
+                          <span className="text-xs uppercase tracking-[0.18em] text-white/38">
+                            {t.eventType}
+                          </span>
+                          <span className="text-right text-sm font-medium text-white/88">
+                            {eventTypeText?.trim() || "—"}
+                          </span>
+                        </div>
+                      ) : null}
                     </div>
+
+                    <div className="mt-5 text-sm leading-6 text-white/58">
+                      {t.finalStepHint}
+                    </div>
+
+                    <button
+                      onClick={submit}
+                      disabled={!canSubmit || submitting}
+                      className={cn(
+                        "mt-5 inline-flex h-13 w-full items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold transition",
+                        canSubmit && !submitting
+                          ? "bg-white text-[#09101c] shadow-[0_20px_52px_rgba(255,255,255,0.16)] hover:brightness-105"
+                          : "cursor-not-allowed bg-white/[0.05] text-white/42",
+                      )}
+                    >
+                      {submitting ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          {t.submitting}
+                        </>
+                      ) : bookingMode === "event" ? (
+                        <>
+                          {t.submitEvent}
+                          <ChevronRight className="h-4 w-4" />
+                        </>
+                      ) : (
+                        <>
+                          {t.submit}
+                          <ChevronRight className="h-4 w-4" />
+                        </>
+                      )}
+                    </button>
                   </div>
                 </div>
-              </div>
-            </section>
-          </section>
+              </StepShell>
 
-          <section className="space-y-4">
-            <div className="rounded-[1rem] border border-white/6 bg-white/[0.025] p-4 sm:rounded-[1.15rem] sm:p-5">
-              <div className={sectionTitleClass()}>{t.reservationFlow}</div>
-              <p className="mt-3 max-w-3xl text-sm leading-7 text-white/62">
-                {t.reservationFlowBody}
-              </p>
+              <input
+                value={honeypot}
+                onChange={(e) => setHoneypot(e.target.value)}
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                className="pointer-events-none absolute left-[-10000px] top-auto h-0 w-0 overflow-hidden opacity-0"
+              />
             </div>
+          </div>
+        </section>
 
-            <div className="grid gap-4 lg:grid-cols-2">
-              <MobileAccordion
-                title={t.usefulInfo}
-                subtitle={t.openingHours}
-                defaultOpen={false}
-              >
-                <div className="grid gap-3">
-                  {restaurant?.public_hours_note ? (
-                    <div className="rounded-[0.95rem] bg-black/18 p-3.5 text-sm text-white/78">
-                      {restaurant.public_hours_note}
-                    </div>
+        <section className="mt-6 space-y-4">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <InfoCard
+              icon={<Clock3 className="h-4 w-4" />}
+              title={t.openingHours}
+              body={restaurant?.public_hours_note || "—"}
+            />
+
+            <InfoCard
+              icon={<PhoneCall className="h-4 w-4" />}
+              title={t.phone}
+              body={restaurant?.phone || "—"}
+              action={
+                <div className="flex flex-wrap gap-2">
+                  {telHref ? (
+                    <a
+                      href={telHref}
+                      className="inline-flex h-9 items-center justify-center rounded-full bg-white/[0.06] px-3.5 text-xs font-semibold text-white/86 transition hover:bg-white/[0.10]"
+                    >
+                      {t.call}
+                    </a>
                   ) : null}
-
-                  <div className="rounded-[0.95rem] bg-black/18 p-3.5">
-                    <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.22em] text-white/42">
-                      <PhoneCall className="h-3.5 w-3.5 text-white/44" />
-                      {t.phone}
-                    </div>
-                    <div className="mt-2 text-sm text-white/88">
-                      {restaurant?.phone || "—"}
-                    </div>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {telHref ? (
-                        <a
-                          href={telHref}
-                          className="inline-flex h-9 items-center justify-center rounded-full bg-white/[0.06] px-3.5 text-xs font-semibold text-white/86 transition hover:bg-white/[0.10]"
-                        >
-                          {t.call}
-                        </a>
-                      ) : null}
-                      {waHref ? (
-                        <a
-                          href={waHref}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex h-9 items-center justify-center rounded-full bg-white/[0.06] px-3.5 text-xs font-semibold text-white/86 transition hover:bg-white/[0.10]"
-                        >
-                          {t.whatsapp}
-                        </a>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  <div className="rounded-[0.95rem] bg-black/18 p-3.5">
-                    <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.22em] text-white/42">
-                      <Mail className="h-3.5 w-3.5 text-white/44" />
-                      {t.email}
-                    </div>
-                    <div className="mt-2 break-words text-sm text-white/88">
-                      {restaurant?.email || "—"}
-                    </div>
-                    {mailHref ? (
-                      <div className="mt-3">
-                        <a
-                          href={mailHref}
-                          className="inline-flex h-9 items-center justify-center rounded-full bg-white/[0.06] px-3.5 text-xs font-semibold text-white/86 transition hover:bg-white/[0.10]"
-                        >
-                          {t.sendEmail}
-                        </a>
-                      </div>
-                    ) : null}
-                  </div>
-
-                  <div className="rounded-[0.95rem] bg-black/18 p-3.5">
-                    <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.22em] text-white/42">
-                      <MapPin className="h-3.5 w-3.5 text-white/44" />
-                      {t.where}
-                    </div>
-                    <div className="mt-2 text-sm leading-6 text-white/88">
-                      {fullAddress || "—"}
-                    </div>
-                    {mapOpenUrl ? (
-                      <div className="mt-3">
-                        <a
-                          href={mapOpenUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex h-9 items-center justify-center rounded-full bg-white/[0.06] px-3.5 text-xs font-semibold text-white/86 transition hover:bg-white/[0.10]"
-                        >
-                          {t.openMaps}
-                        </a>
-                      </div>
-                    ) : null}
-                  </div>
+                  {waHref ? (
+                    <a
+                      href={waHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-9 items-center justify-center rounded-full bg-white/[0.06] px-3.5 text-xs font-semibold text-white/86 transition hover:bg-white/[0.10]"
+                    >
+                      {t.whatsapp}
+                    </a>
+                  ) : null}
                 </div>
-              </MobileAccordion>
+              }
+            />
 
-              {mapEmbedUrl ? (
-                <MobileAccordion
-                  title={t.mapCardTitle}
-                  subtitle={t.where}
-                  defaultOpen={false}
-                >
-                  <div className="overflow-hidden rounded-[1rem] bg-black/22">
-                    <iframe
-                      src={mapEmbedUrl}
-                      className="h-[240px] w-full"
-                      style={{ border: "0" }}
-                      allowFullScreen={true}
-                      loading="lazy"
-                      referrerPolicy="no-referrer-when-downgrade"
-                    />
-                  </div>
-                </MobileAccordion>
-              ) : (
-                <div className="rounded-[1rem] bg-white/[0.025] p-4 sm:rounded-[1.15rem] sm:p-5">
-                  <div className={sectionTitleClass()}>{t.mapCardTitle}</div>
-                  <div className="mt-3 text-sm leading-7 text-white/52">
-                    {fullAddress || "Mappa non disponibile"}
-                  </div>
-                </div>
-              )}
+            <InfoCard
+              icon={<Mail className="h-4 w-4" />}
+              title={t.email}
+              body={restaurant?.email || "—"}
+              action={
+                mailHref ? (
+                  <a
+                    href={mailHref}
+                    className="inline-flex h-9 items-center justify-center rounded-full bg-white/[0.06] px-3.5 text-xs font-semibold text-white/86 transition hover:bg-white/[0.10]"
+                  >
+                    {t.sendEmail}
+                  </a>
+                ) : null
+              }
+            />
+
+            <InfoCard
+              icon={<MapPin className="h-4 w-4" />}
+              title={t.where}
+              body={fullAddress || "—"}
+              action={
+                mapOpenUrl ? (
+                  <a
+                    href={mapOpenUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-9 items-center justify-center rounded-full bg-white/[0.06] px-3.5 text-xs font-semibold text-white/86 transition hover:bg-white/[0.10]"
+                  >
+                    {t.openMaps}
+                  </a>
+                ) : null
+              }
+            />
+          </div>
+
+          <div className="overflow-hidden rounded-[1.5rem] border border-white/7 bg-white/[0.025]">
+            <div className="border-b border-white/6 px-4 py-4 sm:px-5">
+              <div className={sectionEyebrowClass()}>{t.mapCardTitle}</div>
+              <div className="mt-2 text-sm text-white/58">{fullAddress || "—"}</div>
             </div>
-          </section>
-        </div>
+
+            {mapEmbedUrl ? (
+              <div className="bg-black/22">
+                <iframe
+                  src={mapEmbedUrl}
+                  className="h-[320px] w-full md:h-[380px]"
+                  style={{ border: "0" }}
+                  allowFullScreen={true}
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                />
+              </div>
+            ) : (
+              <div className="px-4 py-8 text-sm text-white/52 sm:px-5">
+                Mappa non disponibile
+              </div>
+            )}
+          </div>
+        </section>
       </main>
 
       <footer className="relative z-10 border-t border-white/8 bg-black/18">
-        <div className="mx-auto flex max-w-[1720px] items-center justify-between px-4 py-5 sm:px-6 lg:px-10 2xl:px-14">
+        <div className="mx-auto flex max-w-[1040px] items-center justify-between px-4 py-5 sm:px-6">
           <div className="text-[10px] uppercase tracking-[0.22em] text-white/26">
             {new Date().getFullYear()}
           </div>
