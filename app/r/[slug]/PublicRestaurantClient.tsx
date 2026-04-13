@@ -1607,7 +1607,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                 </div>
               ) : null}
 
-              {!!toast ? (
+              {toast ? (
                 <div className="mt-3 text-xs text-white/68">{toast}</div>
               ) : null}
             </div>
