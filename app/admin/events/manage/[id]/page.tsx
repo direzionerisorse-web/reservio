@@ -139,6 +139,12 @@ function safeArray(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
 }
 
+function linkedCustomerIdFromMeta(meta: Record<string, unknown> | null | undefined) {
+  const raw = meta?.customer_id;
+  const id = typeof raw === "string" ? raw.trim() : "";
+  return id || null;
+}
+
 function pickTimestamp(input: Record<string, unknown>): string | null {
   return (
     safeString(input.at) ||
@@ -1053,6 +1059,21 @@ export default function EventManageDetailPage() {
     return "new";
   }, [row?.status]);
 
+  const linkedCustomerId = useMemo(
+    () => linkedCustomerIdFromMeta(row?.meta),
+    [row?.meta],
+  );
+
+  const privacyAccepted = useMemo(
+    () => row?.meta?.privacy_consent === true,
+    [row?.meta],
+  );
+
+  const marketingConsent = useMemo(
+    () => row?.meta?.marketing_consent === true,
+    [row?.meta],
+  );
+
   const setInquiryStatus = async (next: InquiryStatusUI) => {
     if (!row?.id || !row.restaurant_id) {
       setErr("Dati scheda non sufficienti per aggiornare lo stato.");
@@ -1376,6 +1397,46 @@ export default function EventManageDetailPage() {
               <div className="w-full max-w-md space-y-3">
                 <div className="rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm text-slate-300">
                   Scheda n. <span className="text-slate-100">{row.id}</span>
+                </div>
+
+                <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-[11px] uppercase tracking-[0.16em] text-slate-400">
+                        Scheda cliente
+                      </div>
+                      <div className="mt-1 text-sm font-semibold text-slate-100">
+                        {linkedCustomerId
+                          ? "Cliente collegato al booking pubblico"
+                          : "Cliente non ancora collegato"}
+                      </div>
+                    </div>
+
+                    {linkedCustomerId ? (
+                      <Link
+                        href={`/admin/customers?customerId=${encodeURIComponent(linkedCustomerId)}`}
+                        className="inline-flex items-center gap-2 rounded-2xl border border-violet-500/30 bg-violet-500/10 px-3 py-2 text-xs font-medium text-violet-100 transition hover:bg-violet-500/15"
+                      >
+                        <ExternalLink className="h-4 w-4" />
+                        Apri cliente
+                      </Link>
+                    ) : null}
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap gap-2 text-xs text-slate-300">
+                    <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5">
+                      Privacy: {privacyAccepted ? "acquisita" : "non tracciata"}
+                    </span>
+                    <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5">
+                      Marketing: {marketingConsent ? "consentito" : "non consentito"}
+                    </span>
+                  </div>
+
+                  {linkedCustomerId ? (
+                    <div className="mt-3 text-xs text-slate-500">
+                      Customer ID: {linkedCustomerId}
+                    </div>
+                  ) : null}
                 </div>
 
                 <div className={`rounded-2xl border p-4 ${servicePanelCls(row)}`}>

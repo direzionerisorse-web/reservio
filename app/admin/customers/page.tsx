@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 import { useRestaurantStore } from "@/lib/store";
 import { supabase } from "@/lib/supabaseClient";
 import {
@@ -281,6 +282,15 @@ function ModernButton({
 }
 
 export default function AdminCustomersPage() {
+  const searchParams = useSearchParams();
+  const deepLinkedCustomerId = searchParams.get("customerId");
+  const deepLinkSourceRaw = (searchParams.get("source") || "").trim().toLowerCase();
+  const deepLinkSource =
+    deepLinkSourceRaw === "event_inquiry" || deepLinkSourceRaw === "reservation"
+      ? deepLinkSourceRaw
+      : null;
+  const didHandleDeepLinkRef = useRef(false);
+
   const restaurantId = useRestaurantStore(
     (s: any) =>
       s?.restaurantId || s?.restaurant_id || s?.selectedRestaurantId || null,
@@ -313,6 +323,10 @@ export default function AdminCustomersPage() {
   );
   const [editingIds, setEditingIds] = useState<Set<string>>(new Set());
   const [editValues, setEditValues] = useState<Record<string, any>>({});
+  const [activeDeepLinkCustomerId, setActiveDeepLinkCustomerId] = useState<string>("");
+  const [activeDeepLinkSource, setActiveDeepLinkSource] = useState<
+    "event_inquiry" | "reservation" | ""
+  >("");
 
   // --------------------------------------------------------
   // Toast helper
@@ -322,7 +336,6 @@ export default function AdminCustomersPage() {
   const addToast = (level: ToastLevel, message: string) => {
     const id = `t_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
-    // local toast state
     setToasts((prev) => [
       ...prev,
       {
@@ -412,6 +425,12 @@ export default function AdminCustomersPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restaurantId]);
 
+  useEffect(() => {
+    didHandleDeepLinkRef.current = false;
+    setActiveDeepLinkCustomerId("");
+    setActiveDeepLinkSource("");
+  }, [deepLinkedCustomerId, deepLinkSource, restaurantId]);
+
   const selectedCustomer = useMemo(
     () => customers.find((c) => c.id === selectedId) || null,
     [customers, selectedId],
@@ -451,6 +470,45 @@ export default function AdminCustomersPage() {
   }, [filteredCustomers, currentPage, pageSize]);
 
   const totalPages = Math.ceil(filteredCustomers.length / pageSize);
+
+  useEffect(() => {
+    if (!deepLinkedCustomerId || didHandleDeepLinkRef.current) return;
+    if (!isUuid(deepLinkedCustomerId)) {
+      didHandleDeepLinkRef.current = true;
+      addToast("error", "Link cliente non valido");
+      return;
+    }
+    if (loading) return;
+    if (!customers.length) return;
+
+    const found = customers.find((c) => c.id === deepLinkedCustomerId);
+    didHandleDeepLinkRef.current = true;
+
+    if (!found) {
+      addToast(
+        "error",
+        "Cliente non trovato in questo locale o non più disponibile",
+      );
+      return;
+    }
+
+    setQuery("");
+    setSelectedLetter("ALL");
+    setFilterMarketing("all");
+    setCurrentPage(1);
+    setSelectedId(found.id);
+    setActiveDeepLinkCustomerId(found.id);
+    setActiveDeepLinkSource(deepLinkSource || "");
+
+    addToast(
+      "info",
+      deepLinkSource === "event_inquiry"
+        ? "Scheda cliente aperta da richiesta evento"
+        : deepLinkSource === "reservation"
+          ? "Scheda cliente aperta da prenotazione"
+          : "Scheda cliente aperta dal collegamento",
+    );
+  }, [customers, deepLinkedCustomerId, deepLinkSource, loading]);
 
   useEffect(() => {
     if (!selectedId && paginatedCustomers.length)
@@ -703,6 +761,18 @@ export default function AdminCustomersPage() {
         "marketing_consent",
       )
     : false;
+
+  const deepLinkBadgeLabel =
+    activeDeepLinkSource === "event_inquiry"
+      ? "Aperto da richiesta evento"
+      : activeDeepLinkSource === "reservation"
+        ? "Aperto da prenotazione"
+        : "Aperto da collegamento";
+
+  const isSelectedFromDeepLink =
+    !!selectedCustomer &&
+    !!activeDeepLinkCustomerId &&
+    selectedCustomer.id === activeDeepLinkCustomerId;
 
   return (
     <div
@@ -1054,6 +1124,20 @@ export default function AdminCustomersPage() {
                       >
                         {formatCreatedIT(selectedCustomer.created_at)}
                       </span>
+                    </div>
+                  ) : null}
+
+                                    {isSelectedFromDeepLink ? (
+                    <div
+                      className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold ${
+                        darkMode
+                          ? "border-amber-500/40 bg-amber-500/10 text-amber-100"
+                          : "border-amber-600/40 bg-amber-100 text-amber-800"
+                      }`}
+                      title={deepLinkBadgeLabel}
+                    >
+                      <Zap className="w-3.5 h-3.5" />
+                      {deepLinkBadgeLabel}
                     </div>
                   ) : null}
                 </div>

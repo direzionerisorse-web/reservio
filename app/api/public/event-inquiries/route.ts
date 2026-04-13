@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { createHash } from "crypto";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { syncPublicCustomer } from "@/lib/customers/public-customer-sync.server";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -33,6 +34,10 @@ type PublicEventInquiryBody = {
   event_id?: unknown;
   message?: unknown;
   notes?: unknown;
+  area_id?: unknown;
+  area?: unknown;
+  privacy_consent?: unknown;
+  marketing_consent?: unknown;
 
   // honeypot
   hp?: unknown;
@@ -228,6 +233,10 @@ export async function POST(req: Request) {
 
     const event_id = pickStr((body as any)?.event_id, 80);
     const message = pickStr((body as any)?.message ?? (body as any)?.notes, LIMITS.messageMax);
+    const area_id = pickStr((body as any)?.area_id, 80);
+    const area = pickStr((body as any)?.area, 120);
+    const privacy_consent = (body as any)?.privacy_consent === true;
+    const marketing_consent = (body as any)?.marketing_consent === true;
 
     const hasPhone = !!phoneDigits && isValidPhoneDigits(phoneDigits);
     const hasEmail = !!emailNorm && isValidEmail(emailNorm);
@@ -238,6 +247,7 @@ export async function POST(req: Request) {
       (!hasPhone && !hasEmail) ||
       (emailNorm ? !isValidEmail(emailNorm) : false) ||
       (phoneDigits ? !isValidPhoneDigits(phoneDigits) : false) ||
+      !privacy_consent ||
       guests_total <= 0 ||
       (preferred_date ? !isValidDateISO(preferred_date) : false) ||
       (preferred_time ? !isValidHHMM(preferred_time) : false);
@@ -266,6 +276,18 @@ export async function POST(req: Request) {
     }
 
     const restaurantId = String((r as any).id);
+
+    const customerSync = await syncPublicCustomer({
+      sb,
+      restaurantId,
+      fullName: full_name,
+      phone: phoneRaw || phoneDigits || null,
+      email: emailNorm,
+      privacyConsent: privacy_consent,
+      marketingConsent: marketing_consent,
+      source: "public_booking_page",
+      clientIp: getClientIp(req) || null,
+    });
 
     // ==================== OPTIONAL EVENT VALIDATION ====================
 
@@ -315,6 +337,13 @@ export async function POST(req: Request) {
     const meta = {
       source: "public",
       slug,
+      privacy_consent,
+      marketing_consent,
+      consent_source: "public_booking_page",
+      area_id: area_id || null,
+      area: area || null,
+      customer_id: customerSync.customerId,
+      customer_sync: customerSync.action,
       duration_ms: Date.now() - startTime,
       received_at: new Date().toISOString(),
       // non mettiamo ip / ua raw per privacy: hai già ip_hash / ua_hash
@@ -354,7 +383,7 @@ export async function POST(req: Request) {
         onConflict: "restaurant_id,dedupe_key",
         ignoreDuplicates: true,
       })
-      .select("id, restaurant_id, event_id, status, created_at")
+      .select("id, restaurant_id, event_id, status, created_at, meta")
       .maybeSingle();
 
     if (upErr) throw upErr;
@@ -366,7 +395,7 @@ export async function POST(req: Request) {
       deduped = true;
       const { data: existing, error: exErr } = await sb
         .from("event_inquiries")
-        .select("id, restaurant_id, event_id, status, created_at")
+        .select("id, restaurant_id, event_id, status, created_at, meta")
         .eq("restaurant_id", restaurantId)
         .eq("dedupe_key", dedupe_key)
         .order("created_at", { ascending: false })
@@ -375,6 +404,33 @@ export async function POST(req: Request) {
 
       if (exErr) throw exErr;
       created = existing || { id: null, restaurant_id: restaurantId };
+    }
+
+    if ((created as any)?.id) {
+      const existingMeta =
+        created && typeof (created as any).meta === "object" && (created as any).meta
+          ? { ...((created as any).meta as Record<string, any>) }
+          : {};
+
+      const mergedMeta = {
+        ...existingMeta,
+        privacy_consent,
+        marketing_consent,
+        consent_source: "public_booking_page",
+        area_id: area_id || null,
+        area: area || null,
+        customer_id: customerSync.customerId,
+        customer_sync: customerSync.action,
+      };
+
+      const { error: metaErr } = await sb
+        .from("event_inquiries")
+        .update({ meta: mergedMeta })
+        .eq("id", String((created as any).id))
+        .eq("restaurant_id", restaurantId);
+
+      if (metaErr) throw metaErr;
+      (created as any).meta = mergedMeta;
     }
 
     // Keep logs low-PII

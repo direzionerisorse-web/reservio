@@ -173,6 +173,13 @@ function hasOperationalSheetLike(input: {
   return status !== "new";
 }
 
+function linkedCustomerIdFromMeta(meta: unknown): string | null {
+  if (!meta || typeof meta !== "object" || Array.isArray(meta)) return null;
+  const raw = (meta as Record<string, unknown>).customer_id;
+  const id = typeof raw === "string" ? raw.trim() : "";
+  return id || null;
+}
+
 async function patchInquiryStatusEnterprise(input: {
   id: string;
   restaurantId: string;
@@ -694,6 +701,7 @@ export default function AdminEventInquiriesPage() {
               const evLabel = ev?.title || ev?.event_type_code || "—";
               const sheetHref = getInquirySheetHref(it);
               const hasSheet = hasOperationalSheetLike(it);
+              const linkedCustomerId = linkedCustomerIdFromMeta(it?.meta);
 
               return (
                 <div
@@ -727,7 +735,7 @@ export default function AdminEventInquiriesPage() {
                       Arrivata: {fmtDT(it.created_at)}
                     </div>
 
-                    <div className="mt-3">
+                    <div className="mt-3 flex flex-wrap gap-2">
                       <Link
                         href={sheetHref}
                         prefetch={false}
@@ -742,6 +750,19 @@ export default function AdminEventInquiriesPage() {
                         <FileText className="w-4 h-4" />
                         {hasSheet ? "Apri scheda" : "Crea scheda"}
                       </Link>
+
+                      {linkedCustomerId ? (
+                        <Link
+                          href={`/admin/customers?customerId=${encodeURIComponent(linkedCustomerId)}`}
+                          prefetch={false}
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-2 rounded-xl border border-violet-500/30 bg-violet-500/10 px-3 py-2 text-xs font-semibold text-violet-100 transition hover:bg-violet-500/15"
+                          title="Apri scheda cliente collegata"
+                        >
+                          <ArrowRight className="w-4 h-4" />
+                          Scheda cliente
+                        </Link>
+                      ) : null}
                     </div>
                   </div>
 
@@ -887,6 +908,15 @@ export default function AdminEventInquiriesPage() {
 
               const sheetHref = getInquirySheetHref(it);
               const hasSheet = hasOperationalSheetLike(it);
+              const linkedCustomerId = linkedCustomerIdFromMeta(it?.meta);
+              const privacyAccepted =
+                it?.meta && typeof it.meta === "object"
+                  ? (it.meta as Record<string, unknown>).privacy_consent === true
+                  : false;
+              const marketingConsent =
+                it?.meta && typeof it.meta === "object"
+                  ? (it.meta as Record<string, unknown>).marketing_consent === true
+                  : false;
 
               return (
                 <>
@@ -918,6 +948,44 @@ export default function AdminEventInquiriesPage() {
                           <ClipboardCheck className="w-5 h-5" />
                           Apri ordine di servizio
                         </Link>
+                      ) : null}
+
+                      {linkedCustomerId ? (
+                        <Link
+                          href={`/admin/customers?customerId=${encodeURIComponent(linkedCustomerId)}`}
+                          prefetch={false}
+                          className="inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-3 border border-violet-500/30 bg-violet-500/10 hover:bg-violet-500/20 text-violet-100"
+                          title="Apri scheda cliente collegata"
+                        >
+                          <ArrowRight className="w-5 h-5" />
+                          Apri scheda cliente
+                        </Link>
+                      ) : null}
+                    </div>
+
+                    <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                      <div className="text-xs text-slate-400 uppercase tracking-[0.18em]">
+                        Scheda cliente
+                      </div>
+
+                      <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-200">
+                        <span className="rounded-full border border-white/10 bg-black/10 px-3 py-1.5">
+                          {linkedCustomerId
+                            ? "Cliente collegato"
+                            : "Cliente non ancora collegato"}
+                        </span>
+                        <span className="rounded-full border border-white/10 bg-black/10 px-3 py-1.5">
+                          Privacy: {privacyAccepted ? "acquisita" : "non tracciata"}
+                        </span>
+                        <span className="rounded-full border border-white/10 bg-black/10 px-3 py-1.5">
+                          Marketing: {marketingConsent ? "consentito" : "non consentito"}
+                        </span>
+                      </div>
+
+                      {linkedCustomerId ? (
+                        <div className="mt-3 text-xs text-slate-500">
+                          Customer ID: {linkedCustomerId}
+                        </div>
                       ) : null}
                     </div>
 

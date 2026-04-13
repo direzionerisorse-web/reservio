@@ -5,6 +5,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { runReservationPostInsert } from "@/lib/reservations/post-insert.server";
+import { syncPublicCustomer } from "@/lib/customers/public-customer-sync.server";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -159,6 +160,14 @@ function getRateLimitKey(req: Request): string {
   return `rl:${ip}`;
 }
 
+function getClientIp(req: Request): string | null {
+  const xff = req.headers.get("x-forwarded-for") || "";
+  const xrip = req.headers.get("x-real-ip") || "";
+  const raw = (xff || xrip || "").trim();
+  if (!raw) return null;
+  return String(raw).split(",")[0]?.trim() || null;
+}
+
 function pruneRateLimitStore(now: number) {
   // Cleanup pigro: evita setInterval a module-scope (serverless friendly)
   for (const [key, entry] of RATE_LIMIT_STORE.entries()) {
@@ -241,6 +250,8 @@ export async function POST(req: Request) {
     const special_requests = body?.special_requests
       ? String(body.special_requests).trim()
       : "";
+    const privacy_consent = body?.privacy_consent === true;
+    const marketing_consent = body?.marketing_consent === true;
 
     // reservation kind / service period (SaaS-safe)
     const reservation_kind_raw = String(
@@ -270,6 +281,7 @@ export async function POST(req: Request) {
     if (!date || !isValidDateISO(date)) errors.push("date_invalid");
     if (!time || !isValidHHMM(time)) errors.push("time_invalid");
     if (pax < 1 || pax > 60) errors.push("pax_invalid");
+    if (!privacy_consent) errors.push("privacy_consent_required");
     if (reservation_kind !== "service" && reservation_kind !== "event")
       errors.push("reservation_kind_invalid");
     if (reservation_kind === "service" && !service_period)
@@ -464,10 +476,23 @@ export async function POST(req: Request) {
       );
     }
 
+    const customerSync = await syncPublicCustomer({
+      sb,
+      restaurantId,
+      fullName: name,
+      phone,
+      email,
+      privacyConsent: privacy_consent,
+      marketingConsent: marketing_consent,
+      source: "public_booking_page",
+      clientIp: getClientIp(req),
+    });
+
     // ==================== INSERT RESERVATION ====================
 
     const insertPayload: any = {
       restaurant_id: restaurantId,
+      customer_id: customerSync.customerId,
       name,
       phone,
       email,
@@ -489,6 +514,10 @@ export async function POST(req: Request) {
         capacity_window: windowCap,
         capacity_effective: effectiveCap,
         request_duration_ms: Date.now() - startTime,
+        privacy_consent,
+        marketing_consent,
+        consent_source: "public_booking_page",
+        customer_sync: customerSync.action,
       },
     };
 
