@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { useRestaurantStore } from "@/lib/store";
@@ -333,7 +333,7 @@ export default function AdminCustomersPage() {
   // --------------------------------------------------------
   type ToastLevel = "success" | "error" | "info" | "warning";
 
-  const addToast = (level: ToastLevel, message: string) => {
+  const addToast = useCallback((level: ToastLevel, message: string) => {
     const id = `t_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
     setToasts((prev) => [
@@ -354,7 +354,7 @@ export default function AdminCustomersPage() {
         new CustomEvent("reservio:notify", { detail: { level, message } }),
       );
     }
-  };
+  }, []);
 
   const areaNameById = useMemo(() => {
     const m = new Map<string, string>();
@@ -508,7 +508,7 @@ export default function AdminCustomersPage() {
           ? "Scheda cliente aperta da prenotazione"
           : "Scheda cliente aperta dal collegamento",
     );
-  }, [customers, deepLinkedCustomerId, deepLinkSource, loading]);
+  }, [customers, deepLinkedCustomerId, deepLinkSource, loading, addToast]);
 
   useEffect(() => {
     if (!selectedId && paginatedCustomers.length)
