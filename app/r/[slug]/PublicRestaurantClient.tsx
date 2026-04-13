@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 
@@ -256,7 +256,8 @@ const T: Record<Lang, Record<string, string>> = {
     privacyTitle: "Privacidad y consentimiento",
     privacyConsent:
       "Declaro haber leído la política de privacidad y autorizo el tratamiento de mis datos para gestionar la reserva o la solicitud del evento.",
-    privacyRequired: "Debes aceptar el consentimiento de privacidad para continuar.",
+    privacyRequired:
+      "Debes aceptar el consentimiento de privacidad para continuar.",
     privacyLinkLabel: "Política de privacidad",
     finalStepTitle: "Último paso",
     finalStepHint:
@@ -337,7 +338,8 @@ const T: Record<Lang, Record<string, string>> = {
     privacyTitle: "Confidentialité et consentement",
     privacyConsent:
       "Je déclare avoir lu la politique de confidentialité et j’autorise le traitement de mes données pour la gestion de la réservation ou de la demande d’événement.",
-    privacyRequired: "Vous devez accepter le consentement de confidentialité pour continuer.",
+    privacyRequired:
+      "Vous devez accepter le consentement de confidentialité pour continuer.",
     privacyLinkLabel: "Politique de confidentialité",
     finalStepTitle: "Dernière étape",
     finalStepHint:
@@ -418,7 +420,8 @@ const T: Record<Lang, Record<string, string>> = {
     privacyTitle: "Datenschutz und Einwilligung",
     privacyConsent:
       "Ich bestätige, die Datenschutzerklärung gelesen zu haben und stimme der Verarbeitung meiner Daten zur Verwaltung der Reservierung oder Eventanfrage zu.",
-    privacyRequired: "Du musst der Datenschutzeinwilligung zustimmen, um fortzufahren.",
+    privacyRequired:
+      "Du musst der Datenschutzeinwilligung zustimmen, um fortzufahren.",
     privacyLinkLabel: "Datenschutzerklärung",
     finalStepTitle: "Letzter Schritt",
     finalStepHint:
@@ -499,7 +502,8 @@ const T: Record<Lang, Record<string, string>> = {
     privacyTitle: "Privacidade e consentimento",
     privacyConsent:
       "Declaro que li a política de privacidade e autorizo o tratamento dos meus dados para gerenciar a reserva ou o pedido do evento.",
-    privacyRequired: "Você precisa aceitar o consentimento de privacidade para continuar.",
+    privacyRequired:
+      "Você precisa aceitar o consentimento de privacidade para continuar.",
     privacyLinkLabel: "Política de privacidade",
     finalStepTitle: "Último passo",
     finalStepHint:
@@ -580,7 +584,7 @@ function WepaxWordmark({ compact = false }: { compact?: boolean }) {
     <div className={cn("flex items-center", compact ? "gap-2.5" : "gap-3")}>
       <div
         className={cn(
-          "relative overflow-hidden rounded-full border border-white/14 bg-[linear-gradient(180deg,rgba(255,255,255,0.10),rgba(255,255,255,0.02))]",
+          "relative overflow-hidden rounded-full border border-white/12 bg-white/[0.05]",
           compact ? "h-8 w-8" : "h-9 w-9",
         )}
       >
@@ -639,6 +643,142 @@ function WepaxWordmark({ compact = false }: { compact?: boolean }) {
           Hospitality OS
         </div>
       </div>
+    </div>
+  );
+}
+
+function SectionIntro({
+  eyebrow,
+  title,
+  body,
+  align = "left",
+}: {
+  eyebrow?: string;
+  title: string;
+  body?: string;
+  align?: "left" | "center";
+}) {
+  return (
+    <div className={cn(align === "center" ? "text-center" : "text-left")}>
+      {eyebrow ? (
+        <div className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/38">
+          {eyebrow}
+        </div>
+      ) : null}
+      <h2 className="mt-2 text-[1.7rem] font-semibold tracking-tight text-white sm:text-[2rem]">
+        {title}
+      </h2>
+      {body ? (
+        <p className="mt-3 max-w-2xl text-sm leading-7 text-white/58">
+          {body}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function inputClass() {
+  return "h-14 w-full rounded-[1rem] bg-white/[0.045] px-4 text-[15px] text-white/92 outline-none transition placeholder:text-white/28 focus:bg-white/[0.065] focus:ring-2 focus:ring-white/8";
+}
+
+function textareaClass() {
+  return "w-full resize-none rounded-[1rem] bg-white/[0.045] px-4 py-3.5 text-[15px] text-white/92 outline-none transition placeholder:text-white/28 focus:bg-white/[0.065] focus:ring-2 focus:ring-white/8";
+}
+
+function formLabelClass() {
+  return "mb-2 block text-[10px] font-semibold uppercase tracking-[0.24em] text-white/42";
+}
+
+function areaAccent(index: number) {
+  const presets = [
+    {
+      bg: "bg-cyan-400/[0.12]",
+      text: "text-cyan-50",
+      dot: "bg-cyan-300",
+    },
+    {
+      bg: "bg-violet-400/[0.12]",
+      text: "text-violet-50",
+      dot: "bg-violet-300",
+    },
+    {
+      bg: "bg-amber-400/[0.12]",
+      text: "text-amber-50",
+      dot: "bg-amber-300",
+    },
+    {
+      bg: "bg-emerald-400/[0.12]",
+      text: "text-emerald-50",
+      dot: "bg-emerald-300",
+    },
+  ];
+  return presets[index % presets.length];
+}
+
+function isPublicArea(area: PublicArea) {
+  return area.public_visible !== false;
+}
+
+function CounterRow({
+  label,
+  hint,
+  value,
+  onMinus,
+  onPlus,
+}: {
+  label: string;
+  hint: string;
+  value: number;
+  onMinus: () => void;
+  onPlus: () => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4 rounded-[1rem] bg-white/[0.03] px-4 py-4">
+      <div>
+        <div className="text-sm font-semibold text-white/90">{label}</div>
+        <div className="mt-1 text-xs text-white/44">{hint}</div>
+      </div>
+
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={onMinus}
+          className="grid h-10 w-10 place-items-center rounded-full bg-white/[0.06] transition hover:bg-white/[0.10]"
+        >
+          <Minus className="h-3.5 w-3.5" />
+        </button>
+        <div className="w-8 text-center text-lg font-semibold text-white">
+          {value}
+        </div>
+        <button
+          type="button"
+          onClick={onPlus}
+          className="grid h-10 w-10 place-items-center rounded-full bg-white/[0.06] transition hover:bg-white/[0.10]"
+        >
+          <Plus className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function UtilityCard({
+  icon,
+  title,
+  body,
+  action,
+}: {
+  icon: ReactNode;
+  title: string;
+  body: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="rounded-[1.2rem] bg-white/[0.025] p-4 sm:p-5">
+      <div className="flex items-center gap-2 text-white/68">{icon}</div>
+      <div className="mt-3 text-sm font-semibold text-white/90">{title}</div>
+      <div className="mt-2 text-sm leading-6 text-white/58">{body}</div>
+      {action ? <div className="mt-4">{action}</div> : null}
     </div>
   );
 }
@@ -742,112 +882,6 @@ function pickString(...vals: any[]): string {
   return "";
 }
 
-function areaAccent(index: number) {
-  const presets = [
-    {
-      ring: "ring-cyan-300/45",
-      border: "border-cyan-300/20",
-      bg: "bg-cyan-400/[0.12]",
-      text: "text-cyan-50",
-      dot: "bg-cyan-300",
-    },
-    {
-      ring: "ring-violet-300/45",
-      border: "border-violet-300/20",
-      bg: "bg-violet-400/[0.12]",
-      text: "text-violet-50",
-      dot: "bg-violet-300",
-    },
-    {
-      ring: "ring-amber-300/45",
-      border: "border-amber-300/20",
-      bg: "bg-amber-400/[0.12]",
-      text: "text-amber-50",
-      dot: "bg-amber-300",
-    },
-    {
-      ring: "ring-emerald-300/45",
-      border: "border-emerald-300/20",
-      bg: "bg-emerald-400/[0.12]",
-      text: "text-emerald-50",
-      dot: "bg-emerald-300",
-    },
-  ];
-  return presets[index % presets.length];
-}
-
-function sectionEyebrowClass() {
-  return "text-[10px] font-semibold uppercase tracking-[0.24em] text-white/40";
-}
-
-function formLabelClass() {
-  return "mb-2 block text-[10px] font-semibold uppercase tracking-[0.24em] text-white/46";
-}
-
-function inputClass() {
-  return "h-13 w-full rounded-[1.05rem] border border-white/8 bg-white/[0.035] px-4 text-[15px] text-white/92 outline-none transition placeholder:text-white/28 focus:border-white/14 focus:bg-white/[0.05] focus:ring-2 focus:ring-white/8 sm:h-14";
-}
-
-function textareaClass() {
-  return "w-full resize-none rounded-[1.05rem] border border-white/8 bg-white/[0.035] px-4 py-3 text-[15px] text-white/92 outline-none transition placeholder:text-white/28 focus:border-white/14 focus:bg-white/[0.05] focus:ring-2 focus:ring-white/8";
-}
-
-function isPublicArea(area: PublicArea) {
-  return area.public_visible !== false;
-}
-
-function StepShell({
-  number,
-  title,
-  subtitle,
-  children,
-}: {
-  number: string;
-  title: string;
-  subtitle?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="rounded-[1.35rem] border border-white/7 bg-[linear-gradient(180deg,rgba(255,255,255,0.045),rgba(255,255,255,0.02))] p-4 sm:p-5 lg:p-6">
-      <div className="flex items-start gap-4">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.05] text-[11px] font-semibold tracking-[0.18em] text-white/72">
-          {number}
-        </div>
-        <div className="min-w-0 flex-1">
-          <h3 className="text-[1.05rem] font-semibold tracking-tight text-white sm:text-[1.1rem]">
-            {title}
-          </h3>
-          {subtitle ? (
-            <p className="mt-1 text-sm leading-6 text-white/56">{subtitle}</p>
-          ) : null}
-          <div className="mt-4">{children}</div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function InfoCard({
-  icon,
-  title,
-  body,
-  action,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  body: string;
-  action?: React.ReactNode;
-}) {
-  return (
-    <div className="rounded-[1.2rem] border border-white/6 bg-white/[0.025] p-4 sm:p-5">
-      <div className="flex items-center gap-2 text-white/72">{icon}</div>
-      <div className="mt-3 text-sm font-semibold text-white/92">{title}</div>
-      <div className="mt-2 text-sm leading-6 text-white/62">{body}</div>
-      {action ? <div className="mt-4">{action}</div> : null}
-    </div>
-  );
-}
-
 export default function PublicRestaurantClient({ slug }: { slug: string }) {
   const [lang, setLang] = useState<Lang>("it");
   const t = T[lang];
@@ -859,7 +893,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
   const [loadingAreas, setLoadingAreas] = useState(false);
   const [areaId, setAreaId] = useState("");
 
-  const [loadingAvail, setLoadingAvail] = useState(false);
+  const [, setLoadingAvail] = useState(false);
   const [availability, setAvailability] = useState<AvailabilityResponse | null>(
     null,
   );
@@ -885,6 +919,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
   const [notes, setNotes] = useState("");
   const [consentPrivacy, setConsentPrivacy] = useState(false);
   const [consentMarketing, setConsentMarketing] = useState(false);
+
   const [honeypot, setHoneypot] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
@@ -1342,7 +1377,8 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
   );
 
   const shareBody = useMemo(() => {
-    const qr = bookingMode === "service" ? buildCheckinQrLink(success?.id) : null;
+    const qr =
+      bookingMode === "service" ? buildCheckinQrLink(success?.id) : null;
     return (
       `Ciao!\n` +
       `Ho appena inviato una richiesta per ${effectiveName}.\n` +
@@ -1404,7 +1440,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
 
       {showRecap ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/72 px-4 backdrop-blur-md">
-          <div className="relative max-h-[90vh] w-full max-w-2xl overflow-auto rounded-[1.6rem] border border-white/10 bg-[linear-gradient(180deg,rgba(16,20,29,0.98),rgba(8,11,19,0.98))] p-5 shadow-[0_34px_120px_rgba(0,0,0,0.58)] sm:p-8">
+          <div className="relative max-h-[90vh] w-full max-w-2xl overflow-auto rounded-[1.8rem] bg-[linear-gradient(180deg,rgba(16,20,29,0.98),rgba(8,11,19,0.98))] p-5 shadow-[0_34px_120px_rgba(0,0,0,0.58)] sm:p-8">
             <button
               onClick={() => setShowRecap(false)}
               className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full bg-white/[0.05] transition hover:bg-white/[0.09]"
@@ -1426,7 +1462,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
               </p>
             </div>
 
-            <div className="rounded-[1.25rem] border border-white/7 bg-white/[0.03] p-4 sm:p-5">
+            <div className="rounded-[1.35rem] bg-white/[0.03] p-4 sm:p-5">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-[1rem] bg-black/20 px-4 py-3">
                   <div className="text-[11px] uppercase tracking-[0.22em] text-white/42">
@@ -1489,7 +1525,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
               </div>
             </div>
 
-            <div className="mt-5 rounded-[1.25rem] border border-white/7 bg-white/[0.03] p-4 sm:p-5">
+            <div className="mt-5 rounded-[1.35rem] bg-white/[0.03] p-4 sm:p-5">
               <div className="text-sm font-semibold text-white/92">
                 {t.notifyTitle}
               </div>
@@ -1541,7 +1577,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                   }
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex h-12 items-center justify-center gap-2 rounded-[1rem] bg-[linear-gradient(180deg,rgba(255,255,255,0.10),rgba(255,255,255,0.04))] px-4 text-sm font-semibold text-white transition hover:bg-[linear-gradient(180deg,rgba(255,255,255,0.14),rgba(255,255,255,0.06))]"
+                  className="inline-flex h-12 items-center justify-center gap-2 rounded-[1rem] bg-white/[0.08] px-4 text-sm font-semibold text-white transition hover:bg-white/[0.12]"
                   onClick={(e) => {
                     const hasPhone = !!(
                       restaurant?.phone &&
@@ -1622,13 +1658,13 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
         </div>
       ) : null}
 
-      <header className="relative z-10 border-b border-white/8 bg-black/20 backdrop-blur-2xl">
-        <div className="mx-auto flex max-w-[1040px] items-center justify-between px-4 py-3 sm:px-6">
+      <header className="relative z-10 bg-black/18 backdrop-blur-2xl">
+        <div className="mx-auto flex max-w-[1160px] items-center justify-between px-4 py-3 sm:px-6">
           <WepaxWordmark />
           <select
             value={lang}
             onChange={(e) => setLang(e.target.value as Lang)}
-            className="h-10 rounded-full border border-white/8 bg-white/[0.04] px-3 text-xs text-white/90 outline-none transition hover:bg-white/[0.06] sm:h-11 sm:px-4 sm:text-sm"
+            className="h-10 rounded-full bg-white/[0.04] px-3 text-xs text-white/90 outline-none transition hover:bg-white/[0.06] sm:h-11 sm:px-4 sm:text-sm"
           >
             {LANGS.map((l) => (
               <option key={l.key} value={l.key}>
@@ -1639,23 +1675,23 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-[1040px] px-4 pb-14 pt-6 sm:px-6 sm:pt-8">
-        <section className="relative overflow-hidden rounded-[1.8rem] border border-white/8 bg-[linear-gradient(180deg,rgba(255,255,255,0.045),rgba(255,255,255,0.015))]">
+      <main className="relative z-10 mx-auto max-w-[1160px] px-4 pb-14 pt-6 sm:px-6 sm:pt-8">
+        <section className="relative overflow-hidden rounded-[2rem] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0.015))]">
           {restaurant?.cover_url ? (
-            <div className="absolute inset-0 opacity-[0.18]" style={coverStyle} />
+            <div className="absolute inset-0 opacity-[0.16]" style={coverStyle} />
           ) : null}
-          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,12,18,0.38),rgba(8,12,18,0.86))]" />
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,12,18,0.34),rgba(8,12,18,0.84))]" />
 
           <div className="relative z-10 px-5 py-8 sm:px-8 sm:py-10 lg:px-10 lg:py-12">
-            <div className="mx-auto max-w-[760px] text-center">
-              <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/20 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-white/68">
+            <div className="mx-auto max-w-[800px] text-center">
+              <div className="inline-flex items-center gap-2 rounded-full bg-black/20 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-white/68">
                 <Sparkles className="h-3.5 w-3.5 text-white/60" />
                 {t.heroEyebrow}
               </div>
 
               {restaurant?.logo_url ? (
-                <div className="mx-auto mt-5 flex justify-center">
-                  <div className="relative h-[110px] w-full max-w-[360px] overflow-hidden rounded-[1.2rem] border border-white/10 bg-white/[0.04] sm:h-[130px]">
+                <div className="mx-auto mt-6 flex justify-center">
+                  <div className="relative h-[110px] w-full max-w-[360px] overflow-hidden rounded-[1.25rem] bg-white/[0.04] sm:h-[132px]">
                     <Image
                       src={restaurant.logo_url}
                       alt={`${restaurant.name} logo`}
@@ -1676,27 +1712,27 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
               ) : null}
 
               <h1
-                className="mt-5 text-[2.35rem] font-semibold leading-[0.98] tracking-tight text-white sm:text-[3rem] lg:text-[3.5rem]"
+                className="mt-5 text-[2.5rem] font-semibold leading-[0.98] tracking-tight text-white sm:text-[3.2rem] lg:text-[3.9rem]"
                 style={brandNameStyle}
               >
                 {effectiveName}
               </h1>
 
-              <p className="mt-4 text-[15px] leading-7 text-white/66 sm:text-[16px]">
+              <p className="mx-auto mt-4 max-w-[700px] text-[15px] leading-7 text-white/66 sm:text-[16px]">
                 {tagline || restaurant?.public_hours_note || t.heroBody}
               </p>
 
               <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
-                <span className="inline-flex items-center rounded-full border border-white/8 bg-white/[0.05] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/70">
+                <span className="inline-flex items-center rounded-full bg-white/[0.05] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/72">
                   {modeBadge}
                 </span>
                 {venueType ? (
-                  <span className="inline-flex items-center rounded-full border border-white/8 bg-white/[0.05] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/58">
+                  <span className="inline-flex items-center rounded-full bg-white/[0.05] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/58">
                     {venueType}
                   </span>
                 ) : null}
                 {restaurant?.public_hours_note ? (
-                  <span className="inline-flex items-center rounded-full border border-white/8 bg-white/[0.05] px-3 py-1.5 text-[11px] font-medium text-white/62">
+                  <span className="inline-flex items-center rounded-full bg-white/[0.05] px-3 py-1.5 text-[11px] font-medium text-white/62">
                     {restaurant.public_hours_note}
                   </span>
                 ) : null}
@@ -1705,105 +1741,75 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
           </div>
         </section>
 
-        <section className="mt-6 rounded-[1.8rem] border border-white/8 bg-[linear-gradient(180deg,rgba(255,255,255,0.055),rgba(255,255,255,0.02))] shadow-[0_28px_90px_rgba(0,0,0,0.34)]">
-          <div className="px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
-            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/6 pb-5 sm:pb-6">
-              <div className="max-w-3xl">
-                <div className={sectionEyebrowClass()}>{t.reservationFlow}</div>
-                <h2 className="mt-3 text-[2rem] font-semibold tracking-tight text-white sm:text-[2.4rem]">
-                  {bookingMode === "event" ? t.quoteBannerTitle : t.book}
-                </h2>
-                <p className="mt-3 max-w-2xl text-[15px] leading-7 text-white/60">
-                  {t.reservationFlowBody}
-                </p>
-              </div>
+        <section className="mt-6 rounded-[2rem] bg-[linear-gradient(180deg,rgba(255,255,255,0.045),rgba(255,255,255,0.018))] px-4 py-5 shadow-[0_28px_90px_rgba(0,0,0,0.34)] sm:px-6 sm:py-6 lg:px-8 lg:py-8">
+          <div className="grid gap-8 lg:grid-cols-[1fr_320px] lg:gap-10">
+            <div className="min-w-0">
+              <SectionIntro
+                eyebrow={t.reservationFlow}
+                title={bookingMode === "event" ? t.quoteBannerTitle : t.book}
+                body={t.reservationFlowBody}
+              />
 
-              <div className="flex flex-wrap items-center gap-2">
-                {loadingAvail ? (
-                  <div className="inline-flex items-center gap-2 rounded-full border border-white/8 bg-white/[0.045] px-3 py-2 text-xs text-white/56">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    {t.loadingTimes}
-                  </div>
-                ) : null}
-                {selectedSlot && bookingMode === "service" ? (
-                  <div className="inline-flex items-center gap-2 rounded-full border border-cyan-300/28 bg-cyan-400/[0.10] px-3 py-2 text-xs font-medium text-cyan-50">
-                    <Clock3 className="h-3.5 w-3.5" />
-                    {selectedSlot.remaining > 0
-                      ? `${selectedSlot.remaining} ${t.slotRemaining}`
-                      : t.slotFull}
-                  </div>
-                ) : null}
-              </div>
-            </div>
-
-            {error ? (
-              <div className="mt-5 flex gap-3 rounded-[1rem] border border-red-400/18 bg-red-400/[0.08] p-4 text-sm text-red-100">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{error}</span>
-              </div>
-            ) : null}
-
-            <div className="mt-6 space-y-5 sm:space-y-6">
-              <StepShell
-                number="01"
-                title={t.bookingType}
-                subtitle={t.booking === t.book ? t.reservationFlowBody : t.heroBody}
-              >
-                <div className="grid gap-3 md:grid-cols-2">
-                  <button
-                    type="button"
-                    onClick={() => setBookingMode("service")}
-                    className={cn(
-                      "group rounded-[1.15rem] border px-4 py-4 text-left transition sm:px-5 sm:py-5",
-                      bookingMode === "service"
-                        ? "border-cyan-300/28 bg-cyan-400/[0.12] text-cyan-50 ring-1 ring-cyan-300/35"
-                        : "border-white/8 bg-white/[0.03] text-white/86 hover:bg-white/[0.05]",
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-4">
-                      <div>
-                        <div className="text-[1rem] font-semibold">
-                          {t.bookingReservation}
-                        </div>
-                        <div className="mt-1 text-sm leading-6 text-white/54">
-                          Tavolo confermabile in un flusso rapido e chiaro.
-                        </div>
-                      </div>
-                      <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-white/34 transition group-hover:text-white/58" />
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setBookingMode("event")}
-                    className={cn(
-                      "group rounded-[1.15rem] border px-4 py-4 text-left transition sm:px-5 sm:py-5",
-                      bookingMode === "event"
-                        ? "border-violet-300/28 bg-violet-400/[0.12] text-violet-50 ring-1 ring-violet-300/35"
-                        : "border-white/8 bg-white/[0.03] text-white/86 hover:bg-white/[0.05]",
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-4">
-                      <div>
-                        <div className="text-[1rem] font-semibold">
-                          {t.bookingEvent}
-                        </div>
-                        <div className="mt-1 text-sm leading-6 text-white/54">
-                          Richiesta dedicata con preventivo e conferma del locale.
-                        </div>
-                      </div>
-                      <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-white/34 transition group-hover:text-white/58" />
-                    </div>
-                  </button>
+              {error ? (
+                <div className="mt-5 flex gap-3 rounded-[1rem] bg-red-400/[0.08] p-4 text-sm text-red-100">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{error}</span>
                 </div>
-              </StepShell>
+              ) : null}
 
-              <StepShell
-                number="02"
-                title={`${t.pickDate} · ${t.pickTime}`}
-                subtitle="Scegli prima il giorno, poi il momento del servizio e infine l'orario."
-              >
-                <div className="grid gap-4 lg:grid-cols-[1.05fr_0.95fr]">
+              <div className="mt-8 space-y-8">
+                <section>
+                  <div className={formLabelClass()}>{t.bookingType}</div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      onClick={() => setBookingMode("service")}
+                      className={cn(
+                        "rounded-[1.1rem] px-4 py-4 text-left transition",
+                        bookingMode === "service"
+                          ? "bg-cyan-400/[0.12] text-cyan-50"
+                          : "bg-white/[0.03] text-white/86 hover:bg-white/[0.05]",
+                      )}
+                    >
+                      <div className="flex items-start justify-between gap-4">
+                        <div>
+                          <div className="text-[1rem] font-semibold">
+                            {t.bookingReservation}
+                          </div>
+                          <div className="mt-1 text-sm leading-6 text-white/54">
+                            Tavolo, data, orario e conferma.
+                          </div>
+                        </div>
+                        <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-white/34" />
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setBookingMode("event")}
+                      className={cn(
+                        "rounded-[1.1rem] px-4 py-4 text-left transition",
+                        bookingMode === "event"
+                          ? "bg-violet-400/[0.12] text-violet-50"
+                          : "bg-white/[0.03] text-white/86 hover:bg-white/[0.05]",
+                      )}
+                    >
+                      <div className="flex items-start justify-between gap-4">
+                        <div>
+                          <div className="text-[1rem] font-semibold">
+                            {t.bookingEvent}
+                          </div>
+                          <div className="mt-1 text-sm leading-6 text-white/54">
+                            Evento, preventivo e ricontatto.
+                          </div>
+                        </div>
+                        <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-white/34" />
+                      </div>
+                    </button>
+                  </div>
+                </section>
+
+                <section className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
                   <div className="space-y-4">
                     <div>
                       <label className={formLabelClass()}>{t.pickDate}</label>
@@ -1828,10 +1834,10 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                             type="button"
                             onClick={() => setServicePeriod("lunch")}
                             className={cn(
-                              "h-12 rounded-full border text-sm font-semibold transition",
+                              "h-12 rounded-full text-sm font-semibold transition",
                               servicePeriod === "lunch"
-                                ? "border-cyan-300/28 bg-cyan-400/[0.12] text-cyan-50 ring-1 ring-cyan-300/35"
-                                : "border-white/8 bg-white/[0.03] text-white/74 hover:bg-white/[0.05]",
+                                ? "bg-cyan-400/[0.12] text-cyan-50"
+                                : "bg-white/[0.03] text-white/74 hover:bg-white/[0.05]",
                             )}
                           >
                             {t.lunch}
@@ -1841,22 +1847,24 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                             type="button"
                             onClick={() => setServicePeriod("dinner")}
                             className={cn(
-                              "h-12 rounded-full border text-sm font-semibold transition",
+                              "h-12 rounded-full text-sm font-semibold transition",
                               servicePeriod === "dinner"
-                                ? "border-cyan-300/28 bg-cyan-400/[0.12] text-cyan-50 ring-1 ring-cyan-300/35"
-                                : "border-white/8 bg-white/[0.03] text-white/74 hover:bg-white/[0.05]",
+                                ? "bg-cyan-400/[0.12] text-cyan-50"
+                                : "bg-white/[0.03] text-white/74 hover:bg-white/[0.05]",
                             )}
                           >
                             {t.dinner}
                           </button>
                         </div>
                       ) : (
-                        <div className="rounded-[1.05rem] border border-white/8 bg-white/[0.03] px-4 py-4">
+                        <div className="rounded-[1rem] bg-white/[0.03] px-4 py-4">
                           <div className="text-sm font-semibold text-white/92">
                             {eventRequestLabel}
                           </div>
                           <div className="mt-1 text-xs text-white/56">
-                            {eventTypeText?.trim() ? t.selected : t.quoteBannerHint}
+                            {eventTypeText?.trim()
+                              ? t.selected
+                              : t.quoteBannerHint}
                           </div>
                         </div>
                       )}
@@ -1867,14 +1875,14 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                     <label className={formLabelClass()}>{t.pickTime}</label>
 
                     {availability?.closed ? (
-                      <div className="rounded-[1.05rem] border border-orange-300/16 bg-orange-300/[0.09] p-4 text-sm text-orange-100/90">
+                      <div className="rounded-[1rem] bg-orange-300/[0.09] p-4 text-sm text-orange-100/90">
                         {t.closed}
                       </div>
                     ) : null}
 
                     {!availability?.closed &&
                     (availability?.slots?.length || 0) === 0 ? (
-                      <div className="rounded-[1.05rem] border border-orange-300/16 bg-orange-300/[0.09] p-4 text-sm text-orange-100/90">
+                      <div className="rounded-[1rem] bg-orange-300/[0.09] p-4 text-sm text-orange-100/90">
                         {t.noSlots}
                       </div>
                     ) : null}
@@ -1893,10 +1901,10 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                               onClick={() => setTime(s.time)}
                               disabled={disabled}
                               className={cn(
-                                "rounded-[1rem] border px-3 py-3 text-left transition",
+                                "rounded-[1rem] px-3 py-3 text-left transition",
                                 active
-                                  ? "border-cyan-300/28 bg-cyan-400/[0.12] text-cyan-50 ring-1 ring-cyan-300/35"
-                                  : "border-white/8 bg-white/[0.03] text-white/82 hover:bg-white/[0.05]",
+                                  ? "bg-cyan-400/[0.12] text-cyan-50"
+                                  : "bg-white/[0.03] text-white/82 hover:bg-white/[0.05]",
                                 disabled && "cursor-not-allowed opacity-35",
                               )}
                               title={disabled ? t.notEnough : ""}
@@ -1921,227 +1929,177 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                       </div>
                     ) : null}
                   </div>
-                </div>
-              </StepShell>
+                </section>
 
-              <StepShell
-                number="03"
-                title={t.people}
-                subtitle="Un conteggio pulito, con adulti e bambini separati e totale sempre visibile."
-              >
-                <div className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
-                  <div className="grid gap-3">
-                    <div className="rounded-[1.15rem] border border-white/8 bg-white/[0.03] p-4 sm:p-5">
-                      <div className="flex items-center justify-between gap-4">
-                        <div>
-                          <div className="text-sm font-semibold text-white/92">
-                            {t.adults}
-                          </div>
-                          <div className="mt-1 text-xs text-white/52">
-                            {bookingMode === "event"
-                              ? "Partecipanti principali"
-                              : "Ospiti al tavolo"}
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <button
-                            type="button"
-                            onClick={() => setAdults((v) => Math.max(1, (v || 0) - 1))}
-                            className="grid h-10 w-10 place-items-center rounded-full border border-white/8 bg-white/[0.05] transition hover:bg-white/[0.09]"
-                          >
-                            <Minus className="h-3.5 w-3.5" />
-                          </button>
-                          <div className="w-8 text-center text-lg font-semibold text-white">
-                            {adults}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setAdults((v) => Math.min(50, (v || 0) + 1))}
-                            className="grid h-10 w-10 place-items-center rounded-full border border-white/8 bg-white/[0.05] transition hover:bg-white/[0.09]"
-                          >
-                            <Plus className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      </div>
+                <section>
+                  <div className={formLabelClass()}>{t.people}</div>
+
+                  <div className="grid gap-4 lg:grid-cols-[1fr_180px]">
+                    <div className="space-y-3">
+                      <CounterRow
+                        label={t.adults}
+                        hint={
+                          bookingMode === "event"
+                            ? "Partecipanti principali"
+                            : "Ospiti al tavolo"
+                        }
+                        value={adults}
+                        onMinus={() =>
+                          setAdults((v) => Math.max(1, (v || 0) - 1))
+                        }
+                        onPlus={() =>
+                          setAdults((v) => Math.min(50, (v || 0) + 1))
+                        }
+                      />
+
+                      <CounterRow
+                        label={t.children}
+                        hint="Bambini inclusi nella richiesta"
+                        value={children}
+                        onMinus={() =>
+                          setChildren((v) => Math.max(0, (v || 0) - 1))
+                        }
+                        onPlus={() =>
+                          setChildren((v) => Math.min(50, (v || 0) + 1))
+                        }
+                      />
                     </div>
 
-                    <div className="rounded-[1.15rem] border border-white/8 bg-white/[0.03] p-4 sm:p-5">
-                      <div className="flex items-center justify-between gap-4">
-                        <div>
-                          <div className="text-sm font-semibold text-white/92">
-                            {t.children}
-                          </div>
-                          <div className="mt-1 text-xs text-white/52">
-                            Bambini inclusi nella richiesta
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setChildren((v) => Math.max(0, (v || 0) - 1))
-                            }
-                            className="grid h-10 w-10 place-items-center rounded-full border border-white/8 bg-white/[0.05] transition hover:bg-white/[0.09]"
-                          >
-                            <Minus className="h-3.5 w-3.5" />
-                          </button>
-                          <div className="w-8 text-center text-lg font-semibold text-white">
-                            {children}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setChildren((v) => Math.min(50, (v || 0) + 1))
-                            }
-                            className="grid h-10 w-10 place-items-center rounded-full border border-white/8 bg-white/[0.05] transition hover:bg-white/[0.09]"
-                          >
-                            <Plus className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
+                    <div className="rounded-[1.2rem] bg-white/[0.03] px-6 py-5 text-center">
+                      <div className="text-[10px] uppercase tracking-[0.24em] text-white/38">
+                        {t.total}
+                      </div>
+                      <div className="mt-2 text-5xl font-semibold tracking-tight text-white">
+                        {pax}
+                      </div>
+                      <div className="mt-2 text-xs leading-5 text-white/48">
+                        {bookingMode === "event"
+                          ? "Partecipanti indicativi"
+                          : "Coperti richiesti"}
                       </div>
                     </div>
                   </div>
+                </section>
 
-                  <div className="rounded-[1.25rem] border border-white/8 bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.02))] p-5">
-                    <div className={sectionEyebrowClass()}>{t.total}</div>
-                    <div className="mt-3 text-5xl font-semibold tracking-tight text-white">
-                      {pax}
+                <section>
+                  <div className={formLabelClass()}>{t.area}</div>
+
+                  {loadingAreas ? (
+                    <div className="flex items-center gap-2 text-sm text-white/50">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Loading…
                     </div>
-                    <div className="mt-3 text-sm leading-6 text-white/60">
+                  ) : selectableAreas.length === 0 ? (
+                    <div className="rounded-[1rem] bg-white/[0.03] p-4 text-sm text-white/56">
                       {bookingMode === "event"
-                        ? "Numero complessivo indicativo per la richiesta evento."
-                        : "Numero complessivo previsto per questa prenotazione."}
+                        ? "Nessuna area pubblica disponibile."
+                        : "Nessuna area configurata."}
                     </div>
-                  </div>
-                </div>
-              </StepShell>
+                  ) : (
+                    <div className="flex flex-wrap gap-2.5">
+                      {selectableAreas.map((a, idx) => {
+                        const acc = areaAccent(idx);
+                        const active = areaId === a.id;
 
-              <StepShell
-                number="04"
-                title={t.area}
-                subtitle="Mostriamo solo le aree pubbliche reali configurate dal locale."
-              >
-                {loadingAreas ? (
-                  <div className="flex items-center gap-2 text-sm text-white/50">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Loading…
-                  </div>
-                ) : selectableAreas.length === 0 ? (
-                  <div className="rounded-[1.05rem] border border-white/8 bg-white/[0.03] p-4 text-sm text-white/56">
-                    {bookingMode === "event"
-                      ? "Nessuna area pubblica disponibile."
-                      : "Nessuna area configurata."}
-                  </div>
-                ) : (
-                  <div className="flex flex-wrap gap-2.5">
-                    {selectableAreas.map((a, idx) => {
-                      const acc = areaAccent(idx);
-                      const active = areaId === a.id;
+                        return (
+                          <button
+                            key={a.id}
+                            type="button"
+                            onClick={() => setAreaId(a.id)}
+                            className={cn(
+                              "inline-flex min-h-[42px] items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition",
+                              active
+                                ? `${acc.bg} ${acc.text}`
+                                : "bg-white/[0.03] text-white/76 hover:bg-white/[0.05]",
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                "h-2 w-2 rounded-full",
+                                active ? acc.dot : "bg-white/28",
+                              )}
+                            />
+                            {a.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {selectableAreas.length > 0 && !areaId ? (
+                    <div className="mt-2 text-xs text-white/48">
+                      {t.pickArea}
+                    </div>
+                  ) : null}
+                </section>
+
+                {bookingMode === "event" ? (
+                  <section>
+                    <div className={formLabelClass()}>{t.eventType}</div>
+
+                    {(() => {
+                      const selected = (eventTypeText || "").trim();
+                      const isPreset =
+                        !!selected && eventTypePresets.includes(selected);
+                      const isCustom =
+                        !!selected && !eventTypePresets.includes(selected);
 
                       return (
-                        <button
-                          key={a.id}
-                          type="button"
-                          onClick={() => setAreaId(a.id)}
-                          className={cn(
-                            "inline-flex min-h-[42px] items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition",
-                            active
-                              ? `${acc.bg} ${acc.text} ${acc.border} ring-1 ${acc.ring}`
-                              : "border-white/8 bg-white/[0.03] text-white/76 hover:bg-white/[0.05]",
-                          )}
-                        >
-                          <span
-                            className={cn(
-                              "h-2 w-2 rounded-full",
-                              active ? acc.dot : "bg-white/28",
-                            )}
-                          />
-                          {a.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+                        <div className="space-y-4">
+                          <div className="flex flex-wrap gap-2.5">
+                            {eventTypePresets.map((p) => {
+                              const active =
+                                (p !== "ALTRO" && selected === p) ||
+                                (p === "ALTRO" && isCustom);
 
-                {selectableAreas.length > 0 && !areaId ? (
-                  <div className="mt-2 text-xs text-white/48">{t.pickArea}</div>
-                ) : null}
-              </StepShell>
-
-              {bookingMode === "event" ? (
-                <StepShell
-                  number="05"
-                  title={t.eventType}
-                  subtitle="Seleziona una tipologia oppure scrivila liberamente."
-                >
-                  {(() => {
-                    const selected = (eventTypeText || "").trim();
-                    const isPreset =
-                      !!selected && eventTypePresets.includes(selected);
-                    const isCustom =
-                      !!selected && !eventTypePresets.includes(selected);
-
-                    return (
-                      <div className="space-y-4">
-                        <div className="flex flex-wrap gap-2.5">
-                          {eventTypePresets.map((p) => {
-                            const active =
-                              (p !== "ALTRO" && selected === p) ||
-                              (p === "ALTRO" && isCustom);
-
-                            return (
-                              <button
-                                key={p}
-                                type="button"
-                                onClick={() => {
-                                  if (p === "ALTRO") {
-                                    if (isPreset) setEventTypeText("");
-                                    return;
-                                  }
-                                  setEventTypeText(p);
-                                }}
-                                className={cn(
-                                  "inline-flex min-h-[42px] items-center justify-center rounded-full border px-4 py-2 text-xs font-semibold transition",
-                                  active
-                                    ? "border-violet-300/28 bg-violet-400/[0.12] text-violet-50 ring-1 ring-violet-300/35"
-                                    : "border-white/8 bg-white/[0.03] text-white/76 hover:bg-white/[0.05]",
-                                )}
-                              >
-                                {p}
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        {isCustom ? (
-                          <div className="text-[12px] text-white/52">
-                            {t.customType}:{" "}
-                            <span className="font-semibold text-white/82">
-                              {selected}
-                            </span>
+                              return (
+                                <button
+                                  key={p}
+                                  type="button"
+                                  onClick={() => {
+                                    if (p === "ALTRO") {
+                                      if (isPreset) setEventTypeText("");
+                                      return;
+                                    }
+                                    setEventTypeText(p);
+                                  }}
+                                  className={cn(
+                                    "inline-flex min-h-[42px] items-center justify-center rounded-full px-4 py-2 text-xs font-semibold transition",
+                                    active
+                                      ? "bg-violet-400/[0.12] text-violet-50"
+                                      : "bg-white/[0.03] text-white/76 hover:bg-white/[0.05]",
+                                  )}
+                                >
+                                  {p}
+                                </button>
+                              );
+                            })}
                           </div>
-                        ) : null}
 
-                        {!selected || isPreset ? (
-                          <input
-                            value={isPreset ? "" : selected}
-                            onChange={(e) => setEventTypeText(e.target.value)}
-                            placeholder={t.eventTypePlaceholder}
-                            className={inputClass()}
-                          />
-                        ) : null}
-                      </div>
-                    );
-                  })()}
-                </StepShell>
-              ) : null}
+                          {isCustom ? (
+                            <div className="text-[12px] text-white/52">
+                              {t.customType}:{" "}
+                              <span className="font-semibold text-white/82">
+                                {selected}
+                              </span>
+                            </div>
+                          ) : null}
 
-              <StepShell
-                number={bookingMode === "event" ? "06" : "05"}
-                title={t.yourDetails}
-                subtitle="Qui raccogliamo i contatti necessari per richiamarti o confermare."
-              >
-                <div className="grid gap-4 md:grid-cols-2">
+                          {!selected || isPreset ? (
+                            <input
+                              value={isPreset ? "" : selected}
+                              onChange={(e) => setEventTypeText(e.target.value)}
+                              placeholder={t.eventTypePlaceholder}
+                              className={inputClass()}
+                            />
+                          ) : null}
+                        </div>
+                      );
+                    })()}
+                  </section>
+                ) : null}
+
+                <section className="grid gap-4 md:grid-cols-2">
                   <div>
                     <label className={formLabelClass()}>{t.name}</label>
                     <input
@@ -2177,15 +2135,9 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                       autoComplete="email"
                     />
                   </div>
-                </div>
-              </StepShell>
+                </section>
 
-              <StepShell
-                number={bookingMode === "event" ? "07" : "06"}
-                title={t.guestNotes}
-                subtitle="Aggiungi allergie, preferenze, ricorrenze o dettagli utili."
-              >
-                <div>
+                <section>
                   <label className={formLabelClass()}>{t.notes}</label>
                   <textarea
                     value={notes}
@@ -2194,146 +2146,151 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                     className={textareaClass()}
                     placeholder={t.notesPh}
                   />
-                </div>
-              </StepShell>
+                </section>
 
-              <StepShell
-                number={bookingMode === "event" ? "08" : "07"}
-                title={t.privacyTitle}
-                subtitle="Un ultimo controllo, poi la richiesta parte."
-              >
-                <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
-                  <div className="space-y-3 rounded-[1.1rem] border border-white/7 bg-white/[0.025] p-4 sm:p-5">
-                    <label className="flex cursor-pointer items-start gap-3">
-                      <input
-                        type="checkbox"
-                        checked={consentPrivacy}
-                        onChange={(e) => setConsentPrivacy(e.target.checked)}
-                        className="mt-1 h-4 w-4 rounded border-white/20 bg-black/20 text-cyan-400 focus:ring-cyan-400/40"
-                      />
-                      <span className="text-xs leading-6 text-white/68 sm:text-sm">
-                        {t.privacyConsent}{" "}
-                        <a
-                          href={privacyUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="font-semibold text-white hover:text-white/84"
-                        >
-                          {t.privacyLinkLabel}
-                        </a>
-                      </span>
-                    </label>
-
-                    <label className="flex cursor-pointer items-start gap-3">
-                      <input
-                        type="checkbox"
-                        checked={consentMarketing}
-                        onChange={(e) => setConsentMarketing(e.target.checked)}
-                        className="mt-1 h-4 w-4 rounded border-white/20 bg-black/20 text-white focus:ring-white/25"
-                      />
-                      <span className="text-xs leading-6 text-white/58 sm:text-sm">
-                        {marketingConsentLabel}
-                      </span>
-                    </label>
-                  </div>
-
-                  <div className="rounded-[1.15rem] border border-white/7 bg-[linear-gradient(180deg,rgba(255,255,255,0.055),rgba(255,255,255,0.02))] p-4 sm:p-5">
-                    <div className={sectionEyebrowClass()}>{t.recap}</div>
-
-                    <div className="mt-4 space-y-3">
-                      {summaryRows.map((row) => (
-                        <div
-                          key={row.label}
-                          className="flex items-start justify-between gap-3 border-b border-white/6 pb-3 last:border-b-0 last:pb-0"
-                        >
-                          <span className="text-xs uppercase tracking-[0.18em] text-white/38">
-                            {row.label}
-                          </span>
-                          <span className="text-right text-sm font-medium text-white/88">
-                            {row.value}
-                          </span>
-                        </div>
-                      ))}
-
-                      {bookingMode === "service" ? (
-                        <div className="flex items-start justify-between gap-3 border-b border-white/6 pb-3">
-                          <span className="text-xs uppercase tracking-[0.18em] text-white/38">
-                            {t.servicePeriod}
-                          </span>
-                          <span className="text-right text-sm font-medium text-white/88">
-                            {servicePeriod === "lunch" ? t.lunch : t.dinner}
-                          </span>
-                        </div>
-                      ) : null}
-
-                      {bookingMode === "event" ? (
-                        <div className="flex items-start justify-between gap-3 border-b border-white/6 pb-3">
-                          <span className="text-xs uppercase tracking-[0.18em] text-white/38">
-                            {t.eventType}
-                          </span>
-                          <span className="text-right text-sm font-medium text-white/88">
-                            {eventTypeText?.trim() || "—"}
-                          </span>
-                        </div>
-                      ) : null}
-                    </div>
-
-                    <div className="mt-5 text-sm leading-6 text-white/58">
-                      {t.finalStepHint}
-                    </div>
-
-                    <button
-                      onClick={submit}
-                      disabled={!canSubmit || submitting}
-                      className={cn(
-                        "mt-5 inline-flex h-13 w-full items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold transition",
-                        canSubmit && !submitting
-                          ? "bg-white text-[#09101c] shadow-[0_20px_52px_rgba(255,255,255,0.16)] hover:brightness-105"
-                          : "cursor-not-allowed bg-white/[0.05] text-white/42",
-                      )}
-                    >
-                      {submitting ? (
-                        <>
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          {t.submitting}
-                        </>
-                      ) : bookingMode === "event" ? (
-                        <>
-                          {t.submitEvent}
-                          <ChevronRight className="h-4 w-4" />
-                        </>
-                      ) : (
-                        <>
-                          {t.submit}
-                          <ChevronRight className="h-4 w-4" />
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              </StepShell>
-
-              <input
-                value={honeypot}
-                onChange={(e) => setHoneypot(e.target.value)}
-                tabIndex={-1}
-                autoComplete="off"
-                aria-hidden="true"
-                className="pointer-events-none absolute left-[-10000px] top-auto h-0 w-0 overflow-hidden opacity-0"
-              />
+                <input
+                  value={honeypot}
+                  onChange={(e) => setHoneypot(e.target.value)}
+                  tabIndex={-1}
+                  autoComplete="off"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-[-10000px] top-auto h-0 w-0 overflow-hidden opacity-0"
+                />
+              </div>
             </div>
+
+            <aside className="space-y-4">
+              <div className="rounded-[1.5rem] bg-white/[0.03] p-4 sm:p-5 lg:sticky lg:top-6">
+                <div className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/38">
+                  {t.recap}
+                </div>
+
+                <div className="mt-4 space-y-3">
+                  {summaryRows.map((row) => (
+                    <div
+                      key={row.label}
+                      className="flex items-start justify-between gap-3"
+                    >
+                      <span className="text-xs uppercase tracking-[0.18em] text-white/36">
+                        {row.label}
+                      </span>
+                      <span className="text-right text-sm font-medium text-white/88">
+                        {row.value}
+                      </span>
+                    </div>
+                  ))}
+
+                  {bookingMode === "service" ? (
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="text-xs uppercase tracking-[0.18em] text-white/36">
+                        {t.servicePeriod}
+                      </span>
+                      <span className="text-right text-sm font-medium text-white/88">
+                        {servicePeriod === "lunch" ? t.lunch : t.dinner}
+                      </span>
+                    </div>
+                  ) : null}
+
+                  {bookingMode === "event" ? (
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="text-xs uppercase tracking-[0.18em] text-white/36">
+                        {t.eventType}
+                      </span>
+                      <span className="text-right text-sm font-medium text-white/88">
+                        {eventTypeText?.trim() || "—"}
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
+
+                {selectedSlot && bookingMode === "service" ? (
+                  <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-cyan-400/[0.10] px-3 py-1.5 text-xs font-medium text-cyan-50">
+                    <Clock3 className="h-3.5 w-3.5" />
+                    {selectedSlot.remaining > 0
+                      ? `${selectedSlot.remaining} ${t.slotRemaining}`
+                      : t.slotFull}
+                  </div>
+                ) : null}
+
+                <div className="mt-5 space-y-3 rounded-[1.15rem] bg-white/[0.025] p-4">
+                  <label className="flex cursor-pointer items-start gap-3">
+                    <input
+                      type="checkbox"
+                      checked={consentPrivacy}
+                      onChange={(e) => setConsentPrivacy(e.target.checked)}
+                      className="mt-1 h-4 w-4 rounded border-white/20 bg-black/20 text-cyan-400 focus:ring-cyan-400/40"
+                    />
+                    <span className="text-xs leading-6 text-white/68 sm:text-sm">
+                      {t.privacyConsent}{" "}
+                      <a
+                        href={privacyUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-semibold text-white hover:text-white/84"
+                      >
+                        {t.privacyLinkLabel}
+                      </a>
+                    </span>
+                  </label>
+
+                  <label className="flex cursor-pointer items-start gap-3">
+                    <input
+                      type="checkbox"
+                      checked={consentMarketing}
+                      onChange={(e) => setConsentMarketing(e.target.checked)}
+                      className="mt-1 h-4 w-4 rounded border-white/20 bg-black/20 text-white focus:ring-white/25"
+                    />
+                    <span className="text-xs leading-6 text-white/58 sm:text-sm">
+                      {marketingConsentLabel}
+                    </span>
+                  </label>
+                </div>
+
+                <div className="mt-5 text-sm leading-6 text-white/58">
+                  {t.finalStepHint}
+                </div>
+
+                <button
+                  onClick={submit}
+                  disabled={!canSubmit || submitting}
+                  className={cn(
+                    "mt-5 inline-flex h-13 w-full items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold transition",
+                    canSubmit && !submitting
+                      ? "bg-white text-[#09101c] shadow-[0_20px_52px_rgba(255,255,255,0.16)] hover:brightness-105"
+                      : "cursor-not-allowed bg-white/[0.05] text-white/42",
+                  )}
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      {t.submitting}
+                    </>
+                  ) : bookingMode === "event" ? (
+                    <>
+                      {t.submitEvent}
+                      <ChevronRight className="h-4 w-4" />
+                    </>
+                  ) : (
+                    <>
+                      {t.submit}
+                      <ChevronRight className="h-4 w-4" />
+                    </>
+                  )}
+                </button>
+              </div>
+            </aside>
           </div>
         </section>
 
         <section className="mt-6 space-y-4">
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <InfoCard
+            <UtilityCard
               icon={<Clock3 className="h-4 w-4" />}
               title={t.openingHours}
               body={restaurant?.public_hours_note || "—"}
             />
 
-            <InfoCard
+            <UtilityCard
               icon={<PhoneCall className="h-4 w-4" />}
               title={t.phone}
               body={restaurant?.phone || "—"}
@@ -2361,7 +2318,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
               }
             />
 
-            <InfoCard
+            <UtilityCard
               icon={<Mail className="h-4 w-4" />}
               title={t.email}
               body={restaurant?.email || "—"}
@@ -2377,7 +2334,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
               }
             />
 
-            <InfoCard
+            <UtilityCard
               icon={<MapPin className="h-4 w-4" />}
               title={t.where}
               body={fullAddress || "—"}
@@ -2396,10 +2353,14 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
             />
           </div>
 
-          <div className="overflow-hidden rounded-[1.5rem] border border-white/7 bg-white/[0.025]">
-            <div className="border-b border-white/6 px-4 py-4 sm:px-5">
-              <div className={sectionEyebrowClass()}>{t.mapCardTitle}</div>
-              <div className="mt-2 text-sm text-white/58">{fullAddress || "—"}</div>
+          <div className="overflow-hidden rounded-[1.7rem] bg-white/[0.025]">
+            <div className="px-4 py-4 sm:px-5">
+              <div className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/38">
+                {t.mapCardTitle}
+              </div>
+              <div className="mt-2 text-sm text-white/58">
+                {fullAddress || "—"}
+              </div>
             </div>
 
             {mapEmbedUrl ? (
@@ -2422,8 +2383,8 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
         </section>
       </main>
 
-      <footer className="relative z-10 border-t border-white/8 bg-black/18">
-        <div className="mx-auto flex max-w-[1040px] items-center justify-between px-4 py-5 sm:px-6">
+      <footer className="relative z-10 bg-black/18">
+        <div className="mx-auto flex max-w-[1160px] items-center justify-between px-4 py-5 sm:px-6">
           <div className="text-[10px] uppercase tracking-[0.22em] text-white/26">
             {new Date().getFullYear()}
           </div>
