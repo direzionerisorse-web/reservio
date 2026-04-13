@@ -1621,9 +1621,9 @@ const activeUi = {
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-[1720px] px-4 pb-12 pt-4 sm:px-6 sm:pt-6 lg:px-10 2xl:px-14">
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1.28fr)_minmax(320px,0.72fr)] 2xl:grid-cols-[minmax(0,1.3fr)_minmax(360px,0.7fr)] 2xl:gap-7">
-          <section className="order-2 xl:order-1">
+      <main className="relative z-10 mx-auto max-w-[1120px] px-4 pb-12 pt-4 sm:px-6 sm:pt-6 lg:px-8 xl:px-10">
+        <div className="space-y-5 sm:space-y-6">
+          <section>
             <div className="mb-4 overflow-hidden rounded-[1.2rem] bg-[linear-gradient(180deg,rgba(255,255,255,0.045),rgba(255,255,255,0.015))] sm:rounded-[1.45rem]">
               <div className="relative">
                 {restaurant?.cover_url ? (
@@ -1688,24 +1688,24 @@ const activeUi = {
 
             <section className="rounded-[1.2rem] bg-[linear-gradient(180deg,rgba(255,255,255,0.07),rgba(255,255,255,0.02))] shadow-[0_26px_90px_rgba(0,0,0,0.30)] sm:rounded-[1.7rem]">
               <div className="px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div>
-                    <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.04] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/68 sm:px-4 sm:text-[11px]">
+                <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/6 pb-5 sm:pb-6">
+                  <div className="max-w-3xl">
+                    <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.045] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/68 sm:px-4 sm:text-[11px]">
                       <CalendarDays className="h-3.5 w-3.5 text-white/64" />
                       {modeBadge}
                     </div>
 
-                    <h2 className="mt-4 text-[2rem] font-semibold tracking-tight text-white sm:text-[2.35rem] lg:text-[2.7rem]">
+                    <h2 className="mt-4 text-[2.15rem] font-semibold tracking-tight text-white sm:text-[2.6rem] lg:text-[3rem]">
                       {t.booking}
                     </h2>
 
-                    <p className="mt-2 max-w-2xl text-sm leading-7 text-white/60">
+                    <p className="mt-3 max-w-2xl text-[15px] leading-7 text-white/60">
                       {t.reservationFlowBody}
                     </p>
                   </div>
 
                   {loadingAvail ? (
-                    <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.04] px-3 py-2 text-xs text-white/52">
+                    <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.045] px-3 py-2 text-xs text-white/56">
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       Loading…
                     </div>
@@ -1719,7 +1719,7 @@ const activeUi = {
                   </div>
                 ) : null}
 
-                <div className="mt-6 space-y-6 sm:space-y-7">
+                <div className="mt-7 space-y-6 sm:mt-8 sm:space-y-7 lg:space-y-8">
                   <div className="grid gap-4 lg:grid-cols-2">
                     <div>
                       <div className={sectionTitleClass()}>{t.bookingType}</div>
@@ -2179,8 +2179,21 @@ const activeUi = {
                     </MobileAccordion>
                   </div>
 
-                  <div className="hidden gap-4 lg:grid lg:grid-cols-2">
-                    <div className="grid gap-4">
+                  <div className="space-y-5 rounded-[1rem] bg-white/[0.025] p-4 sm:rounded-[1.2rem] sm:p-5 lg:p-6">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <div className={sectionTitleClass()}>{t.yourDetails}</div>
+                        <p className="mt-2 max-w-2xl text-sm leading-7 text-white/58">
+                          {t.heroBody}
+                        </p>
+                      </div>
+
+                      <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.04] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/58">
+                        {bookingMode === "event" ? t.eventModeBadge : t.serviceModeBadge}
+                      </div>
+                    </div>
+
+                    <div className="grid gap-4 md:grid-cols-2">
                       <div>
                         <label className={formLabelClass()}>{t.name}</label>
                         <input
@@ -2205,7 +2218,7 @@ const activeUi = {
                         />
                       </div>
 
-                      <div>
+                      <div className="md:col-span-2">
                         <label className={formLabelClass()}>{t.email}</label>
                         <input
                           type="email"
@@ -2223,7 +2236,7 @@ const activeUi = {
                       <textarea
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
-                        rows={9}
+                        rows={6}
                         className={textareaClass()}
                         placeholder={t.notesPh}
                       />
@@ -2273,10 +2286,13 @@ const activeUi = {
                     </label>
                   </div>
 
-                  <div className="rounded-[1rem] bg-[linear-gradient(180deg,rgba(255,255,255,0.08),rgba(255,255,255,0.03))] p-4 sm:rounded-[1.2rem] sm:p-5">
-                    <div className="grid gap-4 lg:grid-cols-[1fr_auto] lg:items-center">
+                  <div className="rounded-[1.1rem] border border-white/7 bg-[linear-gradient(180deg,rgba(255,255,255,0.07),rgba(255,255,255,0.025))] p-4 sm:rounded-[1.3rem] sm:p-5 lg:p-6">
+                    <div className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
                       <div>
-                        <div className="text-base font-semibold tracking-tight text-white sm:text-lg">
+                        <div className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/42">
+                          {modeBadge}
+                        </div>
+                        <div className="mt-2 text-lg font-semibold tracking-tight text-white sm:text-xl">
                           {t.finalStepTitle}
                         </div>
                         <div className="mt-2 max-w-2xl text-sm leading-7 text-white/62">
@@ -2288,9 +2304,9 @@ const activeUi = {
                         onClick={submit}
                         disabled={!canSubmit || submitting}
                         className={cn(
-                          "inline-flex h-13 w-full items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold transition lg:min-w-[240px]",
+                          "inline-flex h-13 w-full items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold transition lg:min-w-[280px]",
                           canSubmit && !submitting
-                            ? "bg-white text-[#09101c] shadow-[0_18px_44px_rgba(255,255,255,0.16)] hover:brightness-105"
+                            ? "bg-white text-[#09101c] shadow-[0_20px_52px_rgba(255,255,255,0.16)] hover:brightness-105"
                             : "cursor-not-allowed bg-white/[0.05] text-white/42",
                         )}
                       >
@@ -2318,119 +2334,128 @@ const activeUi = {
             </section>
           </section>
 
-          <aside className="order-1 xl:order-2 space-y-4">
-            <div className="rounded-[1rem] bg-white/[0.025] p-4 sm:rounded-[1.15rem] sm:p-5">
+          <section className="space-y-4">
+            <div className="rounded-[1rem] border border-white/6 bg-white/[0.025] p-4 sm:rounded-[1.15rem] sm:p-5">
               <div className={sectionTitleClass()}>{t.reservationFlow}</div>
-              <p className="mt-3 text-sm leading-7 text-white/62">
+              <p className="mt-3 max-w-3xl text-sm leading-7 text-white/62">
                 {t.reservationFlowBody}
               </p>
             </div>
 
-            <MobileAccordion
-              title={t.usefulInfo}
-              subtitle={t.openingHours}
-              defaultOpen={false}
-            >
-              <div className="grid gap-3">
-                {restaurant?.public_hours_note ? (
-                  <div className="rounded-[0.95rem] bg-black/18 p-3.5 text-sm text-white/78">
-                    {restaurant.public_hours_note}
-                  </div>
-                ) : null}
-
-                <div className="rounded-[0.95rem] bg-black/18 p-3.5">
-                  <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.22em] text-white/42">
-                    <PhoneCall className="h-3.5 w-3.5 text-white/44" />
-                    {t.phone}
-                  </div>
-                  <div className="mt-2 text-sm text-white/88">
-                    {restaurant?.phone || "—"}
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {telHref ? (
-                      <a
-                        href={telHref}
-                        className="inline-flex h-9 items-center justify-center rounded-full bg-white/[0.06] px-3.5 text-xs font-semibold text-white/86 transition hover:bg-white/[0.10]"
-                      >
-                        {t.call}
-                      </a>
-                    ) : null}
-                    {waHref ? (
-                      <a
-                        href={waHref}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex h-9 items-center justify-center rounded-full bg-white/[0.06] px-3.5 text-xs font-semibold text-white/86 transition hover:bg-white/[0.10]"
-                      >
-                        {t.whatsapp}
-                      </a>
-                    ) : null}
-                  </div>
-                </div>
-
-                <div className="rounded-[0.95rem] bg-black/18 p-3.5">
-                  <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.22em] text-white/42">
-                    <Mail className="h-3.5 w-3.5 text-white/44" />
-                    {t.email}
-                  </div>
-                  <div className="mt-2 break-words text-sm text-white/88">
-                    {restaurant?.email || "—"}
-                  </div>
-                  {mailHref ? (
-                    <div className="mt-3">
-                      <a
-                        href={mailHref}
-                        className="inline-flex h-9 items-center justify-center rounded-full bg-white/[0.06] px-3.5 text-xs font-semibold text-white/86 transition hover:bg-white/[0.10]"
-                      >
-                        {t.sendEmail}
-                      </a>
-                    </div>
-                  ) : null}
-                </div>
-
-                <div className="rounded-[0.95rem] bg-black/18 p-3.5">
-                  <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.22em] text-white/42">
-                    <MapPin className="h-3.5 w-3.5 text-white/44" />
-                    {t.where}
-                  </div>
-                  <div className="mt-2 text-sm leading-6 text-white/88">
-                    {fullAddress || "—"}
-                  </div>
-                  {mapOpenUrl ? (
-                    <div className="mt-3">
-                      <a
-                        href={mapOpenUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex h-9 items-center justify-center rounded-full bg-white/[0.06] px-3.5 text-xs font-semibold text-white/86 transition hover:bg-white/[0.10]"
-                      >
-                        {t.openMaps}
-                      </a>
-                    </div>
-                  ) : null}
-                </div>
-              </div>
-            </MobileAccordion>
-
-            {mapEmbedUrl ? (
+            <div className="grid gap-4 lg:grid-cols-2">
               <MobileAccordion
-                title={t.mapCardTitle}
-                subtitle={t.where}
+                title={t.usefulInfo}
+                subtitle={t.openingHours}
                 defaultOpen={false}
               >
-                <div className="overflow-hidden rounded-[1rem] bg-black/22">
-                  <iframe
-                    src={mapEmbedUrl}
-                    className="h-[210px] w-full"
-                    style={{ border: "0" }}
-                    allowFullScreen={true}
-                    loading="lazy"
-                    referrerPolicy="no-referrer-when-downgrade"
-                  />
+                <div className="grid gap-3">
+                  {restaurant?.public_hours_note ? (
+                    <div className="rounded-[0.95rem] bg-black/18 p-3.5 text-sm text-white/78">
+                      {restaurant.public_hours_note}
+                    </div>
+                  ) : null}
+
+                  <div className="rounded-[0.95rem] bg-black/18 p-3.5">
+                    <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.22em] text-white/42">
+                      <PhoneCall className="h-3.5 w-3.5 text-white/44" />
+                      {t.phone}
+                    </div>
+                    <div className="mt-2 text-sm text-white/88">
+                      {restaurant?.phone || "—"}
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {telHref ? (
+                        <a
+                          href={telHref}
+                          className="inline-flex h-9 items-center justify-center rounded-full bg-white/[0.06] px-3.5 text-xs font-semibold text-white/86 transition hover:bg-white/[0.10]"
+                        >
+                          {t.call}
+                        </a>
+                      ) : null}
+                      {waHref ? (
+                        <a
+                          href={waHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex h-9 items-center justify-center rounded-full bg-white/[0.06] px-3.5 text-xs font-semibold text-white/86 transition hover:bg-white/[0.10]"
+                        >
+                          {t.whatsapp}
+                        </a>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className="rounded-[0.95rem] bg-black/18 p-3.5">
+                    <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.22em] text-white/42">
+                      <Mail className="h-3.5 w-3.5 text-white/44" />
+                      {t.email}
+                    </div>
+                    <div className="mt-2 break-words text-sm text-white/88">
+                      {restaurant?.email || "—"}
+                    </div>
+                    {mailHref ? (
+                      <div className="mt-3">
+                        <a
+                          href={mailHref}
+                          className="inline-flex h-9 items-center justify-center rounded-full bg-white/[0.06] px-3.5 text-xs font-semibold text-white/86 transition hover:bg-white/[0.10]"
+                        >
+                          {t.sendEmail}
+                        </a>
+                      </div>
+                    ) : null}
+                  </div>
+
+                  <div className="rounded-[0.95rem] bg-black/18 p-3.5">
+                    <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.22em] text-white/42">
+                      <MapPin className="h-3.5 w-3.5 text-white/44" />
+                      {t.where}
+                    </div>
+                    <div className="mt-2 text-sm leading-6 text-white/88">
+                      {fullAddress || "—"}
+                    </div>
+                    {mapOpenUrl ? (
+                      <div className="mt-3">
+                        <a
+                          href={mapOpenUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex h-9 items-center justify-center rounded-full bg-white/[0.06] px-3.5 text-xs font-semibold text-white/86 transition hover:bg-white/[0.10]"
+                        >
+                          {t.openMaps}
+                        </a>
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
               </MobileAccordion>
-            ) : null}
-          </aside>
+
+              {mapEmbedUrl ? (
+                <MobileAccordion
+                  title={t.mapCardTitle}
+                  subtitle={t.where}
+                  defaultOpen={false}
+                >
+                  <div className="overflow-hidden rounded-[1rem] bg-black/22">
+                    <iframe
+                      src={mapEmbedUrl}
+                      className="h-[240px] w-full"
+                      style={{ border: "0" }}
+                      allowFullScreen={true}
+                      loading="lazy"
+                      referrerPolicy="no-referrer-when-downgrade"
+                    />
+                  </div>
+                </MobileAccordion>
+              ) : (
+                <div className="rounded-[1rem] bg-white/[0.025] p-4 sm:rounded-[1.15rem] sm:p-5">
+                  <div className={sectionTitleClass()}>{t.mapCardTitle}</div>
+                  <div className="mt-3 text-sm leading-7 text-white/52">
+                    {fullAddress || "Mappa non disponibile"}
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
         </div>
       </main>
 
