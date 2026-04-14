@@ -1333,10 +1333,10 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
   };
 
   const brandNameStyle: CSSProperties = {
-    fontFamily:
-      'ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif',
-    letterSpacing: "-0.03em",
-  };
+  fontFamily:
+    'ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif',
+  letterSpacing: "-0.045em",
+};
 
   const eventTypePresets = useMemo(
     () => [
@@ -1658,88 +1658,95 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
         </div>
       ) : null}
 
-      <header className="relative z-10 bg-black/18 backdrop-blur-2xl">
-        <div className="mx-auto flex max-w-[1160px] items-center justify-between px-4 py-3 sm:px-6">
-          <WepaxWordmark />
-          <select
-            value={lang}
-            onChange={(e) => setLang(e.target.value as Lang)}
-            className="h-10 rounded-full bg-white/[0.04] px-3 text-xs text-white/90 outline-none transition hover:bg-white/[0.06] sm:h-11 sm:px-4 sm:text-sm"
-          >
-            {LANGS.map((l) => (
-              <option key={l.key} value={l.key}>
-                {l.flag} {l.label}
-              </option>
-            ))}
-          </select>
+      <header className="relative z-10">
+  <div className="mx-auto flex max-w-[1180px] items-center justify-between px-4 py-4 sm:px-6">
+    <WepaxWordmark compact />
+    <select
+      value={lang}
+      onChange={(e) => setLang(e.target.value as Lang)}
+      className="h-10 rounded-full bg-white/[0.045] px-3 text-xs text-white/86 outline-none transition hover:bg-white/[0.07] sm:px-4"
+    >
+      {LANGS.map((l) => (
+        <option key={l.key} value={l.key}>
+          {l.flag} {l.label}
+        </option>
+      ))}
+    </select>
+  </div>
+</header>
+
+<main className="relative z-10 mx-auto max-w-[1180px] px-4 pb-14 pt-2 sm:px-6">
+  <section className="relative overflow-hidden rounded-[2.25rem] bg-[#070b12]/72 shadow-[0_34px_120px_rgba(0,0,0,0.38)]">
+    {restaurant?.cover_url ? (
+      <div className="absolute inset-0 opacity-[0.20]" style={coverStyle} />
+    ) : null}
+
+    <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(4,7,13,0.96)_0%,rgba(4,7,13,0.82)_48%,rgba(4,7,13,0.46)_100%)]" />
+    <div className="absolute inset-0 bg-[radial-gradient(circle_at_76%_20%,rgba(255,255,255,0.10),transparent_28%)]" />
+
+    <div className="relative z-10 grid min-h-[340px] gap-8 px-5 py-8 sm:px-8 sm:py-10 lg:grid-cols-[1fr_0.85fr] lg:px-10 lg:py-12">
+      <div className="flex max-w-[620px] flex-col justify-center">
+        <div className="inline-flex w-fit items-center gap-2 rounded-full bg-white/[0.06] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-white/66">
+          <Sparkles className="h-3.5 w-3.5 text-white/56" />
+          {t.heroEyebrow}
         </div>
-      </header>
 
-      <main className="relative z-10 mx-auto max-w-[1160px] px-4 pb-14 pt-6 sm:px-6 sm:pt-8">
-        <section className="relative overflow-hidden rounded-[2rem] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0.015))]">
-          {restaurant?.cover_url ? (
-            <div className="absolute inset-0 opacity-[0.16]" style={coverStyle} />
+        {venueType ? (
+          <div className="mt-6 text-[10px] uppercase tracking-[0.32em] text-white/40">
+            {venueType}
+          </div>
+        ) : null}
+
+        <h1
+          className="mt-3 text-[3rem] font-semibold leading-[0.92] text-white sm:text-[4rem] lg:text-[5.2rem]"
+          style={brandNameStyle}
+        >
+          {effectiveName}
+        </h1>
+
+        <p className="mt-6 max-w-[560px] text-[15px] leading-7 text-white/64 sm:text-[16px]">
+          {tagline || restaurant?.public_hours_note || t.heroBody}
+        </p>
+
+        <div className="mt-7 flex flex-wrap items-center gap-2.5">
+          <span className="rounded-full bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#09101c]">
+            {bookingMode === "event" ? t.submitEvent : t.submit}
+          </span>
+
+          {restaurant?.public_hours_note ? (
+            <span className="rounded-full bg-white/[0.06] px-4 py-2 text-xs font-medium text-white/66">
+              {restaurant.public_hours_note}
+            </span>
           ) : null}
-          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,12,18,0.34),rgba(8,12,18,0.84))]" />
+        </div>
+      </div>
 
-          <div className="relative z-10 px-5 py-8 sm:px-8 sm:py-10 lg:px-10 lg:py-12">
-            <div className="mx-auto max-w-[800px] text-center">
-              <div className="inline-flex items-center gap-2 rounded-full bg-black/20 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-white/68">
-                <Sparkles className="h-3.5 w-3.5 text-white/60" />
-                {t.heroEyebrow}
-              </div>
-
-              {restaurant?.logo_url ? (
-                <div className="mx-auto mt-6 flex justify-center">
-                  <div className="relative h-[110px] w-full max-w-[360px] overflow-hidden rounded-[1.25rem] bg-white/[0.04] sm:h-[132px]">
-                    <Image
-                      src={restaurant.logo_url}
-                      alt={`${restaurant.name} logo`}
-                      fill
-                      sizes="(max-width: 768px) 80vw, 360px"
-                      className="object-contain object-center p-4"
-                      priority
-                      unoptimized
-                    />
-                  </div>
-                </div>
-              ) : null}
-
-              {venueType && !restaurant?.logo_url ? (
-                <div className="mt-6 text-[10px] uppercase tracking-[0.30em] text-white/46">
-                  {venueType}
-                </div>
-              ) : null}
-
-              <h1
-                className="mt-5 text-[2.5rem] font-semibold leading-[0.98] tracking-tight text-white sm:text-[3.2rem] lg:text-[3.9rem]"
-                style={brandNameStyle}
-              >
-                {effectiveName}
-              </h1>
-
-              <p className="mx-auto mt-4 max-w-[700px] text-[15px] leading-7 text-white/66 sm:text-[16px]">
-                {tagline || restaurant?.public_hours_note || t.heroBody}
-              </p>
-
-              <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
-                <span className="inline-flex items-center rounded-full bg-white/[0.05] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/72">
-                  {modeBadge}
-                </span>
-                {venueType ? (
-                  <span className="inline-flex items-center rounded-full bg-white/[0.05] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/58">
-                    {venueType}
-                  </span>
-                ) : null}
-                {restaurant?.public_hours_note ? (
-                  <span className="inline-flex items-center rounded-full bg-white/[0.05] px-3 py-1.5 text-[11px] font-medium text-white/62">
-                    {restaurant.public_hours_note}
-                  </span>
-                ) : null}
-              </div>
+      <div className="flex items-center justify-center lg:justify-end">
+        {restaurant?.logo_url ? (
+          <div className="relative h-[150px] w-full max-w-[380px] overflow-hidden rounded-[1.6rem] bg-white/[0.055] p-5 shadow-[0_24px_80px_rgba(0,0,0,0.28)] sm:h-[180px]">
+            <Image
+              src={restaurant.logo_url}
+              alt={`${restaurant.name} logo`}
+              fill
+              sizes="(max-width: 768px) 80vw, 380px"
+              className="object-contain object-center p-5"
+              priority
+              unoptimized
+            />
+          </div>
+        ) : (
+          <div className="hidden rounded-[1.6rem] bg-white/[0.045] p-8 text-right lg:block">
+            <div className="text-[10px] uppercase tracking-[0.28em] text-white/38">
+              {modeBadge}
+            </div>
+            <div className="mt-3 text-2xl font-semibold text-white/90">
+              {bookingMode === "event" ? t.quoteBannerTitle : t.book}
             </div>
           </div>
-        </section>
+        )}
+      </div>
+    </div>
+  </section>
 
         <section className="mt-6 rounded-[2rem] bg-[linear-gradient(180deg,rgba(255,255,255,0.045),rgba(255,255,255,0.018))] px-4 py-5 shadow-[0_28px_90px_rgba(0,0,0,0.34)] sm:px-6 sm:py-6 lg:px-8 lg:py-8">
           <div className="grid gap-8 lg:grid-cols-[1fr_320px] lg:gap-10">
