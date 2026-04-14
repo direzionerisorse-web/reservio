@@ -6,6 +6,11 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { runReservationPostInsert } from "@/lib/reservations/post-insert.server";
 import { syncPublicCustomer } from "@/lib/customers/public-customer-sync.server";
+import {
+  logNotificationToDb,
+  sendReservationNotification,
+  updateReservationNotificationStatus,
+} from "@/lib/services/notification.service";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -16,6 +21,12 @@ function safeInt(v: any, def: number, min: number, max: number) {
   const n = Number(v);
   if (!Number.isFinite(n)) return def;
   return Math.max(min, Math.min(max, Math.trunc(n)));
+}
+
+function safeOneLine(v: any): string {
+  return String(v ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function isValidDateISO(v: string) {
@@ -143,6 +154,93 @@ function computeRowPax(x: any): number {
   const c = x?.children ?? x?.guests_children ?? 0;
   const sum = Number(a || 0) + Number(c || 0);
   return Number.isFinite(sum) ? Math.max(0, Math.trunc(sum)) : 0;
+}
+
+function extractPostInsertUrl(post: any, key: "qrImageUrl" | "checkInUrl") {
+  const candidates =
+    key === "qrImageUrl"
+      ? [
+          post?.qrImageUrl,
+          post?.qr_image_url,
+          post?.reservation?.qrImageUrl,
+          post?.reservation?.qr_image_url,
+          post?.data?.qrImageUrl,
+          post?.data?.qr_image_url,
+        ]
+      : [
+          post?.checkInUrl,
+          post?.check_in_url,
+          post?.qrUrl,
+          post?.qr_url,
+          post?.reservation?.checkInUrl,
+          post?.reservation?.check_in_url,
+          post?.reservation?.qrUrl,
+          post?.reservation?.qr_url,
+          post?.data?.checkInUrl,
+          post?.data?.check_in_url,
+          post?.data?.qrUrl,
+          post?.data?.qr_url,
+        ];
+
+  return candidates.map(safeOneLine).find(Boolean) || null;
+}
+
+async function sendPublicReservationEmailIfPossible(args: {
+  sb: any;
+  created: any;
+  post: any;
+  restaurantId: string;
+  restaurantSlug: string;
+  name: string;
+  email: string | null;
+  date: string;
+  time: string;
+  pax: number;
+  areaName: string | null;
+}) {
+  const email = safeOneLine(args.email).toLowerCase();
+  if (!email || !isValidEmail(email)) return null;
+
+  const qrImageUrl =
+    safeOneLine(args.created?.qr_image_url) ||
+    extractPostInsertUrl(args.post, "qrImageUrl");
+
+  const checkInUrl =
+    safeOneLine(args.created?.qr_url) ||
+    extractPostInsertUrl(args.post, "checkInUrl");
+
+  const payload = {
+    restaurantId: args.restaurantId,
+    reservationId: String(args.created?.id),
+    method: "email" as const,
+    recipientId: email,
+    customerName: args.name,
+    date: args.date,
+    time: args.time,
+    pax: args.pax,
+    area: args.areaName || args.created?.area || args.created?.area_id || "",
+    qrImageUrl,
+    checkInUrl: checkInUrl || undefined,
+    restaurantName: args.restaurantSlug,
+  };
+
+  const result = await sendReservationNotification(payload);
+
+  await logNotificationToDb(args.sb, payload, result);
+  await updateReservationNotificationStatus(
+    args.sb,
+    payload.reservationId,
+    args.restaurantId,
+    "email",
+    result,
+  );
+
+  return {
+    ok: result.ok,
+    method: result.method,
+    messageId: result.messageId,
+    error: result.error,
+  };
 }
 
 // ==================== RATE LIMITING ====================
@@ -321,6 +419,7 @@ export async function POST(req: Request) {
     }
 
     const restaurantId = String((r as any).id);
+    const restaurantSlug = safeOneLine((r as any).slug) || slug;
     const timezone = String((r as any).timezone || "Europe/Rome");
     const globalCap = safeInt((r as any).capacity_per_slot, 200, 1, 5000);
 
@@ -505,7 +604,7 @@ export async function POST(req: Request) {
       area: area_name,
       notes,
       special_requests,
-      status: "pending",
+      status: "confirmed",
       reservation_kind,
       service_period,
       source: "public",
@@ -538,12 +637,27 @@ export async function POST(req: Request) {
       sendWhatsApp: true,
     });
 
+    const emailNotification = await sendPublicReservationEmailIfPossible({
+      sb,
+      created,
+      post,
+      restaurantId,
+      restaurantSlug,
+      name,
+      email,
+      date,
+      time,
+      pax,
+      areaName: area_name,
+    });
+
     console.log("[POST /api/public/reservations] SUCCESS", {
       reservation_id: (created as any).id,
       restaurant_id: restaurantId,
       pax,
       date,
       time,
+      email_notification: emailNotification?.ok ?? null,
       duration_ms: Date.now() - startTime,
     });
 
@@ -552,6 +666,9 @@ export async function POST(req: Request) {
         ok: true,
         reservation: created,
         post,
+        notifications: {
+          email: emailNotification,
+        },
         capacity: {
           global: globalCap,
           window: windowCap,
