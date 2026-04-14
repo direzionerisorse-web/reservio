@@ -18,6 +18,8 @@ import {
   Sparkles,
   ChevronRight,
   Clock3,
+  CalendarDays,
+  Users,
 } from "lucide-react";
 
 type Lang = "it" | "en" | "es" | "fr" | "de" | "pt-BR";
@@ -49,13 +51,14 @@ const T: Record<Lang, Record<string, string>> = {
     adults: "Adulti",
     children: "Bambini",
     total: "Totale",
-    name: "Nome e Cognome",
+    name: "Nome e cognome",
     phone: "Telefono",
     email: "Email",
-    notes: "Note (opzionale)",
-    notesPh: "Allergie, preferenze, richieste speciali…",
+    notes: "Richieste",
+    notesPh: "Allergie, preferenze, richieste particolari…",
+    eventNotesPh: "Raccontaci che evento vuoi organizzare, numero indicativo di ospiti, esigenze, menu o richieste particolari…",
     submit: "Conferma prenotazione",
-    submitEvent: "Richiedi preventivo",
+    submitEvent: "Invia richiesta evento",
     submitting: "Invio…",
     successTitle: "Richiesta inviata",
     successBody:
@@ -69,7 +72,7 @@ const T: Record<Lang, Record<string, string>> = {
     openMaps: "Apri su Maps",
     where: "Dove siamo",
     close: "Chiudi",
-    recap: "Riepilogo prenotazione",
+    recap: "Riepilogo",
     notifyTitle: "Ricevi anche una notifica",
     notifyHint:
       "WhatsApp apre la chat del ristorante: premi “Invia”. Telegram apre il bot: premi “Start”.",
@@ -78,19 +81,19 @@ const T: Record<Lang, Record<string, string>> = {
     notifyEmail: "Email",
     copyQrLink: "Copia link QR",
     openQrLink: "Apri QR",
-    bookingType: "Tipo prenotazione",
-    bookingReservation: "Prenotazione",
-    bookingEvent: "Evento",
-    eventType: "Tipologia evento",
-    eventTypePlaceholder: "Es. compleanno, laurea…",
-    quoteBannerTitle: "Richiesta preventivo",
-    quoteBannerHint: "(la conferma la dà il ristoratore)",
+    bookingType: "Cosa vuoi fare?",
+    bookingReservation: "Prenotare un tavolo",
+    bookingEvent: "Richiedere un evento",
+    eventType: "Tipo evento",
+    eventTypePlaceholder: "Compleanno, laurea, aziendale…",
+    quoteBannerTitle: "Richiesta evento",
+    quoteBannerHint: "Invia una richiesta: il locale ti ricontatterà con disponibilità e proposta.",
     loadingTimes: "Caricamento orari…",
     customType: "Tipologia personalizzata",
     poweredBy: "Powered by",
     heroEyebrow: "Prenotazione online",
     heroBody:
-      "Prima scegli data, persone e orario. I dati di contatto arrivano dopo.",
+      "Prenota un tavolo o richiedi informazioni per un evento. Pochi passaggi, richiesta chiara, risposta dal locale.",
     privacyTitle: "Privacy e consenso",
     privacyConsent:
       "Dichiaro di aver letto l’informativa privacy e autorizzo il trattamento dei dati per la gestione della prenotazione o della richiesta evento.",
@@ -98,20 +101,24 @@ const T: Record<Lang, Record<string, string>> = {
     privacyLinkLabel: "Informativa privacy",
     finalStepTitle: "Ultimo passaggio",
     finalStepHint:
-      "Controlla i dati inseriti e invia la richiesta. Ti contatteremo se servirà una conferma.",
-    eventModeBadge: "Richiesta evento",
-    serviceModeBadge: "Prenotazione tavolo",
+      "Controlla i dati e invia. Il locale ti contatterà se servirà una conferma.",
+    eventModeBadge: "Evento",
+    serviceModeBadge: "Tavolo",
     mapCardTitle: "Come raggiungerci",
     slotRemaining: "posti rimasti",
     slotFull: "Completo",
     yourDetails: "I tuoi dati",
     guestNotes: "Richieste aggiuntive",
     usefulInfo: "Informazioni utili",
-    reservationFlow: "Prenota in pochi passaggi",
+    reservationFlow: "La tua richiesta",
     reservationFlowBody:
-      "Scegli prima data, persone e orario. I dati di contatto arrivano dopo.",
+      "Scegli tavolo o evento. Gli orari sono raccolti in una selezione pulita, senza invadere la pagina.",
     selected: "Selezionato",
     openingHours: "Apertura",
+    eventDescription: "Descrizione evento",
+    optionalEmail: "Email opzionale",
+    tableDetails: "Dettagli tavolo",
+    eventDetails: "Dettagli evento",
   },
   en: {
     book: "Book a table",
@@ -133,10 +140,11 @@ const T: Record<Lang, Record<string, string>> = {
     name: "Full name",
     phone: "Phone",
     email: "Email",
-    notes: "Notes (optional)",
-    notesPh: "Allergies, preferences, special occasions…",
+    notes: "Requests",
+    notesPh: "Allergies, preferences, special requests…",
+    eventNotesPh: "Tell us about the event, estimated guests, needs, menu ideas or special requests…",
     submit: "Confirm booking",
-    submitEvent: "Request a quote",
+    submitEvent: "Send event request",
     submitting: "Sending…",
     successTitle: "Request sent",
     successBody:
@@ -150,7 +158,7 @@ const T: Record<Lang, Record<string, string>> = {
     openMaps: "Open in Maps",
     where: "Location",
     close: "Close",
-    recap: "Booking summary",
+    recap: "Summary",
     notifyTitle: "Get a free notification too",
     notifyHint:
       "WhatsApp opens the restaurant chat: press “Send”. Telegram opens the bot: press “Start”.",
@@ -159,19 +167,19 @@ const T: Record<Lang, Record<string, string>> = {
     notifyEmail: "Email",
     copyQrLink: "Copy QR link",
     openQrLink: "Open QR",
-    bookingType: "Booking type",
-    bookingReservation: "Reservation",
-    bookingEvent: "Event",
+    bookingType: "What would you like to do?",
+    bookingReservation: "Book a table",
+    bookingEvent: "Request an event",
     eventType: "Event type",
-    eventTypePlaceholder: "e.g. birthday, graduation…",
-    quoteBannerTitle: "Quote request",
-    quoteBannerHint: "(confirmation is given by the restaurant)",
+    eventTypePlaceholder: "Birthday, graduation, company event…",
+    quoteBannerTitle: "Event request",
+    quoteBannerHint: "Send a request: the venue will contact you with availability and proposal.",
     loadingTimes: "Loading times…",
     customType: "Custom type",
     poweredBy: "Powered by",
     heroEyebrow: "Online booking",
     heroBody:
-      "Choose date, party size and time first. Contact details come after.",
+      "Book a table or request information for an event. A few clear steps, then the venue replies.",
     privacyTitle: "Privacy and consent",
     privacyConsent:
       "I have read the privacy policy and authorize the processing of my data for booking management or event request handling.",
@@ -179,20 +187,24 @@ const T: Record<Lang, Record<string, string>> = {
     privacyLinkLabel: "Privacy policy",
     finalStepTitle: "Final step",
     finalStepHint:
-      "Review your details and send the request. We will contact you if confirmation is needed.",
-    eventModeBadge: "Event request",
-    serviceModeBadge: "Table reservation",
+      "Review your details and send. The venue will contact you if confirmation is needed.",
+    eventModeBadge: "Event",
+    serviceModeBadge: "Table",
     mapCardTitle: "How to reach us",
     slotRemaining: "seats left",
     slotFull: "Full",
     yourDetails: "Your details",
     guestNotes: "Additional requests",
     usefulInfo: "Useful information",
-    reservationFlow: "Book in a few steps",
+    reservationFlow: "Your request",
     reservationFlowBody:
-      "Choose date, party size and time first. Contact details come after.",
+      "Choose table or event. Times are grouped in one clean selector, without crowding the page.",
     selected: "Selected",
     openingHours: "Opening hours",
+    eventDescription: "Event description",
+    optionalEmail: "Optional email",
+    tableDetails: "Table details",
+    eventDetails: "Event details",
   },
   es: {
     book: "Reserva una mesa",
@@ -214,10 +226,11 @@ const T: Record<Lang, Record<string, string>> = {
     name: "Nombre y apellidos",
     phone: "Teléfono",
     email: "Email",
-    notes: "Notas (opcional)",
-    notesPh: "Alergias, preferencias, ocasiones especiales…",
+    notes: "Solicitudes",
+    notesPh: "Alergias, preferencias, solicitudes especiales…",
+    eventNotesPh: "Cuéntanos el evento, número estimado de invitados, necesidades, menú o solicitudes especiales…",
     submit: "Confirmar reserva",
-    submitEvent: "Solicitar presupuesto",
+    submitEvent: "Enviar solicitud de evento",
     submitting: "Enviando…",
     successTitle: "Solicitud enviada",
     successBody:
@@ -240,19 +253,19 @@ const T: Record<Lang, Record<string, string>> = {
     notifyEmail: "Email",
     copyQrLink: "Copiar enlace QR",
     openQrLink: "Abrir QR",
-    bookingType: "Tipo de reserva",
-    bookingReservation: "Reserva",
-    bookingEvent: "Evento",
+    bookingType: "¿Qué quieres hacer?",
+    bookingReservation: "Reservar una mesa",
+    bookingEvent: "Solicitar un evento",
     eventType: "Tipo de evento",
-    eventTypePlaceholder: "Ej. cumpleaños, graduación…",
-    quoteBannerTitle: "Solicitud de presupuesto",
-    quoteBannerHint: "(la confirmación la da el restaurante)",
+    eventTypePlaceholder: "Cumpleaños, graduación, empresa…",
+    quoteBannerTitle: "Solicitud de evento",
+    quoteBannerHint: "Envía una solicitud: el local te contactará con disponibilidad y propuesta.",
     loadingTimes: "Cargando horarios…",
     customType: "Tipo personalizado",
     poweredBy: "Powered by",
     heroEyebrow: "Reserva online",
     heroBody:
-      "Primero elige fecha, personas y hora. Los datos de contacto vienen después.",
+      "Reserva una mesa o solicita información para un evento. Pocos pasos claros y respuesta del local.",
     privacyTitle: "Privacidad y consentimiento",
     privacyConsent:
       "Declaro haber leído la política de privacidad y autorizo el tratamiento de mis datos para gestionar la reserva o la solicitud del evento.",
@@ -261,20 +274,24 @@ const T: Record<Lang, Record<string, string>> = {
     privacyLinkLabel: "Política de privacidad",
     finalStepTitle: "Último paso",
     finalStepHint:
-      "Revisa los datos y envía la solicitud. Te contactaremos si hace falta confirmación.",
-    eventModeBadge: "Solicitud de evento",
-    serviceModeBadge: "Reserva de mesa",
+      "Revisa los datos y envía. El local te contactará si hace falta confirmación.",
+    eventModeBadge: "Evento",
+    serviceModeBadge: "Mesa",
     mapCardTitle: "Cómo llegar",
     slotRemaining: "plazas libres",
     slotFull: "Completo",
     yourDetails: "Tus datos",
     guestNotes: "Solicitudes adicionales",
     usefulInfo: "Información útil",
-    reservationFlow: "Reserva en pocos pasos",
+    reservationFlow: "Tu solicitud",
     reservationFlowBody:
-      "Primero elige fecha, personas y hora. Los datos de contacto vienen después.",
+      "Elige mesa o evento. Los horarios están agrupados en una selección limpia, sin llenar la página.",
     selected: "Seleccionado",
     openingHours: "Horario",
+    eventDescription: "Descripción del evento",
+    optionalEmail: "Email opcional",
+    tableDetails: "Detalles mesa",
+    eventDetails: "Detalles evento",
   },
   fr: {
     book: "Réserver une table",
@@ -296,10 +313,11 @@ const T: Record<Lang, Record<string, string>> = {
     name: "Nom et prénom",
     phone: "Téléphone",
     email: "Email",
-    notes: "Notes (optionnel)",
-    notesPh: "Allergies, préférences, occasions spéciales…",
+    notes: "Demandes",
+    notesPh: "Allergies, préférences, demandes spéciales…",
+    eventNotesPh: "Décrivez l’événement, le nombre estimé d’invités, les besoins, le menu ou les demandes spéciales…",
     submit: "Confirmer",
-    submitEvent: "Demander un devis",
+    submitEvent: "Envoyer la demande",
     submitting: "Envoi…",
     successTitle: "Demande envoyée",
     successBody:
@@ -322,19 +340,19 @@ const T: Record<Lang, Record<string, string>> = {
     notifyEmail: "Email",
     copyQrLink: "Copier le lien QR",
     openQrLink: "Ouvrir QR",
-    bookingType: "Type de réservation",
-    bookingReservation: "Réservation",
-    bookingEvent: "Événement",
+    bookingType: "Que souhaitez-vous faire ?",
+    bookingReservation: "Réserver une table",
+    bookingEvent: "Demander un événement",
     eventType: "Type d'événement",
-    eventTypePlaceholder: "Ex. anniversaire, remise de diplôme…",
-    quoteBannerTitle: "Demande de devis",
-    quoteBannerHint: "(confirmation donnée par le restaurant)",
+    eventTypePlaceholder: "Anniversaire, diplôme, entreprise…",
+    quoteBannerTitle: "Demande d’événement",
+    quoteBannerHint: "Envoyez une demande: le lieu vous recontactera avec disponibilité et proposition.",
     loadingTimes: "Chargement des horaires…",
     customType: "Type personnalisé",
     poweredBy: "Powered by",
     heroEyebrow: "Réservation en ligne",
     heroBody:
-      "Choisissez d’abord la date, le nombre de personnes et l’heure. Les coordonnées viennent ensuite.",
+      "Réservez une table ou demandez des informations pour un événement. Quelques étapes claires, puis le lieu répond.",
     privacyTitle: "Confidentialité et consentement",
     privacyConsent:
       "Je déclare avoir lu la politique de confidentialité et j’autorise le traitement de mes données pour la gestion de la réservation ou de la demande d’événement.",
@@ -343,20 +361,24 @@ const T: Record<Lang, Record<string, string>> = {
     privacyLinkLabel: "Politique de confidentialité",
     finalStepTitle: "Dernière étape",
     finalStepHint:
-      "Vérifiez les informations et envoyez la demande. Nous vous contacterons si une confirmation est nécessaire.",
-    eventModeBadge: "Demande d’événement",
-    serviceModeBadge: "Réservation de table",
+      "Vérifiez les informations et envoyez. Le lieu vous contactera si une confirmation est nécessaire.",
+    eventModeBadge: "Événement",
+    serviceModeBadge: "Table",
     mapCardTitle: "Comment nous rejoindre",
     slotRemaining: "places restantes",
     slotFull: "Complet",
     yourDetails: "Vos informations",
     guestNotes: "Demandes supplémentaires",
     usefulInfo: "Informations utiles",
-    reservationFlow: "Réservez en quelques étapes",
+    reservationFlow: "Votre demande",
     reservationFlowBody:
-      "Choisissez d’abord la date, le nombre de personnes et l’heure. Les coordonnées viennent ensuite.",
+      "Choisissez table ou événement. Les horaires sont regroupés dans une sélection claire, sans encombrer la page.",
     selected: "Sélectionné",
     openingHours: "Horaires",
+    eventDescription: "Description événement",
+    optionalEmail: "Email optionnel",
+    tableDetails: "Détails table",
+    eventDetails: "Détails événement",
   },
   de: {
     book: "Tisch reservieren",
@@ -378,10 +400,11 @@ const T: Record<Lang, Record<string, string>> = {
     name: "Vor- und Nachname",
     phone: "Telefon",
     email: "Email",
-    notes: "Notizen (optional)",
-    notesPh: "Allergien, Wünsche, besondere Anlässe…",
+    notes: "Wünsche",
+    notesPh: "Allergien, Wünsche, besondere Anfragen…",
+    eventNotesPh: "Beschreibe das Event, geschätzte Gästezahl, Wünsche, Menüideen oder besondere Anforderungen…",
     submit: "Bestätigen",
-    submitEvent: "Angebot anfragen",
+    submitEvent: "Eventanfrage senden",
     submitting: "Senden…",
     successTitle: "Anfrage gesendet",
     successBody:
@@ -404,19 +427,19 @@ const T: Record<Lang, Record<string, string>> = {
     notifyEmail: "Email",
     copyQrLink: "QR-Link kopieren",
     openQrLink: "QR öffnen",
-    bookingType: "Buchungstyp",
-    bookingReservation: "Reservierung",
-    bookingEvent: "Event",
+    bookingType: "Was möchtest du tun?",
+    bookingReservation: "Tisch reservieren",
+    bookingEvent: "Event anfragen",
     eventType: "Event-Typ",
-    eventTypePlaceholder: "z.B. Geburtstag, Abschluss…",
-    quoteBannerTitle: "Angebotsanfrage",
-    quoteBannerHint: "(Bestätigung durch das Restaurant)",
+    eventTypePlaceholder: "Geburtstag, Abschluss, Firma…",
+    quoteBannerTitle: "Eventanfrage",
+    quoteBannerHint: "Sende eine Anfrage: Das Lokal meldet sich mit Verfügbarkeit und Vorschlag.",
     loadingTimes: "Zeiten werden geladen…",
     customType: "Benutzerdefiniert",
     poweredBy: "Powered by",
     heroEyebrow: "Online-Reservierung",
     heroBody:
-      "Wähle zuerst Datum, Personenzahl und Uhrzeit. Die Kontaktdaten kommen danach.",
+      "Reserviere einen Tisch oder frage Informationen für ein Event an. Wenige klare Schritte, dann antwortet das Lokal.",
     privacyTitle: "Datenschutz und Einwilligung",
     privacyConsent:
       "Ich bestätige, die Datenschutzerklärung gelesen zu haben und stimme der Verarbeitung meiner Daten zur Verwaltung der Reservierung oder Eventanfrage zu.",
@@ -425,20 +448,24 @@ const T: Record<Lang, Record<string, string>> = {
     privacyLinkLabel: "Datenschutzerklärung",
     finalStepTitle: "Letzter Schritt",
     finalStepHint:
-      "Prüfe deine Angaben und sende die Anfrage. Wir melden uns, falls eine Bestätigung nötig ist.",
-    eventModeBadge: "Eventanfrage",
-    serviceModeBadge: "Tischreservierung",
+      "Prüfe deine Angaben und sende. Das Lokal meldet sich, falls eine Bestätigung nötig ist.",
+    eventModeBadge: "Event",
+    serviceModeBadge: "Tisch",
     mapCardTitle: "So findest du uns",
     slotRemaining: "freie Plätze",
     slotFull: "Voll",
     yourDetails: "Deine Daten",
     guestNotes: "Zusätzliche Wünsche",
     usefulInfo: "Nützliche Informationen",
-    reservationFlow: "In wenigen Schritten reservieren",
+    reservationFlow: "Deine Anfrage",
     reservationFlowBody:
-      "Wähle zuerst Datum, Personenzahl und Uhrzeit. Die Kontaktdaten kommen danach.",
+      "Wähle Tisch oder Event. Die Zeiten sind in einer klaren Auswahl gebündelt, ohne die Seite zu überladen.",
     selected: "Ausgewählt",
     openingHours: "Öffnungszeiten",
+    eventDescription: "Eventbeschreibung",
+    optionalEmail: "Optionale Email",
+    tableDetails: "Tischdetails",
+    eventDetails: "Eventdetails",
   },
   "pt-BR": {
     book: "Reserve uma mesa",
@@ -460,10 +487,11 @@ const T: Record<Lang, Record<string, string>> = {
     name: "Nome completo",
     phone: "Telefone",
     email: "Email",
-    notes: "Observações (opcional)",
-    notesPh: "Alergias, preferências, ocasiões especiais…",
+    notes: "Pedidos",
+    notesPh: "Alergias, preferências, pedidos especiais…",
+    eventNotesPh: "Conte sobre o evento, número estimado de convidados, necessidades, menu ou pedidos especiais…",
     submit: "Confirmar reserva",
-    submitEvent: "Solicitar orçamento",
+    submitEvent: "Enviar pedido de evento",
     submitting: "Enviando…",
     successTitle: "Pedido enviado",
     successBody:
@@ -486,19 +514,19 @@ const T: Record<Lang, Record<string, string>> = {
     notifyEmail: "Email",
     copyQrLink: "Copiar link do QR",
     openQrLink: "Abrir QR",
-    bookingType: "Tipo de reserva",
-    bookingReservation: "Reserva",
-    bookingEvent: "Evento",
+    bookingType: "O que você quer fazer?",
+    bookingReservation: "Reservar uma mesa",
+    bookingEvent: "Solicitar evento",
     eventType: "Tipo de evento",
-    eventTypePlaceholder: "Ex. aniversário, formatura…",
-    quoteBannerTitle: "Pedido de orçamento",
-    quoteBannerHint: "(confirmação pelo restaurante)",
+    eventTypePlaceholder: "Aniversário, formatura, empresa…",
+    quoteBannerTitle: "Pedido de evento",
+    quoteBannerHint: "Envie um pedido: o local entrará em contato com disponibilidade e proposta.",
     loadingTimes: "Carregando horários…",
     customType: "Tipo personalizado",
     poweredBy: "Powered by",
     heroEyebrow: "Reserva online",
     heroBody:
-      "Escolha primeiro a data, pessoas e horário. Os dados de contato vêm depois.",
+      "Reserve uma mesa ou peça informações para um evento. Poucos passos claros e resposta do local.",
     privacyTitle: "Privacidade e consentimento",
     privacyConsent:
       "Declaro que li a política de privacidade e autorizo o tratamento dos meus dados para gerenciar a reserva ou o pedido do evento.",
@@ -507,20 +535,24 @@ const T: Record<Lang, Record<string, string>> = {
     privacyLinkLabel: "Política de privacidade",
     finalStepTitle: "Último passo",
     finalStepHint:
-      "Revise os dados e envie o pedido. Entraremos em contato se for necessária uma confirmação.",
-    eventModeBadge: "Pedido de evento",
-    serviceModeBadge: "Reserva de mesa",
+      "Revise os dados e envie. O local entrará em contato se for necessária uma confirmação.",
+    eventModeBadge: "Evento",
+    serviceModeBadge: "Mesa",
     mapCardTitle: "Como chegar",
     slotRemaining: "lugares restantes",
     slotFull: "Lotado",
     yourDetails: "Seus dados",
     guestNotes: "Pedidos adicionais",
     usefulInfo: "Informações úteis",
-    reservationFlow: "Reserve em poucos passos",
+    reservationFlow: "Seu pedido",
     reservationFlowBody:
-      "Escolha primeiro a data, pessoas e horário. Os dados de contato vêm depois.",
+      "Escolha mesa ou evento. Os horários ficam agrupados em uma seleção limpa, sem ocupar a página toda.",
     selected: "Selecionado",
     openingHours: "Horário",
+    eventDescription: "Descrição do evento",
+    optionalEmail: "Email opcional",
+    tableDetails: "Detalhes da mesa",
+    eventDetails: "Detalhes do evento",
   },
 };
 
@@ -584,11 +616,11 @@ function WepaxWordmark({ compact = false }: { compact?: boolean }) {
     <div className={cn("flex items-center", compact ? "gap-2.5" : "gap-3")}>
       <div
         className={cn(
-          "relative overflow-hidden rounded-full border border-white/12 bg-white/[0.05]",
+          "relative overflow-hidden rounded-full border border-white/10 bg-white/[0.045]",
           compact ? "h-8 w-8" : "h-9 w-9",
         )}
       >
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,0.18),transparent_45%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,0.22),transparent_48%)]" />
         <div className="absolute inset-0 flex items-center justify-center text-white">
           <div className={cn("relative", compact ? "h-5 w-5" : "h-6 w-6")}>
             <span
@@ -636,7 +668,7 @@ function WepaxWordmark({ compact = false }: { compact?: boolean }) {
         </div>
         <div
           className={cn(
-            "mt-1 uppercase tracking-[0.26em] text-white/38",
+            "mt-1 uppercase tracking-[0.26em] text-white/36",
             compact ? "text-[7px]" : "text-[7.5px]",
           )}
         >
@@ -647,79 +679,27 @@ function WepaxWordmark({ compact = false }: { compact?: boolean }) {
   );
 }
 
-function SectionIntro({
-  eyebrow,
-  title,
-  body,
-  align = "left",
-}: {
-  eyebrow?: string;
-  title: string;
-  body?: string;
-  align?: "left" | "center";
-}) {
-  return (
-    <div className={cn(align === "center" ? "text-center" : "text-left")}>
-      {eyebrow ? (
-        <div className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/38">
-          {eyebrow}
-        </div>
-      ) : null}
-      <h2 className="mt-2 text-[1.7rem] font-semibold tracking-tight text-white sm:text-[2rem]">
-        {title}
-      </h2>
-      {body ? (
-        <p className="mt-3 max-w-2xl text-sm leading-7 text-white/58">
-          {body}
-        </p>
-      ) : null}
-    </div>
-  );
+function inputClass() {
+  return "h-13 w-full rounded-[1rem] border border-white/[0.07] bg-white/[0.045] px-4 text-[15px] text-white/92 outline-none transition placeholder:text-white/30 focus:border-white/[0.16] focus:bg-white/[0.07]";
 }
 
-function inputClass() {
-  return "h-14 w-full rounded-[1rem] bg-white/[0.045] px-4 text-[15px] text-white/92 outline-none transition placeholder:text-white/28 focus:bg-white/[0.065] focus:ring-2 focus:ring-white/8";
+function selectClass() {
+  return "h-13 w-full rounded-[1rem] border border-white/[0.07] bg-[#0c111a] px-4 text-[15px] text-white/92 outline-none transition focus:border-white/[0.16] focus:bg-[#101724]";
 }
 
 function textareaClass() {
-  return "w-full resize-none rounded-[1rem] bg-white/[0.045] px-4 py-3.5 text-[15px] text-white/92 outline-none transition placeholder:text-white/28 focus:bg-white/[0.065] focus:ring-2 focus:ring-white/8";
+  return "w-full resize-none rounded-[1rem] border border-white/[0.07] bg-white/[0.045] px-4 py-3.5 text-[15px] text-white/92 outline-none transition placeholder:text-white/30 focus:border-white/[0.16] focus:bg-white/[0.07]";
 }
 
 function formLabelClass() {
   return "mb-2 block text-[10px] font-semibold uppercase tracking-[0.24em] text-white/42";
 }
 
-function areaAccent(index: number) {
-  const presets = [
-    {
-      bg: "bg-cyan-400/[0.12]",
-      text: "text-cyan-50",
-      dot: "bg-cyan-300",
-    },
-    {
-      bg: "bg-violet-400/[0.12]",
-      text: "text-violet-50",
-      dot: "bg-violet-300",
-    },
-    {
-      bg: "bg-amber-400/[0.12]",
-      text: "text-amber-50",
-      dot: "bg-amber-300",
-    },
-    {
-      bg: "bg-emerald-400/[0.12]",
-      text: "text-emerald-50",
-      dot: "bg-emerald-300",
-    },
-  ];
-  return presets[index % presets.length];
-}
-
 function isPublicArea(area: PublicArea) {
   return area.public_visible !== false;
 }
 
-function CounterRow({
+function CounterControl({
   label,
   hint,
   value,
@@ -733,27 +713,29 @@ function CounterRow({
   onPlus: () => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 rounded-[1rem] bg-white/[0.03] px-4 py-4">
+    <div className="flex items-center justify-between gap-4 rounded-[1.15rem] border border-white/[0.06] bg-white/[0.035] px-4 py-4">
       <div>
         <div className="text-sm font-semibold text-white/90">{label}</div>
-        <div className="mt-1 text-xs text-white/44">{hint}</div>
+        <div className="mt-1 text-xs text-white/46">{hint}</div>
       </div>
 
       <div className="flex items-center gap-3">
         <button
           type="button"
           onClick={onMinus}
-          className="grid h-10 w-10 place-items-center rounded-full bg-white/[0.06] transition hover:bg-white/[0.10]"
+          className="grid h-9 w-9 place-items-center rounded-full bg-white/[0.06] text-white/86 transition hover:bg-white/[0.11]"
         >
           <Minus className="h-3.5 w-3.5" />
         </button>
-        <div className="w-8 text-center text-lg font-semibold text-white">
+
+        <div className="w-8 text-center text-xl font-semibold text-white">
           {value}
         </div>
+
         <button
           type="button"
           onClick={onPlus}
-          className="grid h-10 w-10 place-items-center rounded-full bg-white/[0.06] transition hover:bg-white/[0.10]"
+          className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#08101b] transition hover:brightness-105"
         >
           <Plus className="h-3.5 w-3.5" />
         </button>
@@ -774,10 +756,10 @@ function UtilityCard({
   action?: ReactNode;
 }) {
   return (
-    <div className="rounded-[1.2rem] bg-white/[0.025] p-4 sm:p-5">
-      <div className="flex items-center gap-2 text-white/68">{icon}</div>
-      <div className="mt-3 text-sm font-semibold text-white/90">{title}</div>
-      <div className="mt-2 text-sm leading-6 text-white/58">{body}</div>
+    <div className="rounded-[1.35rem] border border-white/[0.055] bg-white/[0.025] p-4 sm:p-5">
+      <div className="flex items-center gap-2 text-white/56">{icon}</div>
+      <div className="mt-3 text-sm font-semibold text-white/88">{title}</div>
+      <div className="mt-2 text-sm leading-6 text-white/56">{body}</div>
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
   );
@@ -893,7 +875,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
   const [loadingAreas, setLoadingAreas] = useState(false);
   const [areaId, setAreaId] = useState("");
 
-  const [, setLoadingAvail] = useState(false);
+  const [loadingAvail, setLoadingAvail] = useState(false);
   const [availability, setAvailability] = useState<AvailabilityResponse | null>(
     null,
   );
@@ -903,7 +885,9 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
   const [servicePeriod, setServicePeriod] = useState<"lunch" | "dinner">(
     "dinner",
   );
-  const [bookingMode, setBookingMode] = useState<"service" | "event">("service");
+  const [bookingMode, setBookingMode] = useState<"service" | "event">(
+    "service",
+  );
 
   const [eventTypeText, setEventTypeText] = useState("");
   const [adults, setAdults] = useState(2);
@@ -928,7 +912,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
   const [showRecap, setShowRecap] = useState(false);
   const [toast, setToast] = useState("");
 
-  const meta = useMemo(
+    const meta = useMemo(
     () =>
       restaurant?.operating_hours &&
       typeof restaurant.operating_hours === "object"
@@ -1051,8 +1035,8 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
   }, [allAreas]);
 
   const areaRequired = useMemo(
-    () => (selectableAreas?.length || 0) > 0,
-    [selectableAreas],
+    () => bookingMode === "service" && (selectableAreas?.length || 0) > 0,
+    [bookingMode, selectableAreas],
   );
 
   const areaName = useMemo(
@@ -1126,6 +1110,11 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
   }, [slug]);
 
   useEffect(() => {
+    if (bookingMode === "event") {
+      setAreaId("");
+      return;
+    }
+
     if (selectableAreas.length === 0) {
       setAreaId("");
       return;
@@ -1133,7 +1122,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
 
     const stillValid = selectableAreas.some((x) => x.id === areaId);
     if (!stillValid) setAreaId(selectableAreas[0].id);
-  }, [selectableAreas, areaId]);
+  }, [selectableAreas, areaId, bookingMode]);
 
   useEffect(() => {
     let mounted = true;
@@ -1166,6 +1155,11 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
       mounted = false;
     };
   }, [slug, date, t.errorGeneric]);
+
+  const selectedSlot = useMemo(
+    () => availability?.slots?.find((s) => s.time === time) || null,
+    [availability, time],
+  );
 
   const canSubmit = useMemo(() => {
     if (!date || !time) return false;
@@ -1251,16 +1245,16 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
           hp: honeypot || "",
           privacy_consent: consentPrivacy,
           marketing_consent: consentMarketing,
-          area_id: areaId || null,
-          area: areaName || null,
+          area_id: null as string | null,
+          area: null as string | null,
           lang,
           meta: {
             reservation_kind: "event",
             service_period: null,
             privacy_consent: consentPrivacy,
             marketing_consent: consentMarketing,
-            area_id: areaId || null,
-            area: areaName || null,
+            area_id: null,
+            area: null,
             event_type: et || null,
           },
         };
@@ -1333,10 +1327,10 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
   };
 
   const brandNameStyle: CSSProperties = {
-  fontFamily:
-    'ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif',
-  letterSpacing: "-0.045em",
-};
+    fontFamily:
+      'ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif',
+    letterSpacing: "-0.045em",
+  };
 
   const eventTypePresets = useMemo(
     () => [
@@ -1354,14 +1348,6 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
     ],
     [],
   );
-
-  const selectedSlot = useMemo(
-    () => availability?.slots?.find((s) => s.time === time) || null,
-    [availability, time],
-  );
-
-  const modeBadge =
-    bookingMode === "event" ? t.eventModeBadge : t.serviceModeBadge;
 
   const eventRequestLabel = useMemo(() => {
     const selected = (eventTypeText || "").trim();
@@ -1390,7 +1376,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
       (bookingMode === "event" && eventTypeText?.trim()
         ? `Evento: ${eventTypeText.trim()}\n`
         : "") +
-      (areaName ? `Area: ${areaName}\n` : "") +
+      (bookingMode === "service" && areaName ? `Area: ${areaName}\n` : "") +
       (qr ? `QR: ${qr}\n` : "")
     );
   }, [
@@ -1407,8 +1393,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
   const summaryRows = [
     {
       label: t.bookingType,
-      value:
-        bookingMode === "event" ? t.bookingEvent : t.bookingReservation,
+      value: bookingMode === "event" ? t.bookingEvent : t.bookingReservation,
     },
     {
       label: t.pickDate,
@@ -1422,25 +1407,29 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
       label: t.people,
       value: String(pax),
     },
-    {
-      label: t.area,
-      value: areaName || "—",
-    },
+    ...(bookingMode === "service"
+      ? [
+          {
+            label: t.area,
+            value: areaName || "—",
+          },
+        ]
+      : []),
   ];
 
-  return (
+    return (
     <div className="relative min-h-screen overflow-x-hidden bg-[#04070d] text-white">
       <div className="absolute inset-0">
         {restaurant?.cover_url ? (
-          <div className="absolute inset-0 opacity-[0.11]" style={coverStyle} />
+          <div className="absolute inset-0 opacity-[0.10]" style={coverStyle} />
         ) : null}
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(111,180,255,0.12),transparent_22%),radial-gradient(circle_at_top_right,rgba(176,145,255,0.08),transparent_24%),linear-gradient(180deg,#03050a_0%,#07111a_45%,#04070d_100%)]" />
-        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(3,5,10,0.08),rgba(3,5,10,0.76)_28%,rgba(3,5,10,0.95)_100%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(111,180,255,0.12),transparent_24%),radial-gradient(circle_at_top_right,rgba(205,174,118,0.10),transparent_28%),linear-gradient(180deg,#03050a_0%,#07111a_48%,#04070d_100%)]" />
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(3,5,10,0.08),rgba(3,5,10,0.78)_38%,rgba(3,5,10,0.96)_100%)]" />
       </div>
 
       {showRecap ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/72 px-4 backdrop-blur-md">
-          <div className="relative max-h-[90vh] w-full max-w-2xl overflow-auto rounded-[1.8rem] bg-[linear-gradient(180deg,rgba(16,20,29,0.98),rgba(8,11,19,0.98))] p-5 shadow-[0_34px_120px_rgba(0,0,0,0.58)] sm:p-8">
+          <div className="relative max-h-[90vh] w-full max-w-2xl overflow-auto rounded-[1.8rem] border border-white/[0.08] bg-[linear-gradient(180deg,rgba(16,20,29,0.98),rgba(8,11,19,0.98))] p-5 shadow-[0_34px_120px_rgba(0,0,0,0.58)] sm:p-8">
             <button
               onClick={() => setShowRecap(false)}
               className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full bg-white/[0.05] transition hover:bg-white/[0.09]"
@@ -1462,7 +1451,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
               </p>
             </div>
 
-            <div className="rounded-[1.35rem] bg-white/[0.03] p-4 sm:p-5">
+            <div className="rounded-[1.35rem] border border-white/[0.06] bg-white/[0.03] p-4 sm:p-5">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-[1rem] bg-black/20 px-4 py-3">
                   <div className="text-[11px] uppercase tracking-[0.22em] text-white/42">
@@ -1525,7 +1514,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
               </div>
             </div>
 
-            <div className="mt-5 rounded-[1.35rem] bg-white/[0.03] p-4 sm:p-5">
+            <div className="mt-5 rounded-[1.35rem] border border-white/[0.06] bg-white/[0.03] p-4 sm:p-5">
               <div className="text-sm font-semibold text-white/92">
                 {t.notifyTitle}
               </div>
@@ -1659,634 +1648,569 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
       ) : null}
 
       <header className="relative z-10">
-  <div className="mx-auto flex max-w-[1180px] items-center justify-between px-4 py-4 sm:px-6">
-    <WepaxWordmark compact />
-    <select
-      value={lang}
-      onChange={(e) => setLang(e.target.value as Lang)}
-      className="h-10 rounded-full bg-white/[0.045] px-3 text-xs text-white/86 outline-none transition hover:bg-white/[0.07] sm:px-4"
-    >
-      {LANGS.map((l) => (
-        <option key={l.key} value={l.key}>
-          {l.flag} {l.label}
-        </option>
-      ))}
-    </select>
-  </div>
-</header>
+        <div className="mx-auto flex max-w-[1180px] items-center justify-between px-4 py-4 sm:px-6">
+          <WepaxWordmark compact />
 
-<main className="relative z-10 mx-auto max-w-[1180px] px-4 pb-14 pt-2 sm:px-6">
-  <section className="relative overflow-hidden rounded-[2.25rem] bg-[#070b12]/72 shadow-[0_34px_120px_rgba(0,0,0,0.38)]">
-    {restaurant?.cover_url ? (
-      <div className="absolute inset-0 opacity-[0.20]" style={coverStyle} />
-    ) : null}
-
-    <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(4,7,13,0.96)_0%,rgba(4,7,13,0.82)_48%,rgba(4,7,13,0.46)_100%)]" />
-    <div className="absolute inset-0 bg-[radial-gradient(circle_at_76%_20%,rgba(255,255,255,0.10),transparent_28%)]" />
-
-    <div className="relative z-10 grid min-h-[340px] gap-8 px-5 py-8 sm:px-8 sm:py-10 lg:grid-cols-[1fr_0.85fr] lg:px-10 lg:py-12">
-      <div className="flex max-w-[620px] flex-col justify-center">
-        <div className="inline-flex w-fit items-center gap-2 rounded-full bg-white/[0.06] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-white/66">
-          <Sparkles className="h-3.5 w-3.5 text-white/56" />
-          {t.heroEyebrow}
+          <select
+            value={lang}
+            onChange={(e) => setLang(e.target.value as Lang)}
+            className="h-10 rounded-full border border-white/[0.06] bg-white/[0.045] px-3 text-xs text-white/86 outline-none transition hover:bg-white/[0.07] sm:px-4"
+          >
+            {LANGS.map((l) => (
+              <option key={l.key} value={l.key}>
+                {l.flag} {l.label}
+              </option>
+            ))}
+          </select>
         </div>
+      </header>
 
-        {venueType ? (
-          <div className="mt-6 text-[10px] uppercase tracking-[0.32em] text-white/40">
-            {venueType}
-          </div>
-        ) : null}
-
-        <h1
-          className="mt-3 text-[3rem] font-semibold leading-[0.92] text-white sm:text-[4rem] lg:text-[5.2rem]"
-          style={brandNameStyle}
-        >
-          {effectiveName}
-        </h1>
-
-        <p className="mt-6 max-w-[560px] text-[15px] leading-7 text-white/64 sm:text-[16px]">
-          {tagline || restaurant?.public_hours_note || t.heroBody}
-        </p>
-
-        <div className="mt-7 flex flex-wrap items-center gap-2.5">
-          <span className="rounded-full bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#09101c]">
-            {bookingMode === "event" ? t.submitEvent : t.submit}
-          </span>
-
-          {restaurant?.public_hours_note ? (
-            <span className="rounded-full bg-white/[0.06] px-4 py-2 text-xs font-medium text-white/66">
-              {restaurant.public_hours_note}
-            </span>
+      <main className="relative z-10 mx-auto max-w-[1180px] px-4 pb-14 pt-2 sm:px-6">
+        <section className="relative min-h-[420px] overflow-hidden rounded-[2.35rem] border border-white/[0.07] bg-[#070b12] shadow-[0_34px_120px_rgba(0,0,0,0.38)]">
+          {restaurant?.cover_url ? (
+            <div className="absolute inset-0" style={coverStyle} />
           ) : null}
-        </div>
-      </div>
 
-      <div className="flex items-center justify-center lg:justify-end">
-        {restaurant?.logo_url ? (
-          <div className="relative h-[150px] w-full max-w-[380px] overflow-hidden rounded-[1.6rem] bg-white/[0.055] p-5 shadow-[0_24px_80px_rgba(0,0,0,0.28)] sm:h-[180px]">
-            <Image
-              src={restaurant.logo_url}
-              alt={`${restaurant.name} logo`}
-              fill
-              sizes="(max-width: 768px) 80vw, 380px"
-              className="object-contain object-center p-5"
-              priority
-              unoptimized
-            />
-          </div>
-        ) : (
-          <div className="hidden rounded-[1.6rem] bg-white/[0.045] p-8 text-right lg:block">
-            <div className="text-[10px] uppercase tracking-[0.28em] text-white/38">
-              {modeBadge}
-            </div>
-            <div className="mt-3 text-2xl font-semibold text-white/90">
-              {bookingMode === "event" ? t.quoteBannerTitle : t.book}
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  </section>
+          <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(3,6,12,0.98)_0%,rgba(3,6,12,0.82)_42%,rgba(3,6,12,0.28)_100%)]" />
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(3,6,12,0.10)_0%,rgba(3,6,12,0.76)_100%)]" />
 
-        <section className="mt-6 rounded-[2rem] bg-[linear-gradient(180deg,rgba(255,255,255,0.045),rgba(255,255,255,0.018))] px-4 py-5 shadow-[0_28px_90px_rgba(0,0,0,0.34)] sm:px-6 sm:py-6 lg:px-8 lg:py-8">
-          <div className="grid gap-8 lg:grid-cols-[1fr_320px] lg:gap-10">
-            <div className="min-w-0">
-              <SectionIntro
-                eyebrow={t.reservationFlow}
-                title={bookingMode === "event" ? t.quoteBannerTitle : t.book}
-                body={t.reservationFlowBody}
-              />
+          <div className="relative z-10 flex min-h-[420px] flex-col justify-end px-5 py-7 sm:px-8 sm:py-9 lg:px-10">
+            <div className="max-w-[720px]">
+              <div className="flex flex-wrap items-center gap-3">
+                {restaurant?.logo_url ? (
+                  <div className="relative h-14 w-14 overflow-hidden rounded-2xl border border-white/[0.10] bg-white/[0.08]">
+                    <Image
+                      src={restaurant.logo_url}
+                      alt={`${restaurant.name} logo`}
+                      fill
+                      sizes="56px"
+                      className="object-contain p-2"
+                      priority
+                      unoptimized
+                    />
+                  </div>
+                ) : null}
 
-              {error ? (
-                <div className="mt-5 flex gap-3 rounded-[1rem] bg-red-400/[0.08] p-4 text-sm text-red-100">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>{error}</span>
+                <div>
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.28em] text-white/48">
+                    {venueType || t.heroEyebrow}
+                  </div>
+                  {restaurant?.public_hours_note ? (
+                    <div className="mt-1 flex items-center gap-2 text-xs text-white/62">
+                      <Clock3 className="h-3.5 w-3.5" />
+                      {restaurant.public_hours_note}
+                    </div>
+                  ) : null}
                 </div>
-              ) : null}
+              </div>
 
-              <div className="mt-8 space-y-8">
-                <section>
-                  <div className={formLabelClass()}>{t.bookingType}</div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <button
-                      type="button"
-                      onClick={() => setBookingMode("service")}
-                      className={cn(
-                        "rounded-[1.1rem] px-4 py-4 text-left transition",
-                        bookingMode === "service"
-                          ? "bg-cyan-400/[0.12] text-cyan-50"
-                          : "bg-white/[0.03] text-white/86 hover:bg-white/[0.05]",
-                      )}
-                    >
-                      <div className="flex items-start justify-between gap-4">
-                        <div>
-                          <div className="text-[1rem] font-semibold">
-                            {t.bookingReservation}
-                          </div>
-                          <div className="mt-1 text-sm leading-6 text-white/54">
-                            Tavolo, data, orario e conferma.
-                          </div>
-                        </div>
-                        <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-white/34" />
-                      </div>
-                    </button>
+              <h1
+                className="mt-6 max-w-[760px] text-[3.15rem] font-semibold leading-[0.90] text-white sm:text-[4.7rem] lg:text-[6rem]"
+                style={brandNameStyle}
+              >
+                {effectiveName}
+              </h1>
 
-                    <button
-                      type="button"
-                      onClick={() => setBookingMode("event")}
-                      className={cn(
-                        "rounded-[1.1rem] px-4 py-4 text-left transition",
-                        bookingMode === "event"
-                          ? "bg-violet-400/[0.12] text-violet-50"
-                          : "bg-white/[0.03] text-white/86 hover:bg-white/[0.05]",
-                      )}
-                    >
-                      <div className="flex items-start justify-between gap-4">
-                        <div>
-                          <div className="text-[1rem] font-semibold">
-                            {t.bookingEvent}
-                          </div>
-                          <div className="mt-1 text-sm leading-6 text-white/54">
-                            Evento, preventivo e ricontatto.
-                          </div>
-                        </div>
-                        <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-white/34" />
-                      </div>
-                    </button>
+              <p className="mt-6 max-w-[620px] text-[15px] leading-7 text-white/68 sm:text-[17px]">
+                {tagline || t.heroBody}
+              </p>
+
+              <div className="mt-7 flex flex-wrap gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setBookingMode("service")}
+                  className={cn(
+                    "rounded-full px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.15em] transition",
+                    bookingMode === "service"
+                      ? "bg-white text-[#07101b]"
+                      : "bg-white/[0.08] text-white/74 hover:bg-white/[0.12]",
+                  )}
+                >
+                  {t.serviceModeBadge}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBookingMode("event")}
+                  className={cn(
+                    "rounded-full px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.15em] transition",
+                    bookingMode === "event"
+                      ? "bg-white text-[#07101b]"
+                      : "bg-white/[0.08] text-white/74 hover:bg-white/[0.12]",
+                  )}
+                >
+                  {t.eventModeBadge}
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+          <div className="rounded-[2rem] border border-white/[0.07] bg-[linear-gradient(180deg,rgba(255,255,255,0.050),rgba(255,255,255,0.020))] p-4 shadow-[0_28px_90px_rgba(0,0,0,0.30)] sm:p-6 lg:p-8">
+            <div className="flex flex-col gap-4 border-b border-white/[0.07] pb-6 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <div className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/38">
+                  {t.reservationFlow}
+                </div>
+                <h2 className="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+                  {bookingMode === "event" ? t.quoteBannerTitle : t.book}
+                </h2>
+                <p className="mt-2 max-w-2xl text-sm leading-7 text-white/58">
+                  {bookingMode === "event"
+                    ? t.quoteBannerHint
+                    : t.reservationFlowBody}
+                </p>
+              </div>
+
+              <div className="inline-flex rounded-full border border-white/[0.07] bg-black/18 p-1">
+                <button
+                  type="button"
+                  onClick={() => setBookingMode("service")}
+                  className={cn(
+                    "rounded-full px-4 py-2 text-xs font-semibold transition",
+                    bookingMode === "service"
+                      ? "bg-white text-[#07101b]"
+                      : "text-white/58 hover:text-white",
+                  )}
+                >
+                  {t.bookingReservation}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBookingMode("event")}
+                  className={cn(
+                    "rounded-full px-4 py-2 text-xs font-semibold transition",
+                    bookingMode === "event"
+                      ? "bg-white text-[#07101b]"
+                      : "text-white/58 hover:text-white",
+                  )}
+                >
+                  {t.bookingEvent}
+                </button>
+              </div>
+            </div>
+
+            {error ? (
+              <div className="mt-5 flex gap-3 rounded-[1rem] border border-red-300/[0.12] bg-red-400/[0.08] p-4 text-sm text-red-100">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            ) : null}
+
+            <div className="mt-7 space-y-7">
+              <section className="grid gap-4 md:grid-cols-3">
+                <div>
+                  <label className={formLabelClass()}>{t.pickDate}</label>
+                  <div className="relative">
+                    <CalendarDays className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/34" />
+                    <input
+                      type="date"
+                      value={date}
+                      onChange={(e) => setDate(e.target.value)}
+                      className={cn(inputClass(), "pl-11")}
+                    />
                   </div>
-                </section>
+                </div>
 
-                <section className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
-                  <div className="space-y-4">
-                    <div>
-                      <label className={formLabelClass()}>{t.pickDate}</label>
-                      <input
-                        type="date"
-                        value={date}
-                        onChange={(e) => setDate(e.target.value)}
-                        className={inputClass()}
-                      />
-                    </div>
-
-                    <div>
-                      <label className={formLabelClass()}>
-                        {bookingMode === "service"
-                          ? t.servicePeriod
-                          : t.quoteBannerTitle}
-                      </label>
-
-                      {bookingMode === "service" ? (
-                        <div className="grid grid-cols-2 gap-3">
-                          <button
-                            type="button"
-                            onClick={() => setServicePeriod("lunch")}
-                            className={cn(
-                              "h-12 rounded-full text-sm font-semibold transition",
-                              servicePeriod === "lunch"
-                                ? "bg-cyan-400/[0.12] text-cyan-50"
-                                : "bg-white/[0.03] text-white/74 hover:bg-white/[0.05]",
-                            )}
-                          >
-                            {t.lunch}
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => setServicePeriod("dinner")}
-                            className={cn(
-                              "h-12 rounded-full text-sm font-semibold transition",
-                              servicePeriod === "dinner"
-                                ? "bg-cyan-400/[0.12] text-cyan-50"
-                                : "bg-white/[0.03] text-white/74 hover:bg-white/[0.05]",
-                            )}
-                          >
-                            {t.dinner}
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="rounded-[1rem] bg-white/[0.03] px-4 py-4">
-                          <div className="text-sm font-semibold text-white/92">
-                            {eventRequestLabel}
-                          </div>
-                          <div className="mt-1 text-xs text-white/56">
-                            {eventTypeText?.trim()
-                              ? t.selected
-                              : t.quoteBannerHint}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
+                {bookingMode === "service" ? (
                   <div>
-                    <label className={formLabelClass()}>{t.pickTime}</label>
-
-                    {availability?.closed ? (
-                      <div className="rounded-[1rem] bg-orange-300/[0.09] p-4 text-sm text-orange-100/90">
-                        {t.closed}
-                      </div>
-                    ) : null}
-
-                    {!availability?.closed &&
-                    (availability?.slots?.length || 0) === 0 ? (
-                      <div className="rounded-[1rem] bg-orange-300/[0.09] p-4 text-sm text-orange-100/90">
-                        {t.noSlots}
-                      </div>
-                    ) : null}
-
-                    {!availability?.closed &&
-                    (availability?.slots?.length || 0) > 0 ? (
-                      <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4">
-                        {(availability?.slots ?? []).map((s) => {
-                          const disabled = s.remaining <= 0 || s.remaining < pax;
-                          const active = time === s.time;
-
-                          return (
-                            <button
-                              key={s.time}
-                              type="button"
-                              onClick={() => setTime(s.time)}
-                              disabled={disabled}
-                              className={cn(
-                                "rounded-[1rem] px-3 py-3 text-left transition",
-                                active
-                                  ? "bg-cyan-400/[0.12] text-cyan-50"
-                                  : "bg-white/[0.03] text-white/82 hover:bg-white/[0.05]",
-                                disabled && "cursor-not-allowed opacity-35",
-                              )}
-                              title={disabled ? t.notEnough : ""}
-                            >
-                              <div className="text-[13px] font-semibold leading-none">
-                                {s.time}
-                              </div>
-                              <div className="mt-1 text-[10px] text-white/56">
-                                {s.remaining > 0
-                                  ? `${s.remaining} ${t.slotRemaining}`
-                                  : t.slotFull}
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    ) : null}
-
-                    {!time ? (
-                      <div className="mt-2 text-xs text-white/48">
-                        {t.pickTimeHint}
-                      </div>
-                    ) : null}
+                    <label className={formLabelClass()}>{t.servicePeriod}</label>
+                    <select
+                      value={servicePeriod}
+                      onChange={(e) =>
+                        setServicePeriod(e.target.value as "lunch" | "dinner")
+                      }
+                      className={selectClass()}
+                    >
+                      <option value="lunch">{t.lunch}</option>
+                      <option value="dinner">{t.dinner}</option>
+                    </select>
                   </div>
-                </section>
+                ) : (
+                  <div>
+                    <label className={formLabelClass()}>{t.eventType}</label>
+                    <input
+                      value={eventTypeText}
+                      onChange={(e) => setEventTypeText(e.target.value)}
+                      placeholder={t.eventTypePlaceholder}
+                      className={inputClass()}
+                      list="event-type-presets"
+                    />
+                    <datalist id="event-type-presets">
+                      {eventTypePresets.map((p) => (
+                        <option key={p} value={p} />
+                      ))}
+                    </datalist>
+                  </div>
+                )}
 
-                <section>
-                  <div className={formLabelClass()}>{t.people}</div>
+                <div>
+                  <label className={formLabelClass()}>{t.pickTime}</label>
 
-                  <div className="grid gap-4 lg:grid-cols-[1fr_180px]">
-                    <div className="space-y-3">
-                      <CounterRow
-                        label={t.adults}
-                        hint={
-                          bookingMode === "event"
-                            ? "Partecipanti principali"
-                            : "Ospiti al tavolo"
-                        }
-                        value={adults}
-                        onMinus={() =>
-                          setAdults((v) => Math.max(1, (v || 0) - 1))
-                        }
-                        onPlus={() =>
-                          setAdults((v) => Math.min(50, (v || 0) + 1))
-                        }
-                      />
-
-                      <CounterRow
-                        label={t.children}
-                        hint="Bambini inclusi nella richiesta"
-                        value={children}
-                        onMinus={() =>
-                          setChildren((v) => Math.max(0, (v || 0) - 1))
-                        }
-                        onPlus={() =>
-                          setChildren((v) => Math.min(50, (v || 0) + 1))
-                        }
-                      />
+                  {loadingAvail ? (
+                    <div className="flex h-13 items-center gap-2 rounded-[1rem] border border-white/[0.07] bg-white/[0.045] px-4 text-sm text-white/52">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      {t.loadingTimes}
                     </div>
+                  ) : availability?.closed ? (
+                    <div className="flex h-13 items-center rounded-[1rem] border border-orange-300/[0.12] bg-orange-300/[0.09] px-4 text-sm text-orange-100/90">
+                      {t.closed}
+                    </div>
+                  ) : !availability?.closed &&
+                    (availability?.slots?.length || 0) === 0 ? (
+                    <div className="flex h-13 items-center rounded-[1rem] border border-orange-300/[0.12] bg-orange-300/[0.09] px-4 text-sm text-orange-100/90">
+                      {t.noSlots}
+                    </div>
+                  ) : (
+                    <select
+                      value={time}
+                      onChange={(e) => setTime(e.target.value)}
+                      className={selectClass()}
+                    >
+                      <option value="">{t.pickTimeHint}</option>
+                      {(availability?.slots ?? []).map((s) => {
+                        const disabled =
+                          bookingMode === "service" &&
+                          (s.remaining <= 0 || s.remaining < pax);
 
-                    <div className="rounded-[1.2rem] bg-white/[0.03] px-6 py-5 text-center">
+                        return (
+                          <option key={s.time} value={s.time} disabled={disabled}>
+                            {s.time} ·{" "}
+                            {s.remaining > 0
+                              ? `${s.remaining}/${s.capacity} ${t.slotRemaining}`
+                              : t.slotFull}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  )}
+                </div>
+              </section>
+
+              {bookingMode === "service" ? (
+                <section className="grid gap-5 lg:grid-cols-[1fr_220px]">
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <CounterControl
+                      label={t.adults}
+                      hint="Ospiti adulti al tavolo"
+                      value={adults}
+                      onMinus={() =>
+                        setAdults((v) => Math.max(1, (v || 0) - 1))
+                      }
+                      onPlus={() =>
+                        setAdults((v) => Math.min(50, (v || 0) + 1))
+                      }
+                    />
+
+                    <CounterControl
+                      label={t.children}
+                      hint="Bambini inclusi"
+                      value={children}
+                      onMinus={() =>
+                        setChildren((v) => Math.max(0, (v || 0) - 1))
+                      }
+                      onPlus={() =>
+                        setChildren((v) => Math.min(50, (v || 0) + 1))
+                      }
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between rounded-[1.25rem] border border-white/[0.06] bg-white/[0.035] px-5 py-4 lg:block lg:text-center">
+                    <div>
                       <div className="text-[10px] uppercase tracking-[0.24em] text-white/38">
                         {t.total}
                       </div>
-                      <div className="mt-2 text-5xl font-semibold tracking-tight text-white">
+                      <div className="mt-1 text-4xl font-semibold tracking-tight text-white">
                         {pax}
                       </div>
-                      <div className="mt-2 text-xs leading-5 text-white/48">
-                        {bookingMode === "event"
-                          ? "Partecipanti indicativi"
-                          : "Coperti richiesti"}
+                    </div>
+                    <div className="text-right text-xs leading-5 text-white/48 lg:mt-2 lg:text-center">
+                      Coperti richiesti
+                    </div>
+                  </div>
+                </section>
+              ) : (
+                <section className="grid gap-5 lg:grid-cols-[1fr_220px]">
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <CounterControl
+                      label={t.adults}
+                      hint="Partecipanti adulti"
+                      value={adults}
+                      onMinus={() =>
+                        setAdults((v) => Math.max(1, (v || 0) - 1))
+                      }
+                      onPlus={() =>
+                        setAdults((v) => Math.min(300, (v || 0) + 1))
+                      }
+                    />
+
+                    <CounterControl
+                      label={t.children}
+                      hint="Bambini inclusi"
+                      value={children}
+                      onMinus={() =>
+                        setChildren((v) => Math.max(0, (v || 0) - 1))
+                      }
+                      onPlus={() =>
+                        setChildren((v) => Math.min(300, (v || 0) + 1))
+                      }
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between rounded-[1.25rem] border border-white/[0.06] bg-white/[0.035] px-5 py-4 lg:block lg:text-center">
+                    <div>
+                      <div className="text-[10px] uppercase tracking-[0.24em] text-white/38">
+                        {t.total}
+                      </div>
+                      <div className="mt-1 text-4xl font-semibold tracking-tight text-white">
+                        {pax}
                       </div>
                     </div>
+                    <div className="text-right text-xs leading-5 text-white/48 lg:mt-2 lg:text-center">
+                      Partecipanti indicativi
+                    </div>
                   </div>
                 </section>
+              )}
 
+                            {bookingMode === "service" ? (
                 <section>
-                  <div className={formLabelClass()}>{t.area}</div>
+                  <label className={formLabelClass()}>{t.area}</label>
 
                   {loadingAreas ? (
-                    <div className="flex items-center gap-2 text-sm text-white/50">
+                    <div className="flex items-center gap-2 rounded-[1rem] border border-white/[0.06] bg-white/[0.035] px-4 py-4 text-sm text-white/52">
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      Loading…
+                      Caricamento aree…
                     </div>
                   ) : selectableAreas.length === 0 ? (
-                    <div className="rounded-[1rem] bg-white/[0.03] p-4 text-sm text-white/56">
-                      {bookingMode === "event"
-                        ? "Nessuna area pubblica disponibile."
-                        : "Nessuna area configurata."}
+                    <div className="rounded-[1rem] border border-white/[0.06] bg-white/[0.035] p-4 text-sm text-white/56">
+                      Nessuna area pubblica configurata.
                     </div>
                   ) : (
-                    <div className="flex flex-wrap gap-2.5">
-                      {selectableAreas.map((a, idx) => {
-                        const acc = areaAccent(idx);
-                        const active = areaId === a.id;
-
-                        return (
-                          <button
-                            key={a.id}
-                            type="button"
-                            onClick={() => setAreaId(a.id)}
-                            className={cn(
-                              "inline-flex min-h-[42px] items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition",
-                              active
-                                ? `${acc.bg} ${acc.text}`
-                                : "bg-white/[0.03] text-white/76 hover:bg-white/[0.05]",
-                            )}
-                          >
-                            <span
-                              className={cn(
-                                "h-2 w-2 rounded-full",
-                                active ? acc.dot : "bg-white/28",
-                              )}
-                            />
-                            {a.name}
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <select
+                      value={areaId}
+                      onChange={(e) => setAreaId(e.target.value)}
+                      className={selectClass()}
+                    >
+                      <option value="">{t.pickArea}</option>
+                      {selectableAreas.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.name}
+                        </option>
+                      ))}
+                    </select>
                   )}
-
-                  {selectableAreas.length > 0 && !areaId ? (
-                    <div className="mt-2 text-xs text-white/48">
-                      {t.pickArea}
-                    </div>
-                  ) : null}
                 </section>
+              ) : null}
+
+              <section className="grid gap-4 md:grid-cols-2">
+                <div>
+                  <label className={formLabelClass()}>{t.name}</label>
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className={inputClass()}
+                    placeholder="Mario Rossi"
+                    autoComplete="name"
+                  />
+                </div>
+
+                <div>
+                  <label className={formLabelClass()}>{t.phone}</label>
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    className={inputClass()}
+                    placeholder="+39 333 111 2222"
+                    autoComplete="tel"
+                  />
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className={formLabelClass()}>
+                    {bookingMode === "event" ? t.optionalEmail : t.email}
+                  </label>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className={inputClass()}
+                    placeholder="mario@mail.com"
+                    autoComplete="email"
+                  />
+                </div>
+              </section>
+
+              <section>
+                <label className={formLabelClass()}>
+                  {bookingMode === "event" ? t.eventDescription : t.notes}
+                </label>
+                <textarea
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  rows={bookingMode === "event" ? 7 : 4}
+                  className={textareaClass()}
+                  placeholder={
+                    bookingMode === "event" ? t.eventNotesPh : t.notesPh
+                  }
+                />
+              </section>
+
+              <input
+                value={honeypot}
+                onChange={(e) => setHoneypot(e.target.value)}
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                className="pointer-events-none absolute left-[-10000px] top-auto h-0 w-0 overflow-hidden opacity-0"
+              />
+            </div>
+          </div>
+
+          <aside className="space-y-4 lg:sticky lg:top-6">
+            <div className="rounded-[2rem] border border-white/[0.07] bg-[linear-gradient(180deg,rgba(255,255,255,0.055),rgba(255,255,255,0.022))] p-5 shadow-[0_28px_90px_rgba(0,0,0,0.28)]">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/38">
+                    {t.recap}
+                  </div>
+                  <div className="mt-1 text-lg font-semibold text-white">
+                    {bookingMode === "event"
+                      ? t.eventDetails
+                      : t.tableDetails}
+                  </div>
+                </div>
+
+                <div className="grid h-11 w-11 place-items-center rounded-full bg-white/[0.06] text-white/76">
+                  {bookingMode === "event" ? (
+                    <Sparkles className="h-4 w-4" />
+                  ) : (
+                    <Users className="h-4 w-4" />
+                  )}
+                </div>
+              </div>
+
+              <div className="mt-5 space-y-3">
+                {summaryRows.map((row) => (
+                  <div
+                    key={row.label}
+                    className="flex items-start justify-between gap-4 border-b border-white/[0.055] pb-3 last:border-0 last:pb-0"
+                  >
+                    <span className="text-xs uppercase tracking-[0.16em] text-white/36">
+                      {row.label}
+                    </span>
+                    <span className="max-w-[180px] text-right text-sm font-medium text-white/88">
+                      {row.value}
+                    </span>
+                  </div>
+                ))}
+
+                {bookingMode === "service" ? (
+                  <div className="flex items-start justify-between gap-4 border-b border-white/[0.055] pb-3">
+                    <span className="text-xs uppercase tracking-[0.16em] text-white/36">
+                      {t.servicePeriod}
+                    </span>
+                    <span className="text-right text-sm font-medium text-white/88">
+                      {servicePeriod === "lunch" ? t.lunch : t.dinner}
+                    </span>
+                  </div>
+                ) : null}
 
                 {bookingMode === "event" ? (
-                  <section>
-                    <div className={formLabelClass()}>{t.eventType}</div>
-
-                    {(() => {
-                      const selected = (eventTypeText || "").trim();
-                      const isPreset =
-                        !!selected && eventTypePresets.includes(selected);
-                      const isCustom =
-                        !!selected && !eventTypePresets.includes(selected);
-
-                      return (
-                        <div className="space-y-4">
-                          <div className="flex flex-wrap gap-2.5">
-                            {eventTypePresets.map((p) => {
-                              const active =
-                                (p !== "ALTRO" && selected === p) ||
-                                (p === "ALTRO" && isCustom);
-
-                              return (
-                                <button
-                                  key={p}
-                                  type="button"
-                                  onClick={() => {
-                                    if (p === "ALTRO") {
-                                      if (isPreset) setEventTypeText("");
-                                      return;
-                                    }
-                                    setEventTypeText(p);
-                                  }}
-                                  className={cn(
-                                    "inline-flex min-h-[42px] items-center justify-center rounded-full px-4 py-2 text-xs font-semibold transition",
-                                    active
-                                      ? "bg-violet-400/[0.12] text-violet-50"
-                                      : "bg-white/[0.03] text-white/76 hover:bg-white/[0.05]",
-                                  )}
-                                >
-                                  {p}
-                                </button>
-                              );
-                            })}
-                          </div>
-
-                          {isCustom ? (
-                            <div className="text-[12px] text-white/52">
-                              {t.customType}:{" "}
-                              <span className="font-semibold text-white/82">
-                                {selected}
-                              </span>
-                            </div>
-                          ) : null}
-
-                          {!selected || isPreset ? (
-                            <input
-                              value={isPreset ? "" : selected}
-                              onChange={(e) => setEventTypeText(e.target.value)}
-                              placeholder={t.eventTypePlaceholder}
-                              className={inputClass()}
-                            />
-                          ) : null}
-                        </div>
-                      );
-                    })()}
-                  </section>
+                  <div className="flex items-start justify-between gap-4 border-b border-white/[0.055] pb-3">
+                    <span className="text-xs uppercase tracking-[0.16em] text-white/36">
+                      {t.eventType}
+                    </span>
+                    <span className="max-w-[180px] text-right text-sm font-medium text-white/88">
+                      {eventRequestLabel}
+                    </span>
+                  </div>
                 ) : null}
-
-                <section className="grid gap-4 md:grid-cols-2">
-                  <div>
-                    <label className={formLabelClass()}>{t.name}</label>
-                    <input
-                      type="text"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      className={inputClass()}
-                      placeholder="Mario Rossi"
-                      autoComplete="name"
-                    />
-                  </div>
-
-                  <div>
-                    <label className={formLabelClass()}>{t.phone}</label>
-                    <input
-                      type="tel"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      className={inputClass()}
-                      placeholder="+39 333 111 2222"
-                      autoComplete="tel"
-                    />
-                  </div>
-
-                  <div className="md:col-span-2">
-                    <label className={formLabelClass()}>{t.email}</label>
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className={inputClass()}
-                      placeholder="mario@mail.com"
-                      autoComplete="email"
-                    />
-                  </div>
-                </section>
-
-                <section>
-                  <label className={formLabelClass()}>{t.notes}</label>
-                  <textarea
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    rows={5}
-                    className={textareaClass()}
-                    placeholder={t.notesPh}
-                  />
-                </section>
-
-                <input
-                  value={honeypot}
-                  onChange={(e) => setHoneypot(e.target.value)}
-                  tabIndex={-1}
-                  autoComplete="off"
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-[-10000px] top-auto h-0 w-0 overflow-hidden opacity-0"
-                />
               </div>
-            </div>
 
-            <aside className="space-y-4">
-              <div className="rounded-[1.5rem] bg-white/[0.03] p-4 sm:p-5 lg:sticky lg:top-6">
-                <div className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/38">
-                  {t.recap}
-                </div>
-
-                <div className="mt-4 space-y-3">
-                  {summaryRows.map((row) => (
-                    <div
-                      key={row.label}
-                      className="flex items-start justify-between gap-3"
-                    >
-                      <span className="text-xs uppercase tracking-[0.18em] text-white/36">
-                        {row.label}
-                      </span>
-                      <span className="text-right text-sm font-medium text-white/88">
-                        {row.value}
-                      </span>
-                    </div>
-                  ))}
-
-                  {bookingMode === "service" ? (
-                    <div className="flex items-start justify-between gap-3">
-                      <span className="text-xs uppercase tracking-[0.18em] text-white/36">
-                        {t.servicePeriod}
-                      </span>
-                      <span className="text-right text-sm font-medium text-white/88">
-                        {servicePeriod === "lunch" ? t.lunch : t.dinner}
-                      </span>
-                    </div>
-                  ) : null}
-
-                  {bookingMode === "event" ? (
-                    <div className="flex items-start justify-between gap-3">
-                      <span className="text-xs uppercase tracking-[0.18em] text-white/36">
-                        {t.eventType}
-                      </span>
-                      <span className="text-right text-sm font-medium text-white/88">
-                        {eventTypeText?.trim() || "—"}
-                      </span>
-                    </div>
-                  ) : null}
-                </div>
-
-                {selectedSlot && bookingMode === "service" ? (
-                  <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-cyan-400/[0.10] px-3 py-1.5 text-xs font-medium text-cyan-50">
-                    <Clock3 className="h-3.5 w-3.5" />
+              {selectedSlot && bookingMode === "service" ? (
+                <div className="mt-5 rounded-[1.15rem] border border-cyan-200/[0.10] bg-cyan-300/[0.08] px-4 py-3">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-cyan-50">
+                    <Clock3 className="h-4 w-4" />
+                    {selectedSlot.time}
+                  </div>
+                  <div className="mt-1 text-xs text-cyan-50/66">
                     {selectedSlot.remaining > 0
-                      ? `${selectedSlot.remaining} ${t.slotRemaining}`
+                      ? `${selectedSlot.remaining}/${selectedSlot.capacity} ${t.slotRemaining}`
                       : t.slotFull}
                   </div>
-                ) : null}
-
-                <div className="mt-5 space-y-3 rounded-[1.15rem] bg-white/[0.025] p-4">
-                  <label className="flex cursor-pointer items-start gap-3">
-                    <input
-                      type="checkbox"
-                      checked={consentPrivacy}
-                      onChange={(e) => setConsentPrivacy(e.target.checked)}
-                      className="mt-1 h-4 w-4 rounded border-white/20 bg-black/20 text-cyan-400 focus:ring-cyan-400/40"
-                    />
-                    <span className="text-xs leading-6 text-white/68 sm:text-sm">
-                      {t.privacyConsent}{" "}
-                      <a
-                        href={privacyUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="font-semibold text-white hover:text-white/84"
-                      >
-                        {t.privacyLinkLabel}
-                      </a>
-                    </span>
-                  </label>
-
-                  <label className="flex cursor-pointer items-start gap-3">
-                    <input
-                      type="checkbox"
-                      checked={consentMarketing}
-                      onChange={(e) => setConsentMarketing(e.target.checked)}
-                      className="mt-1 h-4 w-4 rounded border-white/20 bg-black/20 text-white focus:ring-white/25"
-                    />
-                    <span className="text-xs leading-6 text-white/58 sm:text-sm">
-                      {marketingConsentLabel}
-                    </span>
-                  </label>
                 </div>
+              ) : null}
 
-                <div className="mt-5 text-sm leading-6 text-white/58">
-                  {t.finalStepHint}
-                </div>
+              <div className="mt-5 space-y-3 rounded-[1.25rem] border border-white/[0.06] bg-black/16 p-4">
+                <label className="flex cursor-pointer items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={consentPrivacy}
+                    onChange={(e) => setConsentPrivacy(e.target.checked)}
+                    className="mt-1 h-4 w-4 rounded border-white/20 bg-black/20 text-cyan-400 focus:ring-cyan-400/40"
+                  />
+                  <span className="text-xs leading-6 text-white/68">
+                    {t.privacyConsent}{" "}
+                    <a
+                      href={privacyUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-semibold text-white hover:text-white/84"
+                    >
+                      {t.privacyLinkLabel}
+                    </a>
+                  </span>
+                </label>
 
-                <button
-                  onClick={submit}
-                  disabled={!canSubmit || submitting}
-                  className={cn(
-                    "mt-5 inline-flex h-13 w-full items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold transition",
-                    canSubmit && !submitting
-                      ? "bg-white text-[#09101c] shadow-[0_20px_52px_rgba(255,255,255,0.16)] hover:brightness-105"
-                      : "cursor-not-allowed bg-white/[0.05] text-white/42",
-                  )}
-                >
-                  {submitting ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      {t.submitting}
-                    </>
-                  ) : bookingMode === "event" ? (
-                    <>
-                      {t.submitEvent}
-                      <ChevronRight className="h-4 w-4" />
-                    </>
-                  ) : (
-                    <>
-                      {t.submit}
-                      <ChevronRight className="h-4 w-4" />
-                    </>
-                  )}
-                </button>
+                <label className="flex cursor-pointer items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={consentMarketing}
+                    onChange={(e) => setConsentMarketing(e.target.checked)}
+                    className="mt-1 h-4 w-4 rounded border-white/20 bg-black/20 text-white focus:ring-white/25"
+                  />
+                  <span className="text-xs leading-6 text-white/56">
+                    {marketingConsentLabel}
+                  </span>
+                </label>
               </div>
-            </aside>
-          </div>
+
+              <div className="mt-5 text-sm leading-6 text-white/56">
+                {t.finalStepHint}
+              </div>
+
+              <button
+                onClick={submit}
+                disabled={!canSubmit || submitting}
+                className={cn(
+                  "mt-5 inline-flex h-13 w-full items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold transition",
+                  canSubmit && !submitting
+                    ? "bg-white text-[#09101c] shadow-[0_20px_52px_rgba(255,255,255,0.16)] hover:brightness-105"
+                    : "cursor-not-allowed bg-white/[0.06] text-white/42",
+                )}
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    {t.submitting}
+                  </>
+                ) : bookingMode === "event" ? (
+                  <>
+                    {t.submitEvent}
+                    <ChevronRight className="h-4 w-4" />
+                  </>
+                ) : (
+                  <>
+                    {t.submit}
+                    <ChevronRight className="h-4 w-4" />
+                  </>
+                )}
+              </button>
+            </div>
+          </aside>
         </section>
 
         <section className="mt-6 space-y-4">
@@ -2360,7 +2284,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
             />
           </div>
 
-          <div className="overflow-hidden rounded-[1.7rem] bg-white/[0.025]">
+          <div className="overflow-hidden rounded-[1.8rem] border border-white/[0.07] bg-white/[0.025]">
             <div className="px-4 py-4 sm:px-5">
               <div className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/38">
                 {t.mapCardTitle}
@@ -2410,3 +2334,4 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
     </div>
   );
 }
+
