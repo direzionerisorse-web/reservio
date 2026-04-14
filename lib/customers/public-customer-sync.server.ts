@@ -28,6 +28,7 @@ type CustomerRowLite = {
   privacy_timestamp?: string | null;
   privacy_ip?: string | null;
   marketing_consent?: boolean | null;
+  meta?: Record<string, any> | null;
 };
 
 type SyncPublicCustomerResult = {
@@ -55,6 +56,7 @@ function splitCustomerName(fullName: string) {
   const parts = cleaned.split(" ").filter(Boolean);
   const firstName = parts[0] || "Cliente";
   const lastName = parts.slice(1).join(" ").trim() || "—";
+
   return {
     name: firstName,
     surname: lastName,
@@ -64,17 +66,71 @@ function splitCustomerName(fullName: string) {
   };
 }
 
+function buildConsentMeta(args: {
+  existingMeta?: Record<string, any> | null;
+  source: string;
+  nowIso: string;
+  privacyConsent: boolean;
+  marketingConsent: boolean;
+}) {
+  const { existingMeta, source, nowIso, privacyConsent, marketingConsent } = args;
+
+  return {
+    ...(existingMeta && typeof existingMeta === "object" ? existingMeta : {}),
+    source: existingMeta?.source || source,
+    public_booking: {
+      ...((existingMeta?.public_booking &&
+      typeof existingMeta.public_booking === "object")
+        ? existingMeta.public_booking
+        : {}),
+      last_source: source,
+      last_sync_at: nowIso,
+      privacy_consent: privacyConsent,
+      marketing_consent: marketingConsent,
+    },
+    consent_source: source,
+    privacy_consent_source: privacyConsent
+      ? existingMeta?.privacy_consent_source || source
+      : existingMeta?.privacy_consent_source || null,
+    marketing_consent_source: marketingConsent
+      ? existingMeta?.marketing_consent_source || source
+      : existingMeta?.marketing_consent_source || null,
+  };
+}
+
+function customerSelectColumns() {
+  return [
+    "id",
+    "restaurant_id",
+    "phone",
+    "email",
+    "name",
+    "surname",
+    "first_name",
+    "last_name",
+    "full_name",
+    "privacy_accepted",
+    "privacy_timestamp",
+    "privacy_ip",
+    "marketing_consent",
+    "meta",
+  ].join(",");
+}
+
 function pickBestCustomerMatch(args: {
   phoneMatch: CustomerRowLite | null;
   emailMatch: CustomerRowLite | null;
 }): SyncPublicCustomerResult {
   const { phoneMatch, emailMatch } = args;
+
   if (phoneMatch?.id) {
     return { customerId: String(phoneMatch.id), action: "matched_phone" };
   }
+
   if (emailMatch?.id) {
     return { customerId: String(emailMatch.id), action: "matched_email" };
   }
+
   return { customerId: null, action: "none" };
 }
 
@@ -96,9 +152,7 @@ async function findCustomerByPhone(args: {
   for (const candidate of exactCandidates) {
     const { data, error } = await sb
       .from("customers")
-      .select(
-        "id,restaurant_id,phone,email,name,surname,first_name,last_name,full_name,privacy_accepted,privacy_timestamp,privacy_ip,marketing_consent",
-      )
+      .select(customerSelectColumns())
       .eq("restaurant_id", restaurantId)
       .eq("phone", candidate)
       .limit(1)
@@ -112,9 +166,7 @@ async function findCustomerByPhone(args: {
   const suffix = digits.slice(-8);
   const { data, error } = await sb
     .from("customers")
-    .select(
-      "id,restaurant_id,phone,email,name,surname,first_name,last_name,full_name,privacy_accepted,privacy_timestamp,privacy_ip,marketing_consent",
-    )
+    .select(customerSelectColumns())
     .eq("restaurant_id", restaurantId)
     .ilike("phone", `%${suffix}`)
     .limit(5);
@@ -140,9 +192,7 @@ async function findCustomerByEmail(args: {
 
   const { data, error } = await sb
     .from("customers")
-    .select(
-      "id,restaurant_id,phone,email,name,surname,first_name,last_name,full_name,privacy_accepted,privacy_timestamp,privacy_ip,marketing_consent",
-    )
+    .select(customerSelectColumns())
     .eq("restaurant_id", restaurantId)
     .eq("email", normalized)
     .limit(1)
@@ -161,51 +211,29 @@ async function updateCustomerSafe(args: {
   const { sb, customerId, restaurantId, patch } = args;
   if (!customerId || !restaurantId || !Object.keys(patch).length) return;
 
-  const tryPatch = async (payload: Record<string, any>) =>
-    sb
-      .from("customers")
-      .update(payload)
-      .eq("id", customerId)
-      .eq("restaurant_id", restaurantId);
+  const { error } = await sb
+    .from("customers")
+    .update(patch)
+    .eq("id", customerId)
+    .eq("restaurant_id", restaurantId);
 
-  const payload = { ...patch };
-  let res = await tryPatch(payload);
-  if (!res.error) return;
-
-  const missingCols = ["marketing_consent_at", "marketing_consent_source"].filter(
-    (key) => String(res.error?.message || "").includes(key),
-  );
-
-  if (!missingCols.length) throw res.error;
-
-  for (const key of missingCols) delete payload[key];
-  res = await tryPatch(payload);
-  if (res.error) throw res.error;
+  if (error) throw error;
 }
 
 async function insertCustomerSafe(args: {
   sb: SB;
   payload: Record<string, any>;
 }) {
-  const { sb } = args;
-  const payload = { ...args.payload };
+  const { sb, payload } = args;
 
-  const run = async (row: Record<string, any>) =>
-    sb.from("customers").insert([row]).select("id").single();
+  const { data, error } = await sb
+    .from("customers")
+    .insert([payload])
+    .select("id")
+    .single();
 
-  let res = await run(payload);
-  if (!res.error) return res.data;
-
-  const missingCols = ["marketing_consent_at", "marketing_consent_source"].filter(
-    (key) => String(res.error?.message || "").includes(key),
-  );
-
-  if (!missingCols.length) throw res.error;
-
-  for (const key of missingCols) delete payload[key];
-  res = await run(payload);
-  if (res.error) throw res.error;
-  return res.data;
+  if (error) throw error;
+  return data;
 }
 
 export async function syncPublicCustomer(
@@ -275,9 +303,15 @@ export async function syncPublicCustomer(
 
     if (marketingConsent && !existing?.marketing_consent) {
       patch.marketing_consent = true;
-      patch.marketing_consent_at = nowIso;
-      patch.marketing_consent_source = source;
     }
+
+    patch.meta = buildConsentMeta({
+      existingMeta: existing?.meta || null,
+      source,
+      nowIso,
+      privacyConsent: privacyConsent || !!existing?.privacy_accepted,
+      marketingConsent: marketingConsent || !!existing?.marketing_consent,
+    });
 
     if (Object.keys(patch).length) {
       await updateCustomerSafe({
@@ -311,13 +345,15 @@ export async function syncPublicCustomer(
     privacy_timestamp: privacyConsent ? nowIso : null,
     privacy_ip: privacyConsent && clientIp ? clientIp : null,
     marketing_consent: marketingConsent,
-    marketing_consent_at: marketingConsent ? nowIso : null,
-    marketing_consent_source: marketingConsent ? source : null,
     loyalty_points: 0,
     registered_at: nowIso,
-    meta: {
+    meta: buildConsentMeta({
+      existingMeta: null,
       source,
-    },
+      nowIso,
+      privacyConsent,
+      marketingConsent,
+    }),
   };
 
   const inserted = await insertCustomerSafe({ sb, payload: insertPayload });
