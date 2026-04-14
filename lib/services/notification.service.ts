@@ -1,6 +1,8 @@
 // lib/services/notification.service.ts
 // Orchestration layer per inviare notifiche (Telegram, WhatsApp, Email)
 
+import { Resend } from "resend";
+
 import {
   sendTelegramMessage,
   sendTelegramPhotoWithCaption,
@@ -20,6 +22,10 @@ export type NotificationPayload = {
   area?: string;
   qrImageUrl?: string | null;
   checkInUrl?: string;
+
+  restaurantName?: string | null;
+  restaurantEmail?: string | null;
+  restaurantLogoUrl?: string | null;
 };
 
 export type NotificationResult = {
@@ -50,6 +56,19 @@ const AREA_ALIAS_MAP: Record<string, string> = {
   bouvette: "BOUVETTE",
 };
 
+let resendClient: Resend | null = null;
+
+function getResendClient(): Resend | null {
+  const apiKey = safeOneLine(process.env.RESEND_API_KEY);
+  if (!apiKey) return null;
+
+  if (!resendClient) {
+    resendClient = new Resend(apiKey);
+  }
+
+  return resendClient;
+}
+
 function safeOneLine(v: any): string {
   return String(v ?? "")
     .replace(/\s+/g, " ")
@@ -62,6 +81,10 @@ function escapeHtml(v: any): string {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+function isValidEmail(v: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 }
 
 function formatDateForUser(v: any): string {
@@ -93,6 +116,7 @@ function formatAreaForUser(v: any): string {
 }
 
 function buildReservationText(payload: NotificationPayload): string {
+  const restaurantName = safeOneLine(payload.restaurantName) || "il locale";
   const customerName = safeOneLine(payload.customerName) || "Cliente";
   const date = formatDateForUser(payload.date);
   const time = formatTimeForUser(payload.time);
@@ -101,17 +125,106 @@ function buildReservationText(payload: NotificationPayload): string {
 
   const parts = [
     "Prenotazione confermata",
-    `Cliente: ${customerName}`,
+    "",
+    `Ciao ${customerName},`,
+    `la tua prenotazione presso ${restaurantName} è confermata.`,
+    "",
     `Data: ${date}`,
     `Ora: ${time}`,
     `Persone: ${pax}`,
     area ? `Area: ${area}` : "",
-    payload.qrImageUrl
-      ? "QR check-in pronto e gestito dal locale."
-      : "Per eventuali modifiche o annullo contatta il locale.",
+    "",
+    payload.checkInUrl
+      ? `Check-in / QR: ${payload.checkInUrl}`
+      : "Il check-in sarà gestito direttamente dal locale.",
+    "",
+    "Per modifiche o annullo contatta il locale.",
   ].filter(Boolean);
 
   return parts.join("\n");
+}
+
+function buildReservationEmailHtml(payload: NotificationPayload): string {
+  const restaurantName = escapeHtml(
+    safeOneLine(payload.restaurantName) || "il locale",
+  );
+  const customerName = escapeHtml(
+    safeOneLine(payload.customerName) || "Cliente",
+  );
+  const date = escapeHtml(formatDateForUser(payload.date));
+  const time = escapeHtml(formatTimeForUser(payload.time));
+  const pax = Number(payload.pax) > 0 ? Number(payload.pax) : 1;
+  const area = escapeHtml(formatAreaForUser(payload.area));
+  const logoUrl = safeOneLine(payload.restaurantLogoUrl);
+  const checkInUrl = safeOneLine(payload.checkInUrl);
+  const qrImageUrl = safeOneLine(payload.qrImageUrl);
+  const restaurantEmail = safeOneLine(payload.restaurantEmail);
+const qrButtonUrl = qrImageUrl || checkInUrl;
+
+  return `<!doctype html>
+<html>
+  <body style="margin:0;padding:0;background:#f5f1ea;font-family:Arial,Helvetica,sans-serif;color:#1f1a14;">
+    <div style="max-width:640px;margin:0 auto;padding:28px 16px;">
+      <div style="background:#ffffff;border-radius:22px;padding:28px;border:1px solid #eadfce;">
+        ${
+          logoUrl
+            ? `<div style="text-align:center;margin-bottom:22px;">
+                <img src="${escapeHtml(logoUrl)}" alt="${restaurantName}" style="max-height:76px;max-width:220px;object-fit:contain;" />
+              </div>`
+            : ""
+        }
+
+        <div style="text-align:center;margin-bottom:24px;">
+          <div style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#9b7b4f;font-weight:700;">
+            Prenotazione confermata
+          </div>
+          <h1 style="margin:10px 0 0;font-size:28px;line-height:1.2;color:#1f1a14;">
+            Ti aspettiamo da ${restaurantName}
+          </h1>
+        </div>
+
+        <p style="font-size:16px;line-height:1.6;margin:0 0 20px;">
+          Ciao <strong>${customerName}</strong>,<br />
+          la tua prenotazione è stata registrata correttamente.
+        </p>
+
+        <div style="background:#fbf7f0;border-radius:18px;padding:18px 20px;margin:22px 0;border:1px solid #efe3d0;">
+          <p style="margin:0 0 10px;font-size:15px;"><strong>Data:</strong> ${date}</p>
+          <p style="margin:0 0 10px;font-size:15px;"><strong>Ora:</strong> ${time}</p>
+          <p style="margin:0 0 10px;font-size:15px;"><strong>Persone:</strong> ${pax}</p>
+          ${area ? `<p style="margin:0;font-size:15px;"><strong>Area:</strong> ${area}</p>` : ""}
+        </div>
+
+        ${
+          qrImageUrl
+            ? `<div style="text-align:center;margin:26px 0;">
+                <p style="font-size:15px;margin:0 0 12px;"><strong>QR check-in</strong></p>
+                <img src="${escapeHtml(qrImageUrl)}" alt="QR check-in" style="width:180px;height:180px;border-radius:16px;border:1px solid #eadfce;padding:10px;background:#ffffff;" />
+              </div>`
+            : ""
+        }
+
+        ${
+  qrButtonUrl
+    ? `<div style="text-align:center;margin:24px 0;">
+        <a href="${escapeHtml(qrButtonUrl)}" style="display:inline-block;background:#1f1a14;color:#ffffff;text-decoration:none;padding:13px 20px;border-radius:999px;font-weight:700;">
+          Apri QR check-in
+        </a>
+      </div>`
+    : ""
+}
+
+        <p style="font-size:14px;line-height:1.6;color:#6f665b;margin:24px 0 0;">
+  ${
+    restaurantEmail
+      ? `Per modifiche o annullo contatta il locale: <a href="mailto:${escapeHtml(restaurantEmail)}" style="color:#1f1a14;font-weight:700;">${escapeHtml(restaurantEmail)}</a>.`
+      : "Per modifiche o annullo contatta direttamente il locale."
+  }
+</p>
+      </div>
+    </div>
+  </body>
+</html>`;
 }
 
 function buildTelegramCaption(payload: NotificationPayload): string {
@@ -289,31 +402,77 @@ async function sendReservationViaWhatsApp(
 }
 
 /**
- * Invia notifica via Email (SendGrid/Resend)
- * Se non configurato, ritorna errore ma usa davvero payload creando subject/body.
+ * Invia notifica via Email con Resend.
  */
 async function sendReservationViaEmail(
   payload: NotificationPayload,
 ): Promise<NotificationResult> {
-  const to = safeOneLine(payload.recipientId);
-  const subject = `Prenotazione confermata - ${formatDateForUser(
-    payload.date,
-  )} ${formatTimeForUser(payload.time)}`;
-  const body = buildReservationText(payload);
+  const to = safeOneLine(payload.recipientId).toLowerCase();
+  const from =
+    safeOneLine(process.env.EMAIL_FROM) ||
+    "WePAX Prenotazioni <prenotazioni@wepax.it>";
+  const replyTo = safeOneLine(payload.restaurantEmail);
 
-  const bodyPreview = safeOneLine(body).slice(0, 140);
-  console.log(
-    `[notify][email] not configured | to=${maskRecipient("email", to)} | reservation=${payload.reservationId} | subject=${safeOneLine(
+  if (!to || !isValidEmail(to)) {
+    return {
+      ok: false,
+      method: "email",
+      error: "Email destinatario mancante o non valida.",
+      sentAt: new Date(),
+    };
+  }
+
+  const resend = getResendClient();
+
+  if (!resend) {
+    return {
+      ok: false,
+      method: "email",
+      error: "RESEND_API_KEY mancante. Email Resend non configurata.",
+      sentAt: new Date(),
+    };
+  }
+
+ const restaurantName = safeOneLine(payload.restaurantName) || "il locale";
+const subject = `Prenotazione confermata da ${restaurantName} - ${formatDateForUser(
+  payload.date,
+)} ${formatTimeForUser(payload.time)}`;
+
+  try {
+    const result = await resend.emails.send({
+      from,
+      to,
       subject,
-    )} | bodyPreview=${bodyPreview}`,
-  );
+      text: buildReservationText(payload),
+      html: buildReservationEmailHtml(payload),
+      replyTo: replyTo && isValidEmail(replyTo) ? replyTo : undefined,
+    });
 
-  return {
-    ok: false,
-    method: "email",
-    error: `Email non configurata. Subject: "${subject}". Body: "${bodyPreview}${body.length > 140 ? "…" : ""}"`,
-    sentAt: new Date(),
-  };
+    if (result.error) {
+      return {
+        ok: false,
+        method: "email",
+        error: result.error.message || "Invio email Resend fallito.",
+        sentAt: new Date(),
+      };
+    }
+
+    return {
+      ok: true,
+      method: "email",
+      messageId: result.data?.id,
+      sentAt: new Date(),
+    };
+  } catch (err: any) {
+    console.error("sendReservationViaEmail error:", err);
+
+    return {
+      ok: false,
+      method: "email",
+      error: err?.message || "Unknown Resend email error",
+      sentAt: new Date(),
+    };
+  }
 }
 
 /**

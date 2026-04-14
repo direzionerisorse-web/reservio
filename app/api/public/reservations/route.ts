@@ -191,6 +191,9 @@ async function sendPublicReservationEmailIfPossible(args: {
   post: any;
   restaurantId: string;
   restaurantSlug: string;
+  restaurantName: string;
+  restaurantEmail: string;
+  restaurantLogoUrl: string;
   name: string;
   email: string | null;
   date: string;
@@ -221,7 +224,9 @@ async function sendPublicReservationEmailIfPossible(args: {
     area: args.areaName || args.created?.area || args.created?.area_id || "",
     qrImageUrl,
     checkInUrl: checkInUrl || undefined,
-    restaurantName: args.restaurantSlug,
+    restaurantName: args.restaurantName,
+restaurantEmail: args.restaurantEmail,
+restaurantLogoUrl: args.restaurantLogoUrl,
   };
 
   const result = await sendReservationNotification(payload);
@@ -400,8 +405,8 @@ export async function POST(req: Request) {
     const { data: r, error: rErr } = await sb
       .from("restaurants")
       .select(
-        "id, slug, public_enabled, timezone, capacity_per_slot, operating_hours, closed_weekdays",
-      )
+  "id, name, slug, owner_email, logo_url, public_enabled, timezone, capacity_per_slot, operating_hours, closed_weekdays",
+)
       .eq("slug", slug)
       .maybeSingle();
 
@@ -420,6 +425,10 @@ export async function POST(req: Request) {
 
     const restaurantId = String((r as any).id);
     const restaurantSlug = safeOneLine((r as any).slug) || slug;
+    const restaurantName =
+  safeOneLine((r as any).name) || restaurantSlug || "il locale";
+const restaurantEmail = safeOneLine((r as any).owner_email);
+const restaurantLogoUrl = safeOneLine((r as any).logo_url);
     const timezone = String((r as any).timezone || "Europe/Rome");
     const globalCap = safeInt((r as any).capacity_per_slot, 200, 1, 5000);
 
@@ -643,6 +652,9 @@ export async function POST(req: Request) {
       post,
       restaurantId,
       restaurantSlug,
+      restaurantName,
+restaurantEmail,
+restaurantLogoUrl,
       name,
       email,
       date,
