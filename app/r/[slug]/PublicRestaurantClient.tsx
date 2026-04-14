@@ -13,13 +13,10 @@ import {
   MapPin,
   Plus,
   Minus,
-  MessageCircle,
   X,
-  Sparkles,
   ChevronRight,
   Clock3,
   CalendarDays,
-  Users,
 } from "lucide-react";
 
 type Lang = "it" | "en" | "es" | "fr" | "de" | "pt-BR";
@@ -56,7 +53,8 @@ const T: Record<Lang, Record<string, string>> = {
     email: "Email",
     notes: "Richieste",
     notesPh: "Allergie, preferenze, richieste particolari…",
-    eventNotesPh: "Raccontaci che evento vuoi organizzare, numero indicativo di ospiti, esigenze, menu o richieste particolari…",
+    eventNotesPh:
+      "Raccontaci che evento vuoi organizzare, numero indicativo di ospiti, esigenze, menu o richieste particolari…",
     submit: "Conferma prenotazione",
     submitEvent: "Invia richiesta evento",
     submitting: "Invio…",
@@ -87,7 +85,8 @@ const T: Record<Lang, Record<string, string>> = {
     eventType: "Tipo evento",
     eventTypePlaceholder: "Compleanno, laurea, aziendale…",
     quoteBannerTitle: "Richiesta evento",
-    quoteBannerHint: "Invia una richiesta: il locale ti ricontatterà con disponibilità e proposta.",
+    quoteBannerHint:
+      "Invia una richiesta: il locale ti ricontatterà con disponibilità e proposta.",
     loadingTimes: "Caricamento orari…",
     customType: "Tipologia personalizzata",
     poweredBy: "Powered by",
@@ -112,7 +111,7 @@ const T: Record<Lang, Record<string, string>> = {
     usefulInfo: "Informazioni utili",
     reservationFlow: "La tua richiesta",
     reservationFlowBody:
-      "Scegli tavolo o evento. Gli orari sono raccolti in una selezione pulita, senza invadere la pagina.",
+      "Scegli tavolo o evento.",
     selected: "Selezionato",
     openingHours: "Apertura",
     eventDescription: "Descrizione evento",
@@ -142,7 +141,8 @@ const T: Record<Lang, Record<string, string>> = {
     email: "Email",
     notes: "Requests",
     notesPh: "Allergies, preferences, special requests…",
-    eventNotesPh: "Tell us about the event, estimated guests, needs, menu ideas or special requests…",
+    eventNotesPh:
+      "Tell us about the event, estimated guests, needs, menu ideas or special requests…",
     submit: "Confirm booking",
     submitEvent: "Send event request",
     submitting: "Sending…",
@@ -173,7 +173,8 @@ const T: Record<Lang, Record<string, string>> = {
     eventType: "Event type",
     eventTypePlaceholder: "Birthday, graduation, company event…",
     quoteBannerTitle: "Event request",
-    quoteBannerHint: "Send a request: the venue will contact you with availability and proposal.",
+    quoteBannerHint:
+      "Send a request: the venue will contact you with availability and proposal.",
     loadingTimes: "Loading times…",
     customType: "Custom type",
     poweredBy: "Powered by",
@@ -228,7 +229,8 @@ const T: Record<Lang, Record<string, string>> = {
     email: "Email",
     notes: "Solicitudes",
     notesPh: "Alergias, preferencias, solicitudes especiales…",
-    eventNotesPh: "Cuéntanos el evento, número estimado de invitados, necesidades, menú o solicitudes especiales…",
+    eventNotesPh:
+      "Cuéntanos el evento, número estimado de invitados, necesidades, menú o solicitudes especiales…",
     submit: "Confirmar reserva",
     submitEvent: "Enviar solicitud de evento",
     submitting: "Enviando…",
@@ -259,7 +261,8 @@ const T: Record<Lang, Record<string, string>> = {
     eventType: "Tipo de evento",
     eventTypePlaceholder: "Cumpleaños, graduación, empresa…",
     quoteBannerTitle: "Solicitud de evento",
-    quoteBannerHint: "Envía una solicitud: el local te contactará con disponibilidad y propuesta.",
+    quoteBannerHint:
+      "Envía una solicitud: el local te contactará con disponibilidad y propuesta.",
     loadingTimes: "Cargando horarios…",
     customType: "Tipo personalizado",
     poweredBy: "Powered by",
@@ -293,7 +296,7 @@ const T: Record<Lang, Record<string, string>> = {
     tableDetails: "Detalles mesa",
     eventDetails: "Detalles evento",
   },
-  fr: {
+    fr: {
     book: "Réserver une table",
     booking: "Réservation",
     pickDate: "Date",
@@ -315,7 +318,8 @@ const T: Record<Lang, Record<string, string>> = {
     email: "Email",
     notes: "Demandes",
     notesPh: "Allergies, préférences, demandes spéciales…",
-    eventNotesPh: "Décrivez l’événement, le nombre estimé d’invités, les besoins, le menu ou les demandes spéciales…",
+    eventNotesPh:
+      "Décrivez l’événement, le nombre estimé d’invités, les besoins, le menu ou les demandes spéciales…",
     submit: "Confirmer",
     submitEvent: "Envoyer la demande",
     submitting: "Envoi…",
@@ -346,7 +350,8 @@ const T: Record<Lang, Record<string, string>> = {
     eventType: "Type d'événement",
     eventTypePlaceholder: "Anniversaire, diplôme, entreprise…",
     quoteBannerTitle: "Demande d’événement",
-    quoteBannerHint: "Envoyez une demande: le lieu vous recontactera avec disponibilité et proposition.",
+    quoteBannerHint:
+      "Envoyez une demande: le lieu vous recontactera avec disponibilité et proposition.",
     loadingTimes: "Chargement des horaires…",
     customType: "Type personnalisé",
     poweredBy: "Powered by",
@@ -402,7 +407,8 @@ const T: Record<Lang, Record<string, string>> = {
     email: "Email",
     notes: "Wünsche",
     notesPh: "Allergien, Wünsche, besondere Anfragen…",
-    eventNotesPh: "Beschreibe das Event, geschätzte Gästezahl, Wünsche, Menüideen oder besondere Anforderungen…",
+    eventNotesPh:
+      "Beschreibe das Event, geschätzte Gästezahl, Wünsche, Menüideen oder besondere Anforderungen…",
     submit: "Bestätigen",
     submitEvent: "Eventanfrage senden",
     submitting: "Senden…",
@@ -433,7 +439,8 @@ const T: Record<Lang, Record<string, string>> = {
     eventType: "Event-Typ",
     eventTypePlaceholder: "Geburtstag, Abschluss, Firma…",
     quoteBannerTitle: "Eventanfrage",
-    quoteBannerHint: "Sende eine Anfrage: Das Lokal meldet sich mit Verfügbarkeit und Vorschlag.",
+    quoteBannerHint:
+      "Sende eine Anfrage: Das Lokal meldet sich mit Verfügbarkeit und Vorschlag.",
     loadingTimes: "Zeiten werden geladen…",
     customType: "Benutzerdefiniert",
     poweredBy: "Powered by",
@@ -489,7 +496,8 @@ const T: Record<Lang, Record<string, string>> = {
     email: "Email",
     notes: "Pedidos",
     notesPh: "Alergias, preferências, pedidos especiais…",
-    eventNotesPh: "Conte sobre o evento, número estimado de convidados, necessidades, menu ou pedidos especiais…",
+    eventNotesPh:
+      "Conte sobre o evento, número estimado de convidados, necessidades, menu ou pedidos especiais…",
     submit: "Confirmar reserva",
     submitEvent: "Enviar pedido de evento",
     submitting: "Enviando…",
@@ -520,7 +528,8 @@ const T: Record<Lang, Record<string, string>> = {
     eventType: "Tipo de evento",
     eventTypePlaceholder: "Aniversário, formatura, empresa…",
     quoteBannerTitle: "Pedido de evento",
-    quoteBannerHint: "Envie um pedido: o local entrará em contato com disponibilidade e proposta.",
+    quoteBannerHint:
+      "Envie um pedido: o local entrará em contato com disponibilidade e proposta.",
     loadingTimes: "Carregando horários…",
     customType: "Tipo personalizado",
     poweredBy: "Powered by",
@@ -616,45 +625,28 @@ function WepaxWordmark({ compact = false }: { compact?: boolean }) {
     <div className={cn("flex items-center", compact ? "gap-2.5" : "gap-3")}>
       <div
         className={cn(
-          "relative overflow-hidden rounded-full border border-white/10 bg-white/[0.045]",
+          "relative grid place-items-center rounded-full border border-white/10 bg-white/[0.035] text-white",
           compact ? "h-8 w-8" : "h-9 w-9",
         )}
       >
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,0.22),transparent_48%)]" />
-        <div className="absolute inset-0 flex items-center justify-center text-white">
-          <div className={cn("relative", compact ? "h-5 w-5" : "h-6 w-6")}>
-            <span
-              className={cn(
-                "absolute left-0 leading-none text-white/95",
-                compact ? "top-[2px] text-[14px]" : "top-[2px] text-[16px]",
-              )}
-              style={{
-                fontFamily:
-                  'ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif',
-              }}
-            >
-              W
-            </span>
-            <span
-              className={cn(
-                "absolute left-[6px] top-0 leading-none text-white/98",
-                compact ? "text-[18px]" : "text-[20px]",
-              )}
-              style={{
-                fontFamily:
-                  'ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif',
-              }}
-            >
-              X
-            </span>
-          </div>
+        <div
+          className={cn(
+            "relative leading-none text-white/92",
+            compact ? "text-[13px]" : "text-[15px]",
+          )}
+          style={{
+            fontFamily:
+              'ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif',
+          }}
+        >
+          WX
         </div>
       </div>
 
       <div className="leading-none">
         <div
           className={cn(
-            "text-white/96",
+            "text-white/90",
             compact
               ? "text-[12px] tracking-[0.16em]"
               : "text-[13px] tracking-[0.18em]",
@@ -668,7 +660,7 @@ function WepaxWordmark({ compact = false }: { compact?: boolean }) {
         </div>
         <div
           className={cn(
-            "mt-1 uppercase tracking-[0.26em] text-white/36",
+            "mt-1 uppercase tracking-[0.25em] text-white/30",
             compact ? "text-[7px]" : "text-[7.5px]",
           )}
         >
@@ -680,19 +672,23 @@ function WepaxWordmark({ compact = false }: { compact?: boolean }) {
 }
 
 function inputClass() {
-  return "h-13 w-full rounded-[1rem] border border-white/[0.07] bg-white/[0.045] px-4 text-[15px] text-white/92 outline-none transition placeholder:text-white/30 focus:border-white/[0.16] focus:bg-white/[0.07]";
+  return "h-12 w-full rounded-[0.85rem] border border-white/10 bg-white/[0.035] px-3.5 text-[14px] text-white/92 outline-none transition placeholder:text-white/30 focus:border-white/22 focus:bg-white/[0.055]";
 }
 
 function selectClass() {
-  return "h-13 w-full rounded-[1rem] border border-white/[0.07] bg-[#0c111a] px-4 text-[15px] text-white/92 outline-none transition focus:border-white/[0.16] focus:bg-[#101724]";
+  return "h-12 w-full rounded-[0.85rem] border border-white/10 bg-[#0b1017] px-3.5 text-[14px] text-white/92 outline-none transition focus:border-white/22 focus:bg-[#0f1620]";
 }
 
 function textareaClass() {
-  return "w-full resize-none rounded-[1rem] border border-white/[0.07] bg-white/[0.045] px-4 py-3.5 text-[15px] text-white/92 outline-none transition placeholder:text-white/30 focus:border-white/[0.16] focus:bg-white/[0.07]";
+  return "w-full resize-none rounded-[0.85rem] border border-white/10 bg-white/[0.035] px-3.5 py-3 text-[14px] text-white/92 outline-none transition placeholder:text-white/30 focus:border-white/22 focus:bg-white/[0.055]";
 }
 
 function formLabelClass() {
-  return "mb-2 block text-[10px] font-semibold uppercase tracking-[0.24em] text-white/42";
+  return "mb-2 block text-[10px] font-semibold uppercase tracking-[0.20em] text-white/46";
+}
+
+function panelClass() {
+  return "rounded-[1.25rem] border border-white/10 bg-[#0b1017]/92 shadow-[0_12px_38px_rgba(0,0,0,0.24)]";
 }
 
 function isPublicArea(area: PublicArea) {
@@ -713,29 +709,29 @@ function CounterControl({
   onPlus: () => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 rounded-[1.15rem] border border-white/[0.06] bg-white/[0.035] px-4 py-4">
-      <div>
-        <div className="text-sm font-semibold text-white/90">{label}</div>
-        <div className="mt-1 text-xs text-white/46">{hint}</div>
+    <div className="flex items-center justify-between gap-4 rounded-[0.95rem] border border-white/10 bg-white/[0.025] px-3.5 py-3.5">
+      <div className="min-w-0">
+        <div className="text-sm font-medium text-white/92">{label}</div>
+        <div className="mt-0.5 text-xs text-white/48">{hint}</div>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2">
         <button
           type="button"
           onClick={onMinus}
-          className="grid h-9 w-9 place-items-center rounded-full bg-white/[0.06] text-white/86 transition hover:bg-white/[0.11]"
+          className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-white/82 transition hover:bg-white/[0.08]"
         >
           <Minus className="h-3.5 w-3.5" />
         </button>
 
-        <div className="w-8 text-center text-xl font-semibold text-white">
+        <div className="min-w-[2.25rem] text-center text-lg font-semibold tabular-nums text-white">
           {value}
         </div>
 
         <button
           type="button"
           onClick={onPlus}
-          className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#08101b] transition hover:brightness-105"
+          className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#09101a] transition hover:brightness-105"
         >
           <Plus className="h-3.5 w-3.5" />
         </button>
@@ -743,7 +739,6 @@ function CounterControl({
     </div>
   );
 }
-
 function UtilityCard({
   icon,
   title,
@@ -756,11 +751,11 @@ function UtilityCard({
   action?: ReactNode;
 }) {
   return (
-    <div className="rounded-[1.35rem] border border-white/[0.055] bg-white/[0.025] p-4 sm:p-5">
-      <div className="flex items-center gap-2 text-white/56">{icon}</div>
+    <div className="rounded-[1rem] border border-white/10 bg-[#0b1017]/80 p-4">
+      <div className="flex items-center gap-2 text-white/52">{icon}</div>
       <div className="mt-3 text-sm font-semibold text-white/88">{title}</div>
-      <div className="mt-2 text-sm leading-6 text-white/56">{body}</div>
-      {action ? <div className="mt-4">{action}</div> : null}
+      <div className="mt-1.5 text-sm leading-6 text-white/56">{body}</div>
+      {action ? <div className="mt-3">{action}</div> : null}
     </div>
   );
 }
@@ -775,6 +770,13 @@ async function readJsonSafe(res: Response) {
 
 function todayISO(): string {
   return new Date().toISOString().slice(0, 10);
+}
+
+function formatDateItalian(value: string) {
+  if (!value) return "—";
+  const [year, month, day] = value.split("-");
+  if (!year || !month || !day) return value;
+  return `${day}/${month}/${year}`;
 }
 
 function normalizePhoneForWhatsApp(
@@ -802,50 +804,6 @@ function normalizePhoneForWhatsApp(
   }
 
   return digits;
-}
-
-function buildCheckinQrLink(reservationId: string | null | undefined) {
-  if (!reservationId) return null;
-  const base = typeof window !== "undefined" ? window.location.origin : "";
-  if (!base) return null;
-  return `${base}/checkin?rid=${encodeURIComponent(reservationId)}`;
-}
-
-function buildWhatsAppLink(
-  restaurantPhone: string | null | undefined,
-  message: string,
-  countryHint?: string | null,
-) {
-  const digits = normalizePhoneForWhatsApp(restaurantPhone, countryHint);
-  if (!digits) return null;
-  return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
-}
-
-function buildEmailShareLink(subject: string, body: string) {
-  return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-}
-
-function safeCopyToClipboard(text: string) {
-  try {
-    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-      return navigator.clipboard.writeText(text);
-    }
-  } catch {}
-
-  try {
-    const el = document.createElement("textarea");
-    el.value = text;
-    el.style.position = "fixed";
-    el.style.opacity = "0";
-    document.body.appendChild(el);
-    el.focus();
-    el.select();
-    document.execCommand("copy");
-    document.body.removeChild(el);
-    return Promise.resolve();
-  } catch {
-    return Promise.reject(new Error("copy_failed"));
-  }
 }
 
 function phoneForTel(raw: string) {
@@ -892,6 +850,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
   const [eventTypeText, setEventTypeText] = useState("");
   const [adults, setAdults] = useState(2);
   const [children, setChildren] = useState(0);
+
   const pax = useMemo(
     () => Math.max(1, Number(adults || 0) + Number(children || 0)),
     [adults, children],
@@ -910,9 +869,10 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState<{ id?: string } | null>(null);
   const [showRecap, setShowRecap] = useState(false);
-  const [toast, setToast] = useState("");
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
-    const meta = useMemo(
+
+  const meta = useMemo(
     () =>
       restaurant?.operating_hours &&
       typeof restaurant.operating_hours === "object"
@@ -952,15 +912,6 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
     return pickString(publicDisplayName, restaurant?.name, slug);
   }, [publicDisplayName, restaurant?.name, slug]);
 
-  const coverStyle = useMemo(() => {
-    const cover = restaurant?.cover_url;
-    if (!cover) return {} as CSSProperties;
-    return {
-      backgroundImage: `url(${cover})`,
-      backgroundSize: "cover",
-      backgroundPosition: "center",
-    } as CSSProperties;
-  }, [restaurant?.cover_url]);
 
   const fullAddress = useMemo(() => {
     const parts: string[] = [];
@@ -1156,11 +1107,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
     };
   }, [slug, date, t.errorGeneric]);
 
-  const selectedSlot = useMemo(
-    () => availability?.slots?.find((s) => s.time === time) || null,
-    [availability, time],
-  );
-
+  
   const canSubmit = useMemo(() => {
     if (!date || !time) return false;
     if (!name.trim() || !phone.trim()) return false;
@@ -1186,10 +1133,50 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
     pax,
   ]);
 
+  const openConfirmBeforeSubmit = () => {
+    setError("");
+    setSuccess(null);
+
+    if (!name.trim() || !phone.trim() || !date || !time) {
+      setError(t.required);
+      return;
+    }
+
+    if (!consentPrivacy) {
+      setError(t.privacyRequired);
+      return;
+    }
+
+    if (areaRequired && !areaId) {
+      setError(t.pickArea);
+      return;
+    }
+
+    if (honeypot && honeypot.trim()) {
+      setError(t.errorGeneric);
+      return;
+    }
+
+    if (bookingMode === "service") {
+      const slot = availability?.slots?.find((s) => s.time === time);
+      if (!slot) {
+        setError(t.pickTimeHint);
+        return;
+      }
+      if (slot.remaining < pax) {
+        setError(t.notEnough);
+        return;
+      }
+    }
+
+    setConfirmOpen(true);
+  };
+
   const submit = async () => {
     setError("");
     setSuccess(null);
     setShowRecap(false);
+    setConfirmOpen(false);
 
     if (!name.trim() || !phone.trim() || !date || !time) {
       setError(t.required);
@@ -1273,11 +1260,6 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
         return;
       }
 
-      const notesFinal = (() => {
-        const base = (notes || "").trim();
-        return base || null;
-      })();
-
       const payload = {
         slug,
         name: name.trim(),
@@ -1288,7 +1270,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
         adults: Math.max(1, Math.trunc(adults || 0)),
         children: Math.max(0, Math.trunc(children || 0)),
         pax,
-        notes: notesFinal,
+        notes: (notes || "").trim() || null,
         lang,
         area_id: areaId || null,
         area: areaName || null,
@@ -1354,41 +1336,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
     return selected || t.quoteBannerTitle;
   }, [eventTypeText, t.quoteBannerTitle]);
 
-  const shareSubject = useMemo(
-    () =>
-      `${effectiveName} · ${
-        bookingMode === "event" ? t.bookingEvent : t.bookingReservation
-      }`,
-    [effectiveName, bookingMode, t.bookingEvent, t.bookingReservation],
-  );
-
-  const shareBody = useMemo(() => {
-    const qr =
-      bookingMode === "service" ? buildCheckinQrLink(success?.id) : null;
-    return (
-      `Ciao!\n` +
-      `Ho appena inviato una richiesta per ${effectiveName}.\n` +
-      `Tipo: ${bookingMode === "event" ? "EVENTO" : "PRENOTAZIONE"}\n` +
-      `Codice: ${success?.id || ""}\n` +
-      `Data: ${date}\n` +
-      `Ora: ${time}\n` +
-      `Persone: ${pax}\n` +
-      (bookingMode === "event" && eventTypeText?.trim()
-        ? `Evento: ${eventTypeText.trim()}\n`
-        : "") +
-      (bookingMode === "service" && areaName ? `Area: ${areaName}\n` : "") +
-      (qr ? `QR: ${qr}\n` : "")
-    );
-  }, [
-    effectiveName,
-    bookingMode,
-    success?.id,
-    date,
-    time,
-    pax,
-    eventTypeText,
-    areaName,
-  ]);
+  
 
   const summaryRows = [
     {
@@ -1397,7 +1345,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
     },
     {
       label: t.pickDate,
-      value: date || "—",
+      value: formatDateItalian(date),
     },
     {
       label: t.pickTime,
@@ -1417,29 +1365,195 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
       : []),
   ];
 
-    return (
-    <div className="relative min-h-screen overflow-x-hidden bg-[#04070d] text-white">
-      <div className="absolute inset-0">
-        {restaurant?.cover_url ? (
-          <div className="absolute inset-0 opacity-[0.10]" style={coverStyle} />
-        ) : null}
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(111,180,255,0.12),transparent_24%),radial-gradient(circle_at_top_right,rgba(205,174,118,0.10),transparent_28%),linear-gradient(180deg,#03050a_0%,#07111a_48%,#04070d_100%)]" />
-        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(3,5,10,0.08),rgba(3,5,10,0.78)_38%,rgba(3,5,10,0.96)_100%)]" />
+  return (
+    <div className="relative min-h-screen overflow-x-hidden bg-[#070b10] text-white">
+      {confirmOpen ? (
+  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 backdrop-blur-xl">
+    <div className="relative w-full max-w-2xl overflow-hidden rounded-[1.6rem] border border-white/10 bg-[#0c1118] shadow-[0_28px_90px_rgba(0,0,0,0.55)]">
+      <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-300 via-emerald-300 to-cyan-300" />
+
+      <button
+        type="button"
+        onClick={() => setConfirmOpen(false)}
+        className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-white/80 transition hover:bg-white/[0.08]"
+        aria-label="Chiudi"
+      >
+        <X className="h-4 w-4" />
+      </button>
+
+      <div className="p-5 sm:p-7">
+        <div className="pr-12">
+          <div className="inline-flex items-center gap-2 rounded-full border border-amber-200/15 bg-amber-300/[0.08] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-100">
+            <CheckCircle2 className="h-3.5 w-3.5" />
+            Controllo finale
+          </div>
+
+          <h2 className="mt-4 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+            Confermi questi dati?
+          </h2>
+
+          <p className="mt-2 max-w-xl text-sm leading-6 text-white/58">
+            Dai un ultimo sguardo alla richiesta. Se tutto torna, la inviamo al locale.
+          </p>
+        </div>
+
+        <div className="mt-6 grid gap-3 sm:grid-cols-2">
+          <div className="rounded-[1rem] border border-white/10 bg-white/[0.035] p-4">
+            <div className="flex items-center gap-3">
+              <div className="grid h-10 w-10 place-items-center rounded-full bg-cyan-300/[0.12] text-cyan-100">
+                <CalendarDays className="h-4 w-4" />
+              </div>
+              <div>
+                <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
+                  {t.pickDate}
+                </div>
+                <div className="mt-0.5 text-sm font-semibold text-white">
+                  {formatDateItalian(date)}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-[1rem] border border-white/10 bg-white/[0.035] p-4">
+            <div className="flex items-center gap-3">
+              <div className="grid h-10 w-10 place-items-center rounded-full bg-amber-300/[0.12] text-amber-100">
+                <Clock3 className="h-4 w-4" />
+              </div>
+              <div>
+                <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
+                  {t.pickTime}
+                </div>
+                <div className="mt-0.5 text-sm font-semibold text-white">
+                  {time || "—"}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-[1rem] border border-white/10 bg-white/[0.035] p-4">
+            <div className="flex items-center gap-3">
+              <div className="grid h-10 w-10 place-items-center rounded-full bg-emerald-300/[0.12] text-emerald-100">
+                <CheckCircle2 className="h-4 w-4" />
+              </div>
+              <div>
+                <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
+                  {t.people}
+                </div>
+                <div className="mt-0.5 text-sm font-semibold text-white">
+                  {pax} {bookingMode === "event" ? "partecipanti" : "coperti"}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-[1rem] border border-white/10 bg-white/[0.035] p-4">
+            <div className="flex items-center gap-3">
+              <div className="grid h-10 w-10 place-items-center rounded-full bg-violet-300/[0.12] text-violet-100">
+                <MapPin className="h-4 w-4" />
+              </div>
+              <div>
+                <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
+                  {bookingMode === "event" ? t.eventType : t.area}
+                </div>
+                <div className="mt-0.5 text-sm font-semibold text-white">
+                  {bookingMode === "event" ? eventRequestLabel : areaName || "—"}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-4 rounded-[1rem] border border-white/10 bg-black/18 p-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="flex items-start gap-3">
+              <PhoneCall className="mt-0.5 h-4 w-4 text-emerald-100/80" />
+              <div>
+                <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
+                  {t.name}
+                </div>
+                <div className="mt-1 text-sm font-medium text-white/90">
+                  {name || "—"}
+                </div>
+                <div className="mt-1 text-sm text-white/62">{phone || "—"}</div>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3">
+              <Mail className="mt-0.5 h-4 w-4 text-cyan-100/80" />
+              <div>
+                <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
+                  {t.email}
+                </div>
+                <div className="mt-1 text-sm font-medium text-white/90">
+                  {email || "—"}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {notes.trim() ? (
+            <div className="mt-4 border-t border-white/8 pt-4">
+              <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
+                {bookingMode === "event" ? t.eventDescription : t.notes}
+              </div>
+              <p className="mt-2 text-sm leading-6 text-white/72">
+                {notes.trim()}
+              </p>
+            </div>
+          ) : null}
+        </div>
+
+        <div className="mt-6 grid gap-3 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => setConfirmOpen(false)}
+            className="inline-flex h-12 items-center justify-center rounded-full border border-white/12 bg-white/[0.04] px-5 text-sm font-semibold text-white/86 transition hover:bg-white/[0.08]"
+          >
+            Modifica
+          </button>
+
+          <button
+            type="button"
+            onClick={submit}
+            disabled={submitting}
+            className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-[#09101c] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {submitting ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                {t.submitting}
+              </>
+            ) : bookingMode === "event" ? (
+              <>
+                {t.submitEvent}
+                <ChevronRight className="h-4 w-4" />
+              </>
+            ) : (
+              <>
+                {t.submit}
+                <ChevronRight className="h-4 w-4" />
+              </>
+            )}
+          </button>
+        </div>
       </div>
+    </div>
+  </div>
+) : null}
 
       {showRecap ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/72 px-4 backdrop-blur-md">
-          <div className="relative max-h-[90vh] w-full max-w-2xl overflow-auto rounded-[1.8rem] border border-white/[0.08] bg-[linear-gradient(180deg,rgba(16,20,29,0.98),rgba(8,11,19,0.98))] p-5 shadow-[0_34px_120px_rgba(0,0,0,0.58)] sm:p-8">
+          <div className="relative max-h-[90vh] w-full max-w-2xl overflow-auto rounded-[1.35rem] border border-white/10 bg-[#0b1017] p-5 shadow-[0_24px_80px_rgba(0,0,0,0.48)] sm:p-7">
             <button
               onClick={() => setShowRecap(false)}
-              className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full bg-white/[0.05] transition hover:bg-white/[0.09]"
+              className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/[0.04] transition hover:bg-white/[0.08]"
               aria-label="Close"
             >
               <X className="h-4 w-4" />
             </button>
 
             <div className="mb-6">
-              <div className="inline-flex items-center gap-2 rounded-full bg-emerald-400/[0.10] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-100">
+              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-300/20 bg-emerald-400/[0.10] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-100">
                 <CheckCircle2 className="h-4 w-4" />
                 {t.successTitle}
               </div>
@@ -1451,13 +1565,13 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
               </p>
             </div>
 
-            <div className="rounded-[1.35rem] border border-white/[0.06] bg-white/[0.03] p-4 sm:p-5">
+            <div className="rounded-[1rem] border border-white/10 bg-white/[0.03] p-4">
               <div className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-[1rem] bg-black/20 px-4 py-3">
-                  <div className="text-[11px] uppercase tracking-[0.22em] text-white/42">
+                <div className="rounded-[0.85rem] border border-white/8 bg-black/18 px-4 py-3">
+                  <div className="text-[10px] uppercase tracking-[0.20em] text-white/42">
                     ID
                   </div>
-                  <div className="mt-1 font-mono text-white/92">
+                  <div className="mt-1 font-mono text-sm text-white/92">
                     {success?.id || "—"}
                   </div>
                 </div>
@@ -1465,181 +1579,22 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                 {summaryRows.map((row) => (
                   <div
                     key={row.label}
-                    className="rounded-[1rem] bg-black/20 px-4 py-3"
+                    className="rounded-[0.85rem] border border-white/8 bg-black/18 px-4 py-3"
                   >
-                    <div className="text-[11px] uppercase tracking-[0.22em] text-white/42">
+                    <div className="text-[10px] uppercase tracking-[0.20em] text-white/42">
                       {row.label}
                     </div>
-                    <div className="mt-1 text-white/92">{row.value}</div>
+                    <div className="mt-1 text-sm font-medium text-white/92">
+                      {row.value}
+                    </div>
                   </div>
                 ))}
-
-                {bookingMode === "service" ? (
-                  <div className="rounded-[1rem] bg-black/20 px-4 py-3">
-                    <div className="text-[11px] uppercase tracking-[0.22em] text-white/42">
-                      {t.servicePeriod}
-                    </div>
-                    <div className="mt-1 text-white/92">
-                      {servicePeriod === "lunch" ? t.lunch : t.dinner}
-                    </div>
-                  </div>
-                ) : null}
-
-                {bookingMode === "event" ? (
-                  <div className="rounded-[1rem] bg-black/20 px-4 py-3">
-                    <div className="text-[11px] uppercase tracking-[0.22em] text-white/42">
-                      {t.eventType}
-                    </div>
-                    <div className="mt-1 text-white/92">
-                      {eventTypeText?.trim() || "—"}
-                    </div>
-                  </div>
-                ) : null}
-
-                <div className="rounded-[1rem] bg-black/20 px-4 py-3">
-                  <div className="text-[11px] uppercase tracking-[0.22em] text-white/42">
-                    {t.name}
-                  </div>
-                  <div className="mt-1 text-white/92">{name || "—"}</div>
-                </div>
-
-                <div className="rounded-[1rem] bg-black/20 px-4 py-3">
-                  <div className="text-[11px] uppercase tracking-[0.22em] text-white/42">
-                    {t.phone}
-                  </div>
-                  <div className="mt-1 text-white/92">
-                    {phone} {email ? `• ${email}` : ""}
-                  </div>
-                </div>
               </div>
-            </div>
-
-            <div className="mt-5 rounded-[1.35rem] border border-white/[0.06] bg-white/[0.03] p-4 sm:p-5">
-              <div className="text-sm font-semibold text-white/92">
-                {t.notifyTitle}
-              </div>
-              <div className="mt-1 text-xs leading-6 text-white/55">
-                {t.notifyHint}
-              </div>
-
-              <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                {process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME ? (
-                  <a
-                    href={
-                      success?.id
-                        ? `https://t.me/${process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME}?start=${encodeURIComponent(
-                            bookingMode === "event"
-                              ? `inq_${success.id}`
-                              : `rid_${success.id}`,
-                          )}`
-                        : "#"
-                    }
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex h-12 items-center justify-center gap-2 rounded-[1rem] bg-white/[0.05] px-4 text-sm font-semibold text-white/90 transition hover:bg-white/[0.08]"
-                    aria-disabled={!success?.id}
-                    onClick={(e) => {
-                      if (!success?.id) e.preventDefault();
-                    }}
-                  >
-                    <MessageCircle className="h-4 w-4" />
-                    {t.notifyTelegram}
-                  </a>
-                ) : (
-                  <button
-                    className="inline-flex h-12 cursor-not-allowed items-center justify-center gap-2 rounded-[1rem] bg-white/[0.03] px-4 text-sm font-semibold text-white/35"
-                    title="Bot Telegram non configurato"
-                    disabled
-                  >
-                    <MessageCircle className="h-4 w-4" />
-                    {t.notifyTelegram}
-                  </button>
-                )}
-
-                <a
-                  href={
-                    buildWhatsAppLink(
-                      restaurant?.phone || null,
-                      shareBody,
-                      restaurant?.country || null,
-                    ) || "#"
-                  }
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex h-12 items-center justify-center gap-2 rounded-[1rem] bg-white/[0.08] px-4 text-sm font-semibold text-white transition hover:bg-white/[0.12]"
-                  onClick={(e) => {
-                    const hasPhone = !!(
-                      restaurant?.phone &&
-                      normalizePhoneForWhatsApp(
-                        restaurant.phone,
-                        restaurant.country,
-                      )
-                    );
-                    if (!hasPhone) e.preventDefault();
-                  }}
-                  title={
-                    !restaurant?.phone
-                      ? "Numero WhatsApp del ristorante non disponibile"
-                      : undefined
-                  }
-                >
-                  <PhoneCall className="h-4 w-4" />
-                  {t.notifyWhatsApp}
-                </a>
-
-                <a
-                  href={buildEmailShareLink(shareSubject, shareBody)}
-                  className="inline-flex h-12 items-center justify-center gap-2 rounded-[1rem] bg-white/[0.05] px-4 text-sm font-semibold text-white/90 transition hover:bg-white/[0.08]"
-                >
-                  <Mail className="h-4 w-4" />
-                  {t.notifyEmail}
-                </a>
-              </div>
-
-              {bookingMode === "service" ? (
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <a
-                    href={buildCheckinQrLink(success?.id) || "#"}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex h-10 items-center gap-2 rounded-full bg-white/[0.04] px-4 text-xs font-semibold text-white/82 transition hover:bg-white/[0.08]"
-                    onClick={(e) => {
-                      if (!success?.id) e.preventDefault();
-                    }}
-                  >
-                    <CheckCircle2 className="h-4 w-4" />
-                    {t.openQrLink}
-                  </a>
-                  <button
-                    type="button"
-                    className="inline-flex h-10 items-center gap-2 rounded-full bg-white/[0.04] px-4 text-xs font-semibold text-white/82 transition hover:bg-white/[0.08]"
-                    onClick={async () => {
-                      const qr = buildCheckinQrLink(success?.id);
-                      if (!qr) return;
-                      try {
-                        await safeCopyToClipboard(qr);
-                        setToast("Link QR copiato ✅");
-                        setTimeout(() => setToast(""), 2000);
-                      } catch {
-                        setToast("Copia non riuscita");
-                        setTimeout(() => setToast(""), 2000);
-                      }
-                    }}
-                  >
-                    <Sparkles className="h-4 w-4" />
-                    {t.copyQrLink}
-                  </button>
-                </div>
-              ) : null}
-
-              {toast ? (
-                <div className="mt-3 text-xs text-white/68">{toast}</div>
-              ) : null}
             </div>
 
             <button
               onClick={() => setShowRecap(false)}
-              className="mt-5 inline-flex h-12 w-full items-center justify-center rounded-[1rem] bg-white/[0.05] px-4 text-sm font-semibold text-white/92 transition hover:bg-white/[0.09]"
+              className="mt-5 inline-flex h-11 w-full items-center justify-center rounded-[0.85rem] border border-white/10 bg-white/[0.05] px-4 text-sm font-semibold text-white/92 transition hover:bg-white/[0.09]"
             >
               {t.close}
             </button>
@@ -1647,14 +1602,14 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
         </div>
       ) : null}
 
-      <header className="relative z-10">
-        <div className="mx-auto flex max-w-[1180px] items-center justify-between px-4 py-4 sm:px-6">
+      <header className="relative z-10 border-b border-white/8 bg-[#070b10]/96">
+        <div className="mx-auto flex max-w-[1180px] items-center justify-between px-4 py-3 sm:px-6">
           <WepaxWordmark compact />
 
           <select
             value={lang}
             onChange={(e) => setLang(e.target.value as Lang)}
-            className="h-10 rounded-full border border-white/[0.06] bg-white/[0.045] px-3 text-xs text-white/86 outline-none transition hover:bg-white/[0.07] sm:px-4"
+            className="h-9 rounded-full border border-white/10 bg-white/[0.035] px-3 text-xs text-white/84 outline-none transition hover:bg-white/[0.06]"
           >
             {LANGS.map((l) => (
               <option key={l.key} value={l.key}>
@@ -1665,111 +1620,73 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-[1180px] px-4 pb-14 pt-2 sm:px-6">
-        <section className="relative min-h-[420px] overflow-hidden rounded-[2.35rem] border border-white/[0.07] bg-[#070b12] shadow-[0_34px_120px_rgba(0,0,0,0.38)]">
-          {restaurant?.cover_url ? (
-            <div className="absolute inset-0" style={coverStyle} />
-          ) : null}
+      <main className="relative z-10 mx-auto max-w-[1180px] px-4 pb-12 pt-5 sm:px-6">
+        <section className="overflow-hidden rounded-[1.35rem] border border-white/10 bg-[#0b1017]">
+          <div className="flex min-h-[300px] flex-col justify-center px-5 py-8 text-center sm:px-8 lg:px-10">
+            <div className="text-[12px] font-semibold uppercase tracking-[0.24em] text-white/58">
+              {venueType || t.heroEyebrow}
+            </div>
 
-          <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(3,6,12,0.98)_0%,rgba(3,6,12,0.82)_42%,rgba(3,6,12,0.28)_100%)]" />
-          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(3,6,12,0.10)_0%,rgba(3,6,12,0.76)_100%)]" />
-
-          <div className="relative z-10 flex min-h-[420px] flex-col justify-end px-5 py-7 sm:px-8 sm:py-9 lg:px-10">
-            <div className="max-w-[720px]">
-              <div className="flex flex-wrap items-center gap-3">
-                {restaurant?.logo_url ? (
-                  <div className="relative h-14 w-14 overflow-hidden rounded-2xl border border-white/[0.10] bg-white/[0.08]">
-                    <Image
-                      src={restaurant.logo_url}
-                      alt={`${restaurant.name} logo`}
-                      fill
-                      sizes="56px"
-                      className="object-contain p-2"
-                      priority
-                      unoptimized
-                    />
-                  </div>
-                ) : null}
-
-                <div>
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.28em] text-white/48">
-                    {venueType || t.heroEyebrow}
-                  </div>
-                  {restaurant?.public_hours_note ? (
-                    <div className="mt-1 flex items-center gap-2 text-xs text-white/62">
-                      <Clock3 className="h-3.5 w-3.5" />
-                      {restaurant.public_hours_note}
-                    </div>
-                  ) : null}
-                </div>
+            {restaurant?.logo_url ? (
+              <div className="relative mx-auto mt-5 h-[130px] w-full max-w-[560px] overflow-hidden sm:h-[165px] lg:h-[190px]">
+                <Image
+                  src={restaurant.logo_url}
+                  alt={`${restaurant.name} logo`}
+                  fill
+                  sizes="(max-width: 640px) 90vw, 560px"
+                  className="object-contain object-center"
+                  priority
+                  unoptimized
+                />
               </div>
-
+            ) : (
               <h1
-                className="mt-6 max-w-[760px] text-[3.15rem] font-semibold leading-[0.90] text-white sm:text-[4.7rem] lg:text-[6rem]"
+                className="mt-5 text-center text-[3rem] font-semibold leading-[0.92] text-white sm:text-[4.4rem]"
                 style={brandNameStyle}
               >
                 {effectiveName}
               </h1>
+            )}
 
-              <p className="mt-6 max-w-[620px] text-[15px] leading-7 text-white/68 sm:text-[17px]">
-                {tagline || t.heroBody}
-              </p>
-
-              <div className="mt-7 flex flex-wrap gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setBookingMode("service")}
-                  className={cn(
-                    "rounded-full px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.15em] transition",
-                    bookingMode === "service"
-                      ? "bg-white text-[#07101b]"
-                      : "bg-white/[0.08] text-white/74 hover:bg-white/[0.12]",
-                  )}
-                >
-                  {t.serviceModeBadge}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBookingMode("event")}
-                  className={cn(
-                    "rounded-full px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.15em] transition",
-                    bookingMode === "event"
-                      ? "bg-white text-[#07101b]"
-                      : "bg-white/[0.08] text-white/74 hover:bg-white/[0.12]",
-                  )}
-                >
-                  {t.eventModeBadge}
-                </button>
+            {restaurant?.public_hours_note ? (
+              <div className="mt-4 text-[14px] font-medium leading-7 text-white/72 sm:text-[16px]">
+                {restaurant.public_hours_note}
               </div>
-            </div>
+            ) : null}
+
+            {tagline ? (
+              <p className="mx-auto mt-3 max-w-[580px] text-[14px] leading-7 text-white/56 sm:text-[15px]">
+                {tagline}
+              </p>
+            ) : null}
           </div>
         </section>
 
-        <section className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
-          <div className="rounded-[2rem] border border-white/[0.07] bg-[linear-gradient(180deg,rgba(255,255,255,0.050),rgba(255,255,255,0.020))] p-4 shadow-[0_28px_90px_rgba(0,0,0,0.30)] sm:p-6 lg:p-8">
-            <div className="flex flex-col gap-4 border-b border-white/[0.07] pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <section className="mt-5">
+          <div className={cn(panelClass(), "p-4 sm:p-6")}>
+            <div className="flex flex-col gap-4 border-b border-white/10 pb-5 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <div className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/38">
+                <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/42">
                   {t.reservationFlow}
                 </div>
-                <h2 className="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+                <h2 className="mt-2 text-[1.65rem] font-semibold tracking-tight text-white">
                   {bookingMode === "event" ? t.quoteBannerTitle : t.book}
                 </h2>
-                <p className="mt-2 max-w-2xl text-sm leading-7 text-white/58">
+                <p className="mt-1.5 max-w-2xl text-sm leading-6 text-white/56">
                   {bookingMode === "event"
                     ? t.quoteBannerHint
                     : t.reservationFlowBody}
                 </p>
               </div>
 
-              <div className="inline-flex rounded-full border border-white/[0.07] bg-black/18 p-1">
+              <div className="inline-flex w-fit rounded-full border border-white/10 bg-black/18 p-1">
                 <button
                   type="button"
                   onClick={() => setBookingMode("service")}
                   className={cn(
                     "rounded-full px-4 py-2 text-xs font-semibold transition",
                     bookingMode === "service"
-                      ? "bg-white text-[#07101b]"
+                      ? "bg-white text-[#09101a]"
                       : "text-white/58 hover:text-white",
                   )}
                 >
@@ -1781,7 +1698,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                   className={cn(
                     "rounded-full px-4 py-2 text-xs font-semibold transition",
                     bookingMode === "event"
-                      ? "bg-white text-[#07101b]"
+                      ? "bg-white text-[#09101a]"
                       : "text-white/58 hover:text-white",
                   )}
                 >
@@ -1791,23 +1708,23 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
             </div>
 
             {error ? (
-              <div className="mt-5 flex gap-3 rounded-[1rem] border border-red-300/[0.12] bg-red-400/[0.08] p-4 text-sm text-red-100">
+              <div className="mt-5 flex gap-3 rounded-[0.85rem] border border-red-300/[0.12] bg-red-400/[0.08] p-4 text-sm text-red-100">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{error}</span>
               </div>
             ) : null}
 
-            <div className="mt-7 space-y-7">
+            <div className="mt-6 space-y-6">
               <section className="grid gap-4 md:grid-cols-3">
                 <div>
                   <label className={formLabelClass()}>{t.pickDate}</label>
                   <div className="relative">
-                    <CalendarDays className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/34" />
+                    <CalendarDays className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/34" />
                     <input
                       type="date"
                       value={date}
                       onChange={(e) => setDate(e.target.value)}
-                      className={cn(inputClass(), "pl-11")}
+                      className={cn(inputClass(), "pl-10")}
                     />
                   </div>
                 </div>
@@ -1848,17 +1765,17 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                   <label className={formLabelClass()}>{t.pickTime}</label>
 
                   {loadingAvail ? (
-                    <div className="flex h-13 items-center gap-2 rounded-[1rem] border border-white/[0.07] bg-white/[0.045] px-4 text-sm text-white/52">
+                    <div className="flex h-12 items-center gap-2 rounded-[0.85rem] border border-white/10 bg-white/[0.035] px-3.5 text-sm text-white/52">
                       <Loader2 className="h-4 w-4 animate-spin" />
                       {t.loadingTimes}
                     </div>
                   ) : availability?.closed ? (
-                    <div className="flex h-13 items-center rounded-[1rem] border border-orange-300/[0.12] bg-orange-300/[0.09] px-4 text-sm text-orange-100/90">
+                    <div className="flex h-12 items-center rounded-[0.85rem] border border-orange-300/[0.12] bg-orange-300/[0.08] px-3.5 text-sm text-orange-100/90">
                       {t.closed}
                     </div>
                   ) : !availability?.closed &&
                     (availability?.slots?.length || 0) === 0 ? (
-                    <div className="flex h-13 items-center rounded-[1rem] border border-orange-300/[0.12] bg-orange-300/[0.09] px-4 text-sm text-orange-100/90">
+                    <div className="flex h-12 items-center rounded-[0.85rem] border border-orange-300/[0.12] bg-orange-300/[0.08] px-3.5 text-sm text-orange-100/90">
                       {t.noSlots}
                     </div>
                   ) : (
@@ -1874,7 +1791,11 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                           (s.remaining <= 0 || s.remaining < pax);
 
                         return (
-                          <option key={s.time} value={s.time} disabled={disabled}>
+                          <option
+                            key={s.time}
+                            value={s.time}
+                            disabled={disabled}
+                          >
                             {s.time} ·{" "}
                             {s.remaining > 0
                               ? `${s.remaining}/${s.capacity} ${t.slotRemaining}`
@@ -1887,103 +1808,73 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                 </div>
               </section>
 
+              <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_170px]">
+                <div className="grid gap-3 md:grid-cols-2">
+                  <CounterControl
+                    label={t.adults}
+                    hint={
+                      bookingMode === "event"
+                        ? "Partecipanti adulti"
+                        : "Ospiti adulti"
+                    }
+                    value={adults}
+                    onMinus={() =>
+                      setAdults((v) => Math.max(1, (v || 0) - 1))
+                    }
+                    onPlus={() =>
+                      setAdults((v) =>
+                        Math.min(
+                          bookingMode === "event" ? 300 : 50,
+                          (v || 0) + 1,
+                        ),
+                      )
+                    }
+                  />
+
+                  <CounterControl
+                    label={t.children}
+                    hint="Bambini inclusi"
+                    value={children}
+                    onMinus={() =>
+                      setChildren((v) => Math.max(0, (v || 0) - 1))
+                    }
+                    onPlus={() =>
+                      setChildren((v) =>
+                        Math.min(
+                          bookingMode === "event" ? 300 : 50,
+                          (v || 0) + 1,
+                        ),
+                      )
+                    }
+                  />
+                </div>
+
+                <div className="flex items-center justify-between rounded-[0.95rem] border border-white/10 bg-white/[0.025] px-4 py-3.5 lg:block lg:text-center">
+                  <div>
+                    <div className="text-[10px] uppercase tracking-[0.22em] text-white/40">
+                      {t.total}
+                    </div>
+                    <div className="mt-1 text-3xl font-semibold tracking-tight tabular-nums text-white">
+                      {pax}
+                    </div>
+                  </div>
+                  <div className="text-right text-xs leading-5 text-white/48 lg:mt-1 lg:text-center">
+                    {bookingMode === "event" ? "Partecipanti" : "Coperti"}
+                  </div>
+                </div>
+              </section>
+
               {bookingMode === "service" ? (
-                <section className="grid gap-5 lg:grid-cols-[1fr_220px]">
-                  <div className="grid gap-3 md:grid-cols-2">
-                    <CounterControl
-                      label={t.adults}
-                      hint="Ospiti adulti al tavolo"
-                      value={adults}
-                      onMinus={() =>
-                        setAdults((v) => Math.max(1, (v || 0) - 1))
-                      }
-                      onPlus={() =>
-                        setAdults((v) => Math.min(50, (v || 0) + 1))
-                      }
-                    />
-
-                    <CounterControl
-                      label={t.children}
-                      hint="Bambini inclusi"
-                      value={children}
-                      onMinus={() =>
-                        setChildren((v) => Math.max(0, (v || 0) - 1))
-                      }
-                      onPlus={() =>
-                        setChildren((v) => Math.min(50, (v || 0) + 1))
-                      }
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-between rounded-[1.25rem] border border-white/[0.06] bg-white/[0.035] px-5 py-4 lg:block lg:text-center">
-                    <div>
-                      <div className="text-[10px] uppercase tracking-[0.24em] text-white/38">
-                        {t.total}
-                      </div>
-                      <div className="mt-1 text-4xl font-semibold tracking-tight text-white">
-                        {pax}
-                      </div>
-                    </div>
-                    <div className="text-right text-xs leading-5 text-white/48 lg:mt-2 lg:text-center">
-                      Coperti richiesti
-                    </div>
-                  </div>
-                </section>
-              ) : (
-                <section className="grid gap-5 lg:grid-cols-[1fr_220px]">
-                  <div className="grid gap-3 md:grid-cols-2">
-                    <CounterControl
-                      label={t.adults}
-                      hint="Partecipanti adulti"
-                      value={adults}
-                      onMinus={() =>
-                        setAdults((v) => Math.max(1, (v || 0) - 1))
-                      }
-                      onPlus={() =>
-                        setAdults((v) => Math.min(300, (v || 0) + 1))
-                      }
-                    />
-
-                    <CounterControl
-                      label={t.children}
-                      hint="Bambini inclusi"
-                      value={children}
-                      onMinus={() =>
-                        setChildren((v) => Math.max(0, (v || 0) - 1))
-                      }
-                      onPlus={() =>
-                        setChildren((v) => Math.min(300, (v || 0) + 1))
-                      }
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-between rounded-[1.25rem] border border-white/[0.06] bg-white/[0.035] px-5 py-4 lg:block lg:text-center">
-                    <div>
-                      <div className="text-[10px] uppercase tracking-[0.24em] text-white/38">
-                        {t.total}
-                      </div>
-                      <div className="mt-1 text-4xl font-semibold tracking-tight text-white">
-                        {pax}
-                      </div>
-                    </div>
-                    <div className="text-right text-xs leading-5 text-white/48 lg:mt-2 lg:text-center">
-                      Partecipanti indicativi
-                    </div>
-                  </div>
-                </section>
-              )}
-
-                            {bookingMode === "service" ? (
                 <section>
                   <label className={formLabelClass()}>{t.area}</label>
 
                   {loadingAreas ? (
-                    <div className="flex items-center gap-2 rounded-[1rem] border border-white/[0.06] bg-white/[0.035] px-4 py-4 text-sm text-white/52">
+                    <div className="flex items-center gap-2 rounded-[0.85rem] border border-white/10 bg-white/[0.035] px-4 py-4 text-sm text-white/52">
                       <Loader2 className="h-4 w-4 animate-spin" />
                       Caricamento aree…
                     </div>
                   ) : selectableAreas.length === 0 ? (
-                    <div className="rounded-[1rem] border border-white/[0.06] bg-white/[0.035] p-4 text-sm text-white/56">
+                    <div className="rounded-[0.85rem] border border-white/10 bg-white/[0.035] p-4 text-sm text-white/56">
                       Nessuna area pubblica configurata.
                     </div>
                   ) : (
@@ -2050,7 +1941,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                 <textarea
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  rows={bookingMode === "event" ? 7 : 4}
+                  rows={bookingMode === "event" ? 6 : 4}
                   className={textareaClass()}
                   placeholder={
                     bookingMode === "event" ? t.eventNotesPh : t.notesPh
@@ -2066,154 +1957,71 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                 aria-hidden="true"
                 className="pointer-events-none absolute left-[-10000px] top-auto h-0 w-0 overflow-hidden opacity-0"
               />
+
+              <section className="rounded-[1rem] border border-white/10 bg-white/[0.025] p-4">
+                <div className="space-y-3 rounded-[0.95rem] border border-white/10 bg-black/14 p-4">
+                  <label className="flex cursor-pointer items-start gap-3">
+                    <input
+                      type="checkbox"
+                      checked={consentPrivacy}
+                      onChange={(e) => setConsentPrivacy(e.target.checked)}
+                      className="mt-1 h-4 w-4 rounded border-white/20 bg-black/20 text-amber-400 focus:ring-amber-400/40"
+                    />
+                    <span className="text-xs leading-6 text-white/68">
+                      {t.privacyConsent}{" "}
+                      <a
+                        href={privacyUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-semibold text-white hover:text-white/84"
+                      >
+                        {t.privacyLinkLabel}
+                      </a>
+                    </span>
+                  </label>
+
+                  <label className="flex cursor-pointer items-start gap-3">
+                    <input
+                      type="checkbox"
+                      checked={consentMarketing}
+                      onChange={(e) => setConsentMarketing(e.target.checked)}
+                      className="mt-1 h-4 w-4 rounded border-white/20 bg-black/20 text-white focus:ring-white/25"
+                    />
+                    <span className="text-xs leading-6 text-white/56">
+                      {marketingConsentLabel}
+                    </span>
+                  </label>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={openConfirmBeforeSubmit}
+                  disabled={!canSubmit || submitting}
+                  className={cn(
+                    "mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold transition",
+                    canSubmit && !submitting
+                      ? "bg-white text-[#09101c] hover:brightness-105"
+                      : "cursor-not-allowed border border-white/8 bg-white/[0.05] text-white/42",
+                  )}
+                >
+                  {bookingMode === "event" ? (
+                    <>
+                      Controlla richiesta evento
+                      <ChevronRight className="h-4 w-4" />
+                    </>
+                  ) : (
+                    <>
+                      Controlla prenotazione
+                      <ChevronRight className="h-4 w-4" />
+                    </>
+                  )}
+                </button>
+              </section>
             </div>
           </div>
-
-          <aside className="space-y-4 lg:sticky lg:top-6">
-            <div className="rounded-[2rem] border border-white/[0.07] bg-[linear-gradient(180deg,rgba(255,255,255,0.055),rgba(255,255,255,0.022))] p-5 shadow-[0_28px_90px_rgba(0,0,0,0.28)]">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/38">
-                    {t.recap}
-                  </div>
-                  <div className="mt-1 text-lg font-semibold text-white">
-                    {bookingMode === "event"
-                      ? t.eventDetails
-                      : t.tableDetails}
-                  </div>
-                </div>
-
-                <div className="grid h-11 w-11 place-items-center rounded-full bg-white/[0.06] text-white/76">
-                  {bookingMode === "event" ? (
-                    <Sparkles className="h-4 w-4" />
-                  ) : (
-                    <Users className="h-4 w-4" />
-                  )}
-                </div>
-              </div>
-
-              <div className="mt-5 space-y-3">
-                {summaryRows.map((row) => (
-                  <div
-                    key={row.label}
-                    className="flex items-start justify-between gap-4 border-b border-white/[0.055] pb-3 last:border-0 last:pb-0"
-                  >
-                    <span className="text-xs uppercase tracking-[0.16em] text-white/36">
-                      {row.label}
-                    </span>
-                    <span className="max-w-[180px] text-right text-sm font-medium text-white/88">
-                      {row.value}
-                    </span>
-                  </div>
-                ))}
-
-                {bookingMode === "service" ? (
-                  <div className="flex items-start justify-between gap-4 border-b border-white/[0.055] pb-3">
-                    <span className="text-xs uppercase tracking-[0.16em] text-white/36">
-                      {t.servicePeriod}
-                    </span>
-                    <span className="text-right text-sm font-medium text-white/88">
-                      {servicePeriod === "lunch" ? t.lunch : t.dinner}
-                    </span>
-                  </div>
-                ) : null}
-
-                {bookingMode === "event" ? (
-                  <div className="flex items-start justify-between gap-4 border-b border-white/[0.055] pb-3">
-                    <span className="text-xs uppercase tracking-[0.16em] text-white/36">
-                      {t.eventType}
-                    </span>
-                    <span className="max-w-[180px] text-right text-sm font-medium text-white/88">
-                      {eventRequestLabel}
-                    </span>
-                  </div>
-                ) : null}
-              </div>
-
-              {selectedSlot && bookingMode === "service" ? (
-                <div className="mt-5 rounded-[1.15rem] border border-cyan-200/[0.10] bg-cyan-300/[0.08] px-4 py-3">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-cyan-50">
-                    <Clock3 className="h-4 w-4" />
-                    {selectedSlot.time}
-                  </div>
-                  <div className="mt-1 text-xs text-cyan-50/66">
-                    {selectedSlot.remaining > 0
-                      ? `${selectedSlot.remaining}/${selectedSlot.capacity} ${t.slotRemaining}`
-                      : t.slotFull}
-                  </div>
-                </div>
-              ) : null}
-
-              <div className="mt-5 space-y-3 rounded-[1.25rem] border border-white/[0.06] bg-black/16 p-4">
-                <label className="flex cursor-pointer items-start gap-3">
-                  <input
-                    type="checkbox"
-                    checked={consentPrivacy}
-                    onChange={(e) => setConsentPrivacy(e.target.checked)}
-                    className="mt-1 h-4 w-4 rounded border-white/20 bg-black/20 text-cyan-400 focus:ring-cyan-400/40"
-                  />
-                  <span className="text-xs leading-6 text-white/68">
-                    {t.privacyConsent}{" "}
-                    <a
-                      href={privacyUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="font-semibold text-white hover:text-white/84"
-                    >
-                      {t.privacyLinkLabel}
-                    </a>
-                  </span>
-                </label>
-
-                <label className="flex cursor-pointer items-start gap-3">
-                  <input
-                    type="checkbox"
-                    checked={consentMarketing}
-                    onChange={(e) => setConsentMarketing(e.target.checked)}
-                    className="mt-1 h-4 w-4 rounded border-white/20 bg-black/20 text-white focus:ring-white/25"
-                  />
-                  <span className="text-xs leading-6 text-white/56">
-                    {marketingConsentLabel}
-                  </span>
-                </label>
-              </div>
-
-              <div className="mt-5 text-sm leading-6 text-white/56">
-                {t.finalStepHint}
-              </div>
-
-              <button
-                onClick={submit}
-                disabled={!canSubmit || submitting}
-                className={cn(
-                  "mt-5 inline-flex h-13 w-full items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold transition",
-                  canSubmit && !submitting
-                    ? "bg-white text-[#09101c] shadow-[0_20px_52px_rgba(255,255,255,0.16)] hover:brightness-105"
-                    : "cursor-not-allowed bg-white/[0.06] text-white/42",
-                )}
-              >
-                {submitting ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    {t.submitting}
-                  </>
-                ) : bookingMode === "event" ? (
-                  <>
-                    {t.submitEvent}
-                    <ChevronRight className="h-4 w-4" />
-                  </>
-                ) : (
-                  <>
-                    {t.submit}
-                    <ChevronRight className="h-4 w-4" />
-                  </>
-                )}
-              </button>
-            </div>
-          </aside>
         </section>
 
-        <section className="mt-6 space-y-4">
+        <section className="mt-5 space-y-4">
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             <UtilityCard
               icon={<Clock3 className="h-4 w-4" />}
@@ -2230,7 +2038,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                   {telHref ? (
                     <a
                       href={telHref}
-                      className="inline-flex h-9 items-center justify-center rounded-full bg-white/[0.06] px-3.5 text-xs font-semibold text-white/86 transition hover:bg-white/[0.10]"
+                      className="inline-flex h-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.05] px-3.5 text-xs font-semibold text-white/86 transition hover:bg-white/[0.09]"
                     >
                       {t.call}
                     </a>
@@ -2240,7 +2048,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                       href={waHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex h-9 items-center justify-center rounded-full bg-white/[0.06] px-3.5 text-xs font-semibold text-white/86 transition hover:bg-white/[0.10]"
+                      className="inline-flex h-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.05] px-3.5 text-xs font-semibold text-white/86 transition hover:bg-white/[0.09]"
                     >
                       {t.whatsapp}
                     </a>
@@ -2257,7 +2065,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                 mailHref ? (
                   <a
                     href={mailHref}
-                    className="inline-flex h-9 items-center justify-center rounded-full bg-white/[0.06] px-3.5 text-xs font-semibold text-white/86 transition hover:bg-white/[0.10]"
+                    className="inline-flex h-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.05] px-3.5 text-xs font-semibold text-white/86 transition hover:bg-white/[0.09]"
                   >
                     {t.sendEmail}
                   </a>
@@ -2275,7 +2083,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
                     href={mapOpenUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex h-9 items-center justify-center rounded-full bg-white/[0.06] px-3.5 text-xs font-semibold text-white/86 transition hover:bg-white/[0.10]"
+                    className="inline-flex h-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.05] px-3.5 text-xs font-semibold text-white/86 transition hover:bg-white/[0.09]"
                   >
                     {t.openMaps}
                   </a>
@@ -2284,9 +2092,9 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
             />
           </div>
 
-          <div className="overflow-hidden rounded-[1.8rem] border border-white/[0.07] bg-white/[0.025]">
+          <div className="overflow-hidden rounded-[1.25rem] border border-white/10 bg-[#0b1017]/80">
             <div className="px-4 py-4 sm:px-5">
-              <div className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/38">
+              <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/42">
                 {t.mapCardTitle}
               </div>
               <div className="mt-2 text-sm text-white/58">
@@ -2298,7 +2106,7 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
               <div className="bg-black/22">
                 <iframe
                   src={mapEmbedUrl}
-                  className="h-[320px] w-full md:h-[380px]"
+                  className="h-[280px] w-full md:h-[340px]"
                   style={{ border: "0" }}
                   allowFullScreen={true}
                   loading="lazy"
@@ -2314,19 +2122,19 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
         </section>
       </main>
 
-      <footer className="relative z-10 bg-black/18">
+      <footer className="relative z-10 border-t border-white/8 bg-[#070b10]">
         <div className="mx-auto flex max-w-[1160px] items-center justify-between px-4 py-5 sm:px-6">
-          <div className="text-[10px] uppercase tracking-[0.22em] text-white/26">
+          <div className="text-[10px] uppercase tracking-[0.20em] text-white/26">
             {new Date().getFullYear()}
           </div>
-          <div className="text-[10px] uppercase tracking-[0.22em] text-white/26">
+          <div className="text-[10px] uppercase tracking-[0.20em] text-white/26">
             {t.poweredBy} WEPAX
           </div>
         </div>
       </footer>
 
       {success?.id ? (
-        <div className="fixed bottom-4 right-4 z-40 flex items-center gap-3 rounded-full bg-green-400/[0.12] px-4 py-3 text-green-50 shadow-[0_16px_42px_rgba(0,0,0,0.32)] backdrop-blur-xl">
+        <div className="fixed bottom-4 right-4 z-40 flex items-center gap-3 rounded-full border border-green-300/12 bg-green-400/[0.12] px-4 py-3 text-green-50 shadow-[0_16px_42px_rgba(0,0,0,0.32)] backdrop-blur-xl">
           <CheckCircle2 className="h-5 w-5" />
           <div className="text-sm font-medium">{t.successTitle}</div>
         </div>
@@ -2334,4 +2142,3 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
     </div>
   );
 }
-
