@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
+import Image from "next/image";
 import { notFound } from "next/navigation";
 import { ChevronLeft, FileText, PhoneCall, Mail } from "lucide-react";
 
@@ -84,6 +85,7 @@ export default async function RestaurantTermsPage({ params }: PageProps) {
   const restaurantEmail =
     safeOneLine(restaurant.email) || safeOneLine(restaurant.owner_email);
   const restaurantPhone = safeOneLine(restaurant.phone);
+  const restaurantLogo = safeOneLine(restaurant.logo_url);
   const telHref = restaurantPhone ? `tel:${phoneForTel(restaurantPhone)}` : "";
 
   return (
@@ -108,6 +110,20 @@ export default async function RestaurantTermsPage({ params }: PageProps) {
               Termini
             </div>
 
+            {restaurantLogo ? (
+              <div className="relative mt-5 h-[84px] w-full max-w-[260px] overflow-hidden">
+                <Image
+                  src={restaurantLogo}
+                  alt={`${restaurantName} logo`}
+                  fill
+                  sizes="260px"
+                  className="object-contain object-left"
+                  unoptimized
+                  priority
+                />
+              </div>
+            ) : null}
+
             <h1 className="mt-4 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
               Termini di utilizzo
             </h1>
@@ -128,8 +144,9 @@ export default async function RestaurantTermsPage({ params }: PageProps) {
               <p className={paragraphClass()}>
                 Le pagine pubbliche consentono al cliente di consultare
                 informazioni, richiedere una prenotazione, gestirne eventuali
-                modifiche, annullarla quando consentito e utilizzare gli strumenti
-                collegati all’accoglienza e all’organizzazione del servizio.
+                modifiche, annullarla quando consentito e utilizzare gli
+                strumenti collegati all’accoglienza e all’organizzazione del
+                servizio.
               </p>
             </section>
 
@@ -162,11 +179,11 @@ export default async function RestaurantTermsPage({ params }: PageProps) {
                 4. Disponibilità e conferma del servizio
               </h2>
               <p className={paragraphClass()}>
-                La disponibilità mostrata online riflette la situazione operativa
-                del locale nel momento della consultazione e può variare nel
-                tempo. Il ristorante si riserva di confermare, aggiornare o
-                riorganizzare il servizio in presenza di esigenze gestionali,
-                eventi particolari o situazioni straordinarie.
+                La disponibilità mostrata online riflette la situazione
+                organizzativa del locale nel momento della consultazione e può
+                variare nel tempo. Il ristorante si riserva di confermare,
+                aggiornare o riorganizzare il servizio in presenza di esigenze
+                gestionali, eventi particolari o situazioni straordinarie.
               </p>
             </section>
 
@@ -176,9 +193,9 @@ export default async function RestaurantTermsPage({ params }: PageProps) {
               </h2>
               <p className={paragraphClass()}>
                 La possibilità di modificare o annullare una prenotazione può
-                dipendere dal momento della richiesta, dalla disponibilità residua
-                e dalle condizioni applicate dal ristorante in relazione al
-                servizio richiesto.
+                dipendere dal momento della richiesta, dalla disponibilità
+                residua e dalle condizioni applicate dal ristorante in relazione
+                al servizio richiesto.
               </p>
             </section>
 
@@ -187,10 +204,10 @@ export default async function RestaurantTermsPage({ params }: PageProps) {
                 6. Utilizzo corretto del servizio
               </h2>
               <p className={paragraphClass()}>
-                Non è consentito utilizzare le pagine pubbliche o gli strumenti di
-                prenotazione per finalità improprie, illecite, fraudolente o tali
-                da compromettere la sicurezza del servizio, l’organizzazione del
-                locale o la qualità dell’accoglienza.
+                Non è consentito utilizzare le pagine pubbliche o gli strumenti
+                di prenotazione per finalità improprie, illecite, fraudolente o
+                tali da compromettere la sicurezza del servizio,
+                l’organizzazione del locale o la qualità dell’accoglienza.
               </p>
             </section>
 

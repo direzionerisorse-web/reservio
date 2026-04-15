@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
+import Image from "next/image";
 import { notFound } from "next/navigation";
 import { ChevronLeft, ShieldCheck, PhoneCall, Mail } from "lucide-react";
 
@@ -84,6 +85,7 @@ export default async function RestaurantPrivacyPage({ params }: PageProps) {
   const restaurantEmail =
     safeOneLine(restaurant.email) || safeOneLine(restaurant.owner_email);
   const restaurantPhone = safeOneLine(restaurant.phone);
+  const restaurantLogo = safeOneLine(restaurant.logo_url);
   const telHref = restaurantPhone ? `tel:${phoneForTel(restaurantPhone)}` : "";
 
   return (
@@ -108,14 +110,28 @@ export default async function RestaurantPrivacyPage({ params }: PageProps) {
               Privacy
             </div>
 
+            {restaurantLogo ? (
+              <div className="relative mt-5 h-[84px] w-full max-w-[260px] overflow-hidden">
+                <Image
+                  src={restaurantLogo}
+                  alt={`${restaurantName} logo`}
+                  fill
+                  sizes="260px"
+                  className="object-contain object-left"
+                  unoptimized
+                  priority
+                />
+              </div>
+            ) : null}
+
             <h1 className="mt-4 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
               Informativa privacy
             </h1>
 
             <p className="mt-4 max-w-2xl text-sm leading-7 text-white/60 sm:text-[15px]">
-              Questa informativa descrive in modo sintetico come vengono trattati
-              i dati personali raccolti attraverso le pagine pubbliche, le
-              richieste di prenotazione e i servizi collegati all’accoglienza di{" "}
+              Questa informativa descrive come vengono trattati i dati personali
+              raccolti attraverso le pagine pubbliche, le richieste di
+              prenotazione e i servizi collegati all’accoglienza di{" "}
               <span className="font-semibold text-white">{restaurantName}</span>.
             </p>
           </div>
@@ -124,21 +140,21 @@ export default async function RestaurantPrivacyPage({ params }: PageProps) {
             <section className="space-y-3">
               <h2 className={sectionTitleClass()}>1. Titolare del trattamento</h2>
               <p className={paragraphClass()}>
-                Il titolare del trattamento è il ristorante{" "}
+                Il titolare del trattamento è{" "}
                 <span className="font-semibold text-white">{restaurantName}</span>,
-                che utilizza i servizi digitali collegati alla gestione delle
+                che utilizza questi strumenti digitali per la gestione delle
                 prenotazioni, delle richieste cliente e delle comunicazioni
-                operative connesse al servizio.
+                collegate al servizio.
               </p>
             </section>
 
             <section className="space-y-3">
-              <h2 className={sectionTitleClass()}>2. Dati raccolti</h2>
+              <h2 className={sectionTitleClass()}>2. Dati trattati</h2>
               <p className={paragraphClass()}>
                 Possono essere trattati dati identificativi e di contatto, dati
                 relativi alla prenotazione, numero di ospiti, preferenze
                 comunicate dal cliente, eventuali richieste particolari e ogni
-                altra informazione utile a garantire una corretta organizzazione
+                altra informazione utile alla corretta organizzazione
                 dell’accoglienza e del servizio.
               </p>
             </section>
@@ -149,10 +165,10 @@ export default async function RestaurantPrivacyPage({ params }: PageProps) {
               </h2>
               <p className={paragraphClass()}>
                 I dati vengono trattati per ricevere e gestire prenotazioni,
-                consentire modifiche o annullamenti, organizzare il servizio,
-                contattare il cliente quando necessario, migliorare la qualità
-                dell’accoglienza e adempiere agli obblighi previsti dalla normativa
-                applicabile.
+                consentire modifiche o annullamenti quando previsti, organizzare
+                il servizio, contattare il cliente in caso di necessità,
+                migliorare l’accoglienza e adempiere agli obblighi previsti dalla
+                normativa applicabile.
               </p>
             </section>
 
@@ -161,11 +177,11 @@ export default async function RestaurantPrivacyPage({ params }: PageProps) {
                 4. Base giuridica del trattamento
               </h2>
               <p className={paragraphClass()}>
-                Il trattamento può essere fondato sull’esecuzione di misure
-                richieste dall’interessato, sull’esecuzione del servizio,
-                sull’adempimento di obblighi di legge, sul legittimo interesse del
-                titolare alla corretta organizzazione del servizio e, ove
-                necessario, sul consenso prestato dall’interessato.
+                Il trattamento può fondarsi sull’esecuzione di misure richieste
+                dall’interessato, sull’erogazione del servizio, sull’adempimento
+                di obblighi di legge, sul legittimo interesse del titolare alla
+                corretta organizzazione dell’attività e, ove necessario, sul
+                consenso espresso dall’interessato.
               </p>
             </section>
 
@@ -176,8 +192,8 @@ export default async function RestaurantPrivacyPage({ params }: PageProps) {
               <p className={paragraphClass()}>
                 I dati sono conservati per il tempo necessario alla gestione del
                 servizio, all’organizzazione operativa del ristorante, agli
-                eventuali adempimenti amministrativi e alla tutela del titolare in
-                caso di necessità.
+                eventuali adempimenti amministrativi e alla tutela del titolare
+                in caso di necessità.
               </p>
             </section>
 
@@ -188,9 +204,9 @@ export default async function RestaurantPrivacyPage({ params }: PageProps) {
               <p className={paragraphClass()}>
                 I dati possono essere trattati da personale autorizzato e da
                 soggetti incaricati di supportare il funzionamento dei servizi
-                digitali utilizzati dal ristorante, nei limiti strettamente
-                necessari all’erogazione del servizio e con adeguate misure di
-                riservatezza e sicurezza.
+                utilizzati dal ristorante, nei limiti strettamente necessari
+                all’erogazione del servizio e con adeguate misure di riservatezza
+                e sicurezza.
               </p>
             </section>
 
