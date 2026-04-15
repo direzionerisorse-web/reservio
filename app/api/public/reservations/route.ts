@@ -78,10 +78,12 @@ function weekdayKey(
 ): { key: keyof OperatingHours; idx: number } | null {
   const d = new Date(`${dateISO}T12:00:00.000Z`);
   if (Number.isNaN(d.getTime())) return null;
+
   const w = new Intl.DateTimeFormat("en-US", {
     weekday: "short",
     timeZone,
   }).format(d);
+
   const map: Record<string, { key: keyof OperatingHours; idx: number }> = {
     Sun: { key: "sun", idx: 0 },
     Mon: { key: "mon", idx: 1 },
@@ -91,6 +93,7 @@ function weekdayKey(
     Fri: { key: "fri", idx: 5 },
     Sat: { key: "sat", idx: 6 },
   };
+
   return map[w] || null;
 }
 
@@ -100,6 +103,7 @@ function findWindowForTime(
 ): OperatingWindow | null {
   const t = parseTimeToMinutes(timeHHMM);
   if (t === null) return null;
+
   for (const w of windows || []) {
     const s = parseTimeToMinutes(w.start);
     const e = parseTimeToMinutes(w.end);
@@ -107,6 +111,7 @@ function findWindowForTime(
     if (e < s) continue;
     if (t >= s && t <= e) return w;
   }
+
   return null;
 }
 
@@ -121,6 +126,7 @@ async function areaBelongsToRestaurantOrExists(
       .select("id, restaurant_id")
       .eq("id", areaId)
       .maybeSingle();
+
     if (!q1.error && q1.data) {
       const rid = (q1.data as any).restaurant_id;
       if (!rid) return true;
@@ -132,6 +138,7 @@ async function areaBelongsToRestaurantOrExists(
       .select("id")
       .eq("id", areaId)
       .maybeSingle();
+
     return !!q2.data;
   } catch (e) {
     console.error("Error validating area:", e);
@@ -140,7 +147,6 @@ async function areaBelongsToRestaurantOrExists(
 }
 
 function getDbClientOrThrow(): any {
-  // Server-only: niente import client-side. Fail-closed se env mancano.
   const sb = supabaseAdmin();
   if (!sb) throw new Error("Missing SUPABASE env");
   return sb;
@@ -148,15 +154,21 @@ function getDbClientOrThrow(): any {
 
 function computeRowPax(x: any): number {
   const paxValue = x?.pax;
-  if (Number.isFinite(Number(paxValue)))
+  if (Number.isFinite(Number(paxValue))) {
     return Math.max(0, Math.trunc(Number(paxValue)));
+  }
+
   const a = x?.adults ?? x?.guests_adults ?? 0;
   const c = x?.children ?? x?.guests_children ?? 0;
   const sum = Number(a || 0) + Number(c || 0);
+
   return Number.isFinite(sum) ? Math.max(0, Math.trunc(sum)) : 0;
 }
 
-function extractPostInsertUrl(post: any, key: "qrImageUrl" | "checkInUrl") {
+function extractPostInsertUrl(
+  post: any,
+  key: "qrImageUrl" | "checkInUrl" | "modifyUrl" | "cancelUrl",
+) {
   const candidates =
     key === "qrImageUrl"
       ? [
@@ -167,20 +179,38 @@ function extractPostInsertUrl(post: any, key: "qrImageUrl" | "checkInUrl") {
           post?.data?.qrImageUrl,
           post?.data?.qr_image_url,
         ]
-      : [
-          post?.checkInUrl,
-          post?.check_in_url,
-          post?.qrUrl,
-          post?.qr_url,
-          post?.reservation?.checkInUrl,
-          post?.reservation?.check_in_url,
-          post?.reservation?.qrUrl,
-          post?.reservation?.qr_url,
-          post?.data?.checkInUrl,
-          post?.data?.check_in_url,
-          post?.data?.qrUrl,
-          post?.data?.qr_url,
-        ];
+      : key === "checkInUrl"
+        ? [
+            post?.checkInUrl,
+            post?.check_in_url,
+            post?.qrUrl,
+            post?.qr_url,
+            post?.reservation?.checkInUrl,
+            post?.reservation?.check_in_url,
+            post?.reservation?.qrUrl,
+            post?.reservation?.qr_url,
+            post?.data?.checkInUrl,
+            post?.data?.check_in_url,
+            post?.data?.qrUrl,
+            post?.data?.qr_url,
+          ]
+        : key === "modifyUrl"
+          ? [
+              post?.modifyUrl,
+              post?.modify_url,
+              post?.reservation?.modifyUrl,
+              post?.reservation?.modify_url,
+              post?.data?.modifyUrl,
+              post?.data?.modify_url,
+            ]
+          : [
+              post?.cancelUrl,
+              post?.cancel_url,
+              post?.reservation?.cancelUrl,
+              post?.reservation?.cancel_url,
+              post?.data?.cancelUrl,
+              post?.data?.cancel_url,
+            ];
 
   return candidates.map(safeOneLine).find(Boolean) || null;
 }
@@ -190,10 +220,10 @@ async function sendPublicReservationEmailIfPossible(args: {
   created: any;
   post: any;
   restaurantId: string;
-  restaurantSlug: string;
   restaurantName: string;
   restaurantEmail: string;
   restaurantLogoUrl: string;
+  restaurantPhone: string;
   name: string;
   email: string | null;
   date: string;
@@ -212,6 +242,9 @@ async function sendPublicReservationEmailIfPossible(args: {
     safeOneLine(args.created?.qr_url) ||
     extractPostInsertUrl(args.post, "checkInUrl");
 
+  const modifyUrl = extractPostInsertUrl(args.post, "modifyUrl");
+  const cancelUrl = extractPostInsertUrl(args.post, "cancelUrl");
+
   const payload = {
     restaurantId: args.restaurantId,
     reservationId: String(args.created?.id),
@@ -225,8 +258,11 @@ async function sendPublicReservationEmailIfPossible(args: {
     qrImageUrl,
     checkInUrl: checkInUrl || undefined,
     restaurantName: args.restaurantName,
-restaurantEmail: args.restaurantEmail,
-restaurantLogoUrl: args.restaurantLogoUrl,
+    restaurantEmail: args.restaurantEmail,
+    restaurantLogoUrl: args.restaurantLogoUrl,
+    restaurantPhone: args.restaurantPhone,
+    modifyUrl: modifyUrl || undefined,
+    cancelUrl: cancelUrl || undefined,
   };
 
   const result = await sendReservationNotification(payload);
@@ -245,21 +281,21 @@ restaurantLogoUrl: args.restaurantLogoUrl,
     method: result.method,
     messageId: result.messageId,
     error: result.error,
+    modifyUrl: modifyUrl || null,
+    cancelUrl: cancelUrl || null,
   };
 }
 
 // ==================== RATE LIMITING ====================
 
-const RATE_LIMIT_STORE = new Map<
-  string,
-  { count: number; resetTime: number }
->();
+const RATE_LIMIT_STORE = new Map<string, { count: number; resetTime: number }>();
 
 function getRateLimitKey(req: Request): string {
   const ip =
     req.headers.get("x-forwarded-for") ||
     req.headers.get("x-real-ip") ||
     "unknown";
+
   return `rl:${ip}`;
 }
 
@@ -267,12 +303,12 @@ function getClientIp(req: Request): string | null {
   const xff = req.headers.get("x-forwarded-for") || "";
   const xrip = req.headers.get("x-real-ip") || "";
   const raw = (xff || xrip || "").trim();
+
   if (!raw) return null;
   return String(raw).split(",")[0]?.trim() || null;
 }
 
 function pruneRateLimitStore(now: number) {
-  // Cleanup pigro: evita setInterval a module-scope (serverless friendly)
   for (const [key, entry] of RATE_LIMIT_STORE.entries()) {
     if (now > entry.resetTime) RATE_LIMIT_STORE.delete(key);
   }
@@ -284,8 +320,6 @@ function checkRateLimit(
   windowMs: number = 60000,
 ): boolean {
   const now = Date.now();
-
-  // best-effort prune
   pruneRateLimitStore(now);
 
   const entry = RATE_LIMIT_STORE.get(key);
@@ -296,11 +330,7 @@ function checkRateLimit(
   }
 
   entry.count++;
-  if (entry.count > maxRequests) {
-    return false;
-  }
-
-  return true;
+  return entry.count <= maxRequests;
 }
 
 // ==================== MAIN HANDLER ====================
@@ -320,8 +350,6 @@ export async function POST(req: Request) {
     const sb = getDbClientOrThrow();
     const body = await req.json().catch(() => ({}) as any);
 
-    // ==================== REQUEST VALIDATION ====================
-
     const slug = String(body?.slug || "")
       .trim()
       .toLowerCase();
@@ -334,6 +362,7 @@ export async function POST(req: Request) {
     const paxFromBody = Number.isFinite(Number(body?.pax))
       ? safeInt(body?.pax, 2, 1, 60)
       : 0;
+
     const ga = safeInt(
       body?.guests_adults ?? body?.adults,
       paxFromBody || 2,
@@ -353,21 +382,23 @@ export async function POST(req: Request) {
     const special_requests = body?.special_requests
       ? String(body.special_requests).trim()
       : "";
+
     const privacy_consent = body?.privacy_consent === true;
     const marketing_consent = body?.marketing_consent === true;
 
-    // reservation kind / service period (SaaS-safe)
     const reservation_kind_raw = String(
       body?.reservation_kind ?? body?.kind ?? "service",
     )
       .trim()
       .toLowerCase();
+
     const reservation_kind: "service" | "event" =
       reservation_kind_raw === "event" ? "event" : "service";
 
     const service_period_raw = String(body?.service_period ?? "")
       .trim()
       .toLowerCase();
+
     const service_period: "lunch" | "dinner" | null =
       reservation_kind === "service"
         ? service_period_raw === "lunch" || service_period_raw === "dinner"
@@ -385,10 +416,12 @@ export async function POST(req: Request) {
     if (!time || !isValidHHMM(time)) errors.push("time_invalid");
     if (pax < 1 || pax > 60) errors.push("pax_invalid");
     if (!privacy_consent) errors.push("privacy_consent_required");
-    if (reservation_kind !== "service" && reservation_kind !== "event")
+    if (reservation_kind !== "service" && reservation_kind !== "event") {
       errors.push("reservation_kind_invalid");
-    if (reservation_kind === "service" && !service_period)
+    }
+    if (reservation_kind === "service" && !service_period) {
       errors.push("service_period_invalid");
+    }
 
     const dateObj = new Date(`${date}T${time}:00`);
     if (dateObj < new Date()) errors.push("date_past");
@@ -405,17 +438,20 @@ export async function POST(req: Request) {
     const { data: r, error: rErr } = await sb
       .from("restaurants")
       .select(
-  "id, name, slug, owner_email, logo_url, public_enabled, timezone, capacity_per_slot, operating_hours, closed_weekdays",
-)
+        "id, name, slug, owner_email, email, phone, logo_url, public_enabled, timezone, capacity_per_slot, operating_hours, closed_weekdays",
+      )
       .eq("slug", slug)
       .maybeSingle();
 
     if (rErr) throw rErr;
-    if (!r)
+
+    if (!r) {
       return NextResponse.json(
         { ok: false, error: "Restaurant not found" },
         { status: 404 },
       );
+    }
+
     if ((r as any).public_enabled === false) {
       return NextResponse.json(
         { ok: false, error: "Public reservations disabled" },
@@ -426,9 +462,12 @@ export async function POST(req: Request) {
     const restaurantId = String((r as any).id);
     const restaurantSlug = safeOneLine((r as any).slug) || slug;
     const restaurantName =
-  safeOneLine((r as any).name) || restaurantSlug || "il locale";
-const restaurantEmail = safeOneLine((r as any).owner_email);
-const restaurantLogoUrl = safeOneLine((r as any).logo_url);
+      safeOneLine((r as any).name) || restaurantSlug || "il locale";
+    const restaurantEmail =
+      safeOneLine((r as any).email) || safeOneLine((r as any).owner_email);
+    const restaurantLogoUrl = safeOneLine((r as any).logo_url);
+    const restaurantPhone = safeOneLine((r as any).phone);
+
     const timezone = String((r as any).timezone || "Europe/Rome");
     const globalCap = safeInt((r as any).capacity_per_slot, 200, 1, 5000);
 
@@ -440,6 +479,7 @@ const restaurantLogoUrl = safeOneLine((r as any).logo_url);
         area_id,
         restaurantId,
       );
+
       if (!isValidArea) {
         return NextResponse.json(
           { ok: false, error: "Invalid area for this restaurant" },
@@ -451,13 +491,16 @@ const restaurantLogoUrl = safeOneLine((r as any).logo_url);
     // ==================== OPERATING HOURS VALIDATION ====================
 
     const wk = weekdayKey(date, timezone);
-    if (!wk)
+
+    if (!wk) {
       return NextResponse.json(
         { ok: false, error: "Invalid date" },
         { status: 400 },
       );
+    }
 
     let isSpecialClosed = false;
+
     try {
       const { data: closure } = await sb
         .from("restaurant_closures")
@@ -465,6 +508,7 @@ const restaurantLogoUrl = safeOneLine((r as any).logo_url);
         .eq("restaurant_id", restaurantId)
         .eq("date", date)
         .maybeSingle();
+
       isSpecialClosed = !!closure;
     } catch {
       isSpecialClosed = false;
@@ -495,6 +539,7 @@ const restaurantLogoUrl = safeOneLine((r as any).logo_url);
     }
 
     const w = findWindowForTime(windows, time);
+
     if (!w) {
       return NextResponse.json(
         {
@@ -549,6 +594,7 @@ const restaurantLogoUrl = safeOneLine((r as any).logo_url);
             time: string;
             remaining: number;
           }>;
+
           const sorted = slots
             .filter((s) => isValidHHMM(s.time))
             .sort(
@@ -644,6 +690,7 @@ const restaurantLogoUrl = safeOneLine((r as any).logo_url);
       reservationId: String((created as any).id),
       restaurantId,
       sendWhatsApp: true,
+      publicBaseUrl: new URL(req.url).origin,
     });
 
     const emailNotification = await sendPublicReservationEmailIfPossible({
@@ -651,10 +698,10 @@ const restaurantLogoUrl = safeOneLine((r as any).logo_url);
       created,
       post,
       restaurantId,
-      restaurantSlug,
       restaurantName,
-restaurantEmail,
-restaurantLogoUrl,
+      restaurantEmail,
+      restaurantLogoUrl,
+      restaurantPhone,
       name,
       email,
       date,
@@ -670,6 +717,8 @@ restaurantLogoUrl,
       date,
       time,
       email_notification: emailNotification?.ok ?? null,
+      modify_url_ready: Boolean(emailNotification?.modifyUrl),
+      cancel_url_ready: Boolean(emailNotification?.cancelUrl),
       duration_ms: Date.now() - startTime,
     });
 

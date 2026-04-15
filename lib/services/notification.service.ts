@@ -14,7 +14,7 @@ export type NotificationPayload = {
   restaurantId: string;
   reservationId: string;
   method: NotificationMethod;
-  recipientId: string; // user_id Telegram, numero WhatsApp, email
+  recipientId: string;
   customerName: string;
   date: string;
   time: string;
@@ -22,10 +22,13 @@ export type NotificationPayload = {
   area?: string;
   qrImageUrl?: string | null;
   checkInUrl?: string;
+  modifyUrl?: string;
+  cancelUrl?: string;
 
   restaurantName?: string | null;
   restaurantEmail?: string | null;
   restaurantLogoUrl?: string | null;
+  restaurantPhone?: string | null;
 };
 
 export type NotificationResult = {
@@ -115,6 +118,16 @@ function formatAreaForUser(v: any): string {
   return AREA_ALIAS_MAP[key] || raw.toUpperCase();
 }
 
+function buildWhatsAppUrl(phone: string, message?: string): string {
+  const cleaned = safeOneLine(phone).replace(/[^0-9+]/g, "");
+  if (!cleaned) return "";
+
+  const base = `https://wa.me/${encodeURIComponent(cleaned.replace(/^\+/, ""))}`;
+  const text = safeOneLine(message);
+
+  return text ? `${base}?text=${encodeURIComponent(text)}` : base;
+}
+
 function buildReservationText(payload: NotificationPayload): string {
   const restaurantName = safeOneLine(payload.restaurantName) || "il locale";
   const customerName = safeOneLine(payload.customerName) || "Cliente";
@@ -122,6 +135,21 @@ function buildReservationText(payload: NotificationPayload): string {
   const time = formatTimeForUser(payload.time);
   const pax = Number(payload.pax) > 0 ? Number(payload.pax) : 1;
   const area = formatAreaForUser(payload.area);
+  const restaurantEmail = safeOneLine(payload.restaurantEmail);
+  const restaurantPhone = safeOneLine(payload.restaurantPhone);
+  const qrUrl = safeOneLine(payload.qrImageUrl) || safeOneLine(payload.checkInUrl);
+  const modifyUrl = safeOneLine(payload.modifyUrl);
+  const cancelUrl = safeOneLine(payload.cancelUrl);
+
+  const contactLines = [
+    restaurantEmail ? `Email locale: ${restaurantEmail}` : "",
+    restaurantPhone ? `Telefono/WhatsApp locale: ${restaurantPhone}` : "",
+  ].filter(Boolean);
+
+  const selfServiceLines = [
+    modifyUrl ? `Modifica prenotazione: ${modifyUrl}` : "",
+    cancelUrl ? `Annulla prenotazione: ${cancelUrl}` : "",
+  ].filter(Boolean);
 
   const parts = [
     "Prenotazione confermata",
@@ -134,11 +162,15 @@ function buildReservationText(payload: NotificationPayload): string {
     `Persone: ${pax}`,
     area ? `Area: ${area}` : "",
     "",
-    payload.checkInUrl
-      ? `Check-in / QR: ${payload.checkInUrl}`
-      : "Il check-in sarà gestito direttamente dal locale.",
+    qrUrl ? `QR check-in: ${qrUrl}` : "Il check-in sarà gestito direttamente dal locale.",
     "",
-    "Per modifiche o annullo contatta il locale.",
+    selfServiceLines.length
+      ? ["Gestione prenotazione online:", ...selfServiceLines].join("\n")
+      : "",
+    "",
+    contactLines.length
+      ? ["Per assistenza contatta il locale:", ...contactLines].join("\n")
+      : "Per modifiche o annullo contatta direttamente il locale.",
   ].filter(Boolean);
 
   return parts.join("\n");
@@ -148,6 +180,7 @@ function buildReservationEmailHtml(payload: NotificationPayload): string {
   const restaurantName = escapeHtml(
     safeOneLine(payload.restaurantName) || "il locale",
   );
+  const restaurantNameText = safeOneLine(payload.restaurantName) || "il locale";
   const customerName = escapeHtml(
     safeOneLine(payload.customerName) || "Cliente",
   );
@@ -159,7 +192,21 @@ function buildReservationEmailHtml(payload: NotificationPayload): string {
   const checkInUrl = safeOneLine(payload.checkInUrl);
   const qrImageUrl = safeOneLine(payload.qrImageUrl);
   const restaurantEmail = safeOneLine(payload.restaurantEmail);
-const qrButtonUrl = qrImageUrl || checkInUrl;
+  const restaurantPhone = safeOneLine(payload.restaurantPhone);
+  const modifyUrl = safeOneLine(payload.modifyUrl);
+  const cancelUrl = safeOneLine(payload.cancelUrl);
+  const qrButtonUrl = qrImageUrl || checkInUrl;
+
+  const whatsappUrl = buildWhatsAppUrl(
+    restaurantPhone,
+    `Ciao ${restaurantNameText}, sono ${safeOneLine(
+      payload.customerName,
+    )}. Ho prenotato il giorno ${formatDateForUser(
+      payload.date,
+    )} alle ${formatTimeForUser(payload.time)} per ${
+      Number(payload.pax) > 0 ? Number(payload.pax) : 1
+    } persone. Vorrei essere ricontattato, grazie.`,
+  );
 
   return `<!doctype html>
 <html>
@@ -205,22 +252,54 @@ const qrButtonUrl = qrImageUrl || checkInUrl;
         }
 
         ${
-  qrButtonUrl
-    ? `<div style="text-align:center;margin:24px 0;">
-        <a href="${escapeHtml(qrButtonUrl)}" style="display:inline-block;background:#1f1a14;color:#ffffff;text-decoration:none;padding:13px 20px;border-radius:999px;font-weight:700;">
-          Apri QR check-in
-        </a>
-      </div>`
-    : ""
-}
+          qrButtonUrl
+            ? `<div style="text-align:center;margin:24px 0;">
+                <a href="${escapeHtml(qrButtonUrl)}" style="display:inline-block;background:#1f1a14;color:#ffffff;text-decoration:none;padding:13px 20px;border-radius:999px;font-weight:700;">
+                  Apri QR check-in
+                </a>
+              </div>`
+            : ""
+        }
 
-        <p style="font-size:14px;line-height:1.6;color:#6f665b;margin:24px 0 0;">
-  ${
-    restaurantEmail
-      ? `Per modifiche o annullo contatta il locale: <a href="mailto:${escapeHtml(restaurantEmail)}" style="color:#1f1a14;font-weight:700;">${escapeHtml(restaurantEmail)}</a>.`
-      : "Per modifiche o annullo contatta direttamente il locale."
-  }
-</p>
+        ${
+          modifyUrl || cancelUrl
+            ? `<div style="text-align:center;margin:18px 0 0;">
+                ${
+                  modifyUrl
+                    ? `<a href="${escapeHtml(modifyUrl)}" style="display:inline-block;background:#1f1a14;color:#ffffff;text-decoration:none;padding:13px 20px;border-radius:999px;font-weight:700;margin:6px;">
+                         Modifica prenotazione
+                       </a>`
+                    : ""
+                }
+                ${
+                  cancelUrl
+                    ? `<a href="${escapeHtml(cancelUrl)}" style="display:inline-block;background:#ffffff;color:#9f3b2f;text-decoration:none;padding:13px 20px;border-radius:999px;font-weight:700;margin:6px;border:1px solid #e4c8c1;">
+                         Annulla prenotazione
+                       </a>`
+                    : ""
+                }
+              </div>`
+            : ""
+        }
+
+        ${
+          whatsappUrl
+            ? `<div style="text-align:center;margin:12px 0 0;">
+                <a href="${escapeHtml(whatsappUrl)}" style="display:inline-block;background:#25D366;color:#ffffff;text-decoration:none;padding:13px 20px;border-radius:999px;font-weight:700;">
+                  Contatta il locale su WhatsApp
+                </a>
+              </div>`
+            : ""
+        }
+
+        <div style="font-size:14px;line-height:1.6;color:#6f665b;margin:24px 0 0;text-align:center;">
+          ${
+            restaurantEmail
+              ? `Per assistenza puoi contattare il locale a questa email:<br />
+                 <a href="mailto:${escapeHtml(restaurantEmail)}" style="color:#1f1a14;font-weight:700;">${escapeHtml(restaurantEmail)}</a>.`
+              : "Per assistenza contatta direttamente il locale."
+          }
+        </div>
       </div>
     </div>
   </body>
@@ -269,10 +348,6 @@ function maskRecipient(
   return `${s.slice(0, 2)}…${s.slice(-2)}`;
 }
 
-/**
- * Invia notifica di prenotazione al cliente
- * Sceglie il canale (Telegram, WhatsApp, Email)
- */
 export async function sendReservationNotification(
   payload: NotificationPayload,
 ): Promise<NotificationResult> {
@@ -292,9 +367,6 @@ export async function sendReservationNotification(
   }
 }
 
-/**
- * Invia notifica via Telegram (testo + QR image)
- */
 async function sendReservationViaTelegram(
   payload: NotificationPayload,
 ): Promise<NotificationResult> {
@@ -372,20 +444,11 @@ async function sendReservationViaTelegram(
   }
 }
 
-/**
- * Invia notifica via WhatsApp (Twilio / Meta Cloud API / link wa.me)
- * Se non configurato, ritorna errore ma usa davvero payload creando testo + traccia debug.
- */
 async function sendReservationViaWhatsApp(
   payload: NotificationPayload,
 ): Promise<NotificationResult> {
   const msg = buildReservationText(payload);
-  const to = safeOneLine(payload.recipientId).replace(/[^0-9+]/g, "");
-  const waLink = to
-    ? `https://wa.me/${encodeURIComponent(
-        to.replace(/^\+/, ""),
-      )}?text=${encodeURIComponent(msg)}`
-    : "";
+  const waLink = buildWhatsAppUrl(payload.recipientId, msg);
 
   console.log(
     `[notify][whatsapp] not configured | to=${maskRecipient("whatsapp", payload.recipientId)} | reservation=${payload.reservationId} | link=${waLink ? "ready" : "n/a"}`,
@@ -401,9 +464,6 @@ async function sendReservationViaWhatsApp(
   };
 }
 
-/**
- * Invia notifica via Email con Resend.
- */
 async function sendReservationViaEmail(
   payload: NotificationPayload,
 ): Promise<NotificationResult> {
@@ -433,10 +493,10 @@ async function sendReservationViaEmail(
     };
   }
 
- const restaurantName = safeOneLine(payload.restaurantName) || "il locale";
-const subject = `Prenotazione confermata da ${restaurantName} - ${formatDateForUser(
-  payload.date,
-)} ${formatTimeForUser(payload.time)}`;
+  const restaurantName = safeOneLine(payload.restaurantName) || "il locale";
+  const subject = `Prenotazione confermata da ${restaurantName} - ${formatDateForUser(
+    payload.date,
+  )} ${formatTimeForUser(payload.time)}`;
 
   try {
     const result = await resend.emails.send({
@@ -475,9 +535,6 @@ const subject = `Prenotazione confermata da ${restaurantName} - ${formatDateForU
   }
 }
 
-/**
- * Log notifica nel DB (opzionale, per audit)
- */
 export async function logNotificationToDb(
   sb: any,
   payload: NotificationPayload,
@@ -502,9 +559,6 @@ export async function logNotificationToDb(
   }
 }
 
-/**
- * Aggiorna reservation con info notifica
- */
 export async function updateReservationNotificationStatus(
   sb: any,
   reservationId: string,

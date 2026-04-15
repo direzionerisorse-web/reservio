@@ -4,6 +4,9 @@
 // - genera/verifica QR
 // - prepara conferma cliente via WhatsApp manuale
 // - invia notifiche provider solo se richiesto esplicitamente
+// - prepara link pubblici sicuri per gestione prenotazione cliente
+
+import { randomBytes } from "crypto";
 
 import { ensureReservationQrAssets } from "@/lib/qr/reservation-qr.server";
 import {
@@ -113,6 +116,140 @@ function escapeWhatsAppText(v: string) {
   return encodeURIComponent(String(v || "").trim());
 }
 
+function safeOneLine(v: any) {
+  return String(v ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function normalizeBaseUrl(v: any): string | null {
+  const raw = safeOneLine(v).replace(/\/+$/, "");
+  if (!raw) return null;
+  if (!/^https?:\/\//i.test(raw)) return null;
+  return raw;
+}
+
+function parseReservationMeta(v: any): Record<string, any> {
+  if (v && typeof v === "object" && !Array.isArray(v)) {
+    return { ...(v as Record<string, any>) };
+  }
+  return {};
+}
+
+function generateCustomerManageToken() {
+  return randomBytes(24).toString("base64url");
+}
+
+function buildCustomerManageUrl(args: {
+  baseUrl: string;
+  restaurantSlug: string;
+  token: string;
+  mode?: "modify" | "cancel";
+}) {
+  const baseUrl = normalizeBaseUrl(args.baseUrl);
+  const restaurantSlug = safeOneLine(args.restaurantSlug).toLowerCase();
+  const token = safeOneLine(args.token);
+
+  if (!baseUrl || !restaurantSlug || !token) return null;
+
+  const basePath = `${baseUrl}/r/${encodeURIComponent(
+    restaurantSlug,
+  )}/prenotazione/${encodeURIComponent(token)}`;
+
+  if (!args.mode) return basePath;
+  return `${basePath}?mode=${encodeURIComponent(args.mode)}`;
+}
+
+function resolvePublicBaseUrl(explicitBaseUrl?: string | null): string | null {
+  return (
+    normalizeBaseUrl(explicitBaseUrl) ||
+    normalizeBaseUrl(process.env.NEXT_PUBLIC_APP_URL) ||
+    normalizeBaseUrl(process.env.PUBLIC_APP_URL) ||
+    normalizeBaseUrl(process.env.APP_BASE_URL) ||
+    normalizeBaseUrl(process.env.SITE_URL) ||
+    null
+  );
+}
+
+async function ensureReservationCustomerManageAccess(args: {
+  sb: SB;
+  reservationId: string;
+  restaurantId: string;
+  currentMeta: any;
+  restaurantSlug?: string | null;
+  publicBaseUrl?: string | null;
+}) {
+  const currentMeta = parseReservationMeta(args.currentMeta);
+  const existingToken = safeOneLine(
+    currentMeta.customer_manage_token || currentMeta.public_manage_token,
+  );
+
+  let token = existingToken || generateCustomerManageToken();
+
+  if (!existingToken) {
+    const nextMeta = {
+      ...currentMeta,
+      customer_manage_token: token,
+      customer_manage_version: 1,
+      customer_manage_created_at:
+        currentMeta.customer_manage_created_at || new Date().toISOString(),
+    };
+
+    const { error } = await args.sb
+      .from("reservations")
+      .update({ meta: nextMeta })
+      .eq("id", args.reservationId)
+      .eq("restaurant_id", args.restaurantId);
+
+    if (error) {
+      console.warn(
+        "Failed to persist customer manage token on reservation:",
+        error?.message,
+      );
+      token = "";
+    }
+  }
+
+  const baseUrl = resolvePublicBaseUrl(args.publicBaseUrl);
+  const restaurantSlug = safeOneLine(args.restaurantSlug).toLowerCase();
+
+  const manageUrl =
+    token && baseUrl && restaurantSlug
+      ? buildCustomerManageUrl({
+          baseUrl,
+          restaurantSlug,
+          token,
+        })
+      : null;
+
+  const modifyUrl =
+    token && baseUrl && restaurantSlug
+      ? buildCustomerManageUrl({
+          baseUrl,
+          restaurantSlug,
+          token,
+          mode: "modify",
+        })
+      : null;
+
+  const cancelUrl =
+    token && baseUrl && restaurantSlug
+      ? buildCustomerManageUrl({
+          baseUrl,
+          restaurantSlug,
+          token,
+          mode: "cancel",
+        })
+      : null;
+
+  return {
+    customerManageToken: token || null,
+    manageUrl,
+    modifyUrl,
+    cancelUrl,
+  };
+}
+
 function buildCustomerWhatsAppMessage(args: {
   restaurantName?: string | null;
   customerName: string;
@@ -193,6 +330,10 @@ export type PostInsertResult = {
   notificationSent?: boolean;
   notificationStage: ProviderNotificationStage;
   reservationStatus?: string;
+  customerManageToken: string | null;
+  manageUrl: string | null;
+  modifyUrl: string | null;
+  cancelUrl: string | null;
   error?: string;
 };
 
@@ -203,13 +344,10 @@ export async function runReservationPostInsert(args: {
   sendWhatsApp?: boolean;
   forceResendWhatsApp?: boolean;
   notificationMethod?: NotificationMethod;
+  publicBaseUrl?: string;
 }): Promise<PostInsertResult> {
   const { sb, reservationId, restaurantId } = args;
 
-  // Nota importante:
-  // - il vecchio flag sendWhatsApp veniva usato come gate generale provider
-  // - questo bloccava anche Telegram in casi reali
-  // - ora separiamo "prepara materiale manuale" da "provider notification richiesta"
   const sendWhatsApp = args.sendWhatsApp ?? false;
   const forceResendWhatsApp = args.forceResendWhatsApp ?? false;
   const explicitNotificationMethod = args.notificationMethod;
@@ -221,7 +359,7 @@ export async function runReservationPostInsert(args: {
 
     {
       const baseSelect =
-        "id, restaurant_id, name, phone, email, date, time, pax, adults, children, guests_adults, guests_children, area, status, qr_url, qr_image_url, notification_method";
+        "id, restaurant_id, name, phone, email, date, time, pax, adults, children, guests_adults, guests_children, area, status, qr_url, qr_image_url, notification_method, meta";
 
       const q1 = await sb
         .from("reservations")
@@ -239,7 +377,7 @@ export async function runReservationPostInsert(args: {
           isMissingColumnError(resErr, "notification_method"))
       ) {
         const safeSelect =
-          "id, restaurant_id, name, phone, email, date, time, pax, adults, children, guests_adults, guests_children, area, status, qr_url";
+          "id, restaurant_id, name, phone, email, date, time, pax, adults, children, guests_adults, guests_children, area, status, qr_url, meta";
         const q2 = await sb
           .from("reservations")
           .select(safeSelect)
@@ -266,6 +404,11 @@ export async function runReservationPostInsert(args: {
         manualCustomerConfirmationReady: false,
         notificationRequested: false,
         notificationStage: "not_requested",
+        reservationStatus: undefined,
+        customerManageToken: null,
+        manageUrl: null,
+        modifyUrl: null,
+        cancelUrl: null,
         error: resErr.message,
       };
     }
@@ -285,6 +428,11 @@ export async function runReservationPostInsert(args: {
         manualCustomerConfirmationReady: false,
         notificationRequested: false,
         notificationStage: "not_requested",
+        reservationStatus: undefined,
+        customerManageToken: null,
+        manageUrl: null,
+        modifyUrl: null,
+        cancelUrl: null,
         error: "Prenotazione non trovata",
       };
     }
@@ -301,26 +449,27 @@ export async function runReservationPostInsert(args: {
     const areaRaw = String(resRow.area || "").trim();
     const areaDisplay = formatAreaForUser(areaRaw);
     const status = String(resRow.status || "").trim();
+    const reservationMeta = parseReservationMeta(resRow.meta);
 
-    // Se esiste un metodo già salvato sulla prenotazione lo rispettiamo,
-    // ma il gate di invio non deve dipendere solo da sendWhatsApp.
     const methodToUse = (resRow.notification_method ||
       explicitNotificationMethod ||
       null) as NotificationMethod | null;
 
-    // 2) Settings ristorante per Telegram user ID + nome locale
+    // 2) Settings ristorante per Telegram user ID + nome locale + slug
     let telegramUserId: string | null = null;
     let restaurantName: string | null = null;
+    let restaurantSlug: string | null = null;
 
     try {
       const { data: restData } = await sb
         .from("restaurants")
-        .select("telegram_user_id, name")
+        .select("telegram_user_id, name, slug")
         .eq("id", restaurantId)
         .maybeSingle();
 
       telegramUserId = restData?.telegram_user_id || null;
       restaurantName = restData?.name || null;
+      restaurantSlug = restData?.slug || null;
     } catch (e) {
       console.warn("Failed to fetch restaurant settings:", e);
     }
@@ -337,8 +486,17 @@ export async function runReservationPostInsert(args: {
 
     const qrReady = Boolean(qr.qrUrl || qr.qrImageUrl);
 
-    // 4) Prepara SEMPRE il materiale per WhatsApp manuale cliente
-    // NIENTE link interni nel testo cliente.
+    // 4) Token/link pubblici gestione prenotazione
+    const manageAccess = await ensureReservationCustomerManageAccess({
+      sb,
+      reservationId: String(resRow.id),
+      restaurantId,
+      currentMeta: reservationMeta,
+      restaurantSlug,
+      publicBaseUrl: args.publicBaseUrl,
+    });
+
+    // 5) Prepara SEMPRE il materiale per WhatsApp manuale cliente
     const whatsappText = phone
       ? buildCustomerWhatsAppMessage({
           restaurantName,
@@ -358,17 +516,22 @@ export async function runReservationPostInsert(args: {
       phone && whatsappText && whatsappUrl,
     );
 
-    // 5) INVIO PROVIDER SOLO SE RICHIESTO IN MODO REALE
+    // 6) INVIO PROVIDER SOLO SE RICHIESTO IN MODO REALE
     let notificationSent = false;
     let notificationError: string | undefined = undefined;
     let whatsappMessageId: string | null = null;
     let notificationStage: ProviderNotificationStage = "not_requested";
 
     const providerSendRequested = Boolean(
-      forceResendWhatsApp || sendWhatsApp || explicitNotificationMethod || resRow.notification_method,
+      forceResendWhatsApp ||
+        sendWhatsApp ||
+        explicitNotificationMethod ||
+        resRow.notification_method,
     );
 
-    const canSendProviderNotification = Boolean(providerSendRequested && methodToUse);
+    const canSendProviderNotification = Boolean(
+      providerSendRequested && methodToUse,
+    );
 
     if (!canSendProviderNotification) {
       console.log(
@@ -406,7 +569,9 @@ export async function runReservationPostInsert(args: {
             break;
 
           default:
-            throw new Error(`Unknown notification method: ${String(methodToUse)}`);
+            throw new Error(
+              `Unknown notification method: ${String(methodToUse)}`,
+            );
         }
 
         const notifResult = await sendReservationNotification({
@@ -420,7 +585,6 @@ export async function runReservationPostInsert(args: {
           pax,
           area: areaDisplay || undefined,
           qrImageUrl: qr.qrImageUrl,
-          // Mai esporre qui URL interni check-in come fallback grezzo al cliente.
           checkInUrl: undefined,
         });
 
@@ -506,6 +670,10 @@ export async function runReservationPostInsert(args: {
       notificationStage,
       error: notificationError,
       reservationStatus: status || undefined,
+      customerManageToken: manageAccess.customerManageToken,
+      manageUrl: manageAccess.manageUrl,
+      modifyUrl: manageAccess.modifyUrl,
+      cancelUrl: manageAccess.cancelUrl,
     };
   } catch (err: any) {
     return {
@@ -522,6 +690,11 @@ export async function runReservationPostInsert(args: {
       manualCustomerConfirmationReady: false,
       notificationRequested: false,
       notificationStage: "not_requested",
+      reservationStatus: undefined,
+      customerManageToken: null,
+      manageUrl: null,
+      modifyUrl: null,
+      cancelUrl: null,
       error: String(err?.message || err),
     };
   }
