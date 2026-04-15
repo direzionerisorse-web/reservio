@@ -124,6 +124,7 @@ interface Table {
   capacity: number;
 }
 
+
 // ─────────────────────────────────────────────────────
 // CONSTANTS
 // ─────────────────────────────────────────────────────
@@ -154,6 +155,7 @@ const STEPS = [
   "aree",
   "team",
   "branding",
+  "legale",
   "conferma",
 ] as const;
 type Step = (typeof STEPS)[number];
@@ -164,6 +166,7 @@ const STEP_LABELS: Record<Step, string> = {
   aree: "Aree",
   team: "Team",
   branding: "Branding",
+  legale: "Legale",
   conferma: "Conferma",
 };
 
@@ -430,6 +433,25 @@ export default function SettingsWizard() {
   const [publicDisplayName, setPublicDisplayName] = useState("");
 
   // ─────────────────────────────────────────────────────
+  // STATE - FORM DATA (LEGALE)
+  // ─────────────────────────────────────────────────────
+
+  const [legalBusinessName, setLegalBusinessName] = useState("");
+  const [vatNumber, setVatNumber] = useState("");
+  const [taxCode, setTaxCode] = useState("");
+  const [registeredOfficeAddress, setRegisteredOfficeAddress] = useState("");
+  const [privacyContactEmail, setPrivacyContactEmail] = useState("");
+  const [legalContactEmail, setLegalContactEmail] = useState("");
+  const [pecEmail, setPecEmail] = useState("");
+  const [marketingConsentEnabled, setMarketingConsentEnabled] = useState(false);
+  const [marketingConsentLabelIt, setMarketingConsentLabelIt] = useState("");
+  const [marketingConsentLabelEn, setMarketingConsentLabelEn] = useState("");
+  const [marketingConsentLabelEs, setMarketingConsentLabelEs] = useState("");
+  const [marketingConsentLabelFr, setMarketingConsentLabelFr] = useState("");
+  const [marketingConsentLabelDe, setMarketingConsentLabelDe] = useState("");
+  const [marketingConsentLabelPtBr, setMarketingConsentLabelPtBr] = useState("");
+
+  // ─────────────────────────────────────────────────────
   // REFS
   // ─────────────────────────────────────────────────────
 
@@ -482,6 +504,123 @@ export default function SettingsWizard() {
       }
     }
   }, []);
+
+const fetchRestaurant = useCallback(async () => {
+  if (!restaurantId) {
+    setLoading(false);
+    return;
+  }
+
+  try {
+    setLoading(true);
+
+    const { data, error } = await supabase
+      .from("restaurants")
+      .select("*")
+      .eq("id", restaurantId)
+      .maybeSingle();
+
+    if (error) throw error;
+    if (!data) {
+      setLoading(false);
+      return;
+    }
+
+    setRestaurant(data as Restaurant);
+
+    setName(data.name || "");
+    setSlug(data.slug || "");
+    setPhone(normPhone(data.phone || ""));
+    setEmail(data.email || "");
+    setAddress(data.address || "");
+    setCity(data.city || "");
+    setCountry(data.country || "");
+    setTimezone(data.timezone || "Europe/Rome");
+
+    setCapacityPerSlot(
+      safeInt((data as any).capacity_per_slot, 200, 1, 5000),
+    );
+    setSlotStepMinutes(safeInt((data as any).slot_step_minutes, 15, 5, 120));
+
+    let gc = safeInt((data as any).global_capacity, 200, 1, 5000);
+    try {
+      const { data: rs, error: rsErr } = await supabase
+        .from("restaurant_settings")
+        .select("global_capacity")
+        .eq("restaurant_id", restaurantId)
+        .maybeSingle();
+
+      if (
+        !rsErr &&
+        rs?.global_capacity !== null &&
+        rs?.global_capacity !== undefined
+      ) {
+        gc = safeInt(rs.global_capacity, gc, 1, 5000);
+      }
+    } catch {
+      // ignore
+    }
+    setGlobalCapacity(gc);
+
+    setPublicEnabled(data.public_enabled === true);
+    setLogoUrl(data.logo_url || "");
+    setCoverUrl(data.cover_url || "");
+    setClosedWeekdays((data.closed_weekdays as number[]) || []);
+    setOperatingHours((data.operating_hours as any) || {});
+
+    setPublicPlaceType(data.public_place_type || "");
+    setPublicTagline(data.public_tagline || "");
+    setPublicDisplayName(data.public_display_name || "");
+
+    setTelegramUserId(data.telegram_user_id || "");
+
+    if (data.logo_url) setLogoPreview(data.logo_url);
+    if (data.cover_url) setCoverPreview(data.cover_url);
+
+    // Legal settings
+    try {
+      const { data: legalData, error: legalError } = await (supabase as any)
+        .from("restaurant_legal_settings")
+        .select(
+          "restaurant_id, legal_business_name, vat_number, tax_code, registered_office_address, privacy_contact_email, legal_contact_email, pec_email, marketing_consent_enabled, marketing_consent_label_it, marketing_consent_label_en, marketing_consent_label_es, marketing_consent_label_fr, marketing_consent_label_de, marketing_consent_label_ptbr",
+        )
+        .eq("restaurant_id", restaurantId)
+        .maybeSingle();
+
+      if (legalError) {
+        const code = String((legalError as any)?.code || "");
+        if (code !== "42P01" && code !== "42703") {
+          throw legalError;
+        }
+      }
+
+      const legal = (legalData || null) as any;
+
+      setLegalBusinessName(legal?.legal_business_name || "");
+      setVatNumber(legal?.vat_number || "");
+      setTaxCode(legal?.tax_code || "");
+      setRegisteredOfficeAddress(legal?.registered_office_address || "");
+      setPrivacyContactEmail(legal?.privacy_contact_email || "");
+      setLegalContactEmail(legal?.legal_contact_email || "");
+      setPecEmail(legal?.pec_email || "");
+      setMarketingConsentEnabled(legal?.marketing_consent_enabled === true);
+      setMarketingConsentLabelIt(legal?.marketing_consent_label_it || "");
+      setMarketingConsentLabelEn(legal?.marketing_consent_label_en || "");
+      setMarketingConsentLabelEs(legal?.marketing_consent_label_es || "");
+      setMarketingConsentLabelFr(legal?.marketing_consent_label_fr || "");
+      setMarketingConsentLabelDe(legal?.marketing_consent_label_de || "");
+      setMarketingConsentLabelPtBr(legal?.marketing_consent_label_ptbr || "");
+    } catch (legalErr: any) {
+      console.error("Errore caricamento impostazioni legali:", legalErr);
+    }
+
+    setLoading(false);
+  } catch (err: any) {
+    console.error("Errore caricamento ristorante:", err);
+    setLoading(false);
+  }
+}, [restaurantId]);
+
     // =========================
   // BLOCK 3/8
   // app/admin/settings/page.tsx
@@ -490,82 +629,65 @@ export default function SettingsWizard() {
   // FETCH RESTAURANT DATA
   // ─────────────────────────────────────────────────────
 
-  const fetchRestaurant = useCallback(async () => {
-    if (!restaurantId) {
-      setLoading(false);
-      return;
-    }
+  const progress = useMemo(() => {
+  const checks = [
+    !!name && name.length >= 2,
+    !!slug && slug.length >= 2,
+    !!phone && isValidPhone(phone),
+    !!email && isValidEmail(email),
+    !!address && address.length >= 2,
+    !!city && city.length >= 2,
+    !!country && country.length >= 2,
+    Object.keys(operatingHours).length > 0,
+    teamRows.length > 0,
+    !!logoUrl,
+    !!coverUrl,
+    !!legalBusinessName && legalBusinessName.length >= 2,
+    !!registeredOfficeAddress && registeredOfficeAddress.length >= 4,
+    !!privacyContactEmail && isValidEmail(privacyContactEmail),
+  ];
+  return Math.round((checks.filter(Boolean).length / checks.length) * 100);
+}, [
+  name,
+  slug,
+  phone,
+  email,
+  address,
+  city,
+  country,
+  operatingHours,
+  teamRows,
+  logoUrl,
+  coverUrl,
+  legalBusinessName,
+  registeredOfficeAddress,
+  privacyContactEmail,
+]);
 
-    try {
-      setLoading(true);
-      const { data, error } = await supabase
-        .from("restaurants")
-        .select("*")
-        .eq("id", restaurantId)
-        .maybeSingle();
-      if (error) throw error;
-      if (!data) {
-        setLoading(false);
-        return;
-      }
+const stepProgress = useMemo(() => {
+  const stepIndex = STEPS.indexOf(currentStep);
+  return Math.round(((stepIndex + 1) / STEPS.length) * 100);
+}, [currentStep]);
 
-      setRestaurant(data as Restaurant);
+const goToStep = useCallback((step: Step) => {
+  setCurrentStep(step);
+}, []);
 
-      setName(data.name || "");
-      setSlug(data.slug || "");
-      setPhone(normPhone(data.phone || ""));
-      setEmail(data.email || "");
-      setAddress(data.address || "");
-      setCity(data.city || "");
-      setCountry(data.country || "");
-      setTimezone(data.timezone || "Europe/Rome");
+const nextStep = useCallback(() => {
+  const currentIndex = STEPS.indexOf(currentStep);
+  if (currentIndex < STEPS.length - 1) {
+    const next = STEPS[currentIndex + 1];
+    setCompletedSteps((prev) => new Set([...prev, currentStep]));
+    setCurrentStep(next);
+  }
+}, [currentStep]);
 
-      setCapacityPerSlot(
-        safeInt((data as any).capacity_per_slot, 200, 1, 5000),
-      );
-      setSlotStepMinutes(safeInt((data as any).slot_step_minutes, 15, 5, 120));
-
-      let gc = safeInt((data as any).global_capacity, 200, 1, 5000);
-      try {
-        const { data: rs, error: rsErr } = await supabase
-          .from("restaurant_settings")
-          .select("global_capacity")
-          .eq("restaurant_id", restaurantId)
-          .maybeSingle();
-
-        if (
-          !rsErr &&
-          rs?.global_capacity !== null &&
-          rs?.global_capacity !== undefined
-        ) {
-          gc = safeInt(rs.global_capacity, gc, 1, 5000);
-        }
-      } catch {
-        // ignore
-      }
-      setGlobalCapacity(gc);
-
-      setPublicEnabled(data.public_enabled === true);
-      setLogoUrl(data.logo_url || "");
-      setCoverUrl(data.cover_url || "");
-      setClosedWeekdays((data.closed_weekdays as number[]) || []);
-      setOperatingHours((data.operating_hours as any) || {});
-
-      setPublicPlaceType(data.public_place_type || "");
-      setPublicTagline(data.public_tagline || "");
-      setPublicDisplayName(data.public_display_name || "");
-
-      setTelegramUserId(data.telegram_user_id || "");
-
-      if (data.logo_url) setLogoPreview(data.logo_url);
-      if (data.cover_url) setCoverPreview(data.cover_url);
-
-      setLoading(false);
-    } catch (err: any) {
-      console.error("Errore caricamento ristorante:", err);
-      setLoading(false);
-    }
-  }, [restaurantId]);
+const prevStep = useCallback(() => {
+  const currentIndex = STEPS.indexOf(currentStep);
+  if (currentIndex > 0) {
+    setCurrentStep(STEPS[currentIndex - 1]);
+  }
+}, [currentStep]);
 
   // ─────────────────────────────────────────────────────
   // TEAM: LOAD TEAM MEMBERS (con fallback colonna full_name)
@@ -1508,46 +1630,6 @@ const handleCoverFileSelect = useCallback(
   [handleCoverUpload],
 );
 
-// ─────────────────────────────────────────────────────
-// CALCULATE PROGRESS
-// ─────────────────────────────────────────────────────
-
-const progress = useMemo(() => {
-  const checks = [
-    !!name && name.length >= 2,
-    !!slug && slug.length >= 2,
-    !!phone && isValidPhone(phone),
-    !!email && isValidEmail(email),
-    !!address && address.length >= 2,
-    !!city && city.length >= 2,
-    !!country && country.length >= 2,
-    Object.keys(operatingHours).length > 0,
-    teamRows.length > 0,
-    !!logoUrl,
-    !!coverUrl,
-  ];
-  return Math.round((checks.filter(Boolean).length / checks.length) * 100);
-}, [name, slug, phone, email, address, city, country, operatingHours, teamRows, logoUrl, coverUrl]);
-
-const stepProgress = useMemo(() => {
-  const stepIndex = STEPS.indexOf(currentStep);
-  return Math.round(((stepIndex + 1) / STEPS.length) * 100);
-}, [currentStep]);
-
-const goToStep = useCallback((step: Step) => setCurrentStep(step), []);
-const nextStep = useCallback(() => {
-  const currentIndex = STEPS.indexOf(currentStep);
-  if (currentIndex < STEPS.length - 1) {
-    const next = STEPS[currentIndex + 1];
-    setCompletedSteps((prev) => new Set([...prev, currentStep]));
-    setCurrentStep(next);
-  }
-}, [currentStep]);
-
-const prevStep = useCallback(() => {
-  const currentIndex = STEPS.indexOf(currentStep);
-  if (currentIndex > 0) setCurrentStep(STEPS[currentIndex - 1]);
-}, [currentStep]);
 
 // =========================
   // BLOCK 7/8
@@ -1557,7 +1639,7 @@ const prevStep = useCallback(() => {
   // SAVE RESTAURANT DATA (MAIN HANDLER)
   // ─────────────────────────────────────────────────────
 
-  const handleSave = useCallback(async () => {
+    const handleSave = useCallback(async () => {
     if (!restaurant?.id) return;
 
     setSaving(true);
@@ -1654,6 +1736,38 @@ const prevStep = useCallback(() => {
       if (error) throw error;
       if (data) setRestaurant(data as Restaurant);
 
+      // 3) legal settings payload
+      try {
+        const legalPayload: any = {
+          restaurant_id: restaurant.id,
+          legal_business_name: legalBusinessName || null,
+          vat_number: vatNumber || null,
+          tax_code: taxCode || null,
+          registered_office_address: registeredOfficeAddress || null,
+          privacy_contact_email: privacyContactEmail || null,
+          legal_contact_email: legalContactEmail || null,
+          pec_email: pecEmail || null,
+          marketing_consent_enabled: marketingConsentEnabled,
+          marketing_consent_label_it: marketingConsentLabelIt || null,
+          marketing_consent_label_en: marketingConsentLabelEn || null,
+          marketing_consent_label_es: marketingConsentLabelEs || null,
+          marketing_consent_label_fr: marketingConsentLabelFr || null,
+          marketing_consent_label_de: marketingConsentLabelDe || null,
+          marketing_consent_label_ptbr: marketingConsentLabelPtBr || null,
+        };
+
+        const { error: legalError } = await (supabase as any)
+  .from("restaurant_legal_settings")
+  .upsert(legalPayload, { onConflict: "restaurant_id" } as any);
+
+        if (legalError) throw legalError;
+      } catch (legalErr: any) {
+        console.error("Errore salvataggio impostazioni legali:", legalErr);
+        throw new Error(
+          legalErr?.message || "Errore salvataggio impostazioni legali",
+        );
+      }
+
       showMessage("Impostazioni salvate", "success");
       setCompletedSteps((prev) => new Set([...prev, currentStep]));
     } catch (err: any) {
@@ -1684,6 +1798,20 @@ const prevStep = useCallback(() => {
     publicPlaceType,
     publicTagline,
     publicDisplayName,
+    legalBusinessName,
+    vatNumber,
+    taxCode,
+    registeredOfficeAddress,
+    privacyContactEmail,
+    legalContactEmail,
+    pecEmail,
+    marketingConsentEnabled,
+    marketingConsentLabelIt,
+    marketingConsentLabelEn,
+    marketingConsentLabelEs,
+    marketingConsentLabelFr,
+    marketingConsentLabelDe,
+    marketingConsentLabelPtBr,
     currentStep,
   ]);
 
@@ -3328,6 +3456,221 @@ const prevStep = useCallback(() => {
         )}
 
         {/* STEP: CONFERMA (uguale alla tua versione, mantenuto) */}
+        {currentStep === "legale" && (
+          <div className="space-y-6">
+            <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-6">
+              <h2 className="text-xl font-bold mb-2 text-cyan-200">
+                Dati legali essenziali
+              </h2>
+              <p className="text-sm text-slate-400 mb-6">
+                Qui inserisci solo i dati utili per privacy, termini e consensi
+                della pagina pubblica. Niente rumore, solo quello che serve
+                davvero per prenotazioni e richieste informazioni.
+              </p>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-semibold mb-2">
+                    Ragione sociale
+                  </label>
+                  <input
+                    value={legalBusinessName}
+                    onChange={(e) => setLegalBusinessName(e.target.value)}
+                    placeholder="Es. Solstitium SRL"
+                    className="w-full px-4 py-2 bg-white/5 border border-white/15 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold mb-2">
+                    Partita IVA
+                  </label>
+                  <input
+                    value={vatNumber}
+                    onChange={(e) => setVatNumber(e.target.value)}
+                    placeholder="Es. 01234567890"
+                    className="w-full px-4 py-2 bg-white/5 border border-white/15 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold mb-2">
+                    Codice fiscale
+                  </label>
+                  <input
+                    value={taxCode}
+                    onChange={(e) => setTaxCode(e.target.value)}
+                    placeholder="Facoltativo"
+                    className="w-full px-4 py-2 bg-white/5 border border-white/15 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold mb-2">
+                    Email privacy
+                  </label>
+                  <input
+                    type="email"
+                    value={privacyContactEmail}
+                    onChange={(e) => setPrivacyContactEmail(e.target.value)}
+                    placeholder="privacy@ristorante.it"
+                    className="w-full px-4 py-2 bg-white/5 border border-white/15 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold mb-2">
+                    Email legale / contatti
+                  </label>
+                  <input
+                    type="email"
+                    value={legalContactEmail}
+                    onChange={(e) => setLegalContactEmail(e.target.value)}
+                    placeholder="amministrazione@ristorante.it"
+                    className="w-full px-4 py-2 bg-white/5 border border-white/15 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold mb-2">
+                    PEC
+                  </label>
+                  <input
+                    type="email"
+                    value={pecEmail}
+                    onChange={(e) => setPecEmail(e.target.value)}
+                    placeholder="pec@pec.it"
+                    className="w-full px-4 py-2 bg-white/5 border border-white/15 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                  />
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-semibold mb-2">
+                    Sede legale
+                  </label>
+                  <input
+                    value={registeredOfficeAddress}
+                    onChange={(e) =>
+                      setRegisteredOfficeAddress(e.target.value)
+                    }
+                    placeholder="Via..., CAP, Città, Provincia, Paese"
+                    className="w-full px-4 py-2 bg-white/5 border border-white/15 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                  />
+                </div>
+              </div>
+
+              <div className="mt-8 border-t border-white/10 pt-6">
+                <label className="flex items-center gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={marketingConsentEnabled}
+                    onChange={(e) =>
+                      setMarketingConsentEnabled(e.target.checked)
+                    }
+                    className="w-5 h-5 rounded bg-white/10 border-white/20 accent-cyan-400"
+                  />
+                  <span className="text-sm font-semibold">
+                    Mostra consenso marketing nel form pubblico
+                  </span>
+                </label>
+                <p className="text-xs text-slate-400 mt-2">
+                  Se spento, il checkbox marketing non compare nella pagina
+                  pubblica.
+                </p>
+
+                {marketingConsentEnabled ? (
+                  <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="md:col-span-2">
+                      <label className="block text-sm font-semibold mb-2">
+                        Testo consenso marketing · IT
+                      </label>
+                      <input
+                        value={marketingConsentLabelIt}
+                        onChange={(e) =>
+                          setMarketingConsentLabelIt(e.target.value)
+                        }
+                        placeholder="Acconsento a ricevere aggiornamenti e comunicazioni commerciali dal locale. Consenso facoltativo."
+                        className="w-full px-4 py-2 bg-white/5 border border-white/15 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-semibold mb-2">
+                        Testo consenso marketing · EN
+                      </label>
+                      <input
+                        value={marketingConsentLabelEn}
+                        onChange={(e) =>
+                          setMarketingConsentLabelEn(e.target.value)
+                        }
+                        placeholder="Optional marketing consent"
+                        className="w-full px-4 py-2 bg-white/5 border border-white/15 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-semibold mb-2">
+                        Testo consenso marketing · ES
+                      </label>
+                      <input
+                        value={marketingConsentLabelEs}
+                        onChange={(e) =>
+                          setMarketingConsentLabelEs(e.target.value)
+                        }
+                        placeholder="Consentimiento opcional"
+                        className="w-full px-4 py-2 bg-white/5 border border-white/15 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-semibold mb-2">
+                        Testo consenso marketing · FR
+                      </label>
+                      <input
+                        value={marketingConsentLabelFr}
+                        onChange={(e) =>
+                          setMarketingConsentLabelFr(e.target.value)
+                        }
+                        placeholder="Consentement facultatif"
+                        className="w-full px-4 py-2 bg-white/5 border border-white/15 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-semibold mb-2">
+                        Testo consenso marketing · DE
+                      </label>
+                      <input
+                        value={marketingConsentLabelDe}
+                        onChange={(e) =>
+                          setMarketingConsentLabelDe(e.target.value)
+                        }
+                        placeholder="Optionale Zustimmung"
+                        className="w-full px-4 py-2 bg-white/5 border border-white/15 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                      />
+                    </div>
+
+                    <div className="md:col-span-2">
+                      <label className="block text-sm font-semibold mb-2">
+                        Testo consenso marketing · PT-BR
+                      </label>
+                      <input
+                        value={marketingConsentLabelPtBr}
+                        onChange={(e) =>
+                          setMarketingConsentLabelPtBr(e.target.value)
+                        }
+                        placeholder="Consentimento opcional"
+                        className="w-full px-4 py-2 bg-white/5 border border-white/15 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                      />
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        )}
+
+
         {currentStep === "conferma" && (
           <div className="space-y-6">
             <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-6">
@@ -3506,6 +3849,22 @@ const prevStep = useCallback(() => {
                     </div>
                     <div className="text-xs text-slate-400">
                       {telegramUserId ? `${telegramUserId}` : "Non compilato"}
+                    </div>
+                  </div>
+                </div>
+                                <div className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.02] border border-white/10">
+                  {isFieldFilled(legalBusinessName) &&
+                  isFieldFilled(registeredOfficeAddress) &&
+                  isFieldFilled(privacyContactEmail) &&
+                  isValidEmail(privacyContactEmail) ? (
+                    <Check className="w-5 h-5 text-emerald-400" />
+                  ) : (
+                    <AlertCircle className="w-5 h-5 text-slate-500" />
+                  )}
+                  <div className="flex-1">
+                    <div className="text-sm font-semibold">Dati legali</div>
+                    <div className="text-xs text-slate-400">
+                      {legalBusinessName || "Ragione sociale non compilata"}
                     </div>
                   </div>
                 </div>
