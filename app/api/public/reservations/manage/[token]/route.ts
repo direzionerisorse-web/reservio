@@ -51,7 +51,9 @@ function computePax(row: any): number {
 
   const adults = Number(row?.guests_adults ?? row?.adults ?? 0);
   const children = Number(row?.guests_children ?? row?.children ?? 0);
-  const sum = (Number.isFinite(adults) ? adults : 0) + (Number.isFinite(children) ? children : 0);
+  const sum =
+    (Number.isFinite(adults) ? adults : 0) +
+    (Number.isFinite(children) ? children : 0);
 
   return sum > 0 ? Math.round(sum) : 1;
 }
@@ -127,7 +129,8 @@ async function buildReservationPublicResponse(args: {
     date: safeOneLine(reservation?.date),
     time: safeOneLine(reservation?.time).slice(0, 5),
     pax: computePax(reservation),
-    guests_adults: Number(reservation?.guests_adults ?? reservation?.adults ?? 0) || 0,
+    guests_adults:
+      Number(reservation?.guests_adults ?? reservation?.adults ?? 0) || 0,
     guests_children:
       Number(reservation?.guests_children ?? reservation?.children ?? 0) || 0,
     area: asString(reservation?.area),
@@ -147,8 +150,7 @@ async function buildReservationPublicResponse(args: {
     can_cancel: normalizeReservationStatus(reservation?.status) !== "cancelled",
     meta: {
       customer_manage_created_at: asString(meta.customer_manage_created_at),
-      customer_manage_version:
-        Number(meta.customer_manage_version) || 1,
+      customer_manage_version: Number(meta.customer_manage_version) || 1,
     },
   };
 }
@@ -181,7 +183,9 @@ export async function GET(
 
     const { data: restaurant, error: restErr } = await sb
       .from("restaurants")
-      .select("id, slug, name, public_display_name, public_enabled, phone, email, owner_email, logo_url")
+      .select(
+        "id, slug, name, public_display_name, public_enabled, phone, email, owner_email, logo_url",
+      )
       .eq("slug", slug)
       .maybeSingle();
 

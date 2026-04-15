@@ -19,6 +19,7 @@ import {
   Trash2,
   UserRound,
   X,
+  MessageCircle,
 } from "lucide-react";
 
 type RestaurantInfo = {
@@ -232,7 +233,7 @@ function UtilityButton({
 }: {
   href: string;
   children: ReactNode;
-  tone?: "neutral" | "danger";
+  tone?: "neutral" | "danger" | "whatsapp";
 }) {
   return (
     <a
@@ -243,7 +244,9 @@ function UtilityButton({
         "inline-flex h-10 items-center justify-center rounded-full px-4 text-xs font-semibold transition",
         tone === "danger"
           ? "border border-rose-300/20 bg-rose-400/[0.08] text-rose-100 hover:bg-rose-400/[0.14]"
-          : "border border-white/10 bg-white/[0.05] text-white/86 hover:bg-white/[0.09]",
+          : tone === "whatsapp"
+            ? "border border-emerald-300/20 bg-emerald-400/[0.10] text-emerald-50 hover:bg-emerald-400/[0.16]"
+            : "border border-white/10 bg-white/[0.05] text-white/86 hover:bg-white/[0.09]",
       )}
     >
       {children}
@@ -548,10 +551,10 @@ export default function PublicManageReservationClient({
                   </div>
                   <div>
                     <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
-                      Nome
+                      Area
                     </div>
                     <div className="mt-1 text-sm font-semibold text-white">
-                      {reservation?.customer_name || "—"}
+                      {displayAreaLabel(reservation)}
                     </div>
                   </div>
                 </div>
@@ -935,7 +938,12 @@ export default function PublicManageReservationClient({
                       <UtilityButton href={qrHref}>Apri QR check-in</UtilityButton>
                     ) : null}
                     {waHref ? (
-                      <UtilityButton href={waHref}>Contatta il locale su WhatsApp</UtilityButton>
+                      <UtilityButton href={waHref} tone="whatsapp">
+                        <span className="inline-flex items-center gap-2">
+                          <MessageCircle className="h-3.5 w-3.5" />
+                          Contatta il locale su WhatsApp
+                        </span>
+                      </UtilityButton>
                     ) : null}
                     {telHref ? (
                       <UtilityButton href={telHref}>Chiama il locale</UtilityButton>
