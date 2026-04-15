@@ -31,6 +31,18 @@ type RestaurantInfo = {
   logo_url?: string | null;
 };
 
+type PublicArea = {
+  id: string;
+  name: string;
+  public_visible?: boolean | null;
+};
+
+type PublicAreasResponse = {
+  ok?: boolean;
+  areas?: PublicArea[];
+  error?: string;
+};
+
 type ReservationInfo = {
   id: string;
   restaurant_id: string;
@@ -133,6 +145,10 @@ function displayAreaLabel(reservation: ReservationInfo | null): string {
   return isUuid ? "Area assegnata" : raw;
 }
 
+function isPublicArea(area: PublicArea) {
+  return area.public_visible !== false;
+}
+
 function WepaxWordmark({ compact = false }: { compact?: boolean }) {
   return (
     <div className={cn("flex items-center", compact ? "gap-2.5" : "gap-3")}>
@@ -190,6 +206,10 @@ function panelClass() {
 
 function inputClass() {
   return "h-12 w-full rounded-[0.85rem] border border-white/10 bg-white/[0.035] px-3.5 text-[14px] text-white/92 outline-none transition placeholder:text-white/30 focus:border-white/22 focus:bg-white/[0.055]";
+}
+
+function selectClass() {
+  return "h-12 w-full rounded-[0.85rem] border border-white/10 bg-[#0b1017] px-3.5 text-[14px] text-white/92 outline-none transition focus:border-white/22 focus:bg-[#0f1620]";
 }
 
 function textareaClass() {
@@ -275,6 +295,8 @@ export default function PublicManageReservationClient({
 
   const [restaurant, setRestaurant] = useState<RestaurantInfo | null>(null);
   const [reservation, setReservation] = useState<ReservationInfo | null>(null);
+  const [areas, setAreas] = useState<PublicArea[]>([]);
+  const [loadingAreas, setLoadingAreas] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -291,11 +313,14 @@ export default function PublicManageReservationClient({
   const [formPax, setFormPax] = useState(1);
   const [formAdults, setFormAdults] = useState("1");
   const [formChildren, setFormChildren] = useState("0");
-  const [formArea, setFormArea] = useState("");
+  const [formAreaId, setFormAreaId] = useState("");
+  const [formAreaLabel, setFormAreaLabel] = useState("");
   const [formSpecialRequests, setFormSpecialRequests] = useState("");
   const [formNotes, setFormNotes] = useState("");
 
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(initialCancelMode);
+
+  const visibleAreas = useMemo(() => areas.filter(isPublicArea), [areas]);
 
   const telHref = useMemo(() => {
     const v = restaurant?.phone ? phoneForTel(restaurant.phone) : "";
@@ -321,6 +346,24 @@ export default function PublicManageReservationClient({
   const qrHref = useMemo(() => {
     return safeOneLine(reservation?.qr_image_url) || safeOneLine(reservation?.qr_url);
   }, [reservation?.qr_image_url, reservation?.qr_url]);
+
+  async function loadAreas() {
+    try {
+      setLoadingAreas(true);
+      const res = await fetch(
+        `/api/public/areas?slug=${encodeURIComponent(slug)}`,
+        { cache: "no-store" },
+      );
+      const json = (await readJsonSafe(res)) as PublicAreasResponse | null;
+      if (!res.ok) throw new Error(json?.error || "Errore caricamento aree");
+      setAreas(Array.isArray(json?.areas) ? json!.areas! : []);
+    } catch (e) {
+      console.error(e);
+      setAreas([]);
+    } finally {
+      setLoadingAreas(false);
+    }
+  }
 
   async function loadReservation() {
     try {
@@ -361,11 +404,12 @@ export default function PublicManageReservationClient({
       setFormPax(Math.max(1, Number(json.reservation.pax || 1)));
       setFormAdults(String(adultsValue));
       setFormChildren(String(childrenValue));
-      setFormArea(
-        safeOneLine(json.reservation.area_display) ||
-          json.reservation.area ||
-          "",
-      );
+
+      const areaRaw = safeOneLine(json.reservation.area);
+      const areaDisplay = safeOneLine(json.reservation.area_display);
+      setFormAreaId(areaRaw);
+      setFormAreaLabel(areaDisplay || areaRaw || "");
+
       setFormSpecialRequests(json.reservation.special_requests || "");
       setFormNotes(json.reservation.notes || "");
       setLoadedOnce(true);
@@ -379,6 +423,7 @@ export default function PublicManageReservationClient({
 
   useEffect(() => {
     loadReservation();
+    loadAreas();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug, token]);
 
@@ -392,6 +437,25 @@ export default function PublicManageReservationClient({
     const sum = adults + children;
     setFormPax(sum > 0 ? sum : 1);
   }, [formAdults, formChildren]);
+
+  useEffect(() => {
+    if (!visibleAreas.length) return;
+    if (!formAreaId) return;
+
+    const foundById = visibleAreas.find((a) => a.id === formAreaId);
+    if (foundById) {
+      setFormAreaLabel(foundById.name);
+      return;
+    }
+
+    const foundByName = visibleAreas.find(
+      (a) => a.name.trim().toLowerCase() === formAreaId.trim().toLowerCase(),
+    );
+    if (foundByName) {
+      setFormAreaId(foundByName.id);
+      setFormAreaLabel(foundByName.name);
+    }
+  }, [visibleAreas, formAreaId]);
 
   const statusLabel = useMemo(() => {
     const s = safeOneLine(reservation?.status).toLowerCase();
@@ -418,6 +482,11 @@ export default function PublicManageReservationClient({
         return;
       }
 
+      const areaPayload =
+        formAreaId ||
+        formAreaLabel ||
+        null;
+
       const res = await fetch(
         `/api/public/reservations/manage/${encodeURIComponent(token)}/update`,
         {
@@ -433,7 +502,7 @@ export default function PublicManageReservationClient({
             pax: formPax,
             guests_adults: Math.max(1, parseGuestInput(formAdults, 1)),
             guests_children: Math.max(0, parseGuestInput(formChildren, 0)),
-            area: formArea || null,
+            area: areaPayload,
             special_requests: formSpecialRequests.trim() || "",
             notes: formNotes.trim() || "",
           }),
@@ -812,13 +881,42 @@ export default function PublicManageReservationClient({
 
                   <div>
                     <label className={labelClass()}>Area</label>
-                    <input
-                      value={formArea}
-                      onChange={(e) => setFormArea(e.target.value)}
-                      className={inputClass()}
-                      disabled={!canModify || submitting}
-                      placeholder="Area / Tavolo"
-                    />
+                    {loadingAreas ? (
+                      <div className="flex h-12 items-center gap-2 rounded-[0.85rem] border border-white/10 bg-white/[0.035] px-3.5 text-sm text-white/52">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Caricamento aree...
+                      </div>
+                    ) : visibleAreas.length > 0 ? (
+                      <select
+                        value={formAreaId}
+                        onChange={(e) => {
+                          const nextId = e.target.value;
+                          setFormAreaId(nextId);
+                          const found = visibleAreas.find((a) => a.id === nextId);
+                          setFormAreaLabel(found?.name || "");
+                        }}
+                        className={selectClass()}
+                        disabled={!canModify || submitting}
+                      >
+                        <option value="">Seleziona area</option>
+                        {visibleAreas.map((a) => (
+                          <option key={a.id} value={a.id}>
+                            {a.name}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        value={formAreaLabel}
+                        onChange={(e) => {
+                          setFormAreaLabel(e.target.value);
+                          setFormAreaId("");
+                        }}
+                        className={inputClass()}
+                        disabled={!canModify || submitting}
+                        placeholder="Area / Tavolo"
+                      />
+                    )}
                   </div>
 
                   <div className="md:col-span-2">
