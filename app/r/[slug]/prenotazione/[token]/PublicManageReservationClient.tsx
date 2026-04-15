@@ -1,0 +1,960 @@
+// app/r/[slug]/prenotazione/[token]/PublicManageReservationClient.tsx
+
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import Image from "next/image";
+import { useSearchParams } from "next/navigation";
+import {
+  AlertTriangle,
+  CalendarDays,
+  CheckCircle2,
+  ChevronRight,
+  Clock3,
+  Loader2,
+  Mail,
+  MapPin,
+  PhoneCall,
+  RefreshCw,
+  ShieldCheck,
+  Trash2,
+  UserRound,
+  X,
+} from "lucide-react";
+
+type RestaurantInfo = {
+  id: string;
+  slug: string;
+  name: string;
+  phone?: string | null;
+  email?: string | null;
+  logo_url?: string | null;
+};
+
+type ReservationInfo = {
+  id: string;
+  restaurant_id: string;
+  restaurant_slug: string;
+  restaurant_name: string;
+  customer_name: string;
+  email?: string | null;
+  phone: string;
+  date: string;
+  time: string;
+  pax: number;
+  guests_adults?: number;
+  guests_children?: number;
+  area?: string | null;
+  status: string;
+  special_requests?: string | null;
+  notes?: string | null;
+  qr_url?: string | null;
+  qr_image_url?: string | null;
+  customer_manage_token: string;
+  can_modify: boolean;
+  can_cancel: boolean;
+  meta?: {
+    customer_manage_created_at?: string | null;
+    customer_manage_version?: number;
+  };
+};
+
+type LookupResponse = {
+  ok: boolean;
+  reservation?: ReservationInfo;
+  restaurant?: RestaurantInfo;
+  error?: string;
+};
+
+function cn(...parts: Array<string | false | null | undefined>) {
+  return parts.filter(Boolean).join(" ");
+}
+
+function safeOneLine(v: any): string {
+  return String(v ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function formatDateItalian(value: string) {
+  if (!value) return "—";
+  const [year, month, day] = value.split("-");
+  if (!year || !month || !day) return value;
+  return `${day}/${month}/${year}`;
+}
+
+function phoneForTel(raw: string) {
+  const cleaned = safeOneLine(raw);
+  if (!cleaned) return "";
+  const hasPlus = cleaned.startsWith("+");
+  const digits = cleaned.replace(/[^\d]/g, "");
+  if (!digits) return "";
+  return hasPlus ? `+${digits}` : digits;
+}
+
+function normalizePhoneForWhatsApp(phone: string | null | undefined): string | null {
+  const raw = safeOneLine(phone);
+  if (!raw) return null;
+
+  let digits = raw.replace(/\D+/g, "");
+  if (!digits) return null;
+
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  if (!digits.startsWith("39") && digits.length >= 9 && digits.length <= 11) {
+    digits = `39${digits}`;
+  }
+
+  return digits;
+}
+
+function WepaxWordmark({ compact = false }: { compact?: boolean }) {
+  return (
+    <div className={cn("flex items-center", compact ? "gap-2.5" : "gap-3")}>
+      <div
+        className={cn(
+          "relative grid place-items-center rounded-full border border-white/10 bg-white/[0.035] text-white",
+          compact ? "h-8 w-8" : "h-9 w-9",
+        )}
+      >
+        <div
+          className={cn(
+            "relative leading-none text-white/92",
+            compact ? "text-[13px]" : "text-[15px]",
+          )}
+          style={{
+            fontFamily:
+              'ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif',
+          }}
+        >
+          WX
+        </div>
+      </div>
+
+      <div className="leading-none">
+        <div
+          className={cn(
+            "text-white/90",
+            compact
+              ? "text-[12px] tracking-[0.16em]"
+              : "text-[13px] tracking-[0.18em]",
+          )}
+          style={{
+            fontFamily:
+              'ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif',
+          }}
+        >
+          WEPAX
+        </div>
+        <div
+          className={cn(
+            "mt-1 uppercase tracking-[0.25em] text-white/30",
+            compact ? "text-[7px]" : "text-[7.5px]",
+          )}
+        >
+          Hospitality OS
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function panelClass() {
+  return "rounded-[1.25rem] border border-white/10 bg-[#0b1017]/92 shadow-[0_12px_38px_rgba(0,0,0,0.24)]";
+}
+
+function inputClass() {
+  return "h-12 w-full rounded-[0.85rem] border border-white/10 bg-white/[0.035] px-3.5 text-[14px] text-white/92 outline-none transition placeholder:text-white/30 focus:border-white/22 focus:bg-white/[0.055]";
+}
+
+function textareaClass() {
+  return "w-full resize-none rounded-[0.85rem] border border-white/10 bg-white/[0.035] px-3.5 py-3 text-[14px] text-white/92 outline-none transition placeholder:text-white/30 focus:border-white/22 focus:bg-white/[0.055]";
+}
+
+function labelClass() {
+  return "mb-2 block text-[10px] font-semibold uppercase tracking-[0.20em] text-white/46";
+}
+
+function SummaryCard({
+  icon,
+  label,
+  value,
+}: {
+  icon: ReactNode;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="rounded-[1rem] border border-white/10 bg-white/[0.035] p-4">
+      <div className="flex items-center gap-3">
+        <div className="grid h-10 w-10 place-items-center rounded-full bg-white/[0.06] text-white/82">
+          {icon}
+        </div>
+        <div className="min-w-0">
+          <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
+            {label}
+          </div>
+          <div className="mt-1 text-sm font-semibold text-white">{value || "—"}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function UtilityButton({
+  href,
+  children,
+  tone = "neutral",
+}: {
+  href: string;
+  children: ReactNode;
+  tone?: "neutral" | "danger";
+}) {
+  return (
+    <a
+      href={href}
+      target={href.startsWith("http") ? "_blank" : undefined}
+      rel={href.startsWith("http") ? "noopener noreferrer" : undefined}
+      className={cn(
+        "inline-flex h-10 items-center justify-center rounded-full px-4 text-xs font-semibold transition",
+        tone === "danger"
+          ? "border border-rose-300/20 bg-rose-400/[0.08] text-rose-100 hover:bg-rose-400/[0.14]"
+          : "border border-white/10 bg-white/[0.05] text-white/86 hover:bg-white/[0.09]",
+      )}
+    >
+      {children}
+    </a>
+  );
+}
+
+async function readJsonSafe(res: Response) {
+  try {
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+export default function PublicManageReservationClient({
+  slug,
+  token,
+}: {
+  slug: string;
+  token: string;
+}) {
+  const searchParams = useSearchParams();
+  const mode = (searchParams.get("mode") || "modify").toLowerCase();
+  const initialCancelMode = mode === "cancel";
+
+  const [restaurant, setRestaurant] = useState<RestaurantInfo | null>(null);
+  const [reservation, setReservation] = useState<ReservationInfo | null>(null);
+
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [loadedOnce, setLoadedOnce] = useState(false);
+
+  const [formName, setFormName] = useState("");
+  const [formPhone, setFormPhone] = useState("");
+  const [formEmail, setFormEmail] = useState("");
+  const [formDate, setFormDate] = useState("");
+  const [formTime, setFormTime] = useState("");
+  const [formPax, setFormPax] = useState(1);
+  const [formAdults, setFormAdults] = useState(1);
+  const [formChildren, setFormChildren] = useState(0);
+  const [formArea, setFormArea] = useState("");
+  const [formSpecialRequests, setFormSpecialRequests] = useState("");
+  const [formNotes, setFormNotes] = useState("");
+
+  const [confirmCancelOpen, setConfirmCancelOpen] = useState(initialCancelMode);
+
+  const telHref = useMemo(() => {
+    const v = restaurant?.phone ? phoneForTel(restaurant.phone) : "";
+    return v ? `tel:${v}` : "";
+  }, [restaurant?.phone]);
+
+  const waHref = useMemo(() => {
+    const digits = normalizePhoneForWhatsApp(restaurant?.phone || null);
+    if (!digits || !reservation) return "";
+    const msg = `Ciao ${restaurant?.name || slug}, sono ${safeOneLine(
+      reservation.customer_name,
+    )}. Ho una prenotazione per il ${formatDateItalian(
+      reservation.date,
+    )} alle ${reservation.time} per ${reservation.pax} persone. Vorrei essere ricontattato, grazie.`;
+    return `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`;
+  }, [restaurant?.phone, restaurant?.name, reservation, slug]);
+
+  const mailHref = useMemo(() => {
+    const v = safeOneLine(restaurant?.email);
+    return v ? `mailto:${v}` : "";
+  }, [restaurant?.email]);
+
+  const qrHref = useMemo(() => {
+    return safeOneLine(reservation?.qr_image_url) || safeOneLine(reservation?.qr_url);
+  }, [reservation?.qr_image_url, reservation?.qr_url]);
+
+  async function loadReservation() {
+    try {
+      setLoading(true);
+      setError("");
+      setSuccess("");
+
+      const res = await fetch(
+        `/api/public/reservations/manage/${encodeURIComponent(
+          token,
+        )}?slug=${encodeURIComponent(slug)}`,
+        { cache: "no-store" },
+      );
+
+      const json = (await readJsonSafe(res)) as LookupResponse | null;
+
+      if (!res.ok || !json?.ok || !json.reservation || !json.restaurant) {
+        throw new Error(json?.error || "Prenotazione non trovata");
+      }
+
+      setRestaurant(json.restaurant);
+      setReservation(json.reservation);
+
+      setFormName(json.reservation.customer_name || "");
+      setFormPhone(json.reservation.phone || "");
+      setFormEmail(json.reservation.email || "");
+      setFormDate(json.reservation.date || "");
+      setFormTime(json.reservation.time || "");
+      setFormPax(Math.max(1, Number(json.reservation.pax || 1)));
+      setFormAdults(Math.max(0, Number(json.reservation.guests_adults || json.reservation.pax || 1)));
+      setFormChildren(Math.max(0, Number(json.reservation.guests_children || 0)));
+      setFormArea(json.reservation.area || "");
+      setFormSpecialRequests(json.reservation.special_requests || "");
+      setFormNotes(json.reservation.notes || "");
+      setLoadedOnce(true);
+    } catch (e: any) {
+      console.error(e);
+      setError(e?.message || "Errore caricamento prenotazione");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadReservation();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug, token]);
+
+  useEffect(() => {
+    setConfirmCancelOpen(initialCancelMode);
+  }, [initialCancelMode]);
+
+  useEffect(() => {
+    const adults = Math.max(0, Number(formAdults || 0));
+    const children = Math.max(0, Number(formChildren || 0));
+    const sum = adults + children;
+    setFormPax(sum > 0 ? sum : 1);
+  }, [formAdults, formChildren]);
+
+  const statusLabel = useMemo(() => {
+    const s = safeOneLine(reservation?.status).toLowerCase();
+    if (s === "cancelled") return "Annullata";
+    if (s === "pending") return "In attesa";
+    if (s === "completed") return "Completata";
+    if (s === "waiting_list") return "Lista d'attesa";
+    return "Confermata";
+  }, [reservation?.status]);
+
+  const canModify = Boolean(reservation?.can_modify && reservation?.status !== "cancelled");
+  const canCancel = Boolean(reservation?.can_cancel && reservation?.status !== "cancelled");
+
+  const handleUpdate = async () => {
+    try {
+      if (!reservation) return;
+
+      setSubmitting(true);
+      setError("");
+      setSuccess("");
+
+      if (!formName.trim() || !formPhone.trim() || !formDate || !formTime) {
+        setError("Compila i campi obbligatori.");
+        return;
+      }
+
+      const res = await fetch(
+        `/api/public/reservations/manage/${encodeURIComponent(token)}/update`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            slug,
+            name: formName.trim(),
+            phone: formPhone.trim(),
+            email: formEmail.trim() || null,
+            date: formDate,
+            time: formTime,
+            pax: formPax,
+            guests_adults: Math.max(0, Number(formAdults || 0)),
+            guests_children: Math.max(0, Number(formChildren || 0)),
+            area: formArea || null,
+            special_requests: formSpecialRequests.trim() || "",
+            notes: formNotes.trim() || "",
+          }),
+        },
+      );
+
+      const json = await readJsonSafe(res);
+      if (!res.ok || !(json as any)?.ok) {
+        throw new Error((json as any)?.error || "Errore aggiornamento prenotazione");
+      }
+
+      setSuccess("Prenotazione aggiornata correttamente.");
+      await loadReservation();
+    } catch (e: any) {
+      console.error(e);
+      setError(e?.message || "Errore aggiornamento prenotazione");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCancel = async () => {
+    try {
+      setSubmitting(true);
+      setError("");
+      setSuccess("");
+
+      const res = await fetch(
+        `/api/public/reservations/manage/${encodeURIComponent(token)}/cancel`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ slug }),
+        },
+      );
+
+      const json = await readJsonSafe(res);
+      if (!res.ok || !(json as any)?.ok) {
+        throw new Error((json as any)?.error || "Errore annullo prenotazione");
+      }
+
+      setSuccess("Prenotazione annullata correttamente.");
+      setConfirmCancelOpen(false);
+      await loadReservation();
+    } catch (e: any) {
+      console.error(e);
+      setError(e?.message || "Errore annullo prenotazione");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const brandNameStyle: CSSProperties = {
+    fontFamily:
+      'ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif',
+    letterSpacing: "-0.045em",
+  };
+
+  return (
+    <div className="relative min-h-screen overflow-x-hidden bg-[#070b10] text-white">
+      {confirmCancelOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 backdrop-blur-xl">
+          <div className="relative w-full max-w-xl overflow-hidden rounded-[1.6rem] border border-white/10 bg-[#0c1118] shadow-[0_28px_90px_rgba(0,0,0,0.55)]">
+            <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-rose-300 via-amber-300 to-rose-300" />
+
+            <button
+              type="button"
+              onClick={() => setConfirmCancelOpen(false)}
+              className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-white/80 transition hover:bg-white/[0.08]"
+              aria-label="Chiudi"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <div className="p-5 sm:p-7">
+              <div className="inline-flex items-center gap-2 rounded-full border border-rose-200/15 bg-rose-300/[0.08] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-rose-100">
+                <Trash2 className="h-3.5 w-3.5" />
+                Annullo prenotazione
+              </div>
+
+              <h2 className="mt-4 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+                Vuoi davvero annullarla?
+              </h2>
+
+              <p className="mt-2 text-sm leading-6 text-white/58">
+                Questa azione annullerà la tua prenotazione. Potrai comunque
+                contattare il locale per una nuova richiesta.
+              </p>
+
+              <div className="mt-5 rounded-[1rem] border border-white/10 bg-white/[0.035] p-4">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
+                      Data
+                    </div>
+                    <div className="mt-1 text-sm font-semibold text-white">
+                      {reservation ? formatDateItalian(reservation.date) : "—"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
+                      Orario
+                    </div>
+                    <div className="mt-1 text-sm font-semibold text-white">
+                      {reservation?.time || "—"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
+                      Persone
+                    </div>
+                    <div className="mt-1 text-sm font-semibold text-white">
+                      {reservation?.pax || "—"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
+                      Nome
+                    </div>
+                    <div className="mt-1 text-sm font-semibold text-white">
+                      {reservation?.customer_name || "—"}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmCancelOpen(false)}
+                  className="inline-flex h-12 items-center justify-center rounded-full border border-white/12 bg-white/[0.04] px-5 text-sm font-semibold text-white/86 transition hover:bg-white/[0.08]"
+                >
+                  Torna indietro
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleCancel}
+                  disabled={submitting}
+                  className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-rose-500 px-5 text-sm font-semibold text-white transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Annullamento...
+                    </>
+                  ) : (
+                    <>
+                      Conferma annullo
+                      <ChevronRight className="h-4 w-4" />
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      <header className="relative z-10 border-b border-white/8 bg-[#070b10]/96">
+        <div className="mx-auto flex max-w-[1180px] items-center justify-between px-4 py-3 sm:px-6">
+          <WepaxWordmark compact />
+          <div className="text-[10px] uppercase tracking-[0.20em] text-white/26">
+            Gestione prenotazione
+          </div>
+        </div>
+      </header>
+
+      <main className="relative z-10 mx-auto max-w-[1180px] px-4 pb-12 pt-5 sm:px-6">
+        <section className="overflow-hidden rounded-[1.35rem] border border-white/10 bg-[#0b1017]">
+          <div className="flex min-h-[300px] flex-col justify-center px-5 py-8 text-center sm:px-8 lg:px-10">
+            <div className="text-[12px] font-semibold uppercase tracking-[0.24em] text-white/58">
+              Area privata prenotazione
+            </div>
+
+            {restaurant?.logo_url ? (
+              <div className="relative mx-auto mt-5 h-[130px] w-full max-w-[560px] overflow-hidden sm:h-[165px] lg:h-[190px]">
+                <Image
+                  src={restaurant.logo_url}
+                  alt={`${restaurant.name} logo`}
+                  fill
+                  sizes="(max-width: 640px) 90vw, 560px"
+                  className="object-contain object-center"
+                  priority
+                  unoptimized
+                />
+              </div>
+            ) : (
+              <h1
+                className="mt-5 text-center text-[3rem] font-semibold leading-[0.92] text-white sm:text-[4.4rem]"
+                style={brandNameStyle}
+              >
+                {restaurant?.name || slug}
+              </h1>
+            )}
+
+            <p className="mx-auto mt-4 max-w-[620px] text-[14px] leading-7 text-white/56 sm:text-[15px]">
+              Da qui puoi controllare, modificare o annullare la tua prenotazione
+              in autonomia.
+            </p>
+          </div>
+        </section>
+
+        {loading ? (
+          <section className="mt-5">
+            <div className={cn(panelClass(), "p-6")}>
+              <div className="flex items-center gap-3 text-white/68">
+                <Loader2 className="h-5 w-5 animate-spin" />
+                Caricamento prenotazione...
+              </div>
+            </div>
+          </section>
+        ) : error && !loadedOnce ? (
+          <section className="mt-5">
+            <div className={cn(panelClass(), "p-6")}>
+              <div className="flex gap-3 rounded-[0.95rem] border border-rose-300/[0.15] bg-rose-400/[0.08] p-4 text-sm text-rose-100">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <div>
+                  <div className="font-semibold">Link non valido o scaduto</div>
+                  <div className="mt-1 text-rose-100/80">{error}</div>
+                </div>
+              </div>
+            </div>
+          </section>
+        ) : reservation ? (
+          <>
+            {error ? (
+              <section className="mt-5">
+                <div className="flex gap-3 rounded-[0.95rem] border border-rose-300/[0.15] bg-rose-400/[0.08] p-4 text-sm text-rose-100">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{error}</span>
+                </div>
+              </section>
+            ) : null}
+
+            {success ? (
+              <section className="mt-5">
+                <div className="flex gap-3 rounded-[0.95rem] border border-emerald-300/[0.15] bg-emerald-400/[0.08] p-4 text-sm text-emerald-50">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{success}</span>
+                </div>
+              </section>
+            ) : null}
+
+            <section className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.3fr)_380px]">
+              <div className={cn(panelClass(), "p-4 sm:p-6")}>
+                <div className="flex flex-col gap-4 border-b border-white/10 pb-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/42">
+                      La tua prenotazione
+                    </div>
+                    <h2 className="mt-2 text-[1.65rem] font-semibold tracking-tight text-white">
+                      {canModify ? "Modifica i tuoi dati" : "Prenotazione annullata"}
+                    </h2>
+                    <p className="mt-1.5 max-w-2xl text-sm leading-6 text-white/56">
+                      {canModify
+                        ? "Controlla i dettagli e aggiorna solo ciò che ti serve."
+                        : "Questa prenotazione risulta già annullata."}
+                    </p>
+                  </div>
+
+                  <div className="inline-flex w-fit rounded-full border border-white/10 bg-black/18 px-4 py-2 text-xs font-semibold text-white/78">
+                    Stato: {statusLabel}
+                  </div>
+                </div>
+
+                <div className="mt-6 grid gap-4 md:grid-cols-2">
+                  <div>
+                    <label className={labelClass()}>Nome e cognome</label>
+                    <div className="relative">
+                      <UserRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/34" />
+                      <input
+                        value={formName}
+                        onChange={(e) => setFormName(e.target.value)}
+                        className={cn(inputClass(), "pl-10")}
+                        disabled={!canModify || submitting}
+                        placeholder="Mario Rossi"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className={labelClass()}>Telefono</label>
+                    <div className="relative">
+                      <PhoneCall className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/34" />
+                      <input
+                        value={formPhone}
+                        onChange={(e) => setFormPhone(e.target.value)}
+                        className={cn(inputClass(), "pl-10")}
+                        disabled={!canModify || submitting}
+                        placeholder="+39 333 111 2222"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="md:col-span-2">
+                    <label className={labelClass()}>Email</label>
+                    <div className="relative">
+                      <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/34" />
+                      <input
+                        value={formEmail}
+                        onChange={(e) => setFormEmail(e.target.value)}
+                        className={cn(inputClass(), "pl-10")}
+                        disabled={!canModify || submitting}
+                        placeholder="mario@mail.com"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className={labelClass()}>Data</label>
+                    <div className="relative">
+                      <CalendarDays className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/34" />
+                      <input
+                        type="date"
+                        value={formDate}
+                        onChange={(e) => setFormDate(e.target.value)}
+                        className={cn(inputClass(), "pl-10")}
+                        disabled={!canModify || submitting}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className={labelClass()}>Orario</label>
+                    <div className="relative">
+                      <Clock3 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/34" />
+                      <input
+                        type="time"
+                        value={formTime}
+                        onChange={(e) => setFormTime(e.target.value)}
+                        className={cn(inputClass(), "pl-10")}
+                        disabled={!canModify || submitting}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className={labelClass()}>Adulti</label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={formAdults}
+                      onChange={(e) => setFormAdults(Number(e.target.value || 1))}
+                      className={inputClass()}
+                      disabled={!canModify || submitting}
+                    />
+                  </div>
+
+                  <div>
+                    <label className={labelClass()}>Bambini</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={formChildren}
+                      onChange={(e) => setFormChildren(Number(e.target.value || 0))}
+                      className={inputClass()}
+                      disabled={!canModify || submitting}
+                    />
+                  </div>
+
+                  <div>
+                    <label className={labelClass()}>Totale persone</label>
+                    <div className="flex h-12 items-center rounded-[0.85rem] border border-white/10 bg-white/[0.035] px-3.5 text-sm font-semibold text-white/92">
+                      {formPax}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className={labelClass()}>Area</label>
+                    <input
+                      value={formArea}
+                      onChange={(e) => setFormArea(e.target.value)}
+                      className={inputClass()}
+                      disabled={!canModify || submitting}
+                      placeholder="Area / Tavolo"
+                    />
+                  </div>
+
+                  <div className="md:col-span-2">
+                    <label className={labelClass()}>Richieste speciali</label>
+                    <textarea
+                      value={formSpecialRequests}
+                      onChange={(e) => setFormSpecialRequests(e.target.value)}
+                      rows={4}
+                      className={textareaClass()}
+                      disabled={!canModify || submitting}
+                      placeholder="Allergie, preferenze, richieste particolari..."
+                    />
+                  </div>
+
+                  <div className="md:col-span-2">
+                    <label className={labelClass()}>Note</label>
+                    <textarea
+                      value={formNotes}
+                      onChange={(e) => setFormNotes(e.target.value)}
+                      rows={3}
+                      className={textareaClass()}
+                      disabled={!canModify || submitting}
+                      placeholder="Messaggi aggiuntivi..."
+                    />
+                  </div>
+                </div>
+
+                <div className="mt-6 flex flex-col gap-3 border-t border-white/10 pt-5 sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={handleUpdate}
+                    disabled={!canModify || submitting}
+                    className={cn(
+                      "inline-flex h-12 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition",
+                      canModify && !submitting
+                        ? "bg-white text-[#09101c] hover:brightness-105"
+                        : "cursor-not-allowed border border-white/8 bg-white/[0.05] text-white/42",
+                    )}
+                  >
+                    {submitting ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Salvataggio...
+                      </>
+                    ) : (
+                      <>
+                        Salva modifiche
+                        <ChevronRight className="h-4 w-4" />
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setConfirmCancelOpen(true)}
+                    disabled={!canCancel || submitting}
+                    className={cn(
+                      "inline-flex h-12 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition",
+                      canCancel && !submitting
+                        ? "border border-rose-300/20 bg-rose-400/[0.08] text-rose-100 hover:bg-rose-400/[0.14]"
+                        : "cursor-not-allowed border border-white/8 bg-white/[0.05] text-white/42",
+                    )}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    Annulla prenotazione
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={loadReservation}
+                    disabled={submitting}
+                    className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-5 text-sm font-semibold text-white/86 transition hover:bg-white/[0.09]"
+                  >
+                    <RefreshCw className="h-4 w-4" />
+                    Ricarica dati
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-5">
+                <div className={cn(panelClass(), "p-4 sm:p-5")}>
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/42">
+                    Riepilogo
+                  </div>
+
+                  <div className="mt-4 grid gap-3">
+                    <SummaryCard
+                      icon={<CalendarDays className="h-4 w-4" />}
+                      label="Data"
+                      value={formatDateItalian(reservation.date)}
+                    />
+                    <SummaryCard
+                      icon={<Clock3 className="h-4 w-4" />}
+                      label="Orario"
+                      value={reservation.time || "—"}
+                    />
+                    <SummaryCard
+                      icon={<UserRound className="h-4 w-4" />}
+                      label="Persone"
+                      value={String(reservation.pax || "—")}
+                    />
+                    <SummaryCard
+                      icon={<MapPin className="h-4 w-4" />}
+                      label="Area"
+                      value={safeOneLine(reservation.area) || "—"}
+                    />
+                  </div>
+                </div>
+
+                <div className={cn(panelClass(), "p-4 sm:p-5")}>
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/42">
+                    Strumenti utili
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {qrHref ? (
+                      <UtilityButton href={qrHref}>Apri QR check-in</UtilityButton>
+                    ) : null}
+                    {waHref ? (
+                      <UtilityButton href={waHref}>Contatta il locale su WhatsApp</UtilityButton>
+                    ) : null}
+                    {telHref ? (
+                      <UtilityButton href={telHref}>Chiama il locale</UtilityButton>
+                    ) : null}
+                    {mailHref ? (
+                      <UtilityButton href={mailHref}>Scrivi al locale</UtilityButton>
+                    ) : null}
+                  </div>
+
+                  {reservation.status === "cancelled" ? (
+                    <div className="mt-4 flex gap-3 rounded-[0.95rem] border border-rose-300/[0.15] bg-rose-400/[0.08] p-4 text-sm text-rose-100">
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                      <span>Questa prenotazione risulta annullata.</span>
+                    </div>
+                  ) : (
+                    <div className="mt-4 flex gap-3 rounded-[0.95rem] border border-emerald-300/[0.15] bg-emerald-400/[0.08] p-4 text-sm text-emerald-50">
+                      <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+                      <span>Questo link è personale e ti permette di gestire la tua prenotazione.</span>
+                    </div>
+                  )}
+                </div>
+
+                {qrHref ? (
+                  <div className={cn(panelClass(), "p-4 sm:p-5")}>
+                    <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/42">
+                      QR check-in
+                    </div>
+
+                    {reservation.qr_image_url ? (
+  <div className="mt-4 text-center">
+    <div className="relative mx-auto h-[210px] w-[210px] overflow-hidden rounded-[1rem] border border-white/10 bg-white p-3">
+      <Image
+        src={reservation.qr_image_url}
+        alt="QR check-in"
+        fill
+        sizes="210px"
+        className="object-contain p-3"
+        unoptimized
+      />
+    </div>
+  </div>
+) : null}
+
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <UtilityButton href={qrHref}>Apri QR</UtilityButton>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            </section>
+          </>
+        ) : null}
+      </main>
+
+      <footer className="relative z-10 border-t border-white/8 bg-[#070b10]">
+        <div className="mx-auto flex max-w-[1160px] items-center justify-between px-4 py-5 sm:px-6">
+          <div className="text-[10px] uppercase tracking-[0.20em] text-white/26">
+            {new Date().getFullYear()}
+          </div>
+          <div className="text-[10px] uppercase tracking-[0.20em] text-white/26">
+            Powered by WEPAX
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}
