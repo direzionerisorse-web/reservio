@@ -959,14 +959,22 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
   }, [restaurant?.email]);
 
   const privacyUrl = useMemo(() => {
-    return (
-      pickString(
-        restaurant?.privacy_policy_url,
-        (meta as any)?.privacy_policy_url,
-        (meta as any)?.privacy_url,
-      ) || "/privacy"
-    );
-  }, [restaurant?.privacy_policy_url, meta]);
+  const explicit = pickString(
+    restaurant?.privacy_policy_url,
+    (meta as any)?.privacy_policy_url,
+    (meta as any)?.privacy_url,
+  );
+
+  if (explicit) return explicit;
+
+  const effectiveSlug = pickString(restaurant?.slug, slug);
+  return `/r/${encodeURIComponent(effectiveSlug)}/privacy`;
+}, [restaurant?.privacy_policy_url, restaurant?.slug, meta, slug]);
+
+const termsUrl = useMemo(() => {
+  const effectiveSlug = pickString(restaurant?.slug, slug);
+  return `/r/${encodeURIComponent(effectiveSlug)}/termini`;
+}, [restaurant?.slug, slug]);
 
   const marketingConsentLabel = useMemo(() => {
     const copy: Record<Lang, string> = {
@@ -2123,15 +2131,36 @@ export default function PublicRestaurantClient({ slug }: { slug: string }) {
       </main>
 
       <footer className="relative z-10 border-t border-white/8 bg-[#070b10]">
-        <div className="mx-auto flex max-w-[1160px] items-center justify-between px-4 py-5 sm:px-6">
-          <div className="text-[10px] uppercase tracking-[0.20em] text-white/26">
-            {new Date().getFullYear()}
-          </div>
-          <div className="text-[10px] uppercase tracking-[0.20em] text-white/26">
-            {t.poweredBy} WEPAX
-          </div>
-        </div>
-      </footer>
+  <div className="mx-auto max-w-[1160px] px-4 py-5 sm:px-6">
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="text-[10px] uppercase tracking-[0.20em] text-white/26">
+        {new Date().getFullYear()}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-4 text-[11px] text-white/46">
+        <a
+          href={privacyUrl}
+          target={privacyUrl.startsWith("http") ? "_blank" : undefined}
+          rel={privacyUrl.startsWith("http") ? "noreferrer noopener" : undefined}
+          className="transition hover:text-white/80"
+        >
+          {t.privacyLinkLabel}
+        </a>
+
+        <a
+          href={termsUrl}
+          className="transition hover:text-white/80"
+        >
+          Termini
+        </a>
+      </div>
+
+      <div className="text-[10px] uppercase tracking-[0.20em] text-white/26">
+        {t.poweredBy} WEPAX
+      </div>
+    </div>
+  </div>
+</footer>
 
       {success?.id ? (
         <div className="fixed bottom-4 right-4 z-40 flex items-center gap-3 rounded-full border border-green-300/12 bg-green-400/[0.12] px-4 py-3 text-green-50 shadow-[0_16px_42px_rgba(0,0,0,0.32)] backdrop-blur-xl">
