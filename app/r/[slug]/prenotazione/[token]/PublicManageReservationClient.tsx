@@ -1,5 +1,3 @@
-// app/r/[slug]/prenotazione/[token]/PublicManageReservationClient.tsx
-
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -46,6 +44,7 @@ type ReservationInfo = {
   guests_adults?: number;
   guests_children?: number;
   area?: string | null;
+  area_display?: string | null;
   status: string;
   special_requests?: string | null;
   notes?: string | null;
@@ -106,6 +105,31 @@ function normalizePhoneForWhatsApp(phone: string | null | undefined): string | n
   }
 
   return digits;
+}
+
+function parseGuestInput(value: string, fallback = 0): number {
+  const raw = String(value ?? "").trim();
+  if (raw === "") return fallback;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(0, Math.trunc(n));
+}
+
+function displayAreaLabel(reservation: ReservationInfo | null): string {
+  if (!reservation) return "—";
+
+  const pretty = safeOneLine(reservation.area_display);
+  if (pretty) return pretty;
+
+  const raw = safeOneLine(reservation.area);
+  if (!raw) return "—";
+
+  const isUuid =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      raw,
+    );
+
+  return isUuid ? "Area assegnata" : raw;
 }
 
 function WepaxWordmark({ compact = false }: { compact?: boolean }) {
@@ -262,8 +286,8 @@ export default function PublicManageReservationClient({
   const [formDate, setFormDate] = useState("");
   const [formTime, setFormTime] = useState("");
   const [formPax, setFormPax] = useState(1);
-  const [formAdults, setFormAdults] = useState(1);
-  const [formChildren, setFormChildren] = useState(0);
+  const [formAdults, setFormAdults] = useState("1");
+  const [formChildren, setFormChildren] = useState("0");
   const [formArea, setFormArea] = useState("");
   const [formSpecialRequests, setFormSpecialRequests] = useState("");
   const [formNotes, setFormNotes] = useState("");
@@ -317,15 +341,28 @@ export default function PublicManageReservationClient({
       setRestaurant(json.restaurant);
       setReservation(json.reservation);
 
+      const adultsValue = Math.max(
+        0,
+        Number(json.reservation.guests_adults || json.reservation.pax || 1),
+      );
+      const childrenValue = Math.max(
+        0,
+        Number(json.reservation.guests_children || 0),
+      );
+
       setFormName(json.reservation.customer_name || "");
       setFormPhone(json.reservation.phone || "");
       setFormEmail(json.reservation.email || "");
       setFormDate(json.reservation.date || "");
       setFormTime(json.reservation.time || "");
       setFormPax(Math.max(1, Number(json.reservation.pax || 1)));
-      setFormAdults(Math.max(0, Number(json.reservation.guests_adults || json.reservation.pax || 1)));
-      setFormChildren(Math.max(0, Number(json.reservation.guests_children || 0)));
-      setFormArea(json.reservation.area || "");
+      setFormAdults(String(adultsValue));
+      setFormChildren(String(childrenValue));
+      setFormArea(
+        safeOneLine(json.reservation.area_display) ||
+          json.reservation.area ||
+          "",
+      );
       setFormSpecialRequests(json.reservation.special_requests || "");
       setFormNotes(json.reservation.notes || "");
       setLoadedOnce(true);
@@ -347,8 +384,8 @@ export default function PublicManageReservationClient({
   }, [initialCancelMode]);
 
   useEffect(() => {
-    const adults = Math.max(0, Number(formAdults || 0));
-    const children = Math.max(0, Number(formChildren || 0));
+    const adults = parseGuestInput(formAdults, 0);
+    const children = parseGuestInput(formChildren, 0);
     const sum = adults + children;
     setFormPax(sum > 0 ? sum : 1);
   }, [formAdults, formChildren]);
@@ -391,8 +428,8 @@ export default function PublicManageReservationClient({
             date: formDate,
             time: formTime,
             pax: formPax,
-            guests_adults: Math.max(0, Number(formAdults || 0)),
-            guests_children: Math.max(0, Number(formChildren || 0)),
+            guests_adults: Math.max(1, parseGuestInput(formAdults, 1)),
+            guests_children: Math.max(0, parseGuestInput(formChildren, 0)),
             area: formArea || null,
             special_requests: formSpecialRequests.trim() || "",
             notes: formNotes.trim() || "",
@@ -737,7 +774,11 @@ export default function PublicManageReservationClient({
                       type="number"
                       min={1}
                       value={formAdults}
-                      onChange={(e) => setFormAdults(Number(e.target.value || 1))}
+                      onChange={(e) => setFormAdults(e.target.value)}
+                      onBlur={() => {
+                        const normalized = Math.max(1, parseGuestInput(formAdults, 1));
+                        setFormAdults(String(normalized));
+                      }}
                       className={inputClass()}
                       disabled={!canModify || submitting}
                     />
@@ -749,7 +790,11 @@ export default function PublicManageReservationClient({
                       type="number"
                       min={0}
                       value={formChildren}
-                      onChange={(e) => setFormChildren(Number(e.target.value || 0))}
+                      onChange={(e) => setFormChildren(e.target.value)}
+                      onBlur={() => {
+                        const normalized = Math.max(0, parseGuestInput(formChildren, 0));
+                        setFormChildren(String(normalized));
+                      }}
                       className={inputClass()}
                       disabled={!canModify || submitting}
                     />
@@ -875,7 +920,7 @@ export default function PublicManageReservationClient({
                     <SummaryCard
                       icon={<MapPin className="h-4 w-4" />}
                       label="Area"
-                      value={safeOneLine(reservation.area) || "—"}
+                      value={displayAreaLabel(reservation)}
                     />
                   </div>
                 </div>
@@ -920,19 +965,19 @@ export default function PublicManageReservationClient({
                     </div>
 
                     {reservation.qr_image_url ? (
-  <div className="mt-4 text-center">
-    <div className="relative mx-auto h-[210px] w-[210px] overflow-hidden rounded-[1rem] border border-white/10 bg-white p-3">
-      <Image
-        src={reservation.qr_image_url}
-        alt="QR check-in"
-        fill
-        sizes="210px"
-        className="object-contain p-3"
-        unoptimized
-      />
-    </div>
-  </div>
-) : null}
+                      <div className="mt-4 text-center">
+                        <div className="relative mx-auto h-[210px] w-[210px] overflow-hidden rounded-[1rem] border border-white/10 bg-white p-3">
+                          <Image
+                            src={reservation.qr_image_url}
+                            alt="QR check-in"
+                            fill
+                            sizes="210px"
+                            className="object-contain p-3"
+                            unoptimized
+                          />
+                        </div>
+                      </div>
+                    ) : null}
 
                     <div className="mt-4 flex flex-wrap gap-2">
                       <UtilityButton href={qrHref}>Apri QR</UtilityButton>

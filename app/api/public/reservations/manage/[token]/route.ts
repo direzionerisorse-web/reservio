@@ -1,5 +1,3 @@
-// app/api/public/reservations/manage/[token]/route.ts
-
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
@@ -72,7 +70,41 @@ function getManageTokenFromMeta(meta: any): string {
   );
 }
 
-function buildReservationPublicResponse(args: {
+async function resolveAreaDisplayName(args: {
+  sb: NonNullable<ReturnType<typeof supabaseAdmin>>;
+  restaurantId: string;
+  areaRaw: any;
+  meta: any;
+}): Promise<string | null> {
+  const meta = parseMeta(args.meta);
+
+  const fromMeta = safeOneLine(
+    meta?.area_resolution?.resolved_area_name || "",
+  );
+  if (fromMeta) return fromMeta;
+
+  const raw = safeOneLine(args.areaRaw);
+  if (!raw) return null;
+
+  const isUuid =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      raw,
+    );
+
+  if (!isUuid) return raw;
+
+  const { data } = await args.sb
+    .from("restaurant_areas")
+    .select("name")
+    .eq("restaurant_id", args.restaurantId)
+    .eq("id", raw)
+    .maybeSingle();
+
+  return safeOneLine((data as any)?.name || "") || "Area assegnata";
+}
+
+async function buildReservationPublicResponse(args: {
+  sb: NonNullable<ReturnType<typeof supabaseAdmin>>;
   reservation: any;
   restaurant: any;
   token: string;
@@ -99,6 +131,12 @@ function buildReservationPublicResponse(args: {
     guests_children:
       Number(reservation?.guests_children ?? reservation?.children ?? 0) || 0,
     area: asString(reservation?.area),
+    area_display: await resolveAreaDisplayName({
+      sb: args.sb,
+      restaurantId: safeOneLine(reservation?.restaurant_id),
+      areaRaw: reservation?.area,
+      meta: reservation?.meta,
+    }),
     status: normalizeReservationStatus(reservation?.status),
     special_requests: asString(reservation?.special_requests),
     notes: asString(reservation?.notes),
@@ -194,7 +232,8 @@ export async function GET(
     return NextResponse.json(
       {
         ok: true,
-        reservation: buildReservationPublicResponse({
+        reservation: await buildReservationPublicResponse({
+          sb,
           reservation: match,
           restaurant,
           token,
