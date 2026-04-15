@@ -110,23 +110,23 @@ export default async function RestaurantPrivacyPage({ params }: PageProps) {
               Privacy
             </div>
 
-            {restaurantLogo ? (
-              <div className="relative mt-5 h-[84px] w-full max-w-[260px] overflow-hidden">
-                <Image
-                  src={restaurantLogo}
-                  alt={`${restaurantName} logo`}
-                  fill
-                  sizes="260px"
-                  className="object-contain object-left"
-                  unoptimized
-                  priority
-                />
-              </div>
-            ) : null}
+           {restaurantLogo ? (
+  <div className="relative mt-5 h-[96px] w-full max-w-[290px] overflow-hidden sm:h-[108px] sm:max-w-[320px]">
+    <Image
+      src={restaurantLogo}
+      alt={`${restaurantName} logo`}
+      fill
+      sizes="320px"
+      className="object-contain object-left"
+      unoptimized
+      priority
+    />
+  </div>
+) : null}
 
-            <h1 className="mt-4 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-              Informativa privacy
-            </h1>
+<h1 className="mt-5 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+  Informativa privacy
+</h1>
 
             <p className="mt-4 max-w-2xl text-sm leading-7 text-white/60 sm:text-[15px]">
               Questa informativa descrive come vengono trattati i dati personali
@@ -136,7 +136,7 @@ export default async function RestaurantPrivacyPage({ params }: PageProps) {
             </p>
           </div>
 
-          <div className="space-y-8 px-5 py-8 sm:px-8 sm:py-10">
+          <div className="space-y-9 px-5 py-8 sm:space-y-10 sm:px-8 sm:py-10">
             <section className="space-y-3">
               <h2 className={sectionTitleClass()}>1. Titolare del trattamento</h2>
               <p className={paragraphClass()}>
