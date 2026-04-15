@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
@@ -253,7 +254,7 @@ function WepaxWordmark({ compact = false }: { compact?: boolean }) {
 }
 
 function panelClass() {
-  return "rounded-[1.4rem] border border-white/10 bg-[#0b1017]/92 shadow-[0_18px_46px_rgba(0,0,0,0.28)]";
+  return "rounded-[1.35rem] border border-white/10 bg-[#0b1017]/92 shadow-[0_18px_46px_rgba(0,0,0,0.28)]";
 }
 
 function inputClass() {
@@ -1034,9 +1035,8 @@ export default function PublicManageReservationClient({
               </h2>
 
               <p className="mt-2 text-sm leading-6 text-white/58">
-                La tua prenotazione verrà rimossa. Se cambi idea o desideri
-                riprogrammare la visita, potrai sempre contattare direttamente il
-                locale.
+                La prenotazione verrà rimossa. Se cambi idea, potrai sempre
+                contattare direttamente il locale.
               </p>
 
               <div className="mt-5 rounded-[1.05rem] border border-white/10 bg-white/[0.035] p-4">
@@ -1078,8 +1078,7 @@ export default function PublicManageReservationClient({
 
               {(waHref || telHref) && reservation?.status !== "cancelled" ? (
                 <div className="mt-4 rounded-[1.05rem] border border-white/10 bg-white/[0.03] p-4 text-sm text-white/70">
-                  In caso di necessità, puoi anche avvisare il locale
-                  direttamente prima di procedere.
+                  Puoi anche avvisare il locale prima di procedere.
                   <div className="mt-3 flex flex-wrap gap-2">
                     {waHref ? (
                       <UtilityButton href={waHref} tone="whatsapp">
@@ -1141,26 +1140,25 @@ export default function PublicManageReservationClient({
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-[1180px] px-4 pb-16 pt-6 sm:px-6 sm:pb-20 sm:pt-7">
-        <section className="overflow-hidden rounded-[2rem] border border-white/10 bg-[#0b1017] shadow-[0_34px_90px_rgba(0,0,0,0.3)]">
-          <div className="relative overflow-hidden px-5 py-9 sm:px-8 sm:py-12 lg:px-12 lg:py-14">
+      <main className="relative z-10 mx-auto max-w-[1180px] px-4 pb-16 pt-5 sm:px-6 sm:pb-20 sm:pt-7">
+        <section className="overflow-hidden rounded-[1.75rem] border border-white/10 bg-[#0b1017] shadow-[0_34px_90px_rgba(0,0,0,0.3)] sm:rounded-[2rem]">
+          <div className="relative overflow-hidden px-4 py-7 sm:px-8 sm:py-12 lg:px-12 lg:py-14">
             <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_14%_16%,rgba(255,255,255,0.08),transparent_26%),radial-gradient(circle_at_82%_14%,rgba(255,255,255,0.05),transparent_24%),linear-gradient(135deg,rgba(255,255,255,0.03),transparent_35%)]" />
             <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-white/10" />
-            <div className="pointer-events-none absolute left-0 top-0 h-full w-[1px] bg-white/[0.03]" />
 
-            <div className="relative grid gap-9 lg:grid-cols-[minmax(0,1.28fr)_390px] lg:items-end">
+            <div className="relative grid gap-6 lg:grid-cols-[minmax(0,1.25fr)_380px] lg:items-end lg:gap-9">
               <div className="text-center lg:text-left">
                 <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/62">
                   <Sparkles className="h-3.5 w-3.5" />
                   Area riservata cliente
                 </div>
 
-                <div className="mt-6 text-[11px] font-semibold uppercase tracking-[0.3em] text-white/34">
+                <div className="mt-5 text-[11px] font-semibold uppercase tracking-[0.3em] text-white/34">
                   Prenotazione privata
                 </div>
 
                 {restaurant?.logo_url ? (
-                  <div className="relative mx-auto mt-5 h-[126px] w-full max-w-[560px] overflow-hidden lg:mx-0 lg:h-[168px]">
+                  <div className="relative mx-auto mt-4 h-[112px] w-full max-w-[520px] overflow-hidden lg:mx-0 lg:h-[164px]">
                     <Image
                       src={restaurant.logo_url}
                       alt={`${restaurant.name} logo`}
@@ -1173,22 +1171,21 @@ export default function PublicManageReservationClient({
                   </div>
                 ) : (
                   <h1
-                    className="mt-5 text-[2.85rem] font-semibold leading-[0.88] text-white sm:text-[3.95rem] lg:text-[4.8rem]"
+                    className="mt-4 text-[2.45rem] font-semibold leading-[0.9] text-white sm:text-[3.7rem] lg:text-[4.65rem]"
                     style={brandNameStyle}
                   >
                     {restaurant?.name || slug}
                   </h1>
                 )}
 
-                <div className="mx-auto mt-6 h-px w-20 bg-white/12 lg:mx-0" />
+                <div className="mx-auto mt-5 h-px w-16 bg-white/12 lg:mx-0" />
 
-                <p className="mx-auto mt-6 max-w-[740px] text-[15px] leading-8 text-white/58 sm:text-[16px] lg:mx-0 lg:max-w-[760px] lg:text-[16px]">
-                  In questo spazio puoi rivedere i dettagli della tua visita,
-                  aggiornarli con calma oppure contattare direttamente il locale
-                  per ricevere supporto in modo semplice e riservato.
+                <p className="mx-auto mt-5 max-w-[680px] text-[14px] leading-7 text-white/58 sm:text-[15px] sm:leading-8 lg:mx-0 lg:max-w-[760px] lg:text-[16px]">
+                  Controlla i dettagli della tua visita, aggiorna la prenotazione
+                  oppure contatta il locale.
                 </p>
 
-                <div className="mt-7 flex flex-wrap items-center justify-center gap-2.5 lg:justify-start">
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5 lg:justify-start">
                   {reservation ? (
                     <>
                       <span className="inline-flex rounded-full border border-white/10 bg-white/[0.05] px-3.5 py-2 text-xs font-semibold text-white/84 transition duration-200 hover:bg-white/[0.08]">
@@ -1204,7 +1201,7 @@ export default function PublicManageReservationClient({
                   ) : null}
                 </div>
 
-                <div className="mt-7 flex flex-wrap items-center justify-center gap-2.5 lg:justify-start">
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5 lg:justify-start">
                   {waHref ? (
                     <UtilityButton href={waHref} tone="whatsapp">
                       <span className="inline-flex items-center gap-2">
@@ -1214,27 +1211,19 @@ export default function PublicManageReservationClient({
                     </UtilityButton>
                   ) : null}
                   {telHref ? (
-                    <UtilityButton href={telHref}>Chiama subito</UtilityButton>
+                    <UtilityButton href={telHref}>Chiama</UtilityButton>
                   ) : null}
                 </div>
               </div>
 
-              <div className="relative rounded-[1.55rem] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.065),rgba(255,255,255,0.03))] p-4 shadow-[0_22px_64px_rgba(0,0,0,0.22)] backdrop-blur-sm sm:p-5">
+              <div className="relative rounded-[1.35rem] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.065),rgba(255,255,255,0.03))] p-4 shadow-[0_22px_64px_rgba(0,0,0,0.22)] backdrop-blur-sm sm:rounded-[1.55rem] sm:p-5">
                 <div className="absolute inset-x-6 top-0 h-px bg-white/10" />
 
                 <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/42">
-                  Concierge della prenotazione
+                  Riepilogo essenziale
                 </div>
 
-                <div className="mt-2 text-xl font-semibold tracking-tight text-white">
-                  Il tuo riepilogo essenziale
-                </div>
-
-                <p className="mt-2 text-sm leading-6 text-white/56">
-                  Tutto quello che ti serve, raccolto in un colpo d’occhio.
-                </p>
-
-                <div className="mt-5 grid gap-3">
+                <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
                   <SummaryCard
                     compact
                     icon={<CalendarDays className="h-4 w-4" />}
@@ -1261,12 +1250,6 @@ export default function PublicManageReservationClient({
                   />
                 </div>
 
-                <div className="mt-4 rounded-[1.05rem] border border-white/10 bg-black/18 p-4 text-sm leading-6 text-white/60">
-                  Questo link è personale e pensato per aiutarti a gestire la tua
-                  prenotazione in autonomia, con la stessa chiarezza che ti
-                  aspetti all’accoglienza.
-                </div>
-
                 <div className="mt-4 flex flex-wrap gap-2">
                   {waHref ? (
                     <UtilityButton href={waHref} tone="whatsapp">
@@ -1289,7 +1272,7 @@ export default function PublicManageReservationClient({
         </section>
 
         {loading ? (
-          <section className="mt-6">
+          <section className="mt-5 sm:mt-6">
             <div className={cn(panelClass(), "p-6")}>
               <FeedbackBanner kind="info">
                 <div className="flex items-center gap-3 text-white/82">
@@ -1300,7 +1283,7 @@ export default function PublicManageReservationClient({
             </div>
           </section>
         ) : error && !loadedOnce ? (
-          <section className="mt-6">
+          <section className="mt-5 sm:mt-6">
             <div className={cn(panelClass(), "p-6")}>
               <FeedbackBanner kind="error">
                 <div>
@@ -1315,13 +1298,13 @@ export default function PublicManageReservationClient({
         ) : reservation ? (
           <>
             {error ? (
-              <section className="mt-6">
+              <section className="mt-5 sm:mt-6">
                 <FeedbackBanner kind="error">{error}</FeedbackBanner>
               </section>
             ) : null}
 
             {alternatives.length > 0 ? (
-              <section className="mt-6">
+              <section className="mt-5 sm:mt-6">
                 <FeedbackBanner kind="warning">
                   <div>
                     <div className="font-semibold">
@@ -1351,27 +1334,27 @@ export default function PublicManageReservationClient({
             ) : null}
 
             {success ? (
-              <section className="mt-6">
+              <section className="mt-5 sm:mt-6">
                 <FeedbackBanner kind="success">{success}</FeedbackBanner>
               </section>
             ) : null}
 
-            <section className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1.34fr)_400px]">
-              <div className={cn(panelClass(), "p-5 sm:p-6")}>
-                <div className="flex flex-col gap-5 border-b border-white/10 pb-6">
+            <section className="mt-5 grid gap-5 xl:mt-6 xl:grid-cols-[minmax(0,1.34fr)_400px]">
+              <div className={cn(panelClass(), "p-4 sm:p-6")}>
+                <div className="flex flex-col gap-4 border-b border-white/10 pb-5 sm:gap-5 sm:pb-6">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/42">
                         Gestione prenotazione
                       </div>
-                      <h2 className="mt-2 text-[1.65rem] font-semibold tracking-tight text-white sm:text-[1.85rem]">
+                      <h2 className="mt-2 text-[1.45rem] font-semibold tracking-tight text-white sm:text-[1.85rem]">
                         {canModify
                           ? "Aggiorna i dettagli della tua visita"
                           : "Prenotazione non più modificabile"}
                       </h2>
-                      <p className="mt-2 max-w-2xl text-sm leading-7 text-white/56">
+                      <p className="mt-2 max-w-2xl text-sm leading-6 sm:leading-7 text-white/56">
                         {canModify
-                          ? "Puoi modificare i dati essenziali, verificare la disponibilità e confermare tutto in autonomia."
+                          ? "Modifica i dati essenziali e conferma quando sei pronto."
                           : "Questa prenotazione risulta già annullata oppure non è più disponibile alla modifica."}
                       </p>
                     </div>
@@ -1387,8 +1370,7 @@ export default function PublicManageReservationClient({
                         <Sparkles className="h-4 w-4" />
                         <span className="font-semibold">
                           Hai {changedCount} modifica
-                          {changedCount > 1 ? "he" : ""} pronta
-                          {changedCount > 1 ? "e" : ""} da salvare.
+                          {changedCount > 1 ? "he" : ""} da salvare.
                         </span>
                       </div>
 
@@ -1425,13 +1407,12 @@ export default function PublicManageReservationClient({
                     </div>
                   ) : (
                     <div className="rounded-[1.1rem] border border-white/10 bg-white/[0.03] p-4 text-sm leading-6 text-white/62">
-                      Nessuna modifica in sospeso. Puoi aggiornare i dettagli qui
-                      sotto quando vuoi.
+                      Nessuna modifica in sospeso.
                     </div>
                   )}
                 </div>
 
-                <div className="mt-7 grid gap-4 md:grid-cols-2">
+                <div className="mt-6 grid gap-4 md:grid-cols-2 sm:mt-7">
                   <div>
                     <label className={labelClass()}>Nome e cognome</label>
                     <div className="relative">
@@ -1493,7 +1474,7 @@ export default function PublicManageReservationClient({
                     {loadingAvailability ? (
                       <div className="flex h-12 items-center gap-2 rounded-[0.95rem] border border-white/10 bg-white/[0.035] px-3.5 text-sm text-white/52">
                         <Loader2 className="h-4 w-4 animate-spin" />
-                        Verifica disponibilità in corso...
+                        Verifica disponibilità...
                       </div>
                     ) : availability?.closed && !isSameSlotAsOriginal ? (
                       <div className="flex h-12 items-center rounded-[0.95rem] border border-orange-300/[0.12] bg-orange-300/[0.08] px-3.5 text-sm text-orange-100/90">
@@ -1590,7 +1571,7 @@ export default function PublicManageReservationClient({
                   <div>
                     <label className={labelClass()}>Totale ospiti</label>
                     <div className="flex h-12 items-center justify-between rounded-[1rem] border border-white/10 bg-white/[0.035] px-4 text-sm font-semibold text-white/92 transition duration-200 hover:bg-white/[0.045]">
-                      <span>Conferma finale</span>
+                      <span>Totale</span>
                       <span className="inline-flex min-w-[36px] items-center justify-center rounded-full bg-white/[0.06] px-3 py-1 text-sm text-white">
                         {formPax}
                       </span>
@@ -1676,7 +1657,7 @@ export default function PublicManageReservationClient({
                   </div>
                 ) : null}
 
-                <div className="mt-7 border-t border-white/10 pt-6">
+                <div className="mt-6 border-t border-white/10 pt-5 sm:mt-7 sm:pt-6">
                   <div className="mb-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/38">
                     Azioni finali
                   </div>
@@ -1690,7 +1671,7 @@ export default function PublicManageReservationClient({
                       {submitting ? (
                         <>
                           <Loader2 className="h-4 w-4 animate-spin" />
-                          Salvataggio in corso...
+                          Salvataggio...
                         </>
                       ) : (
                         <>
@@ -1722,28 +1703,23 @@ export default function PublicManageReservationClient({
                       Aggiorna dati
                     </PremiumActionButton>
                   </div>
-
-                  <p className="mt-3 text-xs leading-6 text-white/42">
-                    Controlla il riepilogo qui accanto prima di confermare le
-                    modifiche.
-                  </p>
                 </div>
               </div>
 
-              <div className="space-y-5">
-                <div className={cn(panelClass(), "p-5 sm:p-5")}>
+              <div className="space-y-4 sm:space-y-5">
+                <div className={cn(panelClass(), "p-4 sm:p-5")}>
                   <div className="flex items-center justify-between gap-3">
                     <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/42">
                       Riepilogo attuale
                     </div>
                     {hasPendingChanges ? (
                       <div className="rounded-full border border-amber-200/15 bg-amber-300/[0.08] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-50">
-                        Modifiche non salvate
+                        Non salvate
                       </div>
                     ) : null}
                   </div>
 
-                  <div className="mt-5 grid gap-3">
+                  <div className="mt-4 grid gap-3">
                     <SummaryCard
                       compact
                       icon={<CalendarDays className="h-4 w-4" />}
@@ -1776,91 +1752,124 @@ export default function PublicManageReservationClient({
                 </div>
 
                 {hasPendingChanges ? (
-                  <div className={cn(panelClass(), "p-5 sm:p-5")}>
-                    <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/42">
-                      Prima e dopo il salvataggio
-                    </div>
-
-                    <div className="mt-5 space-y-4">
-                      <div>
-                        <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/34">
-                          Adesso
-                        </div>
-                        <div className="grid gap-3">
-                          <CompareCard
-                            title="Data"
-                            icon={<CalendarDays className="h-4 w-4" />}
-                            value={summaryOriginalDate}
-                          />
-                          <CompareCard
-                            title="Orario"
-                            icon={<Clock3 className="h-4 w-4" />}
-                            value={reservation.time || "—"}
-                          />
-                          <CompareCard
-                            title="Ospiti"
-                            icon={<UserRound className="h-4 w-4" />}
-                            value={String(reservation.pax || "—")}
-                          />
-                          <CompareCard
-                            title="Area"
-                            icon={<MapPin className="h-4 w-4" />}
-                            value={summaryOriginalArea}
-                          />
-                        </div>
+                  <>
+                    <div className={cn(panelClass(), "p-4 sm:hidden")}>
+                      <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/42">
+                        Modifiche pronte
                       </div>
-
-                      <div className="flex justify-center">
-                        <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/58">
-                          Dopo conferma
-                          <ArrowRight className="h-3.5 w-3.5" />
-                        </div>
-                      </div>
-
-                      <div>
-                        <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-amber-50/70">
-                          Nuovo riepilogo
-                        </div>
-                        <div className="grid gap-3">
-                          <CompareCard
-                            tone="highlight"
-                            title="Data"
-                            icon={<CalendarDays className="h-4 w-4" />}
-                            value={summaryEditedDate}
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {hasDateChanged ? (
+                          <ChangePill
+                            label="Data"
+                            before={summaryOriginalDate}
+                            after={summaryEditedDate}
                           />
-                          <CompareCard
-                            tone="highlight"
-                            title="Orario"
-                            icon={<Clock3 className="h-4 w-4" />}
-                            value={formTime || "—"}
+                        ) : null}
+                        {hasTimeChanged ? (
+                          <ChangePill
+                            label="Orario"
+                            before={reservation.time || "—"}
+                            after={formTime || "—"}
                           />
-                          <CompareCard
-                            tone="highlight"
-                            title="Ospiti"
-                            icon={<UserRound className="h-4 w-4" />}
-                            value={String(formPax || "—")}
+                        ) : null}
+                        {hasPaxChanged ? (
+                          <ChangePill
+                            label="Ospiti"
+                            before={String(reservation.pax || "—")}
+                            after={String(formPax || "—")}
                           />
-                          <CompareCard
-                            tone="highlight"
-                            title="Area"
-                            icon={<MapPin className="h-4 w-4" />}
-                            value={summaryEditedArea}
+                        ) : null}
+                        {hasAreaChanged ? (
+                          <ChangePill
+                            label="Area"
+                            before={summaryOriginalArea}
+                            after={summaryEditedArea}
                           />
-                        </div>
+                        ) : null}
                       </div>
                     </div>
-                  </div>
+
+                    <div className={cn(panelClass(), "hidden p-5 sm:block")}>
+                      <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/42">
+                        Prima e dopo il salvataggio
+                      </div>
+
+                      <div className="mt-5 space-y-4">
+                        <div>
+                          <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/34">
+                            Adesso
+                          </div>
+                          <div className="grid gap-3">
+                            <CompareCard
+                              title="Data"
+                              icon={<CalendarDays className="h-4 w-4" />}
+                              value={summaryOriginalDate}
+                            />
+                            <CompareCard
+                              title="Orario"
+                              icon={<Clock3 className="h-4 w-4" />}
+                              value={reservation.time || "—"}
+                            />
+                            <CompareCard
+                              title="Ospiti"
+                              icon={<UserRound className="h-4 w-4" />}
+                              value={String(reservation.pax || "—")}
+                            />
+                            <CompareCard
+                              title="Area"
+                              icon={<MapPin className="h-4 w-4" />}
+                              value={summaryOriginalArea}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex justify-center">
+                          <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/58">
+                            Dopo conferma
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </div>
+                        </div>
+
+                        <div>
+                          <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-amber-50/70">
+                            Nuovo riepilogo
+                          </div>
+                          <div className="grid gap-3">
+                            <CompareCard
+                              tone="highlight"
+                              title="Data"
+                              icon={<CalendarDays className="h-4 w-4" />}
+                              value={summaryEditedDate}
+                            />
+                            <CompareCard
+                              tone="highlight"
+                              title="Orario"
+                              icon={<Clock3 className="h-4 w-4" />}
+                              value={formTime || "—"}
+                            />
+                            <CompareCard
+                              tone="highlight"
+                              title="Ospiti"
+                              icon={<UserRound className="h-4 w-4" />}
+                              value={String(formPax || "—")}
+                            />
+                            <CompareCard
+                              tone="highlight"
+                              title="Area"
+                              icon={<MapPin className="h-4 w-4" />}
+                              value={summaryEditedArea}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </>
                 ) : null}
 
-                <div className={cn(panelClass(), "p-5 sm:p-5")}>
+                <div className={cn(panelClass(), "p-4 sm:p-5")}>
                   <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/42">
-                    Contatti e strumenti utili
+                    Contatti utili
                   </div>
-
-                  <p className="mt-3 text-sm leading-7 text-white/58">
-                    Se preferisci, puoi contattare il locale direttamente per
-                    chiarire una modifica o ricevere assistenza.
-                  </p>
 
                   <div className="mt-4 flex flex-wrap gap-2">
                     {qrHref ? (
@@ -1870,7 +1879,7 @@ export default function PublicManageReservationClient({
                       <UtilityButton href={waHref} tone="whatsapp">
                         <span className="inline-flex items-center gap-2">
                           <MessageCircle className="h-3.5 w-3.5" />
-                          Scrivi su WhatsApp
+                          WhatsApp
                         </span>
                       </UtilityButton>
                     ) : null}
@@ -1891,67 +1900,45 @@ export default function PublicManageReservationClient({
                   ) : (
                     <div className="mt-4">
                       <FeedbackBanner kind="success">
-                        Questo link è personale e ti consente di gestire la tua
-                        prenotazione in modo riservato.
+                        Link personale e riservato.
                       </FeedbackBanner>
                     </div>
                   )}
                 </div>
 
                 {qrHref ? (
-                  <div className={cn(panelClass(), "overflow-hidden p-5 sm:p-5")}>
-                    <div className="relative">
-                      <div className="absolute inset-x-0 top-0 h-px bg-white/10" />
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/42">
-                          QR check-in
-                        </div>
-                        <div className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/54">
-                          Accesso rapido
-                        </div>
+                  <div className={cn(panelClass(), "overflow-hidden p-4 sm:p-5")}>
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/42">
+                        QR check-in
+                      </div>
+                      <div className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/54">
+                        Accesso rapido
                       </div>
                     </div>
 
-                    <div className="mt-3 text-xl font-semibold tracking-tight text-white">
-                      Tienilo pronto per l’arrivo
-                    </div>
-
-                    <p className="mt-2 text-sm leading-7 text-white/58">
-                      Puoi mostrarlo all’ingresso oppure aprirlo velocemente dal
-                      tuo telefono. È il modo più semplice per rendere
-                      l’accoglienza ancora più scorrevole.
+                    <p className="mt-3 text-sm leading-6 text-white/58">
+                      Tienilo pronto all’arrivo.
                     </p>
 
-                    <div className="mt-5 rounded-[1.2rem] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.02))] p-4">
-                      <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_220px] sm:items-center">
+                    <div className="mt-4 rounded-[1.15rem] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.02))] p-4">
+                      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_214px] sm:items-center">
                         <div>
                           <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/34">
                             Check-in prenotazione
                           </div>
-                          <div className="mt-2 text-lg font-semibold text-white">
-                            Presentalo al personale
+                          <div className="mt-2 text-base font-semibold text-white sm:text-lg">
+                            Mostralo al personale
                           </div>
-                          <p className="mt-2 text-sm leading-6 text-white/56">
-                            Il codice è collegato alla tua prenotazione e aiuta il
-                            locale a riconoscerti più rapidamente al tuo arrivo.
-                          </p>
 
                           <div className="mt-4 flex flex-wrap gap-2">
                             <UtilityButton href={qrHref}>Apri QR</UtilityButton>
-                            {waHref ? (
-                              <UtilityButton href={waHref} tone="whatsapp">
-                                <span className="inline-flex items-center gap-2">
-                                  <MessageCircle className="h-3.5 w-3.5" />
-                                  Contatta il locale
-                                </span>
-                              </UtilityButton>
-                            ) : null}
                           </div>
                         </div>
 
                         {reservation.qr_image_url ? (
                           <div className="text-center">
-                            <div className="relative mx-auto h-[214px] w-[214px] overflow-hidden rounded-[1.35rem] border border-white/10 bg-white p-3 shadow-[0_20px_44px_rgba(0,0,0,0.24)] transition duration-300 hover:-translate-y-[2px]">
+                            <div className="relative mx-auto h-[196px] w-[196px] overflow-hidden rounded-[1.25rem] border border-white/10 bg-white p-3 shadow-[0_20px_44px_rgba(0,0,0,0.24)] transition duration-300 hover:-translate-y-[2px] sm:h-[214px] sm:w-[214px]">
                               <div className="pointer-events-none absolute inset-[10px] rounded-[1rem] border border-black/5" />
                               <Image
                                 src={reservation.qr_image_url}
@@ -1975,12 +1962,24 @@ export default function PublicManageReservationClient({
       </main>
 
       <footer className="relative z-10 border-t border-white/8 bg-[#070b10]">
-        <div className="mx-auto flex max-w-[1160px] items-center justify-between px-4 py-5 sm:px-6">
-          <div className="text-[10px] uppercase tracking-[0.20em] text-white/26">
-            {new Date().getFullYear()}
+        <div className="mx-auto max-w-[1160px] px-4 py-5 sm:px-6">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="text-[10px] uppercase tracking-[0.20em] text-white/26">
+              {new Date().getFullYear()} • Powered by WEPAX
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4 text-[11px] text-white/46">
+              <Link href="/privacy" className="transition hover:text-white/80">
+                Privacy
+              </Link>
+              <Link href="/termini" className="transition hover:text-white/80">
+                Termini
+              </Link>
+            </div>
           </div>
-          <div className="text-[10px] uppercase tracking-[0.20em] text-white/26">
-            Powered by WEPAX
+
+          <div className="mt-3 text-[11px] leading-6 text-white/34">
+            Link personale per la gestione riservata della prenotazione.
           </div>
         </div>
       </footer>
