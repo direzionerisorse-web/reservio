@@ -1969,13 +1969,19 @@ export default function PublicManageReservationClient({
             </div>
 
             <div className="flex flex-wrap items-center gap-4 text-[11px] text-white/46">
-              <Link href="/privacy" className="transition hover:text-white/80">
-                Privacy
-              </Link>
-              <Link href="/termini" className="transition hover:text-white/80">
-                Termini
-              </Link>
-            </div>
+  <Link
+    href={`/r/${encodeURIComponent(slug)}/privacy`}
+    className="transition hover:text-white/80"
+  >
+    Privacy
+  </Link>
+  <Link
+    href={`/r/${encodeURIComponent(slug)}/termini`}
+    className="transition hover:text-white/80"
+  >
+    Termini
+  </Link>
+</div>
           </div>
 
           <div className="mt-3 text-[11px] leading-6 text-white/34">
