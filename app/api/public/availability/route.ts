@@ -1,4 +1,3 @@
-// app/api/public/availability/route.ts
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
@@ -146,7 +145,6 @@ async function fetchGlobalCapacity(
   sb: any,
   restaurantId: string,
 ): Promise<number | null> {
-  // 1) restaurant_settings.global_capacity
   try {
     const { data, error } = await sb
       .from("restaurant_settings")
@@ -160,7 +158,6 @@ async function fetchGlobalCapacity(
     }
   } catch {}
 
-  // 2) fallback: somma capienze tavoli
   try {
     const { data, error } = await sb
       .from("table_occupancy")
@@ -180,22 +177,27 @@ async function fetchGlobalCapacity(
 export async function GET(req: Request) {
   try {
     const sb = supabaseAdmin();
-    if (!sb)
+    if (!sb) {
       return NextResponse.json(
         { ok: false, error: "Missing SUPABASE env" },
         { status: 500 },
       );
+    }
 
     const { searchParams } = new URL(req.url);
     const slug = (searchParams.get("slug") || "").trim().toLowerCase();
     const date = (searchParams.get("date") || "").trim();
     const areaId = (searchParams.get("area_id") || "").trim();
+    const excludeReservationId =
+      (searchParams.get("exclude_reservation_id") || "").trim();
 
-    if (!slug || !date)
+    if (!slug || !date) {
       return NextResponse.json(
         { ok: false, error: "Missing slug/date" },
         { status: 400 },
       );
+    }
+
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
       return NextResponse.json(
         { ok: false, error: "Invalid date format" },
@@ -221,11 +223,12 @@ export async function GET(req: Request) {
 
     const timezone = r.timezone || "Europe/Rome";
     const wk = weekdayKey(date, timezone);
-    if (!wk)
+    if (!wk) {
       return NextResponse.json(
         { ok: false, error: "Invalid date" },
         { status: 400 },
       );
+    }
 
     const { data: closure, error: cErr } = await sb
       .from("restaurant_closures")
@@ -284,25 +287,23 @@ export async function GET(req: Request) {
       : 15;
 
     const areaCap = areaId ? await fetchAreaCapacity(sb, r.id, areaId) : null;
-    const baseCap = areaCap
-      ? Math.min(globalCapacity, areaCap)
-      : globalCapacity;
+    const baseCap = areaCap ? Math.min(globalCapacity, areaCap) : globalCapacity;
 
     const times = generateSlots(windows, step);
 
-    // occupazione per slot: supporto area_id o area
     let rows: any[] = [];
     try {
       let q = sb
         .from("reservations")
         .select(
-          "time,pax,adults,children,guests_adults,guests_children,status,area_id",
+          "id,time,pax,adults,children,guests_adults,guests_children,status,area_id",
         )
         .eq("restaurant_id", r.id)
         .eq("date", date)
         .neq("status", "cancelled")
         .neq("status", "canceled");
 
+      if (excludeReservationId) q = q.neq("id", excludeReservationId);
       if (areaId) q = q.eq("area_id", areaId);
 
       const { data, error } = await q;
@@ -312,13 +313,14 @@ export async function GET(req: Request) {
       let q2 = sb
         .from("reservations")
         .select(
-          "time,pax,adults,children,guests_adults,guests_children,status,area",
+          "id,time,pax,adults,children,guests_adults,guests_children,status,area",
         )
         .eq("restaurant_id", r.id)
         .eq("date", date)
         .neq("status", "cancelled")
         .neq("status", "canceled");
 
+      if (excludeReservationId) q2 = q2.neq("id", excludeReservationId);
       if (areaId) q2 = q2.eq("area", areaId);
 
       const { data, error } = await q2;
@@ -344,7 +346,7 @@ export async function GET(req: Request) {
 
     const slots = times.map((time) => {
       const windowCap = capacityForTime(windows, time, defaultSlotCap);
-      const capacity = Math.min(baseCap, windowCap); // ✅ globale/area non superabili
+      const capacity = Math.min(baseCap, windowCap);
 
       const used = usedByTime[time] || 0;
       const remaining = Math.max(0, capacity - used);

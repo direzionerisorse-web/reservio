@@ -43,6 +43,20 @@ type PublicAreasResponse = {
   error?: string;
 };
 
+type AvailabilitySlot = {
+  time: string;
+  remaining: number;
+  capacity: number;
+};
+
+type AvailabilityResponse = {
+  ok?: boolean;
+  date?: string;
+  closed?: boolean;
+  slots?: AvailabilitySlot[];
+  error?: string;
+};
+
 type ReservationInfo = {
   id: string;
   restaurant_id: string;
@@ -79,6 +93,30 @@ type LookupResponse = {
   error?: string;
 };
 
+type UpdateResponse = {
+  ok?: boolean;
+  reservation?: {
+    id: string;
+    restaurant_id: string;
+    name: string;
+    email?: string | null;
+    phone: string;
+    date: string;
+    time: string;
+    pax: number;
+    guests_adults?: number;
+    guests_children?: number;
+    area?: string | null;
+    area_display?: string | null;
+    status?: string;
+    special_requests?: string | null;
+    notes?: string | null;
+  };
+  alternatives?: string[];
+  error?: string;
+  code?: string;
+};
+
 function cn(...parts: Array<string | false | null | undefined>) {
   return parts.filter(Boolean).join(" ");
 }
@@ -105,7 +143,9 @@ function phoneForTel(raw: string) {
   return hasPlus ? `+${digits}` : digits;
 }
 
-function normalizePhoneForWhatsApp(phone: string | null | undefined): string | null {
+function normalizePhoneForWhatsApp(
+  phone: string | null | undefined,
+): string | null {
   const raw = safeOneLine(phone);
   if (!raw) return null;
 
@@ -239,7 +279,9 @@ function SummaryCard({
           <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
             {label}
           </div>
-          <div className="mt-1 text-sm font-semibold text-white">{value || "—"}</div>
+          <div className="mt-1 text-sm font-semibold text-white">
+            {value || "—"}
+          </div>
         </div>
       </div>
     </div>
@@ -298,12 +340,18 @@ export default function PublicManageReservationClient({
   const [areas, setAreas] = useState<PublicArea[]>([]);
   const [loadingAreas, setLoadingAreas] = useState(false);
 
+  const [availability, setAvailability] = useState<AvailabilityResponse | null>(
+    null,
+  );
+  const [loadingAvailability, setLoadingAvailability] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [loadedOnce, setLoadedOnce] = useState(false);
+  const [alternatives, setAlternatives] = useState<string[]>([]);
 
   const [formName, setFormName] = useState("");
   const [formPhone, setFormPhone] = useState("");
@@ -318,7 +366,8 @@ export default function PublicManageReservationClient({
   const [formSpecialRequests, setFormSpecialRequests] = useState("");
   const [formNotes, setFormNotes] = useState("");
 
-  const [confirmCancelOpen, setConfirmCancelOpen] = useState(initialCancelMode);
+  const [confirmCancelOpen, setConfirmCancelOpen] =
+    useState(initialCancelMode);
 
   const visibleAreas = useMemo(() => areas.filter(isPublicArea), [areas]);
 
@@ -344,8 +393,45 @@ export default function PublicManageReservationClient({
   }, [restaurant?.email]);
 
   const qrHref = useMemo(() => {
-    return safeOneLine(reservation?.qr_image_url) || safeOneLine(reservation?.qr_url);
+    return (
+      safeOneLine(reservation?.qr_image_url) || safeOneLine(reservation?.qr_url)
+    );
   }, [reservation?.qr_image_url, reservation?.qr_url]);
+
+  const selectedSlot = useMemo(() => {
+    if (!availability?.slots?.length || !formTime) return null;
+    return availability.slots.find((s) => s.time === formTime) || null;
+  }, [availability?.slots, formTime]);
+
+  const currentReservationSlotKey = useMemo(() => {
+    if (!reservation?.date || !reservation?.time) return "";
+    return `${reservation.date}__${reservation.time}`;
+  }, [reservation?.date, reservation?.time]);
+
+  const editedSlotKey = useMemo(() => {
+    if (!formDate || !formTime) return "";
+    return `${formDate}__${formTime}`;
+  }, [formDate, formTime]);
+
+  const isSameSlotAsOriginal =
+    currentReservationSlotKey &&
+    editedSlotKey &&
+    currentReservationSlotKey === editedSlotKey;
+
+  const canUseSelectedSlot = useMemo(() => {
+    if (!formDate || !formTime) return false;
+    if (isSameSlotAsOriginal) return true;
+    if (availability?.closed) return false;
+    if (!selectedSlot) return false;
+    return selectedSlot.remaining >= formPax;
+  }, [
+    formDate,
+    formTime,
+    formPax,
+    isSameSlotAsOriginal,
+    availability?.closed,
+    selectedSlot,
+  ]);
 
   async function loadAreas() {
     try {
@@ -356,12 +442,46 @@ export default function PublicManageReservationClient({
       );
       const json = (await readJsonSafe(res)) as PublicAreasResponse | null;
       if (!res.ok) throw new Error(json?.error || "Errore caricamento aree");
-      setAreas(Array.isArray(json?.areas) ? json!.areas! : []);
+      setAreas(Array.isArray(json?.areas) ? json.areas : []);
     } catch (e) {
       console.error(e);
       setAreas([]);
     } finally {
       setLoadingAreas(false);
+    }
+  }
+
+  async function loadAvailability(args?: { preserveTime?: boolean }) {
+    try {
+      if (!formDate) return;
+
+      setLoadingAvailability(true);
+      setAlternatives([]);
+
+      const params = new URLSearchParams();
+      params.set("slug", slug);
+      params.set("date", formDate);
+      if (formAreaId) params.set("area_id", formAreaId);
+
+      const res = await fetch(`/api/public/availability?${params.toString()}`, {
+        cache: "no-store",
+      });
+      const json = (await readJsonSafe(res)) as AvailabilityResponse | null;
+      if (!res.ok) throw new Error(json?.error || "Errore disponibilità");
+
+      setAvailability(json);
+
+      if (!args?.preserveTime && formTime) {
+        const stillExists = (json?.slots || []).some((s) => s.time === formTime);
+        if (!stillExists && !isSameSlotAsOriginal) {
+          setFormTime("");
+        }
+      }
+    } catch (e: any) {
+      console.error(e);
+      setAvailability(null);
+    } finally {
+      setLoadingAvailability(false);
     }
   }
 
@@ -457,6 +577,18 @@ export default function PublicManageReservationClient({
     }
   }, [visibleAreas, formAreaId]);
 
+  useEffect(() => {
+    if (!loadedOnce || !formDate) return;
+    void loadAvailability({ preserveTime: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadedOnce, formDate, formAreaId]);
+
+  useEffect(() => {
+    if (!loadedOnce || !formDate) return;
+    void loadAvailability({ preserveTime: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formPax]);
+
   const statusLabel = useMemo(() => {
     const s = safeOneLine(reservation?.status).toLowerCase();
     if (s === "cancelled") return "Annullata";
@@ -466,8 +598,12 @@ export default function PublicManageReservationClient({
     return "Confermata";
   }, [reservation?.status]);
 
-  const canModify = Boolean(reservation?.can_modify && reservation?.status !== "cancelled");
-  const canCancel = Boolean(reservation?.can_cancel && reservation?.status !== "cancelled");
+  const canModify = Boolean(
+    reservation?.can_modify && reservation?.status !== "cancelled",
+  );
+  const canCancel = Boolean(
+    reservation?.can_cancel && reservation?.status !== "cancelled",
+  );
 
   const handleUpdate = async () => {
     try {
@@ -476,16 +612,23 @@ export default function PublicManageReservationClient({
       setSubmitting(true);
       setError("");
       setSuccess("");
+      setAlternatives([]);
 
       if (!formName.trim() || !formPhone.trim() || !formDate || !formTime) {
         setError("Compila i campi obbligatori.");
         return;
       }
 
-      const areaPayload =
-        formAreaId ||
-        formAreaLabel ||
-        null;
+      if (!canUseSelectedSlot) {
+        setError(
+          availability?.closed
+            ? "Il locale risulta chiuso per la data selezionata."
+            : "L'orario selezionato non è più disponibile per il numero di persone indicato.",
+        );
+        return;
+      }
+
+      const areaPayload = formAreaId || formAreaLabel || null;
 
       const res = await fetch(
         `/api/public/reservations/manage/${encodeURIComponent(token)}/update`,
@@ -509,13 +652,21 @@ export default function PublicManageReservationClient({
         },
       );
 
-      const json = await readJsonSafe(res);
-      if (!res.ok || !(json as any)?.ok) {
-        throw new Error((json as any)?.error || "Errore aggiornamento prenotazione");
+      const json = (await readJsonSafe(res)) as UpdateResponse | null;
+      if (!res.ok || !json?.ok) {
+        const nextAlternatives = Array.isArray(json?.alternatives)
+          ? json!.alternatives!
+          : [];
+        setAlternatives(nextAlternatives);
+
+        throw new Error(
+          json?.error || "Errore aggiornamento prenotazione",
+        );
       }
 
       setSuccess("Prenotazione aggiornata correttamente.");
       await loadReservation();
+      await loadAvailability({ preserveTime: true });
     } catch (e: any) {
       console.error(e);
       setError(e?.message || "Errore aggiornamento prenotazione");
@@ -738,6 +889,31 @@ export default function PublicManageReservationClient({
               </section>
             ) : null}
 
+            {alternatives.length > 0 ? (
+              <section className="mt-5">
+                <div className="rounded-[0.95rem] border border-amber-300/[0.15] bg-amber-400/[0.08] p-4 text-sm text-amber-50">
+                  <div className="font-semibold">
+                    Ti suggerisco questi orari alternativi
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {alternatives.map((alt) => (
+                      <button
+                        key={alt}
+                        type="button"
+                        onClick={() => {
+                          setFormTime(alt);
+                          setError("");
+                        }}
+                        className="inline-flex h-9 items-center justify-center rounded-full border border-amber-200/20 bg-white/10 px-3.5 text-xs font-semibold text-white transition hover:bg-white/15"
+                      >
+                        {alt}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </section>
+            ) : null}
+
             {success ? (
               <section className="mt-5">
                 <div className="flex gap-3 rounded-[0.95rem] border border-emerald-300/[0.15] bg-emerald-400/[0.08] p-4 text-sm text-emerald-50">
@@ -828,16 +1004,49 @@ export default function PublicManageReservationClient({
 
                   <div>
                     <label className={labelClass()}>Orario</label>
-                    <div className="relative">
-                      <Clock3 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/34" />
-                      <input
-                        type="time"
+                    {loadingAvailability ? (
+                      <div className="flex h-12 items-center gap-2 rounded-[0.85rem] border border-white/10 bg-white/[0.035] px-3.5 text-sm text-white/52">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Verifica disponibilità...
+                      </div>
+                    ) : availability?.closed && !isSameSlotAsOriginal ? (
+                      <div className="flex h-12 items-center rounded-[0.85rem] border border-orange-300/[0.12] bg-orange-300/[0.08] px-3.5 text-sm text-orange-100/90">
+                        Locale chiuso per questa data
+                      </div>
+                    ) : (
+                      <select
                         value={formTime}
-                        onChange={(e) => setFormTime(e.target.value)}
-                        className={cn(inputClass(), "pl-10")}
+                        onChange={(e) => {
+                          setFormTime(e.target.value);
+                          setError("");
+                          setAlternatives([]);
+                        }}
+                        className={selectClass()}
                         disabled={!canModify || submitting}
-                      />
-                    </div>
+                      >
+                        <option value="">Seleziona orario</option>
+                        {isSameSlotAsOriginal && reservation?.time ? (
+                          <option value={reservation.time}>
+                            {reservation.time} · orario attuale
+                          </option>
+                        ) : null}
+                        {(availability?.slots || []).map((slot) => {
+                          const disabled = slot.remaining < formPax;
+                          return (
+                            <option
+                              key={slot.time}
+                              value={slot.time}
+                              disabled={disabled}
+                            >
+                              {slot.time} ·{" "}
+                              {slot.remaining > 0
+                                ? `${slot.remaining}/${slot.capacity} posti rimasti`
+                                : "Completo"}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    )}
                   </div>
 
                   <div>
@@ -848,7 +1057,10 @@ export default function PublicManageReservationClient({
                       value={formAdults}
                       onChange={(e) => setFormAdults(e.target.value)}
                       onBlur={() => {
-                        const normalized = Math.max(1, parseGuestInput(formAdults, 1));
+                        const normalized = Math.max(
+                          1,
+                          parseGuestInput(formAdults, 1),
+                        );
                         setFormAdults(String(normalized));
                       }}
                       className={inputClass()}
@@ -864,7 +1076,10 @@ export default function PublicManageReservationClient({
                       value={formChildren}
                       onChange={(e) => setFormChildren(e.target.value)}
                       onBlur={() => {
-                        const normalized = Math.max(0, parseGuestInput(formChildren, 0));
+                        const normalized = Math.max(
+                          0,
+                          parseGuestInput(formChildren, 0),
+                        );
                         setFormChildren(String(normalized));
                       }}
                       className={inputClass()}
@@ -894,6 +1109,8 @@ export default function PublicManageReservationClient({
                           setFormAreaId(nextId);
                           const found = visibleAreas.find((a) => a.id === nextId);
                           setFormAreaLabel(found?.name || "");
+                          setError("");
+                          setAlternatives([]);
                         }}
                         className={selectClass()}
                         disabled={!canModify || submitting}
@@ -944,14 +1161,26 @@ export default function PublicManageReservationClient({
                   </div>
                 </div>
 
+                {!isSameSlotAsOriginal && selectedSlot ? (
+                  <div className="mt-4 rounded-[0.95rem] border border-white/10 bg-white/[0.03] p-4 text-sm text-white/72">
+                    <div className="font-semibold text-white">
+                      Disponibilità orario selezionato
+                    </div>
+                    <div className="mt-1">
+                      {selectedSlot.time}: {selectedSlot.remaining}/
+                      {selectedSlot.capacity} posti rimasti
+                    </div>
+                  </div>
+                ) : null}
+
                 <div className="mt-6 flex flex-col gap-3 border-t border-white/10 pt-5 sm:flex-row">
                   <button
                     type="button"
                     onClick={handleUpdate}
-                    disabled={!canModify || submitting}
+                    disabled={!canModify || submitting || !canUseSelectedSlot}
                     className={cn(
                       "inline-flex h-12 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition",
-                      canModify && !submitting
+                      canModify && !submitting && canUseSelectedSlot
                         ? "bg-white text-[#09101c] hover:brightness-105"
                         : "cursor-not-allowed border border-white/8 bg-white/[0.05] text-white/42",
                     )}
@@ -986,7 +1215,10 @@ export default function PublicManageReservationClient({
 
                   <button
                     type="button"
-                    onClick={loadReservation}
+                    onClick={async () => {
+                      await loadReservation();
+                      await loadAvailability({ preserveTime: true });
+                    }}
                     disabled={submitting}
                     className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-5 text-sm font-semibold text-white/86 transition hover:bg-white/[0.09]"
                   >
@@ -1059,7 +1291,10 @@ export default function PublicManageReservationClient({
                   ) : (
                     <div className="mt-4 flex gap-3 rounded-[0.95rem] border border-emerald-300/[0.15] bg-emerald-400/[0.08] p-4 text-sm text-emerald-50">
                       <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-                      <span>Questo link è personale e ti permette di gestire la tua prenotazione.</span>
+                      <span>
+                        Questo link è personale e ti permette di gestire la tua
+                        prenotazione.
+                      </span>
                     </div>
                   )}
                 </div>

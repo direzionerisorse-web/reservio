@@ -1,10 +1,16 @@
-// app/api/public/reservations/manage/[token]/update/route.ts
-
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+type OperatingWindow = { start: string; end: string; cap?: number | null };
+type OperatingHours = Partial<
+  Record<
+    "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun",
+    OperatingWindow[]
+  >
+>;
 
 function jsonError(message: string, status = 400, extra?: any) {
   return NextResponse.json({ ok: false, error: message, ...extra }, { status });
@@ -121,6 +127,93 @@ function normalizeLookupText(input: unknown): string {
 
 function compactLookupText(input: unknown): string {
   return normalizeLookupText(input).replace(/\s+/g, "");
+}
+
+function parseTimeToMinutes(hhmm: string): number | null {
+  const m = /^(\d{2}):(\d{2})$/.exec((hhmm || "").trim());
+  if (!m) return null;
+  const hh = Number(m[1]);
+  const mm = Number(m[2]);
+  if (!Number.isFinite(hh) || !Number.isFinite(mm)) return null;
+  if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
+  return hh * 60 + mm;
+}
+
+function weekdayKey(
+  dateISO: string,
+  timeZone: string,
+): { key: keyof OperatingHours; idx: number } | null {
+  const d = new Date(`${dateISO}T12:00:00.000Z`);
+  if (Number.isNaN(d.getTime())) return null;
+
+  const w = new Intl.DateTimeFormat("en-US", {
+    weekday: "short",
+    timeZone,
+  }).format(d);
+  const map: Record<string, { key: keyof OperatingHours; idx: number }> = {
+    Sun: { key: "sun", idx: 0 },
+    Mon: { key: "mon", idx: 1 },
+    Tue: { key: "tue", idx: 2 },
+    Wed: { key: "wed", idx: 3 },
+    Thu: { key: "thu", idx: 4 },
+    Fri: { key: "fri", idx: 5 },
+    Sat: { key: "sat", idx: 6 },
+  };
+  return map[w] || null;
+}
+
+function generateSlots(windows: OperatingWindow[], step: number): string[] {
+  const out: string[] = [];
+  const safeStep = Math.max(5, Math.min(120, Math.trunc(step || 15)));
+
+  for (const w of windows || []) {
+    const s = parseTimeToMinutes(w.start);
+    const e = parseTimeToMinutes(w.end);
+    if (s === null || e === null) continue;
+    if (e <= s) continue;
+
+    for (let cur = s; cur < e; cur += safeStep) {
+      const hh = String(Math.floor(cur / 60)).padStart(2, "0");
+      const mm = String(cur % 60).padStart(2, "0");
+      out.push(`${hh}:${mm}`);
+    }
+  }
+
+  return Array.from(new Set(out)).sort();
+}
+
+function capacityForTime(
+  windows: OperatingWindow[],
+  timeHHMM: string,
+  defaultSlotCap: number,
+): number {
+  const m = parseTimeToMinutes(timeHHMM);
+  if (m === null) return defaultSlotCap;
+
+  for (const w of windows || []) {
+    const s = parseTimeToMinutes(w.start);
+    const e = parseTimeToMinutes(w.end);
+    if (s === null || e === null) continue;
+    if (e <= s) continue;
+    if (m >= s && m < e) {
+      const cap = Number(w.cap);
+      return Number.isFinite(cap) && cap > 0 ? Math.trunc(cap) : defaultSlotCap;
+    }
+  }
+  return defaultSlotCap;
+}
+
+function parseReservationPax(row: any): number {
+  const pax = Number(row?.pax);
+  if (Number.isFinite(pax) && pax > 0) return Math.round(pax);
+
+  const adults = Number(row?.adults ?? row?.guests_adults ?? 0);
+  const children = Number(row?.children ?? row?.guests_children ?? 0);
+  const sum =
+    (Number.isFinite(adults) ? adults : 0) +
+    (Number.isFinite(children) ? children : 0);
+
+  return sum > 0 ? Math.round(sum) : 0;
 }
 
 type RestaurantAreaRow = {
@@ -361,6 +454,239 @@ async function resolveAreaForRestaurant(args: {
   };
 }
 
+async function fetchAreaCapacity(
+  sb: NonNullable<ReturnType<typeof supabaseAdmin>>,
+  restaurantId: string,
+  areaId: string,
+): Promise<number | null> {
+  try {
+    const { data, error } = await sb
+      .from("table_occupancy")
+      .select("capacity")
+      .eq("restaurant_id", restaurantId)
+      .eq("area_id", areaId);
+
+    if (error) throw error;
+    const sum = (data || []).reduce(
+      (acc: number, r: any) => acc + Math.max(0, Number(r?.capacity) || 0),
+      0,
+    );
+    return sum > 0 ? sum : null;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchGlobalCapacity(
+  sb: NonNullable<ReturnType<typeof supabaseAdmin>>,
+  restaurantId: string,
+): Promise<number | null> {
+  try {
+    const { data, error } = await sb
+      .from("restaurant_settings")
+      .select("global_capacity")
+      .eq("restaurant_id", restaurantId)
+      .maybeSingle();
+
+    if (!error && data) {
+      const gc = Number((data as any).global_capacity);
+      if (Number.isFinite(gc) && gc > 0) return Math.trunc(gc);
+    }
+  } catch {}
+
+  try {
+    const { data, error } = await sb
+      .from("table_occupancy")
+      .select("capacity")
+      .eq("restaurant_id", restaurantId);
+
+    if (error) throw error;
+    const sum = (data || []).reduce(
+      (acc: number, r: any) => acc + Math.max(0, Number(r?.capacity) || 0),
+      0,
+    );
+    return sum > 0 ? sum : null;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchReservationRowsForAvailability(args: {
+  sb: NonNullable<ReturnType<typeof supabaseAdmin>>;
+  restaurantId: string;
+  date: string;
+  reservationIdToExclude: string;
+  areaId?: string | null;
+}): Promise<any[]> {
+  const { sb, restaurantId, date, reservationIdToExclude, areaId } = args;
+
+  try {
+    let q = sb
+      .from("reservations")
+      .select(
+        "id,time,pax,adults,children,guests_adults,guests_children,status,area_id",
+      )
+      .eq("restaurant_id", restaurantId)
+      .eq("date", date)
+      .neq("status", "cancelled")
+      .neq("status", "canceled")
+      .neq("id", reservationIdToExclude);
+
+    if (areaId) q = q.eq("area_id", areaId);
+
+    const { data, error } = await q;
+    if (error) throw error;
+    return data || [];
+  } catch {
+    let q2 = sb
+      .from("reservations")
+      .select(
+        "id,time,pax,adults,children,guests_adults,guests_children,status,area",
+      )
+      .eq("restaurant_id", restaurantId)
+      .eq("date", date)
+      .neq("status", "cancelled")
+      .neq("status", "canceled")
+      .neq("id", reservationIdToExclude);
+
+    if (areaId) q2 = q2.eq("area", areaId);
+
+    const { data, error } = await q2;
+    if (error) throw error;
+    return data || [];
+  }
+}
+
+async function computeAvailabilityForUpdate(args: {
+  sb: NonNullable<ReturnType<typeof supabaseAdmin>>;
+  restaurant: any;
+  restaurantId: string;
+  reservationIdToExclude: string;
+  date: string;
+  time: string;
+  pax: number;
+  areaId?: string | null;
+}): Promise<{
+  ok: boolean;
+  closed?: boolean;
+  reason?: string;
+  alternatives: string[];
+}> {
+  const {
+    sb,
+    restaurant,
+    restaurantId,
+    reservationIdToExclude,
+    date,
+    time,
+    pax,
+    areaId,
+  } = args;
+
+  const timezone = restaurant?.timezone || "Europe/Rome";
+  const wk = weekdayKey(date, timezone);
+  if (!wk) {
+    return {
+      ok: false,
+      reason: "Data non valida",
+      alternatives: [],
+    };
+  }
+
+  let isSpecialClosed = false;
+try {
+  const { data: closure } = await sb
+    .from("restaurant_closures")
+    .select("date")
+    .eq("restaurant_id", restaurantId)
+    .eq("date", date)
+    .maybeSingle();
+
+  isSpecialClosed = !!closure;
+} catch {
+  // fallback fail-closed soft: lasciamo false
+}
+
+  const closedWeekdays: number[] = Array.isArray(restaurant?.closed_weekdays)
+    ? restaurant.closed_weekdays
+    : [];
+  const isWeeklyClosed = closedWeekdays.includes(wk.idx);
+
+  const op: OperatingHours = (restaurant?.operating_hours as any) || {};
+  const windows = Array.isArray(op[wk.key]) ? (op[wk.key] as OperatingWindow[]) : [];
+
+  if (isWeeklyClosed || isSpecialClosed || windows.length === 0) {
+    return {
+      ok: false,
+      closed: true,
+      reason: "Locale chiuso per la data selezionata",
+      alternatives: [],
+    };
+  }
+
+  const globalCapacity = (await fetchGlobalCapacity(sb, restaurantId)) ?? 200;
+  const defaultSlotCap =
+    Number.isFinite(Number(restaurant?.capacity_per_slot)) &&
+    Number(restaurant?.capacity_per_slot) > 0
+      ? Math.trunc(Number(restaurant.capacity_per_slot))
+      : globalCapacity;
+
+  const step =
+    Number.isFinite(Number(restaurant?.slot_step_minutes)) &&
+    Number(restaurant?.slot_step_minutes) > 0
+      ? Math.trunc(Number(restaurant.slot_step_minutes))
+      : 15;
+
+  const areaCap = areaId ? await fetchAreaCapacity(sb, restaurantId, areaId) : null;
+  const baseCap = areaCap ? Math.min(globalCapacity, areaCap) : globalCapacity;
+
+  const rows = await fetchReservationRowsForAvailability({
+    sb,
+    restaurantId,
+    date,
+    reservationIdToExclude,
+    areaId,
+  });
+
+  const usedByTime: Record<string, number> = {};
+  for (const row of rows) {
+    const key = safeOneLine(row?.time).slice(0, 5);
+    if (!/^\d{2}:\d{2}$/.test(key)) continue;
+    usedByTime[key] = (usedByTime[key] || 0) + parseReservationPax(row);
+  }
+
+  const targetWindowCap = capacityForTime(windows, time, defaultSlotCap);
+  const targetCapacity = Math.min(baseCap, targetWindowCap);
+  const targetUsed = usedByTime[time] || 0;
+  const targetRemaining = Math.max(0, targetCapacity - targetUsed);
+
+  const times = generateSlots(windows, step);
+  const alternatives = times
+    .filter((slotTime) => slotTime !== time)
+    .filter((slotTime) => {
+      const slotWindowCap = capacityForTime(windows, slotTime, defaultSlotCap);
+      const slotCapacity = Math.min(baseCap, slotWindowCap);
+      const used = usedByTime[slotTime] || 0;
+      const remaining = Math.max(0, slotCapacity - used);
+      return remaining >= pax;
+    })
+    .slice(0, 5);
+
+  if (targetRemaining < pax) {
+    return {
+      ok: false,
+      reason:
+        "L'orario selezionato non è più disponibile per il numero di persone indicato",
+      alternatives,
+    };
+  }
+
+  return {
+    ok: true,
+    alternatives,
+  };
+}
+
 export async function POST(
   request: NextRequest,
   context: { params: Promise<{ token: string }> },
@@ -394,7 +720,9 @@ export async function POST(
 
     const { data: restaurant, error: restErr } = await sb
       .from("restaurants")
-      .select("id, slug, name, public_enabled")
+      .select(
+        "id, slug, name, public_enabled, timezone, capacity_per_slot, slot_step_minutes, operating_hours, closed_weekdays",
+      )
       .eq("slug", slug)
       .maybeSingle();
 
@@ -480,27 +808,59 @@ export async function POST(
     }
 
     let resolvedAreaId: string | null = null;
-    let resolvedAreaName: string | null = null;
-    let areaMatchedBy: "id" | "exact_name" | "alias" | null = null;
+let areaResolutionMeta: {
+  input: string;
+  resolved_area_id: string | null;
+  resolved_area_name: string | null;
+  matched_by: "id" | "exact_name" | "alias" | null;
+} | null = null;
 
-    if (areaInput) {
-      const areaResolved = await resolveAreaForRestaurant({
-        sb,
-        restaurantId,
-        areaInput,
-      });
+if (areaInput) {
+  const areaResolved = await resolveAreaForRestaurant({
+    sb,
+    restaurantId,
+    areaInput,
+  });
 
-      if (!areaResolved.ok) {
-        return jsonError(areaResolved.message, 400, {
-          code: areaResolved.code,
-          availableAreas: areaResolved.availableAreas ?? [],
-          candidates: areaResolved.candidates ?? [],
-        });
-      }
+  if (!areaResolved.ok) {
+    return jsonError(areaResolved.message, 400, {
+      code: areaResolved.code,
+      availableAreas: areaResolved.availableAreas ?? [],
+      candidates: areaResolved.candidates ?? [],
+    });
+  }
 
-      resolvedAreaId = areaResolved.areaId;
-      resolvedAreaName = areaResolved.areaName;
-      areaMatchedBy = areaResolved.matchedBy;
+  resolvedAreaId = areaResolved.areaId;
+  areaResolutionMeta = {
+    input: areaInput,
+    resolved_area_id: areaResolved.areaId,
+    resolved_area_name: areaResolved.areaName,
+    matched_by: areaResolved.matchedBy,
+  };
+}
+
+    const availabilityCheck = await computeAvailabilityForUpdate({
+      sb,
+      restaurant,
+      restaurantId,
+      reservationIdToExclude: safeOneLine(match.id),
+      date,
+      time,
+      pax,
+      areaId: resolvedAreaId,
+    });
+
+    if (!availabilityCheck.ok) {
+      return jsonError(
+        availabilityCheck.reason || "Disponibilità non valida",
+        409,
+        {
+          code: availabilityCheck.closed
+            ? "restaurant_closed"
+            : "slot_unavailable",
+          alternatives: availabilityCheck.alternatives,
+        },
+      );
     }
 
     const existingMeta = parseMeta(match.meta);
@@ -509,14 +869,7 @@ export async function POST(
       customer_manage_last_action: "update",
       customer_manage_last_action_at: new Date().toISOString(),
       customer_updated_via: "public_manage_link",
-      area_resolution: areaInput
-        ? {
-            input: areaInput,
-            resolved_area_id: resolvedAreaId,
-            resolved_area_name: resolvedAreaName,
-            matched_by: areaMatchedBy,
-          }
-        : null,
+      area_resolution: areaResolutionMeta,
     };
 
     const updatePayload: any = {
@@ -546,9 +899,13 @@ export async function POST(
       .single();
 
     if (updErr) {
-      return jsonError(updErr.message || "Errore aggiornamento prenotazione", 500, {
-        code: updErr.code,
-      });
+      return jsonError(
+        updErr.message || "Errore aggiornamento prenotazione",
+        500,
+        {
+          code: updErr.code,
+        },
+      );
     }
 
     return NextResponse.json(
@@ -566,10 +923,15 @@ export async function POST(
           guests_adults: Number(updated.guests_adults) || 0,
           guests_children: Number(updated.guests_children) || 0,
           area: asString(updated.area),
+          area_display:
+  safeOneLine(
+    parseMeta(updated.meta)?.area_resolution?.resolved_area_name || "",
+  ) || safeOneLine(areaResolutionMeta?.resolved_area_name || ""),
           status: normalizeStatus(updated.status),
           special_requests: asString(updated.special_requests),
           notes: asString(updated.notes),
         },
+        alternatives: availabilityCheck.alternatives,
       },
       {
         status: 200,
