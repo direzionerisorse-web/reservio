@@ -257,15 +257,15 @@ function panelClass() {
 }
 
 function inputClass() {
-  return "h-12 w-full rounded-[0.85rem] border border-white/10 bg-white/[0.035] px-3.5 text-[14px] text-white/92 outline-none transition placeholder:text-white/30 focus:border-white/22 focus:bg-white/[0.055]";
+  return "h-12 w-full rounded-[0.85rem] border border-white/10 bg-white/[0.035] px-3.5 text-[14px] text-white/92 outline-none transition duration-200 placeholder:text-white/30 focus:border-white/22 focus:bg-white/[0.055]";
 }
 
 function selectClass() {
-  return "h-12 w-full rounded-[0.85rem] border border-white/10 bg-[#0b1017] px-3.5 text-[14px] text-white/92 outline-none transition focus:border-white/22 focus:bg-[#0f1620]";
+  return "h-12 w-full rounded-[0.85rem] border border-white/10 bg-[#0b1017] px-3.5 text-[14px] text-white/92 outline-none transition duration-200 focus:border-white/22 focus:bg-[#0f1620]";
 }
 
 function textareaClass() {
-  return "w-full resize-none rounded-[0.85rem] border border-white/10 bg-white/[0.035] px-3.5 py-3 text-[14px] text-white/92 outline-none transition placeholder:text-white/30 focus:border-white/22 focus:bg-white/[0.055]";
+  return "w-full resize-none rounded-[0.85rem] border border-white/10 bg-white/[0.035] px-3.5 py-3 text-[14px] text-white/92 outline-none transition duration-200 placeholder:text-white/30 focus:border-white/22 focus:bg-white/[0.055]";
 }
 
 function labelClass() {
@@ -288,11 +288,11 @@ function SummaryCard({
   return (
     <div
       className={cn(
-        "rounded-[1rem] border transition",
+        "rounded-[1rem] border transition duration-200 hover:-translate-y-[1px]",
         compact ? "p-3.5" : "p-4",
         highlight
           ? "border-amber-300/18 bg-amber-300/[0.08]"
-          : "border-white/10 bg-white/[0.035]",
+          : "border-white/10 bg-white/[0.035] hover:bg-white/[0.05]",
       )}
     >
       <div className="flex items-center gap-3">
@@ -333,7 +333,7 @@ function UtilityButton({
       target={href.startsWith("http") ? "_blank" : undefined}
       rel={href.startsWith("http") ? "noopener noreferrer" : undefined}
       className={cn(
-        "inline-flex min-h-10 items-center justify-center rounded-full px-4 text-xs font-semibold transition",
+        "inline-flex min-h-10 items-center justify-center rounded-full px-4 text-xs font-semibold transition duration-200 hover:-translate-y-[1px]",
         tone === "danger"
           ? "border border-rose-300/20 bg-rose-400/[0.08] text-rose-100 hover:bg-rose-400/[0.14]"
           : tone === "whatsapp"
@@ -343,6 +343,42 @@ function UtilityButton({
     >
       {children}
     </a>
+  );
+}
+
+function PremiumActionButton({
+  children,
+  tone = "primary",
+  onClick,
+  disabled,
+  minWidthClass = "sm:min-w-[190px]",
+}: {
+  children: ReactNode;
+  tone?: "primary" | "secondary" | "danger";
+  onClick?: () => void | Promise<void>;
+  disabled?: boolean;
+  minWidthClass?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={cn(
+        "inline-flex h-12 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition duration-200",
+        "shadow-[0_10px_30px_rgba(0,0,0,0.18)] hover:-translate-y-[1px]",
+        minWidthClass,
+        disabled
+          ? "cursor-not-allowed border border-white/8 bg-white/[0.05] text-white/42 shadow-none"
+          : tone === "primary"
+            ? "border border-white/20 bg-white text-[#09101c] hover:brightness-105"
+            : tone === "danger"
+              ? "border border-rose-300/20 bg-rose-400/[0.08] text-rose-100 hover:bg-rose-400/[0.14]"
+              : "border border-white/10 bg-white/[0.05] text-white/86 hover:bg-white/[0.09]",
+      )}
+    >
+      {children}
+    </button>
   );
 }
 
@@ -356,7 +392,7 @@ function ChangePill({
   after: string;
 }) {
   return (
-    <div className="rounded-full border border-amber-200/15 bg-amber-300/[0.08] px-3 py-2 text-xs text-amber-50">
+    <div className="rounded-full border border-amber-200/15 bg-amber-300/[0.08] px-3 py-2 text-xs text-amber-50 transition duration-200 hover:bg-amber-300/[0.12]">
       <span className="font-semibold">{label}:</span>{" "}
       <span className="text-amber-50/70">{before || "—"}</span>
       <span className="mx-1.5 text-amber-50/45">→</span>
@@ -387,7 +423,7 @@ function GuestStepper({
   return (
     <div>
       <label className={labelClass()}>{label}</label>
-      <div className="flex h-12 items-center overflow-hidden rounded-[0.95rem] border border-white/10 bg-white/[0.035]">
+      <div className="flex h-12 items-center overflow-hidden rounded-[0.95rem] border border-white/10 bg-white/[0.035] transition duration-200 hover:bg-white/[0.045]">
         <button
           type="button"
           onClick={onDecrease}
@@ -436,10 +472,10 @@ function CompareCard({
   return (
     <div
       className={cn(
-        "rounded-[1rem] border p-4",
+        "rounded-[1rem] border p-4 transition duration-200 hover:-translate-y-[1px]",
         tone === "highlight"
           ? "border-amber-300/18 bg-amber-300/[0.08]"
-          : "border-white/10 bg-white/[0.03]",
+          : "border-white/10 bg-white/[0.03] hover:bg-white/[0.045]",
       )}
     >
       <div className="flex items-center gap-3">
@@ -479,12 +515,14 @@ function FeedbackBanner({
         }
       : kind === "success"
         ? {
-            wrap: "border-emerald-300/[0.15] bg-emerald-400/[0.08] text-emerald-50",
+            wrap:
+              "border-emerald-300/[0.15] bg-emerald-400/[0.08] text-emerald-50",
             icon: <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />,
           }
         : kind === "warning"
           ? {
-              wrap: "border-amber-300/[0.15] bg-amber-400/[0.08] text-amber-50",
+              wrap:
+                "border-amber-300/[0.15] bg-amber-400/[0.08] text-amber-50",
               icon: <Sparkles className="mt-0.5 h-4 w-4 shrink-0" />,
             }
           : {
@@ -493,7 +531,12 @@ function FeedbackBanner({
             };
 
   return (
-    <div className={cn("flex gap-3 rounded-[1rem] border p-4 text-sm", palette.wrap)}>
+    <div
+      className={cn(
+        "flex gap-3 rounded-[1rem] border p-4 text-sm transition duration-200",
+        palette.wrap,
+      )}
+    >
       {palette.icon}
       <div className="min-w-0">{children}</div>
     </div>
@@ -974,7 +1017,7 @@ export default function PublicManageReservationClient({
             <button
               type="button"
               onClick={() => setConfirmCancelOpen(false)}
-              className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-white/80 transition hover:bg-white/[0.08]"
+              className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-white/80 transition duration-200 hover:bg-white/[0.08]"
               aria-label="Chiudi"
             >
               <X className="h-4 w-4" />
@@ -1056,19 +1099,20 @@ export default function PublicManageReservationClient({
               ) : null}
 
               <div className="mt-6 grid gap-3 sm:grid-cols-2">
-                <button
-                  type="button"
+                <PremiumActionButton
+                  tone="secondary"
                   onClick={() => setConfirmCancelOpen(false)}
-                  className="inline-flex h-12 items-center justify-center rounded-full border border-white/12 bg-white/[0.04] px-5 text-sm font-semibold text-white/86 transition hover:bg-white/[0.08]"
+                  disabled={false}
+                  minWidthClass=""
                 >
                   Mantieni prenotazione
-                </button>
+                </PremiumActionButton>
 
-                <button
-                  type="button"
+                <PremiumActionButton
+                  tone="danger"
                   onClick={handleCancel}
                   disabled={submitting}
-                  className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-rose-500 px-5 text-sm font-semibold text-white transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+                  minWidthClass=""
                 >
                   {submitting ? (
                     <>
@@ -1081,7 +1125,7 @@ export default function PublicManageReservationClient({
                       <ChevronRight className="h-4 w-4" />
                     </>
                   )}
-                </button>
+                </PremiumActionButton>
               </div>
             </div>
           </div>
@@ -1098,13 +1142,20 @@ export default function PublicManageReservationClient({
       </header>
 
       <main className="relative z-10 mx-auto max-w-[1180px] px-4 pb-12 pt-5 sm:px-6">
-        <section className="overflow-hidden rounded-[1.5rem] border border-white/10 bg-[#0b1017]">
-          <div className="relative px-5 py-8 sm:px-8 sm:py-10 lg:px-10 lg:py-12">
-            <div className="grid gap-8 lg:grid-cols-[minmax(0,1.2fr)_360px] lg:items-center">
+        <section className="overflow-hidden rounded-[1.75rem] border border-white/10 bg-[#0b1017] shadow-[0_30px_80px_rgba(0,0,0,0.28)]">
+          <div className="relative overflow-hidden px-5 py-8 sm:px-8 sm:py-10 lg:px-10 lg:py-12">
+            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_15%_18%,rgba(255,255,255,0.08),transparent_26%),radial-gradient(circle_at_82%_14%,rgba(255,255,255,0.05),transparent_24%),linear-gradient(135deg,rgba(255,255,255,0.03),transparent_35%)]" />
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-white/10" />
+
+            <div className="relative grid gap-8 lg:grid-cols-[minmax(0,1.24fr)_370px] lg:items-center">
               <div className="text-center lg:text-left">
                 <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/62">
                   <Sparkles className="h-3.5 w-3.5" />
                   Area riservata cliente
+                </div>
+
+                <div className="mt-5 text-[11px] font-semibold uppercase tracking-[0.28em] text-white/36">
+                  Prenotazione • gestione autonoma • assistenza diretta
                 </div>
 
                 {restaurant?.logo_url ? (
@@ -1121,38 +1172,56 @@ export default function PublicManageReservationClient({
                   </div>
                 ) : (
                   <h1
-                    className="mt-5 text-[2.6rem] font-semibold leading-[0.92] text-white sm:text-[3.6rem] lg:text-[4.3rem]"
+                    className="mt-5 text-[2.6rem] font-semibold leading-[0.9] text-white sm:text-[3.6rem] lg:text-[4.4rem]"
                     style={brandNameStyle}
                   >
                     {restaurant?.name || slug}
                   </h1>
                 )}
 
-                <p className="mx-auto mt-4 max-w-[680px] text-[14px] leading-7 text-white/56 sm:text-[15px] lg:mx-0">
-                  Qui puoi controllare la tua prenotazione, aggiornarla con calma
-                  oppure contattare il locale se preferisci un supporto diretto.
+                <div className="mx-auto mt-5 h-px w-16 bg-white/12 lg:mx-0" />
+
+                <p className="mx-auto mt-5 max-w-[720px] text-[15px] leading-7 text-white/58 sm:text-[15px] lg:mx-0 lg:text-[16px]">
+                  Controlla i dettagli della tua visita, aggiorna la prenotazione
+                  con tranquillità oppure contatta direttamente il locale per un
+                  supporto dedicato.
                 </p>
 
-                <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5 lg:justify-start">
+                <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5 lg:justify-start">
                   {reservation ? (
                     <>
-                      <span className="inline-flex rounded-full border border-white/10 bg-white/[0.05] px-3.5 py-2 text-xs font-semibold text-white/84">
+                      <span className="inline-flex rounded-full border border-white/10 bg-white/[0.05] px-3.5 py-2 text-xs font-semibold text-white/84 transition duration-200 hover:bg-white/[0.08]">
                         Stato: {statusLabel}
                       </span>
-                      <span className="inline-flex rounded-full border border-white/10 bg-white/[0.05] px-3.5 py-2 text-xs font-semibold text-white/84">
+                      <span className="inline-flex rounded-full border border-white/10 bg-white/[0.05] px-3.5 py-2 text-xs font-semibold text-white/84 transition duration-200 hover:bg-white/[0.08]">
                         {formatDateItalian(reservation.date)} • {reservation.time}
                       </span>
-                      <span className="inline-flex rounded-full border border-white/10 bg-white/[0.05] px-3.5 py-2 text-xs font-semibold text-white/84">
+                      <span className="inline-flex rounded-full border border-white/10 bg-white/[0.05] px-3.5 py-2 text-xs font-semibold text-white/84 transition duration-200 hover:bg-white/[0.08]">
                         {reservation.pax} ospiti
                       </span>
                     </>
                   ) : null}
                 </div>
+
+                <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5 lg:justify-start">
+                  {waHref ? (
+                    <UtilityButton href={waHref} tone="whatsapp">
+                      <span className="inline-flex items-center gap-2">
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        Contatta il locale
+                      </span>
+                    </UtilityButton>
+                  ) : null}
+                  {telHref ? (
+                    <UtilityButton href={telHref}>Chiama subito</UtilityButton>
+                  ) : null}
+                </div>
               </div>
 
-              <div className="rounded-[1.2rem] border border-white/10 bg-white/[0.035] p-4 sm:p-5">
+              <div className="relative rounded-[1.35rem] border border-white/10 bg-white/[0.04] p-4 shadow-[0_20px_60px_rgba(0,0,0,0.18)] backdrop-blur-sm sm:p-5">
+                <div className="absolute inset-x-6 top-0 h-px bg-white/10" />
                 <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/42">
-                  In breve
+                  Il tuo tavolo, in breve
                 </div>
 
                 <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
@@ -1180,6 +1249,11 @@ export default function PublicManageReservationClient({
                     label="Area"
                     value={displayAreaLabel(reservation)}
                   />
+                </div>
+
+                <div className="mt-4 rounded-[1rem] border border-white/10 bg-black/15 p-3.5 text-sm text-white/62">
+                  Questo spazio è personale e ti permette di aggiornare la tua
+                  prenotazione in modo riservato e ordinato.
                 </div>
 
                 <div className="mt-4 flex flex-wrap gap-2">
@@ -1254,7 +1328,7 @@ export default function PublicManageReservationClient({
                             setFormTime(alt);
                             setError("");
                           }}
-                          className="inline-flex h-9 items-center justify-center rounded-full border border-amber-200/20 bg-white/10 px-3.5 text-xs font-semibold text-white transition hover:bg-white/15"
+                          className="inline-flex h-9 items-center justify-center rounded-full border border-amber-200/20 bg-white/10 px-3.5 text-xs font-semibold text-white transition duration-200 hover:-translate-y-[1px] hover:bg-white/15"
                         >
                           {alt}
                         </button>
@@ -1504,7 +1578,7 @@ export default function PublicManageReservationClient({
 
                   <div>
                     <label className={labelClass()}>Totale ospiti</label>
-                    <div className="flex h-12 items-center justify-between rounded-[0.95rem] border border-white/10 bg-white/[0.035] px-4 text-sm font-semibold text-white/92">
+                    <div className="flex h-12 items-center justify-between rounded-[0.95rem] border border-white/10 bg-white/[0.035] px-4 text-sm font-semibold text-white/92 transition duration-200 hover:bg-white/[0.045]">
                       <span>Conferma finale</span>
                       <span className="inline-flex min-w-[36px] items-center justify-center rounded-full bg-white/[0.06] px-3 py-1 text-sm text-white">
                         {formPax}
@@ -1591,58 +1665,57 @@ export default function PublicManageReservationClient({
                   </div>
                 ) : null}
 
-                <div className="mt-6 flex flex-col gap-3 border-t border-white/10 pt-5 sm:flex-row sm:flex-wrap">
-                  <button
-                    type="button"
-                    onClick={handleUpdate}
-                    disabled={!canModify || submitting || !canUseSelectedSlot}
-                    className={cn(
-                      "inline-flex h-12 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition sm:min-w-[190px]",
-                      canModify && !submitting && canUseSelectedSlot
-                        ? "bg-white text-[#09101c] hover:brightness-105"
-                        : "cursor-not-allowed border border-white/8 bg-white/[0.05] text-white/42",
-                    )}
-                  >
-                    {submitting ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        Salvataggio in corso...
-                      </>
-                    ) : (
-                      <>
-                        Conferma modifiche
-                        <ChevronRight className="h-4 w-4" />
-                      </>
-                    )}
-                  </button>
+                <div className="mt-6 border-t border-white/10 pt-5">
+                  <div className="mb-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/38">
+                    Azioni finali
+                  </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setConfirmCancelOpen(true)}
-                    disabled={!canCancel || submitting}
-                    className={cn(
-                      "inline-flex h-12 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition sm:min-w-[190px]",
-                      canCancel && !submitting
-                        ? "border border-rose-300/20 bg-rose-400/[0.08] text-rose-100 hover:bg-rose-400/[0.14]"
-                        : "cursor-not-allowed border border-white/8 bg-white/[0.05] text-white/42",
-                    )}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                    Annulla prenotazione
-                  </button>
+                  <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                    <PremiumActionButton
+                      tone="primary"
+                      onClick={handleUpdate}
+                      disabled={!canModify || submitting || !canUseSelectedSlot}
+                    >
+                      {submitting ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Salvataggio in corso...
+                        </>
+                      ) : (
+                        <>
+                          Conferma modifiche
+                          <ChevronRight className="h-4 w-4" />
+                        </>
+                      )}
+                    </PremiumActionButton>
 
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await loadReservation();
-                      await loadAvailability({ preserveTime: true });
-                    }}
-                    disabled={submitting}
-                    className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-5 text-sm font-semibold text-white/86 transition hover:bg-white/[0.09] sm:min-w-[170px]"
-                  >
-                    <RefreshCw className="h-4 w-4" />
-                    Aggiorna dati
-                  </button>
+                    <PremiumActionButton
+                      tone="danger"
+                      onClick={() => setConfirmCancelOpen(true)}
+                      disabled={!canCancel || submitting}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      Annulla prenotazione
+                    </PremiumActionButton>
+
+                    <PremiumActionButton
+                      tone="secondary"
+                      onClick={async () => {
+                        await loadReservation();
+                        await loadAvailability({ preserveTime: true });
+                      }}
+                      disabled={submitting}
+                      minWidthClass="sm:min-w-[170px]"
+                    >
+                      <RefreshCw className="h-4 w-4" />
+                      Aggiorna dati
+                    </PremiumActionButton>
+                  </div>
+
+                  <p className="mt-3 text-xs leading-6 text-white/42">
+                    Controlla il riepilogo qui accanto prima di confermare le
+                    modifiche.
+                  </p>
                 </div>
               </div>
 
@@ -1815,33 +1888,68 @@ export default function PublicManageReservationClient({
                 </div>
 
                 {qrHref ? (
-                  <div className={cn(panelClass(), "p-4 sm:p-5")}>
-                    <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/42">
-                      QR check-in
+                  <div className={cn(panelClass(), "overflow-hidden p-4 sm:p-5")}>
+                    <div className="relative">
+                      <div className="absolute inset-x-0 top-0 h-px bg-white/10" />
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/42">
+                          QR check-in
+                        </div>
+                        <div className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/54">
+                          Accesso rapido
+                        </div>
+                      </div>
                     </div>
 
                     <p className="mt-3 text-sm leading-6 text-white/58">
-                      Puoi mostrarlo all’arrivo oppure aprirlo rapidamente dal tuo
-                      telefono.
+                      Puoi mostrarlo all’arrivo oppure aprirlo velocemente dal tuo
+                      telefono. Tienilo a portata di mano per rendere
+                      l’accoglienza ancora più scorrevole.
                     </p>
 
-                    {reservation.qr_image_url ? (
-                      <div className="mt-4 text-center">
-                        <div className="relative mx-auto h-[190px] w-[190px] overflow-hidden rounded-[1rem] border border-white/10 bg-white p-3 sm:h-[210px] sm:w-[210px]">
-                          <Image
-                            src={reservation.qr_image_url}
-                            alt="QR check-in"
-                            fill
-                            sizes="210px"
-                            className="object-contain p-3"
-                            unoptimized
-                          />
-                        </div>
-                      </div>
-                    ) : null}
+                    <div className="mt-4 rounded-[1.2rem] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.02))] p-4">
+                      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_220px] sm:items-center">
+                        <div>
+                          <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/34">
+                            Check-in prenotazione
+                          </div>
+                          <div className="mt-2 text-lg font-semibold text-white">
+                            Presentalo all’ingresso
+                          </div>
+                          <p className="mt-2 text-sm leading-6 text-white/56">
+                            Il codice è collegato alla tua prenotazione e permette
+                            al personale di riconoscerla più rapidamente.
+                          </p>
 
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      <UtilityButton href={qrHref}>Apri QR</UtilityButton>
+                          <div className="mt-4 flex flex-wrap gap-2">
+                            <UtilityButton href={qrHref}>Apri QR</UtilityButton>
+                            {waHref ? (
+                              <UtilityButton href={waHref} tone="whatsapp">
+                                <span className="inline-flex items-center gap-2">
+                                  <MessageCircle className="h-3.5 w-3.5" />
+                                  Contatta il locale
+                                </span>
+                              </UtilityButton>
+                            ) : null}
+                          </div>
+                        </div>
+
+                        {reservation.qr_image_url ? (
+                          <div className="text-center">
+                            <div className="relative mx-auto h-[210px] w-[210px] overflow-hidden rounded-[1.25rem] border border-white/10 bg-white p-3 shadow-[0_18px_40px_rgba(0,0,0,0.2)] transition duration-300 hover:-translate-y-[2px]">
+                              <div className="pointer-events-none absolute inset-[10px] rounded-[0.95rem] border border-black/5" />
+                              <Image
+                                src={reservation.qr_image_url}
+                                alt="QR check-in"
+                                fill
+                                sizes="210px"
+                                className="object-contain p-4"
+                                unoptimized
+                              />
+                            </div>
+                          </div>
+                        ) : null}
+                      </div>
                     </div>
                   </div>
                 ) : null}
