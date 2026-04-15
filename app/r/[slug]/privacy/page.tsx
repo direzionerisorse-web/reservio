@@ -3,7 +3,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { ChevronLeft, ShieldCheck, PhoneCall, Mail } from "lucide-react";
+import { ChevronLeft, ShieldCheck, PhoneCall, Mail, MapPin } from "lucide-react";
 
 type PageProps = {
   params: Promise<{ slug: string }>;
@@ -18,6 +18,23 @@ type PublicRestaurant = {
   phone?: string | null;
   logo_url?: string | null;
   public_enabled?: boolean | null;
+
+  address?: string | null;
+  city?: string | null;
+  country?: string | null;
+
+  legal_business_name?: string | null;
+  legal_address?: string | null;
+  legal_city?: string | null;
+  legal_postal_code?: string | null;
+  legal_country?: string | null;
+  legal_email?: string | null;
+  legal_phone?: string | null;
+
+  privacy_contact_email?: string | null;
+  privacy_retention_reservations?: string | null;
+  privacy_retention_inquiries?: string | null;
+  privacy_extra_text?: string | null;
 };
 
 export const metadata: Metadata = {
@@ -46,6 +63,10 @@ function phoneForTel(raw: string) {
   const digits = cleaned.replace(/[^\d]/g, "");
   if (!digits) return "";
   return hasPlus ? `+${digits}` : digits;
+}
+
+function buildAddress(parts: Array<unknown>) {
+  return parts.map(safeOneLine).filter(Boolean).join(", ");
 }
 
 async function loadRestaurant(slug: string): Promise<PublicRestaurant | null> {
@@ -82,11 +103,41 @@ export default async function RestaurantPrivacyPage({ params }: PageProps) {
   const restaurantName =
     safeOneLine(restaurant.name) || safeOneLine(restaurant.slug) || "Ristorante";
   const restaurantSlug = safeOneLine(restaurant.slug) || slug;
-  const restaurantEmail =
-    safeOneLine(restaurant.email) || safeOneLine(restaurant.owner_email);
-  const restaurantPhone = safeOneLine(restaurant.phone);
+  const legalBusinessName =
+    safeOneLine(restaurant.legal_business_name) || restaurantName;
+
+  const privacyEmail =
+    safeOneLine(restaurant.privacy_contact_email) ||
+    safeOneLine(restaurant.legal_email) ||
+    safeOneLine(restaurant.email) ||
+    safeOneLine(restaurant.owner_email);
+
+  const contactPhone =
+    safeOneLine(restaurant.legal_phone) || safeOneLine(restaurant.phone);
+
   const restaurantLogo = safeOneLine(restaurant.logo_url);
-  const telHref = restaurantPhone ? `tel:${phoneForTel(restaurantPhone)}` : "";
+  const telHref = contactPhone ? `tel:${phoneForTel(contactPhone)}` : "";
+
+  const legalAddress = buildAddress([
+    restaurant.legal_address || restaurant.address,
+    [
+      safeOneLine(restaurant.legal_postal_code),
+      safeOneLine(restaurant.legal_city || restaurant.city),
+    ]
+      .filter(Boolean)
+      .join(" "),
+    restaurant.legal_country || restaurant.country,
+  ]);
+
+  const retentionReservations =
+    safeOneLine(restaurant.privacy_retention_reservations) ||
+    "per il tempo necessario alla gestione della prenotazione e ai successivi adempimenti amministrativi e organizzativi";
+
+  const retentionInquiries =
+    safeOneLine(restaurant.privacy_retention_inquiries) ||
+    "per il tempo necessario alla gestione della richiesta e ai successivi riscontri operativi";
+
+  const privacyExtraText = safeOneLine(restaurant.privacy_extra_text);
 
   return (
     <main className="min-h-screen bg-[#070b10] text-white">
@@ -110,28 +161,28 @@ export default async function RestaurantPrivacyPage({ params }: PageProps) {
               Privacy
             </div>
 
-           {restaurantLogo ? (
-  <div className="relative mt-5 h-[96px] w-full max-w-[290px] overflow-hidden sm:h-[108px] sm:max-w-[320px]">
-    <Image
-      src={restaurantLogo}
-      alt={`${restaurantName} logo`}
-      fill
-      sizes="320px"
-      className="object-contain object-left"
-      unoptimized
-      priority
-    />
-  </div>
-) : null}
+            {restaurantLogo ? (
+              <div className="relative mt-5 h-[96px] w-full max-w-[290px] overflow-hidden sm:h-[108px] sm:max-w-[320px]">
+                <Image
+                  src={restaurantLogo}
+                  alt={`${restaurantName} logo`}
+                  fill
+                  sizes="320px"
+                  className="object-contain object-left"
+                  unoptimized
+                  priority
+                />
+              </div>
+            ) : null}
 
-<h1 className="mt-5 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-  Informativa privacy
-</h1>
+            <h1 className="mt-5 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+              Informativa privacy
+            </h1>
 
             <p className="mt-4 max-w-2xl text-sm leading-7 text-white/60 sm:text-[15px]">
               Questa informativa descrive come vengono trattati i dati personali
               raccolti attraverso le pagine pubbliche, le richieste di
-              prenotazione e i servizi collegati all’accoglienza di{" "}
+              prenotazione e le richieste di informazioni o eventi collegate a{" "}
               <span className="font-semibold text-white">{restaurantName}</span>.
             </p>
           </div>
@@ -141,11 +192,30 @@ export default async function RestaurantPrivacyPage({ params }: PageProps) {
               <h2 className={sectionTitleClass()}>1. Titolare del trattamento</h2>
               <p className={paragraphClass()}>
                 Il titolare del trattamento è{" "}
-                <span className="font-semibold text-white">{restaurantName}</span>,
-                che utilizza questi strumenti digitali per la gestione delle
+                <span className="font-semibold text-white">
+                  {legalBusinessName}
+                </span>
+                , che utilizza questi strumenti digitali per la gestione delle
                 prenotazioni, delle richieste cliente e delle comunicazioni
                 collegate al servizio.
               </p>
+              {legalAddress ? (
+                <div className="rounded-[1rem] border border-white/10 bg-white/[0.03] p-4">
+                  <div className="flex items-start gap-3">
+                    <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/[0.06] text-white/82">
+                      <MapPin className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
+                        Sede / recapito
+                      </div>
+                      <div className="mt-1 text-sm font-semibold text-white">
+                        {legalAddress}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
             </section>
 
             <section className="space-y-3">
@@ -166,9 +236,9 @@ export default async function RestaurantPrivacyPage({ params }: PageProps) {
               <p className={paragraphClass()}>
                 I dati vengono trattati per ricevere e gestire prenotazioni,
                 consentire modifiche o annullamenti quando previsti, organizzare
-                il servizio, contattare il cliente in caso di necessità,
-                migliorare l’accoglienza e adempiere agli obblighi previsti dalla
-                normativa applicabile.
+                il servizio, rispondere a richieste di informazioni o di eventi,
+                contattare il cliente in caso di necessità e adempiere agli
+                obblighi previsti dalla normativa applicabile.
               </p>
             </section>
 
@@ -177,11 +247,13 @@ export default async function RestaurantPrivacyPage({ params }: PageProps) {
                 4. Base giuridica del trattamento
               </h2>
               <p className={paragraphClass()}>
-                Il trattamento può fondarsi sull’esecuzione di misure richieste
-                dall’interessato, sull’erogazione del servizio, sull’adempimento
-                di obblighi di legge, sul legittimo interesse del titolare alla
-                corretta organizzazione dell’attività e, ove necessario, sul
-                consenso espresso dall’interessato.
+                Il trattamento dei dati necessari alla gestione della
+                prenotazione o della richiesta informativa si fonda
+                sull’esecuzione di misure precontrattuali richieste
+                dall’interessato, sull’organizzazione del servizio e
+                sull’adempimento di eventuali obblighi di legge. Eventuali
+                comunicazioni promozionali vengono invece gestite solo se
+                l’interessato presta uno specifico consenso.
               </p>
             </section>
 
@@ -189,12 +261,23 @@ export default async function RestaurantPrivacyPage({ params }: PageProps) {
               <h2 className={sectionTitleClass()}>
                 5. Conservazione dei dati
               </h2>
-              <p className={paragraphClass()}>
-                I dati sono conservati per il tempo necessario alla gestione del
-                servizio, all’organizzazione operativa del ristorante, agli
-                eventuali adempimenti amministrativi e alla tutela del titolare
-                in caso di necessità.
-              </p>
+              <div className="space-y-3">
+                <p className={paragraphClass()}>
+                  I dati relativi alle prenotazioni vengono conservati{" "}
+                  <span className="font-semibold text-white">
+                    {retentionReservations}
+                  </span>
+                  .
+                </p>
+                <p className={paragraphClass()}>
+                  I dati relativi alle richieste di informazioni o eventi vengono
+                  conservati{" "}
+                  <span className="font-semibold text-white">
+                    {retentionInquiries}
+                  </span>
+                  .
+                </p>
+              </div>
             </section>
 
             <section className="space-y-3">
@@ -223,13 +306,24 @@ export default async function RestaurantPrivacyPage({ params }: PageProps) {
               </p>
             </section>
 
-            {(restaurantEmail || restaurantPhone) && (
+            {privacyExtraText ? (
               <section className="space-y-3">
-                <h2 className={sectionTitleClass()}>8. Contatti</h2>
+                <h2 className={sectionTitleClass()}>
+                  8. Informazioni aggiuntive
+                </h2>
+                <p className={paragraphClass()}>{privacyExtraText}</p>
+              </section>
+            ) : null}
+
+            {(privacyEmail || contactPhone) && (
+              <section className="space-y-3">
+                <h2 className={sectionTitleClass()}>
+                  {privacyExtraText ? "9. Contatti" : "8. Contatti"}
+                </h2>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {restaurantEmail ? (
+                  {privacyEmail ? (
                     <a
-                      href={`mailto:${restaurantEmail}`}
+                      href={`mailto:${privacyEmail}`}
                       className="rounded-[1rem] border border-white/10 bg-white/[0.03] p-4 transition hover:bg-white/[0.05]"
                     >
                       <div className="flex items-center gap-3">
@@ -238,17 +332,17 @@ export default async function RestaurantPrivacyPage({ params }: PageProps) {
                         </div>
                         <div className="min-w-0">
                           <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
-                            Email
+                            Email privacy
                           </div>
                           <div className="mt-1 truncate text-sm font-semibold text-white">
-                            {restaurantEmail}
+                            {privacyEmail}
                           </div>
                         </div>
                       </div>
                     </a>
                   ) : null}
 
-                  {restaurantPhone ? (
+                  {contactPhone ? (
                     <a
                       href={telHref}
                       className="rounded-[1rem] border border-white/10 bg-white/[0.03] p-4 transition hover:bg-white/[0.05]"
@@ -262,7 +356,7 @@ export default async function RestaurantPrivacyPage({ params }: PageProps) {
                             Telefono
                           </div>
                           <div className="mt-1 text-sm font-semibold text-white">
-                            {restaurantPhone}
+                            {contactPhone}
                           </div>
                         </div>
                       </div>

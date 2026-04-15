@@ -3,7 +3,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { ChevronLeft, FileText, PhoneCall, Mail } from "lucide-react";
+import { ChevronLeft, FileText, PhoneCall, Mail, MapPin } from "lucide-react";
 
 type PageProps = {
   params: Promise<{ slug: string }>;
@@ -18,6 +18,23 @@ type PublicRestaurant = {
   phone?: string | null;
   logo_url?: string | null;
   public_enabled?: boolean | null;
+
+  address?: string | null;
+  city?: string | null;
+  country?: string | null;
+
+  legal_business_name?: string | null;
+  legal_address?: string | null;
+  legal_city?: string | null;
+  legal_postal_code?: string | null;
+  legal_country?: string | null;
+  legal_email?: string | null;
+  legal_phone?: string | null;
+
+  terms_cancellation_policy?: string | null;
+  terms_no_show_policy?: string | null;
+  terms_event_policy?: string | null;
+  terms_support_text?: string | null;
 };
 
 export const metadata: Metadata = {
@@ -46,6 +63,10 @@ function phoneForTel(raw: string) {
   const digits = cleaned.replace(/[^\d]/g, "");
   if (!digits) return "";
   return hasPlus ? `+${digits}` : digits;
+}
+
+function buildAddress(parts: Array<unknown>) {
+  return parts.map(safeOneLine).filter(Boolean).join(", ");
 }
 
 async function loadRestaurant(slug: string): Promise<PublicRestaurant | null> {
@@ -82,11 +103,44 @@ export default async function RestaurantTermsPage({ params }: PageProps) {
   const restaurantName =
     safeOneLine(restaurant.name) || safeOneLine(restaurant.slug) || "Ristorante";
   const restaurantSlug = safeOneLine(restaurant.slug) || slug;
-  const restaurantEmail =
-    safeOneLine(restaurant.email) || safeOneLine(restaurant.owner_email);
-  const restaurantPhone = safeOneLine(restaurant.phone);
+  const legalBusinessName =
+    safeOneLine(restaurant.legal_business_name) || restaurantName;
+
+  const contactEmail =
+    safeOneLine(restaurant.legal_email) ||
+    safeOneLine(restaurant.email) ||
+    safeOneLine(restaurant.owner_email);
+
+  const contactPhone =
+    safeOneLine(restaurant.legal_phone) || safeOneLine(restaurant.phone);
+
   const restaurantLogo = safeOneLine(restaurant.logo_url);
-  const telHref = restaurantPhone ? `tel:${phoneForTel(restaurantPhone)}` : "";
+  const telHref = contactPhone ? `tel:${phoneForTel(contactPhone)}` : "";
+
+  const legalAddress = buildAddress([
+    restaurant.legal_address || restaurant.address,
+    [
+      safeOneLine(restaurant.legal_postal_code),
+      safeOneLine(restaurant.legal_city || restaurant.city),
+    ]
+      .filter(Boolean)
+      .join(" "),
+    restaurant.legal_country || restaurant.country,
+  ]);
+
+  const cancellationPolicy =
+    safeOneLine(restaurant.terms_cancellation_policy) ||
+    "Le richieste di annullamento o modifica devono essere comunicate con il maggior anticipo possibile e restano soggette alla disponibilità del locale.";
+
+  const noShowPolicy =
+    safeOneLine(restaurant.terms_no_show_policy) ||
+    "In caso di mancata presentazione senza avviso, il locale si riserva di applicare le proprie regole organizzative sulle richieste successive.";
+
+  const eventPolicy =
+    safeOneLine(restaurant.terms_event_policy) ||
+    "Le richieste evento sono soggette a verifica e conferma del locale in base alla disponibilità, al numero di ospiti e all’organizzazione del servizio.";
+
+  const supportText = safeOneLine(restaurant.terms_support_text);
 
   return (
     <main className="min-h-screen bg-[#070b10] text-white">
@@ -111,22 +165,22 @@ export default async function RestaurantTermsPage({ params }: PageProps) {
             </div>
 
             {restaurantLogo ? (
-  <div className="relative mt-5 h-[96px] w-full max-w-[290px] overflow-hidden sm:h-[108px] sm:max-w-[320px]">
-    <Image
-      src={restaurantLogo}
-      alt={`${restaurantName} logo`}
-      fill
-      sizes="320px"
-      className="object-contain object-left"
-      unoptimized
-      priority
-    />
-  </div>
-) : null}
+              <div className="relative mt-5 h-[96px] w-full max-w-[290px] overflow-hidden sm:h-[108px] sm:max-w-[320px]">
+                <Image
+                  src={restaurantLogo}
+                  alt={`${restaurantName} logo`}
+                  fill
+                  sizes="320px"
+                  className="object-contain object-left"
+                  unoptimized
+                  priority
+                />
+              </div>
+            ) : null}
 
-<h1 className="mt-5 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-  Termini di utilizzo
-</h1>
+            <h1 className="mt-5 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+              Termini di utilizzo
+            </h1>
 
             <p className="mt-4 max-w-2xl text-sm leading-7 text-white/60 sm:text-[15px]">
               Questi termini disciplinano l’utilizzo delle pagine pubbliche, dei
@@ -139,20 +193,51 @@ export default async function RestaurantTermsPage({ params }: PageProps) {
           <div className="space-y-9 px-5 py-8 sm:space-y-10 sm:px-8 sm:py-10">
             <section className="space-y-3">
               <h2 className={sectionTitleClass()}>
-                1. Ambito del servizio
+                1. Identità del locale
+              </h2>
+              <p className={paragraphClass()}>
+                Il servizio è gestito da{" "}
+                <span className="font-semibold text-white">
+                  {legalBusinessName}
+                </span>
+                , che utilizza questi strumenti digitali per ricevere
+                prenotazioni, richieste di informazioni e richieste evento.
+              </p>
+
+              {legalAddress ? (
+                <div className="rounded-[1rem] border border-white/10 bg-white/[0.03] p-4">
+                  <div className="flex items-start gap-3">
+                    <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/[0.06] text-white/82">
+                      <MapPin className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
+                        Recapito del locale
+                      </div>
+                      <div className="mt-1 text-sm font-semibold text-white">
+                        {legalAddress}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+            </section>
+
+            <section className="space-y-3">
+              <h2 className={sectionTitleClass()}>
+                2. Ambito del servizio
               </h2>
               <p className={paragraphClass()}>
                 Le pagine pubbliche consentono al cliente di consultare
                 informazioni, richiedere una prenotazione, gestirne eventuali
-                modifiche, annullarla quando consentito e utilizzare gli
-                strumenti collegati all’accoglienza e all’organizzazione del
-                servizio.
+                modifiche, annullarla quando consentito e inviare richieste di
+                informazioni o di eventi.
               </p>
             </section>
 
             <section className="space-y-3">
               <h2 className={sectionTitleClass()}>
-                2. Correttezza delle informazioni
+                3. Correttezza delle informazioni
               </h2>
               <p className={paragraphClass()}>
                 Il cliente si impegna a fornire dati corretti, aggiornati e
@@ -164,7 +249,7 @@ export default async function RestaurantTermsPage({ params }: PageProps) {
 
             <section className="space-y-3">
               <h2 className={sectionTitleClass()}>
-                3. Collegamenti personali di gestione
+                4. Collegamenti personali di gestione
               </h2>
               <p className={paragraphClass()}>
                 Gli strumenti di gestione personale della prenotazione sono
@@ -176,7 +261,7 @@ export default async function RestaurantTermsPage({ params }: PageProps) {
 
             <section className="space-y-3">
               <h2 className={sectionTitleClass()}>
-                4. Disponibilità e conferma del servizio
+                5. Disponibilità e conferma del servizio
               </h2>
               <p className={paragraphClass()}>
                 La disponibilità mostrata online riflette la situazione
@@ -189,19 +274,28 @@ export default async function RestaurantTermsPage({ params }: PageProps) {
 
             <section className="space-y-3">
               <h2 className={sectionTitleClass()}>
-                5. Modifiche e annullamenti
+                6. Annullamenti e modifiche
               </h2>
-              <p className={paragraphClass()}>
-                La possibilità di modificare o annullare una prenotazione può
-                dipendere dal momento della richiesta, dalla disponibilità
-                residua e dalle condizioni applicate dal ristorante in relazione
-                al servizio richiesto.
-              </p>
+              <p className={paragraphClass()}>{cancellationPolicy}</p>
             </section>
 
             <section className="space-y-3">
               <h2 className={sectionTitleClass()}>
-                6. Utilizzo corretto del servizio
+                7. Mancata presentazione
+              </h2>
+              <p className={paragraphClass()}>{noShowPolicy}</p>
+            </section>
+
+            <section className="space-y-3">
+              <h2 className={sectionTitleClass()}>
+                8. Richieste evento
+              </h2>
+              <p className={paragraphClass()}>{eventPolicy}</p>
+            </section>
+
+            <section className="space-y-3">
+              <h2 className={sectionTitleClass()}>
+                9. Utilizzo corretto del servizio
               </h2>
               <p className={paragraphClass()}>
                 Non è consentito utilizzare le pagine pubbliche o gli strumenti
@@ -211,25 +305,24 @@ export default async function RestaurantTermsPage({ params }: PageProps) {
               </p>
             </section>
 
-            <section className="space-y-3">
-              <h2 className={sectionTitleClass()}>
-                7. Limitazioni di responsabilità
-              </h2>
-              <p className={paragraphClass()}>
-                Le condizioni operative del servizio, la disponibilità finale, i
-                tempi di gestione e l’organizzazione dell’accoglienza dipendono
-                dal ristorante che utilizza questi strumenti digitali per il
-                rapporto con il cliente.
-              </p>
-            </section>
-
-            {(restaurantEmail || restaurantPhone) && (
+            {supportText ? (
               <section className="space-y-3">
-                <h2 className={sectionTitleClass()}>8. Contatti</h2>
+                <h2 className={sectionTitleClass()}>
+                  10. Assistenza e reclami
+                </h2>
+                <p className={paragraphClass()}>{supportText}</p>
+              </section>
+            ) : null}
+
+            {(contactEmail || contactPhone) && (
+              <section className="space-y-3">
+                <h2 className={sectionTitleClass()}>
+                  {supportText ? "11. Contatti" : "10. Contatti"}
+                </h2>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {restaurantEmail ? (
+                  {contactEmail ? (
                     <a
-                      href={`mailto:${restaurantEmail}`}
+                      href={`mailto:${contactEmail}`}
                       className="rounded-[1rem] border border-white/10 bg-white/[0.03] p-4 transition hover:bg-white/[0.05]"
                     >
                       <div className="flex items-center gap-3">
@@ -241,14 +334,14 @@ export default async function RestaurantTermsPage({ params }: PageProps) {
                             Email
                           </div>
                           <div className="mt-1 truncate text-sm font-semibold text-white">
-                            {restaurantEmail}
+                            {contactEmail}
                           </div>
                         </div>
                       </div>
                     </a>
                   ) : null}
 
-                  {restaurantPhone ? (
+                  {contactPhone ? (
                     <a
                       href={telHref}
                       className="rounded-[1rem] border border-white/10 bg-white/[0.03] p-4 transition hover:bg-white/[0.05]"
@@ -262,7 +355,7 @@ export default async function RestaurantTermsPage({ params }: PageProps) {
                             Telefono
                           </div>
                           <div className="mt-1 text-sm font-semibold text-white">
-                            {restaurantPhone}
+                            {contactPhone}
                           </div>
                         </div>
                       </div>

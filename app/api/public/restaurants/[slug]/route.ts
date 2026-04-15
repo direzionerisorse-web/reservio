@@ -1,5 +1,3 @@
-// app/api/public/restaurants/[slug]/route.ts
-
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
@@ -38,32 +36,56 @@ type RestaurantRow = {
   public_tagline?: string | null;
 };
 
+type RestaurantLegalSettingsRow = {
+  legal_business_name?: string | null;
+  legal_address?: string | null;
+  legal_city?: string | null;
+  legal_postal_code?: string | null;
+  legal_country?: string | null;
+  legal_email?: string | null;
+  legal_phone?: string | null;
+  privacy_contact_email?: string | null;
+  privacy_retention_reservations?: string | null;
+  privacy_retention_inquiries?: string | null;
+  privacy_extra_text?: string | null;
+  terms_cancellation_policy?: string | null;
+  terms_no_show_policy?: string | null;
+  terms_event_policy?: string | null;
+  terms_support_text?: string | null;
+  marketing_consent_enabled?: boolean | null;
+  marketing_consent_text?: string | null;
+};
+
 function numOrNull(v: any): number | null {
   const n = Number(v);
   return Number.isFinite(n) ? Math.trunc(n) : null;
 }
 
-// ✅ FIX #1: params deve essere Promise in Next.js 15
+function safeString(v: any): string | null {
+  const s = String(v ?? "").trim();
+  return s ? s : null;
+}
+
 export async function GET(
   _req: Request,
   { params }: { params: Promise<{ slug: string }> },
 ) {
   try {
-    // ✅ FIX #2: Await params prima di accedere alle proprietà
     const { slug } = await params;
 
     const sb = supabaseAdmin() || getServerSupabaseAnon();
-    if (!sb)
+    if (!sb) {
       return NextResponse.json(
         { error: "Missing SUPABASE env" },
         { status: 500 },
       );
+    }
 
     const cleanSlug = (slug || "").trim().toLowerCase();
-    if (!cleanSlug)
+    if (!cleanSlug) {
       return NextResponse.json({ error: "Missing slug" }, { status: 400 });
+    }
 
-    // Query restaurant data
     const { data, error } = await sb
       .from("restaurants")
       .select(
@@ -82,7 +104,6 @@ export async function GET(
       );
     }
 
-    // ✅ Global capacity from restaurant_settings (tenant scoped!)
     const { data: s, error: settingsError } = await sb
       .from("restaurant_settings")
       .select(
@@ -92,13 +113,28 @@ export async function GET(
       .maybeSingle();
 
     if (settingsError) {
-      // Non è critico se la tabella non esiste, continua comunque
       console.warn(
         "Warning fetching restaurant_settings:",
         settingsError.message,
       );
     }
 
+    const { data: legalData, error: legalError } = await sb
+      .from("restaurant_legal_settings")
+      .select(
+        "legal_business_name, legal_address, legal_city, legal_postal_code, legal_country, legal_email, legal_phone, privacy_contact_email, privacy_retention_reservations, privacy_retention_inquiries, privacy_extra_text, terms_cancellation_policy, terms_no_show_policy, terms_event_policy, terms_support_text, marketing_consent_enabled, marketing_consent_text",
+      )
+      .eq("restaurant_id", r.id)
+      .maybeSingle();
+
+    if (legalError) {
+      console.warn(
+        "Warning fetching restaurant_legal_settings:",
+        legalError.message,
+      );
+    }
+
+    const legal = (legalData as RestaurantLegalSettingsRow | null) ?? null;
     const globalCapacity = numOrNull((s as any)?.global_capacity);
 
     return NextResponse.json(
@@ -107,6 +143,7 @@ export async function GET(
           id: r.id,
           name: r.name,
           slug: r.slug,
+          public_enabled: r.public_enabled === true,
           default_language: r.default_language ?? "it",
           timezone: r.timezone ?? "Europe/Rome",
           phone: r.phone ?? null,
@@ -116,16 +153,15 @@ export async function GET(
           country: r.country ?? null,
           logo_url: r.logo_url ?? null,
           cover_url: r.cover_url ?? null,
-          // ✅ Global capacity (from settings)
+
           global_capacity: globalCapacity ?? null,
-          // Slot defaults
           capacity_per_slot: r.capacity_per_slot ?? 200,
           slot_step_minutes: r.slot_step_minutes ?? 15,
           operating_hours: r.operating_hours ?? null,
           closed_weekdays: Array.isArray(r.closed_weekdays)
             ? r.closed_weekdays
             : [],
-          // Settings extras (backward compat)
+
           enable_time_slots: (s as any)?.enable_time_slots ?? null,
           opening_time: (s as any)?.opening_time ?? null,
           closing_time: (s as any)?.closing_time ?? null,
@@ -136,9 +172,38 @@ export async function GET(
           closed_days: Array.isArray((s as any)?.closed_days)
             ? (s as any).closed_days
             : [],
+
           public_place_type: r.public_place_type ?? null,
           public_display_name: r.public_display_name ?? null,
           public_tagline: r.public_tagline ?? null,
+
+          legal_business_name: safeString(legal?.legal_business_name),
+          legal_address: safeString(legal?.legal_address),
+          legal_city: safeString(legal?.legal_city),
+          legal_postal_code: safeString(legal?.legal_postal_code),
+          legal_country: safeString(legal?.legal_country),
+          legal_email: safeString(legal?.legal_email),
+          legal_phone: safeString(legal?.legal_phone),
+
+          privacy_contact_email: safeString(legal?.privacy_contact_email),
+          privacy_retention_reservations: safeString(
+            legal?.privacy_retention_reservations,
+          ),
+          privacy_retention_inquiries: safeString(
+            legal?.privacy_retention_inquiries,
+          ),
+          privacy_extra_text: safeString(legal?.privacy_extra_text),
+
+          terms_cancellation_policy: safeString(
+            legal?.terms_cancellation_policy,
+          ),
+          terms_no_show_policy: safeString(legal?.terms_no_show_policy),
+          terms_event_policy: safeString(legal?.terms_event_policy),
+          terms_support_text: safeString(legal?.terms_support_text),
+
+          marketing_consent_enabled:
+            legal?.marketing_consent_enabled === true,
+          marketing_consent_text: safeString(legal?.marketing_consent_text),
         },
       },
       { status: 200, headers: { "cache-control": "no-store" } },
