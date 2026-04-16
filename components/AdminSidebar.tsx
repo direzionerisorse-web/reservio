@@ -303,14 +303,18 @@ function isHeavyRoute(href: string) {
   );
 }
 
-type DirectorBadgeState =
+type SidebarAttentionBadgeState =
   | null
   | {
       total: number;
       newCount: number;
       urgentCount: number;
       label: string;
+      tone: "events" | "director" | "urgent";
     };
+
+type DirectorBadgeState = SidebarAttentionBadgeState;
+type EventsBadgeState = SidebarAttentionBadgeState;
 
 export default function AdminSidebar() {
   const pathname = usePathname();
@@ -318,6 +322,10 @@ export default function AdminSidebar() {
   const [isOpen, setIsOpen] = useState(true);
 
   const [directorBadge, setDirectorBadge] = useState<DirectorBadgeState>(null);
+  const [eventsBadge, setEventsBadge] = useState<EventsBadgeState>(null);
+
+  const DIRECTOR_BADGE_ENDPOINT = "/api/director/cards?summary=1";
+  const EVENTS_BADGE_ENDPOINT = "/api/admin/events/sidebar-summary";
 
   useEffect(() => {
     try {
@@ -358,26 +366,26 @@ export default function AdminSidebar() {
     );
   }, []);
 
-  // ✅ Badge “Direttore” leggero: Nuovo + Urgente (fail-closed)
+  // ✅ Badge “Direttore” + “Eventi & Preventivi” in sidebar (fail-closed)
   useEffect(() => {
     let alive = true;
     let timer: any = null;
-    const controller = new AbortController();
+    const directorController = new AbortController();
+    const eventsController = new AbortController();
 
-    async function loadBadge() {
+    async function loadDirectorBadge() {
       try {
-        const res = await fetch("/api/director/cards?summary=1", {
+        const res = await fetch(DIRECTOR_BADGE_ENDPOINT, {
           method: "GET",
           credentials: "include",
           cache: "no-store",
-          signal: controller.signal,
+          signal: directorController.signal,
           headers: { "x-client": "admin-sidebar" },
         });
 
         if (!alive) return;
 
         if (!res.ok) {
-          // fail-closed: nessun badge
           setDirectorBadge(null);
           return;
         }
@@ -398,7 +406,8 @@ export default function AdminSidebar() {
           total: Math.max(0, Math.trunc(total)),
           newCount: Math.max(0, Math.trunc(newCount)),
           urgentCount: Math.max(0, Math.trunc(urgentCount)),
-          label: "Da vedere",
+          label: urgentCount > 0 ? "Urgente" : "Nuovo",
+          tone: urgentCount > 0 ? "urgent" : "director",
         });
       } catch {
         if (!alive) return;
@@ -406,19 +415,78 @@ export default function AdminSidebar() {
       }
     }
 
-    loadBadge();
+    async function loadEventsBadge() {
+      try {
+        const res = await fetch(EVENTS_BADGE_ENDPOINT, {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+          signal: eventsController.signal,
+          headers: { "x-client": "admin-sidebar" },
+        });
 
-    // refresh soft: 60s, leggero e stabile
-    timer = setInterval(loadBadge, 60_000);
+        if (!alive) return;
+
+        if (!res.ok) {
+          setEventsBadge(null);
+          return;
+        }
+
+        const json: any = await res.json();
+        if (!alive) return;
+
+        const total = Number(
+          json?.counts?.pending ??
+            json?.counts?.open ??
+            json?.counts?.total ??
+            0,
+        );
+
+        const newCount = Number(
+          json?.counts?.new ??
+            json?.counts?.pending ??
+            json?.counts?.open ??
+            total,
+        );
+
+        const urgentCount = Number(json?.counts?.urgent ?? 0);
+
+        if (!Number.isFinite(total) || total <= 0) {
+          setEventsBadge(null);
+          return;
+        }
+
+        setEventsBadge({
+          total: Math.max(0, Math.trunc(total)),
+          newCount: Math.max(0, Math.trunc(newCount)),
+          urgentCount: Math.max(0, Math.trunc(urgentCount)),
+          label: "Nuovi",
+          tone: "events",
+        });
+      } catch {
+        if (!alive) return;
+        setEventsBadge(null);
+      }
+    }
+
+    async function loadAllBadges() {
+      await Promise.allSettled([loadDirectorBadge(), loadEventsBadge()]);
+    }
+
+    loadAllBadges();
+    timer = setInterval(loadAllBadges, 45_000);
 
     return () => {
       alive = false;
       try {
-        controller.abort();
+        directorController.abort();
+      } catch {}
+      try {
+        eventsController.abort();
       } catch {}
       if (timer) clearInterval(timer);
     };
-  }, [pathname]);
+  }, [pathname, DIRECTOR_BADGE_ENDPOINT, EVENTS_BADGE_ENDPOINT]);
 
   const shellWClass = isOpen ? "w-64" : "w-[72px]";
   const navGapClass = isOpen ? "space-y-6 px-2" : "space-y-3 px-1";
@@ -449,18 +517,32 @@ export default function AdminSidebar() {
           @keyframes reservioPulseDot {
             0% {
               transform: scale(1);
-              opacity: 0.65;
+              opacity: 0.7;
               filter: drop-shadow(0 0 0 rgba(255, 255, 255, 0));
             }
             50% {
-              transform: scale(1.25);
+              transform: scale(1.28);
               opacity: 1;
-              filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.35));
+              filter: drop-shadow(0 0 12px rgba(255, 255, 255, 0.38));
             }
             100% {
               transform: scale(1);
-              opacity: 0.65;
+              opacity: 0.7;
               filter: drop-shadow(0 0 0 rgba(255, 255, 255, 0));
+            }
+          }
+          @keyframes reservioPulsePill {
+            0% {
+              transform: scale(1);
+              box-shadow: 0 0 0 rgba(0, 0, 0, 0);
+            }
+            50% {
+              transform: scale(1.03);
+              box-shadow: 0 0 24px rgba(251, 191, 36, 0.18);
+            }
+            100% {
+              transform: scale(1);
+              box-shadow: 0 0 0 rgba(0, 0, 0, 0);
             }
           }
           .badgeDot {
@@ -477,6 +559,17 @@ export default function AdminSidebar() {
           .badgeDotToday {
             background: rgba(6, 182, 212, 1);
             box-shadow: 0 0 14px rgba(6, 182, 212, 0.55);
+          }
+          .badgeDotEvents {
+            background: rgba(251, 191, 36, 1);
+            box-shadow: 0 0 14px rgba(251, 191, 36, 0.62);
+          }
+          .badgeDotDirector {
+            background: rgba(244, 63, 94, 1);
+            box-shadow: 0 0 14px rgba(244, 63, 94, 0.62);
+          }
+          .sidebarAttentionPill {
+            animation: reservioPulsePill 1.8s infinite;
           }
           .adminNav::-webkit-scrollbar {
             width: 10px;
@@ -569,7 +662,39 @@ export default function AdminSidebar() {
                       typeof item.prefetch === "boolean" ? item.prefetch : !shouldDisablePrefetch;
 
                     const isDirectorItem = item.href === "/admin/director";
-                    const showDirectorBadge = isDirectorItem && !!directorBadge && directorBadge.total > 0;
+                    const isEventsItem = item.href === "/admin/events";
+
+                    const showDirectorBadge =
+                      isDirectorItem && !!directorBadge && directorBadge.total > 0;
+
+                    const showEventsBadge =
+                      isEventsItem && !!eventsBadge && eventsBadge.total > 0;
+
+                    const dynamicBadge = showDirectorBadge
+                      ? directorBadge
+                      : showEventsBadge
+                        ? eventsBadge
+                        : null;
+
+                    const dynamicBadgeDotClass =
+                      dynamicBadge?.tone === "urgent"
+                        ? "badgeDotDirector"
+                        : dynamicBadge?.tone === "director"
+                          ? "badgeDotDirector"
+                          : dynamicBadge?.tone === "events"
+                            ? "badgeDotEvents"
+                            : isLive
+                              ? "badgeDotLive"
+                              : "badgeDotToday";
+
+                    const dynamicBadgePillClass =
+                      dynamicBadge?.tone === "urgent"
+                        ? "ml-auto text-xs px-2.5 py-1 rounded-full font-extrabold whitespace-nowrap flex items-center gap-1.5 bg-rose-500/18 text-rose-100 border border-rose-300/25 sidebarAttentionPill"
+                        : dynamicBadge?.tone === "director"
+                          ? "ml-auto text-xs px-2.5 py-1 rounded-full font-extrabold whitespace-nowrap flex items-center gap-1.5 bg-fuchsia-500/18 text-fuchsia-100 border border-fuchsia-300/25 sidebarAttentionPill"
+                          : dynamicBadge?.tone === "events"
+                            ? "ml-auto text-xs px-2.5 py-1 rounded-full font-extrabold whitespace-nowrap flex items-center gap-1.5 bg-amber-400/20 text-amber-100 border border-amber-300/30 sidebarAttentionPill"
+                            : "ml-auto text-xs px-2 py-0.5 bg-white/15 border border-white/10 rounded-full font-bold whitespace-nowrap flex items-center gap-1.5";
 
                     return (
                       <Link
@@ -580,22 +705,38 @@ export default function AdminSidebar() {
                         title={!isOpen ? item.label : undefined}
                         className={`${base} ${activeCls}`}
                       >
-                        <Icon size={20} className="flex-shrink-0" strokeWidth={1.5} />
+                        <div className="relative flex items-center justify-center">
+                          <Icon size={20} className="flex-shrink-0" strokeWidth={1.5} />
+
+                          {!isOpen && dynamicBadge ? (
+                            <span
+                              className={`absolute -right-3 -top-2 min-w-[1.35rem] rounded-full px-1.5 py-[2px] text-[10px] font-black leading-none shadow-[0_0_20px_rgba(0,0,0,0.35)] sidebarAttentionPill ${
+  dynamicBadge.tone === "urgent"
+    ? "bg-rose-500 text-white"
+    : dynamicBadge.tone === "director"
+      ? "bg-fuchsia-500 text-white"
+      : "bg-amber-400 text-[#1a1200]"
+}`}
+                            >
+                              {dynamicBadge.total}
+                            </span>
+                          ) : null}
+                        </div>
 
                         {isOpen && (
                           <div className="flex items-center gap-2 flex-1 min-w-0">
                             <span className="text-sm font-medium truncate">{item.label}</span>
 
-                            {/* ✅ Badge dinamico Direttore */}
-                            {showDirectorBadge && (
-                              <span className="ml-auto text-xs px-2 py-0.5 bg-white/15 border border-white/10 rounded-full font-bold whitespace-nowrap flex items-center gap-1.5">
-                                <span className="badgeDot badgeDotToday" />
-                                {directorBadge.label} {directorBadge.total}
+                            {/* ✅ Badge dinamici Direttore / Eventi */}
+                            {dynamicBadge && (
+                              <span className={dynamicBadgePillClass}>
+                                <span className={`badgeDot ${dynamicBadgeDotClass}`} />
+                                {dynamicBadge.total}
                               </span>
                             )}
 
                             {/* Badge statici (LIVE / OGGI / AI) */}
-                            {!showDirectorBadge && item.badge && (
+                            {!dynamicBadge && item.badge && (
                               <span className="ml-auto text-xs px-2 py-0.5 bg-white/15 border border-white/10 rounded-full font-bold whitespace-nowrap flex items-center gap-1.5">
                                 <span
                                   className={`badgeDot ${
