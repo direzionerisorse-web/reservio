@@ -593,6 +593,10 @@ type RestaurantPublic = {
   public_place_type?: string | null;
   public_tagline?: string | null;
   privacy_policy_url?: string | null;
+
+  privacy_contact_email?: string | null;
+  marketing_consent_enabled?: boolean | null;
+  marketing_consent_text?: string | null;
 };
 
 type AvailabilitySlot = { time: string; remaining: number; capacity: number };
@@ -976,18 +980,25 @@ const termsUrl = useMemo(() => {
   return `/r/${encodeURIComponent(effectiveSlug)}/termini`;
 }, [restaurant?.slug, slug]);
 
-  const marketingConsentLabel = useMemo(() => {
+  const marketingConsentFallback = useMemo(() => {
     const copy: Record<Lang, string> = {
       it: "Acconsento a ricevere aggiornamenti e comunicazioni commerciali dal locale. Consenso facoltativo.",
       en: "I agree to receive updates and marketing communications from the venue. Optional consent.",
       es: "Acepto recibir novedades y comunicaciones comerciales del local. Consentimiento opcional.",
-      fr: "J’accepte de recevoir des mises a jour et des communications commerciales du lieu. Consentement facultatif.",
+      fr: "J’accepte de recevoir des mises à jour et des communications commerciales du lieu. Consentement facultatif.",
       de: "Ich stimme zu, Updates und Marketing-Mitteilungen des Lokals zu erhalten. Zustimmung optional.",
       "pt-BR":
-        "Concordo em receber novidades e comunicacoes promocionais do local. Consentimento opcional.",
+        "Concordo em receber novidades e comunicações promocionais do local. Consentimento opcional.",
     };
     return copy[lang];
   }, [lang]);
+
+  const marketingConsentEnabled = restaurant?.marketing_consent_enabled === true;
+
+  const marketingConsentLabel = useMemo(() => {
+    const customText = (restaurant?.marketing_consent_text || "").trim();
+    return customText || marketingConsentFallback;
+  }, [restaurant?.marketing_consent_text, marketingConsentFallback]);
 
   const selectableAreas = useMemo(() => {
     return allAreas.filter(isPublicArea);
@@ -1002,6 +1013,12 @@ const termsUrl = useMemo(() => {
     () => allAreas.find((a) => a.id === areaId)?.name || "",
     [allAreas, areaId],
   );
+
+    useEffect(() => {
+    if (!marketingConsentEnabled && consentMarketing) {
+      setConsentMarketing(false);
+    }
+  }, [marketingConsentEnabled, consentMarketing]);
 
   useEffect(() => {
     let mounted = true;
@@ -1988,17 +2005,19 @@ const termsUrl = useMemo(() => {
                     </span>
                   </label>
 
-                  <label className="flex cursor-pointer items-start gap-3">
-                    <input
-                      type="checkbox"
-                      checked={consentMarketing}
-                      onChange={(e) => setConsentMarketing(e.target.checked)}
-                      className="mt-1 h-4 w-4 rounded border-white/20 bg-black/20 text-white focus:ring-white/25"
-                    />
-                    <span className="text-xs leading-6 text-white/56">
-                      {marketingConsentLabel}
-                    </span>
-                  </label>
+                  {marketingConsentEnabled ? (
+                    <label className="flex cursor-pointer items-start gap-3">
+                      <input
+                        type="checkbox"
+                        checked={consentMarketing}
+                        onChange={(e) => setConsentMarketing(e.target.checked)}
+                        className="mt-1 h-4 w-4 rounded border-white/20 bg-black/20 text-white focus:ring-white/25"
+                      />
+                      <span className="text-xs leading-6 text-white/56">
+                        {marketingConsentLabel}
+                      </span>
+                    </label>
+                  ) : null}
                 </div>
 
                 <button
@@ -2151,7 +2170,17 @@ const termsUrl = useMemo(() => {
           href={termsUrl}
           className="transition hover:text-white/80"
         >
-          Termini
+          {lang === "it"
+            ? "Termini"
+            : lang === "en"
+              ? "Terms"
+              : lang === "es"
+                ? "Términos"
+                : lang === "fr"
+                  ? "Conditions"
+                  : lang === "de"
+                    ? "Bedingungen"
+                    : "Termos"}
         </a>
       </div>
 
