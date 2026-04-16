@@ -23,6 +23,8 @@ type ReservationStatus =
 
 interface Reservation {
   id: string;
+  restaurant_id?: string | null;
+  name: string;
   date: string;
   time: string;
   guests: number;
@@ -32,6 +34,7 @@ interface Reservation {
 
 interface Area {
   id: string;
+  restaurant_id?: string | null;
   name: string;
   max_tables: number;
   max_capacity: number;
@@ -39,6 +42,7 @@ interface Area {
 
 interface WaitingListItem {
   id: string;
+  restaurant_id?: string | null;
   reservation_date: string;
 }
 
@@ -106,6 +110,8 @@ function rowToReservationUI(raw: unknown): Reservation | null {
   const id = asString(raw.id);
   if (!id) return null;
 
+  const restaurant_id = asString(raw.restaurant_id);
+  const name = asString(raw.name) ?? "";
   const date = asString(raw.date) ?? "";
   const time = asString(raw.time) ?? "";
 
@@ -120,6 +126,8 @@ function rowToReservationUI(raw: unknown): Reservation | null {
 
   return {
     id,
+    restaurant_id,
+    name,
     date,
     time,
     guests: Number(pax ?? 0) || 0,
@@ -134,6 +142,7 @@ function rowToAreaUI(raw: unknown): Area | null {
   const id = asString(raw.id);
   if (!id) return null;
 
+  const restaurant_id = asString(raw.restaurant_id);
   const name = asString(raw.name) ?? "";
 
   // Alcuni schema hanno max_tables nullable + max_capacity potrebbe non esistere.
@@ -142,6 +151,7 @@ function rowToAreaUI(raw: unknown): Area | null {
 
   return {
     id,
+    restaurant_id,
     name,
     max_tables: Number(maxTables) || 0,
     max_capacity: Number(maxCapacity) || 0,
@@ -154,10 +164,12 @@ function rowToWaitingListUI(raw: unknown): WaitingListItem | null {
   const id = asString(raw.id);
   if (!id) return null;
 
+  const restaurant_id = asString(raw.restaurant_id);
   const reservation_date = asString(raw.reservation_date) ?? "";
 
   return {
     id,
+    restaurant_id,
     reservation_date,
   };
 }
@@ -169,6 +181,22 @@ export default function DashboardStandalone() {
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [areas, setAreas] = useState<Area[]>([]);
   const [waitingList, setWaitingList] = useState<WaitingListItem[]>([]);
+
+  const restaurantId = useMemo(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      const raw =
+        window.localStorage.getItem("active-restaurant-id") ||
+        document.cookie
+          .split("; ")
+          .find((row) => row.startsWith("active-restaurant-id="))
+          ?.split("=")[1] ||
+        null;
+      return raw ? decodeURIComponent(raw).trim() : null;
+    } catch {
+      return null;
+    }
+  }, []);
 
   const today = new Date().toISOString().split("T")[0];
 
@@ -194,10 +222,30 @@ export default function DashboardStandalone() {
     const load = async () => {
       setLoading(true);
 
+      if (!restaurantId) {
+        setReservations([]);
+        setAreas([]);
+        setWaitingList([]);
+        setLoading(false);
+        return;
+      }
+
       const [res1, res2, res3] = await Promise.all([
-        supabase.from("reservations").select("*").eq("date", today),
-        supabase.from("restaurant_areas").select("*").order("name"),
-        supabase.from("waiting_list").select("*").eq("reservation_date", today),
+        supabase
+          .from("reservations")
+          .select("*")
+          .eq("restaurant_id", restaurantId)
+          .eq("date", today),
+        supabase
+          .from("restaurant_areas")
+          .select("*")
+          .eq("restaurant_id", restaurantId)
+          .order("name"),
+        supabase
+          .from("waiting_list")
+          .select("*")
+          .eq("restaurant_id", restaurantId)
+          .eq("reservation_date", today),
       ]);
 
       if (!active) return;
@@ -246,6 +294,10 @@ export default function DashboardStandalone() {
           // Riguarda solo il giorno di oggi
           if (!ui.date || ui.date !== today) return;
 
+          if (ui.restaurant_id && restaurantId && ui.restaurant_id !== restaurantId) {
+            return;
+          }
+
           setReservations((old) => {
             const no = old.filter((x) => x.id !== ui.id);
             if (payload.eventType === "DELETE") return no;
@@ -265,6 +317,10 @@ export default function DashboardStandalone() {
 
           if (!ui.reservation_date || ui.reservation_date !== today) return;
 
+          if (ui.restaurant_id && restaurantId && ui.restaurant_id !== restaurantId) {
+            return;
+          }
+
           setWaitingList((old) => {
             const no = old.filter((x) => x.id !== ui.id);
             if (payload.eventType === "DELETE") return no;
@@ -278,7 +334,7 @@ export default function DashboardStandalone() {
       active = false;
       channel.unsubscribe();
     };
-  }, [today]);
+  }, [today, restaurantId]);
 
   /* ===============================
      STATS
@@ -639,6 +695,10 @@ export default function DashboardStandalone() {
                       key={r.id}
                       className="inline-flex items-center gap-2 rounded-full bg-slate-800/80 px-3 py-1 border border-slate-700/80"
                     >
+                      <span className="font-semibold text-slate-100">
+                        {r.name || "Cliente"}
+                      </span>
+                      <span className="text-slate-500">•</span>
                       <span className="font-semibold">
                         {areas.find((a) => a.id === r.area)?.name ?? "—"}
                       </span>
