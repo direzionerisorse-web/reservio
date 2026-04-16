@@ -119,22 +119,34 @@ export async function GET(
       );
     }
 
-    const { data: legalData, error: legalError } = await sb
-      .from("restaurant_legal_settings")
-      .select(
-        "legal_business_name, legal_address, legal_city, legal_postal_code, legal_country, legal_email, legal_phone, privacy_contact_email, privacy_retention_reservations, privacy_retention_inquiries, privacy_extra_text, terms_cancellation_policy, terms_no_show_policy, terms_event_policy, terms_support_text, marketing_consent_enabled, marketing_consent_text",
-      )
-      .eq("restaurant_id", r.id)
-      .maybeSingle();
+    let legal: RestaurantLegalSettingsRow | null = null;
 
-    if (legalError) {
+    try {
+      const { data: legalData, error: legalError } = await sb
+        .from("restaurant_legal_settings")
+        .select(
+          "legal_business_name, legal_address, legal_city, legal_postal_code, legal_country, legal_email, legal_phone, privacy_contact_email, privacy_retention_reservations, privacy_retention_inquiries, privacy_extra_text, terms_cancellation_policy, terms_no_show_policy, terms_event_policy, terms_support_text, marketing_consent_enabled, marketing_consent_text",
+        )
+        .eq("restaurant_id", r.id)
+        .maybeSingle();
+
+      if (legalError) {
+        const code = String((legalError as any)?.code || "");
+        if (code !== "42P01" && code !== "42703") {
+          console.warn(
+            "Warning fetching restaurant_legal_settings:",
+            legalError.message,
+          );
+        }
+      } else {
+        legal = (legalData as RestaurantLegalSettingsRow | null) ?? null;
+      }
+    } catch (legalErr: any) {
       console.warn(
         "Warning fetching restaurant_legal_settings:",
-        legalError.message,
+        legalErr?.message || legalErr,
       );
     }
-
-    const legal = (legalData as RestaurantLegalSettingsRow | null) ?? null;
     const globalCapacity = numOrNull((s as any)?.global_capacity);
 
     return NextResponse.json(
