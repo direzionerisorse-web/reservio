@@ -51,6 +51,18 @@ function normalizeEmail(value: any): string {
   return String(value || "").trim().toLowerCase();
 }
 
+function isPlaceholderCustomerEmail(value: any): boolean {
+  const email = normalizeEmail(value);
+  if (!email) return true;
+
+  if (email.endsWith("@example.com")) return true;
+  if (email.startsWith("noemail+")) return true;
+  if (email === "noemail@example.com") return true;
+  if (email.includes("@placeholder.")) return true;
+
+  return false;
+}
+
 function splitCustomerName(fullName: string) {
   const cleaned = String(fullName || "").trim().replace(/\s+/g, " ") || "Cliente";
   const parts = cleaned.split(" ").filter(Boolean);
@@ -279,15 +291,26 @@ export async function syncPublicCustomer(
     const nameParts = splitCustomerName(fullName || "Cliente");
     const patch: Record<string, any> = {};
 
-    if (!existing?.full_name && fullName) {
+    const existingFullName = String(existing?.full_name || "").trim();
+    const existingNameLooksWeak =
+      !existingFullName ||
+      existingFullName === "Cliente" ||
+      existingFullName.toLowerCase().includes("restaurant-assets");
+
+    if (fullName && existingNameLooksWeak) {
       patch.full_name = nameParts.full_name;
-      patch.name = existing?.name || nameParts.name;
-      patch.surname = existing?.surname || nameParts.surname;
-      patch.first_name = existing?.first_name || nameParts.first_name;
-      patch.last_name = existing?.last_name || nameParts.last_name;
+      patch.name = nameParts.name;
+      patch.surname = nameParts.surname;
+      patch.first_name = nameParts.first_name;
+      patch.last_name = nameParts.last_name;
     }
 
-    if (normalizedEmail && !existing?.email) {
+    const existingEmail = normalizeEmail(existing?.email);
+    const shouldPromoteRealEmail =
+      !!normalizedEmail &&
+      (!existingEmail || isPlaceholderCustomerEmail(existingEmail));
+
+    if (shouldPromoteRealEmail) {
       patch.email = normalizedEmail;
     }
 
