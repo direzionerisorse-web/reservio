@@ -118,6 +118,21 @@ const T: Record<Lang, Record<string, string>> = {
     optionalEmail: "Email opzionale",
     tableDetails: "Dettagli tavolo",
     eventDetails: "Dettagli evento",
+    adultParticipants: "Partecipanti adulti",
+    includedChildren: "Bambini inclusi",
+    participants: "Partecipanti",
+    covers: "Coperti",
+    loadingAreas: "Caricamento aree…",
+    noPublicAreas: "Nessuna area pubblica configurata.",
+    reviewEventRequest: "Controlla richiesta evento",
+    reviewReservation: "Controlla prenotazione",
+    finalCheckTitle: "Controllo finale",
+    finalCheckBody:
+      "Dai un ultimo sguardo alla richiesta. Se tutto torna, la inviamo al locale.",
+    confirmData: "Confermi questi dati?",
+    edit: "Modifica",
+    mapUnavailable: "Mappa non disponibile",
+    termsLinkLabel: "Termini",
   },
   en: {
     book: "Book a table",
@@ -206,6 +221,21 @@ const T: Record<Lang, Record<string, string>> = {
     optionalEmail: "Optional email",
     tableDetails: "Table details",
     eventDetails: "Event details",
+    adultParticipants: "Adult participants",
+    includedChildren: "Children included",
+    participants: "Participants",
+    covers: "Covers",
+    loadingAreas: "Loading areas…",
+    noPublicAreas: "No public areas configured.",
+    reviewEventRequest: "Review event request",
+    reviewReservation: "Review reservation",
+    finalCheckTitle: "Final check",
+    finalCheckBody:
+      "Take one last look at the request. If everything looks right, we will send it to the venue.",
+    confirmData: "Do you confirm these details?",
+    edit: "Edit",
+    mapUnavailable: "Map not available",
+    termsLinkLabel: "Terms",
   },
   es: {
     book: "Reserva una mesa",
@@ -295,8 +325,23 @@ const T: Record<Lang, Record<string, string>> = {
     optionalEmail: "Email opcional",
     tableDetails: "Detalles mesa",
     eventDetails: "Detalles evento",
+    adultParticipants: "Participantes adultos",
+    includedChildren: "Niños incluidos",
+    participants: "Participantes",
+    covers: "Cubiertos",
+    loadingAreas: "Cargando áreas…",
+    noPublicAreas: "No hay áreas públicas configuradas.",
+    reviewEventRequest: "Revisar solicitud de evento",
+    reviewReservation: "Revisar reserva",
+    finalCheckTitle: "Control final",
+    finalCheckBody:
+      "Dale un último vistazo a la solicitud. Si todo está correcto, la enviaremos al local.",
+    confirmData: "¿Confirmas estos datos?",
+    edit: "Modificar",
+    mapUnavailable: "Mapa no disponible",
+    termsLinkLabel: "Términos",
   },
-    fr: {
+  fr: {
     book: "Réserver une table",
     booking: "Réservation",
     pickDate: "Date",
@@ -384,6 +429,21 @@ const T: Record<Lang, Record<string, string>> = {
     optionalEmail: "Email optionnel",
     tableDetails: "Détails table",
     eventDetails: "Détails événement",
+    adultParticipants: "Participants adultes",
+    includedChildren: "Enfants inclus",
+    participants: "Participants",
+    covers: "Couverts",
+    loadingAreas: "Chargement des espaces…",
+    noPublicAreas: "Aucune zone publique configurée.",
+    reviewEventRequest: "Vérifier la demande d’événement",
+    reviewReservation: "Vérifier la réservation",
+    finalCheckTitle: "Vérification finale",
+    finalCheckBody:
+      "Jetez un dernier coup d’œil à la demande. Si tout est correct, nous l’envoyons au lieu.",
+    confirmData: "Confirmez-vous ces informations ?",
+    edit: "Modifier",
+    mapUnavailable: "Carte non disponible",
+    termsLinkLabel: "Conditions",
   },
   de: {
     book: "Tisch reservieren",
@@ -473,6 +533,21 @@ const T: Record<Lang, Record<string, string>> = {
     optionalEmail: "Optionale Email",
     tableDetails: "Tischdetails",
     eventDetails: "Eventdetails",
+    adultParticipants: "Erwachsene Teilnehmer",
+    includedChildren: "Kinder inbegriffen",
+    participants: "Teilnehmer",
+    covers: "Gedecke",
+    loadingAreas: "Bereiche werden geladen…",
+    noPublicAreas: "Keine öffentlichen Bereiche konfiguriert.",
+    reviewEventRequest: "Eventanfrage prüfen",
+    reviewReservation: "Reservierung prüfen",
+    finalCheckTitle: "Letzte Kontrolle",
+    finalCheckBody:
+      "Prüfe die Anfrage ein letztes Mal. Wenn alles stimmt, senden wir sie an das Lokal.",
+    confirmData: "Bestätigst du diese Angaben?",
+    edit: "Bearbeiten",
+    mapUnavailable: "Karte nicht verfügbar",
+    termsLinkLabel: "Bedingungen",
   },
   "pt-BR": {
     book: "Reserve uma mesa",
@@ -562,6 +637,21 @@ const T: Record<Lang, Record<string, string>> = {
     optionalEmail: "Email opcional",
     tableDetails: "Detalhes da mesa",
     eventDetails: "Detalhes do evento",
+    adultParticipants: "Participantes adultos",
+    includedChildren: "Crianças incluídas",
+    participants: "Participantes",
+    covers: "Lugares",
+    loadingAreas: "Carregando áreas…",
+    noPublicAreas: "Nenhuma área pública configurada.",
+    reviewEventRequest: "Revisar pedido de evento",
+    reviewReservation: "Revisar reserva",
+    finalCheckTitle: "Verificação final",
+    finalCheckBody:
+      "Dê uma última olhada no pedido. Se estiver tudo certo, vamos enviá-lo ao local.",
+    confirmData: "Confirma estes dados?",
+    edit: "Editar",
+    mapUnavailable: "Mapa indisponível",
+    termsLinkLabel: "Termos",
   },
 };
 
@@ -1410,15 +1500,15 @@ const termsUrl = useMemo(() => {
         <div className="pr-12">
           <div className="inline-flex items-center gap-2 rounded-full border border-amber-200/15 bg-amber-300/[0.08] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-100">
             <CheckCircle2 className="h-3.5 w-3.5" />
-            Controllo finale
+            {t.finalCheckTitle}
           </div>
 
           <h2 className="mt-4 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-            Confermi questi dati?
+            {t.confirmData}
           </h2>
 
           <p className="mt-2 max-w-xl text-sm leading-6 text-white/58">
-            Dai un ultimo sguardo alla richiesta. Se tutto torna, la inviamo al locale.
+            {t.finalCheckBody}
           </p>
         </div>
 
@@ -1465,7 +1555,7 @@ const termsUrl = useMemo(() => {
                   {t.people}
                 </div>
                 <div className="mt-0.5 text-sm font-semibold text-white">
-                  {pax} {bookingMode === "event" ? "partecipanti" : "coperti"}
+                  {pax} {bookingMode === "event" ? t.participants : t.covers}
                 </div>
               </div>
             </div>
@@ -1534,7 +1624,7 @@ const termsUrl = useMemo(() => {
             onClick={() => setConfirmOpen(false)}
             className="inline-flex h-12 items-center justify-center rounded-full border border-white/12 bg-white/[0.04] px-5 text-sm font-semibold text-white/86 transition hover:bg-white/[0.08]"
           >
-            Modifica
+            {t.edit}
           </button>
 
           <button
@@ -1839,8 +1929,8 @@ const termsUrl = useMemo(() => {
                     label={t.adults}
                     hint={
                       bookingMode === "event"
-                        ? "Partecipanti adulti"
-                        : "Ospiti adulti"
+                        ? t.adultParticipants
+                        : t.adults
                     }
                     value={adults}
                     onMinus={() =>
@@ -1858,7 +1948,7 @@ const termsUrl = useMemo(() => {
 
                   <CounterControl
                     label={t.children}
-                    hint="Bambini inclusi"
+                    hint={t.includedChildren}
                     value={children}
                     onMinus={() =>
                       setChildren((v) => Math.max(0, (v || 0) - 1))
@@ -1884,7 +1974,7 @@ const termsUrl = useMemo(() => {
                     </div>
                   </div>
                   <div className="text-right text-xs leading-5 text-white/48 lg:mt-1 lg:text-center">
-                    {bookingMode === "event" ? "Partecipanti" : "Coperti"}
+                    {bookingMode === "event" ? t.participants : t.covers}
                   </div>
                 </div>
               </section>
@@ -1896,11 +1986,11 @@ const termsUrl = useMemo(() => {
                   {loadingAreas ? (
                     <div className="flex items-center gap-2 rounded-[0.85rem] border border-white/10 bg-white/[0.035] px-4 py-4 text-sm text-white/52">
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      Caricamento aree…
+                      {t.loadingAreas}
                     </div>
                   ) : selectableAreas.length === 0 ? (
                     <div className="rounded-[0.85rem] border border-white/10 bg-white/[0.035] p-4 text-sm text-white/56">
-                      Nessuna area pubblica configurata.
+                      {t.noPublicAreas}
                     </div>
                   ) : (
                     <select
@@ -2033,12 +2123,12 @@ const termsUrl = useMemo(() => {
                 >
                   {bookingMode === "event" ? (
                     <>
-                      Controlla richiesta evento
+                      {t.reviewEventRequest}
                       <ChevronRight className="h-4 w-4" />
                     </>
                   ) : (
                     <>
-                      Controlla prenotazione
+                      {t.reviewReservation}
                       <ChevronRight className="h-4 w-4" />
                     </>
                   )}
@@ -2142,7 +2232,7 @@ const termsUrl = useMemo(() => {
               </div>
             ) : (
               <div className="px-4 py-8 text-sm text-white/52 sm:px-5">
-                Mappa non disponibile
+                {t.mapUnavailable}
               </div>
             )}
           </div>
@@ -2170,17 +2260,7 @@ const termsUrl = useMemo(() => {
           href={termsUrl}
           className="transition hover:text-white/80"
         >
-          {lang === "it"
-            ? "Termini"
-            : lang === "en"
-              ? "Terms"
-              : lang === "es"
-                ? "Términos"
-                : lang === "fr"
-                  ? "Conditions"
-                  : lang === "de"
-                    ? "Bedingungen"
-                    : "Termos"}
+          {t.termsLinkLabel}
         </a>
       </div>
 
