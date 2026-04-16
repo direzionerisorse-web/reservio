@@ -133,6 +133,17 @@ const T: Record<Lang, Record<string, string>> = {
     edit: "Modifica",
     mapUnavailable: "Mappa non disponibile",
     termsLinkLabel: "Termini",
+    successReservationTitle: "Prenotazione ricevuta",
+    successReservationBody:
+      "La tua richiesta è stata inviata correttamente. Il locale la verificherà e ti contatterà se sarà necessaria una conferma.",
+    successEventTitle: "Richiesta evento ricevuta",
+    successEventBody:
+      "Abbiamo ricevuto la tua richiesta evento. Il locale la valuterà e ti ricontatterà con disponibilità e dettagli.",
+    requestTypeLabel: "Tipologia richiesta",
+    requestTableValue: "Prenotazione tavolo",
+    requestEventValue: "Richiesta evento",
+    finalSafeHint:
+      "Controlla gli ultimi dettagli prima dell'invio al locale.",
   },
   en: {
     book: "Book a table",
@@ -236,6 +247,17 @@ const T: Record<Lang, Record<string, string>> = {
     edit: "Edit",
     mapUnavailable: "Map not available",
     termsLinkLabel: "Terms",
+    successReservationTitle: "Reservation received",
+    successReservationBody:
+      "Your request has been sent successfully. The venue will review it and contact you if confirmation is needed.",
+    successEventTitle: "Event request received",
+    successEventBody:
+      "We have received your event request. The venue will review it and get back to you with availability and details.",
+    requestTypeLabel: "Request type",
+    requestTableValue: "Table reservation",
+    requestEventValue: "Event request",
+    finalSafeHint:
+      "Please review the last details before sending your request to the venue.",
   },
   es: {
     book: "Reserva una mesa",
@@ -340,6 +362,17 @@ const T: Record<Lang, Record<string, string>> = {
     edit: "Modificar",
     mapUnavailable: "Mapa no disponible",
     termsLinkLabel: "Términos",
+    successReservationTitle: "Reserva recibida",
+    successReservationBody:
+      "Tu solicitud se ha enviado correctamente. El local la revisará y te contactará si hace falta confirmación.",
+    successEventTitle: "Solicitud de evento recibida",
+    successEventBody:
+      "Hemos recibido tu solicitud de evento. El local la revisará y volverá a contactarte con disponibilidad y detalles.",
+    requestTypeLabel: "Tipo de solicitud",
+    requestTableValue: "Reserva de mesa",
+    requestEventValue: "Solicitud de evento",
+    finalSafeHint:
+      "Revisa los últimos detalles antes de enviar la solicitud al local.",
   },
   fr: {
     book: "Réserver une table",
@@ -444,6 +477,17 @@ const T: Record<Lang, Record<string, string>> = {
     edit: "Modifier",
     mapUnavailable: "Carte non disponible",
     termsLinkLabel: "Conditions",
+    successReservationTitle: "Réservation reçue",
+    successReservationBody:
+      "Votre demande a bien été envoyée. Le lieu la vérifiera et vous contactera si une confirmation est nécessaire.",
+    successEventTitle: "Demande d’événement reçue",
+    successEventBody:
+      "Nous avons reçu votre demande d’événement. Le lieu l’examinera et vous recontactera avec disponibilité et détails.",
+    requestTypeLabel: "Type de demande",
+    requestTableValue: "Réservation de table",
+    requestEventValue: "Demande d’événement",
+    finalSafeHint:
+      "Vérifiez les derniers détails avant l’envoi de votre demande au lieu.",
   },
   de: {
     book: "Tisch reservieren",
@@ -548,6 +592,17 @@ const T: Record<Lang, Record<string, string>> = {
     edit: "Bearbeiten",
     mapUnavailable: "Karte nicht verfügbar",
     termsLinkLabel: "Bedingungen",
+    successReservationTitle: "Reservierung erhalten",
+    successReservationBody:
+      "Deine Anfrage wurde erfolgreich gesendet. Das Lokal prüft sie und meldet sich, falls eine Bestätigung nötig ist.",
+    successEventTitle: "Eventanfrage erhalten",
+    successEventBody:
+      "Wir haben deine Eventanfrage erhalten. Das Lokal prüft sie und meldet sich mit Verfügbarkeit und Details zurück.",
+    requestTypeLabel: "Anfragetyp",
+    requestTableValue: "Tischreservierung",
+    requestEventValue: "Eventanfrage",
+    finalSafeHint:
+      "Bitte prüfe die letzten Angaben, bevor die Anfrage an das Lokal gesendet wird.",
   },
   "pt-BR": {
     book: "Reserve uma mesa",
@@ -652,6 +707,17 @@ const T: Record<Lang, Record<string, string>> = {
     edit: "Editar",
     mapUnavailable: "Mapa indisponível",
     termsLinkLabel: "Termos",
+    successReservationTitle: "Reserva recebida",
+    successReservationBody:
+      "Seu pedido foi enviado com sucesso. O local irá revisar e entrar em contato se precisar de confirmação.",
+    successEventTitle: "Pedido de evento recebido",
+    successEventBody:
+      "Recebemos seu pedido de evento. O local irá revisar e retornar com disponibilidade e detalhes.",
+    requestTypeLabel: "Tipo de solicitação",
+    requestTableValue: "Reserva de mesa",
+    requestEventValue: "Pedido de evento",
+    finalSafeHint:
+      "Revise os últimos detalhes antes de enviar sua solicitação ao local.",
   },
 };
 
@@ -914,6 +980,12 @@ function pickString(...vals: any[]): string {
     if (typeof v === "string" && v.trim()) return v.trim();
   }
   return "";
+}
+
+function displaySafeText(value: string | null | undefined, fallback = "—") {
+  const raw = String(value || "").replace(/\s+/g, " ").trim();
+  if (!raw) return fallback;
+  return raw.length > 160 ? `${raw.slice(0, 157)}…` : raw;
 }
 
 export default function PublicRestaurantClient({ slug }: { slug: string }) {
@@ -1456,12 +1528,17 @@ const termsUrl = useMemo(() => {
     return selected || t.quoteBannerTitle;
   }, [eventTypeText, t.quoteBannerTitle]);
 
-  
+  const successTitleText =
+    bookingMode === "event" ? t.successEventTitle : t.successReservationTitle;
+
+  const successBodyText =
+    bookingMode === "event" ? t.successEventBody : t.successReservationBody;
 
   const summaryRows = [
     {
-      label: t.bookingType,
-      value: bookingMode === "event" ? t.bookingEvent : t.bookingReservation,
+      label: t.requestTypeLabel,
+      value:
+        bookingMode === "event" ? t.requestEventValue : t.requestTableValue,
     },
     {
       label: t.pickDate,
@@ -1469,7 +1546,7 @@ const termsUrl = useMemo(() => {
     },
     {
       label: t.pickTime,
-      value: time || "—",
+      value: displaySafeText(time),
     },
     {
       label: t.people,
@@ -1479,7 +1556,36 @@ const termsUrl = useMemo(() => {
       ? [
           {
             label: t.area,
-            value: areaName || "—",
+            value: displaySafeText(areaName),
+          },
+        ]
+      : [
+          {
+            label: t.eventType,
+            value: displaySafeText(eventRequestLabel),
+          },
+        ]),
+    {
+      label: t.name,
+      value: displaySafeText(name),
+    },
+    {
+      label: t.phone,
+      value: displaySafeText(phone),
+    },
+    ...(email.trim()
+      ? [
+          {
+            label: t.email,
+            value: displaySafeText(email),
+          },
+        ]
+      : []),
+    ...(notes.trim()
+      ? [
+          {
+            label: bookingMode === "event" ? t.eventDescription : t.notes,
+            value: displaySafeText(notes),
           },
         ]
       : []),
@@ -1514,6 +1620,9 @@ const termsUrl = useMemo(() => {
 
           <p className="mt-2 max-w-xl text-sm leading-6 text-white/58">
             {t.finalCheckBody}
+          </p>
+          <p className="mt-2 text-xs leading-6 text-white/42">
+            {t.finalSafeHint}
           </p>
         </div>
 
@@ -1675,36 +1784,27 @@ const termsUrl = useMemo(() => {
             <div className="mb-6">
               <div className="inline-flex items-center gap-2 rounded-full border border-emerald-300/20 bg-emerald-400/[0.10] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-100">
                 <CheckCircle2 className="h-4 w-4" />
-                {t.successTitle}
+                {successTitleText}
               </div>
               <h2 className="mt-4 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-                {t.recap}
+                {bookingMode === "event" ? t.reviewEventRequest : t.reviewReservation}
               </h2>
               <p className="mt-2 max-w-xl text-sm leading-7 text-white/62">
-                {t.successBody}
+                {successBodyText}
               </p>
             </div>
 
             <div className="rounded-[1rem] border border-white/10 bg-white/[0.03] p-4">
               <div className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-[0.85rem] border border-white/8 bg-black/18 px-4 py-3">
-                  <div className="text-[10px] uppercase tracking-[0.20em] text-white/42">
-                    ID
-                  </div>
-                  <div className="mt-1 font-mono text-sm text-white/92">
-                    {success?.id || "—"}
-                  </div>
-                </div>
-
                 {summaryRows.map((row) => (
                   <div
-                    key={row.label}
+                    key={`${row.label}-${row.value}`}
                     className="rounded-[0.85rem] border border-white/8 bg-black/18 px-4 py-3"
                   >
                     <div className="text-[10px] uppercase tracking-[0.20em] text-white/42">
                       {row.label}
                     </div>
-                    <div className="mt-1 text-sm font-medium text-white/92">
+                    <div className="mt-1 text-sm font-medium leading-6 text-white/92">
                       {row.value}
                     </div>
                   </div>
@@ -2284,7 +2384,7 @@ const termsUrl = useMemo(() => {
       {success?.id ? (
         <div className="fixed bottom-4 right-4 z-40 flex items-center gap-3 rounded-full border border-green-300/12 bg-green-400/[0.12] px-4 py-3 text-green-50 shadow-[0_16px_42px_rgba(0,0,0,0.32)] backdrop-blur-xl">
           <CheckCircle2 className="h-5 w-5" />
-          <div className="text-sm font-medium">{t.successTitle}</div>
+          <div className="text-sm font-medium">{successTitleText}</div>
         </div>
       ) : null}
     </div>
