@@ -37,10 +37,22 @@ type PublicRestaurant = {
   privacy_extra_text?: string | null;
 };
 
-export const metadata: Metadata = {
-  title: "Privacy",
-  description: "Informativa privacy del ristorante.",
-};
+export async function generateMetadata({
+  params,
+}: PageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const restaurant = await loadRestaurant(slug);
+
+  const restaurantName =
+    safeOneLine(restaurant?.name) ||
+    safeOneLine(restaurant?.slug) ||
+    "Ristorante";
+
+  return {
+    title: `Privacy | ${restaurantName}`,
+    description: `Informativa privacy di ${restaurantName}.`,
+  };
+}
 
 function sectionTitleClass() {
   return "text-lg font-semibold tracking-tight text-white sm:text-xl";
@@ -138,6 +150,8 @@ export default async function RestaurantPrivacyPage({ params }: PageProps) {
     "per il tempo necessario alla gestione della richiesta e ai successivi riscontri operativi";
 
   const privacyExtraText = safeOneLine(restaurant.privacy_extra_text);
+    const emailLabel =
+    safeOneLine(restaurant.privacy_contact_email) ? "Email privacy" : "Email";
 
   return (
     <main className="min-h-screen bg-[#070b10] text-white">
@@ -332,7 +346,7 @@ export default async function RestaurantPrivacyPage({ params }: PageProps) {
                         </div>
                         <div className="min-w-0">
                           <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
-                            Email privacy
+                            {emailLabel}
                           </div>
                           <div className="mt-1 truncate text-sm font-semibold text-white">
                             {privacyEmail}
