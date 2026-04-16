@@ -325,7 +325,7 @@ export default function AdminSidebar() {
   const [eventsBadge, setEventsBadge] = useState<EventsBadgeState>(null);
 
   const DIRECTOR_BADGE_ENDPOINT = "/api/director/cards?summary=1";
-  const EVENTS_BADGE_ENDPOINT = "/api/admin/events/sidebar-summary";
+  const EVENTS_BADGE_ENDPOINT = "/api/admin/event-inquiries/sidebar-summary";
 
   useEffect(() => {
     try {
