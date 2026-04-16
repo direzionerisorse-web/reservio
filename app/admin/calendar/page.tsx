@@ -317,6 +317,10 @@ function normalizePositiveInt(v: any): number | null {
   return out > 0 ? out : null;
 }
 
+function isOperationalReservationStatus(status: ReservationStatus): boolean {
+  return status === "confirmed" || status === "pending";
+}
+
 function getCapacityTone(
   pax: number,
   maxCapacity: number | null,
@@ -388,8 +392,12 @@ function buildDaySummary(
   areaCapacityMap: Map<string, number | null>,
   globalCapacity: number | null,
 ): DaySummary {
-  const totalReservations = dayReservations.length;
-  const totalPax = dayReservations.reduce(
+  const operationalReservations = dayReservations.filter((res) =>
+    isOperationalReservationStatus(res.status),
+  );
+
+  const totalReservations = operationalReservations.length;
+  const totalPax = operationalReservations.reduce(
     (sum, res) => sum + safeInt(res.pax, 0),
     0,
   );
@@ -404,7 +412,7 @@ function buildDaySummary(
     }
   >();
 
-  for (const res of dayReservations) {
+  for (const res of operationalReservations) {
     const areaKey = safeText(res.area) || "__senza_area__";
     const areaLabel =
       areaKey === "__senza_area__"
@@ -416,7 +424,9 @@ function buildDaySummary(
       reservationCount: 0,
       totalPax: 0,
       maxCapacity:
-        areaKey === "__senza_area__" ? null : (areaCapacityMap.get(areaKey) ?? null),
+        areaKey === "__senza_area__"
+          ? null
+          : (areaCapacityMap.get(areaKey) ?? null),
     };
 
     prev.reservationCount += 1;
