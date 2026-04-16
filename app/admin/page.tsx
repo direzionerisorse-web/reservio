@@ -121,8 +121,17 @@ function rowToReservationUI(raw: unknown): Reservation | null {
     asNumber(raw.guests) ??
     ((asNumber(raw.adults) ?? 0) + (asNumber(raw.children) ?? 0));
 
-  const areaRaw = asString(raw.area);
-  const area = areaRaw && areaRaw.trim() ? areaRaw : undefined;
+  // tenant-safe / legacy-safe:
+  // preferisci area_id, poi area (che può essere id o nome legacy)
+  const areaIdRaw = asString(raw.area_id);
+  const areaLegacyRaw = asString(raw.area);
+
+  const area =
+    areaIdRaw && areaIdRaw.trim()
+      ? areaIdRaw.trim()
+      : areaLegacyRaw && areaLegacyRaw.trim()
+        ? areaLegacyRaw.trim()
+        : undefined;
 
   return {
     id,
@@ -700,8 +709,9 @@ export default function DashboardStandalone() {
                       </span>
                       <span className="text-slate-500">•</span>
                       <span className="font-semibold">
-                        {areas.find((a) => a.id === r.area)?.name ?? "—"}
-                      </span>
+  {areas.find((a) => a.id === r.area)?.name ??
+    (r.area && r.area.trim() ? r.area : "—")}
+</span>
                       <span className="text-slate-400">{r.guests} pax</span>
                     </span>
                   ))}
