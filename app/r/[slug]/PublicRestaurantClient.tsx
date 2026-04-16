@@ -1539,181 +1539,144 @@ const termsUrl = useMemo(() => {
   return (
     <div className="relative min-h-screen overflow-x-hidden bg-[#070b10] text-white">
       {confirmOpen ? (
-  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 backdrop-blur-xl">
-    <div className="relative w-full max-w-2xl overflow-hidden rounded-[1.6rem] border border-white/10 bg-[#0c1118] shadow-[0_28px_90px_rgba(0,0,0,0.55)]">
-      <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-300 via-emerald-300 to-cyan-300" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/72 px-4 backdrop-blur-xl">
+          <div className="relative w-full max-w-xl overflow-hidden rounded-[1.9rem] border border-white/10 bg-[#0b1017] p-6 shadow-[0_28px_90px_rgba(0,0,0,0.55)] sm:p-7">
+            <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent" />
 
-      <button
-        type="button"
-        onClick={() => setConfirmOpen(false)}
-        className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-white/80 transition hover:bg-white/[0.08]"
-        aria-label="Chiudi"
-      >
-        <X className="h-4 w-4" />
-      </button>
+            <button
+              type="button"
+              onClick={() => setConfirmOpen(false)}
+              className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-white/78 transition hover:bg-white/[0.08] hover:text-white"
+              aria-label="Chiudi"
+            >
+              <X className="h-4 w-4" />
+            </button>
 
-      <div className="p-5 sm:p-7">
-        <div className="pr-12">
-          <div className="inline-flex items-center gap-2 rounded-full border border-amber-200/15 bg-amber-300/[0.08] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-100">
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            {t.finalCheckTitle}
-          </div>
-
-          <h2 className="mt-4 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-            {t.confirmData}
-          </h2>
-
-          <p className="mt-2 max-w-xl text-sm leading-6 text-white/58">
-            {t.finalCheckBody}
-          </p>
-          <p className="mt-2 text-xs leading-6 text-white/42">
-            {t.finalSafeHint}
-          </p>
-        </div>
-
-        <div className="mt-6 grid gap-3 sm:grid-cols-2">
-          <div className="rounded-[1rem] border border-white/10 bg-white/[0.035] p-4">
-            <div className="flex items-center gap-3">
-              <div className="grid h-10 w-10 place-items-center rounded-full bg-cyan-300/[0.12] text-cyan-100">
-                <CalendarDays className="h-4 w-4" />
-              </div>
-              <div>
-                <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
-                  {t.pickDate}
-                </div>
-                <div className="mt-0.5 text-sm font-semibold text-white">
-                  {formatDateItalian(date)}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-[1rem] border border-white/10 bg-white/[0.035] p-4">
-            <div className="flex items-center gap-3">
-              <div className="grid h-10 w-10 place-items-center rounded-full bg-amber-300/[0.12] text-amber-100">
-                <Clock3 className="h-4 w-4" />
-              </div>
-              <div>
-                <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
-                  {t.pickTime}
-                </div>
-                <div className="mt-0.5 text-sm font-semibold text-white">
-                  {time || "—"}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-[1rem] border border-white/10 bg-white/[0.035] p-4">
-            <div className="flex items-center gap-3">
-              <div className="grid h-10 w-10 place-items-center rounded-full bg-emerald-300/[0.12] text-emerald-100">
+            <div className="pr-12">
+              <div className="inline-flex items-center gap-2 rounded-full border border-amber-200/15 bg-amber-300/[0.08] px-3.5 py-2 text-[11px] font-semibold text-amber-100">
                 <CheckCircle2 className="h-4 w-4" />
+                {t.finalCheckTitle}
               </div>
-              <div>
-                <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
-                  {t.people}
-                </div>
-                <div className="mt-0.5 text-sm font-semibold text-white">
-                  {pax} {bookingMode === "event" ? t.participants : t.covers}
-                </div>
-              </div>
-            </div>
-          </div>
 
-          <div className="rounded-[1rem] border border-white/10 bg-white/[0.035] p-4">
-            <div className="flex items-center gap-3">
-              <div className="grid h-10 w-10 place-items-center rounded-full bg-violet-300/[0.12] text-violet-100">
-                <MapPin className="h-4 w-4" />
-              </div>
-              <div>
-                <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
-                  {bookingMode === "event" ? t.eventType : t.area}
-                </div>
-                <div className="mt-0.5 text-sm font-semibold text-white">
-                  {bookingMode === "event" ? eventRequestLabel : areaName || "—"}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+              <h2 className="mt-5 text-[2rem] font-semibold leading-tight tracking-tight text-white sm:text-[2.2rem]">
+                {bookingMode === "event"
+                  ? "Un ultimo sguardo, poi ci pensiamo noi ✨"
+                  : "Quasi fatto, controlla e invia ✨"}
+              </h2>
 
-        <div className="mt-4 rounded-[1rem] border border-white/10 bg-black/18 p-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex items-start gap-3">
-              <PhoneCall className="mt-0.5 h-4 w-4 text-emerald-100/80" />
-              <div>
-                <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
-                  {t.name}
-                </div>
-                <div className="mt-1 text-sm font-medium text-white/90">
-                  {name || "—"}
-                </div>
-                <div className="mt-1 text-sm text-white/62">{phone || "—"}</div>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-3">
-              <Mail className="mt-0.5 h-4 w-4 text-cyan-100/80" />
-              <div>
-                <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
-                  {t.email}
-                </div>
-                <div className="mt-1 text-sm font-medium text-white/90">
-                  {email || "—"}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {notes.trim() ? (
-            <div className="mt-4 border-t border-white/8 pt-4">
-              <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">
-                {bookingMode === "event" ? t.eventDescription : t.notes}
-              </div>
-              <p className="mt-2 text-sm leading-6 text-white/72">
-                {notes.trim()}
+              <p className="mt-3 text-[15px] leading-7 text-white/66">
+                {bookingMode === "event"
+                  ? "La richiesta è pronta. Verifica solo i dettagli principali e la inviamo subito al locale."
+                  : "Controlla i dati principali della prenotazione. Se va tutto bene, la inviamo al locale."}
               </p>
             </div>
-          ) : null}
-        </div>
 
-        <div className="mt-6 grid gap-3 sm:grid-cols-2">
-          <button
-            type="button"
-            onClick={() => setConfirmOpen(false)}
-            className="inline-flex h-12 items-center justify-center rounded-full border border-white/12 bg-white/[0.04] px-5 text-sm font-semibold text-white/86 transition hover:bg-white/[0.08]"
-          >
-            {t.edit}
-          </button>
+            <div className="mt-7 space-y-3">
+              <div className="flex items-start gap-3 rounded-[1.2rem] bg-white/[0.045] px-4 py-3.5">
+                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-cyan-300/[0.12] text-cyan-100">
+                  <CalendarDays className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/40">
+                    {t.pickDate} · {t.pickTime}
+                  </div>
+                  <div className="mt-1 text-sm font-medium text-white/92">
+                    {formatDateItalian(date)} · {displaySafeText(time)}
+                  </div>
+                </div>
+              </div>
 
-          <button
-            type="button"
-            onClick={submit}
-            disabled={submitting}
-            className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-[#09101c] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {submitting ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                {t.submitting}
-              </>
-            ) : bookingMode === "event" ? (
-              <>
-                {t.submitEvent}
-                <ChevronRight className="h-4 w-4" />
-              </>
-            ) : (
-              <>
-                {t.submit}
-                <ChevronRight className="h-4 w-4" />
-              </>
-            )}
-          </button>
+              <div className="flex items-start gap-3 rounded-[1.2rem] bg-white/[0.045] px-4 py-3.5">
+                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-emerald-300/[0.12] text-emerald-100">
+                  <CheckCircle2 className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/40">
+                    {t.people}
+                  </div>
+                  <div className="mt-1 text-sm font-medium text-white/92">
+                    {pax} {bookingMode === "event" ? t.participants : t.covers}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3 rounded-[1.2rem] bg-white/[0.045] px-4 py-3.5">
+                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-violet-300/[0.12] text-violet-100">
+                  <MapPin className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/40">
+                    {bookingMode === "event" ? t.eventType : t.area}
+                  </div>
+                  <div className="mt-1 text-sm font-medium text-white/92">
+                    {bookingMode === "event"
+                      ? displaySafeText(eventRequestLabel)
+                      : displaySafeText(areaName)}
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-[1.2rem] bg-white/[0.03] px-4 py-4">
+                <div className="flex flex-col gap-3">
+                  <div className="flex items-center gap-2 text-sm text-white/92">
+                    <PhoneCall className="h-4 w-4 text-emerald-100/80" />
+                    <span className="font-medium">{displaySafeText(name)}</span>
+                    <span className="text-white/30">•</span>
+                    <span className="text-white/72">{displaySafeText(phone)}</span>
+                  </div>
+
+                  {email.trim() ? (
+                    <div className="flex items-center gap-2 text-sm text-white/70">
+                      <Mail className="h-4 w-4 text-cyan-100/80" />
+                      <span>{displaySafeText(email)}</span>
+                    </div>
+                  ) : null}
+
+                  {notes.trim() ? (
+                    <div className="rounded-[1rem] bg-black/18 px-3.5 py-3 text-sm leading-7 text-white/58">
+                      {displaySafeText(notes)}
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-7 grid gap-3 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => setConfirmOpen(false)}
+                className="inline-flex h-12 items-center justify-center rounded-full border border-white/14 bg-transparent px-5 text-sm font-semibold text-white/86 transition hover:bg-white/[0.05]"
+              >
+                {t.edit}
+              </button>
+
+              <button
+                type="button"
+                onClick={submit}
+                disabled={submitting}
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-[#09101c] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    {t.submitting}
+                  </>
+                ) : bookingMode === "event" ? (
+                  <>
+                    {t.submitEvent}
+                    <ChevronRight className="h-4 w-4" />
+                  </>
+                ) : (
+                  <>
+                    {t.submit}
+                    <ChevronRight className="h-4 w-4" />
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
-  </div>
-) : null}
+      ) : null}
 
       {showRecap ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/72 px-4 backdrop-blur-md">
