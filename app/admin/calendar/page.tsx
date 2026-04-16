@@ -304,6 +304,19 @@ export default function CalendarPage() {
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [dayReservations, setDayReservations] = useState<ReservationUI[]>([]);
 
+  const selectedDaySummary = useMemo(() => {
+    const totalReservations = dayReservations.length;
+    const totalPax = dayReservations.reduce(
+      (sum, res) => sum + safeInt(res.pax, 0),
+      0,
+    );
+
+    return {
+      totalReservations,
+      totalPax,
+    };
+  }, [dayReservations]);
+
   // ✅ mappa area_id -> nome area
   const [areaNameMap, setAreaNameMap] = useState<Map<string, string>>(
     new Map(),
@@ -845,69 +858,111 @@ export default function CalendarPage() {
                 prenotazioni.
               </p>
             ) : dayReservations.length === 0 ? (
-              <div className="text-sm text-neutral-400 space-y-2">
-                <p>Nessuna prenotazione per questo giorno.</p>
-                <button
-                  className="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 border border-white/10 text-primary-300 font-semibold"
-                  onClick={() => goManageNew(selectedDate, null)}
-                >
-                  Apri “Manage” e crea
-                </button>
+              <div className="text-sm text-neutral-400 space-y-3">
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-3">
+                    <p className="text-[11px] uppercase tracking-wide text-neutral-400">
+                      Prenotazioni
+                    </p>
+                    <p className="mt-1 text-2xl font-bold text-white">
+                      {selectedDaySummary.totalReservations}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-3">
+                    <p className="text-[11px] uppercase tracking-wide text-neutral-400">
+                      Pax totali
+                    </p>
+                    <p className="mt-1 text-2xl font-bold text-white">
+                      {selectedDaySummary.totalPax}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <p>Nessuna prenotazione per questo giorno.</p>
+                  <button
+                    className="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 border border-white/10 text-primary-300 font-semibold"
+                    onClick={() => goManageNew(selectedDate, null)}
+                  >
+                    Apri “Manage” e crea
+                  </button>
+                </div>
               </div>
             ) : (
-              <div className="space-y-2 overflow-y-auto max-h-[420px]">
-                {dayReservations.map((res) => {
-                  const areaLabel = res.area
-                    ? areaNameMap.get(res.area) || res.area
-                    : "";
-                  return (
-                    <div
-                      key={res.id}
-                      className="flex items-center justify-between gap-2 rounded-lg bg-white/5 border border-white/10 px-3 py-2 text-sm"
-                    >
-                      <div className="min-w-0">
-                        <button
-                          type="button"
-                          onClick={() => goManageList(res.date, res.time)}
-                          className="text-left w-full"
-                          title="Apri lista filtrata in Manage"
-                        >
-                          <p className="text-white font-semibold truncate">
-                            {res.time} · {res.name}
-                          </p>
-                          <p className="text-xs text-neutral-400 truncate">
-                            {res.pax} pax
-                            {areaLabel ? ` · ${areaLabel}` : ""}
-                            {res.phone ? ` · ${res.phone}` : ""}
-                          </p>
-                        </button>
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-3">
+                    <p className="text-[11px] uppercase tracking-wide text-neutral-400">
+                      Prenotazioni
+                    </p>
+                    <p className="mt-1 text-2xl font-bold text-white">
+                      {selectedDaySummary.totalReservations}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-3">
+                    <p className="text-[11px] uppercase tracking-wide text-neutral-400">
+                      Pax totali
+                    </p>
+                    <p className="mt-1 text-2xl font-bold text-white">
+                      {selectedDaySummary.totalPax}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-2 overflow-y-auto max-h-[420px]">
+                  {dayReservations.map((res) => {
+                    const areaLabel = res.area
+                      ? areaNameMap.get(res.area) || res.area
+                      : "";
+                    return (
+                      <div
+                        key={res.id}
+                        className="flex items-center justify-between gap-2 rounded-lg bg-white/5 border border-white/10 px-3 py-2 text-sm"
+                      >
+                        <div className="min-w-0">
+                          <button
+                            type="button"
+                            onClick={() => goManageList(res.date, res.time)}
+                            className="text-left w-full"
+                            title="Apri lista filtrata in Manage"
+                          >
+                            <p className="text-white font-semibold truncate">
+                              {res.time} · {res.name}
+                            </p>
+                            <p className="text-xs text-neutral-400 truncate">
+                              {res.pax} pax
+                              {areaLabel ? ` · ${areaLabel}` : ""}
+                              {res.phone ? ` · ${res.phone}` : ""}
+                            </p>
+                          </button>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                              statusColor[res.status]
+                            }`}
+                          >
+                            {res.status}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => goManageEdit(res.id)}
+                            className="px-2 py-0.5 rounded bg-white/10 text-xs text-primary-300 hover:bg-primary-600/40"
+                          >
+                            Modifica
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteReservation(res.id)}
+                            className="px-2 py-0.5 rounded bg-white/10 text-xs text-rose-300 hover:bg-rose-600/40"
+                          >
+                            X
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1">
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                            statusColor[res.status]
-                          }`}
-                        >
-                          {res.status}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => goManageEdit(res.id)}
-                          className="px-2 py-0.5 rounded bg-white/10 text-xs text-primary-300 hover:bg-primary-600/40"
-                        >
-                          Modifica
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteReservation(res.id)}
-                          className="px-2 py-0.5 rounded bg-white/10 text-xs text-rose-300 hover:bg-rose-600/40"
-                        >
-                          X
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>
