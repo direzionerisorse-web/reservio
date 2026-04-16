@@ -44,6 +44,7 @@ export type HospitalityFewShotExample = {
   triggers: string[];
   tags: string[];
   weight?: number;
+  minTriggerHits?: number;
   userExample: string;
   assistantExample: string;
   operationalPrinciple: string;
@@ -144,10 +145,13 @@ const FEW_SHOTS: HospitalityFewShotExample[] = [
     triggers: [
       "sala piena",
       "sala stringe",
+      "sala che stringe",
       "servizio stretto",
       "momento critico",
       "picco servizio",
       "pressione sala",
+      "priorita di turno",
+      "priorità di turno",
     ],
     tags: ["sala", "priorità", "direzione"],
     weight: 10,
@@ -228,6 +232,7 @@ const FEW_SHOTS: HospitalityFewShotExample[] = [
     title: "Reclamo elegante",
     triggers: [
       "reclamo",
+      "reclamo elegante",
       "lamentela",
       "cliente si lamenta",
       "ospite si lamenta",
@@ -376,9 +381,11 @@ const FEW_SHOTS: HospitalityFewShotExample[] = [
     title: "Squadra corta",
     triggers: [
       "squadra corta",
+      "corti di squadra",
       "manca personale",
       "poco staff",
       "staff ridotto",
+      "squadra ridotta",
       "siamo corti",
       "manca un cameriere",
     ],
@@ -398,10 +405,12 @@ const FEW_SHOTS: HospitalityFewShotExample[] = [
     title: "Spiegazione a cameriere nuovo",
     triggers: [
       "cameriere nuovo",
+      "cameriera nuova",
       "nuovo in sala",
       "nuovo collega",
       "staff nuovo",
       "ragazzo nuovo",
+      "inserimento sala",
     ],
     tags: ["staff", "training", "sala"],
     weight: 9,
@@ -459,6 +468,7 @@ const FEW_SHOTS: HospitalityFewShotExample[] = [
   {
     key: "pre_service_briefing",
     title: "Briefing pre-servizio rapido",
+    minTriggerHits: 2,
     triggers: [
       "briefing",
       "briefing pre servizio",
@@ -543,8 +553,11 @@ const FEW_SHOTS: HospitalityFewShotExample[] = [
   {
     key: "service_style_difference",
     title: "Differenze tra tipi di servizio",
+    minTriggerHits: 2,
     triggers: [
       "tipi di servizio",
+      "tipologie di servizio",
+      "differenze tra i tipi di servizio",
       "differenza servizio",
       "servizio alla francese",
       "servizio all italiana",
@@ -569,6 +582,7 @@ const FEW_SHOTS: HospitalityFewShotExample[] = [
     triggers: [
       "cosa fare in sala",
       "cosa non fare in sala",
+      "cosa fare e cosa non fare in sala",
       "errori in sala",
       "comportamento sala",
       "standard sala",
@@ -587,8 +601,10 @@ const FEW_SHOTS: HospitalityFewShotExample[] = [
   {
     key: "proper_welcome",
     title: "Accoglienza corretta",
+    minTriggerHits: 2,
     triggers: [
       "accoglienza",
+      "accoglienza fatta bene",
       "accogliere cliente",
       "come accogliere",
       "ricevere ospite",
@@ -726,11 +742,12 @@ export function matchHospitalityFewShotExamples(
 
   return FEW_SHOTS.map((item) => {
     const hits = countTriggerHits(text, item.triggers);
+    const minTriggerHits = Math.max(1, item.minTriggerHits ?? 1);
     const baseWeight = item.weight ?? 0;
     const score = hits * 10 + baseWeight;
-    return { item, hits, score };
+    return { item, hits, score, minTriggerHits };
   })
-    .filter((entry) => entry.hits > 0)
+    .filter((entry) => entry.hits >= entry.minTriggerHits)
     .sort(
       (a, b) =>
         b.score - a.score ||
