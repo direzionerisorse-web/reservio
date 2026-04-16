@@ -62,17 +62,13 @@ type ReservationDB = {
   [key: string]: any;
 };
 
-type AreaDB = {
+type AreaApiRow = {
   id: string;
-  name: string | null;
+  name?: string | null;
   restaurant_id?: string | null;
-  capacity?: number | null;
-  max_pax?: number | null;
   max_capacity?: number | null;
-  pax_limit?: number | null;
-  seats?: number | null;
-  covers?: number | null;
-  coperti?: number | null;
+  max_tables?: number | null;
+  public_visible?: boolean | null;
   [key: string]: any;
 };
 
@@ -96,24 +92,6 @@ type ReservationUI = {
   notes?: string;
 };
 
-type AreaUI = {
-  id: string;
-  name: string;
-  restaurant_id?: string | null;
-  capacity?: number | null;
-};
-
-type AreaDaySummary = {
-  areaKey: string;
-  areaLabel: string;
-  reservationCount: number;
-  totalPax: number;
-  capacity: number | null;
-  occupancyPct: number | null;
-  occupancyLabel: string;
-  tone: CapacityTone;
-};
-
 type CapacityTone =
   | "neutral"
   | "green"
@@ -122,10 +100,22 @@ type CapacityTone =
   | "red"
   | "overbooking";
 
-type CapacitySummary = {
+type AreaDaySummary = {
+  areaKey: string;
+  areaLabel: string;
+  reservationCount: number;
+  totalPax: number;
+  maxCapacity: number | null;
+  occupancyPct: number | null;
+  occupancyLabel: string;
+  tone: CapacityTone;
+  isOverbooking: boolean;
+};
+
+type DaySummary = {
   totalReservations: number;
   totalPax: number;
-  totalCapacity: number | null;
+  globalCapacity: number | null;
   occupancyPct: number | null;
   occupancyLabel: string;
   tone: CapacityTone;
@@ -148,7 +138,7 @@ interface MonthViewProps {
   selectedDate: string | null;
   areaNameMap: Map<string, string>;
   areaCapacityMap: Map<string, number | null>;
-  restaurantCapacity: number | null;
+  globalCapacity: number | null;
 }
 
 interface WeekViewProps {
@@ -185,17 +175,17 @@ const statusColor: Record<ReservationStatus, string> = {
   waiting_list: "bg-orange-500 text-white",
 };
 
-const capacityToneStyles: Record<CapacityTone, string> = {
+const toneBoxStyle: Record<CapacityTone, string> = {
   neutral: "border-white/10 bg-white/5 text-white",
   green: "border-emerald-500/30 bg-emerald-500/15 text-emerald-100",
   yellow: "border-yellow-500/30 bg-yellow-500/15 text-yellow-100",
   orange: "border-orange-500/30 bg-orange-500/15 text-orange-100",
   red: "border-rose-500/30 bg-rose-500/15 text-rose-100",
   overbooking:
-    "border-red-500/50 bg-red-500/20 text-red-100 shadow-[0_0_0_1px_rgba(239,68,68,0.35)] animate-pulse",
+    "border-red-500/50 bg-red-500/20 text-red-100 animate-pulse shadow-[0_0_0_1px_rgba(239,68,68,0.35)]",
 };
 
-const capacityBadgeStyles: Record<CapacityTone, string> = {
+const toneBadgeStyle: Record<CapacityTone, string> = {
   neutral: "bg-white/10 text-slate-200 border border-white/10",
   green: "bg-emerald-500/20 text-emerald-100 border border-emerald-500/30",
   yellow: "bg-yellow-500/20 text-yellow-100 border border-yellow-500/30",
@@ -230,27 +220,6 @@ function getRestaurantIdFromStore(store: any): string | null {
   ];
   const found = cands.find((v) => typeof v === "string" && v.trim());
   return found ? String(found).trim() : null;
-}
-
-function getRestaurantCapacityFromStore(store: any): number | null {
-  const cands = [
-    store?.restaurant?.capacity,
-    store?.restaurant?.max_pax,
-    store?.restaurant?.max_capacity,
-    store?.restaurant?.pax_limit,
-    store?.restaurant?.covers,
-    store?.restaurant?.coperti,
-    store?.capacity,
-    store?.max_pax,
-    store?.max_capacity,
-    store?.pax_limit,
-  ];
-
-  for (const v of cands) {
-    const n = safeInt(v, -1);
-    if (n > 0) return n;
-  }
-  return null;
 }
 
 function qs(params: Record<string, string | undefined | null>) {
@@ -297,25 +266,6 @@ function computePax(r: ReservationDB): number {
   return sum > 0 ? sum : 0;
 }
 
-function getAreaCapacity(a: AreaDB): number | null {
-  const cands = [
-    a.capacity,
-    a.max_pax,
-    a.max_capacity,
-    a.pax_limit,
-    a.seats,
-    a.covers,
-    a.coperti,
-    a?.maxSeats,
-    a?.maxCovers,
-  ];
-  for (const v of cands) {
-    const n = safeInt(v, -1);
-    if (n > 0) return n;
-  }
-  return null;
-}
-
 function normalizeReservation(r: ReservationDB): ReservationUI {
   const adults = r.guests_adults ?? r.adults;
   const children = r.guests_children ?? r.children;
@@ -344,15 +294,6 @@ function normalizeReservation(r: ReservationDB): ReservationUI {
   };
 }
 
-function normalizeArea(a: AreaDB): AreaUI {
-  return {
-    id: String(a.id),
-    name: String(a.name ?? "").trim() || "—",
-    restaurant_id: a.restaurant_id ?? null,
-    capacity: getAreaCapacity(a),
-  };
-}
-
 function mergeReservationUI(
   prev: ReservationUI,
   patch: ReservationUI,
@@ -360,7 +301,6 @@ function mergeReservationUI(
   return {
     ...prev,
     ...patch,
-    // campi chiave sempre puliti
     name: patch.name || prev.name,
     phone: patch.phone || prev.phone,
     date: patch.date || prev.date,
@@ -370,65 +310,73 @@ function mergeReservationUI(
   };
 }
 
-function buildOccupancyMetrics(
-  totalPax: number,
-  totalCapacity: number | null,
-): Pick<
-  CapacitySummary,
-  "occupancyPct" | "occupancyLabel" | "tone" | "isOverbooking"
-> {
-  if (!totalCapacity || totalCapacity <= 0) {
+function normalizePositiveInt(v: any): number | null {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return null;
+  const out = Math.trunc(n);
+  return out > 0 ? out : null;
+}
+
+function getCapacityTone(
+  pax: number,
+  maxCapacity: number | null,
+): {
+  occupancyPct: number | null;
+  occupancyLabel: string;
+  tone: CapacityTone;
+  isOverbooking: boolean;
+} {
+  if (!maxCapacity || maxCapacity <= 0) {
     return {
       occupancyPct: null,
-      occupancyLabel: "Capienza non disponibile",
+      occupancyLabel: "Capienza n/d",
       tone: "neutral",
       isOverbooking: false,
     };
   }
 
-  const rawPct = (totalPax / totalCapacity) * 100;
-  const roundedPct = Math.round(rawPct);
-  const isOverbooking = totalPax > totalCapacity;
+  const rawPct = (pax / maxCapacity) * 100;
+  const pct = Math.round(rawPct);
 
-  if (isOverbooking) {
+  if (pax > maxCapacity) {
     return {
-      occupancyPct: roundedPct,
-      occupancyLabel: `Overbooking ${roundedPct}%`,
+      occupancyPct: pct,
+      occupancyLabel: `Overbooking ${pct}%`,
       tone: "overbooking",
       isOverbooking: true,
     };
   }
 
-  if (roundedPct <= 59) {
+  if (pct <= 59) {
     return {
-      occupancyPct: roundedPct,
-      occupancyLabel: `Capienza ${roundedPct}%`,
+      occupancyPct: pct,
+      occupancyLabel: `Verde ${pct}%`,
       tone: "green",
       isOverbooking: false,
     };
   }
 
-  if (roundedPct <= 79) {
+  if (pct <= 79) {
     return {
-      occupancyPct: roundedPct,
-      occupancyLabel: `Capienza ${roundedPct}%`,
+      occupancyPct: pct,
+      occupancyLabel: `Giallo ${pct}%`,
       tone: "yellow",
       isOverbooking: false,
     };
   }
 
-  if (roundedPct <= 90) {
+  if (pct <= 90) {
     return {
-      occupancyPct: roundedPct,
-      occupancyLabel: `Capienza ${roundedPct}%`,
+      occupancyPct: pct,
+      occupancyLabel: `Arancio ${pct}%`,
       tone: "orange",
       isOverbooking: false,
     };
   }
 
   return {
-    occupancyPct: roundedPct,
-    occupancyLabel: `Capienza ${roundedPct}%`,
+    occupancyPct: pct,
+    occupancyLabel: `Rosso ${pct}%`,
     tone: "red",
     isOverbooking: false,
   };
@@ -438,8 +386,8 @@ function buildDaySummary(
   dayReservations: ReservationUI[],
   areaNameMap: Map<string, string>,
   areaCapacityMap: Map<string, number | null>,
-  restaurantCapacity: number | null,
-): CapacitySummary {
+  globalCapacity: number | null,
+): DaySummary {
   const totalReservations = dayReservations.length;
   const totalPax = dayReservations.reduce(
     (sum, res) => sum + safeInt(res.pax, 0),
@@ -452,7 +400,7 @@ function buildDaySummary(
       areaLabel: string;
       reservationCount: number;
       totalPax: number;
-      capacity: number | null;
+      maxCapacity: number | null;
     }
   >();
 
@@ -467,7 +415,7 @@ function buildDaySummary(
       areaLabel,
       reservationCount: 0,
       totalPax: 0,
-      capacity:
+      maxCapacity:
         areaKey === "__senza_area__" ? null : (areaCapacityMap.get(areaKey) ?? null),
     };
 
@@ -478,16 +426,17 @@ function buildDaySummary(
 
   const areaSummaries: AreaDaySummary[] = Array.from(grouped.entries())
     .map(([areaKey, item]) => {
-      const metrics = buildOccupancyMetrics(item.totalPax, item.capacity);
+      const tone = getCapacityTone(item.totalPax, item.maxCapacity);
       return {
         areaKey,
         areaLabel: item.areaLabel,
         reservationCount: item.reservationCount,
         totalPax: item.totalPax,
-        capacity: item.capacity,
-        occupancyPct: metrics.occupancyPct,
-        occupancyLabel: metrics.occupancyLabel,
-        tone: metrics.tone,
+        maxCapacity: item.maxCapacity,
+        occupancyPct: tone.occupancyPct,
+        occupancyLabel: tone.occupancyLabel,
+        tone: tone.tone,
+        isOverbooking: tone.isOverbooking,
       };
     })
     .sort((a, b) => {
@@ -495,35 +444,16 @@ function buildDaySummary(
       return a.areaLabel.localeCompare(b.areaLabel, "it");
     });
 
-  const knownAreaCapacities = areaSummaries
-    .map((a) => a.capacity)
-    .filter((v): v is number => typeof v === "number" && v > 0);
-
-  const uniqueKnownCapacityCount = knownAreaCapacities.length;
-  const allAssignedAreasHaveKnownCapacity =
-    areaSummaries.length > 0 &&
-    areaSummaries.every((a) => a.areaKey === "__senza_area__" || !!a.capacity);
-
-  let totalCapacity: number | null = null;
-
-  if (areaSummaries.length > 0 && allAssignedAreasHaveKnownCapacity) {
-    totalCapacity = knownAreaCapacities.reduce((sum, n) => sum + n, 0);
-  } else if (restaurantCapacity && restaurantCapacity > 0) {
-    totalCapacity = restaurantCapacity;
-  } else if (uniqueKnownCapacityCount > 0) {
-    totalCapacity = knownAreaCapacities.reduce((sum, n) => sum + n, 0);
-  }
-
-  const metrics = buildOccupancyMetrics(totalPax, totalCapacity);
+  const globalTone = getCapacityTone(totalPax, globalCapacity);
 
   return {
     totalReservations,
     totalPax,
-    totalCapacity,
-    occupancyPct: metrics.occupancyPct,
-    occupancyLabel: metrics.occupancyLabel,
-    tone: metrics.tone,
-    isOverbooking: metrics.isOverbooking,
+    globalCapacity,
+    occupancyPct: globalTone.occupancyPct,
+    occupancyLabel: globalTone.occupancyLabel,
+    tone: globalTone.tone,
+    isOverbooking: globalTone.isOverbooking,
     areaSummaries,
   };
 }
@@ -555,10 +485,6 @@ export default function CalendarPage() {
   const router = useRouter();
   const store = useRestaurantStore();
   const restaurantId = useMemo(() => getRestaurantIdFromStore(store), [store]);
-  const restaurantCapacity = useMemo(
-    () => getRestaurantCapacityFromStore(store),
-    [store],
-  );
 
   const [tab, setTab] = useState<"month" | "week" | "list">("month");
   const [current, setCurrent] = useState<Date>(new Date());
@@ -569,13 +495,13 @@ export default function CalendarPage() {
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [dayReservations, setDayReservations] = useState<ReservationUI[]>([]);
 
-  // ✅ mappa area_id -> nome area
   const [areaNameMap, setAreaNameMap] = useState<Map<string, string>>(
     new Map(),
   );
-  const [areaCapacityMap, setAreaCapacityMap] = useState<Map<string, number | null>>(
-    new Map(),
-  );
+  const [areaCapacityMap, setAreaCapacityMap] = useState<
+    Map<string, number | null>
+  >(new Map());
+  const [globalCapacity, setGlobalCapacity] = useState<number | null>(null);
 
   const selectedDaySummary = useMemo(
     () =>
@@ -583,9 +509,9 @@ export default function CalendarPage() {
         dayReservations,
         areaNameMap,
         areaCapacityMap,
-        restaurantCapacity,
+        globalCapacity,
       ),
-    [dayReservations, areaNameMap, areaCapacityMap, restaurantCapacity],
+    [dayReservations, areaNameMap, areaCapacityMap, globalCapacity],
   );
 
   // per evitare fetch doppioni su selectDate durante realtime
@@ -620,6 +546,7 @@ export default function CalendarPage() {
         setDayReservations([]);
         setAreaNameMap(new Map());
         setAreaCapacityMap(new Map());
+        setGlobalCapacity(null);
         setError("restaurant_id mancante: seleziona un ristorante");
         return;
       }
@@ -679,84 +606,115 @@ export default function CalendarPage() {
     fetchMonthReservations();
   }, [fetchMonthReservations]);
 
-  const fetchAreas = useCallback(
-    async (opts?: { seedAreaIds?: string[] }) => {
-      try {
-        if (!restaurantId) {
-          if (!aliveRef.current) return;
-          setAreaNameMap(new Map());
-          setAreaCapacityMap(new Map());
-          return;
-        }
-
-        const r1 = await supabase
-          .from("restaurant_areas")
-          .select("*")
-          .eq("restaurant_id", restaurantId)
-          .order("name");
-
-        let list: AreaDB[] = !r1.error ? ((r1.data || []) as AreaDB[]) : [];
-
-        // se tenant-first torna 0 righe ma senza errore, prova seed sugli id presenti
-        if (!r1.error && list.length === 0) {
-          const ids =
-            opts?.seedAreaIds && opts.seedAreaIds.length
-              ? Array.from(new Set(opts.seedAreaIds.filter(Boolean)))
-              : [];
-
-          if (ids.length > 0) {
-            const r2 = await supabase
-              .from("restaurant_areas")
-              .select("*")
-              .in("id", ids);
-
-            if (!r2.error) list = ((r2.data || []) as AreaDB[]) || [];
-          }
-        }
-
-        // fallback legacy (ultima spiaggia)
-        if (r1.error) {
-          const r3 = await supabase
-            .from("restaurant_areas")
-            .select("*")
-            .order("name");
-          if (!r3.error) list = ((r3.data || []) as AreaDB[]) || [];
-        }
-
-        const ui = list.map(normalizeArea);
-        const nameMap = new Map<string, string>();
-        const capMap = new Map<string, number | null>();
-
-        ui.forEach((a) => {
-          nameMap.set(a.id, a.name);
-          capMap.set(a.id, a.capacity ?? null);
-        });
-
+  const fetchGlobalCapacity = useCallback(async () => {
+    try {
+      if (!restaurantId) {
         if (!aliveRef.current) return;
-        setAreaNameMap(nameMap);
-        setAreaCapacityMap(capMap);
-      } catch (err) {
-        console.error("❌ Errore fetch aree:", err);
+        setGlobalCapacity(null);
+        return;
+      }
+
+      let nextCapacity: number | null = null;
+
+      try {
+        const { data: settingsData, error: settingsError } = await supabase
+          .from("restaurant_settings")
+          .select("global_capacity")
+          .eq("restaurant_id", restaurantId)
+          .maybeSingle();
+
+        if (!settingsError) {
+          nextCapacity = normalizePositiveInt(settingsData?.global_capacity);
+        }
+      } catch {
+        // ignore
+      }
+
+      if (!nextCapacity) {
+        try {
+          const { data: restaurantData, error: restaurantError } =
+            await supabase
+              .from("restaurants")
+              .select("*")
+              .eq("id", restaurantId)
+              .maybeSingle();
+
+          if (!restaurantError) {
+            nextCapacity = normalizePositiveInt(
+              (restaurantData as any)?.global_capacity,
+            );
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      if (!aliveRef.current) return;
+      setGlobalCapacity(nextCapacity);
+    } catch (err) {
+      console.error("❌ Errore fetch global capacity:", err);
+      if (!aliveRef.current) return;
+      setGlobalCapacity(null);
+    }
+  }, [restaurantId]);
+
+  useEffect(() => {
+    fetchGlobalCapacity();
+  }, [fetchGlobalCapacity]);
+
+  const fetchAreas = useCallback(async () => {
+    try {
+      if (!restaurantId) {
         if (!aliveRef.current) return;
         setAreaNameMap(new Map());
         setAreaCapacityMap(new Map());
+        return;
       }
-    },
-    [restaurantId],
-  );
 
-  // ✅ FETCH NOMI AREE (tenant-first, poi seed sugli id presenti nelle prenotazioni mese)
+      const session = await supabase.auth.getSession().catch(() => null);
+      const token = session?.data?.session?.access_token || null;
+
+      const res = await fetch(
+        `/api/areas?restaurant_id=${encodeURIComponent(restaurantId)}`,
+        {
+          method: "GET",
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+          credentials: "include",
+          cache: "no-store",
+        },
+      );
+
+      const json = await res.json().catch(() => ({} as any));
+      if (!res.ok || !json?.ok) {
+        throw new Error(json?.error || "Errore caricamento aree");
+      }
+
+      const rows = (json?.areas || []) as AreaApiRow[];
+
+      const nextNameMap = new Map<string, string>();
+      const nextCapacityMap = new Map<string, number | null>();
+
+      rows.forEach((area) => {
+        const id = String(area?.id || "").trim();
+        if (!id) return;
+        nextNameMap.set(id, String(area?.name || "—").trim() || "—");
+        nextCapacityMap.set(id, normalizePositiveInt(area?.max_capacity));
+      });
+
+      if (!aliveRef.current) return;
+      setAreaNameMap(nextNameMap);
+      setAreaCapacityMap(nextCapacityMap);
+    } catch (err) {
+      console.error("❌ Errore fetch aree:", err);
+      if (!aliveRef.current) return;
+      setAreaNameMap(new Map());
+      setAreaCapacityMap(new Map());
+    }
+  }, [restaurantId]);
+
   useEffect(() => {
-    // seed robusto: usa sia area_id (nuovo) che area (legacy)
-    const seedIds = Array.from(
-      new Set(
-        reservations
-          .map((r) => (r.area ? String(r.area) : ""))
-          .filter(Boolean),
-      ),
-    );
-    fetchAreas({ seedAreaIds: seedIds });
-  }, [fetchAreas, reservations]);
+    fetchAreas();
+  }, [fetchAreas]);
 
   // MAPPA giorno -> prenotazioni
   const reservationsByDay = useMemo(() => {
@@ -770,12 +728,11 @@ export default function CalendarPage() {
     return map;
   }, [reservations]);
 
-  // CLICK SU GIORNO - MULTI TENANT (fetch day: utile se vuoi dati sempre freschi)
+  // CLICK SU GIORNO - MULTI TENANT
   const handleSelectDate = useCallback(
     async (dateIso: string) => {
       setSelectedDate(dateIso);
 
-      // UX hardening: mostra subito ciò che già hai dal mese (così non “vuota”)
       const fallback = reservationsByDay[dateIso] || [];
       setDayReservations(fallback);
 
@@ -796,7 +753,6 @@ export default function CalendarPage() {
           return;
         }
 
-        // anti-spam: se chiamato due volte di seguito a distanza microscopica
         const now = Date.now();
         if (
           lastDayFetchRef.current &&
@@ -825,7 +781,6 @@ export default function CalendarPage() {
             },
           });
           if (!aliveRef.current) return;
-          // mantieni fallback già mostrato
           return;
         }
 
@@ -852,13 +807,11 @@ export default function CalendarPage() {
           },
         });
         if (!aliveRef.current) return;
-        // mantieni fallback già mostrato
       }
     },
     [restaurantId, reservationsByDay],
   );
 
-  // ✅ Porta SEMPRE al Manage (unico form)
   const goManageNew = (dateIso?: string | null, time?: string | null) => {
     void trackInteraction({
       userMessage: "CALENDAR_OPEN_MANAGE_NEW",
@@ -956,7 +909,7 @@ export default function CalendarPage() {
     });
   };
 
-  // REALTIME - MULTI TENANT (channel unico per restaurant)
+  // REALTIME - MULTI TENANT
   useEffect(() => {
     if (!restaurantId) return;
 
@@ -1042,7 +995,6 @@ export default function CalendarPage() {
     };
   }, [selectedDate, restaurantId]);
 
-  // Telemetry tab change (2050 “occhi” su navigazione)
   const handleTabChange = (next: "month" | "week" | "list") => {
     setTab(next);
     void trackInteraction({
@@ -1105,12 +1057,12 @@ export default function CalendarPage() {
               selectedDate={selectedDate}
               areaNameMap={areaNameMap}
               areaCapacityMap={areaCapacityMap}
-              restaurantCapacity={restaurantCapacity}
+              globalCapacity={globalCapacity}
             />
           </div>
 
           <div className="shadow-md bg-white/5 p-4 rounded-2xl min-h-[300px] flex flex-col">
-            <div className="flex items-center justify-between mb-3 gap-3">
+            <div className="flex items-center justify-between mb-3">
               <h2 className="text-lg font-bold text-white">
                 {selectedDate
                   ? `Prenotazioni ${formatItalianIso(selectedDate)}`
@@ -1158,7 +1110,7 @@ export default function CalendarPage() {
 
                 <div
                   className={`rounded-xl border px-3 py-3 ${
-                    capacityToneStyles[selectedDaySummary.tone]
+                    toneBoxStyle[selectedDaySummary.tone]
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -1175,15 +1127,15 @@ export default function CalendarPage() {
                   <p className="mt-1 text-lg font-bold">
                     {selectedDaySummary.occupancyLabel}
                   </p>
-                  {selectedDaySummary.totalCapacity ? (
+                  {selectedDaySummary.globalCapacity ? (
                     <p className="text-xs opacity-80">
                       {selectedDaySummary.totalPax} pax su{" "}
-                      {selectedDaySummary.totalCapacity} disponibili
+                      {selectedDaySummary.globalCapacity} disponibili
                     </p>
                   ) : (
                     <p className="text-xs opacity-80">
-                      Imposta la capienza del ristorante o delle aree per vedere
-                      il semaforo completo.
+                      Imposta la capienza globale del locale per il semaforo
+                      generale.
                     </p>
                   )}
                 </div>
@@ -1221,13 +1173,13 @@ export default function CalendarPage() {
 
                 <div
                   className={`rounded-xl border px-3 py-3 ${
-                    capacityToneStyles[selectedDaySummary.tone]
+                    toneBoxStyle[selectedDaySummary.tone]
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <p className="text-[11px] uppercase tracking-wide opacity-80">
-                        Stato capienza
+                        Stato capienza locale
                       </p>
                       <p className="mt-1 text-lg font-bold">
                         {selectedDaySummary.occupancyLabel}
@@ -1241,15 +1193,14 @@ export default function CalendarPage() {
                     )}
                   </div>
 
-                  {selectedDaySummary.totalCapacity ? (
+                  {selectedDaySummary.globalCapacity ? (
                     <p className="mt-1 text-xs opacity-80">
                       {selectedDaySummary.totalPax} pax su{" "}
-                      {selectedDaySummary.totalCapacity} disponibili
+                      {selectedDaySummary.globalCapacity} disponibili
                     </p>
                   ) : (
                     <p className="mt-1 text-xs opacity-80">
-                      Capienza non disponibile: per il semaforo preciso serve la
-                      capienza del ristorante o delle singole aree.
+                      Capienza globale non disponibile.
                     </p>
                   )}
                 </div>
@@ -1269,31 +1220,39 @@ export default function CalendarPage() {
                       {selectedDaySummary.areaSummaries.map((area) => (
                         <div
                           key={area.areaKey}
-                          className="rounded-lg border border-white/10 bg-white/5 px-3 py-2"
+                          className={`rounded-lg border px-3 py-2 ${
+                            toneBoxStyle[area.tone]
+                          }`}
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
-                              <p className="text-sm font-semibold text-white truncate">
+                              <p className="text-sm font-semibold truncate">
                                 {area.areaLabel}
                               </p>
-                              <p className="text-xs text-neutral-400">
+                              <p className="text-xs opacity-80">
                                 {area.reservationCount}{" "}
                                 {area.reservationCount === 1
                                   ? "prenotazione"
                                   : "prenotazioni"}{" "}
                                 · {area.totalPax} pax
+                                {area.maxCapacity
+                                  ? ` su ${area.maxCapacity}`
+                                  : ""}
                               </p>
                             </div>
 
-                            <span
-                              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                                capacityBadgeStyles[area.tone]
-                              }`}
-                            >
-                              {area.capacity
-                                ? area.occupancyLabel
-                                : "Capienza n/d"}
-                            </span>
+                            <div className="flex items-center gap-2 shrink-0">
+                              {area.isOverbooking && (
+                                <AlertTriangle className="w-4 h-4 text-red-200 animate-pulse" />
+                              )}
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                  toneBadgeStyle[area.tone]
+                                }`}
+                              >
+                                {area.occupancyLabel}
+                              </span>
+                            </div>
                           </div>
                         </div>
                       ))}
@@ -1301,7 +1260,7 @@ export default function CalendarPage() {
                   </div>
                 )}
 
-                <div className="space-y-2 overflow-y-auto max-h-[360px]">
+                <div className="space-y-2 overflow-y-auto max-h-[320px]">
                   {dayReservations.map((res) => {
                     const areaLabel = res.area
                       ? areaNameMap.get(res.area) || res.area
@@ -1397,7 +1356,7 @@ function MonthView({
   selectedDate,
   areaNameMap,
   areaCapacityMap,
-  restaurantCapacity,
+  globalCapacity,
 }: MonthViewProps) {
   const monthStart = startOfMonth(current);
   const monthEnd = endOfMonth(current);
@@ -1442,11 +1401,12 @@ function MonthView({
           const resToday = reservationsByDay[dateStr] || [];
           const hasRes = resToday.length > 0;
           const isSelected = selectedDate === dateStr;
+
           const daySummary = buildDaySummary(
             resToday,
             areaNameMap,
             areaCapacityMap,
-            restaurantCapacity,
+            globalCapacity,
           );
 
           return (
@@ -1484,7 +1444,7 @@ function MonthView({
                 ) : daySummary.occupancyPct !== null ? (
                   <span
                     className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${
-                      capacityBadgeStyles[daySummary.tone]
+                      toneBadgeStyle[daySummary.tone]
                     }`}
                   >
                     {daySummary.occupancyPct}%
@@ -1569,7 +1529,7 @@ function WeekView({
           <ChevronLeft />
         </button>
         <span className="font-bold text-xl">
-          {format(weekStart, "d MMMM yyyy", { locale: it })} ·{" "}
+          {format(weekStart, "d MMMM yyyy", { locale: it })} —{" "}
           {format(addDays(weekStart, 6), "d MMMM", { locale: it })}
         </span>
         <button
