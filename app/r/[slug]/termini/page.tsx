@@ -37,10 +37,22 @@ type PublicRestaurant = {
   terms_support_text?: string | null;
 };
 
-export const metadata: Metadata = {
-  title: "Termini di utilizzo",
-  description: "Termini di utilizzo del ristorante.",
-};
+export async function generateMetadata({
+  params,
+}: PageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const restaurant = await loadRestaurant(slug);
+
+  const restaurantName =
+    safeOneLine(restaurant?.name) ||
+    safeOneLine(restaurant?.slug) ||
+    "Ristorante";
+
+  return {
+    title: `Termini di utilizzo | ${restaurantName}`,
+    description: `Termini di utilizzo di ${restaurantName}.`,
+  };
+}
 
 function sectionTitleClass() {
   return "text-lg font-semibold tracking-tight text-white sm:text-xl";
@@ -183,9 +195,9 @@ export default async function RestaurantTermsPage({ params }: PageProps) {
             </h1>
 
             <p className="mt-4 max-w-2xl text-sm leading-7 text-white/60 sm:text-[15px]">
-              Questi termini disciplinano l’utilizzo delle pagine pubbliche, dei
-              servizi di prenotazione e dei collegamenti personali messi a
-              disposizione da{" "}
+              Questi termini regolano l’utilizzo della pagina pubblica del
+              locale, delle richieste di prenotazione, delle richieste evento e
+              dei relativi strumenti di gestione collegati a{" "}
               <span className="font-semibold text-white">{restaurantName}</span>.
             </p>
           </div>
@@ -264,11 +276,11 @@ export default async function RestaurantTermsPage({ params }: PageProps) {
                 5. Disponibilità e conferma del servizio
               </h2>
               <p className={paragraphClass()}>
-                La disponibilità mostrata online riflette la situazione
-                organizzativa del locale nel momento della consultazione e può
-                variare nel tempo. Il ristorante si riserva di confermare,
-                aggiornare o riorganizzare il servizio in presenza di esigenze
-                gestionali, eventi particolari o situazioni straordinarie.
+                La disponibilità mostrata online riflette l’organizzazione del
+                locale nel momento della consultazione e può variare nel tempo.
+                Il ristorante può confermare, aggiornare o riorganizzare il
+                servizio in presenza di esigenze operative, eventi particolari o
+                situazioni straordinarie.
               </p>
             </section>
 
