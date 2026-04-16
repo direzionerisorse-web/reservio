@@ -133,6 +133,52 @@ function jsonNoStore(body: any, init?: ResponseInit) {
   });
 }
 
+type PublicCustomerSyncResult = {
+  customerId: string | null;
+  action: string | null;
+};
+
+async function safeSyncPublicCustomer(args: {
+  sb: any;
+  restaurantId: string;
+  fullName: string | null;
+  phone: string | null;
+  email: string | null;
+  privacyConsent: boolean;
+  marketingConsent: boolean;
+  source: string;
+  clientIp: string | null;
+}): Promise<PublicCustomerSyncResult> {
+  try {
+    const result = await syncPublicCustomer({
+      sb: args.sb,
+      restaurantId: args.restaurantId,
+      fullName: args.fullName,
+      phone: args.phone,
+      email: args.email,
+      privacyConsent: args.privacyConsent,
+      marketingConsent: args.marketingConsent,
+      source: args.source,
+      clientIp: args.clientIp,
+    });
+
+    return {
+      customerId: result?.customerId ? String(result.customerId) : null,
+      action: result?.action ? String(result.action) : null,
+    };
+  } catch (error: any) {
+    console.error("[POST /api/public/event-inquiries] customer sync warning", {
+      error: error?.message || String(error),
+      restaurant_id: args.restaurantId,
+    });
+
+    return {
+      customerId: null,
+      action: "failed",
+    };
+  }
+}
+
 /**
  * Public endpoints should avoid leaking which part failed (anti-enumeration).
  * This response is intentionally "neutral".
@@ -277,7 +323,7 @@ export async function POST(req: Request) {
 
     const restaurantId = String((r as any).id);
 
-    const customerSync = await syncPublicCustomer({
+    const customerSync = await safeSyncPublicCustomer({
       sb,
       restaurantId,
       fullName: full_name,
@@ -429,8 +475,15 @@ export async function POST(req: Request) {
         .eq("id", String((created as any).id))
         .eq("restaurant_id", restaurantId);
 
-      if (metaErr) throw metaErr;
-      (created as any).meta = mergedMeta;
+      if (metaErr) {
+        console.error("[POST /api/public/event-inquiries] meta update warning", {
+          error: metaErr.message || String(metaErr),
+          inquiry_id: String((created as any).id),
+          restaurant_id: restaurantId,
+        });
+      } else {
+        (created as any).meta = mergedMeta;
+      }
     }
 
     // Keep logs low-PII
@@ -438,6 +491,7 @@ export async function POST(req: Request) {
       inquiry_id: (created as any)?.id,
       restaurant_id: restaurantId,
       deduped,
+      customer_sync: customerSync.action,
       duration_ms: Date.now() - startTime,
     });
 
