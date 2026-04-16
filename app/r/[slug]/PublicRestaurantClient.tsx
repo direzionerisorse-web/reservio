@@ -1126,12 +1126,17 @@ const termsUrl = useMemo(() => {
         if (!mounted) return;
         setRestaurant(r);
 
-        const dl = (r?.default_language || "it") as Lang;
-        if (LANGS.some((x) => x.key === dl)) setLang(dl);
+        setLang((prev) => {
+          const currentIsSupported = LANGS.some((x) => x.key === prev);
+          if (currentIsSupported) return prev;
+
+          const dl = (r?.default_language || "it") as Lang;
+          return LANGS.some((x) => x.key === dl) ? dl : "it";
+        });
       } catch (e: any) {
         console.error(e);
         if (!mounted) return;
-        setError(e?.message || t.errorGeneric);
+        setError(e?.message || "Error. Please try again shortly.");
       } finally {
         if (!mounted) return;
         setLoadingRestaurant(false);
@@ -1141,7 +1146,7 @@ const termsUrl = useMemo(() => {
     return () => {
       mounted = false;
     };
-  }, [slug, t.errorGeneric]);
+  }, [slug]);
 
   useEffect(() => {
     let alive = true;
@@ -1725,9 +1730,14 @@ const termsUrl = useMemo(() => {
             value={lang}
             onChange={(e) => setLang(e.target.value as Lang)}
             className="h-9 rounded-full border border-white/10 bg-white/[0.035] px-3 text-xs text-white/84 outline-none transition hover:bg-white/[0.06]"
+            style={{ colorScheme: "dark" }}
           >
             {LANGS.map((l) => (
-              <option key={l.key} value={l.key}>
+              <option
+                key={l.key}
+                value={l.key}
+                className="bg-[#0b1017] text-white"
+              >
                 {l.flag} {l.label}
               </option>
             ))}
