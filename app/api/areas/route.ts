@@ -61,6 +61,14 @@ function safeBool(v: any, fallback = true) {
   return fallback;
 }
 
+function normalizeNullablePositiveInt(v: any): number | null {
+  if (v === null || v === undefined || String(v).trim() === "") return null;
+  const n = Number(v);
+  if (!Number.isFinite(n)) return null;
+  const int = Math.trunc(n);
+  return int > 0 ? int : null;
+}
+
 async function verifyUserAndTenant(token: string, restaurantId: string) {
   const supaAuth = createClient(SUPABASE_URL, SUPABASE_ANON, {
     auth: { persistSession: false },
@@ -277,19 +285,29 @@ async function buildAreasWithTables(db: any, restaurantId: string) {
       byAreaId.get(String(a?.id)) || byAreaName.get(normKey(a?.name)) || [];
     const tables = (list || []).map(normalizeTableRow);
 
-    const max_tables = Number.isFinite(Number(a?.max_tables))
-      ? a.max_tables
-      : tables.length;
-    const max_capacity = tables.reduce(
+    const derivedMaxTables = tables.length;
+    const derivedCapacity = tables.reduce(
       (s: number, tt: any) => s + safeInt(tt?.capacity, 0),
       0,
     );
 
+    const storedMaxTables = normalizeNullablePositiveInt(a?.max_tables);
+    const storedMaxCapacity = normalizeNullablePositiveInt(a?.max_capacity);
+
     return {
       ...a,
       public_visible: normalizeAreaPublicVisible(a),
-      max_tables,
-      max_capacity,
+
+      // max_tables può continuare a usare fallback dai tavoli se manca
+      max_tables: storedMaxTables ?? derivedMaxTables,
+
+      // max_capacity operativa: fa fede il valore area salvato
+      // fallback ai tavoli solo se non esiste max_capacity reale
+      max_capacity: storedMaxCapacity ?? derivedCapacity,
+
+      // utile per debug / confronto futuro, senza rompere nulla
+      derived_capacity_from_tables: derivedCapacity,
+
       tables,
     };
   });
@@ -549,10 +567,13 @@ export async function POST(req: Request) {
       ),
     };
 
-    // keep optional fields if provided (won't harm)
-    if (body?.max_tables != null) areaPayload.max_tables = body.max_tables;
-    if (body?.max_capacity != null)
-      areaPayload.max_capacity = body.max_capacity;
+    if (body?.max_tables != null) {
+      areaPayload.max_tables = normalizeNullablePositiveInt(body.max_tables);
+    }
+
+    if (body?.max_capacity != null) {
+      areaPayload.max_capacity = normalizeNullablePositiveInt(body.max_capacity);
+    }
 
     const { row } = await writeAreaRow(db, restaurantId, "insert", areaPayload);
 
@@ -626,9 +647,9 @@ export async function PUT(req: Request) {
       id,
       restaurant_id: restaurantId,
     };
+
     if (name !== null) areaPayload.name = name;
 
-    // public_visible optional
     if (
       body?.public_visible !== undefined ||
       body?.publicVisible !== undefined
@@ -637,6 +658,14 @@ export async function PUT(req: Request) {
         body?.public_visible ?? body?.publicVisible,
         true,
       );
+    }
+
+    if (body?.max_tables != null) {
+      areaPayload.max_tables = normalizeNullablePositiveInt(body.max_tables);
+    }
+
+    if (body?.max_capacity != null) {
+      areaPayload.max_capacity = normalizeNullablePositiveInt(body.max_capacity);
     }
 
     const { row } = await writeAreaRow(db, restaurantId, "update", areaPayload);
