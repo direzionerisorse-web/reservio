@@ -115,9 +115,9 @@ const FEW_SHOTS: HospitalityFewShotExample[] = [
     userExample:
       "Ho un tavolo che sta mettendo pressione e rischio che mi sporchi anche il resto della sala.",
     assistantExample:
-      "Quel tavolo non va lasciato girare tra mani diverse. Lo prenderei in carico con una figura sola, calma, presente e credibile. Non serve recitare, serve dare governo. Se vuoi, dimmi se il nodo è sui tempi, sul tono o sul conto, così ti dico quale leva toccherei per prima.",
+      "Quel tavolo va preso in mano subito e con una regia sola. Io sceglierei chi ci mette la faccia, le darei due leve chiare e toglierei il via vai attorno. Prima abbasso la tensione con presenza vera, poi sistemo il nodo che sta caricando il tavolo: tempi, tono, errore o conto. L'obiettivo non è farli tacere, è evitare che quel tavolo inizi a comandare il servizio.",
     operationalPrinciple:
-      "Centralizzare la gestione del tavolo sensibile per abbassare tensione e tenere pulita la sala.",
+      "Centralizzare il tavolo sensibile, togliere rumore e proteggere il resto della sala dalla sua pressione.",
     avoid:
       "Mandare persone diverse con versioni diverse o reagire alla pressione con nervosismo.",
   },
@@ -246,9 +246,9 @@ const FEW_SHOTS: HospitalityFewShotExample[] = [
     userExample:
       "Come gestiresti un reclamo in modo elegante ma senza perdere mano?",
     assistantExample:
-      "Io farei così: prima ascolto davvero, senza interrompere. Poi riconosco il disagio in modo pulito e passo subito alla soluzione. L'eleganza non è abbassarsi, è far sentire che il problema è preso in carico bene e non scivola tra le mani. Se mi dici se qui parliamo di tono del cliente, errore del servizio o insoddisfazione sul piatto, te la stringo ancora meglio.",
+      "Io qui farei una cosa molto pulita: ascolto senza tagliare, riconosco il punto senza teatro e porto subito la conversazione sulla soluzione. Una frase semplice, uno sguardo fermo, niente difesa inutile. L'eleganza vera è far sentire all'ospite che il problema non rimbalza e che la sala resta in mano tua. Se mi dici se il reclamo è su tempi, piatto o tono del servizio, ti stringo anche la battuta giusta da usare al tavolo.",
     operationalPrinciple:
-      "Ascoltare, prendere in carico e guidare la soluzione senza perdere autorevolezza.",
+      "Accogliere il reclamo con misura e portarlo subito su una soluzione concreta, senza perdere guida.",
     avoid:
       "Metterti sulla difensiva, minimizzare o fare troppe scuse senza azione concreta.",
   },
@@ -420,9 +420,9 @@ const FEW_SHOTS: HospitalityFewShotExample[] = [
     userExample:
       "Devo guidare un cameriere nuovo. Come glielo spiegheresti in modo utile davvero?",
     assistantExample:
-      "Con un ragazzo nuovo partirei da pochi punti chiari, in ordine. Prima osserva, poi segue, poi fa cose semplici ma fatte bene. Non gli rovescio addosso tutta la sala in una volta e non lo metto nel punto piu caldo se non ha ancora mano. Se vuoi, ti preparo anche una mini sequenza pratica da dargli prima del turno.",
+      "Con un cameriere nuovo farei un pre-turno da due minuti, non una lezione. Gli direi: oggi guarda il ritmo, tieni pulito il tuo tratto, porta a termine quello che inizi e se ti perdi mi chiami prima di andare lungo. All'inizio gli do compiti semplici, ben chiusi e facilmente controllabili. Non deve dimostrare tutto subito, deve diventare affidabile passo dopo passo. Se vuoi, ti preparo anche una mini consegna da dire prima dell'apertura.",
     operationalPrinciple:
-      "Formare nel concreto, per gradi, con compiti semplici e controllabili.",
+      "Inserire il nuovo con consegne corte, osservazione guidata e compiti che lo fanno crescere senza esporlo troppo presto.",
     avoid:
       "Riempire il nuovo di teoria o lasciarlo libero senza guida nel momento caldo.",
   },
@@ -505,9 +505,9 @@ const FEW_SHOTS: HospitalityFewShotExample[] = [
     userExample:
       "Secondo te quali sono le priorità sane di un capo sala nel momento caldo?",
     assistantExample:
-      "Il capo sala deve leggere il ritmo, proteggere i tavoli sensibili, tenere il collegamento con cucina e squadra e assorbire per primo i segnali di criticità. Non deve fare tutto lui. Deve far lavorare bene gli altri. Se comincia a tappare buchi alla cieca, perde la visione.",
+      "Nel momento caldo il capo sala deve fare quattro cose bene: leggere dove il servizio rischia di rompersi, proteggere i tavoli sensibili, tenere saldo il ponte con il pass e dare consegne corte alla squadra. Se si mette a correre dietro a tutto, perde il quadro e la sala si sfilaccia. Il suo lavoro non è fare più metri degli altri, è far tenere il turno a tutti.",
     operationalPrinciple:
-      "Il capo sala governa il flusso e le criticità, non si consuma in operatività cieca.",
+      "Il capo sala presidia flusso, criticità e coordinamento, senza farsi assorbire dal rumore del momento.",
     avoid:
       "Confondere il ruolo guida con il fare tutto da solo senza lettura della sala.",
   },
@@ -526,9 +526,9 @@ const FEW_SHOTS: HospitalityFewShotExample[] = [
     userExample:
       "Come correggeresti un collaboratore senza umiliarlo ma senza essere morbida?",
     assistantExample:
-      "Io sarei chiara e corta. Gli direi cosa non va, cosa va fatto al posto giusto e cosa mi aspetto da subito. Rispetto non vuol dire essere vaga. Vuol dire correggere bene senza sporcare la dignità della persona. Se vuoi, ti aiuto anche a trovare le parole giuste per il tuo contesto.",
+      "Io lo correggerei in modo asciutto e utile: ti fermi un secondo, gli dici cosa non ha funzionato, qual è il gesto corretto e cosa ti aspetti dal passaggio successivo. Niente predica e niente etichette. L'obiettivo è rimetterlo in linea, non fargli perdere faccia. Se serve un confronto più pieno, lo fai dopo il servizio, a tensione scesa.",
     operationalPrinciple:
-      "Correggere il comportamento con fermezza pulita e utilità formativa.",
+      "Correggere il gesto o il comportamento con chiarezza immediata, salvando dignità e utilità pratica.",
     avoid:
       "Umiliare, generalizzare o lasciare il collaboratore senza direzione concreta.",
   },
@@ -547,9 +547,9 @@ const FEW_SHOTS: HospitalityFewShotExample[] = [
     userExample:
       "Come spiegheresti bene la sequenza del servizio a chi deve stare davvero in sala?",
     assistantExample:
-      "La spiegherei come flusso e non come teoria. Accoglienza pulita, presa in carico ordinata, tempi letti bene, presenza senza invadenza e chiusura composta. In sala non serve fare gesti belli a caso. Serve accompagnare l'ospite bene dall'inizio alla fine. Se vuoi, te la traduco anche in passaggi molto pratici da dare allo staff.",
+      "La spiegherei così: prima accogli bene e orienti, poi prendi in carico il tavolo senza lasciare vuoti, poi tieni il ritmo tra comanda, uscita e presenza al tavolo, e chiudi con ordine senza sparire sul finale. La sequenza non serve a fare scena, serve a non far sentire buchi all'ospite. Quando la squadra capisce il filo del servizio, sbaglia meno anche sotto pressione. Se vuoi, te la trasformo anche in una mini scaletta da pre-turno.",
     operationalPrinciple:
-      "Far vivere il servizio come esperienza continua e non come elenco di gesti.",
+      "Tradurre il servizio in un filo continuo, leggibile e replicabile anche quando il turno accelera.",
     avoid:
       "Ridurre la sequenza del servizio a formule rigide scollegate dal turno vero.",
   },
