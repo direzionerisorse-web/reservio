@@ -322,12 +322,73 @@ function inferWepaxCurrentDomain(uiContext?: AssistantUiContext | null) {
   return "generic";
 }
 
+function buildWepaxDomainActionMap(domain: string) {
+  switch (domain) {
+    case "front_of_house":
+      return [
+        "- Moduli vivi collegati: reservations, calendar, check-in, tavoli, customers.",
+        "- Segnali da leggere insieme: coperti, fascia oraria, area, arrivi, pressione sala, possibili doppioni o anomalie.",
+        "- Obiettivo tipico del dominio: tenere fluido il fronte cliente senza perdere coerenza tra prenotazioni, tavoli e accoglienza.",
+      ].join("\n");
+
+    case "operations":
+      return [
+        "- Moduli vivi collegati: cockpit live, staff, turni, service start, service end, briefing, debrief, service orders, reorders.",
+        "- Segnali da leggere insieme: copertura squadra, carico servizio, ordini aperti, reparti sotto pressione, punti ancora aperti del turno.",
+        "- Obiettivo tipico del dominio: far girare bene il servizio vero, non solo spiegare il modulo aperto.",
+      ].join("\n");
+
+    case "haccp":
+      return [
+        "- Moduli vivi collegati: checklist, temperature, dispatch reparto, follow-up, override manager, memoria HACCP, Director.",
+        "- Segnali da leggere insieme: mancanti, fuori range, presa in carico, gravita, passaggi ancora da chiudere.",
+        "- Obiettivo tipico del dominio: far emergere rischio reale, responsabilita e prossima azione corretta senza burocratizzare.",
+      ].join("\n");
+
+    case "events":
+      return [
+        "- Moduli vivi collegati: inquiries, event sheet, menu evento, service orders, calendario, staff, Director.",
+        "- Segnali da leggere insieme: stato evento, impatto sul servizio ordinario, menu, squadra, carico futuro.",
+        "- Obiettivo tipico del dominio: tenere insieme evento e operativita del locale senza trattarli come mondi separati.",
+      ].join("\n");
+
+    case "director":
+      return [
+        "- Moduli vivi collegati: Director context, memory, segnali HACCP, briefing/debrief, events, service orders, stato turno.",
+        "- Segnali da leggere insieme: priorita, criticita, gravita, explainability, cosa conviene presidiare adesso.",
+        "- Obiettivo tipico del dominio: dare regia, ordine e prossima mossa utile con visione trasversale.",
+      ].join("\n");
+
+    case "analytics":
+      return [
+        "- Moduli vivi collegati: analytics, AI analytics, history, telemetry operativa.",
+        "- Segnali da leggere insieme: trend, scostamenti, colli di bottiglia, ripetizioni, punti del sistema che tornano spesso.",
+        "- Obiettivo tipico del dominio: trasformare numeri in lettura operativa e decisione concreta.",
+      ].join("\n");
+
+    case "docs":
+      return [
+        "- Moduli vivi collegati: docs, manuale operativo, assistant contestuale, procedure collegate al modulo aperto.",
+        "- Segnali da leggere insieme: passaggio in cui l'utente si e fermato, modulo aperto, cosa va fatto subito dopo.",
+        "- Obiettivo tipico del dominio: usare il manuale come supporto vivo del lavoro, non come risposta astratta.",
+      ].join("\n");
+
+    default:
+      return [
+        "- Moduli vivi collegati: assistant, docs, memory, Director e modulo aperto del momento.",
+        "- Segnali da leggere insieme: contesto pagina, flow attivo, memoria breve, priorita operativa, prossima mossa utile.",
+        "- Obiettivo tipico del dominio: capire prima il pezzo di ristorante in gioco e poi guidare l'azione giusta.",
+      ].join("\n");
+  }
+}
+
 function buildWepaxNativeContextBlock(args: {
   uiContext?: AssistantUiContext | null;
   restaurantId?: string | null;
   sessionId?: string | null;
 }) {
   const currentDomain = inferWepaxCurrentDomain(args.uiContext);
+  const domainActionMap = buildWepaxDomainActionMap(currentDomain);
 
   return [
     "ECOSISTEMA_WEPAX_NATIVO",
@@ -338,6 +399,9 @@ function buildWepaxNativeContextBlock(args: {
     `- Dominio WePAX attuale: ${currentDomain}`,
     `- Tenant attivo: ${String(args.restaurantId || "").trim() || "(non disponibile)"}`,
     `- Sessione attiva: ${String(args.sessionId || "").trim() || "(non disponibile)"}`,
+    "",
+    "MAPPA_OPERATIVA_WEPAX_DEL_MOMENTO",
+    domainActionMap,
   ].join("\n");
 }
 
