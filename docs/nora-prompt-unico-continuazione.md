@@ -1,0 +1,82 @@
+# WEPAX / RESERVIO
+
+## Prompt Unico Di Continuazione Nora
+
+Usa questo prompt per riprendere il lavoro Nora in un altro terminale senza perdere continuita.
+
+### Contesto stabile
+- Progetto: WePAX / Reservio
+- Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
+- Timezone progetto: `Europe/Rome`
+- Branch principale: `main`
+- Fonte canonica interna: `docs/nora-operational-master.md`
+
+### Direzione vera del ramo
+- Nora deve diventare AI proprietaria di WePAX e del singolo ristorante
+- Nora non deve sembrare un chatbot generico
+- Nora deve conoscere sempre meglio:
+- WePAX come sistema operativo del ristorante
+- il locale dentro il suo tenant
+- i moduli vivi e i loro collegamenti
+- il lavoro aperto tra uno scambio e il successivo
+- la traiettoria verso Director 2050
+
+### Regole ferree vive
+- Uno step alla volta
+- Prima verificare cosa esiste gia davvero
+- Patch minima
+- Niente refactor distruttivi
+- No cast bugiardi
+- Fail-closed sempre
+- Nessun cross-tenant leak
+- Linguaggio da ristoratore, non da sviluppatore
+- Prima check mirati sull'area toccata
+- Prima lint/typecheck mirati, poi full lint/build quando il blocco e pronto
+- Push solo dopo verde
+
+### Stato Nora gia chiuso
+- continuita breve allargata con intento, priorita, micro-obiettivo e ultima direzione
+- continuita breve usata anche nelle corsie locali di follow-up e recovery
+- continuita client usata anche per non cadere troppo presto nei docs
+- contesto nativo WePAX introdotto nel prompt Nora
+- dominio vivo WePAX mappato meglio tra:
+- `system_setup`
+- `front_of_house`
+- `operations`
+- `haccp`
+- `events`
+- `docs`
+- `director`
+- `analytics`
+- setup del locale separato meglio dall'operativita del turno
+- agenda e task state setup riallineati sul topic `setup`
+
+### File chiave vivi del ramo Nora adesso
+- `app/api/assistant_v7/assistant_nora_prompt.ts`
+- `app/api/assistant_v7/assistant_operational_priority.ts`
+- `app/api/assistant_v7/assistant_task_agenda.ts`
+- `app/api/assistant_v7/assistant_task_state.ts`
+- `app/api/assistant_v7/3_groq_and_rag.ts`
+- `app/api/assistant_v7/4_operations.ts`
+- `components/AssistantWidget.tsx`
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+
+### Prossimo focus consigliato
+- continuare `N.memory.2`
+- rinforzare Nora come AI proprietaria WePAX senza allargare pesantemente il runtime
+- migliorare il riaggancio tra:
+- setup
+- staff
+- prenotazioni
+- director
+- evitare che il pathname o il modulo aperto schiaccino una continuita operativa piu utile
+
+### Istruzione operativa per il prossimo terminale
+- rileggi solo i file chiave vivi
+- verifica cosa esiste gia davvero
+- scegli un micro-step utile e chiudilo end-to-end
+- aggiorna sempre:
+- `docs/nora-operational-master.md`
+- `docs/nora-brain-ai-continuity.md`
+- questo file di prompt unico di continuazione

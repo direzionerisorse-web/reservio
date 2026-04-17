@@ -975,7 +975,7 @@ export function inferAgendaFromTaskState(
       return {
         kind: "restaurant_setup",
         step: "ready_to_configure_setup",
-        topic: "operations",
+        topic: "setup",
       };
     }
 
@@ -997,7 +997,7 @@ export function inferAgendaFromTaskState(
                 ? "awaiting_setup_team_access"
               : (safeText(taskState.currentStep, 120) as TaskAgenda["step"]) ||
                 "awaiting_setup_scope",
-      topic: "operations",
+      topic: "setup",
     };
   }
 

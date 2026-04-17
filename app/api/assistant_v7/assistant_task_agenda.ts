@@ -67,7 +67,7 @@ export type TaskAgendaStep =
 export type TaskAgenda = {
   kind: TaskAgendaKind;
   step: TaskAgendaStep;
-  topic: "staff" | "reservations" | "operations";
+  topic: "staff" | "setup" | "reservations" | "operations";
   timeframe?: "today" | "tomorrow" | "week";
   reservationFocus?: "reservations" | "calendar" | "checkin" | "customers";
   planningBasis?: "booked" | "standard";
@@ -137,7 +137,7 @@ function getTaskAgenda(activeFlow?: ActiveFlow | null): TaskAgenda | null {
       "awaiting_setup_team_access",
       "ready_to_configure_setup",
     ].includes(step) ||
-    !["staff", "reservations", "operations"].includes(topic)
+    !["staff", "setup", "reservations", "operations"].includes(topic)
   ) {
     return null;
   }
@@ -1965,7 +1965,7 @@ export function detectTaskAgendaDecision(args: {
                 : setupScope === "booking_rules"
                   ? "awaiting_setup_booking_rules"
                   : "awaiting_setup_team_access",
-          topic: "operations",
+          topic: "setup",
         },
         answer: buildRestaurantSetupScopeReply(setupScope),
         activeFlowType: "generic_operational_support",
@@ -2346,7 +2346,7 @@ export function detectTaskAgendaDecision(args: {
       agenda: {
         kind: "restaurant_setup",
         step: "awaiting_setup_scope",
-        topic: "operations",
+        topic: "setup",
       },
       answer: buildRestaurantSetupInitialReply(),
       activeFlowType: "generic_operational_support",

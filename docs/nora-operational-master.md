@@ -24,7 +24,7 @@
 - Tenant test reale: `64291b96-82e5-4c7f-a5d2-4b2a10e06eaf`
 - Timezone progetto: `Europe/Rome`
 - Branch principale: `main`
-- Ultimo commit reale pushato noto: `8717a65`
+- Ultimo commit reale pushato noto: `6d48c03`
 
 ## Regole Vive
 - Uno step alla volta
@@ -45,6 +45,12 @@
 - `661234a` Nora: humanize fallback guidance and add continuity master
 - `9ba0eed` Nora: add short continuity memory across turns
 - `37fd950` Nora: restyle assistant widget 2050
+- `8717a65` Nora: widen short operational continuity memory
+- `dccd892` Nora: weight client continuity against docs fallback
+- `e71548f` Nora: add native WePAX system context
+- `ca75eff` Nora: map live WePAX domain context
+- `95464ca` Nora: distinguish WePAX setup from operations
+- `6d48c03` Nora: keep WePAX setup out of docs fallback
 - Step locale appena chiuso:
 - restyling completo Nora UI 2050
 - bolla Nora stile chat reale, non piu box tecnico
@@ -60,6 +66,10 @@
 - fallback dashboard e staff meno freddi e piu orientati all'azione
 - continuita corta tra ultimo messaggio utente, risposta Nora e modulo aperto
 - UI Nora 2050 piu leggibile, piu calda e piu conversazionale
+- WePAX nativo piu esplicito dentro il prompt Nora
+- mappa del dominio vivo WePAX ora piu leggibile tra `system_setup`, `front_of_house`, `operations`, `haccp`, `events`, `docs`, `director`, `analytics`
+- setup del locale trattato meglio come pezzo del sistema WePAX e non come docs generici
+- agenda e task state setup riallineati sul topic `setup` invece di restare confusi dentro `operations`
 - Gap adesso piu importante:
 - memoria conversazionale piu ampia e priorita persistenti oltre il filo breve
 - Gap subito dopo:
@@ -82,6 +92,11 @@
 - intento operativo in corso
 - schermata o modulo gia coinvolto
 - ultimo micro-obiettivo dichiarato dall'utente
+- Nora deve capire sempre meglio anche cosa e WePAX come sistema del locale:
+- setup del prodotto
+- dominio operativo vivo
+- collegamenti tra moduli
+- priorita strutturale verso Director 2050
 - Fase dopo ancora:
 - `N.ui.2050.2` Ritocchi visuali reali dopo prova sul widget e su casi vivi
 
@@ -106,6 +121,12 @@
 - il server legge questi segnali solo se freschi e li usa come continuita breve fail-closed
 - il brain riceve un blocco corto di continuita operativa client senza trasformarlo in memoria pesante
 - la continuita client puo anche spostare Nora fuori da docs/generico quando il filo operativo vivo basta gia
+- Nora riceve ora un contesto WePAX piu proprietario:
+- ecosistema nativo WePAX
+- dominio vivo del momento
+- mappa operativa del dominio
+- separazione piu netta tra setup WePAX e operativita del turno
+- agenda e task state setup ora parlano con topic `setup` coerente end-to-end
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile
@@ -113,4 +134,5 @@
 - La UI di Nora deve tenere il verde ristoratore e dare a Nora una grammatica visiva da chat umana elegante
 - Il prossimo step tecnico da eseguire e memoria/continuita piu ampia, non un altro refactor UI grosso
 - In `N.memory.2` la memoria breve deve restare corta, fail-closed e separata da sapere stabile, docs, few-shot e normativa
+- Nora deve continuare a diventare AI proprietaria di WePAX e del singolo ristorante: system-aware, restaurant-aware, Director-ready
 - Dopo il push si passa a ritocchi mirati del look 2050 solo se emergono da uso reale
