@@ -92,6 +92,13 @@ export interface OperatorExecutionOptions {
       step?: number;
       data?: Record<string, unknown>;
     } | null;
+    recentTurn?: {
+      lastUserMessage?: string;
+      lastAssistantLead?: string;
+      lastModuleKey?: string;
+      lastPageKey?: string;
+      updatedAt?: number;
+    } | null;
   } | null;
 }
 
@@ -150,6 +157,44 @@ function hydrateClientThreadState(args: {
     args.restaurantId ?? null,
     args.sessionId ?? null,
   );
+}
+
+function normalizeClientThreadCarryText(input: unknown, max = 320) {
+  return String(input || "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, Math.max(0, max));
+}
+
+function readClientRecentTurn(args: {
+  clientThreadState?: OperatorExecutionOptions["clientThreadState"];
+}) {
+  const recentTurn = args.clientThreadState?.recentTurn;
+  if (!recentTurn || typeof recentTurn !== "object") return null;
+
+  const lastUserMessage = normalizeClientThreadCarryText(
+    recentTurn.lastUserMessage,
+    320,
+  );
+  const lastAssistantLead = normalizeClientThreadCarryText(
+    recentTurn.lastAssistantLead,
+    220,
+  );
+  const ageMs =
+    typeof recentTurn.updatedAt === "number" && Number.isFinite(recentTurn.updatedAt)
+      ? Math.max(0, Date.now() - recentTurn.updatedAt)
+      : null;
+
+  if (ageMs != null && ageMs > 45 * 60 * 1000) return null;
+  if (!lastUserMessage && !lastAssistantLead) return null;
+
+  return {
+    lastUserMessage,
+    lastAssistantLead,
+    lastModuleKey: normalizeClientThreadCarryText(recentTurn.lastModuleKey, 80),
+    lastPageKey: normalizeClientThreadCarryText(recentTurn.lastPageKey, 120),
+    ageMs,
+  };
 }
 
 // ============================================================
@@ -1014,7 +1059,13 @@ export async function runAssistantOperatorV7(
     errors: [],
   };
 
-  const previousUserMessage = conversationState.lastUserMessage || "";
+  const clientRecentTurn = readClientRecentTurn({
+    clientThreadState: effective.clientThreadState ?? null,
+  });
+  const previousUserMessage =
+    conversationState.lastUserMessage ||
+    clientRecentTurn?.lastUserMessage ||
+    "";
   conversationState.lastUserMessage = normalizedUserMessage;
   conversationState.lastUpdated = new Date().toISOString();
 
@@ -1403,6 +1454,7 @@ export async function runAssistantOperatorV7(
     restaurantId: effective.restaurantId ?? null,
     sessionId: effective.sessionId ?? null,
     uiContext: effective.uiContext ?? null,
+    previousUserMessage,
   });
 
   const parsed: ParsedIntent = brain.parsedIntent;

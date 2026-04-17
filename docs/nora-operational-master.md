@@ -82,6 +82,10 @@
 - Nora riprende il lavoro aperto invece di ricadere in fallback generici
 - Nora fa meno domande inutili quando il contesto e gia abbastanza chiaro
 - Nora mantiene tono naturale e guida pratica
+- Passo tecnico appena entrato:
+- il widget salva l'ultimo scambio utile nel thread state
+- il server puo riusarlo come continuita corta se perde il passato runtime
+- il cervello Nora riceve il vero previous user message invece di leggere il messaggio corrente come se fosse gia passato
 
 ## Prompt Unico Di Continuazione
 - Nora deve sembrare sempre meno un bot e sempre piu una presenza operativa affidabile

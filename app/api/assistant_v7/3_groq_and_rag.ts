@@ -1468,6 +1468,7 @@ export async function processUserMessageWithGroqBrain(
     restaurantId?: string | null;
     sessionId?: string | null;
     uiContext?: AssistantUiContext | null;
+    previousUserMessage?: string | null;
   },
 ): Promise<GroqBrainResult> {
   const t0 = Date.now();
@@ -1478,6 +1479,10 @@ export async function processUserMessageWithGroqBrain(
   const restaurantId = opts?.restaurantId ?? null;
   const sessionId = opts?.sessionId ?? null;
   const uiContext = sanitizeUiContext(opts?.uiContext ?? null);
+  const previousUserMessage =
+    String(opts?.previousUserMessage || "").trim() ||
+    conversationState.lastUserMessage ||
+    "";
 
   let activeFlowAtStart = getActiveFlow(
     restaurantId ?? null,
@@ -1520,7 +1525,7 @@ export async function processUserMessageWithGroqBrain(
   });
   const threadLock = buildThreadLockDecision({
     userMessage: normalizedUserMessage,
-    previousUserMessage: conversationState.lastUserMessage || "",
+    previousUserMessage,
     parsed: heuristicParsedForSituationalProbe,
     uiContext,
     activeFlow: activeFlowAtStart,
@@ -1711,7 +1716,6 @@ export async function processUserMessageWithGroqBrain(
     detourShieldActive: taskStateDetourShieldActive,
   });
 
-  const previousUserMessage = conversationState.lastUserMessage || "";
   conversationState.lastUserMessage = normalizedUserMessage;
   conversationState.lastUpdated = new Date().toISOString();
 

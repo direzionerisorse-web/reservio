@@ -183,6 +183,23 @@ type AskDocsApiResponse = {
 
 type HeaderButton = AssistantHeaderButton;
 
+type AssistantRecentTurn = {
+  lastUserMessage?: string;
+  lastAssistantLead?: string;
+  lastModuleKey?: string;
+  lastPageKey?: string;
+  updatedAt?: number;
+};
+
+type AssistantThreadState = {
+  flowSuggested?: {
+    type?: string;
+    step?: number;
+    data?: Record<string, unknown>;
+  };
+  recentTurn?: AssistantRecentTurn;
+};
+
 // ============================================
 // HELPERS
 // ============================================
@@ -222,6 +239,32 @@ function normalizeOperationalText(input: string) {
     .replace(/[^\w\s]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function compactAssistantCarryText(input: string, max = 220) {
+  const cleaned = cleanAssistantTextForDisplay(input);
+  if (!cleaned) return "";
+
+  const line = cleaned
+    .split("\n")
+    .map((item) => item.trim())
+    .find((item) => item && !/^\d{1,2}:\d{2}$/.test(item));
+
+  return String(line || cleaned).replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+function buildAssistantRecentTurn(args: {
+  userMessage: string;
+  assistantMessage: string;
+  uiContext: AssistantUiContext;
+}): AssistantRecentTurn {
+  return {
+    lastUserMessage: String(args.userMessage || "").trim().slice(0, 320),
+    lastAssistantLead: compactAssistantCarryText(args.assistantMessage, 220),
+    lastModuleKey: String(args.uiContext.moduleKey || "").trim() || "",
+    lastPageKey: String(args.uiContext.pageKey || "").trim() || "",
+    updatedAt: Date.now(),
+  };
 }
 
 function textHasAny(text: string, needles: string[]) {
@@ -965,13 +1008,7 @@ export default function AssistantWidget() {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
-  const threadStateRef = useRef<{
-    flowSuggested?: {
-      type?: string;
-      step?: number;
-      data?: Record<string, unknown>;
-    };
-  }>({});
+  const threadStateRef = useRef<AssistantThreadState>({});
   const openRef = useRef(open);
   const widthModeRef = useRef(widthMode);
   const viewModeRef = useRef(viewMode);
@@ -1081,13 +1118,7 @@ export default function AssistantWidget() {
     viewMode?: WidgetViewMode;
     showUtilityBar?: boolean;
     messages?: ChatMessage[];
-    threadState?: {
-      flowSuggested?: {
-        type?: string;
-        step?: number;
-        data?: Record<string, unknown>;
-      };
-    };
+    threadState?: AssistantThreadState;
   }) => {
     if (typeof window === "undefined") return;
 
@@ -1137,13 +1168,7 @@ export default function AssistantWidget() {
         viewMode?: WidgetViewMode;
         showUtilityBar?: boolean;
         messages?: ChatMessage[];
-        threadState?: {
-          flowSuggested?: {
-            type?: string;
-            step?: number;
-            data?: Record<string, unknown>;
-          };
-        };
+        threadState?: AssistantThreadState;
       };
 
       if (typeof parsed.open === "boolean") setOpen(parsed.open);
@@ -1211,7 +1236,7 @@ export default function AssistantWidget() {
       }
 
       if (parsed.threadState && typeof parsed.threadState === "object") {
-        threadStateRef.current = parsed.threadState;
+        threadStateRef.current = parsed.threadState as AssistantThreadState;
       }
     } catch {
       //
@@ -1986,6 +2011,11 @@ export default function AssistantWidget() {
             typeof data.meta.flowSuggested === "object"
               ? data.meta.flowSuggested
               : undefined,
+          recentTurn: buildAssistantRecentTurn({
+            userMessage: trimmed,
+            assistantMessage: aiContent,
+            uiContext,
+          }),
         };
 
         replaceAssistantPlaceholder(aiContent, {
@@ -2075,6 +2105,15 @@ export default function AssistantWidget() {
         const docsAnswer = await tryAskDocsFallback();
         const errorMsg =
           docsAnswer || buildContextAwareFallback(trimmed, uiContext);
+
+        threadStateRef.current = {
+          ...threadStateRef.current,
+          recentTurn: buildAssistantRecentTurn({
+            userMessage: trimmed,
+            assistantMessage: errorMsg,
+            uiContext,
+          }),
+        };
 
         setError(
           docsAnswer
