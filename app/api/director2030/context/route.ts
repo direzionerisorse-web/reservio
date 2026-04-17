@@ -27,6 +27,7 @@ type DirectorContext = {
   now: string; // ISO
   service_date: string; // YYYY-MM-DD
   horizon_minutes: number;
+  service_start: ServiceStartStructuredSummary;
   signals: {
     expected_pax: number;
     tasks_total: number;
@@ -685,6 +686,18 @@ export async function GET(req: Request) {
       now: isoNow(),
       service_date: service_date || "—",
       horizon_minutes: horizon,
+      service_start: {
+        hasSignal: false,
+        openingStatus: null,
+        completedDirectorChecks: 0,
+        totalDirectorChecks: 0,
+        answeredToolChecks: 0,
+        totalToolChecks: 0,
+        toolKoCount: 0,
+        haccpChecklistStatus: null,
+        haccpMissingAssetCount: 0,
+        haccpOutOfRangeAssetCount: 0,
+      },
       signals: {
         expected_pax: 0,
         tasks_total: 0,
@@ -1005,6 +1018,7 @@ export async function GET(req: Request) {
       now: isoNow(),
       service_date,
       horizon_minutes: Math.max(15, Math.min(360, horizon)),
+      service_start: serviceStartSummary,
       signals: {
         expected_pax: expectedPax,
         tasks_total: order.tasksTotal,
@@ -1037,6 +1051,18 @@ export async function GET(req: Request) {
       now: isoNow(),
       service_date,
       horizon_minutes: Math.max(15, Math.min(360, horizon)),
+      service_start: {
+        hasSignal: false,
+        openingStatus: null,
+        completedDirectorChecks: 0,
+        totalDirectorChecks: 0,
+        answeredToolChecks: 0,
+        totalToolChecks: 0,
+        toolKoCount: 0,
+        haccpChecklistStatus: null,
+        haccpMissingAssetCount: 0,
+        haccpOutOfRangeAssetCount: 0,
+      },
       signals: {
         expected_pax: 0,
         tasks_total: 0,

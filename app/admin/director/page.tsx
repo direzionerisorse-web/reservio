@@ -43,6 +43,24 @@ type DirectorCard = {
   cta?: unknown[] | null;
 };
 
+type DirectorServiceStartSummary = {
+  hasSignal: boolean;
+  openingStatus: "regolare" | "con_anomalie" | null;
+  completedDirectorChecks: number;
+  totalDirectorChecks: number;
+  answeredToolChecks: number;
+  totalToolChecks: number;
+  toolKoCount: number;
+  haccpChecklistStatus: string | null;
+  haccpMissingAssetCount: number;
+  haccpOutOfRangeAssetCount: number;
+};
+
+type DirectorContextSnapshot = {
+  service_date: string;
+  service_start?: DirectorServiceStartSummary | null;
+};
+
 // Next.js 15.5.x (.next/types) expects searchParams to be Promise<any> | undefined
 type DirectorSearchParams = {
   card?: string;
@@ -176,14 +194,18 @@ function buildOriginFromHeaders(h: Headers): string {
 async function fetchJSON<T>(
   origin: string,
   cookieHeader: string,
-  path: string
+  path: string,
+  extraHeaders?: HeadersInit,
 ): Promise<{ ok: true; data: T } | { ok: false; status: number; error: string }> {
   const url = path.startsWith("http://") || path.startsWith("https://") ? path : `${origin}${path}`;
 
   try {
     const res = await fetch(url, {
       method: "GET",
-      headers: cookieHeader ? { cookie: cookieHeader } : undefined,
+      headers: {
+        ...(cookieHeader ? { cookie: cookieHeader } : {}),
+        ...(extraHeaders ?? {}),
+      },
       cache: "no-store",
     });
 
@@ -376,6 +398,101 @@ function JsonBlock({ value }: { value: unknown }) {
   );
 }
 
+function buildServiceStartHaccpLabel(summary: DirectorServiceStartSummary): string {
+  const checklistStatus = safeStr(summary.haccpChecklistStatus).trim().toLowerCase();
+
+  if (summary.haccpOutOfRangeAssetCount > 0) {
+    return summary.haccpOutOfRangeAssetCount === 1
+      ? "1 asset fuori range in apertura"
+      : `${summary.haccpOutOfRangeAssetCount} asset fuori range in apertura`;
+  }
+
+  if (summary.haccpMissingAssetCount > 0) {
+    return summary.haccpMissingAssetCount === 1
+      ? "1 temperatura ancora mancante"
+      : `${summary.haccpMissingAssetCount} temperature ancora mancanti`;
+  }
+
+  if (checklistStatus === "completed") {
+    return "Checklist apertura chiusa";
+  }
+
+  if (checklistStatus) {
+    return "Checklist apertura da chiudere";
+  }
+
+  return "Non registrato";
+}
+
+function ServiceStartSummaryBlock({
+  summary,
+  serviceDate,
+}: {
+  summary: DirectorServiceStartSummary | null | undefined;
+  serviceDate: string;
+}) {
+  if (!summary?.hasSignal) return null;
+
+  const openingLabel =
+    summary.openingStatus === "con_anomalie"
+      ? "Con anomalie"
+      : summary.openingStatus === "regolare"
+        ? "Regolare"
+        : "Non registrato";
+
+  const checksLabel =
+    summary.totalDirectorChecks > 0
+      ? `${summary.completedDirectorChecks}/${summary.totalDirectorChecks}`
+      : "Non registrato";
+
+  const toolsLabel =
+    summary.toolKoCount > 0
+      ? summary.toolKoCount === 1
+        ? "1 criticita tracciata"
+        : `${summary.toolKoCount} criticita tracciate`
+      : summary.totalToolChecks > 0
+        ? "Tutto confermato"
+        : "Non registrato";
+
+  return (
+    <div className="mt-6 rounded-2xl border border-emerald-500/20 bg-emerald-500/8 p-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <div className="text-sm font-semibold text-white">Avvio servizio</div>
+          <div className="mt-1 text-xs text-white/60">Quadro rapido dell&apos;apertura del {serviceDate}</div>
+        </div>
+        <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/80 ring-1 ring-white/10">
+          Start Wizard
+        </span>
+      </div>
+
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="rounded-2xl border border-white/10 bg-black/20 p-3">
+          <div className="text-xs text-white/50">Stato apertura</div>
+          <div className="mt-1 text-sm font-medium text-white">{openingLabel}</div>
+        </div>
+        <div className="rounded-2xl border border-white/10 bg-black/20 p-3">
+          <div className="text-xs text-white/50">Controlli chiusi</div>
+          <div className="mt-1 text-sm font-medium text-white">{checksLabel}</div>
+        </div>
+        <div className="rounded-2xl border border-white/10 bg-black/20 p-3">
+          <div className="text-xs text-white/50">Strumenti</div>
+          <div className="mt-1 text-sm font-medium text-white">{toolsLabel}</div>
+          {summary.totalToolChecks > 0 ? (
+            <div className="mt-1 text-xs text-white/55">
+              verifiche chiuse: {summary.answeredToolChecks}/{summary.totalToolChecks}
+            </div>
+          ) : null}
+        </div>
+        <div className="rounded-2xl border border-white/10 bg-black/20 p-3">
+          <div className="text-xs text-white/50">HACCP apertura</div>
+          <div className="mt-1 text-sm font-medium text-white">{buildServiceStartHaccpLabel(summary)}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default async function DirectorPage({ searchParams }: DirectorPageProps) {
   const sp = searchParams ? await searchParams : undefined;
 
@@ -515,6 +632,21 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
     ? await fetchJSON<DirectorCard>(origin, cookieHeader, `/api/director/cards/${encodeURIComponent(selectedId)}`)
     : null;
   const selected = detailRes && detailRes.ok ? (detailRes.data as DirectorCard) : null;
+  const selectedServiceDate = safeStr(selected?.related_date).trim();
+  const selectedRestaurantId = safeStr(selected?.restaurant_id).trim();
+  const directorContextRes =
+    selectedServiceDate && selectedRestaurantId
+      ? await fetchJSON<DirectorContextSnapshot>(
+          origin,
+          cookieHeader,
+          `/api/director2030/context?date=${encodeURIComponent(selectedServiceDate)}`,
+          { "x-tenant-id": selectedRestaurantId },
+        )
+      : null;
+  const directorContext =
+    directorContextRes && directorContextRes.ok
+      ? (directorContextRes.data as DirectorContextSnapshot)
+      : null;
 
   const filtersAreCombined = view !== "watch" && !!statusFilter && !!prioFilter;
   const selectedFamily = getDirectorCardFamily(selected);
@@ -773,6 +905,13 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
                       </div>
                     ) : null}
                   </div>
+                </div>
+
+                <div className="mt-6">
+                  <ServiceStartSummaryBlock
+                    summary={directorContext?.service_start}
+                    serviceDate={safeStr(directorContext?.service_date) || safeStr(selected.related_date) || "oggi"}
+                  />
                 </div>
 
                 <div className="mt-6">
