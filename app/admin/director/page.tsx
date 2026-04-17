@@ -610,6 +610,43 @@ function RuleExecutionReadableBlock({ card }: { card: DirectorCard }) {
   );
 }
 
+function RuleExecutionMetaBlock({ card }: { card: DirectorCard }) {
+  const parsed = parseRuleExecutionCard(card);
+  if (!parsed) return null;
+
+  return (
+    <div className="mt-6">
+      <div className="text-sm font-semibold">Riferimenti scheda</div>
+      <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="rounded-2xl border border-white/10 bg-black/20 p-3 text-xs text-white/75">
+          <div className="text-white/50">ID scheda</div>
+          <div className="mt-1 break-all">{safeStr(card.id)}</div>
+        </div>
+        <div className="rounded-2xl border border-white/10 bg-black/20 p-3 text-xs text-white/75">
+          <div className="text-white/50">Data di riferimento</div>
+          <div className="mt-1 break-all">{safeStr(card.related_date) || "oggi"}</div>
+        </div>
+        <div className="rounded-2xl border border-white/10 bg-black/20 p-3 text-xs text-white/75">
+          <div className="text-white/50">Priorità</div>
+          <div className="mt-1 break-all">{labelPrioBucket(prioBucketFromPriority(clampInt(asNumber(card.priority), 0, 100)))}</div>
+        </div>
+        <div className="rounded-2xl border border-white/10 bg-black/20 p-3 text-xs text-white/75">
+          <div className="text-white/50">Manuale operativo</div>
+          <div className="mt-1 break-all">
+            {parsed.manualHref ? (
+              <Link href={parsed.manualHref} className="text-white hover:text-white/80">
+                Apri il passaggio collegato
+              </Link>
+            ) : (
+              "Non collegato"
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function buildServiceStartHaccpLabel(summary: DirectorServiceStartSummary): string {
   const checklistStatus = safeStr(summary.haccpChecklistStatus).trim().toLowerCase();
 
@@ -1146,27 +1183,31 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
                   <CtaBlock value={selected.cta_json ?? selected.cta ?? []} />
                 </div>
 
-                <div className="mt-6">
-                  <div className="text-sm font-semibold">Dati interni</div>
-                  <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <div className="rounded-2xl border border-white/10 bg-black/20 p-3 text-xs text-white/75">
-                      <div className="text-white/50">ID</div>
-                      <div className="mt-1 break-all">{safeStr(selected.id)}</div>
-                    </div>
-                    <div className="rounded-2xl border border-white/10 bg-black/20 p-3 text-xs text-white/75">
-                      <div className="text-white/50">dedup_key</div>
-                      <div className="mt-1 break-all">{safeStr(selected.dedup_key) || "—"}</div>
-                    </div>
-                    <div className="rounded-2xl border border-white/10 bg-black/20 p-3 text-xs text-white/75">
-                      <div className="text-white/50">related_date</div>
-                      <div className="mt-1 break-all">{safeStr(selected.related_date) || "—"}</div>
-                    </div>
-                    <div className="rounded-2xl border border-white/10 bg-black/20 p-3 text-xs text-white/75">
-                      <div className="text-white/50">priority</div>
-                      <div className="mt-1 break-all">{String(clampInt(asNumber(selected.priority), 0, 100))}</div>
+                {parseRuleExecutionCard(selected) ? (
+                  <RuleExecutionMetaBlock card={selected} />
+                ) : (
+                  <div className="mt-6">
+                    <div className="text-sm font-semibold">Dati interni</div>
+                    <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <div className="rounded-2xl border border-white/10 bg-black/20 p-3 text-xs text-white/75">
+                        <div className="text-white/50">ID</div>
+                        <div className="mt-1 break-all">{safeStr(selected.id)}</div>
+                      </div>
+                      <div className="rounded-2xl border border-white/10 bg-black/20 p-3 text-xs text-white/75">
+                        <div className="text-white/50">dedup_key</div>
+                        <div className="mt-1 break-all">{safeStr(selected.dedup_key) || "—"}</div>
+                      </div>
+                      <div className="rounded-2xl border border-white/10 bg-black/20 p-3 text-xs text-white/75">
+                        <div className="text-white/50">related_date</div>
+                        <div className="mt-1 break-all">{safeStr(selected.related_date) || "—"}</div>
+                      </div>
+                      <div className="rounded-2xl border border-white/10 bg-black/20 p-3 text-xs text-white/75">
+                        <div className="text-white/50">priority</div>
+                        <div className="mt-1 break-all">{String(clampInt(asNumber(selected.priority), 0, 100))}</div>
+                      </div>
                     </div>
                   </div>
-                </div>
+                )}
               </div>
             ) : (
               <div className="mt-4 rounded-2xl border border-white/10 bg-black/20 p-4 text-sm text-white/70">—</div>
