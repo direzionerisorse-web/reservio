@@ -85,6 +85,12 @@ function asArray<T>(v: unknown): T[] {
   return Array.isArray(v) ? (v as T[]) : [];
 }
 
+function asRecord(v: unknown): Record<string, unknown> | null {
+  return v && typeof v === "object" && !Array.isArray(v)
+    ? (v as Record<string, unknown>)
+    : null;
+}
+
 function asNumber(v: unknown): number {
   if (typeof v === "number" && Number.isFinite(v)) return v;
   const n = Number(v);
@@ -330,8 +336,9 @@ async function patchCardsBulkStatus(
 
 function CardRow({ c, selectedId }: { c: DirectorCard; selectedId: string }) {
   const id = safeStr(c.id);
-  const title = safeStr(c.title) || "Segnalazione";
-  const summary = safeStr(c.summary) || safeStr(c.message);
+  const display = getDirectorCardDisplay(c);
+  const title = display.title || "Segnalazione";
+  const summary = display.summary;
   const statusRaw = safeStr(c.status) || "—";
   const createdAt = fmtDateTimeIT(c.created_at);
 
@@ -395,6 +402,211 @@ function JsonBlock({ value }: { value: unknown }) {
     <pre className="mt-2 overflow-auto rounded-2xl border border-white/10 bg-black/30 p-3 text-[12px] leading-5 text-white/75">
       {s}
     </pre>
+  );
+}
+
+function normalizeLooseText(value: unknown): string {
+  return safeStr(value)
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function looksTechnicalDirectorText(value: unknown): boolean {
+  const raw = safeStr(value).trim();
+  if (!raw) return true;
+
+  const normalized = normalizeLooseText(raw);
+
+  return (
+    raw.includes("{") ||
+    raw.includes("}") ||
+    raw.includes("[") ||
+    raw.includes("]") ||
+    raw.includes("ops_") ||
+    /[a-z]+_[a-z]+/.test(raw) ||
+    normalized.includes("rule runner stub") ||
+    normalized.includes("execution log skipped") ||
+    normalized.includes("schema mismatch") ||
+    normalized.includes("manual legacy lab run") ||
+    normalized.includes("playbook") ||
+    normalized.includes("rule") ||
+    normalized.includes("execution") ||
+    normalized.includes("verifica operativa completata") ||
+    normalized.includes("controllo operativo eseguito automaticamente") ||
+    normalized.includes("apri il dettaglio per verificare")
+  );
+}
+
+function humanizeDirectorToken(value: unknown): string {
+  const raw = safeStr(value).trim();
+  if (!raw) return "";
+
+  const cleaned = raw
+    .replace(/[|:_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+
+  if (!cleaned || looksTechnicalDirectorText(cleaned)) return "";
+  return cleaned;
+}
+
+function capitalizeItalian(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+}
+
+function mapRuleActionToRestaurantLabel(action: unknown): string {
+  const normalized = normalizeLooseText(action).replace(/\s+/g, "_");
+
+  if (!normalized) return "";
+  if (normalized === "haccp_opening") return "controllo HACCP di apertura";
+  if (normalized === "haccp_temps") return "controllo temperature HACCP";
+  if (normalized === "haccp_closing") return "controllo HACCP di chiusura";
+
+  return humanizeDirectorToken(action);
+}
+
+function parseRuleExecutionCard(card: DirectorCard | null | undefined) {
+  const payload = asRecord(card?.payload_json);
+  const evidenceItems = asArray<unknown>(card?.evidence_json);
+  const firstEvidence = asRecord(evidenceItems[0]);
+  const evidenceRule = asRecord(firstEvidence?.rule);
+  const evidenceResult = asRecord(firstEvidence?.result);
+  const manual = asRecord(payload?.manual);
+
+  const payloadKind = safeStr(payload?.kind).trim().toLowerCase();
+  const evidenceKind = safeStr(firstEvidence?.kind).trim().toLowerCase();
+  const isRuleExecution =
+    payloadKind === "ops_rule_execution" || evidenceKind === "ops_rule_execution";
+
+  if (!isRuleExecution) return null;
+
+  const actionLabel =
+    mapRuleActionToRestaurantLabel(payload?.action) ||
+    mapRuleActionToRestaurantLabel(evidenceRule?.action);
+
+  const sectionLabel =
+    humanizeDirectorToken(evidenceRule?.section) ||
+    humanizeDirectorToken(card?.area_id);
+
+  const readableTitle =
+    !looksTechnicalDirectorText(card?.title) ? safeStr(card?.title).trim().toLowerCase() : "";
+
+  const manualSearchRaw = safeStr(manual?.search).trim();
+  const manualSearch =
+    looksTechnicalDirectorText(manualSearchRaw) ? "" : humanizeDirectorToken(manualSearchRaw);
+
+  const focus =
+    actionLabel ||
+    sectionLabel ||
+    readableTitle ||
+    manualSearch ||
+    "un controllo operativo del turno";
+
+  const noteRaw =
+    safeStr(card?.reason).trim() ||
+    safeStr(evidenceResult?.note).trim() ||
+    safeStr(firstEvidence?.note).trim();
+
+  const note = looksTechnicalDirectorText(noteRaw)
+    ? "Il sistema ha lasciato questo punto in evidenza per non farlo scivolare durante il turno."
+    : noteRaw;
+
+  const cta = asRecord(card?.cta_json);
+
+  return {
+    focus,
+    note,
+    sectionLabel,
+    manualHref: safeStr(manual?.url).trim() || safeStr(cta?.href).trim(),
+  };
+}
+
+function getDirectorCardDisplay(card: DirectorCard | null | undefined) {
+  const parsedRule = parseRuleExecutionCard(card);
+
+  if (!parsedRule) {
+    return {
+      title: safeStr(card?.title) || "Segnalazione",
+      summary: safeStr(card?.summary) || safeStr(card?.message) || "—",
+      reason: safeStr(card?.reason),
+    };
+  }
+
+  return {
+    title: `Da verificare: ${capitalizeItalian(parsedRule.focus)}`,
+    summary: `Serve un controllo rapido su ${parsedRule.focus}. Qui devi capire subito se il punto e a posto o se va ripreso.`,
+    reason: parsedRule.note,
+  };
+}
+
+function CtaBlock({ value }: { value: unknown }) {
+  const single = asRecord(value);
+  const list =
+    single && safeStr(single.type)
+      ? [single]
+      : (asArray<unknown>(value)
+          .map((item) => asRecord(item))
+          .filter(Boolean) as Record<string, unknown>[]);
+
+  if (!list.length) {
+    return <JsonBlock value={value} />;
+  }
+
+  return (
+    <div className="mt-2 flex flex-col gap-2">
+      {list.map((item, index) => {
+        const href = safeStr(item.href).trim();
+        const label = safeStr(item.label).trim() || "Apri";
+        const hint = safeStr(item.hint).trim();
+
+        return (
+          <div key={`${label}-${href}-${index}`} className="rounded-2xl border border-white/10 bg-black/20 p-3">
+            {href ? (
+              <Link href={href} className="text-sm font-medium text-white hover:text-white/80">
+                {label}
+              </Link>
+            ) : (
+              <div className="text-sm font-medium text-white">{label}</div>
+            )}
+            {hint ? <div className="mt-1 text-xs text-white/55">{hint}</div> : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function RuleExecutionReadableBlock({ card }: { card: DirectorCard }) {
+  const parsed = parseRuleExecutionCard(card);
+  if (!parsed) return null;
+
+  return (
+    <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="rounded-2xl border border-white/10 bg-black/20 p-3">
+        <div className="text-xs text-white/50">Dove guardare adesso</div>
+        <div className="mt-1 text-sm font-medium text-white">{capitalizeItalian(parsed.focus)}</div>
+      </div>
+      <div className="rounded-2xl border border-white/10 bg-black/20 p-3">
+        <div className="text-xs text-white/50">Prossimo passo</div>
+        <div className="mt-1 text-sm font-medium text-white">
+          {parsed.manualHref ? "Apri il manuale e verifica il passaggio segnato." : "Controlla il punto segnalato e chiudi la verifica."}
+        </div>
+      </div>
+      {parsed.sectionLabel ? (
+        <div className="rounded-2xl border border-white/10 bg-black/20 p-3">
+          <div className="text-xs text-white/50">Area da presidiare</div>
+          <div className="mt-1 text-sm font-medium text-white">{capitalizeItalian(parsed.sectionLabel)}</div>
+        </div>
+      ) : null}
+      <div className="rounded-2xl border border-white/10 bg-black/20 p-3">
+        <div className="text-xs text-white/50">Perche lo vedi qui</div>
+        <div className="mt-1 text-sm text-white/80">{parsed.note}</div>
+      </div>
+    </div>
   );
 }
 
@@ -811,15 +1023,19 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
               </div>
             ) : selected ? (
               <div className="mt-4">
+                {(() => {
+                  const display = getDirectorCardDisplay(selected);
+
+                  return (
                 <div className="flex flex-col gap-2">
-                  <div className="text-lg font-semibold">{safeStr(selected.title) || "Segnalazione"}</div>
+                  <div className="text-lg font-semibold">{display.title || "Segnalazione"}</div>
                   <div className="text-sm text-white/70">
-                    {safeStr(selected.summary) || safeStr(selected.message) || "—"}
+                    {display.summary || "—"}
                   </div>
 
-                  {safeStr(selected.reason) ? (
+                  {display.reason ? (
                     <div className="text-sm text-white/60">
-                      <span className="text-white/75">Motivo:</span> {safeStr(selected.reason)}
+                      <span className="text-white/75">Motivo:</span> {display.reason}
                     </div>
                   ) : null}
 
@@ -906,6 +1122,8 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
                     ) : null}
                   </div>
                 </div>
+                  );
+                })()}
 
                 <div className="mt-6">
                   <ServiceStartSummaryBlock
@@ -916,12 +1134,16 @@ export default async function DirectorPage({ searchParams }: DirectorPageProps) 
 
                 <div className="mt-6">
                   <div className="text-sm font-semibold">Dettagli e prove</div>
-                  <JsonBlock value={selected.evidence_json ?? selected.evidence ?? []} />
+                  {parseRuleExecutionCard(selected) ? (
+                    <RuleExecutionReadableBlock card={selected} />
+                  ) : (
+                    <JsonBlock value={selected.evidence_json ?? selected.evidence ?? []} />
+                  )}
                 </div>
 
                 <div className="mt-6">
                   <div className="text-sm font-semibold">Azioni suggerite</div>
-                  <JsonBlock value={selected.cta_json ?? selected.cta ?? []} />
+                  <CtaBlock value={selected.cta_json ?? selected.cta ?? []} />
                 </div>
 
                 <div className="mt-6">

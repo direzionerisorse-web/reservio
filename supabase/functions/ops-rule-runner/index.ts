@@ -321,6 +321,44 @@ function buildManualUrl(search: string): string {
   return `/admin/docs?search=${q}`;
 }
 
+function humanizeRuleActionLabel(action: unknown): string {
+  const raw = safeStr(action).trim().toLowerCase();
+  if (!raw) return "";
+  if (raw === "haccp_opening") return "controllo HACCP di apertura";
+  if (raw === "haccp_temps") return "controllo temperature HACCP";
+  if (raw === "haccp_closing") return "controllo HACCP di chiusura";
+
+  const cleaned = raw.replace(/[_|:-]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!cleaned || cleaned.includes("rule") || cleaned.includes("playbook")) return "";
+  return cleaned;
+}
+
+function buildRuleCardCopy(params: {
+  ruleRow: Pick<NormalizedOpsRule, "action" | "section" | "title">;
+}) {
+  const actionLabel = humanizeRuleActionLabel(params.ruleRow.action);
+  const section = safeStr(params.ruleRow.section).trim();
+  const cleanSection =
+    section &&
+    !section.includes(":") &&
+    !section.toLowerCase().includes("playbook") &&
+    !section.toLowerCase().includes("rule")
+      ? section.toLowerCase()
+      : "";
+
+  const focus = actionLabel || cleanSection || "un controllo del turno";
+  const focusLabel = focus.charAt(0).toUpperCase() + focus.slice(1);
+
+  return {
+    title: `Da verificare: ${focusLabel}`,
+    summary:
+      `Serve un controllo rapido su ${focus}. ` +
+      "Apri la scheda e vai subito sul punto da confermare.",
+    reason:
+      "Il sistema ha lasciato questo punto in evidenza per non farlo scivolare durante il turno.",
+  };
+}
+
 // ─────────────────────────────────────────────────────────────
 // ACTION allowlist (fail-closed)
 // ─────────────────────────────────────────────────────────────
@@ -672,19 +710,18 @@ async function upsertDirectorCard(params: {
     titleRaw.toLowerCase().includes("rule") ||
     titleRaw.toLowerCase().includes("test");
 
+  const cardCopy = buildRuleCardCopy({
+    ruleRow,
+  });
+
   const cardTitle =
     titleRaw && !looksTechnicalTitle
       ? titleRaw
-      : "Verifica operativa completata";
+      : cardCopy.title;
 
-  const cardSummary =
-    "Controllo operativo eseguito automaticamente." +
-    (section ? ` Area: ${section}.` : "") +
-    " Apri il dettaglio per verificare esito e indicazioni.";
+  const cardSummary = cardCopy.summary;
 
-  const reason =
-    safeStr((resultJson as any)?.note) ||
-    "Verifica completata dal Direttore Operativo. Nessuna azione automatica eseguita su processi reali.";
+  const reason = cardCopy.reason;
 
   const evidenceJson: Json = [
     {
