@@ -103,6 +103,25 @@ export interface OperatorExecutionOptions {
       lastRecommendedNextStep?: string;
       updatedAt?: number;
     } | null;
+    operationalSnapshot?: {
+      flowType?: string;
+      agendaKind?: string;
+      agendaTopic?: string;
+      taskKind?: string;
+      taskDomain?: string;
+      currentStep?: string;
+      nextUsefulAction?: string;
+      primaryPendingQuestion?: string;
+      protectedDomains?: string[];
+      constraintLabels?: string[];
+      timeframe?: string;
+      serviceMoment?: string;
+      reservationFocus?: string;
+      department?: string;
+      setupScope?: string;
+      riskLabel?: string;
+      updatedAt?: number;
+    } | null;
   } | null;
 }
 
@@ -228,6 +247,57 @@ function readClientRecentTurn(args: {
     lastRecommendedNextStep,
     ageMs,
   };
+}
+
+function readClientOperationalSnapshot(args: {
+  clientThreadState?: OperatorExecutionOptions["clientThreadState"];
+}) {
+  const snapshot = args.clientThreadState?.operationalSnapshot;
+  if (!snapshot || typeof snapshot !== "object") return null;
+
+  const ageMs =
+    typeof snapshot.updatedAt === "number" && Number.isFinite(snapshot.updatedAt)
+      ? Math.max(0, Date.now() - snapshot.updatedAt)
+      : null;
+  if (ageMs != null && ageMs > 45 * 60 * 1000) return null;
+
+  const toText = (input: unknown, max = 220) =>
+    normalizeClientThreadCarryText(input, max);
+  const toList = (input: unknown, max = 4, maxLen = 120) =>
+    Array.isArray(input)
+      ? input
+          .map((item) => toText(item, maxLen))
+          .filter(Boolean)
+          .slice(0, max)
+      : [];
+
+  const normalized = {
+    flowType: toText(snapshot.flowType, 80),
+    agendaKind: toText(snapshot.agendaKind, 80),
+    agendaTopic: toText(snapshot.agendaTopic, 80),
+    taskKind: toText(snapshot.taskKind, 80),
+    taskDomain: toText(snapshot.taskDomain, 80),
+    currentStep: toText(snapshot.currentStep, 120),
+    nextUsefulAction: toText(snapshot.nextUsefulAction, 220),
+    primaryPendingQuestion: toText(snapshot.primaryPendingQuestion, 220),
+    protectedDomains: toList(snapshot.protectedDomains, 4, 80),
+    constraintLabels: toList(snapshot.constraintLabels, 3, 160),
+    timeframe: toText(snapshot.timeframe, 40),
+    serviceMoment: toText(snapshot.serviceMoment, 40),
+    reservationFocus: toText(snapshot.reservationFocus, 60),
+    department: toText(snapshot.department, 60),
+    setupScope: toText(snapshot.setupScope, 60),
+    riskLabel: toText(snapshot.riskLabel, 180),
+    ageMs,
+  };
+
+  const hasSignal = Object.entries(normalized).some(([key, value]) => {
+    if (key === "ageMs") return false;
+    if (Array.isArray(value)) return value.length > 0;
+    return Boolean(String(value || "").trim());
+  });
+
+  return hasSignal ? normalized : null;
 }
 
 function buildClientContinuityLead(args: {
@@ -1161,6 +1231,9 @@ export async function runAssistantOperatorV7(
   const clientRecentTurn = readClientRecentTurn({
     clientThreadState: effective.clientThreadState ?? null,
   });
+  const clientOperationalSnapshot = readClientOperationalSnapshot({
+    clientThreadState: effective.clientThreadState ?? null,
+  });
   const previousUserMessage =
     conversationState.lastUserMessage ||
     clientRecentTurn?.lastUserMessage ||
@@ -1206,6 +1279,8 @@ export async function runAssistantOperatorV7(
     userMessage: normalizedUserMessage,
     activeFlow: currentActiveFlow,
     uiContext: effective.uiContext,
+    clientRecentTurn: clientRecentTurn ?? null,
+    clientOperationalSnapshot: clientOperationalSnapshot ?? null,
   });
   const localReservationOpsMode = detectReservationOperationalIntentLocally({
     userMessage: normalizedUserMessage,
@@ -1569,6 +1644,7 @@ export async function runAssistantOperatorV7(
     uiContext: effective.uiContext ?? null,
     previousUserMessage,
     clientRecentTurn: clientRecentTurn ?? null,
+    clientOperationalSnapshot: clientOperationalSnapshot ?? null,
   });
 
   const parsed: ParsedIntent = brain.parsedIntent;

@@ -61,6 +61,8 @@
 - se il nuovo contesto rischia di spingere Nora verso docs o generico, il filo operativo recente resta prioritario quando il messaggio e una prosecuzione coerente
 - la continuita breve client pesa ora anche nella scelta della priorita operativa, non solo nella lane finale di risposta
 - la continuita breve client puo ora anche ricostruire meglio un task agenda vivo quando il follow-up e corto ma il flow attivo non basta piu
+- la continuita breve client porta ora anche uno snapshot operativo strutturato del blocco aperto: step, prossima azione, vincoli vivi, domini protetti e segnale di rischio
+- lo snapshot operativo strutturato entra ora anche nel shaping finale della risposta, cosi Nora parla piu dal blocco vivo e meno da un contesto generico
 - Prossimo step operativo:
 - memoria Nora piu ampia e piu umana oltre il filo corto gia attivo
 
@@ -129,6 +131,8 @@
 - la continuita client ora puo difendere meglio anche i follow-up cross-modulo, cosi pathname e schermata nuova non schiacciano subito il lavoro aperto
 - la continuita client ora puo anche ripristinare una priorita operativa piu coerente quando la nuova schermata rischia di far leggere male il messaggio breve successivo
 - task agenda ora puo riagganciarsi anche da segnali recenti client per setup, staff planning, prenotazioni operative e tavoli quando il messaggio nuovo e una prosecuzione breve coerente
+- il brain riceve ora anche uno stato operativo strutturato client e lo puo usare per restare sul blocco giusto con piu precisione, non solo con un riassunto testuale
+- il layer finale di risposta puo ora usare meglio step, prossima azione e rischio del blocco aperto per dare indicazioni piu aderenti tra setup, staff, prenotazioni e operations
 - Nora riceve ora un contesto WePAX piu proprietario:
 - ecosistema nativo WePAX
 - dominio vivo del momento

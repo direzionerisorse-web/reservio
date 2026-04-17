@@ -195,6 +195,26 @@ type AssistantRecentTurn = {
   updatedAt?: number;
 };
 
+type AssistantOperationalSnapshot = {
+  flowType?: string;
+  agendaKind?: string;
+  agendaTopic?: string;
+  taskKind?: string;
+  taskDomain?: string;
+  currentStep?: string;
+  nextUsefulAction?: string;
+  primaryPendingQuestion?: string;
+  protectedDomains?: string[];
+  constraintLabels?: string[];
+  timeframe?: string;
+  serviceMoment?: string;
+  reservationFocus?: string;
+  department?: string;
+  setupScope?: string;
+  riskLabel?: string;
+  updatedAt?: number;
+};
+
 type AssistantThreadState = {
   flowSuggested?: {
     type?: string;
@@ -202,6 +222,7 @@ type AssistantThreadState = {
     data?: Record<string, unknown>;
   };
   recentTurn?: AssistantRecentTurn;
+  operationalSnapshot?: AssistantOperationalSnapshot;
 };
 
 // ============================================
@@ -364,6 +385,142 @@ function buildAssistantRecentTurn(args: {
     lastRecommendedNextStep,
     updatedAt: Date.now(),
   };
+}
+
+function buildAssistantOperationalSnapshot(args: {
+  meta?: Record<string, unknown> | null;
+  previousSnapshot?: AssistantOperationalSnapshot | null;
+}): AssistantOperationalSnapshot | undefined {
+  const flowSuggested =
+    args.meta?.flowSuggested && typeof args.meta.flowSuggested === "object"
+      ? (args.meta.flowSuggested as Record<string, unknown>)
+      : null;
+  const flowData =
+    flowSuggested?.data && typeof flowSuggested.data === "object"
+      ? (flowSuggested.data as Record<string, unknown>)
+      : null;
+  const taskAgenda =
+    flowData?.taskAgenda && typeof flowData.taskAgenda === "object"
+      ? (flowData.taskAgenda as Record<string, unknown>)
+      : null;
+  const taskState =
+    flowData?.taskState && typeof flowData.taskState === "object"
+      ? (flowData.taskState as Record<string, unknown>)
+      : null;
+  const entityRef =
+    taskState?.entityRef && typeof taskState.entityRef === "object"
+      ? (taskState.entityRef as Record<string, unknown>)
+      : null;
+  const nextUsefulAction =
+    taskState?.nextUsefulAction && typeof taskState.nextUsefulAction === "object"
+      ? (taskState.nextUsefulAction as Record<string, unknown>)
+      : null;
+  const firstPendingQuestion =
+    Array.isArray(taskState?.pendingQuestions) && taskState.pendingQuestions.length > 0
+      ? taskState.pendingQuestions[0]
+      : null;
+  const primaryPendingQuestion =
+    firstPendingQuestion && typeof firstPendingQuestion === "object"
+      ? compactThreadCarryText(
+          (firstPendingQuestion as Record<string, unknown>).question,
+          220,
+        )
+      : "";
+  const antiCollisionHints =
+    taskState?.antiCollisionHints &&
+    typeof taskState.antiCollisionHints === "object"
+      ? (taskState.antiCollisionHints as Record<string, unknown>)
+      : null;
+  const protectedDomains = Array.isArray(antiCollisionHints?.protectedDomains)
+    ? antiCollisionHints.protectedDomains
+        .map((item) => compactThreadCarryText(item, 80))
+        .filter(Boolean)
+        .slice(0, 4)
+    : [];
+  const constraintLabels = Array.isArray(taskState?.constraints)
+    ? taskState.constraints
+        .map((item) =>
+          item && typeof item === "object"
+            ? compactThreadCarryText(
+                (item as Record<string, unknown>).value,
+                160,
+              )
+            : "",
+        )
+        .filter(Boolean)
+        .slice(0, 3)
+    : [];
+  const collectedFacts =
+    taskState?.collectedFacts && typeof taskState.collectedFacts === "object"
+      ? (taskState.collectedFacts as Record<string, unknown>)
+      : null;
+  const directorStaffingRisk =
+    collectedFacts?.directorStaffingRisk &&
+    typeof collectedFacts.directorStaffingRisk === "object"
+      ? (collectedFacts.directorStaffingRisk as Record<string, unknown>)
+      : null;
+
+  const snapshot: AssistantOperationalSnapshot = {
+    flowType: compactThreadCarryText(flowSuggested?.type, 80),
+    agendaKind: compactThreadCarryText(taskAgenda?.kind, 80),
+    agendaTopic: compactThreadCarryText(taskAgenda?.topic, 80),
+    taskKind: compactThreadCarryText(taskState?.taskKind, 80),
+    taskDomain: compactThreadCarryText(taskState?.domain, 80),
+    currentStep: compactThreadCarryText(taskState?.currentStep, 120),
+    nextUsefulAction:
+      compactThreadCarryText(nextUsefulAction?.label, 220) ||
+      compactThreadCarryText(args.previousSnapshot?.nextUsefulAction, 220),
+    primaryPendingQuestion:
+      primaryPendingQuestion ||
+      compactThreadCarryText(args.previousSnapshot?.primaryPendingQuestion, 220),
+    protectedDomains:
+      protectedDomains.length > 0
+        ? protectedDomains
+        : args.previousSnapshot?.protectedDomains || [],
+    constraintLabels:
+      constraintLabels.length > 0
+        ? constraintLabels
+        : args.previousSnapshot?.constraintLabels || [],
+    timeframe:
+      compactThreadCarryText(
+        taskAgenda?.timeframe || entityRef?.timeframe,
+        40,
+      ) || compactThreadCarryText(args.previousSnapshot?.timeframe, 40),
+    serviceMoment:
+      compactThreadCarryText(
+        taskAgenda?.serviceMoment || entityRef?.serviceMoment,
+        40,
+      ) || compactThreadCarryText(args.previousSnapshot?.serviceMoment, 40),
+    reservationFocus:
+      compactThreadCarryText(
+        taskAgenda?.reservationFocus || entityRef?.reservationFocus,
+        60,
+      ) || compactThreadCarryText(args.previousSnapshot?.reservationFocus, 60),
+    department:
+      compactThreadCarryText(
+        taskAgenda?.department || entityRef?.department,
+        60,
+      ) || compactThreadCarryText(args.previousSnapshot?.department, 60),
+    setupScope:
+      compactThreadCarryText(collectedFacts?.setupScope, 60) ||
+      compactThreadCarryText(args.previousSnapshot?.setupScope, 60),
+    riskLabel:
+      compactThreadCarryText(
+        directorStaffingRisk?.riskLine ||
+          directorStaffingRisk?.label ||
+          directorStaffingRisk?.reason,
+        180,
+      ) || compactThreadCarryText(args.previousSnapshot?.riskLabel, 180),
+    updatedAt: Date.now(),
+  };
+
+  const hasSignal = Object.entries(snapshot).some(([key, value]) => {
+    if (key === "updatedAt") return false;
+    if (Array.isArray(value)) return value.length > 0;
+    return Boolean(String(value || "").trim());
+  });
+
+  return hasSignal ? snapshot : args.previousSnapshot || undefined;
 }
 
 function textHasAny(text: string, needles: string[]) {
@@ -2119,6 +2276,13 @@ export default function AssistantWidget() {
                 ? (data.meta as Record<string, unknown>)
                 : null,
             previousTurn: threadStateRef.current.recentTurn,
+          }),
+          operationalSnapshot: buildAssistantOperationalSnapshot({
+            meta:
+              data?.meta && typeof data.meta === "object"
+                ? (data.meta as Record<string, unknown>)
+                : null,
+            previousSnapshot: threadStateRef.current.operationalSnapshot,
           }),
         };
 

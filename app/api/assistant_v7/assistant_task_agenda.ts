@@ -94,6 +94,25 @@ type ClientRecentTurnAgendaSeed = {
   lastRecommendedNextStep?: string;
 } | null;
 
+type ClientOperationalSnapshotAgendaSeed = {
+  flowType?: string;
+  agendaKind?: string;
+  agendaTopic?: string;
+  taskKind?: string;
+  taskDomain?: string;
+  currentStep?: string;
+  nextUsefulAction?: string;
+  primaryPendingQuestion?: string;
+  protectedDomains?: string[];
+  constraintLabels?: string[];
+  timeframe?: string;
+  serviceMoment?: string;
+  reservationFocus?: string;
+  department?: string;
+  setupScope?: string;
+  riskLabel?: string;
+} | null;
+
 function normalizeAgendaText(input: unknown) {
   return String(input || "")
     .normalize("NFD")
@@ -273,6 +292,101 @@ function inferAgendaFromClientRecentTurn(args: {
     return {
       kind: "table_management",
       step: "ready_to_prepare",
+      topic: "operations",
+    };
+  }
+
+  return null;
+}
+
+function inferAgendaFromClientOperationalSnapshot(
+  seed?: ClientOperationalSnapshotAgendaSeed,
+): TaskAgenda | null {
+  if (!seed) return null;
+
+  const agendaKind = String(seed.agendaKind || "").trim();
+  const taskKind = String(seed.taskKind || "").trim();
+  const currentStep = String(seed.currentStep || "").trim();
+
+  if (!agendaKind && !taskKind && !String(seed.taskDomain || "").trim()) {
+    return null;
+  }
+
+  if (agendaKind === "staff_planning" || taskKind === "staff_planning") {
+    return {
+      kind: "staff_planning",
+      step: (currentStep as TaskAgendaStep) || "awaiting_time_scope",
+      topic: "staff",
+      timeframe:
+        seed.timeframe === "today" ||
+        seed.timeframe === "tomorrow" ||
+        seed.timeframe === "week"
+          ? seed.timeframe
+          : undefined,
+      planningBasis:
+        String(seed.nextUsefulAction || "").toLowerCase().includes("prenotati")
+          ? "booked"
+          : String(seed.nextUsefulAction || "").toLowerCase().includes("standard")
+            ? "standard"
+            : undefined,
+      serviceMoment:
+        seed.serviceMoment === "lunch" ||
+        seed.serviceMoment === "dinner" ||
+        seed.serviceMoment === "full_day"
+          ? seed.serviceMoment
+          : undefined,
+      department:
+        seed.department === "kitchen" ||
+        seed.department === "dining_room" ||
+        seed.department === "bar" ||
+        seed.department === "hosting"
+          ? seed.department
+          : undefined,
+    };
+  }
+
+  if (agendaKind === "restaurant_setup" || taskKind === "restaurant_setup") {
+    return {
+      kind: "restaurant_setup",
+      step: (currentStep as TaskAgendaStep) || "awaiting_setup_scope",
+      topic: "setup",
+    };
+  }
+
+  if (
+    agendaKind === "reservation_management" ||
+    taskKind === "reservation_management"
+  ) {
+    return {
+      kind: "reservation_management",
+      step: (currentStep as TaskAgendaStep) || "awaiting_time_scope",
+      topic: "reservations",
+      timeframe:
+        seed.timeframe === "today" ||
+        seed.timeframe === "tomorrow" ||
+        seed.timeframe === "week"
+          ? seed.timeframe
+          : undefined,
+      reservationFocus:
+        seed.reservationFocus === "reservations" ||
+        seed.reservationFocus === "calendar" ||
+        seed.reservationFocus === "checkin" ||
+        seed.reservationFocus === "customers"
+          ? seed.reservationFocus
+          : undefined,
+      serviceMoment:
+        seed.serviceMoment === "lunch" ||
+        seed.serviceMoment === "dinner" ||
+        seed.serviceMoment === "full_day"
+          ? seed.serviceMoment
+          : undefined,
+    };
+  }
+
+  if (agendaKind === "table_management" || taskKind === "table_management") {
+    return {
+      kind: "table_management",
+      step: (currentStep as TaskAgendaStep) || "ready_to_prepare",
       topic: "operations",
     };
   }
@@ -1657,6 +1771,7 @@ export function detectTaskAgendaDecision(args: {
   activeFlow?: ActiveFlow | null;
   uiContext?: AssistantUiContext | null;
   clientRecentTurn?: ClientRecentTurnAgendaSeed;
+  clientOperationalSnapshot?: ClientOperationalSnapshotAgendaSeed;
 }): TaskAgendaDecision {
   const text = normalizeAgendaText(args.userMessage);
   const existingTaskState = readTaskState(args.activeFlow);
@@ -1665,6 +1780,9 @@ export function detectTaskAgendaDecision(args: {
     inferAgendaFromTaskState(existingTaskState) ||
     inferAgendaFromPendingContract(args.activeFlow) ||
     inferAgendaFromActiveFlow(args.activeFlow) ||
+    inferAgendaFromClientOperationalSnapshot(
+      args.clientOperationalSnapshot ?? null,
+    ) ||
     inferAgendaFromClientRecentTurn({
       clientRecentTurn: args.clientRecentTurn ?? null,
       userText: text,

@@ -26,6 +26,22 @@ import {
   buildPostClarificationResolvedLead,
 } from "./assistant_clarification_continuation";
 
+type ClientOperationalSnapshotShaping = {
+  taskKind?: string;
+  taskDomain?: string;
+  currentStep?: string;
+  nextUsefulAction?: string;
+  primaryPendingQuestion?: string;
+  protectedDomains?: string[];
+  constraintLabels?: string[];
+  timeframe?: string;
+  serviceMoment?: string;
+  reservationFocus?: string;
+  department?: string;
+  setupScope?: string;
+  riskLabel?: string;
+} | null;
+
 function normalizeOperationalAnswerText(input: unknown) {
   return String(input || "")
     .toLowerCase()
@@ -762,6 +778,69 @@ function buildTaskRuntimeShapingLead(
   return "";
 }
 
+function buildClientOperationalSnapshotLead(
+  snapshot?: ClientOperationalSnapshotShaping,
+) {
+  if (!snapshot) return "";
+
+  const nextAction = ensureSentence(snapshot.nextUsefulAction);
+  const pendingQuestion = ensureSentence(snapshot.primaryPendingQuestion);
+  const riskLabel = ensureSentence(snapshot.riskLabel);
+  const taskDomain = normalizeOperationalAnswerText(snapshot.taskDomain);
+  const currentStep = String(snapshot.currentStep || "").trim();
+
+  if (taskDomain === "setup") {
+    const setupScope = String(snapshot.setupScope || "").trim();
+    if (nextAction) {
+      return setupScope
+        ? `Restiamo su ${setupScope}: ${nextAction}`
+        : `Restiamo sul pezzo di setup aperto: ${nextAction}`;
+    }
+    if (pendingQuestion) {
+      return setupScope
+        ? `Chiudiamo prima ${setupScope}: ${pendingQuestion}`
+        : `Chiudiamo prima questo pezzo del setup: ${pendingQuestion}`;
+    }
+  }
+
+  if (taskDomain === "staff") {
+    const dept = String(snapshot.department || "").trim();
+    const when = String(snapshot.timeframe || "").trim();
+    const scope = [dept, when].filter(Boolean).join(" ");
+    if (nextAction) {
+      return scope
+        ? `Restiamo sul piano staff ${scope}: ${nextAction}`
+        : `Restiamo sul piano staff aperto: ${nextAction}`;
+    }
+  }
+
+  if (taskDomain === "reservations") {
+    const focus = String(snapshot.reservationFocus || "").trim();
+    const when = String(snapshot.timeframe || "").trim();
+    const service = String(snapshot.serviceMoment || "").trim();
+    const scope = [focus, when, service].filter(Boolean).join(" ");
+    if (nextAction) {
+      return scope
+        ? `Restiamo su ${scope}: ${nextAction}`
+        : `Restiamo sul blocco prenotazioni aperto: ${nextAction}`;
+    }
+  }
+
+  if (taskDomain === "operations" && nextAction) {
+    return `Restiamo sul blocco operativo aperto: ${nextAction}`;
+  }
+
+  if (currentStep && pendingQuestion) {
+    return `Siamo ancora su ${currentStep}: ${pendingQuestion}`;
+  }
+
+  if (nextAction && riskLabel) {
+    return `${nextAction} ${riskLabel}`;
+  }
+
+  return nextAction || pendingQuestion || riskLabel || "";
+}
+
 function applyTaskRuntimeUserFacingLead(args: {
   answer: string;
   taskRuntimeAction?: TaskRuntimeActionHint | null;
@@ -781,6 +860,7 @@ export function buildGroundedOperationalNaturalAnswer(args: {
   interlocutorAdaptation?: NoraInterlocutorAdaptation | null;
   postClarificationConsume?: StrongConsumedOperationalClarificationForShaping | null;
   taskStateLead?: string | null;
+  clientOperationalSnapshot?: ClientOperationalSnapshotShaping;
   taskRuntimeAction?: TaskRuntimeActionHint | null;
 }) {
   const grounding = args.grounding;
@@ -789,10 +869,13 @@ export function buildGroundedOperationalNaturalAnswer(args: {
     args.postClarificationConsume ?? null,
   );
   const taskStateLead = ensureSentence(args.taskStateLead);
+  const clientOperationalSnapshotLead = ensureSentence(
+    buildClientOperationalSnapshotLead(args.clientOperationalSnapshot ?? null),
+  );
   const taskRuntimeLead = buildTaskRuntimeShapingLead(args.taskRuntimeAction);
   const realPageLead = buildRealPageLead({
     uiContext,
-    taskStateLead,
+    taskStateLead: taskStateLead || clientOperationalSnapshotLead,
     taskRuntimeLead,
   });
 
@@ -862,7 +945,11 @@ export function buildGroundedOperationalNaturalAnswer(args: {
   const afterThisLine = buildAfterThisLine({ grounding });
 
   const baseAnswer = [
-    taskRuntimeLead || taskStateLead || postClarificationLead || realPageLead,
+    taskRuntimeLead ||
+      taskStateLead ||
+      clientOperationalSnapshotLead ||
+      postClarificationLead ||
+      realPageLead,
     openingLine,
     priorityFrameLine,
     contextLine,
@@ -888,6 +975,7 @@ export function shapeGroundedOperationalFinalAnswer(args: {
   interlocutorAdaptation?: NoraInterlocutorAdaptation | null;
   postClarificationConsume?: StrongConsumedOperationalClarificationForShaping | null;
   taskStateLead?: string | null;
+  clientOperationalSnapshot?: ClientOperationalSnapshotShaping;
   taskRuntimeAction?: TaskRuntimeActionHint | null;
   allowDocsStyle?: boolean;
 }) {
@@ -913,6 +1001,7 @@ export function shapeGroundedOperationalFinalAnswer(args: {
     interlocutorAdaptation: args.interlocutorAdaptation ?? null,
     postClarificationConsume: args.postClarificationConsume ?? null,
     taskStateLead: args.taskStateLead ?? null,
+    clientOperationalSnapshot: args.clientOperationalSnapshot ?? null,
     taskRuntimeAction: args.taskRuntimeAction ?? null,
   });
 

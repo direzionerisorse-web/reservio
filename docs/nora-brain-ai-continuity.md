@@ -41,6 +41,9 @@
 - Questo vale soprattutto quando il nuovo contesto rischia di far rientrare Nora nei docs, nell'analytics o in una lettura troppo generica
 - La continuita breve puo ora pesare anche nella scelta della priorita operativa di base, cosi il brain non si fa guidare troppo presto dalla schermata nuova
 - La continuita breve puo ora anche seminare di nuovo un'agenda operativa coerente se il follow-up corto arriva dopo cambio modulo e il flow attivo non basta a proteggere il lavoro aperto
+- Il client porta ora anche uno snapshot operativo leggero del blocco aperto con step, prossima azione, domanda pendente, vincoli e rischio, separato da docs e sapere stabile
+- Questo snapshot puo aiutare sia il prompt Nora sia il riaggancio di agenda e priorita quando il follow-up e corto ma il blocco resta vivo
+- Questo snapshot puo ora aiutare anche la forma finale della risposta, cosi Nora non solo resta nel blocco giusto ma ci parla con piu precisione operativa
 - Nora riceve ora anche un contesto nativo WePAX con dominio del momento e mappa operativa collegata
 - setup del locale e agenda/task state sono stati riallineati sul topic `setup`
 - Prossimo punto da valutare dopo verifica reale:

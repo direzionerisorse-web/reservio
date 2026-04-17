@@ -240,6 +240,17 @@ export function decideNoraBrainDecision(args: {
     lastMicroGoal?: string;
     lastRecommendedNextStep?: string;
   } | null;
+  clientOperationalSnapshot?: {
+    taskDomain?: string;
+    currentStep?: string;
+    protectedDomains?: string[];
+    timeframe?: string;
+    serviceMoment?: string;
+    reservationFocus?: string;
+    department?: string;
+    setupScope?: string;
+    riskLabel?: string;
+  } | null;
 }): NoraBrainDecision {
   const parsed = args.parsed;
   const userMessage = String(args.userMessage || "");
@@ -262,6 +273,7 @@ export function decideNoraBrainDecision(args: {
     userMessage,
     uiContext,
     clientRecentTurn: args.clientRecentTurn ?? null,
+    clientOperationalSnapshot: args.clientOperationalSnapshot ?? null,
   });
 
   const isOperationalLocal = isOperationalLocalIntent(

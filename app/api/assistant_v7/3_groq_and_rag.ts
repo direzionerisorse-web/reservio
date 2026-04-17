@@ -408,6 +408,65 @@ function buildClientOperationalContinuityPromptBlock(
   ].join("\n");
 }
 
+function buildClientOperationalSnapshotPromptBlock(
+  snapshot?: {
+    flowType?: string;
+    agendaKind?: string;
+    agendaTopic?: string;
+    taskKind?: string;
+    taskDomain?: string;
+    currentStep?: string;
+    nextUsefulAction?: string;
+    primaryPendingQuestion?: string;
+    protectedDomains?: string[];
+    constraintLabels?: string[];
+    timeframe?: string;
+    serviceMoment?: string;
+    reservationFocus?: string;
+    department?: string;
+    setupScope?: string;
+    riskLabel?: string;
+  } | null,
+) {
+  if (!snapshot || typeof snapshot !== "object") return "";
+
+  const lines = [
+    snapshot.taskKind ? `- Blocco operativo aperto: ${snapshot.taskKind}` : "",
+    snapshot.taskDomain ? `- Dominio aperto: ${snapshot.taskDomain}` : "",
+    snapshot.currentStep ? `- Step corrente: ${snapshot.currentStep}` : "",
+    snapshot.nextUsefulAction
+      ? `- Prossima azione utile: ${snapshot.nextUsefulAction}`
+      : "",
+    snapshot.primaryPendingQuestion
+      ? `- Punto ancora da chiudere: ${snapshot.primaryPendingQuestion}`
+      : "",
+    snapshot.timeframe ? `- Tempo attivo: ${snapshot.timeframe}` : "",
+    snapshot.serviceMoment ? `- Servizio attivo: ${snapshot.serviceMoment}` : "",
+    snapshot.reservationFocus
+      ? `- Focus prenotazioni: ${snapshot.reservationFocus}`
+      : "",
+    snapshot.department ? `- Reparto attivo: ${snapshot.department}` : "",
+    snapshot.setupScope ? `- Pezzo setup aperto: ${snapshot.setupScope}` : "",
+    snapshot.riskLabel ? `- Rischio da tenere vivo: ${snapshot.riskLabel}` : "",
+    Array.isArray(snapshot.constraintLabels) && snapshot.constraintLabels.length
+      ? `- Vincoli vivi: ${snapshot.constraintLabels.join(" | ")}`
+      : "",
+    Array.isArray(snapshot.protectedDomains) && snapshot.protectedDomains.length
+      ? `- Domini da non mischiare: ${snapshot.protectedDomains.join(", ")}`
+      : "",
+  ].filter(Boolean);
+
+  if (!lines.length) return "";
+
+  return [
+    "STATO_OPERATIVO_STRUTTURATO_CLIENT",
+    "- Questo blocco descrive il lavoro aperto in modo compatto: usalo per restare sul punto e non diluire la risposta.",
+    "- Se il messaggio nuovo e coerente, mantieni step, vincoli e prossima azione del blocco aperto.",
+    "- Se il messaggio cambia davvero dominio, puoi uscire da questo blocco solo se il cambio e netto.",
+    ...lines,
+  ].join("\n");
+}
+
 function normalizeClientContinuityText(input: unknown) {
   return String(input || "")
     .normalize("NFD")
@@ -1704,6 +1763,25 @@ export async function processUserMessageWithGroqBrain(
       lastRecommendedNextStep?: string;
       ageMs?: number | null;
     } | null;
+    clientOperationalSnapshot?: {
+      flowType?: string;
+      agendaKind?: string;
+      agendaTopic?: string;
+      taskKind?: string;
+      taskDomain?: string;
+      currentStep?: string;
+      nextUsefulAction?: string;
+      primaryPendingQuestion?: string;
+      protectedDomains?: string[];
+      constraintLabels?: string[];
+      timeframe?: string;
+      serviceMoment?: string;
+      reservationFocus?: string;
+      department?: string;
+      setupScope?: string;
+      riskLabel?: string;
+      ageMs?: number | null;
+    } | null;
   },
 ): Promise<GroqBrainResult> {
   const t0 = Date.now();
@@ -1720,6 +1798,10 @@ export async function processUserMessageWithGroqBrain(
     "";
   const clientOperationalContinuityPromptBlock =
     buildClientOperationalContinuityPromptBlock(opts?.clientRecentTurn ?? null);
+  const clientOperationalSnapshotPromptBlock =
+    buildClientOperationalSnapshotPromptBlock(
+      opts?.clientOperationalSnapshot ?? null,
+    );
 
   let activeFlowAtStart = getActiveFlow(
     restaurantId ?? null,
@@ -1756,6 +1838,7 @@ export async function processUserMessageWithGroqBrain(
     uiContext,
     activeFlowType: activeFlowAtStart?.type || null,
     clientRecentTurn: opts?.clientRecentTurn ?? null,
+    clientOperationalSnapshot: opts?.clientOperationalSnapshot ?? null,
   });
   const pendingFollowUpDecision = detectPendingFollowUpContract({
     userMessage: normalizedUserMessage,
@@ -1885,6 +1968,7 @@ export async function processUserMessageWithGroqBrain(
     uiContext,
     activeFlowType: activeFlowAtStart?.type || null,
     clientRecentTurn: opts?.clientRecentTurn ?? null,
+    clientOperationalSnapshot: opts?.clientOperationalSnapshot ?? null,
   });
   brainDecision = applyTaskRuntimeBrainBias({
     brainDecision,
@@ -1982,6 +2066,7 @@ export async function processUserMessageWithGroqBrain(
     activeFlow: activeFlowAtStart,
     uiContext,
     clientRecentTurn: opts?.clientRecentTurn ?? null,
+    clientOperationalSnapshot: opts?.clientOperationalSnapshot ?? null,
   });
 
   if (taskAgendaDecision.detected && taskAgendaDecision.answer && taskAgendaDecision.agenda) {
@@ -2896,6 +2981,7 @@ export async function processUserMessageWithGroqBrain(
       activeFlowType: activeFlowAtStart?.type || null,
       operationalSignals: unified.operationalSignals,
       clientRecentTurn: opts?.clientRecentTurn ?? null,
+      clientOperationalSnapshot: opts?.clientOperationalSnapshot ?? null,
     });
     operationalSituationalQuestion =
       brainDecision.operationalSituationalQuestion;
@@ -3021,6 +3107,7 @@ export async function processUserMessageWithGroqBrain(
       unified.memoryContextItems,
     ),
     clientOperationalContinuityPromptBlock,
+    clientOperationalSnapshotPromptBlock,
     lightOperationalFollowUpContext?.promptBlock || "",
     targetedOperationalClarificationPromptBlock,
     clarificationContinuationBias.promptBlock,
@@ -3778,6 +3865,7 @@ export async function processUserMessageWithGroqBrain(
           ? clarificationContinuationBias.shapingInput
           : null,
       taskStateLead: taskStateContinuationBias?.shapingLead || null,
+      clientOperationalSnapshot: opts?.clientOperationalSnapshot ?? null,
       taskRuntimeAction: taskRuntimeActionHint,
       isReservationIntentNow,
       userMessage: normalizedUserMessage,
@@ -3806,6 +3894,7 @@ export async function processUserMessageWithGroqBrain(
       allowDocsStyle: effectiveOperationalResponseLane === "docs_help_reply",
       postClarificationConsume: null,
       taskStateLead: taskStateContinuationBias?.shapingLead || null,
+      clientOperationalSnapshot: opts?.clientOperationalSnapshot ?? null,
       taskRuntimeAction: taskRuntimeActionHint,
       isReservationIntentNow,
       userMessage: normalizedUserMessage,
@@ -4050,6 +4139,7 @@ export async function processUserMessageWithGroqBrain(
       unified.responseLanePromptDirective,
       lightOperationalFollowUpContext?.promptBlock || "",
       clientOperationalContinuityPromptBlock,
+      clientOperationalSnapshotPromptBlock,
       lightOperationalContinuationPromptBlock,
       operationalAnswerGrounding.promptBlock,
       operationalAnswerGrounding.voiceLeadLine

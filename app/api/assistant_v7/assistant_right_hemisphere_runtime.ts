@@ -131,6 +131,21 @@ export function applyRightHemisphereRefinement(args: {
   allowDocsStyle?: boolean;
   postClarificationConsume?: PostClarificationConsumeLike | null;
   taskStateLead?: string | null;
+  clientOperationalSnapshot?: {
+    taskKind?: string;
+    taskDomain?: string;
+    currentStep?: string;
+    nextUsefulAction?: string;
+    primaryPendingQuestion?: string;
+    protectedDomains?: string[];
+    constraintLabels?: string[];
+    timeframe?: string;
+    serviceMoment?: string;
+    reservationFocus?: string;
+    department?: string;
+    setupScope?: string;
+    riskLabel?: string;
+  } | null;
   taskRuntimeAction?: TaskRuntimeActionHint | null;
   isReservationIntentNow?: boolean;
   userMessage?: string;
@@ -244,6 +259,7 @@ export function applyRightHemisphereRefinement(args: {
       allowDocsStyle: args.allowDocsStyle,
       postClarificationConsume: args.postClarificationConsume,
       taskStateLead: args.taskStateLead ?? null,
+      clientOperationalSnapshot: args.clientOperationalSnapshot ?? null,
       taskRuntimeAction: args.taskRuntimeAction ?? null,
     });
 

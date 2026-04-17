@@ -26,6 +26,18 @@ type ClientRecentTurnPrioritySignal = {
   lastRecommendedNextStep?: string;
 } | null;
 
+type ClientOperationalSnapshotPrioritySignal = {
+  taskDomain?: string;
+  currentStep?: string;
+  protectedDomains?: string[];
+  timeframe?: string;
+  serviceMoment?: string;
+  reservationFocus?: string;
+  department?: string;
+  setupScope?: string;
+  riskLabel?: string;
+} | null;
+
 function normalizePriorityText(input: unknown) {
   return String(input || "")
     .normalize("NFD")
@@ -111,27 +123,39 @@ function resolveClientContinuityPriority(args: {
   userMessage: string;
   uiContext?: AssistantUiContext | null;
   clientRecentTurn?: ClientRecentTurnPrioritySignal;
+  clientOperationalSnapshot?: ClientOperationalSnapshotPrioritySignal;
 }) {
   const recentTurn = args.clientRecentTurn ?? null;
-  if (!recentTurn) return null;
+  const snapshot = args.clientOperationalSnapshot ?? null;
+  if (!recentTurn && !snapshot) return null;
   if (!looksLikeShortOperationalFollowUp(args.userMessage)) return null;
 
   const continuityAnchorCount = [
-    recentTurn.currentIntent,
-    recentTurn.currentPriority,
-    recentTurn.lastMicroGoal,
-    recentTurn.lastRecommendedNextStep,
+    recentTurn?.currentIntent,
+    recentTurn?.currentPriority,
+    recentTurn?.lastMicroGoal,
+    recentTurn?.lastRecommendedNextStep,
+    snapshot?.currentStep,
+    snapshot?.riskLabel,
   ]
     .map((item) => String(item || "").trim())
     .filter(Boolean).length;
 
-  if (continuityAnchorCount < 2 && !String(recentTurn.currentPriority || "").trim()) {
+  if (
+    continuityAnchorCount < 2 &&
+    !String(recentTurn?.currentPriority || "").trim() &&
+    !String(snapshot?.currentStep || "").trim()
+  ) {
     return null;
   }
 
   const previousDomain = inferPriorityDomain({
-    pageKey: recentTurn.lastPageKey || null,
-    moduleKey: recentTurn.lastModuleKey || null,
+    pageKey: recentTurn?.lastPageKey || null,
+    moduleKey:
+      recentTurn?.lastModuleKey ||
+      snapshot?.taskDomain ||
+      snapshot?.protectedDomains?.[0] ||
+      null,
   });
   const currentDomain = inferPriorityDomain({
     pageKey: args.uiContext?.pageKey || null,
@@ -302,6 +326,7 @@ export function resolveOperationalKnowledgePriority(args: {
   userMessage: string;
   uiContext?: AssistantUiContext | null;
   clientRecentTurn?: ClientRecentTurnPrioritySignal;
+  clientOperationalSnapshot?: ClientOperationalSnapshotPrioritySignal;
 }): OperationalPriorityDecision {
   const parsed = args.parsed;
   const userMessage = String(args.userMessage || "");
@@ -310,6 +335,7 @@ export function resolveOperationalKnowledgePriority(args: {
     userMessage,
     uiContext,
     clientRecentTurn: args.clientRecentTurn ?? null,
+    clientOperationalSnapshot: args.clientOperationalSnapshot ?? null,
   });
 
   if (clientContinuityPriority) {
